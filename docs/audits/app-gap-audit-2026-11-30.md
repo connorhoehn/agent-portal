@@ -1,0 +1,236 @@
+# App gap audit, 30 November 2026
+
+The owner asked for an audit of the whole app that finds its gaps and writes them down. This is that audit. It looked at the six tenants as their users see them, at who can read and do what at the API, at what stands between the code and running anywhere but a local mock world, and at what the public repositories give away.
+
+It found 436 gaps: 4 blockers, 131 majors, 232 minors and 69 polish items. Nothing was fixed in this pass.
+
+The audit ran against commit `db9474c39` on the local mock world. Real audio and video, the live model, the live voice and the cloud were out of reach; what that leaves unjudged is listed under "What was not covered".
+
+Every finding says whether it was OBSERVED in the running app or READ from the code, names the file behind it, and sizes the fix. Findings are numbered by area: WP and WB for Work, AS for Assessment, CA for Candidates, PA for Pipelines and Access, CM for communication and the shell, AG for the agent composer, AU for authority, EH for engineering, HY for repository hygiene and SW for the route sweep. The work that follows from the audit is tracked in the [ledger](../ledger.md), one row per package of fixes; the last section maps its rows to findings.
+
+## Summary
+
+| Area | Findings | Blockers | Majors | Minors | Polish |
+|---|---|---|---|---|---|
+| [Work: Plan and Design](app-gap-audit-2026-11-30/work-plan.md) | 24 | 1 | 9 | 11 | 3 |
+| [Work: Build and Operate](app-gap-audit-2026-11-30/work-build.md) | 59 | 2 | 17 | 34 | 6 |
+| [Assessment](app-gap-audit-2026-11-30/assessment.md) | 43 |  | 15 | 25 | 3 |
+| [Candidates](app-gap-audit-2026-11-30/candidates.md) | 37 |  | 9 | 21 | 7 |
+| [Pipelines and Access](app-gap-audit-2026-11-30/pipelines-access.md) | 32 |  | 11 | 15 | 6 |
+| [Communication and the shared shell](app-gap-audit-2026-11-30/communication.md) | 57 |  | 18 | 29 | 10 |
+| [The agent composer](app-gap-audit-2026-11-30/composer.md) | 38 | 1 | 17 | 17 | 3 |
+| [Authority, isolation and money at the API](app-gap-audit-2026-11-30/authority.md) | 26 |  | 12 | 11 | 3 |
+| [Engineering health](app-gap-audit-2026-11-30/engineering.md) | 68 |  | 14 | 42 | 12 |
+| [Repository hygiene across the public repositories](app-gap-audit-2026-11-30/hygiene.md) | 13 |  | 5 | 8 |  |
+| [The route sweep](app-gap-audit-2026-11-30/sweep.md) | 39 |  | 4 | 19 | 16 |
+| **All** | **436** | **4** | **131** | **232** | **69** |
+
+A **blocker** breaks a demo or a core flow. A **major** leaves a real user stuck or misled. A **minor** works but is wrong or awkward. **Polish** is cosmetic.
+
+### What holds up
+
+- **Every route renders.** 1,394 page loads across six tenants and 20 people raised no crash, no blank page and no timeout, and every role gate behaved as the route table declares.
+- **The server is the gate almost everywhere.** About 17,600 scripted requests, as every role of every tenant, found no write a lower role could make, and the realtime gateway refused every channel outside the caller's tenant. The exceptions are a handful of routes that look a record up by id; they are in the list below.
+- **Chat works between two people in real time:** presence, typing, delivery, reactions, pins, threads, edits and deletes.
+- **The spend brakes refuse plainly** and leave no hold behind, and holds were given back on every exit that was walked.
+- **Guest links are well built.** A candidate's link opened nothing of another candidate's or of the staff's.
+- **Access works end to end on the mock:** request, approval chain, a real grant, revocation and an audit trail.
+- **The pages are built from the component library.** No page has an inline style, the footer bar keeps to one row at every width, and visible text is clean of "undefined", "NaN" and filler.
+
+### Where the gaps are
+
+Seven patterns account for most of the 436.
+
+1. **Creating works; what comes after does not.** An initiative, a sprint, a channel, a prompt, a piece of evidence or a bot can be made and then cannot be renamed, closed, corrected or removed (WP-6 to WP-10, CM-7, WB-10, AS-5, WB-30).
+2. **The agent can answer and cannot act.** Outside the deck editor, asking the composer to do something changes nothing, in any tenant (AG-1 to AG-7). The one flow where an agent does act, a dispatched run, breaks on its own page (WB-1 to WB-4).
+3. **Nobody is told, and nothing is recorded.** A reset, a revocation, a membership change, a decision on an exception and a configuration save happen silently (AS-26, AS-27, PA-20, CM-31). The bell is loud about chat and silent about work (CM-3, AS-26).
+4. **Numbers and states disagree.** Three totals for one month's spend (AU-6), three counts of what is deployed (WB-7), a run that needs review after its change was approved (WB-8), pages that say "Live" over fixed data (WB-52).
+5. **The mock world stops one step short.** Calls cannot start (CM-1, CA-3), an uploaded document is never indexed (WB-41), a drafted story never appears (AS-28), a bot cannot be deleted (WB-26), user administration answers 503 (AU-3). Each is small, and together they decide what can be shown in a demo.
+6. **Trust edges.** The broad matrix is clean; the edges are not: a revoked grant that works for two minutes (PA-1), a registry that crosses tenants by id (AU-25), reads wider than their pages (WB-43, WB-49, AU-1), destructive acts open to the lowest role (AS-4, AS-27), a budget anyone's program owner can rewrite (AU-8).
+7. **The owner's own rules.** Modals in 65 files (SW-10), pages that fall apart at phone width (SW-22), a running call that is not visibly live (CM-51), and six products that all call themselves "Work Portal" in the browser tab (SW-1).
+
+### The state of each area
+
+**Work, Plan and Design.** Reading and navigating are solid for all five roles, and creating an initiative, deciding a decision, signing off a design and setting a budget all work and show up where they should. The gaps start after "create": a hand-made initiative can never get a story, almost nothing can be edited or closed, the member role is read-only even on its own work, and the money on screen does not agree with itself.
+
+**Work, Build and Operate.** The pages load cleanly and the role gates hold. The life of a dispatched run is where it breaks: a dead link, no timeline, no retry, no cancel, and a change its dispatcher cannot read. Bots, runbooks and Knowledge each work at the surface and fail one step in on the mock. The Observability pages label fixtures as live.
+
+**Assessment.** One assessment can be run from a new team through evidence, a submission and a scoring run, and the seeded data tells one consistent story. It stops at the end: publishing saves nothing and nothing closes or locks a round. Mistakes are hard to undo, an assessor can delete a team or wipe its history, and the bell says nothing about any of it.
+
+**Candidates.** The recruiter's path works through the pages, from a new opening to a candidate admitted through the guest link. Past that point the plain mock cannot run a round, because the call is the only way to start or end one. The worst defect is in a feature recorded as built: a second browser erases a scorecard draft. The stage rules still have holes at their edges.
+
+**Pipelines.** A read-mostly ledger of other tenants' runs. Every page has real data and almost nothing can be done: no authoring, no run, no re-run, no promotion. A person who holds only a Pipelines role reads Work and Assessment runs and decides Work's gates, which the product has not yet decided it wants.
+
+**Access.** The most complete of the young tenants on the mock. Its gaps are governance edges: acts that leave no audit row, a block that can never be overridden, grants that cannot be renewed, and a two-minute window in which a revoked grant still works.
+
+**Communication and the shared shell.** Core chat is in good shape. The gaps sit around it: a noisy bell that keeps deleted text, files nobody can open, channels nobody can manage or moderate, calls that are not visibly live, and an assistant and a voice log that exist in some tenants and are advertised in all.
+
+**The agent composer.** Present on most pages and useful for questions in Work. It cannot change a record anywhere outside the deck editor, its "Agent" chip means three different things, and its answers do not survive a reload.
+
+**Authority and money at the API.** The broad picture is good: tenants, roles, peers' objects, guest links and the gateway all held. The findings are specific routes and rules, and the money underneath: budgets and their brake count only part of what is spent.
+
+**Engineering health.** Most of the app can leave the mock; the Access tenant, runbooks, run reports, design reviews and prompt evals cannot. A first deploy has a missing step that nothing reports. Large groups of tests have never run in CI.
+
+**The public repositories.** No live credential was found in any of the 13 repositories, at the tip or in history. What is exposed is personal and environment data: commit addresses, account ids and removed files that history still serves.
+
+## The gaps that matter most
+
+In order. "Confirmed in the code" means the coordinator opened the cited lines; "re-checked" means a second agent reproduced it from a fresh session.
+
+1. **A hand-made initiative can never get a story** (WP-1, blocker). The new epic is invisible in the Work tab, and "New story" is offered only while a story is open. Observed twice; confirmed in the code.
+2. **A dispatched run's page is broken** (WB-1, blocker; WB-2, WB-3, SW-2). Its link to the change is a dead route, the timeline never loads, Retry is never offered, and the people who dispatched the run are refused when they open its change. Found by two lanes independently; confirmed in the code.
+3. **The new-runbook form crashes the page** (WB-34, blocker). "Send for review" on the form's own starting text replaces the page with an error and loses what was typed. Observed twice; confirmed in the code.
+4. **On the flagship initiative the agent gives one unrelated canned answer** to anything the mock does not recognise, marked Complete (AG-2, blocker). Observed six times and re-checked from a fresh session; confirmed in the code.
+5. **Outside the deck editor, asking the agent changes nothing** (AG-1, AG-3). Eighteen requests to act, across five tenants, produced no action and no proposal. The composer is advise-only by design and does not say so. The owner means to work mainly by asking.
+6. **Budgets and their brake count bot runs only** (AU-6, AU-7, WP-2, WB-6). Three different "spent this month" totals are on screen, and an agent chat started on an initiative already past its hard cap. Observed on two fresh servers; confirmed in the code.
+7. **A revoked grant keeps working for up to two minutes** (PA-1, PA-2). A revoked operator approved a Work change gate one second after revocation, while the page promised sign-out at the next request. Re-checked with timings; confirmed in the code.
+8. **The knowledge-base registry crosses tenants** (AU-25). A Work hr-admin can read, upload into, rename and delete another tenant's knowledge base by its id. Observed twice; confirmed in the code.
+9. **Two reads in Work are wider than their pages** (WB-43, WB-49). A member can list the shared knowledge base's documents, performance reviews among them, and per-person scores reach every role through the graph API. Observed; confirmed in the code.
+10. **A program owner can rewrite anyone's personal budget,** the org leader's included (AU-8). Observed twice; confirmed in the code.
+11. **In Assessment the lowest role can destroy work without a trace** (AS-4, AS-27). An assessor can delete a team for good, and Reset erases the change history and open questions and records nothing. Observed; confirmed in the code.
+12. **An assessment never closes** (AS-2, AS-3). "Publish report" saves nothing, and nothing locks or signs off a round. Observed; confirmed in the code.
+13. **A second browser erases a scorecard draft** while the page says it is saved (CA-1). The ledger recorded server-side drafts as built. Re-checked in two browser processes; confirmed in the code.
+14. **The hiring loop has stuck states** (CA-2, CA-4, CA-5, CM-63). Nobody can reject before a first scored round; without a scorecard the hiring manager can neither hold nor reject; a seat that never scores owes forever; and a candidate who opens the link a day early is told the interviewer knows they are there.
+15. **A running call is not visibly live on its page** (CM-51, CM-50). Someone outside the call sees only a small "Join" in the footer, which breaks the owner's rule, and "Start call" starts a second call.
+16. **The bell is loud about chat and silent about work** (CM-3, CM-4, CM-5, AS-26). Every channel message becomes an item that reading does not clear, deleted text stays readable, Work's header carries Social items, and assessment work raises nothing. Re-checked.
+17. **Files in chat** (CM-22, CM-23). A shared file cannot be opened or downloaded anywhere in the UI, and deleting a message leaves its file listed and downloadable. Confirmed in the code.
+18. **Channels cannot be managed or moderated** (CM-7, CM-24, CM-25). No rename, archive or member list; a private channel can never get a second member; no role can remove another person's message.
+19. **Plan records cannot be managed after they are created** (WP-6 to WP-10), and a member is read-only on their own assigned work (WP-4).
+20. **Pipelines is read-only, and where it sits among the tenants is undecided** (PA-3 to PA-6).
+21. **Access's governance edges** (PA-20, PA-22, PA-23, PA-7): acts with no audit row, a block that cannot be overridden, a membership that cannot be used, a grant that cannot be renewed.
+22. **Phone width** (SW-22, CA-6). Every page built on a list rail squeezes its content to a sliver, Work's home among them, and the candidate's interview time is cut off on a phone.
+23. **Modals** (SW-10). 65 files use a modal, dialog or drawer that is not a confirmation, against the owner's rule.
+24. **A first deploy completes with the middleware unable to log in** (EH-1, EH-8), and four features cannot leave the mock (EH-2 to EH-5). Read, not run; re-read by a second agent.
+25. **Privacy in the public repositories** (HY-1 to HY-4, EH-21 to EH-23), and three findings withheld until they are fixed (AU-20, AU-31, HY-5).
+
+## What was not covered
+
+- **Real audio and video.** No call, huddle or interview round could run with media; they need a Docker profile the audit did not start. Call pages were walked with the media stubbed.
+- **The live model and the live voice.** Every agent answer, draft and voice session came from the mock. Answer quality, whether a model obeys "advise only", and cost on a charged request could not be judged.
+- **The cloud.** No deploy, no cloud-backed store. The engineering findings are read from code.
+- **The shared document canvas,** which needs the same Docker profile. Document editing, comments and history were not walked.
+- **28 record routes** the sweep could not reach because no link leads to them; the tenant lanes walked most of them by hand.
+- **Phone width beyond first render** for most flows, the dark theme beyond twelve pages, and any width other than 1440 and 390.
+- **Local compute.** No machine was paired and no worker run, by rule; those findings are read from code.
+- Each area document ends with its own list of what it did not reach.
+
+## How it was done
+
+Twenty-three agent runs, in 11 lanes, all on one model (`claude-mythos-5-2`) at its highest effort setting. Each worked in its own copy of the repository with its own mock server, and walked the app as real users: every role the mock world has a person for, at 1440 and 390 wide.
+
+| Lane | Runs | How |
+|---|---|---|
+| Work: Plan and Design | 1 | Walked as all five Work roles at 1440 and 390 wide |
+| Work: Build and Operate | 2 | Two passes: every page, then the flows behind them |
+| Assessment | 2 | Two passes as assessor, lead assessor and program lead |
+| Candidates | 2 | Two passes as recruiter, interviewer and hiring manager, and as the candidate through the guest link |
+| Pipelines and Access | 2 | Two passes as each tenant's three roles |
+| Communication and the shared shell | 3 | Chat with two people at once; then moderation, files and the footer; then calls, the meeting assistant and voice in their mock modes |
+| The agent composer | 2 | What it offers and answers in every tenant; then every command that acts |
+| Authority, isolation and money | 3 | A route-by-person matrix with one cookie jar per person; then money and guest links; then what the server fetches or runs, and peers' objects |
+| Engineering health | 3 | One lane reading the code, git history and CI; two verifiers re-reading its findings |
+| Repository hygiene | 1 | Tracked files, history, tags and commit metadata of 13 repositories |
+| The route sweep | 2 | Every route for every role at two widths; then a visual pass over every distinct render |
+
+**Checking.** A lane's mistakes arrive in the same voice as its findings, so the findings were checked three ways.
+- The coordinator opened the cited code for every blocker and for the trust and money findings it ranked highest: 42 findings, all of which held.
+- Second-pass lanes re-ran, from fresh sessions, the serious findings a first pass had seen only once. 29 findings were re-run this way and all 29 reproduced.
+- The engineering findings were read from code by a lane that leaned on helper agents, so two further agents re-read 61 of the 68 against the code. None was refuted; 18 were corrected on a count, a line number or a cause, and twelve were lowered in severity, one of them from blocker to major. Each carries a "Verified" line.
+
+No finding failed a re-check. Findings that were seen once and not re-run say so in their evidence.
+
+**Withheld.** Three findings are published as one line each until they are fixed, because they could be used without credentials or would point at a broad token: AU-20, AU-31 and HY-5. Five hygiene findings and three engineering findings are published without their locations. The owner has the detail in each case.
+
+**Limits.** Everything ran on one machine against the mock world in one day. A first pass was cut short where the machine slept. Three lanes used helper agents for reading code; where a helper's claim was not re-read, the finding says "READ by a sub-agent".
+
+## Findings by area
+
+- [Work: Plan and Design](app-gap-audit-2026-11-30/work-plan.md): 24 findings. Initiatives, My work, Decisions, Budgets, Designs and sprints in the Work tenant, walked as all five roles.
+- [Work: Build and Operate](app-gap-audit-2026-11-30/work-build.md): 59 findings. Automate, Runbooks, the Agent library, Computers, Runs, Observability, Architecture, Knowledge, Capabilities and Scores in the Work tenant.
+- [Assessment](app-gap-audit-2026-11-30/assessment.md): 43 findings. The Assessment tenant end to end, walked as assessor, lead assessor and program lead.
+- [Candidates](app-gap-audit-2026-11-30/candidates.md): 37 findings. The Candidates tenant end to end, walked as recruiter, interviewer and hiring manager, and as the candidate through the guest link.
+- [Pipelines and Access](app-gap-audit-2026-11-30/pipelines-access.md): 32 findings. The two youngest tenants, each walked as its three roles.
+- [Communication and the shared shell](app-gap-audit-2026-11-30/communication.md): 57 findings. The Social tenant, the Communication section embedded in other tenants, the footer bar, notifications, search, calls, the meeting assistant and the voice navigator in their mock modes.
+- [The agent composer](app-gap-audit-2026-11-30/composer.md): 38 findings. The composer at the foot of most pages, in every tenant: what it offers, what it answers and what it can change.
+- [Authority, isolation and money at the API](app-gap-audit-2026-11-30/authority.md): 26 findings. Who can read and do what at the API whatever the UI hides: sessions, tenants, roles, other people's objects, money, guest links, and what the server fetches or runs. Scripted with one cookie jar per person against a local mock server.
+- [Engineering health](app-gap-audit-2026-11-30/engineering.md): 68 findings. What stands between this codebase and running somewhere other than a local mock world: mock-only features, tests, CI, the dependency repositories, first run, deploy and repository hygiene. Read from code; nothing was run.
+- [Repository hygiene across the public repositories](app-gap-audit-2026-11-30/hygiene.md): 13 findings. Tracked files, history, tags and commit metadata of the portal and its dependency repositories.
+- [The route sweep](app-gap-audit-2026-11-30/sweep.md): 39 findings. One mechanical pass over every route for every role at two widths, then a visual pass over every distinct render.
+
+## Where the work is tracked
+
+The [ledger](../ledger.md) is the single list of open work. The audit added one row per package of fixes; every blocker and major is covered by a row.
+
+| Ledger row | What it covers | Findings |
+|---|---|---|
+| W-1 | A hand-made initiative can never get a story | WP-1 |
+| W-2 | A dispatched run's page is broken | WB-1, WB-2, WB-3, WB-8, WB-29, SW-2 |
+| W-3 | "Send for review" on the new-runbook form crashes the page on the form's own starting text and loses what was typed | WB-34 |
+| W-4 | Plan records can be created and then not managed | WP-6 to WP-10, WP-13, WP-21 |
+| W-5 | A member is read-only on their own assigned work and cannot post in their own initiative's discussion; the portal is stricter than the server here | WP-4 |
+| W-6 | The queue and the Inbox | WB-4, WB-9, WB-11, WB-46 |
+| W-7 | The Agent library has no write path | WB-5, WB-10 |
+| W-8 | Bots on the mock | WB-26, WB-27, WB-30 to WB-33 |
+| W-9 | Knowledge on the mock | WB-41, WB-42, WB-44 |
+| W-10 | Runbooks | WB-35 to WB-40 |
+| W-11 | Operate pages contradict each other and call fixtures live | WB-7, WB-12 to WB-15, WB-19, WB-48, WB-52, WB-53 |
+| W-12 | Mock world | WP-5 |
+| W-13 | The smaller gaps in the Work tenant | the minor and polish findings in the two Work documents |
+| AT-1 | Controls that do not do what they say | AS-1, AS-6, AS-24, AS-30, AS-32, AS-34, AS-41 |
+| AT-2 | An assessment never closes | AS-2, AS-3 |
+| AT-3 | Destructive acts are open to an assessor and leave no record | AS-4, AS-27 |
+| AT-4 | Evidence and exceptions cannot be managed | AS-5, AS-25, AS-33, AS-35, AS-40 |
+| AT-5 | Nobody is told | AS-26, AS-36, AS-38, AS-39 |
+| AT-6 | Agent-drafted work stops short of usable | AS-7, AS-28, AS-29, AS-31, AS-37, AS-43 |
+| AT-7 | The tenant still reads partly as Work | AS-9 to AS-12, AS-14, SW-26 |
+| AT-8 | The smaller gaps in Assessment | the minor and polish findings in the Assessment document |
+| C-28 | Opening a scorecard in a second browser erases the server-side draft while the page says it is saved | CA-1 |
+| C-29 | Stuck states in the hiring loop | CA-2, CA-4, CA-5, CA-9 |
+| C-30 | The candidate's own pages | CA-6, CA-11, CM-63 to CM-65 |
+| C-31 | Without the media stack a round cannot be started or ended from any page, and both seats see a disabled button explained in environment-variable names | CA-3 |
+| C-32 | Walk step G3c is red on re-run | CA-7, CA-14 |
+| C-33 | What a round says afterwards | CA-22, CA-23, CA-24 |
+| C-34 | The smaller Candidates gaps | the minor and polish findings in the Candidates document |
+| PL-1 | What Pipelines is has not been decided in the product | PA-3, PA-12 |
+| PL-2 | Pipelines is read-only | PA-4 to PA-6, PA-26, PA-27 |
+| PL-3 | The smaller gaps in Pipelines | SW-23, SW-15, and the minor and polish Pipelines findings in the Pipelines and Access document |
+| AC-1 | Acts that leave no audit row | PA-20, PA-21 |
+| AC-2 | Dead ends | PA-8, PA-9, PA-22, PA-23 |
+| AC-3 | Time-bound grants | PA-7, PA-13, PA-30 |
+| AC-4 | A request for information has no answer state; review campaigns have no deadline and cannot be closed early; removing a last role locks a person… | PA-24, PA-25 |
+| AC-5 | The smaller gaps in Access | the minor and polish Access findings in the Pipelines and Access document |
+| S-1 | The bell | CM-3, CM-4, CM-5, CM-13, CM-29 |
+| S-2 | Channels cannot be managed or moderated | CM-6 to CM-9, CM-24, CM-25, CM-31, CM-36 |
+| S-3 | Files | CM-22, CM-23, CM-28, AU-12 |
+| S-4 | Calls | CM-1, CM-50 to CM-54, SW-28 |
+| S-5 | Search and the palette | CM-2, CM-10 to CM-12 |
+| S-6 | The assistant and the voice log are uneven across tenants | CM-55, CM-58 to CM-62 |
+| S-7 | The owner's no-modals rule | SW-10, CM-26, AS-13, WP-12, CA-12, PA-14, WB-28, WB-45 |
+| S-8 | Phone width | SW-22, WP-11, AS-19, AS-42, CA-8, AG-17, WB-58 |
+| S-9 | Tenants as separate products | SW-1, SW-25, SW-27, SW-30, SW-38 |
+| S-10 | The smaller gaps in Social and the shell | the minor and polish findings in the Communication and sweep documents |
+| CO-1 | On the Auth Migration initiative every request the mock does not recognise gets one unrelated canned answer, marked Complete | AG-2 |
+| CO-2 | Outside the deck editor the composer cannot change anything, in any tenant, and does not say so | AG-1, AG-3, AG-8 |
+| CO-3 | One chip, three meanings | AG-5 to AG-7, AG-9 to AG-11 |
+| CO-4 | Agent answers do not survive a reload, and no answer shows a cost | AG-4, AG-15 |
+| CO-5 | Two acts happen without a clear confirm | AG-20, AG-29 |
+| CO-6 | The chat commands' results are fragile and misstated | AG-21 to AG-27 |
+| CO-7 | The computer instruction bar refuses with no reason and no way forward, and the mock's summaries, pages, diagrams and decks are not demoable | AG-28, AG-30 |
+| CO-8 | The smaller composer gaps | the minor and polish findings in the composer document |
+| P-13 | Initiative budgets and their brake count bot runs only in the default read mode | AU-6, AU-7, WP-2, WB-6 |
+| P-14 | A program owner can set, replace or delete anyone's personal budget, the org leader's included, and so stop their paid work | AU-8 |
+| P-15 | Money on screen that is not explained | WP-3, WB-6, AU-9, AU-10, AU-14 |
+| P-16 | The knowledge-base registry's by-id and by-slug routes cross tenants | AU-25 |
+| P-17 | Session freshness | PA-1, PA-2 |
+| P-18 | Two reads are wider than their pages, and one is wider than its tenant | WB-43, WB-49, WB-18, AU-1 |
+| P-19 | Local compute | AU-21, AU-22, AU-24 |
+| P-20 | The signed-out path cannot be exercised locally | AU-2, AU-3, SW-7 |
+| P-21 | Three findings are withheld from the public audit until they are fixed | AU-20, AU-31, HY-5 |
+| P-22 | A first deploy "completes" with the middleware unable to log in to the database | EH-1, EH-6, EH-8, EH-9 |
+| P-23 | Features that cannot leave the mock | EH-2 to EH-5 |
+| P-24 | The smaller authority gaps | AU-4, AU-5, AU-11, AU-13, AU-23, AU-26 to AU-30 |
+| P-25 | Privacy in the public repositories goes wider than P-9 records | EH-21 to EH-23, HY-1 to HY-4, HY-6 to HY-13 |
+| CI-14 | Tests that never run in CI: ten Postgres real-store suites (the spend ledger, holds, budget periods, run controls, the Access and Candidates… | EH-11 to EH-14, EH-38 to EH-45 |
+| D-16 | Dependency CI: realtime-modules exceeds its 45-minute limit, so release 0.156.0 has no finished run; ui-components publishes with no test or lint… | EH-15 to EH-19 |
+| U-4 | Library gaps the audit traced to ui-components | SW-22, CM-2, CA-6, CM-30, WB-38 |
+| H-4 | 99 removed documents are still cited in the code (758 references), one of them in an error a user sees; the README and several comments describe… | EH-7, EH-10, EH-33 to EH-37, PA-18 |

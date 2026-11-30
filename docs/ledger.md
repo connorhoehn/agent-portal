@@ -1,18 +1,20 @@
 # Ledger of open work
 
-First written 25 November 2026 after a read-only sweep of the portal and every repository in its dependency chain, and brought up to date on 27 November after two days of working it. This is the single list of what is open. Each row was checked against the code, the git history or the CI runs when it was written, not copied from older notes. [next-steps.md](next-steps.md) stays as history and as the record of decisions; where the two disagree, this file is the newer one.
+First written 25 November 2026 after a read-only sweep of the portal and every repository in its dependency chain, brought up to date on 27 November after two days of working it, and extended on 30 November with the rows that came out of the [app gap audit](audits/app-gap-audit-2026-11-30.md). This is the single list of what is open. Each row was checked against the code, the git history or the CI runs when it was written, not copied from older notes. [next-steps.md](next-steps.md) stays as history and as the record of decisions; where the two disagree, this file is the newer one.
 
 Keeping it: when a row is done, delete it and name the row id in the commit message. When something new turns up, add a row with its evidence. Sizes are S (an hour or two), M (a day), L (several days).
 
-## Where things stand (27 November)
+## Where things stand (30 November)
 
-- **`main` is green.** Four CI runs in a row passed on 27 November; before 26 November it had no green run in its last 60. Nothing is pushed while a run is in flight, because a push cancels it.
-- **Candidates tenant: the audit's blocker and most of its major gaps are built and seen on a screen.** Cancel, no-show and withdraw; the recruiter's stage moves; the runner note; the waiting-candidate bell and a panel member's admit; private notes and server-side drafts; scheduling warnings, the Missed label and the overdue reminder; five smaller fixes. Two headless walks (journey pieces G1 and G2) cover them and found three defects, all fixed. Not yet walked: the scheduling screens, and the panel member's admit, which needs a real gateway.
-- **Unmerged work is down to two side worktrees**, in pipeline-runtime and ui-components (B-3, B-4), uncommitted and untouched since midday on 25 November. The film branch and the cloud branch are merged, and the pins are level: ui-components 2.546.0, and realtime-modules 0.151.0 in both the middleware and the frontend.
-- **No dependency repository has moved since 25 November**, and none of the private ones has executed a CI job since 11 November (CI-1).
-- **Milo's rebuild is half landed**, as before: phases 0 and 1 are on `main` and the text judge passes both sets, but the turn owner is off by default, none of the planned deletions happened, and phases 2 and 3 have not started. Films 7 and 8 are delivered.
-- **A deck builder is planned and not started** (K-1). Its research found two things worth fixing whether or not it is built: deck drafting was unmetered (fixed on 27 November for three tenants; P-12 holds the fourth) (the second, bullets over 200 characters being silently dropped, was fixed on 27 November).
-- **91 rows are open:** Candidates 20, dependency repositories 14, Milo 13, platform and money 12, CI 9, meeting assistant 9, branches 4, voice 4, UI library 3, documents 2, planned 1.
+- **The whole app was audited on 30 November** ([the audit](audits/app-gap-audit-2026-11-30.md)): six tenants walked as their users, authority and money tested at the API, the code read for what cannot leave the mock, and the public repositories scanned. It found 436 gaps, 4 of them blockers and 131 majors, and fixed none. They are tracked below as 71 rows, one per package of fixes.
+- **What holds up:** every route renders for every role; the server refused every lower-role write and every cross-tenant read the route matrix tried; chat, the spend brakes, guest links and the Access flow all work on the mock.
+- **The four blockers are small:** a hand-made initiative can never get a story (W-1); a dispatched run's page is broken (W-2); the new-runbook form crashes the page (W-3); the agent gives one canned answer on the flagship initiative (CO-1).
+- **Trust and money come next:** budgets and their brake count only bot runs (P-13); a revoked grant works for two minutes (P-17); the knowledge-base registry crosses tenants (P-16); two reads are wider than their pages (P-18); a program owner can rewrite anyone's budget (P-14); three findings are withheld until they are fixed (P-21).
+- **The agent cannot act outside decks** (CO-2). That is the largest gap against how the owner means to work.
+- **`main` was green** at `db9474c39`, the commit the audit ran against.
+- **The deck builder is built** (K-1): designed layouts, editing in place, the composer's proposal card and five sample decks are on `main`.
+- **Carried over from 27 November and not re-checked:** the two side worktrees (B-3, B-4), Actions on the private repositories (CI-1), and Milo's rebuild, half landed (M-1 to M-3).
+- **158 rows are open:** Candidates 26, platform and money 23, dependency repositories 14, Work 13, Milo 13, CI 10, Social and the shell 10, meeting assistant 9, Assessment 8, the agent composer 8, Access 5, branches 4, voice 4, UI library 4, Pipelines 3, documents 3, planned 1.
 
 ## Closed since the first sweep
 
@@ -41,6 +43,18 @@ The owner asked for these to be decided rather than held for review. Each is rec
 
 ## Next, in order
 
+### First: the audit of 30 November
+
+1. **The four blockers** (W-1, W-2, W-3, CO-1). Two are under an hour each.
+2. **The withheld findings** (P-21), then the registry that crosses tenants (P-16), the two wide reads (P-18) and the personal-budget rule (P-14). All small.
+3. **Money:** the ledger read mode (P-13), which also settles the three totals on screen.
+4. **Session freshness** (P-17), which Access's promises depend on.
+5. **The commit address and the scanning settings** (P-25): two settings stop new exposure the day they are made.
+6. **The smallest things that unblock a demo:** the Assessment controls that fail (AT-1), the scorecard draft (C-28), the bell (S-1), a call that shows as live (S-4), paid runs started by one Enter (CO-5).
+7. **Then the larger packages,** in the order the owner's way of working needs them: typed actions for the composer (CO-2), managing records after they are made (W-4, S-2), closing an assessment (AT-2).
+
+The earlier list follows and keeps its own numbers.
+
 ### Finishing what is in flight
 
 1. **The panel member's admit, against a real gateway.** The walk (piece G1) now covers the rest of C-1 to C-4 and found two defects, both fixed on 27 November; the admit cannot be walked in the mock world because presence comes from live sockets.
@@ -63,6 +77,8 @@ The owner asked for these to be decided rather than held for review. Each is rec
 - **P-9** The account ids in tracked `infra/` files, which the deploy machine must move together with its config. The parked decisions (P-8) were all taken on 28 November.
 - **C-27, C-15, C-1** The candidate notice wording, whether the panel confers in the product, and whether a round should start on first admit (the films rely on the lead's join starting it).
 - **The deploy machine.** Pull `main`: it holds the merged cloud branch, so `origin/infra-interviews-milo-cloud` can go. Write the deployed-state paragraph (P-1), build the social images from the new pins, and read the CDK package diff (D-3).
+- **P-21** Say whether the three withheld findings are fixed before anything else. Each is small.
+- **P-25** The decision not to rewrite public history, retaken with the full list: addresses on four more repositories and on tags, and what the portal's history still serves. Also a fine-grained read-only token for CI in place of the broad one.
 
 ## Branches and unmerged work
 
@@ -86,6 +102,14 @@ The owner asked for these to be decided rather than held for review. Each is rec
 | CI-10 | The Milo text judge is not in CI. | `.github/workflows/ci.yml`; `docs/milo-rebuild/REBUILD-PLAN.md:100` | Open | Add an offline judge job with the stand-in decide; the live run needs a key and stays manual | S |
 | CI-12 | Failures seen once each on 26 and 27 November and not since: the portal's `npm ci` died compiling a native module inside a git dependency (the same failure as CI-6), and `json-body.test.ts` answered 404 for a board snapshot in one full local run. | CI run on `92071b525`, shard 1; a local full run of 27 November | Unverified | Record a second sighting here and fix it then | S |
 | CI-13 | The interviews journey's own self-check fails two of its steps before any piece runs: a guest at a staff route answers 401, and one refusal table expects 403 where the route answers 401. | `npm run journey:interviews -- --harness-check` (steps H0.b, H0.i), run on 27 November | Open | Decide which is right, the route's 401 or the table's 403, and make them agree | S |
+
+### From the app gap audit of 30 November
+
+From the [app gap audit of 30 November](audits/app-gap-audit-2026-11-30.md). Ids such as WP-1 or CM-3 are findings in its area documents, which hold the evidence.
+
+| Id | Item | Evidence | Status | Next action | Size |
+|---|---|---|---|---|---|
+| CI-14 | Tests that never run in CI: ten Postgres real-store suites (the spend ledger, holds, budget periods, run controls, the Access and Candidates stores), 240 Python tests (the row-level-security proof among them), and every Playwright spec and journey. | Audit EH-11 to EH-14, EH-38 to EH-45 | Open | A database service in CI for the Postgres suites; a Python job; one journey in CI | M |
 
 ## Candidates tenant
 
@@ -125,6 +149,109 @@ Fourteen items in the plan and the audit have closed since they were written and
 | C-26 | Thirty-three look findings owned by the library are accepted, not fixed: contrast tokens, the dock at 900px, `SplitPane` rounding, marker spacing. | `scripts/validate-interviews.d/E3.findings` | Open | Fix in ui-components with U-1, then delete the rows | M |
 | C-27 | Owner decisions still open: the candidate notice wording and Milo's three prompts; 401 or 403 for a guest at the tenant gate; a star rating input (queued for the library). | Plan lines 205, 213, 259 | Open | Decide with P-8; one new notice version covers the wording and C-9 | S |
 
+### From the app gap audit of 30 November
+
+From the [app gap audit of 30 November](audits/app-gap-audit-2026-11-30.md). Ids such as WP-1 or CM-3 are findings in its area documents, which hold the evidence.
+
+| Id | Item | Evidence | Status | Next action | Size |
+|---|---|---|---|---|---|
+| C-28 | Opening a scorecard in a second browser erases the server-side draft while the page says it is saved. C-5 records server-side drafts as built; its walk uses one browser. | Audit CA-1; `portal/src/pages/interviews/ScorecardPage.tsx:77`, `portal/src/lib/interviewsPrivateNotes.ts:65` | Open | Do not store or compare an untouched draft; add a two-browser case to walk G2 | S |
+| C-29 | Stuck states in the hiring loop: nobody can reject a candidate before a first scored round; with no scorecard in, the hiring manager cannot hold or reject either; a seat that never scores owes its scorecard forever; rescheduling keeps every acceptance and tells the candidate nothing. | Audit CA-2, CA-4, CA-5, CA-9; `middleware/src/lib/interviews/stage-moves.ts:55`, `middleware/src/lib/interviews/debrief/rules.ts:88` | Open | A recruiter "Not moving forward" move with a reason; allow hold and reject with no scorecard in; waive a scorecard with a reason | M |
+| C-30 | The candidate's own pages: the interview time is cut off on a phone; a candidate who opens the link a day early knocks and is told the interviewer knows they are there; opening the link on a second device tells the first it no longer works; the tab is titled "Work Portal". | Audit CA-6, CA-11, CM-63 to CM-65; `middleware/src/routes/interview-invite.ts:194` | Open | Let the value wrap; before a window ahead of the time, say when the interview is and do not knock; a separate "opened somewhere else" state; a neutral title | M |
+| C-31 | Without the media stack a round cannot be started or ended from any page, and both seats see a disabled button explained in environment-variable names. | Audit CA-3; `portal/src/lib/conversationCallModel.ts:84` | Open | A plain sentence for both seats, and a stand-in call or a "start without a call" control in the mock world | M |
+| C-32 | Walk step G3c is red on re-run: the overdue reminder's once-only memory survives a mock reset, and does not survive a restart. | Audit CA-7, CA-14; `middleware/src/lib/interviews/overdue-sweep.ts:19` | Open | Clear the set on a mock reset; store the mark with the interview | S |
+| C-33 | What a round says afterwards: the record page shows simulated code runs as real passes and failures; "Delete personal data" reports itself complete while the name and email stay in scorecard text and transcripts; closing an opening changes nothing for its candidates, rounds and links, and no list shows the state. | Audit CA-22, CA-23, CA-24; `portal/src/pages/interviews/InterviewRecordPage.tsx:174` | Open | Show the runner line on the record and say "simulated"; rewrite or list what a deletion leaves; on close, say what is affected and show the state everywhere | M |
+| C-34 | The smaller Candidates gaps: a panel member belled with no way to admit, a room that does not notice the round ended, an interviewer taken off a round and not told, no export of a candidate's file, a second kit save that must be retyped, PDF-only résumés, phone-width profile pages. | Audit: the minor and polish findings in the Candidates document | Open | Work through them | M |
+
+## Work tenant
+
+From the [app gap audit of 30 November](audits/app-gap-audit-2026-11-30.md). Ids such as WP-1 or CM-3 are findings in its area documents, which hold the evidence.
+
+| Id | Item | Evidence | Status | Next action | Size |
+|---|---|---|---|---|---|
+| W-1 | **Blocker.** A hand-made initiative can never get a story: a new epic is invisible in the Work tab, and "New story" is offered only while a story is open. | Audit WP-1; `portal/src/pages/project-detail/workListModel.ts:5`, `portal/src/pages/ProjectDetailPage.tsx:666` | Open | Show a childless epic in the list with "Add story", or offer "New story" with an epic picker from the Work tab and its empty state | M |
+| W-2 | **Blocker.** A dispatched run's page is broken. Its link to the change is a dead route; its reads ask the runs API for the wrong id, so the timeline never loads and Retry is never offered; and the people who dispatch a run cannot read the change it produced, because the page gates and the API disagree. | Audit WB-1, WB-2, WB-3, WB-8, WB-29, SW-2; `portal/src/pages/iq/RunPage.tsx:135`, `portal/src/pages/iq/runsModel.ts:51`, `portal/src/App.tsx:876-884`, `middleware/src/routes/sdlc.ts:38` | Open | Point the link at the real route and resolve the run id from the report. Decision to implement: a dispatcher may read their own run's change; deciding it stays with the review roles; lock pages offer only roles the reader holds | M |
+| W-3 | **Blocker.** "Send for review" on the new-runbook form crashes the page on the form's own starting text and loses what was typed. | Audit WB-34; `portal/src/pages/runbooks/NewRunbookForm.tsx:29` | Open | Render each problem as "line N: message", and make the starting text pass the parser | S |
+| W-4 | Plan records can be created and then not managed: an initiative cannot be renamed, closed or deleted; a sprint cannot be started, completed or edited; nothing in the portal raises a decision; designs cannot be started or commented on; a contributor cannot be added from Work; a decision cannot be reopened. | Audit WP-6 to WP-10, WP-13, WP-21 | Open | Extend the initiative and sprint update routes and edit in place; add "Raise a decision"; say on the Designs page where designs come from, or add create; link "Add contributor" to an Access request | L |
+| W-5 | A member is read-only on their own assigned work and cannot post in their own initiative's discussion; the portal is stricter than the server here. | Audit WP-4; `middleware/src/routes/work-items.ts:115` | Open | Decision to implement: an assignee may move their own item's status, and a contributor may post in their initiative's thread | M |
+| W-6 | The queue and the Inbox: a run in flight is not on the Runs page though the Inbox says it is; nothing can be cancelled; the Inbox counts items the reader cannot decide; an answered question leaves no trace; the org leader cannot requeue a failed job the server would let her. | Audit WB-4, WB-9, WB-11, WB-46 | Open | Show in-flight runs with a cancel; count only what the reader can act on; gate Requeue on the server's rule | M |
+| W-7 | The Agent library has no write path: "New asset" makes a prompt that the library and Search never show, and a prompt cannot be deleted or renamed. | Audit WB-5, WB-10 | Open | List Prompt Studio prompts in the library, or give library assets create, edit and retire; index prompts in Search | L |
+| W-8 | Bots on the mock: a bot cannot be deleted, its run cap and daily budget never trip, its list row never updates, "Run now" on a list row spends with no confirmation, and its schedule cannot be edited. | Audit WB-26, WB-27, WB-30 to WB-33 | Open | Derive the mock's bot figures at read time and remove the row on delete; reuse the detail page's confirm step on the list; add a Trigger edit | M |
+| W-9 | Knowledge on the mock: an uploaded document is never indexed or found, the Documents tab shows a cloud credentials error, the Landing zone tab lists nothing, and nothing uploaded can be deleted. | Audit WB-41, WB-42, WB-44 | Open | Let the mock sync job finish and feed the document list and search; render the existing landing-zone browser in its tab; add a delete | M |
+| W-10 | Runbooks: on the mock a runbook cannot be seen to change what a run does; a person cannot retire one, withdraw a proposal or correct one filed with errors; runbooks are matched to a run by single shared words. | Audit WB-35 to WB-40 | Open | Have the mock runner report against the runbooks it was given; add Retire and Withdraw and lint before filing; raise the matching threshold | M |
+| W-11 | Operate pages contradict each other and call fixtures live: three pages disagree on what is deployed, Sessions and Memory disagree, Observability says "Live" over numbers that do not move with traffic, Compare is empty for any selection, and "Runs" and "Changes" each name several different things. | Audit WB-7, WB-12 to WB-15, WB-19, WB-48, WB-52, WB-53 | Open | Feed the mock's own traffic into the observability reads, or mark those pages as demo data; one source for what is deployed; rename the duplicates | M |
+| W-12 | Mock world: changing an initiative's owner or a contributor's role answers 503. | Audit WP-5; `middleware/src/providers/projects.ts:881` | Open | Implement both writes against the mock fixture, as adding a contribution already is | S |
+| W-13 | The smaller gaps in the Work tenant: raw ids and model ids on screen, empty states with no next step, lock pages reached from links, modals for create forms, the Computers page. | Audit: the minor and polish findings in the two Work documents | Open | Work through them page by page | M |
+
+## Assessment tenant
+
+From the [app gap audit of 30 November](audits/app-gap-audit-2026-11-30.md). Ids such as WP-1 or CM-3 are findings in its area documents, which hold the evidence.
+
+| Id | Item | Evidence | Status | Next action | Size |
+|---|---|---|---|---|---|
+| AT-1 | Controls that do not do what they say: "Clear" on Submissions always fails; dates show a day early west of UTC; the exceptions dialog opens with Approve and Deny off-screen; a mention on a Rules document lands on an empty page; undo in the wizard's third step always fails; a seeded run is "running" for ever and blocks scoring for one team. | Audit AS-1, AS-6, AS-24, AS-30, AS-32, AS-34, AS-41; `portal/src/pages/assessment/SubmissionsPage.tsx:296`, `portal/src/pages/assessment/types.ts:482` | Open | Six small fixes; add a test over the Clear request and its route | M |
+| AT-2 | An assessment never closes: "Publish report" saves nothing, and there is no round, lock or sign-off, so re-assessing a team means Reset with no copy of the previous result. | Audit AS-2, AS-3; `middleware/src/routes/assessment.ts:493` | Open | Store each publication with its snapshot and show its history; add a round per team with sign-off and lock, and make Reset start a new round | L |
+| AT-3 | Destructive acts are open to an assessor and leave no record: deleting a team for good, and Reset, which erases the change history and open questions, leaves approved exceptions orphaned and records nothing. | Audit AS-4, AS-27; `middleware/src/routes/assessment.ts:285,320`, `middleware/src/providers/assessment.ts:750` | Open | Decision to implement: delete and reset are for leads and above; delete becomes an archive that can be restored; Reset keeps the history and records who did it | M |
+| AT-4 | Evidence and exceptions cannot be managed: evidence cannot be edited or withdrawn; nobody can request an exception in the UI and the scorecard never shows one pending or denied; a denial cannot be changed; a lead can approve a request their own run opened; a note can be recorded under any name. | Audit AS-5, AS-25, AS-33, AS-35, AS-40 | Open | Withdraw-with-reason for evidence; "Request N/A" on the dimension with its state shown; record who launched each run and use them as the requester; take a note's author from the session | M |
+| AT-5 | Nobody is told: the bell carries nothing about assessment work, "waiting on you" is the same number for everyone, two people on one scorecard overwrite each other silently, and changing the target level re-grades every team with no record. | Audit AS-26, AS-36, AS-38, AS-39 | Open | Notify on a request, a decision, a reset and a finished run; an owner on each task; refetch the scorecard on the events stream with a version check | M |
+| AT-6 | Agent-drafted work stops short of usable: "Draft story" produces nothing on the mock; a drafted story cannot be read or acted on in the page; a summary has nowhere to go; "Fetch links" collects nothing; an unprocessed submission's page has no way to process it. | Audit AS-7, AS-28, AS-29, AS-31, AS-37, AS-43 | Open | Show the story in the page with accept, revise and discard; have the mock write one; fetch links on the server or rename the step; put Process on the record page | L |
+| AT-7 | The tenant still reads partly as Work: the tab title, "Project" in the work graph, a Communication section that lists Work's channels, three things called "Activity", cohort motions in Configuration that feed nothing, and no rubric or people page. | Audit AS-9 to AS-12, AS-14, SW-26 | Open | A title and nouns per tenant; default the embedded Communication to the tenant's own channels; a read-only rubric page first | M |
+| AT-8 | The smaller gaps in Assessment: modals for feature surfaces, raw ids and mixed date formats, the phone-width scorecard, a free-text lead, clipped columns. | Audit: the minor and polish findings in the Assessment document | Open | Work through them page by page | M |
+
+## Pipelines tenant
+
+From the [app gap audit of 30 November](audits/app-gap-audit-2026-11-30.md). Ids such as WP-1 or CM-3 are findings in its area documents, which hold the evidence.
+
+| Id | Item | Evidence | Status | Next action | Size |
+|---|---|---|---|---|---|
+| PL-1 | What Pipelines is has not been decided in the product. Today a person who holds only a Pipelines role reads Work and Assessment runs, with their titles, people and costs, and decides Work's gates; an agent question that names its decider can be answered by any operator. | Audit PA-3, PA-12; `middleware/src/providers/pipeline-definitions.ts:542-612` | Open | Decision to implement: Pipelines stays the operations view, but reads and decisions are scoped to tenants the viewer holds a grant in, the operator catalog item is marked sensitive, and a question goes to its named decider | M |
+| PL-2 | Pipelines is read-only: the author role cannot author, nothing can be run or re-run, a failed run has no next step, a passed dry-run leads nowhere, a cancelled run is recorded as failed, and a rejection needs no reason. | Audit PA-4 to PA-6, PA-26, PA-27; `middleware/src/routes/pipelines.ts:247-287` | Open | Decision to implement now: say on each page where a definition is authored and where a run is restarted or promoted, and fix the role's description; authoring in Pipelines itself is planned work | L |
+| PL-3 | The smaller gaps in Pipelines: its Communication section is a dead end for every role, tables clip at 1440, raw ids and cron strings, the work graph cannot open a run, run-report decks print raw ids. | Audit SW-23, SW-15, and the minor and polish Pipelines findings in the Pipelines and Access document | Open | Drop Communication where chat is off; then page by page | M |
+
+## Access tenant
+
+From the [app gap audit of 30 November](audits/app-gap-audit-2026-11-30.md). Ids such as WP-1 or CM-3 are findings in its area documents, which hold the evidence.
+
+| Id | Item | Evidence | Status | Next action | Size |
+|---|---|---|---|---|---|
+| AC-1 | Acts that leave no audit row: a configuration save (a sensitive role was made standing, with no admin step, silently), a review "keep" and a campaign opening. The trail has one filter and no export. | Audit PA-20, PA-21; `middleware/src/routes/access.ts:1014-1041` | Open | Write events for catalog changes, campaigns and keeps, with actor and before and after; add person, actor and date filters and an export | M |
+| AC-2 | Dead ends: a blocking policy refuses the request at submit, so its override can never be reached; a membership can be granted to someone who cannot enter the workspace; the "ask for access" pages have no control and most people cannot request entry at all; the catalog is fixed at nine items. | Audit PA-8, PA-9, PA-22, PA-23 | Open | File a blocked request in a blocked state for an access admin; check the beneficiary can enter the item's workspace; add entry roles to the catalog and a request control to the refusal pages | L |
+| AC-3 | Time-bound grants: one cannot be renewed and its warning advises an action the API refuses; a revoked record still says "Expires in"; expiry cannot be shown on the running mock, and short grants are warned at once. | Audit PA-7, PA-13, PA-30 | Open | A renewal request inside the warning window; a clock or sweep control for Access on the mock plane; scale the warning to the grant's length | M |
+| AC-4 | A request for information has no answer state; review campaigns have no deadline and cannot be closed early; removing a last role locks a person out unannounced. | Audit PA-24, PA-25 | Open | An "answered" transition that returns the step to its approver; a campaign deadline and close; warn on a last role | M |
+| AC-5 | The smaller gaps in Access: raw request ids and timestamps in notifications, the admin landing on an empty list, confirmation dialogs for approvals, a single access admin in the mock cast. | Audit: the minor and polish Access findings in the Pipelines and Access document | Open | Work through them page by page | S |
+
+## Social and the shared shell
+
+From the [app gap audit of 30 November](audits/app-gap-audit-2026-11-30.md). Ids such as WP-1 or CM-3 are findings in its area documents, which hold the evidence.
+
+| Id | Item | Evidence | Status | Next action | Size |
+|---|---|---|---|---|---|
+| S-1 | The bell: every channel message becomes an item for every member, and reading the conversation does not clear it; a deleted or edited message's text stays readable in other people's bells; Work's header bell lists Social messages that the footer's Social bell lists again; an item lands on the conversation, not the message. | Audit CM-3, CM-4, CM-5, CM-13, CM-29; `middleware/src/lib/social-notify.ts` | Open | Resolve a conversation's items when it is read and when a message is deleted; channel items for mentions only. Decision to implement: the header bell shows the active tenant's items only | M |
+| S-2 | Channels cannot be managed or moderated: no rename, archive, delete or member list; a private channel can never get a second member, and its owner loses it with one click; no role can remove another person's message or act on a person, and nothing is logged; channel rows show no unread marker. | Audit CM-6 to CM-9, CM-24, CM-25, CM-31, CM-36 | Open | Channel management routes and menu items; a moderator remove-message verb in realtime-modules with a visible log; unread counts on the channel list | L |
+| S-3 | Files: a shared file cannot be opened or downloaded anywhere in the UI; deleting a message leaves its file listed and downloadable; a refused file fails only on send, with a raw status; a recording's share link leads nowhere and cannot be listed or revoked. | Audit CM-22, CM-23, CM-28, AU-12; `middleware/src/lib/gateway-attachments.ts:222-299` | Open | Pass an open handler to the attachment; tie a file's life to its message; check type and size when the file is picked; serve the share link or remove the control | M |
+| S-4 | Calls: a running call is not visibly live on its page to someone outside it, which breaks the owner's rule; "Start call" during a running call starts a second one; the seeded live huddle shows as live nowhere; on the plain mock, calls are disabled with a reason written in environment-variable names. | Audit CM-1, CM-50 to CM-54, SW-28 | Open | A live strip in the page header and a marker on list rows (who, how long, Join); "Join call" when one is running; plain wording, and a mock call backend so a huddle can be demoed | M |
+| S-5 | Search and the palette: Enter does nothing when a query returns only records; an exact title ranks below fuzzy commands; Work's search does not cover the chat it embeds; Candidates has no search. | Audit CM-2, CM-10 to CM-12 | Open | Put record rows in the keyboard list (ui-components); rank an exact title first; decide message and candidate indexing | M |
+| S-6 | The assistant and the voice log are uneven across tenants: the voice log exists in two of the five voice tenants and only on the dev server; Milo and Meetings exist only in Work while every tenant's session advertises the assistant; someone outside a call is not told that Milo is transcribing it. | Audit CM-55, CM-58 to CM-62; `portal/src/App.tsx:23` | Open | One voice log every voice tenant can reach, in production builds too. Decision to implement: stop advertising and polling the assistant in tenants that do not grant it, until M-6; show "Milo is listening" beside Join | M |
+| S-7 | The owner's no-modals rule: 65 files use a modal, dialog or drawer that is not a confirmation, in every tenant. | Audit SW-10, CM-26, AS-13, WP-12, CA-12, PA-14, WB-28, WB-45 | Open | Move each into the page layout or the right-hand pane, the heaviest files first | L |
+| S-8 | Phone width: every page built on a list rail keeps the rail and squeezes its content to a sliver, Work's home among them. | Audit SW-22, WP-11, AS-19, AS-42, CA-8, AG-17, WB-58 | Open | Collapse the list rail below about 640px in the library's frame, then adopt it in the portal | M |
+| S-9 | Tenants as separate products: every page of every tenant is titled "Work Portal"; the workspace chooser is branded "WORK"; landing pages open on a "Pick a…" placeholder; record pages are laid out several ways; settings are named three ways. | Audit SW-1, SW-25, SW-27, SW-30, SW-38; `portal/index.html:9` | Open | Title and brand from the tenant's display name; open the most recent item on a landing page; one record frame | M |
+| S-10 | The smaller gaps in Social and the shell: direct messages have no group or mute, forwarding gives no confirmation, raw ids, card grids where tables are the rule, copy slips, an empty footer bar in Candidates. | Audit: the minor and polish findings in the Communication and sweep documents | Open | Work through them page by page | M |
+
+## The agent composer
+
+From the [app gap audit of 30 November](audits/app-gap-audit-2026-11-30.md). Ids such as WP-1 or CM-3 are findings in its area documents, which hold the evidence.
+
+| Id | Item | Evidence | Status | Next action | Size |
+|---|---|---|---|---|---|
+| CO-1 | **Blocker.** On the Auth Migration initiative every request the mock does not recognise gets one unrelated canned answer, marked Complete. | Audit AG-2; `middleware/src/mock/responses.ts:147,181` | Open | Choose the canned row from the raw question, not from the message with the initiative id appended | S |
+| CO-2 | Outside the deck editor the composer cannot change anything, in any tenant, and does not say so: a request to act is answered as a question and authority is never stated. Voice, the palette and the composer each do things the others cannot. | Audit AG-1, AG-3, AG-8 | Open | Typed operations proposed as a card with Apply for each record type, as decks have, starting with work items, decisions and access decisions; one registry of actions for all three surfaces; say "advises only" until then | L |
+| CO-3 | One chip, three meanings: "Agent" is an assistant on two pages, a table filter on about thirty and a three-command box on one; in four tenants a list page's composer cannot answer a question; in Assessment and Access the help text promises answers that are rejected. | Audit AG-5 to AG-7, AG-9 to AG-11 | Open | Label the table input as a filter, or pass unrecognised text to the tenant's assistant; cover the questions the help names | M |
+| CO-4 | Agent answers do not survive a reload, and no answer shows a cost. | Audit AG-4, AG-15 | Open | A transcript store in the mock keyed by session, and a pane that reloads its last session; return usage to the pane | M |
+| CO-5 | Two acts happen without a clear confirm: opening an open work item puts keyboard focus on Dispatch, so one Enter starts a paid run, even on an item blocked on a decision; and in the deck editor a reword request skips the Apply card and reports a change it did not make. | Audit AG-20, AG-29; `portal/src/pages/project-detail/usePrepareJobDeck.ts:284`, `portal/src/components/decks/DeckComposer.tsx:91-98` | Open | Do not take focus on load and treat an item waiting on a decision as blocked; send every deck edit through the card | M |
+| CO-6 | The chat commands' results are fragile and misstated: a reload loses every unposted result; approving a paused loop after a reload makes its card vanish; the plan card says the agent is working while it waits for approval, with Approve below the fold; "Save as document" posts a chat attachment; a posted summary shows raw markdown; `/deck` creates a deck on Enter and Social has no deck list or delete; creation steps tell nobody. | Audit AG-21 to AG-27 | Open | List the requester's recent runs per conversation from the run store; a "Waiting for you" state; render markdown in messages; preview before a deck is created; post a message when a step creates something | L |
+| CO-7 | The computer instruction bar refuses with no reason and no way forward, and the mock's summaries, pages, diagrams and decks are not demoable. | Audit AG-28, AG-30 | Open | Show the server's reason and offer a new conversation; write the mock outputs per seeded conversation | M |
+| CO-8 | The smaller composer gaps: three names for the assistant, pages with no composer, focus lost after a send, raw ids in answers, the Inbox count, no restore on a deck version. | Audit: the minor and polish findings in the composer document | Open | Work through them | M |
+
 ## Milo and the films
 
 Recorded and reported: the phase-1 board film, film 3 (board, name required), film 5 and film 6 (coding; the owner rejected film 6 as incoherent), then film 7 (coding, take 8, 6:13) and film 8 (system design, take 3, 3:55), each with 28 checks. Not recorded: a Work huddle film, a Social room film, and the plan's five unscripted minutes with the owner.
@@ -162,6 +289,26 @@ Cloud work happens on another machine, so the deploy rows could only be read fro
 | P-9 | Privacy in the public repository: account ids remain in eight tracked `infra/` files, one tracked spec holds a machine path, and commits on `main` carry an author address on a local hostname (git has no email configured on the build machine). | Audit finding F13; `docs/next-steps.md:809`; `portal/e2e/_tmp/shot.spec.ts` | Open | Move the ids to untracked config, delete `portal/e2e/_tmp/`, set the commit email to the noreply address; decide on history | M |
 | P-10 | A fresh clone still needs access to private dependency repositories or the vendored tarballs. | Audit finding F7; `portal/vendor/` | Open | Follows from the library releases; restate once the pins are level | M |
 
+### From the app gap audit of 30 November
+
+From the [app gap audit of 30 November](audits/app-gap-audit-2026-11-30.md). Ids such as WP-1 or CM-3 are findings in its area documents, which hold the evidence.
+
+| Id | Item | Evidence | Status | Next action | Size |
+|---|---|---|---|---|---|
+| P-13 | Initiative budgets and their brake count bot runs only in the default read mode. So three different "spent this month" totals are on screen, and work starts past a hard cap. Turning the ledger mode on fixes that and exposes a second fault: Work's budget summary then counts the Candidates tenant's spend. | Audit AU-6, AU-7, WP-2, WB-6; `middleware/src/providers/budgets.ts:1105`, `middleware/src/providers/spend-ledger.ts:453` | Open | Run the backfill and one dual-read pass, set the ledger mode in the mock script and the deploy stack, and apply the spend report's source filter to the summary in the same change | M |
+| P-14 | A program owner can set, replace or delete anyone's personal budget, the org leader's included, and so stop their paid work. | Audit AU-8; `middleware/src/routes/user-budgets.ts:83` | Open | Decision to implement: a program owner writes personal budgets only for people on initiatives they own, and never for a higher role | S |
+| P-15 | Money on screen that is not explained: the Budgets table hides the reserve that makes its columns add up; a run's cost is hidden behind a "Demo data" mark and its dispatcher is never named; the Cost page shows dollars to roles the spend report withholds them from; the mock's chats leave unknown-cost rows and 20-minute holds. | Audit WP-3, WB-6, AU-9, AU-10, AU-14 | Open | Show the reserve; show the figure beside the mark and name the dispatcher; put the Cost page behind the budget tier or label it as token estimates; have the mock's final event carry usage | M |
+| P-16 | The knowledge-base registry's by-id and by-slug routes cross tenants: a Work hr-admin can read, upload into, rename and delete another tenant's knowledge base. | Audit AU-25; `middleware/src/routes/kb-admin.ts:429-489` | Open | One helper that loads the entry and answers not-found unless its tenant is the caller's, used by every by-id and by-slug route, with a cross-tenant test | S |
+| P-17 | Session freshness: a revoked or expired grant keeps working at the API for up to two minutes, although the page promises sign-out "at its next request"; a new grant is offered at once and cannot be entered for the same two minutes, with no message. | Audit PA-1, PA-2; `middleware/src/lib/session.ts:545`, `middleware/src/routes/session.ts:302` | Open | Compare the cookie's epoch with the user's on every request; resolve live grants on a workspace or role switch, and show the refusal in the chooser | M |
+| P-18 | Two reads are wider than their pages, and one is wider than its tenant: a Work member can list the knowledge base's documents, performance reviews among them; per-person scores reach every role through the graph API; a Work hr-admin reads the people directory of all six tenants. | Audit WB-43, WB-49, WB-18, AU-1; `middleware/src/index.ts:339`, `middleware/src/routes/identity.ts:54` | Open | Gate the document listing like the Knowledge page and keep personal reviews out of the shared base; drop the score from graph answers for roles without the leaderboard. Decision to implement: hr-admin is a Work role and sees people with a Work grant; the cross-tenant admin keeps the full list | M |
+| P-19 | Local compute: a job its owner cancelled on their own machine can be put back on it by someone else; every Work member reads another person's machine-job prompt; a run on a paired machine reaches further than the job implies (a job with no repository runs where the worker was started, and checkouts are shared by repository name). | Audit AU-21, AU-22, AU-24; `middleware/src/routes/work.ts:365-392`, `tools/local-compute-worker.mjs:733-761` | Open | Only a machine's owner requeues a job addressed to it; hide a personal job's prompt from others; run a repository-less job in a fresh folder and name checkouts by host, owner and name | M |
+| P-20 | The signed-out path cannot be exercised locally: without the dev flag the server will not boot, and with it every caller with no cookie is a demo identity. Identity administration answers 503 on the mock. | Audit AU-2, AU-3, SW-7; `middleware/src/lib/session.ts:452-462`, `middleware/src/routes/identity.ts:135-248` | Open | A local strict profile, and a test that walks the route inventory with no cookie; back grant edits and user creation with the mock cast | M |
+| P-21 | Three findings are withheld from the public audit until they are fixed: two at the API that need no sign-in, and one in CI. The owner has the detail. | Audit AU-20, AU-31, HY-5 | Open | Fix all three, each small, then publish them as found and fixed | S |
+| P-22 | A first deploy "completes" with the middleware unable to log in to the database: the roles step is not in the deploy script, the health check still answers 200, there is no deploy runbook, and pipeline queues have no deployed transport. | Audit EH-1, EH-6, EH-8, EH-9; `infra/scripts/deploy.sh:1037-1044`, `middleware/src/lib/health-handler.ts:56-61` | Open | Run the roles step from the deploy script, make health fail when the datastore probe fails, and write the runbook | M |
+| P-23 | Features that cannot leave the mock: the Access tenant's store, runbooks and run reports, design reviews, and prompt evals, which are simulated in every environment while their pass rate gates a prompt's release. | Audit EH-2 to EH-5; `middleware/src/providers/access.ts:43-45`, `middleware/src/providers/prompt-evals.ts:211` | Open | A real store for each, Access first; do not gate a release on a simulated eval | L |
+| P-24 | The smaller authority gaps: validation before authority on a few routes, an interactive browser that takes any URL, crawl refusals that answer 500, a repository name with dot segments, a dev server that binds any address it is told to, a control character that breaks an exported deck, an upload link whose token rides in the URL. | Audit AU-4, AU-5, AU-11, AU-13, AU-23, AU-26 to AU-30 | Open | Work through them; each is small | M |
+| P-25 | Privacy in the public repositories goes wider than P-9 records. The lab account id is in 13 tracked files outside `infra/`. A provider's account user id is unredacted in a tracked recording. Git has no global commit address on the build machine, so every repository but the portal still commits with its hostname, this week's library releases among them. Commit and tag metadata, and the portal's history, carry more than the 28 November decision weighed. Secret scanning and push protection are off on four of the five public repositories. | Audit EH-21 to EH-23, HY-1 to HY-4, HY-6 to HY-13 | Open | Set the noreply address globally with `user.useConfigOnly`; turn on secret scanning and push protection; redact the recording and use placeholder ids; retake the history decision with the full list | M |
+
 ## Voice navigator
 
 Built and hardened through 10 November; nothing has changed since the interviews work began.
@@ -197,6 +344,14 @@ The learning loop is done. The meeting assistant outside interviews is merged wi
 | U-2 | Four library-first items are missing from the queue file: a canvas `fit` prop (M-11), the call bar `truncate` drawing a flex box, the form placeholder contrast (M-13), and two-line titles in the Decisions list. | Audit finding F12; `docs/meeting-assistant-audit.md`; `docs/next-steps.md:802` | Open | Add the four rows to the queue file so one release can take them | S |
 | U-3 | Two layout findings from the walk of 27 November, both older than that week's work: on the scorecard the red-flag checkboxes sit at the far right edge of a full-width row, a screen away from their labels; and at 900 pixels the prepare page squeezes the plan into a narrow column beside the résumé viewer. A third from piece G3: at 900 pixels the Upcoming table is 968 pixels wide, so the page scrolls sideways and the Actions column is cut off. | Journey pieces G2 (steps G2c, G2f) and G3 (step G3b); `pt/pages/interviews/ScorecardPage.tsx`; `pt/pages/interviews/PreparePage.tsx` | Open | Put each checkbox beside its label (a library checkbox row if `Checkbox` has no label-first form); stack the prepare page below a width | S |
 
+### From the app gap audit of 30 November
+
+From the [app gap audit of 30 November](audits/app-gap-audit-2026-11-30.md). Ids such as WP-1 or CM-3 are findings in its area documents, which hold the evidence.
+
+| Id | Item | Evidence | Status | Next action | Size |
+|---|---|---|---|---|---|
+| U-4 | Library gaps the audit traced to ui-components: the list-rail frame has no phone-width behaviour (S-8); the palette's keyboard list leaves out record rows (S-5); `KeyValue` never wraps a value (C-30); the reply action leaves focus on its popover; `ChangeReviewCard` labels a required reason optional. | Audit SW-22, CM-2, CA-6, CM-30, WB-38 | Open | One library batch | M |
+
 ## Dependency repositories and pins
 
 Since 11 November only ui-components (2.546.0), realtime-modules (0.151.0), platform-api, realtime-examples and pipeline-runtime (1.8.1) moved. event-catalog, distributed-core, service-runtime, message-queue and managed-nosql-store are quiet, clean and level with their remotes.
@@ -217,12 +372,28 @@ Since 11 November only ui-components (2.546.0), realtime-modules (0.151.0), plat
 | D-14 | distributed-core 0.52.0 and service-runtime 0.8.0 are adopted nowhere; every repository pins 0.51.2 and 0.7.3. | Pins at `5ff83f5c` and `6fb67ad` | Open, optional | No consumer needs the SQLite graph store or `superviseWorker` yet; move every repository together when one does | M |
 | D-15 | dc-k8s-operator has been dormant since August on distributed-core 0.42.1. | Head `c1f8047d`, 18 August | Dormant | Decide whether it is still on the deploy path; if not, mark it retired | S |
 
+### From the app gap audit of 30 November
+
+From the [app gap audit of 30 November](audits/app-gap-audit-2026-11-30.md). Ids such as WP-1 or CM-3 are findings in its area documents, which hold the evidence.
+
+| Id | Item | Evidence | Status | Next action | Size |
+|---|---|---|---|---|---|
+| D-16 | Dependency CI: realtime-modules exceeds its 45-minute limit, so release 0.156.0 has no finished run; ui-components publishes with no test or lint step; pipeline-runtime's `main` cannot compile its own tests against the distributed-core it pins. | Audit EH-15 to EH-19 | Open | Raise or split the realtime-modules job; add test and lint to the ui-components publish workflow; move the pipeline-runtime pin | M |
+
 ## Documents and housekeeping
 
 | Id | Item | Evidence | Status | Next action | Size |
 |---|---|---|---|---|---|
 | H-1 | `docs/next-steps.md` is 1,101 lines of dated narrative with open items buried between closed ones. Its status table describes 6 November; it says CI is green, that the access tenant is unfinished and that the microVM runner has never run in the cloud. It has no Milo section. | `docs/next-steps.md:7-18`, `:20-45`, `:74`, `:455` | Partly (it now points here) | Strike the stale lines as their rows here are closed; keep section 9 as the decision record | S |
 | H-3 | `scripts/audit-loop/run.sh` points at three files that no longer exist, so it cannot run. | Path check on 25 November | Open | Delete the folder or restore the prompts | S |
+
+### From the app gap audit of 30 November
+
+From the [app gap audit of 30 November](audits/app-gap-audit-2026-11-30.md). Ids such as WP-1 or CM-3 are findings in its area documents, which hold the evidence.
+
+| Id | Item | Evidence | Status | Next action | Size |
+|---|---|---|---|---|---|
+| H-4 | 99 removed documents are still cited in the code (758 references), one of them in an error a user sees; the README and several comments describe things that are no longer true. | Audit EH-7, EH-10, EH-33 to EH-37, PA-18; `scripts/docs/removed-docs.txt` | Open | Fix the user-visible error first; strip the other references as files are touched | M |
 
 ## Planned work
 
