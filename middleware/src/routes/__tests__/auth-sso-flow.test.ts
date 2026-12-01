@@ -194,6 +194,24 @@ describe('GET /api/auth/callback', () => {
     expect(cleared).toMatch(/orgiq\.oidc=;/);
   });
 
+  it('answers an IdP error as plain text and never echoes the value', async () => {
+    const hostile = '<b>x</b><form action="https://example.org/"><input name=p></form>';
+    const res = await request(buildApp())
+      .get(`/api/auth/callback?error=${encodeURIComponent(hostile)}`)
+      .set('Cookie', await stateCookie());
+    expect(res.status).toBe(400);
+    expect(res.headers['content-type']).toMatch(/^text\/plain/);
+    expect(res.text).not.toContain('<');
+    expect(res.text).not.toContain('example.org');
+    expect(res.text).toMatch(/Sign-in failed at the identity provider: unknown_error/);
+  });
+
+  it('names a standard IdP error code from the fixed list', async () => {
+    const res = await request(buildApp()).get('/api/auth/callback?error=server_error');
+    expect(res.headers['content-type']).toMatch(/^text\/plain/);
+    expect(res.text).toBe('Sign-in failed at the identity provider: server_error');
+  });
+
   it('refuses a missing, expired or MISMATCHED state without exchanging anything', async () => {
     const app = buildApp();
     const cases: Array<[string, string | null]> = [

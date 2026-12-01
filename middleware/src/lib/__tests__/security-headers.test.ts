@@ -17,7 +17,7 @@ it('sets hardening headers and a locked-down CSP on JSON, without HSTS over plai
   expect(res.headers['x-content-type-options']).toBe('nosniff');
   expect(res.headers['x-frame-options']).toBe('DENY');
   expect(res.headers['referrer-policy']).toBe('strict-origin-when-cross-origin');
-  expect(res.headers['content-security-policy']).toBe("default-src 'none'; frame-ancestors 'none'");
+  expect(res.headers['content-security-policy']).toBe("default-src 'none'; frame-ancestors 'none'; form-action 'none'; base-uri 'none'");
   expect(res.headers['x-powered-by']).toBeUndefined();
   expect(res.headers['strict-transport-security']).toBeUndefined();
 });

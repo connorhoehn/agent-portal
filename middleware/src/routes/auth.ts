@@ -91,6 +91,16 @@ authRouter.get('/login', loginLimit, asyncHandler(async (req, res) => {
   res.redirect(authorizeUrl(state, pkceChallenge(verifier)));
 }));
 
+/** The error codes an authorization server may return (RFC 6749 4.1.2.1 and
+ *  OpenID Connect Core 3.1.2.6). Anything else is reported as `unknown_error`. */
+const OAUTH_ERROR_CODES = new Set([
+  'invalid_request', 'unauthorized_client', 'access_denied', 'unsupported_response_type',
+  'invalid_scope', 'server_error', 'temporarily_unavailable', 'interaction_required',
+  'login_required', 'account_selection_required', 'consent_required', 'invalid_request_uri',
+  'invalid_request_object', 'request_not_supported', 'request_uri_not_supported',
+  'registration_not_supported',
+]);
+
 authRouter.get('/callback', loginLimit, asyncHandler(async (req, res) => {
   if (!cognitoEnabled()) { res.status(404).json({ error: 'SSO is not configured' }); return; }
   const { code, state, error: oauthError } = req.query as { code?: string; state?: string; error?: string };
@@ -98,10 +108,16 @@ authRouter.get('/callback', loginLimit, asyncHandler(async (req, res) => {
   const raw = (req as unknown as { cookies?: Record<string, string> }).cookies?.[OIDC_STATE_COOKIE];
   res.clearCookie(OIDC_STATE_COOKIE, { path: '/' });
 
-  if (oauthError) { res.status(400).send(`Sign-in failed at the identity provider: ${oauthError}`); return; }
+  if (oauthError) {
+    // Only a code from the fixed OAuth/OIDC list is named back, as plain text:
+    // the query value itself is never written into the answer.
+    const code = OAUTH_ERROR_CODES.has(String(oauthError)) ? String(oauthError) : 'unknown_error';
+    res.status(400).type('text/plain').send(`Sign-in failed at the identity provider: ${code}`);
+    return;
+  }
   const st = raw ? await verifyValue<OidcState>(raw) : null;
   if (!st || st.exp < Date.now() || !code || !state || state !== st.state) {
-    res.status(400).send('Sign-in state expired or invalid. Please start again.');
+    res.status(400).type('text/plain').send('Sign-in state expired or invalid. Please start again.');
     return;
   }
 
@@ -111,7 +127,7 @@ authRouter.get('/callback', loginLimit, asyncHandler(async (req, res) => {
     claims = await verifyIdToken(tokens.id_token);
   } catch (err) {
     console.warn('[auth] token exchange/verify failed:', (err as Error).message);
-    res.status(502).send('Could not complete sign-in with the identity provider.');
+    res.status(502).type('text/plain').send('Could not complete sign-in with the identity provider.');
     return;
   }
 
@@ -130,7 +146,7 @@ authRouter.get('/callback', loginLimit, asyncHandler(async (req, res) => {
       decision: 'DENY', action: 'Login', sub: claims.email ?? claims.sub, role: '-',
       path: '/api/auth/callback', reason: 'no OrgIQ account for federated identity',
     });
-    res.status(403).send('Your identity is authenticated but not provisioned in Work. Ask an administrator to add you.');
+    res.status(403).type('text/plain').send('Your identity is authenticated but not provisioned in Work. Ask an administrator to add you.');
     return;
   }
 
@@ -139,7 +155,7 @@ authRouter.get('/callback', loginLimit, asyncHandler(async (req, res) => {
   // principal revalidation) refuses once the user has ever switched tenant.
   const session = mintSession({ id: user.id, displayName: user.displayName, epoch: user.epoch }, user.grants);
   if (!session) {
-    res.status(403).send('Your account holds no tenant grants.');
+    res.status(403).type('text/plain').send('Your account holds no tenant grants.');
     return;
   }
   logAuthz(eventFromSession(session, 'Login', 'ALLOW', { path: '/api/auth/callback', reason: 'sso' }));
