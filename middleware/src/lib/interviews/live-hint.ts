@@ -7,10 +7,12 @@ import { interviewLobbyName, interviewOfLobby } from './lobby.js';
 
 /** The candidate knocked: the lead's room reads who is waiting. */
 export const INTERVIEW_HINT_KNOCK = 'interview.knock';
+/** A seat let the candidate in or asked them to wait: the seats' rooms read the door again (C-36). */
+export const INTERVIEW_HINT_ADMISSION = 'interview.admission';
 /** The lead ended the interview: the candidate's page reads the room. */
 export const INTERVIEW_HINT_ENDED = 'interview.ended';
 
-const EVENTS = { knock: INTERVIEW_HINT_KNOCK, ended: INTERVIEW_HINT_ENDED } as const;
+const EVENTS = { knock: INTERVIEW_HINT_KNOCK, admission: INTERVIEW_HINT_ADMISSION, ended: INTERVIEW_HINT_ENDED } as const;
 
 /** Fire-and-forget safe: a hint that cannot go out leaves the polls to find the change. */
 export async function publishInterviewHint(interviewId: string, kind: keyof typeof EVENTS): Promise<void> {

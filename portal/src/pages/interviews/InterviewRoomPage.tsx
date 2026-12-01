@@ -139,7 +139,8 @@ function InterviewRoom({ id }: { id: string }) {
     read();
     return () => { live = false; readNow.current = () => undefined; window.clearInterval(timer); };
   }, [polling, id]);
-  const onHint = useCallback((hint: InterviewHint) => { if (hint.knock) readNow.current(); }, []);
+  // A knock, or another seat's (or another tab's) answer to it, reads the door again now (C-36).
+  const onHint = useCallback((hint: InterviewHint) => { if (hint.knock || hint.admission) readNow.current(); }, []);
 
   // C4: what the candidate answered, as one footer chip: "Not answered yet" until they have, then what is off.
   // Any seat reads it: the interviewer is told what is off (decision 5). A knock means the answers exist: read again.
@@ -241,8 +242,11 @@ function InterviewRoom({ id }: { id: string }) {
     const out = await answerKnock(id, admit);
     if (!out.ok) return { error: out.error };
     setAdmission((a) => (a ? { ...a, state: admit ? 'admitted' : 'turned-away' } : a));
+    // The answer is the server's to confirm: read the door and the room again, so nothing keeps the old knock (C-36).
+    readNow.current();
+    refresh();
     return {};
-  }, [id]);
+  }, [id, refresh]);
   const footer = useMemo<InterviewRoomFooterState | null>(() => (room && lobbyName ? {
     interviewId: room.id, lobbyName, lead: room.seat === 'lead', mayAdmit, candidateName: room.candidate.name, minutes: room.round.minutes,
     consent, miloBlock, admission, end, answerKnock: knock,

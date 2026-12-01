@@ -475,7 +475,7 @@ describe('the waiting room', () => {
     expect((await mine(cookie)).status).toBe(404);
   });
 
-  it('a knock and the end each send the room one live hint, once a write really happened', async () => {
+  it('a knock, the lead\'s answer (C-36) and the end each send the room one live hint, once a write really happened', async () => {
     const hint = jest.spyOn(liveHint, 'publishInterviewHint').mockResolvedValue(undefined);
     try {
       const cookie = await guest();
@@ -484,11 +484,13 @@ describe('the waiting room', () => {
       await knock(cookie); // a second knock while waiting changes nothing
       expect(hint).toHaveBeenCalledTimes(1);
       await decide(HUGO, true);
+      expect(hint.mock.calls.at(-1)).toEqual([IV, 'admission']);
+      expect(hint).toHaveBeenCalledTimes(2);
       const first = (await HUGO.get(`/interviews/${IV}/room`)).body.room.revision;
       expect((await request(app).post(`/api/interviews/interviews/${IV}/start`).set('x-user', 'u-hugo').send({ revision: first })).status).toBe(200);
       const revision = (await HUGO.get(`/interviews/${IV}/room`)).body.room.revision;
       expect((await request(app).post(`/api/interviews/interviews/${IV}/end`).set('x-user', 'u-hugo').send({ revision: revision + 99 })).status).toBe(409);
-      expect(hint).toHaveBeenCalledTimes(1);
+      expect(hint).toHaveBeenCalledTimes(2);
       const live = (await HUGO.get(`/interviews/${IV}/room`)).body.room.revision;
       expect((await request(app).post(`/api/interviews/interviews/${IV}/end`).set('x-user', 'u-hugo').send({ revision: live })).status).toBe(200);
       expect(hint.mock.calls.at(-1)).toEqual([IV, 'ended']);

@@ -73,8 +73,7 @@ export default async function run(ctx) {
     });
 
     await step('C31.d', async () => {
-      // A fresh read of the room first: the lead let the candidate in by the API, so this page's knock prompt is stale.
-      await lead.reload({ waitUntil: 'domcontentloaded' });
+      // No reload (C-36): the lead let the candidate in by the API, and the room's door state follows on the admission hint.
       await lead.getByTestId('interview-room-end-without-call').click({ timeout: 30_000 });
       const ask = lead.getByTestId('interview-room-ask');
       const confirm = ask.getByRole('button', { name: /^end interview$/i });
@@ -92,10 +91,14 @@ export default async function run(ctx) {
       }
       const file = path.join(out, 'C31d-lead-end-question-1440.png');
       await lead.screenshot({ path: file });
+      // C-36: the candidate is in, so the lead's page neither says they are waiting nor keeps a knock behind the End question.
+      const chip = (await lead.getByTestId('interview-room-candidate-status').innerText().catch(() => '')).trim();
+      const asked = (await lead.getByTestId('interview-room-ask').innerText().catch(() => '')).replace(/\s+/g, ' ');
+      const doorFresh = !/Waiting to be let in/.test(chip) && !/is waiting|\b1 of 2\b/.test(asked);
       await confirm.click({ timeout: 4000 });
       await lead.waitForURL(/scorecard/, { timeout: 20_000 });
       const state = (await readInterview(hugo, iv))?.state;
-      return { ok: state === 'ended', detail: `round ${state}; landed on ${new URL(lead.url()).pathname}; ${path.basename(file)}` };
+      return { ok: state === 'ended' && doorFresh, detail: `round ${state}; candidate chip "${chip || 'none'}"; ask "${asked.slice(0, 80)}"; landed on ${new URL(lead.url()).pathname}; ${path.basename(file)}` };
     });
   } finally {
     for (const c of opened) await c.close().catch(() => undefined);

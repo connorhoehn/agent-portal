@@ -29,6 +29,7 @@ import { inviteDeadReason } from '../../lib/interviews/invite/rules.js';
 import { inviteStore } from '../../lib/interviews/invite/store.js';
 import type { Interview, Seat } from '../../lib/interviews/types.js';
 import { interviewsNow } from '../../lib/interviews/clock.js';
+import { publishInterviewHint } from '../../lib/interviews/live-hint.js';
 
 export const admissionRouter = Router();
 
@@ -79,6 +80,8 @@ admissionRouter.post('/interviews/:id/admit', conduct, asyncHandler(async (req, 
   if (written.ok) {
     // The spell is over either way: its bells leave the seats' inboxes.
     if (written.changed) void resolveWaiting(interview.id, before.knockedAt);
+    // Every seat's room drops its knock prompt now, not at its slow poll (C-36).
+    if (written.changed) await publishInterviewHint(interview.id, 'admission');
     res.json({ admission: written.admission }); return;
   }
   res.status(409).json({ error: written.reason === 'stale' || written.reason === 'precondition' ? CHANGED : NOBODY });

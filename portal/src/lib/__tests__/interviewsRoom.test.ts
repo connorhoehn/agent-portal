@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { readFileSync } from 'node:fs';
 import {
   codeBlockLanguage, consentOffLine, offForFact, interviewLobbyName, interviewOfLobby, isInterviewLobby, knockAnswersFor, knockPromptId, pollsWaiting, readAdmission, readWaitingRoom,
   SUGGESTION_RECEIPTS, SUGGESTIONS_PAUSED_LINE, SUGGESTIONS_MODEL_PAUSED_LINE, pausedLine, pollsSuggestion, readSuggestion, readsConsents, suggestionPath, suggestionPromptId,
   suggestionReadBudgetMs, suggestionWaitMs, startSuggestionPoll, suggestionForPrompt, NO_SUGGESTION, escSkipsSuggestion, askButtonLabel, pollsConsents,
-  INTERVIEW_HINT_ENDED, INTERVIEW_HINT_KNOCK, hintsAfter, WAITING_FALLBACK_MS,
+  INTERVIEW_HINT_ADMISSION, INTERVIEW_HINT_ENDED, INTERVIEW_HINT_KNOCK, hintsAfter, WAITING_FALLBACK_MS,
   roomCallTitle, roomHref, roomStartMs, startsOnJoin, timeLeftLabel, timeLeftTone,
 } from '../interviewsRoom.ts';
 
@@ -341,14 +342,24 @@ const ev = (eventType: string, interviewId = 'iv-1') => ({ eventType, detail: { 
 
 test('hintsAfter: a knock and an end each read as one hint, once, from where the reader left off', () => {
   const events = [ev(INTERVIEW_HINT_KNOCK), ev(INTERVIEW_HINT_ENDED)];
-  assert.deepEqual(hintsAfter(events, 0, 'iv-1'), { next: 2, knock: true, ended: true });
-  assert.deepEqual(hintsAfter(events, 1, 'iv-1'), { next: 2, knock: false, ended: true });
-  assert.deepEqual(hintsAfter(events, 2, 'iv-1'), { next: 2, knock: false, ended: false });
+  assert.deepEqual(hintsAfter(events, 0, 'iv-1'), { next: 2, knock: true, admission: false, ended: true });
+  assert.deepEqual(hintsAfter(events, 1, 'iv-1'), { next: 2, knock: false, admission: false, ended: true });
+  assert.deepEqual(hintsAfter(events, 2, 'iv-1'), { next: 2, knock: false, admission: false, ended: false });
 });
 
 test('hintsAfter: another interview\'s hint, a foreign event and a shorter list are not this room\'s', () => {
-  assert.deepEqual(hintsAfter([ev(INTERVIEW_HINT_KNOCK, 'iv-2'), ev('work-graph.changed')], 0, 'iv-1'), { next: 2, knock: false, ended: false });
-  assert.deepEqual(hintsAfter([ev(INTERVIEW_HINT_KNOCK)], 5, 'iv-1'), { next: 1, knock: false, ended: false });
+  assert.deepEqual(hintsAfter([ev(INTERVIEW_HINT_KNOCK, 'iv-2'), ev('work-graph.changed')], 0, 'iv-1'), { next: 2, knock: false, admission: false, ended: false });
+  assert.deepEqual(hintsAfter([ev(INTERVIEW_HINT_KNOCK)], 5, 'iv-1'), { next: 1, knock: false, admission: false, ended: false });
+});
+
+test('C-36: a decided knock reaches the room as its own hint, and the lead\'s room reads its door again on it and on its own answer', () => {
+  assert.equal(INTERVIEW_HINT_ADMISSION, 'interview.admission');
+  assert.deepEqual(hintsAfter([ev(INTERVIEW_HINT_KNOCK), ev(INTERVIEW_HINT_ADMISSION)], 1, 'iv-1'), { next: 2, knock: false, admission: true, ended: false });
+  assert.deepEqual(hintsAfter([ev(INTERVIEW_HINT_ADMISSION, 'iv-2')], 0, 'iv-1'), { next: 1, knock: false, admission: false, ended: false });
+  const page = readFileSync(new URL('../../pages/interviews/InterviewRoomPage.tsx', import.meta.url), 'utf8');
+  assert.match(page, /const onHint = useCallback\(\(hint: InterviewHint\) => \{ if \(hint\.knock \|\| hint\.admission\) readNow\.current\(\);/);
+  const answer = page.slice(page.indexOf('const knock = useCallback'), page.indexOf('const footer = useMemo'));
+  assert.match(answer, /readNow\.current\(\)/, 'the admit answer reads the door again');
 });
 
 test('the fallback poll is slow now that hints carry the news', () => {

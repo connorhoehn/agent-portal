@@ -123,19 +123,22 @@ export const WAITING_FALLBACK_MS = 15_000;
 // The room's live hints: the server publishes them on the interview's lobby name; both sides read the activity feed.
 export const INTERVIEW_HINT_KNOCK = 'interview.knock';
 export const INTERVIEW_HINT_ENDED = 'interview.ended';
+/** A seat answered the knock (let in or asked to wait): the seats' rooms read the door again (C-36). */
+export const INTERVIEW_HINT_ADMISSION = 'interview.admission';
 /**
- * What the feed says since the reader last looked: whether this interview was knocked on or ended, and where to resume.
+ * What the feed says since the reader last looked: whether this interview was knocked on, answered or ended, and where to resume.
  * A hint carries no state; the page reads again and the read decides.
  */
-export function hintsAfter(events: ReadonlyArray<{ eventType: string; detail?: Record<string, unknown> }>, seen: number, interviewId: string): { next: number; knock: boolean; ended: boolean } {
+export function hintsAfter(events: ReadonlyArray<{ eventType: string; detail?: Record<string, unknown> }>, seen: number, interviewId: string): { next: number; knock: boolean; admission: boolean; ended: boolean } {
   const from = seen > events.length ? events.length : Math.max(0, seen);
-  let knock = false; let ended = false;
+  let knock = false; let admission = false; let ended = false;
   for (const e of events.slice(from)) {
     if (e.detail?.['interviewId'] !== interviewId) continue;
     if (e.eventType === INTERVIEW_HINT_KNOCK) knock = true;
+    else if (e.eventType === INTERVIEW_HINT_ADMISSION) admission = true;
     else if (e.eventType === INTERVIEW_HINT_ENDED) ended = true;
   }
-  return { next: events.length, knock, ended };
+  return { next: events.length, knock, admission, ended };
 }
 
 /** The lead asks while the room is open and the candidate is not yet in; a panel member never does. */
