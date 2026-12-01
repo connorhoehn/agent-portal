@@ -25,7 +25,9 @@ test('parseFrame reads the real Live API frames V1 recorded', async () => {
   const usages = (kinds('response-completed') as Extract<VoiceFrame, { kind: 'response-completed' }>[]).map((f) => f.usage);
   assert.ok(usages.every((u) => u && u.inputTokens > 0 && u.outputTokens > 0 && u.cachedTokens >= 0 && u.cachedTokens <= u.inputTokens));
   assert.deepEqual(usages.slice(0, 2).map((u) => [u!.inputTokens, u!.outputTokens]), [[1060, 20], [1194, 28]]);
-  assert.equal(kinds('input').map((f) => (f as { text: string }).text).join('').trim().startsWith('Hey, I want to do search'), true);
+  // The recording's spoken words are replaced with same-length filler (ledger P-25), so this checks the shape: the
+  // input transcript arrives as text deltas that join into one utterance.
+  assert.ok(kinds('input').map((f) => (f as { text: string }).text).join('').trim().length > 20);
   assert.ok(kinds('output').length > 40);
   assert.equal(kinds('audio').length, 468, 'output audio is its own kind, never a speaking signal');
   assert.deepEqual(kinds('usage').map((f) => (f as { seconds: number }).seconds), [16, 34, 51], 'cumulative, never summed');
