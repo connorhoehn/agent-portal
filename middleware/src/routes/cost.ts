@@ -49,6 +49,8 @@ import {
 } from '../mock/observability-queries.js';
 import type { SqlParameter } from '@aws-sdk/client-rds-data';
 import { traceScope, scopeSql, rowInScope, type TraceScope } from '../lib/trace-scope.js';
+import { resolveSession } from '../lib/authz.js';
+import { budgetAccessLocked, canReadBudgets } from '../lib/budget-read-tier.js';
 
 
 /**
@@ -65,6 +67,37 @@ function degraded<T extends object>(body: T, err: unknown): T & { degraded: true
 }
 
 export const costRouter = Router();
+
+/** A dollar field of these answers: `…Usd`, and the cost per good answer. */
+const isDollarKey = (k: string): boolean => /Usd$/.test(k) || k === 'costPerGood';
+
+/** `body` without any dollar field, at any depth; counts, tokens and times stay. */
+export function withoutDollars(body: unknown): unknown {
+  if (Array.isArray(body)) return body.map(withoutDollars);
+  if (body == null || typeof body !== 'object') return body;
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(body as Record<string, unknown>)) {
+    if (isDollarKey(k)) continue;
+    out[k] = withoutDollars(v);
+  }
+  return out;
+}
+
+// P-15 (AU-10): the dollar figures follow the budget read tier, the rule the spend report uses to
+// withhold dollars from members and SMEs. Below it every answer here keeps its counts and tokens,
+// loses its dollar fields (withheld, never zeroed) and says why in `budgetAccess`.
+costRouter.use(async (req, res, next) => {
+  try {
+    if (await canReadBudgets(resolveSession(req))) { next(); return; }
+  } catch { /* an unreadable tier is below it */ }
+  const json = res.json.bind(res);
+  res.json = (body: unknown) => {
+    const stripped = withoutDollars(body);
+    return json(stripped != null && typeof stripped === 'object' && !Array.isArray(stripped)
+      ? { ...(stripped as Record<string, unknown>), budgetAccess: budgetAccessLocked() } : stripped);
+  };
+  next();
+});
 
 // Standard window-hours clamp — same shape as drift.ts uses.
 function clampWindowHours(raw: string | undefined, defHours = 24, maxHours = 24 * 14): number {

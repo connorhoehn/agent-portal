@@ -18,10 +18,11 @@
 // name in the envelope's `degraded` array, not the whole page.
 
 import { plural } from '../../lib/plural';
+import { COST_PAGE_COVERS, costHeaderSubline } from '../../lib/spendCoverage';
 import { useMemo } from 'react';
 import { useNavigate } from 'react-router';
 import {
-  Card, Chip, Inline, InlinePlaceholder, PageSection, SectionLabel, Stack, StatStrip, Table, TableHead, TableBody, TableRow, TableTh, TableTd, T,
+  Banner, Card, Chip, Inline, InlinePlaceholder, PageSection, SectionLabel, Stack, StatStrip, Table, TableHead, TableBody, TableRow, TableTh, TableTd, T,
 } from '@connorhoehn/ui-components/shared';
 import {
   BarChart,
@@ -168,6 +169,8 @@ interface CostSummaryResponse {
   };
   /** Names of sections whose query failed this poll — see routes/cost.ts. */
   degraded: string[];
+  /** Set when the reader is below the budget read tier: every dollar field was withheld (P-15). */
+  budgetAccess?: { visible: false; reason: string };
 }
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
@@ -375,9 +378,10 @@ function CostPage() {
   // ToolCallsPage states. "$0.0000 total across 0 invocations" on a failed
   // read is the most consequential lie this app can tell: it is the sentence
   // someone checks to decide the fleet is idle.
-  const headerSubline = totalBlind
-    ? `Bedrock + tool spend · ${windowLabel} · spend could not be read`
-    : `Bedrock + tool spend · ${windowLabel} · ${fmtUsd(totalCostUsd)} total across ${fmtInt(invocations)} invocation${invocations === 1 ? '' : 's'}`;
+  // Below the budget read tier the server withholds every dollar field (P-15, AU-10): the page then shows
+  // counts and tokens only, and says why, rather than drawing charts of missing money as zeros.
+  const withheld = summary?.budgetAccess != null;
+  const headerSubline = costHeaderSubline({ windowLabel, blind: !!totalBlind, withheld, totalUsd: fmtUsd(totalCostUsd), invocations });
 
   return (
     <PageSection
@@ -401,6 +405,22 @@ function CostPage() {
         />
       )}
 
+      <T as="p" size="xs" tone="tertiary" className="mb-4" data-testid="cost-covers">{COST_PAGE_COVERS}</T>
+
+      {withheld ? (
+        <Stack gap="md" data-testid="cost-withheld">
+          <Banner variant="info" layout="callout">{summary?.budgetAccess?.reason}</Banner>
+          <StatStrip
+            variant="line"
+            aria-label="Cost headline figures"
+            items={[
+              { label: 'invocations', value: fmtInt(invocations) },
+              { label: 'input tokens', value: fmtInt(total?.inputTokens ?? 0) },
+              { label: 'output tokens', value: fmtInt(total?.outputTokens ?? 0) },
+            ]}
+          />
+        </Stack>
+      ) : (<>
       {/* Cost over time. */}
       <Card padding="md">
         <SectionLabel as="div" className="mb-3">
@@ -690,6 +710,7 @@ function CostPage() {
           </Table>
         )}
       </Card>
+      </>)}
     </PageSection>
   );
 }

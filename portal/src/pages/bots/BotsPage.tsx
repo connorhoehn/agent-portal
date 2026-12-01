@@ -7,6 +7,7 @@
 // governance story is unchanged — every change a bot ships still flows through
 // the Changes review queue and policy gates.
 
+import { BOTS_SPENT_TODAY_COVERS } from '../../lib/spendCoverage';
 import { useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import {
@@ -380,6 +381,7 @@ export default function BotsPage() {
               },
             ]}
           />
+          <T as="p" size="xs" tone="tertiary" data-testid="bots-spend-covers">{BOTS_SPENT_TODAY_COVERS}</T>
 
           <CollectionToolbar
             label="Bot filters"

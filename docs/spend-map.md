@@ -142,6 +142,15 @@ initiative is the calendar month, so that one row differs by the window.
   it. Dollars follow the budget read tier, except a run the reader was charged
   for. A simulated run keeps its "Demo data" mark and shows the booked figure as
   "example".
+- The Bots page's "spent today" is the listed bots' own runs since midnight
+  (`bot_runs` with a `bot_id`); dispatched work, chats and computer tasks are
+  not in it. The page says so under the figure.
+- The Observability Cost page prices agent traces from their token counts
+  (`observability.invocation_traces`, `routes/cost.ts`); none of it is booked
+  spend, and the page labels its figures as estimates. Its dollar fields follow
+  the budget read tier: below it every `/api/observability/cost` answer drops
+  its dollar fields and carries `budgetAccess`, so members and SMEs see
+  invocation and token counts only.
 
 ## 2. The minimum change: a real figure on every path
 
