@@ -77,7 +77,7 @@ Five of the 13 repositories are public: agent-portal, ui-components, realtime-mo
 - Severity: minor
 - Kind: trust
 - Where: ui-components v2.365.0 to v2.515.7; realtime-modules v0.11.1 to v0.145.0
-- Evidence: READ. `git grep` per tag. ui-components: 22 of 76 version tags, in `tests/e2e/fixtures`; history also has it in built chunks such as `dist/social/rich-composer.js` (411 hits, 66 paths). realtime-modules: 80 of 110 published tags, in `src/client/video/lib/transport.ts`, the built `dist/client/video/lib/transport.js` and `docs/design/meeting-rooms-audit.md`. Both tips are clean.
+- Evidence: READ. `git grep` per tag. ui-components: 22 of 76 version tags, in `tests/e2e/fixtures`; history also has it in built chunks such as `dist/social/rich-composer.js` (411 hits, 66 paths). realtime-modules: 80 of 110 published tags, in `src/client/video/lib/transport.ts`, the built `dist/client/video/lib/transport.js` and its meeting-rooms audit document. Both tips are clean.
 - Why: an absolute path in a source comment and in fixtures was built and tagged before it was removed.
 - Fix: none without retagging; add a build check that fails on a home path in `dist/`. Size S. Repo: ui-components, realtime-modules
 - Ledger: new

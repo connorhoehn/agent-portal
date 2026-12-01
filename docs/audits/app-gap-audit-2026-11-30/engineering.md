@@ -590,7 +590,7 @@ Everything here was read, not run: no store, deploy, install or suite was exerci
 #### EH-57: History keeps the owner's home path in old docs and the old README
 - Severity: minor
 - Kind: trust
-- Where: dca8e2f33, README.md (538 lines removed 5 Nov) and portal/prototypes/README.md; af71899dd, docs/ux-audit-ai-3d-storymaker-2026-11-08.md (21 lines, added in f554496c4), docs/fail-open-audit.md (added in 39ebad14a), docs/repo-consolidation.md (added in 7de8e54bb), schema/synth/README.md; fa5a4ec11, portal/vendor/README.md; 3e473f866 and 11a9d70a3, docs/claude-code-handoff-2026-11-02-ui.md
+- Where: dca8e2f33, README.md (538 lines removed 5 Nov) and portal/prototypes/README.md; af71899dd, docs/ux-audit-ai-3d-storymaker-2026-11-08.md (21 lines, added in f554496c4), docs/fail-open-audit.md (added in 39ebad14a), docs/repo-consolidation.md (added in 7de8e54bb), schema/synth/README.md; fa5a4ec11, portal/vendor/README.md; 3e473f866 and 11a9d70a3, the removed UI handoff note of 2 November
 - Evidence: READ. `git log --since=2026-11-01 -G` for the home path, then added and removed lines per commit: 13 file changes in 8 commits. The path is gone from HEAD apart from EH-53 but stays readable in these commits. Earlier history was not scanned.
 - Why: docs and the old README used absolute paths; the 5 and 9 November sweeps cleaned HEAD only.
 - Fix: none without a rewrite; record it in the history decision together with EH-23. Size S. Repo: other
@@ -1071,7 +1071,7 @@ Same-library-at-two-versions check: realtime-modules is 0.156.0 in both portal a
 | Email addresses | about 30 | reserved example domains (324 hits); the app's own fictional domain, which is on a public TLD (40 hits, 21 addresses, 6 files under middleware/src, agents/devbox, notebooks and docs/microvm-runner-design.md) | Fictional; no real personal address in tracked files | New, polish (EH-68) |
 | Private IPs, internal hostnames, user-pool ids, CDN domains, subnet and image ids | about 20 | middleware/src/lib/public-web-fetch.ts:12, infra/lib/social-media-stack.ts:733, docker-compose.yml:197, .env.social.example:75, scripts/document-workspace.mjs:30, infra/test/microvm-stacks.test.ts:22, infra/test/social-stacks.test.ts:393, middleware/src/mock/local-compute.ts:326, and more | Placeholder or generic (blocked ranges, local compose names) | n/a |
 | Credential patterns anywhere in HEAD history (access keys, provider keys, GitHub and Slack tokens, private keys, three-part JWTs) | 9 commits | 533fa1670, c6c87b66f, ba7cbc05e, 1eefbf95e, b813b2d2a, 85202c8a8, 269c51241, cca3e50be, 3727cf636 | Placeholder: the same test fixtures as above; no live credential found in history | n/a |
-| Sensitive-named files deleted since 1 October | 2 | dca8e2f33: docs/github-app-tokens-runbook.md, docs/deployment-enhancements/DE-45-credentials-out-of-shell.md | Last versions hold no tokens, keys or paths; one 12-digit line and one address-shaped string were not classified | See Not covered |
+| Sensitive-named files deleted since 1 October | 2 | dca8e2f33: docs/github-app-tokens-runbook.md, the removed DE-45 credentials note | Last versions hold no tokens, keys or paths; one 12-digit line and one address-shaped string were not classified | See Not covered |
 
 ##### Largest tracked files and build output
 | Path or group | Size | Why it should or should not be tracked |
