@@ -237,11 +237,64 @@ describe('session_epoch', () => {
       await sessionMiddleware()(req, res, () => {});
       expect(req.session?.sub).toBe('u-e');
     });
+
+    // Ledger P-17 (audit PA-1): the check runs on every request, not only
+    // once the cookie is older than the refresh window.
+    const freshIat = () => Math.floor(Date.now() / 1000) - 1;
+
+    it('REJECTS a one-second-old cookie once the epoch has been bumped (revocation)', async () => {
+      setGrantsResolver(async () => ({ displayName: 'E', grants: { orgiq: ['member'] }, epoch: 3 }));
+      const cookie = await signSession({
+        sub: 'u-e', role: 'member', tenant: 'orgiq',
+        grants: { orgiq: ['member'] }, iat: freshIat(), epoch: 2,
+      });
+      const { req, res } = fakeReqRes(cookie);
+      await sessionMiddleware()(req, res, () => {});
+      expect(req.session).toBeUndefined();
+      expect(req.sessionInvalid).toBe(true);
+    });
+
+    it('REJECTS a one-second-old cookie whose role has been removed', async () => {
+      setGrantsResolver(async () => ({ displayName: 'E', grants: { orgiq: ['member'] }, epoch: 2 }));
+      const cookie = await signSession({
+        sub: 'u-e', role: 'operator', tenant: 'pipelines',
+        grants: { pipelines: ['operator'], orgiq: ['member'] }, iat: freshIat(), epoch: 2,
+      });
+      const { req, res } = fakeReqRes(cookie);
+      await sessionMiddleware()(req, res, () => {});
+      expect(req.session).toBeUndefined();
+      expect(req.sessionInvalid).toBe(true);
+    });
+
+    it('serves a young cookie unchanged without re-signing when nothing changed', async () => {
+      setGrantsResolver(async () => ({ displayName: 'E', grants: { orgiq: ['member'] }, epoch: 2 }));
+      const cookie = await signSession({
+        sub: 'u-e', role: 'member', tenant: 'orgiq',
+        grants: { orgiq: ['member'] }, iat: freshIat(), epoch: 2,
+      });
+      const { req, res } = fakeReqRes(cookie);
+      await sessionMiddleware()(req, res, () => {});
+      expect(req.session?.sub).toBe('u-e');
+      expect(res.cookie).not.toHaveBeenCalled();
+    });
+
+    it('re-signs a young cookie at once when a grant was added', async () => {
+      setGrantsResolver(async () => ({ displayName: 'E', grants: { orgiq: ['member'], pipelines: ['operator'] }, epoch: 2 }));
+      const cookie = await signSession({
+        sub: 'u-e', role: 'member', tenant: 'orgiq',
+        grants: { orgiq: ['member'] }, iat: freshIat(), epoch: 2,
+      });
+      const { req, res } = fakeReqRes(cookie);
+      await sessionMiddleware()(req, res, () => {});
+      expect(req.session?.grants['pipelines']).toEqual(['operator']);
+      expect(res.cookie).toHaveBeenCalled();
+    });
   });
 });
 
 describe('the request tenant scope (row-level security, work item 22)', () => {
   it('runs the rest of the request with the session tenant first, then its other granted tenants', async () => {
+    setGrantsResolver(async () => ({ displayName: 'S', grants: { orgiq: ['member'], social: ['participant'] }, epoch: 0 }));
     const cookie = await signSession({
       sub: 'u-s', role: 'member', tenant: 'orgiq',
       grants: { orgiq: ['member'], social: ['participant'] }, iat: Math.floor(Date.now() / 1000),

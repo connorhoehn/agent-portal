@@ -84,9 +84,9 @@ export interface Session {
   act?: Actor;
   iat: number;
   /** Session-invalidation generation for this user. A tenant/role switch or an
-   * explicit "sign out other sessions" bumps app_users.session_epoch; the
-   * grants-refresh block rejects any cookie whose epoch is below the current
-   * one, shrinking the stateless-cookie replay window to ≤ GRANTS_REFRESH_S.
+   * explicit "sign out other sessions" or an access revocation bumps
+   * app_users.session_epoch; sessionMiddleware rejects, at its next request,
+   * any cookie whose epoch is not the current one.
    * Optional for backward-compat with cookies minted before this field. */
   epoch?: number;
 }
@@ -505,10 +505,18 @@ export function demoSession(): Session {
   };
 }
 
-/** How long a session may use its cookie-cached grants before they are
- * re-resolved from the identity store, so grant revocations reach live
- * sessions without waiting out the 7-day cookie. */
+/** How often a cookie is re-signed with the grants it was checked against.
+ * The check itself runs on every request (sessionMiddleware): this only
+ * bounds how stale the grant list carried in the cookie may grow. */
 const GRANTS_REFRESH_S = parseInt(process.env['GRANTS_REFRESH_S'] ?? '120', 10);
+
+function grantsKey(grants: Grants): string {
+  return Object.keys(grants).filter(t => (grants[t]?.length ?? 0) > 0).sort()
+    .map(t => `${t}:${[...grants[t]!].sort().join(',')}`).join('|');
+}
+function sameGrants(a: Grants | undefined, b: Grants): boolean {
+  return grantsKey(a ?? {}) === grantsKey(b);
+}
 
 /** Injected by index.ts at boot to avoid a static import cycle
  * (providers/identity imports types from this module). */
@@ -524,8 +532,10 @@ export function setGrantsResolver(fn: GrantsResolver): void {
  * while demoFallbackAllowed() (no Cognito configured + demo mode); with a
  * real IdP wired up, cookie-less requests carry no session and downstream
  * guards 401 with ssoRequired so the client routes through SSO. Real users'
- * grants are re-resolved from the identity store every GRANTS_REFRESH_S so
- * revocations propagate to live sessions.
+ * epoch and grants are read from the identity store on every request, so a
+ * revocation (which bumps the epoch) or a removed role refuses the very next
+ * request on every replica; the cookie is re-signed when its grants changed
+ * or it is older than GRANTS_REFRESH_S.
  */
 export function sessionMiddleware() {
   return async (req: Request, res: Response, next: NextFunction): Promise<void> => {
@@ -542,7 +552,7 @@ export function sessionMiddleware() {
         // imports this module, so evaluating Cedar from session middleware
         // would be a cycle; the short masquerade age cap bounds that window.)
         const isRefreshable = verified.sub !== 'demo-user';
-        if (isRefreshable && grantsResolver && age > GRANTS_REFRESH_S) {
+        if (isRefreshable && grantsResolver) {
           try {
             const fresh = await grantsResolver(verified.sub);
             if (!fresh) {
@@ -565,6 +575,14 @@ export function sessionMiddleware() {
               clearSessionCookie(res);
               req.sessionInvalid = true;
               next();
+              return;
+            }
+            // Unchanged grants on a young cookie: serve it as it is rather
+            // than re-signing a cookie on every request.
+            if (age <= GRANTS_REFRESH_S && sameGrants(verified.grants, fresh.grants)) {
+              req.session = verified;
+              req.sessionSource = 'cookie';
+              withDbTenant(verified, next);
               return;
             }
             const reminted = mintSession(

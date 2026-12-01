@@ -30,9 +30,8 @@
 //
 // The session epoch (decision A3, as decided 2026-10-13):
 //   provision  does NOT bump. The granted role reaches the beneficiary's open
-//              cookie through lib/session.ts's grants refresh (≤ GRANTS_REFRESH_S)
-//              — and strict reads (lib/live-principal.ts, /api/session/me) see
-//              it at once — without signing them out.
+//              cookie at its next request (lib/session.ts reads the directory
+//              on every request) without signing them out.
 //   revoke     DOES bump (`bumpSessionEpoch`), so every cookie the beneficiary
 //              holds is retired at its next read: removal never waits on a
 //              refresh window and never survives in a copied cookie.
