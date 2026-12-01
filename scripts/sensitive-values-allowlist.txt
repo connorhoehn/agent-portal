@@ -1,0 +1,11 @@
+# True false positives for scripts/check-sensitive-values.mjs: one "<path> <kind>" per line.
+# Add a line only for a value that is invented test data, never for a real id or path.
+
+# Signed test vectors: the 12-digit runs are nonce timestamps, not account ids.
+middleware/src/lib/__tests__/fixtures/service-envelope-vectors.json account-id
+
+# Invented one- to three-letter home directories that the tests write to or expect to be withheld.
+middleware/src/lib/__tests__/local-skills-install.test.ts home-path
+middleware/src/lib/interviews/runs/__tests__/docker-executor.real.test.ts home-path
+middleware/src/routes/__tests__/local-compute-routes.test.ts home-path
+middleware/src/routes/__tests__/local-compute-worker-contract.test.ts home-path

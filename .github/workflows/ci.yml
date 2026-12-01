@@ -68,6 +68,12 @@ jobs:
         run: |
           node ../scripts/docs/check-links.mjs --self-check
           node ../scripts/docs/check-links.mjs
+      - name: Sensitive values
+        if: matrix.shard == 1
+        # Account ids, home paths and the provider user id outside infra/ (ledger P-25); prints file and line only.
+        run: |
+          node --test ../scripts/tests/check-sensitive-values.test.mjs
+          node ../scripts/check-sensitive-values.mjs
       - name: Test
         env:
           # 25% of a hosted runner is one worker and the suite overran 45 minutes.

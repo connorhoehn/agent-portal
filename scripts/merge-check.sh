@@ -36,6 +36,10 @@ step "1. typecheck"
 (cd "$ROOT/middleware" && npx tsc --noEmit >$L/tsc-mw.log 2>&1) && ok "middleware typecheck" || { bad "middleware typecheck"; tail -n 15 $L/tsc-mw.log; }
 (cd "$ROOT/portal" && npx tsc --noEmit >$L/tsc-portal.log 2>&1) && ok "portal typecheck" || { bad "portal typecheck"; tail -n 15 $L/tsc-portal.log; }
 
+step "1b. sensitive values (account ids, home paths, the provider user id outside infra/; ledger P-25)"
+(cd "$ROOT" && node scripts/check-sensitive-values.mjs >$L/sensitive.log 2>&1) && ok "sensitive values" \
+  || { bad "sensitive values (file and line below; never the value)"; grep -v "^check-sensitive-values: ok" $L/sensitive.log | head -20; }
+
 if [ "$CAPTURE" = 1 ]; then
   step "3. snapshots, recaptured against a private mock server on :$PORT"
   if [ -n "$(listening)" ]; then
