@@ -4,7 +4,10 @@
 //
 // The list shows the dispatchable units — stories and bugs — each remembering
 // its epic, which the detail column prints as its breadcrumb. Epics are
-// containers, not work, so they appear only through their children.
+// containers, not work, so they appear only through their children — except an
+// epic with no stories yet, which gets a row of its own whose action is "Add
+// story" (audit WP-1: a hand-made initiative's first epic was invisible, so it
+// could never get a first story).
 
 import type { WorkListGroup, WorkListItem } from '@connorhoehn/ui-components';
 import type { BotRun } from '../bots/BotsPage';
@@ -178,4 +181,42 @@ export function pickCurrent(rows: FlatWorkItem[], wanted: string | null): FlatWo
     if (hit) return hit;
   }
   return rows.find((r) => r.status === 'open') ?? rows[0] ?? null;
+}
+
+/** The initiative's epics (the top level of the tree), in tree order — the "New story" form's epic picker. */
+export function epicsOf(tree: WorkItemTree[]): WorkItemTree[] {
+  return tree.filter((n) => n.type === 'epic');
+}
+
+function hasWork(nodes: WorkItemTree[]): boolean {
+  return nodes.some((n) => n.type !== 'epic' || hasWork(n.children ?? []));
+}
+
+/**
+ * The epics with no story or bug under them yet, narrowed by the same search
+ * as the work rows. A type, owner or priority filter describes work, which an
+ * empty epic has none of, so any active facet hides them.
+ */
+export function childlessEpics(tree: WorkItemTree[], query = '', filters: WorkFilterState = NO_FILTERS): WorkItemTree[] {
+  if (activeFilterCount(filters) > 0) return [];
+  const q = query.trim().toLowerCase();
+  return epicsOf(tree).filter((e) => !hasWork(e.children ?? []) && (!q || e.title.toLowerCase().includes(q) || (e.key ?? '').toLowerCase().includes(q)));
+}
+
+/**
+ * An empty epic's row: it says it is an epic, and opening it starts its first story. It sits in its status's group
+ * and its done box marks the epic itself done, like any row.
+ */
+export function toEmptyEpicListItem(epic: WorkItemTree): InitiativeWorkListItem {
+  return {
+    id: epic.id,
+    groupId: groupOf(epic.status),
+    done: epic.status === 'done',
+    title: epic.title,
+    reference: epic.key ?? undefined,
+    chips: [],
+    signal: null,
+    kindLabel: 'Epic · no stories yet',
+    tag: { label: 'Add story', tone: 'neutral' },
+  };
 }

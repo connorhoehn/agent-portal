@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
-  WORK_GROUPS, WORK_SORT_OPTIONS, activeFilterCount, isBlocked, kindLabel, ownerOptions, pickCurrent, toWorkListItem, workRows,
+  WORK_GROUPS, WORK_SORT_OPTIONS, activeFilterCount, childlessEpics, epicsOf, isBlocked, kindLabel, ownerOptions, pickCurrent, toEmptyEpicListItem, toWorkListItem, workRows,
 } from '../workListModel.ts';
 import type { BotRun } from '../../bots/BotsPage';
 import type { WorkItemTree } from '../types.ts';
@@ -125,4 +125,19 @@ test('rows carry a kind label and a red Blocked tag; text meta drops the Bug chi
   // A finished item's leftover label is history, not a live tag.
   assert.equal(toWorkListItem({ ...bug, status: 'done' }, undefined, false).tag, null);
   assert.equal(toWorkListItem(workRows(tree, 'priority', '')[1]!, undefined, false).kindLabel, undefined); // a story names no kind
+});
+
+test('an epic with no stories yet gets its own row whose action is "Add story" (WP-1)', () => {
+  const handMade = [...tree, node({ id: 'e2', type: 'epic', title: 'Ledger schema and write path' })];
+  assert.deepEqual(epicsOf(handMade).map((e) => e.id), ['e1', 'e2']);
+  assert.deepEqual(childlessEpics(handMade).map((e) => e.id), ['e2']);
+  assert.deepEqual(childlessEpics(handMade, 'ledger').map((e) => e.id), ['e2']);
+  assert.deepEqual(childlessEpics(handMade, 'nothing like it'), []);
+  assert.deepEqual(childlessEpics(handMade, '', { types: ['bug'], owners: [], priorities: [] }), []);
+  const row = toEmptyEpicListItem(handMade[1]!);
+  assert.equal(row.groupId, 'open');
+  assert.equal(row.title, 'Ledger schema and write path');
+  assert.deepEqual(row.tag, { label: 'Add story', tone: 'neutral' });
+  // The epic is still not dispatchable work, so it never becomes the open item.
+  assert.equal(pickCurrent(workRows(handMade, 'priority', ''), 'e2')?.id === 'e2', false);
 });

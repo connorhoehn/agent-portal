@@ -19,6 +19,8 @@ export function NewItemForm({
   defaultType,
   typeOptions,
   defaultTitle = '',
+  parentOptions,
+  defaultParentId = null,
   onSave,
   onCancel,
 }: {
@@ -27,10 +29,14 @@ export function NewItemForm({
   defaultTitle?: string;
   /** Which types the select offers — inside an epic that's story/bug only. */
   typeOptions?: WorkItemType[];
-  onSave: (draft: NewItemDraft) => void;
+  /** The epics a new story may go into. With more than one, the form asks which; the chosen id comes back with the draft. */
+  parentOptions?: Array<{ id: string; title: string }>;
+  defaultParentId?: string | null;
+  onSave: (draft: NewItemDraft, parentId: string | null) => void;
   onCancel: () => void;
 }) {
   const [title, setTitle] = useState(defaultTitle);
+  const [parentId, setParentId] = useState<string | null>(defaultParentId ?? parentOptions?.[0]?.id ?? null);
   const [type, setType] = useState<WorkItemType>(defaultType);
   const [priority, setPriority] = useState<WorkItemPriority>('medium');
   // Optional points at creation — without this, UI-created stories/bugs could
@@ -47,7 +53,7 @@ export function NewItemForm({
   const canSave = title.trim().length > 0;
   const save = () => {
     if (!canSave) return;
-    onSave({ title: title.trim(), type, priority, storyPoints: parsedPoints() });
+    onSave({ title: title.trim(), type, priority, storyPoints: parsedPoints() }, parentId);
   };
 
   // Enter commits from anywhere in the form and Escape backs out of it. The
@@ -71,6 +77,16 @@ export function NewItemForm({
           value={title}
           onChange={(e) => setTitle(e.target.value)}
         />
+        {parentOptions && parentOptions.length > 1 && (
+          <Select
+            size="sm"
+            aria-label="Epic"
+            value={parentId ?? ''}
+            onChange={(e) => setParentId(e.target.value)}
+            options={parentOptions.map((p) => ({ value: p.id, label: p.title }))}
+            data-testid="new-item-epic"
+          />
+        )}
         {/* FormRow stacks the controls below 640px instead of squashing three
             of them plus a button pair onto one line. */}
         <FormRow gap="sm">

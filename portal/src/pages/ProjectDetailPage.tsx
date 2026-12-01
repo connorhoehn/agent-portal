@@ -101,6 +101,9 @@ import {
   ownerOptions,
   isBlocked,
   toWorkListItem,
+  childlessEpics,
+  epicsOf,
+  toEmptyEpicListItem,
   WORK_GROUPS,
   WORK_SORT_OPTIONS,
   workRows,
@@ -287,7 +290,8 @@ function ProjectDetailPage() {
   const [composerSeed, setComposerSeed] = useState<{ itemId: string; text: string; n: number } | null>(null);
   const [briefDialog, setBriefDialog] = useState<'note' | 'context' | null>(null);
   // What "New work item" creates: a story under an epic, or a new epic.
-  const [creating, setCreating] = useState<{ parentId: string | null; parentTitle: string | null; title?: string } | null>(null);
+  // `chooseEpic`: "New story" from the Work tab's menu with several epics, so the form asks which one (WP-1).
+  const [creating, setCreating] = useState<{ parentId: string | null; parentTitle: string | null; title?: string; chooseEpic?: boolean } | null>(null);
 
   // Browsing views use initiative rows; a selected Work item uses work rows.
   const listRail = useInitiativeListRail({ currentId: id ?? null, defaultScope: 'all' });
@@ -347,6 +351,13 @@ function ProjectDetailPage() {
   const allRows = useMemo(() => workRows(workTree, sort, ''), [workTree, sort]);
   const workItemKeys = useMemo(() => new Map(allRows.flatMap((r): [string, string][] => (r.key ? [[r.id, r.key]] : []))), [allRows]);
   const visibleRows = useMemo(() => workRows(workTree, sort, query, filters), [workTree, sort, query, filters]);
+  // Epics are not rows, but one with no stories yet is, so it can be given its first story (audit WP-1).
+  const epics = useMemo(() => epicsOf(workTree), [workTree]);
+  const allEmptyEpics = useMemo(() => childlessEpics(workTree), [workTree]);
+  const visibleEmptyEpics = useMemo(() => childlessEpics(workTree, query, filters), [workTree, query, filters]);
+  const newStory = () => setCreating(epics.length === 1
+    ? { parentId: epics[0]!.id, parentTitle: epics[0]!.title }
+    : { parentId: epics[0]?.id ?? null, parentTitle: null, chooseEpic: true });
   // The voice's page context (G21): the initiative in view and the work rows exactly as the list shows them
   // (its sort, search and filters), from this page's own reads. Nothing while the work read is loading or failed.
   const { pathname } = useLocation();
@@ -664,6 +675,7 @@ function ProjectDetailPage() {
             'data-testid': 'work-item-prepare-job',
             onSelect: () => setPrepareJobRequest(previous => ({ itemId: current.id, revision: (previous?.revision ?? 0) + 1 })) }] : []),
           ...(canEditWork && current ? [{ label: `New story in ${current.epicTitle}`, onSelect: () => setCreating({ parentId: current.epicId, parentTitle: current.epicTitle }) }] : []),
+          ...(canEditWork && !current && epics.length > 0 ? [{ label: epics.length === 1 ? `New story in ${epics[0]!.title}` : 'New story', 'data-testid': 'initiative-new-story', onSelect: newStory }] : []),
           ...(canEditWork ? [{ label: 'New epic', onSelect: () => setCreating({ parentId: null, parentTitle: null }) }] : []),
           { label: 'Initiative details', onSelect: () => paneControl.open('details') },
           { label: 'Workspace documents', onSelect: () => current ? setDetailTab('docs') : setTab('docs') },
@@ -796,8 +808,12 @@ function ProjectDetailPage() {
   const workListProps: WorkListViewProps = {
     searchPlaceholder: 'Find work…',
     groups: WORK_GROUPS.map((group) => group.id === 'in_progress' ? { ...group, defaultOpen: true } : group),
-    items: visibleRows.map((r) => ({ ...toWorkListItem(r, marketRuns[r.id], pendingIds.has(r.id), { metaStyle: 'text', ownerAvatarUrl: r.assigneeId ? avatarOf(r.assigneeId) : undefined }), kindLabel: r.type === 'bug' ? 'Bug' : 'Story' })),
-    count: allRows.length,
+    items: [
+      ...visibleRows.map((r) => ({ ...toWorkListItem(r, marketRuns[r.id], pendingIds.has(r.id), { metaStyle: 'text', ownerAvatarUrl: r.assigneeId ? avatarOf(r.assigneeId) : undefined }), kindLabel: r.type === 'bug' ? 'Bug' : 'Story' })),
+      // Opening an empty epic's row starts its first story, for those who may add work; others just see it listed.
+      ...visibleEmptyEpics.map((e) => canEditWork ? toEmptyEpicListItem(e) : { ...toEmptyEpicListItem(e), tag: null }),
+    ],
+    count: allRows.length + allEmptyEpics.length,
     currentId: current?.id ?? null,
     query: workSearch.searchText,
     onQueryChange: workSearch.onSearchChange,
@@ -834,7 +850,11 @@ function ProjectDetailPage() {
       ],
     activeFilterCount: activeFilterCount(filters),
     onClearFilters: () => setFilters(NO_FILTERS),
-    onOpenItem: (row) => openItem(row.id),
+    onOpenItem: (row) => {
+      const emptyEpic = allEmptyEpics.find((e) => e.id === row.id);
+      if (!emptyEpic) openItem(row.id);
+      else if (canEditWork) setCreating({ parentId: emptyEpic.id, parentTitle: emptyEpic.title });
+    },
     onToggleDone: canEditWork
         ? (row, done) => {
             void patchItem(row.id, { status: done ? 'done' : 'open' }).then((ok) => {
@@ -845,12 +865,17 @@ function ProjectDetailPage() {
     loading: workLoading && !rawTree,
     error: workFailure ? `The work list could not be read: ${workFailure}` : null,
     onRetry: refreshWork,
-    emptyLabel: allRows.length > 0
+    emptyLabel: allRows.length + allEmptyEpics.length > 0
         ? 'No work matches this search or these filters'
         : canEditWork
           ? "No work yet — ingest this initiative's documents or add an epic"
           : "No work yet — it arrives when this initiative's documents are ingested",
   };
+  // A hand-made initiative starts with nothing: the first step is an epic, which then offers its first story.
+  const noWorkYet = <Stack gap="sm" className="px-6 py-4">
+    <EmptyState title="No work yet" body="Work arrives when this initiative's documents are ingested, or start it by hand: add an epic, then its first story."
+      actionLabel="New epic" onAction={() => setCreating({ parentId: null, parentTitle: null })} actionTestId="initiative-new-epic" testId="initiative-no-work" />
+  </Stack>;
   // WorkTableView does not contain its own width: a very long title grows the table past the pane and scrolls the
   // whole document sideways, so the table scrolls inside this wrapper instead.
   const workTable = <Stack gap="none" className="relative min-w-0 max-w-full overflow-x-auto">
@@ -875,6 +900,8 @@ function ProjectDetailPage() {
     </Inline>
   </Stack>;
 
+  // An epic opened by its URL (`?item=<epic>`) is not a row to read; with no stories yet it offers its first.
+  const wantedEmptyEpic = !current && wantedItem ? allEmptyEpics.find((e) => e.id === wantedItem) ?? null : null;
   const workPane = current ? (
     <WorkItemDetail
       briefOpen={paneControl.isOpen && paneControl.tab === 'brief' && paneControl.recordId === current.id}
@@ -911,6 +938,12 @@ function ProjectDetailPage() {
       onAddNote={() => setBriefDialog('note')}
       onOpenDiscussion={() => paneControl.open('discussion')}
     />
+  ) : wantedEmptyEpic ? (
+    <Stack gap="sm" className="px-6 py-4">
+      <EmptyState title={wantedEmptyEpic.title} body="This epic has no stories yet."
+        {...(canEditWork ? { actionLabel: 'Add story', onAction: () => setCreating({ parentId: wantedEmptyEpic.id, parentTitle: wantedEmptyEpic.title }) } : {})}
+        testId="initiative-empty-epic" />
+    </Stack>
   ) : (
     <Stack gap="sm" className="px-6 py-4">
       {focusedWork && <PageHeader title="Work item" density="compact" />}
@@ -974,7 +1007,7 @@ function ProjectDetailPage() {
             </Stack>
           </Stack>
         )}
-        {onWork && (wantedItem ? workPane : workTable)}
+        {onWork && (wantedItem ? workPane : workTree.length === 0 && canEditWork && treeRead && !workFailure ? noWorkYet : workTable)}
         {!onWork && tab !== 'overview' && tab !== 'activity' && (
           <Stack gap="md" className="px-6 pb-6 pt-4">
             {tab === 'decisions' && <DecisionQueue decisions={decisions ?? []} workItemKeys={workItemKeys} onOpen={(decisionId) => paneControl.open('decision', decisionId)} />}
@@ -1079,14 +1112,16 @@ function ProjectDetailPage() {
         <Modal
           open
           onClose={() => setCreating(null)}
-          ariaLabel={creating.parentTitle ? `New work in ${creating.parentTitle}` : 'New epic'}
+          ariaLabel={creating.parentTitle ? `New work in ${creating.parentTitle}` : creating.chooseEpic ? 'New story' : 'New epic'}
           maxWidth={560}
         >
           <NewItemForm
             defaultType={creating.parentId || creating.title ? 'story' : 'epic'}
             typeOptions={creating.parentId || creating.title ? ['story', 'bug'] : ['epic']}
             {...(creating.title ? { defaultTitle: creating.title } : {})}
-            onSave={(draft) => { createItem(creating.parentId, draft); setCreating(null); }}
+            {...(creating.chooseEpic ? { parentOptions: epics.map((e) => ({ id: e.id, title: e.title })) } : {})}
+            defaultParentId={creating.parentId}
+            onSave={(draft, parentId) => { createItem(parentId, draft); setCreating(null); }}
             onCancel={() => setCreating(null)}
           />
         </Modal>
