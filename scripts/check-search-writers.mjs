@@ -81,6 +81,8 @@ const EXEMPT = {
   'social-chat.ts:setThreadLiveUpdate': 'wires the live update; the edit itself is written by the patched store',
   'social-chat.ts:updateThreadMessage': 'writes through the chat store\'s updateMessage, which the indexing watcher patches (watchChatForWorkGraph)',
   'bots.ts:setBotEssential': 'the essential flag is not part of the bot doc',
+  'access.ts:setAccessClockOffset': 'the mock clock is not a record; the sweep it triggers notes its own writes',
+  'access.ts:updateCatalogItem': 'the write and its search note live in applyCatalogPatch, which this calls',
 };
 
 /** The body of `export (async) function name(` — walks braces, skipping strings and template literals roughly. */
