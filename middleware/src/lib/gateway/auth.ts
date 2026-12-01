@@ -18,7 +18,6 @@
 import type { IncomingMessage } from 'node:http';
 import { bearerSubprotocolAuth } from '@connorhoehn/realtime-modules/server';
 import { isAllowedBrowserOrigin } from '../browser-origin.js';
-import { upgradeScheme } from '../trusted-proxy.js';
 import { claimableAvatarUrl, realtimeSigningSecret, verifyRealtimeToken, type RealtimeTokenClaims } from '../realtime-token.js';
 import { GUEST_ROLE } from '../interviews/invite/guest.js';
 import { guestRealtimeEnabled } from '../interviews/invite/realtime.js';
@@ -42,15 +41,15 @@ export function realtimeGatewayEnabled(env: NodeJS.ProcessEnv = process.env): bo
 }
 
 /**
- * The browser Origin rule for /ws: the BFF's allowlist, judged against the
- * viewer's scheme behind the declared proxies (lib/trusted-proxy.ts). Since
+ * The browser Origin rule for /ws: the BFF's allowlist of configured public
+ * origins (lib/browser-origin.ts); the upgrade's Host plays no part. Since
  * realtime-modules 0.147.0 the socket handler refuses (403) every browser
  * origin it is not told about, so the gateway hands this same rule to
  * `attachRealtime({ allowedOrigins })` as well as to the bearer admission
  * below; the two must stay one function.
  */
-export function gatewayOriginAllowed(origin: string, req: IncomingMessage): boolean {
-  return isAllowedBrowserOrigin(origin, `${upgradeScheme(req)}://${req.headers.host ?? ''}`);
+export function gatewayOriginAllowed(origin: string, _req?: IncomingMessage): boolean {
+  return isAllowedBrowserOrigin(origin);
 }
 
 /**

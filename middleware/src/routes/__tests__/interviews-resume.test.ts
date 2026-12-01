@@ -359,8 +359,14 @@ describe('the browser-origin check, in the order index.ts mounts it (O-031)', ()
     expect((await GRETA.get(R('cand-9p2atayb'))).status).toBe(404);
   });
 
-  it('lets the API\'s own origin and a caller with no Origin through', async () => {
-    expect((await put({ Origin: 'http://portal.test', Host: 'portal.test' })).status).toBe(200);
+  it('lets the configured public origin and a caller with no Origin through', async () => {
+    const prior = process.env['PUBLIC_BASE_URL'];
+    process.env['PUBLIC_BASE_URL'] = 'http://portal.test';
+    try {
+      expect((await put({ Origin: 'http://portal.test', Host: 'portal.test' })).status).toBe(200);
+    } finally {
+      if (prior === undefined) delete process.env['PUBLIC_BASE_URL']; else process.env['PUBLIC_BASE_URL'] = prior;
+    }
     expect((await put({})).status).toBe(200);
   });
 });

@@ -66,6 +66,9 @@ services:
       # container that is unreachable, and the published port above is
       # already pinned to the host's 127.0.0.1.
       - BIND_HOST=0.0.0.0
+      # A dev server answers only to its own host names (lib/browser-origin.ts
+      # devHostGuard); the portal container reaches it by this service name.
+      - DEV_ALLOWED_HOSTS=middleware
       - PORT=3001
     restart: unless-stopped
     networks:

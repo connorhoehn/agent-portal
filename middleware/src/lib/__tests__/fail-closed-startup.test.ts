@@ -264,14 +264,18 @@ describe('E2E fixture resets (test-fixtures.ts)', () => {
 // ── 7. browser edge: lib/browser-origin.ts, lib/trusted-proxy.ts ────────────
 
 describe('browser origin allowlist (browser-origin.ts isAllowedBrowserOrigin)', () => {
-  it('the API’s own origin passes; a foreign origin is refused; production refuses localhost', () => {
-    expect(isAllowedBrowserOrigin('https://api.example', 'https://api.example')).toBe(true);
-    expect(isAllowedBrowserOrigin('https://evil.example', 'https://api.example')).toBe(false);
+  it('the configured public origin passes; a foreign origin is refused; production refuses localhost', () => {
+    process.env['PUBLIC_BASE_URL'] = 'https://api.example';
+    expect(isAllowedBrowserOrigin('https://api.example')).toBe(true);
+    expect(isAllowedBrowserOrigin('https://evil.example')).toBe(false);
     production();
-    expect(isAllowedBrowserOrigin('http://localhost:5183', 'https://api.example')).toBe(false);
+    expect(isAllowedBrowserOrigin('http://localhost:5183')).toBe(false);
+  });
+  it('an unconfigured origin is refused even when it names the server itself', () => {
+    expect(isAllowedBrowserOrigin('https://api.example')).toBe(false);
   });
   it('NODE_ENV unset refuses a localhost origin too, unless INSECURE_DEV_MODE opts in', () => {
-    expect(isAllowedBrowserOrigin('http://localhost:5183', 'https://api.example')).toBe(false);
+    expect(isAllowedBrowserOrigin('http://localhost:5183')).toBe(false);
   });
   it('TRUST_PROXY_HOPS unset ignores forwarding headers (closed)', () => {
     expect(trustedProxyHops()).toBe(false);

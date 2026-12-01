@@ -164,27 +164,33 @@ describe('handshake', () => {
     await expect(authenticateGatewayUpgrade(upgrade('https://attacker.example'))).rejects.toThrow(/origin/i);
     await expect(authenticateGatewayUpgrade(upgrade(`http://127.0.0.1:${port}`))).resolves.toMatchObject({ userId: 'u-vera' });
     expect(gatewayOriginAllowed('https://attacker.example', upgrade('https://attacker.example'))).toBe(false);
+    // The upgrade's Host never vouches for its Origin.
+    expect(gatewayOriginAllowed('https://attacker.example', { headers: { origin: 'https://attacker.example', host: 'attacker.example' }, socket: {} } as unknown as http.IncomingMessage)).toBe(false);
     expect(gatewayOriginAllowed(`http://127.0.0.1:${port}`, upgrade(`http://127.0.0.1:${port}`))).toBe(true);
   });
 
   describe('behind CloudFront → ALB (TRUST_PROXY_HOPS=2)', () => {
-    // The portal and /ws share the CloudFront origin, but the socket the
-    // middleware sees is plain TCP from the ALB, so the same-origin test used
-    // to compare https://<cf> against http://<cf> and refuse the portal's own
-    // socket (unless PUBLIC_BASE_URL happened to list it).
+    // The portal and /ws share the CloudFront origin. The Origin is judged
+    // against the configured public origin, never the upgrade's Host.
     const prior = process.env['TRUST_PROXY_HOPS'];
-    afterEach(() => { if (prior === undefined) delete process.env['TRUST_PROXY_HOPS']; else process.env['TRUST_PROXY_HOPS'] = prior; });
+    const priorBase = process.env['PUBLIC_BASE_URL'];
+    afterEach(() => {
+      if (prior === undefined) delete process.env['TRUST_PROXY_HOPS']; else process.env['TRUST_PROXY_HOPS'] = prior;
+      if (priorBase === undefined) delete process.env['PUBLIC_BASE_URL']; else process.env['PUBLIC_BASE_URL'] = priorBase;
+    });
     const viaCloudFront = { host: 'd111.cloudfront.net', 'x-forwarded-proto': 'http', 'cloudfront-forwarded-proto': 'https' };
 
-    it('admits the https:// portal page as same-origin', async () => {
+    it('admits the https:// portal page when it is the configured public origin', async () => {
       process.env['TRUST_PROXY_HOPS'] = '2';
+      process.env['PUBLIC_BASE_URL'] = 'https://d111.cloudfront.net';
       const r = await connect({ protocols: ['bearer-token-v1', await tokenFor('u-vera', 'Vera Green')], origin: 'https://d111.cloudfront.net', headers: viaCloudFront });
       if ('refused' in r) throw new Error(`refused ${r.refused}`);
       r.ws.close();
     });
 
-    it('does not take the CloudFront header from a caller when no proxy is declared', async () => {
-      delete process.env['TRUST_PROXY_HOPS'];
+    it('refuses an origin that only matches the upgrade\'s Host', async () => {
+      process.env['TRUST_PROXY_HOPS'] = '2';
+      delete process.env['PUBLIC_BASE_URL'];
       expect(await connect({ protocols: ['bearer-token-v1', await tokenFor('u-vera', 'Vera Green')], origin: 'https://d111.cloudfront.net', headers: viaCloudFront }))
         .toEqual({ refused: 403 });
     });

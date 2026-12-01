@@ -3,7 +3,7 @@ import { startAssessmentDispatcher } from './lib/assessment-dispatcher.js';
 import { startFlowRunDispatcher } from './lib/flow-runs/index.js';
 import express from 'express';
 import { createServer, type IncomingMessage } from 'node:http';
-import { browserOrigin } from './lib/browser-origin.js';
+import { browserOrigin, devHostGuard } from './lib/browser-origin.js';
 import cookieParser from 'cookie-parser';
 import { rejectUnsupportedUpgrades } from './lib/unsupported-upgrades.js';
 import { LeaseGroup } from '@connorhoehn/realtime-modules/server';
@@ -186,6 +186,8 @@ app.use(securityHeaders);
 // The meeting assistant's PCM sink (routes/meeting-assistant-sink.ts): authenticated by its path token alone, called by the media
 // server, never a browser. Mounted ahead of the browser-origin check, the JSON parser and the session middleware so none applies.
 app.use('/api/internal/meeting-assistant', meetingAssistantSinkRouter);
+// Under INSECURE_DEV_MODE, answer only to this server's own host names (lib/browser-origin.ts).
+app.use(devHostGuard);
 app.use(browserOrigin);
 // express's 100 KB everywhere, but the named routes that carry a bigger document (lib/json-body.ts).
 app.use(jsonBody(INTERVIEWS_LARGE_JSON, captureRawBody));
