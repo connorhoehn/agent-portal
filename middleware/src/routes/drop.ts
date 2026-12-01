@@ -19,6 +19,15 @@ import { reservedUploadName } from '../lib/kb-prefixes.js';
 
 export const dropRouter: Router = Router();
 
+// The token rides in the path, so no answer may be cached or carry the path on
+// as a Referer. (Moving the token out of the path would change links already
+// handed out; that is a separate change.)
+dropRouter.use((_req, res, next) => {
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('Referrer-Policy', 'no-referrer');
+  next();
+});
+
 /**
  * Per-client throttle for the one endpoint anyone on the internet can reach.
  *
@@ -85,6 +94,35 @@ const STATUS_FOR_REFUSAL: Record<string, number> = {
   'reserved-name': 400,
 };
 
+/**
+ * Look the link up before express.raw reads the body: an unknown, revoked,
+ * expired or used-up link, or a declared length past the link's cap, is refused
+ * without buffering a byte. The provider still decides every upload.
+ */
+const LINK_REFUSAL_DETAIL: Record<string, string> = {
+  revoked: 'This link has been revoked.',
+  expired: 'This link has expired.',
+  exhausted: 'This link has already uploaded its maximum number of files.',
+};
+const linkBeforeBody = asyncHandler(async (req, res, next) => {
+  const view = await describeLinkForRecipient(String(req.params['token'] ?? ''));
+  if (!view) {
+    res.status(404).json({ error: 'This upload link is not valid.', refusal: 'unknown-link' });
+    return;
+  }
+  if (view.status !== 'live') {
+    res.status(STATUS_FOR_REFUSAL[view.status] ?? 400)
+      .json({ error: LINK_REFUSAL_DETAIL[view.status] ?? 'This upload link is not accepting files.', refusal: view.status });
+    return;
+  }
+  const declared = Number(req.get('content-length'));
+  if (Number.isFinite(declared) && declared > view.maxBytes) {
+    res.status(413).json({ error: `This link accepts files up to ${view.maxBytes} bytes.`, refusal: 'too-large' });
+    return;
+  }
+  next();
+});
+
 // ─── GET /:token — what this link is for ──────────────────────────────────────
 
 dropRouter.get('/:token', rateLimit, asyncHandler(async (req, res) => {
@@ -103,6 +141,7 @@ dropRouter.post(
   '/:token/upload',
   // Before express.raw, on purpose — see rateLimit.
   rateLimit,
+  linkBeforeBody,
   // The cap here is a backstop for the socket; the per-link limit is enforced
   // in the provider, which is the only place that knows what this link allows.
   express.raw({ type: '*/*', limit: '50mb' }),

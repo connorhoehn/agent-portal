@@ -66,6 +66,9 @@ function shell(children: ReactNode) {
   );
 }
 
+/** The token is in this page's path: no request it makes is cached or carries a Referer. */
+const DROP_FETCH: RequestInit = { credentials: 'include', cache: 'no-store', referrerPolicy: 'no-referrer' };
+
 export default function DropPage() {
   const { token = '' } = useParams();
   const [link, setLink] = useState<LinkView | null>(null);
@@ -73,11 +76,24 @@ export default function DropPage() {
   const [invalid, setInvalid] = useState(false);
   const [uploads, setUploads] = useState<Upload[]>([]);
 
+  // Links followed from this page do not send its path (the token) as a Referer.
+  useEffect(() => {
+    let meta = document.querySelector('meta[name="referrer"]');
+    const previous = meta?.getAttribute('content') ?? null;
+    if (!meta) {
+      meta = document.createElement('meta');
+      meta.setAttribute('name', 'referrer');
+      document.head.appendChild(meta);
+    }
+    meta.setAttribute('content', 'no-referrer');
+    return () => { if (previous === null) meta?.remove(); else meta?.setAttribute('content', previous); };
+  }, []);
+
   useEffect(() => {
     let cancelled = false;
     void (async () => {
       try {
-        const res = await fetch(`/api/drop/${encodeURIComponent(token)}`, { credentials: 'include' });
+        const res = await fetch(`/api/drop/${encodeURIComponent(token)}`, DROP_FETCH);
         if (!res.ok) { if (!cancelled) setInvalid(true); return; }
         const body = await res.json() as LinkView;
         if (!cancelled) setLink(body);
@@ -124,8 +140,8 @@ export default function DropPage() {
         const res = await fetch(
           `/api/drop/${encodeURIComponent(token)}/upload?filename=${encodeURIComponent(file.name)}`,
           {
+            ...DROP_FETCH,
             method: 'POST',
-            credentials: 'include',
             headers: { 'Content-Type': file.type || 'application/octet-stream' },
             body: file,
           },
@@ -141,7 +157,7 @@ export default function DropPage() {
     }
     // Re-read the link so the remaining-files count reflects what just landed.
     try {
-      const res = await fetch(`/api/drop/${encodeURIComponent(token)}`, { credentials: 'include' });
+      const res = await fetch(`/api/drop/${encodeURIComponent(token)}`, DROP_FETCH);
       if (res.ok) setLink(await res.json() as LinkView);
     } catch { /* the uploads already reported themselves */ }
   }, [token, link?.maxBytes]);

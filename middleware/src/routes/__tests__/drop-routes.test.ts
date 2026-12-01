@@ -54,7 +54,36 @@ function buildApp() {
 let ipCounter = 0;
 const nextIp = () => `10.0.0.${(ipCounter += 1) % 250}`;
 
-beforeEach(() => { jest.clearAllMocks(); });
+beforeEach(() => { jest.clearAllMocks(); m(describeLinkForRecipient).mockResolvedValue(VIEW); });
+
+describe('drop link answers (P-24, AU-11)', () => {
+  it('are never cached and carry no referrer, found or not', async () => {
+    const found = await request(buildApp()).get('/api/drop/tok-1').set('x-forwarded-for', nextIp());
+    m(describeLinkForRecipient).mockResolvedValue(null);
+    const missing = await request(buildApp()).post('/api/drop/nope/upload?filename=a.md').set('x-forwarded-for', nextIp())
+      .set('Content-Type', 'text/markdown').send('x');
+    for (const res of [found, missing]) {
+      expect(res.headers['cache-control']).toBe('no-store');
+      expect(res.headers['referrer-policy']).toBe('no-referrer');
+    }
+  });
+
+  it('look the link up before the body is read: unknown, spent or over-size uploads never reach the provider', async () => {
+    m(describeLinkForRecipient).mockResolvedValueOnce(null);
+    const unknown = await request(buildApp()).post('/api/drop/nope/upload?filename=a.md').set('x-forwarded-for', nextIp())
+      .set('Content-Type', 'text/markdown').send('x'.repeat(2048));
+    expect(unknown.status).toBe(404);
+    m(describeLinkForRecipient).mockResolvedValueOnce({ ...VIEW, status: 'revoked' });
+    const revoked = await request(buildApp()).post('/api/drop/tok-1/upload?filename=a.md').set('x-forwarded-for', nextIp())
+      .set('Content-Type', 'text/markdown').send('x');
+    expect([revoked.status, revoked.body.refusal]).toEqual([410, 'revoked']);
+    m(describeLinkForRecipient).mockResolvedValueOnce({ ...VIEW, maxBytes: 10 });
+    const big = await request(buildApp()).post('/api/drop/tok-1/upload?filename=a.md').set('x-forwarded-for', nextIp())
+      .set('Content-Type', 'text/markdown').send('x'.repeat(100));
+    expect([big.status, big.body.refusal]).toEqual([413, 'too-large']);
+    expect(uploadViaLink).not.toHaveBeenCalled();
+  });
+});
 
 describe('GET /api/drop/:token', () => {
   it('describes the link WITHOUT naming any storage location', async () => {
