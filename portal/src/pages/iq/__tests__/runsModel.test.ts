@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
-  botRunSummary, canRetryRun, changeHref, costWords, didNotReport, facadeIdOf, isSimulated, learnedDot, reportsByRunRef, reportsQuery, runRefOf, runsListHref, shownOutcome, stepDetail, stepWords, whoRan,
+  botRunSummary, canRetryRun, changeHref, costWords, didNotReport, facadeIdOf, isSimulated, learnedDot, reportsByRunRef, reportsQuery, runRefOf, runsListHref, shownOutcome, stepDetail, stepWords, whoRan, exampleFigure,
 } from '../runsModel.ts';
 
 const usd = (n: number) => `$${n.toFixed(2)}`;
@@ -43,6 +43,16 @@ describe('runsModel', () => {
     assert.equal(costWords({ billedUsd: 0, reportedUsd: null, basis: 'reported' }, usd), 'Reported, not billed');
     assert.equal(costWords({ billedUsd: 0.09, reportedUsd: null, basis: 'simulated' }, usd), 'Demo data');
     assert.equal(costWords({ billedUsd: null, reportedUsd: null, basis: 'unknown' }, usd), '—');
+  });
+
+  it('names the person the ledger charged, else the bot, and puts the booked figure beside the demo mark (P-15)', () => {
+    const vera = { usd: 0.0341, withheld: false, dispatchedBy: { id: 'u-vera', name: 'Vera Green' }, botId: null, trigger: 'marketplace' };
+    assert.equal(whoRan('mock', null, vera), 'Vera Green');
+    assert.equal(whoRan('governed', 'Auth dep watch', { ...vera, dispatchedBy: null, botId: 'b-1', trigger: 'cron' }), 'Auth dep watch');
+    assert.equal(costWords({ billedUsd: 0.09, reportedUsd: null, basis: 'simulated' }, usd, vera), '$0.03 example (demo data)');
+    assert.equal(costWords({ billedUsd: 0.09, reportedUsd: null, basis: 'billed' }, usd, { ...vera, usd: 0.12 }), '$0.12');
+    assert.equal(exampleFigure(vera, usd), '$0.03 example');
+    assert.equal(exampleFigure({ ...vera, usd: null, withheld: true }, usd), null);
   });
 
   it('says a run did not report, in those words, only when the block was missing or unreadable', () => {

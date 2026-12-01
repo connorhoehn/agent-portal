@@ -45,3 +45,12 @@ test('a run adds a start line, and an end line with cost and PR once it finished
   assert.equal(ev[1]!.detail, '$0.18');
   assert.equal(ev[1]!.href, 'https://github.com/o/r/pull/7');
 });
+
+test('a run names the person who dispatched it, and a simulated run’s cost reads as an example (P-15)', () => {
+  const runs = [
+    { id: 'r9', workItemId: 'wi-1', status: 'done', startedAt: '2026-09-04T00:00:00Z', finishedAt: '2026-09-04T00:05:00Z', costUsd: 0.0341, dispatchedBy: 'u-vera', dispatchedByName: 'Vera Green', outcome: { simulated: true } },
+  ] as unknown as BotRun[];
+  const ev = itemActivity({ ...item, estimatedAt: null }, [], runs).filter((e) => e.kind === 'run');
+  assert.deepEqual(ev.map((e) => e.actor), ['Vera Green', 'Vera Green']);
+  assert.equal(ev[1]!.detail, '$0.03 example (demo data)');
+});

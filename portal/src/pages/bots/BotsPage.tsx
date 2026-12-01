@@ -68,6 +68,9 @@ export interface BotRun {
   costUsd: number | null;
   startedAt: string;
   finishedAt: string | null;
+  /** The person who dispatched it and their name (GET /api/bots/marketplace-runs); null when a bot fired it. */
+  dispatchedBy?: string | null;
+  dispatchedByName?: string | null;
   outcome: {
     sessionId?: string;
     boxId?: string;

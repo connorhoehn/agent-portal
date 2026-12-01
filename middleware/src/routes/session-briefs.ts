@@ -25,7 +25,8 @@
 
 import { Router, type RequestHandler, type Response } from 'express';
 import { asyncHandler, ValidationError } from '../lib/async-handler.js';
-import { requireAction, requireTenant } from '../lib/authz.js';
+import { requireAction, requireTenant, resolveSession } from '../lib/authz.js';
+import { bookedViews, withBooked } from '../lib/run-reports/booked.js';
 import { rateLimit } from '../lib/rate-limit.js';
 import { LAB_CALLBACK_SERVICE_AUTH, hasServiceAuth } from '../lib/service-auth.js';
 import { loadWorkContext, planRunBrief } from '../lib/run-brief.js';
@@ -187,16 +188,26 @@ export function createSessionBriefsRouter(deps: SessionBriefDeps): Router {
       res.json({ report });
     }));
 
+  // What the ledger booked for one run and whom it charged (P-15). Never cached: the report above is
+  // immutable, the booking lands when the run settles.
+  router.get('/runs/:ref/booked', briefLimit, requireTenant('orgiq'), requireAction('ViewSessionBrief'),
+    asyncHandler(async (req, res) => {
+      const ref = String(req.params['ref']);
+      const views = await bookedViews([ref], resolveSession(req));
+      res.setHeader('Cache-Control', 'no-store');
+      res.json({ booked: views.get(ref) ?? null });
+    }));
+
   router.get('/work-items/:id/run-reports', briefLimit, requireTenant('orgiq'), requireAction('ViewSessionBrief'),
     asyncHandler(async (req, res) => {
       const page = await (await reports()).listReports({ workItemId: String(req.params['id']), ...pageQuery(req.query) });
-      res.json({ reports: page.items, next: page.next });
+      res.json({ reports: await withBooked(page.items, resolveSession(req)), next: page.next });
     }));
 
   router.get('/initiatives/:id/run-reports', briefLimit, requireTenant('orgiq'), requireAction('ViewSessionBrief'),
     asyncHandler(async (req, res) => {
       const page = await (await reports()).listReports({ initiativeId: String(req.params['id']), ...pageQuery(req.query) });
-      res.json({ reports: page.items, next: page.next });
+      res.json({ reports: await withBooked(page.items, resolveSession(req)), next: page.next });
     }));
 
   router.get('/skill-library', briefLimit, requireTenant('orgiq'), requireAction('ViewSessionBrief'),

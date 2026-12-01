@@ -58,6 +58,16 @@ function input(over: Partial<ProjectionInput> = {}): ProjectionInput {
 const kinds = (p: ReturnType<typeof projectWorkGraph>, kind: string) => p.nodes.filter(n => n.kind === kind).map(n => n.id).sort();
 
 describe('projection honesty', () => {
+  it('names who started a run: the person who dispatched it, else the bot that fired it (P-15)', () => {
+    const p = projectWorkGraph(input({ runs: [
+      run('r-today'),
+      run('r-live', { status: 'running', finishedAt: null, startedAt: '2026-10-06T14:58:00.000Z', workItemId: 'wi-open', botId: null, trigger: 'marketplace', costUsd: null, dispatchedBy: 'u-vera', dispatcherName: 'Vera Green' }),
+    ] }));
+    expect(p.details.find(d => d.nodeId === nodeIdFor.run('r-live'))!.participants).toEqual([{ id: 'u-vera', label: 'Vera Green' }]);
+    const byBot = p.details.find(d => d.nodeId === nodeIdFor.run('r-today'))!.participants;
+    expect(byBot?.[0]?.label).toBeTruthy();
+  });
+
   it('draws exactly the source rows the library day rule admits, one node each', () => {
     const p = projectWorkGraph(input());
     const src = input();

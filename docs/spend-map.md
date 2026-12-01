@@ -130,6 +130,19 @@ total. An initiative on a sprint period shows its sprint's spend on its page,
 the Budgets rail and its own spend report; only the org report grouped by
 initiative is the calendar month, so that one row differs by the window.
 
+### 1i. What each money figure on screen covers (ledger P-15, 1 December 2026)
+
+- A run (Runs list, run page, a work item's Activity, an initiative's recent
+  activity) shows what the ledger booked for it and whom it charged:
+  `GET /api/run-reports` and the work-item and initiative report lists carry
+  `booked` per report, and `GET /api/runs/:ref/booked` answers one run
+  (`lib/run-reports/booked.ts`). The figure is the run's job rows (`job`,
+  summed across attempts) or the bot run that rode the job (`bot_run` on
+  `bot_runs.job_id`); the name is the row's `actor_id`, else the bot that fired
+  it. Dollars follow the budget read tier, except a run the reader was charged
+  for. A simulated run keeps its "Demo data" mark and shows the booked figure as
+  "example".
+
 ## 2. The minimum change: a real figure on every path
 
 The settle mechanism already replaces the P75 with the real figure for rows

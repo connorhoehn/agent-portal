@@ -18,7 +18,7 @@
 //   cursor/limit  the store's page (limit capped at 200)
 //
 // Answers `{ reports: RunReport[], next: string | null }`: the stored rows as they are, filtered and
-// paged, nothing computed. A bad filter value is a 400, never an empty list. The Runs page joins the
+// paged, each with `booked` (lib/run-reports/booked.ts) when the ledger holds a row for it. A bad filter value is a 400, never an empty list. The Runs page joins the
 // names (work item, bot, initiative) from the reads it already has.
 //
 // Same door as /api/runs (routes/runs.ts): mounted under requireTenant('orgiq') with the bots read
@@ -27,7 +27,8 @@
 
 import { Router } from 'express';
 import { asyncHandler, ValidationError } from '../lib/async-handler.js';
-import { readForRolesElseAction } from '../lib/authz.js';
+import { readForRolesElseAction, resolveSession } from '../lib/authz.js';
+import { withBooked } from '../lib/run-reports/booked.js';
 import { RUN_EXECUTORS, RUN_OUTCOMES, RUN_REPORT_READ_ACTION, RUN_REPORT_READ_ROLES, type DebriefState, type RunExecutor, type RunOutcome } from '../lib/run-reports/types.js';
 import { MAX_REPORT_SEARCH_CHARS, type ListRunReportsQuery, RunReportStore } from '../lib/run-reports/store.js';
 import { groupRecurringObstacles } from '../lib/run-reports/recurring-obstacles.js';
@@ -99,7 +100,8 @@ export function createRunReportsRouter(deps: RunReportsDeps = {}): Router {
 
   router.get('/', gate, asyncHandler(async (req, res) => {
     const page = await (await store()).listReports(parseRunReportsQuery(req.query));
-    res.json({ reports: page.items, next: page.next });
+    // Each report with what the ledger booked for it and whom it charged (P-15).
+    res.json({ reports: await withBooked(page.items, resolveSession(req)), next: page.next });
   }));
 
   router.get('/recurring-obstacles', gate, asyncHandler(async (req, res) => {

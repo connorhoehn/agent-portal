@@ -656,6 +656,77 @@ export async function getActorSpend(actorId: string, period: SpendPeriod): Promi
   }
 }
 
+/**
+ * What the ledger booked for a run, keyed by its run ref (P-15): the job's rows
+ * (`job`, `<ref>:<attempt>`, summed across attempts) or the bot run that rode the
+ * job (`bot_run`, joined on `bot_runs.job_id`). `actorId` is the person the
+ * ledger charged (the dispatcher); null with a `botId` when a bot fired it on
+ * its own. `usd` is null when no row has a known cost yet.
+ */
+export interface RunBooked {
+  usd: number | null;
+  actorId: string | null;
+  botId: string | null;
+  trigger: string | null;
+}
+
+function foldBooked(out: Map<string, RunBooked>, ref: string, row: RunBooked): void {
+  const prior = out.get(ref);
+  if (!prior) { out.set(ref, row); return; }
+  out.set(ref, {
+    usd: prior.usd == null ? row.usd : row.usd == null ? prior.usd : round4(prior.usd + row.usd),
+    actorId: prior.actorId ?? row.actorId, botId: prior.botId ?? row.botId, trigger: prior.trigger ?? row.trigger,
+  });
+}
+
+export async function bookedForRuns(runRefs: readonly string[]): Promise<Map<string, RunBooked>> {
+  const refs = [...new Set(runRefs.filter((r) => typeof r === 'string' && r))].slice(0, 200);
+  const out = new Map<string, RunBooked>();
+  if (refs.length === 0) return out;
+  const wanted = new Set(refs);
+  const refOfJobRow = (sourceId: string): string => sourceId.replace(/:\d+$/, '');
+  if (config.mock.aurora) {
+    try {
+      for (const e of spendEntries.rows()) {
+        if (e.source !== 'job' || !wanted.has(refOfJobRow(e.sourceId))) continue;
+        foldBooked(out, refOfJobRow(e.sourceId), { usd: e.costUsd, actorId: e.actorId, botId: null, trigger: e.trigger });
+      }
+    } catch { /* fixture not loaded: nothing booked */ }
+    const { allMockRuns } = await import('../mock/bots.js');
+    for (const r of allMockRuns()) {
+      if (!r.jobId || !wanted.has(r.jobId) || (r.status !== 'done' && r.status !== 'failed')) continue;
+      foldBooked(out, r.jobId, { usd: r.costUsd ?? null, actorId: r.dispatchedBy ?? null, botId: r.botId, trigger: r.trigger });
+    }
+    return out;
+  }
+  try {
+    const params = refs.map((r, i) => s(`r${i}`, r));
+    const list = params.map((p) => `:${p.name}`).join(', ');
+    const rows = await exec(
+      `SELECT br.job_id AS ref, se.cost_usd::float8 AS cost_usd, se.actor_id, br.bot_id::text AS bot_id, se.trigger
+         FROM spend_entries se JOIN bot_runs br ON se.source = 'bot_run' AND se.source_id = br.id::text
+        WHERE br.job_id IN (${list})
+       UNION ALL
+       SELECT regexp_replace(se.source_id, ':[0-9]+$', '') AS ref, se.cost_usd::float8, se.actor_id, NULL, se.trigger
+         FROM spend_entries se
+        WHERE se.source = 'job' AND regexp_replace(se.source_id, ':[0-9]+$', '') IN (${list})`,
+      params,
+    );
+    for (const r of rows) {
+      foldBooked(out, String(r['ref']), {
+        usd: r['cost_usd'] == null ? null : Number(r['cost_usd']),
+        actorId: r['actor_id'] == null ? null : String(r['actor_id']),
+        botId: r['bot_id'] == null ? null : String(r['bot_id']),
+        trigger: r['trigger'] == null ? null : String(r['trigger']),
+      });
+    }
+  } catch (err) {
+    if (missingTable(err)) return out;
+    throw err;
+  }
+  return out;
+}
+
 /** Offline the fixtures ARE the ledger, so readers that switch on SPEND_LEDGER read it regardless. */
 export function ledgerIsFixture(): boolean {
   return config.mock.aurora === true;

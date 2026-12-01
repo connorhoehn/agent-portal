@@ -33,7 +33,7 @@ import { useRunbookNames } from '../runbooks/useRunbookNames';
 import type { Names } from '../runbooks/runbookNames';
 import {
   EXECUTOR_WORD, canRetryRun, changeHref, OUTCOME_LABEL, OUTCOME_TONE, costWords, didNotReport, facadeIdOf, failureWords, isSimulated, runRefOf, runsListHref, shownOutcome, stepDetail, stepWords, whoRan,
-  type RunReportRow,
+  type RunReportRow, type RunBooked, EXAMPLE_FIGURE_HINT, exampleFigure,
 } from './runsModel';
 
 const DEMO_SENTENCE = 'This run was simulated. Its report, and any runbook it filed, are hand-written demo data.';
@@ -49,6 +49,9 @@ export default function RunPage() {
   const workItemName = (itemId: string): string => (Array.isArray(board.data) ? board.data : []).find((w) => w.id === itemId)?.title ?? itemId;
   const reportFeed = useFetch<{ report: RunReportRow }>(ref ? `/api/runs/${encodeURIComponent(ref)}/report` : null, 0);
   const briefFeed = useFetch<{ brief: Brief }>(ref ? `/api/runs/${encodeURIComponent(ref)}/brief` : null, 0);
+  // What the ledger booked for the run and whom it charged (P-15); the report itself is immutable, this is not.
+  const bookedFeed = useFetch<{ booked: RunBooked | null }>(ref ? `/api/runs/${encodeURIComponent(ref)}/booked` : null, 0);
+  const booked = bookedFeed.data?.booked ?? null;
   const facade = usePipelineRun('/api/runs', facadeId);
   const report = reportFeed.data?.report ?? null;
   // The change this run produced: its title names the link, and its current state the outcome (ledger W-2). A reader
@@ -105,7 +108,7 @@ export default function RunPage() {
   const botName = facade.run?.context.kind === 'bot' ? facade.run.context.title : null;
   const tabs: DetailPageTab[] = [
     { id: 'brief', label: 'Brief', testId: 'run-tab-brief', content: <BriefSection feed={briefFeed} /> },
-    { id: 'report', label: 'Report', testId: 'run-tab-report', content: <ReportSection report={report} changeStatus={change?.status ?? null} endedWithoutReport={endedWithoutReport} missing={reportFeed.error} who={report ? whoRan(report.executor, botName) : null} onRetry={reportFeed.refresh} /> },
+    { id: 'report', label: 'Report', testId: 'run-tab-report', content: <ReportSection report={report} changeStatus={change?.status ?? null} endedWithoutReport={endedWithoutReport} missing={reportFeed.error} who={report ? whoRan(report.executor, botName) : null} booked={booked} onRetry={reportFeed.refresh} /> },
     { id: 'runbooks', label: 'Runbooks', testId: 'run-tab-runbooks', content: <RunbooksSection report={report} offer={briefFeed.data?.brief.offer ?? null} names={names} /> },
     { id: 'learned', label: 'Learned', testId: 'run-tab-learned', content: <LearnedSection report={report} names={names} simulated={simulated} /> },
     ...(hasSteps ? [{ id: 'steps', label: 'Steps', testId: 'run-tab-steps', content: <StepsSection steps={facade.steps} eventsUrl={facade.eventsUrl} /> }] : []),
@@ -119,6 +122,7 @@ export default function RunPage() {
       badge={report ? (
         <Inline gap="xs" align="center" wrap>
           <Chip tone={shownOutcome(report.outcome, change?.status).tone} size="xs" data-testid="run-outcome">{shownOutcome(report.outcome, change?.status).label}</Chip>
+          {simulated && exampleFigure(booked, (n) => usd(n)) && <T size="xs" tone="secondary" title={EXAMPLE_FIGURE_HINT} data-testid="run-example-figure">{exampleFigure(booked, (n) => usd(n))}</T>}
           {simulated && <Chip tone="neutral" size="xs" data-testid="run-demo-data">Demo data</Chip>}
         </Inline>
       ) : endedWithoutReport ? (
@@ -132,7 +136,7 @@ export default function RunPage() {
               <RecordLink to={`/iq/runs/${encodeURIComponent(retried)}`} data-testid="run-retried-link">Open the new attempt</RecordLink>
             </Banner>
           )}
-          {report && <MetaLine size="xs" tone="tertiary" items={[whoRan(report.executor, botName), `ended ${relativeTime(report.endedAt)}`]} />}
+          {report && <MetaLine size="xs" tone="tertiary" items={[whoRan(report.executor, botName, booked), `ended ${relativeTime(report.endedAt)}`]} />}
           {report && <Inline gap="md" align="center" wrap data-testid="run-links">
             {report.initiativeId && <RecordLink to={`/iq/projects/${encodeURIComponent(report.initiativeId)}`} data-testid="run-initiative-link"><T size="xs">{names.initiative(report.initiativeId)}</T></RecordLink>}
             {report.workItemId && report.initiativeId && <RecordLink to={workItemHref(report.initiativeId, report.workItemId)} data-testid="run-work-item-link"><T size="xs">{`Work item: ${workItemName(report.workItemId)}`}</T></RecordLink>}
@@ -192,7 +196,7 @@ const OBSTACLE_COLUMNS: DataTableColumn<{ text: string }>[] = [
   { key: 'text', header: 'What got in the way', render: (o) => <T size="sm" wrap>{o.text}</T> },
 ];
 
-function ReportSection({ report, changeStatus, endedWithoutReport, missing, who, onRetry }: { report: RunReportRow | null; changeStatus: string | null; endedWithoutReport: 'failed' | 'cancelled' | null; missing: string | null; who: string | null; onRetry: () => void }) {
+function ReportSection({ report, changeStatus, endedWithoutReport, missing, who, booked, onRetry }: { report: RunReportRow | null; changeStatus: string | null; endedWithoutReport: 'failed' | 'cancelled' | null; missing: string | null; who: string | null; booked: RunBooked | null; onRetry: () => void }) {
   if (!report) {
     if (endedWithoutReport && (isNotFoundError(missing) || !missing)) {
       return <EmptyState align="start" title={endedWithoutReport === 'failed' ? 'This run failed before it reported' : 'This run was cancelled before it reported'} description="The queue records how it ended; the Steps tab shows where it stopped." data-testid="run-report-none" />;
@@ -215,7 +219,8 @@ function ReportSection({ report, changeStatus, endedWithoutReport, missing, who,
           ...(why ? [{ label: 'Why it stopped', value: why }] : []),
           { label: 'Ran on', value: who ?? EXECUTOR_WORD[report.executor] },
           { label: 'Ended', value: relativeTime(report.endedAt) },
-          { label: 'Cost', value: costWords(report.cost, (n) => usd(n, { precision: 4 })), muted: report.cost.basis === 'unknown' },
+          ...(booked?.dispatchedBy ? [{ label: 'Dispatched by', value: booked.dispatchedBy.name ?? 'A person' }] : []),
+          { label: 'Cost', value: costWords(report.cost, (n) => usd(n, report.cost.basis === 'simulated' ? undefined : { precision: 4 }), booked), muted: report.cost.basis === 'unknown' },
         ]} />
       </DetailSection>
       {report.changes.files.length > 0 && (

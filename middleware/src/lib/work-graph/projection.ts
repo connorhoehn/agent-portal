@@ -62,6 +62,10 @@ export interface RunRow {
   projectId: string;
   /** `bot_runs.job_id`: the queue row this run executed (the job node is then not drawn twice). */
   jobId?: string | null;
+  /** `bot_runs.dispatched_by`: the person who started it (null when a bot fired it). */
+  dispatchedBy?: string | null;
+  /** Their display name, filled by the sources read; the run node names them (P-15). */
+  dispatcherName?: string | null;
 }
 export interface DocumentLinkRow { workItemId: string; documentId: string; title: string | null; source: string | null; linkedAt: string }
 /** One `sprints` row with the rollups `/api/sprints` serves (providers/sprints.ts). Dates are DATE columns. */
@@ -305,6 +309,10 @@ export function projectWorkGraph(input: ProjectionInput): Projection {
       ...(live ? { freshness: lease } : {}),
       ...(lines.length ? { lines } : {}),
       ...(target && targetItem ? { workItem: { nodeId: target, label: clip(targetItem.title || targetItem.id) } } : {}),
+      // Who started it: the person the run was dispatched by, else the bot that fired it (P-15).
+      ...(run.dispatchedBy && run.dispatcherName && ID.test(run.dispatchedBy)
+        ? { participants: [{ id: run.dispatchedBy, label: clip(run.dispatcherName) }] }
+        : bot && reads.botRuns ? { participants: [{ id: nodeIdFor.agent(bot.id), label: clip(bot.name) }] } : {}),
     });
     // run → work item it operated on, else → the initiative it is attributed to.
     const toId = target ?? nodeIdFor.initiative(run.projectId);

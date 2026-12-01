@@ -573,7 +573,11 @@ botsRouter.get('/active-runs', requireSession('ActiveRuns'), asyncHandler(async 
 botsRouter.get('/marketplace-runs', marketReadGate, asyncHandler(async (req, res) => {
   const orgProjectId = String(req.query['orgProjectId'] ?? '').trim();
   if (!orgProjectId) throw new ValidationError('orgProjectId is required');
-  res.json({ runs: await listMarketplaceRuns(orgProjectId) });
+  const runs = await listMarketplaceRuns(orgProjectId);
+  // The dispatcher by name, so a work item's Activity says who started each run (P-15).
+  const { displayNames } = await import('../lib/run-reports/booked.js');
+  const names = await displayNames(runs.flatMap((r) => (r.dispatchedBy ? [r.dispatchedBy] : [])));
+  res.json({ runs: runs.map((r) => ({ ...r, dispatchedByName: r.dispatchedBy ? names.get(r.dispatchedBy) ?? null : null })) });
 }));
 
 // GET /api/bots/initiative-runs?orgProjectId=p-…

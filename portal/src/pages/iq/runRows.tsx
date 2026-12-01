@@ -2,13 +2,13 @@
 // report the same way: the report list joined to names the portal already reads (the queue's job title, the
 // façade's bot name, a governed run's work item, the initiative's name), and the columns that print it.
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Chip, StatusDot, T, type DataTableColumn } from '@connorhoehn/ui-components/shared';
+import { Chip, Inline, StatusDot, T, type DataTableColumn } from '@connorhoehn/ui-components/shared';
 import { useFetch } from '../../hooks/useFetch';
 import { usd } from '../../lib/format';
 import { relativeTime } from '../../lib/relativeTime';
 import type { RunListResponse } from '../../lib/pipelineRuns';
 import { RecordLink } from '../decisions/RecordLink';
-import { costWords, debriefWords, failureWords, isSimulated, learnedDot, reportsQuery, shownOutcome, whoRan, type RunReportRow } from './runsModel';
+import { costWords, debriefWords, EXAMPLE_FIGURE_HINT, exampleFigure, failureWords, isSimulated, learnedDot, reportsQuery, shownOutcome, whoRan, type RunReportRow } from './runsModel';
 
 export interface RunRow extends RunReportRow { what: string; who: string; initiativeName: string | null; changeStatus: string | null }
 
@@ -64,7 +64,7 @@ export function useRunRows(filters: RunFilters) {
     return (reports.data?.reports ?? []).map((r) => {
       const known = bots.get(r.runRef);
       const what = titles.get(r.runRef) ?? known?.title ?? (r.workItemId ? workTitles.get(r.workItemId) : undefined) ?? 'Run';
-      return { ...r, what, who: whoRan(r.executor, known?.bot), initiativeName: r.initiativeId ? projects.get(r.initiativeId) ?? null : null, changeStatus: r.changes.changeRequestId ? changeStatus.get(r.changes.changeRequestId) ?? null : null };
+      return { ...r, what, who: whoRan(r.executor, known?.bot, r.booked), initiativeName: r.initiativeId ? projects.get(r.initiativeId) ?? null : null, changeStatus: r.changes.changeRequestId ? changeStatus.get(r.changes.changeRequestId) ?? null : null };
     });
   }, [reports.data, jobs.data, facade.data, initiatives.data, work.data, changes.data]);
 
@@ -92,10 +92,19 @@ export function runColumns(only?: ReadonlyArray<string>): DataTableColumn<RunRow
       : <T size="xs" tone="tertiary">—</T>) },
     { key: 'debrief', header: 'Debrief', priority: 4, render: (r) => debriefWords(r) || <T size="xs" tone="tertiary">—</T> },
     { key: 'cost', header: 'Cost', render: (r) => {
-      if (isSimulated(r)) return <Chip tone="neutral" size="xs">Demo data</Chip>;
+      if (isSimulated(r)) {
+        // The ledger's figure beside the mark (P-15), worded as an example: the run was a fixture.
+        const example = exampleFigure(r.booked, (n) => usd(n));
+        return (
+          <Inline gap="xs" align="center" wrap={false} data-testid="run-cost-example">
+            {example && <T size="sm" title={EXAMPLE_FIGURE_HINT}>{example}</T>}
+            <Chip tone="neutral" size="xs">Demo data</Chip>
+          </Inline>
+        );
+      }
       // A local run's figure is the worker's own, never money: the cell says "reported" and the hover says the rest.
       if (r.cost.basis === 'reported') return <T size="sm" title="Reported, not billed">{r.cost.reportedUsd != null ? `${usd(r.cost.reportedUsd)} reported` : 'Reported'}</T>;
-      return costWords(r.cost, (n) => usd(n, { precision: 2 }));
+      return costWords(r.cost, (n) => usd(n, { precision: 2 }), r.booked);
     } },
   ];
   return only ? all.filter((c) => only.includes(String(c.key))) : all;

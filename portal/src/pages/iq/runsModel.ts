@@ -38,6 +38,17 @@ export interface RunReportRow {
   learned?: string;
   runbookAccounts?: Array<{ id: string; followed: 'yes' | 'partly' | 'no'; wrongStep: number | null; note: string | null }>;
   debrief?: RunReportDebrief | null;
+  /** What the ledger booked for the run and whom it charged (P-15); absent when the ledger has no row. */
+  booked?: RunBooked;
+}
+
+/** GET /api/run-reports' `booked` (middleware lib/run-reports/booked.ts). `usd` is null when unknown or withheld. */
+export interface RunBooked {
+  usd: number | null;
+  withheld: boolean;
+  dispatchedBy: { id: string; name: string | null } | null;
+  botId: string | null;
+  trigger: string | null;
 }
 
 /** The run ref a /iq/runs/:id id names (`job:abc` and `abc` are the same run), or null for a run no report can exist for. */
@@ -118,19 +129,34 @@ export const DEBRIEF_WORD: Record<DebriefState, string> = {
 };
 export const debriefWords = (r: Pick<RunReportRow, 'debrief'>): string => (r.debrief ? DEBRIEF_WORD[r.debrief.state] : '');
 
-/** Who ran it: the bot's name when the façade knows one, else "Your machine" or the executor's word. */
-export function whoRan(executor: RunExecutor, botName: string | null | undefined): string {
+/**
+ * Who ran it: the person the ledger charged (the dispatcher) when it names one; else the bot's name when the
+ * façade knows one (a bot that fired on a schedule); else "Your machine" or the executor's word.
+ */
+export function whoRan(executor: RunExecutor, botName: string | null | undefined, booked?: RunBooked | null): string {
+  if (booked?.dispatchedBy?.name) return booked.dispatchedBy.name;
   if (executor === 'local') return EXECUTOR_WORD.local;
   return botName ? botName : EXECUTOR_WORD[executor];
 }
+
+/**
+ * The booked figure beside a simulated run's "Demo data" mark: the ledger did book it, but the run was a fixture,
+ * so the words say it is an example. Null when nothing was booked or the figure is withheld.
+ */
+export function exampleFigure(booked: RunBooked | null | undefined, usd: (n: number) => string): string | null {
+  return booked?.usd != null ? `${usd(booked.usd)} example` : null;
+}
+export const EXAMPLE_FIGURE_HINT = 'Booked to the ledger by a simulated run: an example figure, not a bill.';
 
 /** A simulated run (the mock): its report and any runbook it filed are hand-written. */
 export const isSimulated = (r: Pick<RunReportRow, 'cost' | 'debrief'>): boolean =>
   r.cost.basis === 'simulated' || r.debrief?.simulated === true;
 
 /** The cost cell: money only when it was billed; a local run says it was reported, not billed. */
-export function costWords(cost: RunReportRow['cost'], usd: (n: number) => string): string {
-  if (cost.basis === 'simulated') return 'Demo data';
+export function costWords(cost: RunReportRow['cost'], usd: (n: number) => string, booked?: RunBooked | null): string {
+  if (cost.basis === 'simulated') return booked?.usd != null ? `${usd(booked.usd)} example (demo data)` : 'Demo data';
+  // The ledger's figure wins over the report's: it is what budgets count.
+  if (cost.basis === 'billed' && booked?.usd != null) return usd(booked.usd);
   if (cost.basis === 'reported') return cost.reportedUsd != null ? `${usd(cost.reportedUsd)} reported, not billed` : 'Reported, not billed';
   if (cost.basis === 'billed' && cost.billedUsd != null) return usd(cost.billedUsd);
   return '—';

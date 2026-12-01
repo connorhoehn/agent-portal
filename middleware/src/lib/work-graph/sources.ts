@@ -80,6 +80,7 @@ function runRow(run: BotRun, projectId: string): RunRow {
   return {
     id: run.id, botId: run.botId, trigger: run.trigger, workItemId: run.workItemId, status: run.status, costUsd: run.costUsd,
     modelProvider: run.modelProvider, startedAt: run.startedAt, finishedAt: run.finishedAt, projectId, jobId: run.jobId ?? null,
+    dispatchedBy: run.dispatchedBy ?? null,
   };
 }
 
@@ -320,5 +321,12 @@ export async function loadWorkGraphRows(
   const recordMessage = [docsMessage, ...recordProblems].filter((m): m is string => !!m).join('; ');
   sources.push({ source: 'document', health: docsHealthy && recordProblems.length === 0 ? 'available' : 'delayed', ...(recordMessage ? { message: recordMessage } : {}) });
 
+  // The people who dispatched runs, by name, so the run nodes say who started them (P-15).
+  const dispatchers = runs.flatMap(r => (r.dispatchedBy ? [r.dispatchedBy] : []));
+  if (dispatchers.length) {
+    const { displayNames } = await import('../run-reports/booked.js');
+    const names = await displayNames(dispatchers);
+    for (const r of runs) if (r.dispatchedBy) r.dispatcherName = names.get(r.dispatchedBy) ?? null;
+  }
   return { initiatives, items, bots, runs, documents, sprints, decisions, flowRuns, jobs, ...(personName ? { personName } : {}), sources, complete };
 }

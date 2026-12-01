@@ -31,6 +31,8 @@ function quote(body: string, max = 80): string {
   return one.length > max ? `${one.slice(0, max - 1)}…` : one;
 }
 
+const simulatedRun = (r: BotRun): boolean => (r.outcome as { simulated?: boolean } | null)?.simulated === true;
+
 const RUN_END: Record<BotRun['status'], string> = {
   running: 'Agent run started',
   done: 'Agent run finished',
@@ -74,7 +76,9 @@ export function itemActivity(
 
   for (const r of runs) {
     if (r.workItemId !== item.id) continue;
-    out.push({ id: `${r.id}:start`, kind: 'run', at: r.startedAt, text: 'Agent run started' });
+    // Who started it: the person it was dispatched by (P-15).
+    const by = r.dispatchedByName ?? null;
+    out.push({ id: `${r.id}:start`, kind: 'run', at: r.startedAt, text: 'Agent run started', actor: by });
     if (r.finishedAt && r.status !== 'running') {
       const pr = r.outcome?.prUrl;
       out.push({
@@ -82,7 +86,9 @@ export function itemActivity(
         kind: 'run',
         at: r.finishedAt,
         text: RUN_END[r.status],
-        ...(r.costUsd != null ? { detail: money(r.costUsd) } : {}),
+        actor: by,
+        // A simulated run's figure is an example, and says so (P-15).
+        ...(r.costUsd != null ? { detail: simulatedRun(r) ? `${money(r.costUsd)} example (demo data)` : money(r.costUsd) } : {}),
         ...(pr ? { href: pr, openLabel: 'Open PR' } : {}),
       });
     }
