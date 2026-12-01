@@ -1611,14 +1611,14 @@ export const WRITE_SPECS: readonly WriteSpec[] = [
   {
     route: 'POST /api/identity/users',
     persona: 'orgiq/admin',
-    safe: '`createUser` checks `auroraConfigured()` and throws before any SQL.',
+    safe: 'Under MOCK_AURORA `createUser` appends one row to the registered `identity.created-users` fixture (mock/identity-grants.ts); reset drops it. No AWS, no fs, no timer.',
     bodyFrom: 'routes/identity.ts: `id` and `displayName` strings.',
     build: async (ctx) => ({ id: ctx.label(), displayName: ctx.label() }),
   },
   {
     route: 'PUT /api/identity/users/:id/grants',
     persona: 'orgiq/admin',
-    safe: '`setGrants` checks `auroraConfigured()` and throws before any SQL.',
+    safe: 'Under MOCK_AURORA `setGrants` writes one row of the registered `identity.grant-writes` fixture (mock/identity-grants.ts); reset restores the seed grants. No AWS, no fs, no timer.',
     bodyFrom: 'routes/identity.ts: `grants` keyed by tenant; both the tenant and the role name are read off GET /api/identity/roles.',
     build: async (ctx) => {
       const role = objectsWith(await ctx.get('/api/identity/roles'), 'id', 'tenant')

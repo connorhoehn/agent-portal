@@ -27,3 +27,26 @@ export const identityGrantWritesFixture = defineFixture<IdentityGrantWriteRow>({
     default: () => [],
   },
 });
+
+/**
+ * Users created through `POST /api/identity/users` under MOCK_AURORA (AU-3):
+ * the offline directory's `app_users` INSERT. Each row is a whole user with no
+ * grants of its own — a grant set written with the create lands in
+ * `identity.grant-writes` like any other grant edit. A reset drops them.
+ */
+export interface IdentityCreatedUserRow {
+  id: string;
+  displayName: string;
+  email: string | null;
+  personId: string | null;
+  grants: Record<string, string[]>;
+  epoch: number;
+}
+
+export const identityCreatedUsersFixture = defineFixture<IdentityCreatedUserRow>({
+  key: 'identity.created-users',
+  scoped: false,
+  scenarios: {
+    default: () => [],
+  },
+});

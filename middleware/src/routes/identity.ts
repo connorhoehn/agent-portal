@@ -86,8 +86,13 @@ identityRouter.get('/tenants', identityRead, asyncHandler(async (req, res) => {
 // `PUT /users/:id/person` route below always returned 503 with the reason;
 // these three did not. Same shape, so an unconfigured environment reads the
 // same way whichever identity write you reach for.
-function auroraMissing(res: Response, what: string): boolean {
+//
+// `offline: true` marks a write the provider also implements against the
+// MOCK_AURORA directory (createUser, setGrants — AU-3), so the mock world lets
+// it through; every authority rule above the call has already run by then.
+function auroraMissing(res: Response, what: string, options: { offline?: boolean } = {}): boolean {
   if (config.aurora.clusterArn && config.aurora.secretArn) return false;
+  if (options.offline && config.mock?.aurora) return false;
   res.status(503).json({ error: `Aurora not configured \u2014 cannot ${what}` });
   return true;
 }
@@ -160,7 +165,7 @@ identityRouter.post('/users', requireAction('ManageUsers'), asyncHandler(async (
       return;
     }
   }
-  if (auroraMissing(res, 'provision users')) return;
+  if (auroraMissing(res, 'provision users', { offline: true })) return;
   // Create, never upsert: an existing id keeps its name, email and grants.
   // Rewriting the email of an existing account would let the SSO email-link
   // fallback (routes/auth.ts) hand that account to whoever owns the new address.
@@ -222,7 +227,7 @@ identityRouter.put('/users/:id/grants', requireAction('ManageUsers'), asyncHandl
   // would let a scoped write drop it without the rule ever seeing it.
   // (An unconfigured cluster answers 503 here rather than the 500 the
   // authoritative read would throw.)
-  if (auroraMissing(res, 'set grants')) return;
+  if (auroraMissing(res, 'set grants', { offline: true })) return;
   const current = await getUser(userId, { authoritative: true });
   if (!current) {
     res.status(404).json({ error: `user '${userId}' not found` });

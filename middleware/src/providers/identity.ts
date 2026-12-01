@@ -15,7 +15,7 @@ import { beginTransaction, commitTransaction, executeStatement, rollbackTransact
 import { runAsSystem } from './db-tenant.js';
 import type { Grants } from '../lib/session.js';
 import { TENANTS, TENANT_MANIFEST } from '../lib/tenants.generated.js';
-import { identityGrantWritesFixture } from '../mock/identity-grants.js';
+import { identityGrantWritesFixture, identityCreatedUsersFixture } from '../mock/identity-grants.js';
 import {
   GRANT_ROLE_SQL, REVOKE_ROLE_SQL, applyGrantDiff, grantDiff, writeGrantSet, type GrantDiff,
 } from '../lib/identity-grants-sql.js';
@@ -179,9 +179,13 @@ function fallbackUsers(): UserInfo[] {
   // land on a demo account).
   if (!demoDirectoryAllowed()) return [];
   const writes = identityGrantWritesFixture.rows();
-  if (writes.length === 0) return FALLBACK_USERS;
+  // Users provisioned offline (createUser's mock branch) join the seed mirror
+  // as the same row objects, so an epoch bump on one stays visible too.
+  const created = identityCreatedUsersFixture.rows();
+  const directory: UserInfo[] = created.length === 0 ? FALLBACK_USERS : [...FALLBACK_USERS, ...created];
+  if (writes.length === 0) return directory;
   const byUser = new Map(writes.map((w) => [w.userId, w.grants]));
-  return FALLBACK_USERS.map((u) => {
+  return directory.map((u) => {
     const grants = byUser.get(u.id);
     return grants ? { ...u, grants: structuredClone(grants) } : u;
   });
@@ -553,6 +557,21 @@ export async function createTenant(id: string, displayName: string): Promise<Ten
 export async function createUser(
   input: { id: string; displayName: string; email?: string; personId?: string },
 ): Promise<boolean> {
+  if (config.mock?.aurora) {
+    // The offline directory's INSERT ... ON CONFLICT DO NOTHING: an id the
+    // directory (seed, earlier create or clone) already answers is refused.
+    if (fallbackUser(input.id)) return false;
+    identityCreatedUsersFixture.rows().push({
+      id: input.id,
+      displayName: input.displayName,
+      email: input.email ?? null,
+      personId: input.personId ?? null,
+      grants: {},
+      epoch: 0,
+    });
+    directoryChanged(input.id);
+    return true;
+  }
   if (!auroraConfigured()) throw new Error('Aurora not configured — cannot provision users');
   const params = [str('id', input.id), str('name', input.displayName)];
   const rows = await exec(
