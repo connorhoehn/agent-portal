@@ -128,7 +128,6 @@ export type SocialTranscript =
   | { status: 'ready'; recordingId: string; lobbyName: string; conversation: string | null; startedAt: string; segments: TranscriptSegmentView[] }
   | { status: string; recordingId: string; lobbyName: string; conversation: string | null; startedAt: string; terminal: boolean; retryAfterMs: number | null; error: string | null };
 export interface SocialPlayback { recordingId: string; playlistUrl: string | null; mediaState: string }
-export interface SocialShareLink { shareToken: string; shareUrl: string; expiresAt: string }
 
 const roomView = (r: SocialRoomRow): SocialRoomView => ({ ...r, lobbyName: roomLobby(r.slug) });
 const channelView = (r: SocialRoomRow): SocialTeamChannelView => ({
@@ -622,25 +621,6 @@ export async function recordingTranscript(session: Session, recordingId: string)
   }
   if (doc && Array.isArray(doc.segments)) return { status: 'ready', ...head, segments: speechSegments(doc.segments) };
   return { status: doc?.status ?? 'pending', ...head, terminal: doc?.terminal === true, retryAfterMs: doc?.retryAfterMs ?? null, error: doc?.error ?? null };
-}
-
-/** Share links minted under dev:mock (upstream: `video-recording-share-links`). */
-export const socialRecordingSharesFixture = defineFixture<SocialShareLink & { recordingId: string; createdBy: string }>({
-  key: 'social.recording-shares',
-  scenarios: { default: () => [], empty: () => [] },
-});
-
-export async function shareRecording(session: Session, recordingId: string): Promise<SocialShareLink> {
-  const backend = socialPlatformBackend();
-  if (backend === 'platform') {
-    return platformRequest<SocialShareLink>(session, 'POST', `/api/recordings/${encodeURIComponent(recordingId)}/share`, {});
-  }
-  if (backend === 'none') throw new AppError(503, 'recordings need platform-api (none configured)');
-  mockOwnRecording(session, recordingId);
-  const shareToken = mockId('share');
-  const link = { shareToken, shareUrl: `/recordings/share/${shareToken}`, expiresAt: new Date(clock.now().getTime() + 7 * 86_400_000).toISOString() };
-  socialRecordingSharesFixture.rows().push({ ...link, recordingId, createdBy: session.sub });
-  return link;
 }
 
 export async function deleteRecording(session: Session, recordingId: string): Promise<void> {

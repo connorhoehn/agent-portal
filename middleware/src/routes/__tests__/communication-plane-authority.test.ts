@@ -54,7 +54,6 @@ import {
   socialCallLogFixture, socialRecordingsFixture, socialRecordingTranscriptsFixture, socialRoomMembersFixture, socialRoomsFixture,
   socialTeamMembersFixture, socialTeamsFixture,
 } from '../../mock/social-platform.js';
-import { socialRecordingSharesFixture } from '../../providers/social-platform.js';
 import { socialWorkSharingFixture } from '../../mock/social-work-sharing.js';
 import { clock } from '../../mock/core/index.js';
 import { stopWorkGraphLiveHints } from '../../lib/work-graph/live.js';
@@ -62,7 +61,7 @@ import { validateWorkGraphSnapshotV2 } from '@connorhoehn/realtime-modules/work-
 import type { Session } from '../../lib/session.js';
 
 const FIXTURES = [socialRoomsFixture, socialRoomMembersFixture, socialTeamsFixture, socialTeamMembersFixture, socialRecordingsFixture,
-  socialRecordingTranscriptsFixture, socialCallLogFixture, socialRecordingSharesFixture, socialWorkSharingFixture];
+  socialRecordingTranscriptsFixture, socialCallLogFixture, socialWorkSharingFixture];
 const S = (sub: string, tenant: string, role: string, grants: Record<string, string[]>): Session =>
   ({ sub, name: sub, tenant, role, epoch: 1, iat: 100, grants } as unknown as Session);
 // Social actors standing in OTHER tenants (the fixture people, so the platform fixtures name them).
@@ -137,7 +136,6 @@ const WRITES: Write[] = [
   { method: 'patch', path: '/teams/mock-team-community/me', body: { favorite: true }, action: 'ViewSocial' },
   { method: 'post', path: '/teams/mock-team-community/members', body: { userId: 'u-theo' }, action: 'ManageTeams' },
   { method: 'delete', path: '/teams/mock-team-community/members/u-sana', action: 'ViewSocial' },
-  { method: 'post', path: '/recordings/mock-rec-town-hall-1/share', action: 'ManageRecordings' },
   { method: 'delete', path: '/recordings/mock-rec-town-hall-1', action: 'ManageRecordings' },
 ];
 const send = (w: Write, user: string) => request(app)[w.method](`${P}${w.path}`).set('x-user', user).send(w.body ?? {});
@@ -261,7 +259,6 @@ describe('every plane route, by its literal path', () => {
     ok(await request(app).get('/api/social/plane/recordings').set('x-user', m));
     ok(await request(app).get('/api/social/plane/recordings/mock-rec-town-hall-1/playback').set('x-user', m));
     ok(await request(app).get('/api/social/plane/recordings/mock-rec-town-hall-1/transcript').set('x-user', m));
-    ok(await request(app).post('/api/social/plane/recordings/mock-rec-town-hall-1/share').set('x-user', m));
     ok(await request(app).delete('/api/social/plane/recordings/mock-rec-town-hall-1').set('x-user', m));
     ok(await request(app).get('/api/social/plane/calls').set('x-user', m));
   });

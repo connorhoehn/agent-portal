@@ -7,8 +7,9 @@
 // `social:` lobbies — upstream lists a person's recordings across every
 // tenant. Playing one asks the BFF for what there is to play
 // (`/recordings/:id/playback` → platform-api's playback-token route: the
-// composed file's URL, or a plain "nothing yet"). Share links and delete are
-// ManageRecordings, Cedar-gated at the BFF; platform-api adds its own rule on
+// composed file's URL, or a plain "nothing yet"). Delete is ManageRecordings,
+// Cedar-gated at the BFF (no share link until a guest page serves one: S-3,
+// AU-12); platform-api adds its own rule on
 // top — only whoever started a recording deletes it.
 //
 // The list and the player are the library's `RecordingList` + `RecordingPlayer`.
@@ -45,18 +46,10 @@ export default function RecordingsPane({ me, nameOf, rooms, mayManage, postTarge
   const selected = recs.find((r) => r.recordingId === selectedId) ?? null;
   const items = useMemo(() => recordingItems(recs, me, nameOf, rooms), [recs, me, nameOf, rooms]);
   const playback = useFetch<Playback>(selected ? `${api}/recordings/${encodeURIComponent(selected.recordingId)}/playback` : null);
-  const [shared, setShared] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<SocialRecording | null>(null);
 
   const select = (id: string | null) => setParams(id ? { recording: id } : {}, { replace: true });
-
-  async function share(r: SocialRecording) {
-    setProblem(null);
-    const res = await writeJson<{ shareUrl: string; expiresAt: string }>(`${api}/recordings/${encodeURIComponent(r.recordingId)}/share`, 'POST');
-    if (!res.ok || !res.data) { setProblem(res.error ?? 'The share link could not be made.'); return; }
-    setShared(`Share link ready (valid until ${new Date(res.data.expiresAt).toLocaleDateString()}): ${res.data.shareUrl}`);
-  }
 
   /** A DM call's conversation is its lobby; a room call's private card is drawn here, below. */
   const summaryChannel = (r: SocialRecording): string | null => (r.lobbyName.startsWith('social:dm:') || isRoomLobby(r.lobbyName) ? r.lobbyName : null);
@@ -88,7 +81,6 @@ export default function RecordingsPane({ me, nameOf, rooms, mayManage, postTarge
         description="Recorded calls you were on, and who they are shared with."
         {...(data ? { badge: <Chip tone="neutral" size="xs">{data.counts.total} {data.counts.total === 1 ? 'recording' : 'recordings'}</Chip> } : {})}
       />
-      {shared && <InlineAlert tone="success" onDismiss={() => setShared(null)}>{shared}</InlineAlert>}
       {problem && <InlineAlert tone="error" onDismiss={() => setProblem(null)}>{problem}</InlineAlert>}
       {isLoading && !data ? <LoadingState label="Loading recordings…" /> : error && !data ? (
         <ErrorState title="Recordings could not be loaded" description={error} actionLabel="Try again" onAction={refresh} />
@@ -108,7 +100,6 @@ export default function RecordingsPane({ me, nameOf, rooms, mayManage, postTarge
                   if (!r) return null;
                   return (
                     <Inline gap="xs">
-                      <Button variant="ghost" size="sm" onClick={() => void share(r)} data-testid="social-recording-share">Share</Button>
                       {mayDeleteRecording(r, me) && (
                         <Button variant="ghost" size="sm" onClick={() => setConfirmDelete(r)} data-testid="social-recording-delete">Delete</Button>
                       )}

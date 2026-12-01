@@ -35,7 +35,7 @@
 //   POST   /teams/:teamId/members           add someone (the owner)                            (ManageTeams)
 //   DELETE /teams/:teamId/members/:userId   leave (ViewSocial) or remove someone (ManageTeams)
 //   GET    /recordings[/:id/playback|/transcript]                                              (ViewSocial)
-//   POST   /recordings/:id/share   DELETE /recordings/:id                                      (ManageRecordings)
+//   DELETE /recordings/:id                                                                       (ManageRecordings)
 //   GET    /calls                           your Social call log                               (ViewSocial)
 //   GET    /search?q=&type=&limit=          the Social index, as GET /api/social/search answers (ViewSocial)
 //   GET    /conversations/:id/shared-work   what was shared into a conversation you are in     (ViewSocial)
@@ -118,7 +118,6 @@ socialPlaneRouter.delete('/teams/:teamId/members/:userId', socialGate(teamMember
 socialPlaneRouter.get('/recordings', socialGate('ViewSocial'), handler('get /recordings'));
 socialPlaneRouter.get('/recordings/:recordingId/playback', socialGate('ViewSocial'), handler('get /recordings/:recordingId/playback'));
 socialPlaneRouter.get('/recordings/:recordingId/transcript', socialGate('ViewSocial'), handler('get /recordings/:recordingId/transcript'));
-socialPlaneRouter.post('/recordings/:recordingId/share', socialGate('ManageRecordings'), handler('post /recordings/:recordingId/share'));
 socialPlaneRouter.delete('/recordings/:recordingId', socialGate('ManageRecordings'), handler('delete /recordings/:recordingId'));
 socialPlaneRouter.get('/calls', socialGate('ViewSocial'), handler('get /calls'));
 socialPlaneRouter.get('/conversations/:id/shared-work', socialGate('ViewSocial'), handler('get /conversations/:id/shared-work'));

@@ -40,7 +40,7 @@ import {
   socialCallLogFixture, socialRecordingsFixture, socialRecordingTranscriptsFixture, socialRoomMembersFixture, socialRoomsFixture,
   socialTeamMembersFixture, socialTeamsFixture,
 } from '../../mock/social-platform.js';
-import { resetPlatformProbe, socialPlatformBackend, socialRecordingSharesFixture, standaloneRooms, updateRoom } from '../../providers/social-platform.js';
+import { resetPlatformProbe, socialPlatformBackend, standaloneRooms, updateRoom } from '../../providers/social-platform.js';
 
 function appAs(sub: string, role: Role, tenant = 'social', name?: string) {
   const app = express();
@@ -57,7 +57,7 @@ const sana = () => appAs('u-sana', 'participant');
 const lena = () => appAs('u-lena', 'moderator');
 const mira = () => appAs('u-mira', 'community-admin', 'social', 'Mira Okafor');
 
-const FIXTURES = [socialRoomsFixture, socialRoomMembersFixture, socialTeamsFixture, socialTeamMembersFixture, socialRecordingsFixture, socialRecordingTranscriptsFixture, socialCallLogFixture, socialRecordingSharesFixture];
+const FIXTURES = [socialRoomsFixture, socialRoomMembersFixture, socialTeamsFixture, socialTeamMembersFixture, socialRecordingsFixture, socialRecordingTranscriptsFixture, socialCallLogFixture];
 afterEach(() => { for (const f of FIXTURES) f.reset(); });
 
 describe('dev:mock backend (no platform-api)', () => {
@@ -309,12 +309,8 @@ describe('dev:mock backend (no platform-api)', () => {
       expect((await request(sana()).get('/api/social/recordings/mock-rec-dm-lena-sana/transcript')).status).toBe(200);
     });
 
-    it('POST /api/social/recordings/:recordingId/share mints a link (ManageRecordings)', async () => {
-      const res = await request(mira()).post('/api/social/recordings/mock-rec-town-hall-1/share');
-      expect(res.status).toBe(201);
-      expect(res.body.shareUrl).toBe(`/recordings/share/${res.body.shareToken}`);
-      expect(socialRecordingSharesFixture.rows()).toHaveLength(1);
-      expect((await request(sana()).post('/api/social/recordings/mock-rec-town-hall-1/share')).status).toBe(403);
+    it('offers no recording share link until a guest page serves one (S-3, AU-12)', async () => {
+      expect((await request(mira()).post('/api/social/recordings/mock-rec-town-hall-1/share')).status).toBe(404);
     });
 
     it('DELETE /api/social/recordings/:recordingId — only whoever started it', async () => {

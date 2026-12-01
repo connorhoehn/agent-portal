@@ -4516,11 +4516,6 @@
       "source": "src/routes/social-plane.ts:119"
     },
     {
-      "method": "POST",
-      "path": "/api/social/plane/recordings/:recordingId/share",
-      "source": "src/routes/social-plane.ts:121"
-    },
-    {
       "method": "GET",
       "path": "/api/social/plane/recordings/:recordingId/transcript",
       "source": "src/routes/social-plane.ts:120"
@@ -4614,11 +4609,6 @@
       "method": "GET",
       "path": "/api/social/recordings/:recordingId/playback",
       "source": "src/routes/social.ts:527"
-    },
-    {
-      "method": "POST",
-      "path": "/api/social/recordings/:recordingId/share",
-      "source": "src/routes/social.ts:536"
     },
     {
       "method": "GET",

@@ -41,7 +41,6 @@
 //   GET    /recordings                      recordings you were in, social: lobbies only
 //   GET    /recordings/:recordingId/playback  what there is to play
 //   GET    /recordings/:recordingId/transcript  speech segments (ViewSocial; same authority as playback)
-//   POST   /recordings/:recordingId/share   mint a share link (ManageRecordings)
 //   DELETE /recordings/:recordingId         delete (ManageRecordings; whoever started it)
 //   GET    /calls                           your call log, social: lobbies only
 //
@@ -75,7 +74,7 @@ import { socialWorkGraphRouter } from './social-work-graph.js';
 import { emitSocialWorkGraphEvent } from '../lib/work-graph/social-events.js';
 import {
   addTeamMember, createRoom, createTeam, deleteRecording, getTeam, listCalls, listRecordings, listRoomsPage, listTeams,
-  recordingPlayback, recordingTranscript, removeTeamMember, setTeamFavorite, shareRecording, socialPlatformBackend, roomSettings, getRoom, updateRoom, roomActivity,
+  recordingPlayback, recordingTranscript, removeTeamMember, setTeamFavorite, socialPlatformBackend, roomSettings, getRoom, updateRoom, roomActivity,
 } from '../providers/social-platform.js';
 import type { Session } from '../lib/session.js';
 
@@ -531,10 +530,6 @@ socialRouter.get('/recordings/:recordingId/playback', socialGate('ViewSocial'), 
 socialRouter.get('/recordings/:recordingId/transcript', socialGate('ViewSocial'), socialHandler('get /recordings/:recordingId/transcript', asyncHandler(async (req, res) => {
   const transcript = await recordingTranscript(sessionOf(req), String(req.params['recordingId']));
   res.status(transcript.status === 'ready' ? 200 : 202).json(transcript);
-})));
-
-socialRouter.post('/recordings/:recordingId/share', socialGate('ManageRecordings'), socialHandler('post /recordings/:recordingId/share', asyncHandler(async (req, res) => {
-  res.status(201).json(await shareRecording(sessionOf(req), String(req.params['recordingId'])));
 })));
 
 socialRouter.delete('/recordings/:recordingId', socialGate('ManageRecordings'), socialHandler('delete /recordings/:recordingId', asyncHandler(async (req, res) => {
