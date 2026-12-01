@@ -24,18 +24,19 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { conversationCallDockProps } from '@connorhoehn/realtime-modules/client/video';
 import { SidePaneProvider, SidePaneSplit } from '@connorhoehn/ui-components';
-import { Button, EmptyState, Inline, LoadingState, PageHeader, Stack, T } from '@connorhoehn/ui-components/shared';
+import { EmptyState, Inline, LoadingState, PageHeader, Stack } from '@connorhoehn/ui-components/shared';
 import { HuddleBar, type HuddleBarMedia, type HuddleBarPhase } from '@connorhoehn/ui-components/video';
 import { CallBlock, CallMediaOutlet, callCounts, callDrawn, useCallBlock, useCallBlockPlacement, useCallHost } from '../../lib/conversationCall';
 import { RoomCallDockedPane, RoomCallGallery, useRoomCallMode } from '../../components/calls/RoomCallGallery';
 import { usePublishCollaborationFloor } from '../../components/shell/footerPanel';
 import { hasJoinedCall } from '../../components/shell/callShellModel';
-import { callLossWords, callTimeLabel, guestRoomNameFor, timeLeftTone } from '../../lib/interviewsRoom';
+import { callLossWords, callTimeLabel, guestRoomNameFor } from '../../lib/interviewsRoom';
 import { useInterviewCallLoss } from '../../lib/useInterviewCallLoss';
 import type { RealtimeToken } from '../../lib/realtimeToken';
 import { GuestCallHost } from './GuestCallHost';
 import { GuestShell, GuestStepFrame } from './GuestFrame';
-import { GuestMiloRequests, GuestMiloVoice, useGuestFloorRing, type MiloRequestAnswer } from './GuestMiloVoice';
+import { GuestMiloVoice, useGuestFloorRing, useGuestMiloRequests, type MiloRequestAnswer } from './GuestMiloVoice';
+import { guestCallBarActions } from './guestBarActions';
 import { GuestCaptions } from './GuestCaptions';
 import { GuestRoomPane, GuestRoomWorkspace, type GuestPaneTab } from './GuestRoomPane';
 import { useGuestMediaBinding } from './guestMedia.ts';
@@ -281,6 +282,7 @@ function GuestCallBar({ room, panel, chatOpen, onToggleChat, onMiloLine }: { roo
   const host = useCallHost();
   const now = useNow(15_000);
   const observedJoin = useRef<{ callId: string; at: number } | null>(null);
+  const milo = useGuestMiloRequests(room, onMiloLine);
   const title = room.round.name;
   const className = 'shrink-0 grow basis-[14rem]';
   if (!host) return null;
@@ -316,11 +318,8 @@ function GuestCallBar({ room, panel, chatOpen, onToggleChat, onMiloLine }: { roo
     {...(controls && !over ? { mic: bareToggle(controls.mic), camera: bareToggle(controls.camera) } : {})}
     {...(joined ? { onToggleChat, chatOpen, chatLabel: 'Message' } : {})}
     {...(call.phase === 'failed' ? { statusLabel: 'Connection failed' } : {})}
-    extras={<>
-      {left && <T size="xs" weight="medium" tone={timeLeftTone(left)} className="whitespace-nowrap" data-testid="join-room-time-left">{left}</T>}
-      {call.phase === 'failed' && <Button variant="secondary" size="sm" onClick={() => void call.rejoin()} data-testid="join-room-rejoin">Rejoin</Button>}
-      <GuestMiloRequests room={room} onLine={onMiloLine} />
-    </>}
+    // Bar actions, not extras (ledger C-35): at phone width what does not fit moves into More, and Leave stays on the row.
+    actions={guestCallBarActions({ left, failed: call.phase === 'failed', onRejoin: () => { void call.rejoin(); }, ...milo })}
     onLeave={() => { void call.leave(); }}
     leaveLabel={over ? 'Dismiss' : 'Leave'}
     className={className}

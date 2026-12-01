@@ -8,11 +8,11 @@
 //                      from the same channel's chat frames (a guest receives only Milo's approved lines; the answers to its
 //                      requests are left out by their fixed words, lib/interviewsRoom.ts `lastMiloLineOf`), and Milo's answers to
 //                      the candidate's requests. guestMiloCaption.ts holds its kind, label and clearing.
-//   GuestMiloRequests  "Repeat the question" and "How much time is left?": POST /api/interview-invite/milo/request; the server's
+//   useGuestMiloRequests "Repeat the question" and "How much time is left?": POST /api/interview-invite/milo/request; the server's
 //                      sentence becomes Milo's caption. Milo also says it aloud when it is listening with its voice on.
 //
 // Neither opens a socket or joins a channel; both render nothing until the candidate is in the call.
-import { useEffect, useRef, useState, type JSX } from 'react';
+import { useEffect, useRef, useState, type JSX, type ReactNode } from 'react';
 import { Button, Card, Chip, Inline, Stack, T } from '@connorhoehn/ui-components/shared';
 import { AssistantMark } from '@connorhoehn/ui-components/social';
 import { SpeakerIcon } from '@connorhoehn/ui-components/video';
@@ -23,7 +23,8 @@ import { useCallHost } from '../../lib/conversationCall';
 import { lastMiloLineOf, type MiloLastLine } from '../../lib/interviewsRoom';
 import { NO_ASSISTANT } from '../../lib/meetingAssistantModel';
 import { GUEST_API } from './guestApi';
-import { AssistantBar } from '@connorhoehn/ui-components/video';
+import { AssistantBar, assistantFloorWords } from '@connorhoehn/ui-components/video';
+import type { GuestMiloRequest } from './guestBarActions';
 import { GUEST_FLOOR_BASE, useMiloFloor, useMiloHoldBar } from '../../lib/miloFloor';
 import { floorHighlightFor } from '../../lib/miloFloorModel';
 import {
@@ -126,28 +127,32 @@ export function MiloCaptionCard({ caption, speaking }: { caption: MiloCaption; s
 }
 
 /**
- * The two fixed requests (decision 10), as plain buttons in the bar. The server's answer goes to `onLine`: the room shows it as
- * Milo's caption under the stage (UI round 3: with both buttons, the time and the call's controls, the bar has no room left for a
- * sentence at 1280).
+ * The two fixed requests (decision 10) and the hands-free part, as the call bar's actions (ledger C-35: each has a place in the
+ * collapse order and a More-menu form, so at phone width they move into More and Leave stays on the row). The server's answer
+ * goes to `onLine`: the room shows it as Milo's caption under the stage. Nothing until the candidate is in the call.
  */
-export function GuestMiloRequests({ room, onLine }: { room: GuestRoom; onLine(answer: MiloRequestAnswer | null): void }): JSX.Element | null {
+export function useGuestMiloRequests(room: GuestRoom, onLine: (answer: MiloRequestAnswer | null) => void): {
+  requests: { ask(request: GuestMiloRequest): void; busy: boolean } | null;
+  assistant: { node: ReactNode; fact: string | null } | null;
+} {
   const callId = useJoinedCallId(room);
   const [busy, setBusy] = useState(false);
   // Hands-free: who is talking to Milo (pushed on the call's channel), and the hold button only when the lead turned pad help on
   // (the server's admission, `mayHold` in the floor read).
   const milo = useMiloHoldBar({ base: GUEST_FLOOR_BASE, callId, on: room.state === 'open' });
-  if (!callId || room.state !== 'open') return null;
-  const ask = async (request: 'repeat' | 'time') => {
+  if (!callId || room.state !== 'open') return { requests: null, assistant: null };
+  const ask = (request: GuestMiloRequest) => {
     if (busy) return;
     setBusy(true);
-    onLine(await requestFromMilo(request));
-    setBusy(false);
+    void requestFromMilo(request).then((answer) => { onLine(answer); setBusy(false); });
   };
-  return <AssistantBar assistantName="Milo" floor={milo.handsfree ? milo.floor : null} hold={milo.hold} refusal={milo.refusal} data-testid="guest-milo-requests"
-    leading={<>
-      <Button variant="secondary" size="sm" className="whitespace-nowrap" disabled={busy} onClick={() => void ask('repeat')} data-testid="guest-milo-repeat">Repeat the question</Button>
-      <Button variant="secondary" size="sm" className="whitespace-nowrap" disabled={busy} onClick={() => void ask('time')} data-testid="guest-milo-time">How much time is left?</Button>
-    </>} />;
+  const floor = milo.handsfree ? milo.floor : null;
+  // The floor chip is words, so it can move into More as a fact; the hold button cannot be a menu row, so with it the part stays.
+  const assistant = floor || milo.hold || milo.refusal ? {
+    node: <AssistantBar assistantName="Milo" floor={floor} hold={milo.hold} refusal={milo.refusal} data-testid="guest-milo-requests" />,
+    fact: milo.hold ? null : assistantFloorWords('Milo', floor, null) ?? milo.refusal ?? null,
+  } : null;
+  return { requests: { ask, busy }, assistant };
 }
 
 /** The request: the route's sentence (`ok`), or, when it refuses or does not answer, its error or one of ours (not Milo's words). */
