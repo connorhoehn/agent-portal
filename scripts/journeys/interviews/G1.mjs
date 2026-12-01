@@ -10,6 +10,7 @@
 //   G1e  an opening with no hiring manager: the warning on the opening, the assign form and the debrief
 //   G1g  the waiting candidate while the lead is not on the page: the seats' bells and the candidate's line
 //   G1i  ledger C-6: the candidate says "I can't make this time"; the recruiter sees it on Upcoming and clears it there
+//   G1j  ledger C-2: a second candidate (Jonah) reaches Offer and the recruiter records "Offer declined"; the reason is on his profile
 //   G1k  ledger C-37: the recruiter edits a candidate's notes in place; the profile says who changed them; an interviewer never sees them
 // Every screenshot carries: sideways scroll of the page, and whether the element under test clips its text.
 import fs from 'node:fs';
@@ -454,7 +455,42 @@ export default async function run(ctx) {
     return { ok: told && gone, detail: `candidate told ${told} ${fmt(gShot)}; notice on Upcoming ${fmt(before)}; menu ${fmt(menu)}; cleared ${gone} ${fmt(after)}` };
   });
 
+  // ── G1j: ledger C-2, "Offer declined" on a second candidate at Offer ────────────────────────────────────
+  await resetMock();
   const gretaJ = await signIn(SEED.cast.recruiter);
+  const wenJ = await signIn(SEED.cast.interviewer2);
+  const amaraJ = await signIn(SEED.cast.hiringManager);
+  await step('G1j', async () => {
+    // Jonah's one round ended yesterday with Wen's scorecard due: Wen submits it and Amara advances him to an offer, through the API.
+    const card = (await api(wenJ, 'GET', `/api/interviews/interviews/${I.jonahLeadership}/scorecard`)).body?.scorecard;
+    if (!card) throw new Error("no scorecard page for Jonah's round");
+    const sc = await api(wenJ, 'POST', `/api/interviews/interviews/${I.jonahLeadership}/scorecard`, {
+      ratings: card.competencies.map((c, n) => ({ competencyId: c.id, rating: (n % 3) + 2, note: '' })),
+      recommendation: 'yes', summary: 'Led the incident review clearly and owned the follow-ups.', basedOn: card.mine?.version ?? 0,
+    });
+    const view = (await api(amaraJ, 'GET', `/api/interviews/candidates/${SEED.candidates.jonah}/debrief`)).body?.debrief?.applications?.[0];
+    const adv = await api(amaraJ, 'POST', `/api/interviews/applications/${SEED.applications.jonah}/stage`, { decision: 'advance', reason: 'Strong leadership round; make the offer.', basedOn: view?.basedOn });
+    const page = await profileOf(gretaJ, SEED.candidates.jonah);
+    const stage = (await page.getByTestId('interviews-profile-stage').innerText()).replace(/\s+/g, ' ');
+    await page.getByTestId('interviews-profile-move-stage').click();
+    const items = (await page.locator('[data-testid^="interviews-profile-move-"]').allInnerTexts()).map((t) => t.trim());
+    if (!(await page.getByTestId('interviews-profile-move-decline').count())) { await page.close(); return { ok: false, detail: `no "Offer declined" (scorecard ${sc.status}, advance ${adv.status}); stage "${stage.slice(0, 100)}"; items ${JSON.stringify(items)}` }; }
+    const menu = await snap(page, 'G1j-menu-offer', [1440], null);
+    await page.getByTestId('interviews-profile-move-decline').click();
+    await seen(page, 'interviews-stage-move-dialog');
+    const dlg = await snap(page, 'G1j-decline-dialog', [1440], 'interviews-stage-move-dialog');
+    const REASON = 'He accepted a counter-offer from his current employer.';
+    await page.getByTestId('interviews-stage-move-reason').fill(REASON);
+    await dialogOf(page).getByRole('button', { name: 'Offer declined' }).click();
+    await page.getByTestId('interviews-stage-move-dialog').waitFor({ state: 'detached', timeout: 20_000 });
+    await page.waitForTimeout(800);
+    const after = (await page.getByTestId('interviews-profile-stage').innerText()).replace(/\s+/g, ' ');
+    const hist = await histOf(page);
+    const shot = await histShot(page, 'G1j-declined-history');
+    await page.close();
+    return { ok: sc.status < 300 && adv.status < 300 && /Not moving forward/.test(after) && hist.includes(REASON),
+      detail: `scorecard ${sc.status}, advance ${adv.status}; menu ${JSON.stringify(items)} ${fmt(menu)}; dialog ${fmt(dlg)}; stage now "${after.slice(0, 80)}"; history "${hist.slice(0, 200)}" ${fmt(shot)}` };
+  });
 
   // ── G1k: ledger C-37, the candidate's notes edited in place ────────────────────────────────────────────
   await step('G1k', async () => {
