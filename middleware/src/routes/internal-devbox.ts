@@ -46,7 +46,7 @@ import { verifyInternalRequest, INTERNAL_DEVBOX_AUDIENCE } from '../lib/internal
 import { asyncHandler } from '../lib/async-handler.js';
 import { userStewardsInitiative, userReachesBox } from '../lib/initiative-scope.js';
 import { initSSE, writeSSE, endSSE } from '../lib/sse.js';
-import { normalizeRuntimeSessionId, RUNTIME_SESSION_ID_MIN_LENGTH } from '../lib/runtime-session.js';
+import { normalizeRuntimeSessionId, RUNTIME_SESSION_ID_MIN_LENGTH, MINTED_RUNTIME_SESSION_ID_RE } from '../lib/runtime-session.js';
 import { registerBox, getBox, getBoxBySession, appendEvent } from '../lib/devbox-fleet.js';
 import {
   mockAgentCore,
@@ -149,9 +149,10 @@ function requirePrincipal(req: Request, res: Response, verifiedServiceId: string
 
 function sessionIdParam(req: Request, res: Response): string | null {
   const raw = String(req.params['sessionId'] ?? '');
-  if (raw.length < RUNTIME_SESSION_ID_MIN_LENGTH) {
+  // Only the shape POST /sessions mints: the id names a workspace folder on the mock transport.
+  if (raw.length < RUNTIME_SESSION_ID_MIN_LENGTH || !MINTED_RUNTIME_SESSION_ID_RE.test(raw)) {
     res.status(400).json({
-      error: `sessionId must be ≥ ${RUNTIME_SESSION_ID_MIN_LENGTH} characters (AgentCore Runtime constraint) — mint one via POST /internal/devbox/sessions`,
+      error: 'sessionId must be one minted by POST /internal/devbox/sessions',
     });
     return null;
   }

@@ -10,6 +10,9 @@ import { createHash, randomUUID } from 'crypto';
  */
 export const RUNTIME_SESSION_ID_MIN_LENGTH = 33;
 
+/** The shape `normalizeRuntimeSessionId()` mints with no input: a UUID followed by four hex characters. */
+export const MINTED_RUNTIME_SESSION_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{16}$/;
+
 export function normalizeRuntimeSessionId(raw?: string | null): string {
   if (raw && raw.length >= RUNTIME_SESSION_ID_MIN_LENGTH) return raw;
   return randomUUID() + randomUUID().slice(0, 4);

@@ -80,7 +80,14 @@ function now(): string {
  *  `lib/devbox-files.ts` can list/read the same directory, and so
  *  `routes/internal-devbox.ts` can clear it on `DELETE /:sessionId`. */
 export function mockWorkspaceDir(sessionId: string): string {
-  return path.join(os.tmpdir(), 'devbox-mock', sessionId);
+  const root = path.resolve(os.tmpdir(), 'devbox-mock');
+  const dir = path.resolve(root, sessionId);
+  // Every list, read, write and delete comes through here: the folder must be
+  // exactly one level inside the mock root, whatever the id held.
+  if (!sessionId || path.dirname(dir) !== root || path.basename(dir) !== sessionId) {
+    throw new Error('mock workspace session id does not name a folder inside the mock root');
+  }
+  return dir;
 }
 
 function notesPath(sessionId: string): string {

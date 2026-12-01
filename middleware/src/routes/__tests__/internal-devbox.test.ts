@@ -244,7 +244,7 @@ describe('internal devbox router — the requesting user must reach the box (DE-
   });
 
   it('does not adopt an unknown session as the requester\'s own box', async () => {
-    const unknown = 'sess-never-minted-'.padEnd(40, 'z');
+    const unknown = '11111111-1111-4111-8111-1111111111111111'; // minted shape, never minted
     const task = { principal: principal('u-other'), prompt: 'hello' };
     const res = await request(app()).post(`/internal/devbox/${unknown}/task`).set(signed(task)).send(task);
     expect(res.status).toBe(404);
@@ -480,8 +480,20 @@ describe('internal devbox router — workspace files (mock)', () => {
     expect(res.status).toBe(200);
   }
 
+  it('refuses a session id of any shape other than the minted one, and keeps the mock folder inside its root (P-24, AU-23)', async () => {
+    const body = { principal: principal() };
+    for (const bad of ['..%2F..%2F' + 'a'.repeat(40), 'z'.repeat(40), `${'a'.repeat(36)}..`]) {
+      const res = await request(app()).get(`/internal/devbox/${bad}/files`).set(signed(body));
+      expect(res.status).toBe(400);
+    }
+    const { mockWorkspaceDir } = await import('../../mock/devbox-agent-loop.js');
+    for (const bad of ['..', '../outside', 'a/b', '', '.']) expect(() => mockWorkspaceDir(bad)).toThrow(/inside the mock root/);
+    const { sessionId } = await createSession();
+    expect(mockWorkspaceDir(sessionId).endsWith(sessionId)).toBe(true);
+  });
+
   it('401s the files list and the file fetch with no valid envelope', async () => {
-    const sessionId = 'orgiq-devbox-test-session-000000000000000';
+    const sessionId = '22222222-2222-4222-8222-2222222222222222';
     const listRes = await request(app()).get(`/internal/devbox/${sessionId}/files`);
     expect(listRes.status).toBe(401);
     const fetchRes = await request(app()).get(`/internal/devbox/${sessionId}/files/notes.md`);
@@ -597,7 +609,7 @@ describe('internal devbox router — shell-url and stop (mock)', () => {
     expect((await request(app()).post(`/internal/devbox/${sessionId}/shell-url`).send(body)).status).toBe(401);
     const wrong = { principal: { service: 'someone-else', requestedBy: 'u-x' } };
     expect((await request(app()).post(`/internal/devbox/${sessionId}/shell-url`).set(signed(wrong)).send(wrong)).status).toBe(400);
-    const unknown = 'z'.repeat(40);
+    const unknown = '00000000-0000-4000-8000-0000000000000000';
     const missing = await request(app()).post(`/internal/devbox/${unknown}/shell-url`).set(signed(body)).send(body);
     expect(missing.status).toBe(404);
     expect(missing.body).toEqual({ error: 'computer not found' });
