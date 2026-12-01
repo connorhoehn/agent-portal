@@ -1,6 +1,6 @@
 {
-  "capturedAt": "2026-12-01T08:22:34.803Z",
-  "serverHandlerSha": "47fe1515685eb33eb1dc22ffa5a745219e3ce8d7356f194d421c5be71327db9c",
+  "capturedAt": "2026-12-01T08:51:47.259Z",
+  "serverHandlerSha": "0107e76dfd7e90b789fe646d5cd70d383cbb5e7369d94425416d071da12f3ed6",
   "baseUrl": "http://127.0.0.1:3011",
   "personas": [
     "orgiq/admin",
@@ -1022,6 +1022,9 @@
         "tokensLast24h": "number"
       },
       "values": {}
+    },
+    "GET /api/agents/runs/:runId/charge": {
+      "skipped": "no value found for :runId under /api/agents/runs (orgiq/admin); no value found for :runId under /api/agents/runs (assessment/admin); no value found for :runId under /api/agents/runs (anonymous)"
     },
     "GET /api/assessment/agent/commands": {
       "persona": "orgiq/admin",
@@ -8847,7 +8850,7 @@
         "points[].bucketStart": "string",
         "points[].count": "number",
         "points[].driftP95": "number",
-        "points[].judgeP50": "number",
+        "points[].judgeP50": "null|number",
         "windowHours": "number"
       },
       "values": {}
@@ -11053,6 +11056,12 @@
         "next": "null",
         "reports": "array",
         "reports[]": "object",
+        "reports[].booked": "object",
+        "reports[].booked.botId": "string",
+        "reports[].booked.dispatchedBy": "null",
+        "reports[].booked.trigger": "string",
+        "reports[].booked.usd": "number",
+        "reports[].booked.withheld": "boolean",
         "reports[].briefId": "null|string",
         "reports[].changes": "object",
         "reports[].changes.changeRequestId": "null",
@@ -11836,6 +11845,15 @@
           "completed"
         ]
       }
+    },
+    "GET /api/runs/:ref/booked": {
+      "persona": "orgiq/admin",
+      "status": 200,
+      "shape": {
+        "$": "object",
+        "booked": "null"
+      },
+      "values": {}
     },
     "GET /api/runs/:ref/brief": {
       "skipped": "HTTP 404 (orgiq/admin); HTTP 404 (assessment/admin); no value found for :ref under /api/runs (anonymous)"
