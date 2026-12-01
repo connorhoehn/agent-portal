@@ -122,6 +122,16 @@ describe('tenant-scoped hrefs', () => {
   });
 });
 
+// AT-1 / AS-30: a mention on a Rules document opened an empty Workspace page.
+describe('assessment document links open the library page that holds the document', () => {
+  it.each([
+    ['rule:what-counts-as-evidence.md', '/assessment/rules?doc=rule%3Awhat-counts-as-evidence.md&tab=comments'],
+    ['ec:standards/ci-cd-standards.md', '/assessment/enterprise?doc=ec%3Astandards%2Fci-cd-standards.md&tab=comments'],
+    ['prompt:score-dimensions.md', '/assessment/prompts?doc=prompt%3Ascore-dimensions.md&tab=comments'],
+    ['page:100002', '/assessment/workspace?doc=page%3A100002&tab=comments'],
+  ])('%s → %s', (docId, href) => expect(assessmentDocumentHref(docId)).toBe(href));
+});
+
 describe('never throws', () => {
   it('is a no-op with no gateway', async () => {
     setNotificationSink(null);

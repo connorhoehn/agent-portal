@@ -204,9 +204,20 @@ async function displayName(userId: string, fallback?: string): Promise<string> {
   }
 }
 
+/**
+ * The library page each kind of assessment document opens on, by its id's
+ * prefix. Anything else (`page:` and drafts) is a Workspace document. A Rules
+ * document sent to Workspace landed on an empty page with no comment (AS-30).
+ */
+const ASSESSMENT_DOC_MODES: ReadonlyArray<readonly [prefix: string, mode: string]> = [
+  ['prompt:', 'prompts'],
+  ['rule:', 'rules'],
+  ['ec:', 'enterprise'],
+];
+
 /** Where an assessment document opens, with its Comments tab showing. */
 export function assessmentDocumentHref(docId: string, tab: 'comments' | 'editor' = 'comments'): string {
-  const mode = docId.startsWith('prompt:') ? 'prompts' : 'workspace';
+  const mode = ASSESSMENT_DOC_MODES.find(([prefix]) => docId.startsWith(prefix))?.[1] ?? 'workspace';
   return `/assessment/${mode}?doc=${encodeURIComponent(docId)}${tab === 'comments' ? '&tab=comments' : ''}`;
 }
 
