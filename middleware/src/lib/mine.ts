@@ -139,7 +139,7 @@ const assessmentTeamReader: MineReader = {
     let teams: Array<{ id: string; name: string }>;
     let rosters; let users;
     try {
-      teams = config.mock.aurora ? M.teams() : await A.fetchAllTeams();
+      teams = config.mock.aurora ? M.activeTeams() : await A.fetchAllTeams();
       rosters = await listAssessmentTeamRosters(memberships.rows.map((m) => m.teamId));
       users = new Map((await listUsers()).map((u) => [u.id, u]));
     } catch { throw new AppError(503, 'The assessment teams are unavailable'); }

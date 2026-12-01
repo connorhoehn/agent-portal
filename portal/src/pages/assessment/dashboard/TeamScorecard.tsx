@@ -36,6 +36,7 @@ import { SidePane, useSidePane } from '@connorhoehn/ui-components';
 import {
   Button,
   Chip,
+  MetaLine,
   PageSection,
   DropdownMenu,
   Drawer,
@@ -71,6 +72,7 @@ import { ImprovementPlan } from './ImprovementPlan';
 import { ScoringLogsDrawer } from './ScoringLogsDrawer';
 import { StoriesPanel } from './StoriesPanel';
 import { TeamActionsMenu } from './TeamActionsMenu';
+import { previousLevels, previousResultCounts, previousResultLine } from './teamLifecycleModel';
 import { TeamFiles } from './TeamFiles';
 import { useTeamDetail } from './useTeamDetail';
 import { SCORECARD_TABS, scorecardFacts, type ScorecardTab } from './scorecardHeaderModel';
@@ -203,6 +205,11 @@ export function TeamScorecard({ teamId, tab, onTabChange, revealDiscussion = fal
           <Inline gap="sm" align="center" wrap={false} className="min-w-0">
             <Chip tone="accent" uppercase size="xs">{team.cohort_label}</Chip>
             <T size="xs" tone="secondary" className="truncate" title={`Updated ${fmtDate(team.updated_at)}`} data-testid="scorecard-status">{statusLine}</T>
+            {team.previous_result && (
+              <Chip size="xs" tone="neutral" title={previousResultLine(team.previous_result)} data-testid="scorecard-previous-result">
+                Previous result: {previousResultCounts(team.previous_result)}
+              </Chip>
+            )}
           </Inline>
         }
         // The why behind the row: the certification sentences, the workflow
@@ -220,6 +227,12 @@ export function TeamScorecard({ teamId, tab, onTabChange, revealDiscussion = fal
                 {certSubline && <T size="xs" tone="secondary" wrap>{certSubline}</T>}
                 <WorkflowStepper steps={workflow_steps} className="py-1" />
                 <EvidenceCoverage dimensions={dimensions} />
+                {team.previous_result && (
+                  <Stack gap="xs" data-testid="scorecard-previous-result-detail">
+                    <T size="sm" tone="primary" wrap>{previousResultLine(team.previous_result)}</T>
+                    <MetaLine size="xs" tone="secondary" items={previousLevels(team.previous_result).map((d) => `${dimensionTitle(d.dimensionId)} ${d.label}`)} />
+                  </Stack>
+                )}
               </Stack>
             }
           />
@@ -241,6 +254,7 @@ export function TeamScorecard({ teamId, tab, onTabChange, revealDiscussion = fal
               teamId={team.id}
               teamName={team.name}
               currentLead={team.assessment_lead}
+              openQuestions={team.followups_open}
               onChanged={refresh}
               onDeleted={() => navigate('/assessment/teams')}
             />

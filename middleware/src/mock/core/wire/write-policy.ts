@@ -707,6 +707,10 @@ const RESTORABLE_DELETES: Family[] = [
     pattern: 'DELETE /api/graph/work-items/:id/decisions/:decisionId',
     what: 'an UNLINK, not a row delete — providers/work-items.ts `unlinkDecisionFromWorkItem` nulls `workItemId` on one row of the registered `graph-decisions` fixture and removes nothing; reset restores the seeded link (proved in routes/__tests__/work-item-decision-links.test.ts, "the fixture reset puts back a seeded link the unlink cleared"). Scoped by the same writeGate as every board write',
   },
+  {
+    pattern: 'DELETE /api/assessment/teams/:id',
+    what: 'an ARCHIVE since AT-3, not a row delete — providers/assessment.ts `archiveTeam` stamps `archived_at` on one row of the registered `assessment-teams` fixture and removes nothing; reset clears the stamp (routes/__tests__/assessment-team-lifecycle.test.ts restores it through POST /teams/:id/restore)',
+  },
 ];
 
 const family = (list: Family[]) => ({
@@ -966,8 +970,21 @@ export const WRITE_SPECS: readonly WriteSpec[] = [
   {
     route: 'POST /api/assessment/teams/:id/reset-assessment',
     persona: 'assessment/admin',
-    safe: 'Blanks registered score/team/feedback fixtures only, all of which reset restores. No AWS, no model, no timer.',
+    safe: 'Blanks scores and appends history on registered score/team/feedback fixtures only (AT-3: history, evidence and the previous result are kept), all of which reset restores. The lead\'s bell item goes to the notification sink, which the harness does not attach. No AWS, no model, no timer.',
     bodyFrom: 'routes/assessment.ts: no body.',
+  },
+  {
+    route: 'DELETE /api/assessment/teams/:id',
+    persona: 'assessment/admin',
+    safe: 'Archives (AT-3): stamps `archived_at` on one row of the registered `assessment-teams` fixture and deletes nothing; reset clears it. The lead\'s bell item goes to the notification sink, which the harness does not attach. No AWS, no timer.',
+    bodyFrom: 'routes/assessment.ts: no body; the team id is the path param.',
+  },
+  {
+    route: 'POST /api/assessment/teams/:id/restore',
+    persona: 'assessment/admin',
+    safe: 'Clears `archived_at` on one row of the registered `assessment-teams` fixture; reset restores it. No AWS, no timer. The resolved team is a live one, so the handler\'s 404 ("no archived team") is the real shape pinned.',
+    bodyFrom: 'routes/assessment.ts: no body; the team id is the path param.',
+    alsoAccept: [404],
   },
   {
     route: 'POST /api/assessment/feedback',

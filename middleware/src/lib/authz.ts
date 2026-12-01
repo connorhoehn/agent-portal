@@ -86,6 +86,7 @@ export const CAPABILITY_ACTIONS = [
   'ScoreAssessment',        // intake, scores apply, feedback resolve/dismiss
   'ApproveException',       // N/A exception approve/deny — lead-assessor and up
   'PublishReport',          // publish a team/program report — lead-assessor and up
+  'ManageTeamLifecycle',    // archive/restore a team, reset its assessment — lead-assessor and up (AT-3)
   'ManageSubmissions',      // Forms envelope parse/commit/clear
   'RunAssessmentAgent',     // POST /runs — launch/stop the scorer and drafter
   'ManageKnowledge',        // knowledge doc PUT/restore

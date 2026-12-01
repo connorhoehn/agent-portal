@@ -270,6 +270,16 @@ export interface TeamSummary {
   followups_open: number;
   updated_at: string;
   contributors?: { initials: string; name: string; avatarUrl?: string | null }[];
+  /** Only on the desk's Archived list (AT-3). */
+  archived_at?: string | null;
+  archived_by?: string | null;
+}
+
+/** The scorecard as it stood before the last reset (AT-3): kept on the team. */
+export interface PreviousResult {
+  reset_at: string;
+  reset_by: string;
+  dimensions: Array<{ dimension_id: string; level: number | null; is_na: boolean }>;
 }
 
 export interface RepoRef {
@@ -293,6 +303,8 @@ export interface TeamDetail {
   dimensions_total: number;
   followups_open: number;
   updated_at: string;
+  /** Null (or absent from an older server) until the team is first reset. */
+  previous_result?: PreviousResult | null;
 }
 
 export interface WorkflowStep {

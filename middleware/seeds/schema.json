@@ -335,6 +335,16 @@
           ]
         }
       },
+      "ManageTeamLifecycle": {
+        "appliesTo": {
+          "principalTypes": [
+            "User"
+          ],
+          "resourceTypes": [
+            "Application"
+          ]
+        }
+      },
       "PublishReport": {
         "appliesTo": {
           "principalTypes": [

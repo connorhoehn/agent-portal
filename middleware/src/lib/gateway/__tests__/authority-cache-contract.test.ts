@@ -44,7 +44,7 @@ import { addTeamMember, createTeam, removeTeamMember } from '../../../providers/
 import { socialTeamMembersFixture } from '../../../mock/social-platform.js';
 import { casRequest, findRequest } from '../../../providers/access.js';
 import { requestReadableBy } from '../../access/thread.js';
-import { deleteTeam } from '../../../providers/assessment.js';
+import { archiveTeam } from '../../../providers/assessment.js';
 import { clearAuthzCache } from '../../authz.js';
 import { fixtureRegistry } from '../../../mock/core/fixture.js';
 import { authorityInvalidationStats, invalidateAll, invalidateForUser } from '../authority-invalidation.js';
@@ -203,11 +203,11 @@ describe('removal refuses the next frame; grant admits the next frame', () => {
     expect(await nextSend(omar, channel)).toBe('admitted');
   });
 
-  it('assessment team page resource (deleteTeam)', async () => {
+  it('assessment team page resource (archiveTeam)', async () => {
     const channel = 'assessment:team:TEAM-006';
     const asha = await connectAs('u-asha', 'assessment');
     await warm(asha, channel);
-    expect(await deleteTeam('TEAM-006')).toBe(true);
+    expect(await archiveTeam('TEAM-006', { sub: 'u-jonas', name: 'Jonas Lindqvist' })).not.toBeNull();
     expect(await nextSend(asha, channel)).toBe('refused');
   });
 });

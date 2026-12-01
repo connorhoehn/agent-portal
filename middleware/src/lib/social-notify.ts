@@ -426,6 +426,47 @@ export async function usersHoldingAction(tenant: string, action: string): Promis
   }
 }
 
+export interface AssessmentTeamLifecycleEvent {
+  teamId: string;
+  teamName: string;
+  /** `assessment_teams.assessment_lead` — a display name, resolved to a user here. */
+  leadName: string;
+  kind: 'reset' | 'archived';
+  byUserId: string;
+  byName: string;
+  /** The reset's history entry ("Reset by …, …. 2 approved exceptions cleared."). */
+  detail?: string;
+}
+
+/**
+ * AT-3: the team's lead is told when someone else resets or archives their
+ * team. The lead is stored as a display name, so it resolves to the assessment
+ * user with that name; nobody is told about their own act.
+ */
+export async function notifyAssessmentTeamLifecycle(ev: AssessmentTeamLifecycleEvent): Promise<string[]> {
+  try {
+    if (!sink || !ev.leadName.trim()) return [];
+    const lead = (await listUsers()).find((u) =>
+      u.displayName === ev.leadName.trim() && (u.grants['assessment'] ?? []).length > 0);
+    if (!lead || lead.id === ev.byUserId) return [];
+    const reset = ev.kind === 'reset';
+    return await notify([lead.id], {
+      type: reset ? 'assessment-team-reset' : 'assessment-team-archived',
+      title: reset ? `${ev.byName} reset the assessment of ${ev.teamName}` : `${ev.byName} archived ${ev.teamName}`,
+      body: reset
+        ? (ev.detail ?? 'Every score is back to unassessed; the previous result is kept on the scorecard.')
+        : 'It has left the desk. Its scores and submissions are kept; a lead can restore it from the Archived filter.',
+      payload: { tenant: 'assessment', kind: ev.kind, teamId: ev.teamId },
+      action: reset
+        ? { label: 'Open the scorecard', href: `/assessment/teams/${encodeURIComponent(ev.teamId)}` }
+        : { label: 'Open the archived teams', href: '/assessment/teams?view=archived' },
+    });
+  } catch (err) {
+    console.warn(`[social-notify] team lifecycle producer failed: ${(err as Error).message}`);
+    return [];
+  }
+}
+
 export interface ApprovalRequestEvent {
   approvalId: string;
   agentId: string;

@@ -17,11 +17,11 @@ jest.mock('../../lib/role-registry.js', () => ({
     ] },
     { id: 'lead-assessor', tenant: 'assessment', label: 'Lead Assessor', summary: '', capabilities: [
       'ViewAssessment', 'ScoreAssessment', 'ManageSubmissions', 'RunAssessmentAgent', 'Search', 'LabelFeedback',
-      'ApproveException', 'PublishReport', 'ManageKnowledge', 'ViewObservability',
+      'ApproveException', 'PublishReport', 'ManageTeamLifecycle', 'ManageKnowledge', 'ViewObservability',
     ] },
     { id: 'program-lead', tenant: 'assessment', label: 'Program Lead', summary: '', capabilities: [
       'ViewAssessment', 'ScoreAssessment', 'ManageSubmissions', 'RunAssessmentAgent', 'Search', 'LabelFeedback',
-      'ApproveException', 'PublishReport', 'ManageKnowledge', 'ViewObservability',
+      'ApproveException', 'PublishReport', 'ManageTeamLifecycle', 'ManageKnowledge', 'ViewObservability',
       'ManageAssessmentConfig', 'ManageUsers',
     ] },
   ],
@@ -437,11 +437,14 @@ describe('POST /teams/:id/intake/image', () => {
   });
 });
 
+const LEAD: Partial<Session> = { role: 'lead-assessor' };
+
 describe('POST /teams/:id/reset-assessment', () => {
-  it('200s an assessor resetting TEAM-003 back to NEW', async () => {
-    const res = await request(buildApp()).post('/api/assessment/teams/TEAM-003/reset-assessment');
+  it('200s a lead assessor resetting TEAM-003 back to NEW (AT-3: an assessor is refused)', async () => {
+    const res = await request(buildApp(LEAD)).post('/api/assessment/teams/TEAM-003/reset-assessment');
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ ok: true });
+    expect(res.body).toMatchObject({ ok: true });
+    expect((await request(buildApp()).post('/api/assessment/teams/TEAM-003/reset-assessment')).status).toBe(403);
 
     const after = await request(buildApp()).get('/api/assessment/teams/TEAM-003');
     expect(after.body.team.status).toBe('NEW');
@@ -449,12 +452,12 @@ describe('POST /teams/:id/reset-assessment', () => {
   });
 
   it('400s a traversal-shaped team id', async () => {
-    const res = await request(buildApp()).post('/api/assessment/teams/TEAM-../reset-assessment');
+    const res = await request(buildApp(LEAD)).post('/api/assessment/teams/TEAM-../reset-assessment');
     expect(res.status).toBe(400);
   });
 
   it('404s an unknown team', async () => {
-    const res = await request(buildApp()).post('/api/assessment/teams/TEAM-999/reset-assessment');
+    const res = await request(buildApp(LEAD)).post('/api/assessment/teams/TEAM-999/reset-assessment');
     expect(res.status).toBe(404);
   });
 
@@ -908,26 +911,27 @@ describe('PATCH /teams/:id (rename / reassign lead / status)', () => {
 });
 
 describe('DELETE /teams/:id', () => {
-  it('200s an assessor deleting a freshly created team, and it is gone after', async () => {
+  it('200s a lead assessor archiving a freshly created team, and it is gone after (an assessor is refused)', async () => {
     const created = await request(buildApp())
       .post('/api/assessment/teams').send({ name: 'Throwaway', cohort: 'general' });
     const id = created.body.id as string;
 
-    const res = await request(buildApp()).delete(`/api/assessment/teams/${id}`);
+    expect((await request(buildApp()).delete(`/api/assessment/teams/${id}`)).status).toBe(403);
+    const res = await request(buildApp(LEAD)).delete(`/api/assessment/teams/${id}`);
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ ok: true });
+    expect(res.body).toEqual({ ok: true, archived: true });
 
     const after = await request(buildApp()).get(`/api/assessment/teams/${id}`);
     expect(after.status).toBe(404);
   });
 
   it('400s a traversal-shaped team id', async () => {
-    const res = await request(buildApp()).delete('/api/assessment/teams/TEAM-..');
+    const res = await request(buildApp(LEAD)).delete('/api/assessment/teams/TEAM-..');
     expect(res.status).toBe(400);
   });
 
   it('404s an unknown team', async () => {
-    const res = await request(buildApp()).delete('/api/assessment/teams/TEAM-999');
+    const res = await request(buildApp(LEAD)).delete('/api/assessment/teams/TEAM-999');
     expect(res.status).toBe(404);
   });
 

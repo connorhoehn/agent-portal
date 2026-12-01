@@ -64,6 +64,7 @@ export type Action =
   | 'ScoreAssessment'
   | 'ApproveException'
   | 'PublishReport'
+  | 'ManageTeamLifecycle'
   | 'ManageSubmissions'
   | 'RunAssessmentAgent'
   | 'ManageKnowledge'

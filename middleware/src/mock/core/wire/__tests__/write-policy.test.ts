@@ -88,6 +88,7 @@ describe('write policy — the decision', () => {
     // list means "somebody proved this", not "everything else destroys".
     const spared = new Set(WRITE_SPECS.filter((s) => s.route.startsWith('DELETE ')).map((s) => s.route));
     expect([...spared].sort()).toEqual([
+      'DELETE /api/assessment/teams/:id',
       'DELETE /api/graph/work-items/:id/decisions/:decisionId',
       'DELETE /api/local-compute/nodes/:id',
     ]);

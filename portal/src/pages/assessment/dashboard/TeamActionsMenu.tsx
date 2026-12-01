@@ -1,10 +1,12 @@
 // Team actions — the scorecard header's Change lead / Reset assessment /
-// Delete team controls (plus Create review deck, gated on RunAssessmentAgent), mirroring the source app's TeamActionsMenu. All four
-// mutating verbs (create is a separate "New team" affordance on the
-// dashboard) are gated on `ScoreAssessment` — the same capability
-// `PATCH/DELETE/POST reset-assessment /teams/:id...` gate on server-side
-// (routes/assessment.ts) — so the whole menu is absent, not merely disabled,
-// for a role that lacks it.
+// Archive team controls (plus Create review deck, gated on RunAssessmentAgent),
+// mirroring the source app's TeamActionsMenu. Change lead is gated on
+// `ScoreAssessment`; Reset and Archive on `ManageTeamLifecycle` (AT-3: the
+// lead assessor and the program lead, not the assessor) — the same actions
+// `PATCH /teams/:id`, `POST reset-assessment` and `DELETE /teams/:id` gate on
+// server-side (routes/assessment.ts), so an item is absent, not merely
+// disabled, for a role that lacks it. Archive is restorable from the desk's
+// Archived filter; nothing is destroyed.
 
 import { useEffect, useState } from 'react';
 import {
@@ -15,7 +17,10 @@ import {
   Inline,
   Input,
   Modal,
+  Stack,
+  T,
 } from '@connorhoehn/ui-components/shared';
+import { resetConfirmLines, teamActionKeys, type TeamActionKey } from './teamLifecycleModel';
 import { useCapabilities } from '../../../lib/capabilities';
 import { toastError, toastSuccess } from '../../../lib/toastStore';
 import { sendJson } from '../../../lib/writeJson';
@@ -26,13 +31,15 @@ interface TeamActionsMenuProps {
   teamId: string;
   teamName: string;
   currentLead: string;
+  /** The scorecard's open follow-up count, named in the reset confirmation. */
+  openQuestions?: number;
   /** PATCH (lead) or POST reset-assessment succeeded — refetch the team detail. */
   onChanged: () => void;
-  /** DELETE succeeded — the team is gone, navigate away from its scorecard. */
+  /** Archive succeeded — the team has left the desk, navigate away from its scorecard. */
   onDeleted: () => void;
 }
 
-export function TeamActionsMenu({ teamId, teamName, currentLead, onChanged, onDeleted }: TeamActionsMenuProps) {
+export function TeamActionsMenu({ teamId, teamName, currentLead, openQuestions = 0, onChanged, onDeleted }: TeamActionsMenuProps) {
   const { can, ready } = useCapabilities();
   const [leadOpen, setLeadOpen] = useState(false);
   const [resetOpen, setResetOpen] = useState(false);
@@ -45,7 +52,8 @@ export function TeamActionsMenu({ teamId, teamName, currentLead, onChanged, onDe
 
   const canScore = ready && can('ScoreAssessment');
   const canDeck = ready && can('RunAssessmentAgent');
-  if (!canScore && !canDeck) return null;
+  const canLifecycle = ready && can('ManageTeamLifecycle');
+  if (!canScore && !canDeck && !canLifecycle) return null;
 
   async function saveLead() {
     setBusy(true);
@@ -64,8 +72,8 @@ export function TeamActionsMenu({ teamId, teamName, currentLead, onChanged, onDe
   async function resetAssessment() {
     setBusy(true);
     try {
-      await sendJson(`/api/assessment/teams/${encodeURIComponent(teamId)}/reset-assessment`, 'POST');
-      toastSuccess(null, 'Assessment reset', `${teamName}'s scoring is back to a clean slate.`);
+      const res = await sendJson<{ note?: string }>(`/api/assessment/teams/${encodeURIComponent(teamId)}/reset-assessment`, 'POST');
+      toastSuccess(null, 'Assessment reset', res?.note ?? `${teamName}'s scoring is back to a clean slate; the previous result is kept.`);
       setResetOpen(false);
       onChanged();
     } catch (err) {
@@ -75,19 +83,26 @@ export function TeamActionsMenu({ teamId, teamName, currentLead, onChanged, onDe
     }
   }
 
-  async function deleteTeam() {
+  async function archiveTeam() {
     setBusy(true);
     try {
       await sendJson(`/api/assessment/teams/${encodeURIComponent(teamId)}`, 'DELETE');
-      toastSuccess(null, 'Team deleted', `${teamName} (${teamId}) has been removed.`);
+      toastSuccess(null, 'Team archived', `${teamName} (${teamId}) has left the desk. Restore it from the desk's Archived filter.`);
       setDeleteOpen(false);
       onDeleted();
     } catch (err) {
-      toastError(null, 'Could not delete', (err as Error).message);
+      toastError(null, 'Could not archive', (err as Error).message);
     } finally {
       setBusy(false);
     }
   }
+
+  const ITEMS: Record<TeamActionKey, { label: string; danger?: boolean; onSelect: () => void }> = {
+    deck: { label: 'Create review deck', onSelect: () => navigate(deckPaths.newPage(teamId)) },
+    lead: { label: 'Change lead', onSelect: () => setLeadOpen(true) },
+    reset: { label: 'Reset assessment', onSelect: () => setResetOpen(true) },
+    archive: { label: 'Archive team', danger: true, onSelect: () => setDeleteOpen(true) },
+  };
 
   return (
     <>
@@ -96,14 +111,7 @@ export function TeamActionsMenu({ teamId, teamName, currentLead, onChanged, onDe
         triggerLabel={`Actions for ${teamName}`}
         align="end"
         sections={[{
-          items: [
-            ...(canDeck ? [{ label: 'Create review deck', onSelect: () => navigate(deckPaths.newPage(teamId)) }] : []),
-            ...(canScore ? [
-              { label: 'Change lead', onSelect: () => setLeadOpen(true) },
-              { label: 'Reset assessment', onSelect: () => setResetOpen(true) },
-              { label: 'Delete team', danger: true, onSelect: () => setDeleteOpen(true) },
-            ] : []),
-          ],
+          items: teamActionKeys({ canDeck, canScore, canLifecycle }).map((key) => ITEMS[key]),
         }]}
       />
 
@@ -134,18 +142,24 @@ export function TeamActionsMenu({ teamId, teamName, currentLead, onChanged, onDe
         tone="caution"
         confirmLabel={busy ? 'Resetting…' : 'Reset assessment'}
         confirmDisabled={busy}
-        body={`Every dimension's score returns to unassessed and the workflow resets to step 1. Evidence and lineage are kept. This cannot be undone.`}
-      />
+        body={`Resetting ${teamName} changes this:`}
+      >
+        <Stack as="ul" gap="xs" className="list-disc pl-5" data-testid="reset-confirm-lines">
+          {resetConfirmLines({ openQuestions, lead: currentLead }).map((line) => (
+            <li key={line}><T size="sm" tone="secondary" wrap>{line}</T></li>
+          ))}
+        </Stack>
+      </ConfirmDialog>
 
       <ConfirmDialog
         open={deleteOpen}
-        onConfirm={() => void deleteTeam()}
+        onConfirm={() => void archiveTeam()}
         onCancel={() => setDeleteOpen(false)}
-        title="Delete team?"
-        tone="destructive"
-        confirmLabel={busy ? 'Deleting…' : 'Delete team'}
+        title="Archive team?"
+        tone="caution"
+        confirmLabel={busy ? 'Archiving…' : 'Archive team'}
         confirmDisabled={busy}
-        body={`This permanently removes ${teamName} (${teamId}) and all of its assessment data — scores, evidence, stories, and run history. This cannot be undone.`}
+        body={`${teamName} (${teamId}) leaves the desk and the lists. Its scores, evidence, submissions and history are kept, a lead can restore it from the desk's Archived filter, and ${currentLead.trim() || 'its lead'} is told.`}
       />
     </>
   );

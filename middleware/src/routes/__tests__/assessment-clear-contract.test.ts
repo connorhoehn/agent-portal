@@ -54,7 +54,7 @@ describe('Clear selected: the page request against the route', () => {
     const before = submissions().length;
     const res = await request(buildApp())
       .post(portal.CLEAR_SUBMISSIONS_PATH)
-      .send(portal.clearSubmissionsBody([{ team_id: env.team_id, envelope_id: env.envelope_id }]) as object);
+      .send(portal.clearSubmissionsBody([{ team_id: env.team_id, envelope_id: env.envelope_id }], false) as object);
     expect(res.status).toBe(200);
     expect(res.body).toEqual({ cleared: 1 });
     expect(submissions().length).toBe(before - 1);

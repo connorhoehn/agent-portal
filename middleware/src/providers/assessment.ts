@@ -114,6 +114,9 @@ export interface TeamSummary {
   followups_open: number;
   updated_at: string;
   contributors: { initials: string; name: string; avatarUrl?: string | null }[];
+  /** Only on the desk's Archived list (AT-3): when and by whom. */
+  archived_at?: string | null;
+  archived_by?: string | null;
 }
 
 export interface TeamDetail {
@@ -132,6 +135,8 @@ export interface TeamDetail {
   dimensions_total: number;
   followups_open: number;
   updated_at: string;
+  /** The scorecard as it stood before the last reset (AT-3), or null. */
+  previous_result: M.PreviousResult | null;
 }
 
 export interface WorkflowStepInfo {
@@ -441,7 +446,7 @@ function teamSummary(team: M.MockTeam): TeamSummary {
 }
 
 export async function listTeams(): Promise<TeamSummary[]> {
-  if (config.mock.aurora) return M.teams().map(teamSummary);
+  if (config.mock.aurora) return M.activeTeams().map(teamSummary);
   const [teams, dimsByTeam, cfg] = await Promise.all([A.fetchAllTeams(), A.fetchAllDimensionScores(), A.fetchConfiguration()]);
   return teams.map((team) => teamSummaryFromDims(team, dimsByTeam.get(team.id) ?? {}, cfg.target_level));
 }
@@ -590,6 +595,7 @@ function assembleTeamDetail(
     dimensions_total: M.DIMENSION_IDS.length,
     followups_open: followupsOpenCount(dims),
     updated_at: team.updated_at,
+    previous_result: team.previous_result ?? null,
   };
   return { team: teamDetail, workflow_steps, dimensions };
 }
@@ -601,13 +607,13 @@ function assembleTeamDetail(
  */
 export async function teamExists(id: string): Promise<boolean> {
   if (!isValidTeamId(id)) return false;
-  if (config.mock.aurora) return M.teams().some((t) => t.id === id);
+  if (config.mock.aurora) return M.activeTeams().some((t) => t.id === id);
   return (await A.fetchTeam(id)) !== null;
 }
 
 export async function getTeamDetail(id: string): Promise<TeamDetailResponse | null> {
   if (config.mock.aurora) {
-    const team = M.teams().find((t) => t.id === id);
+    const team = M.activeTeams().find((t) => t.id === id);
     if (!team) return null;
     return assembleTeamDetail(team, M.scoresFor(id) ?? {}, M.configuration().target_level, M.provenanceFor(id));
   }
@@ -640,7 +646,7 @@ export interface TeamDeckSource {
 
 export async function getTeamDeckSource(id: string): Promise<TeamDeckSource | null> {
   if (config.mock.aurora) {
-    const team = M.teams().find((t) => t.id === id);
+    const team = M.activeTeams().find((t) => t.id === id);
     if (!team) return null;
     const dims = M.scoresFor(id) ?? {};
     const targetLevel = M.configuration().target_level;
@@ -682,7 +688,7 @@ export async function getDimensionIndex(): Promise<DimensionIndexResponse> {
   if (config.mock.aurora) {
     const target = M.configuration().target_level;
     return {
-      teams: M.teams().map((team) => {
+      teams: M.activeTeams().map((team) => {
         const dims = M.scoresFor(team.id) ?? {};
         return {
           id: team.id,
@@ -713,7 +719,7 @@ async function patchTeamImpl(
   id: string, patch: Partial<Pick<M.MockTeam, 'name' | 'cohort' | 'assessment_lead' | 'status'>>,
 ): Promise<M.MockTeam | null> {
   if (!config.mock.aurora) return A.patchTeamRow(id, patch);
-  const team = M.teams().find((t) => t.id === id);
+  const team = M.activeTeams().find((t) => t.id === id);
   if (!team) return null;
   if (patch.name !== undefined) team.name = patch.name;
   if (patch.cohort !== undefined) team.cohort = patch.cohort;
@@ -727,18 +733,67 @@ async function patchTeamImpl(
   return { ...team, status: M.teamStatus(team.id) };
 }
 
-export async function deleteTeam(...a: Parameters<typeof deleteTeamImpl>): ReturnType<typeof deleteTeamImpl> {
-  const result = await deleteTeamImpl(...a);
+/** Who did a lifecycle act (archive, restore, reset): the session's subject and display name. */
+export interface TeamActor { sub: string; name: string }
+
+export async function archiveTeam(...a: Parameters<typeof archiveTeamImpl>): ReturnType<typeof archiveTeamImpl> {
+  const result = await archiveTeamImpl(...a);
   try { await noteSearchWrite(...await (await searchRefs()).assessmentTeamRefs([a[0]])); } catch { /* the index never fails the write it follows */ }
   return result;
 }
 
-async function deleteTeamImpl(id: string): Promise<boolean> {
-  // One call, so a seventh team-keyed fixture can never be forgotten here.
-  const deleted = config.mock.aurora ? M.dropTeam(id) : await A.deleteTeamRow(id);
-  // The team page's discussion, cursors and lobby admit only an existing team.
-  if (deleted) invalidateChannel(`assessment:team:${id}`, 'assessment-team-deleted');
-  return deleted;
+/**
+ * Archive a team (AT-3; this replaced a hard delete). The team leaves the
+ * desk, the lists and every read that resolves a team; its scores, evidence,
+ * submissions and history all stay, so a restore brings it back whole.
+ * Returns the archived team (for the lead's bell item), or null when there is
+ * no live team by that id.
+ */
+async function archiveTeamImpl(id: string, actor: TeamActor): Promise<M.MockTeam | null> {
+  let team: M.MockTeam | null;
+  if (config.mock.aurora) {
+    team = M.activeTeams().find((t) => t.id === id) ?? null;
+    if (team) { team.archived_at = clock.nowIso(); team.archived_by = actor.name; }
+  } else {
+    team = await A.fetchTeam(id);
+    if (team && !(await A.archiveTeamRow(id, actor.name))) team = null;
+  }
+  // The team page's discussion, cursors and lobby admit only a live team.
+  if (team) invalidateChannel(`assessment:team:${id}`, 'assessment-team-archived');
+  return team;
+}
+
+export async function restoreTeam(...a: Parameters<typeof restoreTeamImpl>): ReturnType<typeof restoreTeamImpl> {
+  const result = await restoreTeamImpl(...a);
+  try { await noteSearchWrite(...await (await searchRefs()).assessmentTeamRefs([a[0]])); } catch { /* the index never fails the write it follows */ }
+  return result;
+}
+
+/** Bring an archived team back onto the desk. False when no archived team has that id. */
+async function restoreTeamImpl(id: string): Promise<boolean> {
+  let restored: boolean;
+  if (!config.mock.aurora) {
+    restored = await A.restoreTeamRow(id);
+  } else {
+    const team = M.archivedTeams().find((t) => t.id === id);
+    if (team) { team.archived_at = null; team.archived_by = null; }
+    restored = !!team;
+  }
+  // A refusal cached while the team was archived must not outlive the restore.
+  if (restored) invalidateChannel(`assessment:team:${id}`, 'assessment-team-restored');
+  return restored;
+}
+
+/** The desk's Archived filter: archived teams, newest archive first. */
+export async function listArchivedTeams(): Promise<TeamSummary[]> {
+  const shape = (team: M.MockTeam, summary: TeamSummary): TeamSummary =>
+    ({ ...summary, archived_at: team.archived_at ?? null, archived_by: team.archived_by ?? null });
+  const byNewest = (a: TeamSummary, b: TeamSummary) => String(b.archived_at ?? '').localeCompare(String(a.archived_at ?? ''));
+  if (config.mock.aurora) {
+    return M.archivedTeams().map((t) => shape(t, teamSummary(t))).sort(byNewest);
+  }
+  const [teams, dimsByTeam, cfg] = await Promise.all([A.fetchArchivedTeams(), A.fetchAllDimensionScores(), A.fetchConfiguration()]);
+  return teams.map((t) => shape(t, teamSummaryFromDims(t, dimsByTeam.get(t.id) ?? {}, cfg.target_level))).sort(byNewest);
 }
 
 export async function resetAssessment(...a: Parameters<typeof resetAssessmentImpl>): ReturnType<typeof resetAssessmentImpl> {
@@ -747,27 +802,107 @@ export async function resetAssessment(...a: Parameters<typeof resetAssessmentImp
   return result;
 }
 
-async function resetAssessmentImpl(id: string): Promise<boolean> {
-  if (!config.mock.aurora) return A.resetTeamAssessment(id);
-  const dims = M.scoresFor(id);
-  if (!dims) return false;
+/** What a reset changed, for the route's answer and the lead's bell item. */
+export interface ResetOutcome {
+  team: M.MockTeam;
+  previous_result: M.PreviousResult;
+  /** The history entry's text: "Reset by <who>, <when>. …". */
+  note: string;
+  approved_exceptions_cleared: number;
+  other_exceptions_cleared: number;
+  questions_closed: number;
+}
+
+function plural(n: number, one: string, many = `${one}s`): string {
+  return `${n} ${n === 1 ? one : many}`;
+}
+
+/** "1 Dec 2026", the date as a reader says it. */
+function resetDateLabel(iso: string): string {
+  return new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+}
+
+/**
+ * Reset a team's assessment (AT-3, which replaced a reset that erased the
+ * change history and open questions, left approved exceptions orphaned and
+ * recorded nothing). Every score returns to unassessed and the workflow to
+ * step 1; what is kept and what is recorded:
+ *  - the scores before the reset are kept on the team as `previous_result`;
+ *  - the change history and the evidence are kept, and every dimension that
+ *    had a score gets an entry "Reset by <who>, <when>" (the first dimension
+ *    does when none had one, so a reset is always on the record);
+ *  - open follow-up questions are closed (DROPPED) and open review tasks are
+ *    dismissed with the reset as their recorded reason;
+ *  - exceptions are cleared with the scores they excused, and the entry says
+ *    how many.
+ * Both stores take the same plan; the Aurora side applies it in one transaction.
+ */
+async function resetAssessmentImpl(id: string, actor: TeamActor): Promise<ResetOutcome | null> {
+  const team = config.mock.aurora ? M.activeTeams().find((t) => t.id === id) ?? null : await A.fetchTeam(id);
+  if (!team) return null;
+  const dims = config.mock.aurora ? M.scoresFor(id) : await A.fetchDimensionScores(id);
+  if (!dims) return null;
   const now = clock.nowIso();
-  for (const dimId of M.DIMENSION_IDS) {
-    const prev = dims[dimId];
-    dims[dimId] = {
-      dimension_id: dimId, current_level: null, is_na: false, confidence: 'low',
-      self_claimed_level: null, evidence_class: null, cap_applied: false,
-      evidence: prev?.evidence ?? [], // evidence/lineage are untouched by a reset, only scoring is
-      follow_up_questions: [], history: [], updated_at: now,
-    };
+
+  const previous_result: M.PreviousResult = {
+    reset_at: now,
+    reset_by: actor.name,
+    dimensions: M.DIMENSION_IDS.map((d) => ({
+      dimension_id: d, level: dims[d]?.current_level ?? null, is_na: dims[d]?.is_na ?? false,
+    })),
+  };
+  const approved = team.exceptions.filter((e) => e.status === 'approved').length;
+  const others = team.exceptions.length - approved;
+  const openQuestions = M.DIMENSION_IDS.reduce(
+    (n, d) => n + (dims[d]?.follow_up_questions ?? []).filter((q) => q.status === 'OPEN').length, 0);
+  const parts = [
+    approved ? `${plural(approved, 'approved exception')} cleared` : null,
+    others ? `${plural(others, 'other exception')} cleared` : null,
+    openQuestions ? `${plural(openQuestions, 'open question')} closed` : null,
+  ].filter(Boolean);
+  const note = `Reset by ${actor.name}, ${resetDateLabel(now)}.${parts.length ? ` ${parts.join('; ')}.` : ''}`;
+
+  const scored = M.DIMENSION_IDS.filter((d) => dims[d] && (dims[d]!.current_level !== null || dims[d]!.is_na));
+  const entryDims = scored.length ? scored : [M.DIMENSION_IDS[0]!];
+  const entries = entryDims.map((d): { dimension_id: string; entry: M.DimensionHistoryEntry } => ({
+    dimension_id: d,
+    entry: {
+      from_level: dims[d]?.current_level ?? null, to_level: null, is_na: false, na_claimed: false,
+      rationale: note, evidence_ids: [], source_meeting: 'reset', changed_at: now, changed_by: actor.name,
+    },
+  }));
+  const taskReason = `Closed by the reset. ${note}`;
+
+  if (!config.mock.aurora) {
+    await A.withTeamTransaction(id, () => A.resetTeamAssessment(id, { previous_result, entries, taskReason }));
+  } else {
+    for (const dimId of M.DIMENSION_IDS) {
+      const prev = dims[dimId];
+      const added = entries.filter((e) => e.dimension_id === dimId).map((e) => e.entry);
+      dims[dimId] = {
+        dimension_id: dimId, current_level: null, is_na: false, confidence: 'low',
+        self_claimed_level: null, evidence_class: null, cap_applied: false,
+        evidence: prev?.evidence ?? [],
+        follow_up_questions: (prev?.follow_up_questions ?? []).map((q) => (q.status === 'OPEN' ? { ...q, status: 'DROPPED' as const } : q)),
+        history: [...(prev?.history ?? []), ...added],
+        updated_at: now,
+      };
+    }
+    // No `status = 'NEW'` here: it follows from the dims that were just blanked.
+    team.workflow_step = 1;
+    team.updated_at = now;
+    team.exceptions = [];
+    team.previous_result = previous_result;
+    for (const task of M.feedback()) {
+      if (task.team_id === id && task.status === 'OPEN') {
+        task.status = 'DISMISSED'; task.resolved_at = now; task.response = taskReason;
+      }
+    }
   }
-  const team = M.teams().find((t) => t.id === id);
-  // No `status = 'NEW'` here: it follows from the dims that were just blanked.
-  if (team) { team.workflow_step = 1; team.updated_at = now; }
-  for (const task of M.feedback()) {
-    if (task.team_id === id && task.status === 'OPEN') { task.status = 'DISMISSED'; task.resolved_at = now; }
-  }
-  return true;
+  return {
+    team, previous_result, note,
+    approved_exceptions_cleared: approved, other_exceptions_cleared: others, questions_closed: openQuestions,
+  };
 }
 
 // ─── Recommendations (computed, never re-derived by an agent) ─────────────
@@ -874,7 +1009,7 @@ function computeTeamPlan(
 }
 
 async function buildTeamPlan(teamId: string): Promise<TeamPlan | null> {
-  const team = M.teams().find((t) => t.id === teamId);
+  const team = M.activeTeams().find((t) => t.id === teamId);
   if (!team) return null;
   const dims = M.scoresFor(teamId) ?? {};
   const target = M.configuration().target_level;
@@ -907,7 +1042,7 @@ export async function listPortfolioRecommendations(cohort?: Cohort): Promise<{
     });
     return { generated_at: clock.nowIso(), teams: rows, skipped: [] };
   }
-  const teams = M.teams().filter((t) => !cohort || t.cohort === cohort);
+  const teams = M.activeTeams().filter((t) => !cohort || t.cohort === cohort);
   const rows = [];
   for (const team of teams) {
     const plan = await buildTeamPlan(team.id);
@@ -924,7 +1059,7 @@ export async function listStories(teamId: string): Promise<M.StoryDraft[] | null
     if (!(await A.teamExists(teamId))) return null;
     return A.fetchStories(teamId);
   }
-  if (!M.teams().some((t) => t.id === teamId)) return null;
+  if (!M.activeTeams().some((t) => t.id === teamId)) return null;
   return M.storiesFor(teamId);
 }
 
@@ -971,7 +1106,7 @@ export async function uploadEvidence(
     await A.insertEvidenceLogItem(teamId, item);
     return item;
   }
-  if (!M.teams().some((t) => t.id === teamId)) return null;
+  if (!M.activeTeams().some((t) => t.id === teamId)) return null;
   M.ensureEvidenceLogFor(teamId).push(item);
   return item;
 }
@@ -986,7 +1121,7 @@ export async function listExceptions(teamId: string): Promise<{
     if (!team) return null;
     return { team_id: team.id, archetype: team.archetype, archetypes: M.archetypes(), exceptions: team.exceptions };
   }
-  const team = M.teams().find((t) => t.id === teamId);
+  const team = M.activeTeams().find((t) => t.id === teamId);
   if (!team) return null;
   return { team_id: team.id, archetype: team.archetype, archetypes: M.archetypes(), exceptions: team.exceptions };
 }
@@ -1042,7 +1177,7 @@ async function patchExceptionImpl(
     await A.touchTeamUpdatedAt(teamId, exception.approved_at);
     return { ok: true, exception };
   }
-  const team = M.teams().find((t) => t.id === teamId);
+  const team = M.activeTeams().find((t) => t.id === teamId);
   if (!team) return { ok: false, status: 404, reason: `team ${teamId} not found` };
   const exception = team.exceptions.find((e) => e.dimension_id === dimensionId && e.status === 'requested');
   if (!exception) return { ok: false, status: 404, reason: 'no requested exception found for that team/dimension' };
@@ -1155,7 +1290,7 @@ export async function getProvenance(teamId: string): Promise<ProvenanceLedgerRes
     const { historical, scoredEvidence, pendingLog } = await A.fetchProvenanceRaw(teamId);
     return buildProvenanceLedger(teamId, historical, scoredEvidence, pendingLog);
   }
-  if (!M.teams().some((t) => t.id === teamId)) return null;
+  if (!M.activeTeams().some((t) => t.id === teamId)) return null;
   const dims = M.scoresFor(teamId) ?? {};
   const scoredEvidence = Object.values(dims).flatMap((d) => d.evidence);
   return buildProvenanceLedger(teamId, M.provenanceFor(teamId), scoredEvidence, M.evidenceLogFor(teamId));
@@ -1169,7 +1304,7 @@ export async function listScoringLogs(teamId: string): Promise<Array<{ stamp: st
     const logs = await A.fetchScoringLogs(teamId);
     return logs.map((l) => ({ stamp: l.stamp, source: l.source, envelope_id: l.envelope_id }));
   }
-  if (!M.teams().some((t) => t.id === teamId)) return null;
+  if (!M.activeTeams().some((t) => t.id === teamId)) return null;
   return M.scoringLogsFor(teamId).map((l) => ({ stamp: l.stamp, source: l.source, envelope_id: l.envelope_id }));
 }
 
@@ -1198,7 +1333,7 @@ export async function intakeText(
     await A.insertEvidenceLogItem(teamId, item);
     return item;
   }
-  if (!M.teams().some((t) => t.id === teamId)) return null;
+  if (!M.activeTeams().some((t) => t.id === teamId)) return null;
   M.ensureEvidenceLogFor(teamId).push(item);
   return item;
 }
@@ -1214,7 +1349,7 @@ export async function intakeImage(teamId: string, payload: { dimension_id?: stri
     await A.insertEvidenceLogItem(teamId, item);
     return item;
   }
-  if (!M.teams().some((t) => t.id === teamId)) return null;
+  if (!M.activeTeams().some((t) => t.id === teamId)) return null;
   M.ensureEvidenceLogFor(teamId).push(item);
   return item;
 }
@@ -1487,7 +1622,7 @@ async function applyScoresImpl(
   if (!config.mock.aurora) return A.withTeamTransaction(teamId, () => A.auroraApplyScores(teamId, payload, computeScoreEntry, requestedBy));
 
   const dims = M.scoresFor(teamId);
-  const team = M.teams().find((t) => t.id === teamId);
+  const team = M.activeTeams().find((t) => t.id === teamId);
   if (!dims || !team) return null;
 
   const relevant = new Set(payload.relevant_dimension_ids ?? []);
@@ -1559,7 +1694,7 @@ async function addFollowUpsImpl(
     });
   }
   const dims = M.scoresFor(teamId);
-  const team = M.teams().find((t) => t.id === teamId);
+  const team = M.activeTeams().find((t) => t.id === teamId);
   if (!dims || !team) return null;
   const score = dims[dimensionId] ?? emptyScore(dimensionId);
   const out = build(score.follow_up_questions);
@@ -1578,7 +1713,7 @@ export interface FeedbackTaskOut extends M.FeedbackTask {
 
 function virtualFeedbackTasks(): FeedbackTaskOut[] {
   const out: FeedbackTaskOut[] = [];
-  for (const team of M.teams()) {
+  for (const team of M.activeTeams()) {
     const dims = M.scoresFor(team.id) ?? {};
     for (const dimId of M.DIMENSION_IDS) {
       const score = dims[dimId];
@@ -1658,7 +1793,7 @@ function findVirtualFollowUp(
   taskId: string,
 ): { team: M.MockTeam; dimId: string; score: M.MockDimensionScore; q: M.FollowUpQuestion } | null {
   const questionId = taskId.slice('virtual-'.length);
-  for (const team of M.teams()) {
+  for (const team of M.activeTeams()) {
     const dims = M.scoresFor(team.id) ?? {};
     for (const dimId of M.DIMENSION_IDS) {
       const score = dims[dimId];
@@ -2128,7 +2263,7 @@ async function launchRunImpl(
       r.finished_at = finishedAt;
       r.summary = `Mock run completed for ${command}${teamId ? ` on ${teamId}` : ''}.`;
 
-      const team = teamId ? M.teams().find((t) => t.id === teamId) : undefined;
+      const team = teamId ? M.activeTeams().find((t) => t.id === teamId) : undefined;
       if (teamId && team && SCORE_APPLYING_COMMANDS.has(command) && M.scoresFor(teamId)) {
         const envelopes = M.submissionsFor(teamId).filter(e => e.envelope_id === r.args.submission);
         const log = buildScoringLogForTeam(team, M.scoresFor(teamId), M.evidenceLogFor(teamId), envelopes, id);
@@ -2353,7 +2488,7 @@ async function completeRunImpl(
     : `Failed ${run.command}${run.team_id ? ` on ${run.team_id}` : ''}.`);
   if (patch.files_written) run.files_written = patch.files_written;
 
-  const team = run.team_id ? M.teams().find((t) => t.id === run.team_id) : undefined;
+  const team = run.team_id ? M.activeTeams().find((t) => t.id === run.team_id) : undefined;
   if (patch.status === 'completed' && run.team_id && team && SCORE_APPLYING_COMMANDS.has(run.command)
     && patch.scoring_log?.length && M.scoresFor(run.team_id)) {
     const envelopes = M.submissionsFor(run.team_id);
@@ -2442,8 +2577,8 @@ export async function getRollup(cohort?: Cohort): Promise<RollupResponse> {
     const [teams, dimsByTeam, cfg] = await Promise.all([A.fetchAllTeams(), A.fetchAllDimensionScores(), A.fetchConfiguration()]);
     return computeRollup(teams, dimsByTeam, cfg.target_level, cohort);
   }
-  const dimsByTeam = new Map(M.teams().map((t) => [t.id, M.scoresFor(t.id) ?? {}]));
-  return computeRollup(M.teams(), dimsByTeam, M.configuration().target_level, cohort);
+  const dimsByTeam = new Map(M.activeTeams().map((t) => [t.id, M.scoresFor(t.id) ?? {}]));
+  return computeRollup(M.activeTeams(), dimsByTeam, M.configuration().target_level, cohort);
 }
 
 // ─── Configuration ──────────────────────────────────────────────────────────
@@ -2591,7 +2726,7 @@ export interface ParsedSubmissionRow {
   team_id: string | null; team_name_raw: string; classification: 'new' | 'seen' | 'unknown';
 }
 
-// `teams` is passed in (M.teams() for the mock path, A.fetchAllTeams()
+// `teams` is passed in (M.activeTeams() for the mock path, A.fetchAllTeams()
 // for Aurora) so this stays pure and shared rather than reading module state
 // directly — same reasoning as computeScoreEntry/computeTeamPlan.
 function classifyLegacyRow(row: { team_name_raw: string; team_id?: string }, teams: M.MockTeam[]): ParsedSubmissionRow {
@@ -2835,7 +2970,7 @@ function pruneStagedParses(): void {
 
 // `teams`/`hasCommittedEnvelopeForForm` are passed in rather than read from
 // module state, so the parsing pipeline is shared verbatim by the mock path
-// (M.teams(), mockHasCommittedEnvelopeForForm) and the Aurora path
+// (M.activeTeams(), mockHasCommittedEnvelopeForForm) and the Aurora path
 // (A.fetchAllTeams(), a predicate built from A.fetchCommittedFormIds()).
 function parseFormsRecords(
   records: Array<Record<string, string>>,
@@ -2942,12 +3077,12 @@ async function parseSubmissionImpl(
       staging_token: randomUUID(),
       source_file: '',
       mapping_warnings: [],
-      rows: (payload.rows ?? []).map((row) => classifyLegacyRow(row, M.teams())),
+      rows: (payload.rows ?? []).map((row) => classifyLegacyRow(row, M.activeTeams())),
     };
   }
 
   const sourceFile = payload.source_file ?? '';
-  const { rows, staged, warnings } = parseFormsRecords(payload.records ?? [], sourceFile, M.teams(), mockHasCommittedEnvelopeForForm);
+  const { rows, staged, warnings } = parseFormsRecords(payload.records ?? [], sourceFile, M.activeTeams(), mockHasCommittedEnvelopeForForm);
   pruneStagedParses();
   const stagingToken = randomUUID();
   STAGED_PARSES.set(stagingToken, { source_file: sourceFile, rows: staged, created_at: clock.now().getTime() });
@@ -3171,6 +3306,7 @@ export async function clearSubmissions(...a: Parameters<typeof clearSubmissionsI
 
 async function clearSubmissionsImpl(
   payload: { targets: Array<{ team_id: string; envelope_id: string }>; reset?: boolean },
+  actor: TeamActor = { sub: 'system', name: 'a submissions clear' },
 ): Promise<{ cleared: number }> {
   if (!config.mock.aurora) {
     let cleared = 0;
@@ -3178,7 +3314,7 @@ async function clearSubmissionsImpl(
     for (const { team_id, envelope_id } of payload.targets ?? []) {
       if (await A.deleteSubmissionRow(team_id, envelope_id)) { cleared += 1; resetTeams.add(team_id); }
     }
-    if (payload.reset) for (const teamId of resetTeams) await resetAssessment(teamId);
+    if (payload.reset) for (const teamId of resetTeams) await resetAssessment(teamId, actor);
     return { cleared };
   }
   let cleared = 0;
@@ -3186,7 +3322,7 @@ async function clearSubmissionsImpl(
   for (const { team_id, envelope_id } of payload.targets ?? []) {
     if (M.removeSubmission(team_id, envelope_id)) { cleared += 1; resetTeams.add(team_id); }
   }
-  if (payload.reset) for (const teamId of resetTeams) await resetAssessment(teamId);
+  if (payload.reset) for (const teamId of resetTeams) await resetAssessment(teamId, actor);
   return { cleared };
 }
 

@@ -640,6 +640,7 @@ export const V2_RULES = [
   [/^POST \/api\/assessment\/knowledge\/doc\/(comment|reaction)$|^(PATCH|DELETE) \/api\/assessment\/knowledge\/doc\/comment$/, 'never', null, 'editor comments and reactions'],
   [/^(POST|PUT|PATCH|DELETE) \/api\/assessment\/knowledge\//, 'never', null, 'ManageKnowledge document content and sources'],
   [/^POST \/api\/assessment\/(teams(\/:[^/]+\/(evidence|intake\/\w+|scores\/apply|reset-assessment))?|submissions\/\w+)$|^(PATCH|DELETE) \/api\/assessment\/(teams|submissions)\//, 'never', null, 'scoring, intake and submissions are form work'],
+  [/^GET \/api\/assessment\/teams\/archived$|^POST \/api\/assessment\/teams\/:[^/]+\/restore$/, 'never', null, 'archived teams and restoring one are a lead\'s act on the desk\'s Archived filter (ManageTeamLifecycle, AT-3), never by voice'],
   [/^POST \/api\/assessment\/canvas$/, 'never', null, 'canvas render'],
   // Interviews
   [/^(POST \/api\/interviews\/openings|PUT \/api\/interviews\/openings\/:[^/]+\/(details|kit))$/, 'never', null, 'hiring setup (ManageCandidates): an opening, its details and its interview kit are edited on the opening page'],

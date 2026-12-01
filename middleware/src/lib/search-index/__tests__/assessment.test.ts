@@ -3,7 +3,7 @@
 jest.mock('../../../config.js', () => ({ config: { region: 'us-east-1', mock: { aurora: true, agentcore: true, guardrails: true, cloudwatch: true } } }));
 jest.mock('../../authz.js', () => ({ isAllowed: jest.fn(async () => true) }));
 import { fixtureRegistry, createMockScope, runInMockScope } from '../../../mock/core/index.js';
-import { createFeedback, createTeam, patchTeam, deleteTeam } from '../../../providers/assessment.js';
+import { createFeedback, createTeam, patchTeam, archiveTeam } from '../../../providers/assessment.js';
 import { __resetSearchIndex, ensureIndexed } from '../registry.js';
 import { searchTenant } from '../tenant-query.js';
 
@@ -46,7 +46,7 @@ test('a created and renamed team is searchable on the next query, without a rebu
   await patchTeam(team.id, { name: 'Wombat Ledger' });
   expect(await find('quokka')).not.toContain(`team:${team.id}`);
   expect(await find('wombat')).toContain(`team:${team.id}`);
-  await deleteTeam(team.id);
+  await archiveTeam(team.id, { sub: 'u-jonas', name: 'Jonas Lindqvist' });
   expect(await find('wombat')).toEqual([]);
   expect((await ensureIndexed('assessment')).meta.builtAt).toBe(before.meta.builtAt);
 });

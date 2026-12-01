@@ -45,6 +45,12 @@ CREATE TABLE IF NOT EXISTS assessment_teams (
   updated_at       TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 CREATE INDEX IF NOT EXISTS idx_assessment_teams_cohort ON assessment_teams(cohort);
+-- AT-3: a team is archived, never deleted (it leaves the desk and every read
+-- that resolves a team; a lead restores it), and a reset keeps the scores it
+-- cleared as `previous_result` ({reset_at, reset_by, dimensions[]}).
+ALTER TABLE assessment_teams ADD COLUMN IF NOT EXISTS archived_at     TIMESTAMPTZ;
+ALTER TABLE assessment_teams ADD COLUMN IF NOT EXISTS archived_by     TEXT;
+ALTER TABLE assessment_teams ADD COLUMN IF NOT EXISTS previous_result JSONB;
 
 -- N/A is never self-granting: a requested exception sits here until a
 -- lead-assessor approves or denies it (ApproveException). One row per

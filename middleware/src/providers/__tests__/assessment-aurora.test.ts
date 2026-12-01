@@ -49,7 +49,7 @@ describe('teams', () => {
     execMock.mockResolvedValueOnce([TEAM_ROW]).mockResolvedValueOnce([EXC_ROW]);
     const team = await A.fetchTeam('TEAM-001');
     expect(sqlOf(0)).not.toContain('TEAM-001');
-    expect(sqlOf(0)).toMatch(/WHERE id = :id/);
+    expect(sqlOf(0)).toMatch(/WHERE id = :id AND archived_at IS NULL/);
     expect(paramsOf(0)).toContainEqual({ name: 'id', value: { stringValue: 'TEAM-001' } });
     expect(sqlOf(1)).toMatch(/WHERE team_id = :tid/);
     expect(paramsOf(1)).toContainEqual({ name: 'tid', value: { stringValue: 'TEAM-001' } });
@@ -68,6 +68,7 @@ describe('teams', () => {
         approved_by: 'lead@example.com', approved_at: '2026-01-05T00:00:00Z',
       }],
       created_at: '2026-01-01T00:00:00Z', updated_at: '2026-02-01T00:00:00Z',
+      archived_at: null, archived_by: null, previous_result: null,
     });
   });
 
@@ -115,22 +116,45 @@ describe('teams', () => {
     expect(updateParams).toContainEqual({ name: 'status', value: { stringValue: 'PAUSED' } });
   });
 
-  it('resetTeamAssessment clears scoring but never touches assessment_evidence', async () => {
-    execMock.mockResolvedValueOnce([{ x: 1 }]) // teamExists
-      .mockResolvedValueOnce([]).mockResolvedValueOnce([]).mockResolvedValueOnce([]).mockResolvedValueOnce([]);
-    const ok = await A.resetTeamAssessment('TEAM-001');
+  const RESET_PLAN = {
+    previous_result: { reset_at: '2026-12-01T00:00:00.000Z', reset_by: 'Jonas Lindqvist', dimensions: [{ dimension_id: '1', level: 3, is_na: false }] },
+    entries: [{ dimension_id: '1', entry: {
+      from_level: 3, to_level: null, is_na: false, na_claimed: false, rationale: 'Reset by Jonas Lindqvist, 1 Dec 2026.',
+      evidence_ids: [], source_meeting: 'reset', changed_at: '2026-12-01T00:00:00.000Z', changed_by: 'Jonas Lindqvist',
+    } }],
+    taskReason: 'Closed by the reset. Reset by Jonas Lindqvist, 1 Dec 2026.',
+  };
+
+  it('resetTeamAssessment (AT-3) keeps history and evidence, records the reset and the previous result', async () => {
+    execMock.mockResolvedValue([]);
+    execMock.mockResolvedValueOnce([{ x: 1 }]); // teamExists
+    const ok = await A.resetTeamAssessment('TEAM-001', RESET_PLAN);
     expect(ok).toBe(true);
     const allSql = execMock.mock.calls.map((c) => c[0] as string).join('\n');
     expect(allSql).toMatch(/UPDATE assessment_dimension_scores/);
-    expect(allSql).toMatch(/DELETE FROM assessment_follow_up_questions/);
-    expect(allSql).toMatch(/DELETE FROM assessment_dimension_history/);
+    expect(allSql).toMatch(/UPDATE assessment_follow_up_questions SET status = 'DROPPED'/);
+    expect(allSql).toMatch(/INSERT INTO assessment_dimension_history/);
+    expect(allSql).toMatch(/previous_result = :prev::jsonb/);
+    expect(allSql).toMatch(/DELETE FROM assessment_team_exceptions/);
+    expect(allSql).not.toMatch(/DELETE FROM assessment_dimension_history/);
+    expect(allSql).not.toMatch(/DELETE FROM assessment_follow_up_questions/);
     expect(allSql).not.toMatch(/DELETE FROM assessment_evidence/);
     expect(allSql).not.toMatch(/UPDATE assessment_evidence/);
   });
 
+  it('archiveTeamRow and restoreTeamRow write archived_at, never DELETE', async () => {
+    execMock.mockResolvedValueOnce([{ id: 'TEAM-001' }]).mockResolvedValueOnce([{ id: 'TEAM-001' }]);
+    expect(await A.archiveTeamRow('TEAM-001', 'Jonas Lindqvist')).toBe(true);
+    expect(await A.restoreTeamRow('TEAM-001')).toBe(true);
+    const allSql = execMock.mock.calls.map((c) => c[0] as string).join('\n');
+    expect(allSql).toMatch(/SET archived_at = NOW\(\), archived_by = :by/);
+    expect(allSql).toMatch(/SET archived_at = NULL/);
+    expect(allSql).not.toMatch(/DELETE FROM assessment_teams/);
+  });
+
   it('resetTeamAssessment is a no-op false for a team that does not exist', async () => {
     execMock.mockResolvedValueOnce([]); // teamExists -> false
-    expect(await A.resetTeamAssessment('TEAM-999')).toBe(false);
+    expect(await A.resetTeamAssessment('TEAM-999', RESET_PLAN)).toBe(false);
     expect(execMock).toHaveBeenCalledTimes(1);
   });
 });

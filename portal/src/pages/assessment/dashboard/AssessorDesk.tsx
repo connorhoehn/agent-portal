@@ -33,7 +33,9 @@ import { CollectionCommandHost } from '../../../components/collections/Collectio
 import { CollectionCommandPage } from '../../../components/collections/CollectionCommandPage';
 import { teamsCommandAdapter } from '../assessmentCollectionCommands';
 import { useAnswerScope } from '../../../components/collections/useAnswerScope';
-import { Can } from '../../../lib/capabilities';
+import { Can, useCapabilities } from '../../../lib/capabilities';
+import { useSearchParams } from 'react-router';
+import { ArchivedTeamsTable } from './ArchivedTeamsTable';
 import {
   contributorAvatars,
   deskSummary, filterAndSortTeams, formatTeamStatus, nextActionFor, statusOptions, teamsForCohort,
@@ -122,6 +124,17 @@ export function AssessorDesk({
 }: AssessorDeskProps) {
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState<string>(ALL);
+  // AT-3: the Archived filter, for a role that may restore (`?view=archived`,
+  // the link the lead's bell item carries). Nobody else sees the option.
+  const { can, ready } = useCapabilities();
+  const canLifecycle = ready && can('ManageTeamLifecycle');
+  const [params, setParams] = useSearchParams();
+  const showArchived = canLifecycle && params.get('view') === 'archived';
+  const setView = (v: string) => setParams((prev) => {
+    const next = new URLSearchParams(prev);
+    if (v === 'archived') next.set('view', 'archived'); else next.delete('view');
+    return next;
+  }, { replace: true });
 
   const inMotion = useMemo(() => teamsForCohort(teams, cohort), [teams, cohort]);
   const statuses = useMemo(() => statusOptions(inMotion), [inMotion]);
@@ -200,6 +213,10 @@ export function AssessorDesk({
             filters={[
               { id: 'motion', label: 'Assessment motion', value: cohort === ALL ? '' : cohort, onChange: (v) => onCohortChange(v ? v as Cohort : ALL), options: motionOptions },
               { id: 'status', label: 'Status', value: status === ALL ? '' : status, onChange: (v) => setStatus(v || ALL), options: statusFilterOptions },
+              ...(canLifecycle ? [{
+                id: 'view', label: 'Show', value: showArchived ? 'archived' : '', onChange: setView,
+                options: [{ value: '', label: 'Active teams' }, { value: 'archived', label: 'Archived' }],
+              }] : []),
             ]}
             summary={`${ofTotal(rows.length, teams.length, 'team')}`}
             onRefresh={onRetry}
@@ -211,6 +228,7 @@ export function AssessorDesk({
               one "+N columns" control in the "More" header listing what hid (ui-components 2.519.0
               `hiddenColumnsControl="header"`; each row's chevron shows its own hidden values, so rows no longer
               repeat "+3 columns"). Under 40rem a row is a stacked card with every field (`narrow`). */}
+          {showArchived ? <ArchivedTeamsTable onRestored={onRetry} /> : (
           <DataTable<TeamSummary>
             narrow
             responsiveColumns
@@ -374,6 +392,7 @@ export function AssessorDesk({
             ) },
             ]}
           />
+          )}
         </>
       )}
       </Stack>

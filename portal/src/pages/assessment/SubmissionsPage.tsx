@@ -209,6 +209,9 @@ const SUBMISSION_ANSWERS = ['assessment:staged-submissions'] as const;
 export default function SubmissionsPage() {
   const { can, ready } = useCapabilities();
   const canManage = ready && can('ManageSubmissions');
+  // A clear also resets the teams it touched only for a lead (AT-3): the
+  // server refuses `reset: true` without ManageTeamLifecycle.
+  const canReset = ready && can('ManageTeamLifecycle');
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
   const { submissionId } = useParams<{ submissionId?: string }>();
@@ -289,7 +292,7 @@ export default function SubmissionsPage() {
     if (chosen.length === 0) return;
     setBusy(true);
     try {
-      await sendJson(CLEAR_SUBMISSIONS_PATH, 'POST', clearSubmissionsBody(clearTargetsFor(chosen)));
+      await sendJson(CLEAR_SUBMISSIONS_PATH, 'POST', clearSubmissionsBody(clearTargetsFor(chosen), canReset));
       toastSuccess(null, `Cleared ${chosen.length} submission${chosen.length === 1 ? '' : 's'}`);
       setSelected(new Set());
       load();
@@ -333,7 +336,7 @@ export default function SubmissionsPage() {
         onCancel={() => setConfirmingClear(false)}
         onConfirm={() => void clearSelected()}
         title="Clear selected submissions?"
-        body={`Removes ${selected.size} submission${selected.size === 1 ? '' : 's'} and resets those teams' results & follow-ups.`}
+        body={`Removes ${selected.size} submission${selected.size === 1 ? '' : 's'}${canReset ? " and resets those teams' assessments (the previous result and the change history are kept)" : ''}.`}
         confirmLabel="Clear"
         tone="destructive"
         confirmDisabled={busy}

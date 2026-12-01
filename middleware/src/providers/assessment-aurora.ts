@@ -89,7 +89,12 @@ function emptyDimensionScore(dimensionId: string): M.MockDimensionScore {
 // ─── Teams ──────────────────────────────────────────────────────────────────
 
 const TEAM_COLUMNS = `id, name, cohort, status, workflow_step, assessment_lead, contacts, repos, contributors,
-       archetype, rubric_version, created_at::text AS created_at, updated_at::text AS updated_at`;
+       archetype, rubric_version, created_at::text AS created_at, updated_at::text AS updated_at,
+       archived_at::text AS archived_at, archived_by, previous_result`;
+
+/** Every read that resolves a team sees live teams only; an archived team
+ * (AT-3) is reached through fetchArchivedTeams and restoreTeamRow. */
+const LIVE = 'archived_at IS NULL';
 
 function rowToException(r: Record<string, unknown>): M.TeamException {
   return {
@@ -122,11 +127,14 @@ function rowToTeam(r: Record<string, unknown>, exceptions: M.TeamException[]): M
     created_at: toStr(r['created_at']),
     updated_at: toStr(r['updated_at']),
     contributors: parseJson<{ initials: string; name: string; avatarUrl?: string | null }[]>(r['contributors'], []),
+    archived_at: toStrOrNull(r['archived_at']),
+    archived_by: toStrOrNull(r['archived_by']),
+    previous_result: parseJson<M.PreviousResult | null>(r['previous_result'], null),
   };
 }
 
 export async function teamExists(id: string): Promise<boolean> {
-  const rows = await exec(`SELECT 1 AS x FROM assessment_teams WHERE id = :id`, [s('id', id)]);
+  const rows = await exec(`SELECT 1 AS x FROM assessment_teams WHERE id = :id AND ${LIVE}`, [s('id', id)]);
   return rows.length > 0;
 }
 
@@ -153,15 +161,24 @@ export async function fetchRequestedException(teamId: string, dimensionId: strin
 }
 
 export async function fetchTeam(id: string): Promise<M.MockTeam | null> {
-  const rows = await exec(`SELECT ${TEAM_COLUMNS} FROM assessment_teams WHERE id = :id`, [s('id', id)]);
+  const rows = await exec(`SELECT ${TEAM_COLUMNS} FROM assessment_teams WHERE id = :id AND ${LIVE}`, [s('id', id)]);
   if (rows.length === 0) return null;
   const exceptions = await fetchExceptions(id);
   return rowToTeam(rows[0]!, exceptions);
 }
 
-export async function fetchAllTeams(): Promise<M.MockTeam[]> {
+export function fetchAllTeams(): Promise<M.MockTeam[]> {
+  return fetchTeamsWhere(LIVE);
+}
+
+/** The desk's Archived filter (AT-3). */
+export function fetchArchivedTeams(): Promise<M.MockTeam[]> {
+  return fetchTeamsWhere('archived_at IS NOT NULL');
+}
+
+async function fetchTeamsWhere(where: string): Promise<M.MockTeam[]> {
   const [teamRows, excRows] = await Promise.all([
-    exec(`SELECT ${TEAM_COLUMNS} FROM assessment_teams ORDER BY id`),
+    exec(`SELECT ${TEAM_COLUMNS} FROM assessment_teams WHERE ${where} ORDER BY id`),
     exec(`SELECT team_id, dimension_id, status, source, reason, approved_by, approved_at::text AS approved_at, requested_by
             FROM assessment_team_exceptions`),
   ]);
@@ -211,18 +228,40 @@ export async function patchTeamRow(
   return fetchTeam(id);
 }
 
-export async function deleteTeamRow(id: string): Promise<boolean> {
-  const rows = await exec(`DELETE FROM assessment_teams WHERE id = :id RETURNING id`, [s('id', id)]);
+/** Archive a live team (AT-3): nothing is deleted. False when no live team has that id. */
+export async function archiveTeamRow(id: string, by: string): Promise<boolean> {
+  const rows = await exec(
+    `UPDATE assessment_teams SET archived_at = NOW(), archived_by = :by WHERE id = :id AND ${LIVE} RETURNING id`,
+    [s('id', id), s('by', by)],
+  );
+  return rows.length > 0;
+}
+
+/** Restore an archived team. False when no archived team has that id. */
+export async function restoreTeamRow(id: string): Promise<boolean> {
+  const rows = await exec(
+    `UPDATE assessment_teams SET archived_at = NULL, archived_by = NULL WHERE id = :id AND archived_at IS NOT NULL RETURNING id`,
+    [s('id', id)],
+  );
   return rows.length > 0;
 }
 
 /**
- * Resets scoring only. Evidence rows are left alone — mirrors the mock's
- * "evidence/lineage are untouched by a reset" comment (providers/assessment.ts
- * resetAssessment) — follow-ups and history are cleared, and any OPEN
- * feedback task for the team is dismissed.
+ * Reset scoring (AT-3) — the plan comes from providers/assessment.ts
+ * resetAssessment, which applies the same plan to the mock. Evidence and the
+ * change history stay; the reset's own history entries are appended; open
+ * follow-ups are closed (DROPPED), open review tasks dismissed with the reset
+ * as their response, exceptions cleared, and the scores before the reset kept
+ * on the team as `previous_result`. Run inside withTeamTransaction.
  */
-export async function resetTeamAssessment(id: string): Promise<boolean> {
+export async function resetTeamAssessment(
+  id: string,
+  plan: {
+    previous_result: M.PreviousResult;
+    entries: Array<{ dimension_id: string; entry: M.DimensionHistoryEntry }>;
+    taskReason: string;
+  },
+): Promise<boolean> {
   if (!(await teamExists(id))) return false;
   await exec(
     `UPDATE assessment_dimension_scores
@@ -231,16 +270,22 @@ export async function resetTeamAssessment(id: string): Promise<boolean> {
       WHERE team_id = :id`,
     [s('id', id)],
   );
-  await exec(`DELETE FROM assessment_follow_up_questions WHERE team_id = :id`, [s('id', id)]);
-  await exec(`DELETE FROM assessment_dimension_history WHERE team_id = :id`, [s('id', id)]);
   await exec(
-    `UPDATE assessment_teams SET status = 'NEW', workflow_step = 1, updated_at = NOW() WHERE id = :id`,
+    `UPDATE assessment_follow_up_questions SET status = 'DROPPED' WHERE team_id = :id AND status = 'OPEN'`,
     [s('id', id)],
   );
+  for (const { dimension_id, entry } of plan.entries) await insertHistoryRow(id, dimension_id, entry);
+  await exec(`DELETE FROM assessment_team_exceptions WHERE team_id = :id`, [s('id', id)]);
   await exec(
-    `UPDATE assessment_feedback_tasks SET status = 'DISMISSED', resolved_at = NOW()
+    `UPDATE assessment_teams
+        SET status = 'NEW', workflow_step = 1, previous_result = :prev::jsonb, updated_at = NOW()
+      WHERE id = :id`,
+    [s('id', id), jsonp('prev', plan.previous_result)],
+  );
+  await exec(
+    `UPDATE assessment_feedback_tasks SET status = 'DISMISSED', resolved_at = NOW(), response = :reason
       WHERE team_id = :id AND status = 'OPEN'`,
-    [s('id', id)],
+    [s('id', id), s('reason', plan.taskReason)],
   );
   return true;
 }

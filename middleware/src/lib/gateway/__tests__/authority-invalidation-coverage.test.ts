@@ -86,9 +86,9 @@ const SURFACES: Surface[] = [
   },
   {
     file: 'src/providers/assessment.ts',
-    sites: /deleteTeamRow\(|dropTeam\(/,
+    sites: /archiveTeamRow\(|\.archived_at = clock\.nowIso\(\)/,
     calls: SEAM,
-    known: ['deleteTeamImpl'],
+    known: ['archiveTeamImpl'],
   },
   {
     // The interview's guest leaves the room: turned away (admission), the link revoked or replaced, the interview ended.
@@ -150,8 +150,9 @@ const SIGNATURES: Array<{ what: string; pattern: RegExp; allowed: string[] }> = 
     allowed: ['src/providers/social-platform.ts'] },
   { what: 'an access request/step/delegation write', pattern: /(accessRequestsFixture|accessStepsFixture|accessDelegationsFixture|accessCatalogFixture)\.rows\(\)\.(push|splice)\(/,
     allowed: ['src/providers/access.ts'] },
-  { what: 'an assessment team delete', pattern: /\bdeleteTeamRow\(|\bdropTeam\(/,
-    // assessment-aurora.ts / mock/assessment.ts are the two stores deleteTeam() calls.
+  { what: 'an assessment team archive', pattern: /\barchiveTeamRow\(|\bdropTeam\(|\.archived_at = clock\.nowIso\(\)/,
+    // assessment-aurora.ts / mock/assessment.ts are the two stores archiveTeam() writes
+    // (dropTeam is the mock's test-only hard delete).
     allowed: ['src/providers/assessment.ts', 'src/providers/assessment-aurora.ts', 'src/mock/assessment.ts'] },
   { what: 'a Cedar policy write', pattern: /new (Create|Update|Delete)PolicyCommand\(|new PutSchemaCommand\(/,
     // Boot seeding runs before the gateway accepts a socket.

@@ -22,11 +22,14 @@ when { principal.role == "assessor" && principal has tenant && principal.tenant 
 
 // Separation of duties: an assessor never approves their own N/A exception
 // proposal, and never publishes a report. Both are a lead-assessor decision.
+// Nor archives a team or resets its assessment (AT-3): those are for the
+// lead assessor and the program lead.
 forbid (
   principal,
   action in [
     OrgIQ::Action::"ApproveException",
-    OrgIQ::Action::"PublishReport"
+    OrgIQ::Action::"PublishReport",
+    OrgIQ::Action::"ManageTeamLifecycle"
   ],
   resource
 )

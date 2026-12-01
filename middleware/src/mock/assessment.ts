@@ -3089,6 +3089,24 @@ export interface MockTeam {
   created_at: string;
   updated_at: string;
   contributors: { initials: string; name: string; avatarUrl?: string | null }[];
+  /**
+   * Set when a lead archived the team (AT-3): it leaves the desk, the lists
+   * and every read that resolves a team, its submissions and evidence stay,
+   * and a restore clears both fields. Absent (or null) on a live team.
+   */
+  archived_at?: string | null;
+  /** Who archived it — the display name, as `assessment_lead` is stored. */
+  archived_by?: string | null;
+  /** The scores as they stood before the last reset (AT-3), so a reset never
+   * loses the previous result. A full round model is AT-2. */
+  previous_result?: PreviousResult | null;
+}
+
+/** One reset's snapshot of the scorecard it cleared. */
+export interface PreviousResult {
+  reset_at: string;
+  reset_by: string;
+  dimensions: Array<{ dimension_id: string; level: number | null; is_na: boolean }>;
 }
 const seedArchetypes = (): ArchetypeOption[] => [
  {
@@ -4576,10 +4594,14 @@ export const archetypesFixture = defineFixture<ArchetypeOption>({
   },
 });
 
+/** Every seeded team is live and has never been reset (AT-3's three columns, null). */
+const liveSeedTeams = (): MockTeam[] =>
+  seedTeams().map((t) => ({ ...t, archived_at: null, archived_by: null, previous_result: null }));
+
 export const teamsFixture = defineFixture<MockTeam>({
   key: 'assessment-teams',
   scenarios: {
-    default: seedTeams,
+    default: liveSeedTeams,
     empty: () => [],
     // The roster table itself is unreachable — everything keyed off a team
     // (recommendations, rollup, feedback's virtual tasks) fails the same way,
@@ -4589,7 +4611,7 @@ export const teamsFixture = defineFixture<MockTeam>({
     },
     // A brand-new tenant: the cast exists, nothing has been assessed. Pair
     // with `assessment-scores`'s own `fresh`, which is empty.
-    fresh: () => seedTeams().map((t) => ({
+    fresh: () => liveSeedTeams().map((t) => ({
       ...t, workflow_step: 1, exceptions: [], contributors: [], updated_at: t.created_at,
     })),
     // Enough teams that the list has to paginate/virtualize. Cloned from the
@@ -4609,6 +4631,10 @@ export const teamsFixture = defineFixture<MockTeam>({
 });
 
 export const teams = (): MockTeam[] => teamsFixture.rows();
+/** The teams every read resolves: the roster minus archived teams (AT-3). */
+export const activeTeams = (): MockTeam[] => teamsFixture.rows().filter((t) => !t.archived_at);
+/** The archived teams, for the desk's Archived filter. */
+export const archivedTeams = (): MockTeam[] => teamsFixture.rows().filter((t) => !!t.archived_at);
 export const findTeam = (teamId: string): MockTeam | undefined =>
   teamsFixture.rows().find((t) => t.id === teamId);
 

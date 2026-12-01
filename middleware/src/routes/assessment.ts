@@ -28,7 +28,7 @@ import { assessmentBroker } from '../lib/assessment-broker.js';
 import * as provider from '../providers/assessment.js';
 import { isValidTeamId } from '../providers/assessment.js';
 import { documentCommentTargetIds } from '../providers/document-comments.js';
-import { assessmentDocumentHref, notificationSinkActive, notifyDocumentComment } from '../lib/social-notify.js';
+import { assessmentDocumentHref, notificationSinkActive, notifyAssessmentTeamLifecycle, notifyDocumentComment } from '../lib/social-notify.js';
 import { runReadHandlers } from './pipelines.js';
 import { assessmentDecksRouter } from './assessment-decks.js';
 import { assessmentDraftsRouter } from './assessment-drafts.js';
@@ -66,6 +66,15 @@ const configGate = requireAction('ManageAssessmentConfig');
 const knowledgeGate = requireAction('ManageKnowledge');
 const runGate = requireAction('RunAssessmentAgent');
 const submissionsGate = requireAction('ManageSubmissions');
+// AT-3: archive, restore and reset are for the lead assessor and the program
+// lead, not the assessor (seeds/roles/assessment/*.cedar).
+const lifecycleGate = requireAction('ManageTeamLifecycle');
+
+/** Who is acting, for the record a lifecycle act leaves. */
+function teamActor(req: express.Request): provider.TeamActor {
+  const sub = req.session?.sub ?? 'unknown';
+  return { sub, name: req.session?.name?.trim() || sub };
+}
 
 // A successful write on a score/evidence/draft/deck/run path hints the activity graph (content-free).
 // (A factory call, not a bare imported identifier: the route enumerator reads `use(<import>)` as a router mount.)
@@ -116,6 +125,17 @@ assessmentRouter.get('/teams', viewGate, asyncHandler(async (req, res) => {
   const limit = clampLimit(req.query['limit'], 500, 2000);
   const teams = await provider.listTeams();
   res.json(teams.slice(0, limit));
+}));
+
+// The desk's Archived filter (AT-3): only a role that may restore sees it.
+assessmentRouter.get('/teams/archived', lifecycleGate, asyncHandler(async (_req, res) => {
+  res.json(await provider.listArchivedTeams());
+}));
+
+assessmentRouter.post('/teams/:id/restore', lifecycleGate, asyncHandler(async (req, res) => {
+  const id = requireTeamId(req.params['id']);
+  if (!await provider.restoreTeam(id)) throw new NotFoundError(`no archived team ${id}`);
+  res.json({ ok: true });
 }));
 
 assessmentRouter.post('/teams', scoreGate, asyncHandler(async (req, res) => {
@@ -282,11 +302,21 @@ assessmentRouter.post('/teams/:id/scores/apply', scoreGate, asyncHandler(async (
   res.json(result);
 }));
 
-assessmentRouter.post('/teams/:id/reset-assessment', scoreGate, asyncHandler(async (req, res) => {
+assessmentRouter.post('/teams/:id/reset-assessment', lifecycleGate, asyncHandler(async (req, res) => {
   const id = requireTeamId(req.params['id']);
-  const ok = await provider.resetAssessment(id);
-  if (!ok) throw new NotFoundError(`team ${id} not found`);
-  res.json({ ok: true });
+  const actor = teamActor(req);
+  const outcome = await provider.resetAssessment(id, actor);
+  if (!outcome) throw new NotFoundError(`team ${id} not found`);
+  void notifyAssessmentTeamLifecycle({
+    teamId: id, teamName: outcome.team.name, leadName: outcome.team.assessment_lead,
+    kind: 'reset', byUserId: actor.sub, byName: actor.name, detail: outcome.note,
+  });
+  res.json({
+    ok: true, note: outcome.note, previous_result: outcome.previous_result,
+    approved_exceptions_cleared: outcome.approved_exceptions_cleared,
+    other_exceptions_cleared: outcome.other_exceptions_cleared,
+    questions_closed: outcome.questions_closed,
+  });
 }));
 
 assessmentRouter.get('/teams/:id', viewGate, asyncHandler(async (req, res) => {
@@ -317,11 +347,18 @@ assessmentRouter.patch('/teams/:id', scoreGate, asyncHandler(async (req, res) =>
   res.json(team);
 }));
 
-assessmentRouter.delete('/teams/:id', scoreGate, asyncHandler(async (req, res) => {
+// DELETE archives (AT-3): nothing is destroyed, and POST /teams/:id/restore
+// brings the team back.
+assessmentRouter.delete('/teams/:id', lifecycleGate, asyncHandler(async (req, res) => {
   const id = requireTeamId(req.params['id']);
-  const ok = await provider.deleteTeam(id);
-  if (!ok) throw new NotFoundError(`team ${id} not found`);
-  res.json({ ok: true });
+  const actor = teamActor(req);
+  const team = await provider.archiveTeam(id, actor);
+  if (!team) throw new NotFoundError(`team ${id} not found`);
+  void notifyAssessmentTeamLifecycle({
+    teamId: id, teamName: team.name, leadName: team.assessment_lead,
+    kind: 'archived', byUserId: actor.sub, byName: actor.name,
+  });
+  res.json({ ok: true, archived: true });
 }));
 
 // ─── Cross-team ─────────────────────────────────────────────────────────────
@@ -612,14 +649,21 @@ assessmentRouter.post('/submissions/commit', scoreGate, asyncHandler(async (req,
   res.json(await provider.commitSubmissions({ team_id: teamId, envelope_ids: body.envelope_ids }));
 }));
 
-assessmentRouter.post('/submissions/clear', submissionsGate, asyncHandler(async (req, res) => {
+// Clearing with `reset: true` resets each team it touched, so that part is a
+// lifecycle act too (AT-3): an assessor may clear, only a lead may reset.
+const resetGateWhenAsked: express.RequestHandler = (req, res, next) => {
+  if ((req.body as { reset?: unknown } | undefined)?.reset) { void lifecycleGate(req, res, next); return; }
+  next();
+};
+
+assessmentRouter.post('/submissions/clear', submissionsGate, resetGateWhenAsked, asyncHandler(async (req, res) => {
   const body = req.body as { targets?: Array<{ team_id: string; envelope_id: string }>; reset?: boolean };
   if (!Array.isArray(body.targets)) throw new ValidationError('targets must be an array');
   for (const t of body.targets) {
     if (!isRecord(t)) throw new ValidationError('each entry in targets must be an object');
     requireTeamId(t['team_id']);
   }
-  res.json(await provider.clearSubmissions({ targets: body.targets, reset: body.reset }));
+  res.json(await provider.clearSubmissions({ targets: body.targets, reset: body.reset }, teamActor(req)));
 }));
 
 // `dimension_id` alone can't identify every link — it's nullable on an

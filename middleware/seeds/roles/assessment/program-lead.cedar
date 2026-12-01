@@ -15,6 +15,8 @@ permit (
     OrgIQ::Action::"LabelFeedback",
     OrgIQ::Action::"ApproveException",
     OrgIQ::Action::"PublishReport",
+    // Archive and restore a team, reset its assessment (AT-3) — leads only.
+    OrgIQ::Action::"ManageTeamLifecycle",
     OrgIQ::Action::"ManageKnowledge",
     OrgIQ::Action::"ViewObservability",
     OrgIQ::Action::"ManageAssessmentConfig",

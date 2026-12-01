@@ -54,7 +54,7 @@ async function dimsOf(teamId: string): Promise<Record<string, M.MockDimensionSco
   return config.mock.aurora ? (M.scoresFor(teamId) ?? {}) : A.fetchDimensionScores(teamId);
 }
 async function teamRow(teamId: string): Promise<M.MockTeam | null> {
-  return config.mock.aurora ? (M.teams().find(t => t.id === teamId) ?? null) : A.fetchTeam(teamId);
+  return config.mock.aurora ? (M.activeTeams().find(t => t.id === teamId) ?? null) : A.fetchTeam(teamId);
 }
 
 // ── per-type docs ───────────────────────────────────────────────────────────
