@@ -34,7 +34,7 @@
 //                   already did. Readers sum BOTH (see `allMockRuns`), because
 //                   Postgres does not care which of them wrote a row.
 
-import { clock, defineFixture, latestBy, sumBy, todayInUtc, toRecord, groupBy } from './core/index.js';
+import { clock, daysAgoInMonth, defineFixture, latestBy, sumBy, todayInUtc, toRecord, groupBy } from './core/index.js';
 import { liveArrayView, liveRecordView } from './live-view.js';
 import type { Bot, BotRun } from '../providers/bots.js';
 import { readFileSync } from 'node:fs';
@@ -61,9 +61,12 @@ function todayAt(hoursAgo: number): string {
   return clock.hoursAgo(hoursAgo, { keepWithinToday: true });
 }
 
-/** A run on a previous day — the seed's `NOW() - INTERVAL 'N days'`. */
+/** A run on a previous day — the seed's `NOW() - INTERVAL 'N days'`, except
+ *  in the first days of a UTC month, when the most recent days are folded into
+ *  the month so far (core/clock.ts `daysAgoInMonth`) and this month's spend is
+ *  never $0. */
 function daysBack(days: number): string {
-  return clock.daysAgo(days);
+  return daysAgoInMonth(days);
 }
 
 /**
@@ -221,6 +224,8 @@ function seededRunsByBot(): Record<string, BotRun[]> {
     // note (the fourth skipped: the cost export had not landed). Seed:
     // job-cost-maint-1..11.
     '4448041c-0350-5d7f-930e-7dbcd87a149f': [
+      // Not daysBack: "nothing today" is this row's whole point, and Cost
+      // Optimization's allocation is sprint-period, not the calendar month.
       genRun('4448041c-0350-5d7f-930e-7dbcd87a149f', 1, clock.hoursAgo(26), 0.18, 'cost-maint'),
       genRun('4448041c-0350-5d7f-930e-7dbcd87a149f', 2, daysBack(3), 0.22, 'cost-maint'),
       genRun('4448041c-0350-5d7f-930e-7dbcd87a149f', 3, daysBack(6), 0.12, 'cost-maint'),
@@ -416,7 +421,7 @@ function finishedMarketplaceRuns(): BotRun[] {
   const run = (
     id: string, workItemId: string, daysAgo: number, minutes: number, costUsd: number, dispatchedBy: string, reason: string,
   ): BotRun => {
-    const startedAt = clock.daysAgo(daysAgo);
+    const startedAt = daysAgoInMonth(daysAgo);
     return {
       id, botId: null, trigger: 'marketplace', runId: null, jobId: null, workItemId, status: 'done', costUsd,
       modelProvider: 'bedrock', startedAt,

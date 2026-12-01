@@ -47,6 +47,54 @@ export function msSinceUtcMidnight(at: Date | number = currentMs()): number {
   return ms - utcDayStartMs(ms);
 }
 
+/** Epoch ms of the start of the UTC calendar month containing `at` — the same
+ *  window lib/budget-periods.ts `monthWindow` and Aurora's
+ *  `date_trunc('month', NOW())` use for "this period". */
+export function utcMonthStartMs(at: Date | number = currentMs()): number {
+  const d = at instanceof Date ? at : new Date(at);
+  return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1);
+}
+
+/**
+ * How many days of seeded history `daysAgoInMonth` folds into a young month.
+ * Three covers every seeded bot's most recent firing (each fired within the
+ * last ~26 hours), so no initiative with a floor reads $0 on the 1st.
+ */
+export const MONTH_LEAD_IN_DAYS = 3;
+
+/**
+ * An instant `days` before now for a row whose COST is meant to count this
+ * month — a seeded bot run or dispatch.
+ *
+ * Plain `daysAgo` puts every row older than "today" into last month on the
+ * 1st (in UTC), so the Budgets page, the Initiatives rollup, the footer ticker
+ * and personal budgets all read $0 for the first days of every month. Here,
+ * while the month is younger than `leadInDays`, the rows of the last
+ * `leadInDays` that fall before today are squeezed proportionally into the
+ * part of the month before today: order is kept, a row that was not "today"
+ * does not become "today", and a row older than the lead-in stays exactly where
+ * `daysAgo` puts it (last month, which the auto reserve and the carry-over
+ * read). On the 1st the month IS today, so there the squeeze is into the hours
+ * elapsed since midnight and yesterday's rows read as today's: unavoidable if
+ * they are to count this month. From day `leadInDays` on this IS `daysAgo`, so
+ * the rest of the month tells the same story it always did.
+ */
+export function daysAgoInMonth(days: number, leadInDays: number = MONTH_LEAD_IN_DAYS): string {
+  const now = currentMs();
+  const t = now - Math.max(0, days) * DAY_MS;
+  const from = now - leadInDays * DAY_MS;
+  const monthStart = utcMonthStartMs(now);
+  // A row exactly `leadInDays` old is outside the lead-in, like an older one.
+  if (from >= monthStart || t <= from) return new Date(t).toISOString();
+  const todayStart = utcDayStartMs(now);
+  // Day 1: squeeze [from, now) into [monthStart, now). Later days of the
+  // lead-in: today's rows stay; [from, todayStart) goes into [monthStart, todayStart).
+  const end = todayStart > monthStart ? todayStart : now;
+  if (t >= end) return new Date(t).toISOString();
+  // Integer ms, floored toward the month start so a row never lands on `end`.
+  return new Date(monthStart + Math.floor((t - from) * ((end - monthStart) / (end - from)))).toISOString();
+}
+
 export const clock: MockClock = {
   now(): Date {
     return new Date(currentMs());

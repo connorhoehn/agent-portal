@@ -22,6 +22,9 @@ export {
   isClockFrozen,
   utcDayStartMs,
   msSinceUtcMidnight,
+  utcMonthStartMs,
+  daysAgoInMonth,
+  MONTH_LEAD_IN_DAYS,
   HOUR_MS,
   DAY_MS,
 } from './clock.js';

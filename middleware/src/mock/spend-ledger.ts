@@ -19,7 +19,7 @@
 // confident $0 with provider `local`, and what the worker said the run cost kept beside it as
 // `reportedUsd`. Without them Budgets > Lines opens on "$0 reported" until a worker has run.
 
-import { clock, defineFixture } from './core/index.js';
+import { clock, defineFixture, utcMonthStartMs } from './core/index.js';
 import { seededFleet } from './devbox-fleet.js';
 import { interviewSpendEntries } from './interviews-money.js';
 import type { SpendEntry } from '../providers/spend-ledger.js';
@@ -51,8 +51,7 @@ const SEEDED_LOCAL_RUNS: ReadonlyArray<{ job: string; initiativeId: string; repo
 
 function seededLocalEntries(): SpendEntry[] {
   const now = Date.parse(clock.nowIso());
-  const d = new Date(now);
-  const monthStart = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1);
+  const monthStart = utcMonthStartMs(now);
   return SEEDED_LOCAL_RUNS.map((r) => ({
     source: 'job' as const,
     sourceId: `${r.job}:1`,
@@ -81,8 +80,13 @@ function seededBoxEntries(): SpendEntry[] {
   return seededFleet().flatMap((box): SpendEntry[] => {
     const usd = SEEDED_TASK_SPEND_USD[box.id];
     if (usd == null) return [];
-    // A minute after the box came up: inside its life, never before it.
-    const at = box.createdAt ? new Date(Date.parse(box.createdAt) + 60_000).toISOString() : clock.nowIso();
+    // A minute after the box came up: inside its life, never before it. Clamped
+    // to the month start (as the local runs below are) so a box that came up
+    // before UTC midnight on the 1st still books its task to this month.
+    const now = Date.parse(clock.nowIso());
+    const at = box.createdAt
+      ? new Date(Math.max(utcMonthStartMs(now), Date.parse(box.createdAt) + 60_000)).toISOString()
+      : clock.nowIso();
     return [{
       source: 'box_task',
       sourceId: `${box.id}:seed-task-1`,
