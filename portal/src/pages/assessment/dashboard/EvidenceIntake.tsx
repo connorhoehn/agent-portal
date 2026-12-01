@@ -26,6 +26,7 @@ import { UnavailableNotice } from '../../../components/UnavailableNotice';
 import { toastError, toastSuccess } from '../../../lib/toastStore';
 import { sendJson } from '../../../lib/writeJson';
 import { useCapabilities } from '../../../lib/capabilities';
+import { useOptionalSession } from '../../../lib/auth';
 import { fmtDate, type ProvenanceLedgerResponse, type SourceType } from '../types';
 import { useTeamDetail } from './useTeamDetail';
 
@@ -54,7 +55,9 @@ function todayIso(): string {
  *  wires up. POSTs to `/api/assessment/teams/:id/intake/text`. */
 function TouchpointForm({ teamId, onSaved }: { teamId: string; onSaved: () => void }) {
   const { can } = useCapabilities();
-  const [recordedBy, setRecordedBy] = useState('');
+  // The note is recorded under the signed-in person; the server takes the
+  // name from the session and ignores any other (AT-4, audit AS-40).
+  const recorder = useOptionalSession()?.name ?? 'you';
   const [meetingDate, setMeetingDate] = useState(todayIso());
   const [title, setTitle] = useState('');
   const [text, setText] = useState('');
@@ -62,7 +65,7 @@ function TouchpointForm({ teamId, onSaved }: { teamId: string; onSaved: () => vo
 
   if (!can('ScoreAssessment')) return null;
 
-  const canSubmit = recordedBy.trim() !== '' && text.trim() !== '' && !busy;
+  const canSubmit = text.trim() !== '' && !busy;
 
   const submit = async () => {
     setBusy(true);
@@ -72,10 +75,8 @@ function TouchpointForm({ teamId, onSaved }: { teamId: string; onSaved: () => vo
         text,
         title: title || undefined,
         captured_at: meetingDate || undefined,
-        captured_by: recordedBy,
       });
       toastSuccess(null, 'Touchpoint note saved.');
-      setRecordedBy('');
       setTitle('');
       setText('');
       setMeetingDate(todayIso());
@@ -94,11 +95,7 @@ function TouchpointForm({ teamId, onSaved }: { teamId: string; onSaved: () => vo
         subtitle="Capture a quick note from a 1:1 assessment review or team discussion — paste a transcript or write a summary."
       />
       <Stack gap="sm" className="mt-3">
-        <FormField label="Recorded by" required>
-          {(wiring) => (
-            <Input {...wiring} type="text" value={recordedBy} onChange={(e) => setRecordedBy(e.target.value)} />
-          )}
-        </FormField>
+        <MetaLine items={[`Recorded by ${recorder}`]} data-testid="touchpoint-recorder" />
         <FormField label="Meeting date">
           {(wiring) => (
             <Input {...wiring} type="date" value={meetingDate} onChange={(e) => setMeetingDate(e.target.value)} />
