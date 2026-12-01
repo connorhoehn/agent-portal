@@ -22,6 +22,12 @@ import { botRuns } from '../../mock/bots.js';
 import { mockWorkItemProjectId } from '../work-items.js';
 import { freezeClock } from '../../mock/core/index.js';
 
+// These cases read the bot-runs reader, the SPEND_LEDGER=off step a database
+// not yet backfilled can still select; the ledger reader (the default since
+// P-13) is covered in budgets-ledger-default.test.ts and spend-ledger*.test.ts.
+beforeAll(() => { process.env['SPEND_LEDGER'] = 'off'; });
+afterAll(() => { delete process.env['SPEND_LEDGER']; });
+
 /** The rows the ledger claims to count, resolved here independently of the
  *  provider — arm 2 of spendPredicateSql. Arm 1 (through a work item) matches the seeded
  *  marketplace dispatches and any run this process makes, and this suite makes none; the

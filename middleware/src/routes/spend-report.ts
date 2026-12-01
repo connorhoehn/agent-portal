@@ -29,7 +29,7 @@
 import { Router } from 'express';
 import { AppError, asyncHandler, ValidationError } from '../lib/async-handler.js';
 import { resolveSession } from '../lib/authz.js';
-import { ADMIN_ROLE } from '../lib/grant-rule.js';
+import { sourcesForRole } from '../lib/report-sources.js';
 import { budgetAccessLocked, canReadBudgets } from '../lib/budget-read-tier.js';
 import { GROUP_BYS, REPORT_PERIODS, withhold, type ReportPeriod, type SpendGroupBy } from '../lib/spend-report-model.js';
 import { getSpendReport, listSpendEntries, type ReportSources, type SpendEntriesPage, type SpendGroup, type SpendReport } from '../providers/spend-report.js';
@@ -78,7 +78,7 @@ export async function shapeBelowTier(report: SpendReport, sub: string): Promise<
 }
 
 /** Work's report leaves out the interviews tenant's spend; only the cross-tenant admin reads every source (providers/spend-report.ts). */
-const sourcesFor = (session: { role: string }): ReportSources => (session.role === ADMIN_ROLE ? 'all' : 'work');
+const sourcesFor = (session: { role: string }): ReportSources => sourcesForRole(session.role);
 
 spendReportRouter.get('/report', asyncHandler(async (req, res) => {
   const session = resolveSession(req);

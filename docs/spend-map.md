@@ -106,6 +106,30 @@ Before the hold, the mint enforces `VOICE_DAILY_MINUTES` (default 60 per user pe
 
 What the voice's tools spend is not voice spend: each tool goes through the route its page's button calls, with that route's own holds and brakes, and books there. `computer` start provisions a box that bills its session time until stopped, and run and open-shell are rows 26 and 27; `queue_work` reaches the dispatch, bot-run, dry-run, job and agent paths (rows 14 to 19, 24 and 1d), each refusing over its brake with no confirm flag from voice; `decide`, `create`, `update`, `message`, `call` and the reads spend nothing. Row 38 grows with what each delegation reads: the dock sends results compact and one current page note (G31, `portal/src/lib/voice/contextWindow.ts`), about 9 k estimated input tokens per delegation over a 20-turn session against the orgiq tools, of which the tool schemas are about 6.6 k; the provider keeps earlier items it was sent, so the sideband's figure is the real one.
 
+### 1h. What the budgets and the brake read (ledger P-13, 30 November 2026)
+
+Budgets, the Initiatives list, the footer's budget line and the brake read
+`spend_entries` (`SPEND_LEDGER` defaults to `ledger`,
+`providers/spend-ledger.ts` `spendLedgerMode`), so every path above that
+books a ledger row counts against its initiative's allocation and hard cap,
+not bot runs alone. `off` and `dual` remain for a database the backfill has
+not reached. Before the first deploy that carries the default, run
+`schema/spend_ledger_schema.sql` and `npx tsx src/lib/backfill-spend-ledger.ts
+--dry-run`, then without `--dry-run` (idempotent); a cluster that cannot be
+backfilled first deploys with `-c spendLedger=dual` and reads the
+`dual-read drift` log lines before dropping the override
+(`infra/lib/middleware-service-stack.ts` sets `SPEND_LEDGER` from that context,
+`ledger` by default).
+
+The org totals (Budgets header, Initiatives header, footer) and the spend
+report read the same sources: Work's readers leave out the interviews tenant's
+rows, the cross-tenant admin reads every source (`lib/report-sources.ts`).
+The summary carries `unattributedSpentUsd`, the month's spend on no
+initiative, so the initiatives' calendar-month figures plus that line make the
+total. An initiative on a sprint period shows its sprint's spend on its page,
+the Budgets rail and its own spend report; only the org report grouped by
+initiative is the calendar month, so that one row differs by the window.
+
 ## 2. The minimum change: a real figure on every path
 
 The settle mechanism already replaces the P75 with the real figure for rows

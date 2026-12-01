@@ -32,6 +32,9 @@ import { checkBudgetThresholdsLater } from '../lib/budget-thresholds.js';
 //   keyed `iv:<opening>:<interview>:<part>:<key>` (lib/interviews/spend.ts), or the meeting assistant's `ma:<callId>…` ids
 //   when an interview call's policy names this source. It counts against no person's budget and no initiative.
 export type SpendSource = 'bot_run' | 'job' | 'box_task' | 'agent_loop' | 'agent_project_run' | 'bff_call' | 'agent_invoke' | 'microvm' | 'voice_session' | 'meeting_assistant' | 'learning' | 'interviews';
+// Which sources a Work reader sees: lib/report-sources.ts (dependency-free, so routes can import it).
+export { NOT_WORK_SOURCES, sourcesSql, sourcesForRole, inSources, type ReportSources } from '../lib/report-sources.js';
+
 /** Who served the spend: a model provider (lib/run-cost.ts), or OpenAI for a voice session. */
 export type LedgerProvider = ModelProvider | 'openai';
 export type { CostBasis };
@@ -420,7 +423,7 @@ export function agentProjectRunSpendSql(withDispatchedBy: boolean, withEstimate 
 /** Write the ledger entry for a finished agent-project run. Best-effort. */
 export async function recordAgentProjectRunSpend(runId: string): Promise<void> {
   // Offline these runs live in mock/agent-project-runs.ts and are not yet in
-  // the mock ledger's view (a known gap; ledger mode is off by default).
+  // the mock ledger's view (a known gap).
   if (config.mock.aurora) return;
   try {
     const withBy = await hasColumns('agent_project_runs', ['dispatched_by']);
@@ -441,20 +444,24 @@ export function mockStoredEntries(): SpendEntry[] {
 
 // ─── Read mode ───────────────────────────────────────────────────────────────
 //
-// The budget readers move onto the ledger in three steps, so a deploy can
-// prove the ledger before trusting it (DE-30 "Migration"):
-//   off    — readers sum bot_runs, as before (the default);
+// The budget readers and the brake answer from the ledger (ledger P-13). The
+// two earlier steps of the DE-30 migration stay selectable for a database the
+// backfill has not yet reached (lib/backfill-spend-ledger.ts):
+//   ledger — readers answer from spend_entries (the default, and anything
+//            unrecognised: an unknown value never quietly drops to bot runs);
 //   dual   — readers still answer from bot_runs, and also read the ledger and
 //            log every initiative whose two totals differ;
-//   ledger — readers answer from spend_entries.
+//   off    — readers sum bot_runs only.
+// Off and dual count bot runs alone, so agent chats, drafting, voice and box
+// tasks, which are held and booked only in the ledger, never reach the brake.
 
 export type SpendLedgerMode = 'off' | 'dual' | 'ledger';
 
 export function spendLedgerMode(): SpendLedgerMode {
   const raw = (process.env['SPEND_LEDGER'] ?? '').trim().toLowerCase();
-  if (raw === 'ledger') return 'ledger';
+  if (raw === 'off') return 'off';
   if (raw === 'dual' || raw === 'read') return 'dual';
-  return 'off';
+  return 'ledger';
 }
 
 /** Every pair of totals that disagrees by more than the column's scale. */

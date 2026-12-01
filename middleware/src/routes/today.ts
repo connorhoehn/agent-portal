@@ -17,6 +17,7 @@
 import { Router, type Request } from 'express';
 import { asyncHandler } from '../lib/async-handler.js';
 import { isAllowed, resolveSession } from '../lib/authz.js';
+import { sourcesForRole } from '../lib/report-sources.js';
 import { listConsults } from '../providers/lab.js';
 import { listBoxes } from '../lib/devbox-fleet.js';
 import { visibleBoxes } from '../lib/devbox-visibility.js';
@@ -73,8 +74,8 @@ async function automationItem(req: Request): Promise<TodayItem | null> {
   };
 }
 
-async function budgetItem(): Promise<TodayItem> {
-  const s = await orgSummary();
+async function budgetItem(role: string): Promise<TodayItem> {
+  const s = await orgSummary({ sources: sourcesForRole(role) });
   const pct = s.totalAllocatedUsd > 0 ? Math.round((s.totalSpentThisPeriodUsd / s.totalAllocatedUsd) * 100) : null;
   return {
     category: 'budget', label: 'Budget',
@@ -96,7 +97,7 @@ todayRouter.get('/', asyncHandler(async (req, res) => {
   const [review, automation, budget] = await Promise.all([
     reviewItem().catch(() => null),
     automationItem(req).catch(() => null),
-    mayReadBudget ? budgetItem().catch(() => null) : Promise.resolve(null),
+    mayReadBudget ? budgetItem(session.role).catch(() => null) : Promise.resolve(null),
   ]);
   res.json({ items: [review, automation, budget].filter((i): i is TodayItem => i !== null) });
 }));

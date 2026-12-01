@@ -3,8 +3,10 @@
 //     npx tsx src/lib/backfill-spend-ledger.ts [--dry-run]
 //
 // Order on a cluster: apply schema/spend_ledger_schema.sql, run this with
-// --dry-run, run it, deploy with SPEND_LEDGER=dual and read the drift log,
-// then SPEND_LEDGER=ledger. Idempotent: the (source, source_id) key makes a
+// --dry-run, run it, then deploy. Ledger is the read mode by default (P-13);
+// a cluster that cannot be backfilled before the deploy runs one deploy with
+// SPEND_LEDGER=dual (CDK context spendLedger=dual), reads the drift log, and
+// then drops the override. Idempotent: the (source, source_id) key makes a
 // rerun write nothing new.
 //
 // Two sources are recoverable: settled bot_runs, and finished agent_jobs that

@@ -28,6 +28,7 @@
 import { Router } from 'express';
 import { asyncHandler, ValidationError, NotFoundError } from '../lib/async-handler.js';
 import { readForRolesElseAction, requireAction, resolveSession } from '../lib/authz.js';
+import { sourcesForRole } from '../lib/report-sources.js';
 import { requireBudgetScope } from '../lib/budget-scope.js';
 import type { RunLimitPatch } from '../providers/run-limits.js';
 // Loaded on first use (DE-37): the route's tests mock providers/budgets, not this.
@@ -59,8 +60,9 @@ export const budgetsRouter: Router = Router();
 const readGate = readForRolesElseAction(['org-leader', 'hr-admin', 'program-owner'], 'ManageBudgets');
 const manageGate = requireAction('ManageBudgets');
 
-budgetsRouter.get('/', readGate, asyncHandler(async (_req, res) => {
-  const [budgets, summary] = await Promise.all([listBudgets(), orgSummary()]);
+budgetsRouter.get('/', readGate, asyncHandler(async (req, res) => {
+  // The summary reads the spend report's sources for this reader, so its total is the report's (ledger P-13).
+  const [budgets, summary] = await Promise.all([listBudgets(), orgSummary({ sources: sourcesForRole(resolveSession(req)?.role) })]);
   const thresholds = configuredThresholds();
   res.json({
     budgets: budgets.map((b) => ({

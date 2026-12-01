@@ -20,6 +20,12 @@ jest.mock('../../config.js', () => ({ config: { region: 'us-east-1', mock: { aur
 
 import { freezeClock } from '../../mock/core/index.js';
 
+// These cases read the bot-runs reader, the SPEND_LEDGER=off step a database
+// not yet backfilled can still select; the ledger reader (the default since
+// P-13) is covered in budgets-ledger-default.test.ts and spend-ledger*.test.ts.
+beforeAll(() => { process.env['SPEND_LEDGER'] = 'off'; });
+afterAll(() => { delete process.env['SPEND_LEDGER']; });
+
 /**
  * Run `fn` against a FRESH module registry with the clock frozen at `iso`.
  *

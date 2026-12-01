@@ -19,6 +19,12 @@ jest.mock('../../config.js', () => ({ config: { mock: { aurora: false } } }));
 import { exec } from '../aurora.js';
 import { PERIOD_START_SQL, spendPredicateSql, listBudgets, getBudget } from '../budgets.js';
 
+// These cases read the bot-runs reader, the SPEND_LEDGER=off step a database
+// not yet backfilled can still select; the ledger reader (the default since
+// P-13) is covered in budgets-ledger-default.test.ts and spend-ledger*.test.ts.
+beforeAll(() => { process.env['SPEND_LEDGER'] = 'off'; });
+afterAll(() => { delete process.env['SPEND_LEDGER']; });
+
 const execMock = exec as unknown as jest.Mock;
 
 beforeEach(() => {

@@ -34,7 +34,7 @@ import { attributionPredicateSql, getBudget, getMaintenance30d, listBudgets, lis
 import { listOpenHolds, mockHolds, missingHoldsTable, openHeldUsdForActor, openHeldUsdForGrant } from './spend-holds.js';
 import { listUserBudgetRowsAndSpenders, userBudgetView, userSpendThisPeriod } from './user-budgets.js';
 import { getProjectWorkItems } from './work-items.js';
-import { spendLedgerMode, type SpendLedgerMode } from './spend-ledger.js';
+import { spendLedgerMode, sourcesSql, inSources, type ReportSources, type SpendLedgerMode } from './spend-ledger.js';
 import {
   aggregateEntries, fitOpenItems, meetingSpendRef, meetingSpendWhat, periodOfPart, projectGroup, reportWindow, round4, SOURCE_LABELS, summarizeForecast, summarizeRuns,
   totalOf, TRIGGER_LABELS, daysLeftInPeriod,
@@ -55,11 +55,8 @@ function missingTable(err: unknown): boolean { return /does not exist|relation/i
 // cross-tenant admin. Interviews rows carry no initiative, so an initiative's
 // report never held them; this keeps them out of the org-wide groupings too.
 
-/** 'work': every source but the interviews tenant's (the default); 'all': the admin's view. */
-export type ReportSources = 'work' | 'all';
-export const NOT_WORK_SOURCES: readonly string[] = ['interviews'];
-const sourcesSql = (sources: ReportSources): string => (sources === 'all' ? '' : `AND source NOT IN (${NOT_WORK_SOURCES.map((x) => `'${x}'`).join(', ')})`);
-const inSources = (sources: ReportSources, source: string): boolean => sources === 'all' || !NOT_WORK_SOURCES.includes(source);
+// The filter itself lives in providers/spend-ledger.ts, shared with the budget summary (budgets.ts orgSummary).
+export { NOT_WORK_SOURCES, type ReportSources } from './spend-ledger.js';
 
 // ─── Shapes ──────────────────────────────────────────────────────────────────
 

@@ -33,6 +33,12 @@ import { listProjects } from '../projects.js';
 import { PERIOD_START_SQL } from '../budgets.js';
 import { periodStartForSql, withBudgetWindowsSql } from '../../lib/budget-periods.js';
 
+// These cases read the bot-runs reader, the SPEND_LEDGER=off step a database
+// not yet backfilled can still select; the ledger reader (the default since
+// P-13) is covered in budgets-ledger-default.test.ts and spend-ledger*.test.ts.
+beforeAll(() => { process.env['SPEND_LEDGER'] = 'off'; });
+afterAll(() => { delete process.env['SPEND_LEDGER']; });
+
 beforeEach(() => {
   send.mockReset();
   send.mockResolvedValue({ columnMetadata: [], records: [] });

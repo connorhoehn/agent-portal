@@ -62,15 +62,25 @@ describe('writer', () => {
 });
 
 describe('readers', () => {
-  it('reads the SPEND_LEDGER mode, defaulting to off', () => {
-    expect(spendLedgerMode()).toBe('off');
+  it('reads the SPEND_LEDGER mode, defaulting to the ledger (P-13)', () => {
+    expect(spendLedgerMode()).toBe('ledger');
     process.env['SPEND_LEDGER'] = 'dual';
     expect(spendLedgerMode()).toBe('dual');
-    process.env['SPEND_LEDGER'] = 'ledger';
+    process.env['SPEND_LEDGER'] = 'read';
+    expect(spendLedgerMode()).toBe('dual');
+    process.env['SPEND_LEDGER'] = 'off';
+    expect(spendLedgerMode()).toBe('off');
+    process.env['SPEND_LEDGER'] = 'OFF ';
+    expect(spendLedgerMode()).toBe('off');
+    // An unrecognised value never drops the brake to bot runs only.
+    process.env['SPEND_LEDGER'] = 'yes';
+    expect(spendLedgerMode()).toBe('ledger');
+    process.env['SPEND_LEDGER'] = '';
     expect(spendLedgerMode()).toBe('ledger');
   });
 
-  it('ignores ad-hoc spend until the ledger is on, then counts it on every surface', async () => {
+  it('counts ad-hoc spend by default; the off step still ignores it', async () => {
+    process.env['SPEND_LEDGER'] = 'off';
     const before = await getBudget('p-auth-migration');
     // An envelope whose sprint window contains the frozen clock.
     const inWindow = (g: { startsOn: string | null; endsOn: string | null }) =>
@@ -83,7 +93,7 @@ describe('readers', () => {
     await recordSpend(box({ sourceId: 'box-1:t2', costUsd: null }));
     expect((await getBudget('p-auth-migration'))!.spentThisPeriodUsd).toBe(before!.spentThisPeriodUsd);
 
-    process.env['SPEND_LEDGER'] = 'ledger';
+    delete process.env['SPEND_LEDGER'];
     const after = (await getBudget('p-auth-migration'))!;
     expect(after.spentThisPeriodUsd).toBeCloseTo(before!.spentThisPeriodUsd + 0.5, 4);
     expect(after.runCountThisPeriod).toBe(before!.runCountThisPeriod + 1);

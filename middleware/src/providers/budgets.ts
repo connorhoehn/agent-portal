@@ -21,7 +21,7 @@ import { type SqlParameter } from '@aws-sdk/client-rds-data';
 // other side's temporal dead zone depending on which was loaded first. Every
 // use below is lazy for that reason. (spendPredicateSql is a hoisted function
 // declaration, which is why the edge in the other direction is already safe.)
-import { MOCK_BOTS, mockAllRuns, mockRunsAttributedTo, type BotRun } from './bots.js';
+import { MOCK_BOTS, mockAllRuns, mockBotRunInitiative, mockRunsAttributedTo, type BotRun } from './bots.js';
 // The sprint calendar. Its own module (not sprints.ts) because sprints.ts
 // already imports this one — see providers/sprintWindows.ts's header.
 import { mockSprintDates } from './sprintWindows.js';
@@ -36,9 +36,9 @@ import { liveArrayView } from '../mock/live-view.js';
 // bots.ts import above for why nothing here may read at module scope.
 import { mockProjectName } from './projects.js';
 import { displayNameForSubject } from './identity.js';
-// The spend ledger (DE-30). Readers answer from it only when SPEND_LEDGER says
-// so; until then they sum bot_runs exactly as before.
-import { spendLedgerMode, ledgerMismatches, mockStoredSpend, mockUnknownSpend } from './spend-ledger.js';
+// The spend ledger (DE-30). Readers answer from it unless SPEND_LEDGER names
+// one of the earlier migration steps (off, dual), which sum bot_runs.
+import { spendLedgerMode, ledgerMismatches, mockStoredSpend, mockUnknownSpend, inSources, sourcesSql, type ReportSources } from './spend-ledger.js';
 // DE-36 caps and the DE-55 reserve: the stored columns are probed (additive
 // schema), the figures derived here, the decisions made in lib/spend-holds.ts.
 import { hasColumns } from './column-probe.js';
@@ -244,6 +244,10 @@ export interface OrgBudgetSummary {
   totalMaintenanceUsd: number;
   byModel: Array<{ model: string; spentUsd: number; runCount: number }>;
   byTrigger: Array<{ trigger: string; spentUsd: number; runCount: number }>;
+  /** This month's spend no initiative carries (ledger P-13): part of
+   *  totalSpentThisPeriodUsd, so the initiatives' calendar-month figures plus
+   *  this add up to the total. Absent in the off and dual read modes. */
+  unattributedSpentUsd?: number;
   /** DE-38: org totals stay on the calendar month whatever each initiative's
    *  period is (initiatives no longer share a boundary), and say so. */
   window?: { period: 'calendar-month'; start: string; end: string };
@@ -1499,11 +1503,17 @@ function orgWindow(): NonNullable<OrgBudgetSummary['window']> {
   return { period: 'calendar-month', start: w.start.toISOString(), end: w.end.toISOString() };
 }
 
-export async function orgSummary(): Promise<OrgBudgetSummary> {
-  return { ...(await orgSummaryFigures()), window: orgWindow() };
+/**
+ * The org's spend this calendar month. `sources` is the spend report's filter
+ * (providers/spend-ledger.ts): Work's readers never count the interviews
+ * tenant's rows, only the cross-tenant admin does, so this total equals the
+ * report's month total for the same reader.
+ */
+export async function orgSummary(opts: { sources?: ReportSources } = {}): Promise<OrgBudgetSummary> {
+  return { ...(await orgSummaryFigures(opts.sources ?? 'work')), window: orgWindow() };
 }
 
-async function orgSummaryFigures(): Promise<OrgBudgetSummary> {
+async function orgSummaryFigures(sources: ReportSources): Promise<OrgBudgetSummary> {
   if (config.mock.aurora) {
     // Every number here is now one cut or another of ONE row set — this
     // period's costed bot_runs — so the tiles, the by-model card and the
@@ -1520,13 +1530,18 @@ async function orgSummaryFigures(): Promise<OrgBudgetSummary> {
     // Ledger mode adds every stored job/box-task/agent-loop entry this period,
     // grouped by its source where a bot run would group by trigger.
     const start = periodStartMs();
-    const stored = spendLedgerMode() === 'ledger'
-      ? mockStoredSpend((e) => Date.parse(e.occurredAt) >= start).map((e) => ({
+    const ledger = spendLedgerMode() === 'ledger';
+    const stored = ledger
+      // Up to now, as the report reads (an entry stamped ahead of the clock is not this month's yet).
+      ? mockStoredSpend((e) => Date.parse(e.occurredAt) >= start && Date.parse(e.occurredAt) <= clock.now().getTime() && inSources(sources, e.source)).map((e) => ({
         run: { costUsd: e.costUsd, trigger: e.trigger ?? e.source } as Pick<BotRun, 'costUsd' | 'trigger'>,
         model: e.model ?? 'unknown',
+        initiativeId: e.initiativeId,
       }))
       : [];
-    const runs: Array<{ run: Pick<BotRun, 'costUsd' | 'trigger'>; model: string }> = [...mockPeriodRuns(), ...stored];
+    const runs: Array<{ run: Pick<BotRun, 'costUsd' | 'trigger'>; model: string; initiativeId: string | null }> = [
+      ...mockPeriodRuns().map((r) => ({ ...r, initiativeId: mockBotRunInitiative(r.run) })), ...stored,
+    ];
     const byModel = groupBy(runs, (r) => r.model);
     const byTrigger = groupBy(runs, (r) => r.run.trigger);
     const money = (rows: Array<{ run: Pick<BotRun, 'costUsd'> }>): number =>
@@ -1535,6 +1550,7 @@ async function orgSummaryFigures(): Promise<OrgBudgetSummary> {
       totalAllocatedUsd: sumBy(MOCK_BUDGETS, (b) => b.allocated ?? 0, { digits: 2 }),
       totalSpentThisPeriodUsd: money(runs),
       totalMaintenanceUsd: money(runs.filter((r) => r.run.trigger === 'cron')),
+      ...(ledger ? { unattributedSpentUsd: money(runs.filter((r) => r.initiativeId == null)) } : {}),
       byModel: [...byModel].map(([model, rows]) => ({
         model, spentUsd: money(rows), runCount: rows.length,
       })).sort((a, b) => b.spentUsd - a.spentUsd),
@@ -1544,7 +1560,7 @@ async function orgSummaryFigures(): Promise<OrgBudgetSummary> {
     };
   }
 
-  if (spendLedgerMode() === 'ledger') return ledgerOrgSummary();
+  if (spendLedgerMode() === 'ledger') return ledgerOrgSummary(sources);
 
   // Totals: allocation from the ledger; spend is ALL bot_runs cost this
   // period, attributed or not — the org total must not hide spend that no
@@ -1618,27 +1634,36 @@ async function orgSummaryFigures(): Promise<OrgBudgetSummary> {
 }
 
 /** orgSummary over the spend ledger: every entry this period, attributed or
- *  not, grouped by model and by trigger (a non-bot entry groups by source). */
-async function ledgerOrgSummary(): Promise<OrgBudgetSummary> {
-  const totals = await safeExec(
-    `SELECT
+ *  not, grouped by model and by trigger (a non-bot entry groups by source).
+ *  Exported for the SQL test. */
+export function ledgerOrgSummarySql(sources: ReportSources): { totals: string; group: (key: string) => string } {
+  const where = `occurred_at >= ${PERIOD_START_SQL} ${sourcesSql(sources)}`;
+  return {
+    totals: `SELECT
        (SELECT COALESCE(SUM(allocated_usd), 0)::float8 FROM initiative_budgets) AS total_allocated,
        (SELECT COALESCE(SUM(cost_usd), 0)::float8 FROM spend_entries
-         WHERE occurred_at >= ${PERIOD_START_SQL}) AS total_spent,
+         WHERE ${where}) AS total_spent,
        (SELECT COALESCE(SUM(cost_usd), 0)::float8 FROM spend_entries
-         WHERE occurred_at >= ${PERIOD_START_SQL} AND trigger = 'cron') AS total_maintenance`,
-  );
-  const group = (key: string) => safeExec(
-    `SELECT ${key} AS k, COALESCE(SUM(cost_usd), 0)::float8 AS spent_usd, COUNT(*)::int AS run_count
+         WHERE ${where} AND trigger = 'cron') AS total_maintenance,
+       (SELECT COALESCE(SUM(cost_usd), 0)::float8 FROM spend_entries
+         WHERE ${where} AND initiative_id IS NULL) AS total_unattributed`,
+    group: (key: string) => `SELECT ${key} AS k, COALESCE(SUM(cost_usd), 0)::float8 AS spent_usd, COUNT(*)::int AS run_count
        FROM spend_entries
-      WHERE occurred_at >= ${PERIOD_START_SQL} AND cost_usd IS NOT NULL
+      WHERE ${where} AND cost_usd IS NOT NULL
       GROUP BY 1 ORDER BY spent_usd DESC`,
-  );
+  };
+}
+
+async function ledgerOrgSummary(sources: ReportSources): Promise<OrgBudgetSummary> {
+  const sql = ledgerOrgSummarySql(sources);
+  const totals = await safeExec(sql.totals);
+  const group = (key: string) => safeExec(sql.group(key));
   const [byModel, byTrigger] = await Promise.all([group(`COALESCE(model, 'unknown')`), group('COALESCE(trigger, source)')]);
   return {
     totalAllocatedUsd: toNum(totals[0]?.['total_allocated']),
     totalSpentThisPeriodUsd: toNum(totals[0]?.['total_spent']),
     totalMaintenanceUsd: toNum(totals[0]?.['total_maintenance']),
+    unattributedSpentUsd: toNum(totals[0]?.['total_unattributed']),
     byModel: byModel.map((r) => ({ model: toStr(r['k']), spentUsd: toNum(r['spent_usd']), runCount: toNum(r['run_count']) })),
     byTrigger: byTrigger.map((r) => ({ trigger: toStr(r['k']), spentUsd: toNum(r['spent_usd']), runCount: toNum(r['run_count']) })),
   };

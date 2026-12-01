@@ -896,6 +896,10 @@ export class MiddlewareServiceStack extends cdk.Stack {
     // and the notification inbox stay in memory (single task) and synth warns.
     const ctxStr = (k: string) => this.node.tryGetContext(k) as string | undefined;
     const ctxOn = (k: string) => { const v = this.node.tryGetContext(k); return v === true || v === 'true'; };
+    const spendLedgerMode = ctxStr('spendLedger') ?? 'ledger';
+    if (!['ledger', 'dual', 'off'].includes(spendLedgerMode)) {
+      throw new Error(`spendLedger must be ledger, dual or off (got ${spendLedgerMode})`);
+    }
     const realtimeEnabled = ctxOn('realtimeGateway');
     const socialDeployed = ctxOn('deploySocial');
     // ── Producer-live flags: read another stack's parameter only once it exists
@@ -1124,6 +1128,12 @@ export class MiddlewareServiceStack extends cdk.Stack {
       // chat question and /summarize carries an initiative scope.
       SPEND_HOLDS_UNATTRIBUTED: 'actor',
       BUDGET_FAIL_CLOSED: 'true',
+      // Budgets and their brake read the spend ledger (ledger P-13), so agent
+      // chats, drafting, voice and box tasks count against an initiative's cap,
+      // not only bot runs. Run lib/backfill-spend-ledger.ts against the cluster
+      // before the first deploy that carries this; a cluster that has not been
+      // backfilled deploys once with -c spendLedger=dual and reads the drift log.
+      SPEND_LEDGER: spendLedgerMode,
 
       // The agent and devbox callbacks sign service-runtime's request envelope
       // (agents/_shared/callbacks.py, agents/devbox/lab); the static
