@@ -94,7 +94,7 @@ describe('the 24-hour warning', () => {
     expect((await sweepAccessExpiry(a)).warned).toEqual([]);
     expect((await sweepAccessExpiry(solo)).warned).toEqual([]);
     expect(bell).toHaveLength(1);
-    expect(bell[0]).toMatchObject({ userId: 'u-rhea', item: { id: 'access:expiring:req-0001', title: 'SME in Work expires within a day',
+    expect(bell[0]).toMatchObject({ userId: 'u-rhea', item: { id: 'access:expiring:req-0001', title: 'SME in Work expires soon',
       payload: { tenant: 'access', kind: 'access-expiring', requestId: 'req-0001' }, action: { href: '/access/requests/req-0001' } } });
     expect(row('req-0001')).toMatchObject({ status: 'active', expiryWarnedAt: at(30 * 24 * HOUR - 12 * HOUR) });
     // A warning is not a transition: the audit trail is unchanged.

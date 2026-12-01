@@ -2,6 +2,11 @@
   "routes": [
     {
       "method": "POST",
+      "path": "/api/__mock/access/clock",
+      "source": "src/routes/mock-control.ts:0"
+    },
+    {
+      "method": "POST",
       "path": "/api/__mock/identity/clone",
       "source": "src/routes/mock-control.ts:815"
     },
@@ -154,6 +159,11 @@
       "method": "GET",
       "path": "/api/access/requests/:id",
       "source": "src/routes/access.ts:328"
+    },
+    {
+      "method": "POST",
+      "path": "/api/access/requests/:id/renew",
+      "source": "src/routes/access.ts:0"
     },
     {
       "method": "POST",

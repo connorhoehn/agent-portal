@@ -7,7 +7,9 @@
 export type AccessKind = 'tenant-role' | 'initiative-membership' | 'capability';
 export type AccessDuration = '8h' | '24h' | '7d' | '30d' | 'standing';
 export type RequestStatus = 'draft' | 'submitted' | 'pending' | 'approved' | 'provisioned' | 'active'
-  | 'expired' | 'revoked' | 'rejected' | 'withdrawn';
+  | 'expired' | 'revoked' | 'rejected' | 'withdrawn'
+  /** Ledger AC-3: the grant's term passed to an approved renewal; the access continues there. */
+  | 'renewed';
 export type StepKind = 'manager' | 'steward' | 'access-admin';
 export type StepStatus = 'waiting' | 'current' | 'approved' | 'rejected' | 'info-requested' | 'skipped';
 export type AccessTenant = 'orgiq' | 'assessment' | 'social' | 'pipelines';
@@ -77,6 +79,11 @@ export interface AccessRequest {
   provisionedAt?: string | null;
   expiresAt?: string | null;
   revokedAt?: string | null;
+  /** Ledger AC-3: time left by the server's clock on a live time-bound grant, else null. */
+  expiresInMs?: number | null;
+  /** The grant this request renews, and (on a live time-bound grant) when renewal opens and the renewal filed, if any. */
+  renewsRequestId?: string | null;
+  renewal?: { opensAt: string; requestId: string | null } | null;
   sod: { verdict: 'clear' | SodSeverity; conflicts: SodConflict[]; overriddenBy?: AccessPerson | null; overrideReason?: string | null };
   can: {
     decide: boolean; withdraw: boolean; viewAudit: boolean;
@@ -84,6 +91,8 @@ export interface AccessRequest {
     revoke: boolean;
     /** ManageAccessPolicy on a live, not-yet-overridden SoD block (decision A7). */
     overrideSod: boolean;
+    /** A party or an access admin, inside the grant's warning window, with no renewal filed (ledger AC-3). */
+    renew?: boolean;
   };
   thread: string;
 }
@@ -163,7 +172,7 @@ export type AccessEventKind = 'submitted' | 'step-approved' | 'step-rejected' | 
   | 'approved' | 'provisioned' | 'expired' | 'revoked' | 'sod-override' | 'sod-blocked' | 'policy-updated'
   | 'escalated' | 'delegated' | 'delegation-ended'
   | 'catalog-updated' | 'catalog-change-proposed' | 'catalog-change-approved' | 'catalog-change-rejected'
-  | 'review-opened' | 'review-kept' | 'review-closed';
+  | 'review-opened' | 'review-kept' | 'review-closed' | 'renewed';
 
 export interface AccessEvent {
   /** requestId is null for a policy change (`policy-updated`), which names `policyId`. */
@@ -179,6 +188,21 @@ export interface AccessEvent {
 export interface ItemsResponse<T> { items: T[]; limits?: unknown }
 
 export const ACCESS_API = '/api/access';
+
+/**
+ * The record's Expires line (ledger AC-3, audit PA-13): an ended grant says
+ * when and how it ended, never "Expires in"; a live one counts down by the
+ * server's clock (`expiresInMs`), which the mock's Access clock may move.
+ */
+export function expiryLine(r: Pick<AccessRequest, 'status' | 'duration' | 'expiresAt' | 'revokedAt' | 'expiresInMs'>, fmt: (iso: string) => string, nowMs: number = Date.now()): string {
+  if (r.status === 'revoked') return r.revokedAt ? `Revoked ${fmt(r.revokedAt)}` : 'Revoked';
+  if (r.status === 'expired') return r.revokedAt ? `Ended ${fmt(r.revokedAt)}` : 'Ended';
+  if (r.status === 'renewed') return 'Renewed; the renewal carries the access on';
+  if (r.status === 'rejected' || r.status === 'withdrawn') return 'Never granted';
+  if (r.duration === 'standing') return 'Standing';
+  if (r.expiresInMs != null) return fmt(new Date(nowMs + r.expiresInMs).toISOString());
+  return r.expiresAt ? fmt(r.expiresAt) : 'When provisioned';
+}
 
 // ── Vocabulary ─────────────────────────────────────────────────────────────
 
@@ -209,6 +233,7 @@ export const EVENT_LABELS: Readonly<Record<AccessEventKind, string>> = {
   'catalog-updated': 'Catalog changed', 'catalog-change-proposed': 'Catalog change proposed',
   'catalog-change-approved': 'Catalog change approved', 'catalog-change-rejected': 'Catalog change rejected',
   'review-opened': 'Review opened', 'review-kept': 'Access kept', 'review-closed': 'Review closed',
+  renewed: 'Renewed',
 };
 
 /** A role id in words: "sme" is "SME", "org-leader" is "Org leader" (the audit, the policies, the review items). */
@@ -235,7 +260,7 @@ export function statusWord(status: string): string {
 
 const STATUS_TONE: Readonly<Record<RequestStatus, Tone>> = {
   draft: 'neutral', submitted: 'info', pending: 'info', approved: 'success', provisioned: 'success',
-  active: 'success', expired: 'neutral', revoked: 'warning', rejected: 'danger', withdrawn: 'neutral',
+  active: 'success', expired: 'neutral', revoked: 'warning', rejected: 'danger', withdrawn: 'neutral', renewed: 'neutral',
 };
 export function statusTone(status: RequestStatus): Tone { return STATUS_TONE[status] ?? 'neutral'; }
 export function statusLabel(status: string): string { return status.replaceAll('-', ' '); }
@@ -246,7 +271,7 @@ const STEP_TONE: Readonly<Record<StepStatus, Tone>> = {
 export function stepTone(status: StepStatus): Tone { return STEP_TONE[status] ?? 'neutral'; }
 
 /** Statuses a request leaves only by an exit nobody can undo. */
-export const TERMINAL: ReadonlySet<RequestStatus> = new Set(['expired', 'revoked', 'rejected', 'withdrawn']);
+export const TERMINAL: ReadonlySet<RequestStatus> = new Set(['expired', 'revoked', 'rejected', 'withdrawn', 'renewed']);
 /** Open: still waiting on a person. */
 export const OPEN: ReadonlySet<RequestStatus> = new Set(['draft', 'submitted', 'pending']);
 

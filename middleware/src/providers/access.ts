@@ -46,10 +46,26 @@ function store(): void {
 
 const copy = <T>(rows: readonly T[]): T[] => rows.map((r) => structuredClone(r));
 
-/** The instant a write is stamped with (the mock clock under MOCK_AURORA). */
+/**
+ * How far ahead of the mock clock the Access code reads the time (ledger
+ * AC-3): moved only by POST /api/__mock/access/clock on the mock plane, so a
+ * walk can bring a grant into its warning window or past its end; a mock
+ * reset puts it back to 0.
+ */
+let accessClockOffsetMs = 0;
+export const ACCESS_CLOCK_MAX_OFFSET_MS = 400 * 86_400_000;
+export function accessClockOffset(): number { return accessClockOffsetMs; }
+export function setAccessClockOffset(ms: number): boolean {
+  if (!Number.isFinite(ms) || Math.abs(ms) > ACCESS_CLOCK_MAX_OFFSET_MS) return false;
+  accessClockOffsetMs = Math.trunc(ms);
+  return true;
+}
+export function resetAccessClock(): void { accessClockOffsetMs = 0; }
+
+/** The instant a write is stamped with (the mock clock under MOCK_AURORA, plus the Access clock's offset). */
 export function accessNow(): string {
   store();
-  return clock.nowIso();
+  return new Date(clock.now().getTime() + accessClockOffsetMs).toISOString();
 }
 
 /**

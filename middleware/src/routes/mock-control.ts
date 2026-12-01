@@ -70,6 +70,8 @@ import { rehydrateMockCrawls } from '../lib/crawler.js';
 import { rehydrateMockSchedules } from '../lib/ingest-scheduler.js';
 import { rehydrateMockNotifications } from '../lib/notification-store.js';
 import { interviewsClockOffsetMs, interviewsNow, resetInterviewsClock, setInterviewsClockOffset } from '../lib/interviews/clock.js';
+import { accessClockOffset, accessNow, resetAccessClock, setAccessClockOffset } from '../providers/access.js';
+import { sweepAccessExpiry } from '../lib/access-expiry.js';
 import { doorHeldOpen, setDoorHeldOpen } from '../lib/interviews/invite/door.js';
 import { runSoonTick } from '../lib/interviews/soon-sweep.js';
 import { runOverdueTick } from '../lib/interviews/overdue-sweep.js';
@@ -538,6 +540,7 @@ mockControlRouter.post('/api/__mock/reset', ...gate, (req, res) => {
   clearMockScopes();
   // The interviews clock a walk may have moved (lib/interviews/clock.ts) goes back to the wall clock.
   resetInterviewsClock();
+  resetAccessClock();
   setDoorHeldOpen(false, true);
   // The résumé files the memory store holds, and the seeded ones it remembers as removed, go back to the seed too.
   resetMockResumeBytes();
@@ -585,6 +588,32 @@ mockControlRouter.post('/api/__mock/interviews/clock', ...gate, async (req, res)
     res.json({ offsetMs: interviewsClockOffsetMs(), now: interviewsNow().toISOString(), doorHeldOpen: doorHeldOpen(), ...(swept ? { sweep: swept } : {}) });
   } catch (err) {
     res.status(500).json({ error: `the ${String(body.sweep)} sweep failed: ${(err as Error).message}` });
+  }
+});
+
+/**
+ * POST /api/__mock/access/clock { offsetMs?, sweep? } — the Access tenant's clock, for a walk (ledger AC-3).
+ *
+ * `offsetMs`: how far ahead of the mock clock the Access code reads the time (accessNow; 0 puts it back, and
+ * a full reset does too), so a grant can be brought into its warning window or past its end. `sweep: true` runs
+ * one expiry sweep now at that time (lib/access-expiry.ts), instead of waiting for the minute's tick. Answers
+ * { offsetMs, now, sweep? }.
+ */
+mockControlRouter.post('/api/__mock/access/clock', ...gate, async (req, res) => {
+  const body = (req.body ?? {}) as { offsetMs?: unknown; sweep?: unknown };
+  if (body.offsetMs !== undefined && (typeof body.offsetMs !== 'number' || !setAccessClockOffset(body.offsetMs))) {
+    res.status(400).json({ error: 'offsetMs must be a number of milliseconds within 400 days either way.' });
+    return;
+  }
+  if (body.sweep !== undefined && typeof body.sweep !== 'boolean') {
+    res.status(400).json({ error: 'sweep must be true or false.' });
+    return;
+  }
+  try {
+    const swept = body.sweep === true ? await sweepAccessExpiry() : undefined;
+    res.json({ offsetMs: accessClockOffset(), now: accessNow(), ...(swept ? { sweep: swept } : {}) });
+  } catch (err) {
+    res.status(500).json({ error: `the access expiry sweep failed: ${(err as Error).message}` });
   }
 });
 

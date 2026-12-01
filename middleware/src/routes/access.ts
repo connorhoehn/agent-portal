@@ -41,6 +41,7 @@ import { isAllowed, requireAction, resolveSession } from '../lib/authz.js';
 import { ACCESS_DECIDER_ROLES, BUDGET_OWNER_ROLE, decidingOnBehalfOf, eligibility, eligibleDeciders, nextEscalationLevel, personFor, planChain, TENANT_STEWARD_ROLE } from '../lib/access/chain.js';
 import { delegationRefusal, delegationState, MAX_DELEGATION_DAYS } from '../lib/access/delegation.js';
 import { escalatesAt, escalationSlaMs } from '../lib/access-escalation.js';
+import { renewalOpensAt } from '../lib/access-expiry.js';
 import { sodConflicts, sodVerdict } from '../lib/access/sod.js';
 import { decide, isOpen, ELEVATED_STATUSES, submitRows, TransitionError, withdraw, currentStep } from '../lib/access/status.js';
 import { canFlags, decideRefusal, isParty, managesBeneficiary, mayRead, type AccessActor } from '../lib/access/rules.js';
@@ -52,7 +53,7 @@ import {
 } from '../lib/access/types.js';
 import { recordUserId } from '../lib/record-owner.js';
 import { getWorkItem } from '../providers/work-items.js';
-import { expiresAtFor, provisionAccess, revokeAccess, SodBlockedError } from '../lib/access-provision.js';
+import { expiresAtFor, expiryLabel, provisionAccess, revokeAccess, SodBlockedError } from '../lib/access-provision.js';
 import { notifyAccessDelegation, notifyAccessRequest, type AccessNotifyKind } from '../lib/social-notify.js';
 import {
   accessNow, appendAuditEvent, casRequest, casReviewItem, closeReviewIfDecided, decideCatalogChange, proposeCatalogChange, endDelegation, insertDelegation, insertRequest, insertReview, isDerivedCatalogItem, listCatalog, listDelegations, listEvents,
@@ -130,13 +131,13 @@ function missingItem(id: string): AccessCatalogRow {
   return { id, kind: 'tenant-role', tenant: 'orgiq', role: null, projectId: null, title: id, description: 'This item is no longer in the catalog.', sensitive: false, defaultDuration: '30d', stewardRule: 'tenant-steward' };
 }
 
-interface World { catalog: Map<string, AccessCatalogRow>; policies: AccessPolicyRow[]; steps: Map<string, AccessStepRow[]> }
+interface World { catalog: Map<string, AccessCatalogRow>; policies: AccessPolicyRow[]; steps: Map<string, AccessStepRow[]>; requests: AccessRequestRow[]; now: string }
 
 function world(): World {
   const steps = new Map<string, AccessStepRow[]>();
   for (const s of listSteps()) steps.set(s.requestId, [...(steps.get(s.requestId) ?? []), s]);
   for (const list of steps.values()) list.sort((a, b) => a.step - b.step);
-  return { catalog: new Map(listCatalog().map((i) => [i.id, i])), policies: listPolicies(), steps };
+  return { catalog: new Map(listCatalog().map((i) => [i.id, i])), policies: listPolicies(), steps, requests: listRequests(), now: accessNow() };
 }
 
 /** The item a request acts on: its catalog row, or a revocation's role descriptor (lib/access/items.ts). */
@@ -153,6 +154,31 @@ function liveSod(r: AccessRequestRow, item: AccessCatalogRow, ctx: Ctx, w: World
 const mayOverride = (r: AccessRequestRow, live: { verdict: string }, ctx: Ctx): boolean =>
   !!ctx.actor.mayManagePolicy && r.kind === 'grant' && !r.sodOverriddenBy && live.verdict === 'block'
   && !isParty(ctx.actor.id, r) && (isOpen(r.status) || r.status === 'approved');
+
+/** A grant that is in force now and has an end (ledger AC-3). */
+const liveTimeBound = (r: AccessRequestRow): boolean => r.kind === 'grant' && r.status === 'active' && !!r.expiresAt;
+
+/** The renewal filed for `r` that is still open or has taken over its term, if any. */
+const renewalOf = (r: AccessRequestRow, w: World): AccessRequestRow | undefined =>
+  w.requests.find((x) => x.renewsRequestId === r.id && (isOpen(x.status) || x.status === 'approved' || ELEVATED_STATUSES.has(x.status)));
+
+/**
+ * Why `ctx` may not renew `r` now, or null when they may (ledger AC-3): a
+ * party to the grant or an access admin, on a live time-bound grant (not a
+ * sprint envelope, whose amount is asked for afresh), inside its warning
+ * window, with no renewal already filed.
+ */
+function renewRefusal(r: AccessRequestRow, ctx: Ctx, w: World): { status: 403 | 409; error: string } | null {
+  if (!isParty(ctx.actor.id, r) && !ctx.actor.mayProvision) return { status: 403, error: 'Only the requester, the beneficiary or an access admin renews a grant' };
+  if (!liveTimeBound(r)) return { status: 409, error: `${r.id} is not a time-bound grant in force; there is nothing to renew` };
+  const item = itemOf(r, w);
+  if (!item || item.kind === 'sprint-envelope') return { status: 409, error: 'A sprint envelope is not renewed; ask for a new amount instead' };
+  const opens = renewalOpensAt(r)!;
+  if (w.now < opens) return { status: 409, error: `Renewal opens ${expiryLabel(opens)}, when the grant enters its warning window` };
+  const open = renewalOf(r, w);
+  if (open) return { status: 409, error: `${open.id} already renews ${r.id}` };
+  return null;
+}
 
 function present(r: AccessRequestRow, ctx: Ctx, w: World): AccessRequest {
   const steps = w.steps.get(r.id) ?? [];
@@ -187,6 +213,9 @@ function present(r: AccessRequestRow, ctx: Ctx, w: World): AccessRequest {
     }),
     submittedAt: r.submittedAt,
     decidedAt: r.decidedAt, provisionedAt: r.provisionedAt, expiresAt: r.expiresAt, revokedAt: r.revokedAt,
+    expiresInMs: liveTimeBound(r) ? Date.parse(r.expiresAt!) - Date.parse(w.now) : null,
+    renewsRequestId: r.renewsRequestId ?? null,
+    renewal: liveTimeBound(r) ? { opensAt: renewalOpensAt(r)!, requestId: renewalOf(r, w)?.id ?? null } : null,
     sod: {
       verdict: r.sodOverriddenBy ? r.sodVerdict : sodVerdict(conflicts), conflicts,
       overriddenBy: personFor(ctx.dir, r.sodOverriddenBy), overrideReason: r.sodOverrideReason,
@@ -195,6 +224,7 @@ function present(r: AccessRequestRow, ctx: Ctx, w: World): AccessRequest {
       ...canFlags(ctx.actor, r, steps, row, ctx.dir),
       revoke: ctx.actor.mayProvision && r.kind === 'grant' && r.status === 'active',
       overrideSod: mayOverride(r, live, ctx),
+      renew: renewRefusal(r, ctx, w) === null,
     },
     thread: requestThread(r.id),
   };
@@ -671,7 +701,7 @@ export type Assessment =
  * `{ error, sod }`. Writes nothing; `POST /requests/preview` reads it too, so
  * the page's preview and the submit cannot disagree.
  */
-export function assessSubmission(ctx: Ctx, sub: Pick<Submission, 'itemId' | 'beneficiaryId'>): Assessment {
+export function assessSubmission(ctx: Ctx, sub: Pick<Submission, 'itemId' | 'beneficiaryId'>, renews: AccessRequestRow | null = null): Assessment {
   const item = listCatalog().find((i) => i.id === sub.itemId);
   if (!item) return { refusal: { status: 400, body: { error: `Unknown catalog item: ${sub.itemId}` } } };
   const beneficiaryId = sub.beneficiaryId ?? ctx.actor.id;
@@ -684,7 +714,8 @@ export function assessSubmission(ctx: Ctx, sub: Pick<Submission, 'itemId' | 'ben
       return { refusal: { status: 403, body: { error: `${beneficiary.displayName} is not one of your reports` } }, item, beneficiary };
     }
   }
-  if (holdsItem(item, beneficiary, ctx.dir)) return { refusal: { status: 409, body: { error: `${beneficiary.displayName} already holds ${item.title}` } }, item, beneficiary };
+  // A renewal (ledger AC-3) is for an item the beneficiary holds: that is the point of it.
+  if (!renews && holdsItem(item, beneficiary, ctx.dir)) return { refusal: { status: 409, body: { error: `${beneficiary.displayName} already holds ${item.title}` } }, item, beneficiary };
   const duplicate = listRequests().find((r) => r.beneficiaryId === beneficiaryId && r.itemId === item.id && isOpen(r.status));
   if (duplicate) return { refusal: { status: 409, body: { error: `${duplicate.id} already asks for ${item.title} and is still open`, requestId: duplicate.id } }, item, beneficiary };
   const conflicts = sodConflicts(item, beneficiary.grants, listPolicies());
@@ -700,8 +731,8 @@ export function assessSubmission(ctx: Ctx, sub: Pick<Submission, 'itemId' | 'ben
  * the same duplicates and held items, write the same rows and events and ring
  * the same approvers. It submits; it never decides or provisions.
  */
-export async function fileRequest(ctx: Ctx, sub: Submission): Promise<FileOutcome> {
-  const a = assessSubmission(ctx, sub);
+export async function fileRequest(ctx: Ctx, sub: Submission, renews: AccessRequestRow | null = null): Promise<FileOutcome> {
+  const a = assessSubmission(ctx, sub, renews);
   if (a.refusal) return a.refusal;
   const { item, beneficiary, verdict } = a;
   const beneficiaryId = beneficiary.id;
@@ -724,7 +755,9 @@ export async function fileRequest(ctx: Ctx, sub: Submission): Promise<FileOutcom
     id: nextRequestId(), requesterId: ctx.actor.id, beneficiaryId, itemId: item.id, justification: sub.justification,
     duration: sub.duration, requestedUsd: sub.requestedUsd ?? null, forecast: sub.forecast ?? null,
     sodVerdict: verdict, sodOverriddenBy: null, sodOverrideReason: null, submittedAt: now,
+    ...(renews ? { renewsRequestId: renews.id } : {}),
   }, a.kinds);
+  if (renews) t.events[0] = { ...t.events[0]!, reason: `Renews ${renews.id}, which ends ${expiryLabel(renews.expiresAt!)}` };
   insertRequest(t.request, t.steps, t.events, ctx.actor.id);
   await bellApprovers('submitted', t.request, ctx);
   return { status: 201, body: present(t.request, ctx, world()) };
@@ -807,6 +840,25 @@ accessRouter.post('/requests', requireAction('RequestAccess'), asyncHandler(asyn
   const sub = parseSubmission(bodyOf(req, ['itemId', 'justification', 'duration', 'beneficiaryId', 'requestedUsd', 'forecast']));
   const out = await fileRequest(await context(req), sub);
   if (out.status === 400) throw new ValidationError(String(out.body['error']));
+  res.status(out.status).json(out.body);
+}));
+
+// Ledger AC-3: renew a time-bound grant from inside its warning window. The
+// renewal is a new request for the same item and person, through the same
+// chain (planChain) and the same approvers; once approved its term starts
+// where the old one ends and the old record reads `renewed`. Outside the
+// window, or with a renewal already filed, it is the 409 that says when.
+accessRouter.post('/requests/:id/renew', requireAction('RequestAccess'), asyncHandler(async (req, res) => {
+  const b = bodyOf(req, ['justification', 'duration']);
+  const ctx = await context(req);
+  const w = world();
+  const r = w.requests.find((x) => x.id === req.params['id']);
+  if (!r || !readable(ctx, w)(r)) throw new NotFoundError(`No request ${String(req.params['id'])}`);
+  const refusal = renewRefusal(r, ctx, w);
+  if (refusal) { res.status(refusal.status).json({ error: refusal.error }); return; }
+  const sub = parseSubmission({ itemId: r.itemId, beneficiaryId: r.beneficiaryId, justification: b['justification'], duration: b['duration'] ?? r.duration });
+  if (sub.duration === 'standing') throw new ValidationError('A renewal is time-bound; ask for standing access with a new request');
+  const out = await fileRequest(ctx, sub, r);
   res.status(out.status).json(out.body);
 }));
 

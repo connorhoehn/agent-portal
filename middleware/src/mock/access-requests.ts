@@ -44,6 +44,8 @@ export interface AccessRequestRow {
    * (lib/access-expiry.ts) — the once-only marker, so a second sweep or a
    * second replica never sends it twice. */
   expiryWarnedAt: string | null;
+  /** Ledger AC-3: the active grant request this one renews (access_requests.renews_request_id), else null or absent. */
+  renewsRequestId?: string | null;
 }
 
 export interface AccessStepRow {

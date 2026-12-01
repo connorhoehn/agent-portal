@@ -40,6 +40,9 @@ import { resetRateLimits } from '../../lib/rate-limit.js';
 import { getUser, listUsers, setGrants } from '../../providers/identity.js';
 import { setNotificationSink, type NotificationInputLike } from '../../lib/social-notify.js';
 import { sessionRouter } from '../session.js';
+import { mockControlRouter } from '../mock-control.js';
+import { resetAccessClock, setAccessClockOffset } from '../../providers/access.js';
+import { dueRows } from '../../lib/access-expiry.js';
 import { accessRouter } from '../access.js';
 import { accessCatalogFixture } from '../../mock/access-catalog.js';
 import { accessPoliciesFixture } from '../../mock/access-policies.js';
@@ -55,6 +58,7 @@ app.use(express.json());
 app.use(cookieParser());
 app.use(sessionMiddleware());
 app.use('/api/session', sessionRouter);
+app.use(mockControlRouter);
 app.use('/api/access', requireTenant('access'), accessRouter);
 app.use(errorHandler);
 
@@ -103,7 +107,7 @@ beforeEach(() => {
   jest.spyOn(console, 'log').mockImplementation(() => undefined);
   jest.spyOn(console, 'warn').mockImplementation(() => undefined);
 });
-afterEach(() => { setNotificationSink(null); jest.restoreAllMocks(); });
+afterEach(() => { setNotificationSink(null); resetAccessClock(); jest.restoreAllMocks(); });
 
 const events = async (id: string, cookie: string) =>
   ((await request(app).get(`/api/access/audit?requestId=${id}`).set('Cookie', cookie)).body as { items: AccessEvent[] }).items.map((e) => [e.kind, e.actor?.id ?? null]).reverse();
@@ -198,5 +202,102 @@ describe('AC-1: every act that changes what someone may do leaves a row', () => 
     const rhea = await signIn('u-rhea');
     const hers = String((await request(app).get('/api/access/audit?format=csv').set('Cookie', rhea)).text);
     expect(hers).not.toMatch(/catalog-updated/);
+  });
+});
+
+const HOUR = 3_600_000;
+
+/** An active 24-hour Operator in Pipelines grant for Rhea, provisioned `ageH` hours ago. */
+async function liveGrant(ageH: number, durationH = 24): Promise<string> {
+  const now = Date.now();
+  const id = 'req-0090';
+  accessRequestsFixture.rows().push({
+    id, kind: 'grant', reviewId: null, requesterId: 'u-rhea', beneficiaryId: 'u-rhea', itemId: 'role:pipelines:operator', justification: JUST,
+    duration: durationH === 8 ? '8h' : '24h', status: 'active', requestedUsd: null, forecast: null, sodVerdict: 'clear', sodOverriddenBy: null, sodOverrideReason: null,
+    submittedAt: new Date(now - (ageH + 1) * HOUR).toISOString(), decidedAt: new Date(now - ageH * HOUR).toISOString(),
+    provisionedAt: new Date(now - ageH * HOUR).toISOString(), expiresAt: new Date(now + (durationH - ageH) * HOUR).toISOString(), revokedAt: null, expiryWarnedAt: null,
+  });
+  const rhea = (await getUser('u-rhea'))!;
+  await setGrants('u-rhea', { ...rhea.grants, pipelines: [...(rhea.grants['pipelines'] ?? []), 'operator'] });
+  return id;
+}
+
+/** Approve every step of `id` in turn, each by the first person the server lists as eligible. */
+async function approveAll(id: string): Promise<AccessRequest> {
+  const priya = await signIn('u-priya');
+  for (let guard = 0; guard < 5; guard++) {
+    const r = (await request(app).get(`/api/access/requests/${id}`).set('Cookie', priya)).body as AccessRequest;
+    const step = r.steps.find((s) => s.status === 'current');
+    if (!step) return r;
+    const who = (step.eligible as Array<{ id: string }>)[0]!.id;
+    const res = await request(app).post(`/api/access/requests/${id}/steps/${step.step}/decide`).set('Cookie', await signIn(who)).send({ decision: 'approve' });
+    expect(res.status).toBe(200);
+  }
+  throw new Error('the chain did not finish');
+}
+
+describe('AC-3: renewing a time-bound grant, the Access clock, the scaled warning', () => {
+  it('renewal is refused before the warning window and opens inside it; the approved renewal continues the grant and the old record reads renewed', async () => {
+    const id = await liveGrant(2);
+    const rhea = await signIn('u-rhea');
+    const body = { justification: 'The pipelines migration runs another day; I still approve its steps.' };
+    const early = await request(app).post(`/api/access/requests/${id}/renew`).set('Cookie', rhea).send(body);
+    expect(early.status).toBe(409);
+    expect(String((early.body as { error: string }).error)).toMatch(/Renewal opens/);
+    let r = (await request(app).get(`/api/access/requests/${id}`).set('Cookie', rhea)).body as AccessRequest;
+    expect(r.can.renew).toBe(false);
+    expect(r.expiresInMs).toBeGreaterThan(21 * HOUR);
+    // 24-hour grant: the window is a quarter of it, six hours. Move the Access clock 19 hours on.
+    const clockRes = await request(app).post('/api/__mock/access/clock').send({ offsetMs: 19 * HOUR });
+    expect(clockRes.status).toBe(200);
+    r = (await request(app).get(`/api/access/requests/${id}`).set('Cookie', rhea)).body as AccessRequest;
+    expect(r.can.renew).toBe(true);
+    expect(r.expiresInMs).toBeLessThan(4 * HOUR);
+    // Her manager reads the record but is no party to the grant: he may not renew it.
+    const omar = await signIn('u-omar');
+    expect((await request(app).post(`/api/access/requests/${id}/renew`).set('Cookie', omar).send(body)).status).toBe(403);
+    expect((await request(app).post(`/api/access/requests/${id}/renew`).set('Cookie', rhea).send({ ...body, duration: 'standing' })).status).toBe(400);
+    const filed = await request(app).post(`/api/access/requests/${id}/renew`).set('Cookie', rhea).send({ ...body, duration: '24h' });
+    expect(filed.status).toBe(201);
+    const renewal = filed.body as AccessRequest;
+    expect(renewal.renewsRequestId).toBe(id);
+    expect((await request(app).post(`/api/access/requests/${id}/renew`).set('Cookie', rhea).send(body)).status).toBe(409);
+    const oldEnd = accessRequestsFixture.rows().find((x) => x.id === id)!.expiresAt!;
+    const done = await approveAll(renewal.id);
+    expect(done.status).toBe('active');
+    expect(Date.parse(done.expiresAt!)).toBe(Date.parse(oldEnd) + 24 * HOUR);
+    const old = (await request(app).get(`/api/access/requests/${id}`).set('Cookie', rhea)).body as AccessRequest;
+    expect(old.status).toBe('renewed');
+    expect(old.expiresInMs).toBeNull();
+    // Still holds the role: nothing was removed.
+    expect((await getUser('u-rhea'))!.grants['pipelines']).toContain('operator');
+  });
+
+  it('the Access clock and the sweep: past the end the sweep expires the grant; a reset puts the clock back', async () => {
+    const id = await liveGrant(2);
+    const res = await request(app).post('/api/__mock/access/clock').send({ offsetMs: 23 * HOUR, sweep: true });
+    expect(res.status).toBe(200);
+    expect((res.body as { sweep: { expired: string[] } }).sweep.expired).toContain(id);
+    expect((await request(app).post('/api/__mock/access/clock').send({ offsetMs: 'soon' })).status).toBe(400);
+    const back = await request(app).post('/api/__mock/access/clock').send({ offsetMs: 0 });
+    expect((back.body as { offsetMs: number }).offsetMs).toBe(0);
+  });
+
+  it('a short grant is not warned the moment it starts: the window is a quarter of its length', () => {
+    const now = Date.now();
+    const at = (h: number) => new Date(now + h * HOUR).toISOString();
+    const row = (durH: number, ageH: number) => ({ ...accessRequestsFixture.rows()[0]!, id: `r${durH}`, status: 'active' as const, expiryWarnedAt: null, provisionedAt: at(-ageH), expiresAt: at(durH - ageH) });
+    // Just provisioned: an 8-hour and a 24-hour grant are not warned; a 30-day one is not either.
+    expect(dueRows([row(8, 0.1), row(24, 0.1), row(720, 0.1)], at(0), 24 * HOUR).warn).toEqual([]);
+    // Two hours from an 8-hour grant's end, and six from a 24-hour grant's, they are.
+    expect(dueRows([row(8, 6.1), row(24, 18.1)], at(0), 24 * HOUR).warn.map((r) => r.id)).toEqual(['r8', 'r24']);
+  });
+
+  it('a revoked record carries no time left and no renewal', async () => {
+    const id = await liveGrant(2);
+    const priya = await signIn('u-priya');
+    expect((await request(app).post(`/api/access/requests/${id}/revoke`).set('Cookie', priya).send({ reason: 'Moved to another team this week.' })).status).toBe(200);
+    const r = (await request(app).get(`/api/access/requests/${id}`).set('Cookie', priya)).body as AccessRequest;
+    expect(r).toMatchObject({ status: 'revoked', expiresInMs: null, renewal: null, can: { renew: false } });
   });
 });

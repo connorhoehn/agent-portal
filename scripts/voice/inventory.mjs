@@ -619,6 +619,7 @@ export const V2_RULES = [
   [/^POST \/api\/access\/requests$/, 'not-yet', 'create', 'access request (RequestAccess)'],
   [/^POST \/api\/access-requests\/(quick|envelope)$/, 'not-yet', 'create', 'the in-tenant quick request'],
   [/^POST \/api\/access\/requests\/:[^/]+\/withdraw$/, 'not-yet', 'update', 'own request'],
+  [/^POST \/api\/access\/requests\/:[^/]+\/renew$/, 'not-yet', 'create', 'renew a grant in its warning window (RequestAccess, ledger AC-3)'],
   [/^POST \/api\/access\/requests\/:[^/]+\/steps\/:[^/]+\/decide$/, 'not-yet', 'decide', 'DecideAccess'],
   [/^POST \/api\/access\/reviews\/:[^/]+\/items\/:[^/]+\/decide$/, 'not-yet', 'decide', 'DecideAccess'],
   [/^POST \/api\/access\/delegations$/, 'not-yet', 'create', 'delegate my approvals (DecideAccess)'],

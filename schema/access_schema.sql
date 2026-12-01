@@ -90,7 +90,7 @@ CREATE TABLE IF NOT EXISTS access_requests (
   justification       TEXT NOT NULL,
   duration            TEXT NOT NULL CHECK (duration IN ('8h', '24h', '7d', '30d', 'standing')),
   status              TEXT NOT NULL CHECK (status IN ('draft', 'submitted', 'pending', 'approved', 'provisioned',
-                        'active', 'expired', 'revoked', 'rejected', 'withdrawn')),
+                        'active', 'expired', 'revoked', 'rejected', 'withdrawn', 'renewed')),
   sod_verdict         TEXT NOT NULL DEFAULT 'clear' CHECK (sod_verdict IN ('clear', 'warn', 'block')),
   sod_overridden_by   TEXT,
   sod_override_reason TEXT,
@@ -116,6 +116,14 @@ ALTER TABLE access_requests ADD COLUMN IF NOT EXISTS requested_usd NUMERIC CHECK
 ALTER TABLE access_requests ADD COLUMN IF NOT EXISTS forecast JSONB;
 CREATE INDEX IF NOT EXISTS access_requests_beneficiary_idx ON access_requests (beneficiary_id);
 CREATE INDEX IF NOT EXISTS access_requests_status_idx ON access_requests (status);
+-- Ledger AC-3: a renewal names the active grant request it continues; once
+-- approved, that one reads 'renewed' (its term handed over, the access kept).
+ALTER TABLE access_requests ADD COLUMN IF NOT EXISTS renews_request_id TEXT;
+DO $$ BEGIN
+  ALTER TABLE access_requests DROP CONSTRAINT IF EXISTS access_requests_status_check;
+  ALTER TABLE access_requests ADD CONSTRAINT access_requests_status_check CHECK (status IN ('draft', 'submitted', 'pending', 'approved', 'provisioned',
+    'active', 'expired', 'revoked', 'rejected', 'withdrawn', 'renewed'));
+END $$;
 CREATE INDEX IF NOT EXISTS access_requests_expires_idx ON access_requests (expires_at) WHERE expires_at IS NOT NULL;
 -- One open grant request per (beneficiary, item): the duplicate refusal the
 -- submit makes (409) held by the table, so two racing submits file once.
@@ -210,7 +218,7 @@ CREATE TABLE IF NOT EXISTS access_events (
                   'approved', 'provisioned', 'expired', 'revoked', 'sod-override', 'sod-blocked', 'policy-updated',
                   'escalated', 'delegated', 'delegation-ended',
                   'catalog-updated', 'catalog-change-proposed', 'catalog-change-approved', 'catalog-change-rejected',
-                  'review-opened', 'review-kept', 'review-closed')),
+                  'review-opened', 'review-kept', 'review-closed', 'renewed')),
   before_status TEXT,
   after_status  TEXT,
   reason        TEXT,
@@ -233,7 +241,7 @@ ALTER TABLE access_events ADD CONSTRAINT access_events_kind_check CHECK (kind IN
   'approved', 'provisioned', 'expired', 'revoked', 'sod-override', 'sod-blocked', 'policy-updated',
   'escalated', 'delegated', 'delegation-ended',
                   'catalog-updated', 'catalog-change-proposed', 'catalog-change-approved', 'catalog-change-rejected',
-                  'review-opened', 'review-kept', 'review-closed'));
+                  'review-opened', 'review-kept', 'review-closed', 'renewed'));
 CREATE INDEX IF NOT EXISTS access_events_request_idx ON access_events (request_id, at);
 
 -- ── access_delegations (2026-10-14) ──────────────────────────────────────────

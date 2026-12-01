@@ -18,7 +18,9 @@ export const ACCESS_KINDS: readonly AccessKind[] = ['tenant-role', 'initiative-m
 export const DURATIONS = ['8h', '24h', '7d', '30d', 'standing'] as const;
 export type AccessDuration = typeof DURATIONS[number];
 export const REQUEST_STATUSES = ['draft', 'submitted', 'pending', 'approved', 'provisioned', 'active',
-  'expired', 'revoked', 'rejected', 'withdrawn'] as const;
+  'expired', 'revoked', 'rejected', 'withdrawn',
+  // Ledger AC-3: an active grant whose term a renewal took over; the access stays, the renewal carries the new end.
+  'renewed'] as const;
 export type RequestStatus = typeof REQUEST_STATUSES[number];
 export type StepKind = 'manager' | 'steward' | 'access-admin';
 export type StepStatus = 'waiting' | 'current' | 'approved' | 'rejected' | 'info-requested' | 'skipped';
@@ -37,7 +39,9 @@ export type AccessEventKind = 'submitted' | 'step-approved' | 'step-rejected' | 
   | 'escalated' | 'delegated' | 'delegation-ended'
   // Configuration and review acts (ledger AC-1): every act that changes what someone may do leaves a row.
   | 'catalog-updated' | 'catalog-change-proposed' | 'catalog-change-approved' | 'catalog-change-rejected'
-  | 'review-opened' | 'review-kept' | 'review-closed';
+  | 'review-opened' | 'review-kept' | 'review-closed'
+  // Ledger AC-3: the grant's term was handed to an approved renewal.
+  | 'renewed';
 /** A request asks for access (`grant`) or, from an access review, takes it away (`revocation`, lane A2). */
 export type RequestKind = 'grant' | 'revocation';
 export type ReviewStatus = 'open' | 'closed';
@@ -126,6 +130,16 @@ export interface AccessRequest {
   provisionedAt?: string | null;
   expiresAt?: string | null;
   revokedAt?: string | null;
+  /**
+   * Ledger AC-3. `expiresInMs`: how long a live time-bound grant has left by the
+   * server's clock (the mock's Access clock may run ahead), else null.
+   * `renewsRequestId`: the grant this request renews. `renewal`: for a live
+   * time-bound grant, when its renewal window opens and the renewal that is
+   * open or done, if any.
+   */
+  expiresInMs?: number | null;
+  renewsRequestId?: string | null;
+  renewal?: { opensAt: string; requestId: string | null } | null;
   sod: { verdict: SodVerdict; conflicts: SodConflict[]; overriddenBy?: Person | null; overrideReason?: string | null };
   can: {
     decide: boolean; withdraw: boolean; viewAudit: boolean;
@@ -133,6 +147,8 @@ export interface AccessRequest {
     revoke: boolean;
     /** ManageAccessPolicy on a request whose live SoD verdict is block and not yet overridden (A7). */
     overrideSod: boolean;
+    /** A party (or an access admin) on a live time-bound grant inside its renewal window with no renewal open (ledger AC-3). */
+    renew?: boolean;
   };
   thread: string;
 }

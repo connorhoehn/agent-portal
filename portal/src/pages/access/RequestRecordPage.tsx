@@ -23,6 +23,12 @@
 // holds ProvisionAccess (`can.revoke`), with its reason a field on the page.
 // Every decision confirms in place (ConfirmButton, ledger AC-5): no dialog. A
 // revocation created by an access review says which campaign it came from.
+//
+// Ledger AC-3: an ended grant says when it was revoked or ended, never
+// "Expires in"; a live one counts down by the server's clock. Inside its
+// warning window a party (or an access admin) asks to renew it in place: the
+// renewal is a new request through the same approval, and each record links
+// to the other.
 
 import { plural } from '../../lib/plural';
 import { SidePane } from '@connorhoehn/ui-components';
@@ -81,6 +87,10 @@ import {
   type RequestStep,
   overrideProblem,
   reviewHref,
+  requestHref,
+  expiryLine,
+  JUSTIFICATION_MIN,
+  TERMINAL,
 } from '../../lib/accessRequests';
 import { EVENT_COLUMNS } from './accessColumns';
 
@@ -123,6 +133,7 @@ function RequestRecord({ id }: { id: string }) {
   const [comment, setComment] = useState('');
   const [overrideReason, setOverrideReason] = useState('');
   const [revokeReason, setRevokeReason] = useState('');
+  const [renewWhy, setRenewWhy] = useState('');
   const [busy, setBusy] = useState(false);
   const [writeError, setWriteError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -186,6 +197,15 @@ function RequestRecord({ id }: { id: string }) {
   // A delegate decides for their delegator (2026-10-14): the hint says for whom.
   const onBehalfOf = step?.eligible.find((p) => p.id === session?.sub)?.onBehalfOf ?? null;
 
+  async function renew() {
+    setBusy(true); setWriteError(null); setNotice(null);
+    const res = await writeJson<AccessRequest>(`${ACCESS_API}/requests/${encodeURIComponent(request!.id)}/renew`, 'POST', { justification: renewWhy.trim(), duration: request!.duration });
+    setBusy(false);
+    if (!res.ok || !res.data) { setWriteError(res.error ?? `The server refused (HTTP ${res.status}). Nothing changed.`); refresh(); return; }
+    setRenewWhy('');
+    navigate(requestHref(res.data.id));
+  }
+
   async function act(kind: Decision | 'withdraw' | 'override' | 'revoke') {
     setBusy(true); setWriteError(null); setNotice(null);
     const base = `${ACCESS_API}/requests/${encodeURIComponent(request!.id)}`;
@@ -237,7 +257,9 @@ function RequestRecord({ id }: { id: string }) {
                 : <T size="sm" tone="tertiary">—</T>,
             }] : [
               { label: 'Duration', value: <T size="sm">{DURATION_LABELS[request.duration] ?? request.duration}</T> },
-              { label: 'Expires', value: <T size="sm" tone={request.expiresAt ? undefined : 'tertiary'}>{request.expiresAt ? relativeTime(request.expiresAt) : request.duration === 'standing' ? 'Standing' : 'When provisioned'}</T> },
+              { label: TERMINAL.has(request.status) ? 'Ended' : 'Expires', value: <T size="sm" tone={request.expiresAt || TERMINAL.has(request.status) ? undefined : 'tertiary'} data-testid="access-request-expiry">{expiryLine(request, relativeTime)}</T> },
+              ...(request.renewsRequestId ? [{ label: 'Renews', value: <Button size="sm" variant="link" onClick={() => navigate(requestHref(request.renewsRequestId!))} data-testid="access-request-renews-link">Open the grant it continues</Button> }] : []),
+              ...(request.renewal?.requestId ? [{ label: 'Renewal', value: <Button size="sm" variant="link" onClick={() => navigate(requestHref(request.renewal!.requestId!))} data-testid="access-request-renewal-link">Open the renewal</Button> }] : []),
             ]),
             // The justification is prose an approver reads first: it wraps
             // inside its cell (KeyValue's value cell truncates by default,
@@ -310,6 +332,20 @@ function RequestRecord({ id }: { id: string }) {
             </Stack>
           )}
         </DetailSection>
+
+        {request.can.renew && (
+          <DetailSection variant="heading" title="Renew" hint="Inside the warning window" data-testid="access-request-renew-section">
+            <Stack gap="sm">
+              <FormField label="Why it should continue" required hint={`At least ${JUSTIFICATION_MIN} characters. A new request for another ${DURATION_LABELS[request.duration] ?? request.duration}, through the same approval; once approved it starts where this one ends.`}>
+                {(wiring) => <Textarea {...wiring} rows={2} value={renewWhy} onChange={(e) => setRenewWhy(e.target.value)} data-testid="access-request-renew-reason" />}
+              </FormField>
+              <Inline gap="sm">
+                <ConfirmButton label="Ask to renew" question={`Ask to keep ${request.item.title} for another ${DURATION_LABELS[request.duration] ?? request.duration}?`} confirmLabel="Ask to renew" cancelLabel="Not now"
+                  busy={busy} disabled={renewWhy.trim().length < JUSTIFICATION_MIN} onConfirm={() => renew()} data-testid="access-request-renew" />
+              </Inline>
+            </Stack>
+          </DetailSection>
+        )}
 
         {request.can.revoke && (
           <DetailSection variant="heading" title="Revoke" hint="Removes the access at once" data-testid="access-request-revoke-section">

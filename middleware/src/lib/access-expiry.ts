@@ -31,6 +31,7 @@ import { getUser } from '../providers/identity.js';
 import { notifyAccessRequest } from './social-notify.js';
 
 const HOUR = 3_600_000;
+const DURATION_WORDS: Readonly<Record<string, string>> = { '8h': '8 hours', '24h': '24 hours', '7d': '7 days', '30d': '30 days' };
 export const EXPIRY_LOCK = 'access-expiry-sweep';
 const envMs = (name: string, fallback: number): number => {
   const n = Number(process.env[name]);
@@ -51,6 +52,24 @@ export interface SweepResult {
 
 const LIVE: ReadonlySet<AccessRequestRow['status']> = new Set(['active', 'provisioned']);
 
+/**
+ * How far before its end a grant is warned, and from when it may be renewed
+ * (ledger AC-3): the configured window, but never more than a quarter of the
+ * grant's own length, so an 8-hour grant is warned two hours out and a 24-hour
+ * grant six, rather than the moment either starts.
+ */
+export function warnWindowMs(r: Pick<AccessRequestRow, 'provisionedAt' | 'expiresAt'>, aheadMs = warnAheadMs()): number {
+  if (!r.expiresAt) return 0;
+  const start = r.provisionedAt ? Date.parse(r.provisionedAt) : NaN;
+  const length = Date.parse(r.expiresAt) - start;
+  return Number.isFinite(length) && length > 0 ? Math.min(aheadMs, Math.floor(length / 4)) : aheadMs;
+}
+
+/** When a live time-bound grant's warning (and renewal) window opens, or null. */
+export function renewalOpensAt(r: Pick<AccessRequestRow, 'provisionedAt' | 'expiresAt'>, aheadMs = warnAheadMs()): string | null {
+  return r.expiresAt ? new Date(Date.parse(r.expiresAt) - warnWindowMs(r, aheadMs)).toISOString() : null;
+}
+
 /** The rows due now, read fresh: expired grants and grants entering their last day unwarned. */
 export function dueRows(rows: readonly AccessRequestRow[], now: string, aheadMs = warnAheadMs()): { expire: AccessRequestRow[]; warn: AccessRequestRow[] } {
   const t = Date.parse(now);
@@ -60,7 +79,7 @@ export function dueRows(rows: readonly AccessRequestRow[], now: string, aheadMs 
     if (!LIVE.has(r.status) || !r.expiresAt) continue;
     const end = Date.parse(r.expiresAt);
     if (end <= t) expire.push(r);
-    else if (r.status === 'active' && r.expiryWarnedAt === null && end - t <= aheadMs) warn.push(r);
+    else if (r.status === 'active' && r.expiryWarnedAt === null && end - t <= warnWindowMs(r, aheadMs)) warn.push(r);
   }
   return { expire, warn };
 }
@@ -72,7 +91,7 @@ async function sweepOnce(lease?: ReplicaLock): Promise<Omit<SweepResult, 'ran'>>
   for (const r of expire) {
     lease?.assertLive();
     try {
-      const res = await revokeAccess(r, `Reached its ${r.duration} end`, null, { outcome: 'expired' });
+      const res = await revokeAccess(r, `Reached the end of its ${DURATION_WORDS[r.duration] ?? r.duration}`, null, { outcome: 'expired' });
       if (res.changed) out.expired.push(r.id);
     } catch (err) {
       out.failed.push({ requestId: r.id, error: (err as Error).message });

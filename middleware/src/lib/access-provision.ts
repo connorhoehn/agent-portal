@@ -260,7 +260,10 @@ export async function provisionAccess(request: Pick<AccessRequestRow, 'id'>): Pr
         throw new SodBlockedError(`Separation of duties blocks ${item.title} for ${beneficiary.displayName} now (${blocking.map((c) => c.policyId).join(', ')}); an access admin must record an override before it is provisioned`, conflicts);
       }
     }
-    const expiresAt = expiresAtFor(current.duration, now);
+    // A renewal (ledger AC-3) continues the grant it renews: its term starts where the old one ends, when that is still ahead.
+    const renewed = current.renewsRequestId ? findRequest(current.renewsRequestId) : null;
+    const continues = renewed && renewed.status === 'active' && renewed.expiresAt && renewed.expiresAt > now ? renewed : null;
+    const expiresAt = expiresAtFor(current.duration, continues ? continues.expiresAt! : now);
     let claimed = current;
     if (current.status === 'approved') {
       const won = casRequest(current.id, { from: ['approved'] }, { status: 'provisioned', provisionedAt: now, expiresAt }, [], null, now);
@@ -280,6 +283,11 @@ export async function provisionAccess(request: Pick<AccessRequestRow, 'id'>): Pr
       { status: 'active', provisionedAt: claimed.provisionedAt ?? now, expiresAt: claimed.expiresAt ?? expiresAt },
       [{ kind: 'provisioned', before: 'approved', after: 'active', reason: claimed.expiresAt ? `Expires ${expiryLabel(claimed.expiresAt)}` : 'Standing' }], null, now);
     if (!done) return { request: findRequest(claimed.id) ?? claimed, changed: false };
+    if (continues) {
+      // The old record hands its term over; the access itself never lapsed, so nothing is removed and no session ends.
+      casRequest(continues.id, { from: ['active'] }, { status: 'renewed' },
+        [{ kind: 'renewed', before: 'active', after: 'renewed', reason: `Renewed by ${done.id}; the access continues until ${done.expiresAt ? expiryLabel(done.expiresAt) : 'it is revoked'}` }], null, now);
+    }
     await notifyAccessRequest({
       kind: 'provisioned', requestId: done.id, itemTitle: item.title, requesterId: done.requesterId, beneficiaryId: done.beneficiaryId,
       ...(await names(done, null)), actorId: null, expiresAt: done.expiresAt,

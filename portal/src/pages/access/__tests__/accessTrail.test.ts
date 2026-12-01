@@ -22,3 +22,15 @@ test('a catalog event opens the configuration; a review event its campaign', () 
   assert.equal(eventHref({ requestId: null, policyId: null, catalogItemId: 'role:orgiq:sme' }), '/access/configuration');
   assert.equal(eventHref({ requestId: null, policyId: null, reviewId: 'rev-0002' }), '/access/reviews/rev-0002');
 });
+
+test('the Expires line: an ended grant says how it ended, never "Expires in"; a live one counts down by the server clock (AC-3)', async () => {
+  const { expiryLine } = await import('../../../lib/accessRequests.ts');
+  const fmt = (iso: string) => `at ${iso.slice(0, 13)}`;
+  const base = { duration: '24h' as const, expiresAt: '2026-12-02T10:00:00.000Z', revokedAt: '2026-12-01T09:00:00.000Z', expiresInMs: null };
+  assert.equal(expiryLine({ ...base, status: 'revoked' }, fmt), 'Revoked at 2026-12-01T09');
+  assert.equal(expiryLine({ ...base, status: 'expired' }, fmt), 'Ended at 2026-12-01T09');
+  assert.match(expiryLine({ ...base, status: 'renewed' }, fmt), /^Renewed/);
+  // Live: the server says 3 hours are left, whatever the browser's clock reads against expiresAt.
+  assert.equal(expiryLine({ ...base, status: 'active', revokedAt: null, expiresInMs: 3 * 3_600_000 }, fmt, Date.parse('2026-12-01T00:00:00.000Z')), 'at 2026-12-01T03');
+  assert.equal(expiryLine({ ...base, status: 'pending', expiresAt: null, revokedAt: null }, fmt), 'When provisioned');
+});
