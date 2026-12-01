@@ -41,6 +41,8 @@ jest.mock('@aws-sdk/client-bedrock-runtime', () => ({
   ConverseCommand: class { constructor(public readonly input: unknown) {} },
 }));
 
+// The browser routes resolve their target before using it (P-24, AU-26): every name answers a public address here.
+jest.mock('node:dns/promises', () => ({ lookup: jest.fn(async () => [{ address: '93.184.216.34', family: 4 }]) }));
 jest.mock('../../lib/crawler.js', () => ({
   startCrawl: jest.fn(), getCrawl: jest.fn(), listCrawls: jest.fn(),
   cancelCrawl: jest.fn(), subscribeCrawl: jest.fn(),
@@ -241,6 +243,20 @@ describe('browser sessions', () => {
     expect(missing.status).toBe(404);
     // Nothing was closed, so nothing is recorded as closed.
     expect(recordCapabilityEvent).not.toHaveBeenCalled();
+  });
+});
+
+describe('browser targets (P-24, AU-26)', () => {
+  const refused = ['http://169.254.169.254/latest/', 'http://127.0.0.1/', 'http://[::1]/', 'http://10.0.0.5/', 'file:///etc/hosts', 'gopher://example.com/', 'http://example.com:8080/'];
+  it('refuses a non-public or non-http(s) destination on start, navigate and web question with a 400', async () => {
+    const app = buildApp();
+    for (const url of refused) {
+      expect((await request(app).post('/api/capabilities/browser-sessions').send({ agentName: 'ops', url })).status).toBe(400);
+      expect((await request(app).post('/api/capabilities/browser-sessions/br-1/navigate').send({ url })).status).toBe(400);
+      expect((await request(app).post('/api/capabilities/browser/web-qa').send({ url, question: 'what?' })).status).toBe(400);
+    }
+    expect(ac['createBrowserSession']).not.toHaveBeenCalled();
+    expect(ac['navigateBrowser']).not.toHaveBeenCalled();
   });
 });
 

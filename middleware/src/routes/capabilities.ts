@@ -6,7 +6,8 @@ import {
   ConverseCommand,
 } from '@aws-sdk/client-bedrock-runtime';
 import { recordBffCall } from '../providers/spend-ledger.js';
-import { asyncHandler } from '../lib/async-handler.js';
+import { asyncHandler, ValidationError } from '../lib/async-handler.js';
+import { assertPublicWebTarget } from '../lib/public-web-fetch.js';
 import { degradedFields } from '../lib/upstream.js';
 import { guardrails, agentcore, cloudwatch } from '../providers/index.js';
 import { config } from '../config.js';
@@ -163,8 +164,16 @@ capabilitiesRouter.get('/browser-sessions', asyncHandler(async (_req, res) => {
   res.json({ sessions: result.items, ...degradedFields(result) });
 }));
 
+/** The interactive browser goes where the crawlers may: a public http(s) address, checked before any session is touched. */
+async function browserTarget(url: unknown): Promise<string> {
+  if (typeof url !== 'string' || !url.trim()) throw new ValidationError('url is required');
+  await assertPublicWebTarget(url.trim());
+  return url.trim();
+}
+
 capabilitiesRouter.post('/browser-sessions', asyncHandler(async (req, res) => {
   const { agentName, url } = req.body as { agentName: string; url?: string };
+  if (url && url.trim() && url !== 'about:blank') await browserTarget(url);
   const startedAt = new Date();
   const session = await agentcore.createBrowserSession({ agentName, url });
 
@@ -219,7 +228,8 @@ capabilitiesRouter.delete('/browser-sessions/:sessionId', asyncHandler(async (re
 
 capabilitiesRouter.post('/browser-sessions/:sessionId/navigate', asyncHandler(async (req, res) => {
   const sessionId = req.params['sessionId'] as string;
-  const { url, captureScreenshot } = req.body as { url: string; captureScreenshot?: boolean };
+  const { url: asked, captureScreenshot } = req.body as { url: string; captureScreenshot?: boolean };
+  const url = await browserTarget(asked);
   const startedAt = new Date();
   const session = await agentcore.navigateBrowser(sessionId, url);
 
@@ -295,6 +305,7 @@ capabilitiesRouter.post('/browser/web-qa', asyncHandler(async (req, res) => {
     res.status(400).json({ error: 'url and question are required' });
     return;
   }
+  await browserTarget(url);
 
   let sessionId = existingSessionId ?? '';
   let createdHere = false;
