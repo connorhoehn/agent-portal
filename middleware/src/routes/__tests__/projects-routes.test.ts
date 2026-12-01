@@ -160,7 +160,7 @@ describe('the budgets read tier (lib/budget-read-tier.ts)', () => {
     listMock.mockResolvedValue([row]);
     getMock.mockResolvedValue({ ...row, contributors: [] });
     expect((await request(buildApp()).get('/api/graph/projects')).body).toEqual([row]);
-    expect((await request(buildApp()).get('/api/graph/projects/p-observability')).body).toEqual({ ...row, contributors: [], canWriteWork: true });
+    expect((await request(buildApp()).get('/api/graph/projects/p-observability')).body).toEqual({ ...row, contributors: [], canWriteWork: true, workEdit: expect.objectContaining({ assigneeFields: expect.arrayContaining(['status']) }) });
   });
 
   it('below the tier the dollar fields are withheld and budgetAccess says why and what to request', async () => {
@@ -171,7 +171,7 @@ describe('the budgets read tier (lib/budget-read-tier.ts)', () => {
     const list = await request(buildApp()).get('/api/graph/projects');
     expect(list.body).toEqual([{ id: 'p-observability', name: 'Observability', status: 'active', budgetAccess: locked }]);
     const detail = await request(buildApp()).get('/api/graph/projects/p-observability');
-    expect(detail.body).toEqual({ id: 'p-observability', name: 'Observability', status: 'active', contributors: [], budgetAccess: locked, canWriteWork: true });
+    expect(detail.body).toEqual({ id: 'p-observability', name: 'Observability', status: 'active', contributors: [], budgetAccess: locked, canWriteWork: true, workEdit: expect.objectContaining({ assigneeFields: expect.arrayContaining(['status']) }) });
   });
 });
 
