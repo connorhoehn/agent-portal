@@ -22,11 +22,13 @@ import {
   PageSection,
   Select,
   StatusDot,
+  T,
 } from '@connorhoehn/ui-components/shared';
 import { useFetch } from '../../hooks/useFetch';
 import { useCapabilities } from '../../lib/capabilities';
 import { toastError, toastSuccess } from '../../lib/toastStore';
 import { sendJson } from '../../lib/writeJson';
+import { configurationChangedLine, targetChangePrompt } from './configurationGate';
 import type { AssessmentConfiguration, SecondaryMotionConfig } from './secondaryTypes';
 
 const LEVEL_OPTIONS = [1, 2, 3, 4, 5].map((n) => ({ value: String(n), label: `Level ${n}` }));
@@ -43,6 +45,9 @@ export default function ConfigurationPage() {
   const { data: fetched, isLoading: loading, error } = useFetch<AssessmentConfiguration>('/api/assessment/configuration');
   const [config, setConfig] = useState<AssessmentConfiguration | null>(null);
   const [saving, setSaving] = useState(false);
+  // AT-5 (audit AS-39): the server's sentence when a new target level would
+  // change teams' headlines; shown in place until confirmed or cancelled.
+  const [targetPrompt, setTargetPrompt] = useState<string | null>(null);
 
   // Editable local copy, seeded once the read lands — motion edits below
   // mutate this copy, never `fetched` directly.
@@ -56,15 +61,19 @@ export default function ConfigurationPage() {
     });
   }
 
-  async function save() {
+  async function save(confirmTargetChange = false) {
     if (!config || !canManage) return;
     setSaving(true);
     try {
-      const body = await sendJson<AssessmentConfiguration>('/api/assessment/configuration', 'PUT', config);
+      const payload = confirmTargetChange ? { ...config, confirm_target_change: true } : config;
+      const body = await sendJson<AssessmentConfiguration>('/api/assessment/configuration', 'PUT', payload);
       setConfig(body);
+      setTargetPrompt(null);
       toastSuccess(null, 'Configuration saved');
     } catch (err) {
-      toastError(null, 'Could not save', (err as Error).message);
+      const prompt = targetChangePrompt(err);
+      if (prompt) setTargetPrompt(prompt);
+      else toastError(null, 'Could not save', (err as Error).message);
     } finally {
       setSaving(false);
     }
@@ -73,6 +82,9 @@ export default function ConfigurationPage() {
   return (
     <Stack gap="lg">
       <PageHeader title="Configuration" description="Cohort motions and the certification target level used across every team's assessment." />
+      {config && configurationChangedLine(config) && (
+        <T size="xs" tone="secondary" data-testid="configuration-last-changed">{configurationChangedLine(config)}</T>
+      )}
 
       {!canManage && (
         <InlineAlert tone="info">
@@ -97,13 +109,28 @@ export default function ConfigurationPage() {
                   <Select
                     {...wiring}
                     value={String(config.target_level)}
-                    onChange={(e) => setConfig({ ...config, target_level: Number(e.target.value) })}
+                    onChange={(e) => { setTargetPrompt(null); setConfig({ ...config, target_level: Number(e.target.value) }); }}
                     options={LEVEL_OPTIONS}
                     disabled={!canManage}
                   />
                 )}
               </FormField>
             </FormRow>
+            {targetPrompt && (
+              <InlineAlert tone="warning" data-testid="target-change-confirm">
+                <Stack gap="sm">
+                  <T size="sm">{targetPrompt}</T>
+                  <Inline gap="sm">
+                    <Button size="sm" variant="primary" onClick={() => void save(true)} disabled={saving} data-testid="target-change-confirm-button">
+                      Confirm and save
+                    </Button>
+                    <Button size="sm" variant="secondary" onClick={() => setTargetPrompt(null)} disabled={saving}>
+                      Cancel
+                    </Button>
+                  </Inline>
+                </Stack>
+              </InlineAlert>
+            )}
           </PageSection>
 
           <PageSection size="sm" title="Cohort motions" description="The cohort tiles teams are grouped into.">

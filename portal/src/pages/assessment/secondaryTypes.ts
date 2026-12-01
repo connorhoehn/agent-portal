@@ -310,4 +310,7 @@ export interface AssessmentConfiguration {
   /** Matches the middleware's key — the page once used `certification_target_level`,
    *  read undefined, and showed Level 1 while the rollup said 3. */
   target_level: number;
+  /** AT-5 (audit AS-39): when and by whom it was last saved. */
+  updated_at?: string;
+  updated_by_name?: string | null;
 }
