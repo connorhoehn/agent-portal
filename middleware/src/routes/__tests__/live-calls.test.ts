@@ -23,7 +23,7 @@ import { errorHandler } from '../../lib/async-handler.js';
 import { getUser, listUsers, type UserInfo } from '../../providers/identity.js';
 import { isAllowed } from '../../lib/authz.js';
 import { socialCallLogFixture, type SocialCallLogRow } from '../../mock/social-platform.js';
-import { setLiveCallSource } from '../../lib/live-calls.js';
+import { occupancyRunning, setLiveCallSource } from '../../lib/live-calls.js';
 import type { Session } from '../../lib/session.js';
 
 const POLICY: Record<string, string[]> = { assessor: ['ViewAssessment'], 'assessment-reader': [], sme: [], participant: ['ViewSocial'] };
@@ -105,5 +105,21 @@ describe('GET /api/calls/live', () => {
 
   it('a lobby is required', async () => {
     expect((await request(app).get('/api/calls/live').set('x-as', 'ana/assessment/assessor')).status).toBe(400);
+  });
+});
+
+describe('which calls are running for everyone else', () => {
+  const occ = (people: string[], pageHuddle?: boolean) => ({ active: true, callId: 'c1', participantUserIds: people, startedAt: null, ...(pageHuddle ? { pageHuddle } : {}) });
+  it('a page huddle with one person in it is running', () => {
+    expect(occupancyRunning(occ(['ana'], true))).toBe(true);
+  });
+  it('a rung call left with one person seated is over (the client ended it on peer-left)', () => {
+    expect(occupancyRunning(occ(['ana']))).toBe(false);
+    expect(occupancyRunning(occ(['ana', 'ana']))).toBe(false);
+    expect(occupancyRunning(occ(['ana', 'bo']))).toBe(true);
+  });
+  it('an inactive lobby is not running', () => {
+    expect(occupancyRunning({ active: false, callId: null, participantUserIds: [], startedAt: null })).toBe(false);
+    expect(occupancyRunning(null)).toBe(false);
   });
 });

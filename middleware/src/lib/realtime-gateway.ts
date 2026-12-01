@@ -89,7 +89,7 @@ import { interviewPads } from './interviews/pad/feature.js';
 import { isPadNamedFrame, padFrameForGuest } from './interviews/pad/guest-view.js';
 
 // Everything the pre-split file exported, from where it lives now.
-import { setLiveCallSource, type LobbyOccupancy } from './live-calls.js';
+import { occupancyRunning, setLiveCallSource, type LobbyOccupancy } from './live-calls.js';
 export { lobbyGuard, channelGuard } from './gateway/authority.js';
 export { authenticateGatewayUpgrade, gatewayAuthFromClaims, realtimeGatewayEnabled, type RealtimeGatewayAuth } from './gateway/auth.js';
 export { notifyMissedCall } from './gateway/calls.js';
@@ -397,7 +397,7 @@ export function attachRealtimeGateway(server: Server, opts: AttachGatewayOptions
         runningCall: async (lobby) => {
           const svc = handleRef?.services['call'] as { buildLobbyOccupancy?: (l: string) => Promise<LobbyOccupancy> } | undefined;
           const occ = await svc?.buildLobbyOccupancy?.(lobby);
-          return occ?.active && occ.callId && occ.participantUserIds.length > 0
+          return occupancyRunning(occ)
             ? { callId: occ.callId, frame: { type: 'call', action: 'lobby-occupancy', data: occ, timestamp: new Date().toISOString() } } : null;
         },
         sendToClient: (clientId, frame) => { void Promise.resolve(handleRef?.router.sendToClient(clientId, frame)).catch(() => undefined); },

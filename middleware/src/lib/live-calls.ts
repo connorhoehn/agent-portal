@@ -32,6 +32,22 @@ export interface LobbyOccupancy {
   callId: string | null;
   participantUserIds: string[];
   startedAt: string | null;
+  /** A call nobody was rung for (a page's huddle): one person in it is still a call. */
+  pageHuddle?: boolean;
+}
+
+/**
+ * Whether the lobby's call is running for everyone else: a page huddle while
+ * anyone is in it; a call that rang people while two or more are in it. The
+ * client ends a rung call when its last other person leaves ("a call with only
+ * you on it is over", realtime-modules useConversationCall `peer-left`) without
+ * telling the gateway, which keeps that person seated until their socket goes;
+ * without this rule that seat reads as a live call and blocks the next one.
+ */
+export function occupancyRunning(occ: LobbyOccupancy | null | undefined): occ is LobbyOccupancy & { callId: string } {
+  if (!occ?.active || !occ.callId) return false;
+  const people = new Set(occ.participantUserIds).size;
+  return occ.pageHuddle ? people > 0 : people > 1;
 }
 
 type Source = (lobbyName: string) => Promise<LobbyOccupancy | null>;
@@ -63,7 +79,7 @@ export async function liveCallIn(lobbyName: string): Promise<LiveCall | null> {
   if (gatewaySource) {
     try {
       const occ = await gatewaySource(lobbyName);
-      if (occ?.active && occ.callId && occ.participantUserIds.length > 0) {
+      if (occupancyRunning(occ)) {
         return { lobbyName, callId: occ.callId, participantUserIds: [...new Set(occ.participantUserIds)], startedAt: occ.startedAt, source: 'gateway' };
       }
     } catch { /* fall through to the seed */ }
