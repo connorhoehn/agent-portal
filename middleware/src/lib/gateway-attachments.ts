@@ -157,6 +157,43 @@ export async function readableUploads(channel: string, ctx: Record<string, unkno
   return out;
 }
 
+const LIVE = (row: FileUploadRow) => row.status === 'uploaded' || row.status === 'completed';
+
+/** The upload ids a chat message carries: `metadata.attachments[].id`, or the id at the end of its download URL. */
+export function attachmentUploadIds(message: { metadata?: unknown } | null | undefined): string[] {
+  const list = (message?.metadata as { attachments?: unknown } | undefined)?.attachments;
+  if (!Array.isArray(list)) return [];
+  const ids = new Set<string>();
+  for (const a of list as Array<{ id?: unknown; url?: unknown }>) {
+    if (typeof a?.id === 'string' && a.id) ids.add(a.id);
+    const fromUrl = typeof a?.url === 'string' ? /\/api\/uploads\/([^/?#]+)/.exec(a.url)?.[1] : undefined;
+    if (fromUrl) ids.add(decodeURIComponent(fromUrl));
+  }
+  return [...ids];
+}
+
+/**
+ * A file's life follows its message (S-3, CM-22): when `message` is deleted, the
+ * files it carried that its author uploaded are marked removed and their bytes
+ * dropped, so the list and the download refuse them for everyone. Never throws.
+ */
+export async function removeUploadsOfMessage(message: { userId?: string; metadata?: unknown } | null | undefined, config: GatewayUploadConfig = gatewayUploadConfig()): Promise<string[]> {
+  const removed: string[] = [];
+  const be = gatewayUploadBackend(config);
+  for (const id of attachmentUploadIds(message)) {
+    try {
+      const found = await be.metadata.get(id);
+      if (!found || !LIVE(found) || found.uploader !== message?.userId) continue;
+      await be.metadata.updateStatus(id, 'cancelled');
+      await be.blobStore.delete(id).catch(() => undefined);
+      removed.push(id);
+    } catch (err) {
+      console.warn(`[uploads] removing ${id} with its message failed: ${(err as Error).message}`);
+    }
+  }
+  return removed;
+}
+
 /** Options for the library's `fileUploads()` feature; `authz` is the same channel authority chat uses. */
 export function uploadFeatureOptions(getCtx: (clientId: string) => Ctx, guards: UploadGuards, config: GatewayUploadConfig = gatewayUploadConfig()) {
   const be = gatewayUploadBackend(config);
@@ -194,6 +231,15 @@ function fail(res: Response, status: number, code: string, message: string): voi
   res.status(status).set('Cache-Control', 'no-store').json({ error: { code, message } });
 }
 
+/** Whether a stored Social message carries this file (only Social conversations keep a store here). */
+async function sentInMessage(found: FileUploadRow): Promise<boolean> {
+  try {
+    const { socialChat } = await import('./social-chat.js');
+    const messages = await socialChat().chatStore.listMessages(found.channel, 5000);
+    return messages.some((m) => !m.deletedAt && attachmentUploadIds(m).includes(found.uploadId));
+  } catch { return false; }
+}
+
 /** A fresh realtime token minted from the request's signed session cookie, or null. */
 export type SessionTokenMinter = (req: Request) => Promise<string | null>;
 
@@ -218,6 +264,21 @@ export function createUploadsRouter(
   };
   const mayRead = (found: FileUploadRow, ctx: Record<string, unknown>) => mayReadUpload(found, ctx, guards);
   const row = async (id: string): Promise<FileUploadRow | null> => gatewayUploadBackend(config).metadata.get(id).catch(() => null);
+
+  // DELETE /api/uploads/:id: the uploader takes back a file no sent message carries (a
+  // removed draft). A file in a message goes when its message is deleted.
+  router.delete('/:uploadId', async (req, res) => {
+    const ctx = await identify(req, res); if (!ctx) return;
+    const be = gatewayUploadBackend(config);
+    const uploadId = req.params['uploadId']!;
+    const found = await row(uploadId);
+    if (!found || found.status === 'cancelled' || found.status === 'failed') return fail(res, 404, 'UPLOAD_NOT_FOUND', 'No such file');
+    if (found.uploader !== ctx['userId']) return fail(res, 403, 'FORBIDDEN', 'Only the person who shared this file can delete it');
+    if (await sentInMessage(found)) return fail(res, 409, 'UPLOAD_SENT', 'This file is in a sent message; delete the message to remove it');
+    await be.metadata.updateStatus(uploadId, 'cancelled');
+    await be.blobStore.delete(uploadId).catch(() => undefined);
+    res.set('Cache-Control', 'no-store').status(204).end();
+  });
 
   router.put('/:uploadId', async (req, res) => {
     const ctx = await identify(req, res); if (!ctx) return;
@@ -278,9 +339,11 @@ export function createUploadsRouter(
     const ctx = await identify(req, res); if (!ctx) return;
     const be = gatewayUploadBackend(config);
     const found = await row(req.params['uploadId']!);
-    if (!found || (found.status !== 'uploaded' && found.status !== 'completed')) return fail(res, 404, 'UPLOAD_NOT_FOUND', 'No such file');
-    // The uploader, or anyone who may currently read the conversation it was shared in.
+    if (!found) return fail(res, 404, 'UPLOAD_NOT_FOUND', 'No such file');
+    // The uploader, or anyone who may currently read the conversation it was shared in;
+    // to them a removed file (its message deleted) is gone, to anyone else still refused.
     if (!await mayRead(found, ctx)) return fail(res, 403, 'FORBIDDEN', 'You cannot read this file');
+    if (!LIVE(found)) return fail(res, 404, 'UPLOAD_NOT_FOUND', 'This file was removed');
     const stream = be.blobStore.createReadStream(req.params['uploadId']!);
     if (!stream) return fail(res, 404, 'UPLOAD_NOT_FOUND', 'No such file');
     const type = found.contentType && uploadTypeAllowed(found.contentType) ? found.contentType : 'application/octet-stream';

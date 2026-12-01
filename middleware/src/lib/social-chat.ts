@@ -535,7 +535,11 @@ function watchChatForWorkGraph(next: SocialChatBackend): void {
     if (store.updateMessage) {
       const update = store.updateMessage.bind(store);
       store.updateMessage = async (channel, id, patch) => {
+        // A deleted message takes its files with it (S-3, CM-22): read what it carried before the delete blanks it.
+        const deleting = (patch.metadata as { deleted?: unknown } | undefined)?.deleted === true;
+        const before = deleting && store.getMessage ? await store.getMessage(channel, id).catch(() => null) : null;
         const result = await update(channel, id, patch);
+        if (before) await import('./gateway-attachments.js').then((m) => m.removeUploadsOfMessage(before)).catch(() => undefined);
         void noteSocialChatWrite(channel, id);
         const conversationId = socialConversationOrNull(channel);
         if (conversationId) emitSocialWorkGraphEvent({ conversationId, cause: 'message' });

@@ -385,3 +385,59 @@ describe('attachments in the orgiq and pipelines discussions', () => {
     nora.ws.close();
   });
 });
+
+describe('a file follows its message (S-3, CM-22)', () => {
+  const CHANNEL = 'social:ch:file-life';
+  const member = (userId: string) => ({ channel: CHANNEL, userId, role: 'member' as const, addedBy: 'u-farah',
+    addedAt: '2026-10-05T00:00:00.000Z', historyFrom: null, removedAt: null });
+  const urlFrame = (o: Open, id: string) => o.frames.find((f) => f.type === 'fileupload:url' && f['id'] === id) as (Frame & { uploadUrl: string }) | undefined;
+  const asUser = (sub: string, url: string, init: RequestInit = {}) =>
+    fetch(`http://127.0.0.1:${port}${url}`, { ...init, headers: { Authorization: `Bearer ${tokens.get(sub)}`, ...(init.headers ?? {}) } });
+  const listed = async (sub: string) => ((await (await asUser(sub, `/api/uploads?channel=${encodeURIComponent(CHANNEL)}`)).json()) as { files: Array<{ id: string }> }).files.map((f) => f.id);
+  const uploadIdOf = (url: string) => decodeURIComponent(url.split('/').pop()!);
+
+  async function share(id: string, filename: string): Promise<string> {
+    const { socialChat } = await import('../social-chat.js');
+    await socialChat().membershipStore.putMember(member('u-farah')); await socialChat().membershipStore.putMember(member('u-jonas'));
+    send(farah, { service: 'chat', action: 'join', channel: CHANNEL });
+    send(jonas, { service: 'chat', action: 'join', channel: CHANNEL });
+    await settle();
+    send(farah, { service: 'fileupload', action: 'request-upload', channel: CHANNEL, id, filename, size: 5 });
+    await until(() => !!urlFrame(farah, id));
+    const url = urlFrame(farah, id)!.uploadUrl;
+    expect((await asUser('u-farah', url, { method: 'PUT', headers: { 'Content-Type': 'text/plain' }, body: 'notes' })).status).toBe(200);
+    return url;
+  }
+  const messageWith = (o: Open, text: string) => o.frames.find((f) => f.type === 'chat' && f.action === 'message'
+    && JSON.stringify(f).includes(text)) as Frame | undefined;
+  const idOf = (f: Frame) => ((f['message'] as { id?: string } | undefined)?.id ?? f['id']) as string;
+
+  it('a deleted message\'s file answers not-found to a member who could read it, and leaves the list; a non-member is still refused', async () => {
+    const url = await share('fl-1', 'notes.txt');
+    const uploadId = uploadIdOf(url);
+    send(farah, { service: 'chat', action: 'send', channel: CHANNEL, message: 'here are the notes',
+      metadata: { attachments: [{ id: uploadId, url, name: 'notes.txt', size: 5, contentType: 'text/plain' }] } });
+    await until(() => !!messageWith(jonas, 'here are the notes'));
+    expect((await asUser('u-jonas', url)).status).toBe(200);
+    expect(await listed('u-jonas')).toContain(uploadId);
+    // The uploader cannot take back a file that is in a sent message: they delete the message.
+    expect((await asUser('u-farah', url, { method: 'DELETE' })).status).toBe(409);
+
+    send(farah, { service: 'chat', action: 'delete', channel: CHANNEL, messageId: idOf(messageWith(farah, 'here are the notes')!) });
+    await until(() => jonas.frames.some((f) => f.type === 'chat' && f.action === 'messageDeleted'));
+    await settle(100);
+    expect((await asUser('u-jonas', url)).status).toBe(404);
+    expect((await asUser('u-farah', url)).status).toBe(404);
+    expect(await listed('u-jonas')).not.toContain(uploadId);
+    expect((await asUser('u-theo', url)).status).toBe(403);
+  });
+
+  it('the uploader may delete a file no message carries; nobody else may', async () => {
+    const url = await share('fl-2', 'draft.txt');
+    expect((await asUser('u-jonas', url, { method: 'DELETE' })).status).toBe(403);
+    expect((await asUser('u-farah', url, { method: 'DELETE' })).status).toBe(204);
+    expect((await asUser('u-farah', url)).status).toBe(404);
+    expect(await listed('u-farah')).not.toContain(uploadIdOf(url));
+    expect((await asUser('u-farah', url, { method: 'DELETE' })).status).toBe(404);
+  });
+});
