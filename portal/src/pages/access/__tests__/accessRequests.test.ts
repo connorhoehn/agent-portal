@@ -90,3 +90,16 @@ test('submit body carries only the route\'s keys, and a beneficiary only on beha
   assert.match(submitBody({ ...base, beneficiaryId: 'u-rhea', duration: 'standing', standingReason: 'Permanent on-call rotation owner' }, 'u-rhea').justification, /Standing access: Permanent/);
   assert.throws(() => submitBody({ ...base, duration: '' }, 'u-rhea'));
 });
+
+// Ledger AC-5 (audit PA-17): the access admin lands on the open requests of everyone, not an empty "mine".
+test('the requests list lands deciders on what waits and names the Whose filter when empty', async () => {
+  const { requestsLanding, requestsEmptyMessage } = await import('../../../lib/accessRequests.ts');
+  assert.deepEqual(requestsLanding({ admin: true, decides: true }), { scope: 'all', status: 'open' });
+  assert.deepEqual(requestsLanding({ admin: false, decides: true }), { scope: 'mine', status: '' });
+  assert.deepEqual(requestsLanding({ admin: false, decides: false }), { scope: 'mine', status: '' });
+  assert.equal(requestsEmptyMessage({ scope: 'mine', filtered: false, decides: true }),
+    'You have not requested any access yet. Choose Everyone’s under Whose to see the requests you may decide.');
+  assert.equal(requestsEmptyMessage({ scope: 'mine', filtered: false, decides: false }), 'You have not requested any access yet.');
+  assert.equal(requestsEmptyMessage({ scope: 'all', filtered: true, decides: true }), 'No request matches this search and status.');
+  assert.equal(requestsEmptyMessage({ scope: 'all', filtered: false, decides: true }), 'No requests in this view.');
+});

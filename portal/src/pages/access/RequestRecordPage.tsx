@@ -20,7 +20,8 @@
 // override is recorded, an access admin (`can.overrideSod`, ManageAccessPolicy,
 // never a party) records one with a reason of at least 20 characters — an
 // approved request then provisions. An active grant shows Revoke to whoever
-// holds ProvisionAccess (`can.revoke`). Both go through ConfirmDialog. A
+// holds ProvisionAccess (`can.revoke`), with its reason a field on the page.
+// Every decision confirms in place (ConfirmButton, ledger AC-5): no dialog. A
 // revocation created by an access review says which campaign it came from.
 
 import { plural } from '../../lib/plural';
@@ -31,7 +32,7 @@ import {
   Chip,
   CloseIcon,
   CommentIcon,
-  ConfirmDialog,
+  ConfirmButton,
   DataTable,
   DetailSection,
   EmptyState,
@@ -105,11 +106,7 @@ const stepColumns = (status: AccessRequest['status']): DataTableColumn<RequestSt
   { key: 'comment', header: 'Comment', render: (s) => (s.comment ? <T size="sm" tone="secondary" title={s.comment} className="block max-w-[20rem] truncate">{s.comment}</T> : <T size="xs" tone="tertiary">—</T>) },
 ];
 
-const DECISION_COPY: Record<Decision, { label: string; title: string; tone: 'info' | 'destructive' | 'caution'; needsComment: boolean }> = {
-  approve: { label: 'Approve', title: 'Approve this step?', tone: 'info', needsComment: false },
-  reject: { label: 'Reject', title: 'Reject this request?', tone: 'destructive', needsComment: true },
-  info: { label: 'Request information', title: 'Ask the requester for more information?', tone: 'caution', needsComment: true },
-};
+const DECISION_LABELS: Record<Decision, string> = { approve: 'approve', reject: 'reject', info: 'request information' };
 
 export default function RequestRecordPage() {
   const { id } = useParams();
@@ -124,7 +121,6 @@ function RequestRecord({ id }: { id: string }) {
   const { data: request, error, isLoading, refresh } = useFetch<AccessRequest>(id ? `${ACCESS_API}/requests/${encodeURIComponent(id)}` : null);
   const audit = useFetch<ItemsResponse<AccessEvent>>(request?.can.viewAudit ? `${ACCESS_API}/audit?requestId=${encodeURIComponent(id)}` : null);
   const [comment, setComment] = useState('');
-  const [pending, setPending] = useState<Decision | 'withdraw' | 'override' | 'revoke' | null>(null);
   const [overrideReason, setOverrideReason] = useState('');
   const [revokeReason, setRevokeReason] = useState('');
   const [busy, setBusy] = useState(false);
@@ -191,7 +187,7 @@ function RequestRecord({ id }: { id: string }) {
   const onBehalfOf = step?.eligible.find((p) => p.id === session?.sub)?.onBehalfOf ?? null;
 
   async function act(kind: Decision | 'withdraw' | 'override' | 'revoke') {
-    setPending(null); setBusy(true); setWriteError(null); setNotice(null);
+    setBusy(true); setWriteError(null); setNotice(null);
     const base = `${ACCESS_API}/requests/${encodeURIComponent(request!.id)}`;
     const res = kind === 'withdraw' ? await writeJson<AccessRequest>(`${base}/withdraw`, 'POST')
       : kind === 'override' ? await writeJson<AccessRequest>(`${base}/sod-override`, 'POST', { reason: overrideReason.trim() })
@@ -207,16 +203,15 @@ function RequestRecord({ id }: { id: string }) {
       setNotice('Access revoked. Every session the beneficiary holds is signed out at its next request.');
     } else {
       setComment('');
-      setNotice(kind === 'withdraw' ? 'Request withdrawn.' : `Recorded: ${DECISION_COPY[kind].label.toLowerCase()} on step ${step!.step}.`);
+      setNotice(kind === 'withdraw' ? 'Request withdrawn.' : `Recorded: ${DECISION_LABELS[kind]} on step ${step!.step}.`);
     }
     refresh(); audit.refresh();
   }
 
-  const confirm = pending === 'approve' || pending === 'reject' || pending === 'info' ? DECISION_COPY[pending] : null;
   const overrideBlocked = overrideProblem(overrideReason);
   const headerActions = [
-    request.can.revoke && <Button key="revoke" size="sm" variant="danger" disabled={busy} onClick={() => setPending('revoke')} data-testid="access-request-revoke">Revoke</Button>,
-    request.can.withdraw && <Button key="withdraw" size="sm" variant="secondary" disabled={busy} onClick={() => setPending('withdraw')} data-testid="access-request-withdraw">Withdraw</Button>,
+    request.can.withdraw && <ConfirmButton key="withdraw" label="Withdraw" question="Withdraw this request? Nothing is provisioned." confirmLabel="Withdraw" cancelLabel="Keep it"
+      tone="destructive" variant="secondary" actionKind="cancel" busy={busy} onConfirm={() => act('withdraw')} data-testid="access-request-withdraw" />,
   ].filter(Boolean);
 
   return (
@@ -274,9 +269,11 @@ function RequestRecord({ id }: { id: string }) {
                 {(wiring) => <Textarea {...wiring} rows={3} value={comment} onChange={(e) => setComment(e.target.value)} data-testid="access-request-comment" />}
               </FormField>
               <Inline gap="sm">
-                <Button size="sm" variant="primary" disabled={busy} onClick={() => setPending('approve')} data-testid="access-request-approve"><CheckIcon />Approve</Button>
-                <Button size="sm" variant="danger" disabled={busy || !comment.trim()} onClick={() => setPending('reject')} data-testid="access-request-reject"><CloseIcon />Reject</Button>
-                <Button size="sm" variant="secondary" disabled={busy || !comment.trim()} onClick={() => setPending('info')} data-testid="access-request-info"><CommentIcon />Request information</Button>
+                <ConfirmButton label={<><CheckIcon />Approve</>} question={`Approve step ${step!.step}?`} confirmLabel="Approve" cancelLabel="Keep it"
+                  variant="primary" actionKind="approve" busy={busy} onConfirm={() => act('approve')} data-testid="access-request-approve" />
+                <ConfirmButton label={<><CloseIcon />Reject</>} question="Reject this request?" confirmLabel="Reject" cancelLabel="Keep it"
+                  tone="destructive" actionKind="reject" busy={busy} disabled={!comment.trim()} onConfirm={() => act('reject')} data-testid="access-request-reject" />
+                <Button size="sm" variant="secondary" disabled={busy || !comment.trim()} onClick={() => void act('info')} data-testid="access-request-info"><CommentIcon />Request information</Button>
               </Inline>
             </Stack>
           </DetailSection>
@@ -304,7 +301,8 @@ function RequestRecord({ id }: { id: string }) {
                     {(wiring) => <Textarea {...wiring} rows={2} value={overrideReason} onChange={(e) => setOverrideReason(e.target.value)} data-testid="access-request-override-reason" />}
                   </FormField>
                   <Inline gap="sm" align="center">
-                    <Button size="sm" variant="secondary" disabled={busy || !!overrideBlocked} onClick={() => setPending('override')} data-testid="access-request-override-submit">Record override</Button>
+                    <ConfirmButton label="Record override" question={`Let ${request.beneficiary.displayName} hold ${request.item.title} despite the policy?`} confirmLabel="Record override"
+                      cancelLabel="Keep it blocked" busy={busy} disabled={!!overrideBlocked} onConfirm={() => act('override')} data-testid="access-request-override-submit" />
                     {overrideBlocked && overrideReason.trim() && <T size="xs" tone="secondary">{overrideBlocked}</T>}
                   </Inline>
                 </Stack>
@@ -312,6 +310,20 @@ function RequestRecord({ id }: { id: string }) {
             </Stack>
           )}
         </DetailSection>
+
+        {request.can.revoke && (
+          <DetailSection variant="heading" title="Revoke" hint="Removes the access at once" data-testid="access-request-revoke-section">
+            <Stack gap="sm">
+              <FormField label="Reason" hint={`Sent to ${request.beneficiary.displayName} and the requester, and recorded in the audit trail. Every session they hold is signed out at its next request.`} required>
+                {(wiring) => <Textarea {...wiring} rows={2} value={revokeReason} onChange={(e) => setRevokeReason(e.target.value)} data-testid="access-request-revoke-reason" />}
+              </FormField>
+              <Inline gap="sm">
+                <ConfirmButton label="Revoke" question={`Revoke ${request.item.title} from ${request.beneficiary.displayName} now?`} confirmLabel="Revoke" cancelLabel="Keep it"
+                  tone="destructive" actionKind="delete" busy={busy} disabled={!revokeReason.trim()} onConfirm={() => act('revoke')} data-testid="access-request-revoke" />
+              </Inline>
+            </Stack>
+          </DetailSection>
+        )}
 
         {request.can.viewAudit && (
           <DetailSection variant="heading" title="Audit" hint={audit.data ? plural(audit.data.items.length, 'event') : undefined} data-testid="access-request-audit">
@@ -329,52 +341,6 @@ function RequestRecord({ id }: { id: string }) {
       <ConversationOwner key={request.thread} channel={request.thread} maySend={maySend} onChange={setConversation} />
       <Stack gap="none" className="shrink-0 min-w-0" data-testid="access-request-composer-column">{composer}</Stack>
       {pane}
-
-      <ConfirmDialog
-        open={!!confirm}
-        title={confirm?.title}
-        body={confirm ? `${confirm.label} step ${step?.step ?? ''} (${step ? STEP_KIND_LABELS[step.kind] : ''}) of ${requestTitle(request)}.${comment.trim() ? ` Comment: “${comment.trim()}”` : ''}` : ''}
-        confirmLabel={confirm?.label}
-        cancelLabel="Keep it"
-        tone={confirm?.tone}
-        onConfirm={() => { if (confirm && pending) void act(pending); }}
-        onCancel={() => setPending(null)}
-      />
-      <ConfirmDialog
-        open={pending === 'override'}
-        title="Override the separation-of-duties block?"
-        body={`${request.beneficiary.displayName} will hold ${request.item.title} despite ${request.sod.conflicts.filter((c) => c.severity === 'block').map((c) => c.title ?? 'the policy').join(', ')}. Reason: “${overrideReason.trim()}”${request.status === 'approved' ? ' The grant is written as soon as the override is recorded.' : ''}`}
-        confirmLabel="Record override"
-        cancelLabel="Keep it blocked"
-        tone="caution"
-        onConfirm={() => void act('override')}
-        onCancel={() => setPending(null)}
-      />
-      <ConfirmDialog
-        open={pending === 'revoke'}
-        title="Revoke this access now?"
-        body={`${request.item.title} is removed from ${request.beneficiary.displayName} at once, and every session they hold is signed out at its next request.`}
-        confirmLabel="Revoke"
-        confirmDisabled={!revokeReason.trim()}
-        cancelLabel="Keep it"
-        tone="destructive"
-        onConfirm={() => void act('revoke')}
-        onCancel={() => setPending(null)}
-      >
-        <FormField label="Reason" hint="Sent to the beneficiary and the requester, and recorded in the audit trail." required>
-          {(wiring) => <Textarea {...wiring} rows={2} value={revokeReason} onChange={(e) => setRevokeReason(e.target.value)} data-testid="access-request-revoke-reason" />}
-        </FormField>
-      </ConfirmDialog>
-      <ConfirmDialog
-        open={pending === 'withdraw'}
-        title="Withdraw this request?"
-        body={`This request stops here: no approver can decide it and nothing is provisioned. You can submit a new request later.`}
-        confirmLabel="Withdraw"
-        cancelLabel="Keep it"
-        tone="destructive"
-        onConfirm={() => void act('withdraw')}
-        onCancel={() => setPending(null)}
-      />
     </Stack>
   );
 }

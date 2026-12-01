@@ -705,6 +705,21 @@ export interface AccessRequestEvent {
   escalationLevel?: number | null;
 }
 
+/**
+ * A time as a person reads it in a notification — "1 Dec 2026, 05:15 UTC" (or
+ * "1 Dec 2026" with `time: false`). The bell is rendered in many time zones, so
+ * the server names UTC rather than guessing; an unparseable value comes back as given.
+ */
+export function readableWhen(iso: string, opts: { time?: boolean } = {}): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const date = `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+  if (opts.time === false) return date;
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${date}, ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())} UTC`;
+}
+
 /** The record page for a request — inside `/access`, so the grant rule and hrefInsideTenant both hold. */
 export const accessRequestHref = (requestId: string): string => `/access/requests/${encodeURIComponent(requestId)}`;
 
@@ -726,23 +741,25 @@ export async function notifyAccessRequest(ev: AccessRequestEvent): Promise<strin
     const recipients = [...new Set(pool)]
       .filter((u) => !!u && u !== ev.actorId && (!forApprovers || !parties.includes(u)));
     if (!recipients.length) return [];
-    const who = ev.beneficiaryName || ev.beneficiaryId;
-    const by = ev.actorName || ev.actorId || 'An approver';
+    // Names only: a raw user id never reaches the bell (AC-5).
+    const who = ev.beneficiaryName || 'a colleague';
+    const by = ev.actorName || 'An approver';
     const step = ev.step ? ` (step ${ev.step})` : '';
+    const when = ev.expiresAt ? readableWhen(ev.expiresAt) : null;
     const copy: Record<AccessNotifyKind, { title: string; body: string; type: string }> = {
-      submitted: { type: 'approval-requested', title: `${ev.itemTitle} for ${who} needs your decision`, body: `Request ${ev.requestId} is waiting on you.` },
-      awaiting: { type: 'approval-requested', title: `${ev.itemTitle} for ${who} needs your decision`, body: `Request ${ev.requestId} reached a step you may decide.` },
-      'approved-step': { type: 'system', title: `${by} approved ${ev.itemTitle}${step}`, body: ev.comment ? snippet(ev.comment) : `Request ${ev.requestId} moved to its next approval.` },
-      rejected: { type: 'system', title: `${by} rejected ${ev.itemTitle}`, body: ev.comment ? snippet(ev.comment) : `Request ${ev.requestId} was rejected.` },
-      'info-requested': { type: 'system', title: `${by} asked for more information on ${ev.itemTitle}`, body: ev.comment ? snippet(ev.comment) : `Request ${ev.requestId}` },
-      withdrawn: { type: 'system', title: `${ev.itemTitle} was withdrawn`, body: `Request ${ev.requestId} stopped; nothing was provisioned.` },
-      provisioned: { type: 'system', title: `${ev.itemTitle} is active for ${who}`, body: `Your access is active${ev.expiresAt ? ` until ${ev.expiresAt}` : ' (standing)'}; open pages pick it up at their next request.` },
-      'sod-blocked': { type: 'approval-requested', title: `${ev.itemTitle} for ${who} is blocked by a separation-of-duties policy`, body: ev.comment ? `Approved, not provisioned: ${snippet(ev.comment)} An access admin may record an override.` : `Request ${ev.requestId} is approved but blocked; an access admin may record an override.` },
-      'provision-failed': { type: 'system', title: `${ev.itemTitle} was approved but not provisioned`, body: `Request ${ev.requestId} is approved; the grant write failed and an access admin must look at it.` },
-      expiring: { type: 'system', title: `${ev.itemTitle} expires within a day`, body: ev.expiresAt ? `Request ${ev.requestId} lapses at ${ev.expiresAt}. Request it again if the work continues.` : `Request ${ev.requestId} lapses soon.` },
-      expired: { type: 'system', title: `${ev.itemTitle} expired for ${who}`, body: `Request ${ev.requestId} reached its end; the access was removed.` },
-      revoked: { type: 'system', title: `${ev.itemTitle} was revoked for ${who}`, body: ev.comment ? snippet(ev.comment) : `Request ${ev.requestId} was revoked.` },
-      escalated: { type: 'approval-requested', title: `${ev.itemTitle} for ${who} escalated to you`, body: `Request ${ev.requestId}${step} waited past its time limit without a decision; you may decide it now.` },
+      submitted: { type: 'approval-requested', title: `${ev.itemTitle} for ${who} needs your decision`, body: `${ev.actorName ?? 'It was'} ${ev.actorName ? 'asked for it' : 'submitted'}; the request is waiting on you.` },
+      awaiting: { type: 'approval-requested', title: `${ev.itemTitle} for ${who} needs your decision`, body: `The request reached a step you may decide${step}.` },
+      'approved-step': { type: 'system', title: `${by} approved ${ev.itemTitle}${step}`, body: ev.comment ? snippet(ev.comment) : `${ev.itemTitle} for ${who} moved to its next approval.` },
+      rejected: { type: 'system', title: `${by} rejected ${ev.itemTitle}`, body: ev.comment ? snippet(ev.comment) : `${ev.itemTitle} for ${who} was rejected.` },
+      'info-requested': { type: 'system', title: `${by} asked for more information on ${ev.itemTitle}`, body: ev.comment ? snippet(ev.comment) : `Answer on the request so ${by} can decide it.` },
+      withdrawn: { type: 'system', title: `${ev.itemTitle} was withdrawn`, body: `The request for ${who} stopped; nothing was provisioned.` },
+      provisioned: { type: 'system', title: `${ev.itemTitle} is active for ${who}`, body: `Your access is active${when ? ` until ${when}` : ' (standing)'}; open pages pick it up at their next request.` },
+      'sod-blocked': { type: 'approval-requested', title: `${ev.itemTitle} for ${who} is blocked by a separation-of-duties policy`, body: ev.comment ? `Approved, not provisioned: ${snippet(ev.comment)} An access admin may record an override.` : `${ev.itemTitle} for ${who} is approved but blocked; an access admin may record an override.` },
+      'provision-failed': { type: 'system', title: `${ev.itemTitle} was approved but not provisioned`, body: `${ev.itemTitle} for ${who} is approved; the grant write failed and an access admin must look at it.` },
+      expiring: { type: 'system', title: `${ev.itemTitle} expires within a day`, body: when ? `${ev.itemTitle} for ${who} lapses at ${when}. Request it again if the work continues.` : `${ev.itemTitle} for ${who} lapses soon.` },
+      expired: { type: 'system', title: `${ev.itemTitle} expired for ${who}`, body: `${ev.itemTitle} reached its end; the access was removed.` },
+      revoked: { type: 'system', title: `${ev.itemTitle} was revoked for ${who}`, body: ev.comment ? snippet(ev.comment) : `${by} revoked ${ev.itemTitle} for ${who}.` },
+      escalated: { type: 'approval-requested', title: `${ev.itemTitle} for ${who} escalated to you`, body: `The request${step} waited past its time limit without a decision; you may decide it now.` },
     };
     const c = copy[ev.kind];
     return await notify(recipients, {
@@ -774,7 +791,7 @@ export async function notifyAccessDelegation(ev: {
     if (!sink) return [];
     const recipients = [ev.delegateId, ev.delegatorId].filter((u) => u !== ev.actorId);
     if (!recipients.length) return [];
-    const until = ev.endsAt.slice(0, 10);
+    const until = readableWhen(ev.endsAt, { time: false });
     return await notify(recipients, {
       id: `access:${ev.kind}:${ev.delegationId}`,
       type: 'system',

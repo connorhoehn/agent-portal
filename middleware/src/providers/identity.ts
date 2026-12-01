@@ -152,6 +152,11 @@ const FALLBACK_USERS: UserInfo[] = [
     grants: { access: ['approver'] }, epoch: 0 },
   { id: 'u-priya', displayName: 'Priya Venkataraman', email: 'priya.venkataraman@orgiq.example', personId: 'p-priya',
     grants: { access: ['access-admin'] }, epoch: 0 },
+  // A second access admin (ledger AC-5): nobody decides a request they filed,
+  // so with one admin Priya's own requests fell to the Platform Operator. Malik
+  // decides hers and she decides his. No linked person, like the interviews cast.
+  { id: 'u-malik', displayName: 'Malik Adeyemi', email: 'malik.adeyemi@orgiq.example', personId: null,
+    grants: { access: ['access-admin'] }, epoch: 0 },
   // Interviews tenant cast — see docs/interviews-tenant-plan.md §Cast. A grant
   // only in interviews, so isolation walks start from someone with nothing
   // else. Candidates are records (mock/interviews.ts), never users.

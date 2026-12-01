@@ -158,12 +158,15 @@ describe('escalation timers', () => {
     expect((await sweepAccessEscalations(solo)).escalated).toEqual([]);
     expect(kinds('req-0001')).toEqual(['submitted', 'escalated']);
     expect(accessEventsFixture.rows().filter((e) => e.requestId === 'req-0001').at(-1)!.reason)
-      .toBe('Step 1 (manager) waited 2 days without a decision: escalated to the access admins. Now also: Priya Venkataraman.');
-    expect(bell).toEqual([{ userId: 'u-priya', kind: 'access-escalated', href: '/access/requests/req-0001' }]);
+      .toBe('Step 1 (manager) waited 2 days without a decision: escalated to the access admins. Now also: Malik Adeyemi, Priya Venkataraman.');
+    expect(bell).toEqual([
+      { userId: 'u-malik', kind: 'access-escalated', href: '/access/requests/req-0001' },
+      { userId: 'u-priya', kind: 'access-escalated', href: '/access/requests/req-0001' },
+    ]);
 
     const step = (await record('req-0001', priya)).steps[0]!;
     expect(step).toMatchObject({ escalationLevel: 1, escalatedAt: at(46), escalatesAt: at(94) });
-    expect(ids(step.eligible)).toEqual(['u-omar', 'u-priya']);
+    expect(ids(step.eligible)).toEqual(['u-malik', 'u-omar', 'u-priya']);
     expect(step.escalated).toBe('No decision in time: escalated to the access admins.');
     expect(await inbox(priya)).toContain('req-0001');
 
@@ -171,7 +174,7 @@ describe('escalation timers', () => {
     bell = [];
     expect((await sweepAccessEscalations(solo)).escalated).toEqual(['req-0001#1→2', 'req-0002#2→2']);
     expect([...new Set(bell.map((b) => b.userId))]).toEqual(['u-operator']);
-    expect(ids((await record('req-0001', priya)).steps[0]!.eligible)).toEqual(['u-omar', 'u-operator', 'u-priya']);
+    expect(ids((await record('req-0001', priya)).steps[0]!.eligible)).toEqual(['u-malik', 'u-omar', 'u-operator', 'u-priya']);
     // At the top: no further escalation, however long it waits.
     setClock(at(400));
     expect((await sweepAccessEscalations(solo)).escalated).toEqual([]);
@@ -230,7 +233,7 @@ describe('delegation', () => {
   it('the delegate decides the delegator\'s step on behalf of them; the step and the event say so', async () => {
     const [omar, priya] = [await signIn('u-omar'), await signIn('u-priya')];
     // Every other approver in Access: Priya, and Work's stewards Rachel and Vera.
-    expect(ids(((await get('/api/access/delegates', omar)).body as { items: Person[] }).items)).toEqual(['u-priya', 'u-rachel', 'u-vera']);
+    expect(ids(((await get('/api/access/delegates', omar)).body as { items: Person[] }).items)).toEqual(['u-malik', 'u-priya', 'u-rachel', 'u-vera']);
     expect(await inbox(priya)).not.toContain('req-0001');
     const made = await post('/api/access/delegations', omar, { delegateId: 'u-priya', ...window(72), reason: REASON });
     expect(made.status).toBe(201);

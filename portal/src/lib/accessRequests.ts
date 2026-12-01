@@ -575,3 +575,24 @@ export function delegationWindowLabel(d: Pick<AccessDelegation, 'startsAt' | 'en
   const f = (iso: string) => new Date(iso).toLocaleDateString(locale ?? 'en-US', { month: 'short', day: 'numeric' });
   return `${f(d.startsAt)} – ${f(d.endedAt ?? d.endsAt)}${d.endedAt ? ' (ended early)' : ''}`;
 }
+
+/** Whose requests the Requests list shows: the requester's own, their reports', or everyone's. */
+export type RequestsScope = 'mine' | 'reports' | 'all';
+
+/**
+ * Where the Requests list opens (ledger AC-5, audit PA-17). An access admin
+ * lands on everyone's open requests — the ones waiting on a decision — rather
+ * than their own, usually empty, list. Everyone else starts on their own.
+ */
+export function requestsLanding(who: { admin: boolean; decides: boolean }): { scope: RequestsScope; status: string } {
+  return who.admin && who.decides ? { scope: 'all', status: 'open' } : { scope: 'mine', status: '' };
+}
+
+/** The empty list's sentence; a decider looking at their own empty list is told where everyone's lives. */
+export function requestsEmptyMessage(at: { scope: RequestsScope; filtered: boolean; decides: boolean }): string {
+  if (at.filtered) return 'No request matches this search and status.';
+  if (at.scope !== 'mine') return 'No requests in this view.';
+  return at.decides
+    ? 'You have not requested any access yet. Choose Everyone’s under Whose to see the requests you may decide.'
+    : 'You have not requested any access yet.';
+}

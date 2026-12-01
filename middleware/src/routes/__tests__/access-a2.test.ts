@@ -153,7 +153,7 @@ describe('SoD at provisioning (A7)', () => {
     // Nothing was written to the grant store.
     expect((await getUser('u-rhea'))!.grants).toEqual({ access: ['requester'], orgiq: ['org-leader'] });
     // The parties and the access admins hear, once; no `provision-failed`.
-    expect(bell.map((b) => [b.userId, b.kind])).toEqual([['u-rhea', 'access-sod-blocked'], ['u-priya', 'access-sod-blocked']]);
+    expect(bell.map((b) => [b.userId, b.kind])).toEqual([['u-rhea', 'access-sod-blocked'], ['u-priya', 'access-sod-blocked'], ['u-malik', 'access-sod-blocked']]);
     expect(bell.every((b) => b.href === `/access/requests/${id}`)).toBe(true);
     expect((await events(id, priya)).map(([k]) => k)).toEqual(['submitted', 'step-approved', 'step-approved', 'sod-blocked']);
   });
@@ -361,9 +361,9 @@ describe('escalation when a step has nobody eligible (decided during A0)', () =>
       .send({ itemId: 'role:pipelines:operator', justification: JUST, duration: '7d', beneficiaryId: 'u-rhea' });
     expect(filed.status).toBe(201);
     const steps = (filed.body as AccessRequest).steps;
-    expect(steps[0]).toMatchObject({ kind: 'manager', eligible: [expect.objectContaining({ id: 'u-priya' })], escalated: expect.stringMatching(/access admins: the manager is a party/) });
+    expect(steps[0]).toMatchObject({ kind: 'manager', eligible: [expect.objectContaining({ id: 'u-malik' }), expect.objectContaining({ id: 'u-priya' })], escalated: expect.stringMatching(/access admins: the manager is a party/) });
     // The pipelines steward (Dara) holds no deciding role in Access: the steward step escalates too.
-    expect(steps[1]).toMatchObject({ kind: 'steward', eligible: [expect.objectContaining({ id: 'u-priya' })], escalated: expect.stringMatching(/no deciding role in Access/) });
+    expect(steps[1]).toMatchObject({ kind: 'steward', eligible: [expect.objectContaining({ id: 'u-malik' }), expect.objectContaining({ id: 'u-priya' })], escalated: expect.stringMatching(/no deciding role in Access/) });
     // Priya sees it in her inbox and decides it; the record is never stuck on nobody.
     const priya = await signIn('u-priya');
     expect(((await request(app).get('/api/access/approvals').set('Cookie', priya)).body as { items: AccessRequest[] }).items.map((r) => r.id)).toContain((filed.body as AccessRequest).id);
@@ -377,12 +377,20 @@ describe('escalation when a step has nobody eligible (decided during A0)', () =>
     // Omar loses his deciding role in Access.
     await setGrants('u-omar', { access: ['requester'] });
     const now = (await request(app).get(`/api/access/requests/${id}`).set('Cookie', rhea)).body as AccessRequest;
-    expect(now.steps[0]).toMatchObject({ eligible: [expect.objectContaining({ id: 'u-priya' })], escalated: expect.stringMatching(/no deciding role in Access/) });
+    expect(now.steps[0]).toMatchObject({ eligible: [expect.objectContaining({ id: 'u-malik' }), expect.objectContaining({ id: 'u-priya' })], escalated: expect.stringMatching(/no deciding role in Access/) });
+  });
+
+  it('a sensitive request an access admin files for herself goes to the other access admin (AC-5)', async () => {
+    const priya = await signIn('u-priya');
+    const filed = await request(app).post('/api/access/requests').set('Cookie', priya).send({ itemId: 'role:orgiq:org-leader', justification: JUST, duration: '7d' });
+    expect(filed.status).toBe(201);
+    expect((filed.body as AccessRequest).steps.at(-1)).toMatchObject({ kind: 'access-admin', eligible: [expect.objectContaining({ id: 'u-malik' })], escalated: null });
   });
 
   it('when every access admin is a party, the platform admins decide', async () => {
+    // With Malik's access-admin grant gone, Priya is the only access admin, and she asks for a sensitive item for herself.
+    await setGrants('u-malik', { access: ['requester'] });
     const priya = await signIn('u-priya');
-    // Priya asks for a sensitive item for herself: she is the only access admin.
     const filed = await request(app).post('/api/access/requests').set('Cookie', priya).send({ itemId: 'role:orgiq:org-leader', justification: JUST, duration: '7d' });
     expect(filed.status).toBe(201);
     const steps = (filed.body as AccessRequest).steps;

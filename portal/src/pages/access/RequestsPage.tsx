@@ -19,8 +19,11 @@ import {
   filterRequests,
   requestHref,
   requestTitle,
+  requestsEmptyMessage,
+  requestsLanding,
   type AccessRequest,
   type ItemsResponse,
+  type RequestsScope,
 } from '../../lib/accessRequests';
 import { accessCollectionAdapter, resolveAccessTarget } from './accessCollectionCommands';
 import { useAnswerScope } from '../../components/collections/useAnswerScope';
@@ -28,7 +31,7 @@ import type { TenantAnswerFact } from '../../lib/tenantAnswer';
 import { REQUEST_COLUMNS } from './accessColumns';
 import { ACCESS_SURFACES } from './accessSurfaces';
 
-type Scope = 'mine' | 'reports' | 'all';
+type Scope = RequestsScope;
 
 const STATUS_OPTIONS = [{ value: '', label: 'Every status' }, ...REQUEST_STATUS_FILTERS];
 
@@ -45,15 +48,18 @@ function RequestsWorkspace() {
   const mayRequest = ready && can('RequestAccess');
   const [params, setParams] = useSearchParams();
   // `?scope=reports|all` (the palette's "Reports' requests") opens that view; the toolbar keeps the URL in step.
+  // An access admin lands on everyone's open requests (AC-5); the URL names any other choice.
+  const landing = requestsLanding({ admin: ready && can('ManageAccessCatalog'), decides });
   const scopeParam = params.get('scope');
-  const scope: Scope = scopeParam === 'reports' || scopeParam === 'all' ? scopeParam : 'mine';
+  const scope: Scope = scopeParam === 'mine' || scopeParam === 'reports' || scopeParam === 'all' ? scopeParam : landing.scope;
   const setScope = (next: Scope) => setParams((prev) => {
     const p = new URLSearchParams(prev);
-    if (next === 'mine') p.delete('scope'); else p.set('scope', next);
+    if (next === landing.scope) p.delete('scope'); else p.set('scope', next);
     return p;
   }, { replace: true });
-  // `?status=open` (the palette's "Open requests") preselects the status filter.
-  const [status, setStatus] = useState(() => REQUEST_STATUS_FILTERS.some((f) => f.value === params.get('status')) ? params.get('status')! : '');
+  // `?status=open` (the palette's "Open requests") preselects the status filter; untouched, it follows the landing.
+  const [statusChoice, setStatus] = useState<string | null>(() => REQUEST_STATUS_FILTERS.some((f) => f.value === params.get('status')) ? params.get('status')! : null);
+  const status = statusChoice ?? landing.status;
   const [query, setQuery] = useState('');
   // "What has Rhea asked for" or "my rejected requests" answers as a fact; the table then lists the requests it
   // cites (a report's in the reports' view) until the answer is dismissed.
@@ -114,7 +120,7 @@ function RequestsWorkspace() {
               loading={isLoading && !data}
               pageSize={25}
               onRowClick={open}
-              emptyMessage={query.trim() || status ? 'No request matches this search and status.' : effectiveScope === 'mine' ? 'You have not requested any access yet.' : 'No requests in this view.'}
+              emptyMessage={requestsEmptyMessage({ scope: effectiveScope, filtered: !!(query.trim() || status), decides })}
             />
           )}
         </Stack>

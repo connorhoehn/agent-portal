@@ -255,7 +255,8 @@ async function bellApprovers(kind: 'submitted' | 'awaiting', r: AccessRequestRow
   const approverIds = eligibleDeciders(cur.kind, row, r, ctx.dir, cur.escalationLevel).map((p) => p.id);
   await notifyAccessRequest({
     kind, requestId: r.id, itemTitle: row.title, requesterId: r.requesterId, beneficiaryId: r.beneficiaryId,
-    beneficiaryName: personFor(ctx.dir, r.beneficiaryId)?.displayName ?? null, actorId: ctx.actor.id, approverIds, step: cur.step,
+    beneficiaryName: personFor(ctx.dir, r.beneficiaryId)?.displayName ?? null, actorId: ctx.actor.id, actorName: ctx.self?.displayName ?? null,
+    approverIds, step: cur.step,
   });
 }
 

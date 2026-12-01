@@ -88,6 +88,9 @@ INSERT INTO app_users (id, display_name, email, person_id) VALUES
      (SELECT id FROM people WHERE id = 'p-omar')),
   ('u-priya',    'Priya Venkataraman', 'priya.venkataraman@orgiq.example',
      (SELECT id FROM people WHERE id = 'p-priya')),
+  -- A second access admin (ledger AC-5), so one admin's own request has
+  -- another admin to decide it. No linked person.
+  ('u-malik',    'Malik Adeyemi',     'malik.adeyemi@orgiq.example', NULL),
   -- Interviews tenant cast (docs/interviews-tenant-plan.md §Cast): no linked
   -- person; candidates are records in interviews_schema.sql, never users.
   ('u-greta',    'Greta Lindqvist',   'greta.lindqvist@orgiq.example', NULL),
@@ -195,6 +198,7 @@ INSERT INTO user_tenant_roles (user_id, tenant_id, role) VALUES
   ('u-rhea',     'access',   'requester'),
   ('u-omar',     'access',   'approver'),
   ('u-priya',    'access',   'access-admin'),
+  ('u-malik',    'access',   'access-admin'),
   -- Work's stewards decide the steward step of an access request themselves
   -- (lib/access/chain.ts): Rachel stewards Work roles (hr-admin), Vera owns
   -- Auth Migration. Without a deciding role in Access every steward step
