@@ -325,6 +325,7 @@ The flows the first pass did not reach mostly work at the surface and break one 
 - Why: `deleteBotRow` returns false whenever the mock is on (`middleware/src/providers/bots.ts:757`), and the route turns that into "No such bot" (`middleware/src/routes/bots.ts:778`).
 - Fix: remove the row from the mock roster, as the pause path already does. Size S. Repo: middleware (mock)
 - Ledger: new
+- Fixed: 1 December, `be974425f`. A bot can be deleted and keeps its runs on record; its run cap and daily budget trip on the mock; its row updates after a run and Run confirms what it may spend; its schedule reads in words and can be edited; the PR trigger's wording says what it does.
 
 #### WB-27: A bot's run cap and daily budget never trip on the mock, and its list row never updates
 - Severity: major
@@ -334,6 +335,7 @@ The flows the first pass did not reach mostly work at the surface and break one 
 - Why: the mock derives those three figures once, when the row is built (`middleware/src/providers/bots.ts:658`, `middleware/src/mock/bots.ts:554`). `markBotRanRow` returns early on the mock (`providers/bots.ts:792`). The fire guard reads the frozen figures (`middleware/src/lib/bot-runner.ts:93-108`), so the cap and the "hard cap" daily budget can never act.
 - Fix: derive the figures at read time from the run history the detail page already uses. Size S. Repo: middleware (mock)
 - Ledger: new
+- Fixed: 1 December, `be974425f`. A bot can be deleted and keeps its runs on record; its run cap and daily budget trip on the mock; its row updates after a run and Run confirms what it may spend; its schedule reads in words and can be edited; the PR trigger's wording says what it does.
 
 #### WB-28: "New bot" is a five-step wizard in a modal, followed by a second modal
 - Severity: minor
@@ -362,6 +364,7 @@ The flows the first pass did not reach mostly work at the surface and break one 
 - Why: the API accepts name, trigger, schedule and target on PATCH (`middleware/src/routes/bots.ts:712-735`), but the page sends only the prompt and guardrails (`BotDetailPage.tsx:380,395`).
 - Fix: add a Trigger edit, and show the schedule in words with its next run. Size M. Repo: portal
 - Ledger: new
+- Fixed: 1 December, `be974425f`. A bot can be deleted and keeps its runs on record; its run cap and daily budget trip on the mock; its row updates after a run and Run confirms what it may spend; its schedule reads in words and can be edited; the PR trigger's wording says what it does.
 
 #### WB-31: The "On new PRs" trigger never fires, and the first preset uses it
 - Severity: minor
@@ -371,6 +374,7 @@ The flows the first pass did not reach mostly work at the surface and break one 
 - Why: no poller exists; such a bot is "stored, polled in a later phase" (`middleware/src/lib/bot-scheduler.ts:68`), and the preset is at `portal/src/pages/bots/botTemplates.ts:32`.
 - Fix: hide the option and the preset until the poller exists. Size S. Repo: portal
 - Ledger: new
+- Fixed: 1 December, `be974425f`. A bot can be deleted and keeps its runs on record; its run cap and daily budget trip on the mock; its row updates after a run and Run confirms what it may spend; its schedule reads in words and can be edited; the PR trigger's wording says what it does.
 
 #### WB-32: "Run now" on a list row spends with no confirmation, and the row buttons are shown to people who may not use them
 - Severity: minor
@@ -380,6 +384,7 @@ The flows the first pass did not reach mostly work at the surface and break one 
 - Why: the list posts directly (`portal/src/pages/bots/BotsPage.tsx:156`) and gates its buttons on the role-wide capability only (`:125`, `:294`). The server's per-initiative check is correct.
 - Fix: reuse the detail page's confirm step, and hide or disable row actions outside the reader's initiatives. Size S. Repo: portal
 - Ledger: new
+- Fixed: 1 December, `be974425f`. A bot can be deleted and keeps its runs on record; its run cap and daily budget trip on the mock; its row updates after a run and Run confirms what it may spend; its schedule reads in words and can be edited; the PR trigger's wording says what it does.
 
 #### WB-33: A bot and its runs cannot be found by name
 - Severity: minor
