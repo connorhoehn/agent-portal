@@ -11,7 +11,8 @@ import { SourceChips } from '../../components/chat/SourceChips';
 import { friendlyToolName } from '../../components/chat/toolCallSummary';
 import { linkSearchCitations, readSearchEvidence } from '../search/searchModel';
 import { createTurnGate } from '../search/turnGate';
-import { initiativeAgentBody, presentationReadReceipt, type InitiativeAgentRequest } from './initiativeAgentRequest';
+import { initiativeAgentBody, initiativeTranscriptSubject, presentationReadReceipt, type InitiativeAgentRequest } from './initiativeAgentRequest';
+import { fetchSessionTurns, latestSessionFor, SessionHistoryError } from '../../lib/chatSessions';
 
 export interface InitiativeAgentHandle {
   submit(request: InitiativeAgentRequest): boolean | string;
@@ -43,6 +44,12 @@ export function InitiativeAgentPanel({ ref, projectId, onOpenWorkItem, assistant
   const [elapsed, setElapsed] = useState(0);
   const transcriptRef = useRef<HTMLDivElement | null>(null);
   const [latestRunId, setLatestRunId] = useState<string | null>(null);
+  // Each answer's run id by message id: restored answers bring theirs from the
+  // store, a live one gets the run id its invoke answered in (CO-4, AG-15).
+  const [runIdByMessage, setRunIdByMessage] = useState<Record<string, string>>({});
+  const [restoring, setRestoring] = useState(true);
+  const [restoreError, setRestoreError] = useState<string | null>(null);
+  const subject = initiativeTranscriptSubject(projectId);
   const followOutput = useRef(true);
   const stream = useAgentStream({
     url: '/api/agents/orgiq-supervisor/invoke',
@@ -57,9 +64,54 @@ export function InitiativeAgentPanel({ ref, projectId, onOpenWorkItem, assistant
       setLatestRunId(res.headers.get('X-AGUI-Run-Id'));
       return res;
     },
-    buildBody: (message, { sessionId }) => initiativeAgentBody(message, currentRequest.current, sessionId ?? undefined),
+    buildBody: (message, { sessionId }) => initiativeAgentBody(message, currentRequest.current, sessionId ?? undefined, subject),
+    historyFetch: async (sessionId) => {
+      const turns = await fetchSessionTurns(sessionId);
+      setRunIdByMessage(previous => ({ ...previous, ...turns.runIds }));
+      return turns.messages;
+    },
   });
-  const { messages, steps, activeToolCalls, streamingText, isStreaming, error, sendMessage } = stream;
+  const { messages, steps, activeToolCalls, streamingText, isStreaming, error, sendMessage, loadHistory, reset } = stream;
+
+  // A reload reopens this person's last conversation about this initiative (CO-4, AG-4).
+  // The pane is keyed by initiative and identity, so this runs once per person per page.
+  useEffect(() => {
+    let live = true;
+    void (async () => {
+      try {
+        const sessionId = await latestSessionFor(subject);
+        if (live && sessionId) await loadHistory(sessionId);
+      } catch (err) {
+        if (live) setRestoreError(err instanceof SessionHistoryError ? err.message : 'Could not load your last conversation.');
+      } finally {
+        if (live) setRestoring(false);
+      }
+    })();
+    return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per mount; the pane is keyed by initiative and identity
+  }, []);
+
+  // When a run finishes, its answer is the run whose id the response header carried.
+  useEffect(() => {
+    if (isStreaming || !latestRunId) return;
+    const lastUser = messages.map(message => message.role).lastIndexOf('user');
+    const turn = messages.slice(lastUser + 1).filter(message => message.role === 'assistant');
+    if (!turn.length) return;
+    setRunIdByMessage(previous => turn.every(message => previous[message.id] === latestRunId) ? previous
+      : { ...previous, ...Object.fromEntries(turn.map(message => [message.id, latestRunId])) });
+  }, [isStreaming, latestRunId, messages]);
+
+  const startNew = () => {
+    abort.current?.abort();
+    reset();
+    requests.current.clear();
+    currentRequest.current = null;
+    setLatest(null);
+    setStopped(false);
+    setLatestRunId(null);
+    setRunIdByMessage({});
+    setRestoreError(null);
+  };
 
   const submit = (request: InitiativeAgentRequest): boolean | string => {
     const token = gate.tryBegin();
@@ -106,7 +158,8 @@ export function InitiativeAgentPanel({ ref, projectId, onOpenWorkItem, assistant
     })),
     ...steps.map(step => ({ name: stepLabel(step.name), done: step.status === 'done' })),
   ];
-  const status = isStreaming ? stopped ? 'Stopping' : 'Running' : stopped ? 'Stopped' : error ? 'Failed' : latest ? hasAnswer ? 'Complete' : 'No result' : 'Ready';
+  const restored = !latest && messages.length > 0;
+  const status = isStreaming ? stopped ? 'Stopping' : 'Running' : stopped ? 'Stopped' : error ? 'Failed' : latest ? hasAnswer ? 'Complete' : 'No result' : restored ? 'Earlier conversation' : 'Ready';
   const lastStep = [...steps].reverse().find(step => step.status === 'running');
   const progressLabel = lastStep ? stepLabel(lastStep.name) : streamingText ? 'Writing the result' : activeToolCalls.length ? 'Reading the results' : 'Starting the run';
 
@@ -114,6 +167,7 @@ export function InitiativeAgentPanel({ ref, projectId, onOpenWorkItem, assistant
     <Stack gap="xs" className="border-b border-border px-4 py-3 shrink-0 bg-surface-secondary/40">
       <Inline align="center" justify="between" gap="sm">
         <T size="sm" weight="semibold">{assistantTitle}</T>
+        {!!messages.length && !isStreaming && <Button size="sm" variant="ghost" className="ml-auto" onClick={startNew}>New conversation</Button>}
         <StatusPill label={status} tone={error ? 'danger' : stopped ? 'warning' : isStreaming ? 'info' : latest && hasAnswer ? 'success' : 'neutral'} />
       </Inline>
       {latest?.contextLabel && <T size="xs" tone="secondary" className="truncate" title={latest.contextLabel}>{latest.contextLabel}</T>}
@@ -131,7 +185,8 @@ export function InitiativeAgentPanel({ ref, projectId, onOpenWorkItem, assistant
     </Stack>
     <Stack ref={transcriptRef} gap="md" className="min-h-0 flex-1 overflow-y-auto px-4 py-4"
       onScroll={() => { const element = transcriptRef.current; if (element) followOutput.current = element.scrollHeight - element.scrollTop - element.clientHeight < 60; }}>
-      {!latest && <Stack gap="xs">
+      {restoreError && <InlineAlert tone="warning">{restoreError}</InlineAlert>}
+      {!latest && !messages.length && !restoring && <Stack gap="xs">
         <T size="sm" weight="semibold">{emptyTitle}</T>
         <T size="sm" tone="secondary" wrap>Use Agent in the composer below. Progress, results, and sources appear here while you keep working.</T>
       </Stack>}
@@ -159,6 +214,7 @@ export function InitiativeAgentPanel({ ref, projectId, onOpenWorkItem, assistant
             </Button>)}
           </Inline>}
           <SourceChips sources={answer.sources} provenance={answer.provenance} />
+          {runIdByMessage[message.id] && <AnswerCharge runId={runIdByMessage[message.id]} />}
         </Stack>;
       }); })()}
       {isStreaming && <MessageBubble role="assistant" agentName={assistantTitle} streaming
@@ -172,8 +228,7 @@ export function InitiativeAgentPanel({ ref, projectId, onOpenWorkItem, assistant
       {latest && !isStreaming && !error && !stopped && !hasAnswer && <InlineAlert tone="warning">
         <Stack gap="sm"><T size="sm">No result received.</T><Button size="sm" variant="secondary" onClick={() => submit(latest)}>Retry this task</Button></Stack>
       </InlineAlert>}
-      {latest && !isStreaming && hasAnswer && <AnswerCharge runId={latestRunId} />}
-      {latest && !isStreaming && <T size="xs" tone="secondary" wrap>Ask a follow-up using Agent in the composer below.</T>}
+      {(latest || restored) && !isStreaming && <T size="xs" tone="secondary" wrap>Ask a follow-up using Agent in the composer below.</T>}
     </Stack>
   </Stack>;
 }

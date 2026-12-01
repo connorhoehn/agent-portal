@@ -30,6 +30,8 @@ interface MemoryEvent {
   role: 'USER' | 'ASSISTANT' | 'OTHER';
   text: string;
   toolCalls?: StoredToolCall[];
+  /** The run the answer came from, so a restored answer shows its booked charge (CO-4). */
+  runId?: string;
 }
 
 /**
@@ -102,6 +104,17 @@ export async function fetchSessionMessages(
   sessionId: string,
   opts?: { keepThinking?: boolean },
 ): Promise<Message[]> {
+  return (await fetchSessionTurns(sessionId, opts)).messages;
+}
+
+/**
+ * The stored transcript plus each restored answer's run id, keyed by message id
+ * (CO-4: a reloaded answer keeps its charge line).
+ */
+export async function fetchSessionTurns(
+  sessionId: string,
+  opts?: { keepThinking?: boolean },
+): Promise<{ messages: Message[]; runIds: Record<string, string> }> {
   let r: Response;
   try {
     r = await fetch(`/api/sessions/${encodeURIComponent(sessionId)}/events`, { credentials: 'include' });
@@ -120,7 +133,9 @@ export async function fetchSessionMessages(
     throw new SessionHistoryError('The stored conversation could not be read.');
   }
 
-  return body.events
+  const runIds: Record<string, string> = {};
+  for (const e of body.events) if (e.role === 'ASSISTANT' && typeof e.runId === 'string' && e.runId) runIds[`${e.eventId}:${e.role}`] = e.runId;
+  const messages = body.events
     .filter(e => e.role === 'USER' || e.role === 'ASSISTANT')
     .map<Message>(e => {
       const id = `${e.eventId}:${e.role}`;
@@ -137,6 +152,19 @@ export async function fetchSessionMessages(
       };
     })
     .filter(m => m.content.length > 0);
+  return { messages, runIds };
+}
+
+/**
+ * The asker's newest stored conversation about one page subject (`initiative:<id>`),
+ * or null when there is none (CO-4). The server reads only the signed-in person's sessions.
+ */
+export async function latestSessionFor(subject: string): Promise<string | null> {
+  const r = await fetch(`/api/sessions?subject=${encodeURIComponent(subject)}`, { credentials: 'include' });
+  if (!r.ok) throw historyErrorFor(r.status);
+  const body = (await r.json().catch(() => null)) as { sessions?: Array<{ sessionId?: unknown }> } | null;
+  const first = body?.sessions?.[0]?.sessionId;
+  return typeof first === 'string' && first ? first : null;
 }
 
 /** Persist the surface's active sessionId so a reload can resume it. */

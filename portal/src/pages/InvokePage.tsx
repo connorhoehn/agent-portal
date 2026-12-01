@@ -34,7 +34,7 @@ import { useUrlState } from '../lib/useUrlState';
 import { Markdown } from '../components/Markdown';
 import { canonicalKey } from './agentFleetRows.ts';
 import {
-  fetchSessionMessages, rememberSession, recallSession, forgetSession,
+  fetchSessionTurns, rememberSession, recallSession, forgetSession,
   SessionHistoryError,
 } from '../lib/chatSessions';
 import {
@@ -321,8 +321,10 @@ function InvokePage({ renderWorkspace, renderAnswerEvidence, contextRefs = [], a
         setEmptyTranscriptSessionId(null);
         return Promise.resolve(cached);
       }
-      return fetchSessionMessages(sid, { keepThinking: true })
-        .then((msgs) => {
+      return fetchSessionTurns(sid, { keepThinking: true })
+        .then(({ messages: msgs, runIds }) => {
+          // A restored answer keeps its charge line (CO-4).
+          if (Object.keys(runIds).length) setRunIdByMessage(prev => ({ ...prev, ...runIds }));
           setHistoryError(null);
           setEmptyTranscriptSessionId(msgs.length === 0 ? sid : null);
           return msgs;

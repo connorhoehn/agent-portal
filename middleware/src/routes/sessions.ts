@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { asyncHandler } from '../lib/async-handler.js';
 import { listSessions, listEvents, memoryConfigured } from '../providers/memory.js';
+import { parseTranscriptSubject } from '../lib/transcript-subject.js';
 import { memoryActor } from '../lib/memory-actor.js';
 import {
   getSessionTitle,
@@ -17,7 +18,10 @@ export const sessionsRouter = Router();
 sessionsRouter.get('/', asyncHandler(async (req, res) => {
   const actorId = memoryActor(req.session);
   if (!actorId) { res.status(401).json({ error: 'sign in to read your conversations' }); return; }
-  const sessions = await listSessions(actorId);
+  // `?subject=initiative:<id>` narrows to the conversations one page filed (CO-4):
+  // the pane reopens the newest of them on reload.
+  const subject = parseTranscriptSubject(req.query['subject']);
+  const sessions = await listSessions(actorId, subject ? { subject } : undefined);
   // Backfill titles for any sessions that don't have one yet: pull the first
   // user message from the session's events and kick off generation in the
   // background. The title will appear on a subsequent poll.

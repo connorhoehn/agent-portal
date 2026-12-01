@@ -20,12 +20,18 @@ export interface InitiativeAgentRequest {
 }
 
 /** A presentation's IDs are resolved by the server; an initiative cannot replace its scope. */
-export function initiativeAgentBody(message: string, request: InitiativeAgentRequest | null, sessionId?: string): {
-  message: string; sessionId?: string; presentationContext?: PresentationQuestionContext; selection?: { records: SearchRef[] };
+/** The subject an initiative's Agent pane files its transcript under (CO-4). */
+export function initiativeTranscriptSubject(projectId: string): string {
+  return `initiative:${projectId}`;
+}
+
+export function initiativeAgentBody(message: string, request: InitiativeAgentRequest | null, sessionId?: string, subject?: string): {
+  message: string; sessionId?: string; subject?: string; presentationContext?: PresentationQuestionContext; selection?: { records: SearchRef[] };
   scope?: AskScope; stance?: 'advise';
 } {
   return { message: request?.presentationContext ? request.question : message,
     ...(sessionId ? { sessionId } : {}),
+    ...(subject ? { subject } : {}),
     ...(request?.presentationContext ? {} : askScopeBody(request?.scope)),
     ...(request?.presentationContext ? { presentationContext: request.presentationContext }
       : request?.records.length ? { selection: { records: request.records } } : {}) };

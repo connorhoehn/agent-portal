@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { initiativeAgentBody, initiativeAgentRequest } from '../initiativeAgentRequest.ts';
+import { initiativeAgentBody, initiativeAgentRequest, initiativeTranscriptSubject } from '../initiativeAgentRequest.ts';
 import { briefFacts } from '../../project-detail/briefModel.ts';
 import { workRows } from '../../project-detail/workListModel.ts';
 import { OBS_PROJECT, OBS_TREE } from '../../project-detail/__tests__/obsFixture.ts';
@@ -47,4 +47,12 @@ test('workflows expand locally and reject commands that do not apply', () => {
   assert.equal(request.question, '/unblock by Friday?');
   assert.equal(initiativeAgentRequest('/prioritize', subject), null);
   assert.equal(initiativeAgentRequest('  ', subject), null);
+});
+
+test('the pane files each turn under its initiative, so a reload reopens it (CO-4)', () => {
+  const request = initiativeAgentRequest('What is blocking this?', subject)!;
+  const body = initiativeAgentBody(request.prompt, request, 'sess-1', initiativeTranscriptSubject('p-obs'));
+  assert.equal(body.subject, 'initiative:p-obs');
+  assert.equal(body.sessionId, 'sess-1');
+  assert.equal('subject' in initiativeAgentBody(request.prompt, request), false);
 });

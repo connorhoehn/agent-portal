@@ -7,6 +7,7 @@ import type { Request as ExpressRequest } from 'express';
 import { agentcore } from '../providers/index.js';
 import { detectIntervention, recordInvocation, snippet } from '../lib/invocations.js';
 import { listEvents, recordTurn, type StoredToolCall } from '../providers/memory.js';
+import { parseTranscriptSubject } from '../lib/transcript-subject.js';
 import { memoryActor } from '../lib/memory-actor.js';
 import { maybeGenerateTitle } from '../lib/session-titles.js';
 import { requireAction, requireTenant, isAllowed, resolveSession } from '../lib/authz.js';
@@ -375,12 +376,16 @@ agentsRouter.post('/:agentId/invoke', invokeLimit, requireAction('Search'), requ
   next();
 }), agentStreamMiddleware(async (req: ExpressRequest, stream: AgentStream, signal: AbortSignal) => {
   const agentId = String(req.params['agentId'] ?? '');
-  const { message, sessionId, selection, payload: rawPayload } = req.body as {
+  const { message, sessionId, selection, payload: rawPayload, subject: rawSubject } = req.body as {
     message?: string;
     sessionId?: string;
     selection?: unknown;
     payload?: unknown;
+    subject?: unknown;
   };
+  // What the asking page is about (`initiative:<id>`): files the transcript so the
+  // page reopens its last session for this person (CO-4). A label, never a grant.
+  const subject = parseTranscriptSubject(rawSubject);
   // Structured input for the agent (2026-09-29): the assessment drafter reads
   // `mode` and `document` at the top of its payload, which `message` cannot
   // carry to the fleet. A plain object only, bounded, and never the keys the
@@ -405,7 +410,7 @@ agentsRouter.post('/:agentId/invoke', invokeLimit, requireAction('Search'), requ
   // A local or index answer was found before the stream opened (no model call, no hold).
   const preAnswer = preAnswers.get(req);
   if (preAnswer) {
-    await streamLocalAnswer(stream, preAnswer, { question: rawUserMessage, scope, stance, sessionId: canonicalSessionId, actorId });
+    await streamLocalAnswer(stream, preAnswer, { question: rawUserMessage, scope, stance, sessionId: canonicalSessionId, actorId, subject });
     return;
   }
   const hold = invokeHolds.get(req);
@@ -641,6 +646,8 @@ agentsRouter.post('/:agentId/invoke', invokeLimit, requireAction('Search'), requ
           userMessage: rawUserMessage,
           assistantMessage: fullText,
           toolCalls: Array.from(turnToolCalls.values()),
+          subject,
+          runId: stream.runId,
         });
       }
       throw new Error(errMsg);
@@ -678,6 +685,8 @@ agentsRouter.post('/:agentId/invoke', invokeLimit, requireAction('Search'), requ
         userMessage: rawUserMessage,
         assistantMessage: fullText,
         toolCalls: Array.from(turnToolCalls.values()),
+        subject,
+        runId: stream.runId,
       });
       maybeGenerateTitle(canonicalSessionId, rawUserMessage);
     }
@@ -728,7 +737,7 @@ agentsRouter.post('/:agentId/invoke', invokeLimit, requireAction('Search'), requ
 /** A local answer or an index answer (lib/search-index/answers.ts): the same stream shape. */
 type StreamedAnswer = Omit<LocalAnswer, 'intent' | 'records'> & { intent: string; records: ReadonlyArray<{ type: string; id: string }> };
 async function streamLocalAnswer(stream: AgentStream, local: StreamedAnswer, ctx: {
-  question: string; scope: AnswerScope | null; stance: AnswerStance | null; sessionId: string; actorId: string | null;
+  question: string; scope: AnswerScope | null; stance: AnswerStance | null; sessionId: string; actorId: string | null; subject?: string | null;
 }): Promise<void> {
   const step = `local data: ${local.intent}`;
   stream.stepStarted(step);
@@ -756,6 +765,8 @@ async function streamLocalAnswer(stream: AgentStream, local: StreamedAnswer, ctx
     userMessage: ctx.question,
     assistantMessage: local.text,
     toolCalls,
+    subject: ctx.subject ?? null,
+    runId: stream.runId,
   });
   maybeGenerateTitle(ctx.sessionId, ctx.question);
   stream.runFinished();
@@ -765,7 +776,7 @@ async function streamLocalAnswer(stream: AgentStream, local: StreamedAnswer, ctx
 // the nested `input`) plus the ones this route derives server-side. Caller
 // input never carries any of them: a `tenant` or `auth` posted here used to
 // reach the agents beside the signed block.
-const RESERVED_INVOKE_KEYS: ReadonlySet<string> = new Set([...INVOKE_BODY_KEYS, 'presentationQuestion', 'presentationContext', 'scope', 'stance']);
+const RESERVED_INVOKE_KEYS: ReadonlySet<string> = new Set([...INVOKE_BODY_KEYS, 'presentationQuestion', 'presentationContext', 'scope', 'stance', 'subject']);
 const MAX_STRUCTURED_INPUT_BYTES = 64 * 1024;
 /**
  * The invoke body's optional `payload` as the runtime's structured input: a

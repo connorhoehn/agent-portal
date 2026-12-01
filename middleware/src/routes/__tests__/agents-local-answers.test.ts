@@ -95,6 +95,22 @@ describe('routing order', () => {
     expect(JSON.stringify((listEvents as jest.Mock).mock.calls)).not.toContain('portal-default');
   });
 
+  it('files the turn under the page subject with its run id, for a reload and its charge line (CO-4)', async () => {
+    await request(app).post('/api/agents/orgiq-supervisor/invoke')
+      .send({ message: 'what project is over budget?', scope: { kind: 'initiatives' }, subject: 'initiative:p-auth-migration' });
+    await request(app).post('/api/agents/orgiq-supervisor/invoke')
+      .send({ message: 'who knows auth best?', subject: 'initiative:p-auth-migration' });
+    const calls = (recordTurn as jest.Mock).mock.calls.map(c => c[0]);
+    expect(calls).toHaveLength(2);
+    for (const call of calls) expect(call).toMatchObject({ subject: 'initiative:p-auth-migration', runId: expect.any(String) });
+  });
+
+  it('an unshaped subject is dropped, not stored (CO-4)', async () => {
+    await request(app).post('/api/agents/orgiq-supervisor/invoke')
+      .send({ message: 'who knows auth best?', subject: '../../etc' });
+    expect(recordTurn).toHaveBeenCalledWith(expect.objectContaining({ subject: null }));
+  });
+
   it('anything else falls through to the agent, with the scope and stance rebuilt as prose', async () => {
     await request(app).post('/api/agents/orgiq-supervisor/invoke')
       .send({ message: 'who knows auth best?', scope: { kind: 'initiatives' }, stance: 'advise' });

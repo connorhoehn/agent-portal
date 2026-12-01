@@ -25,6 +25,8 @@ import {
   isToolCallsPayload,
   type StoredToolCall,
 } from '../lib/turn-tool-calls.js';
+import { parseTranscriptSubject } from '../lib/transcript-subject.js';
+import { appendMockTurn, mockSessions, mockTurns } from '../mock/agent-transcripts.js';
 
 export type { StoredToolCall };
 
@@ -41,12 +43,28 @@ export interface MemoryEvent {
    * which restore exactly as they did before (text, no chips).
    */
   toolCalls?: StoredToolCall[];
+  /** The run the answer came from (X-AGUI-Run-Id), so a reloaded answer can show its booked charge (CO-4). */
+  runId?: string;
+  /** The page subject the turn was asked about (CO-4). */
+  subject?: string;
 }
 
 export interface MemorySession {
   sessionId: string;
   actorId: string;
   createdAt: string;
+  /** What the conversation is about (`initiative:<id>`), when the asking page named it (CO-4). */
+  subject?: string;
+}
+
+
+/**
+ * Offline (MOCK_AGENTCORE with no MEMORY_ID) transcripts live in the mock's
+ * in-memory store (mock/agent-transcripts.ts) instead of being dropped, so an
+ * answer survives a reload on dev:mock (CO-4, AG-4). Same actor scoping.
+ */
+function mockStore(): boolean {
+  return !config.agentcore.memoryId && config.mock?.agentcore === true;
 }
 
 const _client = (): BedrockAgentCoreClient =>
@@ -64,10 +82,30 @@ const _client = (): BedrockAgentCoreClient =>
  * thing that owns it.
  */
 export function memoryConfigured(): boolean {
-  return Boolean(config.agentcore.memoryId);
+  return Boolean(config.agentcore.memoryId) || mockStore();
 }
 
-export async function listSessions(actorId: string): Promise<MemorySession[]> {
+/**
+ * The actor's sessions, newest first. With `subject`, only those filed under it:
+ * the mock filters its own rows; AgentCore reads the subject off the first event's
+ * metadata of the ten newest sessions (a bounded scan, never every session).
+ */
+export async function listSessions(actorId: string, opts?: { subject?: string | null }): Promise<MemorySession[]> {
+  if (mockStore()) {
+    return mockSessions(actorId, opts?.subject).map(s => ({ sessionId: s.sessionId, actorId, createdAt: s.createdAt, ...(s.subject ? { subject: s.subject } : {}) }));
+  }
+  const all = await listMemorySessions(actorId);
+  if (!opts?.subject) return all;
+  const out: MemorySession[] = [];
+  for (const s of all.slice(0, 10)) {
+    const events = await listEvents(s.sessionId, actorId);
+    const subject = events.find(e => e.subject)?.subject;
+    if (subject === opts.subject) out.push({ ...s, subject });
+  }
+  return out;
+}
+
+async function listMemorySessions(actorId: string): Promise<MemorySession[]> {
   const memoryId = config.agentcore.memoryId;
   if (!memoryId) return [];
   try {
@@ -101,6 +139,15 @@ export async function listSessions(actorId: string): Promise<MemorySession[]> {
 }
 
 export async function listEvents(sessionId: string, actorId: string): Promise<MemoryEvent[]> {
+  if (mockStore()) {
+    return mockTurns(sessionId, actorId).flatMap(t => {
+      const base = { eventId: t.eventId, sessionId, timestamp: t.timestamp, ...(t.subject ? { subject: t.subject } : {}) };
+      return [
+        { ...base, role: 'USER' as const, text: t.userText },
+        { ...base, role: 'ASSISTANT' as const, text: t.assistantText, ...(t.toolCalls?.length ? { toolCalls: t.toolCalls } : {}), ...(t.runId ? { runId: t.runId } : {}) },
+      ];
+    });
+  }
   const memoryId = config.agentcore.memoryId;
   if (!memoryId) return [];
   try {
@@ -152,6 +199,14 @@ export async function listEvents(sessionId: string, actorId: string): Promise<Me
             if (m.role === 'ASSISTANT') m.toolCalls = turnToolCalls;
           }
         }
+        // The run id and subject ride on the event's metadata (CO-4).
+        const meta = (ev as { metadata?: Record<string, { stringValue?: string }> }).metadata;
+        const runId = meta?.['runId']?.stringValue;
+        const subject = parseTranscriptSubject(meta?.['subject']?.stringValue);
+        for (const m of turn) {
+          if (subject) m.subject = subject;
+          if (runId && m.role === 'ASSISTANT') m.runId = runId;
+        }
         out.push(...turn);
       }
       nextToken = resp.nextToken;
@@ -175,10 +230,26 @@ export async function recordTurn(opts: {
    * restored conversation carries the same provenance the live one showed.
    */
   toolCalls?: StoredToolCall[];
+  /** The page subject the question was asked about (CO-4). */
+  subject?: string | null;
+  /** The run the answer came from, for its charge line (CO-4). */
+  runId?: string | null;
 }): Promise<void> {
+  if (!opts.userMessage.trim() || !opts.assistantMessage.trim()) return;
+  if (mockStore()) {
+    appendMockTurn({
+      actorId: opts.actorId, sessionId: opts.sessionId, subject: parseTranscriptSubject(opts.subject), runId: opts.runId ?? null,
+      userText: opts.userMessage, assistantText: opts.assistantMessage, ...(opts.toolCalls?.length ? { toolCalls: opts.toolCalls } : {}),
+    });
+    return;
+  }
   const memoryId = config.agentcore.memoryId;
   if (!memoryId) return;
-  if (!opts.userMessage.trim() || !opts.assistantMessage.trim()) return;
+  const subject = parseTranscriptSubject(opts.subject);
+  const metadata = {
+    ...(subject ? { subject: { stringValue: subject } } : {}),
+    ...(opts.runId ? { runId: { stringValue: opts.runId } } : {}),
+  };
   const toolEnvelope = encodeToolCalls(opts.toolCalls);
 
   const conversation = [
@@ -193,6 +264,7 @@ export async function recordTurn(opts: {
         sessionId: opts.sessionId,
         eventTimestamp: new Date(),
         payload,
+        ...(Object.keys(metadata).length ? { metadata } : {}),
       }),
     );
 

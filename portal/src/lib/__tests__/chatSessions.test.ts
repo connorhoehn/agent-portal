@@ -19,7 +19,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { fetchSessionMessages, SessionHistoryError } from '../chatSessions.ts';
+import { fetchSessionMessages, fetchSessionTurns, latestSessionFor, SessionHistoryError } from '../chatSessions.ts';
 import { deriveSources } from '../../components/chat/answerSources.ts';
 import { summarizeToolCalls } from '../../components/chat/toolCallSummary.ts';
 
@@ -208,4 +208,26 @@ test('a malformed body is a load failure, not an empty conversation', async () =
   await withFetch(() => jsonResponse({ notEvents: true }), async () => {
     await assert.rejects(() => fetchSessionMessages('s-1'), SessionHistoryError);
   });
+});
+
+// CO-4: a reloaded answer keeps its run id (its charge line), and a page finds
+// its newest conversation by subject.
+test('a restored answer carries its run id, keyed by message id', async () => {
+  const events = { events: [
+    { eventId: 'e-1', sessionId: 's-1', timestamp: 't', role: 'USER', text: 'Who owns auth?' },
+    { eventId: 'e-1', sessionId: 's-1', timestamp: 't', role: 'ASSISTANT', text: 'Nora.', runId: 'run-7' },
+  ] };
+  const turns = await withFetch(() => jsonResponse(events), () => fetchSessionTurns('s-1'));
+  assert.equal(turns.messages.length, 2);
+  assert.deepEqual(turns.runIds, { 'e-1:ASSISTANT': 'run-7' });
+});
+
+test('the newest session about a subject, asked by subject; none reads as null', async () => {
+  let asked = '';
+  const id = await withFetch((async (url: string) => { asked = url; return jsonResponse({ sessions: [{ sessionId: 's-new' }, { sessionId: 's-old' }] }); }) as never,
+    () => latestSessionFor('initiative:p-auth'));
+  assert.equal(id, 's-new');
+  assert.equal(asked, '/api/sessions?subject=initiative%3Ap-auth');
+  assert.equal(await withFetch(() => jsonResponse({ sessions: [] }), () => latestSessionFor('initiative:p-auth')), null);
+  await assert.rejects(() => withFetch(() => jsonResponse({}, 401), () => latestSessionFor('initiative:p-auth')), SessionHistoryError);
 });
