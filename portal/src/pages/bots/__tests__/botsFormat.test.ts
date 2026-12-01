@@ -209,10 +209,10 @@ test('budgetsSummaryText states caps or their absence, plus the run cap', () => 
 
 test('reviewTriggerText renders each trigger kind', () => {
   assert.equal(reviewTriggerText({ trigger: 'manual', cronExpr: '' }), 'manual');
-  assert.equal(reviewTriggerText({ trigger: 'cron', cronExpr: '0 9 * * *' }), 'cron: 0 9 * * *');
+  assert.equal(reviewTriggerText({ trigger: 'cron', cronExpr: '0 9 * * *' }), 'Every day at 09:00 UTC (cron 0 9 * * *)');
   assert.equal(
     reviewTriggerText({ trigger: 'pr_watch', cronExpr: '' }),
-    'on new PRs (stored now, activates with the PR poller)',
+    'on new PRs (checked every 2 minutes)',
   );
 });
 

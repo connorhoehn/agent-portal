@@ -43,6 +43,7 @@ import { writeJson } from '../../lib/writeJson';
 import { DEVBOX_MODELS, DEFAULT_DEVBOX_MODEL } from '../../lib/devboxModels';
 import {
   budgetsSummaryText,
+  cronInWords,
   estimateSummaryText,
   inputWiring,
   resolveModelLabel,
@@ -331,8 +332,8 @@ export function BotCreateWizard({ open, onClose }: BotCreateWizardProps) {
         <Stack gap="sm" className="mt-3">
           <Stack gap="none">
             <strong className="text-text-primary">{createdBot.name}</strong> is created
-            {step4.trigger === 'cron' ? ` and will fire on ${step4.cronExpr}` : ''}
-            {step4.trigger === 'pr_watch' ? ' — the PR trigger is stored and activates with the PR poller' : ''}.
+            {step4.trigger === 'cron' ? ` and runs on this schedule: ${cronInWords(step4.cronExpr)}` : ''}
+            {step4.trigger === 'pr_watch' ? ' and reviews each new pull request on its codebase, checked every 2 minutes' : ''}.
           </Stack>
           <Stack gap="none">
             Fire the first run now to watch it work live, or open the bot page — every change it makes
@@ -588,7 +589,7 @@ export function BotCreateWizard({ open, onClose }: BotCreateWizardProps) {
                     options={[
                       { value: 'manual', label: 'Manual', description: 'fires only when you press Run now' },
                       { value: 'cron', label: 'Cron', description: 'on a schedule' },
-                      { value: 'pr_watch', label: 'On new PRs', description: 'stored now, activates with the PR poller' },
+                      { value: 'pr_watch', label: 'On new PRs', description: 'reviews each new pull request, checked every 2 minutes' },
                     ]}
                   />
                   {step4.trigger === 'cron' && (
@@ -627,11 +628,11 @@ export function BotCreateWizard({ open, onClose }: BotCreateWizardProps) {
                   )}
                   {step4.trigger === 'pr_watch' && (
                     <Stack gap="xs">
-                      <Chip size="xs">stored now, activates with the PR poller</Chip>
+                      <Chip size="xs">checked every 2 minutes</Chip>
                       <MetaLine
                         size="xs" tone="tertiary"
                         items={[
-                          'Honestly: there are no webhooks here — firing is via polling, so a new PR is seen with ~2 minutes of latency. The poller arrives in a later phase; the trigger is saved today and activates when it lands. Requires a codebase target.',
+                          'There are no webhooks here: a poller checks the codebase for new pull requests every 2 minutes, through its connected GitHub source, and reviews each new one. Needs a codebase target. The offline mock has no GitHub, so there it never fires.',
                         ]}
                       />
                     </Stack>

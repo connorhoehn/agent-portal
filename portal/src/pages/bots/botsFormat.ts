@@ -183,8 +183,8 @@ export function budgetsSummaryText(params: {
 }
 
 export function reviewTriggerText(step4: { trigger: 'manual' | 'cron' | 'pr_watch'; cronExpr: string }): string {
-  if (step4.trigger === 'cron') return `cron: ${step4.cronExpr}`;
-  if (step4.trigger === 'pr_watch') return 'on new PRs (stored now, activates with the PR poller)';
+  if (step4.trigger === 'cron') return `${cronInWords(step4.cronExpr)} (cron ${step4.cronExpr})`;
+  if (step4.trigger === 'pr_watch') return 'on new PRs (checked every 2 minutes)';
   return 'manual';
 }
 
