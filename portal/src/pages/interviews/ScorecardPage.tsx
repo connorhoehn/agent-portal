@@ -32,7 +32,7 @@ import { AppLink } from './interviewsCells';
 import { recordPath } from '../../lib/interviewsRecord';
 import { RecordNotFound, UnavailableNotice } from '../../components/UnavailableNotice';
 import { useFetch } from '../../hooks/useFetch';
-import { SAVE_DELAY_MS, chooseDraft, myDraftUrl, myNotesUrl, offersNotes, saveServerDraft, type MyDraft, type MyNotes } from '../../lib/interviewsPrivateNotes';
+import { SAVE_DELAY_MS, chooseDraft, isUntouchedDraft, myDraftUrl, myNotesUrl, offersNotes, saveServerDraft, type MyDraft, type MyNotes } from '../../lib/interviewsPrivateNotes';
 import { useCrumbLabel } from '../../lib/crumbLabels';
 import { INTERVIEWS_API, RECOMMENDATION_LABELS, ROUND_TYPE_LABELS, dateLabel, recommendationTone, roundStatus, type Recommendation } from '../../lib/interviews';
 import { MILO_QUESTION_MAX, NO_SEAT_NOT_FOUND, keepExchange, type MiloExchange } from '../../lib/interviewsRoom';
@@ -61,6 +61,9 @@ export default function ScorecardPage() {
   return <FlushDetailFrame><ScorecardWorkspace key={`${view.interview.id}:${view.mine?.version ?? 0}`} view={view} trail={base} onChanged={refresh} /></FlushDetailFrame>;
 }
 
+/** A draft's contents, without when this browser kept it: equal fingerprints need no upload. */
+const fingerprint = (d: Draft): string => JSON.stringify({ ...d, savedAt: undefined });
+
 function ScorecardWorkspace({ view, trail, onChanged }: { view: ScorecardPageView; trail: Trail; onChanged: () => void }) {
   const { interview, competencies, mine, limits } = view;
   const basedOn = mine?.version ?? 0;
@@ -82,15 +85,18 @@ function ScorecardWorkspace({ view, trail, onChanged }: { view: ScorecardPageVie
   const [draftSync, setDraftSync] = useState<'local' | 'saved' | 'failed' | 'stale'>('local');
   const serverRev = useRef<number | null>(null);
   const skipPush = useRef(false);
+  // What the server holds as far as this page knows (ledger C-28): the form is not sent back when it matches, and an
+  // untouched form is never sent while the server holds nothing.
+  const synced = useRef<string | null>(null);
   const pushDraft = useCallback(async (d: Draft) => {
     if (serverRev.current === null) return;
     const out = await saveServerDraft(interview.id, d, basedOn, serverRev.current);
-    if (out.ok) { serverRev.current = out.value.draft?.revision ?? serverRev.current; setDraftSync('saved'); return; }
+    if (out.ok) { serverRev.current = out.value.draft?.revision ?? serverRev.current; synced.current = fingerprint(d); setDraftSync('saved'); return; }
     const now = out.value?.draft ?? null;
     if (out.stale && now) {
       // Saved from another window: the form shows what was saved there.
       serverRev.current = now.revision;
-      if (now.basedOn === basedOn) { skipPush.current = true; setDraft(normalizeDraft(now.draft as Partial<Draft>)); }
+      if (now.basedOn === basedOn) { const there = normalizeDraft(now.draft as Partial<Draft>); synced.current = fingerprint(there); skipPush.current = true; setDraft(there); }
       setDraftSync('stale');
       return;
     }
@@ -101,12 +107,16 @@ function ScorecardWorkspace({ view, trail, onChanged }: { view: ScorecardPageVie
     const local = loadDraft(interview.id, basedOn);
     const pick = chooseDraft(serverDraft.draft, local, basedOn);
     serverRev.current = pick.revision;
-    if (pick.use === 'server' && serverDraft.draft) { skipPush.current = true; setDraft(normalizeDraft(serverDraft.draft.draft as Partial<Draft>)); setDraftSync('saved'); }
+    if (pick.use === 'server' && serverDraft.draft) {
+      const there = normalizeDraft(serverDraft.draft.draft as Partial<Draft>);
+      synced.current = fingerprint(there); skipPush.current = true; setDraft(there); setDraftSync('saved');
+    }
     if (pick.upload && local && serverDraft.canWrite) void pushDraft(local);
   }, [serverDraft, interview.id, basedOn, pushDraft]);
   useEffect(() => {
     if (!editing || serverRev.current === null || !serverDraft?.canWrite) return undefined;
     if (skipPush.current) { skipPush.current = false; return undefined; }
+    if (fingerprint(draft) === synced.current || (synced.current === null && isUntouchedDraft(draft))) return undefined;
     const t = setTimeout(() => void pushDraft(draft), SAVE_DELAY_MS);
     return () => clearTimeout(t);
   }, [editing, draft, serverDraft, pushDraft]);

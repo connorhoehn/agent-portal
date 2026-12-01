@@ -12,6 +12,7 @@ import type { KitCompetency } from './interviewsKit.ts';
 import { seenFlagsOf, type KitRedFlag } from './interviewsAnswerKey.ts';
 import type { MiloAskBody } from './interviewsRoom.ts';
 import { writeJson } from './writeJson.ts';
+import { isUntouchedDraft } from './interviewsPrivateNotes.ts';
 
 export type Rating = 1 | 2 | 3 | 4;
 export interface CompetencyRating { competencyId: string; rating: Rating; note: string }
@@ -191,6 +192,8 @@ export function loadDraft(interviewId: string, basedOn: number, store: DraftStor
 }
 
 export function saveDraft(interviewId: string, basedOn: number, d: Draft, store: DraftStore | null = browser()): void {
+  // An untouched form is not a draft (ledger C-28): stamped "now", it would out-date the server's copy in a fresh browser.
+  if (isUntouchedDraft(d)) { clearDraft(interviewId, basedOn, store); return; }
   try { store?.setItem(draftKey(interviewId, basedOn), JSON.stringify({ ...d, savedAt: new Date().toISOString() })); } catch { /* the draft is a convenience */ }
 }
 

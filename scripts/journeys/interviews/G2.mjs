@@ -3,6 +3,8 @@
 // (G2a-notes-900.png) with the mechanical facts beside them in G2-facts.json.
 //   G2a  Notes in the room: typed, saved, still there after a reload; the tab row at three widths; nobody else reads them
 //   G2b  Notes into the scorecard: "Use my notes from the interview" fills the summary, the draft is on the server
+//   G2b2 A second browser (a fresh context, same interviewer) opens that scorecard: the form shows the server's draft and
+//        the server still holds it, unchanged (ledger C-28: the fresh browser's empty form used to overwrite it)
 //   G2c  Red flags ticked on the scorecard show on the debrief with who ticked them, and not to a second interviewer
 //   G2d  A closed opening is not offered to the add-candidate form, and the API refuses it (409)
 //   G2e  One record per email: adding a known email to another opening answers the existing candidate
@@ -152,6 +154,30 @@ export default async function run(ctx) {
     const onServer = draft?.draft?.draft?.draft?.summary === NOTE;
     const line = squash(await page.getByTestId('interviews-scorecard-draft-state').first().innerText().catch(() => ''));
     return { ok: summary === NOTE && onServer && offerGone, detail: `start ${started.status}, end ${ended.status}; offer "${offerText}" ${fmt(offerShot)}; summary equals the notes ${summary === NOTE}; offer gone after use ${offerGone}; server draft holds the summary ${onServer} (rev ${draft?.draft?.draft?.revision}); line "${line}"; ${fmt(filled)}` };
+  });
+  save();
+
+  // ── G2b2: the same scorecard in a second browser ────────────────────────────────────────────────────────
+  await step('G2b2', async () => {
+    const draftNow = async () => (await api(hugo, 'GET', `/api/interviews/interviews/${KWAME}/scorecard-draft`)).body?.draft?.draft ?? null;
+    const before = await draftNow();
+    if (before?.draft?.summary !== NOTE) return { ok: false, detail: `G2b left no server draft to open (rev ${before?.revision})` };
+    const second = await signIn(SEED.cast.interviewer);
+    try {
+      const page = await second.newPage();
+      await page.goto(`${portal}/interviews/rounds/${KWAME}/scorecard`, { waitUntil: 'domcontentloaded' });
+      // The draft was left on the decide step after the recap opened, so that is where it reopens.
+      const opened = await seen(page, 'interviews-scorecard-decide-step', 20_000);
+      const summary = opened ? await page.getByTestId('interviews-scorecard-summary').first().inputValue().catch(() => '') : '';
+      // Several save pauses (0.8s each): an upload from this browser would have landed by now.
+      await page.waitForTimeout(4000);
+      const after = await draftNow();
+      const shot = await snap(page, 'G2b2-second-browser', [1440], 'interviews-scorecard-decide-step');
+      const line = squash(await page.getByTestId('interviews-scorecard-draft-state').first().innerText().catch(() => ''));
+      const ratings = Object.keys(after?.draft?.ratings ?? {}).length;
+      const kept = after?.draft?.summary === NOTE && after?.revision === before.revision && ratings > 0;
+      return { ok: opened && summary === NOTE && kept, detail: `reopened at decide ${opened}; form summary equals the draft ${summary === NOTE}; server rev ${before.revision} -> ${after?.revision}, summary kept ${after?.draft?.summary === NOTE}, ${ratings} ratings; line "${line}"; ${fmt(shot)}` };
+    } finally { await second.close().catch(() => {}); }
   });
   save();
 

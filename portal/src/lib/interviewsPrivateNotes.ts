@@ -53,14 +53,37 @@ export async function saveServerDraft(interviewId: string, draft: object, basedO
   return { ok: false, stale: r.status === 409, value: r.data?.draft ?? null, error: r.error ?? 'Your draft could not be saved.' };
 }
 
+/** The parts of a scorecard draft a person fills in, as stored in this browser or on the server. */
+export interface DraftContent {
+  ratings?: Record<string, number | null>;
+  notes?: Record<string, string>;
+  recommendation?: string | null;
+  summary?: string;
+  reason?: string;
+  redFlagsSeen?: string[];
+  recapOpened?: boolean;
+  savedAt?: string;
+}
+
+/** Nothing typed, rated or ticked yet: the form as it opens. Such a draft is never kept, compared or uploaded. */
+export function isUntouchedDraft(d: DraftContent): boolean {
+  const blank = (v: string | undefined) => (v ?? '').trim() === '';
+  return Object.values(d.ratings ?? {}).every((r) => r === null || r === undefined)
+    && Object.values(d.notes ?? {}).every((n) => blank(n))
+    && (d.recommendation ?? null) === null && blank(d.summary) && blank(d.reason)
+    && (d.redFlagsSeen ?? []).length === 0 && d.recapOpened !== true;
+}
+
 /**
  * Which draft the scorecard opens with, and whether to upload. The server's copy for this version wins unless the
  * browser's own is newer (it was typed offline); a browser draft the server does not have is uploaded once, against
  * the revision the server holds (0 for none; a server copy for an older version is overwritten).
  */
-export function chooseDraft(server: ServerDraft | null, local: { savedAt?: string } | null, basedOn: number):
+export function chooseDraft(server: ServerDraft | null, browserDraft: DraftContent | null, basedOn: number):
   { use: 'server' | 'local' | 'none'; upload: boolean; revision: number } {
   const revision = server?.revision ?? 0;
+  // An untouched draft is no draft (ledger C-28): a fresh browser's empty form must not out-date the server's copy.
+  const local = browserDraft && !isUntouchedDraft(browserDraft) ? browserDraft : null;
   const current = server && server.basedOn === basedOn ? server : null;
   if (current && (!local || !local.savedAt || Date.parse(current.updatedAt) >= Date.parse(local.savedAt))) return { use: 'server', upload: false, revision };
   if (local) return { use: 'local', upload: true, revision };

@@ -85,6 +85,17 @@ test('the draft is kept per interview and version in this browser, and cleared o
   assert.doesNotThrow(() => clearDraft('iv-1', 0, broken));
 });
 
+test('an untouched draft is not kept in this browser, and emptying a kept one removes it (ledger C-28)', () => {
+  const m = new Map<string, string>();
+  const store: DraftStore = { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => { m.set(k, v); }, removeItem: (k) => { m.delete(k); } };
+  saveDraft('iv-1', 0, emptyDraft(), store);
+  assert.equal(loadDraft('iv-1', 0, store), null);
+  saveDraft('iv-1', 0, { ...emptyDraft(), summary: 'half' }, store);
+  assert.equal(loadDraft('iv-1', 0, store)?.summary, 'half');
+  saveDraft('iv-1', 0, emptyDraft(), store);
+  assert.equal(loadDraft('iv-1', 0, store), null);
+});
+
 const memoryStore = (): DraftStore => {
   const m = new Map<string, string>();
   return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => { m.set(k, v); }, removeItem: (k) => { m.delete(k); } };
@@ -113,7 +124,7 @@ test('the draft resumes a step past the ratings only when the recap was opened f
   const store = memoryStore();
   saveDraft('iv-1', 0, { ...emptyDraft(), step: 'decide', recapOpened: true }, store);
   assert.equal(loadDraft('iv-1', 0, store)?.step, 'decide');
-  saveDraft('iv-1', 0, { ...emptyDraft(), step: 'decide', recapOpened: false }, store);
+  saveDraft('iv-1', 0, { ...emptyDraft(), summary: 'half', step: 'decide', recapOpened: false }, store);
   assert.equal(loadDraft('iv-1', 0, store)?.step, 'rate');
   store.setItem('interviews:scorecard-draft:iv-1:0', JSON.stringify({ step: 'somewhere', recapOpened: true }));
   assert.equal(loadDraft('iv-1', 0, store)?.step, 'rate');
