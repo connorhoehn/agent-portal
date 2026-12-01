@@ -8,6 +8,11 @@ The audit ran against commit `db9474c39` on the local mock world. Real audio and
 
 Every finding says whether it was OBSERVED in the running app or READ from the code, names the file behind it, and sizes the fix. Findings are numbered by area: WP and WB for Work, AS for Assessment, CA for Candidates, PA for Pipelines and Access, CM for communication and the shell, AG for the agent composer, AU for authority, EH for engineering, HY for repository hygiene and SW for the route sweep. The work that follows from the audit is tracked in the [ledger](../ledger.md), one row per package of fixes; the last section maps its rows to findings.
 
+## Fixed since the audit
+
+The counts in this document are as found on 30 November. Each fix is also marked on its finding.
+- 30 November, `02240e622`: WP-1, WB-34, AG-2 (ledger W-1, W-3, CO-1). A childless epic shows with Add story; the runbook form renders the server's problems and its starting text passes; the mock picks its answer from the question alone.
+
 ## Summary
 
 | Area | Findings | Blockers | Majors | Minors | Polish |

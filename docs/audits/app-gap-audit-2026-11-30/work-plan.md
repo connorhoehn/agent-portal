@@ -31,6 +31,7 @@ Reading and navigating Plan and Design is solid: every page loads for all five r
 - Why: the work list shows stories and bugs only (`portal/src/pages/project-detail/workListModel.ts:5-7`, `projectFormat.ts:236`), and "New story in …" is offered only while a story is open (`portal/src/pages/ProjectDetailPage.tsx:666-667`). An epic with no children is invisible, so there is no first story.
 - Fix: show childless epics in the list with an "Add story" action, or offer "New story" with an epic picker from the Work tab and its empty state. Size M. Repo: portal
 - Ledger: new
+- Fixed: 30 November, `02240e622`. A childless epic shows with Add story; the runbook form renders the server's problems and its starting text passes; the mock picks its answer from the question alone.
 
 #### WP-2: Three different "spent this month" totals
 - Severity: major

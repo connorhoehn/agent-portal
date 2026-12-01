@@ -388,6 +388,7 @@ The flows the first pass did not reach mostly work at the surface and break one 
 - Why: the form types `problems` as strings and renders them (`portal/src/pages/runbooks/NewRunbookForm.tsx:29,33,89`), but the server sends objects. The prefilled body has an empty bullet under "Use when", which the parser rejects.
 - Fix: render each problem as "line N: message", and make the starting text pass the parser. Size S. Repo: portal
 - Ledger: new
+- Fixed: 30 November, `02240e622`. A childless epic shows with Add story; the runbook form renders the server's problems and its starting text passes; the mock picks its answer from the question alone.
 
 #### WB-35: Runbooks are matched to a run by single shared words
 - Severity: minor

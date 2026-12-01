@@ -67,6 +67,7 @@ The composer is present on most pages, but only in the deck editor can it change
 - Why: the server appends "About the initiative p-auth-migration. Advise only; do not change anything." to the message (`middleware/src/routes/agents.ts:412-414`, `middleware/src/lib/local-answers/scope.ts:49-56`). The mock picks its canned row by keyword and strips only the search-context block (`middleware/src/mock/responses.ts:147-150`, `:181-183`), so `auth` matches the id. `p-observability` is itself a keyword (`:23`), so Observability Platform should behave the same (read, not run).
 - Fix: choose the canned row from the raw question, or strip the scope line in `questionOf`. Size S. Repo: middleware
 - Ledger: new
+- Fixed: 30 November, `02240e622`. A childless epic shows with Add story; the runbook form renders the server's problems and its starting text passes; the mock picks its answer from the question alone.
 
 #### AG-3: A request to change something is answered as a question, and authority is never stated
 - Severity: major

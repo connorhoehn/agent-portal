@@ -8,13 +8,13 @@ Keeping it: when a row is done, delete it and name the row id in the commit mess
 
 - **The whole app was audited on 30 November** ([the audit](audits/app-gap-audit-2026-11-30.md)): six tenants walked as their users, authority and money tested at the API, the code read for what cannot leave the mock, and the public repositories scanned. It found 436 gaps, 4 of them blockers and 131 majors, and fixed none. They are tracked below as 71 rows, one per package of fixes.
 - **What holds up:** every route renders for every role; the server refused every lower-role write and every cross-tenant read the route matrix tried; chat, the spend brakes, guest links and the Access flow all work on the mock.
-- **The four blockers are small:** a hand-made initiative can never get a story (W-1); a dispatched run's page is broken (W-2); the new-runbook form crashes the page (W-3); the agent gives one canned answer on the flagship initiative (CO-1).
+- **One blocker is left:** a dispatched run's page is broken (W-2). The other three were fixed on 30 November: the initiative that could not get a story, the runbook form crash, and the canned answer on the flagship initiative.
 - **Trust and money come next:** budgets and their brake count only bot runs (P-13); a revoked grant works for two minutes (P-17); the knowledge-base registry crosses tenants (P-16); two reads are wider than their pages (P-18); a program owner can rewrite anyone's budget (P-14); three findings are withheld until they are fixed (P-21).
 - **The agent cannot act outside decks** (CO-2). That is the largest gap against how the owner means to work.
 - **`main` was green** at `db9474c39`, the commit the audit ran against.
 - **The deck builder is built** (K-1): designed layouts, editing in place, the composer's proposal card and five sample decks are on `main`.
 - **Carried over from 27 November and not re-checked:** the two side worktrees (B-3, B-4), Actions on the private repositories (CI-1), and Milo's rebuild, half landed (M-1 to M-3).
-- **158 rows are open:** Candidates 26, platform and money 23, dependency repositories 14, Work 13, Milo 13, CI 10, Social and the shell 10, meeting assistant 9, Assessment 8, the agent composer 8, Access 5, branches 4, voice 4, UI library 4, Pipelines 3, documents 3, planned 1.
+- **155 rows are open:** Candidates 26, platform and money 23, dependency repositories 14, Milo 13, Work 11, CI 10, Social and the shell 10, meeting assistant 9, Assessment 8, the agent composer 7, Access 5, branches 4, voice 4, UI library 4, Pipelines 3, documents 3, planned 1.
 
 ## Closed since the first sweep
 
@@ -45,7 +45,7 @@ The owner asked for these to be decided rather than held for review. Each is rec
 
 ### First: the audit of 30 November
 
-1. **The four blockers** (W-1, W-2, W-3, CO-1). Two are under an hour each.
+1. **The last blocker** (W-2).
 2. **The withheld findings** (P-21), then the registry that crosses tenants (P-16), the two wide reads (P-18) and the personal-budget rule (P-14). All small.
 3. **Money:** the ledger read mode (P-13), which also settles the three totals on screen.
 4. **Session freshness** (P-17), which Access's promises depend on.
@@ -169,9 +169,7 @@ From the [app gap audit of 30 November](audits/app-gap-audit-2026-11-30.md). Ids
 
 | Id | Item | Evidence | Status | Next action | Size |
 |---|---|---|---|---|---|
-| W-1 | **Blocker.** A hand-made initiative can never get a story: a new epic is invisible in the Work tab, and "New story" is offered only while a story is open. | Audit WP-1; `portal/src/pages/project-detail/workListModel.ts:5`, `portal/src/pages/ProjectDetailPage.tsx:666` | Open | Show a childless epic in the list with "Add story", or offer "New story" with an epic picker from the Work tab and its empty state | M |
 | W-2 | **Blocker.** A dispatched run's page is broken. Its link to the change is a dead route; its reads ask the runs API for the wrong id, so the timeline never loads and Retry is never offered; and the people who dispatch a run cannot read the change it produced, because the page gates and the API disagree. | Audit WB-1, WB-2, WB-3, WB-8, WB-29, SW-2; `portal/src/pages/iq/RunPage.tsx:135`, `portal/src/pages/iq/runsModel.ts:51`, `portal/src/App.tsx:876-884`, `middleware/src/routes/sdlc.ts:38` | Open | Point the link at the real route and resolve the run id from the report. Decision to implement: a dispatcher may read their own run's change; deciding it stays with the review roles; lock pages offer only roles the reader holds | M |
-| W-3 | **Blocker.** "Send for review" on the new-runbook form crashes the page on the form's own starting text and loses what was typed. | Audit WB-34; `portal/src/pages/runbooks/NewRunbookForm.tsx:29` | Open | Render each problem as "line N: message", and make the starting text pass the parser | S |
 | W-4 | Plan records can be created and then not managed: an initiative cannot be renamed, closed or deleted; a sprint cannot be started, completed or edited; nothing in the portal raises a decision; designs cannot be started or commented on; a contributor cannot be added from Work; a decision cannot be reopened. | Audit WP-6 to WP-10, WP-13, WP-21 | Open | Extend the initiative and sprint update routes and edit in place; add "Raise a decision"; say on the Designs page where designs come from, or add create; link "Add contributor" to an Access request | L |
 | W-5 | A member is read-only on their own assigned work and cannot post in their own initiative's discussion; the portal is stricter than the server here. | Audit WP-4; `middleware/src/routes/work-items.ts:115` | Open | Decision to implement: an assignee may move their own item's status, and a contributor may post in their initiative's thread | M |
 | W-6 | The queue and the Inbox: a run in flight is not on the Runs page though the Inbox says it is; nothing can be cancelled; the Inbox counts items the reader cannot decide; an answered question leaves no trace; the org leader cannot requeue a failed job the server would let her. | Audit WB-4, WB-9, WB-11, WB-46 | Open | Show in-flight runs with a cancel; count only what the reader can act on; gate Requeue on the server's rule | M |
@@ -243,7 +241,6 @@ From the [app gap audit of 30 November](audits/app-gap-audit-2026-11-30.md). Ids
 
 | Id | Item | Evidence | Status | Next action | Size |
 |---|---|---|---|---|---|
-| CO-1 | **Blocker.** On the Auth Migration initiative every request the mock does not recognise gets one unrelated canned answer, marked Complete. | Audit AG-2; `middleware/src/mock/responses.ts:147,181` | Open | Choose the canned row from the raw question, not from the message with the initiative id appended | S |
 | CO-2 | Outside the deck editor the composer cannot change anything, in any tenant, and does not say so: a request to act is answered as a question and authority is never stated. Voice, the palette and the composer each do things the others cannot. | Audit AG-1, AG-3, AG-8 | Open | Typed operations proposed as a card with Apply for each record type, as decks have, starting with work items, decisions and access decisions; one registry of actions for all three surfaces; say "advises only" until then | L |
 | CO-3 | One chip, three meanings: "Agent" is an assistant on two pages, a table filter on about thirty and a three-command box on one; in four tenants a list page's composer cannot answer a question; in Assessment and Access the help text promises answers that are rejected. | Audit AG-5 to AG-7, AG-9 to AG-11 | Open | Label the table input as a filter, or pass unrecognised text to the tenant's assistant; cover the questions the help names | M |
 | CO-4 | Agent answers do not survive a reload, and no answer shows a cost. | Audit AG-4, AG-15 | Open | A transcript store in the mock keyed by session, and a pane that reloads its last session; return usage to the pane | M |

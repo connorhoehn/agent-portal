@@ -1,7 +1,7 @@
 {
-  "capturedAt": "2026-11-28T05:57:08.885Z",
-  "serverHandlerSha": "fbe84b86bc467b6965400030159b79b3d8bc7e9dcae0ac417cecb4aa88ce43f2",
-  "baseUrl": "http://127.0.0.1:3013",
+  "capturedAt": "2026-12-01T02:01:07.119Z",
+  "serverHandlerSha": "531b68d1a36e31642e93c60fd8553f937f5c5c5166dbd991a18c48ceffd1617d",
+  "baseUrl": "http://127.0.0.1:3011",
   "personas": [
     "orgiq/admin",
     "assessment/admin",
@@ -4084,12 +4084,12 @@
         "boxes[].status": "string",
         "boxes[].stopsInMs": "number",
         "boxes[].taskMsLeft": "number",
+        "boxes[].taskStartedAt": "string",
         "boxes[].tokensUsed": "number"
       },
       "values": {
         "boxes[].status": [
           "idle",
-          "provisioning",
           "running",
           "waiting"
         ]
@@ -13190,7 +13190,7 @@
         "entries[].costBasis": "string",
         "entries[].costUsd": "number",
         "entries[].initiativeId": "null",
-        "entries[].model": "null|string",
+        "entries[].model": "string",
         "entries[].runRef": "null",
         "entries[].source": "string",
         "entries[].sourceId": "string",
@@ -13453,8 +13453,10 @@
         "options.voices": "array",
         "options.voices[]": "object",
         "options.voices[].bestQuality": "boolean",
+        "options.voices[].custom": "boolean",
+        "options.voices[].id": "string",
         "options.voices[].label": "string",
-        "options.voices[].language": "string",
+        "options.voices[].language": "null|string",
         "options.voices[].name": "string",
         "options.voices[].presentation": "null|string",
         "options.voices[].region": "null|string",
