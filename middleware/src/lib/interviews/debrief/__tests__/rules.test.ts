@@ -29,8 +29,10 @@ describe('each decision from each stage', () => {
 });
 
 describe('what a decision needs', () => {
-  it('at least one submitted scorecard on the application', () => {
-    for (const d of DECISIONS) expect(decisionMove('debrief', d, [iv('a', 'ended')], [])).toMatchObject({ ok: false, message: expect.stringMatching(/No scorecard is in yet/) });
+  it('advance needs at least one submitted scorecard; hold and reject do not (ledger C-29, audit CA-4)', () => {
+    expect(decisionMove('debrief', 'advance', [iv('a', 'ended')], [])).toMatchObject({ ok: false, message: expect.stringMatching(/No scorecard is in yet/) });
+    expect(decisionMove('interviewing', 'hold', [iv('a', 'ended')], [])).toEqual({ ok: true, to: 'on-hold' });
+    expect(decisionMove('interviewing', 'reject', [iv('a', 'ended')], [])).toEqual({ ok: true, to: 'rejected' });
   });
   it('advance waits for every round to be held; hold and reject do not', () => {
     const rounds = [iv('a', 'scored'), iv('b', 'ready')];

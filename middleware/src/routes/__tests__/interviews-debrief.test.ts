@@ -239,8 +239,9 @@ describe('the decision', () => {
       .toEqual([['iv-j6x2d9sb', 'reviewed'], ['iv-k1p5w8ra', 'ready']]);
   });
 
-  it('with no scorecard in, nothing is decided; with one still due, the decision records how many were missing', async () => {
-    expect((await decide(AMARA, 'app-5j2chffb', { decision: 'reject', reason: REASON, basedOn: 3 })).status).toBe(409);
+  it('with no scorecard in, only advance waits (ledger C-29, CA-4); with one still due, the decision records how many were missing', async () => {
+    expect((await decide(AMARA, 'app-5j2chffb', { decision: 'advance', reason: REASON, basedOn: 3 })).status).toBe(409);
+    expect((await decide(AMARA, 'app-5j2chffb', { decision: 'reject', reason: 'x' , basedOn: 3 })).status).toBe(400);
     const jonah = interviewsFixture.rows().find((i) => i.id === 'iv-g9r1y8lp')!;
     jonah.panelIds = ['u-hugo'];
     interviewScorecardsFixture.rows().push({ id: 'sc-jonah-wen', interviewId: jonah.id, interviewerId: 'u-wen', ratings: [], recommendation: 'yes', summary: 's',
@@ -252,6 +253,13 @@ describe('the decision', () => {
     expect(r.status).toBe(201);
     expect(r.body.debrief.applications[0].history[3]).toMatchObject({ decision: 'hold', scorecardsMissing: 1 });
     expect(jonah.state).toBe('ended');
+  });
+
+  it('with no scorecard in, the hiring manager rejects with a reason, and the history records how many were missing (ledger C-29, CA-4)', async () => {
+    const r = await decide(AMARA, 'app-5j2chffb', { decision: 'reject', reason: REASON, basedOn: 3 });
+    expect(r.status).toBe(201);
+    expect(r.body.debrief.applications[0]).toMatchObject({ stage: 'rejected' });
+    expect(r.body.debrief.applications[0].history[3]).toMatchObject({ decision: 'reject', by: expect.anything() });
   });
 });
 
@@ -379,8 +387,8 @@ describe('a hiring manager with two applications', () => {
     const stale = await decide(AMARA, 'app-vfzc2x6g-em', { decision: 'hold', reason: REASON, basedOn: 4 });
     expect(stale.status).toBe(409);
     expect(stale.body.error).toMatch(/changed while you were reading/);
-    // On its own history it is current, but it has no round with a scorecard in, so nothing can be decided yet.
-    const current = await decide(AMARA, 'app-vfzc2x6g-em', { decision: 'hold', reason: REASON, basedOn: 3 });
+    // On its own history it is current, but it has no round with a scorecard in, so it cannot be advanced yet.
+    const current = await decide(AMARA, 'app-vfzc2x6g-em', { decision: 'advance', reason: REASON, basedOn: 3 });
     expect(current.status).toBe(409);
     expect(current.body.error).not.toMatch(/changed while you were reading/);
     expect(interviewApplicationsFixture.rows().find((a) => a.id === 'app-vfzc2x6g-em')!.history).toHaveLength(3);

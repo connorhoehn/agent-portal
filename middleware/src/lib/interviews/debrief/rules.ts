@@ -85,7 +85,8 @@ export function decisionMove(stage: ApplicationStage, decision: Decision, interv
   if (!DECIDABLE.has(stage)) return { ok: false, message: CLOSED_FOR_DECISION[stage] ?? 'This application is closed, so its stage does not change any more.' };
   if (decision === 'hold' && stage === 'on-hold') return { ok: false, message: 'This candidate is already on hold.' };
   const ids = new Set(interviews.map((i) => i.id));
-  if (!cards.some((s) => ids.has(s.interviewId))) return { ok: false, message: 'No scorecard is in yet. Decide once at least one interviewer has written theirs.' };
+  // Only advance needs a scorecard (ledger C-29, audit CA-4): with none in, the hiring manager may still hold or reject, with the reason every decision takes.
+  if (decision === 'advance' && !cards.some((s) => ids.has(s.interviewId))) return { ok: false, message: 'No scorecard is in yet. Advance once at least one interviewer has written theirs, or hold or reject now.' };
   if (decision === 'advance' && interviews.some((i) => STILL_TO_RUN.has(i.state))) {
     return { ok: false, message: 'A round is still to run. Advance once every round has been held, or hold or reject now.' };
   }
