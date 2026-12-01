@@ -7,6 +7,7 @@
 
 import { plural } from './plural.ts';
 import { usd as money } from './format.ts';
+import { ATTRIBUTED_SPEND_NOTE } from './envelopeFormat.ts';
 
 // ─── Types (the /api/bots/estimate contract) ─────────────────────────────────
 
@@ -152,7 +153,7 @@ export interface OverEnvelope {
 }
 
 /** The sprint envelope refused this dispatch — and the honest part is what the
-    burn is NOT. Only runs recorded as dispatched by this person count, and
+    burn is NOT. Only spend recorded as this person's on the initiative counts (box tasks and chats included), and
     nothing counted before attribution was turned on, so the figure is small by
     construction. Saying "$2 of your $30" without that caveat would read as
     "you have barely spent", which is not something this data supports. */
@@ -167,8 +168,7 @@ export function overEnvelopeBody(over: OverEnvelope): string {
   }
   const ledger = `${money(over.attributedSpentUsd)} of ${envelope} is recorded as spent by you, `
     + `leaving ${money(over.remainingUsd)}.`;
-  const caveat = 'That counts only runs recorded as dispatched by you — runs from before '
-    + 'attribution was turned on, and everyone else\'s, count against nobody.';
+  const caveat = `${ATTRIBUTED_SPEND_NOTE} Spend from before attribution was turned on, and everyone else's, counts against nobody.`;
   const est = over.estimate;
   if (!est) return `${ledger} ${caveat}`;
   const range = `${money(est.costUsdP25)}–${money(est.costUsdP75)}`;

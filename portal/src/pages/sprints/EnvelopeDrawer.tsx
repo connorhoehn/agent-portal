@@ -103,12 +103,12 @@ export function EnvelopeDrawer({ open, onClose, data }: {
           </InlineAlert>
         ) : rows.length > 0 ? (
           // Written here rather than spliced from the wire: the server's `note`
-          // is a lowercase sentence fragment ("counts only runs recorded as
-          // dispatched by you") meant to be appended to a refusal, and pasting
+          // is a lowercase sentence fragment ("counts only spend recorded as
+          // yours on the initiative, box tasks and chats included") meant to be appended to a refusal, and pasting
           // it in front of a second sentence produced a run-on with no full stop.
           <InlineAlert tone="info">
-            Spend counts only runs recorded as dispatched by you. Runs from before attribution
-            was turned on, and everyone else's, count against nobody.
+            Spend counts only spend recorded as yours on this initiative, box tasks and chats included.
+            Spend from before attribution was turned on, and everyone else's, counts against nobody.
           </InlineAlert>
         ) : null}
 

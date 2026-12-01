@@ -45,7 +45,7 @@ function response(over: Partial<EnvelopesResponse> = {}): EnvelopesResponse {
     personId: 'p-004',
     resolved: true,
     attributionAvailable: true,
-    note: 'counts only runs recorded as dispatched by you',
+    note: 'counts only spend recorded as yours on the initiative, box tasks and chats included',
     envelopes: [row()],
     ...over,
   };
@@ -234,7 +234,8 @@ test('a fitting forecast is reported with the ledger, not just a thumbs up', () 
   assert.equal(p.tone, 'info');
   assert.match(p.body, /\$3\.00 of your \$15\.00 envelope on Sprint 42/);
   assert.match(p.body, /leaving \$12\.00/);
-  assert.match(p.body, /only runs recorded as dispatched by you/);
+  assert.match(p.body, /only spend recorded as yours on this initiative, box tasks and chats included/);
+  assert.doesNotMatch(p.body, /dispatched by you/);
   assert.match(p.confirmLine, /\$12\.00 left/);
 });
 

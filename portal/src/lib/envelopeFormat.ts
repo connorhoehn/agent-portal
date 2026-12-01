@@ -26,7 +26,7 @@
 // Asserted against a real dev:mock response, not typed from memory:
 //   GET /api/sprints/envelopes as u-nora →
 //   { personId: 'p-004', resolved: true, attributionAvailable: true,
-//     note: 'counts only runs recorded as dispatched by you',
+//     note: 'counts only spend recorded as yours on the initiative, box tasks and chats included',
 //     envelopes: [{ grantId: 'bg-auth-3', orgProjectId: 'p-auth-migration',
 //       orgProjectName: 'Auth Migration', sprintId: 'spr-auth-s2',
 //       sprintName: 'Sprint 42 — Session hygiene', sprintStatus: 'active',
@@ -39,6 +39,12 @@
 // grant, so nothing here may assume a window exists.
 
 import { usd } from './format.ts';
+
+/**
+ * What an envelope's "spent by you" counts, in the server's words (bot-runner.ts, sprints.ts; P-15): every
+ * ledger row recorded as yours on the initiative, box tasks and chats included, not only runs you dispatched.
+ */
+export const ATTRIBUTED_SPEND_NOTE = 'That counts only spend recorded as yours on this initiative, box tasks and chats included.';
 
 export interface EnvelopeRow {
   grantId: string;
@@ -363,7 +369,7 @@ export function preflightEnvelope(input: EnvelopePreflightInput): EnvelopePrefli
 
   const left = `${usd(row.remainingUsd!)} left of ${where}`;
   const ledger = `${usd(row.spentUsd!)} of ${where} is recorded as spent by you, leaving `
-    + `${usd(row.remainingUsd!)}. That counts only runs recorded as dispatched by you.`;
+    + `${usd(row.remainingUsd!)}. ${ATTRIBUTED_SPEND_NOTE}`;
 
   if (over) {
     return {
