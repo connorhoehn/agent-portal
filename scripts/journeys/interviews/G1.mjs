@@ -6,6 +6,7 @@
 //   G1b  "Did not take place" on a round whose start has passed
 //   G1c  Mark withdrawn
 //   G1d  Move stage: Start screening, Mark hired, Reopen
+//   G1h  ledger C-29: Not moving forward from Screening; hold with no scorecard in; waive a scorecard on the debrief
 //   G1e  an opening with no hiring manager: the warning on the opening, the assign form and the debrief
 //   G1g  the waiting candidate while the lead is not on the page: the seats' bells and the candidate's line
 // Every screenshot carries: sideways scroll of the page, and whether the element under test clips its text.
@@ -304,6 +305,59 @@ export default async function run(ctx) {
     await histShot(page, 'G1d-reopened-history');
     await page.close();
     return { ok: /by mistake/.test(hist), detail: `dialog ${fmt(dlg)}; short reason shows "${refused.slice(-110)}"; history "${hist.slice(0, 200)}"` };
+  });
+
+  // ── G1h: ledger C-29 (stuck states) ─────────────────────────────────────────────────────────────────────
+  // Chloe is at Screening after G1d-screen: the recruiter turns her down with a reason.
+  await step('G1h-pass', async () => {
+    const page = await profileOf(gretaA, SEED.candidates.chloe);
+    await page.getByTestId('interviews-profile-move-stage').click();
+    const items = (await page.locator('[data-testid^="interviews-profile-move-"]').allInnerTexts()).map((t) => t.trim());
+    const menu = await snap(page, 'G1h-menu-screening', [1440], null);
+    await page.getByTestId('interviews-profile-move-pass').click();
+    await seen(page, 'interviews-stage-move-dialog');
+    const dlg = await snap(page, 'G1h-pass-dialog', [1440], 'interviews-stage-move-dialog');
+    await page.getByTestId('interviews-stage-move-reason').fill('Needs visa sponsorship we cannot offer for this role.');
+    await dialogOf(page).getByRole('button', { name: 'Not moving forward' }).click();
+    await page.getByTestId('interviews-stage-move-dialog').waitFor({ state: 'detached', timeout: 20_000 });
+    await page.waitForTimeout(800);
+    const hist = await histOf(page);
+    const shot = await histShot(page, 'G1h-pass-history');
+    const stage = (await api(gretaA, 'GET', `/api/interviews/candidates/${SEED.candidates.chloe}`)).body?.candidate?.applications?.[0]?.stage;
+    await page.close();
+    return { ok: stage === 'rejected' && /visa sponsorship/.test(hist), detail: `menu ${JSON.stringify(items)} ${fmt(menu)}; dialog ${fmt(dlg)}; stage ${stage}; history "${hist.slice(0, 160)}" ${fmt(shot)}` };
+  });
+
+  // Jonah's Leadership round ended with Wen's scorecard not in: the hiring manager may hold (not advance) with no scorecard.
+  await step('G1h-hold', async () => {
+    const view = (await api(amara, 'GET', `/api/interviews/candidates/${SEED.candidates.jonah}/debrief`)).body?.debrief?.applications?.[0];
+    const opts = Object.fromEntries((view?.decide?.options ?? []).map((o) => [o.decision, o.allowed]));
+    const held = await api(amara, 'POST', `/api/interviews/applications/${SEED.applications.jonah}/stage`, { decision: 'hold', reason: 'No scorecard yet; holding until Wen is back.', basedOn: view?.basedOn });
+    const page = await amara.newPage();
+    await page.goto(`${portal}/interviews/candidates/${SEED.candidates.jonah}/debrief`, { waitUntil: 'domcontentloaded' });
+    await seen(page, 'interviews-debrief-round');
+    const shot = await snap(page, 'G1h-hold-debrief', [1440], null);
+    const stage = (await api(gretaA, 'GET', `/api/interviews/candidates/${SEED.candidates.jonah}`)).body?.candidate?.applications?.[0]?.stage;
+    await page.close();
+    return { ok: opts.hold === true && opts.reject === true && opts.advance === false && held.status === 201 && stage === 'on-hold', detail: `options ${JSON.stringify(opts)}; hold answered ${held.status}; stage ${stage}; ${fmt(shot)}` };
+  });
+
+  // The recruiter waives Wen's scorecard on the debrief, with a reason, in place.
+  await step('G1h-waive', async () => {
+    const page = await gretaA.newPage();
+    await page.goto(`${portal}/interviews/candidates/${SEED.candidates.jonah}/debrief`, { waitUntil: 'domcontentloaded' });
+    if (!(await seen(page, 'interviews-debrief-waive'))) { await page.close(); return { ok: false, detail: 'no Waive control on the debrief' }; }
+    await page.getByTestId('interviews-debrief-waive').first().click();
+    await seen(page, 'interviews-debrief-waive-form');
+    const form = await snap(page, 'G1h-waive-form', [1440], 'interviews-debrief-waive-form');
+    await page.getByTestId('interviews-debrief-waive-reason').fill('Wen is on leave until next quarter; Jonah is on hold.');
+    await page.getByTestId('interviews-debrief-waive-confirm').click();
+    const shown = await seen(page, 'interviews-debrief-waived', 15_000);
+    const line = shown ? (await page.getByTestId('interviews-debrief-waived').first().innerText()).replace(/\s+/g, ' ') : '';
+    const after = await snap(page, 'G1h-waived-debrief', [1440], null);
+    const round = (await allRounds(gretaA)).find((r) => r.candidate?.id === SEED.candidates.jonah && /Leadership/.test(r.round?.name ?? ''));
+    await page.close();
+    return { ok: /waived by/.test(line) && /on leave/.test(line) && round?.state === 'scored', detail: `form ${fmt(form)}; line "${line.slice(0, 160)}"; round ${round?.state}; ${fmt(after)}` };
   });
   save();
 
