@@ -24,6 +24,7 @@ import {
   type Tenant,
   demoScopedGrants,
   switchableGrants,
+  DEMO_SUB,
 } from '../lib/session.js';
 import { isAllowed, CAPABILITY_ACTIONS, requireSession, resolveSession } from '../lib/authz.js';
 import { config } from '../config.js';
@@ -86,7 +87,7 @@ async function issue(res: import('express').Response, session: Session) {
 /**
  * The epoch to stamp on a session-switch's re-minted cookie. A real (non-
  * masquerade) switch bumps app_users.session_epoch, which invalidates every
- * OTHER cookie this user holds at the next grants-refresh. Masquerade must NOT
+ * OTHER cookie this user holds at its next request. Masquerade must NOT
  * bump: an operator switching tenant/role inside an impersonation must not kill
  * the impersonated user's real sessions. A switch must never hard-fail on the
  * epoch write, so an Aurora blip falls back to the cookie's current epoch.
@@ -268,10 +269,32 @@ sessionRouter.post('/login', loginLimit, asyncHandler(async (req, res) => {
   await issue(res, session);
 }));
 
+/**
+ * The session a workspace or role switch is judged against: the caller's
+ * grants as the directory holds them now, not as the cookie cached them, so a
+ * grant provisioned a moment ago can be entered at once (ledger P-17, audit
+ * PA-2). The demo identity keeps its fixed grants (switchableGrants). Null
+ * means the response has been sent.
+ */
+async function switchSession(req: import('express').Request, res: import('express').Response): Promise<Session | null> {
+  const signed = sessionOrNull(req);
+  if (!signed) { unauthenticated(res); return null; }
+  if (signed.sub === DEMO_SUB) return signed;
+  try {
+    return await currentLiveSession(signed);
+  } catch (error) {
+    // The directory is unreachable: judge the switch by the grants the
+    // session middleware already accepted, as before, rather than fail it.
+    if (!(error instanceof SessionInvalidError)) return signed;
+    res.status(401).json({ error: error.message, code: error.code, ssoRequired: ssoAvailable() });
+    return null;
+  }
+}
+
 sessionRouter.post('/role', switchLimit, asyncHandler(async (req, res) => {
   const { role } = req.body as { role?: string };
-  const session = sessionOrNull(req);
-  if (!session) { unauthenticated(res); return; }
+  const session = await switchSession(req, res);
+  if (!session) return;
   if (!role) { res.status(400).json({ error: 'role is required' }); return; }
   const switchable = switchableGrants(session.sub, session.grants);
   if (!hasGrant(switchable, session.tenant, role)) {
@@ -293,8 +316,8 @@ sessionRouter.post('/role', switchLimit, asyncHandler(async (req, res) => {
 
 sessionRouter.post('/tenant', switchLimit, asyncHandler(async (req, res) => {
   const { tenant } = req.body as { tenant?: string };
-  const session = sessionOrNull(req);
-  if (!session) { unauthenticated(res); return; }
+  const session = await switchSession(req, res);
+  if (!session) return;
   if (!tenant || !TENANTS.includes(tenant as Tenant)) {
     res.status(400).json({ error: `tenant must be one of ${TENANTS.join(', ')}` });
     return;
@@ -321,9 +344,9 @@ sessionRouter.post('/tenant', switchLimit, asyncHandler(async (req, res) => {
 }));
 
 // "Sign out my other sessions": bump this user's epoch so every OTHER cookie
-// they hold is rejected at its next grants-refresh, then re-issue THIS cookie at
-// the new epoch so the caller survives. The bound is ≤ GRANTS_REFRESH_S (120s):
-// other sessions only re-check the epoch when their cached grants next refresh.
+// they hold is rejected at its next request (lib/session.ts checks the epoch on
+// every request), then re-issue THIS cookie at the new epoch so the caller
+// survives.
 // Refused while masquerading — an operator can't sign out the impersonated
 // user's real sessions from inside an impersonation.
 sessionRouter.post('/revoke-others', switchLimit, asyncHandler(async (req, res) => {

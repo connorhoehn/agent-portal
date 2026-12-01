@@ -22,9 +22,12 @@ jest.mock('aws-jwt-verify', () => ({
 }));
 
 const bumpSessionEpoch = jest.fn(async () => 9);
+// The directory the switch routes read (ledger P-17, audit PA-2): the switch
+// judges the caller's grants as held now, not as the cookie cached them.
+const directory: Record<string, { id: string; displayName: string; grants: Record<string, string[]>; epoch: number } | undefined> = {};
 jest.mock('../../providers/identity.js', () => ({
   listUsers: jest.fn(async () => []),
-  getUser: jest.fn(async () => null),
+  getUser: jest.fn(async (id: string) => directory[id] ?? null),
   bumpSessionEpoch,
 }));
 
@@ -65,7 +68,34 @@ const masqSession: Session = {
   act: { sub: 'u-op', role: 'admin', tenant: 'orgiq', grants: { orgiq: ['admin'] }, epoch: 1 },
 };
 
-beforeEach(() => { resetRateLimits(); bumpSessionEpoch.mockClear(); });
+beforeEach(() => {
+  resetRateLimits(); bumpSessionEpoch.mockClear();
+  directory['u-real'] = { id: 'u-real', displayName: 'Real', grants: { orgiq: ['member', 'org-leader'], assessment: ['assessor'] }, epoch: 3 };
+  directory['u-target'] = { id: 'u-target', displayName: 'Target', grants: { orgiq: ['member', 'org-leader'] }, epoch: 4 };
+  directory['u-op'] = { id: 'u-op', displayName: 'Op', grants: { orgiq: ['admin'] }, epoch: 1 };
+});
+
+describe('a switch reads live grants (P-17, PA-2)', () => {
+  it('POST /tenant enters a tenant granted after the cookie was minted', async () => {
+    directory['u-real']!.grants = { ...directory['u-real']!.grants, pipelines: ['operator'] };
+    const res = await request(buildApp({ ...realSession })).post('/api/session/tenant').send({ tenant: 'pipelines' });
+    expect(res.status).toBe(200);
+    expect(issuedPayload(res)).toMatchObject({ tenant: 'pipelines', role: 'operator', grants: { pipelines: ['operator'] } });
+  });
+
+  it('POST /role takes a role granted after the cookie was minted', async () => {
+    directory['u-real']!.grants = { ...directory['u-real']!.grants, orgiq: ['member', 'org-leader', 'hr-admin'] };
+    const res = await request(buildApp({ ...realSession })).post('/api/session/role').send({ role: 'hr-admin' });
+    expect(res.status).toBe(200);
+    expect(issuedPayload(res)).toMatchObject({ role: 'hr-admin' });
+  });
+
+  it('POST /tenant refuses a tenant whose grant was revoked after the cookie was minted', async () => {
+    directory['u-real']!.grants = { orgiq: ['member', 'org-leader'] };
+    const res = await request(buildApp({ ...realSession })).post('/api/session/tenant').send({ tenant: 'assessment' });
+    expect(res.status).toBe(403);
+  });
+});
 
 describe('a real switch bumps the epoch and the cookie carries it', () => {
   it('POST /role bumps and stamps the new epoch', async () => {

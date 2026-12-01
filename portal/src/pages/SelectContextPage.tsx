@@ -29,6 +29,7 @@ import {
   Chip,
   EmptyState,
   Inline,
+  InlineAlert,
   PageHeader,
   PersonHoverCard,
   SearchInput,
@@ -41,6 +42,7 @@ import { toastError } from '../lib/toastStore';
 import { tenantEnabled } from '../lib/features';
 import { orgiqReferenceReturnHref } from '../lib/dmPageReferences';
 import { markContextChosen } from '../lib/contextChoice';
+import { workspaceRefusal } from './workspaceRefusal';
 import demoPortraits from '../lib/demoPortraits.json';
 import { roleGrants } from '../lib/capabilityGrants';
 import { BareFrame } from '../components/shell/BareFrame';
@@ -255,10 +257,14 @@ export default function SelectContextPage() {
   // answers in milliseconds; the seconds that follow are the browser loading
   // the workspace, and without this the pressed row showed nothing at all.
   const [pending, setPending] = useState<{ tenant: Tenant; role: string } | null>(null);
+  // Why the last Enter was refused. This page sits outside Layout, so the
+  // global toast stack is not mounted here: the refusal is said on the page.
+  const [refusal, setRefusal] = useState<string | null>(null);
 
   async function choose(tenant: Tenant, role: string) {
     if (pending) return;
     setPending({ tenant, role });
+    setRefusal(null);
     // Mark chosen before entering, since enterContext hard-redirects into the
     // workspace (re-driving the layout from the re-minted cookie).
     markContextChosen(session?.sub ?? '');
@@ -272,7 +278,7 @@ export default function SelectContextPage() {
       // permissive demo grants render every workspace, but there is no real
       // session to re-scope, so every Enter fails. Say so, and the people tab
       // is the way forward.
-      toastError(null, 'Could not enter that workspace', (err as Error).message);
+      setRefusal(workspaceRefusal(tenantLabel(tenant), roleLabel(role), (err as Error).message));
     }
   }
 
@@ -353,6 +359,11 @@ export default function SelectContextPage() {
             }
           />
         </Stack>
+        {refusal && (
+          <InlineAlert tone="error" onDismiss={() => setRefusal(null)} data-testid="workspace-refusal">
+            {refusal}
+          </InlineAlert>
+        )}
         {referenceReturn && <T size="sm" className="text-text-secondary" wrap>Choose an Work workspace role to open the shared page.</T>}
         {peopleEnabled ? (
           <Tabs
