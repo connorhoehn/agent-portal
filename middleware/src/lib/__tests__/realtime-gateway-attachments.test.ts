@@ -19,7 +19,7 @@ import WebSocket from 'ws';
 import { attachRealtimeGateway, authenticateGatewayUpgrade, REALTIME_GATEWAY_PATH } from '../realtime-gateway.js';
 import { channelGuards } from '../gateway/authority.js';
 import { baseChannel } from '@connorhoehn/realtime-modules/server';
-import { createUploadsRouter, gatewayUploadConfig, resetGatewayUploadBackendForTests, uploadTypeAllowed } from '../gateway-attachments.js';
+import { createUploadsRouter, gatewayUploadConfig, resetGatewayUploadBackendForTests, sizeInWords, uploadTypeAllowed } from '../gateway-attachments.js';
 import { rejectUnsupportedUpgrades } from '../unsupported-upgrades.js';
 import { signRealtimeToken, realtimeClaims } from '../realtime-token.js';
 import type { Session } from '../session.js';
@@ -439,5 +439,35 @@ describe('a file follows its message (S-3, CM-22)', () => {
     expect((await asUser('u-farah', url)).status).toBe(404);
     expect(await listed('u-farah')).not.toContain(uploadIdOf(url));
     expect((await asUser('u-farah', url, { method: 'DELETE' })).status).toBe(404);
+  });
+});
+
+describe('the one upload rule (S-3, CM-28)', () => {
+  it('GET /api/uploads/rules hands the composer the PUT\'s own type pattern and cap, in words', async () => {
+    const res = await fetch(`http://127.0.0.1:${port}/api/uploads/rules`);
+    expect(res.status).toBe(200);
+    const rule = await res.json() as { maxBytes: number; maxSize: string; typePattern: string; kinds: string };
+    expect(rule).toMatchObject({ maxBytes: MAX, maxSize: '64 bytes' });
+    expect(rule.kinds).toMatch(/PDFs/);
+    const picked = new RegExp(`^(?:${rule.typePattern})$`, 'i');
+    for (const type of ['image/png', 'application/pdf', 'text/plain', 'text/markdown', 'video/mp4', 'text/html', 'image/svg+xml',
+      'application/x-msdownload', 'application/octet-stream', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document']) {
+      expect(picked.test(type)).toBe(uploadTypeAllowed(type));
+    }
+  });
+
+  it('says the cap the way people do', () => {
+    expect(sizeInWords(10 * 1024 * 1024)).toBe('10 MB');
+    expect(sizeInWords(1536 * 1024)).toBe('1.5 MB');
+    expect(sizeInWords(64)).toBe('64 bytes');
+  });
+
+  it('refuses a markup file in plain words that name it', async () => {
+    send(farah, { service: 'fileupload', action: 'request-upload', channel: DOC_CHANNEL, id: 'r-1', filename: 'page.html', size: 5 });
+    await until(() => farah.frames.some((f) => f.type === 'fileupload:url' && f['id'] === 'r-1'));
+    const url = (farah.frames.find((f) => f.type === 'fileupload:url' && f['id'] === 'r-1') as Frame & { uploadUrl: string }).uploadUrl;
+    const res = await fetch(`http://127.0.0.1:${port}${url}`, { method: 'PUT', headers: { Authorization: `Bearer ${tokens.get('u-farah')}`, 'Content-Type': 'text/html' }, body: '<p>' });
+    expect(res.status).toBe(415);
+    expect(((await res.json()) as { error: { message: string } }).error.message).toMatch(/^page\.html cannot be attached\. You can share .*PDFs/);
   });
 });

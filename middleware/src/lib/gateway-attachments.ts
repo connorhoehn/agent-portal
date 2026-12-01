@@ -100,8 +100,41 @@ export function createReactionStore(redis: RedisCommands | null, namespace?: str
 // ── uploads ─────────────────────────────────────────────────────────────────
 
 export const UPLOAD_MAX_BYTES_DEFAULT = 10 * 1024 * 1024;
-/** Documents and images people attach to a chat. No HTML, SVG or scripts: the GET serves what the PUT stored. */
-const ALLOWED_TYPE = /^(image\/(png|jpe?g|gif|webp|avif)|application\/(pdf|zip|msword|vnd\.openxmlformats-officedocument\.[a-z.]+|vnd\.ms-(excel|powerpoint))|text\/(plain|csv|markdown)|audio\/[a-z0-9.+-]+|video\/(mp4|webm|quicktime))$/i;
+/**
+ * Documents and images people attach to a chat. No HTML, SVG or scripts: the GET serves what the PUT stored.
+ * The ONE list: the PUT enforces it and GET /api/uploads/rules hands it to the composer, which checks a file
+ * when it is picked (S-3, CM-28), so the two cannot drift.
+ */
+export const UPLOAD_KINDS: ReadonlyArray<{ words: string; pattern: string }> = [
+  { words: 'images (PNG, JPEG, GIF, WebP, AVIF)', pattern: 'image\\/(png|jpe?g|gif|webp|avif)' },
+  { words: 'PDFs', pattern: 'application\\/pdf' },
+  { words: 'Word, Excel and PowerPoint files', pattern: 'application\\/(msword|vnd\\.openxmlformats-officedocument\\.[a-z.]+|vnd\\.ms-(excel|powerpoint))' },
+  { words: 'ZIP archives', pattern: 'application\\/zip' },
+  { words: 'text, CSV and Markdown', pattern: 'text\\/(plain|csv|markdown)' },
+  { words: 'audio', pattern: 'audio\\/[a-z0-9.+-]+' },
+  { words: 'MP4, WebM and QuickTime video', pattern: 'video\\/(mp4|webm|quicktime)' },
+];
+const ALLOWED_TYPE = new RegExp(`^(${UPLOAD_KINDS.map((k) => k.pattern).join('|')})$`, 'i');
+
+/** "10 MB": a byte cap in the words people use. */
+export function sizeInWords(bytes: number): string {
+  const mb = bytes / (1024 * 1024);
+  if (mb >= 1) return `${Number.isInteger(mb) ? mb : mb.toFixed(1)} MB`;
+  const kb = bytes / 1024;
+  return kb >= 1 ? `${Math.round(kb)} KB` : `${bytes} bytes`;
+}
+
+/** "images (…), PDFs, … and MP4, WebM and QuickTime video". */
+export function uploadKindsInWords(): string {
+  const words = UPLOAD_KINDS.map((k) => k.words);
+  return `${words.slice(0, -1).join('; ')}; and ${words[words.length - 1]}`;
+}
+
+/** What the composer checks a picked file against: the same pattern and cap the PUT enforces. */
+export interface UploadRule { maxBytes: number; maxSize: string; typePattern: string; kinds: string }
+export function uploadRule(config: GatewayUploadConfig = gatewayUploadConfig()): UploadRule {
+  return { maxBytes: config.maxBytes, maxSize: sizeInWords(config.maxBytes), typePattern: ALLOWED_TYPE.source, kinds: uploadKindsInWords() };
+}
 const INLINE_TYPE = /^image\/(png|jpe?g|gif|webp|avif)$/i;
 
 export function uploadTypeAllowed(contentType: string): boolean {
@@ -265,6 +298,12 @@ export function createUploadsRouter(
   const mayRead = (found: FileUploadRow, ctx: Record<string, unknown>) => mayReadUpload(found, ctx, guards);
   const row = async (id: string): Promise<FileUploadRow | null> => gatewayUploadBackend(config).metadata.get(id).catch(() => null);
 
+  // GET /api/uploads/rules: what the composer checks a picked file against (the PUT's own rule).
+  router.get('/rules', (_req, res) => {
+    if (!config.enabled) return fail(res, 404, 'UPLOADS_DISABLED', 'File uploads are not enabled');
+    res.set('Cache-Control', 'no-store').json(uploadRule(config));
+  });
+
   // DELETE /api/uploads/:id: the uploader takes back a file no sent message carries (a
   // removed draft). A file in a message goes when its message is deleted.
   router.delete('/:uploadId', async (req, res) => {
@@ -293,9 +332,9 @@ export function createUploadsRouter(
     }
     if (found.status === 'cancelled' || found.status === 'failed') return fail(res, 409, 'UPLOAD_TERMINAL', `Upload is ${found.status}`);
     const contentType = (req.get('content-type') ?? 'application/octet-stream').split(';')[0]!.trim().toLowerCase();
-    if (!uploadTypeAllowed(contentType)) return fail(res, 415, 'UNSUPPORTED_TYPE', `Files of type ${contentType} cannot be attached`);
+    if (!uploadTypeAllowed(contentType)) return fail(res, 415, 'UNSUPPORTED_TYPE', `${found.filename} cannot be attached. You can share ${uploadKindsInWords()}.`);
     const declared = Number(req.get('content-length'));
-    if (Number.isFinite(declared) && declared > be.maxBytes) return fail(res, 413, 'PAYLOAD_TOO_LARGE', `Upload exceeds ${be.maxBytes} bytes`);
+    if (Number.isFinite(declared) && declared > be.maxBytes) return fail(res, 413, 'PAYLOAD_TOO_LARGE', `${found.filename} is larger than the ${sizeInWords(be.maxBytes)} limit`);
     try {
       const size = await be.blobStore.putStream(uploadId, req as unknown as IncomingMessage, be.maxBytes);
       await be.metadata.updateStatus(uploadId, 'uploaded', { size, contentType });
@@ -303,7 +342,7 @@ export function createUploadsRouter(
     } catch (error) {
       const code = (error as { code?: string }).code;
       await be.metadata.updateStatus(uploadId, 'failed').catch(() => undefined);
-      if (code === 'TOO_LARGE') return fail(res, 413, 'PAYLOAD_TOO_LARGE', `Upload exceeds ${be.maxBytes} bytes`);
+      if (code === 'TOO_LARGE') return fail(res, 413, 'PAYLOAD_TOO_LARGE', `${found.filename} is larger than the ${sizeInWords(be.maxBytes)} limit`);
       if (code === 'BAD_ID') return fail(res, 400, 'BAD_REQUEST', 'Invalid upload id');
       fail(res, 500, 'INTERNAL_ERROR', 'The file could not be stored');
     }
