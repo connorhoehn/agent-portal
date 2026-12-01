@@ -54,3 +54,17 @@ test('a run names the person who dispatched it, and a simulated run’s cost rea
   assert.deepEqual(ev.map((e) => e.actor), ['Vera Green', 'Vera Green']);
   assert.equal(ev[1]!.detail, '$0.03 example (demo data)');
 });
+
+test('a cancelled run reads as cancelled, under the person who stopped it (ledger W-6)', () => {
+  const run = {
+    id: 'r1', botId: null, trigger: 'marketplace', runId: null, jobId: null, workItemId: 'wi-1', status: 'failed',
+    costUsd: null, startedAt: '2026-09-04T00:00:00Z', finishedAt: '2026-09-04T00:05:00Z',
+    dispatchedByName: 'Eli Garcia', cancelledByName: 'Vera Green',
+    outcome: { cancelledBy: 'u-vera', cancelledAt: '2026-09-04T00:04:00Z' },
+  } as unknown as BotRun;
+  const ev = itemActivity({ ...item, estimatedAt: null }, [], [run], (id) => id);
+  const end = ev.find((e) => e.id === 'r1:end');
+  assert.equal(end?.text, 'Agent run cancelled');
+  assert.equal(end?.actor, 'Vera Green');
+  assert.equal(end?.at, '2026-09-04T00:04:00Z');
+});

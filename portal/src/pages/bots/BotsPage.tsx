@@ -72,7 +72,12 @@ export interface BotRun {
   /** The person who dispatched it and their name (GET /api/bots/marketplace-runs); null when a bot fired it. */
   dispatchedBy?: string | null;
   dispatchedByName?: string | null;
+  /** Who cancelled the run, by name, when someone did (ledger W-6). */
+  cancelledByName?: string | null;
   outcome: {
+    /** A cancelled run's record (ledger W-6): who and when. */
+    cancelledBy?: string;
+    cancelledAt?: string;
     sessionId?: string;
     boxId?: string;
     changeId?: string;

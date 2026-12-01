@@ -81,12 +81,14 @@ export function itemActivity(
     out.push({ id: `${r.id}:start`, kind: 'run', at: r.startedAt, text: 'Agent run started', actor: by });
     if (r.finishedAt && r.status !== 'running') {
       const pr = r.outcome?.prUrl;
+      // A cancelled run (ledger W-6) says so, under the person who stopped it, not "failed" under its dispatcher.
+      const cancelled = !!r.outcome?.cancelledAt;
       out.push({
         id: `${r.id}:end`,
         kind: 'run',
-        at: r.finishedAt,
-        text: RUN_END[r.status],
-        actor: by,
+        at: cancelled ? r.outcome!.cancelledAt! : r.finishedAt,
+        text: cancelled ? 'Agent run cancelled' : RUN_END[r.status],
+        actor: cancelled ? r.cancelledByName ?? by : by,
         // A simulated run's figure is an example, and says so (P-15).
         ...(r.costUsd != null ? { detail: simulatedRun(r) ? `${money(r.costUsd)} example (demo data)` : money(r.costUsd) } : {}),
         ...(pr ? { href: pr, openLabel: 'Open PR' } : {}),

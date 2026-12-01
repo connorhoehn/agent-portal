@@ -20,9 +20,6 @@ import type express from 'express';
 import { asyncHandler, ValidationError, NotFoundError } from '../lib/async-handler.js';
 import { degradedFields } from '../lib/upstream.js';
 import { readForRolesElseAction, requireAction, requireSession } from '../lib/authz.js';
-import { runActionAllowed } from '../lib/job-authority.js';
-import { releaseHold } from '../providers/spend-holds.js';
-import { cancelJob } from '../providers/agent-jobs.js';
 import {
   listBotsResult, getBot, createBot, updateBot, deleteBot, setPausedReason, listBotRunsResult,
   listBotRunsForBotsResult,
@@ -559,6 +556,8 @@ botsRouter.get('/active-runs', requireSession('ActiveRuns'), asyncHandler(async 
   const session = req.session ?? null;
   const { displayNames } = await import('../lib/run-reports/booked.js');
   const names = await displayNames(runs.flatMap((r) => (r.dispatchedBy ? [r.dispatchedBy] : [])));
+  // Loaded here, not at module scope: these pull config.ts (import.meta) into every suite that imports this router.
+  const { runActionAllowed } = await import('../lib/job-authority.js');
   // Titles resolved one by one through getWorkItem rather than joined in SQL.
   // The list is capped at 25, and getWorkItem already carries the missing-table
   // guard — a JOIN would take the whole query down on a cluster without
@@ -567,7 +566,11 @@ botsRouter.get('/active-runs', requireSession('ActiveRuns'), asyncHandler(async 
   const enriched = await Promise.all(runs.map(async (run) => {
     const by = { dispatchedByName: run.dispatchedBy ? names.get(run.dispatchedBy) ?? null : null };
     // Whether this viewer may cancel the row (ledger W-6), from the rule the cancel route asks.
-    const mayCancel = async (initiativeId: string | null) => !!session && (await runActionAllowed(session, run, initiativeId)).ok;
+    // A rule that cannot be read answers "no": the list still lists the run.
+    const mayCancel = async (initiativeId: string | null) => {
+      if (!session) return false;
+      try { return (await runActionAllowed(session, run, initiativeId)).ok; } catch { return false; }
+    };
     if (!run.workItemId) return { ...run, ...by, workItemTitle: null, projectId: null, mayCancel: await mayCancel(null) };
     const item = await getWorkItem(run.workItemId);
     // projectId travels with the run because not every caller can open the
@@ -605,6 +608,7 @@ async function initiativeOfRun(run: BotRun): Promise<string | null> {
 botsRouter.post('/runs/:id/cancel', requireSession('CancelRun'), asyncHandler(async (req, res) => {
   const session = req.session!;
   const id = String(req.params['id'] ?? '').trim();
+  const { runActionAllowed } = await import('../lib/job-authority.js');
   const run = await getBotRunById(id);
   if (!run) { res.status(404).json({ error: 'no such run' }); return; }
   const initiativeId = await initiativeOfRun(run);
@@ -616,7 +620,8 @@ botsRouter.post('/runs/:id/cancel', requireSession('CancelRun'), asyncHandler(as
   const cancelled = await cancelBotRun(id, session.sub);
   if (!cancelled) { res.status(409).json({ error: 'the run finished before it could be cancelled' }); return; }
   const holdId = typeof run.outcome['holdId'] === 'string' ? run.outcome['holdId'] : null;
-  await releaseHold(holdId);
+  await (await import('../providers/spend-holds.js')).releaseHold(holdId);
+  const { cancelJob } = await import('../providers/agent-jobs.js');
   if (run.jobId) await cancelJob(run.jobId, { by: session.sub, running: true }).catch(() => false);
   if (run.workItemId) {
     await updateWorkItem(run.workItemId, { status: 'open', expectStatus: 'in_progress' }).catch(() => undefined);
@@ -634,8 +639,16 @@ botsRouter.get('/marketplace-runs', marketReadGate, asyncHandler(async (req, res
   const runs = await listMarketplaceRuns(orgProjectId);
   // The dispatcher by name, so a work item's Activity says who started each run (P-15).
   const { displayNames } = await import('../lib/run-reports/booked.js');
-  const names = await displayNames(runs.flatMap((r) => (r.dispatchedBy ? [r.dispatchedBy] : [])));
-  res.json({ runs: runs.map((r) => ({ ...r, dispatchedByName: r.dispatchedBy ? names.get(r.dispatchedBy) ?? null : null })) });
+  // And who cancelled one (ledger W-6), so its Activity names the person who stopped it.
+  const cancelledBy = (r: BotRun) => (typeof r.outcome['cancelledBy'] === 'string' ? r.outcome['cancelledBy'] : null);
+  const names = await displayNames(runs.flatMap((r) => [r.dispatchedBy, cancelledBy(r)].filter((x): x is string => !!x)));
+  res.json({ runs: runs.map((r) => {
+    const by = cancelledBy(r);
+    return {
+      ...r, dispatchedByName: r.dispatchedBy ? names.get(r.dispatchedBy) ?? null : null,
+      ...(by ? { cancelledByName: names.get(by) ?? null } : {}),
+    };
+  }) });
 }));
 
 // GET /api/bots/initiative-runs?orgProjectId=p-…

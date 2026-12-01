@@ -22,7 +22,9 @@ import {
 import { useCapabilities } from '../../lib/capabilities';
 import { useFetch } from '../../hooks/useFetch';
 import { crumbLabel, useCrumbLabel } from '../../lib/crumbLabels';
-import { durationLabel } from '../../lib/relativeTime';
+import { durationLabel, relativeTime } from '../../lib/relativeTime';
+import { usePeopleNames } from '../../hooks/usePageCalls';
+import { cancelledLine } from './jobVerbs';
 import { toastPending, toastSuccess, toastError } from '../../lib/toastStore';
 import { JobStatusPill, LIVE_STATUSES, T, type JobToolCall } from './workShared';
 import { usd } from '../../lib/format';
@@ -62,6 +64,8 @@ interface Job {
     summary?: string; turns?: number; costUsd?: number;
     toolCalls?: number; durationMs?: number; transcript?: ActivityEntry[];
     toolCallList?: JobToolCall[];
+    /** Who cancelled the job and when (ledger W-6). */
+    cancelledBy?: string; cancelledAt?: string;
   } | null;
   error: string | null;
   createdBy: string | null;
@@ -146,6 +150,7 @@ function JobDetailContent() {
   const { jobId = '' } = useParams();
   const navigate = useNavigate();
   const { session } = useSession();
+  const nameOf = usePeopleNames();
   const [params, setParams] = useSearchParams();
   const tab = ['summary', 'activity', 'outputs', 'changes'].includes(params.get('tab') ?? '') ? params.get('tab')! : 'summary';
   const changeTab = (value: string) => { const next = new URLSearchParams(params); next.set('tab', value); setParams(next); };
@@ -355,6 +360,8 @@ function JobDetailContent() {
   const unavailable = activityUnavailable ? <PageSection size="sm" title="Activity unavailable">
     <T size="sm" className="text-text-tertiary">This run predates activity recording, or its worker log has expired.</T>
   </PageSection> : null;
+  // A cancelled job names who stopped it and when (ledger W-6), from the row's own record.
+  const cancelled = cancelledLine(job, nameOf, relativeTime);
 
   return (
     <Stack gap="none" className="h-full min-h-0" data-testid="run-detail">
@@ -365,7 +372,7 @@ function JobDetailContent() {
           back link: the trail's "Runs" crumb already is the way back, and a
           back row above the title pushed it 30px under the trail. */}
       <PageHeader title={job.title} badge={<JobStatusPill status={job.status} />}
-        description={`${job.botName ? `${job.botTrigger === 'cron' ? 'Scheduled' : 'Dispatched'} by ${job.botName}` : `Queued by ${job.createdBy ?? 'unknown'}`} · Attempt ${job.attempts} of ${job.maxAttempts}`}
+        description={`${job.botName ? `${job.botTrigger === 'cron' ? 'Scheduled' : 'Dispatched'} by ${job.botName}` : `Queued by ${job.createdBy ?? 'unknown'}`} · Attempt ${job.attempts} of ${job.maxAttempts}${cancelled ? ` · ${cancelled}` : ''}`}
         actions={<Inline gap="sm">
           {job.boxId && canOpenWorker && <Button size="sm" variant="secondary" onClick={() => navigate(`/iq/computers?computer=${encodeURIComponent(job.boxId!)}`)}>Open computer ↗</Button>}
           {typeof job.payload.initiativeId === 'string' && <Button size="sm" variant="secondary" onClick={() => navigate(`/iq/projects/${encodeURIComponent(String(job.payload.initiativeId))}${typeof job.payload.workItemId === 'string' ? `?${new URLSearchParams({ tab: 'work', item: job.payload.workItemId })}` : ''}`)}>{typeof job.payload.workItemId === 'string' ? 'Open work item' : 'Open initiative'} ↗</Button>}
