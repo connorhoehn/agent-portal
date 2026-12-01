@@ -1051,6 +1051,54 @@ export async function createBotRun(input: Parameters<typeof insertBotRun>[0]): P
   return run;
 }
 
+/** One bot_run by id, either half of the mock table or Aurora; null when there is none. */
+export async function getBotRunById(id: string): Promise<BotRun | null> {
+  if (config.mock.aurora) {
+    const run = allMockRuns().find((r) => r.id === id);
+    return run ? { ...run } : null;
+  }
+  if (!isUuid(id)) return null;
+  const rows = await safeExec(`SELECT * FROM bot_runs WHERE id = :id::uuid`, [s('id', id)]);
+  return rows[0] ? rowToRun(rows[0]) : null;
+}
+
+/** A run somebody cancelled (ledger W-6): failed, with `cancelledBy` and `cancelledAt` in its outcome. */
+export function runWasCancelled(run: Pick<BotRun, 'outcome'>): boolean {
+  return typeof (run.outcome as { cancelledAt?: unknown } | null)?.cancelledAt === 'string';
+}
+
+/**
+ * Cancel a running bot_run (ledger W-6): it ends failed, with who cancelled and
+ * when in its outcome. Only a running row moves, so two cancels (or a cancel
+ * racing the settle) cannot both win; the settle step leaves a cancelled row
+ * alone (settleBotRun). The caller releases the run's hold. Answers the run as
+ * it now stands, or null when it was not running.
+ */
+export async function cancelBotRun(id: string, by: string): Promise<BotRun | null> {
+  const at = clock.nowIso();
+  if (config.mock.aurora) {
+    const run = allMockRuns().find((r) => r.id === id && r.status === 'running');
+    if (!run) return null;
+    run.status = 'failed';
+    run.finishedAt = at;
+    run.outcome = { ...run.outcome, cancelledBy: by, cancelledAt: at };
+  } else {
+    if (!isUuid(id)) return null;
+    const rows = await exec(
+      `UPDATE bot_runs
+          SET status = 'failed', finished_at = NOW(),
+              outcome = COALESCE(outcome, '{}'::jsonb) || jsonb_build_object('cancelledBy', :by::text, 'cancelledAt', :at::text)
+        WHERE id = :id::uuid AND status = 'running'
+        RETURNING id`,
+      [s('id', id), s('by', by), s('at', at)],
+    );
+    if (!rows[0]) return null;
+  }
+  emitBotRunChange({ runId: id, botId: null, workItemId: null });
+  await noteSearchWrite({ tenant: 'pipelines', type: 'run', id: `bot-run:${id}` });
+  return getBotRunById(id);
+}
+
 export async function finalizeBotRun(id: string, result: Parameters<typeof settleBotRun>[1]): Promise<void> {
   await settleBotRun(id, result);
   emitBotRunChange({ runId: id, botId: null, workItemId: null });
@@ -1194,6 +1242,9 @@ async function settleBotRun(id: string, result: {
     // dispatched one does (and a reset re-seeds it).
     const run = allMockRuns().find((r) => r.id === id);
     if (!run) return;
+    // A cancelled run stays as its canceller left it (ledger W-6): the run that
+    // was still going when it was cancelled must not settle it back to done.
+    if (runWasCancelled(run)) return;
     run.status = result.status;
     // COALESCE and `||` respectively: a null cost leaves the recorded one
     // alone, and the outcome merges rather than replaces.
@@ -1221,14 +1272,16 @@ async function settleBotRun(id: string, result: {
   const provider = result.modelProvider != null && await hasColumns('bot_runs', ['model_provider'])
     ? result.modelProvider
     : null;
-  await exec(
+  // A cancelled run (ledger W-6) is left as its canceller recorded it.
+  const settled = await exec(
     `UPDATE bot_runs
         SET status = :status,
             cost_usd = COALESCE(:cost, cost_usd),
             ${provider ? 'model_provider = :provider,' : ''}
             outcome = COALESCE(outcome, '{}'::jsonb) || :outcome::jsonb,
             finished_at = NOW()
-      WHERE id = :id::uuid`,
+      WHERE id = :id::uuid AND (outcome IS NULL OR outcome->>'cancelledAt' IS NULL)
+      RETURNING id`,
     [
       s('id', id), s('status', result.status),
       num('cost', result.costUsd ?? null),
@@ -1236,6 +1289,7 @@ async function settleBotRun(id: string, result: {
       s('outcome', JSON.stringify(result.outcome ?? {})),
     ],
   );
+  if (!settled[0]) return;
   // The ledger entry (DE-30), resolved from the row just settled.
   await recordBotRunSpend(id);
 }

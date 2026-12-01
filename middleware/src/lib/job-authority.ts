@@ -62,3 +62,28 @@ export async function jobVerbs(
   const machineOk = !machineOfJob(job) || await readsJobText(session, job, ownerOf);
   return { mayRequeue: false, mayCancel: machineOk };
 }
+
+/**
+ * Who may cancel a run dispatched from a work item (ledger W-6): the person who
+ * dispatched it, or someone holding DispatchAgentRun who is one of the
+ * initiative's people (stewardsInitiative: owner, contributor, or an org-wide
+ * role). A run with no initiative behind it (a bot firing) is the bot managers'.
+ */
+export async function runActionAllowed(
+  session: Session,
+  run: { dispatchedBy: string | null },
+  initiativeId: string | null,
+): Promise<JobVerdict> {
+  if (run.dispatchedBy && run.dispatchedBy === session.sub) return { ok: true, requester: true, initiativeId };
+  if (initiativeId) {
+    if (!await isAllowed(session, 'DispatchAgentRun')) {
+      return { ok: false, error: 'Only the person who dispatched this run, or someone who can dispatch work on its initiative, can cancel it.', code: 'NOT_DISPATCHER' };
+    }
+    if (!await stewardsInitiative(session, initiativeId)) {
+      return { ok: false, error: 'You can only cancel runs on initiatives you own or contribute to.', code: 'NOT_ON_INITIATIVE' };
+    }
+    return { ok: true, requester: false, initiativeId };
+  }
+  if (await isAllowed(session, 'ManageBots')) return { ok: true, requester: false, initiativeId: null };
+  return { ok: false, error: 'Only the person who dispatched this run or a bot manager can cancel it.', code: 'NOT_RUN_STEWARD' };
+}

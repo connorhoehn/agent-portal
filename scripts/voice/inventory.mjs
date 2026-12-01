@@ -552,6 +552,7 @@ export const V2_RULES = [
   [/^POST \/api\/work\/proposals\/:[^/]+\/decide$/, 'not-yet', 'decide', 'ManageDevbox'],
   [/^POST \/api\/bots\/dispatch-work$/, 'not-yet', 'queue_work', 'DispatchAgentRun with the route\'s own estimate and confirm flags'],
   [/^POST \/api\/bots\/:[^/]+\/run$/, 'not-yet', 'queue_work', 'bot run (G19)'],
+  [/^POST \/api\/bots\/runs\/:[^/]+\/cancel$/, 'never', null, 'stops a run and releases its money; a click confirmed in place on Runs'],
   [/^POST \/api\/bots\/:[^/]+\/(pause|resume)$/, 'not-yet', 'update', 'ManageBots'],
   [/^(POST|PATCH) \/api\/bots\/?$|^PATCH \/api\/bots\/:[^/]+$/, 'never', null, 'bot missions are authored on the page'],
   [/^DELETE \/api\/bots\/:[^/]+$/, 'never', null, 'destructive'],

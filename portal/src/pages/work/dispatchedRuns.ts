@@ -25,7 +25,12 @@ export interface DispatchedRun {
   projectId: string | null;
   trigger: string;
   startedAt: string;
-  outcome?: { boxId?: string } | null;
+  outcome?: { boxId?: string; cancelledBy?: string; cancelledAt?: string } | null;
+  /** Who dispatched it, and their name (ledger W-6). */
+  dispatchedBy?: string | null;
+  dispatchedByName?: string | null;
+  /** Whether this viewer may cancel it: the server's rule (middleware lib/job-authority.ts runActionAllowed). */
+  mayCancel?: boolean;
 }
 
 export const ACTIVE_RUNS_URL = '/api/bots/active-runs';

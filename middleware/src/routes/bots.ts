@@ -20,11 +20,15 @@ import type express from 'express';
 import { asyncHandler, ValidationError, NotFoundError } from '../lib/async-handler.js';
 import { degradedFields } from '../lib/upstream.js';
 import { readForRolesElseAction, requireAction, requireSession } from '../lib/authz.js';
+import { runActionAllowed } from '../lib/job-authority.js';
+import { releaseHold } from '../providers/spend-holds.js';
+import { cancelJob } from '../providers/agent-jobs.js';
 import {
   listBotsResult, getBot, createBot, updateBot, deleteBot, setPausedReason, listBotRunsResult,
   listBotRunsForBotsResult,
   listMarketplaceRuns,
   listActiveRuns, runCostSamples, perPointCostSamples, setBotEssential, botIsEssential,
+  getBotRunById, cancelBotRun, type BotRun,
   type BotTemplate, type BotTrigger, type BotPatch,
 } from '../providers/bots.js';
 import {
@@ -33,7 +37,7 @@ import {
 } from '../lib/bot-runner.js';
 import { requireInitiativeScope } from '../lib/initiative-scope.js';
 import {
-  getWorkItem, recordWorkItemEstimate, reviewWorkItemEstimate,
+  getWorkItem, recordWorkItemEstimate, reviewWorkItemEstimate, updateWorkItem, addWorkItemComment,
 } from '../providers/work-items.js';
 import { deleteJobDraft, getJobDraft, saveJobDraft } from '../providers/work-item-job-drafts.js';
 import { getMaintenance30d } from '../providers/budgets.js';
@@ -550,24 +554,78 @@ botsRouter.post('/work-items/:id/review-estimate', dispatchGate, asyncHandler(as
  * to tail, and the work item it belongs to — because the failure this route
  * exists for is "I ran a task and then I lost it".
  */
-botsRouter.get('/active-runs', requireSession('ActiveRuns'), asyncHandler(async (_req, res) => {
+botsRouter.get('/active-runs', requireSession('ActiveRuns'), asyncHandler(async (req, res) => {
   const runs = await listActiveRuns();
+  const session = req.session ?? null;
+  const { displayNames } = await import('../lib/run-reports/booked.js');
+  const names = await displayNames(runs.flatMap((r) => (r.dispatchedBy ? [r.dispatchedBy] : [])));
   // Titles resolved one by one through getWorkItem rather than joined in SQL.
   // The list is capped at 25, and getWorkItem already carries the missing-table
   // guard — a JOIN would take the whole query down on a cluster without
   // work_items, turning "no titles" into "no runs", which is the exact failure
   // this route exists to prevent.
   const enriched = await Promise.all(runs.map(async (run) => {
-    if (!run.workItemId) return { ...run, workItemTitle: null, projectId: null };
+    const by = { dispatchedByName: run.dispatchedBy ? names.get(run.dispatchedBy) ?? null : null };
+    // Whether this viewer may cancel the row (ledger W-6), from the rule the cancel route asks.
+    const mayCancel = async (initiativeId: string | null) => !!session && (await runActionAllowed(session, run, initiativeId)).ok;
+    if (!run.workItemId) return { ...run, ...by, workItemTitle: null, projectId: null, mayCancel: await mayCancel(null) };
     const item = await getWorkItem(run.workItemId);
     // projectId travels with the run because not every caller can open the
     // Computer Lab: ManageDevbox is held by hr-admin and sme, NOT by
     // org-leader, who can nonetheless dispatch. Without the initiative id
     // there is no destination such a caller is allowed to reach, which is
     // precisely how a dispatched run became unfindable.
-    return { ...run, workItemTitle: item?.title ?? null, projectId: item?.projectId ?? null };
+    return { ...run, ...by, workItemTitle: item?.title ?? null, projectId: item?.projectId ?? null, mayCancel: await mayCancel(item?.projectId ?? null) };
   }));
   res.json({ runs: enriched });
+}));
+
+/** The initiative a run serves: its work item's, else its bot's target. */
+async function initiativeOfRun(run: BotRun): Promise<string | null> {
+  if (run.workItemId) {
+    const item = await getWorkItem(run.workItemId);
+    if (item?.projectId) return item.projectId;
+  }
+  if (run.botId) {
+    const bot = await getBot(run.botId);
+    if (bot) return resolveBotInitiativeId(bot);
+  }
+  return null;
+}
+
+// POST /api/bots/runs/:id/cancel — cancel a run in flight (ledger W-6).
+//
+// The person who dispatched it, or a dispatcher who works on its initiative
+// (lib/job-authority.ts runActionAllowed; GET /active-runs carries `mayCancel`
+// from the same rule). The run ends failed with `cancelledBy` and `cancelledAt`
+// in its outcome, the money it held is released, the queue job behind it (a
+// simulated dispatch has one) is cancelled so it cannot complete, and its work
+// item goes back to open with a note naming who stopped it. The settle step
+// leaves a cancelled run alone (providers/bots.ts settleBotRun).
+botsRouter.post('/runs/:id/cancel', requireSession('CancelRun'), asyncHandler(async (req, res) => {
+  const session = req.session!;
+  const id = String(req.params['id'] ?? '').trim();
+  const run = await getBotRunById(id);
+  if (!run) { res.status(404).json({ error: 'no such run' }); return; }
+  const initiativeId = await initiativeOfRun(run);
+  const allowed = await runActionAllowed(session, run, initiativeId);
+  if (!allowed.ok) { res.status(403).json({ error: allowed.error, code: allowed.code, role: session.role }); return; }
+  if (run.status !== 'running') {
+    res.status(409).json({ error: `only a running run can be cancelled (this one is ${run.status})` }); return;
+  }
+  const cancelled = await cancelBotRun(id, session.sub);
+  if (!cancelled) { res.status(409).json({ error: 'the run finished before it could be cancelled' }); return; }
+  const holdId = typeof run.outcome['holdId'] === 'string' ? run.outcome['holdId'] : null;
+  await releaseHold(holdId);
+  if (run.jobId) await cancelJob(run.jobId, { by: session.sub, running: true }).catch(() => false);
+  if (run.workItemId) {
+    await updateWorkItem(run.workItemId, { status: 'open', expectStatus: 'in_progress' }).catch(() => undefined);
+    const { displayNames } = await import('../lib/run-reports/booked.js');
+    const who = (await displayNames([session.sub])).get(session.sub) ?? session.sub;
+    await addWorkItemComment(run.workItemId, `Run cancelled by ${who}; its spend hold was released.`, { isSystem: true })
+      .catch(() => undefined);
+  }
+  res.json({ cancelled: true, run: cancelled, releasedHold: holdId });
 }));
 
 botsRouter.get('/marketplace-runs', marketReadGate, asyncHandler(async (req, res) => {
