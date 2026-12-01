@@ -460,8 +460,8 @@ async function planDispatch(ctx: ToolContext, rows: ReadonlyArray<Pick<PageRow, 
     const item = all.find((w) => w.id === id);
     // G64: both say why with a code, never the catch-all (vs_d69bbb23 seq 157 logged `other`).
     if (!item) return { result: refused(`"${rows[i]!.title}" is not work of ${initiative} you can dispatch.`, { code: 'not-on-initiative' }) };
-    const blocked = dispatchBlockedReason(item, canDispatch);
-    if (blocked) return { result: refused(`"${item.title}" cannot be dispatched: ${blocked.toLowerCase()}.`, { code: 'not-dispatchable', blocked }) };
+    const blocked = dispatchBlockedReason(item, canDispatch, decisions);
+    if (blocked) return { result: refused(`"${item.title}" cannot be dispatched: ${blocked.charAt(0).toLowerCase()}${blocked.slice(1)}.`, { code: 'not-dispatchable', blocked }) };
     const job = deriveJob({ item, codebases: repos, linkedRepo: detail.body.repoFullName ?? null, nextStepContext: { decisions } });
     if (named) job.model = named.id;
     if (!items.some((x) => x.id === item.id)) items.push({ id: item.id, title: item.title, body: dispatchBody(item.id, job, {}), model: job.model, points: item.storyPoints!, agentProjectId: job.agentProjectId });

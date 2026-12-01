@@ -87,6 +87,22 @@ test('dispatch is blocked with its reason', () => {
   assert.equal(dispatchBlockedReason(item, true), null);
 });
 
+test('an item waiting on an open or escalated decision is blocked, with the decision named (ledger CO-5, AG-20)', () => {
+  const escalated = { id: 'dec-1', topic: 'Cutover order', status: 'escalated', workItemId: null };
+  assert.equal(dispatchBlockedReason({ ...item, blockedByDecisionId: 'dec-1' }, true, [escalated]),
+    'Waiting on the escalated decision "Cutover order"');
+  assert.equal(dispatchBlockedReason(item, true, [{ ...escalated, status: 'open', workItemId: item.id }]),
+    'Waiting on the decision "Cutover order"');
+  // A decided one no longer blocks; nor does a decision about other work.
+  assert.equal(dispatchBlockedReason({ ...item, blockedByDecisionId: 'dec-1' }, true, [{ ...escalated, status: 'resolved' }]), null);
+  assert.equal(dispatchBlockedReason(item, true, [{ ...escalated, workItemId: 'wi-other' }]), null);
+});
+
+test('a card that opened by itself does not take focus; one the person asked for does (ledger CO-5, AG-20)', () => {
+  assert.equal(harness({ asked: false }).prompts[0]!.focusOnArrive, false);
+  assert.notEqual(harness({ asked: true }).prompts[0]!.focusOnArrive, false);
+});
+
 test('the header card: item, codebase, model, cap, forecast, envelope', () => {
   const job = { model: DEFAULT_DEVBOX_MODEL, agentProjectId: 'cb-obs', capUsd: 0.5, instruction: 'x' };
   const fields = jobFields({ item, job, codebases, forecast: live, envelope: { value: '$28.00 left of $30.00', tone: 'success' }, canDispatch: true });

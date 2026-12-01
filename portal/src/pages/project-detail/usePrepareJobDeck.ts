@@ -114,7 +114,7 @@ export function usePrepareJobDeck(input: PrepareJobDeckInput): ComposerPrompt[] 
   const [rev, setRev] = useState(0);
   const confirms = useRef<Confirms>({});
   // Shown on its own for a dispatcher on work that is up next; otherwise on request.
-  const blocked = item ? dispatchBlockedReason(item, canDispatch) : 'No work item';
+  const blocked = item ? dispatchBlockedReason(item, canDispatch, decisions ?? null) : 'No work item';
   const running = run?.status === 'running';
   const [shownFor, setShownFor] = useState<string | null>(null);
   const [doneFor, setDoneFor] = useState<string | null>(null);
@@ -281,10 +281,13 @@ export function usePrepareJobDeck(input: PrepareJobDeckInput): ComposerPrompt[] 
       dismiss: () => { setTracked(null); setDoneFor(item.id); },
     })];
   }
-  const open = shownFor === item.id || (canDispatch && !blocked && !running);
+  // Shown by itself for work that is up next, but focus moves there only when the person asked for it or is working
+  // through it: a page that loads with focus on Dispatch turns one Enter into a paid run (ledger CO-5).
+  const asked = shownFor === item.id || step.kind !== 'confirm';
+  const open = asked || (canDispatch && !blocked && !running);
   if (!open || doneFor === item.id) return [];
   return prepareJobPrompts({
-    item, job, step, rev, canDispatch, blocked, forecast, running,
+    item, job, step, rev, canDispatch, blocked, forecast, running, asked,
     fields: jobFields({ item, job, codebases, forecast, envelope, canDispatch, draftRefusal: draftRefusal?.itemId === item.id ? draftRefusal.message : null }),
     funding: orgProjectId ? { noGrant: envelope?.value === NO_GRANT_LABEL, holder: budgetHolder ?? null, requests: mine?.items ?? null } : null,
   }, {

@@ -509,7 +509,7 @@ test('V2-9: the dispatch card shows the drawer\'s forecast; an unknown model is 
   assert.ok(!JSON.stringify(braked.log.map((l) => l.body)).includes('confirmOver'), 'no confirm flag is ever sent');
 });
 
-test('sweep 12 follow-up: a voice dispatch reads the initiative\'s decisions, so "Start with" is the drawer\'s derived next step, fenced', async () => {
+test('sweep 12 follow-up: a voice dispatch reads the initiative\'s decisions; an item waiting on an open one is refused (ledger CO-5), as the drawer refuses it', async () => {
   const dispatch = CASES.find((c) => c.kind === 'dispatch')!;
   const waiting = { ...RETRY_STORM, labels: ['blocked'], blockedReason: 'Waits on the "session store" call; Nora Diaz decides Friday', blockedByDecisionId: 'd-2', nextStep: 'Add jitter to the retry loop "now"' };
   const decisions = [...AUTH_DECISIONS, { id: 'd-2', topic: 'Retry budget for "auth" callers', status: 'open', workItemId: 'w-9' }];
@@ -521,14 +521,12 @@ test('sweep 12 follow-up: a voice dispatch reads the initiative\'s decisions, so
     ...dispatch.routes.slice(1 + INITIATIVE_READS.length),
   ];
   const r = await kindRun({ ...dispatch, routes });
-  assert.equal(r.res?.outcome, 'done', r.res?.summary);
   assert.ok(r.log.some((l) => l.method === 'GET' && l.url === '/api/graph/projects/p-auth/decisions'), 'the decisions are read before the card');
-  const sent = r.log.find((l) => l.method === 'POST' && l.url === '/api/bots/dispatch-work')!.body as { instruction: string };
+  const refused = r.planned && 'result' in r.planned ? r.planned.result : r.res;
+  assert.equal(refused?.outcome, 'refused', JSON.stringify(refused).slice(0, 400));
+  assert.match(String(refused?.summary), /waiting on the decision "Retry budget for "auth" callers"/);
+  assert.equal(r.log.some((l) => l.method === 'POST' && l.url === '/api/bots/dispatch-work'), false, 'nothing is dispatched');
   const item = { ...waiting, summary: null, description: null, nextStepDetail: null };
-  assert.equal(sent.instruction, deriveInstruction(item, { decisions }), 'the drawer\'s instruction for the same item and decisions');
-  assert.notEqual(sent.instruction, deriveInstruction(item), 'not the row\'s own step');
-  assert.match(sent.instruction, /Start with: The decision .*Retry budget for .*auth.* callers.* comes first\./);
-  assert.doesNotMatch(sent.instruction.split('Start with:')[1]!, /"/, 'row text is fenced: no double quotes');
   // A decisions read that fails is the drawer before its read lands: the item's own step.
   const down = await kindRun({ ...dispatch, routes: [route('GET', '/api/graph/projects/p-auth/decisions', 503, { error: 'down' }), ...routes.filter((_, i) => i !== 2)] });
   const sentDown = down.log.find((l) => l.method === 'POST' && l.url === '/api/bots/dispatch-work')!.body as { instruction: string };

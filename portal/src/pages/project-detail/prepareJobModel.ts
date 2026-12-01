@@ -35,7 +35,7 @@
 
 import { DEFAULT_DEVBOX_MODEL, DEVBOX_MODELS } from '../../lib/devboxModels.ts';
 import { fenceField } from '../../lib/untrustedText.ts';
-import { derivedNextStep, type NextStepContext, type NextStepItem } from '../../lib/workNextStep.ts';
+import { OPEN_DECISION_STATUSES, decisionWaitedOn, derivedNextStep, type NextStepContext, type NextStepDecision, type NextStepItem } from '../../lib/workNextStep.ts';
 import {
   overAllocationBody,
   overEnvelopeBody,
@@ -117,11 +117,17 @@ export function deriveJob(input: { item: JobItem; codebases: readonly Codebase[]
 
 export const modelLabel = (id: string) => DEVBOX_MODELS.find((m) => m.id === id)?.label ?? id;
 
-/** Why this item cannot be dispatched by this reader now, or null. */
-export function dispatchBlockedReason(item: Pick<JobItem, 'storyPoints' | 'status'>, canDispatch: boolean): string | null {
+/** Why this item cannot be dispatched by this reader now, or null. An item waiting on a decision that is still open or
+ *  escalated is blocked until it is decided (ledger CO-5): the run would start on work whose direction is not settled. */
+export function dispatchBlockedReason(item: Pick<JobItem, 'storyPoints' | 'status'> & NextStepItem, canDispatch: boolean,
+  decisions: readonly NextStepDecision[] | null = null): string | null {
   if (!canDispatch) return 'Your role cannot dispatch agents';
   if (item.storyPoints == null) return 'Size this item first';
   if (item.status !== 'open') return 'Only work that is up next can be dispatched';
+  const waitsOn = decisionWaitedOn(item, decisions);
+  if (waitsOn && OPEN_DECISION_STATUSES.has(String(waitsOn.status ?? ''))) {
+    return `Waiting on the ${waitsOn.status === 'escalated' ? 'escalated ' : ''}decision "${waitsOn.topic}"`;
+  }
   return null;
 }
 
@@ -335,6 +341,9 @@ export interface PrepareJobView {
   running: boolean;
   /** An SME without a grant can ask for one here; null: no initiative to ask on. */
   funding?: FundingView | null;
+  /** The person asked for this card (or is working through it). `false`: it opened by itself with the page, so it must
+   *  not take keyboard focus, or the next Enter would start a paid run (ledger CO-5). Tab and Show still reach it. */
+  asked?: boolean;
 }
 
 /** What the funding prompt reads. */
@@ -351,6 +360,11 @@ export const READ_ONLY_REASON = 'An SME with a sprint grant on this initiative, 
 
 /** The deck's prompts for this item — only the question that needs a human now. */
 export function prepareJobPrompts(view: PrepareJobView, actions: PrepareJobActions): ComposerPrompt[] {
+  const prompts = promptsFor(view, actions);
+  return view.asked === false ? prompts.map((p) => ({ ...p, focusOnArrive: false })) : prompts;
+}
+
+function promptsFor(view: PrepareJobView, actions: PrepareJobActions): ComposerPrompt[] {
   const { item, job, fields, step, rev, canDispatch, blocked, forecast } = view;
   const title = item.title;
   const eyebrow = canDispatch ? 'Prepare job' : 'Job setup';
