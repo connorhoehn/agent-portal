@@ -61,6 +61,7 @@ Reading and navigating Plan and Design is solid: every page loads for all five r
 - Why: all work-item writes and the initiative thread are gated on `DispatchAgentRun` (`middleware/src/routes/work-items.ts:115`, `portal/src/pages/ProjectDetailPage.tsx:211,307`, `portal/src/pages/projects/initiativeDiscussionTarget.ts:93`). The server's discussion-comment gate is only `ViewWorkItems` (`work-items.ts:157,173`), so the portal is stricter than the server.
 - Fix: let an assignee move their own item's status and let contributors post in their initiative's thread; this is an authority decision first. Size M. Repo: middleware and portal
 - Ledger: new
+- Fixed: 1 December, `4c8eb6eee`. An assignee edits their own item and a contributor posts in their initiative's discussion; runs in flight show on Runs and can be cancelled with the hold released; the Inbox counts only what the reader can decide and lists recent answers; the org leader requeues failed jobs from the page.
 
 #### WP-5: Owner and contributor-role changes fail in the mock world
 - Severity: major

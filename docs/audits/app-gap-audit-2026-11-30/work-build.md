@@ -63,6 +63,7 @@ The area loads cleanly: 50 routes walked as the org leader at 1440px gave one fa
 - Why: /iq/runs reads only run reports (`portal/src/pages/iq/RunsPage.tsx:2`); the copy and links are at `portal/src/pages/work/WorkHomePage.tsx:146-157`.
 - Fix: show in-flight runs on Runs with their state and a cancel, correct the Inbox copy and link, and give the mock a paced run that waits on a question. Size M. Repo: portal and middleware (mock)
 - Ledger: new
+- Fixed: 1 December, `4c8eb6eee`. An assignee edits their own item and a contributor posts in their initiative's discussion; runs in flight show on Runs and can be cancelled with the hold released; the Inbox counts only what the reader can decide and lists recent answers; the org leader requeues failed jobs from the page.
 
 #### WB-5: The Agent library has no write path, and "New asset" makes something it never lists
 - Severity: major
@@ -110,6 +111,7 @@ The area loads cleanly: 50 routes walked as the org leader at 1440px gave one fa
 - Why: not traced.
 - Fix: count only what the reader can act on, or split "for you" from "for information". Size S. Repo: portal
 - Ledger: new
+- Fixed: 1 December, `4c8eb6eee`. An assignee edits their own item and a contributor posts in their initiative's discussion; runs in flight show on Runs and can be cancelled with the hold released; the Inbox counts only what the reader can decide and lists recent answers; the org leader requeues failed jobs from the page.
 
 #### WB-10: A prompt cannot be deleted or renamed
 - Severity: minor
@@ -128,6 +130,7 @@ The area loads cleanly: 50 routes walked as the org leader at 1440px gave one fa
 - Why: the Inbox lists only pending items; no history view was found.
 - Fix: keep answered questions in a short "Recently answered" list linked to the run they unblocked. Size S. Repo: portal
 - Ledger: new
+- Fixed: 1 December, `4c8eb6eee`. An assignee edits their own item and a contributor posts in their initiative's discussion; runs in flight show on Runs and can be cancelled with the hold released; the Inbox counts only what the reader can decide and lists recent answers; the org leader requeues failed jobs from the page.
 
 #### WB-12: "Runs" names four different things
 - Severity: minor
@@ -514,6 +517,7 @@ The flows the first pass did not reach mostly work at the surface and break one 
 - Why: the page shows the button only to holders of the computer-management capability (`portal/src/pages/work/QueuePage.tsx:64,423`); the server also admits the org leader, the requester and the initiative's steward (`middleware/src/routes/work.ts:360-365`).
 - Fix: gate the button on the server's rule. Size S. Repo: portal
 - Ledger: new
+- Fixed: 1 December, `4c8eb6eee`. An assignee edits their own item and a contributor posts in their initiative's discussion; runs in flight show on Runs and can be cancelled with the hold released; the Inbox counts only what the reader can decide and lists recent answers; the org leader requeues failed jobs from the page.
 
 #### WB-47: Raw ids, jargon and three date styles on the Queue, job and crawl pages
 - Severity: minor
