@@ -32,11 +32,16 @@ export function allowedRepoHosts(raw: string | undefined = process.env['LOCAL_AL
  * github.com https URL. Anything else is null: the worker clones this string,
  * and it once reached a shell (docs/next-steps.md section 7, middleware).
  */
+/** owner/name in the token provider's shape, with no segment made only of dots and none starting with a dash. */
+export function isSafeRepoFullName(full: string): boolean {
+  return REPO_FULL_NAME_RE.test(full) && !full.split('/').some((seg) => /^\.+$/.test(seg) || seg.startsWith('-'));
+}
+
 export function normaliseRepo(raw: string, hosts: readonly string[] = allowedRepoHosts()): string | null {
   // The prefix decides the host; nothing else in the string does (a check for
   // "contains github.com" passed `evil.com/github.com` through verbatim).
   const prefix = hosts.flatMap((h) => [`https://${h}/`, `git@${h}:`]).find((p) => raw.startsWith(p)) ?? '';
   const full = raw.slice(prefix.length).replace(/\.git$/, '');
-  if (!REPO_FULL_NAME_RE.test(full) || full.split('/').some((seg) => /^\.+$/.test(seg) || seg.startsWith('-'))) return null;
+  if (!isSafeRepoFullName(full)) return null;
   return prefix ? raw : `https://github.com/${raw}`;
 }

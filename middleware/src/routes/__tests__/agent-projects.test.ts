@@ -154,6 +154,14 @@ describe('GET /api/agent-projects/:id/runs', () => {
 });
 
 describe('write routes stay on ManageDevbox', () => {
+  it('refuses a repository name with a dot segment or a leading dash (P-24, AU-28)', async () => {
+    for (const repoFullName of ['org/..', '../repo', 'org/.', 'org/-c', '-x/repo']) {
+      const res = await request(buildApp(leader)).post('/api/agent-projects').send({ repoFullName });
+      expect(res.status).toBe(400);
+    }
+    expect(linkMock).not.toHaveBeenCalled();
+  });
+
   it('refuses POST / (link) for an org-leader once ManageDevbox is denied', async () => {
     manageAllow.value = false;
     const res = await request(buildApp(leader)).post('/api/agent-projects').send({ repoFullName: 'org/repo' });

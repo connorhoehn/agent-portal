@@ -37,4 +37,12 @@ describe('buildCloneCommand, offline', () => {
     expect(command).not.toContain('x-access-token');
     expect(redacted).toBe(`git clone --depth 50 https://github.com/connorhoehn/orgiq-auth-service.git ${command.match(/orgiq-auth-service\.git (\S+)/)![1]}`);
   });
+
+  it('refuses a repository name with a dot segment and quotes each argument (P-24, AU-28)', async () => {
+    const base = agentProjects.rows()[0]!;
+    await expect(buildCloneCommand({ ...base, repoFullName: 'org/..' })).rejects.toThrow(/cannot be cloned/);
+    const { command } = await buildCloneCommand({ ...base, workspacePath: "/w/it's here" });
+    expect(command).toContain(`rm -rf '/w/it'\\''s here/`);
+    expect(command).not.toMatch(/rm -rf \/w\/it's/);
+  });
 });

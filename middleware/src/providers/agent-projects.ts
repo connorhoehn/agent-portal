@@ -27,6 +27,7 @@ import {
   mockUnlinkAgentProject,
 } from '../mock/agent-projects.js';
 import { config } from '../config.js';
+import { isSafeRepoFullName } from '../lib/local-compute-repo.js';
 import { hasColumns } from './column-probe.js';
 // One vocabulary for "who served this inference", shared with providers/bots.ts.
 import type { CostBasis, ModelProvider } from '../lib/run-cost.js';
@@ -243,7 +244,19 @@ export function checkoutPath(project: AgentProject): string {
  * identity — it has one — so the token never leaves AWS. That needs an image
  * rebuild, which wipes every workspace, so it is not this change.
  */
+/** One argument for the box's shell: left bare when it holds only safe characters, single-quoted otherwise. */
+function shellArg(arg: string): string {
+  return /^[\w@%+=:,./-]+$/.test(arg) ? arg : `'${arg.replace(/'/g, `'\\''`)}'`;
+}
+
+/** The command API takes one shell string; each step is built as an argument list and quoted, never interpolated. */
+function shellSteps(steps: readonly (readonly string[])[]): string {
+  return steps.map((argv) => argv.map(shellArg).join(' ')).join(' && ');
+}
+
 export async function buildCloneCommand(project: AgentProject): Promise<{ command: string; redacted: string }> {
+  // A row linked before the stricter rule could still name a dot segment.
+  if (!isSafeRepoFullName(project.repoFullName)) throw new Error('This project names a repository that cannot be cloned');
   const target = checkoutPath(project);
   const url = `https://github.com/${project.repoFullName}.git`;
   const redacted = `git clone --depth 50 ${url} ${target}`;
@@ -259,14 +272,14 @@ export async function buildCloneCommand(project: AgentProject): Promise<{ comman
   // different uid than the shell, and without it `git log` prints a scary
   // "fatal: detected dubious ownership" — harmless (the clone already
   // succeeded) but it looks like a failure in the streamed output.
-  const verify = `git -c safe.directory='*' -C ${target} log --oneline -1`;
+  const verify = ['git', '-c', 'safe.directory=*', '-C', target, 'log', '--oneline', '-1'];
 
   if (!project.connectionName) {
-    const command = [
-      `rm -rf ${target}`,
-      `git clone --depth 50 ${url} ${target}`,
+    const command = shellSteps([
+      ['rm', '-rf', target],
+      ['git', 'clone', '--depth', '50', url, target],
       verify,
-    ].join(' && ') + tail;
+    ]) + tail;
     return { command, redacted };
   }
 
@@ -282,12 +295,12 @@ export async function buildCloneCommand(project: AgentProject): Promise<{ comman
   const authed = token
     ? `https://x-access-token:${token}@github.com/${project.repoFullName}.git`
     : url;
-  const command = [
-    `rm -rf ${target}`,
-    `git clone --depth 50 ${authed} ${target}`,
-    `git -c safe.directory='*' -C ${target} remote set-url origin ${url}`,
+  const command = shellSteps([
+    ['rm', '-rf', target],
+    ['git', 'clone', '--depth', '50', authed, target],
+    ['git', '-c', 'safe.directory=*', '-C', target, 'remote', 'set-url', 'origin', url],
     verify,
-  ].join(' && ') + tail;
+  ]) + tail;
   return { command, redacted };
 }
 

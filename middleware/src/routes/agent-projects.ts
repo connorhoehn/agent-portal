@@ -10,6 +10,7 @@ import { requireBoxAccess } from '../lib/devbox-visibility.js';
 import { requireInitiativeScope } from '../lib/initiative-scope.js';
 import { resolveDevboxArn, devboxDataClient } from '../lib/devbox-arn.js';
 import { cloneIntoBox } from '../lib/devbox-git.js';
+import { isSafeRepoFullName } from '../lib/local-compute-repo.js';
 import { asyncHandler, ValidationError, NotFoundError } from '../lib/async-handler.js';
 import { readForRolesElseAction, requireAction, resolveSession } from '../lib/authz.js';
 import { authorizeAgentAction } from '../lib/agent-actions.js';
@@ -53,7 +54,7 @@ agentProjectsRouter.post('/', writeGate, asyncHandler(async (req, res) => {
     orgProjectId?: string | null;
   };
   const repo = body.repoFullName?.trim();
-  if (!repo || !/^[\w.-]+\/[\w.-]+$/.test(repo)) {
+  if (!repo || !isSafeRepoFullName(repo)) {
     throw new ValidationError('repoFullName must be in owner/name form');
   }
   // Repo-target bots inherit this initiative, so linking a codebase to one
