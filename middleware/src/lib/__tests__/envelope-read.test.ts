@@ -21,6 +21,7 @@ import * as bots from '../../providers/bots.js';
 import { _resetMockGrants } from '../../providers/grants.js';
 import { updateWorkItem } from '../../providers/work-items.js';
 import { workItemComments } from '../../mock/work-item-comments.js';
+import { seededSpendUsd } from '../../mock/spend-ledger.js';
 
 // The seed's own ids. u-nora (app_users) → p-004 (people) → bg-auth-3, her $15
 // envelope on the active sprint spr-auth-s2 of Auth Migration.
@@ -35,6 +36,11 @@ const HR = 'u-hr';
 const ITEM = 'wi-auth-e2-b3';
 /** lib/bot-runner.ts's SIMULATED_RESULT — the one price dev:mock quotes. */
 const SIMULATED_COST = 0.0341;
+/** Nora's burn before any dispatch: the $2.41 task her own computer
+ *  (box-mock-0001) finished in the seed. Since P-13 the burn is read from the
+ *  spend ledger, which counts her box tasks on the initiative as well as her
+ *  dispatches. */
+const PRIOR = seededSpendUsd(NORA, AUTH);
 
 beforeEach(() => {
   __resetMockRuns();
@@ -63,8 +69,10 @@ describe('listActiveEnvelopes', () => {
     expect(e.allocatedUsd).toBe(15);
     expect(e.attributionAvailable).toBe(true);
     // Nothing dispatched yet, and the seeded cron history is dispatched by
-    // nobody — a cron firing is authorized from inside no envelope.
-    expect(e.attributedSpentUsd).toBe(0);
+    // nobody — a cron firing is authorized from inside no envelope. What is
+    // counted is her own box task, which the ledger books to her.
+    expect(PRIOR).toBe(2.41);
+    expect(e.attributedSpentUsd).toBe(PRIOR);
   });
 
   it('is EMPTY, not null, for an SME who holds no grant — no grant is "not braked", not "no money"', async () => {
@@ -83,13 +91,13 @@ describe('listActiveEnvelopes', () => {
   // brake judges are the same resolution, so they cannot drift apart.
   it('agrees with loadEnvelope — the brake\'s own input — after a real dispatch', async () => {
     const before = await listActiveEnvelopes(NORA);
-    expect(before![0]!.attributedSpentUsd).toBe(0);
+    expect(before![0]!.attributedSpentUsd).toBe(PRIOR);
 
     const run = await dispatchWorkItem({ workItemId: ITEM, model: 'us.amazon.nova-lite-v1:0', actor: NORA });
     expect(run.ok).toBe(true);
 
     const after = await listActiveEnvelopes(NORA);
-    expect(after![0]!.attributedSpentUsd).toBeCloseTo(SIMULATED_COST, 4);
+    expect(after![0]!.attributedSpentUsd).toBeCloseTo(PRIOR + SIMULATED_COST, 4);
 
     const braked = await loadEnvelope(AUTH, NORA);
     expect(braked).not.toBeNull();

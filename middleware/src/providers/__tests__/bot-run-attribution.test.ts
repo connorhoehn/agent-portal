@@ -75,6 +75,13 @@ describe('dispatchedSpendInWindow', () => {
     startsOn: '2026-08-10', endsOn: '2026-08-24',
   };
 
+  // These cases are about the bot-runs reader (bot_runs.dispatched_by and the
+  // attribution predicate), the SPEND_LEDGER=off step a database not yet
+  // backfilled can still select. The ledger reader, the default since P-13,
+  // has its own case at the end of this block.
+  beforeEach(() => { process.env['SPEND_LEDGER'] = 'off'; });
+  afterEach(() => { delete process.env['SPEND_LEDGER']; });
+
   it('reports an UNKNOWN burn, not a zero one, when the column is absent', async () => {
     sql.mockResolvedValue([]); // the probe finds nothing
     expect(await dispatchedSpendInWindow(input)).toEqual({
@@ -127,6 +134,20 @@ describe('dispatchedSpendInWindow', () => {
   it('re-raises a real database failure — it is not a schema question', async () => {
     sql.mockResolvedValueOnce([{ ok: 1 }]).mockRejectedValueOnce(new Error('deadlock detected'));
     await expect(dispatchedSpendInWindow(input)).rejects.toThrow(/deadlock/);
+  });
+
+  it('in ledger mode (the default) sums the person\'s spend entries on the initiative, end date inclusive', async () => {
+    delete process.env['SPEND_LEDGER'];
+    sql.mockResolvedValueOnce([{ ok: 1 }]).mockResolvedValueOnce([{ spent: 4.2, unknown_count: 1 }]);
+    expect(await dispatchedSpendInWindow(input)).toEqual({
+      spentUsd: 4.2, attributionAvailable: true, unknownCount: 1,
+    });
+    expect(lastSql()).toContain('FROM spend_entries se');
+    expect(lastSql()).toContain('se.actor_id = :by');
+    expect(lastSql()).toContain('se.initiative_id = :pid');
+    expect(lastSql()).toContain('se.occurred_at < :to::date + 1');
+    expect(lastSql()).not.toContain('br.');
+    expect(paramNames().sort()).toEqual(['by', 'from', 'pid', 'to']);
   });
 });
 
