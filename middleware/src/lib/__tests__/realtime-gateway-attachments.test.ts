@@ -454,6 +454,13 @@ describe('the one upload rule (S-3, CM-28)', () => {
       'application/x-msdownload', 'application/octet-stream', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document']) {
       expect(picked.test(type)).toBe(uploadTypeAllowed(type));
     }
+    // The picker's list never lets through a type the PUT refuses (a wildcard is checked on a sample of its family).
+    const accept = (rule as { accept?: string }).accept ?? '';
+    expect(accept).toContain('application/pdf');
+    for (const entry of accept.split(',')) {
+      expect(entry).not.toMatch(/^\./);
+      expect(uploadTypeAllowed(entry.endsWith('/*') ? `${entry.slice(0, -1)}mpeg` : entry)).toBe(true);
+    }
   });
 
   it('says the cap the way people do', () => {

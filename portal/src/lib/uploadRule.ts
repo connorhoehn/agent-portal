@@ -5,7 +5,8 @@
 // checks cannot drift. Until the rule has loaded nothing is refused here; the
 // server still refuses, and `plainUploadError` words its answer.
 
-export interface UploadRule { maxBytes: number; maxSize: string; typePattern: string; kinds: string }
+/** `accept`: the content types the composer's picker and drop take (`acceptFiles`); older servers leave it out. */
+export interface UploadRule { maxBytes: number; maxSize: string; typePattern: string; accept?: string; kinds: string }
 
 interface PickedFile { name: string; size: number; type: string }
 

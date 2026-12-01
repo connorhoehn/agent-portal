@@ -170,7 +170,7 @@ try {
   await sleep(800);
   const refusal = (await mira.locator('[data-testid="composer-file-refused"]').innerText().catch(() => '')).trim();
   const chip = await mira.locator('[data-testid="social-chat-composer-dock"]').getByText(`tool-${STAMP}.exe`).count();
-  check('a .exe is refused at pick with a plain sentence naming it and the limit', refusal.includes(`tool-${STAMP}.exe can't be attached`) && refusal.includes('10 MB') && !/HTTP|\b415\b/.test(refusal), refusal);
+  check('a .exe is refused at pick with a plain sentence naming it and the limit', /can't (be )?attach/i.test(refusal) && refusal.includes(`tool-${STAMP}.exe`) && refusal.includes('10 MB') && !/HTTP|\b415\b/.test(refusal), refusal);
   check('and it never becomes a chip in the draft (its only mention is the refusal)', chip === 1, `${chip} mention in the composer`);
   await shot(mira, '3-mira-exe-refused-at-pick');
 

@@ -105,14 +105,15 @@ export const UPLOAD_MAX_BYTES_DEFAULT = 10 * 1024 * 1024;
  * The ONE list: the PUT enforces it and GET /api/uploads/rules hands it to the composer, which checks a file
  * when it is picked (S-3, CM-28), so the two cannot drift.
  */
-export const UPLOAD_KINDS: ReadonlyArray<{ words: string; pattern: string }> = [
-  { words: 'images', pattern: 'image\\/(png|jpe?g|gif|webp|avif)' },
-  { words: 'PDFs', pattern: 'application\\/pdf' },
-  { words: 'Office documents', pattern: 'application\\/(msword|vnd\\.openxmlformats-officedocument\\.[a-z.]+|vnd\\.ms-(excel|powerpoint))' },
-  { words: 'ZIP archives', pattern: 'application\\/zip' },
-  { words: 'text', pattern: 'text\\/(plain|csv|markdown)' },
-  { words: 'audio', pattern: 'audio\\/[a-z0-9.+-]+' },
-  { words: 'video', pattern: 'video\\/(mp4|webm|quicktime)' },
+export const UPLOAD_KINDS: ReadonlyArray<{ words: string; pattern: string; accept: string }> = [
+  { words: 'images', pattern: 'image\\/(png|jpe?g|gif|webp|avif)', accept: 'image/png,image/jpeg,image/jpg,image/gif,image/webp,image/avif' },
+  { words: 'PDFs', pattern: 'application\\/pdf', accept: 'application/pdf' },
+  { words: 'Office documents', pattern: 'application\\/(msword|vnd\\.openxmlformats-officedocument\\.[a-z.]+|vnd\\.ms-(excel|powerpoint))',
+    accept: 'application/msword,application/vnd.ms-excel,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.openxmlformats-officedocument.presentationml.presentation' },
+  { words: 'ZIP archives', pattern: 'application\\/zip', accept: 'application/zip' },
+  { words: 'text', pattern: 'text\\/(plain|csv|markdown)', accept: 'text/plain,text/csv,text/markdown' },
+  { words: 'audio', pattern: 'audio\\/[a-z0-9.+-]+', accept: 'audio/*' },
+  { words: 'video', pattern: 'video\\/(mp4|webm|quicktime)', accept: 'video/mp4,video/webm,video/quicktime' },
 ];
 const ALLOWED_TYPE = new RegExp(`^(${UPLOAD_KINDS.map((k) => k.pattern).join('|')})$`, 'i');
 
@@ -130,10 +131,14 @@ export function uploadKindsInWords(): string {
   return `${words.slice(0, -1).join(', ')} or ${words[words.length - 1]}`;
 }
 
-/** What the composer checks a picked file against: the same pattern and cap the PUT enforces. */
-export interface UploadRule { maxBytes: number; maxSize: string; typePattern: string; kinds: string }
+/**
+ * What the composer checks a picked file against: the same pattern and cap the PUT enforces. `accept` is the
+ * pattern as the file picker's list of content types (the composer's `acceptFiles`): content types only, never
+ * extensions, so a file the picker lets through is one whose type the PUT allows.
+ */
+export interface UploadRule { maxBytes: number; maxSize: string; typePattern: string; accept: string; kinds: string }
 export function uploadRule(config: GatewayUploadConfig = gatewayUploadConfig()): UploadRule {
-  return { maxBytes: config.maxBytes, maxSize: sizeInWords(config.maxBytes), typePattern: ALLOWED_TYPE.source, kinds: uploadKindsInWords() };
+  return { maxBytes: config.maxBytes, maxSize: sizeInWords(config.maxBytes), typePattern: ALLOWED_TYPE.source, accept: UPLOAD_KINDS.map((k) => k.accept).join(','), kinds: uploadKindsInWords() };
 }
 const INLINE_TYPE = /^image\/(png|jpe?g|gif|webp|avif)$/i;
 
