@@ -153,7 +153,7 @@ describe('the said log\'s eraser (row I3.5; decision 17)', () => {
   const deps = (nowMs: number) => ({
     now: () => nowMs, load: async () => world as never, enabled: () => true, periods: () => ({ mediaDays: 90, recordYears: 4, deletionDays: 30 }),
     removeResume: async () => false, revokeInvite: async () => false, ringOverdue: async () => 0,
-    records: () => ({ eraseConsents: async () => 0, eraseScorecards: async () => 0, redactCandidate: async () => 0, redactStageReasons: async () => 0 }),
+    records: () => ({ eraseConsents: async () => 0, eraseScorecards: async () => 0, redactCandidate: async () => 0, redactStageReasons: async () => 0, redactScorecardText: async () => 0 }),
   });
 
   it('is registered as a record, so the media sweep at 91 days leaves it', async () => {

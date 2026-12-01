@@ -83,3 +83,14 @@ test('the personal-data prompt names what goes, and each button hides once its k
   assert.equal(deletionDone([{ ...done, scope: 'all' }], 'recordings'), true);
   assert.equal(deletionDone([{ reason: 'request', doneAt: null, scope: 'recordings' }], 'recordings'), false);
 });
+
+test('C-33 (CA-23): the personal-data prompt says the name comes out of scorecard text and the recordings stay for the other button', () => {
+  const periods = { mediaDays: 90, recordYears: 4, deletionDays: 30 };
+  const p = personalDeletionQuestion(periods);
+  assert.match(p, /name and email address in their scorecards are replaced with \[candidate\]/);
+  assert.match(p, /Not removed: the recordings and transcripts\. "Delete recordings and transcripts" removes them\./);
+  assert.doesNotMatch(personalDeletionQuestion(periods, true), /Not removed: the recordings/);
+  assert.deepEqual(leftLines({ left: [{ kind: 'recordings-and-transcripts', why: 'other-scope', retry: false }] }),
+    ['The recordings and transcripts: not part of this request. "Delete recordings and transcripts" removes them.']);
+  assert.equal(removedLine({ removed: [{ kind: 'scorecard-text', count: 2 }], doneAt: 'x', left: [] }), 'Removed the name and email address from 2 scorecards.');
+});

@@ -519,7 +519,7 @@ function useDeletionPrompt(candidateId: string, role: string, name: string, refr
     const scope = `interviews-deletion:${candidateId}`;
     return [{
       id: `${scope}:ask-${asking.kind}-${asking.n}`, scope, kind: 'choice', eyebrow: personal ? 'Delete personal data' : 'Delete recordings and transcripts', title: name,
-      question: personal ? personalDeletionQuestion(periods) : deletionQuestion(periods),
+      question: personal ? personalDeletionQuestion(periods, deletionDone(data?.items ?? null, 'recordings')) : deletionQuestion(periods),
       options: [{ id: 'delete', label: personal ? 'Delete personal data' : 'Delete recordings', emphasis: 'danger' }, { id: 'keep', label: 'Keep it', emphasis: 'primary' }],
       onAnswer: async (a) => {
         if (!('optionId' in a) || a.optionId !== 'delete') { setAsking(null); return { receipt: 'Kept. Nothing was removed.' }; }
@@ -530,7 +530,7 @@ function useDeletionPrompt(candidateId: string, role: string, name: string, refr
         return { receipt: out.created ? `${removedLine(out.deletion)}` : 'This was already deleted. Nothing changed.' };
       },
     }];
-  }, [asks, asking, periods, candidateId, name, refresh, refreshProfile]);
+  }, [asks, asking, periods, data, candidateId, name, refresh, refreshProfile]);
   return { reads, asks, rows: data?.items ?? null, prompts, done, ask: (kind: DeletionKind) => { setAsked((n) => n + 1); setAsking({ kind, n: asked + 1 }); } };
 }
 

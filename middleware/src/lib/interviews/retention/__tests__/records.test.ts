@@ -4,7 +4,8 @@ jest.mock('../../../../config.js', () => ({ config: { region: 'us-east-1', mock:
 import { fixtureRegistry } from '../../../../mock/core/index.js';
 import { interviewConsentsFixture } from '../../../../mock/interviews-consents.js';
 import { interviewApplicationsFixture, interviewCandidatesFixture, interviewScorecardsFixture } from '../../../../mock/interviews.js';
-import { MemoryRecordStatements, REDACT_CANDIDATE_SQL, REDACT_STAGE_REASONS_SQL, SqlRecordStatements } from '../records.js';
+import { CANDIDATE_CONTACT_SQL, CANDIDATE_SCORECARDS_SQL, MemoryRecordStatements, REDACT_CANDIDATE_SQL, REDACT_SCORECARD_TEXT_SQL, REDACT_STAGE_REASONS_SQL, SqlRecordStatements } from '../records.js';
+import { redactCandidateText } from '../rules.js';
 import { REDACTED_REASON } from '../rules.js';
 
 afterEach(() => fixtureRegistry.resetAll('default'));
@@ -62,5 +63,28 @@ describe('as SQL', () => {
     expect(REDACT_STAGE_REASONS_SQL).toMatch(/x\.e->>'reason' <> :phrase/);
     expect(REDACT_STAGE_REASONS_SQL).toMatch(/jsonb_set\(e, '\{reason\}'/);
     expect(seen).toHaveLength(3);
+  });
+});
+
+describe('the scorecard text (C-33, CA-23)', () => {
+  const who = { name: 'Ingrid Al Berg', email: 'ingrid.berg@example.com' };
+  it('replaces the address, the full name and each name part of three letters or more as a whole word, case aside', () => {
+    expect(redactCandidateText('INGRID AL BERG wrote to Ingrid.Berg@Example.com; ingrid did well, Al too, Bergman did not, nor Ingrids.', who))
+      .toBe('[candidate] wrote to [candidate]; [candidate] did well, Al too, Bergman did not, nor Ingrids.');
+    expect(redactCandidateText('Nothing to change.', who)).toBe('Nothing to change.');
+  });
+  it('in SQL reads the name and address, rewrites only the scorecards that name the candidate, and stops once redacted', async () => {
+    const seen: [string, unknown][] = [];
+    const r = new SqlRecordStatements(async (sql, params) => {
+      seen.push([sql, params]);
+      if (sql === CANDIDATE_CONTACT_SQL) return [who];
+      if (sql === CANDIDATE_SCORECARDS_SQL) return [{ id: 'sc-1', summary: 'Ingrid was clear.', ratings: JSON.stringify([{ competencyId: 'c', rating: 3, note: 'Berg asked well.' }]) }, { id: 'sc-2', summary: 'Fine.', ratings: '[]' }];
+      return [{ id: 'sc-1' }];
+    });
+    expect(await r.redactScorecardText('cand-1')).toBe(1);
+    expect(seen.map((x) => x[0])).toEqual([CANDIDATE_CONTACT_SQL, CANDIDATE_SCORECARDS_SQL, REDACT_SCORECARD_TEXT_SQL]);
+    expect(seen[2]![1]).toEqual([{ name: 'sid', value: { stringValue: 'sc-1' } }, { name: 'summary', value: { stringValue: '[candidate] was clear.' } }, { name: 'ratings', value: { stringValue: JSON.stringify([{ competencyId: 'c', rating: 3, note: '[candidate] asked well.' }]) } }]);
+    const done = new SqlRecordStatements(async (sql) => (sql === CANDIDATE_CONTACT_SQL ? [{ name: 'Name removed', email: '' }] : []));
+    expect(await done.redactScorecardText('cand-1')).toBe(0);
   });
 });

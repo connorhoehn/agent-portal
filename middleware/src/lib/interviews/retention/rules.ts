@@ -24,7 +24,7 @@ import type { RetentionPeriods } from './periods.js';
 
 export type RetentionClass = 'media' | 'record';
 /** What a candidate's deletion log row may name. Never content, never a name, an address or a file name. */
-export type RemovedKind = 'recording' | 'transcript-and-minutes' | 'code-log' | 'scorecards' | 'consents' | 'suggestions' | 'recaps' | 'coach-log' | 'said-log' | 'resume' | 'contact-details' | 'stage-reasons' | 'invite' | 'private-notes' | 'scorecard-drafts' | 'cant-make' | (string & {});
+export type RemovedKind = 'recording' | 'transcript-and-minutes' | 'code-log' | 'scorecards' | 'consents' | 'suggestions' | 'recaps' | 'coach-log' | 'said-log' | 'resume' | 'contact-details' | 'stage-reasons' | 'scorecard-text' | 'invite' | 'private-notes' | 'scorecard-drafts' | 'cant-make' | (string & {});
 
 export const OPEN_STATES: readonly InterviewState[] = ['assigned', 'accepted', 'ready', 'live'];
 const ENDED_STATES: readonly InterviewState[] = ['ended', 'scored', 'reviewed'];
@@ -97,3 +97,21 @@ export const REDACTED_CONTACT: Readonly<ContactFields> = Object.freeze({ name: R
 export const isRedacted = (c: Pick<ContactFields, 'name' | 'email'>): boolean => c.name === REDACTED_NAME && c.email === '';
 /** What every reason written on a deleted candidate's stage moves becomes (records.ts `redactStageReasons`). */
 export const REDACTED_REASON = 'Reason removed.';
+
+/** What a personal-data deletion writes in a submitted scorecard's text where the candidate's name or address stood (C-33, CA-23). */
+export const CANDIDATE_PLACEHOLDER = '[candidate]';
+
+const escapeRe = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const whole = (s: string): string => `(?<![\\p{L}\\p{N}])${escapeRe(s)}(?![\\p{L}\\p{N}])`;
+
+/**
+ * The candidate's name and address taken out of a piece of free text, case aside: the address, then the full name, then each
+ * part of the name of three letters or more, each as a whole word. The same function serves both stores, so they never differ.
+ */
+export function redactCandidateText(text: string, who: { name: string; email: string }): string {
+  const parts = who.name.trim().split(/\s+/).filter((p) => p.length >= 3);
+  const terms = [who.email.trim(), who.name.trim(), ...parts].filter((t) => t.length > 0);
+  let out = text;
+  for (const t of terms) out = out.replace(new RegExp(t.includes('@') ? escapeRe(t) : whole(t), 'giu'), CANDIDATE_PLACEHOLDER);
+  return out;
+}

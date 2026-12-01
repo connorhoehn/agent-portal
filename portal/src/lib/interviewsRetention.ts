@@ -8,7 +8,7 @@ export type DeletionScope = 'recordings' | 'personal' | 'all';
 
 export interface RetentionPeriods { mediaDays: number; recordYears: number; deletionDays: number }
 
-export interface DeletionLeft { kind: string; why: 'pending' | 'failed' | 'call-running' | 'no-service'; retry: boolean }
+export interface DeletionLeft { kind: string; why: 'pending' | 'failed' | 'call-running' | 'no-service' | 'other-scope'; retry: boolean }
 
 export interface DeletionView {
   id: string;
@@ -42,6 +42,7 @@ const KIND_LABELS: Record<string, (n: number) => string> = {
   resume: () => 'the résumé',
   'contact-details': () => 'the contact details',
   'stage-reasons': (n) => (n === 1 ? 'the reasons written on 1 application\'s stage changes' : `the reasons written on ${n} applications' stage changes`),
+  'scorecard-text': (n) => (n === 1 ? 'the name and email address from 1 scorecard' : `the name and email address from ${n} scorecards`),
   invite: (n) => (n === 1 ? '1 interview link turned off' : `${n} interview links turned off`),
   'pad-log': () => 'the code pad history',
   runs: (n) => (n === 1 ? '1 code run' : `${n} code runs`),
@@ -53,7 +54,11 @@ const NAMES: Record<string, string> = {
   recording: 'the recordings', 'transcript-and-minutes': 'the transcript and minutes', 'code-log': 'the code log', scorecards: 'the scorecards',
   consents: 'the consent answers', suggestions: 'Milo\'s suggestion log', resume: 'the résumé', 'contact-details': 'the contact details', 'stage-reasons': 'the reasons written on stage changes', invite: 'the interview link',
   'pad-log': 'the code pad history', runs: 'the code runs', 'said-log': 'what Milo said aloud', recaps: 'Milo\'s recaps', 'coach-log': 'Milo\'s suggestions log',
+  'scorecard-text': 'the name and email address in scorecards', 'recordings-and-transcripts': 'the recordings and transcripts',
 };
+
+/** What the personal-data request leaves to the other button (C-33, CA-23). */
+const RECORDINGS_ELSEWHERE = '"Delete recordings and transcripts" removes them.';
 
 const capital = (s: string): string => (s ? s[0]!.toUpperCase() + s.slice(1) : s);
 
@@ -69,6 +74,7 @@ export function removedLine(row: Pick<DeletionView, 'removed' | 'doneAt' | 'left
 export function leftLines(row: Pick<DeletionView, 'left'>): string[] {
   return row.left.map((l) => {
     const what = NAMES[l.kind] ?? 'some records';
+    if (l.why === 'other-scope') return `${capital(what)}: not part of this request. ${RECORDINGS_ELSEWHERE}`;
     if (l.why === 'no-service') return `${capital(what)}: no recording service is connected here, so there was nothing to remove.`;
     if (l.why === 'call-running') return `${capital(what)}: the call was still running. They are removed within the hour after it ends.`;
     return `${capital(what)}: not removed yet. It is tried again within the hour.`;
@@ -103,10 +109,14 @@ export function deletionQuestion(p: RetentionPeriods): string {
     + `The scorecards and the record of their consent answers stay for ${yearsLabel(p.recordYears)} after each interview.`;
 }
 
-/** The prompt for the candidate's personal data: what goes, and that it cannot be undone. */
-export function personalDeletionQuestion(p: RetentionPeriods): string {
-  return 'This removes the candidate\'s name, contact details and résumé, and the reasons written when their stage was changed. It cannot be undone. '
-    + `Their scorecards and the record of their consent answers stay for ${yearsLabel(p.recordYears)} after each interview, without the contact details.`;
+/**
+ * The prompt for the candidate's personal data: what goes, that it cannot be undone, and what it does not remove (the
+ * recordings and transcripts, unless that request has already run: `recordingsGone`).
+ */
+export function personalDeletionQuestion(p: RetentionPeriods, recordingsGone = false): string {
+  return 'This removes the candidate\'s name, contact details and résumé, and the reasons written when their stage was changed; their name and email address in their scorecards are replaced with [candidate]. It cannot be undone. '
+    + `Their scorecards and the record of their consent answers stay for ${yearsLabel(p.recordYears)} after each interview, without the contact details.`
+    + (recordingsGone ? '' : ` Not removed: the recordings and transcripts. ${RECORDINGS_ELSEWHERE}`);
 }
 
 /** Whether a request of this scope has finished for the candidate: its button is not offered again. */

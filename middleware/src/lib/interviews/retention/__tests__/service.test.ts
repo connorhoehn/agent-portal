@@ -4,7 +4,7 @@ jest.mock('../../../../config.js', () => ({ config: { region: 'us-east-1', mock:
 import { SERVICE_AUTH_HEADER, verifyEnvelope } from '@connorhoehn/service-runtime';
 import { fixtureRegistry } from '../../../../mock/core/index.js';
 import { interviewConsentsFixture } from '../../../../mock/interviews-consents.js';
-import { interviewCandidatesFixture, interviewScorecardsFixture } from '../../../../mock/interviews.js';
+import { interviewApplicationsFixture, interviewCandidatesFixture, interviewScorecardsFixture, interviewsFixture } from '../../../../mock/interviews.js';
 import { MemoryAssistantStore } from '../../../meeting-assistant/store.js';
 import type { AssistantRecord } from '../../../meeting-assistant/types.js';
 import { inviteStore, setInviteStore } from '../../invite/store.js';
@@ -18,7 +18,7 @@ const NO_STAND_INS: StandIns = { recordings: () => [], words: () => [] };
 import { DEFAULT_PERIODS } from '../periods.js';
 import { registerEraser, unregisterEraser } from '../registry.js';
 import { DAY_MS, addYears } from '../rules.js';
-import { MAX_ROWS_PER_RUN, deleteCandidateMedia, deletionsOf, sweep, type RetentionDeps } from '../service.js';
+import { MAX_ROWS_PER_RUN, RECORDINGS_LEFT, deleteCandidateMedia, deletionsOf, sweep, type RetentionDeps } from '../service.js';
 import { setDeletionStore } from '../store.js';
 
 afterEach(() => { fixtureRegistry.resetAll('default'); setDeletionStore(null); setInviteStore(null); unregisterEraser('suggestions'); });
@@ -56,7 +56,7 @@ function clockDeps(world: InterviewsWorld, at: { now: number }, extra: Partial<R
   return {
     now: () => at.now, load: async () => world, enabled: () => true, periods: () => ({ ...DEFAULT_PERIODS }), newId: () => `del-${(n += 1)}`,
     removeResume: async (c) => { removed.push(c); return true; },
-    records: () => ({ eraseConsents: async () => 0, eraseScorecards: async () => 0, redactCandidate: async (c) => { redacted.push(c); return 1; }, redactStageReasons: async () => 0 }),
+    records: () => ({ eraseConsents: async () => 0, eraseScorecards: async () => 0, redactCandidate: async (c) => { redacted.push(c); return 1; }, redactStageReasons: async () => 0, redactScorecardText: async () => 0 }),
     removed, redacted, ...extra,
   };
 }
@@ -248,6 +248,7 @@ describe('a candidate\'s deletion request', () => {
     const personal = await deleteCandidateMedia('cand-rx6tcaqj', 'u-greta', deps, 'personal');
     expect(personal.created).toBe(true);
     expect(personal.row.removed.map((r) => r.kind)).toEqual(['resume', 'contact-details', 'stage-reasons']);
+    expect(personal.row.left).toEqual([RECORDINGS_LEFT]);
     expect(personal.row.doneAt).not.toBeNull();
     expect((await deleteCandidateMedia('cand-rx6tcaqj', 'u-greta', deps, 'personal')).created).toBe(false);
     const recordings = await deleteCandidateMedia('cand-rx6tcaqj', 'u-greta', deps, 'recordings');
@@ -255,6 +256,26 @@ describe('a candidate\'s deletion request', () => {
     expect(recordings.row.removed.map((r) => r.kind)).not.toContain('resume');
     expect((await deleteCandidateMedia('cand-rx6tcaqj', 'u-greta', deps, 'recordings')).created).toBe(false);
     expect(await deletionsOf('cand-rx6tcaqj')).toHaveLength(2);
+  });
+
+  it('takes the candidate\'s name and address out of the submitted scorecard text, and says the recordings and transcripts stay (C-33, CA-23)', async () => {
+    registerEraser(recordingEraser({ env: ENV, fetch: recordingFetch(() => 0).f, standIns: NO_STAND_INS }));
+    const who = interviewCandidatesFixture.rows().find((c) => c.id === 'cand-rx6tcaqj')!;
+    const [first] = who.name.split(/\s+/);
+    const ivs = new Set(interviewsFixture.rows().filter((i) => interviewApplicationsFixture.rows().some((a) => a.id === i.applicationId && a.candidateId === who.id)).map((i) => i.id));
+    const card = interviewScorecardsFixture.rows().find((c) => ivs.has(c.interviewId))!;
+    expect(card).toBeDefined();
+    card.summary = `${who.name} (${who.email.toUpperCase()}) was strong. ${first!.toLowerCase()} explained it well; ${first}son is someone else.`;
+    card.ratings = card.ratings.length ? card.ratings.map((r, i) => (i === 0 ? { ...r, note: `Asked ${first} about trade-offs.` } : r)) : card.ratings;
+    const { row } = await deleteCandidateMedia('cand-rx6tcaqj', 'u-greta', deps, 'personal');
+    expect(card.summary).toBe(`[candidate] ([candidate]) was strong. [candidate] explained it well; ${first}son is someone else.`);
+    if (card.ratings.length) expect(card.ratings[0]!.note).toBe('Asked [candidate] about trade-offs.');
+    expect(row.removed).toContainEqual({ kind: 'scorecard-text', count: 1 });
+    expect(row.left).toEqual([RECORDINGS_LEFT]);
+    expect(row.doneAt).not.toBeNull();
+    // Once the recordings request has run, a later personal request (for a new interview's data) does not list them again.
+    const rec = await deleteCandidateMedia('cand-rx6tcaqj', 'u-greta', deps, 'recordings');
+    expect(rec.row.left).not.toContainEqual(RECORDINGS_LEFT);
   });
 
   it('records that there was nothing to call where no recording service is configured, and still finishes', async () => {

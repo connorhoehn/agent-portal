@@ -22,9 +22,10 @@ export const DELETION_REASONS: readonly DeletionReason[] = ['request', 'media-pe
 export interface RemovedCount { kind: string; count: number }
 /**
  * Something not removed. `why`: `pending` (not tried yet: a run that stopped part way), `failed` (an error; retried), `call-running` (retried), `no-service` (there was
- * nothing to call here; not retried).
+ * nothing to call here; not retried), `other-scope` (this request's scope does not take it: a personal-data request leaves the
+ * recordings and transcripts to the recordings request; not retried, C-33 CA-23).
  */
-export interface LeftItem { kind: string; why: 'pending' | 'failed' | 'call-running' | 'no-service'; retry: boolean }
+export interface LeftItem { kind: string; why: 'pending' | 'failed' | 'call-running' | 'no-service' | 'other-scope'; retry: boolean }
 
 export interface DeletionRow {
   id: string;

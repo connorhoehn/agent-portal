@@ -111,6 +111,8 @@ function stepsFor(row: Pick<DeletionRow, 'reason' | 'candidateId' | 'interviewId
   const resume: Step = { kind: 'resume', run: async () => ((await d.removeResume(row.candidateId)) ? 1 : 0) };
   const contact: Step = { kind: 'contact-details', run: () => d.records().redactCandidate(row.candidateId) };
   const reasons: Step = { kind: 'stage-reasons', run: () => d.records().redactStageReasons(row.candidateId) };
+  // Before the contact details: it matches the name and address they still hold (C-33, CA-23).
+  const scorecardText: Step = { kind: 'scorecard-text', run: () => d.records().redactScorecardText(row.candidateId) };
   if (row.reason === 'media-period') return registered('media');
   if (row.reason === 'record-period') return [...registered('record'), ...(withCandidate ? [resume, contact, reasons] : [])];
   const invite: Step = {
@@ -125,8 +127,8 @@ function stepsFor(row: Pick<DeletionRow, 'reason' | 'candidateId' | 'interviewId
   // An interviewer's private notes and unsubmitted drafts are written about the person: a personal-data request takes them
   // too (they are media otherwise, erasers.ts, so a recordings request and the media period take them as well).
   const working = WORKING_MATERIAL.flatMap((kind) => { const e = eraserFor(kind); return e ? [{ kind: e.kind, run: () => e.erase(ids) }] : []; });
-  if (scope === 'personal') return [resume, contact, reasons, ...working];
-  return [...registered('media'), invite, resume, contact, reasons];
+  if (scope === 'personal') return [resume, scorecardText, contact, reasons, ...working];
+  return [...registered('media'), invite, resume, scorecardText, contact, reasons];
 }
 
 /** A row's steps that are still to do: everything the first time, then only what is left to retry. */
@@ -159,12 +161,15 @@ async function runSteps(row: DeletionRow, steps: Step[], d: RetentionDeps): Prom
   return saved.reason === 'stale' ? saved.row : row;
 }
 
-async function startRow(d: RetentionDeps, fields: { candidateId: string; interviewIds: string[]; reason: DeletionReason; by: string | null }, steps: Step[], id: string = d.newId()): Promise<DeletionRow> {
+/** What a personal-data request leaves to the other button: the recordings and transcripts, unless a request already took them. */
+export const RECORDINGS_LEFT: LeftItem = { kind: 'recordings-and-transcripts', why: 'other-scope', retry: false };
+
+async function startRow(d: RetentionDeps, fields: { candidateId: string; interviewIds: string[]; reason: DeletionReason; by: string | null }, steps: Step[], id: string = d.newId(), notTaken: LeftItem[] = []): Promise<DeletionRow> {
   const now = d.now();
   const row = await d.store().insert({
     id, candidateId: fields.candidateId, interviewIds: fields.interviewIds, reason: fields.reason,
     requestedAt: iso(now), requestedBy: fields.by, dueBy: iso(deletionDueByMs(now, d.periods())), doneAt: null,
-    removed: [], left: steps.map((s) => ({ kind: s.kind, why: 'pending', retry: true })), attempts: 0,
+    removed: [], left: [...steps.map((s): LeftItem => ({ kind: s.kind, why: 'pending', retry: true })), ...notTaken], attempts: 0,
   });
   return runSteps(row, steps, d);
 }
@@ -176,7 +181,8 @@ export async function deleteCandidateMedia(candidateId: string, by: string, deps
   const d = { ...defaults, ...deps };
   const world = await d.load();
   const ids = interviewsOfCandidate(world, candidateId).map((i) => i.id);
-  const rows = (await d.store().forCandidate(candidateId)).filter((r) => r.reason === 'request' && covers(r, scope));
+  const all = await d.store().forCandidate(candidateId);
+  const rows = all.filter((r) => r.reason === 'request' && covers(r, scope));
   const open = rows.find((r) => r.doneAt === null);
   if (open) return { row: await runSteps(open, stepsLeft(open, stepsFor(open, d, by, true)), d), created: false };
   // Recordings are per interview: a finished request stands while it names every interview the candidate has. The personal data is the candidate's own.
@@ -184,7 +190,10 @@ export async function deleteCandidateMedia(candidateId: string, by: string, deps
   if (last && (scope === 'personal' || ids.every((id) => last.interviewIds.includes(id)))) return { row: last, created: false };
   const fields = { candidateId, interviewIds: ids, reason: 'request' as const, by, scope };
   const draft = { ...fields, id: d.newId().replace(/^del-/, SCOPE_MARK[scope]) };
-  return { row: await startRow(d, fields, stepsFor(draft, d, by, true, scope), draft.id), created: true };
+  // A personal-data request says what it leaves: the recordings and transcripts, unless a finished request took them all.
+  const recordingsGone = all.some((r) => r.reason === 'request' && r.doneAt !== null && covers(r, 'recordings') && ids.every((id) => r.interviewIds.includes(id)));
+  const notTaken = scope === 'personal' && ids.length > 0 && !recordingsGone ? [RECORDINGS_LEFT] : [];
+  return { row: await startRow(d, fields, stepsFor(draft, d, by, true, scope), draft.id, notTaken), created: true };
 }
 
 /** The candidate's deletion log, newest first. */

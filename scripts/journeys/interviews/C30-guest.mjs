@@ -7,6 +7,9 @@
 //          takes it back
 //   C30.d  /join/ with a trailing slash is the candidate's page
 //   C30.e  the record of a round whose runs were simulated says "simulated" in its markers and shows the runner line
+//   C30.f  (C-33, CA-23) a scorecard that names the candidate: "Delete personal data"'s prompt says the name comes out of
+//          scorecard text and that the recordings and transcripts are not removed; after it the scorecard reads "[candidate]"
+//          and the deletion's log row lists the recordings and transcripts under Not removed
 export default async function run(ctx) {
   const { SEED, record, signIn, resetMock, mintInvite, openGuest, toWaiting, guestApi, clock, api, portal, out, path } = ctx;
   const why = (e) => (e instanceof Error ? e.message.split('\n')[0] : String(e));
@@ -98,6 +101,44 @@ export default async function run(ctx) {
       const lying = markers.filter((m) => /passed|failed/.test(m ?? ''));
       const ok = markers.length > 0 && /Simulated runner/.test(note) && lying.length === 0 && markers.every((m) => /simulated/.test(m ?? ''));
       return { ok, detail: `runs ${runs.body?.runs?.length ?? runs.status} (${mock} simulated); note "${note}"; run markers ${JSON.stringify(markers.slice(0, 4))}; ${path.basename(file)}` };
+    });
+
+    await step('C30.f', async () => {
+      // C30.e ended Kwame's live round; Hugo, its lead, writes a scorecard that names Kwame and gives his address.
+      const kw = SEED.interviews.kwameLive;
+      const cand = SEED.candidates.kwame;
+      const hugo = await signIn(SEED.cast.interviewer);
+      const who = (await api(greta, 'GET', `/api/interviews/candidates/${cand}`)).body?.candidate?.candidate ?? {};
+      const first = String(who.name ?? '').split(/\s+/)[0];
+      const sheet = (await api(hugo, 'GET', `/api/interviews/interviews/${kw}/scorecard`)).body?.scorecard;
+      const body = {
+        ratings: (sheet?.competencies ?? []).map((c, n) => ({ competencyId: c.id, rating: (n % 3) + 2, note: n === 0 ? `${first} talked it through.` : '' })),
+        recommendation: 'yes', summary: `${who.name} (${who.email}) was clear throughout.`, basedOn: sheet?.mine?.version ?? 0,
+      };
+      const sub = await api(hugo, 'POST', `/api/interviews/interviews/${kw}/scorecard`, body);
+      const page = await greta.newPage();
+      await page.goto(`${portal}/interviews/candidates/${cand}`, { waitUntil: 'domcontentloaded' });
+      await page.getByTestId('interviews-candidate-profile').waitFor({ timeout: 30_000 });
+      await page.getByTestId('interviews-profile-tab-activity').click();
+      await page.getByTestId('interviews-deletion-ask-personal').click({ timeout: 30_000 });
+      const q = page.getByText(/This removes the candidate's name, contact details and résumé/).first();
+      await q.waitFor({ timeout: 15_000 });
+      const prompt = (await q.innerText()).replace(/\s+/g, ' ');
+      const promptShot = path.join(out, 'C30f-personal-prompt.png');
+      await page.screenshot({ path: promptShot, fullPage: false });
+      await page.getByRole('button', { name: /^\s*\d?\s*Delete personal data\s*$/ }).first().click();
+      const deletions = page.getByTestId('interviews-profile-deletions');
+      await deletions.getByText(/not part of this request/).first().waitFor({ timeout: 30_000 });
+      const table = (await deletions.innerText()).replace(/\s+/g, ' ');
+      const logShot = path.join(out, 'C30f-deletion-log.png');
+      await deletions.screenshot({ path: logShot });
+      await page.close();
+      const after = (await api(hugo, 'GET', `/api/interviews/interviews/${kw}/scorecard`)).body?.scorecard?.mine;
+      const text = JSON.stringify({ s: after?.summary, r: after?.ratings });
+      const named = [who.name, who.email, first].filter(Boolean).some((t) => text.toLowerCase().includes(String(t).toLowerCase()));
+      const ok = !!who.name && (sub.status === 200 || sub.status === 201) && /replaced with \[candidate\]/.test(prompt) && /Not removed: the recordings and transcripts/.test(prompt)
+        && /recordings and transcripts: not part of this request/i.test(table) && /\[candidate\]/.test(text) && !named;
+      return { ok, detail: `scorecard ${sub.status}; prompt "${prompt.slice(-160)}"; log "${table.slice(0, 220)}"; scorecard now ${text.slice(0, 160)}; ${path.basename(promptShot)}, ${path.basename(logShot)}` };
     });
   } finally {
     for (const c of opened) await c.close().catch(() => {});
