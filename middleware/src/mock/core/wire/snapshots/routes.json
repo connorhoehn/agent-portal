@@ -3,62 +3,62 @@
     {
       "method": "POST",
       "path": "/api/__mock/identity/clone",
-      "source": "src/routes/mock-control.ts:806"
+      "source": "src/routes/mock-control.ts:815"
     },
     {
       "method": "DELETE",
       "path": "/api/__mock/identity/clone/:id",
-      "source": "src/routes/mock-control.ts:825"
+      "source": "src/routes/mock-control.ts:834"
     },
     {
       "method": "GET",
       "path": "/api/__mock/identity/clones",
-      "source": "src/routes/mock-control.ts:821"
+      "source": "src/routes/mock-control.ts:830"
     },
     {
       "method": "POST",
       "path": "/api/__mock/interviews/clock",
-      "source": "src/routes/mock-control.ts:564"
+      "source": "src/routes/mock-control.ts:568"
     },
     {
       "method": "POST",
       "path": "/api/__mock/reset",
-      "source": "src/routes/mock-control.ts:505"
+      "source": "src/routes/mock-control.ts:506"
     },
     {
       "method": "POST",
       "path": "/api/__mock/scenario",
-      "source": "src/routes/mock-control.ts:402"
+      "source": "src/routes/mock-control.ts:403"
     },
     {
       "method": "GET",
       "path": "/api/__mock/scenarios",
-      "source": "src/routes/mock-control.ts:380"
+      "source": "src/routes/mock-control.ts:381"
     },
     {
       "method": "GET",
       "path": "/api/__mock/scope",
-      "source": "src/routes/mock-control.ts:782"
+      "source": "src/routes/mock-control.ts:791"
     },
     {
       "method": "POST",
       "path": "/api/__mock/scope",
-      "source": "src/routes/mock-control.ts:718"
+      "source": "src/routes/mock-control.ts:727"
     },
     {
       "method": "DELETE",
       "path": "/api/__mock/scope/:id",
-      "source": "src/routes/mock-control.ts:792"
+      "source": "src/routes/mock-control.ts:801"
     },
     {
       "method": "GET",
       "path": "/api/__mock/scope/:id",
-      "source": "src/routes/mock-control.ts:786"
+      "source": "src/routes/mock-control.ts:795"
     },
     {
       "method": "GET",
       "path": "/api/__mock/state",
-      "source": "src/routes/mock-control.ts:586"
+      "source": "src/routes/mock-control.ts:595"
     },
     {
       "method": "POST",
@@ -2468,7 +2468,7 @@
     {
       "method": "GET",
       "path": "/api/interview-invite/admission",
-      "source": "src/routes/interview-invite.ts:216"
+      "source": "src/routes/interview-invite.ts:249"
     },
     {
       "method": "GET",
@@ -2483,12 +2483,12 @@
     {
       "method": "POST",
       "path": "/api/interview-invite/cant-make",
-      "source": "src/routes/interview-invite.ts:253"
+      "source": "src/routes/interview-invite.ts:286"
     },
     {
       "method": "GET",
       "path": "/api/interview-invite/captions",
-      "source": "src/routes/interview-invite.ts:285"
+      "source": "src/routes/interview-invite.ts:318"
     },
     {
       "method": "GET",
@@ -2503,17 +2503,17 @@
     {
       "method": "POST",
       "path": "/api/interview-invite/exchange",
-      "source": "src/routes/interview-invite.ts:121"
+      "source": "src/routes/interview-invite.ts:125"
     },
     {
       "method": "GET",
       "path": "/api/interview-invite/interview",
-      "source": "src/routes/interview-invite.ts:156"
+      "source": "src/routes/interview-invite.ts:180"
     },
     {
       "method": "POST",
       "path": "/api/interview-invite/knock",
-      "source": "src/routes/interview-invite.ts:194"
+      "source": "src/routes/interview-invite.ts:219"
     },
     {
       "method": "POST",
@@ -2543,12 +2543,17 @@
     {
       "method": "GET",
       "path": "/api/interview-invite/realtime-token",
-      "source": "src/routes/interview-invite.ts:176"
+      "source": "src/routes/interview-invite.ts:201"
+    },
+    {
+      "method": "POST",
+      "path": "/api/interview-invite/reclaim",
+      "source": "src/routes/interview-invite.ts:159"
     },
     {
       "method": "GET",
       "path": "/api/interview-invite/room",
-      "source": "src/routes/interview-invite.ts:229"
+      "source": "src/routes/interview-invite.ts:262"
     },
     {
       "method": "GET",
@@ -2593,7 +2598,7 @@
     {
       "method": "GET",
       "path": "/api/interviews/board-templates",
-      "source": "src/routes/interviews/openings.ts:88"
+      "source": "src/routes/interviews/openings.ts:89"
     },
     {
       "method": "GET",
@@ -2663,7 +2668,7 @@
     {
       "method": "GET",
       "path": "/api/interviews/hiring-managers",
-      "source": "src/routes/interviews/openings.ts:79"
+      "source": "src/routes/interviews/openings.ts:80"
     },
     {
       "method": "GET",
@@ -2963,7 +2968,7 @@
     {
       "method": "POST",
       "path": "/api/interviews/openings",
-      "source": "src/routes/interviews/openings.ts:96"
+      "source": "src/routes/interviews/openings.ts:97"
     },
     {
       "method": "GET",
@@ -2973,17 +2978,17 @@
     {
       "method": "PUT",
       "path": "/api/interviews/openings/:id/details",
-      "source": "src/routes/interviews/openings.ts:122"
+      "source": "src/routes/interviews/openings.ts:123"
     },
     {
       "method": "PUT",
       "path": "/api/interviews/openings/:id/kit",
-      "source": "src/routes/interviews/openings.ts:134"
+      "source": "src/routes/interviews/openings.ts:138"
     },
     {
       "method": "GET",
       "path": "/api/interviews/openings/:id/spend",
-      "source": "src/routes/interviews/openings.ts:113"
+      "source": "src/routes/interviews/openings.ts:114"
     },
     {
       "method": "GET",

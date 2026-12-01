@@ -11,18 +11,18 @@
   "pages": "portal/src/components/shell/portalCommands.ts",
   "catalogue": "middleware/src/lib/voice/catalogue.ts",
   "out": "docs/voice-tool-inventory.json",
-  "capturedAt": "2026-12-01T07:49:47.798Z",
-  "serverHandlerSha": "b61e1123183280e0d33d81e4b6837de011ffc4dd597e520c295613c2a9f9903c"
+  "capturedAt": "2026-12-01T08:06:07.812Z",
+  "serverHandlerSha": "bcf858e4184f0c0c7cf5ecd9801b7341ef52d4d2c76fa45865093f1079eface7"
  },
  "summary": {
-  "routes": 1020,
-  "routesInSnapshot": 1010,
+  "routes": 1021,
+  "routesInSnapshot": 1011,
   "snapshotDuplicates": 0,
   "routesDeclaredNotInSnapshot": 10,
   "pages": 118,
   "byKind": {
    "dev": 14,
-   "write": 444,
+   "write": 445,
    "read": 523,
    "internal": 39,
    "navigate": 118
@@ -277,15 +277,15 @@
     }
    },
    "other": {
-    "total": 103,
+    "total": 104,
     "read": 49,
-    "write": 54,
+    "write": 55,
     "navigate": 0,
     "internal": 0,
     "dev": 0,
     "covered": 0,
     "v2": {
-     "n/a": 13,
+     "n/a": 14,
      "not-yet": 49,
      "never": 41
     }
@@ -376,7 +376,7 @@
    }
   },
   "byTenant": {
-   "any": 210,
+   "any": 211,
    "access": 27,
    "orgiq": 428,
    "assessment": 120,
@@ -385,9 +385,9 @@
    "social": 31,
    "orgiq+assessment+pipelines": 32
   },
-  "peopleRoutes": 967,
+  "peopleRoutes": 968,
   "peopleReads": 523,
-  "peopleWrites": 444,
+  "peopleWrites": 445,
   "coveredRoutes": 245,
   "coveredReads": 166,
   "coveredWrites": 79,
@@ -401,7 +401,7 @@
    "read": 166,
    "never": 449,
    "confirm": 78,
-   "n/a": 45,
+   "n/a": 46,
    "open": 1
   },
   "v2ToolRoutes": {
@@ -452,7 +452,7 @@
    {
     "method": "GET",
     "path": "/api/interviews/board-templates",
-    "source": "src/routes/interviews/openings.ts:88"
+    "source": "src/routes/interviews/openings.ts:89"
    },
    {
     "method": "POST",
@@ -512,7 +512,7 @@
    {
     "method": "GET",
     "path": "/api/interviews/hiring-managers",
-    "source": "src/routes/interviews/openings.ts:79"
+    "source": "src/routes/interviews/openings.ts:80"
    },
    {
     "method": "GET",
@@ -797,22 +797,22 @@
    {
     "method": "POST",
     "path": "/api/interviews/openings",
-    "source": "src/routes/interviews/openings.ts:96"
+    "source": "src/routes/interviews/openings.ts:97"
    },
    {
     "method": "PUT",
     "path": "/api/interviews/openings/:id/details",
-    "source": "src/routes/interviews/openings.ts:122"
+    "source": "src/routes/interviews/openings.ts:123"
    },
    {
     "method": "PUT",
     "path": "/api/interviews/openings/:id/kit",
-    "source": "src/routes/interviews/openings.ts:134"
+    "source": "src/routes/interviews/openings.ts:138"
    },
    {
     "method": "GET",
     "path": "/api/interviews/openings/:id/spend",
-    "source": "src/routes/interviews/openings.ts:113"
+    "source": "src/routes/interviews/openings.ts:114"
    },
    {
     "method": "GET",
@@ -859,7 +859,7 @@
    "refused:destructive": 46,
    "refused:interviews-clock": 1,
    "allowed": 31,
-   "refused:unclassified": 159,
+   "refused:unclassified": 160,
    "skipped": 127,
    "refused:spends": 25,
    "refused:fires": 26,
@@ -4863,18 +4863,18 @@
   }
  ],
  "rows": [
-  {"method":"POST","path":"/api/__mock/identity/clone","source":"src/routes/mock-control.ts:806","declaredAt":"src/routes/mock-control.ts:806","stale":false,"snapshot":true,"tenants":["any"],"kind":"dev","family":"dev","cedarAction":null,"actions":[],"machineAuth":true,"writePolicy":"refused:control-plane","pageId":null,"coveredBy":[],"v2":{"decision":"n/a","tool":null,"note":"dev"}},
-  {"method":"DELETE","path":"/api/__mock/identity/clone/:id","source":"src/routes/mock-control.ts:825","declaredAt":"src/routes/mock-control.ts:825","stale":false,"snapshot":true,"tenants":["any"],"kind":"dev","family":"dev","cedarAction":null,"actions":[],"machineAuth":true,"writePolicy":"refused:destructive","pageId":null,"coveredBy":[],"v2":{"decision":"n/a","tool":null,"note":"dev"}},
-  {"method":"GET","path":"/api/__mock/identity/clones","source":"src/routes/mock-control.ts:821","declaredAt":"src/routes/mock-control.ts:821","stale":false,"snapshot":true,"tenants":["any"],"kind":"dev","family":"dev","cedarAction":null,"actions":[],"machineAuth":true,"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"n/a","tool":null,"note":"dev"}},
-  {"method":"POST","path":"/api/__mock/interviews/clock","source":"src/routes/mock-control.ts:564","declaredAt":"src/routes/mock-control.ts:564","stale":false,"snapshot":true,"tenants":["any"],"kind":"dev","family":"dev","cedarAction":null,"actions":[],"machineAuth":true,"writePolicy":"refused:interviews-clock","pageId":null,"coveredBy":[],"v2":{"decision":"n/a","tool":null,"note":"dev"}},
-  {"method":"POST","path":"/api/__mock/reset","source":"src/routes/mock-control.ts:505","declaredAt":"src/routes/mock-control.ts:505","stale":false,"snapshot":true,"tenants":["any"],"kind":"dev","family":"dev","cedarAction":null,"actions":[],"machineAuth":true,"writePolicy":"allowed","pageId":null,"coveredBy":[],"v2":{"decision":"n/a","tool":null,"note":"dev"}},
-  {"method":"POST","path":"/api/__mock/scenario","source":"src/routes/mock-control.ts:402","declaredAt":"src/routes/mock-control.ts:402","stale":false,"snapshot":true,"tenants":["any"],"kind":"dev","family":"dev","cedarAction":null,"actions":[],"machineAuth":true,"writePolicy":"refused:control-plane","pageId":null,"coveredBy":[],"v2":{"decision":"n/a","tool":null,"note":"dev"}},
-  {"method":"GET","path":"/api/__mock/scenarios","source":"src/routes/mock-control.ts:380","declaredAt":"src/routes/mock-control.ts:380","stale":false,"snapshot":true,"tenants":["any"],"kind":"dev","family":"dev","cedarAction":null,"actions":[],"machineAuth":true,"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"n/a","tool":null,"note":"dev"}},
-  {"method":"GET","path":"/api/__mock/scope","source":"src/routes/mock-control.ts:782","declaredAt":"src/routes/mock-control.ts:782","stale":false,"snapshot":true,"tenants":["any"],"kind":"dev","family":"dev","cedarAction":null,"actions":[],"machineAuth":true,"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"n/a","tool":null,"note":"dev"}},
-  {"method":"POST","path":"/api/__mock/scope","source":"src/routes/mock-control.ts:718","declaredAt":"src/routes/mock-control.ts:718","stale":false,"snapshot":true,"tenants":["any"],"kind":"dev","family":"dev","cedarAction":null,"actions":[],"machineAuth":true,"writePolicy":"refused:control-plane","pageId":null,"coveredBy":[],"v2":{"decision":"n/a","tool":null,"note":"dev"}},
-  {"method":"DELETE","path":"/api/__mock/scope/:id","source":"src/routes/mock-control.ts:792","declaredAt":"src/routes/mock-control.ts:792","stale":false,"snapshot":true,"tenants":["any"],"kind":"dev","family":"dev","cedarAction":null,"actions":[],"machineAuth":true,"writePolicy":"refused:destructive","pageId":null,"coveredBy":[],"v2":{"decision":"n/a","tool":null,"note":"dev"}},
-  {"method":"GET","path":"/api/__mock/scope/:id","source":"src/routes/mock-control.ts:786","declaredAt":"src/routes/mock-control.ts:786","stale":false,"snapshot":true,"tenants":["any"],"kind":"dev","family":"dev","cedarAction":null,"actions":[],"machineAuth":true,"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"n/a","tool":null,"note":"dev"}},
-  {"method":"GET","path":"/api/__mock/state","source":"src/routes/mock-control.ts:586","declaredAt":"src/routes/mock-control.ts:586","stale":false,"snapshot":true,"tenants":["any"],"kind":"dev","family":"dev","cedarAction":null,"actions":[],"machineAuth":true,"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"n/a","tool":null,"note":"dev"}},
+  {"method":"POST","path":"/api/__mock/identity/clone","source":"src/routes/mock-control.ts:815","declaredAt":"src/routes/mock-control.ts:815","stale":false,"snapshot":true,"tenants":["any"],"kind":"dev","family":"dev","cedarAction":null,"actions":[],"machineAuth":true,"writePolicy":"refused:control-plane","pageId":null,"coveredBy":[],"v2":{"decision":"n/a","tool":null,"note":"dev"}},
+  {"method":"DELETE","path":"/api/__mock/identity/clone/:id","source":"src/routes/mock-control.ts:834","declaredAt":"src/routes/mock-control.ts:834","stale":false,"snapshot":true,"tenants":["any"],"kind":"dev","family":"dev","cedarAction":null,"actions":[],"machineAuth":true,"writePolicy":"refused:destructive","pageId":null,"coveredBy":[],"v2":{"decision":"n/a","tool":null,"note":"dev"}},
+  {"method":"GET","path":"/api/__mock/identity/clones","source":"src/routes/mock-control.ts:830","declaredAt":"src/routes/mock-control.ts:830","stale":false,"snapshot":true,"tenants":["any"],"kind":"dev","family":"dev","cedarAction":null,"actions":[],"machineAuth":true,"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"n/a","tool":null,"note":"dev"}},
+  {"method":"POST","path":"/api/__mock/interviews/clock","source":"src/routes/mock-control.ts:568","declaredAt":"src/routes/mock-control.ts:568","stale":false,"snapshot":true,"tenants":["any"],"kind":"dev","family":"dev","cedarAction":null,"actions":[],"machineAuth":true,"writePolicy":"refused:interviews-clock","pageId":null,"coveredBy":[],"v2":{"decision":"n/a","tool":null,"note":"dev"}},
+  {"method":"POST","path":"/api/__mock/reset","source":"src/routes/mock-control.ts:506","declaredAt":"src/routes/mock-control.ts:506","stale":false,"snapshot":true,"tenants":["any"],"kind":"dev","family":"dev","cedarAction":null,"actions":[],"machineAuth":true,"writePolicy":"allowed","pageId":null,"coveredBy":[],"v2":{"decision":"n/a","tool":null,"note":"dev"}},
+  {"method":"POST","path":"/api/__mock/scenario","source":"src/routes/mock-control.ts:403","declaredAt":"src/routes/mock-control.ts:403","stale":false,"snapshot":true,"tenants":["any"],"kind":"dev","family":"dev","cedarAction":null,"actions":[],"machineAuth":true,"writePolicy":"refused:control-plane","pageId":null,"coveredBy":[],"v2":{"decision":"n/a","tool":null,"note":"dev"}},
+  {"method":"GET","path":"/api/__mock/scenarios","source":"src/routes/mock-control.ts:381","declaredAt":"src/routes/mock-control.ts:381","stale":false,"snapshot":true,"tenants":["any"],"kind":"dev","family":"dev","cedarAction":null,"actions":[],"machineAuth":true,"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"n/a","tool":null,"note":"dev"}},
+  {"method":"GET","path":"/api/__mock/scope","source":"src/routes/mock-control.ts:791","declaredAt":"src/routes/mock-control.ts:791","stale":false,"snapshot":true,"tenants":["any"],"kind":"dev","family":"dev","cedarAction":null,"actions":[],"machineAuth":true,"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"n/a","tool":null,"note":"dev"}},
+  {"method":"POST","path":"/api/__mock/scope","source":"src/routes/mock-control.ts:727","declaredAt":"src/routes/mock-control.ts:727","stale":false,"snapshot":true,"tenants":["any"],"kind":"dev","family":"dev","cedarAction":null,"actions":[],"machineAuth":true,"writePolicy":"refused:control-plane","pageId":null,"coveredBy":[],"v2":{"decision":"n/a","tool":null,"note":"dev"}},
+  {"method":"DELETE","path":"/api/__mock/scope/:id","source":"src/routes/mock-control.ts:801","declaredAt":"src/routes/mock-control.ts:801","stale":false,"snapshot":true,"tenants":["any"],"kind":"dev","family":"dev","cedarAction":null,"actions":[],"machineAuth":true,"writePolicy":"refused:destructive","pageId":null,"coveredBy":[],"v2":{"decision":"n/a","tool":null,"note":"dev"}},
+  {"method":"GET","path":"/api/__mock/scope/:id","source":"src/routes/mock-control.ts:795","declaredAt":"src/routes/mock-control.ts:795","stale":false,"snapshot":true,"tenants":["any"],"kind":"dev","family":"dev","cedarAction":null,"actions":[],"machineAuth":true,"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"n/a","tool":null,"note":"dev"}},
+  {"method":"GET","path":"/api/__mock/state","source":"src/routes/mock-control.ts:595","declaredAt":"src/routes/mock-control.ts:595","stale":false,"snapshot":true,"tenants":["any"],"kind":"dev","family":"dev","cedarAction":null,"actions":[],"machineAuth":true,"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"n/a","tool":null,"note":"dev"}},
   {"method":"POST","path":"/api/access-requests/envelope","source":"src/routes/access-requests-quick.ts:88","declaredAt":"src/routes/access-requests-quick.ts:88","stale":false,"snapshot":true,"tenants":["any"],"kind":"write","family":"access","cedarAction":null,"actions":[],"floor":["QuickAccessRequest"],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"create","note":"the in-tenant quick request"}},
   {"method":"GET","path":"/api/access-requests/mine","source":"src/routes/access-requests-quick.ts:107","declaredAt":"src/routes/access-requests-quick.ts:107","stale":false,"snapshot":true,"tenants":["any"],"kind":"read","family":"access","cedarAction":null,"actions":[],"floor":["QuickAccessRequest"],"writePolicy":null,"pageId":null,"coveredBy":["access_request_status"],"v2":{"decision":"read","tool":"access_request_status","note":"mapsTo"}},
   {"method":"POST","path":"/api/access-requests/quick","source":"src/routes/access-requests-quick.ts:68","declaredAt":"src/routes/access-requests-quick.ts:68","stale":false,"snapshot":true,"tenants":["any"],"kind":"write","family":"access","cedarAction":null,"actions":[],"floor":["QuickAccessRequest"],"writePolicy":"skipped","pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"create","note":"the in-tenant quick request"}},
@@ -5356,23 +5356,24 @@
   {"method":"POST","path":"/api/initiative-decks/projects/:projectId","source":"src/routes/initiative-decks.ts:82","declaredAt":"src/routes/initiative-decks.ts:82","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"write","family":"documents","cedarAction":null,"actions":[],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":["queue_work","create"],"v2":{"decision":"confirm","tool":"queue_work","note":"mapsTo"}},
   {"method":"GET","path":"/api/initiatives/:id/run-reports","source":"src/routes/session-briefs.ts:196","declaredAt":"src/routes/session-briefs.ts:196","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"read","family":"runbooks","cedarAction":"ViewSessionBrief","actions":["ViewSessionBrief"],"holders":["orgiq/hr-admin","orgiq/member","orgiq/org-leader","orgiq/program-owner","orgiq/sme"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"get","note":"one record"}},
   {"method":"POST","path":"/api/internal/meeting-assistant/pcm/:sinkToken","source":"src/routes/meeting-assistant-sink.ts:37","declaredAt":"src/routes/meeting-assistant-sink.ts:37","stale":false,"snapshot":true,"tenants":["any"],"kind":"write","family":"other","cedarAction":null,"actions":[],"unresolvedGates":["admit"],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":[],"v2":{"decision":"n/a","tool":null,"note":"the meeting assistant's PCM sink: called by the media server's taps, authenticated by an unguessable per-call token in the path, never by a person"}},
-  {"method":"GET","path":"/api/interview-invite/admission","source":"src/routes/interview-invite.ts:216","declaredAt":"src/routes/interview-invite.ts:216","stale":false,"snapshot":true,"tenants":["any"],"kind":"read","family":"other","cedarAction":null,"actions":[],"unresolvedGates":["interviewsFlagGate","requireGuest"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"list","note":"a collection"}},
+  {"method":"GET","path":"/api/interview-invite/admission","source":"src/routes/interview-invite.ts:249","declaredAt":"src/routes/interview-invite.ts:249","stale":false,"snapshot":true,"tenants":["any"],"kind":"read","family":"other","cedarAction":null,"actions":[],"unresolvedGates":["interviewsFlagGate","requireGuest"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"list","note":"a collection"}},
   {"method":"GET","path":"/api/interview-invite/calls/:callId/chat/reads","source":"src/routes/interview-invite-chat-reads.ts:43","declaredAt":"src/routes/interview-invite-chat-reads.ts:43","stale":false,"snapshot":true,"tenants":["any"],"kind":"read","family":"other","cedarAction":null,"actions":[],"unresolvedGates":["interviewsFlagGate","requireGuest"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"get","note":"one record"}},
   {"method":"PUT","path":"/api/interview-invite/calls/:callId/chat/reads","source":"src/routes/interview-invite-chat-reads.ts:47","declaredAt":"src/routes/interview-invite-chat-reads.ts:47","stale":false,"snapshot":true,"tenants":["any"],"kind":"write","family":"other","cedarAction":null,"actions":[],"unresolvedGates":["interviewsFlagGate","requireGuest"],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":[],"v2":{"decision":"n/a","tool":null,"note":"the candidate's guest door, not a staff route"}},
-  {"method":"POST","path":"/api/interview-invite/cant-make","source":"src/routes/interview-invite.ts:253","declaredAt":"src/routes/interview-invite.ts:253","stale":false,"snapshot":true,"tenants":["any"],"kind":"write","family":"other","cedarAction":null,"actions":[],"unresolvedGates":["interviewsFlagGate","requireGuest"],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":[],"v2":{"decision":"n/a","tool":null,"note":"the candidate's guest door, not a staff route"}},
-  {"method":"GET","path":"/api/interview-invite/captions","source":"src/routes/interview-invite.ts:285","declaredAt":"src/routes/interview-invite.ts:285","stale":false,"snapshot":true,"tenants":["any"],"kind":"read","family":"other","cedarAction":null,"actions":[],"unresolvedGates":["interviewsFlagGate","limiter","requireGuest"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"the candidate's own live captions are a guest read on the candidate's page, never a staff voice action"}},
+  {"method":"POST","path":"/api/interview-invite/cant-make","source":"src/routes/interview-invite.ts:286","declaredAt":"src/routes/interview-invite.ts:286","stale":false,"snapshot":true,"tenants":["any"],"kind":"write","family":"other","cedarAction":null,"actions":[],"unresolvedGates":["interviewsFlagGate","requireGuest"],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":[],"v2":{"decision":"n/a","tool":null,"note":"the candidate's guest door, not a staff route"}},
+  {"method":"GET","path":"/api/interview-invite/captions","source":"src/routes/interview-invite.ts:318","declaredAt":"src/routes/interview-invite.ts:318","stale":false,"snapshot":true,"tenants":["any"],"kind":"read","family":"other","cedarAction":null,"actions":[],"unresolvedGates":["interviewsFlagGate","limiter","requireGuest"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"the candidate's own live captions are a guest read on the candidate's page, never a staff voice action"}},
   {"method":"GET","path":"/api/interview-invite/consents","source":"src/routes/interview-invite-consents.ts:65","declaredAt":"src/routes/interview-invite-consents.ts:65","stale":false,"snapshot":true,"tenants":["any"],"kind":"read","family":"other","cedarAction":null,"actions":[],"unresolvedGates":["interviewsFlagGate","requireGuest"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"list","note":"a collection"}},
   {"method":"PUT","path":"/api/interview-invite/consents","source":"src/routes/interview-invite-consents.ts:71","declaredAt":"src/routes/interview-invite-consents.ts:71","stale":false,"snapshot":true,"tenants":["any"],"kind":"write","family":"other","cedarAction":null,"actions":[],"unresolvedGates":["interviewsFlagGate","requireGuest"],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":[],"v2":{"decision":"n/a","tool":null,"note":"the candidate's guest door, not a staff route"}},
-  {"method":"POST","path":"/api/interview-invite/exchange","source":"src/routes/interview-invite.ts:121","declaredAt":"src/routes/interview-invite.ts:121","stale":false,"snapshot":true,"tenants":["any"],"kind":"write","family":"other","cedarAction":null,"actions":[],"unresolvedGates":["interviewsFlagGate"],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":[],"v2":{"decision":"n/a","tool":null,"note":"the candidate's guest door, not a staff route"}},
-  {"method":"GET","path":"/api/interview-invite/interview","source":"src/routes/interview-invite.ts:156","declaredAt":"src/routes/interview-invite.ts:156","stale":false,"snapshot":true,"tenants":["any"],"kind":"read","family":"other","cedarAction":null,"actions":[],"unresolvedGates":["interviewsFlagGate","requireGuest"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"list","note":"a collection"}},
-  {"method":"POST","path":"/api/interview-invite/knock","source":"src/routes/interview-invite.ts:194","declaredAt":"src/routes/interview-invite.ts:194","stale":false,"snapshot":true,"tenants":["any"],"kind":"write","family":"other","cedarAction":null,"actions":[],"unresolvedGates":["interviewsFlagGate","requireGuest"],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":[],"v2":{"decision":"n/a","tool":null,"note":"the candidate's guest door, not a staff route"}},
+  {"method":"POST","path":"/api/interview-invite/exchange","source":"src/routes/interview-invite.ts:125","declaredAt":"src/routes/interview-invite.ts:125","stale":false,"snapshot":true,"tenants":["any"],"kind":"write","family":"other","cedarAction":null,"actions":[],"unresolvedGates":["interviewsFlagGate"],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":[],"v2":{"decision":"n/a","tool":null,"note":"the candidate's guest door, not a staff route"}},
+  {"method":"GET","path":"/api/interview-invite/interview","source":"src/routes/interview-invite.ts:180","declaredAt":"src/routes/interview-invite.ts:180","stale":false,"snapshot":true,"tenants":["any"],"kind":"read","family":"other","cedarAction":null,"actions":[],"unresolvedGates":["interviewsFlagGate","requireGuest"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"list","note":"a collection"}},
+  {"method":"POST","path":"/api/interview-invite/knock","source":"src/routes/interview-invite.ts:219","declaredAt":"src/routes/interview-invite.ts:219","stale":false,"snapshot":true,"tenants":["any"],"kind":"write","family":"other","cedarAction":null,"actions":[],"unresolvedGates":["interviewsFlagGate","requireGuest"],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":[],"v2":{"decision":"n/a","tool":null,"note":"the candidate's guest door, not a staff route"}},
   {"method":"POST","path":"/api/interview-invite/media/participant","source":"src/routes/interview-invite-media.ts:48","declaredAt":"src/routes/interview-invite-media.ts:48","stale":false,"snapshot":true,"tenants":["any"],"kind":"write","family":"other","cedarAction":null,"actions":[],"unresolvedGates":["interviewsFlagGate","requireGuest"],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":[],"v2":{"decision":"n/a","tool":null,"note":"the candidate's guest door, not a staff route"}},
   {"method":"GET","path":"/api/interview-invite/milo/floor","source":"src/routes/interview-invite-milo.ts:87","declaredAt":"src/routes/interview-invite-milo.ts:87","stale":false,"snapshot":true,"tenants":["any"],"kind":"read","family":"other","cedarAction":null,"actions":[],"unresolvedGates":["interviewsFlagGate","requireGuest"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"list","note":"a collection"}},
   {"method":"POST","path":"/api/interview-invite/milo/hold/:action","source":"src/routes/interview-invite-milo.ts:95","declaredAt":"src/routes/interview-invite-milo.ts:95","stale":false,"snapshot":true,"tenants":["any"],"kind":"write","family":"other","cedarAction":null,"actions":[],"unresolvedGates":["interviewsFlagGate","requireGuest"],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":[],"v2":{"decision":"n/a","tool":null,"note":"the candidate's guest door, not a staff route"}},
   {"method":"POST","path":"/api/interview-invite/milo/request","source":"src/routes/interview-invite-milo.ts:55","declaredAt":"src/routes/interview-invite-milo.ts:55","stale":false,"snapshot":true,"tenants":["any"],"kind":"write","family":"other","cedarAction":null,"actions":[],"unresolvedGates":["interviewsFlagGate","requireGuest"],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":[],"v2":{"decision":"n/a","tool":null,"note":"the candidate's guest door, not a staff route"}},
   {"method":"POST","path":"/api/interview-invite/pad/events","source":"src/routes/interview-invite-pad.ts:28","declaredAt":"src/routes/interview-invite-pad.ts:28","stale":false,"snapshot":true,"tenants":["any"],"kind":"write","family":"other","cedarAction":null,"actions":[],"unresolvedGates":["interviewsFlagGate","requireGuest"],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":[],"v2":{"decision":"n/a","tool":null,"note":"the candidate's guest door, not a staff route"}},
-  {"method":"GET","path":"/api/interview-invite/realtime-token","source":"src/routes/interview-invite.ts:176","declaredAt":"src/routes/interview-invite.ts:176","stale":false,"snapshot":true,"tenants":["any"],"kind":"read","family":"other","cedarAction":null,"actions":[],"unresolvedGates":["interviewsFlagGate","requireGuest"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"list","note":"a collection"}},
-  {"method":"GET","path":"/api/interview-invite/room","source":"src/routes/interview-invite.ts:229","declaredAt":"src/routes/interview-invite.ts:229","stale":false,"snapshot":true,"tenants":["any"],"kind":"read","family":"other","cedarAction":null,"actions":[],"unresolvedGates":["interviewsFlagGate","requireGuest"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"list","note":"a collection"}},
+  {"method":"GET","path":"/api/interview-invite/realtime-token","source":"src/routes/interview-invite.ts:201","declaredAt":"src/routes/interview-invite.ts:201","stale":false,"snapshot":true,"tenants":["any"],"kind":"read","family":"other","cedarAction":null,"actions":[],"unresolvedGates":["interviewsFlagGate","requireGuest"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"list","note":"a collection"}},
+  {"method":"POST","path":"/api/interview-invite/reclaim","source":"src/routes/interview-invite.ts:159","declaredAt":"src/routes/interview-invite.ts:159","stale":false,"snapshot":true,"tenants":["any"],"kind":"write","family":"other","cedarAction":null,"actions":[],"unresolvedGates":["interviewsFlagGate"],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":[],"v2":{"decision":"n/a","tool":null,"note":"the candidate's guest door, not a staff route"}},
+  {"method":"GET","path":"/api/interview-invite/room","source":"src/routes/interview-invite.ts:262","declaredAt":"src/routes/interview-invite.ts:262","stale":false,"snapshot":true,"tenants":["any"],"kind":"read","family":"other","cedarAction":null,"actions":[],"unresolvedGates":["interviewsFlagGate","requireGuest"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"list","note":"a collection"}},
   {"method":"GET","path":"/api/interview-invite/runs","source":"src/routes/interview-invite-runs.ts:49","declaredAt":"src/routes/interview-invite-runs.ts:49","stale":false,"snapshot":true,"tenants":["any"],"kind":"read","family":"other","cedarAction":null,"actions":[],"unresolvedGates":["interviewsFlagGate","requireGuest"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"list","note":"a collection"}},
   {"method":"POST","path":"/api/interview-invite/runs","source":"src/routes/interview-invite-runs.ts:43","declaredAt":"src/routes/interview-invite-runs.ts:43","stale":false,"snapshot":true,"tenants":["any"],"kind":"write","family":"other","cedarAction":null,"actions":[],"unresolvedGates":["interviewsFlagGate","requireGuest"],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":[],"v2":{"decision":"n/a","tool":null,"note":"the candidate's guest door, not a staff route"}},
   {"method":"GET","path":"/api/interview-invite/runs/:runId","source":"src/routes/interview-invite-runs.ts:66","declaredAt":"src/routes/interview-invite-runs.ts:66","stale":false,"snapshot":true,"tenants":["any"],"kind":"read","family":"other","cedarAction":null,"actions":[],"unresolvedGates":["interviewsFlagGate","requireGuest"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"get","note":"one record"}},
@@ -5381,7 +5382,7 @@
   {"method":"POST","path":"/api/interviews/applications/:id/move","source":"src/routes/interviews/stage-moves.ts:31","declaredAt":null,"stale":false,"snapshot":true,"tenants":["interviews"],"kind":"write","family":"other","cedarAction":null,"actions":[],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"the recruiter's stage moves (not moving forward, hired, offer declined, reopen) carry a reason and are confirmed on the profile, never by voice"}},
   {"method":"POST","path":"/api/interviews/applications/:id/stage","source":"src/routes/interviews/debrief.ts:79","declaredAt":null,"stale":false,"snapshot":true,"tenants":["interviews"],"kind":"write","family":"other","cedarAction":null,"actions":[],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"the stage decision is the hiring manager's, with a reason, on the debrief"}},
   {"method":"POST","path":"/api/interviews/applications/:id/withdraw","source":"src/routes/interviews/cancel.ts:99","declaredAt":null,"stale":false,"snapshot":true,"tenants":["interviews"],"kind":"write","family":"other","cedarAction":null,"actions":[],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"marking a candidate withdrawn cancels their rounds; it is confirmed on the profile, never by voice"}},
-  {"method":"GET","path":"/api/interviews/board-templates","source":"src/routes/interviews/openings.ts:88","declaredAt":null,"stale":false,"snapshot":true,"tenants":["interviews"],"kind":"read","family":"other","cedarAction":null,"actions":[],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"list","note":"a collection"}},
+  {"method":"GET","path":"/api/interviews/board-templates","source":"src/routes/interviews/openings.ts:89","declaredAt":null,"stale":false,"snapshot":true,"tenants":["interviews"],"kind":"read","family":"other","cedarAction":null,"actions":[],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"list","note":"a collection"}},
   {"method":"GET","path":"/api/interviews/candidates","source":"src/routes/interviews.ts:90","declaredAt":"src/routes/interviews.ts:90","stale":false,"snapshot":true,"tenants":["interviews"],"kind":"read","family":"other","cedarAction":"ViewInterviews","actions":["ViewInterviews"],"unresolvedGates":["interviewsFlagGate"],"holders":["interviews/hiring-manager","interviews/interviewer","interviews/recruiter"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"list","note":"a collection"}},
   {"method":"POST","path":"/api/interviews/candidates","source":"src/routes/interviews/candidates.ts:124","declaredAt":null,"stale":false,"snapshot":true,"tenants":["interviews"],"kind":"write","family":"other","cedarAction":null,"actions":[],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"hiring setup (ManageCandidates): adding a candidate is done on the form"}},
   {"method":"GET","path":"/api/interviews/candidates/:id","source":"src/routes/interviews.ts:99","declaredAt":"src/routes/interviews.ts:99","stale":false,"snapshot":true,"tenants":["interviews"],"kind":"read","family":"other","cedarAction":"ViewInterviews","actions":["ViewInterviews"],"unresolvedGates":["interviewsFlagGate"],"holders":["interviews/hiring-manager","interviews/interviewer","interviews/recruiter"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"get","note":"one record"}},
@@ -5395,7 +5396,7 @@
   {"method":"PUT","path":"/api/interviews/candidates/:id/resume","source":"src/routes/interviews/resume.ts:67","declaredAt":null,"stale":false,"snapshot":true,"tenants":["interviews"],"kind":"write","family":"other","cedarAction":null,"actions":[],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"a résumé file is uploaded or removed on the candidate page"}},
   {"method":"GET","path":"/api/interviews/candidates/:id/resume/file","source":"src/routes/interviews/resume.ts:88","declaredAt":null,"stale":false,"snapshot":true,"tenants":["interviews"],"kind":"read","family":"other","cedarAction":null,"actions":[],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"get","note":"one record"}},
   {"method":"GET","path":"/api/interviews/consent-effects","source":"src/routes/interviews/consent-effects.ts:25","declaredAt":null,"stale":false,"snapshot":true,"tenants":["interviews"],"kind":"read","family":"other","cedarAction":null,"actions":[],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"list","note":"a collection"}},
-  {"method":"GET","path":"/api/interviews/hiring-managers","source":"src/routes/interviews/openings.ts:79","declaredAt":null,"stale":false,"snapshot":true,"tenants":["interviews"],"kind":"read","family":"other","cedarAction":null,"actions":[],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"list","note":"a collection"}},
+  {"method":"GET","path":"/api/interviews/hiring-managers","source":"src/routes/interviews/openings.ts:80","declaredAt":null,"stale":false,"snapshot":true,"tenants":["interviews"],"kind":"read","family":"other","cedarAction":null,"actions":[],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"list","note":"a collection"}},
   {"method":"GET","path":"/api/interviews/interviewers","source":"src/routes/interviews/assignments.ts:106","declaredAt":null,"stale":false,"snapshot":true,"tenants":["interviews"],"kind":"read","family":"other","cedarAction":null,"actions":[],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"list","note":"a collection"}},
   {"method":"GET","path":"/api/interviews/interviews","source":"src/routes/interviews.ts:115","declaredAt":"src/routes/interviews.ts:115","stale":false,"snapshot":true,"tenants":["interviews"],"kind":"read","family":"other","cedarAction":"ViewInterviews","actions":["ViewInterviews"],"unresolvedGates":["interviewsFlagGate"],"holders":["interviews/hiring-manager","interviews/interviewer","interviews/recruiter"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"list","note":"a collection"}},
   {"method":"POST","path":"/api/interviews/interviews","source":"src/routes/interviews/assignments.ts:112","declaredAt":null,"stale":false,"snapshot":true,"tenants":["interviews"],"kind":"write","family":"other","cedarAction":null,"actions":[],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"update","note":"assign a round, change its panel or set its time (AssignInterviews)"}},
@@ -5455,11 +5456,11 @@
   {"method":"POST","path":"/api/interviews/interviews/:id/waive","source":"src/routes/interviews/waive.ts:30","declaredAt":null,"stale":false,"snapshot":true,"tenants":["interviews"],"kind":"write","family":"other","cedarAction":null,"actions":[],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"waiving a scorecard a seat owes carries a reason and is confirmed on the debrief, never by voice"}},
   {"method":"GET","path":"/api/interviews/interviews/panel-notice","source":"src/routes/interviews/assignments.ts:170","declaredAt":null,"stale":false,"snapshot":true,"tenants":["interviews"],"kind":"read","family":"other","cedarAction":null,"actions":[],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"list","note":"a collection"}},
   {"method":"GET","path":"/api/interviews/openings","source":"src/routes/interviews.ts:68","declaredAt":"src/routes/interviews.ts:68","stale":false,"snapshot":true,"tenants":["interviews"],"kind":"read","family":"other","cedarAction":"ViewInterviews","actions":["ViewInterviews"],"unresolvedGates":["interviewsFlagGate"],"holders":["interviews/hiring-manager","interviews/interviewer","interviews/recruiter"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"list","note":"a collection"}},
-  {"method":"POST","path":"/api/interviews/openings","source":"src/routes/interviews/openings.ts:96","declaredAt":null,"stale":false,"snapshot":true,"tenants":["interviews"],"kind":"write","family":"other","cedarAction":null,"actions":[],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"hiring setup (ManageCandidates): an opening, its details and its interview kit are edited on the opening page"}},
+  {"method":"POST","path":"/api/interviews/openings","source":"src/routes/interviews/openings.ts:97","declaredAt":null,"stale":false,"snapshot":true,"tenants":["interviews"],"kind":"write","family":"other","cedarAction":null,"actions":[],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"hiring setup (ManageCandidates): an opening, its details and its interview kit are edited on the opening page"}},
   {"method":"GET","path":"/api/interviews/openings/:id","source":"src/routes/interviews.ts:76","declaredAt":"src/routes/interviews.ts:76","stale":false,"snapshot":true,"tenants":["interviews"],"kind":"read","family":"other","cedarAction":"ViewInterviews","actions":["ViewInterviews"],"unresolvedGates":["interviewsFlagGate"],"holders":["interviews/hiring-manager","interviews/interviewer","interviews/recruiter"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"get","note":"one record"}},
-  {"method":"PUT","path":"/api/interviews/openings/:id/details","source":"src/routes/interviews/openings.ts:122","declaredAt":null,"stale":false,"snapshot":true,"tenants":["interviews"],"kind":"write","family":"other","cedarAction":null,"actions":[],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"hiring setup (ManageCandidates): an opening, its details and its interview kit are edited on the opening page"}},
-  {"method":"PUT","path":"/api/interviews/openings/:id/kit","source":"src/routes/interviews/openings.ts:134","declaredAt":null,"stale":false,"snapshot":true,"tenants":["interviews"],"kind":"write","family":"other","cedarAction":null,"actions":[],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"hiring setup (ManageCandidates): an opening, its details and its interview kit are edited on the opening page"}},
-  {"method":"GET","path":"/api/interviews/openings/:id/spend","source":"src/routes/interviews/openings.ts:113","declaredAt":null,"stale":false,"snapshot":true,"tenants":["interviews"],"kind":"read","family":"other","cedarAction":null,"actions":[],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"get","note":"one record"}},
+  {"method":"PUT","path":"/api/interviews/openings/:id/details","source":"src/routes/interviews/openings.ts:123","declaredAt":null,"stale":false,"snapshot":true,"tenants":["interviews"],"kind":"write","family":"other","cedarAction":null,"actions":[],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"hiring setup (ManageCandidates): an opening, its details and its interview kit are edited on the opening page"}},
+  {"method":"PUT","path":"/api/interviews/openings/:id/kit","source":"src/routes/interviews/openings.ts:138","declaredAt":null,"stale":false,"snapshot":true,"tenants":["interviews"],"kind":"write","family":"other","cedarAction":null,"actions":[],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"hiring setup (ManageCandidates): an opening, its details and its interview kit are edited on the opening page"}},
+  {"method":"GET","path":"/api/interviews/openings/:id/spend","source":"src/routes/interviews/openings.ts:114","declaredAt":null,"stale":false,"snapshot":true,"tenants":["interviews"],"kind":"read","family":"other","cedarAction":null,"actions":[],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"get","note":"one record"}},
   {"method":"GET","path":"/api/interviews/settings","source":"src/routes/interviews/settings.ts:37","declaredAt":null,"stale":false,"snapshot":true,"tenants":["interviews"],"kind":"read","family":"other","cedarAction":null,"actions":[],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"the deployment's interviews settings are a read-only page for the recruiter and the admin; they change in the environment, never by voice"}},
   {"method":"POST","path":"/api/iq/prompts/:agent/candidate","source":"src/routes/prompt-pointers.ts:39","declaredAt":"src/routes/prompt-pointers.ts:39","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"write","family":"observability","cedarAction":"ManageCanary","actions":["ManageCanary","ViewObservability"],"holders":["orgiq/hr-admin","orgiq/org-leader"],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"canary, judges, pointers, guardrails, browser and interpreter sessions, agent invoke"}},
   {"method":"GET","path":"/api/iq/prompts/:agent/pointers","source":"src/routes/prompt-pointers.ts:34","declaredAt":"src/routes/prompt-pointers.ts:34","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"read","family":"observability","cedarAction":"ViewObservability","actions":["ViewObservability"],"holders":["assessment/lead-assessor","assessment/program-lead","orgiq/hr-admin","orgiq/member","orgiq/org-leader","orgiq/program-owner","orgiq/sme"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"operator consoles, agent-facing reads and leadership data: the page, not the voice"}},

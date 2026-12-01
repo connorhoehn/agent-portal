@@ -1,6 +1,6 @@
 {
-  "capturedAt": "2026-12-01T07:49:39.179Z",
-  "serverHandlerSha": "b61e1123183280e0d33d81e4b6837de011ffc4dd597e520c295613c2a9f9903c",
+  "capturedAt": "2026-12-01T08:05:59.100Z",
+  "serverHandlerSha": "bcf858e4184f0c0c7cf5ecd9801b7341ef52d4d2c76fa45865093f1079eface7",
   "baseUrl": "http://127.0.0.1:3011",
   "personas": [
     "orgiq/admin",
@@ -4095,12 +4095,12 @@
         "boxes[].status": "string",
         "boxes[].stopsInMs": "number",
         "boxes[].taskMsLeft": "number",
-        "boxes[].taskStartedAt": "string",
         "boxes[].tokensUsed": "number"
       },
       "values": {
         "boxes[].status": [
           "idle",
+          "provisioning",
           "running",
           "waiting"
         ]
@@ -6807,6 +6807,7 @@
         "items[].nextInterview.type": "string",
         "items[].opening": "object",
         "items[].opening.id": "string",
+        "items[].opening.state": "string",
         "items[].opening.team": "string",
         "items[].opening.title": "string",
         "items[].roundsDone": "number",
@@ -6825,6 +6826,9 @@
         "items[].nextInterview.type": [
           "behavioural",
           "technical"
+        ],
+        "items[].opening.state": [
+          "open"
         ],
         "items[].stage": [
           "applied",
@@ -6871,6 +6875,7 @@
         "candidate.applications[].interviews[].myScorecard": "null",
         "candidate.applications[].interviews[].opening": "object",
         "candidate.applications[].interviews[].opening.id": "string",
+        "candidate.applications[].interviews[].opening.state": "string",
         "candidate.applications[].interviews[].opening.team": "string",
         "candidate.applications[].interviews[].opening.title": "string",
         "candidate.applications[].interviews[].panel": "array",
@@ -6900,6 +6905,7 @@
         "candidate.applications[].interviews[].state": "string",
         "candidate.applications[].opening": "object",
         "candidate.applications[].opening.id": "string",
+        "candidate.applications[].opening.state": "string",
         "candidate.applications[].opening.team": "string",
         "candidate.applications[].opening.title": "string",
         "candidate.applications[].stage": "string",
@@ -6919,12 +6925,18 @@
           "interviewing",
           "screening"
         ],
+        "candidate.applications[].interviews[].opening.state": [
+          "open"
+        ],
         "candidate.applications[].interviews[].round.type": [
           "behavioural",
           "technical"
         ],
         "candidate.applications[].interviews[].state": [
           "scored"
+        ],
+        "candidate.applications[].opening.state": [
+          "open"
         ],
         "candidate.applications[].stage": [
           "debrief"
@@ -7153,6 +7165,7 @@
         "items[].myScorecard": "null",
         "items[].opening": "object",
         "items[].opening.id": "string",
+        "items[].opening.state": "string",
         "items[].opening.team": "string",
         "items[].opening.title": "string",
         "items[].panel": "array",
@@ -7179,6 +7192,9 @@
         "items[].state": "string"
       },
       "values": {
+        "items[].opening.state": [
+          "open"
+        ],
         "items[].round.type": [
           "behavioural",
           "technical"
@@ -7238,6 +7254,7 @@
         "interview.myScorecard": "null",
         "interview.opening": "object",
         "interview.opening.id": "string",
+        "interview.opening.state": "string",
         "interview.opening.team": "string",
         "interview.opening.title": "string",
         "interview.panel": "array",
@@ -7286,6 +7303,9 @@
         "interview.state": "string"
       },
       "values": {
+        "interview.opening.state": [
+          "open"
+        ],
         "interview.round.type": [
           "technical"
         ],
@@ -8827,7 +8847,7 @@
         "points[].bucketStart": "string",
         "points[].count": "number",
         "points[].driftP95": "number",
-        "points[].judgeP50": "number",
+        "points[].judgeP50": "null|number",
         "windowHours": "number"
       },
       "values": {}
