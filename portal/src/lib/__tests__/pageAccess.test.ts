@@ -48,6 +48,12 @@ test('nothing requestable opens it: ask an org-leader', () => {
   assert.deepEqual(accessNextStep(THEO, ['hr-admin', 'program-owner']), { kind: 'ask', label: 'Ask an org-leader for program-owner or hr-admin' });
 });
 
+test('an org leader is never told to ask an org-leader (ledger W-2)', () => {
+  const LEADER = { role: 'org-leader', tenant: 'orgiq', switchable: { orgiq: ['org-leader'] } };
+  assert.deepEqual(accessNextStep(LEADER, ['hr-admin', 'program-owner'], { canRequest: false }), { kind: 'ask', label: 'Ask an admin for program-owner or hr-admin' });
+  assert.equal(accessNextStep(LEADER, BUILD, { canRequest: false })?.label.includes('org-leader'), false);
+});
+
 test('the palette offers a gated page only when the session can switch into it', () => {
   assert.deepEqual(offerPage(THEO, PLATFORM), { offer: false, switchTo: null });
   assert.deepEqual(offerPage(DEMO, PLATFORM), { offer: true, switchTo: 'org-leader' });

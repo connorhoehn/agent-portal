@@ -49,6 +49,11 @@ const ASK_WHOM: Readonly<Record<string, string>> = {
   orgiq: 'an org-leader', assessment: 'a program lead', social: 'a Social moderator', pipelines: 'a pipeline admin', access: 'an access admin',
   interviews: 'a recruiter',
 };
+/** The role ASK_WHOM names, per tenant: a reader acting as it is sent to an admin instead. */
+const ASK_ROLE: Readonly<Record<string, string>> = {
+  orgiq: 'org-leader', assessment: 'program-lead', social: 'moderator', pipelines: 'pipeline-admin', access: 'access-admin',
+  interviews: 'recruiter',
+};
 
 export interface AccessSession {
   role: string;
@@ -92,7 +97,9 @@ export function accessNextStep(session: AccessSession | null | undefined, roles:
   if (requestable && opts.canRequest !== false) {
     return { kind: 'request', role: requestable, itemId: roleItemId(session.tenant, requestable), label: `Request ${requestable} access` };
   }
-  return { kind: 'ask', label: `Ask ${ASK_WHOM[session.tenant] ?? 'an admin'} for ${rolesPhrase(gate)}` };
+  // Never send a reader to their own role (ledger W-2: an org leader was told to "ask an org-leader").
+  const whom = ASK_ROLE[session.tenant] === session.role ? 'an admin' : ASK_WHOM[session.tenant] ?? 'an admin';
+  return { kind: 'ask', label: `Ask ${whom} for ${rolesPhrase(gate)}` };
 }
 
 /**

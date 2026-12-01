@@ -32,7 +32,7 @@ import type { Brief, BriefOffer } from '../runbooks/types';
 import { useRunbookNames } from '../runbooks/useRunbookNames';
 import type { Names } from '../runbooks/runbookNames';
 import {
-  EXECUTOR_WORD, canRetryRun, OUTCOME_LABEL, OUTCOME_TONE, costWords, didNotReport, facadeIdOf, failureWords, isSimulated, runRefOf, runsListHref, stepDetail, stepWords, whoRan,
+  EXECUTOR_WORD, canRetryRun, changeHref, OUTCOME_LABEL, OUTCOME_TONE, costWords, didNotReport, facadeIdOf, failureWords, isSimulated, runRefOf, runsListHref, shownOutcome, stepDetail, stepWords, whoRan,
   type RunReportRow,
 } from './runsModel';
 
@@ -51,6 +51,11 @@ export default function RunPage() {
   const briefFeed = useFetch<{ brief: Brief }>(ref ? `/api/runs/${encodeURIComponent(ref)}/brief` : null, 0);
   const facade = usePipelineRun('/api/runs', facadeId);
   const report = reportFeed.data?.report ?? null;
+  // The change this run produced: its title names the link, and its current state the outcome (ledger W-2). A reader
+  // who may not read it (not its dispatcher, not a review role) gets a 404 and the link keeps a plain label.
+  const changeId = report?.changes.changeRequestId ?? null;
+  const changeFeed = useFetch<{ change: { id: string; title: string; status: string } }>(changeId ? `/api/sdlc/changes/${encodeURIComponent(changeId)}` : null, 0);
+  const change = changeFeed.data?.change ?? null;
   // A run with no queue record (a fleet or local run) is named for the work item it was about, as the Runs list names it.
   const itemTitle = report?.workItemId ? (Array.isArray(board.data) ? board.data : []).find((w) => w.id === report.workItemId)?.title : undefined;
   const heading = facade.run?.context.title ?? itemTitle;
@@ -100,7 +105,7 @@ export default function RunPage() {
   const botName = facade.run?.context.kind === 'bot' ? facade.run.context.title : null;
   const tabs: DetailPageTab[] = [
     { id: 'brief', label: 'Brief', testId: 'run-tab-brief', content: <BriefSection feed={briefFeed} /> },
-    { id: 'report', label: 'Report', testId: 'run-tab-report', content: <ReportSection report={report} endedWithoutReport={endedWithoutReport} missing={reportFeed.error} who={report ? whoRan(report.executor, botName) : null} onRetry={reportFeed.refresh} /> },
+    { id: 'report', label: 'Report', testId: 'run-tab-report', content: <ReportSection report={report} changeStatus={change?.status ?? null} endedWithoutReport={endedWithoutReport} missing={reportFeed.error} who={report ? whoRan(report.executor, botName) : null} onRetry={reportFeed.refresh} /> },
     { id: 'runbooks', label: 'Runbooks', testId: 'run-tab-runbooks', content: <RunbooksSection report={report} offer={briefFeed.data?.brief.offer ?? null} names={names} /> },
     { id: 'learned', label: 'Learned', testId: 'run-tab-learned', content: <LearnedSection report={report} names={names} simulated={simulated} /> },
     ...(hasSteps ? [{ id: 'steps', label: 'Steps', testId: 'run-tab-steps', content: <StepsSection steps={facade.steps} eventsUrl={facade.eventsUrl} /> }] : []),
@@ -113,7 +118,7 @@ export default function RunPage() {
       data-testid="run-page"
       badge={report ? (
         <Inline gap="xs" align="center" wrap>
-          <Chip tone={OUTCOME_TONE[report.outcome]} size="xs" data-testid="run-outcome">{OUTCOME_LABEL[report.outcome]}</Chip>
+          <Chip tone={shownOutcome(report.outcome, change?.status).tone} size="xs" data-testid="run-outcome">{shownOutcome(report.outcome, change?.status).label}</Chip>
           {simulated && <Chip tone="neutral" size="xs" data-testid="run-demo-data">Demo data</Chip>}
         </Inline>
       ) : endedWithoutReport ? (
@@ -132,7 +137,7 @@ export default function RunPage() {
             {report.initiativeId && <RecordLink to={`/iq/projects/${encodeURIComponent(report.initiativeId)}`} data-testid="run-initiative-link"><T size="xs">{names.initiative(report.initiativeId)}</T></RecordLink>}
             {report.workItemId && report.initiativeId && <RecordLink to={workItemHref(report.initiativeId, report.workItemId)} data-testid="run-work-item-link"><T size="xs">{`Work item: ${workItemName(report.workItemId)}`}</T></RecordLink>}
             {report.workItemId && !report.initiativeId && <T size="xs" tone="tertiary">{`Work item: ${workItemName(report.workItemId)}`}</T>}
-            {report.changes.changeRequestId && <RecordLink to={`/iq/changes/${encodeURIComponent(report.changes.changeRequestId)}`} data-testid="run-change-link"><T size="xs">{`Change ${report.changes.changeRequestId}`}</T></RecordLink>}
+            {changeId && <RecordLink to={changeHref(changeId)} data-testid="run-change-link"><T size="xs">{change?.title ? `Change: ${change.title}` : 'The change this run produced'}</T></RecordLink>}
             {report.workItemId && <RecordLink to={runsListHref({ workItem: report.workItemId })} data-testid="run-item-runs-link"><T size="xs">Other runs of this work item</T></RecordLink>}
           </Inline>}
         </Stack>
@@ -187,7 +192,7 @@ const OBSTACLE_COLUMNS: DataTableColumn<{ text: string }>[] = [
   { key: 'text', header: 'What got in the way', render: (o) => <T size="sm" wrap>{o.text}</T> },
 ];
 
-function ReportSection({ report, endedWithoutReport, missing, who, onRetry }: { report: RunReportRow | null; endedWithoutReport: 'failed' | 'cancelled' | null; missing: string | null; who: string | null; onRetry: () => void }) {
+function ReportSection({ report, changeStatus, endedWithoutReport, missing, who, onRetry }: { report: RunReportRow | null; changeStatus: string | null; endedWithoutReport: 'failed' | 'cancelled' | null; missing: string | null; who: string | null; onRetry: () => void }) {
   if (!report) {
     if (endedWithoutReport && (isNotFoundError(missing) || !missing)) {
       return <EmptyState align="start" title={endedWithoutReport === 'failed' ? 'This run failed before it reported' : 'This run was cancelled before it reported'} description="The queue records how it ended; the Steps tab shows where it stopped." data-testid="run-report-none" />;
@@ -206,7 +211,7 @@ function ReportSection({ report, endedWithoutReport, missing, who, onRetry }: { 
       )}
       <DetailSection as="h2" first={!report.summary} title="The run">
         <KeyValue layout="grid" aria-label="Run facts" items={[
-          { label: 'Outcome', value: OUTCOME_LABEL[report.outcome] },
+          { label: 'Outcome', value: shownOutcome(report.outcome, changeStatus).label },
           ...(why ? [{ label: 'Why it stopped', value: why }] : []),
           { label: 'Ran on', value: who ?? EXECUTOR_WORD[report.executor] },
           { label: 'Ended', value: relativeTime(report.endedAt) },

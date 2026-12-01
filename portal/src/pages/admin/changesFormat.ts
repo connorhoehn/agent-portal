@@ -74,3 +74,34 @@ export function changeActionGate(
     ? { show: true, disabled: true, reason: SELF_APPROVAL_REASON }
     : { show: true, disabled: false, reason: null };
 }
+
+// ── Who reads a change, and what a reader who cannot is told (ledger W-2) ─────
+//
+// The API (middleware routes/sdlc.ts) serves a change to the person whose run
+// produced it and to the review roles, sme and hr-admin, which read every
+// change; deciding stays with the review roles' actions. A reader it refuses
+// is told so, offered only a review role their session already holds, and
+// otherwise sent to an admin: never told to ask their own role for a role.
+
+/** The roles that read and decide every change. */
+export const REVIEW_ROLES = ['hr-admin', 'sme'] as const;
+
+/** A review role the session holds in this tenant but is not acting as, to switch into; null when none. */
+export function heldReviewRole(session: { role: string; tenant: string; switchable?: Readonly<Record<string, readonly string[]>> | null } | null | undefined): string | null {
+  if (!session) return null;
+  const held = session.switchable?.[session.tenant] ?? [];
+  return REVIEW_ROLES.find((r) => r !== session.role && held.includes(r)) ?? null;
+}
+
+/** The sentence a change or the queue gives a reader the API will not serve, and the one switch it may offer. */
+export function changeLockText(
+  session: { role: string; tenant: string; switchable?: Readonly<Record<string, readonly string[]>> | null } | null | undefined,
+  what: 'change' | 'queue',
+): { text: string; switchTo: string | null } {
+  const switchTo = heldReviewRole(session);
+  const opens = what === 'change'
+    ? 'A change opens for the person whose run produced it and for the review roles, sme and hr-admin.'
+    : 'The review queue opens for the review roles, sme and hr-admin; anyone else sees the changes their own runs produced.';
+  const next = switchTo ? `You also hold ${switchTo} here.` : 'If you review agent changes, ask an admin for a review role.';
+  return { text: `${opens} ${next}`, switchTo };
+}

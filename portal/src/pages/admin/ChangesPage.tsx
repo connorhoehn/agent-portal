@@ -38,7 +38,8 @@ import { useSession } from '../../lib/auth';
 import { parsePgTimestampAsUtc } from '../../lib/pgTimestamp';
 import { relativeTime } from '../../lib/relativeTime';
 import { toastPending, toastSuccess, toastError } from '../../lib/toastStore';
-import { STATUS_TONE, STATUS_LABEL, changeActionGate } from './changesFormat';
+import { STATUS_TONE, STATUS_LABEL, changeActionGate, changeLockText } from './changesFormat';
+import { runHref } from '../iq/runRows';
 import { sendJson } from '../../lib/writeJson';
 import { PolicyEditor } from '../../components/sdlc/PolicyEditor';
 import { CollectionCommandPage } from '../../components/collections/CollectionCommandPage';
@@ -97,7 +98,7 @@ export default function ChangesPage() {
   // Who reads the policies is wider than who reads the queue (routes/sdlc.ts
   // `policyReadGate`; docs/next-steps.md section 9, 28 November item 5): their
   // editors, the ManageDevbox holders, and program owners.
-  const { session: viewer } = useSession();
+  const { session: viewer, setRole } = useSession();
   const canReadPolicies = canManage || canEditPolicy || (ready && viewer?.role === 'program-owner');
   const { data, error, isLoading, refresh } = useFetch<{ changes: Change[] }>('/api/sdlc/changes', 15_000);
   // A denial and an outage are different facts and get different words. The
@@ -228,16 +229,8 @@ export default function ChangesPage() {
           {changes.length === 0 && denied && (
             <ErrorState
               title="You cannot see the review queue"
-              description={
-                <>
-                  Reading change requests requires computer access,
-                  which this role does not hold — so this page cannot say whether anything is waiting.
-                  It is not empty; it is unreadable. Dispatch rights
-                  let you start governed runs but not review
-                  what they produce. Switch to HR Admin from the identity menu, top right, or ask an admin for the
-                  grant.
-                </>
-              }
+              description={`This page cannot say whether anything is waiting: it is not empty, it is unreadable. ${changeLockText(viewer, 'queue').text}`}
+              {...(changeLockText(viewer, 'queue').switchTo ? { actionLabel: `Switch to ${changeLockText(viewer, 'queue').switchTo}`, onAction: () => { void setRole(changeLockText(viewer, 'queue').switchTo!); } } : {})}
             />
           )}
 
@@ -325,13 +318,12 @@ function ChangeCard({ change: c, busy, act, superseded }: {
             `${c.filesChanged} ${c.filesChanged === 1 ? 'file' : 'files'}`,
             c.model ?? 'unknown model',
             relativeTime(c.createdAt),
-            // The run that wrote this change — jumps to the codebase with that
-            // run highlighted, so a reviewer can read what the agent was asked
-            // before judging what it did.
+            // The run that wrote this change — its run page, so a reviewer can
+            // read what the agent was asked before judging what it did.
             c.runId && (
               <Link
                 key="run"
-                to={`/admin/projects?project=${c.projectId}&run=${c.runId}`}
+                to={runHref(c.runId)}
                 title="Open the run that produced this change"
                 className="text-text-secondary no-underline hover:text-primary hover:underline"
               >

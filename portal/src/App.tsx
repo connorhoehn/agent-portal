@@ -871,17 +871,20 @@ export function App() {
               <Page element={<BotDetailPage />} />
             </Gate>
           } />
-          {/* The governance queue for code agents wrote — review, approve, deliver. */}
-          {/* org-leader and sme come for the Policies tab (they edit and read the SDLC policies); the queue keeps its own read. */}
+          {/* The governance queue for code agents wrote — review, approve, deliver. Who reads what is the API's
+              (middleware routes/sdlc.ts, ledger W-2): the review roles (sme, hr-admin) read every change, anyone
+              else the changes their own runs produced; org-leader and program-owner also come for the Policies tab.
+              Deciding stays with the review roles' actions. */}
           <Route path="changes" element={
             <Gate roles={['hr-admin', 'program-owner', 'org-leader', 'sme']}>
               <Page element={<ChangesPage />} />
             </Gate>
           } />
           {/* One change, reviewed properly: the diff with findings pinned to
-              lines, authorship, gates, and the decision. */}
+              lines, authorship, gates, and the decision. Every orgiq role may dispatch a run, so every one may
+              open the change its run produced; the API answers a change the reader may not read as not found. */}
           <Route path="changes/:id" element={
-            <Gate roles={['hr-admin', 'program-owner']}>
+            <Gate roles={['hr-admin', 'sme', 'program-owner', 'org-leader', 'member']}>
               <Page element={<ChangeReviewPage />} />
             </Gate>
           } />

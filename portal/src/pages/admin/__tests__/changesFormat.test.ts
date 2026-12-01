@@ -58,3 +58,20 @@ test('nothing renders before the capability probe settles', () => {
   const v = { ...viewer(['DecideAgentChange']), ready: false };
   assert.equal(changeActionGate('decide', { requestedBy: null }, v).show, false);
 });
+
+test('who is offered what on a change they cannot read: only a review role the session holds, never an org-leader (ledger W-2)', async () => {
+  {
+    const { changeLockText, heldReviewRole } = await import('../changesFormat.ts');
+    const leader = { role: 'org-leader', tenant: 'orgiq', switchable: { orgiq: ['org-leader'] } };
+    const both = { role: 'program-owner', tenant: 'orgiq', switchable: { orgiq: ['program-owner', 'sme'] } };
+    assert.equal(heldReviewRole(leader), null);
+    assert.equal(heldReviewRole(both), 'sme');
+    assert.equal(heldReviewRole({ role: 'sme', tenant: 'orgiq', switchable: { orgiq: ['sme'] } }), null);
+    const lock = changeLockText(leader, 'change');
+    assert.equal(lock.switchTo, null);
+    assert.match(lock.text, /ask an admin/);
+    assert.doesNotMatch(lock.text, /org-leader/);
+    assert.equal(changeLockText(both, 'queue').switchTo, 'sme');
+    assert.match(changeLockText(both, 'queue').text, /You also hold sme here/);
+  }
+});

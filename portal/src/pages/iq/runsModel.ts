@@ -47,8 +47,35 @@ export function runRefOf(id: string | undefined): string | null {
   return id.includes(':') ? null : id;
 }
 
-/** The façade's id for a run ref. */
-export const facadeIdOf = (id: string): string => (id.includes(':') ? id : `job:${id}`);
+/**
+ * The façade's id for a run page's id. A bare ref goes as it is: the façade finds it whatever its source (a queue job
+ * is `job:<ref>`, a governed run `project-run:<ref>`), which the portal cannot tell from the ref (ledger W-2: guessing
+ * `job:` left every governed run's page reading 404). A prefixed id is the façade's own.
+ */
+export const facadeIdOf = (id: string): string => id;
+
+/** Where a run's change review has got to, in the words the run's outcome chip uses. */
+const CHANGE_OUTCOME: Record<string, { label: string; tone: 'success' | 'danger' | 'neutral' | 'warning' }> = {
+  approved: { label: 'Approved', tone: 'success' },
+  delivering: { label: 'Delivering', tone: 'neutral' },
+  delivered: { label: 'Delivered', tone: 'success' },
+  rejected: { label: 'Rejected', tone: 'danger' },
+  blocked: { label: 'Blocked', tone: 'danger' },
+  failed: { label: 'Change failed', tone: 'danger' },
+};
+
+/**
+ * The outcome a run shows. A run that ended "Needs review" was written once, when its change was captured; the
+ * change's review goes on after (ledger W-2, audit WB-8), so its current state is what the run shows once a person
+ * or the gates have decided it. Anything else, and a change still waiting, keeps the run's own outcome.
+ */
+export function shownOutcome(outcome: RunOutcome, changeStatus?: string | null): { label: string; tone: 'success' | 'danger' | 'neutral' | 'warning' } {
+  const decided = outcome === 'needs-review' && changeStatus ? CHANGE_OUTCOME[changeStatus] : undefined;
+  return decided ?? { label: OUTCOME_LABEL[outcome], tone: OUTCOME_TONE[outcome] };
+}
+
+/** A change's page: the review page every reader of the change opens (App.tsx `changes/:id`). */
+export const changeHref = (changeId: string): string => `/admin/changes/${encodeURIComponent(changeId)}`;
 
 export const EXECUTOR_FILTERS = [
   { value: '', label: 'All' },

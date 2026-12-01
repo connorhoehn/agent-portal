@@ -8,9 +8,9 @@ import { usd } from '../../lib/format';
 import { relativeTime } from '../../lib/relativeTime';
 import type { RunListResponse } from '../../lib/pipelineRuns';
 import { RecordLink } from '../decisions/RecordLink';
-import { OUTCOME_LABEL, OUTCOME_TONE, costWords, debriefWords, failureWords, isSimulated, learnedDot, reportsQuery, whoRan, type RunReportRow } from './runsModel';
+import { costWords, debriefWords, failureWords, isSimulated, learnedDot, reportsQuery, shownOutcome, whoRan, type RunReportRow } from './runsModel';
 
-export interface RunRow extends RunReportRow { what: string; who: string; initiativeName: string | null }
+export interface RunRow extends RunReportRow { what: string; who: string; initiativeName: string | null; changeStatus: string | null }
 
 export interface RunFilters { executor: string; initiative: string; outcome: string; debrief: string; workItem?: string; runbook?: string; q?: string }
 
@@ -50,6 +50,9 @@ export function useRunRows(filters: RunFilters) {
   const initiatives = useFetch<Array<{ id: string; name: string }>>('/api/graph/projects?limit=200', 0, { share: true });
   // The work board: a governed run's ref is neither a queue job nor a façade run, so its name is its work item's title.
   const work = useFetch<Array<{ id: string; title: string }>>('/api/graph/work?limit=200', 0, { share: true });
+  // The changes the reader may read (every change for a review role, their own runs' for anyone else): a run that
+  // ended "Needs review" shows where its change has got to since (ledger W-2, audit WB-8).
+  const changes = useFetch<{ changes: Array<{ id: string; status: string }> }>('/api/sdlc/changes', 0, { share: true });
 
   const rows = useMemo<RunRow[]>(() => {
     const titles = new Map((jobs.data?.jobs ?? []).map((j) => [j.id, j.title]));
@@ -57,12 +60,13 @@ export function useRunRows(filters: RunFilters) {
     const bots = new Map<string, { title: string; bot: string | null }>();
     for (const r of facade.data?.runs ?? []) bots.set(r.id.replace(/^job:/, ''), { title: r.context.title, bot: r.context.kind === 'bot' ? r.context.title : null });
     const projects = new Map((Array.isArray(initiatives.data) ? initiatives.data : []).map((p) => [p.id, p.name]));
+    const changeStatus = new Map((changes.data?.changes ?? []).map((c) => [c.id, c.status]));
     return (reports.data?.reports ?? []).map((r) => {
       const known = bots.get(r.runRef);
       const what = titles.get(r.runRef) ?? known?.title ?? (r.workItemId ? workTitles.get(r.workItemId) : undefined) ?? 'Run';
-      return { ...r, what, who: whoRan(r.executor, known?.bot), initiativeName: r.initiativeId ? projects.get(r.initiativeId) ?? null : null };
+      return { ...r, what, who: whoRan(r.executor, known?.bot), initiativeName: r.initiativeId ? projects.get(r.initiativeId) ?? null : null, changeStatus: r.changes.changeRequestId ? changeStatus.get(r.changes.changeRequestId) ?? null : null };
     });
-  }, [reports.data, jobs.data, facade.data, initiatives.data, work.data]);
+  }, [reports.data, jobs.data, facade.data, initiatives.data, work.data, changes.data]);
 
   return { reports, rows, initiatives, work, loadMore, loadingMore, moreError };
 }
@@ -79,7 +83,7 @@ export function runColumns(only?: ReadonlyArray<string>): DataTableColumn<RunRow
     { key: 'initiative', header: 'Initiative', priority: 3, render: (r) => r.initiativeName ?? <T size="xs" tone="tertiary">—</T> },
     { key: 'who', header: 'Who ran it', priority: 2, render: (r) => r.who },
     { key: 'outcome', header: 'Outcome', width: '128px', render: (r) => (
-      <Chip tone={OUTCOME_TONE[r.outcome]} size="xs">{OUTCOME_LABEL[r.outcome]}</Chip>
+      <Chip tone={shownOutcome(r.outcome, r.changeStatus).tone} size="xs">{shownOutcome(r.outcome, r.changeStatus).label}</Chip>
     ) },
     { key: 'failure', header: 'Failure', priority: 3, render: (r) => failureWords(r.failureCode) ?? <T size="xs" tone="tertiary">—</T> },
     { key: 'runbooks', header: 'Runbooks given', width: '120px', numeric: true, priority: 4, render: (r) => r.runbooksOffered.length },

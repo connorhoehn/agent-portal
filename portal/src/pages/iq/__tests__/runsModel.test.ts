@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
-  botRunSummary, canRetryRun, costWords, didNotReport, facadeIdOf, isSimulated, learnedDot, reportsByRunRef, reportsQuery, runRefOf, runsListHref, stepDetail, stepWords, whoRan,
+  botRunSummary, canRetryRun, changeHref, costWords, didNotReport, facadeIdOf, isSimulated, learnedDot, reportsByRunRef, reportsQuery, runRefOf, runsListHref, shownOutcome, stepDetail, stepWords, whoRan,
 } from '../runsModel.ts';
 
 const usd = (n: number) => `$${n.toFixed(2)}`;
@@ -11,8 +11,22 @@ describe('runsModel', () => {
     assert.equal(runRefOf('job:job-1'), 'job-1');
     assert.equal(runRefOf('job-1'), 'job-1');
     assert.equal(runRefOf('bot-run:abc'), null);
-    assert.equal(facadeIdOf('job-1'), 'job:job-1');
+    // A bare ref goes to the façade as it is (it finds a queue job or a governed run by it, ledger W-2).
+    assert.equal(facadeIdOf('job-1'), 'job-1');
+    assert.equal(facadeIdOf('6fd6ae06-1'), '6fd6ae06-1');
+    assert.equal(facadeIdOf('job:job-1'), 'job:job-1');
     assert.equal(facadeIdOf('bot-run:abc'), 'bot-run:abc');
+  });
+
+  it('shows a needs-review run by its change\'s current state once the change is decided (W-2, WB-8)', () => {
+    assert.deepEqual(shownOutcome('needs-review', 'approved'), { label: 'Approved', tone: 'success' });
+    assert.deepEqual(shownOutcome('needs-review', 'delivered'), { label: 'Delivered', tone: 'success' });
+    assert.deepEqual(shownOutcome('needs-review', 'rejected'), { label: 'Rejected', tone: 'danger' });
+    assert.deepEqual(shownOutcome('needs-review', 'needs_approval'), { label: 'Needs review', tone: 'warning' });
+    assert.deepEqual(shownOutcome('needs-review', null), { label: 'Needs review', tone: 'warning' });
+    // A run's own end is never overwritten by its change.
+    assert.deepEqual(shownOutcome('failed', 'approved'), { label: 'Failed', tone: 'danger' });
+    assert.equal(changeHref('cr 1'), '/admin/changes/cr%201');
   });
 
   it('says who ran it', () => {

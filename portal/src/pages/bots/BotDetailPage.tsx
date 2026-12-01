@@ -55,7 +55,7 @@ import { RecordLink } from '../decisions/RecordLink';
 import { useSession } from '../../lib/auth';
 import { spendReportPageHref } from '../budgets/spendReportModel';
 import { runHref } from '../iq/runRows';
-import { botRunSummary, costWords, OUTCOME_LABEL, OUTCOME_TONE, reportsByRunRef, type RunReportRow } from '../iq/runsModel';
+import { botRunSummary, changeHref, costWords, OUTCOME_LABEL, OUTCOME_TONE, reportsByRunRef, type RunReportRow } from '../iq/runsModel';
 import { proposalsHref } from '../runbooks/runbooksModel';
 import { botRunRefusalMessage, type BotRunRefusal } from '../../lib/dispatchGates';
 
@@ -220,7 +220,7 @@ export default function BotDetailPage() {
               <T as="span" size="sm" tone={r.status === 'failed' ? 'danger' : 'inherit'} clamp={2} className="min-w-[10rem] flex-1 whitespace-normal">{o.reason}</T>
             )}
             {o.changeId && (
-              <Link to="/admin/changes" title="Open the change this firing recorded" className="shrink-0 whitespace-nowrap text-primary no-underline hover:underline">
+              <Link to={changeHref(String(o.changeId))} title="Open the change this firing recorded" className="shrink-0 whitespace-nowrap text-primary no-underline hover:underline">
                 change →
               </Link>
             )}
@@ -230,11 +230,13 @@ export default function BotDetailPage() {
               </ExternalLink>
             )}
             {/* The run row carries no summary — that lives on the job this firing enqueued. When
-                there is no devbox run to open, the job is the only place the detail exists. */}
-            {canLinkRun && (
+                there is no devbox run to open, the job is the only place the detail exists. The run opens on its
+                run page, which every role that opens this page may read (ledger W-2: it linked to Codebases,
+                which locks out everyone but hr-admin). */}
+            {canLinkRun && !report && (
               <Link
-                to={`/admin/projects?project=${projectId}&run=${r.runId}`}
-                title="Open the devbox run this firing produced"
+                to={runHref(String(r.runId))}
+                title="Open the run this firing produced"
                 className="shrink-0 whitespace-nowrap text-xs text-text-secondary no-underline hover:text-primary hover:underline"
               >
                 run →
