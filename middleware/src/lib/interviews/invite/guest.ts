@@ -133,6 +133,33 @@ export async function loadGuestSession(inviteId: string, sameSession: (invite: I
 
 /** The answer for every guest refusal: a dead link, a replaced session, no cookie, a staff session. */
 export const GUEST_REFUSAL = { error: 'This link no longer works.' } as const;
+/**
+ * Ledger C-30 (CM-64): a session another opening of the same live link replaced is told so, apart from a dead link, so the
+ * page can say "You opened this interview somewhere else" and offer to continue here. Only a holder of a genuine cookie for
+ * that link ever reads it; it carries nothing of the interview.
+ */
+export const GUEST_ELSEWHERE = { ...GUEST_REFUSAL, reason: 'opened-elsewhere' } as const;
+
+/**
+ * The invite a signed, unexpired guest cookie names when ANOTHER opening of the link replaced its session and the link still
+ * works (live, its interview open); null otherwise. The cookie proves its holder opened the link, so it may open it again.
+ */
+export async function replacedGuestInvite(raw: string | undefined, now = interviewsNow()): Promise<{ invite: Invite; interview: Interview } | null> {
+  if (!raw) return null;
+  const c = await verifyValue<Partial<GuestCookie>>(raw);
+  if (!c || c.k !== KIND || typeof c.inv !== 'string' || typeof c.sid !== 'string' || typeof c.iat !== 'number') return null;
+  const age = now.getTime() / 1000 - c.iat;
+  if (age < -60 || age > GUEST_SESSION_MAX_AGE_S) return null;
+  const sid = c.sid;
+  const inviteId = c.inv;
+  return runWithDbTenant(INTERVIEWS_TENANT, async () => {
+    const invite = await inviteStore().getInvite(inviteId);
+    if (!invite || !invite.sessionHash || sameHash(invite.sessionHash, hashGuestSession(sid))) return null;
+    const interview = (await interviewsStore().listInterviews()).find((i) => i.id === invite.interviewId) ?? null;
+    if (!interview || inviteDeadReason(invite, interview, now) !== null) return null;
+    return { invite, interview };
+  });
+}
 
 /**
  * The guard for the guest routes, and only those. Reads only the guest cookie (a staff session is not a
@@ -146,6 +173,8 @@ export function requireGuest(opts: GuestLoadOptions = {}) {
       res.setHeader('Cache-Control', 'no-store');
       res.setHeader('Referrer-Policy', 'no-referrer');
       if (!loaded) {
+        // Replaced by another opening of a link that still works: say so, and keep the cookie so the page can continue here.
+        if (raw && !opts.endedAfterAdmission && await replacedGuestInvite(raw)) { res.status(404).json(GUEST_ELSEWHERE); return; }
         // The cookie stays while it still opens the ended room (an admitted guest after the end, finding I2.4e): every other read
         // is refused, but a reload keeps showing "the interview has ended" with the deletion line, not "this link no longer works".
         if (raw && (opts.endedAfterAdmission || !(await loadGuest(raw, interviewsNow(), { endedAfterAdmission: true })))) clearGuestCookie(res);

@@ -37,6 +37,7 @@ const OWN = 'iv-k1p5w8ra';
 const OTHER = 'iv-c3k8w2ma';
 const GUEST_ROUTES = new Set([
   'POST /api/interview-invite/exchange',
+  'POST /api/interview-invite/reclaim', // C-30 (CM-64): "Continue here" after the link was opened somewhere else
   'GET /api/interview-invite/interview',
   'GET /api/interview-invite/realtime-token',
   'POST /api/interview-invite/knock',
@@ -439,7 +440,7 @@ describe('lane H6: every guest route, from the router', () => {
     const named = new Set([...GUEST_ROUTES, ...GUEST_ADMITTED_ROUTES]);
     expect([...mounted].filter((k) => !named.has(k)).sort()).toEqual([]);
     expect([...named].filter((k) => !mounted.has(k)).sort()).toEqual([]);
-    expect(mounted.size).toBe(22);
+    expect(mounted.size).toBe(23);
   });
 
   it('refuses each guest route to no cookie and to a staff session, with the one not-found', async () => {

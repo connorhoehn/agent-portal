@@ -30,7 +30,7 @@ import { asyncHandler } from '../lib/async-handler.js';
 import { runWithDbTenant } from '../providers/db-tenant.js';
 import { interviewsStore } from '../lib/interviews/store-select.js';
 import { INTERVIEWS_TENANT, type Interview } from '../lib/interviews/types.js';
-import { GUEST_REFUSAL, newGuestSession, requireGuest, setGuestCookie } from '../lib/interviews/invite/guest.js';
+import { GUEST_REFUSAL, guestCookieOf, newGuestSession, replacedGuestInvite, requireGuest, setGuestCookie } from '../lib/interviews/invite/guest.js';
 import { inviteDeadReason, inviteExpiresAt } from '../lib/interviews/invite/rules.js';
 import { inviteStore } from '../lib/interviews/invite/store.js';
 import { hashInviteToken, wellFormedToken } from '../lib/interviews/invite/token.js';
@@ -148,6 +148,26 @@ interviewInviteRouter.post('/exchange', interviewsFlagGate, rateLimit, asyncHand
   }
   await setGuestCookie(res, opened.invite.id, opened.sid, opened.expiresAt);
   await settle(startedAt);
+  res.json({ interview: opened.view });
+}));
+
+/**
+ * Ledger C-30 (CM-64): "Continue here". A browser whose session another opening of the same link replaced takes the link
+ * back: a fresh session for this browser, recorded as another opening, which replaces the other one (as /exchange does).
+ * Only a genuine cookie of that link while the link still works; anything else is the one not-found.
+ */
+interviewInviteRouter.post('/reclaim', interviewsFlagGate, rateLimit, asyncHandler(async (req, res) => {
+  guestHeaders(res);
+  const replaced = await replacedGuestInvite(guestCookieOf(req));
+  const opened = replaced ? await runWithDbTenant(INTERVIEWS_TENANT, async () => {
+    const view = await guestView(replaced.interview);
+    if (!view) return null;
+    const { sid, sessionHash } = newGuestSession();
+    const recorded = await inviteStore().recordOpening(replaced.invite.id, interviewsNow().toISOString(), sessionHash);
+    return recorded ? { sid, invite: recorded, view, expiresAt: inviteExpiresAt(recorded, replaced.interview) } : null;
+  }) : null;
+  if (!opened) { res.status(404).json(GUEST_REFUSAL); return; }
+  await setGuestCookie(res, opened.invite.id, opened.sid, opened.expiresAt);
   res.json({ interview: opened.view });
 }));
 

@@ -8,7 +8,8 @@
 // The link carries its token in the fragment (/join#<token>), which no browser sends to a server. The page
 // takes it, removes it from the address at once, and trades it for a guest cookie (POST
 // /api/interview-invite/exchange). A reload has no token and reads the interview on that cookie (GET
-// /api/interview-invite/interview). A dead link, whatever the reason, shows one plain page.
+// /api/interview-invite/interview). A dead link, whatever the reason, shows one plain page; a link opened since in another
+// browser shows its own page with "Continue here" (C-30, CM-64).
 //
 // Row I2.3 adds the steps after the landing, one at a time in the same quiet layout (pages/join/steps.ts):
 // the notice and the three consents, the device check, the waiting room, and "let in" (pages/join/JoinRoom.tsx,
@@ -39,6 +40,8 @@ type View =
   | { kind: 'loading' }
   | { kind: 'ready'; interview: GuestInterview; consents: GuestConsents; step: JoinStep }
   | { kind: 'dead' } | { kind: 'busy' } | { kind: 'failed' }
+  /** Ledger C-30 (CM-64): another browser opened the same link since; this one may continue here. */
+  | { kind: 'elsewhere' }
   /** A reload after the interview ended: only the room's read (D1) still answers, with `ended`. */
   | { kind: 'ended' };
 
@@ -89,9 +92,30 @@ async function load(token: string | null): Promise<View> {
       return error instanceof LinkDead ? { kind: 'dead' } : { kind: 'failed' };
     }
   }
-  if (res.status === 404) return { kind: 'dead' };
+  if (res.status === 404) return deadOrElsewhere(res);
   if (res.status === 429) return { kind: 'busy' };
   return { kind: 'failed' };
+}
+
+/** A not-found tells a link opened in another browser (C-30, CM-64) apart from a dead one. */
+async function deadOrElsewhere(res: Response): Promise<View> {
+  const body = (await res.json().catch(() => ({}))) as { reason?: string };
+  return body.reason === 'opened-elsewhere' ? { kind: 'elsewhere' } : { kind: 'dead' };
+}
+
+/** Any step that met a not-found asks once more which it was. */
+async function whyDead(): Promise<View> {
+  const res = await fetch(`${API}/interview`, { credentials: 'same-origin', cache: 'no-store', referrerPolicy: 'no-referrer' }).catch(() => null);
+  return res && res.status === 404 ? deadOrElsewhere(res) : { kind: 'dead' };
+}
+
+/** "Continue here": this browser takes the link back, replacing the other one's session, then opens as a reload does. */
+async function continueHere(): Promise<View> {
+  const res = await fetch(`${API}/reclaim`, { method: 'POST', credentials: 'same-origin', cache: 'no-store', referrerPolicy: 'no-referrer' }).catch(() => null);
+  if (!res) return { kind: 'failed' };
+  if (res.status === 404) return { kind: 'dead' };
+  if (res.status === 429) return { kind: 'busy' };
+  return res.ok ? load(null) : { kind: 'failed' };
 }
 
 function when(iso: string | null): string {
@@ -118,6 +142,7 @@ export default function JoinPage() {
   const onAnswersNeeded = useCallback(() => go('consents'), [go]);
   const onHeld = useCallback(() => go('held'), [go]);
   const onEnded = useCallback(() => go('ended'), [go]);
+  const onLinkDead = useCallback(() => { void whyDead().then(setView); }, []);
 
   useEffect(() => {
     noReferrer();
@@ -133,6 +158,17 @@ export default function JoinPage() {
     return (
       <GuestStepFrame title="Your interview">
         <EmptyState title="This link no longer works" body="Ask the person who sent it to you for a new one." testId="join-dead" />
+      </GuestStepFrame>
+    );
+  }
+
+  if (view.kind === 'elsewhere') {
+    return (
+      <GuestStepFrame title="Your interview">
+        <EmptyState title="You opened this interview somewhere else"
+          body="Your link was opened in another browser or on another device, so this page stopped. You can carry on there, or continue here instead; the other one then stops."
+          actionLabel="Continue here" onAction={() => { setView({ kind: 'loading' }); void continueHere().then(setView); }}
+          testId="join-elsewhere" />
       </GuestStepFrame>
     );
   }
@@ -182,13 +218,13 @@ export default function JoinPage() {
           <Inline gap="sm">
             <Button variant="primary" onClick={() => go('consents')} data-testid="join-continue">Continue</Button>
           </Inline>
-          <CantMakeTime sentAt={interview.cantMake?.sentAt ?? null} onLinkDead={() => setView({ kind: 'dead' })} />
+          <CantMakeTime sentAt={interview.cantMake?.sentAt ?? null} onLinkDead={onLinkDead} />
         </Stack>
       )}
       {step === 'consents' && (
         <ConsentStep
           consents={consents}
-          onLinkDead={() => setView({ kind: 'dead' })}
+          onLinkDead={onLinkDead}
           onSaved={(saved) => setView((v) => (v.kind === 'ready' ? { ...v, consents: saved, step: stepAfterConsents(devicesChecked, saved) } : v))}
           onBack={(held) => setView((v) => (v.kind === 'ready' ? { ...v, consents: held, step: stepAfterConsents(devicesChecked, held) } : v))}
           onAdmitted={onAdmitted}
@@ -199,7 +235,7 @@ export default function JoinPage() {
       )}
       {step === 'waiting' && (
         <WaitingStep meeting={meetingLine(interview.panel)} when={when(interview.scheduledAt)} minutes={interview.round.minutes}
-          onAdmitted={onAdmitted} onAnswersNeeded={onAnswersNeeded} onHeld={onHeld} onLinkDead={() => setView({ kind: 'dead' })}
+          onAdmitted={onAdmitted} onAnswersNeeded={onAnswersNeeded} onHeld={onHeld} onLinkDead={onLinkDead}
           onChangeAnswers={() => go('consents')} />
       )}
       {step === 'held' && <HeldStep declined={declinedRequired(consents.answers, consents.required)} onChangeAnswers={() => go('consents')} />}

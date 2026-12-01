@@ -100,6 +100,7 @@ describe('served only by the guest\'s own router', () => {
       'POST /api/interview-invite/milo/hold/:action', // hands-free Milo (lane D): the candidate's hold, only with pad help on
       'POST /api/interview-invite/milo/request', // lane SPEAK (rows I3.5, I3.8): the candidate's two requests (routes/interview-invite-milo.ts)
       'POST /api/interview-invite/pad/events', // row I4.3: the candidate's pad log writes (routes/interview-invite-pad.ts)
+      'POST /api/interview-invite/reclaim', // C-30 (CM-64): "Continue here" after the link was opened somewhere else
       'POST /api/interview-invite/runs', 'POST /api/interview-invite/runs/:runId/cancel', // lane RUNS (row I4.4)
       'PUT /api/interview-invite/calls/:callId/chat/reads',
       'PUT /api/interview-invite/consents',

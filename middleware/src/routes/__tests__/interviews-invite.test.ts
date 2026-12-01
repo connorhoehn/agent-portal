@@ -264,6 +264,31 @@ describe('the exchange and the guest\'s read', () => {
     expect(status.firstOpenedAt).not.toBeNull();
   });
 
+  // Ledger C-30 (CM-64): the first browser is told the link was opened somewhere else, and can take it back.
+  it('tells a replaced session it was opened elsewhere, and lets it continue here', async () => {
+    const token = await issue();
+    const first = guestCookie(await exchange(token));
+    const second = guestCookie(await exchange(token));
+    const refused = await readAsGuest(first);
+    expect(refused.status).toBe(404);
+    expect(refused.body).toEqual({ error: 'This link no longer works.', reason: 'opened-elsewhere' });
+    // Nothing else of the interview in that answer, and the cookie is kept so the page can continue here.
+    expect(([] as string[]).concat(refused.headers['set-cookie'] ?? []).some((c) => c.startsWith(`${GUEST_COOKIE_NAME}=;`))).toBe(false);
+    const back = await request(app).post('/api/interview-invite/reclaim').set('Cookie', first).send();
+    expect(back.status).toBe(200);
+    expect(back.body.interview.round.name).toBe('Coding');
+    const third = guestCookie(back);
+    expect((await readAsGuest(third)).status).toBe(200);
+    expect((await readAsGuest(second)).body.reason).toBe('opened-elsewhere');
+    expect((await GRETA.get(`/interviews/${IV}/invite`)).body.invite.openCount).toBe(3);
+    // No cookie, a forged one, or a revoked link: the one not-found, with no reason.
+    expect((await request(app).post('/api/interview-invite/reclaim').send()).body).toEqual({ error: 'This link no longer works.' });
+    expect((await GRETA.del(`/interviews/${IV}/invite`)).status).toBeLessThan(300);
+    const gone = await readAsGuest(second);
+    expect(gone.body).toEqual({ error: 'This link no longer works.' });
+    expect((await request(app).post('/api/interview-invite/reclaim').set('Cookie', second).send()).status).toBe(404);
+  });
+
   it('revocation ends the guest at once', async () => {
     const cookie = guestCookie(await exchange(await issue()));
     expect((await readAsGuest(cookie)).status).toBe(200);
