@@ -18,10 +18,11 @@ export function RecentlyAnswered() {
   const { data, error, isLoading } = useFetch<{ consults: LabConsult[] }>('/api/lab/consults?status=answered', 15_000);
   const rows = (data?.consults ?? []).slice(0, RECENTLY_ANSWERED_LIMIT);
   const columns: DataTableColumn<LabConsult>[] = [
-    { key: 'question', header: 'Question', render: (c) => c.question },
-    { key: 'answer', header: 'Answer', render: (c) => c.answer ?? '' },
-    { key: 'answeredBy', header: 'Answered by', render: (c) => (c.answeredBy ? nameOf(c.answeredBy) : 'Unknown') },
-    { key: 'answeredAt', header: 'When', numeric: true, render: (c) => relativeTime(c.answeredAt ?? c.createdAt) },
+    // Two lines each, the full text on hover: a long question used to push who and when out of the table.
+    { key: 'question', header: 'Question', truncate: true, wrap: 'two-lines', render: (c) => c.question },
+    { key: 'answer', header: 'Answer', truncate: true, wrap: 'two-lines', render: (c) => c.answer ?? '' },
+    { key: 'answeredBy', header: 'Answered by', width: '10rem', render: (c) => (c.answeredBy ? nameOf(c.answeredBy) : 'Unknown') },
+    { key: 'answeredAt', header: 'When', numeric: true, width: '7rem', render: (c) => relativeTime(c.answeredAt ?? c.createdAt) },
   ];
   return (
     <PageSection size="sm" title="Recently answered" data-testid="inbox-recently-answered"

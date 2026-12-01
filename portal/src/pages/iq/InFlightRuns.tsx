@@ -51,9 +51,6 @@ export function InFlightRuns() {
     { key: 'state', header: 'State', render: (r) => (r.job ? <JobStatusPill status={r.job.status} /> : <Chip size="sm" tone="info">Running</Chip>) },
     { key: 'who', header: 'Who', render: (r) => r.who },
     { key: 'startedAt', header: 'Started', numeric: true, render: (r) => relativeTime(r.startedAt) },
-    { key: 'actions', header: '', render: (r) => (r.job
-      ? <JobRowActions job={r.job} onRequeue={() => navigate(r.href)} onCancelled={() => jobs.refresh()} />
-      : r.run ? <DispatchedRunActions run={r.run} label={r.title} onCancelled={() => { dispatched.refresh(); jobs.refresh(); }} /> : null) },
   ];
 
   const error = jobs.error ?? dispatched.error;
@@ -67,6 +64,10 @@ export function InFlightRuns() {
         keyField={(r) => r.id}
         loading={(!jobs.data && !jobs.error) || (!dispatched.data && !dispatched.error)}
         onRowClick={(r) => navigate(r.href)}
+        // The row's own verbs sit in the table's action slot, so a click on Cancel never opens the row.
+        rowActions={(r) => (r.job
+          ? <JobRowActions job={r.job} onRequeue={() => navigate(r.href)} onCancelled={() => jobs.refresh()} />
+          : r.run ? <DispatchedRunActions run={r.run} label={r.title} onCancelled={() => { dispatched.refresh(); jobs.refresh(); }} /> : null)}
         emptyMessage={error ? `Could not read what is running: ${error}` : 'Nothing is running or queued.'}
         data-testid="iq-runs-in-flight-table"
       />

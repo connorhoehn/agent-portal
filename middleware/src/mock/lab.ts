@@ -159,7 +159,7 @@ function seedConsults(): LabConsult[] {
       context: '"Collector OOMs under burst ingest when queue is unbounded": the gateway pods are OOM-killed at their 2 GiB limit inside 4 minutes of the burst, losing error spans with everything else.',
       status: 'answered',
       answer: 'Bound it in memory and export otelcol_exporter_enqueue_failed_spans as a metric. A persistent queue moves the failure to a full volume. A refused healthy span you can count beats a collector that dies with the errors in it.',
-      answeredBy: 'p-004',
+      answeredBy: 'u-nora', // a session subject, as a live answer records (ledger W-6: the Inbox names who answered)
       createdAt: clock.hoursAgo(30),
       answeredAt: clock.hoursAgo(29),
     },

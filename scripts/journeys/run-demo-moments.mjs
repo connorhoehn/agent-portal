@@ -84,7 +84,9 @@ for (const [port, what] of [[MW_PORT, 'middleware'], [PORTAL_PORT, 'portal']]) {
 // the same; only the waits shrink. Every other journey keeps dev:mock's pacing.
 const journeyArg = process.argv.indexOf('--journey');
 const fastDispatch = journeyArg >= 0 && process.argv[journeyArg + 1] === 'learning-loop'
-  ? { MOCK_DEVBOX_PACE_MS: '0', MOCK_DEVBOX_PROVISION_MS: '0', BOT_RECONCILE_INTERVAL_MS: '1500' } : {};
+  ? { MOCK_DEVBOX_PACE_MS: '0', MOCK_DEVBOX_PROVISION_MS: '0', BOT_RECONCILE_INTERVAL_MS: '1500' }
+  // The W-5/W-6 walk cancels a dispatched run from the Runs page, so the fake microVM goes slowly enough to still be running.
+  : journeyArg >= 0 && process.argv[journeyArg + 1] === 'w5-w6' ? { MOCK_DEVBOX_PACE_MS: '6000' } : {};
 
 const mwLog = path.join(work, 'middleware.log');
 const portalLog = path.join(work, 'portal.log');

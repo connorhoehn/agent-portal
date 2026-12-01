@@ -372,7 +372,7 @@ function JobDetailContent() {
           back link: the trail's "Runs" crumb already is the way back, and a
           back row above the title pushed it 30px under the trail. */}
       <PageHeader title={job.title} badge={<JobStatusPill status={job.status} />}
-        description={`${job.botName ? `${job.botTrigger === 'cron' ? 'Scheduled' : 'Dispatched'} by ${job.botName}` : `Queued by ${job.createdBy ?? 'unknown'}`} · Attempt ${job.attempts} of ${job.maxAttempts}${cancelled ? ` · ${cancelled}` : ''}`}
+        description={`${job.botName ? `${job.botTrigger === 'cron' ? 'Scheduled' : 'Dispatched'} by ${job.botName}` : `Queued by ${job.createdBy ? nameOf(job.createdBy.replace(/ \(requeue of .*\)$/, '')) : 'unknown'}`} · Attempt ${job.attempts} of ${job.maxAttempts}${cancelled ? ` · ${cancelled}` : ''}`}
         actions={<Inline gap="sm">
           {job.boxId && canOpenWorker && <Button size="sm" variant="secondary" onClick={() => navigate(`/iq/computers?computer=${encodeURIComponent(job.boxId!)}`)}>Open computer ↗</Button>}
           {typeof job.payload.initiativeId === 'string' && <Button size="sm" variant="secondary" onClick={() => navigate(`/iq/projects/${encodeURIComponent(String(job.payload.initiativeId))}${typeof job.payload.workItemId === 'string' ? `?${new URLSearchParams({ tab: 'work', item: job.payload.workItemId })}` : ''}`)}>{typeof job.payload.workItemId === 'string' ? 'Open work item' : 'Open initiative'} ↗</Button>}

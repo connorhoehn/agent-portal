@@ -61,7 +61,7 @@ export function DispatchedRunActions({ run, label, onCancelled }: { run: Dispatc
   if (!run.mayCancel) return null;
   return (
     <ConfirmButton size="sm" variant="secondary" tone="destructive" label="Cancel"
-      question="Stop this run and release its spend hold?"
+      question="Stop this run?"
       confirmLabel="Cancel run"
       onConfirm={async () => { if (await cancelDispatchedRun(run, label)) onCancelled(); }}
       data-testid="run-cancel" />
