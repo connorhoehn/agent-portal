@@ -49,8 +49,9 @@ jest.mock('../../lib/authz.js', () => ({
     return (_req: unknown, _res: unknown, next: () => void) => next();
   },
   isAllowed: jest.fn(async () => true),
-  resolveSession: () => null,
+  resolveSession: () => currentSession,
 }));
+let currentSession: { tenant: string; role: string } | null = null;
 jest.mock('@connorhoehn/realtime-modules/agent-streaming', () => ({
   agentStreamMiddleware: () => (_req: unknown, res: { json: (b: unknown) => void }) =>
     res.json({ streamed: true }),
@@ -175,5 +176,31 @@ describe('GET /api/agents/:agentId/metrics', () => {
     const res = await request(buildApp()).get('/api/agents/orgiq-nope/metrics');
     expect(res.status).toBe(404);
     expect(res.body).toEqual({ error: 'Agent not found' });
+  });
+});
+
+// Ledger P-18 (audit WB-18): the control plane lists every runtime in the
+// account; a tenant's fleet is the runtimes that serve it.
+describe('the fleet is the caller\'s tenant', () => {
+  const fleet = [
+    { ...RUNTIME },
+    { ...RUNTIME, id: 'orgiq-search', name: 'Search' },
+    { ...RUNTIME, id: 'orgiq-assessment-scorer', name: 'Assessment Scorer' },
+    { ...RUNTIME, id: 'orgiq-assessment-drafter', name: 'Assessment Drafter' },
+  ];
+  beforeEach(() => { ac['listRuntimesResult']!.mockResolvedValue({ items: fleet, degraded: false }); });
+  afterEach(() => { currentSession = null; });
+
+  it('lists no Assessment agent to a Work session, and 404s its metrics', async () => {
+    currentSession = { tenant: 'orgiq', role: 'org-leader' };
+    const res = await request(buildApp()).get('/api/agents');
+    expect(res.body.agents.map((a: { id: string }) => a.id)).toEqual(['orgiq-supervisor', 'orgiq-search']);
+    expect((await request(buildApp()).get('/api/agents/orgiq-assessment-scorer/metrics')).status).toBe(404);
+  });
+
+  it('keeps every runtime for the cross-tenant admin', async () => {
+    currentSession = { tenant: 'orgiq', role: 'admin' };
+    const res = await request(buildApp()).get('/api/agents');
+    expect(res.body.agents).toHaveLength(4);
   });
 });

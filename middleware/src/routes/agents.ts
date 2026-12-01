@@ -10,6 +10,7 @@ import { listEvents, recordTurn, type StoredToolCall } from '../providers/memory
 import { memoryActor } from '../lib/memory-actor.js';
 import { maybeGenerateTitle } from '../lib/session-titles.js';
 import { requireAction, requireTenant, isAllowed, resolveSession } from '../lib/authz.js';
+import { agentServesSession, agentTenant } from '../lib/agent-tenant.js';
 import { annotateToolResult } from '../lib/answer-sources.js';
 import { degradedFields } from '../lib/upstream.js';
 import { parseSearchSelection, numberSearchRecords, searchContextMessage } from '../lib/search-context.js';
@@ -48,13 +49,18 @@ export const agentsRouter = Router();
  * res.json()` as an array. That is a handover, not an oversight — see the
  * report accompanying this change.
  */
-agentsRouter.get('/', requireTenant('orgiq'), asyncHandler(async (_req, res) => {
+// The control plane lists every runtime in the account; a tenant's fleet is
+// the runtimes that serve it (ledger P-18, audit WB-18), the same rule
+// requireAgentTenant applies to an invocation below.
+agentsRouter.get('/', requireTenant('orgiq'), asyncHandler(async (req, res) => {
   const listing = await agentcore.listRuntimesResult();
-  res.json({ agents: listing.items, ...degradedFields(listing) });
+  const session = resolveSession(req);
+  res.json({ agents: listing.items.filter((r: { id: string; name?: string }) => agentServesSession([r.id, r.name], session)), ...degradedFields(listing) });
 }));
 
 agentsRouter.get('/:agentId/metrics', requireTenant('orgiq'), asyncHandler(async (req, res) => {
   const agentId = String(req.params['agentId'] ?? '');
+  if (!agentServesSession(agentId, resolveSession(req))) { res.status(404).json({ error: 'Agent not found' }); return; }
   const metrics = await agentcore.getRuntimeMetrics(agentId);
   if (!metrics) { res.status(404).json({ error: 'Agent not found' }); return; }
   res.json(metrics);
@@ -144,16 +150,6 @@ function deriveSessionId(req: { body?: Record<string, unknown> }): string {
 // invoke it, and the cross-tenant admin role passes every guard. This runs
 // BEFORE the SSE stream opens so the caller gets a plain 403, not a
 // mid-stream error event.
-function agentTenant(agentId: string): 'assessment' | 'orgiq' | null {
-  // The assessment scorer/drafter also gate tenant in-process
-  // (agents/_shared/tenant_guard.py); this is the route-layer floor that
-  // keeps an orgiq session from ever reaching them.
-  const normalized = agentId.toLowerCase().replace(/_/g, '-');
-  if (/(^|-)assessment-/.test(normalized)) return 'assessment';
-  if (/supervisor/.test(normalized)) return null; // serves all tenants
-  return 'orgiq';
-}
-
 function requireAgentTenant(req: import('express').Request, res: import('express').Response, next: import('express').NextFunction): void {
   const agentId = String(req.params['agentId'] ?? '');
   const session = resolveSession(req);

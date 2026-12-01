@@ -10,7 +10,7 @@ jest.mock('../../config.js', () => ({
     mock: { aurora: true, agentcore: false, guardrails: true, cloudwatch: true } },
 }));
 jest.mock('../../providers/index.js', () => ({ agentcore: {
-  listRuntimesResult: jest.fn(async () => ({ items: [{ id: 'rt-search', name: 'orgiq_search' }] })),
+  listRuntimesResult: jest.fn(async () => ({ items: [{ id: 'rt-search', name: 'orgiq_search' }, { id: 'rt-scorer', name: 'orgiq_assessment_scorer' }] })),
   getRuntimeMetrics: jest.fn(async () => null),
 } }));
 jest.mock('@aws-sdk/client-bedrock-agent', () => ({
@@ -52,4 +52,10 @@ it('a member sees only their own calls', async () => {
   const ids = new Set(searchRows().filter((r) => r.user_id === owner).map((r) => r.invocation_id));
   expect(res.body.invocations.length).toBeGreaterThan(0);
   for (const row of res.body.invocations as Array<{ invocationId: string }>) expect(ids.has(row.invocationId)).toBe(true);
+});
+
+// Ledger P-18 (audit WB-18): another tenant's runtime reads as absent.
+it('a Work session reads an Assessment agent as absent; the cross-tenant admin reads it', async () => {
+  await request(app({ sub: 'u-vera', role: 'org-leader', tenant: 'orgiq' })).get('/a/orgiq_assessment_scorer').expect(404);
+  await request(app({ sub: 'u-admin', role: 'admin', tenant: 'orgiq' })).get('/a/orgiq_assessment_scorer').expect(200);
 });

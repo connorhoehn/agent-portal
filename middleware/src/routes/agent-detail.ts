@@ -21,6 +21,7 @@ import {
   CloudWatchLogsClient, FilterLogEventsCommand,
 } from '@aws-sdk/client-cloudwatch-logs';
 import { asyncHandler, NotFoundError } from '../lib/async-handler.js';
+import { agentServesSession } from '../lib/agent-tenant.js';
 import { agentcore } from '../providers/index.js';
 import { exec } from '../providers/aurora.js';
 import { config } from '../config.js';
@@ -278,6 +279,8 @@ agentDetailRouter.get('/:agentId', asyncHandler(async (req, res) => {
   // looks like the agent is gone.
   const runtime = listing.items.find((r: { id: string; name: string }) =>
     r.id === wanted || r.name === wanted || agentSlug(r.name) === agentSlug(wanted));
+  // Another tenant's runtime reads as absent, as it does in the fleet list.
+  if (runtime && !agentServesSession([runtime.id, runtime.name], req.session)) throw new NotFoundError(`No agent runtime matching "${wanted}"`);
   if (!runtime) {
     if (listing.degraded) {
       res.status(503).json({
