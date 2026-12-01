@@ -34,7 +34,7 @@ import { Router, type Request, type Response } from 'express';
 import { asyncHandler, NotFoundError } from '../../lib/async-handler.js';
 import { requireAction, resolveSession } from '../../lib/authz.js';
 import {
-  answerSeat, applyReassignment, assignProblemsLine, checkAnswer, checkAssignment, checkReassignment, checkTime, interviewIdFor, newInterview, newlySeated, timeProblemsLine,
+  answerSeat, applyReassignment, assignProblemsLine, checkAnswer, checkAssignment, checkReassignment, checkTime, interviewIdFor, newInterview, newlySeated, reasksSeats, timeProblemsLine,
 } from '../../lib/interviews/assign.js';
 import type { FieldProblem } from '../../lib/interviews/kit.js';
 import { acknowledgedCurrent, checkAcknowledgement, panelNoticeOf, pendingRoundsOf } from '../../lib/interviews/consent/panel-notice.js';
@@ -97,7 +97,8 @@ async function answerWrite(req: Request, res: Response, result: WriteResult<Inte
   const row = now ? ix.interviewRow(now) : null;
   res.setHeader('Cache-Control', 'no-store');
   if (!result.ok) { res.status(409).json({ error: STALE, interview: row }); return null; }
-  res.status(status).json(withConflicts ? { interview: row, conflicts: now ? ix.conflictsOf(now) : [] } : { interview: row });
+  const reasked = res.locals['reasked'] === undefined ? {} : { reasked: res.locals['reasked'] === true };
+  res.status(status).json(withConflicts ? { interview: row, conflicts: now ? ix.conflictsOf(now) : [], ...reasked } : { interview: row });
   return ix;
 }
 
@@ -230,11 +231,14 @@ assignmentsRouter.put('/interviews/:id/time', assign, asyncHandler(async (req, r
   if (i.revision !== revision) { await answerWrite(req, res, { ok: false, reason: 'stale', row: i }); return; }
   const checked = checkTime(req.body, i);
   if (!checked.ok) { res.status(400).json({ error: timeProblemsLine(checked.problems.length), fields: checked.problems }); return; }
-  const written = await interviewsStore().setTime(i.id, checked.value.scheduledAt, revision);
+  // Another day asks every seat again (ledger C-29, CA-9); the same day keeps the acceptances and tells the seats.
+  const reask = reasksSeats(i, checked.value.scheduledAt);
+  const written = await interviewsStore().setTime(i.id, checked.value.scheduledAt, revision, reask);
+  if (written.ok) res.locals['reasked'] = reask;
   // A new time answers the candidate's "I can't make this time": the store cleared it, and the window starts afresh (cant-make.ts).
   if (written.ok) forgetCantMake(i.id);
   const after = await answerWrite(req, res, written, 200, true);
   if (after && written.ok && checked.value.scheduledAt !== i.scheduledAt && (checked.value.scheduledAt !== null || i.scheduledAt !== null)) {
-    void notifyInterviewTimed({ interviewId: i.id, ...bellWords(after, i), userIds: [i.leadId, ...i.panelIds], actorId: session.sub, changed: i.scheduledAt !== null, cleared: checked.value.scheduledAt === null });
+    void notifyInterviewTimed({ interviewId: i.id, ...bellWords(after, i), userIds: [i.leadId, ...i.panelIds], actorId: session.sub, changed: i.scheduledAt !== null, cleared: checked.value.scheduledAt === null, reask });
   }
 }));

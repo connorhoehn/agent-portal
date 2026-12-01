@@ -79,7 +79,8 @@ export interface InterviewWrites {
   /** New seats: the lead, the panel, the state and the acceptances that still hold, against `revision`. */
   reassign(id: string, change: Reassignment, revision: number): Promise<WriteResult<Interview>>;
   /** Set (an ISO instant, UTC) or clear (`null`) the time, against `revision`. The state is not touched; the candidate's notice, if any, goes (a new time answers it). */
-  setTime(id: string, scheduledAt: string | null, revision: number): Promise<WriteResult<Interview>>;
+  /** `reask` (assign.ts reasksSeats): the acceptances go and the round goes back to `assigned` with the new time. */
+  setTime(id: string, scheduledAt: string | null, revision: number, reask?: boolean): Promise<WriteResult<Interview>>;
   /** The lead's chosen questions in order and the state they leave (prepare.ts readyState), against `revision`. */
   setQuestions(id: string, questionIds: string[], state: InterviewState, revision: number): Promise<WriteResult<Interview>>;
   /** The scorecard (row I5.3): `ended` → `scored` once every seated person's is in (scorecard.ts isScoredNow), against `revision`. */
@@ -253,8 +254,11 @@ export class MemoryInterviewsStore implements InterviewsStore {
     return casInterview(id, revision, (i) => Object.assign(i, structuredClone(change)));
   }
 
-  async setTime(id: string, scheduledAt: string | null, revision: number): Promise<WriteResult<Interview>> {
-    return casInterview(id, revision, (i) => { i.scheduledAt = scheduledAt; delete i.cantMake; });
+  async setTime(id: string, scheduledAt: string | null, revision: number, reask = false): Promise<WriteResult<Interview>> {
+    return casInterview(id, revision, (i) => {
+      i.scheduledAt = scheduledAt; delete i.cantMake;
+      if (reask) { i.acceptances = []; i.state = 'assigned'; }
+    });
   }
 
   async setQuestions(id: string, questionIds: string[], state: InterviewState, revision: number): Promise<WriteResult<Interview>> {

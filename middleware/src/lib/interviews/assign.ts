@@ -272,3 +272,15 @@ export function checkTime(input: unknown, i: Pick<Interview, 'state'>, now: Date
 export function timeProblemsLine(count: number): string {
   return `The time was not saved: ${count === 1 ? 'one thing needs' : `${count} things need`} fixing.`;
 }
+
+/**
+ * A new time on another day asks every seat again (ledger C-29, gap audit 2026-11-30 CA-9): the acceptances go and the
+ * round goes back to `assigned`, so each seat reads "to accept" and the lead's accept makes it ready again. A change
+ * within the same day (UTC calendar day), a first time and a cleared time keep the acceptances; the seats are told.
+ */
+export function reasksSeats(i: Pick<Interview, 'scheduledAt' | 'state' | 'acceptances'>, next: string | null): boolean {
+  if (i.scheduledAt === null || next === null) return false;
+  if (!TIMEABLE.has(i.state)) return false;
+  if (i.scheduledAt.slice(0, 10) === new Date(next).toISOString().slice(0, 10)) return false;
+  return i.acceptances.length > 0 || i.state !== 'assigned';
+}

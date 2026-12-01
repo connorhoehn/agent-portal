@@ -19,12 +19,12 @@ export interface InviteStatus {
 }
 
 /** A saved time answers the seats already booked elsewhere then (ledger row C-17): a warning, the time is saved all the same. */
-export type TimeOutcome = { ok: true; conflicts: SeatConflict[] } | { ok: false; error: string; stale: boolean };
+export type TimeOutcome = { ok: true; conflicts: SeatConflict[]; reasked: boolean } | { ok: false; error: string; stale: boolean };
 
 /** Set (an ISO instant) or clear (`null`) a round's time against the revision the page loaded. */
 export async function setRoundTime(id: string, revision: number, scheduledAt: string | null): Promise<TimeOutcome> {
-  const r = await writeJson<{ fields?: Array<{ message: string }>; conflicts?: SeatConflict[] }>(`${INTERVIEWS_API}/interviews/${encodeURIComponent(id)}/time`, 'PUT', { revision, scheduledAt });
-  if (r.ok) return { ok: true, conflicts: r.data?.conflicts ?? [] };
+  const r = await writeJson<{ fields?: Array<{ message: string }>; conflicts?: SeatConflict[]; reasked?: boolean }>(`${INTERVIEWS_API}/interviews/${encodeURIComponent(id)}/time`, 'PUT', { revision, scheduledAt });
+  if (r.ok) return { ok: true, conflicts: r.data?.conflicts ?? [], reasked: r.data?.reasked === true };
   return { ok: false, error: r.data?.fields?.[0]?.message ?? r.error ?? 'The time could not be saved. Try again.', stale: r.status === 409 };
 }
 
@@ -159,4 +159,15 @@ export function invitationMessage(m: InvitationInput, timeZone?: string): string
 export async function clearCantMake(id: string, revision: number): Promise<{ ok: true } | { ok: false; error: string }> {
   const r = await writeJson<{ interview?: unknown }>(`${INTERVIEWS_API}/interviews/${encodeURIComponent(id)}/cant-make/clear`, 'POST', { revision });
   return r.ok ? { ok: true } : { ok: false, error: r.error ?? 'The notice could not be cleared. Try again.' };
+}
+
+/**
+ * What the time cell says after a change of time (ledger C-29, gap audit 2026-11-30 CA-9): another day asks every seat
+ * again; the same day keeps their answers. Either way the candidate is told nothing by the product, so the recruiter is
+ * offered the invitation message again (a new link, since a link is shown only once).
+ */
+export function rescheduledLine(reasked: boolean): string {
+  return reasked
+    ? 'A new day: the lead and the panel were asked to accept again. Send the candidate the invitation message with the new time.'
+    : 'Same day: the lead and the panel keep their answers and were told. Send the candidate the invitation message with the new time.';
 }

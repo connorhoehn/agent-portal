@@ -24,7 +24,7 @@ import {
   type InterviewRow, type ItemsResponse,
 } from '../../lib/interviews';
 import {
-  CONSENT_EFFECTS_PATH, consentColumnLabel, invitationMessage, inviteLine, issueInvite, revokeInvite, setRoundTime, showsConsentColumn, type ConsentEffect, type InviteStatus,
+  CONSENT_EFFECTS_PATH, consentColumnLabel, invitationMessage, inviteLine, issueInvite, rescheduledLine, revokeInvite, setRoundTime, showsConsentColumn, type ConsentEffect, type InviteStatus,
 } from '../../lib/interviewsUpcoming';
 import { finishedCount, isLive, upcomingRows, type UpcomingShow } from '../../lib/interviewsDesk';
 import { conflictsLine } from '../../lib/interviewsAssign';
@@ -72,11 +72,17 @@ function InviteCell({ row, status, link }: { row: InterviewRow; status: InviteSt
 }
 
 /** One round's time: what it is, and the note after a change. Changing and clearing it are in the row's menu. */
-function TimeCell({ row, done, error }: { row: InterviewRow; done: string | undefined; error: string | null }) {
+function TimeCell({ row, done, error, rescheduled, onInvite }: { row: InterviewRow; done: string | undefined; error: string | null; rescheduled?: string; onInvite?: () => void }) {
   return (
     <Stack gap="none">
       <T size="sm" tone={row.scheduledAt ? undefined : 'secondary'} className="block" title={row.scheduledAt ? new Date(row.scheduledAt).toLocaleString() : undefined} data-testid="interviews-upcoming-when">{whenWithZone(row.scheduledAt)}</T>
       {done && <T size="xs" tone="secondary" data-testid="interviews-upcoming-saved">{done}</T>}
+      {rescheduled && (
+        <Stack gap="xs" data-testid="interviews-upcoming-rescheduled">
+          <T size="xs" tone="secondary" wrap>{rescheduled}</T>
+          {onInvite && <Inline gap="xs"><Button size="sm" variant="secondary" data-testid="interviews-upcoming-reinvite" onClick={onInvite}>Make a new link and message…</Button></Inline>}
+        </Stack>
+      )}
       {error && <T size="xs" tone="danger">{error}</T>}
     </Stack>
   );
@@ -131,6 +137,7 @@ function UpcomingWorkspace() {
   const [pending, setPending] = useState<Pending | null>(null);
   const [asked, setAsked] = useState(0);
   const [saved, setSaved] = useState<ReadonlyMap<string, string>>(new Map());
+  const [rescheduled, setRescheduled] = useState<ReadonlyMap<string, string>>(new Map());
   const [links, setLinks] = useState<ReadonlyMap<string, string>>(new Map());
   const [statuses, setStatuses] = useState<ReadonlyMap<string, InviteStatus>>(new Map());
   const [busy, setBusy] = useState<string | null>(null);
@@ -171,6 +178,8 @@ function UpcomingWorkspace() {
           // Double-booking is a warning (ledger row C-17): the time is saved, and the clash is said in the same words.
           const clash = out.conflicts.length ? ` ${conflictsLine(out.conflicts)}` : '';
           setSaved((m) => new Map(m).set(row.id, next ? `Saved: ${whenWithZone(next)}.${clash}` : 'The time was cleared.'));
+          // A changed time (not a first one) offers the invitation message again (ledger C-29, CA-9).
+          if (next && row.scheduledAt) setRescheduled((m) => new Map(m).set(row.id, rescheduledLine(out.reasked)));
           refresh();
           return { receipt: next ? `The time is set.${clash}` : 'The time is cleared.' };
         },
@@ -230,7 +239,8 @@ function UpcomingWorkspace() {
       render: (r) => (isTimeable(r.state)
         ? (
           <Stack gap="none">
-            <TimeCell row={r} done={saved.get(r.id)} error={rowError?.id === r.id ? rowError.text : null} />
+            <TimeCell row={r} done={saved.get(r.id)} error={rowError?.id === r.id ? rowError.text : null}
+              rescheduled={links.has(r.id) ? undefined : rescheduled.get(r.id)} onInvite={() => ask({ kind: 'replace', row: r })} />
             {r.scheduledAt
               ? <InviteStatusLoader row={r} override={statuses.get(r.id)} link={links.get(r.id)} />
               : <T size="xs" tone="tertiary">Set a time first</T>}

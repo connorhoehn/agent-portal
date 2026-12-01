@@ -59,3 +59,10 @@ test('invitationMessage: first name, opening, round, the time in words with its 
   assert.equal(firstNameOf(''), 'there');
   assert.ok(!invitationMessage(base, 'UTC').includes('Quill'), 'only the first name');
 });
+
+test('a changed time says whether the seats were asked again, and offers the invitation message (ledger C-29, CA-9)', async () => {
+  const { rescheduledLine } = await import('../interviewsUpcoming.ts');
+  assert.match(rescheduledLine(true), /asked to accept again/);
+  assert.match(rescheduledLine(false), /keep their answers/);
+  for (const r of [true, false]) assert.match(rescheduledLine(r), /invitation message/);
+});

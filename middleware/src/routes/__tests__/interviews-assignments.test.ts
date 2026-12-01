@@ -324,6 +324,29 @@ describe('PUT /interviews/:id/time (row I1.5)', () => {
     expect(sent[0]!.item.title).toContain('no longer has a time');
   });
 
+  it('a new day asks every seat again; a new hour on the same day keeps the acceptances and tells the seats (ledger C-29, CA-9)', async () => {
+    readNotice('u-hugo');
+    const id = (await assign()).body.interview.id;
+    await GRETA.put(`/interviews/${id}/time`, { revision: 1, scheduledAt: FUTURE });
+    expect((await HUGO.post(`/interviews/${id}/answer`, { revision: 2, answer: 'accept' })).status).toBe(200);
+    expect((await WEN.post(`/interviews/${id}/answer`, { revision: 3, answer: 'accept' })).status).toBe(200);
+    await flush(); sent.length = 0;
+    const sameDay = await GRETA.put(`/interviews/${id}/time`, { revision: 4, scheduledAt: '2031-03-04T17:00:00.000Z' });
+    expect(sameDay.body).toMatchObject({ reasked: false, interview: { state: 'accepted', revision: 5 } });
+    expect((await rowOf(HUGO, id)).bucket).not.toBe('to-accept');
+    await flush();
+    expect(sent.map((x) => x.userId).sort()).toEqual(['u-hugo', 'u-wen']);
+    sent.length = 0;
+    const nextDay = await GRETA.put(`/interviews/${id}/time`, { revision: 5, scheduledAt: '2031-03-06T09:00:00.000Z' });
+    expect(nextDay.body).toMatchObject({ reasked: true, interview: { state: 'assigned', scheduledAt: '2031-03-06T09:00:00.000Z' } });
+    expect((await rowOf(HUGO, id)).bucket).toBe('to-accept');
+    expect((await rowOf(WEN, id)).bucket).toBe('to-accept');
+    await flush();
+    expect(sent.map((x) => x.userId).sort()).toEqual(['u-hugo', 'u-wen']);
+    expect(sent[0]!.item.body).toMatch(/Accept it again/);
+    expect(bellText()).not.toMatch(/Lucia/);
+  });
+
   it('refuses a past time, an off-minute time and a started round in words; a stale revision is 409; only the recruiter writes', async () => {
     const id = (await assign()).body.interview.id;
     const past = await GRETA.put(`/interviews/${id}/time`, { revision: 1, scheduledAt: '2020-01-01T10:00:00.000Z' });
