@@ -207,8 +207,6 @@ sdlcRouter.get('/policy-proposals', readForRolesElseAction(['org-leader'], 'Mana
 }));
 
 sdlcRouter.post('/policy-proposals/:id/decide', asyncHandler(async (req, res) => {
-  const body = (req.body ?? {}) as { decision?: string; note?: string; override?: boolean };
-  if (body.decision !== 'approve' && body.decision !== 'reject') throw new ValidationError('decision must be approve or reject');
   const session = sessionOr401(req, res);
   if (!session) return;
   // A second ManageSdlcPolicies holder, or an org-leader (DE-43 §4).
@@ -216,6 +214,8 @@ sdlcRouter.post('/policy-proposals/:id/decide', asyncHandler(async (req, res) =>
     res.status(403).json({ error: 'Forbidden', action: 'ManageSdlcPolicies', role: session.role, tenant: session.tenant });
     return;
   }
+  const body = (req.body ?? {}) as { decision?: string; note?: string; override?: boolean };
+  if (body.decision !== 'approve' && body.decision !== 'reject') throw new ValidationError('decision must be approve or reject');
   // stewardsInitiative is asked inside decidePolicyProposal for the proposal's scope.
   const out = await decidePolicyProposal({
     session, id: String(req.params['id'] ?? ''), decision: body.decision, note: body.note ?? null,

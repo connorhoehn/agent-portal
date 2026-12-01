@@ -126,6 +126,7 @@ it('returns an unavailable reference after the canonical resource is deleted', a
 it('rejects anonymous/outsider/noncanonical requests and unavailable messages', async () => {
   await stored(); expect((await request(app).get('/api/social/dms/page-reference').query({ channel: DM, messageId: 'message-1' })).status).toBe(401);
   expect((await read('message-1', 'outsider')).status).toBe(403);
+  denied.add('ViewSocial'); expect((await read('bad id!')).status).toBe(403); denied.delete('ViewSocial'); // P-24 (AU-5): the grant before the parameters
   expect((await read('message-1', 'bob', 'social:dm:bob:alice')).status).toBe(400);
   expect((await read('missing')).status).toBe(404);
   await backend.chatStore.updateMessage!(DM, 'message-1', { deletedAt: new Date().toISOString() }); expect((await read('message-1')).status).toBe(404);

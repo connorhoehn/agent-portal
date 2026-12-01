@@ -100,6 +100,13 @@ describe('GET /api/social/bindings', () => {
     expect(b.body).toMatchObject({ requiredTenant: 'orgiq' });
   });
 
+  it('refuses a session with no social grant before naming a malformed context (P-24, AU-5)', async () => {
+    for (const q of ['', '?context=initiative:bad id']) {
+      expect((await request(hr()).get(`/api/social/bindings${q}`)).status).toBe(403);
+      expect((await request(hr()).delete(`/api/social/bindings${q}`)).status).toBe(403);
+    }
+  });
+
   it('400s a context that is not <known kind>:<id>', async () => {
     for (const q of ['', '?context=', '?context=project:p-1', '?context=initiative:', '?context=initiative:bad id']) {
       expect((await request(theo()).get(`/api/social/bindings${q}`)).status).toBe(400);

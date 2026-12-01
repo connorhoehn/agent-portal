@@ -274,6 +274,8 @@ describe('POST /policies (legacy, writes a new org version)', () => {
     expect(own.body.gate).toBe('self-approval');
     // An SME holds no ManageSdlcPolicies and is not an org-leader.
     expect((await request(buildApp(SME)).post(`/api/sdlc/policy-proposals/${id}/decide`).send({ decision: 'approve' })).status).toBe(403);
+    // P-24 (AU-5): the authority check comes before the body is validated.
+    expect((await request(buildApp(SME)).post(`/api/sdlc/policy-proposals/${id}/decide`).send({ decision: 'maybe' })).status).toBe(403);
 
     const second = await request(buildApp(LEADER2)).post(`/api/sdlc/policy-proposals/${id}/decide`).send({ decision: 'approve' });
     expect(second.status).toBe(200);

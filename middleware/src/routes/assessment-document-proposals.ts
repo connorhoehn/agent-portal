@@ -1,5 +1,6 @@
 import { Router, type Request, type Response } from 'express';
 import { DocumentProposalError, parseDocumentProposal, parseDocumentProposalDecision, parseDocumentProposalRevision, proposalId } from '../lib/document-proposals.js';
+import { isAllowed } from '../lib/authz.js';
 import { createDocumentProposal, decideDocumentProposal, getDocumentProposal, listDocumentProposals, reviseDocumentProposal } from '../providers/document-proposals.js';
 
 export const assessmentDocumentProposalsRouter = Router();
@@ -7,6 +8,9 @@ function handle(run: (req: Request, id: string, session: NonNullable<Request['se
   return async (req: Request, res: Response) => {
     res.setHeader('Cache-Control', 'no-store');
     if (!req.session) { res.status(401).json({ error: 'Sign in to use proposed edits' }); return; }
+    // Tenant and read grant before any parameter is looked at (the provider rechecks both).
+    if (req.session.tenant !== 'assessment') { res.status(403).json({ error: 'Switch to the assessment tenant before opening proposed edits' }); return; }
+    if (!await isAllowed(req.session, 'ViewAssessment')) { res.status(403).json({ error: 'Document access is no longer authorized' }); return; }
     const id = req.query['id'];
     if (typeof id !== 'string' || !id || id.length > 1024) { res.status(400).json({ error: 'Document id required' }); return; }
     try { res.json(await run(req, id, req.session)); }

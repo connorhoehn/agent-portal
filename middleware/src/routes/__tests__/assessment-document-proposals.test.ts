@@ -36,6 +36,13 @@ it('resolves an exact notification target with the current session, source id an
   expect(getDocumentProposal).toHaveBeenCalledWith('local:guide.md', session, 'edit:1');
   expect(listDocumentProposals).not.toHaveBeenCalled(); expect(createDocumentProposal).not.toHaveBeenCalled(); expect(decideDocumentProposal).not.toHaveBeenCalled();
 });
+it('refuses another tenant and a role without the read grant before naming a missing parameter (P-24, AU-5)', async () => {
+  const social: Session = { sub: 'outsider', role: 'community-member', tenant: 'social', grants: { social: ['community-member'] }, iat: 1 };
+  expect((await request(app(social)).get('/api/assessment/knowledge/doc/proposals')).status).toBe(403);
+  expect((await request(app(social)).post('/api/assessment/knowledge/doc/proposals').send({})).status).toBe(403);
+  const noRole: Session = { sub: 'nobody', role: 'no-such-role', tenant: 'assessment', grants: { assessment: ['no-such-role'] }, iat: 1 };
+  expect((await request(app(noRole)).get('/api/assessment/knowledge/doc/proposals/edit-1')).status).toBe(403);
+});
 it('rejects malformed proposal ids and document queries before provider access', async () => {
   for (const url of ['/api/assessment/knowledge/doc/proposals/edit%20invalid?id=local', '/api/assessment/knowledge/doc/proposals/edit-1', '/api/assessment/knowledge/doc/proposals/edit-1?id=local&id=other']) {
     expect((await request(app()).get(url)).status).toBe(400);

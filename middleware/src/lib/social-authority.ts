@@ -90,8 +90,16 @@ export function socialGate(action: SocialGateAction, opts: SocialGateOptions = {
     const signed = req.session;
     if (!signed) throw new SessionInvalidError('Unauthenticated');
     const asked = typeof action === 'function' ? action(req) : action;
-    const grantIn = opts.grantIn ? opts.grantIn(req) : null;
+    // A malformed second-tenant parameter is the route's 400, but only for a
+    // caller the Social check would admit: refuse first, then name the parameter.
+    let grantIn: string | null = null;
+    let badParameter: unknown = null;
+    try { grantIn = opts.grantIn ? opts.grantIn(req) : null; } catch (error) { badParameter = error; }
     try {
+      if (badParameter !== null) {
+        await currentSocialAuthority(signed, asked, { grantIn: null });
+        throw badParameter;
+      }
       req.session = await currentSocialAuthority(signed, asked, { grantIn });
     } catch (error) {
       if (error instanceof TenantGrantRefusal) {
