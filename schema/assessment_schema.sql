@@ -476,3 +476,23 @@ ALTER TABLE assessment_runs ADD COLUMN IF NOT EXISTS dispatch_claimed_at TIMESTA
 -- into deleting replies; whole-document cascades still delete the entire thread.
 ALTER TABLE assessment_knowledge_comments ADD COLUMN IF NOT EXISTS parent_id TEXT
   REFERENCES assessment_knowledge_comments(id) ON DELETE NO ACTION;
+
+-- AT-4: evidence is withdrawn with a reason, never deleted; it stays in the
+-- record, struck, and stops counting toward the grade. Its author (the
+-- session subject that recorded it, never a name from a request body) may
+-- correct its text while the dimension is undecided; each earlier text is
+-- kept in `corrections` (oldest first: previous_excerpt, corrected_at,
+-- corrected_by).
+ALTER TABLE assessment_evidence ADD COLUMN IF NOT EXISTS captured_by_sub  TEXT;
+ALTER TABLE assessment_evidence ADD COLUMN IF NOT EXISTS withdrawn_at     TIMESTAMPTZ;
+ALTER TABLE assessment_evidence ADD COLUMN IF NOT EXISTS withdrawn_by     TEXT;
+ALTER TABLE assessment_evidence ADD COLUMN IF NOT EXISTS withdrawn_reason TEXT;
+ALTER TABLE assessment_evidence ADD COLUMN IF NOT EXISTS corrections      JSONB NOT NULL DEFAULT '[]';
+
+-- AT-4: who asked for an exception and when, and who decided it and why, as
+-- the scorecard shows them. A decision can be changed by a lead with a
+-- reason; the earlier decision stays in assessment_dimension_history.
+ALTER TABLE assessment_team_exceptions ADD COLUMN IF NOT EXISTS requested_by_name TEXT;
+ALTER TABLE assessment_team_exceptions ADD COLUMN IF NOT EXISTS requested_at      TIMESTAMPTZ;
+ALTER TABLE assessment_team_exceptions ADD COLUMN IF NOT EXISTS approved_by_name  TEXT;
+ALTER TABLE assessment_team_exceptions ADD COLUMN IF NOT EXISTS decision_reason   TEXT;

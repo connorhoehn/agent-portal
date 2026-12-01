@@ -308,7 +308,7 @@ describe('GET /teams/:id/provenance', () => {
     const res = await request(buildApp()).get('/api/assessment/teams/TEAM-005/provenance');
     expect(res.status).toBe(200);
     const row = res.body.items.find((i: { name: string }) => i.name === 'On-call 1:1');
-    expect(row).toMatchObject({ source_type: 'touchpoint', captured_by: 'Priya Natarajan', evidence_count: 1 });
+    expect(row).toMatchObject({ source_type: 'touchpoint', captured_by: 'u-test' /* the session, never the body (AT-4) */, evidence_count: 1 });
   });
 
   it('400s a traversal-shaped team id', async () => {

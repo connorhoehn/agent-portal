@@ -57,7 +57,7 @@ describe('patchException: self-approval is refused (finding 1)', () => {
     }, 'u-lead-self');
 
     const result = await provider.patchException('TEAM-004', dim, { status: 'approved', approved_by: 'u-lead-self' });
-    expect(result).toEqual({ ok: false, status: 409, reason: expect.stringMatching(/cannot approve or deny/i) });
+    expect(result).toEqual({ ok: false, status: 409, reason: expect.stringMatching(/another lead/i) });
 
     // The exception is untouched — still requested, not silently approved.
     const exceptions = await provider.listExceptions('TEAM-004');

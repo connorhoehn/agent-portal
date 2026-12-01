@@ -3,6 +3,8 @@
 //   reads                                  -> ViewAssessment
 //   POST /teams, intake, scores/apply,
 //     submissions commit                   -> ScoreAssessment
+//   evidence correct/withdraw, POST
+//     /teams/:id/exceptions (Request N/A)  -> ScoreAssessment
 //   PATCH /teams/:id/exceptions/:dimId     -> ApproveException
 //   PUT /configuration                     -> ManageAssessmentConfig
 //   knowledge doc PUT/restore              -> ManageKnowledge
@@ -18,7 +20,7 @@
 
 import express, { Router } from 'express';
 import { asyncHandler, ValidationError, NotFoundError } from '../lib/async-handler.js';
-import { requireAction, requireTenant } from '../lib/authz.js';
+import { requireAction, requireTenant, roleMayHoldAction } from '../lib/authz.js';
 import { assessmentWorkGraphRouter, changeHints } from './assessment-work-graph.js';
 import { ASSESSMENT_RUN_COMPLETE_SERVICE_AUTH, requireServiceAuth } from '../lib/service-auth.js';
 import { ADMIN_ROLE } from '../lib/session.js';
@@ -185,9 +187,45 @@ assessmentRouter.post('/teams/:id/evidence', scoreGate, asyncHandler(async (req,
   if (!body.excerpt || typeof body.excerpt !== 'string') throw new ValidationError('excerpt is required');
   const validTypes = ['survey', 'transcript', 'document', 'artifact'];
   const sourceType = validTypes.includes(body.source_type ?? '') ? (body.source_type as 'survey' | 'transcript' | 'document' | 'artifact') : 'document';
-  const item = await provider.uploadEvidence(id, { dimension_id: body.dimension_id ?? null, source_type: sourceType, excerpt: body.excerpt });
+  const item = await provider.uploadEvidence(id, { dimension_id: body.dimension_id ?? null, source_type: sourceType, excerpt: body.excerpt }, teamActor(req));
   if (!item) throw new NotFoundError(`team ${id} not found`);
   res.status(201).json(item);
+}));
+
+/** Send an AT-4 refusal as the plain sentence the page shows. */
+function refuse(res: express.Response, result: { status: number; reason: string }): void {
+  if (result.status === 404) throw new NotFoundError(result.reason);
+  if (result.status === 400) throw new ValidationError(result.reason);
+  res.status(result.status).json({ error: result.reason });
+}
+
+// AT-4: evidence is corrected by its author while the dimension is undecided
+// (the earlier text kept), and withdrawn with a reason by its author or a
+// lead, never deleted. The actor is the session, never the body.
+assessmentRouter.patch('/teams/:id/evidence/:evidenceId', scoreGate, asyncHandler(async (req, res) => {
+  const id = requireTeamId(req.params['id']);
+  const result = await provider.correctEvidence(id, String(req.params['evidenceId'] ?? ''), teamActor(req), (req.body as { excerpt?: unknown })?.excerpt);
+  if (!result.ok) { refuse(res, result); return; }
+  res.json(result.evidence);
+}));
+
+assessmentRouter.post('/teams/:id/evidence/:evidenceId/withdraw', scoreGate, asyncHandler(async (req, res) => {
+  const id = requireTeamId(req.params['id']);
+  const isLead = await roleMayHoldAction(req.session?.role ?? '', 'ApproveException');
+  const result = await provider.withdrawEvidence(id, String(req.params['evidenceId'] ?? ''), { ...teamActor(req), isLead },
+    (req.body as { reason?: unknown })?.reason);
+  if (!result.ok) { refuse(res, result); return; }
+  res.json(result.evidence);
+}));
+
+// "Request N/A" (AT-4, audit AS-25): anyone who may score asks, with a
+// reason, under their own session; a lead other than them decides.
+assessmentRouter.post('/teams/:id/exceptions', scoreGate, asyncHandler(async (req, res) => {
+  const id = requireTeamId(req.params['id']);
+  const body = req.body as { dimension_id?: unknown; reason?: unknown };
+  const result = await provider.requestException(id, String(body?.dimension_id ?? ''), body?.reason, teamActor(req));
+  if (!result.ok) { refuse(res, result); return; }
+  res.status(201).json(result.exception);
 }));
 
 assessmentRouter.get('/teams/:id/exceptions', viewGate, asyncHandler(async (req, res) => {
@@ -205,7 +243,7 @@ assessmentRouter.get('/teams/:id/exceptions', viewGate, asyncHandler(async (req,
 assessmentRouter.patch('/teams/:id/exceptions/:dimensionId', approveGate, asyncHandler(async (req, res) => {
   const id = requireTeamId(req.params['id']);
   const dimensionId = String(req.params['dimensionId'] ?? '');
-  const body = req.body as { status?: 'approved' | 'denied'; override?: boolean };
+  const body = req.body as { status?: 'approved' | 'denied'; override?: boolean; reason?: unknown };
   if (body.status !== 'approved' && body.status !== 'denied') {
     throw new ValidationError('status must be "approved" or "denied"');
   }
@@ -215,9 +253,13 @@ assessmentRouter.patch('/teams/:id/exceptions/:dimensionId', approveGate, asyncH
     throw new ValidationError('override is only available to admin');
   }
   const override = body.override === true;
-  const result = await provider.patchException(id, dimensionId, { status: body.status, approved_by: approvedBy, override });
+  const result = await provider.patchException(id, dimensionId, {
+    status: body.status, approved_by: approvedBy, approved_by_name: teamActor(req).name, override,
+    reason: typeof body.reason === 'string' ? body.reason : undefined,
+  });
   if (!result.ok) {
     if (result.status === 404) throw new NotFoundError(result.reason);
+    if (result.status === 400) throw new ValidationError(result.reason);
     res.status(409).json({ error: result.reason, gate: 'self-approval', confirmFlag: 'override' });
     return;
   }
@@ -269,8 +311,8 @@ assessmentRouter.post('/teams/:id/intake/text', scoreGate, asyncHandler(async (r
     : undefined;
   const item = await provider.intakeText(id, {
     dimension_id: body.dimension_id ?? null, text: body.text, source_type: sourceType,
-    title: body.title, captured_by: body.captured_by, captured_at: body.captured_at,
-  });
+    title: body.title, captured_at: body.captured_at,
+  }, teamActor(req)); // the author is the session; a body `captured_by` is ignored (AT-4, audit AS-40)
   if (!item) throw new NotFoundError(`team ${id} not found`);
   res.status(201).json(item);
 }));
@@ -279,7 +321,7 @@ assessmentRouter.post('/teams/:id/intake/image', scoreGate, asyncHandler(async (
   const id = requireTeamId(req.params['id']);
   const body = req.body as { dimension_id?: string | null; filename?: string };
   if (!body.filename || typeof body.filename !== 'string') throw new ValidationError('filename is required');
-  const item = await provider.intakeImage(id, { dimension_id: body.dimension_id ?? null, filename: body.filename });
+  const item = await provider.intakeImage(id, { dimension_id: body.dimension_id ?? null, filename: body.filename }, teamActor(req));
   if (!item) throw new NotFoundError(`team ${id} not found`);
   res.status(201).json(item);
 }));

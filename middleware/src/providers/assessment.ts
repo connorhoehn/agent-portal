@@ -26,6 +26,7 @@ import * as A from './assessment-aurora.js';
 import { sourceConfigured, readSourceTree, readSourcePage } from './document-source.js';
 import { assessmentRunInput, DECK_COMMANDS } from '../lib/assessment-run-input.js';
 import { invalidateChannel } from '../lib/gateway/authority-invalidation.js';
+import { userNameFor } from '../lib/user-names.js';
 
 // ─── Wire types (mirrors the source's ui/src/components/assessment/types.ts) ─
 
@@ -526,7 +527,7 @@ function criteriaProgress(def: M.RubricDimensionDef, score: M.MockDimensionScore
   const out: CriterionProgress[] = [];
   if (verified !== null && verified >= 1) {
     const evidenceIds = score.evidence
-      .filter((e) => e.scored && e.supports_level !== null && e.supports_level >= verified)
+      .filter((e) => e.scored && isStandingEvidence(e) && e.supports_level !== null && e.supports_level >= verified)
       .map((e) => e.evidence_id);
     for (const text of criteriaToReach(def, verified)) {
       out.push({ text, target_level: verified, met: true, evidence_ids: evidenceIds });
@@ -1075,31 +1076,26 @@ export async function listEvidence(teamId: string): Promise<M.Evidence[] | null>
     if (!(await A.teamExists(teamId))) return null;
     const [dims, pendingLog] = await Promise.all([A.fetchDimensionScores(teamId), A.fetchEvidenceLog(teamId)]);
     const scored = Object.values(dims).flatMap((d) => d.evidence);
-    const pending: M.Evidence[] = pendingLog.map((e) => ({
-      evidence_id: e.evidence_id, dimension_id: e.dimension_id ?? '', source_type: e.source_type,
-      excerpt: e.excerpt, supports_level: e.supports_level, captured_at: e.captured_at,
-      source_ref: e.source_ref, scored: false, status: e.status,
-    }));
+    const pending: M.Evidence[] = pendingLog.map((e) => ({ ...e, dimension_id: e.dimension_id ?? '', scored: false }));
     return [...scored, ...pending];
   }
   const dims = M.scoresFor(teamId);
   if (!dims) return null;
   const scored = Object.values(dims).flatMap((d) => d.evidence);
-  const pending: M.Evidence[] = M.evidenceLogFor(teamId).map((e) => ({
-    evidence_id: e.evidence_id, dimension_id: e.dimension_id ?? '', source_type: e.source_type,
-    excerpt: e.excerpt, supports_level: e.supports_level, captured_at: e.captured_at,
-    source_ref: e.source_ref, scored: false, status: e.status,
-  }));
+  const pending: M.Evidence[] = M.evidenceLogFor(teamId).map((e) => ({ ...e, dimension_id: e.dimension_id ?? '', scored: false }));
   return [...scored, ...pending];
 }
 
 export async function uploadEvidence(
   teamId: string, payload: { dimension_id?: string | null; source_type: M.EvidenceSourceType; excerpt: string },
+  /** Who recorded it: the session, never the body (AT-4). */
+  author?: TeamActor,
 ): Promise<M.EvidenceLogItem | null> {
   const item: M.EvidenceLogItem = {
     evidence_id: `EV-${hex()}`, dimension_id: payload.dimension_id ?? null, source_type: payload.source_type,
     excerpt: payload.excerpt, supports_level: null, captured_at: clock.nowIso(),
     source_ref: `PROV-${hex()}`, scored: false, status: 'PENDING',
+    ...authorFields(author),
   };
   if (!config.mock.aurora) {
     if (!(await A.teamExists(teamId))) return null;
@@ -1109,6 +1105,160 @@ export async function uploadEvidence(
   if (!M.activeTeams().some((t) => t.id === teamId)) return null;
   M.ensureEvidenceLogFor(teamId).push(item);
   return item;
+}
+
+/** A requester as a person reads it: a run with no launcher is "a scoring run". */
+function requesterName(sub: string | undefined): string | null {
+  if (!sub) return null;
+  if (sub.startsWith('agent:')) return 'a scoring run';
+  return userNameFor(sub) ?? sub;
+}
+
+function authorFields(author?: TeamActor): Pick<M.EvidenceLogItem, 'captured_by' | 'captured_by_sub'> {
+  return author ? { captured_by: author.name, captured_by_sub: author.sub } : {};
+}
+
+/** Evidence that still counts toward the grade: not withdrawn (AT-4). */
+export function isStandingEvidence(e: { withdrawn_at?: string | null }): boolean {
+  return !e.withdrawn_at;
+}
+
+/** A dimension is decided once it has a verified level or an approved N/A. */
+function isDecided(score: M.MockDimensionScore | undefined): boolean {
+  return !!score && (score.current_level !== null || score.is_na);
+}
+
+/** Up to 80 characters of an excerpt, for a history line. */
+function quoteExcerpt(text: string): string {
+  const t = text.replace(/\s+/g, ' ').trim();
+  return `"${t.length > 80 ? `${t.slice(0, 79)}…` : t}"`;
+}
+
+export type EvidenceActResult =
+  | { ok: true; evidence: M.EvidenceLogItem }
+  | { ok: false; status: 400 | 403 | 404 | 409; reason: string };
+
+/** Both stores' read of one evidence item and its dimension's score. */
+async function findEvidence(teamId: string, evidenceId: string): Promise<
+  { item: M.EvidenceLogItem; score: M.MockDimensionScore | undefined; mockRef: M.Evidence | M.EvidenceLogItem | null } | null
+> {
+  if (!config.mock.aurora) {
+    if (!(await A.teamExists(teamId))) return null;
+    const item = await A.fetchEvidenceItem(teamId, evidenceId);
+    if (!item) return null;
+    const dims = item.dimension_id ? await A.fetchDimensionScores(teamId) : {};
+    return { item, score: item.dimension_id ? dims[item.dimension_id] : undefined, mockRef: null };
+  }
+  if (!M.activeTeams().some((t) => t.id === teamId)) return null;
+  const dims = M.scoresFor(teamId) ?? {};
+  for (const score of Object.values(dims)) {
+    const hit = score.evidence.find((e) => e.evidence_id === evidenceId);
+    if (hit) return { item: { ...hit, dimension_id: hit.dimension_id || null }, score, mockRef: hit };
+  }
+  const logged = M.evidenceLogFor(teamId).find((e) => e.evidence_id === evidenceId);
+  if (!logged) return null;
+  return { item: { ...logged }, score: logged.dimension_id ? dims[logged.dimension_id] : undefined, mockRef: logged };
+}
+
+/** Append one entry to a dimension's history, in either store. */
+async function appendHistory(teamId: string, dimensionId: string, entry: M.DimensionHistoryEntry): Promise<void> {
+  if (!config.mock.aurora) {
+    await A.insertHistoryRow(teamId, dimensionId, entry);
+    await A.touchTeamUpdatedAt(teamId, entry.changed_at);
+    return;
+  }
+  const dims = M.scoresFor(teamId);
+  if (!dims) return;
+  const prev = dims[dimensionId] ?? emptyScore(dimensionId);
+  dims[dimensionId] = { ...prev, history: [...prev.history, entry] };
+  const team = M.activeTeams().find((t) => t.id === teamId);
+  if (team) team.updated_at = entry.changed_at;
+}
+
+/** A history entry that records an act without changing the level. */
+function noteEntry(score: M.MockDimensionScore | undefined, rationale: string, by: string, at: string,
+  evidenceIds: string[] = [], naClaimed = false): M.DimensionHistoryEntry {
+  return {
+    from_level: score?.current_level ?? null, to_level: score?.current_level ?? null, is_na: score?.is_na ?? false,
+    na_claimed: naClaimed, rationale, evidence_ids: evidenceIds, source_meeting: 'evidence & exceptions',
+    changed_at: at, changed_by: by,
+  };
+}
+
+/**
+ * Withdraw an evidence item (AT-4, audit AS-5). Never a delete: the item
+ * stays in the record, struck, with who withdrew it, when and why, and stops
+ * counting toward the grade (the next scoring pass and the criteria progress
+ * skip it; a level already verified stands until the dimension is rescored).
+ * Its author or a lead may withdraw it; a reason is required.
+ */
+export async function withdrawEvidence(
+  teamId: string, evidenceId: string, actor: TeamActor & { isLead: boolean }, reasonRaw: unknown,
+): Promise<EvidenceActResult> {
+  const reason = typeof reasonRaw === 'string' ? reasonRaw.trim() : '';
+  if (!reason) return { ok: false, status: 400, reason: 'Give a reason for withdrawing this evidence.' };
+  const found = await findEvidence(teamId, evidenceId);
+  if (!found) return { ok: false, status: 404, reason: 'No such evidence on this team.' };
+  const { item, score, mockRef } = found;
+  if (item.withdrawn_at) return { ok: false, status: 409, reason: 'This evidence was already withdrawn.' };
+  if (!actor.isLead && item.captured_by_sub !== actor.sub) {
+    return { ok: false, status: 403, reason: `Only ${item.captured_by ?? 'the person who recorded it'} or a lead can withdraw this evidence.` };
+  }
+  const at = clock.nowIso();
+  const w = { withdrawn_at: at, withdrawn_by: actor.name, withdrawn_reason: reason };
+  if (!config.mock.aurora) {
+    if (!(await A.withdrawEvidenceRow(teamId, evidenceId, { at, by: actor.name, reason }))) {
+      return { ok: false, status: 409, reason: 'This evidence was already withdrawn.' };
+    }
+  } else {
+    Object.assign(mockRef!, w);
+  }
+  if (item.dimension_id) {
+    await appendHistory(teamId, item.dimension_id, noteEntry(score,
+      `Evidence withdrawn by ${actor.name}: ${quoteExcerpt(item.excerpt)}. Reason: ${reason}. It no longer counts toward the grade.`,
+      actor.name, at, [evidenceId]));
+  }
+  return { ok: true, evidence: { ...item, ...w } };
+}
+
+/**
+ * Correct an evidence item's text (AT-4). Only its author, and only while
+ * its dimension is undecided; the earlier text is kept on the item and in
+ * the dimension's history.
+ */
+export async function correctEvidence(
+  teamId: string, evidenceId: string, actor: TeamActor, excerptRaw: unknown,
+): Promise<EvidenceActResult> {
+  const excerpt = typeof excerptRaw === 'string' ? excerptRaw.trim() : '';
+  if (!excerpt) return { ok: false, status: 400, reason: 'The corrected text cannot be empty.' };
+  const found = await findEvidence(teamId, evidenceId);
+  if (!found) return { ok: false, status: 404, reason: 'No such evidence on this team.' };
+  const { item, score, mockRef } = found;
+  if (item.withdrawn_at) return { ok: false, status: 409, reason: 'Withdrawn evidence cannot be corrected.' };
+  if (!item.captured_by_sub || item.captured_by_sub !== actor.sub) {
+    return { ok: false, status: 403, reason: item.captured_by
+      ? `Only ${item.captured_by}, who recorded this evidence, can correct it.`
+      : 'Only the person who recorded this evidence can correct it, and nobody did: it came from a scoring run.' };
+  }
+  if (isDecided(score)) {
+    return { ok: false, status: 409, reason: 'This dimension has been decided, so its evidence can no longer be corrected. Withdraw it with a reason instead.' };
+  }
+  if (excerpt === item.excerpt) return { ok: true, evidence: item };
+  const correction: M.EvidenceCorrection = { previous_excerpt: item.excerpt, corrected_at: clock.nowIso(), corrected_by: actor.name };
+  if (!config.mock.aurora) {
+    if (!(await A.correctEvidenceRow(teamId, evidenceId, excerpt, correction))) {
+      return { ok: false, status: 409, reason: 'This evidence changed while you were editing it. Reload and try again.' };
+    }
+  } else {
+    mockRef!.excerpt = excerpt;
+    mockRef!.corrections = [...(mockRef!.corrections ?? []), correction];
+  }
+  if (item.dimension_id) {
+    await appendHistory(teamId, item.dimension_id, noteEntry(score,
+      `Evidence corrected by ${actor.name}. It read: ${quoteExcerpt(item.excerpt)}; it now reads: ${quoteExcerpt(excerpt)}.`,
+      actor.name, correction.corrected_at, [evidenceId]));
+  }
+  return { ok: true, evidence: { ...item, excerpt, corrections: [...(item.corrections ?? []), correction] } };
 }
 
 // ─── Exceptions ─────────────────────────────────────────────────────────────
@@ -1128,19 +1278,68 @@ export async function listExceptions(teamId: string): Promise<{
 
 export type PatchExceptionResult =
   | { ok: true; exception: M.TeamException }
-  | { ok: false; status: 404 | 409; reason: string };
+  | { ok: false; status: 400 | 404 | 409; reason: string };
 
-const SELF_APPROVAL_REASON = 'cannot approve or deny an exception you requested yourself — ask another lead-assessor'
-  + ' or program-lead, or have admin resubmit with { override: true }';
+/** The refusal a lead reads when the request is their own (AT-4, audit AS-35). */
+export const SELF_APPROVAL_REASON = 'You asked for this exception yourself, directly or through a run you started,'
+  + ' so another lead or the program lead must decide it.';
+
+/** The exception a decision acts on: the pending one, else the latest decided one. */
+function currentException(exceptions: M.TeamException[], dimensionId: string): M.TeamException | null {
+  const forDim = exceptions.filter((e) => e.dimension_id === dimensionId);
+  return forDim.find((e) => e.status === 'requested') ?? forDim.at(-1) ?? null;
+}
+
+export async function requestException(...a: Parameters<typeof requestExceptionImpl>): ReturnType<typeof requestExceptionImpl> {
+  const result = await requestExceptionImpl(...a);
+  try { await noteSearchWrite(...await (await searchRefs()).assessmentTeamRefs([a[0]])); } catch { /* the index never fails the write it follows */ }
+  return result;
+}
 
 /**
- * Approve/deny an N/A exception. Refuses when the approver is the same
- * identity that requested it (`requested_by`) — "N/A is never self-granting"
- * extends to the approval step itself, not just the score claim — UNLESS
- * `patch.override` is set, which the route only honours for an admin
- * session and audit-logs. A `requested_by`-less exception (seeded fixtures,
- * or one opened before this field existed) is never blocked — there is
- * nothing to compare against.
+ * "Request N/A" on a dimension (AT-4, audit AS-25): opens a requested
+ * exception under the signed-in person, with their reason, and records the
+ * request in the dimension's history. Refused while one is pending or the
+ * dimension is already N/A; a denied request may be asked again.
+ */
+async function requestExceptionImpl(
+  teamId: string, dimensionId: string, reasonRaw: unknown, actor: TeamActor,
+): Promise<PatchExceptionResult> {
+  const reason = typeof reasonRaw === 'string' ? reasonRaw.trim() : '';
+  if (!reason) return { ok: false, status: 400, reason: 'Say why this dimension does not apply to the team.' };
+  if (!M.DIMENSION_IDS.includes(dimensionId)) return { ok: false, status: 400, reason: `unknown dimension ${dimensionId}` };
+  const team = config.mock.aurora ? M.activeTeams().find((t) => t.id === teamId) ?? null : await A.fetchTeam(teamId);
+  if (!team) return { ok: false, status: 404, reason: `team ${teamId} not found` };
+  const existing = currentException(team.exceptions, dimensionId);
+  if (existing?.status === 'requested') return { ok: false, status: 409, reason: 'An N/A request is already waiting for a lead on this dimension.' };
+  if (existing?.status === 'approved') return { ok: false, status: 409, reason: 'This dimension is already marked N/A.' };
+  const at = clock.nowIso();
+  const exception: M.TeamException = {
+    dimension_id: dimensionId, status: 'requested', source: 'manual', reason, approved_by: '', approved_at: '',
+    requested_by: actor.sub, requested_by_name: actor.name, requested_at: at, approved_by_name: null, decision_reason: null,
+  };
+  let score: M.MockDimensionScore | undefined;
+  if (!config.mock.aurora) {
+    await A.requestExceptionRow(teamId, dimensionId, reason, actor.sub, actor.name);
+    score = (await A.fetchDimensionScores(teamId))[dimensionId];
+  } else {
+    // One row per dimension, as the table keeps it: a re-request replaces the denial.
+    team.exceptions = [...team.exceptions.filter((e) => e.dimension_id !== dimensionId), exception];
+    score = M.scoresFor(teamId)?.[dimensionId];
+  }
+  await appendHistory(teamId, dimensionId, noteEntry(score, `N/A requested by ${actor.name}: ${reason}`, actor.name, at, [], true));
+  return { ok: true, exception };
+}
+
+/**
+ * Approve or deny an N/A exception, or change a decision already made
+ * (AT-4, audits AS-33/AS-35). Refuses when the decider is the identity that
+ * requested it (`requested_by`: the session that asked, or the person who
+ * launched the run that asked) — N/A is never self-granting — UNLESS
+ * `patch.override` is set, which the route only honours for an admin session
+ * and audit-logs. A `requested_by`-less exception (seeded fixtures, or one
+ * opened before this field existed) is never blocked. Changing a decision
+ * needs a reason; every decision is a history entry, so the earlier one stays.
  */
 export async function patchException(...a: Parameters<typeof patchExceptionImpl>): ReturnType<typeof patchExceptionImpl> {
   const result = await patchExceptionImpl(...a);
@@ -1150,59 +1349,67 @@ export async function patchException(...a: Parameters<typeof patchExceptionImpl>
 
 async function patchExceptionImpl(
   teamId: string, dimensionId: string,
-  patch: { status: 'approved' | 'denied'; approved_by: string; override?: boolean },
+  patch: { status: 'approved' | 'denied'; approved_by: string; approved_by_name?: string; reason?: string; override?: boolean },
 ): Promise<PatchExceptionResult> {
-  if (!config.mock.aurora) {
-    const requested = await A.fetchRequestedException(teamId, dimensionId);
-    if (!requested) return { ok: false, status: 404, reason: 'no requested exception found for that team/dimension' };
-    if (requested.requested_by && requested.requested_by === patch.approved_by && !patch.override) {
-      return { ok: false, status: 409, reason: SELF_APPROVAL_REASON };
-    }
-    const exception = await A.patchExceptionRow(teamId, dimensionId, patch);
-    if (!exception) return { ok: false, status: 404, reason: 'no requested exception found for that team/dimension' };
-    if (patch.status === 'approved') {
-      const dims = await A.fetchDimensionScores(teamId);
-      const prev = dims[dimensionId] ?? emptyScore(dimensionId);
-      const newScore: M.MockDimensionScore = {
-        ...prev, is_na: true, current_level: null, updated_at: exception.approved_at,
-      };
-      await A.upsertDimensionScore(teamId, newScore);
-      await A.insertHistoryRow(teamId, dimensionId, {
-        from_level: prev.current_level, to_level: null, is_na: true, na_claimed: false,
-        rationale: `N/A exception approved: ${exception.reason}`, evidence_ids: [],
-        source_meeting: `teams/${teamId} (exception review)`,
-        changed_at: exception.approved_at, changed_by: patch.approved_by,
-      });
-    }
-    await A.touchTeamUpdatedAt(teamId, exception.approved_at);
-    return { ok: true, exception };
-  }
-  const team = M.activeTeams().find((t) => t.id === teamId);
+  const team = config.mock.aurora ? M.activeTeams().find((t) => t.id === teamId) ?? null : await A.fetchTeam(teamId);
   if (!team) return { ok: false, status: 404, reason: `team ${teamId} not found` };
-  const exception = team.exceptions.find((e) => e.dimension_id === dimensionId && e.status === 'requested');
-  if (!exception) return { ok: false, status: 404, reason: 'no requested exception found for that team/dimension' };
-  if (exception.requested_by && exception.requested_by === patch.approved_by && !patch.override) {
+  const current = config.mock.aurora
+    ? currentException(team.exceptions, dimensionId)
+    : await A.fetchException(teamId, dimensionId);
+  if (!current) return { ok: false, status: 404, reason: 'no exception found for that team/dimension' };
+  const reason = (patch.reason ?? '').trim() || null;
+  const changing = current.status !== 'requested';
+  const was = changing ? `was ${current.status}${current.approved_by_name || current.approved_by ? ` by ${current.approved_by_name || current.approved_by}` : ''}` : '';
+  if (changing && current.status === patch.status) {
+    return { ok: false, status: 409, reason: `This exception is already ${current.status}.` };
+  }
+  if (changing && !reason) return { ok: false, status: 400, reason: 'Give a reason for changing this decision.' };
+  if (current.requested_by && current.requested_by === patch.approved_by && !patch.override) {
     return { ok: false, status: 409, reason: SELF_APPROVAL_REASON };
   }
-  exception.status = patch.status;
-  exception.approved_by = patch.approved_by;
-  exception.approved_at = clock.nowIso();
-  if (patch.status === 'approved') {
-    const dims = M.scoresFor(teamId);
-    if (dims?.[dimensionId]) {
-      dims[dimensionId] = {
-        ...dims[dimensionId]!, is_na: true, current_level: null,
-        history: [...dims[dimensionId]!.history, {
-          from_level: dims[dimensionId]!.current_level, to_level: null, is_na: true,
-          rationale: `N/A exception approved: ${exception.reason}`, evidence_ids: [],
-          source_meeting: `teams/${teamId} (exception review)`,
-          changed_at: exception.approved_at, changed_by: patch.approved_by,
-        }],
-        updated_at: exception.approved_at,
-      };
-    }
+  const by = patch.approved_by_name?.trim() || patch.approved_by;
+  let exception: M.TeamException;
+  if (!config.mock.aurora) {
+    const row = await A.patchExceptionRow(teamId, dimensionId,
+      { status: patch.status, approved_by: patch.approved_by, approved_by_name: by, decision_reason: reason }, current.status);
+    if (!row) return { ok: false, status: 409, reason: 'This exception changed while you were deciding it. Reload and try again.' };
+    exception = row;
+  } else {
+    current.status = patch.status;
+    current.approved_by = patch.approved_by;
+    current.approved_by_name = by;
+    current.approved_at = clock.nowIso();
+    current.decision_reason = reason;
+    exception = current;
   }
-  team.updated_at = exception.approved_at;
+  const at = exception.approved_at || clock.nowIso();
+  const dims = config.mock.aurora ? M.scoresFor(teamId) ?? {} : await A.fetchDimensionScores(teamId);
+  const prev = dims[dimensionId] ?? emptyScore(dimensionId);
+  const why = reason ? ` Reason: ${reason}` : '';
+  const rationale = changing
+    ? `Decision on the N/A request changed to ${patch.status} by ${by} (${was}).${why} The request: ${exception.reason}`
+    : `N/A exception ${patch.status} by ${by}: ${exception.reason}.${why}`;
+  // Approved: the dimension leaves scope. Denied after an approval: it comes
+  // back in scope, unassessed until it is scored again.
+  const isNa = patch.status === 'approved';
+  const levelChanges = isNa || prev.is_na;
+  const entry: M.DimensionHistoryEntry = {
+    from_level: prev.current_level, to_level: levelChanges ? null : prev.current_level, is_na: isNa, na_claimed: false,
+    rationale: patch.status === 'approved' && !changing ? `N/A exception approved: ${exception.reason}. Decided by ${by}.${why}` : rationale,
+    evidence_ids: [], source_meeting: `teams/${teamId} (exception review)`, changed_at: at, changed_by: by,
+  };
+  const newScore: M.MockDimensionScore = levelChanges
+    ? { ...prev, is_na: isNa, current_level: null, updated_at: at }
+    : prev;
+  if (!config.mock.aurora) {
+    if (levelChanges) await A.upsertDimensionScore(teamId, newScore);
+    await A.insertHistoryRow(teamId, dimensionId, entry);
+    await A.touchTeamUpdatedAt(teamId, at);
+  } else {
+    const live = M.scoresFor(teamId);
+    if (live) live[dimensionId] = { ...newScore, history: [...prev.history, entry] };
+    team.updated_at = at;
+  }
   return { ok: true, exception };
 }
 
@@ -1319,14 +1526,16 @@ export async function intakeText(
   teamId: string,
   payload: {
     dimension_id?: string | null; text: string;
-    source_type?: M.EvidenceSourceType; title?: string; captured_by?: string; captured_at?: string;
+    source_type?: M.EvidenceSourceType; title?: string; captured_at?: string;
   },
+  /** Who recorded it: the session, never a name from the body (AT-4, audit AS-40). */
+  author?: TeamActor,
 ): Promise<M.EvidenceLogItem | null> {
   const item: M.EvidenceLogItem = {
     evidence_id: `EV-${hex()}`, dimension_id: payload.dimension_id ?? null, source_type: payload.source_type ?? 'document',
     excerpt: payload.text.slice(0, 500), supports_level: null, captured_at: payload.captured_at ?? clock.nowIso(),
     source_ref: `PROV-${hex()}`, scored: false, status: 'PENDING',
-    title: payload.title, captured_by: payload.captured_by,
+    title: payload.title, ...authorFields(author),
   };
   if (!config.mock.aurora) {
     if (!(await A.teamExists(teamId))) return null;
@@ -1338,11 +1547,13 @@ export async function intakeText(
   return item;
 }
 
-export async function intakeImage(teamId: string, payload: { dimension_id?: string | null; filename: string }): Promise<M.EvidenceLogItem | null> {
+export async function intakeImage(
+  teamId: string, payload: { dimension_id?: string | null; filename: string }, author?: TeamActor,
+): Promise<M.EvidenceLogItem | null> {
   const item: M.EvidenceLogItem = {
     evidence_id: `EV-${hex()}`, dimension_id: payload.dimension_id ?? null, source_type: 'artifact',
     excerpt: `Pasted screenshot: ${payload.filename}`, supports_level: null, captured_at: clock.nowIso(),
-    source_ref: `PROV-${hex()}`, scored: false, status: 'PENDING',
+    source_ref: `PROV-${hex()}`, scored: false, status: 'PENDING', ...authorFields(author),
   };
   if (!config.mock.aurora) {
     if (!(await A.teamExists(teamId))) return null;
@@ -1446,7 +1657,7 @@ type ScoreEntryComputation = {
   newEvidence: M.Evidence[];
   newFollowups: M.FollowUpQuestion[];
   applied: AppliedScore;
-  exceptionToRequest: { dimension_id: string; reason: string; requested_by?: string } | null;
+  exceptionToRequest: { dimension_id: string; reason: string; requested_by?: string; requested_by_name?: string | null } | null;
 };
 
 function computeScoreEntry(
@@ -1544,6 +1755,7 @@ function computeScoreEntry(
       dimension_id: entry.dimension_id,
       reason: entry.rationale || `N/A claimed by ${entry.changed_by ?? 'agent scoring run'} — pending lead approval.`,
       requested_by: requestedBy,
+      requested_by_name: requesterName(requestedBy),
     }
     : null;
 
@@ -1643,6 +1855,7 @@ async function applyScoresImpl(
         dimension_id: exceptionToRequest.dimension_id, status: 'requested', source: 'manual',
         reason: exceptionToRequest.reason, approved_by: '', approved_at: '',
         requested_by: exceptionToRequest.requested_by,
+        requested_by_name: exceptionToRequest.requested_by_name ?? null, requested_at: now,
       });
     }
     dims[entry.dimension_id] = newScore;
@@ -1962,8 +2175,9 @@ export function buildScoringLogForTeam(
   const scores: M.ScoringLogEntry[] = M.DIMENSION_IDS.map((dimId): M.ScoringLogEntry => {
     const def = M.rubricDimension(dimId);
     const title = def?.title ?? `Dimension ${dimId}`;
-    const scoredEvidence: { excerpt: string; supports_level: number | null }[] = dimsMap[dimId]?.evidence ?? [];
-    const pendingEvidence = evidenceLog.filter((e) => e.dimension_id === dimId);
+    // Withdrawn evidence stops counting toward the grade (AT-4).
+    const scoredEvidence: { excerpt: string; supports_level: number | null }[] = (dimsMap[dimId]?.evidence ?? []).filter(isStandingEvidence);
+    const pendingEvidence = evidenceLog.filter((e) => e.dimension_id === dimId && isStandingEvidence(e));
     const evidenceItems = [...scoredEvidence, ...pendingEvidence];
     let hint: M.DimensionHint | undefined;
     for (const env of committed) {
@@ -2163,8 +2377,8 @@ export async function launchRun(...a: Parameters<typeof launchRunImpl>): ReturnT
 async function launchRunImpl(
   command: string, args: Record<string, unknown>, teamId: string | null,
   // Who launched it — the session sub the route resolved, never the body
-  // (same attribution rule as bot_runs.dispatched_by). Persisted on Aurora;
-  // the in-memory fixture has no column for it.
+  // (same attribution rule as bot_runs.dispatched_by). Both stores keep it:
+  // an N/A request the run opens is requested by this person (AT-4).
   launchedBy: string | null = null,
   // Drafter input for a review-deck command (see assessmentRunInput).
   deckInput?: Record<string, unknown>,
@@ -2192,7 +2406,7 @@ async function launchRunImpl(
     let dispatch: ReturnType<typeof assessmentRunInput>;
     try {
       dispatch = assessmentRunInput(command, args, teamId,
-        teamId ? await A.fetchEvidenceLog(teamId) : [], selected,
+        teamId ? (await A.fetchEvidenceLog(teamId)).filter(isStandingEvidence) : [], selected,
         M.rubricDimensions(team?.rubric_version ?? M.DEFAULT_RUBRIC_VERSION), deckInput);
     } catch (error) {
       return { ok: false, status: 400, reason: error instanceof Error ? error.message : 'Invalid run input' };
@@ -2223,7 +2437,7 @@ async function launchRunImpl(
   const id = `run-${stampNow()}-${command}-${hex(12)}`;
   const rec: M.MockRun = {
     id, command, team_id: teamId, args, status: 'running', source: 'agent',
-    started_at: startedAt, finished_at: null, summary: '', error: null, files_written: [],
+    started_at: startedAt, finished_at: null, summary: '', error: null, files_written: [], launched_by: launchedBy,
   };
   M.runs().unshift(rec);
   assessmentBroker.publish({ type: 'run.started', run_id: id, command, team_id: teamId, ts: startedAt });
@@ -2276,7 +2490,7 @@ async function launchRunImpl(
 
         // Same seam a real agent's output goes through — no separate mock
         // mutation path for current_level/history/follow-ups/exceptions.
-        await applyScores(teamId, scoringLogToApplyPayload(log, id), `agent:${command}`);
+        await applyScores(teamId, scoringLogToApplyPayload(log, id), r.launched_by || `agent:${command}`);
         if (team.workflow_step < 3) team.workflow_step = 3; // "Score"
 
         const { fromEvidence, noEvidence, followUpsOpened } = summarizeScoringLog(log);
@@ -2432,7 +2646,7 @@ async function completeRunImpl(
         stamp: `${stampNow()}-${hex(12)}`, source: 'agent', scores: patch.scoring_log, run_id: runId,
       };
       await A.insertScoringLog(log);
-      const applied = await applyScores(run.team_id, scoringLogToApplyPayload(log, runId), `agent:${run.command}`);
+      const applied = await applyScores(run.team_id, scoringLogToApplyPayload(log, runId), run.launched_by || `agent:${run.command}`);
       const { fromEvidence, noEvidence, followUpsOpened } = summarizeScoringLog(log);
       summary = patch.summary ?? `Scored ${log.scores.length} dimensions: ${fromEvidence} from evidence, `
         + `${noEvidence} low-confidence with no evidence; ${followUpsOpened} follow-up${followUpsOpened === 1 ? '' : 's'} opened.`;
@@ -2501,7 +2715,7 @@ async function completeRunImpl(
     M.addScoringLog(log);
     run.files_written = patch.files_written ?? [`workspace/teams/${run.team_id}/reports/scoring_log_${log.stamp}.json`];
 
-    const applied = await applyScores(run.team_id, scoringLogToApplyPayload(log, runId), `agent:${run.command}`);
+    const applied = await applyScores(run.team_id, scoringLogToApplyPayload(log, runId), run.launched_by || `agent:${run.command}`);
     if (team.workflow_step < 3) team.workflow_step = 3; // "Score"
 
     const { fromEvidence, noEvidence, followUpsOpened } = summarizeScoringLog(log);

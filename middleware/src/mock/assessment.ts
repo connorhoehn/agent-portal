@@ -2936,6 +2936,24 @@ export interface Evidence {
   source_ref: string;
   scored: boolean;
   status: EvidenceStatus;
+  /** Who recorded it (display name) and their session subject — taken from
+   * the session, never the request body (AT-4). Absent on agent-scored and
+   * seeded evidence, which no person authored. */
+  captured_by?: string;
+  captured_by_sub?: string | null;
+  /** Withdrawn evidence stays in the record, struck, and stops counting
+   * toward the grade (AT-4). Null/absent while it stands. */
+  withdrawn_at?: string | null;
+  withdrawn_by?: string | null;
+  withdrawn_reason?: string | null;
+  /** Earlier texts, oldest first, each with who replaced it and when. */
+  corrections?: EvidenceCorrection[];
+}
+
+export interface EvidenceCorrection {
+  previous_excerpt: string;
+  corrected_at: string;
+  corrected_by: string;
 }
 
 export type FollowUpStatus = 'OPEN' | 'ANSWERED' | 'DROPPED';
@@ -2995,6 +3013,11 @@ export interface EvidenceLogItem {
    *  ledger has something better than the raw excerpt to show. */
   title?: string;
   captured_by?: string;
+  captured_by_sub?: string | null;
+  withdrawn_at?: string | null;
+  withdrawn_by?: string | null;
+  withdrawn_reason?: string | null;
+  corrections?: EvidenceCorrection[];
 }
 
 // ─── Teams ──────────────────────────────────────────────────────────────────
@@ -3020,6 +3043,13 @@ export interface TeamException {
    * "never the assessor who proposed it" self-approval refusal in
    * providers/assessment.ts's patchException. */
   requested_by?: string;
+  /** The requester's display name and when they asked (AT-4). */
+  requested_by_name?: string | null;
+  requested_at?: string | null;
+  /** The decider's display name and their reason (AT-4). `approved_by` /
+   * `approved_at` hold the decider's subject and time for either outcome. */
+  approved_by_name?: string | null;
+  decision_reason?: string | null;
 }
 
 export interface ArchetypeOption {
@@ -3452,6 +3482,8 @@ export interface MockRun {
   summary: string;
   error: string | null;
   files_written: string[];
+  /** Who launched it: the session subject, never the body (AT-4). */
+  launched_by?: string | null;
 }
 
 // Mutated in place: launchRun() pushes new records and a mock timer advances

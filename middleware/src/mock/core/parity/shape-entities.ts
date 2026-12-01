@@ -172,6 +172,14 @@ export const SHAPE_ENTITIES: Array<ShapeEntity<any>> = [
     unmodelledColumns: {
       requested_by:
         'Who staged the claim, added to back the "never the assessor who proposed it" self-approval refusal in patchException. Optional on TeamException by design — the seeded exceptions predate the field, and inventing a requester would invent the very identity that rule turns on.',
+      requested_by_name:
+        'AT-4: the requester as the scorecard prints them. Optional for the same reason as requested_by: the seeded exceptions predate it.',
+      requested_at:
+        'AT-4: when the request was made. The seeded exceptions predate it, and an invented instant would date a request nobody made.',
+      approved_by_name:
+        'AT-4: the decider as the scorecard prints them, written by a decision. The seeded approved row names its decider in approved_by.',
+      decision_reason:
+        'AT-4: the reason a lead gave for a decision, required when a decision is changed. No seeded decision carries one.',
     },
     knownDrift: {
       approved_at:
@@ -209,6 +217,16 @@ export const SHAPE_ENTITIES: Array<ShapeEntity<any>> = [
         'Intake metadata, carried only on `EvidenceLogItem` (the un-scored half of this table) so the provenance ledger has something better than a raw excerpt to show. Scored evidence is read through its dimension, which supplies the heading.',
       captured_by:
         'Same: intake metadata on the log side. Scored evidence carries its `source_ref`, which is the provenance id the ledger resolves a capturer from.',
+      captured_by_sub:
+        'AT-4: the session subject that recorded the item, which decides who may correct it. Seeded evidence was recorded by nobody signed in, so a subject invented here would hand a correction right to a person who never wrote the text.',
+      withdrawn_at:
+        'AT-4: set only when someone withdraws the item with a reason. Every seeded item stands, so the fixture carries nothing.',
+      withdrawn_by:
+        'AT-4: set with withdrawn_at; absent while the item stands.',
+      withdrawn_reason:
+        'AT-4: set with withdrawn_at; absent while the item stands.',
+      corrections:
+        'AT-4: earlier texts, appended by a correction. No seeded item was ever corrected; the reader treats an absent list as the column default `[]`.',
     },
   },
   {
@@ -225,6 +243,16 @@ export const SHAPE_ENTITIES: Array<ShapeEntity<any>> = [
         'Optional intake metadata on EvidenceLogItem, populated only by the intake form (POST /evidence). All three seeded log items predate the field, and a title invented here would be a heading the provenance ledger renders as if a person had typed it.',
       captured_by:
         'Same: filled by the intake form from the session, so a seeded value would name a capturer who never captured anything. The seeded items carry `source_ref` instead, which resolves to a real provenance row.',
+      captured_by_sub:
+        'AT-4: the session subject that recorded the item, which decides who may correct it. Seeded evidence was recorded by nobody signed in, so a subject invented here would hand a correction right to a person who never wrote the text.',
+      withdrawn_at:
+        'AT-4: set only when someone withdraws the item with a reason. Every seeded item stands, so the fixture carries nothing.',
+      withdrawn_by:
+        'AT-4: set with withdrawn_at; absent while the item stands.',
+      withdrawn_reason:
+        'AT-4: set with withdrawn_at; absent while the item stands.',
+      corrections:
+        'AT-4: earlier texts, appended by a correction. No seeded item was ever corrected; the reader treats an absent list as the column default `[]`.',
     },
   },
   {

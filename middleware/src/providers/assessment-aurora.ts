@@ -105,8 +105,16 @@ function rowToException(r: Record<string, unknown>): M.TeamException {
     approved_by: toStr(r['approved_by']),
     approved_at: r['approved_at'] == null ? '' : toStr(r['approved_at']),
     requested_by: r['requested_by'] == null ? undefined : toStr(r['requested_by']),
+    ...(r['requested_by_name'] == null ? {} : { requested_by_name: toStr(r['requested_by_name']) }),
+    ...(r['requested_at'] == null ? {} : { requested_at: toStr(r['requested_at']) }),
+    ...(r['approved_by_name'] == null ? {} : { approved_by_name: toStr(r['approved_by_name']) }),
+    ...(r['decision_reason'] == null ? {} : { decision_reason: toStr(r['decision_reason']) }),
   };
 }
+
+/** The exception columns every read returns (AT-4 added the names, the ask time and the decision reason). */
+const EXCEPTION_COLS = `dimension_id, status, source, reason, approved_by, approved_at::text AS approved_at, requested_by,
+            requested_by_name, requested_at::text AS requested_at, approved_by_name, decision_reason`;
 
 function rowToTeam(r: Record<string, unknown>, exceptions: M.TeamException[]): M.MockTeam {
   return {
@@ -140,11 +148,20 @@ export async function teamExists(id: string): Promise<boolean> {
 
 export async function fetchExceptions(teamId: string): Promise<M.TeamException[]> {
   const rows = await exec(
-    `SELECT dimension_id, status, source, reason, approved_by, approved_at::text AS approved_at, requested_by
+    `SELECT ${EXCEPTION_COLS}
        FROM assessment_team_exceptions WHERE team_id = :tid`,
     [s('tid', teamId)],
   );
   return rows.map(rowToException);
+}
+
+/** The exception for (team, dimension) in any state, or null (AT-4: a lead may change a decision). */
+export async function fetchException(teamId: string, dimensionId: string): Promise<M.TeamException | null> {
+  const rows = await exec(
+    `SELECT ${EXCEPTION_COLS} FROM assessment_team_exceptions WHERE team_id = :tid AND dimension_id = :did`,
+    [s('tid', teamId), s('did', dimensionId)],
+  );
+  return rows.length ? rowToException(rows[0]!) : null;
 }
 
 /** Fetches the single 'requested' exception for (team, dimension), or null —
@@ -153,7 +170,7 @@ export async function fetchExceptions(teamId: string): Promise<M.TeamException[]
  * happen without a write. */
 export async function fetchRequestedException(teamId: string, dimensionId: string): Promise<M.TeamException | null> {
   const rows = await exec(
-    `SELECT dimension_id, status, source, reason, approved_by, approved_at::text AS approved_at, requested_by
+    `SELECT ${EXCEPTION_COLS}
        FROM assessment_team_exceptions WHERE team_id = :tid AND dimension_id = :did AND status = 'requested'`,
     [s('tid', teamId), s('did', dimensionId)],
   );
@@ -179,7 +196,7 @@ export function fetchArchivedTeams(): Promise<M.MockTeam[]> {
 async function fetchTeamsWhere(where: string): Promise<M.MockTeam[]> {
   const [teamRows, excRows] = await Promise.all([
     exec(`SELECT ${TEAM_COLUMNS} FROM assessment_teams WHERE ${where} ORDER BY id`),
-    exec(`SELECT team_id, dimension_id, status, source, reason, approved_by, approved_at::text AS approved_at, requested_by
+    exec(`SELECT team_id, ${EXCEPTION_COLS}
             FROM assessment_team_exceptions`),
   ]);
   const excByTeam = new Map<string, M.TeamException[]>();
@@ -291,14 +308,18 @@ export async function resetTeamAssessment(
 }
 
 export async function patchExceptionRow(
-  teamId: string, dimensionId: string, patch: { status: 'approved' | 'denied'; approved_by: string },
+  teamId: string, dimensionId: string,
+  patch: { status: 'approved' | 'denied'; approved_by: string; approved_by_name?: string | null; decision_reason?: string | null },
+  /** The state the row must still be in (the provider read it first): a decision races no other. */
+  fromStatus: M.ExceptionStatus = 'requested',
 ): Promise<M.TeamException | null> {
   const rows = await exec(
     `UPDATE assessment_team_exceptions
-        SET status = :status, approved_by = :by, approved_at = NOW()
-      WHERE team_id = :tid AND dimension_id = :did AND status = 'requested'
-      RETURNING dimension_id, status, source, reason, approved_by, approved_at::text AS approved_at, requested_by`,
-    [s('status', patch.status), s('by', patch.approved_by), s('tid', teamId), s('did', dimensionId)],
+        SET status = :status, approved_by = :by, approved_at = NOW(), approved_by_name = :by_name, decision_reason = :why
+      WHERE team_id = :tid AND dimension_id = :did AND status = :from
+      RETURNING ${EXCEPTION_COLS}`,
+    [s('status', patch.status), s('by', patch.approved_by), maybe('by_name', patch.approved_by_name ?? null),
+      maybe('why', patch.decision_reason ?? null), s('tid', teamId), s('did', dimensionId), s('from', fromStatus)],
   );
   return rows.length ? rowToException(rows[0]!) : null;
 }
@@ -327,8 +348,26 @@ function rowToEvidence(r: Record<string, unknown>): M.Evidence {
     supports_level: r['supports_level'] == null ? null : toNum(r['supports_level']),
     captured_at: toStr(r['captured_at']), source_ref: toStr(r['source_ref']),
     scored: toBool(r['scored']), status: toStr(r['status']) as M.EvidenceStatus,
+    ...evidenceStewardship(r),
   };
 }
+
+/** AT-4's columns, shared by both halves of assessment_evidence. */
+function evidenceStewardship(r: Record<string, unknown>): Pick<M.Evidence,
+  'captured_by' | 'captured_by_sub' | 'withdrawn_at' | 'withdrawn_by' | 'withdrawn_reason' | 'corrections'> {
+  const corrections = parseJson<M.EvidenceCorrection[]>(r['corrections'], []);
+  return {
+    ...(r['captured_by'] == null ? {} : { captured_by: toStr(r['captured_by']) }),
+    // Absent rather than null when unset: the fields are optional on both shapes.
+    ...(r['captured_by_sub'] == null ? {} : { captured_by_sub: toStr(r['captured_by_sub']) }),
+    ...(r['withdrawn_at'] == null ? {} : {
+      withdrawn_at: toStr(r['withdrawn_at']), withdrawn_by: toStrOrNull(r['withdrawn_by']), withdrawn_reason: toStrOrNull(r['withdrawn_reason']),
+    }),
+    ...(corrections.length ? { corrections } : {}),
+  };
+}
+
+const STEWARDSHIP_COLS = 'captured_by, captured_by_sub, withdrawn_at::text AS withdrawn_at, withdrawn_by, withdrawn_reason, corrections';
 
 function rowToEvidenceLogItem(r: Record<string, unknown>): M.EvidenceLogItem {
   return {
@@ -338,7 +377,7 @@ function rowToEvidenceLogItem(r: Record<string, unknown>): M.EvidenceLogItem {
     captured_at: toStr(r['captured_at']), source_ref: toStr(r['source_ref']),
     scored: toBool(r['scored']), status: toStr(r['status']) as M.EvidenceStatus,
     title: r['title'] == null ? undefined : toStr(r['title']),
-    captured_by: r['captured_by'] == null ? undefined : toStr(r['captured_by']),
+    ...evidenceStewardship(r),
   };
 }
 
@@ -399,7 +438,7 @@ function groupIntoDimScores(
 }
 
 const SCORE_COLS = 'team_id, dimension_id, current_level, is_na, confidence, self_claimed_level, evidence_class, cap_applied, updated_at::text AS updated_at';
-const EVIDENCE_COLS = 'evidence_id, team_id, dimension_id, source_type, excerpt, supports_level, captured_at::text AS captured_at, source_ref, scored, status';
+const EVIDENCE_COLS = `evidence_id, team_id, dimension_id, source_type, excerpt, supports_level, captured_at::text AS captured_at, source_ref, scored, status, ${STEWARDSHIP_COLS}`;
 const FOLLOWUP_COLS = 'question_id, team_id, dimension_id, text, target_audience, status';
 const HISTORY_COLS = 'team_id, dimension_id, from_level, to_level, is_na, na_claimed, rationale, evidence_ids, source_meeting, changed_at::text AS changed_at, changed_by';
 
@@ -428,7 +467,7 @@ export async function fetchAllDimensionScores(): Promise<Map<string, Record<stri
 export async function fetchEvidenceLog(teamId: string): Promise<M.EvidenceLogItem[]> {
   const rows = await exec(
     `SELECT evidence_id, dimension_id, source_type, excerpt, supports_level, captured_at::text AS captured_at,
-            source_ref, scored, status, title, captured_by
+            source_ref, scored, status, title, ${STEWARDSHIP_COLS}
        FROM assessment_evidence WHERE team_id = :tid AND scored = FALSE ORDER BY captured_at ASC`,
     [s('tid', teamId)],
   );
@@ -466,14 +505,51 @@ export async function insertEvidenceRow(teamId: string, ev: M.Evidence): Promise
 
 export async function insertEvidenceLogItem(teamId: string, item: M.EvidenceLogItem): Promise<void> {
   await exec(
-    `INSERT INTO assessment_evidence (evidence_id, team_id, dimension_id, source_type, excerpt, supports_level, captured_at, source_ref, scored, status, title, captured_by)
-     VALUES (:id, :tid, :did, :stype, :excerpt, :level, :captured::timestamptz, :ref, FALSE, :status, :title, :by)`,
+    `INSERT INTO assessment_evidence (evidence_id, team_id, dimension_id, source_type, excerpt, supports_level, captured_at, source_ref, scored, status, title, captured_by, captured_by_sub)
+     VALUES (:id, :tid, :did, :stype, :excerpt, :level, :captured::timestamptz, :ref, FALSE, :status, :title, :by, :by_sub)`,
     [
       s('id', item.evidence_id), s('tid', teamId), maybe('did', item.dimension_id), s('stype', item.source_type),
       s('excerpt', item.excerpt), maybeInt('level', item.supports_level), s('captured', item.captured_at),
       s('ref', item.source_ref), s('status', item.status), maybe('title', item.title ?? null), maybe('by', item.captured_by ?? null),
+      maybe('by_sub', item.captured_by_sub ?? null),
     ],
   );
+}
+
+/** One evidence row of a team, scored or not, with its dimension (AT-4's withdraw and correct). */
+export async function fetchEvidenceItem(teamId: string, evidenceId: string): Promise<M.EvidenceLogItem | null> {
+  const rows = await exec(
+    `SELECT evidence_id, dimension_id, source_type, excerpt, supports_level, captured_at::text AS captured_at,
+            source_ref, scored, status, title, ${STEWARDSHIP_COLS}
+       FROM assessment_evidence WHERE team_id = :tid AND evidence_id = :id`,
+    [s('tid', teamId), s('id', evidenceId)],
+  );
+  return rows.length ? rowToEvidenceLogItem(rows[0]!) : null;
+}
+
+/** Withdraw an evidence row; false when it was already withdrawn (or is gone). */
+export async function withdrawEvidenceRow(
+  teamId: string, evidenceId: string, w: { at: string; by: string; reason: string },
+): Promise<boolean> {
+  const rows = await exec(
+    `UPDATE assessment_evidence SET withdrawn_at = :at::timestamptz, withdrawn_by = :by, withdrawn_reason = :why
+      WHERE team_id = :tid AND evidence_id = :id AND withdrawn_at IS NULL RETURNING evidence_id`,
+    [s('at', w.at), s('by', w.by), s('why', w.reason), s('tid', teamId), s('id', evidenceId)],
+  );
+  return rows.length > 0;
+}
+
+/** Replace an evidence row's text, appending the earlier text to `corrections`. */
+export async function correctEvidenceRow(
+  teamId: string, evidenceId: string, excerpt: string, correction: M.EvidenceCorrection,
+): Promise<boolean> {
+  const rows = await exec(
+    `UPDATE assessment_evidence SET excerpt = :excerpt, corrections = corrections || :entry::jsonb
+      WHERE team_id = :tid AND evidence_id = :id AND withdrawn_at IS NULL AND excerpt = :previous RETURNING evidence_id`,
+    [s('excerpt', excerpt), s('entry', JSON.stringify([correction])), s('tid', teamId), s('id', evidenceId),
+      s('previous', correction.previous_excerpt)],
+  );
+  return rows.length > 0;
 }
 
 export async function insertFollowUpRow(teamId: string, fu: M.FollowUpQuestion): Promise<void> {
@@ -497,15 +573,18 @@ export async function insertHistoryRow(teamId: string, dimensionId: string, entr
 }
 
 export async function requestExceptionRow(
-  teamId: string, dimensionId: string, reason: string, requestedBy?: string | null,
+  teamId: string, dimensionId: string, reason: string, requestedBy?: string | null, requestedByName?: string | null,
 ): Promise<void> {
   await exec(
-    `INSERT INTO assessment_team_exceptions (team_id, dimension_id, status, source, reason, approved_by, approved_at, requested_by)
-     VALUES (:tid, :did, 'requested', 'manual', :reason, '', NULL, :requested_by)
+    `INSERT INTO assessment_team_exceptions (team_id, dimension_id, status, source, reason, approved_by, approved_at, requested_by,
+                                            requested_by_name, requested_at)
+     VALUES (:tid, :did, 'requested', 'manual', :reason, '', NULL, :requested_by, :requested_by_name, NOW())
      ON CONFLICT (team_id, dimension_id) DO UPDATE SET
        status = 'requested', source = 'manual', reason = EXCLUDED.reason, approved_by = '', approved_at = NULL,
-       requested_by = EXCLUDED.requested_by`,
-    [s('tid', teamId), s('did', dimensionId), s('reason', reason), maybe('requested_by', requestedBy ?? null)],
+       requested_by = EXCLUDED.requested_by, requested_by_name = EXCLUDED.requested_by_name,
+       requested_at = EXCLUDED.requested_at, approved_by_name = NULL, decision_reason = NULL`,
+    [s('tid', teamId), s('did', dimensionId), s('reason', reason), maybe('requested_by', requestedBy ?? null),
+      maybe('requested_by_name', requestedByName ?? null)],
   );
 }
 
@@ -533,7 +612,7 @@ type ScoreComputationResult = {
   newEvidence: M.Evidence[];
   newFollowups: M.FollowUpQuestion[];
   applied: AppliedScore;
-  exceptionToRequest: { dimension_id: string; reason: string; requested_by?: string } | null;
+  exceptionToRequest: { dimension_id: string; reason: string; requested_by?: string; requested_by_name?: string | null } | null;
 };
 
 export type ComputeScoreEntryFn = (
@@ -575,13 +654,15 @@ export async function auroraApplyScores(
     for (const fu of newFollowups) await insertFollowUpRow(teamId, fu);
     await insertHistoryRow(teamId, entry.dimension_id, historyEntry);
     if (exceptionToRequest) {
-      await requestExceptionRow(teamId, exceptionToRequest.dimension_id, exceptionToRequest.reason, exceptionToRequest.requested_by ?? null);
+      await requestExceptionRow(teamId, exceptionToRequest.dimension_id, exceptionToRequest.reason,
+        exceptionToRequest.requested_by ?? null, exceptionToRequest.requested_by_name ?? null);
       // Keep the in-memory copy in sync in case the same dimension appears
       // twice in one payload and both entries claim N/A.
       team.exceptions.push({
         dimension_id: exceptionToRequest.dimension_id, status: 'requested', source: 'manual',
         reason: exceptionToRequest.reason, approved_by: '', approved_at: '',
         requested_by: exceptionToRequest.requested_by,
+        requested_by_name: exceptionToRequest.requested_by_name ?? null, requested_at: now,
       });
     }
     dims[entry.dimension_id] = newScore;
@@ -679,11 +760,12 @@ function rowToRun(r: Record<string, unknown>): M.MockRun {
     args: parseJson<Record<string, unknown>>(r['args'], {}), status: toStr(r['status']) as M.RunStatus,
     source: toStr(r['source']), started_at: toStr(r['started_at']), finished_at: toStrOrNull(r['finished_at']),
     summary: toStr(r['summary']), error: toStrOrNull(r['error']), files_written: toStrArr(r['files_written']),
+    ...(r['launched_by'] == null ? {} : { launched_by: toStr(r['launched_by']) }),
   };
 }
 
 const RUN_COLS = `id, command, team_id, args, status, source, started_at::text AS started_at,
-                   finished_at::text AS finished_at, summary, error, files_written`;
+                   finished_at::text AS finished_at, summary, error, files_written, launched_by`;
 
 export async function fetchRuns(filters: { command?: string; team?: string; status?: string; limit?: number }): Promise<M.MockRun[]> {
   const clauses: string[] = [];
