@@ -1,6 +1,6 @@
 {
-  "capturedAt": "2026-12-01T10:29:07.109Z",
-  "serverHandlerSha": "eea7d55d467e42389c35d29e16132012bbaf10d81bcd3627e84a182cf746a330",
+  "capturedAt": "2026-12-01T10:44:42.020Z",
+  "serverHandlerSha": "b0c09b4017f332f12a2bbaae5a3e86789bab8c802c134a5dcde32621114c5dc2",
   "baseUrl": "http://127.0.0.1:3011",
   "personas": [
     "orgiq/admin",
@@ -1662,6 +1662,9 @@
         "tasks[].created_at": "string",
         "tasks[].dimension_id": "null|string",
         "tasks[].kind": "string",
+        "tasks[].mine": "boolean",
+        "tasks[].owner": "string",
+        "tasks[].owner_name": "string",
         "tasks[].question": "string",
         "tasks[].resolved_at": "null|string",
         "tasks[].response": "null|string",
@@ -1692,6 +1695,8 @@
         "created_at": "string",
         "dimension_id": "null",
         "kind": "string",
+        "owner": "string",
+        "owner_name": "string",
         "question": "string",
         "resolved_at": "null",
         "response": "null",
@@ -4098,12 +4103,12 @@
         "boxes[].status": "string",
         "boxes[].stopsInMs": "number",
         "boxes[].taskMsLeft": "number",
-        "boxes[].taskStartedAt": "string",
         "boxes[].tokensUsed": "number"
       },
       "values": {
         "boxes[].status": [
           "idle",
+          "provisioning",
           "running",
           "waiting"
         ]

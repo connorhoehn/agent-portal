@@ -1,6 +1,6 @@
 {
-  "capturedAt": "2026-12-01T10:29:16.256Z",
-  "serverHandlerSha": "eea7d55d467e42389c35d29e16132012bbaf10d81bcd3627e84a182cf746a330",
+  "capturedAt": "2026-12-01T10:44:50.800Z",
+  "serverHandlerSha": "b0c09b4017f332f12a2bbaae5a3e86789bab8c802c134a5dcde32621114c5dc2",
   "baseUrl": "http://127.0.0.1:3011",
   "policy": "middleware/src/mock/core/wire/write-policy.ts",
   "intercepted": [
@@ -363,6 +363,7 @@
         "rubric_version": "string",
         "status": "string",
         "updated_at": "string",
+        "updated_by_name": "string",
         "workflow_step": "number"
       },
       "values": {
@@ -783,6 +784,8 @@
         "created_at": "string",
         "dimension_id": "null",
         "kind": "string",
+        "owner": "string",
+        "owner_name": "string",
         "question": "string",
         "resolved_at": "null",
         "response": "null",
@@ -810,6 +813,8 @@
         "created_at": "string",
         "dimension_id": "null",
         "kind": "string",
+        "owner": "string",
+        "owner_name": "string",
         "question": "string",
         "resolved_at": "string",
         "response": "null",
@@ -835,6 +840,8 @@
         "created_at": "string",
         "dimension_id": "null",
         "kind": "string",
+        "owner": "string",
+        "owner_name": "string",
         "question": "string",
         "resolved_at": "string",
         "response": "string",
@@ -2942,7 +2949,8 @@
         "motions[].tag": "string",
         "motions[].title": "string",
         "target_level": "number",
-        "updated_at": "string"
+        "updated_at": "string",
+        "updated_by_name": "string"
       },
       "values": {},
       "sent": []
