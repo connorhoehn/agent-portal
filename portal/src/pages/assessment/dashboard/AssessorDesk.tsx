@@ -40,6 +40,7 @@ import {
   type NextActionKind,
 } from '../assessmentFormat';
 import { deskColumnPriority } from './deskColumns';
+import { toCalendarAwareDate } from '../../../lib/calendarDate';
 import { MOTIONS, fmtDate, highestVerifiedLevel, motionFor, type Cohort, type TeamSummary } from '../types';
 
 /** The Motion column's icon per cohort (narrow batch): the chip is the icon, the name and tag its tooltip. */
@@ -80,7 +81,7 @@ interface AssessorDeskProps {
  */
 function deskDate(iso: string | undefined | null): string {
   if (!iso) return '—';
-  const d = new Date(iso);
+  const d = toCalendarAwareDate(iso);
   if (Number.isNaN(d.getTime())) return fmtDate(iso);
   const sameYear = d.getFullYear() === new Date().getFullYear();
   return d.toLocaleDateString(undefined, sameYear ? { month: 'short', day: 'numeric' } : { month: 'short', day: 'numeric', year: 'numeric' });

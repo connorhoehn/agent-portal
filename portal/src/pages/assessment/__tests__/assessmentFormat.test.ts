@@ -194,6 +194,19 @@ test('fmtDate falls back to the raw string on an unparseable date', () => {
   assert.equal(fmtDate('2026-03-01T12:00:00Z'), 'Mar 1, 2026');
 });
 
+// AT-1 / AS-6: a date-only value is a calendar day. Read as UTC midnight it
+// showed "Nov 29" for a note captured on 30 November, west of UTC.
+test('fmtDate shows a date-only value as that calendar day west of UTC', () => {
+  const was = process.env.TZ;
+  process.env.TZ = 'America/Los_Angeles';
+  try {
+    assert.match(fmtDate('2026-11-30'), /Nov 30, 2026/);
+    assert.match(fmtDate('2026-01-01'), /Jan 1, 2026/);
+  } finally {
+    if (was === undefined) delete process.env.TZ; else process.env.TZ = was;
+  }
+});
+
 test('motionFor falls back to the factory motion for an unknown cohort', () => {
   assert.equal(motionFor('general').title, 'Assessment Factory');
   assert.equal(MOTIONS.length, 3);

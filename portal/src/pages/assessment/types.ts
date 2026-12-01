@@ -24,6 +24,7 @@
 // verbatim from the source app; the other shapes invented different strings.
 
 import { ofTotal } from '../../lib/plural.ts';
+import { toCalendarAwareDate } from '../../lib/calendarDate.ts';
 import type { ChipTone } from '@connorhoehn/ui-components/shared';
 
 // ─── Cohorts / motions ──────────────────────────────────────────────────────
@@ -482,7 +483,7 @@ export const levelBadgeLabel = (level: number | null | undefined, isNa?: boolean
 export const fmtDate = (iso: string | undefined | null): string => {
   if (!iso) return '—';
   try {
-    return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+    return toCalendarAwareDate(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
   } catch {
     return iso;
   }
