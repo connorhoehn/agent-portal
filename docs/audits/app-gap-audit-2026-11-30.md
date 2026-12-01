@@ -21,6 +21,7 @@ The counts in this document are as found on 30 November. Each fix is also marked
 - 1 December, `99f61aa95`: AS-1, AS-6, AS-24, AS-30, AS-32, AS-34, AS-41 (ledger AT-1). Clear works; dates read as calendar days; Approve and Deny stay in view; the mention, the wizard's undo, the stale scorecard and the stuck run are fixed.
 - 1 December, `b32ab244a`: CA-1, AG-20, AG-29 (ledger C-28, CO-5). An untouched scorecard draft is never stored or uploaded; the Prepare job card takes no focus on load and a decision-blocked item is blocked; every deck edit goes through the Apply card.
 - 1 December, `916c93789`: CM-3, CM-4, CM-5, CM-13, CM-29 (ledger S-1). A channel raises a bell item only for a mention or a thread reply; reading clears it; delete and edit reach the bell; the header bell shows the active tenant; an item lands on its message.
+- 1 December, `29b5f3380`: EH-21, EH-22 (ledger P-26). The recording's user id and speech are redacted, the account ids outside infra are placeholders, and a check in CI keeps them out; the seed uses the in-month rule.
 
 ## Summary
 

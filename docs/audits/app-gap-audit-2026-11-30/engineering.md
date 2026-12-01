@@ -237,6 +237,7 @@ Everything here was read, not run: no store, deploy, install or suite was exerci
 - Fix: use the cloud vendor's documentation placeholder id in mock data, seed SQL, tests and documents; keep a placeholder as the image scripts' dry-run default; load the forbidden id for the deny-list check from untracked configuration. Size M. Repo: middleware and other (schema, scripts, docs)
 - Ledger: new (P-9 counts `infra/` files only)
 - Verified: confirmed by an independent re-read of the cited code. The counts reproduce exactly. Lowered from major: the same id is already public in `infra/` under the 28 November decision.
+- Fixed: 1 December, `29b5f3380`. The recording's user id and speech are redacted, the account ids outside infra are placeholders, and a check in CI keeps them out; the seed uses the in-month rule.
 
 #### EH-22: A voice provider's account user id is left unredacted in a tracked recording of API events
 - Severity: major
@@ -247,6 +248,7 @@ Everything here was read, not run: no store, deploy, install or suite was exerci
 - Fix: redact the field on every line, and make the recorder redact by default. Size S. Repo: other (docs; the recorder in middleware)
 - Ledger: new
 - Verified: confirmed by an independent re-read of the cited code. Redacting fixes the current tree only; the identifier stays in public history under the decision not to rewrite it.
+- Fixed: 1 December, `29b5f3380`. The recording's user id and speech are redacted, the account ids outside infra are placeholders, and a check in CI keeps them out; the seed uses the in-month rule.
 
 #### EH-23: Commit metadata on the public main branch carries addresses other than the noreply address
 - Severity: major
