@@ -146,10 +146,10 @@ export default async function run(ctx) {
       await enterRoom(g.page, hugo.context, T1);
       await g.page.getByTestId('interview-pad').waitFor({ timeout: 20_000 });
       await state(g.page, 'candidate in the technical room, pad', GUEST);
-      await g.page.getByTestId('join-room-pane-tab-chat').click({ timeout: 4000 });
+      await g.page.getByTestId('join-room-pane').getByRole('tab', { name: /^chat/i }).click({ timeout: 4000 });
       await g.page.waitForTimeout(900);
       await state(g.page, 'candidate in the technical room, chat', GUEST);
-      await g.page.getByTestId('join-room-pane-tab-pad').click({ timeout: 4000 });
+      await g.page.getByTestId('join-room-pane').getByRole('tab', { name: /^(pad|board)/i }).click({ timeout: 4000 });
       await g.page.getByRole('button', { name: /^run/i }).first().click({ timeout: 4000 });
       await g.page.waitForTimeout(5000);
       await state(g.page, 'candidate in the technical room, a run\'s output', GUEST);
@@ -206,8 +206,8 @@ export default async function run(ctx) {
       await g2.page.waitForTimeout(2000);
       await state(g2.page, 'candidate in the behavioural room', GUEST);
       // A behavioural round's candidate has one pane (Chat), so there may be no tab to click.
-      if (await g2.page.getByTestId('join-room-pane-tab-chat').count()) {
-        await g2.page.getByTestId('join-room-pane-tab-chat').click({ timeout: 4000 });
+      if (await g2.page.getByTestId('join-room-pane').getByRole('tab', { name: /^chat/i }).count()) {
+        await g2.page.getByTestId('join-room-pane').getByRole('tab', { name: /^chat/i }).click({ timeout: 4000 });
         await g2.page.waitForTimeout(900);
         await state(g2.page, 'candidate in the behavioural room, chat', GUEST);
       } else console.log('NOT RUN E3 behavioural chat tab: the candidate has only the chat pane in this round');

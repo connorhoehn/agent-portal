@@ -20,10 +20,14 @@ export function measureAll(opts) {
   // 1. controls cut by an overflow-clipping ancestor, or past the window
   const cut = [];
   for (const c of ctrls) {
-    const b = r(c);
+    let b = r(c);
+    // A screen-reader-only input (the library's radio and checkbox, 1px square) is pressed through its label, which is measured as text.
+    if (b.width <= 1 && b.height <= 1) continue;
     if (b.right > W + 1 || b.left < -1) cut.push(`${desc(c)} off-window ${Math.round(b.left)}..${Math.round(b.right)}`);
     for (let p = c.parentElement; p && p !== document.body; p = p.parentElement) {
       const s = getComputedStyle(p);
+      // A control scrolled out of an inner scroll area is reachable, not cut: from there on the scroll area itself must fit.
+      if (/(auto|scroll)/.test(s.overflowX + s.overflowY)) { b = r(p); continue; }
       if (/(hidden|clip)/.test(s.overflowX) || /(hidden|clip)/.test(s.overflowY)) {
         const pb = r(p);
         if (pb.width && (b.right > pb.right + 1 || b.left < pb.left - 1 || b.bottom > pb.bottom + 1 || b.top < pb.top - 1) && !(/(auto|scroll)/.test(s.overflowX + s.overflowY))) { cut.push(`${desc(c)} cut by ${p.getAttribute('data-testid') || p.tagName.toLowerCase()} (${Math.round(b.left)}-${Math.round(b.right)} vs ${Math.round(pb.left)}-${Math.round(pb.right)}; ${Math.round(b.top)}-${Math.round(b.bottom)} vs ${Math.round(pb.top)}-${Math.round(pb.bottom)})`); break; }
