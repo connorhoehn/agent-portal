@@ -71,6 +71,16 @@ const EXEMPT = {
   'work-items.ts:updateWorkItemCriterion': 'acceptance criteria are not part of the work doc',
   'work-items.ts:deleteWorkItemCriterion': 'acceptance criteria are not part of the work doc',
   'design-reviews.ts:answerQuestion': 'a thread post changes neither the design\'s title, summary nor status',
+  // ── ledger CI-8 (1 December) ──
+  'work-items.ts:setWorkItemRunbookPins': 'runbook pins are not part of the work doc',
+  'work-items.ts:txSettleWorkBlockedOn': 'runs inside decideDecision\'s transaction; its one caller, routes/decisions.ts, notes every settled work item after the commit',
+  'decisions.ts:decideDecision': 'its one caller, routes/decisions.ts (POST /:id/decide), notes the decision and the work it settled after the commit',
+  'decisions.ts:createDecision': 'its one caller, routes/decisions.ts (POST /), notes the new decision after the commit',
+  'social-platform.ts:updateRoom': 'the saved settings and breakout plan are not part of the room doc (name, description, visibility, members)',
+  'social-chat.ts:setThreadLiveFrame': 'wires the live frame sender; a frame is not stored, so there is nothing to index',
+  'social-chat.ts:setThreadLiveUpdate': 'wires the live update; the edit itself is written by the patched store',
+  'social-chat.ts:updateThreadMessage': 'writes through the chat store\'s updateMessage, which the indexing watcher patches (watchChatForWorkGraph)',
+  'bots.ts:setBotEssential': 'the essential flag is not part of the bot doc',
 };
 
 /** The body of `export (async) function name(` — walks braces, skipping strings and template literals roughly. */

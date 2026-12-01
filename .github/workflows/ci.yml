@@ -81,7 +81,8 @@ jobs:
         run: npm test -- --shard=${{ matrix.shard }}/3
   voice-inventory:
     # Node only, no install: fails when docs/voice-tool-inventory.json is stale or a
-    # write route a person can reach has no voice catalogue decision.
+    # write route a person can reach has no voice catalogue decision; and when a search
+    # writer neither updates the index nor is exempted with a reason.
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -93,6 +94,8 @@ jobs:
           node-version: 22
       - name: Voice tool inventory
         run: node scripts/voice/inventory.mjs --check
+      - name: Search writers hook the index or say why not
+        run: node scripts/check-search-writers.mjs
   infra:
     runs-on: ubuntu-latest
     timeout-minutes: 20
