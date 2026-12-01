@@ -393,6 +393,14 @@ export function attachRealtimeGateway(server: Server, opts: AttachGatewayOptions
       tenantCursor(),
       tenantCalls({
         stateStore, getLobby, getCtx,
+        // One call per conversation (ledger S-4): the lobby's running call, as its watchers see it.
+        runningCall: async (lobby) => {
+          const svc = handleRef?.services['call'] as { buildLobbyOccupancy?: (l: string) => Promise<LobbyOccupancy> } | undefined;
+          const occ = await svc?.buildLobbyOccupancy?.(lobby);
+          return occ?.active && occ.callId && occ.participantUserIds.length > 0
+            ? { callId: occ.callId, frame: { type: 'call', action: 'lobby-occupancy', data: occ, timestamp: new Date().toISOString() } } : null;
+        },
+        sendToClient: (clientId, frame) => { void Promise.resolve(handleRef?.router.sendToClient(clientId, frame)).catch(() => undefined); },
         ...(clusterRouter ? { crossNodePubSub: clusterRouter.crossNodePubSub } : {}),
         onCallEnded: summary => {
           void pageRuntime?.finish(summary.callId, summary.participantClientIds).catch(error => console.warn('[call-page] terminal cleanup failed', error));

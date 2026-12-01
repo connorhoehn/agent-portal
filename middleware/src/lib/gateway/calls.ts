@@ -64,6 +64,14 @@ export interface CallsFeatureOptions {
   getCtx: (clientId: string) => Record<string, unknown> | null;
   /** The leased peer router's cross-node call pub/sub (REALTIME_GATEWAY_ROUTER=redis). */
   crossNodePubSub?: CallCrossNodePubSub;
+  /**
+   * The lobby's running call (ledger S-4, audit CM-50): an invite that would
+   * start a SECOND call in a lobby whose call is running is refused, and the
+   * inviter is sent the running call's occupancy so it can join that one.
+   */
+  runningCall?: (lobbyName: string) => Promise<{ callId: string; frame: unknown } | null>;
+  /** Send one frame to one socket (the running call's answer). */
+  sendToClient?: (clientId: string, frame: unknown) => void;
   /** Terminal cleanup for the call-page and huddle-chat runtimes. */
   onCallEnded: (summary: { callId: string; lobbyName: string; participantClientIds: string[] }) => void;
 }
@@ -79,6 +87,7 @@ export function tenantCalls(opts: CallsFeatureOptions): RealtimeFeature {
       // on invite; a refusal whose lobby the shape guard refuses is logged.
       authorize: async (clientId: string, action: string, data: Record<string, unknown>) => {
         const ctx = opts.getCtx(clientId);
+        if (action === 'invite' && opts.runningCall && await secondCall(clientId, data ?? {}, opts)) return false;
         const allowed = await admitCall(ctx, action, data ?? {}, guards);
         if (!allowed && ctx) {
           const nested = data?.['data'];
@@ -91,6 +100,24 @@ export function tenantCalls(opts: CallsFeatureOptions): RealtimeFeature {
       onCallEnded: opts.onCallEnded,
     },
   });
+}
+
+/**
+ * True when this invite would open a second call in a lobby whose call is
+ * running; the inviter is then told about the running call. An invite that
+ * names the running call (ringing more people into it) is not a second call.
+ */
+export async function secondCall(clientId: string, data: Record<string, unknown>, opts: Pick<CallsFeatureOptions, 'runningCall' | 'sendToClient'>): Promise<boolean> {
+  const nested = data['data'] && typeof data['data'] === 'object' ? data['data'] as Record<string, unknown> : {};
+  const lobby = typeof data['lobbyName'] === 'string' ? data['lobbyName'] : typeof nested['lobbyName'] === 'string' ? nested['lobbyName'] : '';
+  const callId = typeof data['callId'] === 'string' ? data['callId'] : typeof nested['callId'] === 'string' ? nested['callId'] : '';
+  if (!lobby || !opts.runningCall) return false;
+  let running: { callId: string; frame: unknown } | null = null;
+  try { running = await opts.runningCall(lobby); } catch { return false; }
+  if (!running || running.callId === callId) return false;
+  console.warn(`[realtime-gateway] refused a second call in lobby '${lobby}': call ${running.callId} is running`);
+  try { opts.sendToClient?.(clientId, running.frame); } catch { /* the refusal stands */ }
+  return true;
 }
 
 /** The connected socket's auth context from the router (null once the socket is gone). */

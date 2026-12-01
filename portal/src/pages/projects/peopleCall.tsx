@@ -13,7 +13,7 @@
 
 import { useMemo, useRef, type ReactNode } from 'react';
 import { dmLobbyName } from '@connorhoehn/realtime-modules/client/video';
-import { Button, Inline, PhoneIcon } from '@connorhoehn/ui-components/shared';
+import { Button, Inline, PhoneIcon, T } from '@connorhoehn/ui-components/shared';
 import { useFetch } from '../../hooks/useFetch';
 import {
   callAvailability,
@@ -104,27 +104,37 @@ export function usePeopleCall({
   const busyElsewhere = inCall && !here;
   const skippedText = skippedNotice(skipped);
 
+  // A call already running in this page's lobby (the shell watches it): the header joins THAT call,
+  // never a second one (ledger S-4, audit CM-50; the gateway refuses a second invite too).
+  const running = here && call.phase === 'idle' && !!call.call?.callId;
+  const offline = !ready.ok && 'off' in ready && ready.off;
+
   const startButton = (
-    <Button
-      size="sm"
-      variant="ghost"
-      // The composer's dock family (2026-09-29): its own controls (Workflow ▾,
-      // the mode pill) are 28px, 12px/500, transparent; a filled 26px
-      // 12px/400 button beside them read as a different family.
-      className="h-7 text-xs font-medium"
-      data-testid={startTestId}
-      disabled={!ready.ok || inCall}
-      title={!ready.ok ? ready.reason
-        : busyElsewhere ? 'You are already in a call'
-        : inCall ? 'The call is on — use the call controls at the bottom of the app'
-        : [callLabel(targets), skippedText].filter(Boolean).join(' — ')}
-      onClick={() => { void call.start(targets); }}
-    >
-      <Inline gap="xs" align="center">
-        <PhoneIcon size={14} aria-hidden="true" />
-        Start call
-      </Inline>
-    </Button>
+    <Inline gap="xs" align="center" wrap={false}>
+      <Button
+        size="sm"
+        variant="ghost"
+        // The composer's dock family (2026-09-29): its own controls (Workflow ▾,
+        // the mode pill) are 28px, 12px/500, transparent; a filled 26px
+        // 12px/400 button beside them read as a different family.
+        className="h-7 text-xs font-medium"
+        data-testid={startTestId}
+        data-running-call={running ? call.call!.callId : undefined}
+        disabled={!ready.ok || inCall}
+        title={!ready.ok ? ready.reason
+          : busyElsewhere ? 'You are already in a call'
+          : inCall ? 'The call is on — use the call controls at the bottom of the app'
+          : running ? 'Join the call running on this page'
+          : [callLabel(targets), skippedText].filter(Boolean).join(' — ')}
+        onClick={() => { if (running) void call.rejoin(); else void call.start(targets); }}
+      >
+        <Inline gap="xs" align="center">
+          <PhoneIcon size={14} aria-hidden="true" />
+          {running ? 'Join call' : 'Start call'}
+        </Inline>
+      </Button>
+      {offline && <T size="xs" data-testid={`${startTestId}-off`}>{ready.reason}</T>}
+    </Inline>
   );
 
   return { startButton, dock, targets, inCall };
