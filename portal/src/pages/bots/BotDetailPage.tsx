@@ -126,11 +126,12 @@ export default function BotDetailPage() {
   // from a role (program-owner) that holds ManageBots but not ManageDevbox,
   // even though the server would have accepted the request. DEFECTS.md
   // program-owner #9.
-  const canManage = ready && can('ManageBots');
 
   const { data: botData, error: botError, refresh: refreshBot } =
     useFetch<{ bot: Bot }>(id ? `/api/bots/${id}` : null, 15_000);
   const bot = botData?.bot ?? null;
+  // The role-wide capability AND the server's per-initiative answer (W-8, WB-32).
+  const canManage = ready && can('ManageBots') && bot?.manageable !== false;
   // The trail reads the bot's name once it loads, not "Bot 32970d0a…".
   useCrumbLabel(id, bot?.name);
 

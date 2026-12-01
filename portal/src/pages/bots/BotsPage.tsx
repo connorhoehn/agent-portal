@@ -11,8 +11,8 @@ import { BOTS_SPENT_TODAY_COVERS } from '../../lib/spendCoverage';
 import { useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import {
-  Banner, Button, Chip, CollectionToolbar, DataTable, DotMeter, EmptyState, IconButton, Inline,
-  LoadingState, MetaLine, PauseCircleIcon, PlayCircleIcon, ProgressBar, RepeatIcon, Stack, StatStrip, T,
+  Banner, Button, Chip, CollectionToolbar, ConfirmButton, DataTable, DotMeter, EmptyState, IconButton, Inline,
+  LoadingState, MetaLine, PauseCircleIcon, ProgressBar, RepeatIcon, Stack, StatStrip, T,
   type DataTableColumn,
 } from '@connorhoehn/ui-components/shared';
 import { useFetch } from '../../hooks/useFetch';
@@ -27,7 +27,7 @@ import { BotCreateWizard } from './BotCreateWizard';
 import { CollectionCommandPage } from '../../components/collections/CollectionCommandPage';
 import { CollectionCommandHost } from '../../components/collections/CollectionCommandHost';
 import { botsCommandAdapter } from './botsCommands';
-import { botInitiatives, botIsPaused, botListLastRanText, botScheduleText, botsRollup, botsSummaryLine, filterBots, type BotStatusFilter } from './botsFormat';
+import { botInitiatives, botIsPaused, botListLastRanText, botScheduleText, botsRollup, botsSummaryLine, cronInWords, filterBots, rowRunQuestion, type BotStatusFilter } from './botsFormat';
 import { botRunRefusalMessage, type BotRunRefusal } from '../../lib/dispatchGates';
 
 // ─── Types (the /api/bots contract) ──────────────────────────────────────────
@@ -55,6 +55,9 @@ export interface Bot {
   pausedReason: string | null;
   todaySpendUsd: number;
   todayRunCount: number;
+  /** Whether the reader owns or contributes to the bot's initiative — the
+   *  server's per-initiative half of every write check (W-8, WB-32). */
+  manageable?: boolean;
 }
 
 export interface BotRun {
@@ -109,7 +112,7 @@ export const TEMPLATE_TONE: Record<Bot['template'], 'purple' | 'info' | 'danger'
 };
 
 export function triggerSummary(bot: Pick<Bot, 'trigger' | 'cronExpr'>): string {
-  if (bot.trigger === 'cron') return `cron: ${bot.cronExpr ?? '—'}`;
+  if (bot.trigger === 'cron') return bot.cronExpr ? cronInWords(bot.cronExpr) : 'Scheduled';
   if (bot.trigger === 'pr_watch') return 'on new PRs';
   return 'manual';
 }
@@ -224,7 +227,12 @@ export default function BotsPage() {
       key: 'schedule',
       header: 'Schedule',
       // Scheduled automations and on-demand bots are one list; this says which each one is.
-      render: (bot) => <MetaLine size="xs" items={[botScheduleText(bot)]} />,
+      // In words (UTC); the raw cron string is the cell's title, as detail.
+      render: (bot) => (
+        <T size="xs" title={bot.trigger === 'cron' && bot.cronExpr ? `cron: ${bot.cronExpr}` : undefined}>
+          {botScheduleText(bot)}
+        </T>
+      ),
     },
     {
       key: 'initiative',
@@ -304,19 +312,23 @@ export default function BotsPage() {
       key: 'actions',
       header: '',
       render: (bot: Bot) => {
+        // Outside the reader's initiatives the server refuses both actions, so
+        // the row does not offer them (W-8, WB-32).
+        if (bot.manageable === false) return null;
         const busy = rowBusy[bot.id] ?? null;
         const paused = botIsPaused(bot);
         return (
           // One line: Inline wraps by default, and two stacked 28px buttons
           // made every row 63px (docs/layout-cascade.md "Tables", 44px rows).
-          <Inline gap="xs" align="center" justify="end" wrap={false}>
-            <IconButton
-              size="sm"
-              icon={<PlayCircleIcon />}
-              disabled={busy === 'run'}
-              onClick={(e) => { e.stopPropagation(); void runBotNow(bot); }}
-              aria-label={`Run ${bot.name} now`}
-              title={busy === 'run' ? 'Starting…' : 'Run now'}
+          // stopPropagation on the wrapper: the confirm's buttons must not open the row.
+          <Inline gap="xs" align="center" justify="end" wrap={false} onClick={(e) => e.stopPropagation()}>
+            {/* Confirmed in place, with what the run may spend, before it spends. */}
+            <ConfirmButton
+              label="Run"
+              question={rowRunQuestion(bot)}
+              confirmLabel="Run now"
+              busy={busy === 'run'}
+              onConfirm={() => runBotNow(bot)}
             />
             <IconButton
               size="sm"

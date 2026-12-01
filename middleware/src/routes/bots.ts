@@ -32,7 +32,7 @@ import {
   fireBot, decideFire, dispatchWorkItem, preflightWorkItem, decideRunBudget,
   grantScopedDispatchVerdict, resolveBotInitiativeId, dispatchHoldTtlMs,
 } from '../lib/bot-runner.js';
-import { requireInitiativeScope } from '../lib/initiative-scope.js';
+import { requireInitiativeScope, stewardsInitiative } from '../lib/initiative-scope.js';
 import {
   getWorkItem, recordWorkItemEstimate, reviewWorkItemEstimate, updateWorkItem, addWorkItemComment,
 } from '../providers/work-items.js';
@@ -728,9 +728,27 @@ botsRouter.get('/runs', readGate, asyncHandler(async (req, res) => {
  *   { bots: [] }                             nothing is configured
  *   { bots: [], degraded: true, error }      we could not read the roster
  */
-botsRouter.get('/', readGate, asyncHandler(async (_req, res) => {
+/**
+ * W-8 (WB-32): whether the reader owns or contributes to each bot's initiative
+ * — the per-initiative half of the check every write route runs
+ * (requireInitiativeScope). The list showed Run and Pause on every row to
+ * anyone holding ManageBots, and a program owner's clicks outside her
+ * initiatives answered 403. A bot with no initiative is anyone's to manage,
+ * as the write routes treat it. One lookup per initiative, not per bot.
+ */
+async function withManageable(req: { session?: Parameters<typeof stewardsInitiative>[0] }, bots: Bot[]): Promise<Array<Bot & { manageable: boolean }>> {
+  const byInitiative = new Map<string, Promise<boolean>>();
+  return Promise.all(bots.map(async (bot) => {
+    const initiativeId = await resolveBotInitiativeId(bot);
+    if (!initiativeId) return { ...bot, manageable: true };
+    if (!byInitiative.has(initiativeId)) byInitiative.set(initiativeId, stewardsInitiative(req.session ?? null, initiativeId));
+    return { ...bot, manageable: await byInitiative.get(initiativeId)! };
+  }));
+}
+
+botsRouter.get('/', readGate, asyncHandler(async (req, res) => {
   const roster = await listBotsResult();
-  res.json({ bots: roster.items, ...degradedFields(roster) });
+  res.json({ bots: await withManageable(req, roster.items), ...degradedFields(roster) });
 }));
 
 botsRouter.post('/', manageGate, asyncHandler(async (req, res) => {
@@ -781,7 +799,8 @@ botsRouter.post('/', manageGate, asyncHandler(async (req, res) => {
 botsRouter.get('/:id', readGate, asyncHandler(async (req, res) => {
   const bot = await getBot(String(req.params['id'] ?? ''));
   if (!bot) throw new NotFoundError('No such bot');
-  res.json({ bot });
+  const [withScope] = await withManageable(req, [bot]);
+  res.json({ bot: withScope });
 }));
 
 botsRouter.patch('/:id', manageGate, asyncHandler(async (req, res) => {

@@ -7,6 +7,8 @@ import {
   botInitiatives,
   botIsPaused,
   botScheduleText,
+  cronInWords,
+  rowRunQuestion,
   botListLastRanText,
   botRunSummary,
   botsRollup,
@@ -311,10 +313,31 @@ test('one list holds scheduled automations and on-demand bots, filterable by ini
   const a: Bot = { ...baseBot, id: 'a', name: 'Nightly', trigger: 'cron', cronExpr: '0 2 * * *', orgProjectId: 'p-1', orgProjectName: 'Alpha' };
   const b: Bot = { ...baseBot, id: 'b', name: 'Ad hoc', trigger: 'manual', cronExpr: null, orgProjectId: 'p-2', orgProjectName: 'Beta' };
   const c: Bot = { ...baseBot, id: 'c', name: 'Loose', trigger: 'manual', cronExpr: null, orgProjectId: null, orgProjectName: null };
-  assert.equal(botScheduleText(a), '0 2 * * *');
+  assert.equal(botScheduleText(a), 'Every day at 02:00 UTC');
   assert.equal(botScheduleText(b), 'On demand');
   assert.equal(botScheduleText({ trigger: 'pr_watch', cronExpr: null }), 'On new pull requests');
   assert.deepEqual(botInitiatives([b, a, c]), [{ id: 'p-1', name: 'Alpha' }, { id: 'p-2', name: 'Beta' }]);
   assert.deepEqual(filterBots([a, b, c], { search: '', status: 'all', initiative: 'p-2' }).map((x) => x.id), ['b']);
   assert.equal(filterBots([a, b, c], { search: '', status: 'all' }).length, 3);
+});
+
+// W-8 (WB-30): a schedule reads in words; the raw cron string is detail.
+test('cronInWords reads the common schedule shapes and never guesses', () => {
+  assert.equal(cronInWords('30 6 * * 2,4'), 'Tuesdays and Thursdays at 06:30 UTC');
+  assert.equal(cronInWords('0 9 * * 1-5'), 'Weekdays at 09:00 UTC');
+  assert.equal(cronInWords('0 6 * * *'), 'Every day at 06:00 UTC');
+  assert.equal(cronInWords('*/15 * * * *'), 'Every 15 minutes');
+  assert.equal(cronInWords('15 * * * *'), 'Every hour at 15 minutes past');
+  assert.equal(cronInWords('0 8 1 * *'), 'On day 1 of each month at 08:00 UTC');
+  assert.equal(cronInWords('0 8,17 * * *'), 'Every day at 08:00 and 17:00 UTC');
+  assert.equal(cronInWords('0 8 * 1 *'), 'On a custom schedule');
+  assert.equal(cronInWords('nonsense'), 'On a custom schedule');
+});
+
+// W-8 (WB-32): Run now on a list row says what it may spend before it spends.
+test('rowRunQuestion names the most the run may spend', () => {
+  const base = { name: 'Sweep', budgetPerRunUsd: null, budgetPerDayUsd: null, todaySpendUsd: 0.4 };
+  assert.equal(rowRunQuestion({ ...base, budgetPerRunUsd: 0.5 }), 'Run Sweep now, spending up to $0.50?');
+  assert.equal(rowRunQuestion({ ...base, budgetPerDayUsd: 2 }), 'Run Sweep now, spending up to the $1.60 left of its daily budget?');
+  assert.equal(rowRunQuestion(base), 'Run Sweep now, with no spending limit of its own?');
 });

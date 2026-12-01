@@ -31,9 +31,89 @@ export function botInitiatives(bots: readonly Bot[]): Array<{ id: string; name: 
   return [...seen].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name));
 }
 
+const DAY_NAMES = ['Sundays', 'Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays'];
+
+function listWords(items: string[]): string {
+  if (items.length <= 1) return items.join('');
+  return `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
+}
+
+/** Expand one cron field of plain numbers, lists and ranges; null for anything else (steps, names). */
+function cronNumbers(field: string, min: number, max: number): number[] | null {
+  const out: number[] = [];
+  for (const part of field.split(',')) {
+    const range = /^(\d+)-(\d+)$/.exec(part);
+    if (range) {
+      const lo = Number(range[1]); const hi = Number(range[2]);
+      if (lo > hi || lo < min || hi > max) return null;
+      for (let n = lo; n <= hi; n += 1) out.push(n);
+    } else if (/^\d+$/.test(part)) {
+      const n = Number(part);
+      if (n < min || n > max) return null;
+      out.push(n);
+    } else return null;
+  }
+  return out;
+}
+
+const pad2 = (n: number): string => String(n).padStart(2, '0');
+
+/**
+ * W-8 (WB-30): a five-field cron schedule in words, as the scheduler runs it
+ * (UTC). Covers the shapes the wizard writes and people type — every N
+ * minutes, hourly, daily, chosen weekdays, a day of the month — and says
+ * "On a custom schedule" for anything else, never a guess. The raw string stays
+ * available beside it as detail.
+ */
+export function cronInWords(expr: string | null | undefined): string {
+  const fields = (expr ?? '').trim().split(/\s+/);
+  if (fields.length !== 5) return 'On a custom schedule';
+  const [min, hour, dom, month, dow] = fields as [string, string, string, string, string];
+  if (month !== '*') return 'On a custom schedule';
+  const every = /^\*\/(\d+)$/.exec(min);
+  if (every && hour === '*' && dom === '*' && dow === '*') return `Every ${every[1]} minutes`;
+  const minutes = cronNumbers(min, 0, 59);
+  if (!minutes || minutes.length !== 1) return 'On a custom schedule';
+  const m = minutes[0]!;
+  if (hour === '*' && dom === '*' && dow === '*') return `Every hour at ${pad2(m)} minutes past`;
+  const hours = cronNumbers(hour, 0, 23);
+  if (!hours) return 'On a custom schedule';
+  const at = `at ${listWords(hours.map((h) => `${pad2(h)}:${pad2(m)}`))} UTC`;
+  if (dom === '*' && dow === '*') return `Every day ${at}`;
+  if (dom === '*') {
+    const days = cronNumbers(dow, 0, 7);
+    if (!days) return 'On a custom schedule';
+    const set = [...new Set(days.map((d) => d % 7))].sort((a, b) => a - b);
+    if (set.join(',') === '1,2,3,4,5') return `Weekdays ${at}`;
+    if (set.join(',') === '0,6') return `Weekends ${at}`;
+    if (set.length === 7) return `Every day ${at}`;
+    return `${listWords(set.map((d) => DAY_NAMES[d]!))} ${at}`;
+  }
+  if (dow === '*') {
+    const days = cronNumbers(dom, 1, 31);
+    if (!days) return 'On a custom schedule';
+    return `On day ${listWords(days.map(String))} of each month ${at}`;
+  }
+  return 'On a custom schedule';
+}
+
+/**
+ * W-8 (WB-32): the question "Run now" asks on a list row before it spends —
+ * what the run may cost, from the bot's own limits.
+ */
+export function rowRunQuestion(bot: Pick<Bot, 'name' | 'budgetPerRunUsd' | 'budgetPerDayUsd' | 'todaySpendUsd'>): string {
+  const money = (n: number): string => `$${n.toFixed(2)}`;
+  if (bot.budgetPerRunUsd != null) return `Run ${bot.name} now, spending up to ${money(bot.budgetPerRunUsd)}?`;
+  if (bot.budgetPerDayUsd != null) {
+    const left = Math.max(0, bot.budgetPerDayUsd - bot.todaySpendUsd);
+    return `Run ${bot.name} now, spending up to the ${money(left)} left of its daily budget?`;
+  }
+  return `Run ${bot.name} now, with no spending limit of its own?`;
+}
+
 /** When a bot fires, in the words the page prints: a scheduled automation or one that runs on demand. */
 export function botScheduleText(bot: Pick<Bot, 'trigger' | 'cronExpr'>): string {
-  if (bot.trigger === 'cron') return bot.cronExpr ?? 'Scheduled';
+  if (bot.trigger === 'cron') return bot.cronExpr ? cronInWords(bot.cronExpr) : 'Scheduled';
   if (bot.trigger === 'pr_watch') return 'On new pull requests';
   return 'On demand';
 }

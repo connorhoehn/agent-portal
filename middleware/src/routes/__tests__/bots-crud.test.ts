@@ -67,6 +67,7 @@ jest.mock('../../lib/initiative-scope.js', () => ({
     if (initiativeId && scope.deny.has(initiativeId)) { res.status(403).json({ error: 'not your initiative', initiativeId }); return false; }
     return true;
   }),
+  stewardsInitiative: jest.fn(async (_session: unknown, initiativeId: string) => !scope.deny.has(initiativeId)),
 }));
 jest.mock('../../providers/work-items.js', () => ({ getWorkItem: jest.fn() }));
 jest.mock('../../providers/budgets.js', () => ({ getBudget: jest.fn(), getMaintenance30d: jest.fn() }));
@@ -157,6 +158,16 @@ describe('GET /api/bots', () => {
     expect(res.status).toBe(200);
     expect(Object.keys(res.body)).toEqual(['bots']);
     expect(res.body.bots[0].id).toBe('bot-1');
+  });
+
+  // W-8 (WB-32): the list says, per bot, whether the reader may act on it, so
+  // the page does not offer Run and Pause that the server will refuse.
+  it('marks each bot manageable only on the initiatives the reader is on', async () => {
+    m(listBotsResult).mockResolvedValue({ items: [{ ...BOT, id: 'a', orgProjectId: 'p-mine' }, { ...BOT, id: 'b', orgProjectId: 'p-theirs' }] });
+    scope.deny.add('p-theirs');
+    const res = await request(buildApp()).get('/api/bots');
+    scope.deny.clear();
+    expect(res.body.bots.map((b: { id: string; manageable: boolean }) => [b.id, b.manageable])).toEqual([['a', true], ['b', false]]);
   });
 
   // A healthy empty roster is byte-identical to what this route always sent —
