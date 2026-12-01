@@ -1023,52 +1023,52 @@
     {
       "method": "GET",
       "path": "/api/bots",
-      "source": "src/routes/bots.ts:731"
+      "source": "src/routes/bots.ts:749"
     },
     {
       "method": "POST",
       "path": "/api/bots",
-      "source": "src/routes/bots.ts:736"
+      "source": "src/routes/bots.ts:754"
     },
     {
       "method": "DELETE",
       "path": "/api/bots/:id",
-      "source": "src/routes/bots.ts:847"
+      "source": "src/routes/bots.ts:866"
     },
     {
       "method": "GET",
       "path": "/api/bots/:id",
-      "source": "src/routes/bots.ts:781"
+      "source": "src/routes/bots.ts:799"
     },
     {
       "method": "PATCH",
       "path": "/api/bots/:id",
-      "source": "src/routes/bots.ts:787"
+      "source": "src/routes/bots.ts:806"
     },
     {
       "method": "PUT",
       "path": "/api/bots/:id/essential",
-      "source": "src/routes/bots.ts:965"
+      "source": "src/routes/bots.ts:1014"
     },
     {
       "method": "POST",
       "path": "/api/bots/:id/pause",
-      "source": "src/routes/bots.ts:924"
+      "source": "src/routes/bots.ts:973"
     },
     {
       "method": "POST",
       "path": "/api/bots/:id/resume",
-      "source": "src/routes/bots.ts:937"
+      "source": "src/routes/bots.ts:986"
     },
     {
       "method": "POST",
       "path": "/api/bots/:id/run",
-      "source": "src/routes/bots.ts:860"
+      "source": "src/routes/bots.ts:907"
     },
     {
       "method": "GET",
       "path": "/api/bots/:id/runs",
-      "source": "src/routes/bots.ts:977"
+      "source": "src/routes/bots.ts:1026"
     },
     {
       "method": "GET",
@@ -2508,7 +2508,7 @@
     {
       "method": "GET",
       "path": "/api/initiatives/:id/run-reports",
-      "source": "src/routes/session-briefs.ts:207"
+      "source": "src/routes/session-briefs.ts:209"
     },
     {
       "method": "POST",
@@ -4428,7 +4428,7 @@
     {
       "method": "GET",
       "path": "/api/skill-library",
-      "source": "src/routes/session-briefs.ts:213"
+      "source": "src/routes/session-briefs.ts:215"
     },
     {
       "method": "DELETE",
@@ -4898,12 +4898,12 @@
     {
       "method": "GET",
       "path": "/api/work-items/:id/brief-preview",
-      "source": "src/routes/session-briefs.ts:226"
+      "source": "src/routes/session-briefs.ts:228"
     },
     {
       "method": "GET",
       "path": "/api/work-items/:id/run-reports",
-      "source": "src/routes/session-briefs.ts:201"
+      "source": "src/routes/session-briefs.ts:203"
     },
     {
       "method": "GET",
