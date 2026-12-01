@@ -71,6 +71,7 @@ The tenant opens cleanly for all three roles: 16 routes, no page errors apart fr
 - Why: evidence has read and create routes only (`middleware/src/routes/assessment.ts:155-171`, `:240-266`). The only ways out are Reset, which keeps evidence, or deleting the team.
 - Fix: let the author or a lead withdraw an evidence item with a reason, kept in the lineage. Size M. Repo: middleware, portal
 - Ledger: new
+- Fixed: 1 December, `448102a21`. Evidence is corrected by its author and withdrawn with a reason; N/A is requested on the dimension and shows pending or denied; a decision can be changed with a reason; a lead cannot approve their own request; a note goes under the signed-in person's name.
 
 #### AS-6: Dates show a day early
 - Severity: major
@@ -307,6 +308,7 @@ The exception flow works at the API and half-works in the UI. A lead can approve
 - Why: requests are made inside scoring (`middleware/src/providers/assessment.ts:1405-1413`, pattern at `:2626`); the scorecard reads only `is_na`.
 - Fix: a "Request N/A" action with a reason on the dimension; show pending and denied on the dimension and in the rail; add history entries for request and decision. Size M. Repo: portal, middleware
 - Ledger: new
+- Fixed: 1 December, `448102a21`. Evidence is corrected by its author and withdrawn with a reason; N/A is requested on the dimension and shows pending or denied; a decision can be changed with a reason; a lead cannot approve their own request; a note goes under the signed-in person's name.
 
 #### AS-26: The bell carries nothing about assessment work
 - Severity: major
@@ -382,6 +384,7 @@ The exception flow works at the API and half-works in the UI. A lead can approve
 - Why: a request opens whenever none is approved or pending (`middleware/src/providers/assessment.ts:1407`); only `requested` rows can be patched (`:1047`); copy at `portal/src/pages/assessment/dashboard/ExceptionsModal.tsx:141`.
 - Fix: a decision reason, a reopen for leads, and no new request for a claim already denied from the same submission. Size M. Repo: middleware, portal
 - Ledger: new
+- Fixed: 1 December, `448102a21`. Evidence is corrected by its author and withdrawn with a reason; N/A is requested on the dimension and shows pending or denied; a decision can be changed with a reason; a lead cannot approve their own request; a note goes under the signed-in person's name.
 
 #### AS-34: After an exception decision the scorecard still shows the old state
 - Severity: minor
@@ -401,6 +404,7 @@ The exception flow works at the API and half-works in the UI. A lead can approve
 - Why: run completion passes the agent as requester (`middleware/src/providers/assessment.ts:2244-2247`); run records have no launcher field (`:2068`, `:2090`).
 - Fix: record who launched and stopped each run, use the launcher as requester, show "Requested by" and "Decided by", and reword the toast. Size M. Repo: middleware, portal
 - Ledger: new
+- Fixed: 1 December, `448102a21`. Evidence is corrected by its author and withdrawn with a reason; N/A is requested on the dimension and shows pending or denied; a decision can be changed with a reason; a lead cannot approve their own request; a note goes under the signed-in person's name.
 
 #### AS-36: Two people on one scorecard: no live update, and the last save wins silently
 - Severity: minor
@@ -451,6 +455,7 @@ The exception flow works at the API and half-works in the UI. A lead can approve
 - Why: the page sends the typed string as `captured_by` (`portal/src/pages/assessment/dashboard/EvidenceIntake.tsx:75`, field at `:97`).
 - Fix: take the author from the session; make attendees a separate optional field. Size S. Repo: portal, middleware
 - Ledger: new
+- Fixed: 1 December, `448102a21`. Evidence is corrected by its author and withdrawn with a reason; N/A is requested on the dimension and shows pending or denied; a decision can be changed with a reason; a lead cannot approve their own request; a note goes under the signed-in person's name.
 
 #### AS-41: A seeded run is "running" for ever and blocks scoring for Checkout Experience
 - Severity: minor
