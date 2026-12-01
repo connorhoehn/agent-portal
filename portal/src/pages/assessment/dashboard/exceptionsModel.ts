@@ -4,11 +4,15 @@
 /**
  * The Reason column's layout. A run-opened reason runs to about 250
  * characters; drawn on one unwrapped line it pushed Status, Decided and the
- * Approve/Deny actions past the dialog's edge (AS-24). The column takes its
- * share of the width and wraps to two lines before it is cut; the full text
- * is the cell's tooltip.
+ * Approve/Deny actions past the dialog's edge (AS-24). The table's rows grow
+ * to their content (a fixed-height row keeps every cell on one line), the
+ * reason wraps to at most this many lines and is cut (the Text `clamp`, whose
+ * full text is its tooltip), and the column keeps a readable width rather than
+ * being squeezed to a word per line.
  */
-export const EXCEPTION_REASON_LAYOUT = { truncate: true, wrap: 'two-lines' } as const;
+export const EXCEPTION_ROW_HEIGHT = 'content' as const;
+export const EXCEPTION_REASON_CLAMP = 2;
+export const EXCEPTION_REASON_MIN_WIDTH = '16rem';
 
 export type ExceptionDecision = 'approved' | 'denied';
 

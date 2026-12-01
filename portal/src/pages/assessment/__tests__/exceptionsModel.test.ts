@@ -1,10 +1,12 @@
 // AT-1: the N/A exceptions dialog (AS-24, AS-34).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { EXCEPTION_REASON_LAYOUT, decideException } from '../dashboard/exceptionsModel.ts';
+import { EXCEPTION_REASON_CLAMP, EXCEPTION_REASON_MIN_WIDTH, EXCEPTION_ROW_HEIGHT, decideException } from '../dashboard/exceptionsModel.ts';
 
-test('AS-24: the Reason column wraps to two lines and is cut, so the actions stay in view', () => {
-  assert.deepEqual(EXCEPTION_REASON_LAYOUT, { truncate: true, wrap: 'two-lines' });
+test('AS-24: the Reason cell is clamped to two lines at a readable width, so the actions stay in view', () => {
+  assert.equal(EXCEPTION_ROW_HEIGHT, 'content');
+  assert.equal(EXCEPTION_REASON_CLAMP, 2);
+  assert.equal(EXCEPTION_REASON_MIN_WIDTH, '16rem');
 });
 
 test('AS-34: a decision refreshes the dialog and the team behind it', async () => {
