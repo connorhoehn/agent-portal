@@ -423,13 +423,14 @@ export default async function run(ctx) {
   });
 
   // ── G1i: ledger C-6, the candidate's "I can't make this time", seen and cleared on Upcoming ────────────────
+  await resetMock();
   await step('G1i', async () => {
-    const iv = SEED.panelInterview;
+    const iv = SEED.interviews.mateoDesign; // ready, tomorrow, no guest yet: the door's landing step
     const inv = await mintInvite(gretaG, iv);
     if (!inv.linkPath) throw new Error(`no invite: ${inv.status} ${inv.error}`);
     const g = await openGuest(inv.linkPath, { width: 390 });
     opened.push(g.context);
-    if (!(await seen(g.page, 'join-cant-make', 20_000))) return { ok: false, detail: 'the door shows no "I can\'t make this time"' };
+    if (!(await seen(g.page, 'join-cant-make', 20_000))) return { ok: false, detail: `the door (landed on ${g.landed}) shows no "I can't make this time"` };
     await g.page.getByTestId('join-cant-make').click();
     await g.page.getByTestId('join-cant-make-note').fill('A family matter that morning; any day next week works.');
     await g.page.getByTestId('join-cant-make-send').click();
