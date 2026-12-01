@@ -19,7 +19,7 @@ jest.mock('../../social-chat.js', () => ({
     return chat.updateMessage(channel, id, { metadata: merged, ...(patch.message ? { message: patch.message } : {}) });
   },
 }));
-jest.mock('../../social-notify.js', () => ({ notify: async () => [] }));
+jest.mock('../../social-notify.js', () => ({ notify: async () => [], retractAssistantPrivateReplies: async () => 0 }));
 
 import { MemoryAssistantStore, REMOVED_BY_INVITER } from '../store.js';
 import { SqlAssistantStore } from '../store-sql.js';

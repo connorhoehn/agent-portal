@@ -262,6 +262,36 @@ export async function retractChatMessageItems(channel: string, messageId: string
 }
 
 /**
+ * The call's record was deleted (the inviter's delete or the retention sweep, ledger A-5): every private answer Milo
+ * sent for it leaves the inbox of everyone in `audience` — the same resolve a deleted chat message uses. Found by its
+ * id (which names the call) or its payload, in the inbox read. Other items stay. Never throws; returns how many left.
+ */
+export async function retractAssistantPrivateReplies(callId: string, audience: readonly string[]): Promise<number> {
+  let resolved = 0;
+  try {
+    const active = sink;
+    if (!active?.resolveMany || !active.listForUser || !callId) return 0;
+    // chat.ts postPrivately ids each answer `assistant-private:<callId>:<nonce>`.
+    const prefix = `assistant-private:${callId}:`;
+    for (const userId of new Set(audience)) {
+      try {
+        const keys = (await active.listForUser(userId))
+          .filter((r) => r.id.startsWith(prefix) || (r.payload?.['kind'] === 'assistant-private-reply' && r.payload?.['callId'] === callId))
+          .map((r) => r.id);
+        if (!keys.length) continue;
+        await active.resolveMany(userId, keys);
+        resolved += keys.length;
+      } catch (err) {
+        console.warn(`[social-notify] private-answer retract for ${userId} failed: ${(err as Error).message}`);
+      }
+    }
+  } catch (err) {
+    console.warn(`[social-notify] private-answer retract failed: ${(err as Error).message}`);
+  }
+  return resolved;
+}
+
+/**
  * Message `messageId` on `channel` was edited to `text`: each holder's item is
  * sent again under the same id with the new text, keeping its time and read
  * state. A mention item whose person the new text no longer names is resolved

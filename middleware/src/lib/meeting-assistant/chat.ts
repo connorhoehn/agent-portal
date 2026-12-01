@@ -20,7 +20,7 @@ import type { ChatMessage } from '@connorhoehn/realtime-modules/chat';
 import { config } from '../../config.js';
 import { getUser } from '../../providers/identity.js';
 import { callChatChannel, callChatRuntime } from '../call-chat.js';
-import { notify } from '../social-notify.js';
+import { notify, retractAssistantPrivateReplies } from '../social-notify.js';
 import { postThreadMessage, updateThreadMessage } from '../social-chat.js';
 import { assistantStore } from './store-select.js';
 import { assistantLimits } from './limits.js';
@@ -236,6 +236,8 @@ export async function postPrivately(callId: string, userId: string, input: { tex
   if (!record || record.state === 'left') return false;
   if (!policyForLobby(record.lobby).rings(policyCallOf(record), userId)) return false; // the call's policy keeps this person's bell quiet
   const sent = await notify([userId], {
+    // The id names the call, so deleting the record finds the answer in the inbox (retractAssistantPrivateReplies, ledger A-5).
+    id: `assistant-private:${callId}:${randomBytes(8).toString('hex')}`,
     type: 'assistant-private-reply', title: input.title ?? `${ASSISTANT_NAME} (only you can see this)`, body: input.text,
     payload: { tenant: record.tenant, kind: 'assistant-private-reply', callId, assistant: true },
   });
@@ -253,7 +255,8 @@ export const ERASE_SCAN_MAX = 20_000;
  * After a record's delete (or its expiry) the call chat says so ONCE: one of Milo's messages stays as a plain notice with the fixed line
  * (no card, no status, no asker, no tool, no link to the page), and every other message Milo left is hidden with the chat's soft-delete
  * mark (`metadata.deleted`; the call chat's history read drops it), its text the same fixed line and every other key gone, so nothing of
- * the meeting's words or the cards' shape is left. People's messages are never touched. Safe to repeat: a second erase changes nothing.
+ * the meeting's words or the cards' shape is left. People's messages are never touched. Milo's private answers for the call leave the
+ * askers' notification inboxes. Safe to repeat: a second erase changes nothing.
  * Returns how many messages changed.
  */
 export async function eraseAssistantMessages(callId: string): Promise<number> {
@@ -270,6 +273,9 @@ export async function eraseAssistantMessages(callId: string): Promise<number> {
   const keep = mine.find(isKept) ?? mine[mine.length - 1];
   const without = (m: ChatMessage, extra: Record<string, unknown>): Record<string, unknown> =>
     ({ ...Object.fromEntries(Object.keys(m.metadata ?? {}).map((k) => [k, undefined])), ...extra });
+  // Milo's private answers for this call leave the inboxes they were sent to (ledger A-5): they are the call's words too.
+  const record = await assistantStore().get(callId).catch(() => null);
+  if (record) await retractAssistantPrivateReplies(callId, [record.invitedBy, ...record.attendees, ...record.acked, ...record.presentAtInvite]);
   let changed = 0;
   for (const m of mine) {
     if (m === keep && isKept(m)) continue;
