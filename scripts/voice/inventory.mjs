@@ -7,7 +7,7 @@
 //
 //   node scripts/voice/inventory.mjs            regenerate the JSON
 //   node scripts/voice/inventory.mjs --check    exit 1 when the JSON on disk is
-//                                               stale, or when a write route a
+//                                               stale (line numbers aside), or when a write route a
 //                                               person can reach has no catalogue
 //                                               decision (covered, confirm or never)
 //   node scripts/voice/inventory.mjs --print    the summary and the undecided rows
@@ -801,9 +801,10 @@ function build() {
     const [file, lineStr] = source.split(':'); const line = Number(lineStr);
     const key = `${method} ${normPath(path)}`;
     const candidates = (declIndex.get(key) ?? []).filter((d) => d.file === file || source.startsWith('src/index'));
+    // A route is the same route while its method, path and handler file hold (ledger CI-2): the line is information only, so
+    // a declaration that moved down the file is not stale. Stale means the snapshot names a file the route is no longer in.
     let decl = candidates.sort((a, b) => Math.abs(a.line - line) - Math.abs(b.line - line))[0] ?? null;
     let stale = false;
-    if (decl && decl.line !== line) stale = true;
     if (!decl) {
       const any = (declIndex.get(key) ?? [])[0];
       if (any) { decl = any; stale = true; } else unresolvedDeclarations.push({ method, path, source });
@@ -913,6 +914,8 @@ function serialize(inv) {
   return `${headJson.slice(0, -2)},\n "rows": [\n${rows.map((r) => `  ${JSON.stringify(r)}`).join(',\n')}\n ]\n}\n`;
 }
 const json = serialize(inventory);
+/** The serialized inventory with every source line (file.ts:123) dropped: what the check compares. */
+function withoutLines(text) { return text.replace(/(\.(?:tsx?|mjs|js)):\d+/g, '$1'); }
 const s = inventory.summary;
 const headline = `${s.routes} routes (${s.routesInSnapshot} snapshot rows, ${s.snapshotDuplicates} duplicates, ${s.routesDeclaredNotInSnapshot} declared only) + ${s.pages} pages; `
   + `${s.peopleRoutes} reachable by a person (${s.peopleReads} reads, ${s.peopleWrites} writes); covered today: ${s.coveredRoutes} routes, ${s.coveredPages}/${s.pages} pages; `
@@ -930,9 +933,11 @@ if (args.has('--check')) {
   if (s.contradictions.length) { ok = false; console.error(`inventory: ${s.contradictions.length} route(s) a tool reaches are on the never list:\n  ${s.contradictions.join('\n  ')}`); }
   // The rule table holds the never list and the backlog: read, confirm and open come only from the catalogue's mapsTo.
   if (V2_RULES.some(([, d]) => !['never', 'n/a', 'not-yet'].includes(d))) { ok = false; console.error('inventory: V2_RULES may hold only never, n/a and not-yet decisions'); }
+  // The JSON on disk is compared without its line numbers (ledger CI-2): a route that moved within its file needs no
+  // recapture. INVENTORY_CHECK_AGAINST names another file to compare with (the line-move test in scripts/voice/tests).
   let onDisk = null;
-  try { onDisk = read(PATHS.out); } catch { /* missing */ }
-  if (onDisk !== json) { ok = false; console.error(`inventory: ${PATHS.out} is stale; run node scripts/voice/inventory.mjs`); }
+  try { onDisk = process.env.INVENTORY_CHECK_AGAINST ? readFileSync(process.env.INVENTORY_CHECK_AGAINST, 'utf8') : read(PATHS.out); } catch { /* missing */ }
+  if (onDisk === null || withoutLines(onDisk) !== withoutLines(json)) { ok = false; console.error(`inventory: ${PATHS.out} is stale; run node scripts/voice/inventory.mjs`); }
   if (s.unresolvedDeclarations.length) console.error(`inventory: ${s.unresolvedDeclarations.length} snapshot route(s) have no declaration in the tree (the snapshot may be ahead of or behind the sources)`);
   console.log(`${ok ? 'OK' : 'FAIL'}: ${headline}`);
   process.exit(ok ? 0 : 1);
