@@ -19,6 +19,7 @@
 
 import { defineFixture } from './core/index.js';
 import { liveArrayView } from './live-view.js';
+import { seededSpendUsd } from './spend-ledger.js';
 import type { MockBudget, MockGrantSeed } from '../providers/budgets.js';
 
 // ─── Monthly allocations (initiative_budgets) ────────────────────────────────
@@ -204,10 +205,21 @@ export const budgetGrants = defineFixture<MockGrantSeed>({
  * envelope refuses the THIRD agent, which is the race DE-34 closes.) The size
  * is the only thing changed — the gate, the forecast and the burn are all the
  * real ones.
+ *
+ * DEMO_ENVELOPE_USD is that headroom for the story. Since P-13 the envelope's
+ * burn is read from the spend ledger, which also holds the task Nora's own
+ * computer (box-mock-0001) finished before the demo opened, so the envelope is
+ * that seeded spend plus the headroom (demoEnvelopeUsd). Sized on the headroom
+ * alone, her envelope would open already spent out and the first pickup would
+ * cross the hard cap.
  */
 export const DEMO_ENVELOPE_USD = 0.95;
+export function demoEnvelopeUsd(): number {
+  return Math.round((seededSpendUsd('u-nora', 'p-auth-migration') + DEMO_ENVELOPE_USD) * 100) / 100;
+}
 function demoGrants(): MockGrantSeed[] {
-  return seededGrants().map((g) => (g.id === 'bg-auth-3' ? { ...g, allocatedUsd: DEMO_ENVELOPE_USD } : g));
+  const allocatedUsd = demoEnvelopeUsd();
+  return seededGrants().map((g) => (g.id === 'bg-auth-3' ? { ...g, allocatedUsd } : g));
 }
 
 /** The allocations, live — see mock/live-view.ts for why this is not an array. */

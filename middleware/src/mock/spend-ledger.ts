@@ -107,6 +107,19 @@ function seededBoxEntries(): SpendEntry[] {
   });
 }
 
+/**
+ * What the seed books to one person on one initiative before anything runs, in
+ * dollars. The Computer Lab demo sizes Nora's envelope on top of it
+ * (mock/budgets.ts demoEnvelopeUsd): her own computer's seeded task is spend
+ * the ledger counts against her envelope (P-13).
+ */
+export function seededSpendUsd(actorId: string, initiativeId: string): number {
+  const usd = seededEntries()
+    .filter((e) => e.actorId === actorId && e.initiativeId === initiativeId)
+    .reduce((sum, e) => sum + (e.costUsd ?? 0), 0);
+  return Math.round(usd * 10_000) / 10_000;
+}
+
 export const spendEntries = defineFixture<SpendEntry>({
   key: 'spend-entries',
   scenarios: {

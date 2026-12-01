@@ -50,7 +50,7 @@ import { fixtureRegistry } from '../core/index.js';
 import { devboxBoxes } from '../devbox-fleet.js';
 import { sdlcChanges } from '../sdlc.js';
 import { workItems } from '../work-items.js';
-import { DEMO_ENVELOPE_USD } from '../budgets.js';
+import { demoEnvelopeUsd } from '../budgets.js';
 import { resetMockDevboxTransport } from '../devbox-shell.js';
 import { _resetFleet, hydrateBoxes, getBox, replayEvents, isReserved, type FleetEvent } from '../../lib/devbox-fleet.js';
 import {
@@ -174,7 +174,8 @@ describe('the demo director', () => {
       status: 409, gate: 'envelope', confirmFlag: 'confirmOverEnvelope',
       error: state.gate!['error'], workItemId: DEMO_NEXT_ITEM,
     });
-    expect((refused['envelope'] as { allocatedUsd: number }).allocatedUsd).toBe(DEMO_ENVELOPE_USD);
+    // Nora's seeded box task plus the story's headroom: the ledger counts that task against her (P-13).
+    expect((refused['envelope'] as { allocatedUsd: number }).allocatedUsd).toBe(demoEnvelopeUsd());
     // Nothing was claimed by the refused pickup.
     expect(workItems.rows().find((w) => w.id === DEMO_NEXT_ITEM)!.status).toBe('open');
     // The two settled items moved on the board the way reconcile moves them.
