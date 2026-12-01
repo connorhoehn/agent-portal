@@ -1,0 +1,10 @@
+# Row I3.11: Milo's interview tools. The lead's switch ("Candidate can ask Milo") is the lead's alone: on Mateo's design round
+# (ready, Hugo leads) another round's interviewer, the recruiter and the hiring manager get the one not-found; the tenant gate
+# stops the guest, anon and a Work-only person (403). The lead is not refused; false is the default, so nothing changes.
+PUT /api/interviews/interviews/{interviews.mateoDesign}/milo-settings | interviewer2 recruiter hiringManager guest=403 guest:mateoDesign=403 anon=403 workOnly=403 | interviewer | {"candidateMayAsk":false}
+# The switch reads only for the round's seats.
+GET /api/interviews/interviews/{interviews.mateoDesign}/milo-settings | interviewer2 recruiter hiringManager guest=403 anon=403 | interviewer |
+# Introduce Milo and the pad confirm are the lead's, on Kwame's live round (Hugo leads, Wen on the panel): the panel member,
+# the recruiter and the hiring manager get not-found. The lead is left out here: pressing it would introduce Milo.
+POST /api/interviews/interviews/{interviews.kwameLive}/milo-intro | interviewer2 recruiter hiringManager guest:kwameLive=403 anon=403 | | {}
+POST /api/interviews/interviews/{interviews.kwameLive}/milo-pad-confirm | interviewer2 recruiter hiringManager guest:kwameLive=403 anon=403 | | {"allow":false}
