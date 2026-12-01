@@ -57,6 +57,7 @@ The server is the gate nearly everywhere this lane looked. A scripted matrix of 
 - Why: the sibling reads at `approvals.ts:395` and `:402` carry `requireTenant('orgiq')`; the decision route has no tenant gate and runs body validation and the lookup before the Cedar check at `:512`.
 - Fix: add `requireTenant('orgiq')` to the route and run the Cedar check before the lookup, or answer 404 for both. Ids are random, so the exposure is small. Size S. Repo: middleware
 - Ledger: new
+- Fixed: 1 December, `a081c47f2`. Authority is checked before lookups and parameters; the interactive browser and crawls refuse non-public targets with a 400; repository names and devbox session ids are validated; a development server refuses a network bind unless acknowledged; the drop link is not cached; deck text drops control characters.
 
 #### AU-5: Parameter validation runs before the authority check on a handful of routes
 - Severity: polish
@@ -66,6 +67,7 @@ The server is the gate nearly everywhere this lane looked. A scripted matrix of 
 - Why: these handlers check the query or body first and resolve the caller afterwards; almost every other route refuses first.
 - Fix: move the tenant or grant check to the top of each handler, or onto the mount. Size S. Repo: middleware
 - Ledger: new
+- Fixed: 1 December, `a081c47f2`. Authority is checked before lookups and parameters; the interactive browser and crawls refuse non-public targets with a 400; repository names and devbox session ids are validated; a development server refuses a network bind unless acknowledged; the drop link is not cached; deck text drops control characters.
 
 ### Already known
 - P-9: the 12-digit cloud account id that P-9 tracks in `infra/` files is also inside bucket names in two mock fixtures, `middleware/src/mock/knowledge-base.ts` and `middleware/src/mock/responses.ts`, and is served by `/api/ingest/stats` and `/api/ingest/storage` to org-leader and hr-admin. P-9's file list does not include them.
@@ -171,6 +173,7 @@ The spend brakes work where they are wired: a refusal is plain, says no work was
 - Why: the drop link predates the invite design and was not brought in line.
 - Fix: move the token to the fragment and a header or exchange, add `no-store` and `no-referrer`, and look the link up before reading the body. Size S to M. Repo: middleware and portal
 - Ledger: new
+- Fixed: 1 December, `a081c47f2`. Authority is checked before lookups and parameters; the interactive browser and crawls refuse non-public targets with a 400; repository names and devbox session ids are validated; a development server refuses a network bind unless acknowledged; the drop link is not cached; deck text drops control characters.
 
 #### AU-12: A recording share link is offered that this app does not serve, list or revoke
 - Severity: major
@@ -289,6 +292,7 @@ Ownership between same-role peers holds almost everywhere: saved searches, voice
 - Why: the id is joined into a path under the temp folder with no shape check, and the session delete removes that folder recursively (`devbox-agent-loop.ts:95`). A holder of the service credential on a mock-backed server could list or remove folders outside the workspace.
 - Fix: accept only the shape `POST /sessions` mints, and assert the resolved path stays inside the mock root before list, read, write and delete. Size S. Repo: middleware
 - Ledger: new
+- Fixed: 1 December, `a081c47f2`. Authority is checked before lookups and parameters; the interactive browser and crawls refuse non-public targets with a 400; repository names and devbox session ids are validated; a development server refuses a network bind unless acknowledged; the drop link is not cached; deck text drops control characters.
 
 #### AU-24: A local machine run reaches further than the job implies
 - Severity: major
@@ -326,6 +330,7 @@ Ownership between same-role peers holds almost everywhere: saved searches, voice
 - Why: the crawler and survey call `assertPublicWebTarget` and insist on a public browser (`middleware/src/lib/crawler.ts:185-186`, `middleware/src/lib/site-survey.ts:566-567`). The interactive path hands the caller's URL straight to the browser. The real exposure depends on where the managed browser sits: deployed as a public-network browser it is small; pointed at a private network it is a full read.
 - Fix: run the same guard and an http/https allowlist on session start, navigate and web question. Size S. Repo: middleware
 - Ledger: new
+- Fixed: 1 December, `a081c47f2`. Authority is checked before lookups and parameters; the interactive browser and crawls refuse non-public targets with a 400; repository names and devbox session ids are validated; a development server refuses a network bind unless acknowledged; the drop link is not cached; deck text drops control characters.
 
 #### AU-27: A refused crawl destination answers 500
 - Severity: minor
@@ -335,6 +340,7 @@ Ownership between same-role peers holds almost everywhere: saved searches, voice
 - Why: the guard throws a plain error (`middleware/src/lib/public-web-fetch.ts:35`, reached from `crawler.ts:185`) that the routes do not map to a client error.
 - Fix: throw the validation error type, so the caller sees a 400 with the reason; refuse the survey at the door the same way. Size S. Repo: middleware
 - Ledger: new
+- Fixed: 1 December, `a081c47f2`. Authority is checked before lookups and parameters; the interactive browser and crawls refuse non-public targets with a 400; repository names and devbox session ids are validated; a development server refuses a network bind unless acknowledged; the drop link is not cached; deck text drops control characters.
 
 #### AU-28: An agent project accepts a repository name with dot segments
 - Severity: minor
@@ -344,6 +350,7 @@ Ownership between same-role peers holds almost everywhere: saved searches, voice
 - Why: the route checks only an owner/name shape. Local compute already has a stricter rule (`normaliseRepo`), which refused all 28 hostile values tried on the job route.
 - Fix: validate with the same rule (no segment made of dots or starting with a dash), and build the clone as an argument list. Size S. Repo: middleware
 - Ledger: new
+- Fixed: 1 December, `a081c47f2`. Authority is checked before lookups and parameters; the interactive browser and crawls refuse non-public targets with a 400; repository names and devbox session ids are validated; a development server refuses a network bind unless acknowledged; the drop link is not cached; deck text drops control characters.
 
 #### AU-29: A development-mode server binds any address it is told to, with no second switch and no warning
 - Severity: minor
@@ -353,6 +360,7 @@ Ownership between same-role peers holds almost everywhere: saved searches, voice
 - Why: the development flag hands out the demo identity and opens the unconfigured service planes, and `BIND_HOST` alone moves that onto the network. The realtime gateway service in the same compose file needs a second explicit flag before it will do the same (`docker-compose.yml:195`).
 - Fix: under the development flag, refuse a non-loopback `BIND_HOST` unless a second flag acknowledges it, and print a warning when it is set. Size S. Repo: middleware
 - Ledger: new
+- Fixed: 1 December, `a081c47f2`. Authority is checked before lookups and parameters; the interactive browser and crawls refuse non-public targets with a 400; repository names and devbox session ids are validated; a development server refuses a network bind unless acknowledged; the drop link is not cached; deck text drops control characters.
 
 #### AU-30: A control character in deck text breaks the exported PowerPoint
 - Severity: minor
@@ -362,6 +370,7 @@ Ownership between same-role peers holds almost everywhere: saved searches, voice
 - Why: the spec caps length but removes nothing, and the PowerPoint writer escapes only the five markup characters. Text pasted from a terminal or a PDF can carry such characters.
 - Fix: strip control characters other than tab and line breaks when a spec is validated. Size S. Repo: realtime-modules
 - Ledger: new
+- Fixed: 1 December, `a081c47f2`. Authority is checked before lookups and parameters; the interactive browser and crawls refuse non-public targets with a 400; repository names and devbox session ids are validated; a development server refuses a network bind unless acknowledged; the drop link is not cached; deck text drops control characters.
 
 #### AU-31: The sign-in callback wrote its `error` value into an HTML answer
 - Severity: major
