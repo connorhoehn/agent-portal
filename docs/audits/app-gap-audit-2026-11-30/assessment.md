@@ -318,6 +318,7 @@ The exception flow works at the API and half-works in the UI. A lead can approve
 - Why: the assessment routes notify only on document comments (`middleware/src/routes/assessment.ts:842-850`, `middleware/src/routes/assessment-document-workflows.ts:91`); `patchException` never touches the queue (`middleware/src/providers/assessment.ts:1010-1071`).
 - Fix: notify leads when a request opens, the team's assessors when it is decided, the lead on reset, and the launcher when a run ends; open and close the queue row with the exception. Size M. Repo: middleware
 - Ledger: new
+- Fixed: 1 December, `9d7ce9a74`. The bell carries requests, decisions, resets and finished runs; waiting-on-you is per person and each task has an owner; a scorecard refreshes when someone else changes it and a stale save is refused by name; a target-level change is confirmed with its team count and recorded.
 
 #### AS-27: Reset erases the change history and open questions, leaves approved exceptions orphaned, and records nothing
 - Severity: major
@@ -414,6 +415,7 @@ The exception flow works at the API and half-works in the UI. A lead can approve
 - Why: the scorecard reads the team once (`portal/src/pages/assessment/dashboard/useTeamDetail.ts`); only the run ledger and document explorer listen to the tenant's events (`portal/src/pages/assessment/RunsPage.tsx:216`); `PATCH /teams/:id` has no version check (`middleware/src/routes/assessment.ts:299-318`). Drafts do check a revision.
 - Fix: refetch the scorecard on the events stream and send `updated_at` as a precondition. Size M. Repo: portal, middleware
 - Ledger: new
+- Fixed: 1 December, `9d7ce9a74`. The bell carries requests, decisions, resets and finished runs; waiting-on-you is per person and each task has an owner; a scorecard refreshes when someone else changes it and a stale save is refused by name; a target-level change is confirmed with its team count and recorded.
 
 #### AS-37: An evidence summary has nowhere to go, and Revise changes nothing on the mock
 - Severity: minor
@@ -437,6 +439,7 @@ The exception flow works at the API and half-works in the UI. A lead can approve
 - Why: the count is every open row that isn't a follow-up (`portal/src/pages/assessment/secondaryFormat.ts:418-431`, `portal/src/pages/assessment/FeedbackPage.tsx:348`); tasks have no owner.
 - Fix: an owner on each task, counted for the signed-in person. Size M. Repo: middleware, portal
 - Ledger: new
+- Fixed: 1 December, `9d7ce9a74`. The bell carries requests, decisions, resets and finished runs; waiting-on-you is per person and each task has an owner; a scorecard refreshes when someone else changes it and a stale save is refused by name; a target-level change is confirmed with its team count and recorded.
 
 #### AS-39: Changing the target level re-grades every team at once, with no confirmation and no record
 - Severity: minor
@@ -446,6 +449,7 @@ The exception flow works at the API and half-works in the UI. A lead can approve
 - Why: the page PUTs the form (`portal/src/pages/assessment/ConfigurationPage.tsx:63-65`); the API keeps only `updated_at` (`middleware/src/routes/assessment.ts:525`).
 - Fix: confirm with the number of teams whose headline changes, store and show "changed by, when", notify leads. Size M. Repo: portal, middleware
 - Ledger: new
+- Fixed: 1 December, `9d7ce9a74`. The bell carries requests, decisions, resets and finished runs; waiting-on-you is per person and each task has an owner; a scorecard refreshes when someone else changes it and a stale save is refused by name; a target-level change is confirmed with its team count and recorded.
 
 #### AS-40: A note can be recorded under any name
 - Severity: minor
