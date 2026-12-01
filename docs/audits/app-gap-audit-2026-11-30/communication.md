@@ -51,6 +51,7 @@ Core chat is in good shape. With two people in one Social channel, presence, typ
 - Why: Not traced. The sink already has `resolveMany` (`middleware/src/lib/social-notify.ts:44-49`), so a resolve on read looks possible.
 - Fix: Resolve a conversation's items when it is read, and send channel items only for mentions. Size M. Repo: middleware
 - Ledger: new
+- Fixed: 1 December, `916c93789`. A channel raises a bell item only for a mention or a thread reply; reading clears it; delete and edit reach the bell; the header bell shows the active tenant; an item lands on its message.
 
 #### CM-4: A deleted message stays readable in other members' bells
 - Severity: major
@@ -60,6 +61,7 @@ Core chat is in good shape. With two people in one Social channel, presence, typ
 - Why: Nothing retracts a notification when its message is deleted or edited. This is the same root as ledger row A-5.
 - Fix: Resolve the message's items on delete and refresh them on edit. Size S to M. Repo: middleware
 - Ledger: new symptom of the root cause in A-5
+- Fixed: 1 December, `916c93789`. A channel raises a bell item only for a mention or a thread reply; reading clears it; delete and edit reach the bell; the header bell shows the active tenant; an item lands on its message.
 
 #### CM-5: Work's header bell lists Social channel messages, and the footer's Social bell lists them again
 - Severity: major
@@ -69,6 +71,7 @@ Core chat is in good shape. With two people in one Social channel, presence, typ
 - Why: By design. `middleware/src/lib/social-notify.ts:6-12` delivers an item to anyone holding a grant in its tenant and labels it with the tenant. That conflicts with the rule that Social lives in the bottom bar and never at the top of another tenant's page.
 - Fix: Show only the active tenant's items in the header bell; the footer bell already carries Social. Size S to M. Repo: portal
 - Ledger: new
+- Fixed: 1 December, `916c93789`. A channel raises a bell item only for a mention or a thread reply; reading clears it; delete and edit reach the bell; the header bell shows the active tenant; an item lands on its message.
 
 #### CM-6: Channel rows show no unread marker
 - Severity: major
@@ -141,6 +144,7 @@ Core chat is in good shape. With two people in one Social channel, presence, typ
 - Why: The hrefs carry no message id.
 - Fix: Add a message anchor to the href and scroll to it. Size M. Repo: middleware and portal
 - Ledger: new; V-2 notes the bell's entries have no read route
+- Fixed: 1 December, `916c93789`. A channel raises a bell item only for a mention or a thread reply; reading clears it; delete and edit reach the bell; the header bell shows the active tenant; an item lands on its message.
 
 #### CM-14: The browser tab says "Work Portal" in every tenant
 - Severity: minor
@@ -357,6 +361,7 @@ Direct messages, threads, forwarding and channel, team and hangout creation all 
 - Why: Same root as CM-3: read state and notification state are separate, and reading resolves only the first.
 - Fix: Resolve a conversation's items when its read cursor moves. Size M, shared with CM-3. Repo: middleware
 - Ledger: new; same root as CM-3
+- Fixed: 1 December, `916c93789`. A channel raises a bell item only for a mention or a thread reply; reading clears it; delete and edit reach the bell; the header bell shows the active tenant; an item lands on its message.
 
 #### CM-30: Reply leaves focus on the action popover
 - Severity: minor

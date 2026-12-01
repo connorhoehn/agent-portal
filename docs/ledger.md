@@ -14,7 +14,7 @@ Keeping it: when a row is done, delete it and name the row id in the commit mess
 - **`main` was green** at `db9474c39`, the commit the audit ran against.
 - **The deck builder is built** (K-1): designed layouts, editing in place, the composer's proposal card and five sample decks are on `main`.
 - **Carried over from 27 November and not re-checked:** the two side worktrees (B-3, B-4), Actions on the private repositories (CI-1), and Milo's rebuild, half landed (M-1 to M-3).
-- **148 rows are open:** Candidates 25, platform and money 20, dependency repositories 14, Milo 13, CI 10, Work 10, Social and the shell 10, meeting assistant 9, Assessment 7, the agent composer 6, Access 5, branches 4, voice 4, UI library 4, Pipelines 3, documents 3, planned 1.
+- **147 rows are open:** Candidates 25, platform and money 20, dependency repositories 14, Milo 13, CI 10, Work 10, Social and the shell 9, meeting assistant 9, Assessment 7, the agent composer 6, Access 5, branches 4, voice 4, UI library 4, Pipelines 3, documents 3, planned 1.
 
 ## Closed since the first sweep
 
@@ -46,7 +46,7 @@ The owner asked for these to be decided rather than held for review. Each is rec
 ### First: the audit of 30 November
 
 5. **The commit address and the scanning settings** (P-25): two settings stop new exposure the day they are made.
-6. **The smallest things that unblock a demo:** the bell (S-1), a call that shows as live (S-4).
+6. **The smallest things that unblock a demo:** a call that shows as live (S-4).
 7. **Then the larger packages,** in the order the owner's way of working needs them: typed actions for the composer (CO-2), managing records after they are made (W-4, S-2), closing an assessment (AT-2).
 
 The earlier list follows and keeps its own numbers.
@@ -217,7 +217,6 @@ From the [app gap audit of 30 November](audits/app-gap-audit-2026-11-30.md). Ids
 
 | Id | Item | Evidence | Status | Next action | Size |
 |---|---|---|---|---|---|
-| S-1 | The bell: every channel message becomes an item for every member, and reading the conversation does not clear it; a deleted or edited message's text stays readable in other people's bells; Work's header bell lists Social messages that the footer's Social bell lists again; an item lands on the conversation, not the message. | Audit CM-3, CM-4, CM-5, CM-13, CM-29; `middleware/src/lib/social-notify.ts` | Open | Resolve a conversation's items when it is read and when a message is deleted; channel items for mentions only. Decision to implement: the header bell shows the active tenant's items only | M |
 | S-2 | Channels cannot be managed or moderated: no rename, archive, delete or member list; a private channel can never get a second member, and its owner loses it with one click; no role can remove another person's message or act on a person, and nothing is logged; channel rows show no unread marker. | Audit CM-6 to CM-9, CM-24, CM-25, CM-31, CM-36 | Open | Channel management routes and menu items; a moderator remove-message verb in realtime-modules with a visible log; unread counts on the channel list | L |
 | S-3 | Files: a shared file cannot be opened or downloaded anywhere in the UI; deleting a message leaves its file listed and downloadable; a refused file fails only on send, with a raw status; a recording's share link leads nowhere and cannot be listed or revoked. | Audit CM-22, CM-23, CM-28, AU-12; `middleware/src/lib/gateway-attachments.ts:222-299` | Open | Pass an open handler to the attachment; tie a file's life to its message; check type and size when the file is picked; serve the share link or remove the control | M |
 | S-4 | Calls: a running call is not visibly live on its page to someone outside it, which breaks the owner's rule; "Start call" during a running call starts a second one; the seeded live huddle shows as live nowhere; on the plain mock, calls are disabled with a reason written in environment-variable names. | Audit CM-1, CM-50 to CM-54, SW-28 | Open | A live strip in the page header and a marker on list rows (who, how long, Join); "Join call" when one is running; plain wording, and a mock call backend so a huddle can be demoed | M |
@@ -316,7 +315,7 @@ The learning loop is done. The meeting assistant outside interviews is merged wi
 | A-2 | No real multi-person call outside interviews has run on the current code; the echo guard is unproven on a long call and the attribution fix has not been seen live. | `docs/next-steps.md:1079`, `:1089` | Open | Hold one real call after M-6, not before | M |
 | A-3 | The watcher's one-cent model check has not run because credentials had expired. | `docs/next-steps.md:1079`; `scripts/meeting-assistant/watcher-check.mjs` | Open | Run it when credentials are valid on the build machine | S |
 | A-4 | The SQL stores have never run against a real database; the statements were checked as text only. | `docs/next-steps.md:1091` | Open | Run the store suite once against the local Postgres container | M |
-| A-5 | Private answers stay in the asker's inbox after a record is deleted, because the notification service has no delete. | `docs/next-steps.md:1092` | Open | Add a delete to the notification service, then call it from erase | M |
+| A-5 | Private answers stay in the asker's inbox after a record is deleted. The reason the row used to give is no longer true: the notification service has had `resolve` since realtime-modules 0.147, and chat messages use it since 1 December. | `docs/next-steps.md:1092`; `middleware/src/lib/social-notify.ts` | Open | Call the same resolve when a meeting record is deleted | S |
 | A-6 | Package 8: joining scheduled rooms on its own, a real media participant, minutes from the recorded transcript. | `docs/next-steps.md:1093` | Open | Not before M-6 | L |
 | A-7 | Small leftovers: unit-test-only paths with no walk step, "Create work item" pressed twice across two servers, the meeting page missing from the DOM audit's route list, the proposal bell wording, the call bar `truncate` workaround. | `docs/meeting-assistant-audit.md` "Still open" (third sweep) | Open | Batch into one cleanup lane | M |
 | A-8 | Films that were asked for and not made: document collaboration, the whiteboard, and the access tenant with live cursors. | `docs/next-steps.md:1081` | Open | The film tooling is on `main` now; schedule when wanted | M |
