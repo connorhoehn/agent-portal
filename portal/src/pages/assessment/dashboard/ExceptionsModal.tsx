@@ -120,6 +120,8 @@ export function ExceptionsModal({ open, onClose, teamId, dimensionTitle, onDecid
             { key: 'dimension_id', header: 'Dimension', render: (e) => dimensionTitle(e.dimension_id) },
             { key: 'source', header: 'Source', render: (e) => <Chip size="xs" tone="neutral">{e.source}</Chip> },
             { key: 'reason', header: 'Reason', minWidth: EXCEPTION_REASON_MIN_WIDTH, render: (e) => <T size="sm" clamp={EXCEPTION_REASON_CLAMP}>{e.reason}</T> },
+            // AT-4 (audit AS-35): who asked, and who decided.
+            { key: 'requested_by', header: 'Requested by', render: (e) => <T size="sm">{e.requested_by_name || (e.requested_by?.startsWith('agent:') ? 'a scoring run' : e.requested_by) || '—'}</T> },
             {
               key: 'status',
               header: 'Status',
@@ -130,7 +132,9 @@ export function ExceptionsModal({ open, onClose, teamId, dimensionTitle, onDecid
               key: 'decided',
               header: 'Decided',
               numeric: true,
-              render: (e) => (e.status !== 'requested' ? <T size="sm" title={e.approved_by ?? undefined}>{fmtDate(e.approved_at)}</T> : '—'),
+              render: (e) => (e.status !== 'requested'
+                ? <T size="sm" title={e.decision_reason ?? undefined}>{`${e.approved_by_name || e.approved_by}, ${fmtDate(e.approved_at)}`}</T>
+                : '—'),
             },
           ]}
         />
