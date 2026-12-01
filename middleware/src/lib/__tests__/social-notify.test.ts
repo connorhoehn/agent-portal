@@ -47,7 +47,8 @@ jest.mock('../role-registry.js', () => {
 import {
   assessmentDocumentHref, hrefInsideTenant, notify, notifyApprovalRequested, notifyDocumentComment,
   notifyPipelineRun, notifyWorkItemAssigned, notifyBudgetGranted, parseDmLobby, resolveMentions, setNotificationSink, tenantLabel, usersHoldingAction,
-  type NotificationInputLike,
+  type NotificationInputLike, type NotificationRecordLike,
+  chatMessageItemId, resolveConversationItems,
 } from '../social-notify.js';
 
 type Sent = { userId: string; input: NotificationInputLike };
@@ -278,5 +279,33 @@ describe('DM lobby names', () => {
     expect(parseDmLobby('social:dm:u-a')).toBeNull();
     expect(parseDmLobby('social:dm:')).toBeNull();
     expect(parseDmLobby('social:dmg:abc123')).toBeNull();
+  });
+});
+
+describe('chat message items follow the conversation (S-1)', () => {
+  const CH = 'social:ch:general';
+  type Rec = NotificationRecordLike;
+  let inbox: Map<string, Rec[]>;
+  let resolved: Array<[string, string]>;
+  beforeEach(() => {
+    inbox = new Map();
+    resolved = [];
+    setNotificationSink({
+      notifyUser: async (userId, input) => { inbox.set(userId, [...(inbox.get(userId) ?? []).filter((r) => r.id !== input.id), { ...input, id: input.id ?? 'random' }]); return {}; },
+      listForUser: async (userId) => inbox.get(userId) ?? [],
+      resolveMany: async (userId, keys) => { for (const k of keys) resolved.push([userId, k]); inbox.set(userId, (inbox.get(userId) ?? []).filter((r) => !keys.includes(r.id))); return {}; },
+    });
+  });
+
+  it('a read cursor resolves the conversation’s items at or before it, and an older item without a stable id', async () => {
+    inbox.set('u-sana', [
+      { id: chatMessageItemId(CH, 'm1'), type: 'mention', title: 't', payload: { kind: 'mention', messageAt: '2026-11-30T10:00:00.000Z' } },
+      { id: chatMessageItemId(CH, 'm2'), type: 'mention', title: 't', payload: { kind: 'mention', messageAt: '2026-11-30T12:00:00.000Z' } },
+      { id: 'legacy', type: 'message', title: 't', channel: CH, timestamp: '2026-11-30T09:00:00.000Z', payload: { kind: 'message' } },
+      { id: 'other', type: 'message', title: 't', channel: 'social:ch:random', payload: { kind: 'message' } },
+      { id: 'approval', type: 'approval', title: 't', channel: CH, payload: { kind: 'approval' } },
+    ]);
+    expect(await resolveConversationItems('u-sana', CH, '2026-11-30T11:00:00.000Z')).toBe(2);
+    expect(resolved.map(([, k]) => k).sort()).toEqual([chatMessageItemId(CH, 'm1'), 'legacy'].sort());
   });
 });

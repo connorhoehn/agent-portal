@@ -79,7 +79,8 @@ import { applyChannel, authorityEpoch, bindAuthorityCache } from './gateway/auth
 import { authenticateGatewayUpgrade, gatewayOriginAllowed } from './gateway/auth.js';
 import { socketContext, tenantCalls } from './gateway/calls.js';
 import { tenantMeeting } from './gateway/meeting.js';
-import { channelNotifyPlugin, dmNotifyPlugin, pageCursorChatOptions, tenantMentionNotifyPlugin } from './gateway/notify-plugins.js';
+import type { ChatServiceOpts } from '@connorhoehn/realtime-modules/chat';
+import { bellChatHooks, bothHooks, channelNotifyPlugin, dmNotifyPlugin, pageCursorChatOptions, tenantMentionNotifyPlugin } from './gateway/notify-plugins.js';
 import { startStatsLine, statsIntervalMs, type RealtimeGatewayStore } from './gateway/stats.js';
 import { authorityCacheEnabled, authorityCacheMaxAgeMs, inboundRateLimit, peerOperationLingerMs, publishProofMaxAgeMs, realtimeGatewayRouting } from './gateway/env.js';
 import { captureCallReaction, configuredCallReactionCapture, type CallReactionCapture } from './call-reactions.js';
@@ -281,6 +282,9 @@ export function attachRealtimeGateway(server: Server, opts: AttachGatewayOptions
   const inbox = createGatewayNotificationStore(redis);
   const chatBackend = opts.socialChat ?? createSocialChatBackend();
   const chatOpts = chatBackend.chatOptions();
+  // The bell follows the conversation (S-1): a read resolves the reader's items.
+  const bell = bellChatHooks();
+  const storeHooks = chatOpts as Pick<ChatServiceOpts, 'onReadReceipt'>;
   // The orgiq work graph's live stream (lib/work-graph/stream.ts).
   const workGraphStream = createOrgiqWorkGraphStream();
   // Bound after attach: the plugin and onConnect run only once sockets exist.
@@ -365,6 +369,7 @@ export function attachRealtimeGateway(server: Server, opts: AttachGatewayOptions
       // membership rows come from the call-chat mirror and its sends carry the
       // huddle contract (lib/call-chat-send.ts withHuddleChat).
       withHuddleChat(withAssessmentPageReferences(withDmPageReferences(chat({ ...chatOpts, chatStore: chatOpts.chatStore,
+        onReadReceipt: bothHooks(storeHooks.onReadReceipt, bell.onReadReceipt),
         membershipStore: huddleMembershipStore(chatOpts.membershipStore, () => chatRuntime),
         // The sender is the record owner: an identity clone chats as its
         // persona for shared records, but keeps its own identity in a DM

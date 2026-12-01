@@ -8,9 +8,10 @@
 //
 //   - a DM message (chat publish on `<tenant>:dm:<a>:<b>…`) → the other
 //     members who have no live subscription to that channel;
-//   - a channel message (chat publish on `social:ch:<slug>`) → the channel's
-//     active members who have no live subscription to it; `@<name>` in the
-//     text → the mentioned members, as a `mention` (design §3.4 row 5);
+//   - a channel message (chat publish on `social:ch:<slug>`) → `@<name>` in the
+//     text → the mentioned members, as a `mention`; a reply in a thread → the
+//     thread's people with no live subscription, as a `reply` (design §3.4
+//     row 5, narrowed by S-1: plain channel traffic raises no item);
 //   - a mention on a tenant discussion → the mentioned readers;
 //   - a message on a page discussion → each earlier reader's "new messages",
 //     made by the chat service itself (realtime-modules 0.118 `unread`) on
@@ -18,7 +19,8 @@
 
 import type { AuthorityScope, RealtimeRouter } from '@connorhoehn/realtime-modules/server';
 import { parseChatPluginMessage, type ChatServiceOpts } from '@connorhoehn/realtime-modules/chat';
-import { conversationHref, notify, notifyTenantChannelMention, parseDmLobby, resolveMentions } from '../social-notify.js';
+import { chatMessageItemId, conversationHref, notify, notifyTenantChannelMention, parseDmLobby, resolveConversationItems, resolveMentions } from '../social-notify.js';
+import type { ChatMessage } from '@connorhoehn/realtime-modules/chat';
 import { currentPageReaders, pageCursorMode, pageThreadUnread } from '../page-thread-unread.js';
 import { socialChat, slugForChannel, type MirroredMembershipStore } from '../social-chat.js';
 import { pageCursorFamily } from '../tenant-channels.js';
@@ -56,6 +58,39 @@ export type ChatPluginArgs = { clientId: string; channelId: string; message: unk
 /** The send's authority scope while it is still open, else nothing (a fresh read). */
 const liveScope = (args: ChatPluginArgs): AuthorityScope | undefined => args.scope?.active ? args.scope : undefined;
 
+/** A frame message's id, time and the message it quotes (`metadata.replyTo.messageId`, the thread it is in). */
+function messageRef(message: { id?: unknown; timestamp?: unknown; metadata?: Record<string, unknown> } | undefined): { id: string | null; at: string | null; replyTo: string | null } {
+  const id = typeof message?.id === 'string' && message.id ? message.id : null;
+  const at = typeof message?.timestamp === 'string' && message.timestamp ? message.timestamp : null;
+  return { id, at, replyTo: replyToOf(message?.metadata) };
+}
+
+function replyToOf(metadata: Record<string, unknown> | undefined): string | null {
+  const reply = metadata?.['replyTo'] as { messageId?: unknown } | undefined;
+  return typeof reply?.messageId === 'string' && reply.messageId ? reply.messageId : null;
+}
+
+/**
+ * The people in the thread `replyTo` belongs to: the authors of its root and
+ * of every message whose quote chain leads to that root, within `messages`
+ * (the channel's recent history). A root older than that history counts the
+ * replies that are in it.
+ */
+export function threadParticipants(messages: readonly Pick<ChatMessage, 'id' | 'userId' | 'metadata'>[], replyTo: string): string[] {
+  const byId = new Map(messages.map((m) => [m.id, m]));
+  const parentOf = (id: string) => replyToOf(byId.get(id)?.metadata);
+  const rootOf = (id: string) => {
+    const seen = new Set<string>();
+    let at = id;
+    for (let parent = parentOf(at); parent && !seen.has(parent); parent = parentOf(at)) { seen.add(at); at = parent; }
+    return at;
+  };
+  const root = rootOf(replyTo);
+  const people = new Set<string>();
+  for (const m of messages) if (m.userId && (m.id === root || (replyToOf(m.metadata) && rootOf(m.id) === root))) people.add(m.userId);
+  return [...people];
+}
+
 /**
  * The one reading of a notify plugin's input (the library's
  * `parseChatPluginMessage`): a chat `message` frame whose server-stamped
@@ -89,12 +124,14 @@ export function dmNotifyPlugin(getRouter: () => LiveRouter | null) {
       const recipients = dm.members.filter((u) => u !== sender && !(live?.has(u) ?? false));
       if (!recipients.length) return;
       const name = frame.displayName ?? sender;
+      const { id, at } = messageRef(message);
       void notify(recipients, {
+        ...(id ? { id: chatMessageItemId(channel, id) } : {}),
         type: 'message',
         title: `${name} sent you a message`,
         body: snippet(message.message) || 'New message',
         channel,
-        payload: { tenant: dm.tenant, kind: 'message', channel, actorId: sender, actorName: name },
+        payload: { tenant: dm.tenant, kind: 'message', channel, actorId: sender, actorName: name, ...(id ? { messageId: id } : {}), ...(at ? { messageAt: at } : {}) },
         action: { label: 'Open the conversation', href: conversationHref(dm.tenant, channel) },
       });
     },
@@ -102,15 +139,18 @@ export function dmNotifyPlugin(getRouter: () => LiveRouter | null) {
 }
 
 /**
- * Row 5: a chat message on a `social:ch:<slug>` channel notifies the channel's
- * active members who are not looking at it (no live subscription), and
- * `@<display name>` in the text — resolved against the social roster — sends
- * the mentioned MEMBERS a `mention` instead (live or not: a mention asks for
- * attention). A mention of someone outside the channel notifies nobody: the
- * link would open a channel they cannot read. The sender is the plugin's
- * authenticated `userId` (0.99.0), falling back to the publishing connection's.
+ * Row 5: a chat message on a `social:ch:<slug>` channel. `@<display name>` in
+ * the text — resolved against the social roster — sends the mentioned MEMBERS
+ * a `mention` (live or not: a mention asks for attention), and a reply in a
+ * thread sends that thread's people who are not looking at the channel a
+ * `reply`. Plain channel traffic raises no bell item (S-1): the conversation
+ * list's unread counts carry it. A mention of someone outside the channel
+ * notifies nobody: the link would open a channel they cannot read. The sender
+ * is the plugin's authenticated `userId` (0.99.0), falling back to the
+ * publishing connection's.
  */
-export function channelNotifyPlugin(getRouter: () => LiveRouter | null, members: () => MirroredMembershipStore = () => socialChat().membershipStore) {
+export function channelNotifyPlugin(getRouter: () => LiveRouter | null, members: () => MirroredMembershipStore = () => socialChat().membershipStore,
+  history?: (channel: string) => Promise<readonly Pick<ChatMessage, 'id' | 'userId' | 'metadata'>[]>) {
   return {
     name: 'social-channel-notify',
     onMessage: async (args: ChatPluginArgs) => {
@@ -139,7 +179,8 @@ export function channelNotifyPlugin(getRouter: () => LiveRouter | null, members:
       const after = scope ? new Set(await active()) : null;
       const current = after ? audience.filter(u => after.has(u)) : audience;
       if (!current.length || (after && !after.has(sender))) return;
-      await notifyChannelMessage({ channel, slug, sender, name: frame.displayName ?? sender, text: frame.text, audience: current, live });
+      const { id, at, replyTo } = messageRef(frame.message);
+      await notifyChannelMessage({ channel, slug, sender, name: frame.displayName ?? sender, text: frame.text, audience: current, live, messageId: id, messageAt: at, replyTo, ...(history ? { history } : {}) });
     },
   };
 }
@@ -202,21 +243,58 @@ export function pageCursorChatOptions(getRouter: () => LiveRouter | null): Pick<
   };
 }
 
-export async function notifyChannelMessage(ev: { channel: string; slug: string; sender: string; name: string; text: string; audience: string[]; live: Set<string> | null }): Promise<void> {
+/**
+ * Who a channel message alerts (S-1, decided): a person it mentions (live or
+ * not: a mention asks for attention), and a person in the thread it replies in
+ * who is not looking at the channel. Plain channel traffic raises no bell item;
+ * the conversation list's unread counts carry it. Each item has the message's
+ * stable id, so reading the conversation can resolve it.
+ */
+export async function notifyChannelMessage(ev: {
+  channel: string; slug: string; sender: string; name: string; text: string; audience: string[]; live: Set<string> | null;
+  messageId?: string | null; messageAt?: string | null; replyTo?: string | null;
+  /** The channel's recent history, for the thread's people (defaults to the social store's). */
+  history?: (channel: string) => Promise<readonly Pick<ChatMessage, 'id' | 'userId' | 'metadata'>[]>;
+}): Promise<void> {
   try {
     const href = `/social/channels/${encodeURIComponent(ev.slug)}`;
-    const payload = { tenant: 'social', kind: 'message', channel: ev.channel, actorId: ev.sender, actorName: ev.name };
+    const payload = { tenant: 'social', kind: 'message', channel: ev.channel, actorId: ev.sender, actorName: ev.name,
+      ...(ev.messageId ? { messageId: ev.messageId } : {}), ...(ev.messageAt ? { messageAt: ev.messageAt } : {}) };
+    const id = ev.messageId ? { id: chatMessageItemId(ev.channel, ev.messageId) } : {};
     const action = { label: 'Open the channel', href };
     const body = snippet(ev.text) || 'New message';
     const mentioned = (await resolveMentions(ev.text, 'social')).filter((u) => ev.audience.includes(u));
     if (mentioned.length) {
-      await notify(mentioned, { type: 'mention', title: `${ev.name} mentioned you in #${ev.slug}`, body, channel: ev.channel, payload: { ...payload, kind: 'mention' }, action });
+      await notify(mentioned, { ...id, type: 'mention', title: `${ev.name} mentioned you in #${ev.slug}`, body, channel: ev.channel, payload: { ...payload, kind: 'mention' }, action });
     }
-    const rest = ev.audience.filter((u) => !mentioned.includes(u) && !(ev.live?.has(u) ?? false));
-    if (rest.length) {
-      await notify(rest, { type: 'message', title: `${ev.name} in #${ev.slug}`, body, channel: ev.channel, payload, action });
+    if (!ev.replyTo) return;
+    const history = ev.history ?? ((channel: string) => socialChat().recentMessages(channel, 500));
+    const inThread = new Set(threadParticipants(await history(ev.channel), ev.replyTo));
+    const repliedTo = ev.audience.filter((u) => inThread.has(u) && !mentioned.includes(u) && !(ev.live?.has(u) ?? false));
+    if (repliedTo.length) {
+      await notify(repliedTo, { ...id, type: 'reply', title: `${ev.name} replied in #${ev.slug}`, body, channel: ev.channel, payload: { ...payload, kind: 'reply' }, action });
     }
   } catch (err) {
     console.warn(`[realtime-gateway] channel notify failed: ${(err as Error).message}`);
   }
+}
+
+/**
+ * The chat service's after-the-fact hook that keeps the bell honest (S-1):
+ * a read cursor that moves resolves the reader's items on that conversation
+ * (CM-3, CM-29). Fire-and-forget, like the service's hooks.
+ */
+export function bellChatHooks(): Required<Pick<ChatServiceOpts, 'onReadReceipt'>> {
+  return {
+    onReadReceipt: ({ channel, receipt }) => {
+      void resolveConversationItems(receipt.userId, channel, receipt.readAt);
+    },
+  };
+}
+
+/** Run `first` then `second` (either may be absent): composing a store's own hook with the bell's. */
+export function bothHooks<A extends unknown[]>(first: ((...args: A) => void) | null | undefined, second: (...args: A) => void): (...args: A) => void {
+  return function (this: unknown, ...args: A) {
+    try { first?.apply(this, args); } finally { second(...args); }
+  };
 }

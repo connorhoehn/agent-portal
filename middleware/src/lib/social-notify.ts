@@ -34,6 +34,7 @@ export interface NotificationInputLike {
   title: string;
   body?: string;
   timestamp?: string;
+  read?: boolean;
   channel?: string;
   payload?: Record<string, unknown>;
   action?: { label: string; href?: string };
@@ -43,10 +44,13 @@ export interface NotificationInputLike {
  * there when the sink is the gateway's service (GET /api/discussions/unread). */
 export interface NotificationSink {
   notifyUser(userId: string, input: NotificationInputLike): Promise<unknown>;
-  listForUser?(userId: string): Promise<Array<{ id: string; timestamp?: string; read?: boolean; payload?: Record<string, unknown> }>>;
+  listForUser?(userId: string): Promise<NotificationRecordLike[]>;
   /** The library's resolve (realtime-modules 0.147): the items leave the store and every open inbox of the user. */
   resolveMany?(userId: string, keys: readonly string[]): Promise<unknown>;
 }
+
+/** A stored item as the library's `listForUser` returns it. */
+export type NotificationRecordLike = Partial<NotificationInputLike> & { id: string };
 
 /** An item this seam will send: the tenant is required, the rest is the library's input. */
 export interface SocialNotifyInput extends Omit<NotificationInputLike, 'payload'> {
@@ -152,6 +156,55 @@ export async function notify(userIds: readonly string[], input: SocialNotifyInpu
   } catch (err) {
     console.warn(`[social-notify] notify failed: ${(err as Error).message}`);
     return [];
+  }
+}
+
+// ── Chat message items: one id per message, cleared by reading (S-1) ──
+//
+// A chat message's bell item has the same id in every recipient's inbox
+// (`chat-msg:<channel>|<message id>`), so the message's later life can find it:
+// a read cursor that moves past it resolves it for the reader (CM-3, CM-29).
+// The library's `resolve` removes the record from the store and from every
+// open inbox of the user.
+
+export const CHAT_ITEM_PREFIX = 'chat-msg:';
+
+/** The bell item id of message `messageId` on `channel`. */
+export function chatMessageItemId(channel: string, messageId: string): string {
+  return `${CHAT_ITEM_PREFIX}${channel}|${messageId}`;
+}
+
+function isConversationItem(record: NotificationRecordLike, channel: string): boolean {
+  if (record.id.startsWith(`${CHAT_ITEM_PREFIX}${channel}|`)) return true;
+  // Items raised before the ids were stable: a message, mention or reply on this conversation.
+  const kind = record.payload?.['kind'];
+  const on = record.channel ?? record.payload?.['channel'];
+  return on === channel && (kind === 'message' || kind === 'mention' || kind === 'reply');
+}
+
+/**
+ * `userId`'s read cursor on `channel` moved to `readAt`: the conversation's
+ * message, mention and reply items at or before it leave that person's bell.
+ * Resolves to how many were resolved; never throws.
+ */
+export async function resolveConversationItems(userId: string, channel: string, readAt?: string | null): Promise<number> {
+  try {
+    const active = sink;
+    if (!active?.resolveMany || !active.listForUser || !userId || !channel) return 0;
+    const limit = readAt ? Date.parse(readAt) : Number.NaN;
+    const keys = (await active.listForUser(userId)).filter((record) => {
+      if (!isConversationItem(record, channel)) return false;
+      if (Number.isNaN(limit)) return true;
+      const at = record.payload?.['messageAt'] ?? record.timestamp;
+      const t = typeof at === 'string' ? Date.parse(at) : Number.NaN;
+      return Number.isNaN(t) || t <= limit;
+    }).map((record) => record.id);
+    if (!keys.length) return 0;
+    await active.resolveMany(userId, keys);
+    return keys.length;
+  } catch (err) {
+    console.warn(`[social-notify] conversation resolve for ${userId} failed: ${(err as Error).message}`);
+    return 0;
   }
 }
 

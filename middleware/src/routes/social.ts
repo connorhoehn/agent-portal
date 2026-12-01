@@ -56,6 +56,7 @@ import { currentSocialActionSession, socialGate } from '../lib/social-authority.
 import { requiredName, NAME_MAX } from '../lib/social-names.js';
 import { channelForSlug, dmChannelFor, dmMembers, isValidSlug, slugForChannel, slugify, socialChat, SOCIAL_DM_PREFIX } from '../lib/social-chat.js';
 import { recordUserId } from '../lib/record-owner.js';
+import { resolveConversationItems } from '../lib/social-notify.js';
 import { clock } from '../mock/core/index.js';
 import { unreadFor } from '../mock/social-channels.js';
 import { createChannel, DuplicateChannelError, getChannel, listChannels, type SocialChannelPrivacy, type SocialChannelRow } from '../providers/social-channels.js';
@@ -414,6 +415,8 @@ socialEmbedRouter.post('/dms/read', socialGate('ViewSocial'), asyncHandler(async
     if (!membership.allows()) throw new NotFoundError('no such conversation');
     const now = clock.nowIso();
     await socialChat().readReceiptStore.advance({ channel, userId, readAt: now, updatedAt: now });
+    // Reading the conversation clears its bell items (S-1, CM-29), as a socket read does.
+    void resolveConversationItems(userId, channel, now);
     res.json({ channel, readAt: now });
   } finally { membership.dispose(); }
 }));

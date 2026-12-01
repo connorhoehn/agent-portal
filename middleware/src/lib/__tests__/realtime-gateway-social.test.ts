@@ -273,8 +273,11 @@ describe('DMs over the socket', () => {
   });
 });
 
-describe('producer row 5 — channel messages', () => {
-  it('notifies a member with no live subscription to social:ch:general, and a mention reaches a live member', async () => {
+const resolvedIds = (o: Open) => o.frames.filter((f) => f.type === 'notification:resolved').map((f) => (f['payload'] as { id: string }).id);
+const messageId = (o: Open, channel: string, text: string) => (chatMessages(o, channel).find((m) => m.message === text) as unknown as { id: string }).id;
+
+describe('producer row 5 — channel messages (S-1)', () => {
+  it('a plain channel message raises no bell item; a mention does (CM-3)', async () => {
     const mira = await connectAs('u-mira', 'Mira Okafor', 'social');
     const lena = await connectAs('u-lena', 'Lena Brandt', 'social'); // a member, not viewing the channel
     const sana = await connectAs('u-sana', 'Sana Iqbal', 'social'); // a member, viewing it
@@ -282,15 +285,75 @@ describe('producer row 5 — channel messages', () => {
       send(mira, { service: 'chat', action: 'join', channel: GENERAL });
       send(sana, { service: 'chat', action: 'join', channel: GENERAL });
       await settle();
+      send(mira, { service: 'chat', action: 'send', channel: GENERAL, message: 'plain one' });
       send(mira, { service: 'chat', action: 'send', channel: GENERAL, message: 'agenda is up — @Sana Iqbal can you take notes?' });
-      await until(() => newItems(lena).length >= 1 && newItems(sana).length >= 1);
-      expect(newItems(lena)[0]).toMatchObject({
-        type: 'message', title: 'Mira Okafor in #general',
-        payload: { tenant: 'social', channel: GENERAL, actorId: 'u-mira' },
-        action: { href: '/social/channels/general' },
+      await until(() => newItems(sana).length >= 1);
+      await settle();
+      expect(newItems(lena)).toEqual([]);
+      const id = messageId(sana, GENERAL, 'agenda is up — @Sana Iqbal can you take notes?');
+      expect(newItems(sana)).toHaveLength(1);
+      expect(newItems(sana)[0]).toMatchObject({
+        type: 'mention', title: 'Mira Okafor mentioned you in #general',
+        payload: { tenant: 'social', channel: GENERAL, actorId: 'u-mira', messageId: id },
       });
-      expect(newItems(sana)[0]).toMatchObject({ type: 'mention', title: 'Mira Okafor mentioned you in #general' });
       expect(newItems(mira)).toEqual([]);
     } finally { for (const o of [mira, lena, sana]) o.ws.close(); }
+  });
+
+  it('a reply in a thread notifies the people in that thread only (CM-3)', async () => {
+    const mira = await connectAs('u-mira', 'Mira Okafor', 'social');
+    const lena = await connectAs('u-lena', 'Lena Brandt', 'social');
+    const theo = await connectAs('u-theo', 'Theo Chang', 'social');
+    try {
+      send(mira, { service: 'chat', action: 'join', channel: GENERAL });
+      await settle();
+      send(lena, { service: 'chat', action: 'join', channel: GENERAL });
+      await settle();
+      send(lena, { service: 'chat', action: 'send', channel: GENERAL, message: 'thread root from lena' });
+      await until(() => chatMessages(mira, GENERAL).some((m) => m.message === 'thread root from lena'));
+      const root = messageId(mira, GENERAL, 'thread root from lena');
+      send(lena, { service: 'chat', action: 'leave', channel: GENERAL });
+      await settle();
+      send(mira, { service: 'chat', action: 'send', channel: GENERAL, message: 'a reply to lena',
+        metadata: { replyTo: { messageId: root, author: 'Lena Brandt', text: 'thread root from lena' } } });
+      await until(() => newItems(lena).length >= 1);
+      await settle();
+      expect(newItems(lena)[0]).toMatchObject({ type: 'reply', title: 'Mira Okafor replied in #general', payload: { kind: 'reply' } });
+      expect(newItems(theo)).toEqual([]);
+    } finally { for (const o of [mira, lena, theo]) o.ws.close(); }
+  });
+
+  it('reading the channel resolves its items for the reader (CM-3)', async () => {
+    const mira = await connectAs('u-mira', 'Mira Okafor', 'social');
+    const sana = await connectAs('u-sana', 'Sana Iqbal', 'social');
+    try {
+      send(mira, { service: 'chat', action: 'join', channel: GENERAL });
+      await settle();
+      send(mira, { service: 'chat', action: 'send', channel: GENERAL, message: '@Sana Iqbal read me' });
+      await until(() => newItems(sana).length >= 1);
+      const item = newItems(sana)[0]!['id'] as string;
+      send(sana, { service: 'chat', action: 'join', channel: GENERAL });
+      await settle();
+      send(sana, { service: 'chat', action: 'read', channel: GENERAL });
+      await until(() => resolvedIds(sana).includes(item));
+    } finally { for (const o of [mira, sana]) o.ws.close(); }
+  });
+});
+
+describe('DMs and the bell (S-1)', () => {
+  it('reading the DM resolves its item (CM-29)', async () => {
+    const lena = await connectAs('u-lena', 'Lena Brandt', 'social');
+    const sana = await connectAs('u-sana', 'Sana Iqbal', 'social');
+    try {
+      send(lena, { service: 'chat', action: 'join', channel: DM });
+      await settle();
+      send(lena, { service: 'chat', action: 'send', channel: DM, message: 'dm for the bell' });
+      await until(() => newItems(sana).length >= 1);
+      const item = newItems(sana)[0]!;
+      send(sana, { service: 'chat', action: 'join', channel: DM });
+      await settle();
+      send(sana, { service: 'chat', action: 'read', channel: DM });
+      await until(() => resolvedIds(sana).includes(item['id'] as string));
+    } finally { for (const o of [lena, sana]) o.ws.close(); }
   });
 });

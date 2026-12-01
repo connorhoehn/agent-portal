@@ -41,8 +41,11 @@ const ctx = (userId: string): Msg => {
   const org = u.grants.social ? 'social' : 'orgiq';
   return { userId, org, role: (u.grants[org] ?? [])[0], epoch: 1, sessionIat: 1, tenants: Object.keys(u.grants), displayName: userId };
 };
+// A channel message alerts only the people it mentions or the thread it replies in (S-1), so the
+// channel sends here are replies in a thread bob and carol are both in; the DM and mention sends are as they were.
+const THREAD = [{ id: 'root', userId: 'bob' }, { id: 'r1', userId: 'carol', metadata: { replyTo: { messageId: 'root' } } }];
 const chatFrame = (userId: string, channel: string, text: string): Msg =>
-  ({ type: 'chat', action: 'message', channel, message: { userId, message: text, metadata: { userId, displayName: userId } } });
+  ({ type: 'chat', action: 'message', channel, message: { userId, message: text, metadata: { userId, displayName: userId, ...(channel === CH ? { replyTo: { messageId: 'r1', author: 'carol', text: 'r1' } } : {}) } } });
 
 beforeEach(() => {
   durable = [member(CH, 'alice'), member(CH, 'bob'), member(CH, 'carol'), member(DM, 'alice'), member(DM, 'bob'), member(DM, 'carol')];
@@ -73,7 +76,7 @@ function setup(subscribed: Record<string, string[]>) {
     logger: { debug() {}, info() {}, warn() {}, error() {} },
     authorize: ({ kind, clientId, channel, ctx: c, scope }) =>
       admitChannel({ kind, clientId, channel, ctx: c as Msg | null, ...(scope ? { scope } : {}) }),
-    plugins: [dmNotifyPlugin(getRouter), channelNotifyPlugin(getRouter), tenantMentionNotifyPlugin(getRouter)],
+    plugins: [dmNotifyPlugin(getRouter), channelNotifyPlugin(getRouter, undefined, async () => THREAD), tenantMentionNotifyPlugin(getRouter)],
   });
   router._setHandle({
     getClientContext: (id: string) => contexts.get(id) ?? null,
@@ -124,8 +127,8 @@ describe('one chat send, one membership read across authorize and plugins', () =
     const scope = await send(router, 'alice', CH, 'standup in five');
     await settle();
     expect(reads).toEqual([CH]);
-    // bob reads the channel (no alert), carol does not (a message alert).
-    expect(alerts).toEqual([{ userId: 'carol', type: 'message' }]);
+    // bob reads the channel (no alert), carol does not (a reply alert).
+    expect(alerts).toEqual([{ userId: 'carol', type: 'reply' }]);
     expect(probes.length).toBeGreaterThan(0);
     expect(probes.every(p => p.scoped)).toBe(true);
     // The sending operation closed its scope before the plugin finished; the
@@ -163,7 +166,7 @@ describe('one chat send, one membership read across authorize and plugins', () =
     expect(probes.length).toBeGreaterThan(0);
     expect(probes.every(p => p.scoped)).toBe(true);
     expect(reads).toEqual([CH]);
-    expect(alerts).toEqual([{ userId: 'carol', type: 'message' }]);
+    expect(alerts).toEqual([{ userId: 'carol', type: 'reply' }]);
   });
 });
 
@@ -182,7 +185,7 @@ describe('a revocation that lands mid-plugin', () => {
     const after = probes.filter(p => p.scoped);
     expect(after.length).toBeGreaterThan(0);
     expect(after.every(p => !p.result)).toBe(true);
-    expect(alerts).toEqual([{ userId: 'bob', type: 'message' }]);
+    expect(alerts).toEqual([{ userId: 'bob', type: 'reply' }]);
     // The re-ask after the probes read fresh (the shared read was fenced).
     expect(reads).toEqual([CH, CH]);
   });
@@ -218,6 +221,6 @@ describe('a revocation that lands mid-plugin', () => {
     expect(probes.filter(p => p.clientId === 'bob-s').every(p => !p.result)).toBe(true);
     expect(probes.filter(p => p.clientId === 'carol-s').some(p => p.result)).toBe(true);
     expect(reads).toEqual([CH]);
-    expect(alerts).toEqual([{ userId: 'bob', type: 'message' }]);
+    expect(alerts).toEqual([{ userId: 'bob', type: 'reply' }]);
   });
 });
