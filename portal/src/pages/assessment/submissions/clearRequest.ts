@@ -17,6 +17,22 @@ export interface ClearSubmissionsBody {
   reset: boolean;
 }
 
+/** Just enough of a list row (SubmissionRevisionGroup) to name what Clear removes. */
+export interface ClearableSubmission {
+  teamId: string;
+  current: { envelope_id: string };
+  superseded: ReadonlyArray<{ envelope_id: string }>;
+}
+
+/**
+ * Every revision of each chosen submission. A row is one submission with its
+ * earlier revisions folded under it; clearing only the newest revision left
+ * the row on the list, showing the revision before it.
+ */
+export function clearTargetsFor(rows: ReadonlyArray<ClearableSubmission>): ClearTarget[] {
+  return rows.flatMap((row) => [row.current, ...row.superseded].map((rev) => ({ team_id: row.teamId, envelope_id: rev.envelope_id })));
+}
+
 export function clearSubmissionsBody(targets: ClearTarget[], reset = true): ClearSubmissionsBody {
   return { targets, reset };
 }

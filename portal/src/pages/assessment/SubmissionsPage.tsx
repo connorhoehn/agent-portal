@@ -60,7 +60,7 @@ import DropStep from './submissions/DropStep';
 import PreviewStep from './submissions/PreviewStep';
 import FetchLinksStep from './submissions/FetchLinksStep';
 import RunPromptStep from './submissions/RunPromptStep';
-import { CLEAR_SUBMISSIONS_PATH, clearSubmissionsBody } from './submissions/clearRequest';
+import { CLEAR_SUBMISSIONS_PATH, clearSubmissionsBody, clearTargetsFor } from './submissions/clearRequest';
 
 type WizardStepKey = 'drop' | 'preview' | 'fetch' | 'run';
 
@@ -285,14 +285,12 @@ export default function SubmissionsPage() {
   }
 
   async function clearSelected() {
-    const targets = groups
-      .filter((g) => selected.has(g.key))
-      .map((g) => ({ team_id: g.teamId, envelope_id: g.current.envelope_id }));
-    if (targets.length === 0) return;
+    const chosen = groups.filter((g) => selected.has(g.key));
+    if (chosen.length === 0) return;
     setBusy(true);
     try {
-      await sendJson(CLEAR_SUBMISSIONS_PATH, 'POST', clearSubmissionsBody(targets));
-      toastSuccess(null, `Cleared ${targets.length} submission${targets.length === 1 ? '' : 's'}`);
+      await sendJson(CLEAR_SUBMISSIONS_PATH, 'POST', clearSubmissionsBody(clearTargetsFor(chosen)));
+      toastSuccess(null, `Cleared ${chosen.length} submission${chosen.length === 1 ? '' : 's'}`);
       setSelected(new Set());
       load();
     } catch (err) {
