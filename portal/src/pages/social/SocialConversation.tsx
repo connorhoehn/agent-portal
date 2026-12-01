@@ -43,6 +43,8 @@ import type { ContextComposerProps } from '@connorhoehn/ui-components/social/ric
 import type { CallPageDescriptor } from '../../lib/callPages';
 import { readDmPageDescriptor } from '../../lib/dmPageReferences';
 import { useChannelFiles } from '../../hooks/useChannelFiles';
+import { useAttachmentOpener } from '../../hooks/useAttachmentOpener';
+import { AttachmentViewer } from '../../components/chat/AttachmentViewer';
 import { useChatPins } from '../../components/chat/useChatPins';
 import { useChatForward } from '../../components/chat/useChatForward';
 import { useMentionCandidates } from '../../components/chat/useMentionCandidates';
@@ -255,6 +257,12 @@ function SocialConversationInner({
   // Files ride with Documents (the library merges them into one list); the BFF lists only what this member could download.
   const channelFiles = useChannelFiles(channel, (declaredViews ?? CONVERSATION_VIEWS).includes('files'), threadChat.messages);
   const messages = useMessagePortraits(threadChat.messages);
+  // A shared file opens (S-3, CM-23): an image in the page under the header, anything else downloads.
+  // The Documents rows are the library's "jump" rows: each carries `upload:<id>`, and a jump to one opens the file.
+  const opener = useAttachmentOpener();
+  const surfaceFiles = useMemo(() => channelFiles.files.map(f => ({ ...f, messageId: `upload:${f.attachment.id}` })), [channelFiles.files]);
+  const messageOfAttachment = useCallback((id: string) => (threadChat.messages as ReadonlyArray<{ id?: string; attachments?: ReadonlyArray<{ id?: string }> }>)
+    .find(m => m.attachments?.some(a => a.id === id))?.id ?? null, [threadChat.messages]);
   const portraitChat = { ...threadChat, messages };
   const listen = gateway?.onMessage;
   useEffect(() => listen?.((frame) => {
@@ -373,7 +381,9 @@ function SocialConversationInner({
         className="min-h-0 min-w-0 flex-1"
         headerClassName="px-[var(--ui-content-gutter,1rem)] py-2"
         // A call running in this conversation, for every member, under its header (ledger S-4).
-        belowHeader={<Stack gap="none" className="px-[var(--ui-content-gutter,1rem)] empty:hidden"><LiveCallStrip lobbyName={channel} /></Stack>}
+        belowHeader={<Stack gap="none" className="px-[var(--ui-content-gutter,1rem)] empty:hidden"><LiveCallStrip lobbyName={channel} />
+          <AttachmentViewer opener={opener} src={opener.viewing ? attachments.srcFor(opener.viewing.attachment as Parameters<typeof attachments.srcFor>[0]) : null}
+            onGoToMessage={id => { void pinState.jump(id); }} /></Stack>}
         name={name}
         headingLevel={headingLevel}
         {...(description ? { description } : {})}
@@ -383,11 +393,15 @@ function SocialConversationInner({
         view={view}
         onViewChange={onViewChange}
         documents={documents}
-        files={channelFiles.files}
+        files={surfaceFiles}
         thumbnailSrc={a => attachments.srcFor(a)}
         pins={pins}
         onUnpin={pinState.unpin}
-        onJumpToMessage={id => { void pinState.jump(id); }}
+        onJumpToMessage={id => {
+          const file = id.startsWith('upload:') ? channelFiles.files.find(f => `upload:${f.attachment.id}` === id) : null;
+          if (file) opener.open(file.attachment, file.messageId || null);
+          else void pinState.jump(id);
+        }}
         recordings={recordings ?? []}
         {...(onOpenRecording ? { onOpenRecording } : {})}
         {...(onStartCall ? { onStartCall } : {})}
@@ -398,7 +412,7 @@ function SocialConversationInner({
       >
         {graphOpen && renderGraph ? renderGraph(messages as readonly ChatMessage[]) : graphOpen ? (
           <WorkGraphActivity subject={{ kind: 'conversation', id: channel }} cursorChannel={channel} mode="split" title={`${name} activity`} className="h-full min-h-[360px]" />
-        ) : <WrappedChatPanel key={channel} chat={portraitChat} highlightedMessageId={landedOn} {...(summarize.localMessages.length ? { localMessages: summarize.localMessages } : {})} reactions={reactions} attachmentSrc={a => attachments.srcFor(a)} pins={pinState.messagePins} currentUserId={userId} displayName={displayName} editable={ready} {...(forward.onForwardMessage ? { onForwardMessage: forward.onForwardMessage } : {})}
+        ) : <WrappedChatPanel key={channel} chat={portraitChat} highlightedMessageId={landedOn} {...(summarize.localMessages.length ? { localMessages: summarize.localMessages } : {})} reactions={reactions} attachmentSrc={a => attachments.srcFor(a)} onOpenAttachment={a => opener.open(a, messageOfAttachment(a.id))} pins={pinState.messagePins} currentUserId={userId} displayName={displayName} editable={ready} {...(forward.onForwardMessage ? { onForwardMessage: forward.onForwardMessage } : {})}
           renderMessageReferences={message => {
             const page = readDmPageDescriptor(message.metadata?.pageReference);
             return page && typeof message.id === 'string' && channel.startsWith('social:dm:')

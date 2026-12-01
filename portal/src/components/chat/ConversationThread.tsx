@@ -25,6 +25,8 @@
 import { useChat, useChatReadReceipts, useGatewayOptional, useReactions } from '@connorhoehn/realtime-modules/client';
 import { useNavigate } from 'react-router';
 import { WrappedChatPanel, type WrappedChatPanelProps } from '@connorhoehn/ui-components/integrations/realtime';
+import { useAttachmentOpener } from '../../hooks/useAttachmentOpener';
+import { AttachmentViewer } from './AttachmentViewer';
 import { documentRecordHref } from '../../lib/workDocuments';
 import { Button, EmptyState, Inline, InlineAlert, LoadingState, LockIcon, Stack, T } from '@connorhoehn/ui-components/shared';
 import { ThreadInputHandoff, useThreadInput, type ConversationComposerProps } from '@connorhoehn/ui-components/social/rich-composer';
@@ -215,6 +217,7 @@ export function ConversationThread({ conversation, title, readOnlyReason = null,
   const messages = useMessagePortraits(originalChat.messages);
   const chat = { ...originalChat, messages };
   const srcFor = useAttachmentSource();
+  const opener = useAttachmentOpener();
   // Files: a Files tab beside Pinned on every tenant discussion (the BFF lists only what this reader could download).
   const channelFiles = useChannelFiles(pins && includeFiles ? channel : null, !!pins && includeFiles, chat.messages);
   // Calls: a page lobby's call history beside Files (the BFF lists only what this reader's page authority admits).
@@ -271,7 +274,7 @@ export function ConversationThread({ conversation, title, readOnlyReason = null,
         {/* No panel draws here yet, so the dock stands over the input itself. */}
         {!readError && <Stack gap="none" className="shrink-0">{dock}{field}</Stack>}
       </Stack> : (
-    <WrappedChatPanel key={channel} chat={pinned.chat} attachmentSrc={a => srcFor(a)}
+    <WrappedChatPanel key={channel} chat={pinned.chat} attachmentSrc={a => srcFor(a)} onOpenAttachment={a => opener.open(a)}
       // A Work page a /doc Save announced in this thread opens on its page (docs/work-social-ui-todo.md WORK-DOCS-01).
       {...(channel.startsWith('orgiq:') ? { onOpenDocument: (id: string) => navigate(documentRecordHref(id)) } : {})} {...(reactions && canWrite ? { reactions: conversation.reactions } : {})}
       {...(pinned.messagePins ? { pins: pinned.messagePins } : {})} currentUserId={userId} displayName={displayName}
@@ -285,6 +288,8 @@ export function ConversationThread({ conversation, title, readOnlyReason = null,
   );
   return (
     <Stack gap="sm" className={fill ? 'min-h-0 flex-1' : 'min-h-[16rem]'} data-testid={testId}>
+      {/* A shared file opens (S-3, CM-23): an image here in the page, anything else downloads. */}
+      <AttachmentViewer opener={opener} src={opener.viewing ? srcFor(opener.viewing.attachment as Parameters<typeof srcFor>[0]) : null} />
       {notices && !connected && !noMessages && <InlineAlert tone="warning" {...(testId ? { 'data-testid': `${testId}-offline` } : {})}>{OFFLINE_REASON}</InlineAlert>}
       {notices && connected && !readPending && !readError && !canWrite && <Inline gap="sm" align="start" wrap={false}
         className="mx-4 mt-3 rounded-lg border border-border bg-surface-muted px-3 py-2" role="status"
