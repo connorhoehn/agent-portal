@@ -41,6 +41,7 @@ Reading and navigating Plan and Design is solid: every page loads for all five r
 - Why: budget readers sum bot runs only unless `SPEND_LEDGER=ledger` (`middleware/src/providers/spend-ledger.ts:453-458`), and `dev:mock` does not set it. The org total counts every period run (`middleware/src/providers/budgets.ts:1506-1537`), while the list sums per-initiative rows.
 - Fix: run the mock in ledger mode (or flip the default once the deployed ledger is proven), and add an "unattributed" line so the per-initiative sum equals the total. I did not restart with `SPEND_LEDGER=ledger` to confirm the numbers then agree. Size S for the mock setting, M for the default. Repo: middleware
 - Ledger: new (P-5 is the documentation half of this)
+- Fixed: 1 December, `99f61aa95`. Budgets and their brake read the spend ledger; the summary leaves out other tenants' spend; headers show one month total with an unattributed line; the Budgets table shows the reserve.
 
 #### WP-3: Budgets table at 1440 does not add up
 - Severity: major
@@ -50,6 +51,7 @@ Reading and navigating Plan and Design is solid: every page loads for all five r
 - Why: the columns are "Discretionary spent" and "Discretionary left" under the short headers "Spent" and "Left", and the Floor column that explains the difference is the first to hide behind "+2 columns" (`portal/src/pages/budgets/InitiativesReport.tsx:368-410`).
 - Fix: keep Floor visible whenever Spent and Left are, or show total spent in the table and move the split into the row's tooltip. Size S. Repo: portal
 - Ledger: new
+- Fixed: 1 December, `99f61aa95`. Budgets and their brake read the spend ledger; the summary leaves out other tenants' spend; headers show one month total with an unattributed line; the Budgets table shows the reserve.
 
 #### WP-4: A member is read-only on their own work
 - Severity: major

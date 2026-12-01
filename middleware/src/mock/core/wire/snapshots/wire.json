@@ -1,6 +1,6 @@
 {
-  "capturedAt": "2026-12-01T03:07:15.060Z",
-  "serverHandlerSha": "14c4e27879c702b3c29cb7730a626fdad72b9e36a772c6bfe59e93050bd78444",
+  "capturedAt": "2026-12-01T04:08:35.235Z",
+  "serverHandlerSha": "e551b88fdabfb53456bbdc84db818d9c1c629e5530744a949c71eb7a24dbe318",
   "baseUrl": "http://127.0.0.1:3011",
   "personas": [
     "orgiq/admin",
@@ -1888,7 +1888,7 @@
         "runs[].context.title": "string",
         "runs[].costUsd": "null",
         "runs[].definitionId": "string",
-        "runs[].finishedAt": "null|string",
+        "runs[].finishedAt": "string",
         "runs[].id": "string",
         "runs[].ownerName": "string",
         "runs[].startedAt": "string",
@@ -1910,16 +1910,14 @@
         ],
         "runs[].context.sources[].status": [
           "completed",
-          "failed",
-          "running"
+          "failed"
         ],
         "runs[].context.tenant": [
           "assessment"
         ],
         "runs[].status": [
           "completed",
-          "failed",
-          "running"
+          "failed"
         ],
         "runs[].tenant": [
           "assessment"
@@ -2063,7 +2061,7 @@
         "runs[].error": "null|string",
         "runs[].files_written": "array",
         "runs[].files_written[]": "string",
-        "runs[].finished_at": "null|string",
+        "runs[].finished_at": "string",
         "runs[].id": "string",
         "runs[].source": "string",
         "runs[].started_at": "string",
@@ -2074,8 +2072,7 @@
       "values": {
         "runs[].status": [
           "completed",
-          "failed",
-          "running"
+          "failed"
         ]
       }
     },
@@ -2088,7 +2085,7 @@
         "command": "string",
         "error": "null",
         "files_written": "array",
-        "finished_at": "null",
+        "finished_at": "string",
         "id": "string",
         "source": "string",
         "started_at": "string",
@@ -2098,7 +2095,7 @@
       },
       "values": {
         "status": [
-          "running"
+          "completed"
         ]
       }
     },
@@ -2863,6 +2860,7 @@
         "budgets[].threshold": "object",
         "budgets[].threshold.percent": "null|number",
         "budgets[].threshold.reached": "number",
+        "budgets[].unknownCostCount": "number",
         "budgets[].updatedAt": "null|string",
         "budgets[].updatedBy": "null|string",
         "budgets[].updatedByName": "null|string",
@@ -2880,6 +2878,7 @@
         "summary.totalAllocatedUsd": "number",
         "summary.totalMaintenanceUsd": "number",
         "summary.totalSpentThisPeriodUsd": "number",
+        "summary.unattributedSpentUsd": "number",
         "summary.window": "object",
         "summary.window.end": "string",
         "summary.window.period": "string",
@@ -4084,12 +4083,12 @@
         "boxes[].status": "string",
         "boxes[].stopsInMs": "number",
         "boxes[].taskMsLeft": "number",
+        "boxes[].taskStartedAt": "string",
         "boxes[].tokensUsed": "number"
       },
       "values": {
         "boxes[].status": [
           "idle",
-          "provisioning",
           "running",
           "waiting"
         ]
@@ -8807,7 +8806,7 @@
         "points[].bucketStart": "string",
         "points[].count": "number",
         "points[].driftP95": "number",
-        "points[].judgeP50": "null|number",
+        "points[].judgeP50": "number",
         "windowHours": "number"
       },
       "values": {}
@@ -10430,8 +10429,7 @@
         ],
         "definitions[].lastRun.status": [
           "completed",
-          "failed",
-          "running"
+          "failed"
         ],
         "definitions[].meta.status": [
           "degraded",

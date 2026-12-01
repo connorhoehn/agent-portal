@@ -122,6 +122,7 @@ The spend brakes work where they are wired: a refusal is plain, says no work was
 - Why: the ledger migration stopped at its first step. Agent chats, deck drafting, summaries, voice and box tasks are held and booked in the ledger, but the reader the brake uses still sums bot runs. Their money counts while the hold is open and vanishes from the brake when it settles.
 - Fix: run the documented backfill and one dual-read pass, then set the ledger mode in the local mock script and the deploy stack; fix AU-7 in the same change. Size M. Repo: middleware (and infra)
 - Ledger: new (P-5 asks for the spend map to be reconciled; it does not name the read mode)
+- Fixed: 1 December, `99f61aa95`. Budgets and their brake read the spend ledger; the summary leaves out other tenants' spend; headers show one month total with an unattributed line; the Budgets table shows the reserve.
 
 #### AU-7: In ledger read mode the Work budget summary counts every tenant's ledger rows
 - Severity: major (latent until the mode is switched, which AU-6 asks for)
@@ -131,6 +132,7 @@ The spend brakes work where they are wired: a refusal is plain, says no work was
 - Why: the summary was written when the ledger held only Work sources.
 - Fix: apply the report's source filter in the ledger summary and its mock branch, and add a test that the summary equals the report's total for the same period. Size S. Repo: middleware
 - Ledger: new
+- Fixed: 1 December, `99f61aa95`. Budgets and their brake read the spend ledger; the summary leaves out other tenants' spend; headers show one month total with an unattributed line; the Budgets table shows the reserve.
 
 #### AU-8: A program owner can set, replace or delete anyone's personal budget
 - Severity: major

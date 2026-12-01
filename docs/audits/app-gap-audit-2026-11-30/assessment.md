@@ -33,6 +33,7 @@ The tenant opens cleanly for all three roles: 16 routes, no page errors apart fr
 - Why: the page sends `{ items, reset_assessments }` (`portal/src/pages/assessment/SubmissionsPage.tsx:296`); the route reads `targets` and `reset` (`middleware/src/routes/assessment.ts:615-624`).
 - Fix: send `targets` and `reset`, and add a test over the pair. Size S. Repo: portal
 - Ledger: new
+- Fixed: 1 December, `99f61aa95`. Clear works; dates read as calendar days; Approve and Deny stay in view; the mention, the wizard's undo, the stale scorecard and the stuck run are fixed.
 
 #### AS-2: "Publish report" saves nothing
 - Severity: major
@@ -78,6 +79,7 @@ The tenant opens cleanly for all three roles: 16 routes, no page errors apart fr
 - Why: `fmtDate` does `new Date(iso).toLocaleDateString()` (`portal/src/pages/assessment/types.ts:482-489`); a date-only string is UTC midnight, so it lands on the previous day west of UTC.
 - Fix: format date-only values in UTC or parse them as local dates. Size S. Repo: portal
 - Ledger: new
+- Fixed: 1 December, `99f61aa95`. Clear works; dates read as calendar days; Approve and Deny stay in view; the mention, the wizard's undo, the stale scorecard and the stuck run are fixed.
 
 #### AS-7: An unprocessed submission's page has no way to process it
 - Severity: major
@@ -294,6 +296,7 @@ The exception flow works at the API and half-works in the UI. A lead can approve
 - Why: the Reason cell is an unwrapped `T` (`portal/src/pages/assessment/dashboard/ExceptionsModal.tsx:119`).
 - Fix: wrap or clamp the reason and pin the actions column. Size S. Repo: portal
 - Ledger: new
+- Fixed: 1 December, `99f61aa95`. Clear works; dates read as calendar days; Approve and Deny stay in view; the mention, the wizard's undo, the stale scorecard and the stuck run are fixed.
 
 #### AS-25: Nobody can request an exception, and the scorecard never shows one pending or denied
 - Severity: major
@@ -348,6 +351,7 @@ The exception flow works at the API and half-works in the UI. A lead can approve
 - Why: every id that doesn't start with `prompt:` is sent to `/assessment/workspace` (`middleware/src/lib/social-notify.ts:208-211`).
 - Fix: map `rule:` ids to Rules and enterprise ids to Enterprise. Size S. Repo: middleware
 - Ledger: new
+- Fixed: 1 December, `99f61aa95`. Clear works; dates read as calendar days; Approve and Deny stay in view; the mention, the wizard's undo, the stale scorecard and the stuck run are fixed.
 
 #### AS-31: "Fetch links" collects nothing
 - Severity: major
@@ -366,6 +370,7 @@ The exception flow works at the API and half-works in the UI. A lead can approve
 - Why: the page sends `pending` (`portal/src/pages/assessment/submissions/FetchLinksStep.tsx:154`, `:162`); the route accepts two values (`middleware/src/routes/assessment.ts:633`); label at `FetchLinksStep.tsx:110`.
 - Fix: accept `pending`, label links by address, keep one navigation row. Size S. Repo: middleware, portal
 - Ledger: new
+- Fixed: 1 December, `99f61aa95`. Clear works; dates read as calendar days; Approve and Deny stay in view; the mention, the wizard's undo, the stale scorecard and the stuck run are fixed.
 
 #### AS-33: A denial can't be changed, carries no reason, and doesn't stick
 - Severity: minor
@@ -384,6 +389,7 @@ The exception flow works at the API and half-works in the UI. A lead can approve
 - Why: the dialog refreshes only its own list (`ExceptionsModal.tsx:66`); the scorecard passes it no refresh (`portal/src/pages/assessment/dashboard/TeamScorecard.tsx:355-357`).
 - Fix: refresh the team after a decision. Size S. Repo: portal
 - Ledger: new
+- Fixed: 1 December, `99f61aa95`. Clear works; dates read as calendar days; Approve and Deny stay in view; the mention, the wizard's undo, the stale scorecard and the stuck run are fixed.
 
 #### AS-35: A lead can approve an N/A their own run asked for; runs don't record who started them
 - Severity: minor
@@ -452,6 +458,7 @@ The exception flow works at the API and half-works in the UI. A lead can approve
 - Why: a fixture seeded as `running` with no timer to finish it, in `middleware/src/mock/assessment.ts` (line not traced).
 - Fix: seed it finished, or let the mock complete it; put Stop in the row. Size S. Repo: middleware, portal
 - Ledger: new
+- Fixed: 1 December, `99f61aa95`. Clear works; dates read as calendar days; Approve and Deny stay in view; the mention, the wizard's undo, the stale scorecard and the stuck run are fixed.
 
 #### AS-42: At phone width the question page leaves 78 px for the answer
 - Severity: minor

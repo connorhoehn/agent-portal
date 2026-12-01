@@ -1,6 +1,6 @@
 {
-  "capturedAt": "2026-12-01T03:07:23.770Z",
-  "serverHandlerSha": "14c4e27879c702b3c29cb7730a626fdad72b9e36a772c6bfe59e93050bd78444",
+  "capturedAt": "2026-12-01T04:08:43.776Z",
+  "serverHandlerSha": "e551b88fdabfb53456bbdc84db818d9c1c629e5530744a949c71eb7a24dbe318",
   "baseUrl": "http://127.0.0.1:3011",
   "policy": "middleware/src/mock/core/wire/write-policy.ts",
   "intercepted": [
@@ -1081,33 +1081,13 @@
       }
     },
     "POST /api/assessment/runs/:runId/complete": {
-      "skipped": "HTTP 400: A scoring run requires a non-empty scoring_log to complete (assessment/admin)",
+      "skipped": "HTTP 409: run is already completed (assessment/admin)",
       "sent": [
         "status"
       ]
     },
     "POST /api/assessment/runs/:runId/stop": {
-      "persona": "assessment/admin",
-      "status": 200,
-      "shape": {
-        "$": "object",
-        "args": "object",
-        "command": "string",
-        "error": "string",
-        "files_written": "array",
-        "finished_at": "string",
-        "id": "string",
-        "source": "string",
-        "started_at": "string",
-        "status": "string",
-        "summary": "string",
-        "team_id": "string"
-      },
-      "values": {
-        "status": [
-          "failed"
-        ]
-      },
+      "skipped": "HTTP 409: run is already completed (assessment/admin)",
       "sent": []
     },
     "POST /api/assessment/submissions/clear": {
