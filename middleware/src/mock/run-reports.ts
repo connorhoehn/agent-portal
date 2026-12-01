@@ -39,7 +39,7 @@ const CALLBACK_WALL = 'The tenant\'s origin was missing from its Cognito app cli
  * `simulated`, so the Runs list marks them "Demo data". The run refs are the sessions the seeded
  * runbooks already name (mock/runbooks.seed.ts), so the runbook pages and these reports agree.
  */
-function demoAuthReports(): RunReport[] {
+export function demoAuthReports(): RunReport[] {
   const make = (runRef: string, workItemId: string, hoursAgo: number, outcome: 'done' | 'failed', summary: string, obstacles: string[]): RunReport => {
     const endedAt = clock.hoursAgo(hoursAgo);
     return {

@@ -100,13 +100,26 @@ const strParam = (v: unknown): string | undefined => (typeof v === 'string' && v
  * the façade does not confirm another tenant's ids). Unset = the pipelines
  * tenant's own view, which records every tenant's runs.
  */
+/**
+ * A bare run reference (what a run report and /iq/runs/:id carry) names one run whatever its source: a queue
+ * job is `job:<ref>`, a governed project run `project-run:<ref>`. Ledger W-2: the portal guessed `job:` and every
+ * governed run's page read 404. The queue job wins when two sources share a ref, since that is the one Retry acts on.
+ */
+const BARE_REF_ORDER = ['job', 'project-run'];
+function byBareRef(runs: readonly Run[], ref: string): Run | undefined {
+  if (!ref) return undefined;
+  const hits = runs.filter((r) => r.id.slice(r.id.indexOf(':') + 1) === ref && r.id.includes(':'));
+  const rank = (r: Run): number => { const i = BARE_REF_ORDER.indexOf(r.id.slice(0, r.id.indexOf(':'))); return i < 0 ? BARE_REF_ORDER.length : i; };
+  return hits.sort((a, b) => rank(a) - rank(b))[0];
+}
+
 export function runReadHandlers(scope: { contextTenant?: ContextTenant } = {}) {
   const visible = (r: Run): boolean => !scope.contextTenant || r.context.tenant === scope.contextTenant;
 
   async function findRun(req: Request) {
     const id = String(req.params['id'] ?? '');
     const p = await loadProjection();
-    const run = p.runs.find((r) => r.id === id && visible(r));
+    const run = p.runs.find((r) => r.id === id && visible(r)) ?? (id.includes(':') ? undefined : byBareRef(p.runs.filter(visible), id));
     if (!run) throw new NotFoundError('No run ' + id);
     return { p, run };
   }

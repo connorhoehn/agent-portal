@@ -31,6 +31,7 @@
 // a reset needs to restore.
 
 import { defineFixture } from './core/index.js';
+import { demoAuthReports } from './run-reports.js';
 import { liveRows } from './live.js';
 import { MOCK_BOTS, MOCK_BOT_RUNS } from './bots.js';
 import type { BotRun } from '../providers/bots.js';
@@ -144,7 +145,38 @@ function seedAgentJobs(): AgentJob[] {
       });
     }
   }
-  return jobs;
+  return [...jobs, ...failedDemoJobs()];
+}
+
+/**
+ * The failed demo runs of the auth service (mock/run-reports.ts demoAuthReports) as the queue jobs they were, so a
+ * failed run's page reads its job through the runs façade and offers Retry (ledger W-2: those reports named runs the
+ * queue never held, and the page could not tell they were retryable). Asked for by hand from the portal, charged to
+ * the run's initiative, one attempt each, as a seeded job records them.
+ */
+function failedDemoJobs(): AgentJob[] {
+  return demoAuthReports().filter((r) => r.outcome === 'failed').map((r) => ({
+    id: r.runRef,
+    kind: 'devbox:task',
+    title: r.summary,
+    payload: { prompt: r.summary, initiativeId: r.initiativeId, ...(r.workItemId ? { workItemId: r.workItemId } : {}) },
+    status: 'failed' as JobStatus,
+    priority: 100,
+    boxId: null,
+    sessionId: null,
+    attempts: 1,
+    maxAttempts: 1,
+    result: null,
+    error: r.obstacles[0] ?? r.summary,
+    createdBy: 'portal',
+    createdAt: r.startedAt ?? r.endedAt,
+    claimedAt: r.startedAt ?? r.endedAt,
+    startedAt: r.startedAt ?? r.endedAt,
+    finishedAt: r.endedAt,
+    botId: null,
+    botName: null,
+    botTrigger: null,
+  }));
 }
 
 function seedLiveAgentJobs(): AgentJob[] {

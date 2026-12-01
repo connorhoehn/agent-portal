@@ -96,6 +96,28 @@ describe('GET /api/runs — the orgiq façade', () => {
     expect(String(events.body)).toContain('pipeline:run:started');
   });
 
+  it('a bare run reference finds its run whatever the source (ledger W-2): a governed run and a seeded failed job', async () => {
+    const all = await request(appAs(nora)).get('/api/runs?limit=200');
+    const runs = all.body.runs as RunWire[];
+    for (const prefix of ['job:', 'project-run:']) {
+      const run = runs.find((r) => r.id.startsWith(prefix));
+      if (!run) continue;
+      const bare = run.id.slice(prefix.length);
+      const one = await request(appAs(nora)).get(`/api/runs/${encodeURIComponent(bare)}`);
+      expect({ bare, status: one.status, id: one.body.run?.id }).toEqual({ bare, status: 200, id: run.id });
+      expect((await request(appAs(nora)).get(`/api/runs/${encodeURIComponent(bare)}/steps`)).status).toBe(200);
+    }
+    // The failed demo run of the auth service (mock/run-reports.ts) is the queue job it was, so its page can offer Retry.
+    const failed = await request(appAs(nora)).get('/api/runs/sess-auth-07');
+    expect(failed.status).toBe(200);
+    expect(failed.body.run.id).toBe('job:sess-auth-07');
+    expect(failed.body.run.context.table).toBe('agent_jobs');
+    expect(failed.body.run.status).toBe('failed');
+    // An unknown bare ref is still a 404; a prefixed id is matched exactly, never by its tail.
+    expect((await request(appAs(nora)).get('/api/runs/no-such-ref')).status).toBe(404);
+    expect((await request(appAs(nora)).get('/api/runs/bot-run:sess-auth-07')).status).toBe(404);
+  });
+
   it('a run of another context tenant is a 404 through the orgiq façade', async () => {
     // Find an assessment-context run id the honest way — through the assessment façade as admin.
     const admin = appAs(as('admin', 'orgiq', 'u-operator'));

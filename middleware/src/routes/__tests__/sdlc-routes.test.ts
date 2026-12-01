@@ -60,9 +60,10 @@ import express, { type Request, type Response, type NextFunction } from 'express
 import request from '../../test-support/http.js';
 import { sdlcRouter } from '../sdlc.js';
 import { errorHandler } from '../../lib/async-handler.js';
+import { requireTenant } from '../../lib/authz.js';
 import {
   listChangeRequests, getChangeRequest, decideChange, evaluateChange,
-  recordReview, markInReview, hasChangesRequestedBy,
+  recordReview, markInReview, hasChangesRequestedBy, listEvaluations,
 } from '../../providers/sdlc.js';
 import { sdlcPolicyVersions, sdlcPolicyProposals } from '../../mock/sdlc.js';
 import { latestPolicySet } from '../../providers/sdlc-policy-sets.js';
@@ -186,9 +187,11 @@ describe('GET /policies', () => {
       expect([who.role, (await request(buildApp(who)).get('/api/sdlc/policy-sets/org/versions')).status]).toEqual([who.role, 200]);
     }
     expect((await request(buildApp(MEMBER)).get('/api/sdlc/policy-sets/org')).status).toBe(403);
-    m(listChangeRequests).mockResolvedValue([]);
-    expect((await request(buildApp(OWNER)).get('/api/sdlc/changes')).status).toBe(403);
-    expect((await request(buildApp(LEADER)).get('/api/sdlc/changes')).status).toBe(403);
+    // W-2: the queue is not widened. A program owner or org leader who is not a review role reads only the
+    // changes their own runs produced (the W-2 block below), so a change someone else caused stays out of it.
+    m(listChangeRequests).mockResolvedValue([{ ...CHANGE, requestedBy: 'u-someone-else' }]);
+    expect((await request(buildApp(OWNER)).get('/api/sdlc/changes')).body.changes).toEqual([]);
+    expect((await request(buildApp(LEADER)).get('/api/sdlc/changes')).body.changes).toEqual([]);
   });
 });
 
@@ -400,6 +403,89 @@ describe('GET /changes', () => {
     const ok = await request(buildApp()).get('/api/sdlc/changes/cr-1');
     expect(Object.keys(ok.body)).toEqual(['change']);
     expect(ok.body.change.reviews[0].verdict).toBe('changes_requested');
+  });
+});
+
+// Ledger W-2 (decided 30 November): who may READ a change. The review roles
+// (ManageDevbox: sme, hr-admin; admin) read every change; the person whose run
+// produced it (`requestedBy`) reads that one; nobody else, and no session in
+// another tenant (the mount's requireTenant, as index.ts mounts it). Deciding
+// stays with DecideAgentChange (the DE-42 block below).
+describe('who may read a change (W-2)', () => {
+  const PO = { sub: 'u-mia', role: 'program-owner', tenant: 'orgiq' };
+  const PO2 = { sub: 'u-pat', role: 'program-owner', tenant: 'orgiq' };
+  const MINE = { ...CHANGE, id: 'cr-lead', requestedBy: LEADER.sub };
+  const THEIRS = { ...CHANGE, id: 'cr-po', requestedBy: PO.sub };
+  const UNATTRIBUTED = { ...CHANGE, id: 'cr-cron', requestedBy: null };
+  const BY_ID: Record<string, unknown> = { 'cr-lead': MINE, 'cr-po': THEIRS, 'cr-cron': UNATTRIBUTED };
+  function tenantApp(session: Record<string, unknown>) {
+    const app = express();
+    app.use(express.json());
+    app.use((req: Request, _res: Response, next: NextFunction) => { (req as unknown as { session: unknown }).session = session; next(); });
+    app.use('/api/sdlc', requireTenant('orgiq'), sdlcRouter);
+    app.use(errorHandler);
+    return app;
+  }
+  beforeEach(() => {
+    m(getChangeRequest).mockImplementation(async (id: string) => BY_ID[id] ?? null);
+    m(listChangeRequests).mockResolvedValue([MINE, THEIRS, UNATTRIBUTED]);
+    m(listEvaluations).mockResolvedValue([]);
+  });
+
+  it('the dispatcher reads their own run\'s change and its evaluations', async () => {
+    const app = buildApp(LEADER);
+    const one = await request(app).get('/api/sdlc/changes/cr-lead');
+    expect(one.status).toBe(200);
+    expect(one.body.change.id).toBe('cr-lead');
+    expect((await request(app).get('/api/sdlc/changes/cr-lead/evaluations')).status).toBe(200);
+    expect((await request(buildApp(PO)).get('/api/sdlc/changes/cr-po')).status).toBe(200);
+  });
+
+  it('a person of the same role who did not dispatch it cannot read it (404, never confirmed)', async () => {
+    expect((await request(buildApp(LEADER2)).get('/api/sdlc/changes/cr-lead')).status).toBe(404);
+    expect((await request(buildApp(LEADER2)).get('/api/sdlc/changes/cr-lead/evaluations')).status).toBe(404);
+    expect((await request(buildApp(PO2)).get('/api/sdlc/changes/cr-po')).status).toBe(404);
+    expect((await request(buildApp(LEADER)).get('/api/sdlc/changes/cr-po')).status).toBe(404);
+    expect((await request(buildApp(LEADER)).get('/api/sdlc/changes/cr-cron')).status).toBe(404);
+    expect((await request(buildApp(MEMBER)).get('/api/sdlc/changes/cr-lead')).status).toBe(404);
+  });
+
+  it('the review roles read every change, attributed or not', async () => {
+    for (const who of [SME, HR, ADMIN]) {
+      for (const id of ['cr-lead', 'cr-po', 'cr-cron']) {
+        expect((await request(buildApp(who)).get(`/api/sdlc/changes/${id}`)).status).toBe(200);
+      }
+    }
+  });
+
+  it('the list holds every change for a review role and only the caller\'s own for anyone else', async () => {
+    const ids = async (who: Record<string, unknown>) => ((await request(buildApp(who)).get('/api/sdlc/changes')).body.changes as Array<{ id: string }>).map((c) => c.id);
+    expect(await ids(SME)).toEqual(['cr-lead', 'cr-po', 'cr-cron']);
+    expect(await ids(HR)).toEqual(['cr-lead', 'cr-po', 'cr-cron']);
+    expect(await ids(LEADER)).toEqual(['cr-lead']);
+    expect(await ids(LEADER2)).toEqual([]);
+    expect(await ids(PO)).toEqual(['cr-po']);
+    expect(await ids(MEMBER)).toEqual([]);
+  });
+
+  it('no session (the development demo identity stands in) reads nobody\'s change', async () => {
+    expect((await request(buildApp(null)).get('/api/sdlc/changes/cr-lead')).status).not.toBe(200);
+    const list = await request(buildApp(null)).get('/api/sdlc/changes');
+    expect(list.status === 200 ? list.body.changes : []).toEqual([]);
+  });
+
+  it('a session in another tenant is refused at the mount, even with the dispatcher\'s subject', async () => {
+    const other = { sub: LEADER.sub, role: 'program-lead', tenant: 'assessment' };
+    expect((await request(tenantApp(other)).get('/api/sdlc/changes/cr-lead')).status).toBe(403);
+    expect((await request(tenantApp(other)).get('/api/sdlc/changes')).status).toBe(403);
+    expect((await request(tenantApp(LEADER)).get('/api/sdlc/changes/cr-lead')).status).toBe(200);
+  });
+
+  it('reading is not deciding: the dispatcher who is not a review role still cannot approve', async () => {
+    m(getAgentProject).mockResolvedValue({ ...PROJECT, orgProjectId: 'p-billing' });
+    const res = await request(buildApp(PO)).post('/api/sdlc/changes/cr-lead/decide').send({ decision: 'approve' });
+    expect(res.status).toBe(403);
+    expect(decideChange).not.toHaveBeenCalled();
   });
 });
 

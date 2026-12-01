@@ -24,7 +24,7 @@ import { reviewDiff } from '../lib/change-reviewer.js';
 import { deliverApprovedChange, dispatchGovernedRun } from '../lib/sdlc-pipeline.js';
 import { getAgentProject, checkoutPath } from '../providers/agent-projects.js';
 import { resolveDevboxArn, devboxDataClient } from '../lib/devbox-arn.js';
-import { requireAction, readForRolesElseAction, resolveSession, isAllowed } from '../lib/authz.js';
+import { readForRolesElseAction, resolveSession, isAllowed } from '../lib/authz.js';
 import { authorizeAgentAction } from '../lib/agent-actions.js';
 import { logAuthz } from '../lib/audit.js';
 import { normalizePolicy, withPolicy, withoutPolicy } from '../lib/sdlc-policy.js';
@@ -33,9 +33,8 @@ import type { Session } from '../lib/session.js';
 export const sdlcRouter: Router = Router();
 
 // Each route carries its own action (DE-42); the mount (index.ts) is only
-// the floor, tenant scope plus a real session. Reads stay with the
-// ManageDevbox holders who could read before the split.
-const readGate = requireAction('ManageDevbox');
+// the floor, tenant scope plus a real session. Change reads: see
+// readableChange below.
 
 // The policies themselves (GET /policies and /policy-sets*) are read more
 // widely than the change queue (docs/next-steps.md section 9, 28 November
@@ -229,25 +228,53 @@ sdlcRouter.post('/policy-proposals/:id/decide', asyncHandler(async (req, res) =>
 
 // ─── Change requests ────────────────────────────────────────────────────────
 
-sdlcRouter.get('/changes', readGate, asyncHandler(async (req, res) => {
+// Who reads a change (ledger W-2, decided 30 November): the review roles
+// (ManageDevbox: sme, hr-admin; admin) read every change; anyone else reads
+// only the changes their own runs produced (`requestedBy`, the dispatcher, or
+// a cron bot's creator, DE-43). Deciding, re-reviewing and delivering keep
+// their own actions below. A change the caller may not read answers 404, so
+// the route confirms nothing about ids it does not serve.
+
+/** Whether the session holds the review roles' read (ManageDevbox). */
+async function readsEveryChange(session: Session): Promise<boolean> {
+  return isAllowed(session, 'ManageDevbox');
+}
+
+/** The change, when this session may read it; null (answered 404) otherwise. */
+async function readableChange(req: Request, res: Response, id: string) {
+  const session = sessionOr401(req, res);
+  if (!session) return null;
+  const change = await getChangeRequest(id);
+  const own = !!change && !!change.requestedBy && change.requestedBy === session.sub;
+  if (change && (own || await readsEveryChange(session))) return change;
+  if (change) {
+    logAuthz({ decision: 'DENY', action: 'ManageDevbox', sub: session.sub, role: session.role, tenant: session.tenant, path: req.path, reason: 'not a review role, and not the dispatcher of this change' });
+  }
+  throw new NotFoundError('No such change request');
+}
+
+sdlcRouter.get('/changes', asyncHandler(async (req, res) => {
+  const session = sessionOr401(req, res);
+  if (!session) return;
   const projectId = req.query['projectId'] ? String(req.query['projectId']) : undefined;
   const open = req.query['open'] === 'true';
-  res.json({
-    changes: await listChangeRequests({ ...(projectId ? { projectId } : {}), ...(open ? { open } : {}) }),
-  });
+  const changes = await listChangeRequests({ ...(projectId ? { projectId } : {}), ...(open ? { open } : {}) });
+  // A dispatcher's queue is the changes their own runs produced.
+  const every = await readsEveryChange(session);
+  res.json({ changes: every ? changes : changes.filter((c) => !!c.requestedBy && c.requestedBy === session.sub) });
 }));
 
-sdlcRouter.get('/changes/:id', readGate, asyncHandler(async (req, res) => {
-  const change = await getChangeRequest(String(req.params['id'] ?? ''));
-  if (!change) throw new NotFoundError('No such change request');
+sdlcRouter.get('/changes/:id', asyncHandler(async (req, res) => {
+  const change = await readableChange(req, res, String(req.params['id'] ?? ''));
+  if (!change) return;
   res.json({ change });
 }));
 
 /** Every evaluation of a change, each with the set version that judged it (DE-46). */
-sdlcRouter.get('/changes/:id/evaluations', readGate, asyncHandler(async (req, res) => {
+sdlcRouter.get('/changes/:id/evaluations', asyncHandler(async (req, res) => {
   const id = String(req.params['id'] ?? '');
-  const change = await getChangeRequest(id);
-  if (!change) throw new NotFoundError('No such change request');
+  const change = await readableChange(req, res, id);
+  if (!change) return;
   res.json({ changeId: id, evaluations: await listEvaluations(id) });
 }));
 
