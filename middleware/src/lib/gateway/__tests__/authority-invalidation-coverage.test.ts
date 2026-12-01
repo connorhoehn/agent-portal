@@ -82,7 +82,7 @@ const SURFACES: Surface[] = [
     exempt: {
       casReviewItem: 'access reviews are not an input of the thread read rule (lib/access/rules.ts mayRead)',
     },
-    known: ['insertRequest', 'saveTransition', 'casRequest', 'casStep', 'insertDelegation', 'endDelegation', 'updateCatalogItem'],
+    known: ['insertRequest', 'saveTransition', 'casRequest', 'casStep', 'insertDelegation', 'endDelegation', 'applyCatalogPatch'],
   },
   {
     file: 'src/providers/assessment.ts',
