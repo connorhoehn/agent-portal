@@ -11,18 +11,18 @@
   "pages": "portal/src/components/shell/portalCommands.ts",
   "catalogue": "middleware/src/lib/voice/catalogue.ts",
   "out": "docs/voice-tool-inventory.json",
-  "capturedAt": "2026-12-01T11:07:58.909Z",
-  "serverHandlerSha": "b0c09b4017f332f12a2bbaae5a3e86789bab8c802c134a5dcde32621114c5dc2"
+  "capturedAt": "2026-12-01T11:41:41.173Z",
+  "serverHandlerSha": "7de8943f305a2f2f44497f51848859d957b6a1f7c1d95857c4b9133d2aae0216"
  },
  "summary": {
-  "routes": 1026,
-  "routesInSnapshot": 1016,
+  "routes": 1027,
+  "routesInSnapshot": 1017,
   "snapshotDuplicates": 0,
   "routesDeclaredNotInSnapshot": 10,
   "pages": 118,
   "byKind": {
    "dev": 14,
-   "write": 448,
+   "write": 449,
    "read": 525,
    "internal": 39,
    "navigate": 118
@@ -277,9 +277,9 @@
     }
    },
    "other": {
-    "total": 104,
+    "total": 105,
     "read": 49,
-    "write": 55,
+    "write": 56,
     "navigate": 0,
     "internal": 0,
     "dev": 0,
@@ -287,7 +287,7 @@
     "v2": {
      "n/a": 14,
      "not-yet": 49,
-     "never": 41
+     "never": 42
     }
    },
    "approvals": {
@@ -380,14 +380,14 @@
    "access": 27,
    "orgiq": 430,
    "assessment": 123,
-   "interviews": 83,
+   "interviews": 84,
    "pipelines": 36,
    "social": 31,
    "orgiq+assessment+pipelines": 32
   },
-  "peopleRoutes": 973,
+  "peopleRoutes": 974,
   "peopleReads": 525,
-  "peopleWrites": 448,
+  "peopleWrites": 449,
   "coveredRoutes": 245,
   "coveredReads": 166,
   "coveredWrites": 79,
@@ -399,7 +399,7 @@
   "v2Decisions": {
    "not-yet": 229,
    "read": 166,
-   "never": 453,
+   "never": 454,
    "confirm": 78,
    "n/a": 46,
    "open": 1
@@ -457,7 +457,7 @@
    {
     "method": "POST",
     "path": "/api/interviews/candidates",
-    "source": "src/routes/interviews/candidates.ts:124"
+    "source": "src/routes/interviews/candidates.ts:166"
    },
    {
     "method": "PATCH",
@@ -483,6 +483,11 @@
     "method": "GET",
     "path": "/api/interviews/candidates/:id/deletions",
     "source": "src/routes/interviews/retention.ts:88"
+   },
+   {
+    "method": "PUT",
+    "path": "/api/interviews/candidates/:id/notes",
+    "source": "src/routes/interviews/candidates.ts:131"
    },
    {
     "method": "DELETE",
@@ -859,7 +864,7 @@
    "refused:destructive": 46,
    "refused:interviews-clock": 1,
    "allowed": 31,
-   "refused:unclassified": 163,
+   "refused:unclassified": 164,
    "skipped": 127,
    "refused:spends": 25,
    "refused:fires": 26,
@@ -4730,6 +4735,12 @@
    "note": "acknowledging the recording notice is the interviewer's own act on My interviews"
   },
   {
+   "pattern": "^PUT \\/api\\/interviews\\/candidates\\/:[^/]+\\/notes$",
+   "decision": "never",
+   "tool": null,
+   "note": "a recruiter's notes on a candidate are edited in place on the profile, never by voice"
+  },
+  {
    "pattern": "^POST \\/api\\/interviews\\/candidates\\/:[^/]+\\/deletion$",
    "decision": "never",
    "tool": null,
@@ -4884,31 +4895,31 @@
   {"method":"POST","path":"/api/access-requests/envelope","source":"src/routes/access-requests-quick.ts:88","declaredAt":"src/routes/access-requests-quick.ts:88","stale":false,"snapshot":true,"tenants":["any"],"kind":"write","family":"access","cedarAction":null,"actions":[],"floor":["QuickAccessRequest"],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"create","note":"the in-tenant quick request"}},
   {"method":"GET","path":"/api/access-requests/mine","source":"src/routes/access-requests-quick.ts:107","declaredAt":"src/routes/access-requests-quick.ts:107","stale":false,"snapshot":true,"tenants":["any"],"kind":"read","family":"access","cedarAction":null,"actions":[],"floor":["QuickAccessRequest"],"writePolicy":null,"pageId":null,"coveredBy":["access_request_status"],"v2":{"decision":"read","tool":"access_request_status","note":"mapsTo"}},
   {"method":"POST","path":"/api/access-requests/quick","source":"src/routes/access-requests-quick.ts:68","declaredAt":"src/routes/access-requests-quick.ts:68","stale":false,"snapshot":true,"tenants":["any"],"kind":"write","family":"access","cedarAction":null,"actions":[],"floor":["QuickAccessRequest"],"writePolicy":"skipped","pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"create","note":"the in-tenant quick request"}},
-  {"method":"GET","path":"/api/access/approvals","source":"src/routes/access.ts:337","declaredAt":"src/routes/access.ts:337","stale":false,"snapshot":true,"tenants":["access"],"kind":"read","family":"access","cedarAction":"DecideAccess","actions":["DecideAccess"],"holders":["access/access-admin","access/approver"],"writePolicy":null,"pageId":null,"coveredBy":["list","decide","access_request_status"],"v2":{"decision":"read","tool":"list","note":"mapsTo"}},
-  {"method":"GET","path":"/api/access/audit","source":"src/routes/access.ts:351","declaredAt":"src/routes/access.ts:351","stale":false,"snapshot":true,"tenants":["access"],"kind":"read","family":"access","cedarAction":"ViewAccess","actions":["ViewAccess"],"holders":["access/access-admin","access/approver","access/requester"],"writePolicy":null,"pageId":null,"coveredBy":["list"],"v2":{"decision":"read","tool":"list","note":"mapsTo"}},
-  {"method":"GET","path":"/api/access/beneficiaries","source":"src/routes/access.ts:740","declaredAt":"src/routes/access.ts:740","stale":false,"snapshot":true,"tenants":["access"],"kind":"read","family":"access","cedarAction":"RequestAccess","actions":["RequestAccess"],"holders":["access/access-admin","access/approver","access/requester"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"list","note":"a collection"}},
-  {"method":"GET","path":"/api/access/catalog","source":"src/routes/access.ts:280","declaredAt":"src/routes/access.ts:280","stale":false,"snapshot":true,"tenants":["access"],"kind":"read","family":"access","cedarAction":"ViewAccess","actions":["ViewAccess"],"holders":["access/access-admin","access/approver","access/requester"],"writePolicy":null,"pageId":null,"coveredBy":["list","create"],"v2":{"decision":"read","tool":"list","note":"mapsTo"}},
-  {"method":"GET","path":"/api/access/configuration","source":"src/routes/access.ts:1009","declaredAt":"src/routes/access.ts:1009","stale":false,"snapshot":true,"tenants":["access"],"kind":"read","family":"access","cedarAction":"ViewAccess","actions":["ViewAccess"],"holders":["access/access-admin","access/approver","access/requester"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"list","note":"a collection"}},
-  {"method":"PUT","path":"/api/access/configuration","source":"src/routes/access.ts:1014","declaredAt":"src/routes/access.ts:1014","stale":false,"snapshot":true,"tenants":["access"],"kind":"write","family":"access","cedarAction":"ManageAccessPolicy","actions":["ManageAccessPolicy"],"holders":["access/access-admin"],"writePolicy":"skipped","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"tenant configuration and policy"}},
-  {"method":"GET","path":"/api/access/delegates","source":"src/routes/access.ts:922","declaredAt":"src/routes/access.ts:922","stale":false,"snapshot":true,"tenants":["access"],"kind":"read","family":"access","cedarAction":"DecideAccess","actions":["DecideAccess"],"holders":["access/access-admin","access/approver"],"writePolicy":null,"pageId":null,"coveredBy":["create"],"v2":{"decision":"read","tool":"create","note":"mapsTo"}},
-  {"method":"GET","path":"/api/access/delegations","source":"src/routes/access.ts:909","declaredAt":"src/routes/access.ts:909","stale":false,"snapshot":true,"tenants":["access"],"kind":"read","family":"access","cedarAction":"ViewAccess","actions":["ViewAccess"],"holders":["access/access-admin","access/approver","access/requester"],"writePolicy":null,"pageId":null,"coveredBy":["list","update"],"v2":{"decision":"read","tool":"list","note":"mapsTo"}},
-  {"method":"POST","path":"/api/access/delegations","source":"src/routes/access.ts:932","declaredAt":"src/routes/access.ts:932","stale":false,"snapshot":true,"tenants":["access"],"kind":"write","family":"access","cedarAction":"DecideAccess","actions":["DecideAccess"],"holders":["access/access-admin","access/approver"],"writePolicy":"skipped","pageId":null,"coveredBy":["create"],"v2":{"decision":"confirm","tool":"create","note":"mapsTo"}},
-  {"method":"POST","path":"/api/access/delegations/:id/end","source":"src/routes/access.ts:963","declaredAt":"src/routes/access.ts:963","stale":false,"snapshot":true,"tenants":["access"],"kind":"write","family":"access","cedarAction":"DecideAccess","actions":["DecideAccess"],"holders":["access/access-admin","access/approver"],"writePolicy":"skipped","pageId":null,"coveredBy":["update"],"v2":{"decision":"confirm","tool":"update","note":"mapsTo"}},
-  {"method":"GET","path":"/api/access/policies","source":"src/routes/access.ts:345","declaredAt":"src/routes/access.ts:345","stale":false,"snapshot":true,"tenants":["access"],"kind":"read","family":"access","cedarAction":"ViewAccess","actions":["ViewAccess"],"holders":["access/access-admin","access/approver","access/requester"],"writePolicy":null,"pageId":null,"coveredBy":["list"],"v2":{"decision":"read","tool":"list","note":"mapsTo"}},
-  {"method":"PUT","path":"/api/access/policies/:id","source":"src/routes/access.ts:1043","declaredAt":"src/routes/access.ts:1043","stale":false,"snapshot":true,"tenants":["access"],"kind":"write","family":"access","cedarAction":"ManageAccessPolicy","actions":["ManageAccessPolicy"],"holders":["access/access-admin"],"writePolicy":"skipped","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"tenant configuration and policy"}},
-  {"method":"GET","path":"/api/access/requests","source":"src/routes/access.ts:303","declaredAt":"src/routes/access.ts:303","stale":false,"snapshot":true,"tenants":["access"],"kind":"read","family":"access","cedarAction":"ViewAccess","actions":["ViewAccess"],"holders":["access/access-admin","access/approver","access/requester"],"writePolicy":null,"pageId":null,"coveredBy":["list","update","access_request_status"],"v2":{"decision":"read","tool":"list","note":"mapsTo"}},
-  {"method":"POST","path":"/api/access/requests","source":"src/routes/access.ts:755","declaredAt":"src/routes/access.ts:755","stale":false,"snapshot":true,"tenants":["access"],"kind":"write","family":"access","cedarAction":"RequestAccess","actions":["RequestAccess"],"holders":["access/access-admin","access/approver","access/requester"],"writePolicy":"skipped","pageId":null,"coveredBy":["create"],"v2":{"decision":"confirm","tool":"create","note":"mapsTo"}},
-  {"method":"GET","path":"/api/access/requests/:id","source":"src/routes/access.ts:327","declaredAt":"src/routes/access.ts:327","stale":false,"snapshot":true,"tenants":["access"],"kind":"read","family":"access","cedarAction":"ViewAccess","actions":["ViewAccess"],"holders":["access/access-admin","access/approver","access/requester"],"writePolicy":null,"pageId":null,"coveredBy":["get"],"v2":{"decision":"read","tool":"get","note":"mapsTo"}},
-  {"method":"POST","path":"/api/access/requests/:id/revoke","source":"src/routes/access.ts:872","declaredAt":"src/routes/access.ts:872","stale":false,"snapshot":true,"tenants":["access"],"kind":"write","family":"access","cedarAction":"ProvisionAccess","actions":["ProvisionAccess"],"holders":["access/access-admin"],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"ProvisionAccess / ManageAccessPolicy overrides"}},
-  {"method":"POST","path":"/api/access/requests/:id/sod-override","source":"src/routes/access.ts:846","declaredAt":"src/routes/access.ts:846","stale":false,"snapshot":true,"tenants":["access"],"kind":"write","family":"access","cedarAction":"ManageAccessPolicy","actions":["ManageAccessPolicy"],"holders":["access/access-admin"],"writePolicy":"skipped","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"ProvisionAccess / ManageAccessPolicy overrides"}},
-  {"method":"POST","path":"/api/access/requests/:id/steps/:step/decide","source":"src/routes/access.ts:785","declaredAt":"src/routes/access.ts:785","stale":false,"snapshot":true,"tenants":["access"],"kind":"write","family":"access","cedarAction":"DecideAccess","actions":["DecideAccess"],"holders":["access/access-admin","access/approver"],"writePolicy":"skipped","pageId":null,"coveredBy":["decide"],"v2":{"decision":"confirm","tool":"decide","note":"mapsTo"}},
-  {"method":"POST","path":"/api/access/requests/:id/withdraw","source":"src/routes/access.ts:762","declaredAt":"src/routes/access.ts:762","stale":false,"snapshot":true,"tenants":["access"],"kind":"write","family":"access","cedarAction":"ViewAccess","actions":["ViewAccess"],"holders":["access/access-admin","access/approver","access/requester"],"writePolicy":"skipped","pageId":null,"coveredBy":["update"],"v2":{"decision":"confirm","tool":"update","note":"mapsTo"}},
-  {"method":"POST","path":"/api/access/requests/preview","source":"src/routes/access.ts:697","declaredAt":"src/routes/access.ts:697","stale":false,"snapshot":true,"tenants":["access"],"kind":"write","family":"access","cedarAction":"RequestAccess","actions":["RequestAccess"],"holders":["access/access-admin","access/approver","access/requester"],"writePolicy":"skipped","pageId":null,"coveredBy":["create"],"v2":{"decision":"confirm","tool":"create","note":"mapsTo"}},
-  {"method":"GET","path":"/api/access/reviews","source":"src/routes/access.ts:446","declaredAt":"src/routes/access.ts:446","stale":false,"snapshot":true,"tenants":["access"],"kind":"read","family":"access","cedarAction":"ViewAccess","actions":["ViewAccess"],"holders":["access/access-admin","access/approver","access/requester"],"writePolicy":null,"pageId":null,"coveredBy":["list"],"v2":{"decision":"read","tool":"list","note":"mapsTo"}},
-  {"method":"POST","path":"/api/access/reviews","source":"src/routes/access.ts:467","declaredAt":"src/routes/access.ts:467","stale":false,"snapshot":true,"tenants":["access"],"kind":"write","family":"access","cedarAction":"ManageAccessPolicy","actions":["ManageAccessPolicy"],"holders":["access/access-admin"],"writePolicy":"skipped","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"an access review campaign is a policy act"}},
-  {"method":"GET","path":"/api/access/reviews/:id","source":"src/routes/access.ts:456","declaredAt":"src/routes/access.ts:456","stale":false,"snapshot":true,"tenants":["access"],"kind":"read","family":"access","cedarAction":"ViewAccess","actions":["ViewAccess"],"holders":["access/access-admin","access/approver","access/requester"],"writePolicy":null,"pageId":null,"coveredBy":["get","decide"],"v2":{"decision":"read","tool":"get","note":"mapsTo"}},
-  {"method":"POST","path":"/api/access/reviews/:id/items/:itemId/decide","source":"src/routes/access.ts:519","declaredAt":"src/routes/access.ts:519","stale":false,"snapshot":true,"tenants":["access"],"kind":"write","family":"access","cedarAction":"DecideAccess","actions":["DecideAccess"],"holders":["access/access-admin","access/approver"],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":["decide"],"v2":{"decision":"confirm","tool":"decide","note":"mapsTo"}},
-  {"method":"GET","path":"/api/access/summary","source":"src/routes/access.ts:264","declaredAt":"src/routes/access.ts:264","stale":false,"snapshot":true,"tenants":["access"],"kind":"read","family":"access","cedarAction":"ViewAccess","actions":["ViewAccess"],"holders":["access/access-admin","access/approver","access/requester"],"writePolicy":null,"pageId":null,"coveredBy":["summary"],"v2":{"decision":"read","tool":"summary","note":"mapsTo"}},
+  {"method":"GET","path":"/api/access/approvals","source":"src/routes/access.ts:338","declaredAt":"src/routes/access.ts:338","stale":false,"snapshot":true,"tenants":["access"],"kind":"read","family":"access","cedarAction":"DecideAccess","actions":["DecideAccess"],"holders":["access/access-admin","access/approver"],"writePolicy":null,"pageId":null,"coveredBy":["list","decide","access_request_status"],"v2":{"decision":"read","tool":"list","note":"mapsTo"}},
+  {"method":"GET","path":"/api/access/audit","source":"src/routes/access.ts:352","declaredAt":"src/routes/access.ts:352","stale":false,"snapshot":true,"tenants":["access"],"kind":"read","family":"access","cedarAction":"ViewAccess","actions":["ViewAccess"],"holders":["access/access-admin","access/approver","access/requester"],"writePolicy":null,"pageId":null,"coveredBy":["list"],"v2":{"decision":"read","tool":"list","note":"mapsTo"}},
+  {"method":"GET","path":"/api/access/beneficiaries","source":"src/routes/access.ts:741","declaredAt":"src/routes/access.ts:741","stale":false,"snapshot":true,"tenants":["access"],"kind":"read","family":"access","cedarAction":"RequestAccess","actions":["RequestAccess"],"holders":["access/access-admin","access/approver","access/requester"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"list","note":"a collection"}},
+  {"method":"GET","path":"/api/access/catalog","source":"src/routes/access.ts:281","declaredAt":"src/routes/access.ts:281","stale":false,"snapshot":true,"tenants":["access"],"kind":"read","family":"access","cedarAction":"ViewAccess","actions":["ViewAccess"],"holders":["access/access-admin","access/approver","access/requester"],"writePolicy":null,"pageId":null,"coveredBy":["list","create"],"v2":{"decision":"read","tool":"list","note":"mapsTo"}},
+  {"method":"GET","path":"/api/access/configuration","source":"src/routes/access.ts:1010","declaredAt":"src/routes/access.ts:1010","stale":false,"snapshot":true,"tenants":["access"],"kind":"read","family":"access","cedarAction":"ViewAccess","actions":["ViewAccess"],"holders":["access/access-admin","access/approver","access/requester"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"list","note":"a collection"}},
+  {"method":"PUT","path":"/api/access/configuration","source":"src/routes/access.ts:1015","declaredAt":"src/routes/access.ts:1015","stale":false,"snapshot":true,"tenants":["access"],"kind":"write","family":"access","cedarAction":"ManageAccessPolicy","actions":["ManageAccessPolicy"],"holders":["access/access-admin"],"writePolicy":"skipped","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"tenant configuration and policy"}},
+  {"method":"GET","path":"/api/access/delegates","source":"src/routes/access.ts:923","declaredAt":"src/routes/access.ts:923","stale":false,"snapshot":true,"tenants":["access"],"kind":"read","family":"access","cedarAction":"DecideAccess","actions":["DecideAccess"],"holders":["access/access-admin","access/approver"],"writePolicy":null,"pageId":null,"coveredBy":["create"],"v2":{"decision":"read","tool":"create","note":"mapsTo"}},
+  {"method":"GET","path":"/api/access/delegations","source":"src/routes/access.ts:910","declaredAt":"src/routes/access.ts:910","stale":false,"snapshot":true,"tenants":["access"],"kind":"read","family":"access","cedarAction":"ViewAccess","actions":["ViewAccess"],"holders":["access/access-admin","access/approver","access/requester"],"writePolicy":null,"pageId":null,"coveredBy":["list","update"],"v2":{"decision":"read","tool":"list","note":"mapsTo"}},
+  {"method":"POST","path":"/api/access/delegations","source":"src/routes/access.ts:933","declaredAt":"src/routes/access.ts:933","stale":false,"snapshot":true,"tenants":["access"],"kind":"write","family":"access","cedarAction":"DecideAccess","actions":["DecideAccess"],"holders":["access/access-admin","access/approver"],"writePolicy":"skipped","pageId":null,"coveredBy":["create"],"v2":{"decision":"confirm","tool":"create","note":"mapsTo"}},
+  {"method":"POST","path":"/api/access/delegations/:id/end","source":"src/routes/access.ts:964","declaredAt":"src/routes/access.ts:964","stale":false,"snapshot":true,"tenants":["access"],"kind":"write","family":"access","cedarAction":"DecideAccess","actions":["DecideAccess"],"holders":["access/access-admin","access/approver"],"writePolicy":"skipped","pageId":null,"coveredBy":["update"],"v2":{"decision":"confirm","tool":"update","note":"mapsTo"}},
+  {"method":"GET","path":"/api/access/policies","source":"src/routes/access.ts:346","declaredAt":"src/routes/access.ts:346","stale":false,"snapshot":true,"tenants":["access"],"kind":"read","family":"access","cedarAction":"ViewAccess","actions":["ViewAccess"],"holders":["access/access-admin","access/approver","access/requester"],"writePolicy":null,"pageId":null,"coveredBy":["list"],"v2":{"decision":"read","tool":"list","note":"mapsTo"}},
+  {"method":"PUT","path":"/api/access/policies/:id","source":"src/routes/access.ts:1044","declaredAt":"src/routes/access.ts:1044","stale":false,"snapshot":true,"tenants":["access"],"kind":"write","family":"access","cedarAction":"ManageAccessPolicy","actions":["ManageAccessPolicy"],"holders":["access/access-admin"],"writePolicy":"skipped","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"tenant configuration and policy"}},
+  {"method":"GET","path":"/api/access/requests","source":"src/routes/access.ts:304","declaredAt":"src/routes/access.ts:304","stale":false,"snapshot":true,"tenants":["access"],"kind":"read","family":"access","cedarAction":"ViewAccess","actions":["ViewAccess"],"holders":["access/access-admin","access/approver","access/requester"],"writePolicy":null,"pageId":null,"coveredBy":["list","update","access_request_status"],"v2":{"decision":"read","tool":"list","note":"mapsTo"}},
+  {"method":"POST","path":"/api/access/requests","source":"src/routes/access.ts:756","declaredAt":"src/routes/access.ts:756","stale":false,"snapshot":true,"tenants":["access"],"kind":"write","family":"access","cedarAction":"RequestAccess","actions":["RequestAccess"],"holders":["access/access-admin","access/approver","access/requester"],"writePolicy":"skipped","pageId":null,"coveredBy":["create"],"v2":{"decision":"confirm","tool":"create","note":"mapsTo"}},
+  {"method":"GET","path":"/api/access/requests/:id","source":"src/routes/access.ts:328","declaredAt":"src/routes/access.ts:328","stale":false,"snapshot":true,"tenants":["access"],"kind":"read","family":"access","cedarAction":"ViewAccess","actions":["ViewAccess"],"holders":["access/access-admin","access/approver","access/requester"],"writePolicy":null,"pageId":null,"coveredBy":["get"],"v2":{"decision":"read","tool":"get","note":"mapsTo"}},
+  {"method":"POST","path":"/api/access/requests/:id/revoke","source":"src/routes/access.ts:873","declaredAt":"src/routes/access.ts:873","stale":false,"snapshot":true,"tenants":["access"],"kind":"write","family":"access","cedarAction":"ProvisionAccess","actions":["ProvisionAccess"],"holders":["access/access-admin"],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"ProvisionAccess / ManageAccessPolicy overrides"}},
+  {"method":"POST","path":"/api/access/requests/:id/sod-override","source":"src/routes/access.ts:847","declaredAt":"src/routes/access.ts:847","stale":false,"snapshot":true,"tenants":["access"],"kind":"write","family":"access","cedarAction":"ManageAccessPolicy","actions":["ManageAccessPolicy"],"holders":["access/access-admin"],"writePolicy":"skipped","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"ProvisionAccess / ManageAccessPolicy overrides"}},
+  {"method":"POST","path":"/api/access/requests/:id/steps/:step/decide","source":"src/routes/access.ts:786","declaredAt":"src/routes/access.ts:786","stale":false,"snapshot":true,"tenants":["access"],"kind":"write","family":"access","cedarAction":"DecideAccess","actions":["DecideAccess"],"holders":["access/access-admin","access/approver"],"writePolicy":"skipped","pageId":null,"coveredBy":["decide"],"v2":{"decision":"confirm","tool":"decide","note":"mapsTo"}},
+  {"method":"POST","path":"/api/access/requests/:id/withdraw","source":"src/routes/access.ts:763","declaredAt":"src/routes/access.ts:763","stale":false,"snapshot":true,"tenants":["access"],"kind":"write","family":"access","cedarAction":"ViewAccess","actions":["ViewAccess"],"holders":["access/access-admin","access/approver","access/requester"],"writePolicy":"skipped","pageId":null,"coveredBy":["update"],"v2":{"decision":"confirm","tool":"update","note":"mapsTo"}},
+  {"method":"POST","path":"/api/access/requests/preview","source":"src/routes/access.ts:698","declaredAt":"src/routes/access.ts:698","stale":false,"snapshot":true,"tenants":["access"],"kind":"write","family":"access","cedarAction":"RequestAccess","actions":["RequestAccess"],"holders":["access/access-admin","access/approver","access/requester"],"writePolicy":"skipped","pageId":null,"coveredBy":["create"],"v2":{"decision":"confirm","tool":"create","note":"mapsTo"}},
+  {"method":"GET","path":"/api/access/reviews","source":"src/routes/access.ts:447","declaredAt":"src/routes/access.ts:447","stale":false,"snapshot":true,"tenants":["access"],"kind":"read","family":"access","cedarAction":"ViewAccess","actions":["ViewAccess"],"holders":["access/access-admin","access/approver","access/requester"],"writePolicy":null,"pageId":null,"coveredBy":["list"],"v2":{"decision":"read","tool":"list","note":"mapsTo"}},
+  {"method":"POST","path":"/api/access/reviews","source":"src/routes/access.ts:468","declaredAt":"src/routes/access.ts:468","stale":false,"snapshot":true,"tenants":["access"],"kind":"write","family":"access","cedarAction":"ManageAccessPolicy","actions":["ManageAccessPolicy"],"holders":["access/access-admin"],"writePolicy":"skipped","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"an access review campaign is a policy act"}},
+  {"method":"GET","path":"/api/access/reviews/:id","source":"src/routes/access.ts:457","declaredAt":"src/routes/access.ts:457","stale":false,"snapshot":true,"tenants":["access"],"kind":"read","family":"access","cedarAction":"ViewAccess","actions":["ViewAccess"],"holders":["access/access-admin","access/approver","access/requester"],"writePolicy":null,"pageId":null,"coveredBy":["get","decide"],"v2":{"decision":"read","tool":"get","note":"mapsTo"}},
+  {"method":"POST","path":"/api/access/reviews/:id/items/:itemId/decide","source":"src/routes/access.ts:520","declaredAt":"src/routes/access.ts:520","stale":false,"snapshot":true,"tenants":["access"],"kind":"write","family":"access","cedarAction":"DecideAccess","actions":["DecideAccess"],"holders":["access/access-admin","access/approver"],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":["decide"],"v2":{"decision":"confirm","tool":"decide","note":"mapsTo"}},
+  {"method":"GET","path":"/api/access/summary","source":"src/routes/access.ts:265","declaredAt":"src/routes/access.ts:265","stale":false,"snapshot":true,"tenants":["access"],"kind":"read","family":"access","cedarAction":"ViewAccess","actions":["ViewAccess"],"holders":["access/access-admin","access/approver","access/requester"],"writePolicy":null,"pageId":null,"coveredBy":["summary"],"v2":{"decision":"read","tool":"summary","note":"mapsTo"}},
   {"method":"GET","path":"/api/admin/kb-registry","source":"src/routes/kb-admin.ts:250","declaredAt":"src/routes/kb-admin.ts:250","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"read","family":"knowledge","cedarAction":"ManageKB","actions":[],"readRoles":["org-leader","hr-admin"],"readElseAction":"ManageKB","holders":["orgiq/hr-admin"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"operator consoles, agent-facing reads and leadership data: the page, not the voice"}},
   {"method":"POST","path":"/api/admin/kb-registry","source":"src/routes/kb-admin.ts:262","declaredAt":"src/routes/kb-admin.ts:262","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"write","family":"knowledge","cedarAction":"ManageKB","actions":["ManageKB"],"readRoles":["org-leader","hr-admin"],"readElseAction":"ManageKB","holders":["orgiq/hr-admin"],"writePolicy":"refused:spends","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"ManageKB / ManageIngest, reaches S3, KB and crawlers"}},
   {"method":"DELETE","path":"/api/admin/kb-registry/:id","source":"src/routes/kb-admin.ts:537","declaredAt":"src/routes/kb-admin.ts:537","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"write","family":"knowledge","cedarAction":"ManageKB","actions":["ManageKB"],"readRoles":["org-leader","hr-admin"],"readElseAction":"ManageKB","holders":["orgiq/hr-admin"],"writePolicy":"refused:destructive","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"ManageKB / ManageIngest, reaches S3, KB and crawlers"}},
@@ -5394,13 +5405,14 @@
   {"method":"POST","path":"/api/interviews/applications/:id/withdraw","source":"src/routes/interviews/cancel.ts:99","declaredAt":null,"stale":false,"snapshot":true,"tenants":["interviews"],"kind":"write","family":"other","cedarAction":null,"actions":[],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"marking a candidate withdrawn cancels their rounds; it is confirmed on the profile, never by voice"}},
   {"method":"GET","path":"/api/interviews/board-templates","source":"src/routes/interviews/openings.ts:89","declaredAt":null,"stale":false,"snapshot":true,"tenants":["interviews"],"kind":"read","family":"other","cedarAction":null,"actions":[],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"list","note":"a collection"}},
   {"method":"GET","path":"/api/interviews/candidates","source":"src/routes/interviews.ts:90","declaredAt":"src/routes/interviews.ts:90","stale":false,"snapshot":true,"tenants":["interviews"],"kind":"read","family":"other","cedarAction":"ViewInterviews","actions":["ViewInterviews"],"unresolvedGates":["interviewsFlagGate"],"holders":["interviews/hiring-manager","interviews/interviewer","interviews/recruiter"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"list","note":"a collection"}},
-  {"method":"POST","path":"/api/interviews/candidates","source":"src/routes/interviews/candidates.ts:124","declaredAt":null,"stale":false,"snapshot":true,"tenants":["interviews"],"kind":"write","family":"other","cedarAction":null,"actions":[],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"hiring setup (ManageCandidates): adding a candidate is done on the form"}},
+  {"method":"POST","path":"/api/interviews/candidates","source":"src/routes/interviews/candidates.ts:166","declaredAt":null,"stale":false,"snapshot":true,"tenants":["interviews"],"kind":"write","family":"other","cedarAction":null,"actions":[],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"hiring setup (ManageCandidates): adding a candidate is done on the form"}},
   {"method":"GET","path":"/api/interviews/candidates/:id","source":"src/routes/interviews.ts:99","declaredAt":"src/routes/interviews.ts:99","stale":false,"snapshot":true,"tenants":["interviews"],"kind":"read","family":"other","cedarAction":"ViewInterviews","actions":["ViewInterviews"],"unresolvedGates":["interviewsFlagGate"],"holders":["interviews/hiring-manager","interviews/interviewer","interviews/recruiter"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"get","note":"one record"}},
   {"method":"PATCH","path":"/api/interviews/candidates/:id","source":"src/routes/interviews/candidates.ts:85","declaredAt":null,"stale":false,"snapshot":true,"tenants":["interviews"],"kind":"write","family":"other","cedarAction":null,"actions":[],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"a candidate's name and email are corrected on the profile's form by the recruiter, never by voice"}},
   {"method":"GET","path":"/api/interviews/candidates/:id/consents","source":"src/routes/interviews/records.ts:45","declaredAt":null,"stale":false,"snapshot":true,"tenants":["interviews"],"kind":"read","family":"other","cedarAction":null,"actions":[],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"get","note":"one record"}},
   {"method":"GET","path":"/api/interviews/candidates/:id/debrief","source":"src/routes/interviews/debrief.ts:37","declaredAt":null,"stale":false,"snapshot":true,"tenants":["interviews"],"kind":"read","family":"other","cedarAction":null,"actions":[],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"get","note":"one record"}},
   {"method":"POST","path":"/api/interviews/candidates/:id/deletion","source":"src/routes/interviews/retention.ts:71","declaredAt":null,"stale":false,"snapshot":true,"tenants":["interviews"],"kind":"write","family":"other","cedarAction":null,"actions":[],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"deleting a candidate's data is confirmed on the profile, never by voice"}},
   {"method":"GET","path":"/api/interviews/candidates/:id/deletions","source":"src/routes/interviews/retention.ts:88","declaredAt":null,"stale":false,"snapshot":true,"tenants":["interviews"],"kind":"read","family":"other","cedarAction":null,"actions":[],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"get","note":"one record"}},
+  {"method":"PUT","path":"/api/interviews/candidates/:id/notes","source":"src/routes/interviews/candidates.ts:131","declaredAt":null,"stale":false,"snapshot":true,"tenants":["interviews"],"kind":"write","family":"other","cedarAction":null,"actions":[],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"a recruiter's notes on a candidate are edited in place on the profile, never by voice"}},
   {"method":"DELETE","path":"/api/interviews/candidates/:id/resume","source":"src/routes/interviews/resume.ts:101","declaredAt":null,"stale":false,"snapshot":true,"tenants":["interviews"],"kind":"write","family":"other","cedarAction":null,"actions":[],"writePolicy":"refused:destructive","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"a résumé file is uploaded or removed on the candidate page"}},
   {"method":"GET","path":"/api/interviews/candidates/:id/resume","source":"src/routes/interviews/resume.ts:81","declaredAt":null,"stale":false,"snapshot":true,"tenants":["interviews"],"kind":"read","family":"other","cedarAction":null,"actions":[],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"get","note":"one record"}},
   {"method":"PUT","path":"/api/interviews/candidates/:id/resume","source":"src/routes/interviews/resume.ts:67","declaredAt":null,"stale":false,"snapshot":true,"tenants":["interviews"],"kind":"write","family":"other","cedarAction":null,"actions":[],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"a résumé file is uploaded or removed on the candidate page"}},

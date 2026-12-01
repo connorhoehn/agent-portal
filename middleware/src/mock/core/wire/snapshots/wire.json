@@ -1,6 +1,6 @@
 {
-  "capturedAt": "2026-12-01T11:07:50.480Z",
-  "serverHandlerSha": "b0c09b4017f332f12a2bbaae5a3e86789bab8c802c134a5dcde32621114c5dc2",
+  "capturedAt": "2026-12-01T11:41:32.374Z",
+  "serverHandlerSha": "7de8943f305a2f2f44497f51848859d957b6a1f7c1d95857c4b9133d2aae0216",
   "baseUrl": "http://127.0.0.1:3011",
   "personas": [
     "orgiq/admin",
@@ -327,7 +327,7 @@
         "items[]": "object",
         "items[].displayName": "string",
         "items[].id": "string",
-        "items[].personId": "string"
+        "items[].personId": "null|string"
       },
       "values": {}
     },
@@ -4103,12 +4103,12 @@
         "boxes[].status": "string",
         "boxes[].stopsInMs": "number",
         "boxes[].taskMsLeft": "number",
-        "boxes[].taskStartedAt": "string",
         "boxes[].tokensUsed": "number"
       },
       "values": {
         "boxes[].status": [
           "idle",
+          "provisioning",
           "running",
           "waiting"
         ]
@@ -6917,7 +6917,19 @@
         "candidate.applications[].opening.team": "string",
         "candidate.applications[].opening.title": "string",
         "candidate.applications[].stage": "string",
-        "candidate.candidate": "object(dictionary)",
+        "candidate.candidate": "object",
+        "candidate.candidate.createdAt": "string",
+        "candidate.candidate.email": "string",
+        "candidate.candidate.headline": "string",
+        "candidate.candidate.id": "string",
+        "candidate.candidate.location": "string",
+        "candidate.candidate.name": "string",
+        "candidate.candidate.notes": "string",
+        "candidate.candidate.notesVersion": "null",
+        "candidate.candidate.resumeFileId": "string",
+        "candidate.candidate.source": "string",
+        "candidate.candidate.version": "string",
+        "candidate.notesChanged": "null",
         "candidate.resume": "object",
         "candidate.resume.fileName": "string",
         "candidate.resume.sizeBytes": "number",

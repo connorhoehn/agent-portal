@@ -505,6 +505,12 @@
       "kind": "assessment-contributor",
       "name": "Martina Kovacs",
       "url": "/avatars/photos/assessment-martina.jpg"
+    },
+    {
+      "id": "u-malik",
+      "kind": "user",
+      "name": "Malik Adeyemi",
+      "url": null
     }
   ]
 }

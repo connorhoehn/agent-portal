@@ -664,6 +664,7 @@ export const V2_RULES = [
   [/^POST \/api\/interviews\/interviews\/:[^/]+\/(milo-ask|plan-draft|recap\/open)$/, 'never', null, 'Milo\'s private answers, plan drafts and the recap are read on their pages, never by voice'],
   [/^POST \/api\/interviews\/interviews\/:[^/]+\/recap\/ask$/, 'never', null, 'asking Milo where something was said is read on the scorecard page, never by voice'],
   [/^POST \/api\/interviews\/interviews\/:[^/]+\/panel-notice$/, 'never', null, 'acknowledging the recording notice is the interviewer\'s own act on My interviews'],
+  [/^PUT \/api\/interviews\/candidates\/:[^/]+\/notes$/, 'never', null, 'a recruiter\'s notes on a candidate are edited in place on the profile, never by voice'],
   [/^POST \/api\/interviews\/candidates\/:[^/]+\/deletion$/, 'never', null, 'deleting a candidate\'s data is confirmed on the profile, never by voice'],
   [/^(GET|PUT) \/api\/interviews\/interviews\/:[^/]+\/(my-notes|scorecard-draft)$/, 'never', null, 'an interviewer\'s private notes and scorecard draft are theirs alone; the voice navigator never reads them aloud or writes them'],
   [/^POST \/api\/interviews\/interviews\/:[^/]+\/scorecard$/, 'never', null, 'a scorecard is the interviewer\'s own judgement; Milo never scores (decision 6)'],
