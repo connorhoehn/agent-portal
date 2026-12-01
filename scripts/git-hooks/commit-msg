@@ -1,0 +1,3 @@
+#!/bin/sh
+# Enable with: git config core.hooksPath scripts/git-hooks   (see commit-msg.mjs)
+exec node "$(dirname "$0")/commit-msg.mjs" "$1"

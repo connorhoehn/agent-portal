@@ -94,6 +94,16 @@ These repositories provide shared components and supporting services. **You do n
 - [live-video-streaming](https://github.com/connorhoehn/live-video-streaming) — media server for audio and video calls.
 - [managed-nosql-store](https://github.com/connorhoehn/managed-nosql-store) — local DynamoDB-compatible storage.
 
+## Contributing
+
+This repository is public, so commit messages and tracked files must not carry a cloud account id, a home-directory path or an agent session link. Turn on the commit-message hook once per clone:
+
+```sh
+git config core.hooksPath scripts/git-hooks
+```
+
+`scripts/git-hooks/commit-msg` then rejects a message that holds any of those, naming the line and the kind of value but never the value. Use `123456789012` when an example account id is needed. Setting `core.hooksPath` replaces `.git/hooks`, so move any hooks you keep there into `scripts/git-hooks/` first. Tracked files are held to the same rule by `node scripts/check-sensitive-values.mjs`, which CI runs.
+
 ## Map of the documents
 
 The list of open work is [docs/ledger.md](docs/ledger.md). "History" means the document records what was decided or found at the time and may be out of date; the ledger says which parts mislead.
