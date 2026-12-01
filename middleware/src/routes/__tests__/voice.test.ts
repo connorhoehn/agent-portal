@@ -326,6 +326,18 @@ describe('POST /api/voice/sessions — the mint', () => {
     expect(voiceRows()).toHaveLength(0);
   });
 
+  it('a throw between the hold and the session row gives the hold back (P-15, AU-14)', async () => {
+    budget();
+    const devbox = await import('../devbox.js');
+    const spy = jest.spyOn(devbox, 'commandAllowlist').mockImplementationOnce(() => { throw new Error('allowlist unreadable'); });
+    try {
+      const res = await mint();
+      expect(res.status).toBe(500);
+      expect(voiceHolds()).toEqual([expect.objectContaining({ status: 'released' })]);
+      expect(voiceSessions.rows()).toHaveLength(0);
+    } finally { spy.mockRestore(); }
+  });
+
   it('needs an SDP offer for a real session', async () => {
     expect((await mint({})).status).toBe(400);
     expect((await mint({ sdp: 'hello' })).status).toBe(400);

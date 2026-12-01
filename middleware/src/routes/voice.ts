@@ -306,17 +306,25 @@ voiceRouter.post('/sessions', rateLimit('voice-mint', 10, 60_000, bySub), asyncH
   }
 
   const { releaseHold } = await import('../providers/spend-holds.js');
-  // computer run offers only the phrases this deployment's safe-mode allowlist runs (G9).
-  const { commandAllowlist } = await import('./devbox.js');
-  const tools = toolsForTenant(session.tenant, { commandAllowlist: commandAllowlist(), role: session.role });
-  const toolsEnabled = cfg.mock || (cfg.delegationModel != null && tools.length > 0);
-  // The caller's voice settings (G38): the voice, and the lines the instructions carry.
-  const catalogue = voiceCatalogueConfig();
-  const settings = await mintSettings(session.sub);
-  const voice = resolveVoice(settings, catalogue);
   let row: VoiceSessionRow;
   let resumeOf: string | null = null;
+  let tools: ReturnType<typeof toolsForTenant>;
+  let toolsEnabled: boolean;
+  let catalogue: ReturnType<typeof voiceCatalogueConfig>;
+  let settings: Awaited<ReturnType<typeof mintSettings>>;
+  let voice: ReturnType<typeof resolveVoice>;
+  // Everything from here to the session row gives the hold back if it throws (P-15, AU-14): before,
+  // only the insert did, and a throw loading the tools or the caller's settings left the hold open
+  // until it expired.
   try {
+    // computer run offers only the phrases this deployment's safe-mode allowlist runs (G9).
+    const { commandAllowlist } = await import('./devbox.js');
+    tools = toolsForTenant(session.tenant, { commandAllowlist: commandAllowlist(), role: session.role });
+    toolsEnabled = cfg.mock || (cfg.delegationModel != null && tools.length > 0);
+    // The caller's voice settings (G38): the voice, and the lines the instructions carry.
+    catalogue = voiceCatalogueConfig();
+    settings = await mintSettings(session.sub);
+    voice = resolveVoice(settings, catalogue);
     resumeOf = await resumable(body['resumeOf'], session);
     row = await insertVoiceSession({
       id, user_sub: session.sub, tenant: session.tenant, hold_id: held.holdId, model: cfg.model, voice,
