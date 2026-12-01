@@ -62,6 +62,15 @@ jobs:
       - name: Work demo story
         if: matrix.shard == 1
         run: node ../scripts/content/check-story.mjs
+      - name: Milo text judge, offline
+        if: matrix.shard == 1
+        # The stand-in decide rig with a scripted model (no OpenAI key): checks the corpus, the gates and the scorer,
+        # then the judge's own tests. The live judge (--rig owner or decide) needs a key and stays a manual run.
+        env:
+          OPENAI_API_KEY: ''
+        run: |
+          npm run milo-judge:offline
+          npm run milo-judge:test
       - name: Doc links
         if: matrix.shard == 1
         # No flags: the removed-docs list is held to its ceiling here.
