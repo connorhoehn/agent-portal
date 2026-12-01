@@ -51,6 +51,9 @@ import { interviewsFixture } from '../../mock/interviews.js';
 import { interviewConsentsFixture } from '../../mock/interviews-consents.js';
 import { CONSENT_NOTICE } from '../../lib/interviews/consent/notice.js';
 import '../../lib/interviews/consent/index.js'; // wires the knock's precondition, as index.ts does
+import { setDoorHeldOpen } from '../../lib/interviews/invite/door.js';
+// The seed's rounds are tomorrow and later; these tests are about the knock itself, so the waiting room is held open (C-30).
+beforeAll(() => { setDoorHeldOpen(true, true); });
 
 const u = (id: string, displayName: string, grants: Record<string, string[]>): UserInfo =>
   ({ id, displayName, email: null, personId: null, epoch: 0, grants });

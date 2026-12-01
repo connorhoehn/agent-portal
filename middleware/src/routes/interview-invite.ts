@@ -47,6 +47,7 @@ import { cantMakeMove, checkCantMake, noticeWritten, ringCantMake } from '../lib
 import type { WriteResult } from '../lib/interviews/store.js';
 import { candidateCaptionsOn, captionsAfter, guestCaptions } from '../lib/interviews/invite/captions.js';
 import { consentStore } from '../lib/interviews/consent/store.js';
+import { roundDoorShutUntil } from '../lib/interviews/invite/door.js';
 
 export const interviewInviteRouter: Router = Router();
 
@@ -97,6 +98,8 @@ export interface GuestInterviewView {
   opening: { title: string };
   round: { name: string; minutes: number };
   scheduledAt: string | null;
+  /** While the waiting room is still shut (lib/interviews/invite/door.ts): when it opens; null once it is open or the round has no time. */
+  doorOpensAt: string | null;
 }
 
 async function guestView(interview: Interview): Promise<GuestInterviewView | null> {
@@ -110,6 +113,7 @@ async function guestView(interview: Interview): Promise<GuestInterviewView | nul
     opening: { title: opening.title },
     round: { name: round?.name ?? (interview.type === 'technical' ? 'Technical interview' : 'Interview'), minutes: interview.minutes },
     scheduledAt: interview.scheduledAt,
+    doorOpensAt: roundDoorShutUntil(interview, interviewsNow()),
   };
 }
 
@@ -170,6 +174,7 @@ interviewInviteRouter.get('/interview', interviewsFlagGate, requireGuest(), asyn
 // ── Row I2.2 (lane SEAT): the guest's realtime token and the waiting room ────────────────────────────────────
 
 const NOT_YET = 'Finish the steps on this page before you ask to join.';
+const TOO_EARLY = 'Your interview has not started yet. Come back a few minutes before its time.';
 const NEEDED_PART = 'Your answers are saved. This interview needs a part you said no to, so it cannot start as it is set up.';
 
 /** The guest's realtime token. Not-found while guest realtime is off: platform-api would take it as an identity (realtime.ts). */
@@ -193,6 +198,14 @@ interviewInviteRouter.get('/realtime-token', interviewsFlagGate, requireGuest(),
 /** Knock: ask the lead to be let in. Allowed when the steps before it are done (admission.ts knockPrecondition). */
 interviewInviteRouter.post('/knock', interviewsFlagGate, requireGuest(), asyncHandler(async (req, res) => {
   guestHeaders(res);
+  // Ledger C-30 (CM-63): well before the time the waiting room is shut. No knock is stored and no bell rings; the answer
+  // says when the interview is and when the room opens, so the page can say so. A round with no time, or one whose call the lead started early, is always open.
+  const round = await interviewsStore().getInterview(req.guest!.interviewId);
+  const shutUntil = round ? roundDoorShutUntil(round, interviewsNow()) : null;
+  if (round && shutUntil) {
+    res.status(409).json({ error: TOO_EARLY, reason: 'too-early', scheduledAt: round.scheduledAt, opensAt: shutUntil });
+    return;
+  }
   const written = await applyAdmission(req.guest!.inviteId, { kind: 'knock' });
   if (written.ok) {
     // The lead's room reads who is waiting now, not on its next poll. A repeated knock changes nothing and says nothing.

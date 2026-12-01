@@ -7,10 +7,17 @@
 // plain line and a way to knock again. While waiting the candidate may go back and change an answer. It says who the
 // candidate is meeting and when (UI round 2): the lead's name and how many others, the set time and the length;
 // nothing else of the panel's.
+// Ledger C-30 (CM-63): well before the time the server shuts the waiting room and refuses the knock (nobody is rung); the
+// page then says when the interview is and when to come back, and stops checking until the candidate asks again.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button, Card, Inline, InlineAlert, KeyValue, Stack, T } from '@connorhoehn/ui-components/shared';
 import { knock, readWaiting } from './guestApi.ts';
 import { ADMISSION_MAX_POLLS, ADMISSION_POLL_MS, waitingAfterKnock, waitingAfterRead, waitingLine } from './steps.ts';
+
+/** "Wednesday, December 2 at 1:45 PM EST": when the waiting room opens, in the candidate's own zone. */
+export function opensLine(iso: string): string {
+  return new Date(iso).toLocaleString(undefined, { weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' });
+}
 
 export function WaitingStep({ meeting, when, minutes, onAdmitted, onChangeAnswers, onAnswersNeeded, onHeld, onLinkDead }: {
   /** "You are meeting Hugo Marchetti and one other interviewer."; null says nothing. */
@@ -27,7 +34,9 @@ export function WaitingStep({ meeting, when, minutes, onAdmitted, onChangeAnswer
   /** The knock answered not-found: the link was taken back. */
   onLinkDead: () => void;
 }) {
-  const [view, setView] = useState<'waiting' | 'turned-away'>('waiting');
+  const [view, setView] = useState<'waiting' | 'turned-away' | 'too-early'>('waiting');
+  /** While the waiting room is shut: when it opens. */
+  const [opensAt, setOpensAt] = useState<string | null>(null);
   /** The server's last answer holds the knock. */
   const [knocked, setKnocked] = useState(false);
   /** The server says the seats know (a bell went out, or a seat is in the call). */
@@ -66,6 +75,7 @@ export function WaitingStep({ meeting, when, minutes, onAdmitted, onChangeAnswer
         case 'answers-needed': on.current.onAnswersNeeded(); return;
         case 'dead': on.current.onLinkDead(); return;
         case 'turned-away': setView('turned-away'); return;
+        case 'too-early': setOpensAt(next.opensAt); setView('too-early'); return;
         case 'wait': break;
       }
       holds = next.knocked;
@@ -89,6 +99,18 @@ export function WaitingStep({ meeting, when, minutes, onAdmitted, onChangeAnswer
       <Card padding="lg">
         {view === 'turned-away' ? (
           <T size="sm" as="p" data-testid="join-turned-away">Your interviewer could not let you in just now.</T>
+        ) : view === 'too-early' ? (
+          <Stack gap="md" data-testid="join-too-early">
+            <Stack gap="sm">
+              <T size="base" weight="semibold" as="p">Your interview has not started yet.</T>
+              <T size="sm" as="p">You can come back from {opensAt ? opensLine(opensAt) : 'a few minutes before it starts'}. This link keeps working, and your answers are saved.</T>
+              <T size="sm" tone="secondary" as="p">Nobody has been told you are here yet.</T>
+            </Stack>
+            <KeyValue layout="stack" aria-label="Your interview" data-testid="join-too-early-when" items={[
+              { label: 'When', value: when },
+              { label: 'Length', value: `${minutes} minutes` },
+            ]} />
+          </Stack>
         ) : (
           <Stack gap="md">
             <Stack gap="sm">
@@ -110,6 +132,7 @@ export function WaitingStep({ meeting, when, minutes, onAdmitted, onChangeAnswer
       )}
       <Inline gap="sm" align="center">
         {view === 'turned-away' && <Button variant="primary" onClick={again} data-testid="join-knock-again">Ask to join again</Button>}
+        {view === 'too-early' && <Button variant="primary" onClick={again} data-testid="join-early-check">Check again</Button>}
         {stalled && view === 'waiting' && <Button variant="primary" onClick={again} data-testid="join-check-again">Check again</Button>}
         <Button variant="ghost" onClick={onChangeAnswers} data-testid="join-change-answers">Change my answers</Button>
       </Inline>

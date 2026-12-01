@@ -52,13 +52,14 @@ export async function readWaiting(): Promise<{ admission: Admission; told: boole
   return body.admission ? { admission: body.admission, told: body.told === true } : null;
 }
 
-/** C2. A 409 is `held` when the server says a required part was declined, else `refused`; not-found is a dead link. */
+/** C2. A 409 is `too-early` while the waiting room is shut (C-30), `held` when the server says a required part was declined, else `refused`; not-found is a dead link. */
 export async function knock(): Promise<KnockOutcome> {
   try {
     const res = await fetch(`${GUEST_API}/knock`, { ...INIT, method: 'POST' });
     if (res.status === 404) return { kind: 'dead' };
     if (res.status === 409) {
-      const body = (await res.json().catch(() => ({}))) as { reason?: string };
+      const body = (await res.json().catch(() => ({}))) as { reason?: string; scheduledAt?: string | null; opensAt?: string };
+      if (body.reason === 'too-early' && body.opensAt) return { kind: 'too-early', scheduledAt: body.scheduledAt ?? null, opensAt: body.opensAt };
       return body.reason === 'declined-required' ? { kind: 'held' } : { kind: 'refused' };
     }
     if (!res.ok) return { kind: 'failed' };

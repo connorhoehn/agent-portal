@@ -105,6 +105,12 @@ async function up(deadlineMs: number): Promise<boolean> {
   return false;
 }
 
+/** The seed's rounds are tomorrow and later; this sweep is about the routes, so the waiting room is held open (C-30). */
+async function holdDoorOpen(): Promise<void> {
+  const r = await fetch(`${base}/api/__mock/interviews/clock`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ door: 'open' }) });
+  expect(r.status).toBe(200);
+}
+
 beforeAll(async () => {
   const port = await freePort();
   base = `http://127.0.0.1:${port}`;
@@ -144,6 +150,7 @@ describe('a guest against every route the server mounts', () => {
 
   beforeAll(async () => {
     expect((await fetch(`${base}/api/__mock/reset`, { method: 'POST' })).status).toBe(200);
+    await holdDoorOpen();
     const login = await fetch(`${base}/api/session/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ userId: 'u-greta' }) });
     expect(login.status).toBe(200);
     staff = cookieOf(login, 'orgiq.session');
@@ -237,6 +244,7 @@ describe('the pad log against a guest', () => {
 
   beforeAll(async () => {
     expect((await fetch(`${base}/api/__mock/reset`, { method: 'POST' })).status).toBe(200);
+    await holdDoorOpen();
     const login = await fetch(`${base}/api/session/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ userId: 'u-greta' }) });
     staff = cookieOf(login, 'orgiq.session');
     const made = await fetch(`${base}/api/interviews/interviews/${OWN}/invite`, { method: 'POST', headers: { cookie: staff, 'content-type': 'application/json' }, body: '{}' });
@@ -275,6 +283,7 @@ describe('lane RUNS (rows I4.4, I4.5): the runs routes and a guest', () => {
 
   beforeAll(async () => {
     expect((await fetch(`${base}/api/__mock/reset`, { method: 'POST' })).status).toBe(200);
+    await holdDoorOpen();
     const login = await fetch(`${base}/api/session/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ userId: 'u-greta' }) });
     staff = cookieOf(login, 'orgiq.session');
     const made = await fetch(`${base}/api/interviews/interviews/${OWN}/invite`, { method: 'POST', headers: { cookie: staff, 'content-type': 'application/json' }, body: '{}' });
@@ -317,6 +326,7 @@ describe('lane DESK-B (Add a candidate): the route against a guest', () => {
 
   beforeAll(async () => {
     expect((await fetch(`${base}/api/__mock/reset`, { method: 'POST' })).status).toBe(200);
+    await holdDoorOpen();
     const login = await fetch(`${base}/api/session/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ userId: 'u-greta' }) });
     const staff = cookieOf(login, 'orgiq.session');
     const made = await fetch(`${base}/api/interviews/interviews/${OWN}/invite`, { method: 'POST', headers: { cookie: staff, 'content-type': 'application/json' }, body: '{}' });
@@ -344,6 +354,7 @@ describe('lane SPEAK (rows I3.5, I3.8): Milo\'s approved words and a guest', () 
 
   beforeAll(async () => {
     expect((await fetch(`${base}/api/__mock/reset`, { method: 'POST' })).status).toBe(200);
+    await holdDoorOpen();
     const login = await fetch(`${base}/api/session/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ userId: 'u-greta' }) });
     staff = cookieOf(login, 'orgiq.session');
     const made = await fetch(`${base}/api/interviews/interviews/${OWN}/invite`, { method: 'POST', headers: { cookie: staff, 'content-type': 'application/json' }, body: '{}' });
@@ -408,6 +419,7 @@ describe('lane H6: every guest route, from the router', () => {
 
   beforeAll(async () => {
     expect((await fetch(`${base}/api/__mock/reset`, { method: 'POST' })).status).toBe(200);
+    await holdDoorOpen();
     greta = await login('u-greta'); hugo = await login('u-hugo');
     notAdmitted = await guestOf(OTHER);
     admittedKwame = await guestOf(KWAME_LIVE);
@@ -506,6 +518,7 @@ describe('lane H6: every guest route, from the router', () => {
 describe('lane H6: another tenant\'s person and a bare guest cookie on every interviews route', () => {
   it('answers the Work-only persona 403 and the guest cookie 401 on every route, enumerated', async () => {
     expect((await fetch(`${base}/api/__mock/reset`, { method: 'POST' })).status).toBe(200);
+    await holdDoorOpen();
     const theo = cookieOf(await fetch(`${base}/api/session/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ userId: 'u-theo' }) }), 'orgiq.session');
     const keys = [...new Set(enumerateRoutes().routes.filter((r) => r.path.startsWith('/api/interviews/') && r.method !== 'HEAD' && r.method !== 'OPTIONS').map((r) => `${r.method} ${r.path}`))];
     expect(keys.length).toBeGreaterThan(55);
@@ -543,6 +556,7 @@ describe('the answer key against a guest: a live "Design Twitter" round', () => 
 
   beforeAll(async () => {
     expect((await fetch(`${base}/api/__mock/reset`, { method: 'POST' })).status).toBe(200);
+    await holdDoorOpen();
     greta = await login('u-greta'); hugo = await login('u-hugo'); wen = await login('u-wen');
     const made = await call('POST', api(''), greta, { applicationId: 'app-7b69njmx', roundId: 'rd-design', leadId: 'u-hugo', panelIds: [] });
     expect(made.status).toBe(201);

@@ -48,6 +48,8 @@ export interface GuestInterview {
   opening: { title: string };
   round: { name: string; minutes: number };
   scheduledAt: string | null;
+  /** Ledger C-30 (CM-63): while the waiting room is still shut, when it opens; null once open or for a round with no time. */
+  doorOpensAt?: string | null;
   /** Who the candidate meets: the lead's name and how many others (the read only; the exchange leaves it out). */
   panel?: GuestPanel;
   /** Gap audit 2026-11-20 §6: whether the candidate has told the recruiter they cannot make the time (the read only). */

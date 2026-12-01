@@ -125,7 +125,9 @@ export function waitingView(admission: Admission | null): 'waiting' | 'turned-aw
  */
 export type KnockOutcome =
   | { kind: 'knocked'; admission: Admission; told?: boolean }
-  | { kind: 'held' } | { kind: 'refused' } | { kind: 'dead' } | { kind: 'failed' };
+  | { kind: 'held' } | { kind: 'refused' } | { kind: 'dead' } | { kind: 'failed' }
+  /** Ledger C-30 (CM-63): well before the time the waiting room is shut; nobody was rung. */
+  | { kind: 'too-early'; scheduledAt: string | null; opensAt: string };
 
 /**
  * What the waiting page does after a knock or an admission read. `wait` carries whether the server holds the knock:
@@ -135,7 +137,8 @@ export type KnockOutcome =
  */
 export type WaitingNext =
   | { kind: 'wait'; knocked: boolean }
-  | { kind: 'admitted' } | { kind: 'turned-away' } | { kind: 'held' } | { kind: 'answers-needed' } | { kind: 'dead' };
+  | { kind: 'admitted' } | { kind: 'turned-away' } | { kind: 'held' } | { kind: 'answers-needed' } | { kind: 'dead' }
+  | { kind: 'too-early'; scheduledAt: string | null; opensAt: string };
 
 function fromAdmission(admission: Admission): WaitingNext {
   const view = waitingView(admission);
@@ -151,6 +154,7 @@ export function waitingAfterKnock(outcome: KnockOutcome): WaitingNext {
     case 'refused': return { kind: 'answers-needed' };
     case 'dead': return { kind: 'dead' };
     case 'failed': return { kind: 'wait', knocked: false };
+    case 'too-early': return { kind: 'too-early', scheduledAt: outcome.scheduledAt, opensAt: outcome.opensAt };
   }
 }
 

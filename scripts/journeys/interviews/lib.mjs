@@ -172,6 +172,8 @@ export async function createContext() {
     /** Run one sweep now, at the clock's time: 'soon' (the starting-soon bells) or 'retention' (periods and open deletions). */
     sweep: (which) => clockCall({ sweep: which }),
     reset: () => clockCall({ offsetMs: 0 }),
+    /** 'open' holds every waiting room open (resetMock does this); 'default' puts back "opens shortly before the time". */
+    door: (which) => clockCall({ door: which }),
     /** An ISO time `minutes` from the clock's now, on a whole minute (a time is refused otherwise), rounded up. */
     minutesFromNow: async (minutes) => new Date(Math.ceil((new Date((await clockCall({})).now).getTime() + minutes * MINUTE_MS) / MINUTE_MS) * MINUTE_MS).toISOString(),
     /** The clock's time now, as the server reads it. */
@@ -187,6 +189,13 @@ export async function createContext() {
     assert.ok(middleware, 'MIDDLEWARE_URL is not set');
     const r = await fetch(`${middleware}/api/__mock/reset`, { method: 'POST' });
     assert.equal(r.status, 200, `POST /api/__mock/reset answered ${r.status}`);
+    // The seed's guest rounds are tomorrow and later, and the walks knock on them: hold the candidate's waiting room open
+    // (C-30; lib/interviews/invite/door.ts). A step that walks the early link puts the rule back with clock.door('default').
+    await doorCall('open');
+  }
+  async function doorCall(door) {
+    const r = await fetch(`${middleware}/api/__mock/interviews/clock`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ door }) });
+    assert.equal(r.status, 200, `POST /api/__mock/interviews/clock { door } answered ${r.status}`);
   }
 
   // ── the candidate (rows I2.x): a person with no account ──────────────────────────────────────────────────

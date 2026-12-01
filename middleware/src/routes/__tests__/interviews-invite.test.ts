@@ -55,6 +55,9 @@ import { interviewsFixture } from '../../mock/interviews.js';
 import { newInviteToken } from '../../lib/interviews/invite/token.js';
 import { config } from '../../config.js';
 import * as liveHint from '../../lib/interviews/live-hint.js';
+import { setDoorHeldOpen } from '../../lib/interviews/invite/door.js';
+// The seed's rounds are tomorrow and later; these tests are about the knock itself, so the waiting room is held open (C-30).
+beforeAll(() => { setDoorHeldOpen(true, true); });
 
 const u = (id: string, displayName: string, grants: Record<string, string[]>): UserInfo =>
   ({ id, displayName, email: null, personId: null, epoch: 0, grants });
@@ -205,7 +208,7 @@ describe('the exchange and the guest\'s read', () => {
     expect(([] as string[]).concat(res.headers['set-cookie'] as unknown as string[]).some((c) => c.startsWith(`${COOKIE_NAME}=`))).toBe(false);
     expect(res.headers['referrer-policy']).toBe('no-referrer');
     const iv = interviewsFixture.rows().find((i) => i.id === IV)!;
-    expect(res.body.interview).toEqual({ opening: { title: expect.any(String) }, round: { name: 'Coding', minutes: iv.minutes }, scheduledAt: iv.scheduledAt });
+    expect(res.body.interview).toEqual({ opening: { title: expect.any(String) }, round: { name: 'Coding', minutes: iv.minutes }, scheduledAt: iv.scheduledAt, doorOpensAt: null });
     // Nothing of the panel or the candidate's record in the exchange.
     for (const name of ['Hugo', 'Wen', 'Greta', 'Amara', 'Mateo', 'app-', 'u-']) expect(JSON.stringify(res.body)).not.toContain(name);
     const read = await readAsGuest(guestCookie(res));

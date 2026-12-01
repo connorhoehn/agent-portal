@@ -33,6 +33,10 @@ describe('POST /api/__mock/interviews/clock', () => {
     expect(Math.abs(new Date(moved.body.now).getTime() - (Date.now() + 91 * DAY))).toBeLessThan(5000);
     expect(interviewsClockOffsetMs()).toBe(91 * DAY);
 
+    // C-30: the walks hold the candidate's waiting room open; 'default' puts the rule back, and so does a reset.
+    expect((await request(app()).post('/api/__mock/interviews/clock').send({ door: 'open' })).body.doorHeldOpen).toBe(true);
+    expect((await request(app()).post('/api/__mock/interviews/clock').send({ door: 'default' })).body.doorHeldOpen).toBe(false);
+    expect((await request(app()).post('/api/__mock/interviews/clock').send({ door: 'ajar' })).status).toBe(400);
     const back = await request(app()).post('/api/__mock/interviews/clock').send({ offsetMs: 0 });
     expect(back.body.offsetMs).toBe(0);
   });

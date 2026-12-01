@@ -117,6 +117,9 @@ beforeEach(() => {
 import { resetInterviewsClock, setInterviewsClockOffset } from '../../lib/interviews/clock.js';
 import { GUEST_SESSION_MAX_AGE_S } from '../../lib/interviews/invite/guest.js';
 import { trustedProxyHops } from '../../lib/trusted-proxy.js';
+import { setDoorHeldOpen } from '../../lib/interviews/invite/door.js';
+// The seed's rounds are tomorrow and later; these tests are about the knock itself, so the waiting room is held open (C-30).
+beforeAll(() => { setDoorHeldOpen(true, true); });
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;

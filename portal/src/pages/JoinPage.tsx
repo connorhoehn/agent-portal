@@ -24,12 +24,12 @@
 // who the candidate is meeting and when.
 
 import { useCallback, useEffect, useState } from 'react';
-import { Button, Card, EmptyState, Inline, KeyValue, LoadingState, Stack, T } from '@connorhoehn/ui-components/shared';
+import { Button, Card, EmptyState, Inline, InlineAlert, KeyValue, LoadingState, Stack, T } from '@connorhoehn/ui-components/shared';
 import { GuestStepFrame } from './join/GuestFrame';
 import { ConsentStep } from './join/ConsentStep';
 import { DeviceCheckStep } from './join/DeviceCheckStep';
 import JoinRoom, { type GuestInterview } from './join/JoinRoom';
-import { WaitingStep } from './join/WaitingStep';
+import { WaitingStep, opensLine } from './join/WaitingStep';
 import { HeldStep } from './join/HeldStep';
 import { CantMakeTime } from './join/CantMakeTime';
 import { LinkDead, readAdmission, readConsents, readRoom } from './join/guestApi.ts';
@@ -170,6 +170,12 @@ export default function JoinPage() {
               ]}
             />
           </Card>
+          {/* C-30 (CM-63): opened well before the time. The steps can be done now; the waiting room opens later. */}
+          {interview.doorOpensAt && (
+            <InlineAlert tone="info" data-testid="join-early">
+              Your interview is on {when(interview.scheduledAt)}. You can answer the questions now, and come back from {opensLine(interview.doorOpensAt)} to join.
+            </InlineAlert>
+          )}
           <T size="sm" tone="secondary" data-testid="join-next">
             Before you join, you will read how the call is recorded and transcribed, answer three questions, and check your camera and microphone.
           </T>

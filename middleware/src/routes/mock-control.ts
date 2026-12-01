@@ -70,6 +70,7 @@ import { rehydrateMockCrawls } from '../lib/crawler.js';
 import { rehydrateMockSchedules } from '../lib/ingest-scheduler.js';
 import { rehydrateMockNotifications } from '../lib/notification-store.js';
 import { interviewsClockOffsetMs, interviewsNow, resetInterviewsClock, setInterviewsClockOffset } from '../lib/interviews/clock.js';
+import { doorHeldOpen, setDoorHeldOpen } from '../lib/interviews/invite/door.js';
 import { runSoonTick } from '../lib/interviews/soon-sweep.js';
 import { runOverdueTick } from '../lib/interviews/overdue-sweep.js';
 import { resetMockResumeBytes } from '../lib/interviews/resume/service.js';
@@ -537,6 +538,7 @@ mockControlRouter.post('/api/__mock/reset', ...gate, (req, res) => {
   clearMockScopes();
   // The interviews clock a walk may have moved (lib/interviews/clock.ts) goes back to the wall clock.
   resetInterviewsClock();
+  setDoorHeldOpen(false, true);
   // The résumé files the memory store holds, and the seeded ones it remembers as removed, go back to the seed too.
   resetMockResumeBytes();
   registry.resetAll(DEFAULT_SCENARIO);
@@ -559,10 +561,16 @@ mockControlRouter.post('/api/__mock/reset', ...gate, (req, res) => {
  * reset does too). `sweep`: run one pass now, at that time: 'soon' (the starting-soon bells), 'overdue' (the overdue-scorecard
  * reminders) or 'retention' (the
  * periods and the open deletion requests), instead of waiting for the minute's or the hour's tick. With neither,
- * it reads the clock. Answers { offsetMs, now, sweep? }.
+ * it reads the clock. `door`: 'open' holds every candidate's waiting room open whatever the time (the seed's guest rounds
+ * are tomorrow and later, and the walks knock on them); 'default' puts the rule back (lib/interviews/invite/door.ts; a
+ * full reset does too). Answers { offsetMs, now, doorHeldOpen, sweep? }.
  */
 mockControlRouter.post('/api/__mock/interviews/clock', ...gate, async (req, res) => {
-  const body = (req.body ?? {}) as { offsetMs?: unknown; sweep?: unknown };
+  const body = (req.body ?? {}) as { offsetMs?: unknown; sweep?: unknown; door?: unknown };
+  if (body.door !== undefined && body.door !== 'open' && body.door !== 'default') {
+    res.status(400).json({ error: "door must be 'open' or 'default'." });
+    return;
+  }
   if (body.offsetMs !== undefined && (typeof body.offsetMs !== 'number' || !setInterviewsClockOffset(body.offsetMs, true))) {
     res.status(400).json({ error: 'offsetMs must be a number of milliseconds within ten years either way.' });
     return;
@@ -571,9 +579,10 @@ mockControlRouter.post('/api/__mock/interviews/clock', ...gate, async (req, res)
     res.status(400).json({ error: "sweep must be 'soon', 'overdue' or 'retention'." });
     return;
   }
+  if (body.door !== undefined) setDoorHeldOpen(body.door === 'open', true);
   try {
     const swept = body.sweep === 'soon' ? { rang: await runSoonTick() } : body.sweep === 'overdue' ? { rang: await runOverdueTick() } : body.sweep === 'retention' ? await runInterviewsRetentionSweep() : undefined;
-    res.json({ offsetMs: interviewsClockOffsetMs(), now: interviewsNow().toISOString(), ...(swept ? { sweep: swept } : {}) });
+    res.json({ offsetMs: interviewsClockOffsetMs(), now: interviewsNow().toISOString(), doorHeldOpen: doorHeldOpen(), ...(swept ? { sweep: swept } : {}) });
   } catch (err) {
     res.status(500).json({ error: `the ${String(body.sweep)} sweep failed: ${(err as Error).message}` });
   }

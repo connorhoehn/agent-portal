@@ -48,6 +48,13 @@ import { interviewInviteRouter, resetInviteThrottle } from '../interview-invite.
 import { fixtureRegistry } from '../../mock/core/index.js';
 import { setNotificationSink, type NotificationInputLike } from '../../lib/social-notify.js';
 import { admitAuthority, resetWaitingRoom, setRoomPresenceReader } from '../../lib/interviews/waiting-room.js';
+import { interviewsStore } from '../../lib/interviews/store-select.js';
+import { resetInterviewsClock, setInterviewsClockOffset } from '../../lib/interviews/clock.js';
+import { DOOR_OPENS_MINUTES, doorShutUntil, roundDoorShutUntil } from '../../lib/interviews/invite/door.js';
+import { runWithDbTenant } from '../../providers/db-tenant.js';
+import { setDoorHeldOpen } from '../../lib/interviews/invite/door.js';
+// The seed's rounds are tomorrow and later; these tests are about the knock itself, so the waiting room is held open (C-30).
+beforeAll(() => { setDoorHeldOpen(true, true); });
 
 const u = (id: string, displayName: string, grants: Record<string, string[]>): UserInfo =>
   ({ id, displayName, email: null, personId: null, epoch: 0, grants });
@@ -329,6 +336,47 @@ describe('a panel member\'s admit', () => {
     inCall = ['u-wen'];
     expect((await WEN.post(`/interviews/${LIVE}/admit`, { admit: true })).status).toBe(404);
     expect((await HUGO.post(`/interviews/${LIVE}/admit`, { admit: true })).status).toBe(404);
+  });
+});
+
+// Ledger C-30 (audit CM-63): a candidate who opens the link well before the time does not knock and rings nobody.
+describe('the waiting room opens shortly before the time', () => {
+  beforeEach(() => { setDoorHeldOpen(false, true); });
+  afterEach(() => { resetInterviewsClock(); setDoorHeldOpen(true, true); });
+  const scheduledOf = async (id: string) => (await runWithDbTenant('interviews', () => interviewsStore().getInterview(id)))!.scheduledAt!;
+
+  it('refuses a knock a day early with the time it opens, and rings no bell', async () => {
+    const at = await scheduledOf(SOLO);
+    // The interviews clock a day before the round.
+    setInterviewsClockOffset(Date.parse(at) - 86_400_000 - Date.now(), true);
+    const cookie = await exchange(await issue(SOLO));
+    const res = await knock(cookie);
+    expect(res.status).toBe(409);
+    expect(res.body).toMatchObject({ reason: 'too-early', scheduledAt: at, opensAt: new Date(Date.parse(at) - DOOR_OPENS_MINUTES * 60_000).toISOString() });
+    await settle();
+    expect(rungTo()).toEqual([]);
+    expect((await mine(cookie)).body.admission.state).not.toBe('waiting');
+    // The guest's read says so too, so the page can say it before the steps.
+    expect((await request(app).get('/api/interview-invite/interview').set('Cookie', cookie)).body.interview.doorOpensAt).toBe(res.body.opensAt);
+  });
+
+  it('lets the knock through inside the window', async () => {
+    const at = await scheduledOf(SOLO);
+    setInterviewsClockOffset(Date.parse(at) - 10 * 60_000 - Date.now(), true);
+    const cookie = await exchange(await issue(SOLO));
+    expect((await knock(cookie)).status).toBe(200);
+    expect((await request(app).get('/api/interview-invite/interview').set('Cookie', cookie)).body.interview.doorOpensAt).toBeNull();
+  });
+
+  it('opens for a round whose call the lead started early', () => {
+    expect(roundDoorShutUntil({ scheduledAt: '2026-01-02T09:00:00Z', state: 'live' }, new Date('2026-01-01T09:00:00Z'), 15)).toBeNull();
+    expect(roundDoorShutUntil({ scheduledAt: '2026-01-02T09:00:00Z', state: 'ready' }, new Date('2026-01-01T09:00:00Z'), 15)).toBe('2026-01-02T08:45:00.000Z');
+  });
+
+  it('keeps an unscheduled round always open', () => {
+    expect(doorShutUntil(null, new Date('2026-01-01T00:00:00Z'), 15)).toBeNull();
+    expect(doorShutUntil('2026-01-02T09:00:00Z', new Date('2026-01-01T09:00:00Z'), 15)).toBe('2026-01-02T08:45:00.000Z');
+    expect(doorShutUntil('2026-01-02T09:00:00Z', new Date('2026-01-02T08:46:00Z'), 15)).toBeNull();
   });
 });
 

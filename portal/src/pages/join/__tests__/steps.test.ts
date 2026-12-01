@@ -196,3 +196,9 @@ test('the waiting line says "told" only when the server says so, and "will be to
   assert.equal(waitingLine(true, false), 'will-tell');
   assert.equal(waitingLine(true, true), 'told');
 });
+
+// Ledger C-30 (CM-63): a knock well before the time is refused with when the waiting room opens; the page stops and says so.
+test('a too-early knock leaves the waiting poll with when the interview is and when the room opens', () => {
+  assert.deepEqual(waitingAfterKnock({ kind: 'too-early', scheduledAt: '2026-12-02T14:00:00.000Z', opensAt: '2026-12-02T13:45:00.000Z' }),
+    { kind: 'too-early', scheduledAt: '2026-12-02T14:00:00.000Z', opensAt: '2026-12-02T13:45:00.000Z' });
+});
