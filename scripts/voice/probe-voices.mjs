@@ -19,6 +19,7 @@
 // as probe-realtime.mjs (Authorization / client_secret / ephemeral* keys and any sk- value replaced, audio payloads
 // become { bytes, rms }), and a line containing the key's prefix throws instead of being written.
 import { readFileSync, appendFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { redactProviderId } from './redact-ids.mjs';
 import path from 'node:path';
 
 function keyFromMiddlewareEnv() {
@@ -55,6 +56,8 @@ function rms(b64) {
 }
 function redact(v, k = '', pt = '') {
   if (typeof v === 'string') {
+    const providerId = redactProviderId(k, v);
+    if (providerId !== undefined) return providerId;
     if (SECRET_KEYS.test(k)) return '[redacted]';
     if (v.includes(KEY_PREFIX) || /sk-[A-Za-z0-9_-]{8,}/.test(v)) return '[redacted sk-]';
     if (k === 'sdp') return { bytes: v.length };

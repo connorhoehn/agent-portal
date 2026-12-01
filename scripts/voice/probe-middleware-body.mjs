@@ -23,6 +23,7 @@
 // The key comes from OPENAI_API_KEY, else middleware/.env, and is never logged: every line passes the same redaction
 // as probe-realtime.mjs, and a line containing the key's prefix throws instead of being written.
 import { readFileSync, appendFileSync } from 'node:fs';
+import { redactProviderId } from './redact-ids.mjs';
 
 const here = new URL('.', import.meta.url);
 const mw = (p) => new URL(`../../middleware/src/${p}`, here).href;
@@ -64,6 +65,8 @@ function rms(b64) {
 }
 function redact(v, k = '', pt = '') {
   if (typeof v === 'string') {
+    const providerId = redactProviderId(k, v);
+    if (providerId !== undefined) return providerId;
     if (SECRET_KEYS.test(k)) return '[redacted]';
     if (v.includes(KEY_PREFIX) || /sk-[A-Za-z0-9_-]{8,}/.test(v)) return '[redacted sk-]';
     if ((k === 'audio' || k === 'delta') && /audio/.test(pt)) return { bytes: Buffer.byteLength(v, 'base64'), rms: rms(v) };

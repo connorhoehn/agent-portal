@@ -54,3 +54,7 @@ The suite also pins named regressions: G51 and its follow-up, G43 with G59, G48 
 - **B1, delegation-stuck went deaf** (vs_d69bbb23 seq 193, vs_f86d7b03 59, vs_9b06806f 50, vs_a215e96c 14). If the model made a third call after a stop, `maybeContinue` closed the delegation without a `response.create`: the G59 hang again. Every output is now continued; a model still calling after `MAX_RUNAWAY_CONTINUATIONS` gets the session restarted.
 - **B2, `open { page, tab }` was refused as `other`** (vs_9b2868a7 seq 7). A page now opens on a tab it is known to have; otherwise the refusal is `invalid-arguments` with the forms that work.
 - **B3, dispatch refusals had no code** (vs_d69bbb23 seq 157). `planDispatch` now says `not-dispatchable` (with why) or `not-on-initiative`.
+
+## The probe recording
+
+`docs/voice/live-events.jsonl` is a separate capture: the provider events the V1 probes (`scripts/voice/probe-*.mjs`) recorded. Neither this replay fixture nor any test reads its spoken or answered text (the sideband test reads only usage), so the transcript deltas and the dock and strip text in it are replaced with placeholder text of the same length (`x` for each letter). The provider's account user id is redacted on every line, and the probes redact it by default when they write (`scripts/voice/redact-ids.mjs`).

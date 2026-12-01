@@ -29,6 +29,7 @@
 // Authorization / client_secret / ephemeral* keys and any sk- value are replaced, audio payloads become {bytes}.
 // Each line: { t (ms since probe start, monotonic), s (scenario), dir: in|out|http|note, type, ...event }.
 import { readFileSync, appendFileSync, existsSync } from 'node:fs';
+import { redactProviderId } from './redact-ids.mjs';
 import { randomBytes } from 'node:crypto';
 import path from 'node:path';
 
@@ -67,6 +68,8 @@ const SECRET_KEYS = /^(authorization|client_secret|ephemeral.*|api_key|secret|pa
 const AUDIO_KEYS = new Set(['audio', 'delta']);
 function redact(v, keyName = '', parentType = '') {
   if (typeof v === 'string') {
+    const providerId = redactProviderId(keyName, v);
+    if (providerId !== undefined) return providerId;
     if (SECRET_KEYS.test(keyName)) return '[redacted]';
     if (v.includes(KEY_PREFIX) || /sk-[A-Za-z0-9_-]{8,}/.test(v)) return '[redacted sk-]';
     if (keyName === 'sdp') return { bytes: v.length, m_lines: v.split(/\r?\n/).filter((l) => l.startsWith('m=')) };
