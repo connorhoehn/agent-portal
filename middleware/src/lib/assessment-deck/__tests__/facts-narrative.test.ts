@@ -200,6 +200,18 @@ describe('revise merge', () => {
     expect(merged.ok && merged.changed && merged.spec.slides.find((s) => s.id === 'executive-summary')!.title).toBe('Executive');
   });
 
+  it('the offline reviser says plainly when it changed nothing, instead of writing the instruction into the notes (ledger CO-5, AG-29)', () => {
+    const title = facts.slides.find((s) => s.kind === 'title')!.slideId;
+    const instruction = 'Change the title of this slide to Auth Migration: December update';
+    const input = buildReviseInput(base, facts, instruction, title);
+    const answer = mockReviseResult(input, facts);
+    expect(answer['fallback']).toBe(true);
+    expect(String(answer['summary'])).toMatch(/changed nothing/);
+    expect(String(answer['summary'])).not.toMatch(/as instructed/);
+    const merged = mergeRevise(base, answer, facts, { instruction, slideId: title });
+    expect(merged).toMatchObject({ ok: true, changed: false });
+  });
+
   it.each(['Tighten the bullets', 'make it more concise', 'shorter please'])('the offline reviser never grows a dimension slide for "%s"', (instruction) => {
     for (const id of facts.slides.filter((s) => s.kind === 'dimension').map((s) => s.slideId)) {
       const input = buildReviseInput(base, facts, instruction, id);

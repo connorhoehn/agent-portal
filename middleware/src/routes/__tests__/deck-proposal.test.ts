@@ -179,6 +179,24 @@ describe('the composer\'s operations proposal', () => {
     expect(releaseAgentInvokeHold).not.toHaveBeenCalled();
   });
 
+  it('a reword of a slide title proposes set_title, and the card line shows the new title before anything is saved (ledger CO-5, AG-29)', async () => {
+    const app = as('sme');
+    const made = await build(app);
+    const first = made.spec.slides[0]!.id;
+    const res = await propose(app, made.deckId, made.revisionId, 'Change the title of this slide to Auth Migration: December update', first);
+    expect(res.body.operations).toEqual([{ op: 'set_title', slideId: first, title: 'Auth Migration: December update' }]);
+    expect(res.body.lines).toEqual(['Rename slide 1 to "Auth Migration: December update"']);
+    expect(await headOf(app, made.deckId)).toBe(made.revisionId);
+    const byNumber = await propose(app, made.deckId, made.revisionId, 'rename slide 2 to "Where we are"');
+    expect(byNumber.body.operations).toEqual([{ op: 'set_title', slideId: made.spec.slides[1]!.id, title: 'Where we are' }]);
+    const at = made.spec.slides.findIndex((s) => typeof s.title === 'string' && s.title.trim().split(/\s+/).length > 1);
+    const long = made.spec.slides[at]!;
+    const shorter = await propose(app, made.deckId, made.revisionId, 'Make the title shorter', long.id);
+    const want = String(long.title).trim().split(/\s+/).slice(0, -1).join(' ');
+    expect(shorter.body.operations).toEqual([{ op: 'set_title', slideId: long.id, title: want }]);
+    expect(shorter.body.lines).toEqual([`Rename slide ${at + 1} to "${want}"`]);
+  });
+
   it('an unclear request proposes nothing, with a reply that says what works', async () => {
     const app = as('sme');
     const made = await build(app);

@@ -301,7 +301,14 @@ export function mockReviseResult(input: ReviseDeckInput, facts: DeckFacts): Reco
       if (last >= fixed && words.length > 3) list[last] = words.slice(0, -1).join(' ');
     } else if (list.length - fixed < plan.maxProse) list.push(clip(`Reviewer note: ${instruction.replace(/\d+(?:\.\d+)?/g, '').replace(/\s+/g, ' ')}`));
   }
-  slide.notes = clip(`Revised offline per instruction: ${instruction}`, 600);
+  // The offline drafter only shortens and adds a reviewer note; anything else it cannot do. It says so plainly rather than
+  // writing the instruction into the speaker notes and reporting a revision (ledger CO-5, AG-29).
+  if (JSON.stringify(slide) === JSON.stringify(input.spec.slides[index])) {
+    return {
+      summary: 'The offline drafter changed nothing: it can only shorten a slide or add a reviewer note. Edit the slide directly, or ask for a change the composer can propose.',
+      spec: input.spec, changedSlideIds: [], source_spans: [], fallback: true, draft: true, published: false,
+    };
+  }
   const spec = { ...input.spec, slides: input.spec.slides.map((s, i) => (i === index ? slide : s)) };
   return {
     summary: `Revised slide ${index + 1} (${slide.id}) as instructed (offline drafter).`,

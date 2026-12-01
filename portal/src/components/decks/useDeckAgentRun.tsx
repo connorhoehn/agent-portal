@@ -1,7 +1,8 @@
 // Shared presentation conversation: readers ask through the authorized agent
-// stream; editors can explicitly select the tenant's saved-version revise flow.
+// stream; editors Edit through a proposal the person applies (ledger CO-5: the
+// composer no longer starts the saved-version revise, which skipped the card).
 // The bottom composer owns the draft and the shell pane owns answers/progress.
-// Flow-run IDs use the requester-private gateway; other revise runs poll.
+// A revise run already pending on the deck (started elsewhere) is still followed.
 
 import { useCallback, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
@@ -13,7 +14,7 @@ import { DeckRunProgress } from './DeckRunProgress';
 import type { DeckEditorDocument, DeckEditorExtras } from './DeckEditorPage';
 import {
   applyDeckOperations, DeckRevisionConflictError, proposeDeckOperations,
-  type DeckDetailCore, type DeckOperationsProposal, type DeckReviseResult, type DeckRunState, type DeckTenantId,
+  type DeckDetailCore, type DeckOperationsProposal, type DeckRunState, type DeckTenantId,
 } from './deckApi';
 import { failedLastRun, generatingIds, hasPendingRun, isRunFinished, openRevisionId, runFailureMessage, revisionSeq } from './decksModel';
 import { useCapabilities } from '../../lib/capabilities';
@@ -36,26 +37,12 @@ interface DeckAgentRunBase {
   operationsTenant?: DeckTenantId;
 }
 
-/** Assessment, pipelines: the revise starts a run, which the page follows. */
-interface DeckAgentRunByRun extends DeckAgentRunBase {
-  revise: (deckId: string, input: { instruction: string; slideId?: string; baseRevisionId: string }) => Promise<{ runId: string }>;
-  getRun: (runId: string, signal: AbortSignal) => Promise<DeckRunState>;
-  reviseNow?: undefined;
+export interface DeckAgentRunConfig extends DeckAgentRunBase {
+  /** Assessment, pipelines: a revise run pending on the deck is read here and followed until it finishes. */
+  getRun?: (runId: string, signal: AbortSignal) => Promise<DeckRunState>;
 }
-
-/** Orgiq, Social: the revise is answered in the request (the new revision is already saved). */
-interface DeckAgentRunInline extends DeckAgentRunBase {
-  reviseNow: (deckId: string, input: { instruction: string; slideId?: string; baseRevisionId: string; requestId: string }) => Promise<DeckReviseResult>;
-  revise?: undefined;
-  getRun?: undefined;
-}
-
-export type DeckAgentRunConfig = DeckAgentRunByRun | DeckAgentRunInline;
 
 const noRun = (): Promise<DeckRunState> => Promise.reject(new Error('This tenant revises inline; there is no run to read.'));
-const newRequestId = (): string => `req-${globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(16).slice(2)}`}`;
-
-interface Waiter { resolve: (run: DeckRunState) => void }
 
 export function useDeckAgentRun<D extends DeckDetailCore & { title: string }>(doc: DeckEditorDocument<D>, cfg: DeckAgentRunConfig): DeckEditorExtras {
   const { deckId, deck, revisionId, setRevisionId, spec, dirtyRef, reload, setConflict, specRevisionId } = doc;
@@ -82,81 +69,23 @@ export function useDeckAgentRun<D extends DeckDetailCore & { title: string }>(do
     if (accepted === true) setQuestionRequest(value => value + 1);
     return accepted;
   };
-  // The run being followed: the server's pendingRun (a teammate's included), or one this page started.
-  const [localRunId, setLocalRunId] = useState<string | null>(null);
-  const [runSlideId, setRunSlideId] = useState<string | undefined>(undefined);
-  const waiter = useRef<Waiter | null>(null);
-  // Inline revise: busy while the request is out, and the id a failed send is retried under.
-  const [inlineBusy, setInlineBusy] = useState(false);
-  const attempt = useRef<{ key: string; requestId: string } | null>(null);
-
-  const runId = localRunId ?? (hasPendingRun(deck) ? deck.pendingRun.runId : null);
+  // The run being followed: the server's pendingRun (a teammate's included).
+  const runId = hasPendingRun(deck) ? deck.pendingRun.runId : null;
 
   const { run } = useFlowRun<DeckRunState>(runId, cfg.getRun ?? noRun, {
     isFinished: isRunFinished,
     onFinished: (final) => {
       void (async () => {
         const next = await reload();
-        setLocalRunId(null);
-        setRunSlideId(undefined);
-        // A teammate's run must not replace edits on screen; ours always opens.
+        // A finished run must not replace edits on screen.
         if (final.status === 'completed' && next && !dirtyRef.current) {
           const id = openRevisionId(next);
           if (id && id !== revisionId) setRevisionId(id);
         }
-        waiter.current?.resolve(final);
-        waiter.current = null;
       })();
     },
   });
 
-  const instruct = useCallback(async (instruction: string, ctx: PresentationInstructContext): Promise<PresentationInstructResult> => {
-    if (!cfg.canInstruct) throw new Error('This presentation is read-only. Ask a question instead.');
-    if (dirtyRef.current) throw new Error('Save your edits first: the agent revises the saved version.');
-    if (!revisionId) throw new Error('There is no saved version to revise.');
-    if (cfg.reviseNow) {
-      // The same instruction on the same saved version retries under one request id, so a
-      // send whose answer was lost replays instead of editing twice.
-      const key = `${revisionId}\n${ctx.slideId ?? ''}\n${instruction}`;
-      const requestId = attempt.current?.key === key ? attempt.current.requestId : newRequestId();
-      attempt.current = { key, requestId };
-      setRunSlideId(ctx.slideId);
-      setInlineBusy(true);
-      try {
-        const out = await cfg.reviseNow(deckId, { instruction, ...(ctx.slideId ? { slideId: ctx.slideId } : {}), baseRevisionId: revisionId, requestId });
-        attempt.current = null;
-        const next = await reload();
-        if (out.revisionId && next && !dirtyRef.current) setRevisionId(out.revisionId);
-        return {
-          summary: out.summary.trim() || 'The agent saved a new version.',
-          changedSlideIds: out.changedSlideIds.length || !out.revisionId ? out.changedSlideIds : (ctx.slideId ? [ctx.slideId] : []),
-        };
-      } catch (err) {
-        if (err instanceof DeckRevisionConflictError) { attempt.current = null; setConflict(true); void reload(); }
-        throw err;
-      } finally {
-        setInlineBusy(false);
-        setRunSlideId(undefined);
-      }
-    }
-    if (!cfg.revise) throw new Error('The agent cannot revise this deck.');
-    let started;
-    try {
-      started = await cfg.revise(deckId, { instruction, ...(ctx.slideId ? { slideId: ctx.slideId } : {}), baseRevisionId: revisionId });
-    } catch (err) {
-      if (err instanceof DeckRevisionConflictError) { setConflict(true); void reload(); }
-      throw err;
-    }
-    const finished = new Promise<DeckRunState>((resolve) => { waiter.current = { resolve }; });
-    setRunSlideId(ctx.slideId);
-    setLocalRunId(started.runId);
-    const final = await finished;
-    if (final.status !== 'completed') throw new Error(runFailureMessage(final));
-    return {
-      summary: final.summary?.trim() || 'The agent saved a new version.',
-      changedSlideIds: final.changedSlideIds ?? (ctx.slideId ? [ctx.slideId] : []),
-    };
-  }, [deckId, revisionId, cfg.revise, cfg.reviseNow, cfg.canInstruct]);
 
   // Edit's operations mode: a proposal on the saved head, applied only by the person's click.
   const tenant = cfg.operationsTenant;
@@ -189,11 +118,8 @@ export function useDeckAgentRun<D extends DeckDetailCore & { title: string }>(do
   const lastFailure = deck ? failedLastRun(deck) : null;
   const notices = deck ? (
     <>
-      {inlineBusy && (
-        <Banner variant="info" layout="stacked" title={cfg.progressTitle(deck)} data-testid="deck-run-progress" />
-      )}
       {runId && <DeckRunProgress title={cfg.progressTitle(deck)} run={run} runId={runId} />}
-      {!runId && !inlineBusy && lastFailure && (
+      {!runId && lastFailure && (
         <Banner variant="error" layout="stacked" title="The last agent run failed" data-testid="deck-last-run-failed">
           {runFailureMessage(lastFailure)}
         </Banner>
@@ -203,9 +129,9 @@ export function useDeckAgentRun<D extends DeckDetailCore & { title: string }>(do
 
   return {
     notices,
-    busy: !!runId || inlineBusy,
+    busy: !!runId,
     ...(cfg.sourceOptions ? { sourceOptions: true } : {}),
-    generatingSlideIds: generatingIds(spec, runSlideId, !!runId || inlineBusy),
+    generatingSlideIds: generatingIds(spec, undefined, !!runId),
     ...(deck ? {
       assistant: <DeckAssistantPane deckTitle={deck.title} questionRequest={questionRequest} startClosed
         question={supportsQuestions ? <InitiativeAgentPanel key={`${session?.tenant}:${session?.sub}:${session?.role}:${deckId}`}
@@ -218,7 +144,6 @@ export function useDeckAgentRun<D extends DeckDetailCore & { title: string }>(do
           deckId={deckId}
           deckTitle={deck.title}
           hints={cfg.hints}
-          instruct={instruct}
           {...(tenant && cfg.canInstruct ? { propose, applyProposal } : {})}
           canInstruct={cfg.canInstruct} canAsk={canAsk} askUnavailableReason={askUnavailableReason}
           onAsk={(text, context, withReference) => ask(text, context, withReference, ctx.selectedGeneratedSlide?.title)}

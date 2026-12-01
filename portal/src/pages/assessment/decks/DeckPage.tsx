@@ -15,7 +15,7 @@ import { useCapabilities } from '../../../lib/capabilities';
 import { DeckEditorPage, type DeckEditorDocument, type DeckEditorExtras } from '../../../components/decks/DeckEditorPage';
 import { deckSubject } from '../../../components/decks/deckCrumb';
 import type { DeckDocumentApi } from '../../../components/decks/useDeckDocument';
-import { deckPaths, getDeck, getRevisionSpec, getRun, previewDeck, reviseDeck, saveRevision, type DeckDetail } from './decksApi';
+import { deckPaths, getDeck, getRevisionSpec, getRun, previewDeck, saveRevision, type DeckDetail } from './decksApi';
 import { DeckRevisionConflictError } from '../../../components/decks/deckApi';
 import { deckReadOnly, hasPendingRun } from '../../../components/decks/decksModel';
 import { useDeckAgentRun } from '../../../components/decks/useDeckAgentRun';
@@ -36,7 +36,6 @@ function useAssessmentRuns(doc: DeckEditorDocument<DeckDetail>): DeckEditorExtra
     operationsTenant: 'assessment',
     canInstruct: ready && can('RunAssessmentAgent'),
     hints: INSTRUCT_HINTS,
-    revise: reviseDeck,
     getRun,
     progressTitle: (deck) => (deck.revisions.length === 0 ? 'Building the review deck' : 'The agent is revising this deck'),
     sourceOptions: true,

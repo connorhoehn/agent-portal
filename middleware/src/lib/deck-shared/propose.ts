@@ -128,7 +128,20 @@ export function offlineProposal(input: ProposeInput): { reply: string; operation
   const { outline } = input;
   const ops: Rec[] = [];
   let m: RegExpExecArray | null;
-  if ((m = /\b(?:make|turn|change)\s+(slide\s*\d{1,2}|this slide|it)\s+(?:into\s+|to\s+)?(?:an?\s+)?([a-z -]+?)\s+(?:slide|layout)\b/i.exec(text))) {
+  const words = (said: string): string => said.trim().replace(/^["'“‘](.*)["'”’]$/, '$1').trim();
+  if ((m = /\b(?:change|set|update)\s+the\s+title\s+(?:of|on)\s+(slide\s*\d{1,2}|this slide)\s+to\s+(.+)$/i.exec(text))
+    || (m = /\b(?:rename|retitle)\s+(slide\s*\d{1,2}|this slide)\s+(?:to|as)\s+(.+)$/i.exec(text))
+    || (m = /\b(?:change|set|update)\s+the\s+(?:slide\s+)?title\s+()to\s+(.+)$/i.exec(text))) {
+    // A reword of a title: the new words go on the card as a set_title, applied only by the person (ledger CO-5).
+    const slideId = m[1] ? slideNamed(outline, m[1], input.slideId) : input.slideId ?? null;
+    const title = words(m[2]!);
+    if (slideId && title) ops.push({ op: 'set_title', slideId, title });
+  } else if (/\b(?:make\s+the\s+title\s+shorter|shorten\s+the\s+title)\b/i.test(text)) {
+    // The composer's own hint: the title loses its last word, as the offline reviser did.
+    const slide = outline.slides.find((s) => s.slideId === (input.slideId ?? outline.slides[0]?.slideId));
+    const titleWords = slide ? slide.title.trim().split(/\s+/) : [];
+    if (slide && titleWords.length > 1) ops.push({ op: 'set_title', slideId: slide.slideId, title: titleWords.slice(0, -1).join(' ') });
+  } else if ((m = /\b(?:make|turn|change)\s+(slide\s*\d{1,2}|this slide|it)\s+(?:into\s+|to\s+)?(?:an?\s+)?([a-z -]+?)\s+(?:slide|layout)\b/i.exec(text))) {
     const slideId = m[1]!.toLowerCase() === 'it' ? input.slideId ?? null : slideNamed(outline, m[1], input.slideId);
     const layout = layoutFrom(m[2]!);
     if (slideId && layout) {

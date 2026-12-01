@@ -21,7 +21,7 @@ import { type DeckDocumentApi } from '../../../components/decks/useDeckDocument'
 import { DeckRevisionConflictError } from '../../../components/decks/deckApi';
 import { useDeckAgentRun } from '../../../components/decks/useDeckAgentRun';
 import {
-  getReviseRun, getRunDeck, getRunDeckSpec, previewRunDeck, reviseRunDeck, runDeckPaths, saveRunDeckRevision, type RunDeckDetail,
+  getReviseRun, getRunDeck, getRunDeckSpec, previewRunDeck, runDeckPaths, saveRunDeckRevision, type RunDeckDetail,
 } from './pipelineDecksApi';
 
 const INSTRUCT_HINTS = ['Add speaker notes', 'Make the title shorter'] as const;
@@ -45,7 +45,6 @@ function usePipelineRuns(doc: DeckEditorDocument<RunDeckDetail>): DeckEditorExtr
     operationsTenant: 'pipelines',
     canInstruct: ready && can('RunPipeline'),
     hints: INSTRUCT_HINTS,
-    revise: reviseRunDeck,
     getRun: (runId, signal) => getReviseRun(deckId, runId, signal),
     progressTitle: () => 'The agent is revising this report',
   });

@@ -20,7 +20,7 @@ import { type DeckDocumentApi } from '../../../components/decks/useDeckDocument'
 import { DeckRevisionConflictError } from '../../../components/decks/deckApi';
 import { useDeckAgentRun } from '../../../components/decks/useDeckAgentRun';
 import {
-  getSocialDeck, getSocialDeckSpec, previewSocialDeck, reviseSocialDeck, saveSocialDeckRevision, socialDeckPaths, type SocialDeckDetail,
+  getSocialDeck, getSocialDeckSpec, previewSocialDeck, saveSocialDeckRevision, socialDeckPaths, type SocialDeckDetail,
 } from './socialDecksApi';
 
 const DECK_API: DeckDocumentApi<SocialDeckDetail> = {
@@ -38,7 +38,6 @@ function useSocialRevise(doc: DeckEditorDocument<SocialDeckDetail>): DeckEditorE
     operationsTenant: 'social',
     canInstruct: doc.deck?.canEdit === true,
     hints: INSTRUCT_HINTS,
-    reviseNow: reviseSocialDeck,
     progressTitle: () => 'The agent is revising this deck',
   });
 }

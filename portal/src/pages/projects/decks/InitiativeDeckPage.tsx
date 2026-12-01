@@ -24,7 +24,7 @@ import { type DeckDocumentApi } from '../../../components/decks/useDeckDocument'
 import { DeckRevisionConflictError } from '../../../components/decks/deckApi';
 import { useDeckAgentRun } from '../../../components/decks/useDeckAgentRun';
 import {
-  getInitiativeDeck, getInitiativeDeckSpec, initiativeDeckPaths, previewInitiativeDeck, reviseInitiativeDeck, saveInitiativeDeckRevision,
+  getInitiativeDeck, getInitiativeDeckSpec, initiativeDeckPaths, previewInitiativeDeck, saveInitiativeDeckRevision,
   shareWithheldReason, type InitiativeDeckDetail,
 } from './initiativeDecksApi';
 
@@ -45,7 +45,6 @@ function useInitiativeRevise(doc: DeckEditorDocument<InitiativeDeckDetail>): Dec
     operationsTenant: 'orgiq',
     canInstruct: ready && can('DispatchAgentRun') && doc.deck?.onInitiative !== false,
     hints: INSTRUCT_HINTS,
-    reviseNow: reviseInitiativeDeck,
     progressTitle: () => 'The agent is revising this deck',
   });
 }

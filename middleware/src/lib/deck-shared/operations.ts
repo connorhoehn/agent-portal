@@ -391,7 +391,8 @@ export async function planDeckOperations(input: ApplyOperationsInput): Promise<R
             const slide = editable(op);
             slide.title = deckText(op, 'title');
             touched.add(slide.id);
-            phrases.push(`retitled ${named(slide)}`);
+            // The new words on the card, so a reword shows what it changes before it is applied (ledger CO-5).
+            phrases.push(`retitled ${named(slide)} to "${plainText(slide.title)}"`);
             break;
           }
           case 'set_notes': {

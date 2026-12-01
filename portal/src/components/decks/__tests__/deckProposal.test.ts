@@ -2,6 +2,7 @@
 // and Apply sending the proposed operations unchanged on the head they were checked on.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { applyDeckOperations, deckOpPaths, proposeDeckOperations, type DeckOperationsProposal } from '../deckApi.ts';
 import { proposalDetail, proposalOutcome, proposalTitle } from '../deckProposal.ts';
 
@@ -47,4 +48,12 @@ test('propose posts the instruction on the head; Apply sends the same operations
       ['/api/initiative-decks/d1/operations', { baseRevisionId: 'r1', operations: [{ op: 'remove_slide', slideId: 's3' }] }],
     ]);
   } finally { globalThis.fetch = orig; }
+});
+
+test('every Edit from the composer goes through the card: no instruction is saved straight away (ledger CO-5, AG-29)', () => {
+  const src = readFileSync(new URL('../DeckComposer.tsx', import.meta.url), 'utf8');
+  // The rewording path used to call the saved-version revise at once, skipping Apply.
+  assert.doesNotMatch(src, /\binstruct\(/);
+  assert.doesNotMatch(src, /deckEditIntent/);
+  assert.match(src, /await propose\(instruction, ctx\)/);
 });

@@ -52,7 +52,7 @@ The server never fetches an arbitrary address. An image `url` is refused, in ope
 
 ## Proposals
 
-The deck editor's composer (Edit) asks for a proposal when the request changes the deck's structure, a slide's layout, the style or theme, a decoration, an emphasis or a chart (`portal/src/components/decks/deckEditIntent.ts`). Rewording goes to `/revise`, which keeps the slide list and the theme by design.
+The deck editor's composer (Edit) asks for a proposal for every request, a reword included (ledger CO-5): nothing is saved until the person clicks Apply on the card, and a retitle's card line names the new title. The composer no longer calls `/revise`; the offline proposer turns a retitle ("change the title of this slide to …", "rename slide 2 to …") into `set_title`, and anything it cannot propose gets a reply saying so.
 
 `POST <deck>/:id/operations/proposal` takes `{ instruction, baseRevisionId, slideId? }`. The drafter agent is sent the deck's outline (positions, slide ids, layouts, titles and bullets as plain text) and this schema, in the tenant's operations mode (`operate-review-deck`, `operate-initiative-status-deck`, `operate-pipeline-run-deck`, `operate-social-deck`), and answers with a short reply and at most ten operations. The call is held and booked like a revise (trigger `deck:<tenant>:propose`). The list then gets every check `POST <deck>/:id/operations` makes (`planDeckOperations`), and nothing is saved:
 

@@ -4,12 +4,12 @@ import { ComposerSurface } from '@connorhoehn/ui-components/shared';
 // PresentationEditorPage does
 // (PresentationEditorPage.tsx:212-225, 560-575 + usePresentationComposer.tsx).
 // The deck's access decides whether Ask, Edit, or both are offered. A joined
-// huddle enables Chat in this same input. Edit uses the tenant's existing
-// saved-version revise route; Ask uses the host's read-only agent stream.
-// An Edit that changes structure, layout, style, decoration, emphasis or a
-// chart (deckEditIntent.ts) asks for typed operations instead: the proposal
-// shows as a confirm card above the input (the voice's card, its wording), and
-// nothing is saved until Apply. Discard drops it.
+// huddle enables Chat in this same input. Ask uses the host's read-only agent
+// stream. Every Edit, a reword included, asks for typed operations: the
+// proposal shows as a confirm card above the input (the voice's card, its
+// wording, the new words included), and nothing is saved until Apply. Discard
+// drops it. (Ledger CO-5: a reword used to call the saved-version revise at
+// once and report success without a card.)
 
 import type { PresentationInstructContext, PresentationInstructResult } from '@connorhoehn/ui-components/doc-editor';
 import { DropdownMenu, Inline, T } from '@connorhoehn/ui-components/shared';
@@ -21,7 +21,6 @@ import { initiativeFromChannel } from '../../lib/conversationCallModel';
 import { ConversationComposer } from '../../lib/conversationComposer';
 import { useHuddleComposerRecipient } from '../shell/HuddleComposerDock';
 import type { DeckOperationsProposal } from './deckApi';
-import { deckEditIntent } from './deckEditIntent';
 import { plainDeckRefusal } from './deckRefusal';
 import { proposalDetail, proposalOutcome, proposalTitle } from './deckProposal';
 import './deckReviewLayout.css';
@@ -33,7 +32,6 @@ export interface DeckComposerProps {
   selectedSlideId?: string;
   slideNumber?: number;
   hints: readonly string[];
-  instruct: (instruction: string, ctx: PresentationInstructContext) => Promise<PresentationInstructResult>;
   onChanged: (slideIds: string[]) => void;
   canInstruct?: boolean;
   canAsk?: boolean;
@@ -46,7 +44,7 @@ export interface DeckComposerProps {
   applyProposal?: (proposal: DeckOperationsProposal) => Promise<PresentationInstructResult>;
 }
 
-export function DeckComposer({ deckId, deckTitle, selectedSlideId, slideNumber, hints, instruct, onChanged,
+export function DeckComposer({ deckId, deckTitle, selectedSlideId, slideNumber, hints, onChanged,
   canInstruct = true, canAsk = false, askUnavailableReason = 'Agent questions are not included in your current access.', onAsk, generatedSlideTitle, propose, applyProposal,
 }: DeckComposerProps) {
   const host = useCallHost();
@@ -88,16 +86,11 @@ export function DeckComposer({ deckId, deckTitle, selectedSlideId, slideNumber, 
         return true;
       }
       if (!canInstruct) throw new Error('This presentation is read-only.');
-      if (propose && applyProposal && deckEditIntent(instruction) === 'operations') {
-        const p = await propose(instruction, ctx);
-        const outcome = proposalOutcome(p);
-        setProposal(prev => (outcome.kind === 'card' ? { key: (prev?.key ?? 0) + 1, value: p } : null));
-        show(outcome.status, outcome.kind === 'refused' ? 'danger' : 'info');
-        return true;
-      }
-      const result = await instruct(instruction, ctx);
-      onChanged(result.changedSlideIds ?? []);
-      setStatus({ text: result.summary, tone: 'success', onDismiss: () => setStatus(null), 'data-testid': 'deck-composer-status' });
+      if (!propose || !applyProposal) throw new Error('The agent cannot propose edits on this deck. Edit the slide directly.');
+      const p = await propose(instruction, ctx);
+      const outcome = proposalOutcome(p);
+      setProposal(prev => (outcome.kind === 'card' ? { key: (prev?.key ?? 0) + 1, value: p } : null));
+      show(outcome.status, outcome.kind === 'refused' ? 'danger' : 'info');
       return true;
     } catch (err) {
       setStatus({
@@ -110,7 +103,7 @@ export function DeckComposer({ deckId, deckTitle, selectedSlideId, slideNumber, 
     } finally {
       setWorking(false);
     }
-  }, [instruct, onChanged, selectedSlideId, asking, canAsk, onAsk, askUnavailableReason, canInstruct, withReference, propose, applyProposal, show]);
+  }, [selectedSlideId, asking, canAsk, onAsk, askUnavailableReason, canInstruct, withReference, propose, applyProposal, show]);
 
   const apply = useCallback(async (p: DeckOperationsProposal) => {
     if (!applyProposal) return;

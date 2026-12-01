@@ -1155,6 +1155,24 @@ await step('D12j the composer Edit "switch to the editorial style" shows the car
   return { ok: /editorial/i.test(text) && /-editorial$/.test(ref) && changed && noDialogs(shots), detail: `card "${text.slice(0, 160)}"; theme after Apply ${ref}; stage re-rendered ${changed}; ${fmt(shots)}` };
 });
 
+await step('D12j2 the composer Edit "change the title …" (a reword) shows the card with the new title; Discard saves nothing', async () => {
+  // Ledger CO-5 (AG-29): a reword used to skip the card and report a change it did not make.
+  const headBefore = (await headSpec(vera, deckId)).spec;
+  const input = page.getByRole('textbox', { name: /Presentation message/ }).first();
+  await input.click(); await input.fill('Change the title of this slide to Auth Migration: December update');
+  await page.keyboard.press('Enter');
+  const card = page.getByTestId('deck-composer-proposal');
+  const shown = await card.waitFor({ timeout: 30000 }).then(() => true, () => false);
+  const text = shown ? squash(await card.innerText()) : '';
+  const shots = await snap(page, 'D12j2-reword-card', [1440], 'deck-composer-proposal');
+  if (shown) await card.getByRole('button', { name: 'Discard' }).click();
+  await sleep(800);
+  const headAfter = (await headSpec(vera, deckId)).spec;
+  const unchanged = JSON.stringify(headAfter) === JSON.stringify(headBefore);
+  await noteDialogs();
+  return { ok: shown && /Rename slide \d+ to "Auth Migration: December update"/.test(text) && unchanged && noDialogs(shots), detail: `card shown ${shown} "${text.slice(0, 200)}"; head unchanged after Discard ${unchanged}; ${fmt(shots)}` };
+});
+
 await step('D12k no dialogs or modals anywhere in the in-place walk', async () => {
   await noteDialogs();
   return { ok: allDialogs.length === 0, detail: allDialogs.length ? `dialogs: ${allDialogs.join('; ')}` : 'none at any D12 step (the library ConfirmDialog and the voice card are the only ones allowed)' };
