@@ -2,7 +2,8 @@
 // starts from mintInvite(recruiter) → openGuest(linkPath): a browser context that never signed in.
 //   I2.1a  the link lands on the interview card; the fragment is gone from the address; screenshots at both widths
 //   I2.1b  a reload (no token left) stays on the interview, on the guest cookie alone
-//   I2.1c  the guest at a staff page and a staff route is turned away: no candidate's name, the route answers 403
+//   I2.1c  the guest at a staff page and a staff route is turned away: no candidate's name, the route answers 401 (its cookie
+//          travels only on /api/interview-invite, so a staff route sees a caller with no session; ledger C-38)
 //   I2.1d  the recruiter takes the link back: a reload reads the dead page, and the dead page names no interview
 //   I2.1e  expiry: the interviews clock past the link's ceiling, a reload and a fresh opening both read the dead page
 //   I2.1f  reuse: the same link opened again, in a new window, still lands on the interview
@@ -58,7 +59,7 @@ export default async function run(ctx) {
     const staff = await api(guest.context, 'GET', '/api/interviews/candidates');
     const one = await api(guest.context, 'GET', `/api/interviews/interviews/${iv}`);
     await p.close();
-    const ok = named.length === 0 && staff.status === 403 && one.status === 403;
+    const ok = named.length === 0 && staff.status === 401 && one.status === 401;
     return { ok, detail: `the staff page shows no candidate (${named.join(', ') || 'none named'}; it reads "${text.replace(/\s+/g, ' ').slice(0, 70)}"); the candidates route ${staff.status}, the guest's own interview by its staff address ${one.status}` };
   });
 

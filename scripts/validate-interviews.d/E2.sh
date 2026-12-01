@@ -9,10 +9,10 @@ row_E2() {
   needF "answers the Work-only persona 403 and the guest cookie 401 on every route, enumerated" "$SWEEP" "the reverse: every interviews route, a Work-only person and a guest cookie"
   needF "guest out of another live round" "$SWEEP" "an admitted guest of one live round reaches none of another's runs"
   needF "MEETING_ASSISTANT_ENABLED: 'true'" "$SWEEP" "the sweep's server runs with Milo on, as the walk does"
-  needF "the development mode: no session is the demo identity" "$MW/lib/interviews/__tests__/gate-answer.H6.test.ts" "the gate's answer to no session and a guest, in the product (401) and the dev mode (403)"
+  needF "the development mode: no session is the demo identity" "$MW/lib/interviews/__tests__/gate-answer.H6.test.ts" "the gate's answer to no session and a guest, 401 in the product and in the dev mode"
   # The table names the pad's channel stream and the runs stream for the other tenant's person and a guest of another
   # interview (O-276); the pad's channel itself is walk step E2a.
-  needF "/runs/events | workOnly=403 guest=403 guest:kwameLive=403 guest:aikoCoding=403" "scripts/validate-interviews.d/E2.404" "the runs stream refuses another tenant's person and every guest (O-276)"
+  needF "/runs/events | workOnly=403 guest=401 guest:kwameLive=401 guest:aikoCoding=401" "scripts/validate-interviews.d/E2.404" "the runs stream refuses another tenant's person and every guest (O-276)"
   needF "PAD(KL)" "scripts/journeys/interviews/E2.mjs" "the walk asks for another interview's pad on the gateway (O-276)"
   # The authz matrix still names every interviews action and role (the UI rounds added none).
   local m=$MW/lib/__tests__/authz-matrix.test.ts a

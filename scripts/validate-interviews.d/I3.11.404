@@ -1,8 +1,8 @@
 # Row I3.11: Milo's interview tools. The lead's switch ("Candidate can ask Milo") is the lead's alone: on Mateo's design round
 # (ready, Hugo leads) another round's interviewer, the recruiter and the hiring manager get the one not-found; the tenant gate
-# answers a Work-only person 403. The guest and anon are left out: the gate answered them 401 on one run and 403 on the next
-# (2026-12-01), and 401 or 403 is the owner's open question (ledger C-27). The lead is not refused; false is the default.
-PUT /api/interviews/interviews/{interviews.mateoDesign}/milo-settings | interviewer2 recruiter hiringManager workOnly=403 | interviewer | {"candidateMayAsk":false}
+# answers a Work-only person 403, and a caller with no session 401: a candidate's browser is one, since its cookie travels only
+# on /api/interview-invite (ledger C-38). The lead is not refused; false is the default.
+PUT /api/interviews/interviews/{interviews.mateoDesign}/milo-settings | interviewer2 recruiter hiringManager workOnly=403 anon=401 guest=401 | interviewer | {"candidateMayAsk":false}
 # The switch reads only for the round's seats.
 GET /api/interviews/interviews/{interviews.mateoDesign}/milo-settings | interviewer2 recruiter hiringManager | interviewer |
 # Introduce Milo and the pad confirm are the lead's, on Kwame's live round (Hugo leads, Wen on the panel): the panel member,

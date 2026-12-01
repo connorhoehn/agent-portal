@@ -38,8 +38,8 @@ export default async function run(ctx) {
     check(guest.landed === 'interview', `landed on ${guest.landed}`);
     const address = new URL(guest.page.url());
     const staff = await api(guest.context, 'GET', '/api/interviews/candidates');
-    check(staff.status === 403, `the guest at a staff route got ${staff.status}`);
-    return `landed on the interview card; the address is ${address.pathname}${address.hash ? ' with a fragment left' : ''}; a staff route answers 403`;
+    check(staff.status === 401, `the guest at a staff route got ${staff.status}`);
+    return `landed on the interview card; the address is ${address.pathname}${address.hash ? ' with a fragment left' : ''}; a staff route answers 401, as a caller with no session (its cookie travels only on /api/interview-invite)`;
   });
 
   await step('H0.c', 'the three consents, the device check and the knock', async () => {
@@ -133,7 +133,7 @@ export default async function run(ctx) {
     const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'iv-table-')), 'check.404');
     fs.writeFileSync(file, [
       '# the harness check\'s own table',
-      'GET /api/interviews/interviews/{interviews.aikoCoding} | interviewer hiringManager guest=403 anon=403 workOnly=403 | recruiter interviewer2',
+      'GET /api/interviews/interviews/{interviews.aikoCoding} | interviewer hiringManager guest=401 anon=401 workOnly=403 | recruiter interviewer2',
       'GET /api/interviews/openings/{openings.ios}/spend | interviewer interviewer2 hiringManager | recruiter',
     ].join('\n'));
     const r = await refusals(file);

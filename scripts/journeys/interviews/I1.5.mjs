@@ -1,8 +1,9 @@
 // Piece I1.5: the time on a round, and Upcoming (row I1.5). It writes, so it puts the mock world back to its seeds first and again
 // at the end. The round whose time moves is Aiko's coding round (ready, Wen leads); the live round is Kwame's (Hugo leads).
-//   I1.5a  Upcoming at 1440 and 1280: every column, no sideways scroll, the table above the fold; the live row says Live now, with no Join for a recruiter who holds no seat on it, and nothing to edit
+//   I1.5a  Upcoming at 1440 and 1280: every column, no sideways scroll, the table above the fold; the live row says Live now, with no Join for a recruiter who holds no seat on it, and its menu closes the round with nothing on its time or link
 //   I1.5b  the Set time strip: Cancel closes it; a time chosen and then Cancelled at the prompt changes nothing
-//   I1.5c  a time chosen and confirmed is Saved, the round keeps its state, the lead is told; Clear the time clears it
+//   I1.5c  a time chosen and confirmed is Saved; on another day the round is assigned again (every seat is asked again,
+//          ledger C-29); the lead is told; Clear the time clears it
 //   I1.5d  a candidate who answered "no transcript" shows "No transcript, no Milo" in the State and consent column
 const COLUMNS = ['Candidate', 'Opening and round', 'Lead and panel', 'State and consent', 'Time and invite link'];
 const pad = (n) => String(n).padStart(2, '0');
@@ -33,12 +34,18 @@ export default async function run({ portal, SEED, record, signIn, shoot, resetMo
     await page.setViewportSize({ width: 1440, height: 900 });
     const kwame = row('Kwame');
     const join = await kwame.getByTestId('interviews-upcoming-join').count();
-    const menu = await kwame.getByTestId('interviews-upcoming-actions').count();
+    // The live row's menu closes the round (End, Did not take place, Cancel; RoundCloseDialog) and offers nothing on its time or link.
+    let menu = [];
+    if (await kwame.getByTestId('interviews-upcoming-actions').count()) {
+      await kwame.getByTestId('interviews-upcoming-actions').click();
+      menu = (await page.getByRole('menuitem').allInnerTexts()).map((t) => t.trim());
+      await page.keyboard.press('Escape');
+    }
     const live = await kwame.getByTestId('interviews-upcoming-live').count();
     const inFive = new Date(Math.ceil((Date.now() + 5 * 86_400_000) / 60_000) * 60_000).toISOString();
     const refused = await api(greta, 'PUT', `/api/interviews/interviews/${SEED.interviews.kwameLive}/time`, { revision: (await readInterview(greta, SEED.interviews.kwameLive)).revision, scheduledAt: inFive });
-    const ok = COLUMNS.every((c) => heads.some((h) => h.toLowerCase().startsWith(c.toLowerCase()))) && !clipped && shots.every((s) => s.ok) && join === 0 && menu === 0 && live === 1 && refused.status === 400;
-    record('I1.5a', ok, `columns ${JSON.stringify(heads)}; ${shots.map((s) => `@${s.width}: first row at ${s.firstRowTop}px${s.horizontalScroll ? ', scrolls sideways' : ''}`).join('; ')}${clipped ? '; the table scrolls inside itself at 1280' : '; every column fits at 1280'}; the live row has Join ${join}, an Actions menu ${menu}; a time written to it answers ${refused.status} "${(refused.body?.error ?? '').slice(0, 80)}"`);
+    const ok = COLUMNS.every((c) => heads.some((h) => h.toLowerCase().startsWith(c.toLowerCase()))) && !clipped && shots.every((s) => s.ok) && join === 0 && menu.includes('End interview…') && !menu.some((m) => /time|link/i.test(m)) && live === 1 && refused.status === 400;
+    record('I1.5a', ok, `columns ${JSON.stringify(heads)}; ${shots.map((s) => `@${s.width}: first row at ${s.firstRowTop}px${s.horizontalScroll ? ', scrolls sideways' : ''}`).join('; ')}${clipped ? '; the table scrolls inside itself at 1280' : '; every column fits at 1280'}; the live row has Join ${join}, a menu of ${JSON.stringify(menu)}; a time written to it answers ${refused.status} "${(refused.body?.error ?? '').slice(0, 80)}"`);
   } catch (e) { record('I1.5a', false, `Upcoming: ${e.message.split('\n')[0]}`); }
 
   // ── I1.5b ──
@@ -84,9 +91,13 @@ export default async function run({ portal, SEED, record, signIn, shoot, resetMo
     await deck.getByRole('button', { name: /Confirm/ }).click();
     await page.getByText('The time was cleared.').first().waitFor({ timeout: 30_000 });
     const cleared = await readInterview(greta, aiko);
-    const ok = /^Saved\./.test(saved) && Math.abs(Date.parse(moved.scheduledAt) - target.getTime()) < 60_000 && moved.state === before.state && got.lines.length > 0 && !/Aiko|Tanaka/.test(got.lines.join(' '))
+    // A time on another day asks every seat again, so the round is assigned again (ledger C-29, lib/interviews/assign.ts
+    // reasksSeats); within the same day it keeps its state.
+    const sameDay = before.scheduledAt === null || before.scheduledAt.slice(0, 10) === target.toISOString().slice(0, 10);
+    const keeps = sameDay ? before.state : 'assigned';
+    const ok = /^Saved\./.test(saved) && Math.abs(Date.parse(moved.scheduledAt) - target.getTime()) < 60_000 && moved.state === keeps && got.lines.length > 0 && !/Aiko|Tanaka/.test(got.lines.join(' '))
       && cleared.scheduledAt === null;
-    record('I1.5c', ok, `confirmed: "${saved}", the round stays ${moved.state}, the lead's bell ${JSON.stringify(got.lines.slice(0, 1))}; cleared: time ${cleared.scheduledAt}`);
+    record('I1.5c', ok, `confirmed: "${saved}" for ${moved.scheduledAt} (chosen ${target.toISOString()}), the round is ${moved.state} (was ${before.state}, want ${keeps}), the lead's bell ${JSON.stringify(got.lines.slice(0, 1))}; cleared: time ${cleared.scheduledAt}`);
   } catch (e) { record('I1.5c', false, `set and clear: ${e.message.split('\n')[0]}`); }
 
   // ── I1.5d ──

@@ -198,8 +198,8 @@ export default async function run(ctx) {
       const asAnon = await api(anon, 'GET', '/api/interviews/interviews');
       const byHand = await fetch(`${portal}/api/interviews/interviews`, { headers: { cookie: `interviews.guest=${cookie?.value ?? ''}` } });
       const work = await api(anon, 'GET', '/api/work/jobs');
-      const ok = cookie?.path === '/api/interview-invite' && cookie.httpOnly === true && inBrowser.status === 403 && asAnon.status === 403 && byHand.status === 401;
-      record('E2d', ok, `the guest cookie's path ${cookie?.path}, httpOnly ${cookie?.httpOnly}; a candidate's browser on the interviews list ${inBrowser.status} and no session ${asAnon.status} (the development mode's demo identity; the product says 401); the cookie by hand ${byHand.status}; no session on Work's list ${work.status} (dev mode only)`);
+      const ok = cookie?.path === '/api/interview-invite' && cookie.httpOnly === true && inBrowser.status === 401 && asAnon.status === 401 && byHand.status === 401;
+      record('E2d', ok, `the guest cookie's path ${cookie?.path}, httpOnly ${cookie?.httpOnly}; a candidate's browser on the interviews list ${inBrowser.status} and no session ${asAnon.status}; the cookie by hand ${byHand.status}; no session on Work's list ${work.status} (dev mode only)`);
     } catch (e) {
       record('E2d', false, e instanceof Error ? e.message.split('\n')[0] : String(e));
     } finally { for (const c of opened) await c.close().catch(() => undefined); }
