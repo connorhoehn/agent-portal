@@ -14,6 +14,7 @@
 // carries. Both also need the initiative's own people (requireInitiativeScope),
 // and naming the owner needs its current owner or an org-wide role.
 
+import { ASSIGNEE_FIELDS, callerPersonId } from '../lib/work-item-edit.js';
 import { Router, type Response } from 'express';
 import {
   listProjects, getProject, updateProjectOwner, setContributionRole, createProject,
@@ -137,7 +138,11 @@ projectsRouter.get('/:id', asyncHandler(async (req, res) => {
   // (routes/work-items.ts). The page hides its edit controls without it; the
   // role's own action is the portal's can() and is not repeated here.
   const canWriteWork = await stewardsInitiative(session, id);
-  res.json({ ...(await canReadBudgets(session) ? project : withholdBudget(project)), canWriteWork });
+  // workEdit (ledger W-5): the caller's own person and the fields an item's
+  // assignee may change whatever their role (lib/work-item-edit.ts), so the page
+  // enables an assignee's controls on their own items exactly as the server does.
+  const workEdit = { personId: await callerPersonId(session), assigneeFields: [...ASSIGNEE_FIELDS] };
+  res.json({ ...(await canReadBudgets(session) ? project : withholdBudget(project)), canWriteWork, workEdit });
 }));
 
 /**

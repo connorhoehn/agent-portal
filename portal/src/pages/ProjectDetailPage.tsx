@@ -377,7 +377,7 @@ function ProjectDetailPage() {
   // Posting to a channel is Social's question: the plane asks the actor's current Social grants (as the
   // Communication page does embedded), never this tenant's `can()`.
   const socialCaps = useFetch<{ actions: Record<string, boolean> }>(discussion.kind === 'channel' ? '/api/social/plane/capabilities' : null, 60_000);
-  const discussionNow = discussionAccess(discussion, { postMessage: !!socialCaps.data?.actions['PostMessage'], dispatch: canDispatch });
+  const discussionNow = discussionAccess(discussion, { postMessage: !!socialCaps.data?.actions['PostMessage'], onInitiative: project?.canWriteWork === true });
   const discussionPending = discussion.kind === 'loading' || (discussion.kind === 'channel' && discussion.joined && !socialCaps.data && !socialCaps.error);
   // A message said with no target goes to the bound channel (voice `message`); without Social access it is refused
   // with the pane's own reason (lib/voice/actions.ts planSendChat).
@@ -404,11 +404,12 @@ function ProjectDetailPage() {
   const thread = useWorkItemThread(current?.id ?? null);
   // "Add a note" posts to the same thread.
   const postToThread = useCallback(async (text: string): Promise<boolean> => {
-    if (!id || !current || !canDispatch || !text.trim()) return false;
+    // The server takes a note from the initiative's own people in any role (ledger W-5).
+    if (!id || !current || project?.canWriteWork !== true || !text.trim()) return false;
     await postInitiativeComment(id, current.id, text.trim());
     thread.refreshComments();
     return true;
-  }, [id, current?.id, canDispatch, thread.refreshComments]);
+  }, [id, current?.id, project?.canWriteWork, thread.refreshComments]);
   // The initiative's own Discussion, owned the same way (the pane's thread and the content composer share it).
   const [initiativeThread, setInitiativeThread] = useState<WorkThread | null>(null);
   const [conversationFilter, setConversationFilter] = useUrlState<InitiativeConversationFilter>('conversation',
@@ -925,6 +926,7 @@ function ProjectDetailPage() {
       onTabChange={setDetailTab}
       canEdit={canEditWork}
       {...(offInitiative ? { readOnlyReason: WORK_EDIT_DENIED_HINT } : {})}
+      workEdit={project?.workEdit ?? null}
       onPatch={(fields) => {
         // A status move writes an audit row server-side; re-read the thread
         // so Activity shows it.

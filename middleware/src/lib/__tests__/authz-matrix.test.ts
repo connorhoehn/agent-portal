@@ -866,6 +866,14 @@ describe('§9 item 8: guardrail editor, comments, program-owner budgets', () => 
     expect(holders).toEqual([...ORGIQ].sort());
   });
 
+  // Ledger W-5: the member's write on their own item is a personal rule
+  // (lib/work-item-edit.ts: the assignee), not a role grant. The member role
+  // must not gain the board's write authority to get it.
+  test('W-5: a member reads work and never holds the board write authority', () => {
+    expect(role('orgiq/member').granted).toContain('ViewWorkItems');
+    expect(role('orgiq/member').granted).not.toContain('DispatchAgentRun');
+  });
+
   test('program-owner keeps ManageBudgets but forbids it on initiatives it does not own', () => {
     expect(role('orgiq/program-owner').granted).toContain('ManageBudgets');
     expect(role('orgiq/program-owner').forbidden).toContain('ManageBudgets');

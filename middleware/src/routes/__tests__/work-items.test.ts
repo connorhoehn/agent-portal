@@ -20,6 +20,8 @@ jest.mock('../../lib/authz.js', () => ({
     return (_req: unknown, _res: unknown, next: () => void) => next();
   },
   resolveSession: jest.fn(),
+  // W-5: a member (no DispatchAgentRun) may still change their own item's fields.
+  isAllowed: jest.fn(async (session: { role?: string }, action: string) => action === 'DispatchAgentRun' && session.role !== 'member'),
 }));
 
 jest.mock('../../providers/identity.js', () => ({ getUser: jest.fn() }));
@@ -35,6 +37,7 @@ jest.mock('../../lib/initiative-scope.js', () => ({
     return true;
   }),
   // The people on each initiative (owner and contributors).
+  stewardsInitiative: jest.fn(async (_s: unknown, initiativeId: string) => !scopeDeny.has(initiativeId)),
   initiativePeople: jest.fn(async (initiativeId: string) => (
     initiativeId === 'p-observability' ? new Set(['p-008', 'p-004', 'p-011'])
       : initiativeId === 'p-auth-migration' ? new Set(['p-020']) : null)),
@@ -135,6 +138,8 @@ beforeEach(() => {
   ].forEach((m) => m.mockReset());
   projectExistsMock.mockResolvedValue(true);
   personExistsMock.mockResolvedValue(true);
+  // A dispatcher by default; the W-5 block signs in a member.
+  resolveSessionMock.mockReturnValue({ sub: 'u-dana', role: 'sme', tenant: 'orgiq' });
   openCrMock.mockResolvedValue(0);
   cycleMock.mockResolvedValue(false);
 });
@@ -723,5 +728,67 @@ describe('POST /api/graph/projects/:id/discussion/comments', () => {
       await request(buildApp()).post(URL).send(GOOD);
     } finally { socialReaders.delete('u-rachel'); }
     expect(postCommentMock).toHaveBeenLastCalledWith(expect.objectContaining({ readsSocial: true }));
+  });
+});
+
+// ── W-5: the assignee's own work ────────────────────────────────────────────
+describe('W-5: an assignee changes their own work, a member who is not one stays read-only', () => {
+  const MEMBER = { sub: 'u-theo', role: 'member', tenant: 'orgiq' };
+  beforeEach(() => {
+    scopeDeny.clear();
+    resolveSessionMock.mockReturnValue(MEMBER);
+    getUserMock.mockResolvedValue({ personId: 'p-008' });
+    getMock.mockResolvedValue(ITEM); // assigned to p-008
+    updateMock.mockResolvedValue(ITEM);
+  });
+
+  it.each([
+    ['status', { status: 'in_review' }],
+    ['priority', { priority: 'low' }],
+    ['title', { title: 'Retitled' }],
+    ['description', { description: 'why' }],
+    ['labels', { labels: ['x'] }],
+    ['prUrl', { prUrl: 'https://example.test/pr/2' }],
+    ['prStatus', { prStatus: 'merged' }],
+  ])('lets the assignee change %s', async (_label, body) => {
+    const res = await request(buildApp()).patch('/api/graph/work-items/wi-obs-e1-s1').send(body);
+    expect(res.status).toBe(200);
+    expect(updateMock).toHaveBeenCalledWith('wi-obs-e1-s1', expect.objectContaining(body));
+  });
+
+  it.each([
+    ['storyPoints', { storyPoints: 3 }],
+    ['estimatedCostUsd', { estimatedCostUsd: 1 }],
+    ['sprintId', { sprintId: 'spr-obs-s2' }],
+    ['parentId', { parentId: 'wi-obs-e2' }],
+    ['assigneeId', { assigneeId: 'p-004' }],
+  ])('keeps %s with the people who dispatch work, even for the assignee', async (label, body) => {
+    const res = await request(buildApp()).patch('/api/graph/work-items/wi-obs-e1-s1').send(body);
+    expect(res.status).toBe(403);
+    expect(res.body.code).toBe('ASSIGNEE_FIELDS_ONLY');
+    expect(res.body.fields).toEqual([label]);
+    expect(updateMock).not.toHaveBeenCalled();
+  });
+
+  it("refuses a member on someone else's item, even on the same initiative", async () => {
+    getMock.mockResolvedValue({ ...ITEM, assigneeId: 'p-004' });
+    const res = await request(buildApp()).patch('/api/graph/work-items/wi-obs-e1-s1').send({ status: 'in_review' });
+    expect(res.status).toBe(403);
+    expect(res.body.code).toBe('NOT_ASSIGNEE');
+    expect(updateMock).not.toHaveBeenCalled();
+  });
+
+  it('refuses a member with no linked person', async () => {
+    getUserMock.mockResolvedValue({ personId: null });
+    const res = await request(buildApp()).patch('/api/graph/work-items/wi-obs-e1-s1').send({ status: 'in_review' });
+    expect(res.status).toBe(403);
+    expect(updateMock).not.toHaveBeenCalled();
+  });
+
+  it('lets a dispatcher who is the assignee but off the initiative change their own status', async () => {
+    resolveSessionMock.mockReturnValue({ sub: 'u-dana', role: 'sme', tenant: 'orgiq' });
+    scopeDeny.add('p-observability');
+    expect((await request(buildApp()).patch('/api/graph/work-items/wi-obs-e1-s1').send({ status: 'in_review' })).status).toBe(200);
+    expect((await request(buildApp()).patch('/api/graph/work-items/wi-obs-e1-s1').send({ storyPoints: 2 })).status).toBe(403);
   });
 });

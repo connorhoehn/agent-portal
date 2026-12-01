@@ -30,6 +30,7 @@ import { requireAction, resolveSession } from '../lib/authz.js';
 import { getUser } from '../providers/identity.js';
 import { getSprint } from '../providers/sprints.js';
 import { initiativePeople, requireInitiativeScope } from '../lib/initiative-scope.js';
+import { itemEditAllowed } from '../lib/work-item-edit.js';
 import { notifyWorkItemAssigned } from '../lib/social-notify.js';
 import { publishChannelActivity } from '../lib/gateway-run-feed.js';
 import { notifyWorkGraphChanged } from '../lib/work-graph/live.js';
@@ -537,9 +538,12 @@ workItemsRouter.post(
 // field discarded. `storyPoints` in particular drives the marketplace estimate
 // and the allocation brake, so a mis-sized item could not be corrected at all
 // and there is no DELETE to recreate it with.
+// The gate is reading the item (ViewWorkItems); who may change which field is
+// itemEditAllowed's call in the handler (ledger W-5): a dispatcher on the
+// initiative changes any field, the item's assignee the fields of their own work.
 workItemsRouter.patch(
   '/work-items/:id',
-  writeGate,
+  commentGate,
   asyncHandler(async (req, res) => {
     const id = req.params['id'] as string;
     if (!id) { res.status(400).json({ error: 'Missing work item id' }); return; }
@@ -592,8 +596,9 @@ workItemsRouter.patch(
       res.status(404).json({ error: 'Work item not found' });
       return;
     }
-    // Every field of an item is its initiative's people's to change, not only its sprint.
-    if (!await requireInitiativeScope(req, res, current.projectId, { action: 'change work' })) return;
+    // Every field of an item is its initiative's people's to change, not only its sprint;
+    // its assignee may change the fields of their own work (ledger W-5).
+    if (!await itemEditAllowed({ session: resolveSession(req) }, res, current, Object.keys(body))) return;
     if ('assigneeId' in body && !await assigneeAllowed(res, current.projectId, body['assigneeId'], current.assigneeId)) return;
     if ('parentId' in body && body['parentId'] !== current.parentId
       && !await parentAllowed(res, current.projectId, body['parentId'])) return;

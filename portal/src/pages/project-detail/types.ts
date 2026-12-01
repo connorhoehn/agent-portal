@@ -141,6 +141,8 @@ export interface ProjectDetail {
       org-wide role), the scope every work write asks server-side. Absent on an older
       middleware, which is read as "not known" and changes nothing. */
   canWriteWork?: boolean;
+  /** Ledger W-5: the viewer's person and the fields an item's assignee may change in any role. */
+  workEdit?: import('./workEditModel').WorkEditGrant;
 }
 
 /** One row of the ManageDevbox-gated codebase list, filtered to this initiative. */

@@ -15,6 +15,7 @@
 // The composer is not here: it docks under the whole pane (the page's
 // InitiativeComposer), so the Overview and the item share one slot.
 
+import { itemFieldReadOnly, ROLE_READ_ONLY_REASON, type WorkEditGrant } from './workEditModel';
 import { WorkItemBriefPreview } from '../runbooks/WorkItemBriefPreview';
 import { useMemo, useState, type ReactNode } from 'react';
 import {
@@ -131,6 +132,8 @@ export interface WorkItemDetailProps {
   canEdit: boolean;
   /** Why the controls are read-only when `canEdit` is false; the role reason when absent. */
   readOnlyReason?: string;
+  /** Ledger W-5: the viewer's person and what an assignee may change; their own item's fields open by it. */
+  workEdit?: WorkEditGrant | null;
   tab: DetailTab;
   onTabChange: (tab: DetailTab) => void;
   onPatch: (fields: WorkItemPatch) => void;
@@ -168,6 +171,7 @@ export function WorkItemDetail({
   runs,
   canEdit,
   readOnlyReason,
+  workEdit,
   tab,
   onTabChange,
   onPatch,
@@ -183,7 +187,8 @@ export function WorkItemDetail({
   liveNotes = null,
   headActions,
 }: WorkItemDetailProps) {
-  const readOnly = canEdit ? undefined : readOnlyReason ?? 'Your role cannot edit work items';
+  const readOnly = canEdit ? undefined : readOnlyReason ?? ROLE_READ_ONLY_REASON;
+  const fieldReadOnly = itemFieldReadOnly({ canEdit, readOnlyReason, assigneeId: item.assigneeId, workEdit });
   // An editor with no criteria yet can also write them by hand; the list
   // opens under the table once asked for. Keyed by item so it never carries.
   const [writingCriteriaFor, setWritingCriteriaFor] = useState<string | null>(null);
@@ -293,20 +298,20 @@ export function WorkItemDetail({
         <Chip size="sm" tone={item.type === 'bug' ? 'danger' : 'info'}>{item.type === 'bug' ? 'Bug' : 'Story'}</Chip>
         <WorkItemMetaBar
           layout="default"
-          status={{ value: item.status, options: STATUS_OPTIONS, readOnlyReason: readOnly,
+          status={{ value: item.status, options: STATUS_OPTIONS, readOnlyReason: fieldReadOnly('status'),
             onChange: value => onPatch({ status: value as WorkItem['status'] }) }}
           flags={itemFlags(item)}
-          points={{ value: item.storyPoints, max: 21, readOnlyReason: readOnly, onChange: (v) => onPatch({ storyPoints: v }) }}
+          points={{ value: item.storyPoints, max: 21, readOnlyReason: fieldReadOnly('storyPoints'), onChange: (v) => onPatch({ storyPoints: v }) }}
           owner={{
             value: item.assigneeId && item.assigneeName ? people.find(person => person.id === item.assigneeId) ?? { id: item.assigneeId, name: item.assigneeName } : null,
-            readOnlyReason: readOnly,
+            readOnlyReason: fieldReadOnly('assigneeId'),
             onSearchPeople: (q) => people.filter((p) => p.name.toLowerCase().includes(q.trim().toLowerCase())),
             onChange: (p) => onPatch({ assigneeId: p?.id ?? null, assigneeName: p?.name ?? null }),
           }}
         />
         <Select size="sm" chevron="custom" aria-label="Priority" value={item.priority}
           options={PRIORITY_OPTIONS.map(option => ({ value: option.value, label: `${option.label} priority` }))}
-          disabled={!canEdit} title={readOnly} className="w-auto" wrapperClassName="w-auto"
+          disabled={!!fieldReadOnly('priority')} title={fieldReadOnly('priority')} className="w-auto" wrapperClassName="w-auto"
           onChange={event => onPatch({ priority: event.target.value as WorkItem['priority'] })}
           data-testid="work-item-priority" />
         </Inline>,
@@ -333,7 +338,7 @@ export function WorkItemDetail({
               title={WHY_TITLE}
               value={item.description}
               placeholder="Why does this work matter?"
-              readOnlyReason={readOnly}
+              readOnlyReason={fieldReadOnly('description')}
               onChange={(v) => onPatch({ description: v })}
             />
             {nextStep && (

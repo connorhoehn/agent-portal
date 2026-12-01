@@ -19,9 +19,11 @@ const FILES = ['bots', 'work', 'agent-projects', 'sdlc', 'internal-devbox', 'wor
 // `sprintMoveAllowed` is deliberately NOT a scope check here (sweep 11, M1): it
 // runs only when a write moves an item into a sprint, so a route that named it
 // passed this matrix while every other field was open to anyone with the action.
-const SCOPE_CHECK = /requireInitiativeScope|requireBoxAccess|userReachesBox|requireInitiativeSteward|userStewardsInitiative|stewardsInitiative|grantScopedDispatchVerdict|canSee\(|runAttribution\(|itemInScope\(|designInScope\(|requireBudgetScope\(|mayReviewRunbook\(|decidable\(|mayDecideDecision\(|fencedJob\(|localBoxId\(node\.id\)|ownedNode\(/;
+const SCOPE_CHECK = /requireInitiativeScope|requireBoxAccess|userReachesBox|requireInitiativeSteward|userStewardsInitiative|stewardsInitiative|grantScopedDispatchVerdict|canSee\(|runAttribution\(|itemInScope\(|designInScope\(|requireBudgetScope\(|mayReviewRunbook\(|decidable\(|mayDecideDecision\(|fencedJob\(|localBoxId\(node\.id\)|ownedNode\(|itemEditAllowed\(/;
 // The direct checks a handler can make itself, for the top-level test below.
-const DIRECT_CHECK = /requireInitiativeScope\(|itemInScope\(|stewardsInitiative\(/;
+// itemEditAllowed (lib/work-item-edit.ts, ledger W-5) is the work-item PATCH's check: a dispatcher
+// on the initiative, or the item's own assignee for the fields of their own work.
+const DIRECT_CHECK = /requireInitiativeScope\(|itemInScope\(|stewardsInitiative\(|itemEditAllowed\(/;
 // Files whose SCOPED routes must make that check unconditionally, at the
 // handler's own top level rather than inside a branch.
 const TOP_LEVEL_FILES = ['work-items', 'projects'];
@@ -205,6 +207,20 @@ describe('DE-44 initiative-scope matrix', () => {
       const src = readFileSync(resolve(ROUTES, `${file}.ts`), 'utf8');
       expect(src.match(/\b\w+Router\.(all|route|use)\(/g) ?? []).toEqual([]);
     }
+  });
+
+  // Ledger W-5: a member who is an item's assignee changes their own work, and a
+  // contributor of any role posts in the initiative's discussion. Both routes
+  // are gated on reading work (commentGate, ViewWorkItems); the person rule
+  // is in the handler, so DispatchAgentRun never comes back as the route gate.
+  it('W-5: the item patch and the initiative discussion ask reading work, then the person rule', () => {
+    const patch = routes.get('work-items PATCH /work-items/:id') ?? '';
+    expect(patch).toMatch(/commentGate/);
+    expect(patch).not.toMatch(/^\s*writeGate,/m);
+    expect(patch).toMatch(/itemEditAllowed\(/);
+    const discussion = routes.get('work-items POST /projects/:id/discussion/comments') ?? '';
+    expect(discussion).toMatch(/commentGate/);
+    expect(discussion).toMatch(/requireInitiativeScope\(/);
   });
 
   it('every OPEN route says why', () => {

@@ -85,12 +85,15 @@ export function initiativeDiscussionTarget(o: {
 /**
  * Who may post where the target points, and why not. A channel takes Social's
  * own rule (PostMessage and membership, the Communication page's); the
- * initiative thread its writers (DispatchAgentRun).
+ * initiative thread its people, whatever their role (ledger W-5): the server
+ * asks reading work and being on the initiative (owner, contributor or an
+ * org-wide role), which the initiative read hands back as `canWriteWork`.
  */
-export function discussionAccess(t: DiscussionTarget, can: { postMessage: boolean; dispatch: boolean }): { maySend: boolean; reason: string | null } {
+export const NOT_ON_INITIATIVE_POST_REASON = 'You can read messages. Only this initiative\'s owner and contributors can post here.';
+export function discussionAccess(t: DiscussionTarget, can: { postMessage: boolean; onInitiative: boolean }): { maySend: boolean; reason: string | null } {
   if (t.kind === 'loading') return { maySend: false, reason: 'The initiative discussion is still loading.' };
   if (t.kind === 'elsewhere') return { maySend: false, reason: t.reason };
-  if (t.kind === 'thread') return { maySend: can.dispatch, reason: can.dispatch ? null : 'You can read messages. Your current role cannot post to this discussion.' };
+  if (t.kind === 'thread') return { maySend: can.onInitiative, reason: can.onInitiative ? null : NOT_ON_INITIATIVE_POST_REASON };
   if (!t.joined) return { maySend: false, reason: `You are not a member of ${t.label}. ${NOT_A_MEMBER_REASON}` };
   return { maySend: can.postMessage, reason: can.postMessage ? null : `You can read ${t.label}. Your current role cannot post there.` };
 }
