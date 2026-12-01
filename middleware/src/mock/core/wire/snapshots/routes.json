@@ -353,12 +353,17 @@
     {
       "method": "POST",
       "path": "/api/agents/:agentId/invoke",
-      "source": "src/routes/agents.ts:289"
+      "source": "src/routes/agents.ts:302"
     },
     {
       "method": "GET",
       "path": "/api/agents/:agentId/metrics",
-      "source": "src/routes/agents.ts:61"
+      "source": "src/routes/agents.ts:74"
+    },
+    {
+      "method": "GET",
+      "path": "/api/agents/runs/:runId/charge",
+      "source": "src/routes/agents.ts:64"
     },
     {
       "method": "GET",
@@ -978,52 +983,52 @@
     {
       "method": "GET",
       "path": "/api/bots",
-      "source": "src/routes/bots.ts:656"
+      "source": "src/routes/bots.ts:660"
     },
     {
       "method": "POST",
       "path": "/api/bots",
-      "source": "src/routes/bots.ts:661"
+      "source": "src/routes/bots.ts:665"
     },
     {
       "method": "DELETE",
       "path": "/api/bots/:id",
-      "source": "src/routes/bots.ts:772"
+      "source": "src/routes/bots.ts:776"
     },
     {
       "method": "GET",
       "path": "/api/bots/:id",
-      "source": "src/routes/bots.ts:706"
+      "source": "src/routes/bots.ts:710"
     },
     {
       "method": "PATCH",
       "path": "/api/bots/:id",
-      "source": "src/routes/bots.ts:712"
+      "source": "src/routes/bots.ts:716"
     },
     {
       "method": "PUT",
       "path": "/api/bots/:id/essential",
-      "source": "src/routes/bots.ts:890"
+      "source": "src/routes/bots.ts:894"
     },
     {
       "method": "POST",
       "path": "/api/bots/:id/pause",
-      "source": "src/routes/bots.ts:849"
+      "source": "src/routes/bots.ts:853"
     },
     {
       "method": "POST",
       "path": "/api/bots/:id/resume",
-      "source": "src/routes/bots.ts:862"
+      "source": "src/routes/bots.ts:866"
     },
     {
       "method": "POST",
       "path": "/api/bots/:id/run",
-      "source": "src/routes/bots.ts:785"
+      "source": "src/routes/bots.ts:789"
     },
     {
       "method": "GET",
       "path": "/api/bots/:id/runs",
-      "source": "src/routes/bots.ts:902"
+      "source": "src/routes/bots.ts:906"
     },
     {
       "method": "GET",
@@ -1043,7 +1048,7 @@
     {
       "method": "GET",
       "path": "/api/bots/initiative-runs",
-      "source": "src/routes/bots.ts:591"
+      "source": "src/routes/bots.ts:595"
     },
     {
       "method": "GET",
@@ -1053,7 +1058,7 @@
     {
       "method": "GET",
       "path": "/api/bots/runs",
-      "source": "src/routes/bots.ts:631"
+      "source": "src/routes/bots.ts:635"
     },
     {
       "method": "POST",
@@ -2458,7 +2463,7 @@
     {
       "method": "GET",
       "path": "/api/initiatives/:id/run-reports",
-      "source": "src/routes/session-briefs.ts:196"
+      "source": "src/routes/session-briefs.ts:207"
     },
     {
       "method": "POST",
@@ -3443,47 +3448,47 @@
     {
       "method": "GET",
       "path": "/api/observability/cost/a2a-overhead",
-      "source": "src/routes/cost.ts:497"
+      "source": "src/routes/cost.ts:530"
     },
     {
       "method": "GET",
       "path": "/api/observability/cost/by-model",
-      "source": "src/routes/cost.ts:423"
+      "source": "src/routes/cost.ts:456"
     },
     {
       "method": "GET",
       "path": "/api/observability/cost/deploy-markers",
-      "source": "src/routes/cost.ts:622"
+      "source": "src/routes/cost.ts:655"
     },
     {
       "method": "GET",
       "path": "/api/observability/cost/per-agent",
-      "source": "src/routes/cost.ts:194"
+      "source": "src/routes/cost.ts:227"
     },
     {
       "method": "GET",
       "path": "/api/observability/cost/summary",
-      "source": "src/routes/cost.ts:666"
+      "source": "src/routes/cost.ts:699"
     },
     {
       "method": "GET",
       "path": "/api/observability/cost/timeseries",
-      "source": "src/routes/cost.ts:271"
+      "source": "src/routes/cost.ts:304"
     },
     {
       "method": "GET",
       "path": "/api/observability/cost/top",
-      "source": "src/routes/cost.ts:354"
+      "source": "src/routes/cost.ts:387"
     },
     {
       "method": "GET",
       "path": "/api/observability/cost/total",
-      "source": "src/routes/cost.ts:126"
+      "source": "src/routes/cost.ts:159"
     },
     {
       "method": "GET",
       "path": "/api/observability/cost/value-ratio",
-      "source": "src/routes/cost.ts:569"
+      "source": "src/routes/cost.ts:602"
     },
     {
       "method": "GET",
@@ -4003,12 +4008,12 @@
     {
       "method": "GET",
       "path": "/api/run-reports",
-      "source": "src/routes/run-reports.ts:100"
+      "source": "src/routes/run-reports.ts:101"
     },
     {
       "method": "GET",
       "path": "/api/run-reports/recurring-obstacles",
-      "source": "src/routes/run-reports.ts:105"
+      "source": "src/routes/run-reports.ts:107"
     },
     {
       "method": "GET",
@@ -4117,23 +4122,28 @@
     },
     {
       "method": "GET",
+      "path": "/api/runs/:ref/booked",
+      "source": "src/routes/session-briefs.ts:193"
+    },
+    {
+      "method": "GET",
       "path": "/api/runs/:ref/brief",
-      "source": "src/routes/session-briefs.ts:95"
+      "source": "src/routes/session-briefs.ts:96"
     },
     {
       "method": "GET",
       "path": "/api/runs/:ref/report",
-      "source": "src/routes/session-briefs.ts:179"
+      "source": "src/routes/session-briefs.ts:180"
     },
     {
       "method": "GET",
       "path": "/api/runs/:ref/runbooks/:id",
-      "source": "src/routes/session-briefs.ts:119"
+      "source": "src/routes/session-briefs.ts:120"
     },
     {
       "method": "GET",
       "path": "/api/runs/:ref/skills",
-      "source": "src/routes/session-briefs.ts:150"
+      "source": "src/routes/session-briefs.ts:151"
     },
     {
       "method": "GET",
@@ -4368,7 +4378,7 @@
     {
       "method": "GET",
       "path": "/api/skill-library",
-      "source": "src/routes/session-briefs.ts:202"
+      "source": "src/routes/session-briefs.ts:213"
     },
     {
       "method": "DELETE",
@@ -4768,12 +4778,12 @@
     {
       "method": "DELETE",
       "path": "/api/voice/mock-script",
-      "source": "src/routes/voice.ts:631"
+      "source": "src/routes/voice.ts:639"
     },
     {
       "method": "PUT",
       "path": "/api/voice/mock-script",
-      "source": "src/routes/voice.ts:619"
+      "source": "src/routes/voice.ts:627"
     },
     {
       "method": "GET",
@@ -4793,12 +4803,12 @@
     {
       "method": "POST",
       "path": "/api/voice/sessions/:id/close",
-      "source": "src/routes/voice.ts:524"
+      "source": "src/routes/voice.ts:532"
     },
     {
       "method": "POST",
       "path": "/api/voice/sessions/:id/events",
-      "source": "src/routes/voice.ts:457"
+      "source": "src/routes/voice.ts:465"
     },
     {
       "method": "GET",
@@ -4838,12 +4848,12 @@
     {
       "method": "GET",
       "path": "/api/work-items/:id/brief-preview",
-      "source": "src/routes/session-briefs.ts:215"
+      "source": "src/routes/session-briefs.ts:226"
     },
     {
       "method": "GET",
       "path": "/api/work-items/:id/run-reports",
-      "source": "src/routes/session-briefs.ts:190"
+      "source": "src/routes/session-briefs.ts:201"
     },
     {
       "method": "GET",

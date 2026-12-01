@@ -9,7 +9,7 @@ jest.mock('../../config.js', () => ({
 }));
 jest.mock('../../lib/authz.js', () => {
   const pass = () => (_req: unknown, _res: unknown, next: () => void) => next();
-  return { readForRolesElseAction: pass, requireAction: pass, requireSession: pass, requireTenant: pass };
+  return { readForRolesElseAction: pass, requireAction: pass, requireSession: pass, requireTenant: pass, resolveSession: () => null };
 });
 jest.mock('../../lib/devbox-arn.js', () => ({ resolveDevboxArn: jest.fn(async () => null), devboxDataClient: jest.fn() }));
 jest.mock('../../lib/sdlc-pipeline.js', () => ({ dispatchGovernedRun: jest.fn() }));
