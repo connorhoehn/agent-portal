@@ -2,10 +2,10 @@
 //
 // The library's bell over realtime-modules' `useNotifications()` — the
 // gateway's user-addressed inbox, with its unread set replayed on connect. It
-// sits in the one piece of chrome the tenants share, so it is filtered the
-// same way the server delivers: only items whose `payload.tenant` this session
-// holds a grant in (the server's grant rule already guarantees that for live
-// items; the filter also covers a stale tab after a grant is revoked). The
+// sits in the active tenant's own header, so it lists that tenant's items only
+// (S-1, CM-5: Social's items are the footer Social bell's; another tenant's
+// wait in that tenant), and only while this session holds a grant in it (a
+// stale tab after a revocation; activityBellModel.ts). The
 // category line is the tenant's label plus the kind, and a click marks the
 // item read — locally and on the server, so another tab and the next reload
 // agree — then goes where it points, inside that tenant.
@@ -19,6 +19,7 @@ import type { SharedNotificationsApi } from './SharedNotifications';
 import { useSharedNotifications } from './SharedNotifications';
 import { WrappedNotificationBell } from '@connorhoehn/ui-components/integrations/realtime';
 import { useSession } from '../../lib/auth';
+import { headerBellEntries } from './activityBellModel';
 
 const KIND_LABEL: Record<string, string> = {
   reply: 'Reply',
@@ -33,11 +34,6 @@ const KIND_LABEL: Record<string, string> = {
 };
 
 type Entry = SharedNotificationsApi['notifications'][number];
-
-function tenantOf(entry: Entry): string | null {
-  const t = entry.payload?.['tenant'];
-  return typeof t === 'string' && t ? t : null;
-}
 
 function categoryOf(entry: Entry): string {
   const label = entry.payload?.['category'];
@@ -55,17 +51,19 @@ export function ActivityBell() {
     .filter(([, roles]) => Array.isArray(roles) && roles.length > 0)
     .map(([tenant]) => tenant)), [session?.grants]);
 
-  // Newest first, only this identity's tenants, the category line filled in.
+  // Newest first, only the active tenant's items, the category line filled in.
+  const activeTenant = session?.tenant ?? null;
   const view = useMemo(() => {
-    const items = inbox.notifications
-      .filter((n) => { const t = tenantOf(n); return t !== null && granted.has(t); })
+    const items = headerBellEntries(inbox.notifications, activeTenant, granted)
       // `type` feeds the adapter's `category`; NotificationCenter (2.407.37)
       // does not render a category line yet (queued in
       // docs/ui-components-queue.md), so the same label also leads the body.
       .map((n) => { const category = categoryOf(n); return { ...n, type: category, body: n.body ? `${category} — ${n.body}` : category }; })
       .reverse();
-    return { ...inbox, notifications: items, unreadCount: items.filter((n) => !n.read).length };
-  }, [inbox, granted]);
+    // "Mark all read" here marks this tenant's items, not the Social or other tenants' items it does not list.
+    return { ...inbox, notifications: items, unreadCount: items.filter((n) => !n.read).length,
+      markAllRead: () => items.filter((n) => !n.read).forEach((n) => inbox.markAsRead(n.id)) };
+  }, [inbox, granted, activeTenant]);
 
   const onItemClick = useCallback((item: { id: string }, entry: { action?: { href?: string } } | undefined) => {
     inbox.markAsRead(item.id);
