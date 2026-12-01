@@ -177,6 +177,11 @@
     },
     {
       "method": "POST",
+      "path": "/api/access/requests/:id/steps/:step/answer",
+      "source": "src/routes/access.ts:0"
+    },
+    {
+      "method": "POST",
       "path": "/api/access/requests/:id/steps/:step/decide",
       "source": "src/routes/access.ts:786"
     },
@@ -204,6 +209,11 @@
       "method": "GET",
       "path": "/api/access/reviews/:id",
       "source": "src/routes/access.ts:457"
+    },
+    {
+      "method": "POST",
+      "path": "/api/access/reviews/:id/close",
+      "source": "src/routes/access.ts:0"
     },
     {
       "method": "POST",

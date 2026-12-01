@@ -201,6 +201,14 @@ CREATE TABLE IF NOT EXISTS access_policies (
   updated_by   TEXT
 );
 
+-- Ledger AC-4: an answered request for information keeps the question, who
+-- asked, the answer and who gave it on the step, which went back to current.
+ALTER TABLE access_request_steps ADD COLUMN IF NOT EXISTS question TEXT;
+ALTER TABLE access_request_steps ADD COLUMN IF NOT EXISTS asked_by TEXT;
+ALTER TABLE access_request_steps ADD COLUMN IF NOT EXISTS answer TEXT;
+ALTER TABLE access_request_steps ADD COLUMN IF NOT EXISTS answered_by TEXT;
+ALTER TABLE access_request_steps ADD COLUMN IF NOT EXISTS answered_at TIMESTAMPTZ;
+
 -- ── access_events ────────────────────────────────────────────────────────────
 -- The audit trail: append-only, one row per transition.
 -- request_id is NULL for an event about a policy (`policy-updated`, lane A2),
@@ -218,7 +226,7 @@ CREATE TABLE IF NOT EXISTS access_events (
                   'approved', 'provisioned', 'expired', 'revoked', 'sod-override', 'sod-blocked', 'policy-updated',
                   'escalated', 'delegated', 'delegation-ended',
                   'catalog-updated', 'catalog-change-proposed', 'catalog-change-approved', 'catalog-change-rejected',
-                  'review-opened', 'review-kept', 'review-closed', 'renewed')),
+                  'review-opened', 'review-kept', 'review-closed', 'renewed', 'info-answered')),
   before_status TEXT,
   after_status  TEXT,
   reason        TEXT,
@@ -241,7 +249,7 @@ ALTER TABLE access_events ADD CONSTRAINT access_events_kind_check CHECK (kind IN
   'approved', 'provisioned', 'expired', 'revoked', 'sod-override', 'sod-blocked', 'policy-updated',
   'escalated', 'delegated', 'delegation-ended',
                   'catalog-updated', 'catalog-change-proposed', 'catalog-change-approved', 'catalog-change-rejected',
-                  'review-opened', 'review-kept', 'review-closed', 'renewed'));
+                  'review-opened', 'review-kept', 'review-closed', 'renewed', 'info-answered'));
 CREATE INDEX IF NOT EXISTS access_events_request_idx ON access_events (request_id, at);
 
 -- ── access_delegations (2026-10-14) ──────────────────────────────────────────

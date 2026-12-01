@@ -63,6 +63,16 @@ export interface AccessStepRow {
   escalatedAt: string | null;
   /** The approver a delegate decided this step for (access_request_steps.delegated_from), else null. */
   delegatedFrom: string | null;
+  /**
+   * Ledger AC-4: a request for information that was answered. The question and
+   * who asked it move here when the step returns to its approver, beside the
+   * answer and who gave it. Absent or null otherwise.
+   */
+  question?: string | null;
+  askedBy?: string | null;
+  answer?: string | null;
+  answeredBy?: string | null;
+  answeredAt?: string | null;
 }
 
 export interface AccessEventRow {

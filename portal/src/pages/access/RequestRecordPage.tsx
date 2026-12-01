@@ -134,6 +134,7 @@ function RequestRecord({ id }: { id: string }) {
   const [overrideReason, setOverrideReason] = useState('');
   const [revokeReason, setRevokeReason] = useState('');
   const [renewWhy, setRenewWhy] = useState('');
+  const [answer, setAnswer] = useState('');
   const [busy, setBusy] = useState(false);
   const [writeError, setWriteError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -196,6 +197,19 @@ function RequestRecord({ id }: { id: string }) {
   const mayDecide = request.can.decide && !!step;
   // A delegate decides for their delegator (2026-10-14): the hint says for whom.
   const onBehalfOf = step?.eligible.find((p) => p.id === session?.sub)?.onBehalfOf ?? null;
+
+  // Ledger AC-4: a question waits on the requester or the person it is for; their answer returns the step to its approver.
+  const asking = step?.status === 'info-requested' ? step : null;
+  const mayAnswer = !!asking && !!session?.sub && (session.sub === request.requester.id || session.sub === request.beneficiary.id);
+  async function sendAnswer() {
+    setBusy(true); setWriteError(null); setNotice(null);
+    const res = await writeJson<AccessRequest>(`${ACCESS_API}/requests/${encodeURIComponent(request!.id)}/steps/${asking!.step}/answer`, 'POST', { answer: answer.trim() });
+    setBusy(false);
+    if (!res.ok) { setWriteError(res.error ?? `The server refused (HTTP ${res.status}). Nothing changed.`); refresh(); return; }
+    setAnswer('');
+    setNotice(`Answer sent. Step ${asking!.step} is back with ${asking!.decidedBy?.displayName ?? 'its approver'} to decide.`);
+    refresh(); audit.refresh();
+  }
 
   async function renew() {
     setBusy(true); setWriteError(null); setNotice(null);
@@ -274,6 +288,23 @@ function RequestRecord({ id }: { id: string }) {
             <DataTable narrow data-testid="access-request-steps" data={request.steps} columns={stepColumns(request.status)} keyField={(s) => String(s.step)}
               staticRows="The request's approval steps, read in place; each is decided on this record"
               emptyMessage="No approval steps were computed for this request." />
+            {request.steps.filter((s) => s.answer).map((s) => (
+              <KeyValue key={`qa-${s.step}`} layout="grid" data-testid={`access-request-answer-${s.step}`} items={[
+                { label: `Step ${s.step} asked`, value: <T as="p" size="sm" wrap className="m-0 whitespace-normal break-words">{`${s.question ?? ''}${s.askedBy ? ` — ${s.askedBy.displayName}` : ''}`}</T> },
+                { label: 'Answered', value: <T as="p" size="sm" wrap className="m-0 whitespace-normal break-words">{`${s.answer}${s.answeredBy ? ` — ${s.answeredBy.displayName}` : ''}${s.answeredAt ? `, ${relativeTime(s.answeredAt)}` : ''}`}</T> },
+              ]} />
+            ))}
+            {mayAnswer && (
+              <Stack gap="sm" data-testid="access-request-answer-form">
+                <InlineAlert tone="info">{`Waiting on you: ${asking!.decidedBy?.displayName ?? 'the approver'} asked “${asking!.comment ?? ''}”`}</InlineAlert>
+                <FormField label="Your answer" required hint="Sent to the approver who asked; the step goes back to them to decide.">
+                  {(wiring) => <Textarea {...wiring} rows={2} value={answer} onChange={(e) => setAnswer(e.target.value)} data-testid="access-request-answer" />}
+                </FormField>
+                <Inline gap="sm">
+                  <Button size="sm" variant="primary" disabled={busy || !answer.trim()} onClick={() => void sendAnswer()} data-testid="access-request-answer-submit"><CheckIcon />Send answer</Button>
+                </Inline>
+              </Stack>
+            )}
             {request.steps.filter((s) => s.escalated && !s.decidedBy).map((s) => (
               <T key={s.step} size="xs" tone="secondary" data-testid={`access-request-escalated-${s.step}`}>{`Step ${s.step} (${STEP_KIND_LABELS[s.kind]}): ${s.escalated}`}</T>
             ))}

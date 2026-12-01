@@ -89,7 +89,9 @@ export default function ReviewsPage() {
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState(() => (params.get('status') === 'open' || params.get('status') === 'closed' ? params.get('status')! : ''));
   const [drawer, setDrawer] = useState(false);
-  const [draft, setDraft] = useState({ tenant: '', title: '' });
+  // Ledger AC-4: every campaign has a deadline; two weeks out unless the opener picks another day.
+  const twoWeeks = () => new Date(Date.now() + 14 * 86_400_000).toISOString().slice(0, 10);
+  const [draft, setDraft] = useState(() => ({ tenant: '', title: '', closesAt: twoWeeks() }));
   const [busy, setBusy] = useState(false);
   const { data, error, isLoading, refresh } = useFetch<ItemsResponse<AccessReview>>(`${ACCESS_API}/reviews`, 120_000);
   const all = data?.items ?? [];
@@ -107,11 +109,11 @@ export default function ReviewsPage() {
 
   async function create() {
     setBusy(true);
-    const res = await writeJson<ReviewRecord>(`${ACCESS_API}/reviews`, 'POST', { tenant: draft.tenant, title: draft.title.trim() });
+    const res = await writeJson<ReviewRecord>(`${ACCESS_API}/reviews`, 'POST', { tenant: draft.tenant, title: draft.title.trim(), ...(draft.closesAt ? { closesAt: draft.closesAt } : {}) });
     setBusy(false);
     if (res.ok && res.data) {
       toastSuccess(null, 'Campaign opened', `${res.data.items.length} standing grants in ${TENANT_LABELS[res.data.review.tenant]} to review.`);
-      setDrawer(false); setDraft({ tenant: '', title: '' });
+      setDrawer(false); setDraft({ tenant: '', title: '', closesAt: twoWeeks() });
       navigate(reviewHref(res.data.review.id));
       return;
     }
@@ -184,6 +186,15 @@ export default function ReviewsPage() {
               content: (
                 <FormField label="Title" required>
                   {(wiring) => <Input {...wiring} value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} data-testid="access-review-title" />}
+                </FormField>
+              ),
+            },
+            {
+              key: 'deadline', title: 'By when?', error: draft.closesAt ? null : 'Choose the day the campaign should be decided by.',
+              description: 'The deadline reviewers see. The owner or an access admin can close the campaign earlier with a reason.',
+              content: (
+                <FormField label="Deadline" required>
+                  {(wiring) => <Input {...wiring} type="date" value={draft.closesAt} onChange={(e) => setDraft({ ...draft, closesAt: e.target.value })} data-testid="access-review-deadline" />}
                 </FormField>
               ),
             },

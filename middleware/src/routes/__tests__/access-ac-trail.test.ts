@@ -301,3 +301,63 @@ describe('AC-3: renewing a time-bound grant, the Access clock, the scaled warnin
     expect(r).toMatchObject({ status: 'revoked', expiresInMs: null, renewal: null, can: { renew: false } });
   });
 });
+
+describe('AC-4: an answered question goes back to its approver; campaigns have a deadline and close early; a last role is said first', () => {
+  it('a request for information is answered by the requester; the step returns to the approver who asked, with the question and answer on it', async () => {
+    const rhea = await signIn('u-rhea');
+    const filed = await request(app).post('/api/access/requests').set('Cookie', rhea).send({ itemId: 'role:orgiq:sme', justification: JUST, duration: '7d' });
+    expect(filed.status).toBe(201);
+    const id = (filed.body as AccessRequest).id;
+    // Nothing to answer yet.
+    expect((await request(app).post(`/api/access/requests/${id}/steps/1/answer`).set('Cookie', rhea).send({ answer: 'Ahead of time.' })).status).toBe(409);
+    const omar = await signIn('u-omar');
+    expect((await request(app).post(`/api/access/requests/${id}/steps/1/decide`).set('Cookie', omar).send({ decision: 'info', comment: 'Which sprint is the SSO cutover in?' })).status).toBe(200);
+    // Only a party answers, and an answer has words.
+    expect((await request(app).post(`/api/access/requests/${id}/steps/1/answer`).set('Cookie', omar).send({ answer: 'Sprint 14.' })).status).toBe(403);
+    expect((await request(app).post(`/api/access/requests/${id}/steps/1/answer`).set('Cookie', rhea).send({ answer: '  ' })).status).toBe(400);
+    bell = [];
+    const answered = await request(app).post(`/api/access/requests/${id}/steps/1/answer`).set('Cookie', rhea).send({ answer: 'Sprint 14, starting Monday; Nora hands it over.' });
+    expect(answered.status).toBe(200);
+    const step = (answered.body as AccessRequest).steps[0]!;
+    expect(step).toMatchObject({ status: 'current', question: 'Which sprint is the SSO cutover in?', askedBy: { id: 'u-omar' }, answer: 'Sprint 14, starting Monday; Nora hands it over.', answeredBy: { id: 'u-rhea' } });
+    expect(bell).toEqual([expect.objectContaining({ userId: 'u-omar', kind: 'access-info-answered' })]);
+    expect((await events(id, omar)).map((e) => e[0])).toEqual(['submitted', 'info-requested', 'info-answered']);
+    // Back with Omar: he decides it.
+    expect((await request(app).post(`/api/access/requests/${id}/steps/1/decide`).set('Cookie', omar).send({ decision: 'approve' })).status).toBe(200);
+    expect((await request(app).post(`/api/access/requests/${id}/steps/1/answer`).set('Cookie', rhea).send({ answer: 'Again.' })).status).toBe(409);
+  });
+
+  it('a campaign has a deadline (two weeks unless asked) and its owner closes it early with a reason; the close is in the trail', async () => {
+    const priya = await signIn('u-priya');
+    const open = (body: object) => request(app).post('/api/access/reviews').set('Cookie', priya).send({ tenant: 'pipelines', title: 'Pipelines quarterly', ...body });
+    expect((await open({ closesAt: '2000-01-01' })).status).toBe(400);
+    expect((await open({ closesAt: 'soon' })).status).toBe(400);
+    const made = await open({});
+    expect(made.status).toBe(201);
+    const { review } = made.body as { review: AccessReview };
+    expect(Date.parse(review.closesAt!) - Date.parse(review.openedAt)).toBe(14 * 86_400_000);
+    const omar = await signIn('u-omar');
+    expect((await request(app).post(`/api/access/reviews/${review.id}/close`).set('Cookie', omar).send({ reason: 'The audit was moved to next quarter.' })).status).toBe(403);
+    expect((await request(app).post(`/api/access/reviews/${review.id}/close`).set('Cookie', priya).send({ reason: 'later' })).status).toBe(400);
+    const closed = await request(app).post(`/api/access/reviews/${review.id}/close`).set('Cookie', priya).send({ reason: 'The audit was moved to next quarter.' });
+    expect(closed.status).toBe(200);
+    expect((closed.body as { review: AccessReview }).review).toMatchObject({ status: 'closed', closedAt: expect.any(String) });
+    expect((await request(app).post(`/api/access/reviews/${review.id}/close`).set('Cookie', priya).send({ reason: 'The audit was moved to next quarter.' })).status).toBe(409);
+    expect((await audit(priya, '?kind=review-closed'))[0]).toMatchObject({ reviewId: review.id, actor: { id: 'u-priya' }, reason: expect.stringMatching(/closed early — The audit was moved to next quarter\. \(\d+ grants? left undecided, unchanged\)/) });
+  });
+
+  it('revoking a last role is refused until it is confirmed, and the item says so first', async () => {
+    const priya = await signIn('u-priya');
+    const made = await request(app).post('/api/access/reviews').set('Cookie', priya).send({ tenant: 'pipelines', title: 'Pipelines quarterly' });
+    const items = (made.body as { items: Array<AccessReviewItem & { lastRole?: boolean }> }).items;
+    const kofi = items.find((i) => i.user.id === 'u-kofi')!;
+    expect(kofi.lastRole).toBe(true);
+    const decide = (body: object) => request(app).post(`/api/access/reviews/${(made.body as { review: AccessReview }).review.id}/items/${kofi.id}/decide`).set('Cookie', priya).send(body);
+    const refused = await decide({ decision: 'revoke', comment: 'Left the pipelines rota.' });
+    expect(refused.status).toBe(409);
+    expect(refused.body).toMatchObject({ lastRole: true, error: expect.stringMatching(/Kofi Mensah's only role/) });
+    expect((await getUser('u-kofi'))!.grants['pipelines']).toEqual(['operator']);
+    expect((await decide({ decision: 'revoke', comment: 'Left the pipelines rota.', lastRole: 'confirmed' })).status).toBe(200);
+    expect((await getUser('u-kofi'))!.grants['pipelines'] ?? []).toEqual([]);
+  });
+});

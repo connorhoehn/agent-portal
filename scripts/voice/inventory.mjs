@@ -513,6 +513,7 @@ export const V2_RULES = [
   [/^(PUT|PATCH|POST|DELETE) \/api\/(access\/(configuration|policies)|pipelines\/configuration|assessment\/configuration|social\/plane\/bindings|social\/bindings)/, 'never', null, 'tenant configuration and policy'],
   [/^POST \/api\/access\/requests\/:[^/]+\/(sod-override|revoke)$/, 'never', null, 'ProvisionAccess / ManageAccessPolicy overrides'],
   [/^POST \/api\/access\/reviews$/, 'never', null, 'an access review campaign is a policy act'],
+  [/^POST \/api\/access\/reviews\/:[^/]+\/close$/, 'never', null, 'closing an access review campaign early is a policy act (ledger AC-4)'],
   // Money administration: never (reads go to budget)
   [/^(PUT|PATCH|POST|DELETE) \/api\/(budgets|user-budgets|grants|ops|devbox\/profiles)/, 'never', null, 'allocations, caps, grants, kill switches, policy profiles'],
   [/^PATCH \/api\/graph\/projects\/:[^/]+\/devbox-profile$/, 'never', null, 'ManageBudgets'],
@@ -622,6 +623,7 @@ export const V2_RULES = [
   [/^POST \/api\/access\/requests\/:[^/]+\/renew$/, 'not-yet', 'create', 'renew a grant in its warning window (RequestAccess, ledger AC-3)'],
   [/^POST \/api\/access\/requests\/:[^/]+\/steps\/:[^/]+\/decide$/, 'not-yet', 'decide', 'DecideAccess'],
   [/^POST \/api\/access\/reviews\/:[^/]+\/items\/:[^/]+\/decide$/, 'not-yet', 'decide', 'DecideAccess'],
+  [/^POST \/api\/access\/requests\/:[^/]+\/steps\/:[^/]+\/answer$/, 'not-yet', 'update', 'answer a question on my own request (ledger AC-4)'],
   [/^POST \/api\/access\/delegations$/, 'not-yet', 'create', 'delegate my approvals (DecideAccess)'],
   [/^POST \/api\/access\/delegations\/:[^/]+\/end$/, 'not-yet', 'update', 'end a delegation'],
   // Assessment

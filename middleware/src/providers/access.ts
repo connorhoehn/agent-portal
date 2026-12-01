@@ -156,6 +156,18 @@ export function casReviewItem(id: string, when: { decided: AccessReviewItemRow['
   return structuredClone(row);
 }
 
+/** Close an open campaign before every item is decided (ledger AC-4), recorded `review-closed` with the reason; null when not open. */
+export function closeReviewEarly(id: string, actorId: string, reason: string, at: string): AccessReviewRow | null {
+  store();
+  const row = accessReviewsFixture.rows().find((r) => r.id === id);
+  if (!row || row.status !== 'open') return null;
+  row.status = 'closed';
+  row.closedAt = at;
+  appendAuditEvent({ reviewId: id, actorId, kind: 'review-closed', before: 'open', after: 'closed', reason: `${row.title}: closed early — ${reason}`, at });
+  noteSearchWriteSoon(sref('review', id));
+  return structuredClone(row);
+}
+
 /** Close an open campaign once every item carries a decision (recorded `review-closed`, the last decider as actor); returns the stored row. */
 export function closeReviewIfDecided(id: string, at: string, actorId: string | null = null): AccessReviewRow | null {
   store();

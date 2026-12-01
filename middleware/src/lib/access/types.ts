@@ -41,7 +41,9 @@ export type AccessEventKind = 'submitted' | 'step-approved' | 'step-rejected' | 
   | 'catalog-updated' | 'catalog-change-proposed' | 'catalog-change-approved' | 'catalog-change-rejected'
   | 'review-opened' | 'review-kept' | 'review-closed'
   // Ledger AC-3: the grant's term was handed to an approved renewal.
-  | 'renewed';
+  | 'renewed'
+  // Ledger AC-4: the requester answered a request for information; the step went back to its approver.
+  | 'info-answered';
 /** A request asks for access (`grant`) or, from an access review, takes it away (`revocation`, lane A2). */
 export type RequestKind = 'grant' | 'revocation';
 export type ReviewStatus = 'open' | 'closed';
@@ -93,6 +95,9 @@ export interface RequestStep {
   decidedBy?: Person | null;
   decidedAt?: string | null;
   comment?: string | null;
+  /** Ledger AC-4: the last question asked on this step (request for information) and its answer, once given. */
+  question?: string | null; askedBy?: Person | null;
+  answer?: string | null; answeredBy?: Person | null; answeredAt?: string | null;
   /** Who may decide it NOW, resolved live (never stored): shown, not trusted. */
   eligible: EligiblePerson[];
   /** Why `eligible` is not the step's own candidates (an escalation), else null. Open requests only. */
@@ -182,6 +187,8 @@ export interface AccessReviewItem {
   comment: string | null;
   /** The pre-approved revocation request a `revoke` created. */
   revocationRequestId: string | null;
+  /** Ledger AC-4: revoking it would leave the person no role anywhere (they could not sign in). */
+  lastRole?: boolean;
   can: { decide: boolean };
 }
 

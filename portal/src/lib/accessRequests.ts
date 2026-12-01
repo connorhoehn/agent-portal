@@ -49,6 +49,9 @@ export interface RequestStep {
   decidedBy?: AccessPerson | null;
   decidedAt?: string | null;
   comment?: string | null;
+  /** Ledger AC-4: an answered request for information — the question, who asked, the answer and who gave it. */
+  question?: string | null; askedBy?: AccessPerson | null;
+  answer?: string | null; answeredBy?: AccessPerson | null; answeredAt?: string | null;
   /** Who may decide it now, resolved live by the server: shown, never trusted. */
   eligible: EligiblePerson[];
   /** Why `eligible` is an escalation rather than the step's own candidates, else null. */
@@ -125,6 +128,8 @@ export interface AccessReviewItem {
   decidedAt: string | null;
   comment: string | null;
   revocationRequestId: string | null;
+  /** Ledger AC-4: revoking it leaves the person no role anywhere, so they could no longer sign in. */
+  lastRole?: boolean;
   can: { decide: boolean };
 }
 

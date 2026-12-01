@@ -43,7 +43,7 @@ import { delegationRefusal, delegationState, MAX_DELEGATION_DAYS } from '../lib/
 import { escalatesAt, escalationSlaMs } from '../lib/access-escalation.js';
 import { renewalOpensAt } from '../lib/access-expiry.js';
 import { sodConflicts, sodVerdict } from '../lib/access/sod.js';
-import { decide, isOpen, ELEVATED_STATUSES, submitRows, TransitionError, withdraw, currentStep } from '../lib/access/status.js';
+import { answerInfo, decide, isOpen, ELEVATED_STATUSES, submitRows, TransitionError, withdraw, currentStep } from '../lib/access/status.js';
 import { canFlags, decideRefusal, isParty, managesBeneficiary, mayRead, type AccessActor } from '../lib/access/rules.js';
 import { grantItemId, requestItem } from '../lib/access/items.js';
 import {
@@ -56,7 +56,7 @@ import { getWorkItem } from '../providers/work-items.js';
 import { expiresAtFor, expiryLabel, provisionAccess, revokeAccess, SodBlockedError } from '../lib/access-provision.js';
 import { notifyAccessDelegation, notifyAccessRequest, type AccessNotifyKind } from '../lib/social-notify.js';
 import {
-  accessNow, appendAuditEvent, casRequest, casReviewItem, closeReviewIfDecided, decideCatalogChange, proposeCatalogChange, endDelegation, insertDelegation, insertRequest, insertReview, isDerivedCatalogItem, listCatalog, listDelegations, listEvents,
+  accessNow, appendAuditEvent, casRequest, casReviewItem, closeReviewEarly, closeReviewIfDecided, decideCatalogChange, proposeCatalogChange, endDelegation, insertDelegation, insertRequest, insertReview, isDerivedCatalogItem, listCatalog, listDelegations, listEvents,
   listPolicies, listRequests, listReviewItems, listReviews, listSteps, loadDirectory, nextRequestId, saveTransition, updateCatalogItem, updatePolicy, withDirectoryUser,
   type AccessCatalogRow, type AccessDelegationRow, type AccessPolicyRow, type AccessRequestRow, type AccessReviewItemRow, type AccessReviewRow, type AccessStepRow,
 } from '../providers/access.js';
@@ -204,6 +204,8 @@ function present(r: AccessRequestRow, ctx: Ctx, w: World): AccessRequest {
       return {
         step: s.step, kind: s.kind, status: s.status,
         decidedBy: personFor(ctx.dir, s.decidedBy), decidedAt: s.decidedAt, comment: s.comment,
+        question: s.question ?? null, askedBy: personFor(ctx.dir, s.askedBy ?? null), answer: s.answer ?? null,
+        answeredBy: personFor(ctx.dir, s.answeredBy ?? null), answeredAt: s.answeredAt ?? null,
         eligible: live?.people ?? [], escalated: live?.escalated ?? null,
         currentSince: s.currentSince, escalationLevel: s.escalationLevel, escalatedAt: s.escalatedAt,
         // A timer that would add nobody new (the access admins already decide this step) is no escalation to announce.
@@ -479,6 +481,14 @@ accessRouter.get('/audit', requireAction('ViewAccess'), asyncHandler(async (req,
 // campaigns; the items — who holds what — are read in full by DecideAccess and
 // otherwise only one's own.
 
+const REVIEW_DEFAULT_DAYS = 14;
+const REVIEW_MAX_DAYS = 90;
+const MIN_CLOSE_REASON = 10;
+
+/** How many roles `userId` holds across every workspace now (the cross-tenant admin counts). */
+const rolesHeld = (ctx: Ctx, userId: string): number =>
+  Object.values(ctx.dir.users.find((u) => u.id === userId)?.grants ?? {}).reduce((n, roles) => n + roles.length, 0);
+
 /** Owner or access admin: who decides a campaign's items. */
 const reviewsFor = (ctx: Ctx, review: AccessReviewRow): boolean =>
   ctx.actor.mayDecide && (review.openedBy === ctx.actor.id || ctx.actor.role === 'access-admin' || ctx.actor.role === 'admin');
@@ -506,6 +516,8 @@ function presentReviewItem(i: AccessReviewItemRow, v: AccessReviewRow, ctx: Ctx)
     id: i.id, reviewId: i.reviewId, user: personFor(ctx.dir, i.userId)!, tenant: i.tenant, role: i.role,
     decision: i.decision, decidedBy: personFor(ctx.dir, i.decidedBy), decidedAt: i.decidedAt, comment: i.comment,
     revocationRequestId: i.revocationRequestId,
+    // Ledger AC-4: revoking this would leave the person with no role anywhere, so they could no longer sign in.
+    lastRole: i.decision === null && rolesHeld(ctx, i.userId) === 1,
     can: { decide: v.status === 'open' && i.decision === null && i.userId !== ctx.actor.id && reviewsFor(ctx, v) },
   };
 }
@@ -541,12 +553,24 @@ accessRouter.get('/reviews/:id', requireAction('ViewAccess'), asyncHandler(async
 }));
 
 accessRouter.post('/reviews', requireAction('ManageAccessPolicy'), asyncHandler(async (req, res) => {
-  const b = bodyOf(req, ['tenant', 'title']);
+  const b = bodyOf(req, ['tenant', 'title', 'closesAt']);
   const tenant = str(b['tenant']);
   if (!tenant || !(ACCESS_TENANTS as readonly string[]).includes(tenant)) throw new ValidationError(`tenant must be one of ${ACCESS_TENANTS.join(', ')}`);
   const title = str(b['title']);
   if (!title || title.length < 3) throw new ValidationError('title must be at least 3 characters');
   if (title.length > MAX_TITLE) throw new ValidationError(`title must be at most ${MAX_TITLE} characters`);
+  // Ledger AC-4: every campaign has a deadline — the one asked for (a day or an instant, from tomorrow to 90 days out), else two weeks.
+  const opened = accessNow();
+  let closesAt: string;
+  if (b['closesAt'] === undefined || b['closesAt'] === null) closesAt = new Date(Date.parse(opened) + REVIEW_DEFAULT_DAYS * 86_400_000).toISOString();
+  else {
+    const raw = str(b['closesAt']);
+    const t = raw ? Date.parse(/^\d{4}-\d{2}-\d{2}$/.test(raw) ? `${raw}T23:59:59.999Z` : raw) : NaN;
+    if (!Number.isFinite(t)) throw new ValidationError('closesAt must be a date (YYYY-MM-DD) or an ISO instant');
+    if (t <= Date.parse(opened)) throw new ValidationError('closesAt must be after now');
+    if (t - Date.parse(opened) > REVIEW_MAX_DAYS * 86_400_000) throw new ValidationError(`closesAt must be within ${REVIEW_MAX_DAYS} days`);
+    closesAt = new Date(t).toISOString();
+  }
   const ctx = await context(req);
   // The directory's standing grants in that tenant, now: one item per (user, role).
   // The cross-tenant `admin` is provisioned by hand (design "Not decided here"), so it is not reviewed here.
@@ -555,9 +579,8 @@ accessRouter.post('/reviews', requireAction('ManageAccessPolicy'), asyncHandler(
     res.status(409).json({ error: `Nobody holds a standing grant in ${tenant}; there is nothing to review` });
     return;
   }
-  const now = accessNow();
   const made = insertReview(
-    { tenant: tenant as AccessTenant, title, status: 'open', openedBy: ctx.actor.id, openedAt: now, closesAt: null, closedAt: null },
+    { tenant: tenant as AccessTenant, title, status: 'open', openedBy: ctx.actor.id, openedAt: opened, closesAt, closedAt: null },
     grants.map((g) => ({ userId: g.userId, tenant: tenant as AccessTenant, role: g.role, decision: null, decidedBy: null, decidedAt: null, comment: null, revocationRequestId: null })),
   );
   res.status(201).json({
@@ -593,9 +616,10 @@ async function revokeByReview(v: AccessReviewRow, i: AccessReviewItemRow, commen
 }
 
 accessRouter.post('/reviews/:id/items/:itemId/decide', requireAction('DecideAccess'), asyncHandler(async (req, res) => {
-  const b = bodyOf(req, ['decision', 'comment']);
+  const b = bodyOf(req, ['decision', 'comment', 'lastRole']);
   const decision = b['decision'];
   if (decision !== 'keep' && decision !== 'revoke') throw new ValidationError('decision must be keep or revoke');
+  if (b['lastRole'] !== undefined && b['lastRole'] !== 'confirmed') throw new ValidationError("lastRole must be 'confirmed'");
   if (b['comment'] !== undefined && b['comment'] !== null && typeof b['comment'] !== 'string') throw new ValidationError('comment must be a string');
   const comment = str(b['comment']) ?? null;
   if (comment && comment.length > MAX_TEXT) throw new ValidationError(`comment must be at most ${MAX_TEXT} characters`);
@@ -608,6 +632,12 @@ accessRouter.post('/reviews/:id/items/:itemId/decide', requireAction('DecideAcce
   if (!reviewsFor(ctx, v)) { res.status(403).json({ error: `Only the owner of ${v.id} or an access admin decides its items` }); return; }
   if (i.userId === ctx.actor.id) { res.status(403).json({ error: 'You cannot certify your own access' }); return; }
   if (v.status !== 'open') { res.status(409).json({ error: `${v.id} is closed` }); return; }
+  // Ledger AC-4: a revoke that takes a person's last role locks them out of every workspace; it is said first and confirmed.
+  if (decision === 'revoke' && rolesHeld(ctx, i.userId) === 1 && b['lastRole'] !== 'confirmed') {
+    const who = personFor(ctx.dir, i.userId)?.displayName ?? i.userId;
+    res.status(409).json({ error: `${i.role} in ${i.tenant} is ${who}'s only role: revoking it signs them out and they can no longer sign in to any workspace until someone grants them a role again. Send lastRole: 'confirmed' to revoke it anyway.`, lastRole: true });
+    return;
+  }
 
   const now = accessNow();
   // Claim the item first, so a second reviewer's decision is the 409, not a second revocation.
@@ -634,6 +664,26 @@ accessRouter.post('/reviews/:id/items/:itemId/decide', requireAction('DecideAcce
     review: presentReview(after, items, ctx),
     item: presentReviewItem(items.find((x) => x.id === i.id)!, after, ctx),
   });
+}));
+
+// Ledger AC-4: close a campaign before every grant is decided, with a reason.
+// Its owner or an access admin closes it; the undecided grants stay as they
+// are (nobody's access changes by the close) and the close is in the trail.
+accessRouter.post('/reviews/:id/close', requireAction('ManageAccessPolicy'), asyncHandler(async (req, res) => {
+  const b = bodyOf(req, ['reason']);
+  if (b['reason'] !== undefined && typeof b['reason'] !== 'string') throw new ValidationError('reason must be a string');
+  const reason = str(b['reason']) ?? '';
+  if (reason.length < MIN_CLOSE_REASON) throw new ValidationError(`Closing a campaign early needs a reason of at least ${MIN_CLOSE_REASON} characters`);
+  if (reason.length > MAX_TEXT) throw new ValidationError(`reason must be at most ${MAX_TEXT} characters`);
+  const ctx = await context(req);
+  const v = loadReview(String(req.params['id']));
+  if (!reviewsFor(ctx, v)) { res.status(403).json({ error: `Only the owner of ${v.id} or an access admin closes it` }); return; }
+  if (v.status !== 'open') { res.status(409).json({ error: `${v.id} is already closed` }); return; }
+  const undecided = listReviewItems(v.id).filter((i) => i.decision === null).length;
+  const closed = closeReviewEarly(v.id, ctx.actor.id, `${reason} (${undecided} grant${undecided === 1 ? '' : 's'} left undecided, unchanged)`, accessNow());
+  if (!closed) { res.status(409).json({ error: `${v.id} is already closed` }); return; }
+  const items = listReviewItems(v.id);
+  res.json({ review: presentReview(closed, items, ctx), items: items.filter(itemVisible(ctx)).sort(byUserThenRole(ctx)).map((i) => presentReviewItem(i, closed, ctx)) });
 }));
 
 // ─── writes ─────────────────────────────────────────────────────────────────
@@ -932,6 +982,42 @@ accessRouter.post('/requests/:id/steps/:step/decide', requireAction('DecideAcces
   } else {
     await bell(decision === 'reject' ? 'rejected' : 'info-requested', after, ctx, { step: stepNo, comment });
   }
+  res.json(present(loadRequest(r.id), ctx, world()));
+}));
+
+// Ledger AC-4: the requester or beneficiary answers a request for information.
+// The step returns to `current` for its approvers with the question and the
+// answer kept on it, the trail records `info-answered`, and the approver who
+// asked is told it is back with them.
+accessRouter.post('/requests/:id/steps/:step/answer', requireAction('ViewAccess'), asyncHandler(async (req, res) => {
+  const b = bodyOf(req, ['answer']);
+  if (b['answer'] !== undefined && typeof b['answer'] !== 'string') throw new ValidationError('answer must be a string');
+  const answer = str(b['answer']);
+  if (!answer) throw new ValidationError('answer is required: the approver reads it before deciding');
+  if (answer.length > MAX_TEXT) throw new ValidationError(`answer must be at most ${MAX_TEXT} characters`);
+  const stepNo = Number(req.params['step']);
+  if (!Number.isInteger(stepNo) || stepNo < 1) throw new ValidationError('step must be a positive integer');
+  const ctx = await context(req);
+  const w = world();
+  const r = w.requests.find((x) => x.id === req.params['id']);
+  if (!r || !readable(ctx, w)(r)) throw new NotFoundError(`No request ${String(req.params['id'])}`);
+  if (!isParty(ctx.actor.id, r)) { res.status(403).json({ error: 'Only the requester or the person it is for answers a question on it' }); return; }
+  const steps = w.steps.get(r.id) ?? [];
+  const asked = steps.find((s) => s.step === stepNo)?.decidedBy ?? null;
+  const now = accessNow();
+  try {
+    const t = answerInfo(r, steps, stepNo, answer, ctx.actor.id, now);
+    saveTransition(t.request, t.steps, t.events, ctx.actor.id, now);
+  } catch (err) {
+    if (err instanceof TransitionError) { res.status(409).json({ error: err.message }); return; }
+    throw err;
+  }
+  const row = listCatalog().find((i) => i.id === r.itemId);
+  await notifyAccessRequest({
+    kind: 'info-answered', requestId: r.id, itemTitle: row?.title ?? r.itemId, requesterId: r.requesterId, beneficiaryId: r.beneficiaryId,
+    beneficiaryName: personFor(ctx.dir, r.beneficiaryId)?.displayName ?? null, actorId: ctx.actor.id, actorName: ctx.self?.displayName ?? null,
+    approverIds: asked ? [asked] : [], step: stepNo, comment: answer,
+  });
   res.json(present(loadRequest(r.id), ctx, world()));
 }));
 

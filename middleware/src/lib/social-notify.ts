@@ -712,7 +712,9 @@ export async function notifyPipelineRun(ev: PipelineRunEvent): Promise<string[]>
 export type AccessNotifyKind = 'submitted' | 'awaiting' | 'approved-step' | 'rejected' | 'info-requested' | 'withdrawn'
   | 'provisioned' | 'provision-failed' | 'sod-blocked' | 'expiring' | 'expired' | 'revoked'
   // A step's SLA ran out and it reached a new tier of deciders (lib/access-escalation.ts, 2026-10-14).
-  | 'escalated';
+  | 'escalated'
+  // The requester answered a request for information; it rings the approver who asked (ledger AC-4).
+  | 'info-answered';
 
 export interface AccessRequestEvent {
   kind: AccessNotifyKind;
@@ -764,7 +766,7 @@ export const accessRequestHref = (requestId: string): string => `/access/request
 export async function notifyAccessRequest(ev: AccessRequestEvent): Promise<string[]> {
   try {
     if (!sink) return [];
-    const forApprovers = ev.kind === 'submitted' || ev.kind === 'awaiting' || ev.kind === 'escalated';
+    const forApprovers = ev.kind === 'submitted' || ev.kind === 'awaiting' || ev.kind === 'escalated' || ev.kind === 'info-answered';
     const parties = [ev.requesterId, ev.beneficiaryId];
     const pool = forApprovers ? [...(ev.approverIds ?? [])]
       : ev.kind === 'sod-blocked' ? [...parties, ...(ev.approverIds ?? [])] : parties;
@@ -789,6 +791,7 @@ export async function notifyAccessRequest(ev: AccessRequestEvent): Promise<strin
       expiring: { type: 'system', title: `${ev.itemTitle} expires soon`, body: when ? `${ev.itemTitle} for ${who} lapses at ${when}. If the work continues, renew it from the request before then; the renewal goes through the same approval.` : `${ev.itemTitle} for ${who} lapses soon. Renew it from the request if the work continues.` },
       expired: { type: 'system', title: `${ev.itemTitle} expired for ${who}`, body: `${ev.itemTitle} reached its end; the access was removed.` },
       revoked: { type: 'system', title: `${ev.itemTitle} was revoked for ${who}`, body: ev.comment ? snippet(ev.comment) : `${by} revoked ${ev.itemTitle} for ${who}.` },
+      'info-answered': { type: 'approval-requested', title: `${by} answered your question on ${ev.itemTitle}`, body: ev.comment ? `${snippet(ev.comment)} The step is back with you to decide.` : `The step${step} is back with you to decide.` },
       escalated: { type: 'approval-requested', title: `${ev.itemTitle} for ${who} escalated to you`, body: `The request${step} waited past its time limit without a decision; you may decide it now.` },
     };
     const c = copy[ev.kind];

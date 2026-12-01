@@ -34,6 +34,7 @@ import {
   type DataTableColumn,
   Link,
 } from '@connorhoehn/ui-components/shared';
+import { ConfirmButton } from '@connorhoehn/ui-components/shared';
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { CollectionCommandHost } from '../../components/collections/CollectionCommandHost';
@@ -89,6 +90,7 @@ function ReviewRecord({ id }: { id: string }) {
   const [decision, setDecision] = useState('');
   const [pending, setPending] = useState<{ item: AccessReviewItem; decision: ReviewDecision } | null>(null);
   const [comment, setComment] = useState('');
+  const [closeReason, setCloseReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
   useCrumbLabel(id, data ? data.review.title : null);
@@ -128,7 +130,8 @@ function ReviewRecord({ id }: { id: string }) {
     setPending(null); setBusy(true); setNotice(null);
     const res = await writeJson<{ review: AccessReview; item: AccessReviewItem }>(
       `${ACCESS_API}/reviews/${encodeURIComponent(review.id)}/items/${encodeURIComponent(item.id)}/decide`, 'POST',
-      { decision: d, ...(comment.trim() ? { comment: comment.trim() } : {}) });
+      // A last role was named in the confirmation (ledger AC-4); the server refuses it otherwise.
+      { decision: d, ...(comment.trim() ? { comment: comment.trim() } : {}), ...(d === 'revoke' && item.lastRole ? { lastRole: 'confirmed' } : {}) });
     setBusy(false);
     if (!res.ok) { setNotice({ tone: 'error', text: res.error ?? `The server refused (HTTP ${res.status}). Nothing changed.` }); refresh(); return; }
     setComment('');
@@ -138,12 +141,22 @@ function ReviewRecord({ id }: { id: string }) {
     refresh();
   }
 
+  async function closeEarly() {
+    setBusy(true); setNotice(null);
+    const res = await writeJson(`${ACCESS_API}/reviews/${encodeURIComponent(review.id)}/close`, 'POST', { reason: closeReason.trim() });
+    setBusy(false);
+    if (!res.ok) { setNotice({ tone: 'error', text: res.error ?? `The server refused (HTTP ${res.status}). Nothing changed.` }); refresh(); return; }
+    setCloseReason('');
+    setNotice({ tone: 'success', text: 'Campaign closed. The grants nobody decided stay as they are.' });
+    refresh();
+  }
+
   const columns: DataTableColumn<AccessReviewItem>[] = [
     { key: 'user', header: 'Person', sortable: true, compare: (a, b) => a.user.displayName.localeCompare(b.user.displayName), render: (i) => i.user.displayName },
     { key: 'role', header: 'Role', width: '144px', render: (i) => <T size="sm">{roleLabel(i.role)}</T> },
     {
-      key: 'decision', header: 'Decision', width: '104px',
-      render: (i) => (i.decision ? <Chip tone={i.decision === 'keep' ? 'success' : 'warning'} size="xs">{i.decision === 'keep' ? 'kept' : 'revoked'}</Chip> : <Chip tone="info" size="xs">undecided</Chip>),
+      key: 'decision', header: 'Decision', width: '112px',
+      render: (i) => (i.decision ? <Chip tone={i.decision === 'keep' ? 'success' : 'warning'} size="xs">{i.decision === 'keep' ? 'kept' : 'revoked'}</Chip> : i.lastRole ? <Chip tone="caution" size="xs" title="Revoking it leaves them no role anywhere">only role</Chip> : <Chip tone="info" size="xs">undecided</Chip>),
     },
     { key: 'decidedBy', header: 'Decided by', render: (i) => i.decidedBy?.displayName ?? <T size="xs" tone="tertiary">—</T> },
     { key: 'comment', header: 'Comment', render: (i) => (i.comment ? <T size="sm" tone="secondary" title={i.comment} className="block max-w-[20rem] truncate">{i.comment}</T> : <T size="xs" tone="tertiary">—</T>) },
@@ -169,7 +182,7 @@ function ReviewRecord({ id }: { id: string }) {
         <Stack gap="md" className="min-h-0 flex-1 overflow-auto px-[var(--ui-page-gutter)]">
           {!reviewer && <EmptyState align="start" testId="access-review-own-standing" {...ownReviewStanding(all)} />}
           {reviewer && <ProgressBar size="sm" value={review.progress.decided} max={Math.max(review.progress.total, 1)} completeTone="success"
-            label={<T size="sm">{review.status === 'closed' ? 'Closed: every item decided' : `Progress${reviewDeadlineLabel(review) ? ` · ${reviewDeadlineLabel(review)}` : ''}`}</T>}
+            label={<T size="sm">{review.status === 'closed' ? (review.progress.decided < review.progress.total ? 'Closed early' : 'Closed: every item decided') : `Progress${reviewDeadlineLabel(review) ? ` · ${reviewDeadlineLabel(review)}` : ''}`}</T>}
             valueLabel={`${reviewProgressLabel(review.progress)} · ${review.progress.kept} kept · ${review.progress.revoked} revoked`}
             data-testid="access-review-progress" aria-label={reviewProgressLabel(review.progress)} />}
           {reviewer && <CollectionToolbar {...{
@@ -182,6 +195,15 @@ function ReviewRecord({ id }: { id: string }) {
               : `${page.description} Only the campaign’s owner or an access admin decides; you see ${all.length ? 'the items you may see' : 'no item of yours here'}.`],
             onRefresh: refresh, refreshing: isLoading,
           }} />}
+          {review.status === 'open' && review.can.decide && (
+            <Inline gap="sm" align="end" wrap data-testid="access-review-close">
+              <FormField label="Close early" hint="Undecided grants stay as they are. At least 10 characters; recorded in the trail.">
+                {(wiring) => <Textarea {...wiring} rows={1} value={closeReason} placeholder="Why the campaign ends now" onChange={(e) => setCloseReason(e.target.value)} data-testid="access-review-close-reason" />}
+              </FormField>
+              <ConfirmButton label="Close campaign" question={`Close ${review.title} with ${review.progress.total - review.progress.decided} grants undecided?`} confirmLabel="Close it" cancelLabel="Keep it open"
+                tone="destructive" actionKind="cancel" busy={busy} disabled={closeReason.trim().length < 10} onConfirm={() => closeEarly()} data-testid="access-review-close-submit" />
+            </Inline>
+          )}
           {notice && <InlineAlert tone={notice.tone} onDismiss={() => setNotice(null)} data-testid="access-review-notice">{notice.text}</InlineAlert>}
           {(reviewer || all.length > 0) && <DataTable narrow
             data-testid="access-review-items"
@@ -208,9 +230,9 @@ function ReviewRecord({ id }: { id: string }) {
         open={!!pending}
         title={pending?.decision === 'revoke' ? `Revoke ${pending ? reviewItemTitle(pending.item) : ''}?` : `Keep ${pending ? reviewItemTitle(pending.item) : ''}?`}
         body={pending?.decision === 'revoke'
-          ? `${pending.item.user.displayName} loses ${roleLabel(pending.item.role)} in ${TENANT_LABELS[pending.item.tenant]} at once, and every session they hold is signed out at its next request. A pre-approved revocation request records it.`
+          ? `${pending.item.lastRole ? `This is ${pending.item.user.displayName}’s only role: after it they cannot sign in to any workspace until someone grants them a role again. ` : ''}${pending.item.user.displayName} loses ${roleLabel(pending.item.role)} in ${TENANT_LABELS[pending.item.tenant]} at once, and every session they hold is signed out at its next request. A pre-approved revocation request records it.`
           : pending ? `${pending.item.user.displayName} keeps ${roleLabel(pending.item.role)} in ${TENANT_LABELS[pending.item.tenant]}. The decision is recorded on the campaign.` : ''}
-        confirmLabel={pending?.decision === 'revoke' ? 'Revoke' : 'Keep'}
+        confirmLabel={pending?.decision === 'revoke' ? (pending.item.lastRole ? 'Revoke their only role' : 'Revoke') : 'Keep'}
         confirmDisabled={!!commentProblem}
         cancelLabel="Not now"
         tone={pending?.decision === 'revoke' ? 'destructive' : 'info'}

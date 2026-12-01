@@ -104,6 +104,31 @@ export function decide(request: AccessRequestRow, steps: readonly AccessStepRow[
   return { request: next, steps: ordered, events };
 }
 
+/**
+ * Answer a request for information (ledger AC-4): the step that asked goes
+ * back to `current` for its approvers, with the question and the answer kept
+ * on it. 409 unless that step is waiting on an answer.
+ */
+export function answerInfo(request: AccessRequestRow, steps: readonly AccessStepRow[], stepNo: number, answer: string, actorId: string, now: string): Transition {
+  const ordered = [...steps].sort((a, b) => a.step - b.step).map((s) => ({ ...s }));
+  const target = ordered.find((s) => s.step === stepNo);
+  if (!target) throw new TransitionError(409, `Request ${request.id} has no step ${stepNo}`);
+  if (!isOpen(request.status)) throw new TransitionError(409, `Request ${request.id} is ${request.status}; it takes no answers`);
+  if (target.status !== 'info-requested') throw new TransitionError(409, `Step ${stepNo} of ${request.id} is not waiting on an answer`);
+  target.question = target.comment;
+  target.askedBy = target.decidedBy;
+  target.answer = answer;
+  target.answeredBy = actorId;
+  target.answeredAt = now;
+  target.status = 'current';
+  target.decidedBy = null;
+  target.decidedAt = null;
+  target.comment = null;
+  target.delegatedFrom = null;
+  target.currentSince = now;
+  return { request: { ...request }, steps: ordered, events: [{ kind: 'info-answered', before: request.status, after: request.status, reason: answer }] };
+}
+
 /** Withdraw an open request; every undecided step is skipped. 409 once it left the open states. */
 export function withdraw(request: AccessRequestRow, steps: readonly AccessStepRow[], reason: string | null): Transition {
   if (!isOpen(request.status)) throw new TransitionError(409, `Request ${request.id} is ${request.status}; only an open request can be withdrawn`);
