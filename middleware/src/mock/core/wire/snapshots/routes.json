@@ -2713,7 +2713,7 @@
     {
       "method": "POST",
       "path": "/api/interviews/interviews/:id/admit",
-      "source": "src/routes/interviews/admission.ts:66"
+      "source": "src/routes/interviews/admission.ts:67"
     },
     {
       "method": "POST",
@@ -2968,7 +2968,7 @@
     {
       "method": "GET",
       "path": "/api/interviews/interviews/:id/waiting",
-      "source": "src/routes/interviews/admission.ts:59"
+      "source": "src/routes/interviews/admission.ts:60"
     },
     {
       "method": "POST",
