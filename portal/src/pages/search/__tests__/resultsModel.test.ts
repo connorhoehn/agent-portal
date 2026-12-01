@@ -87,3 +87,11 @@ test('only the types a partial source feeds carry a floor', () => {
   assert.equal(countIsLowerBound({ totalIsLowerBound: true }, 'person'), true);
   assert.equal(countIsLowerBound(null, 'person'), false);
 });
+
+// W-8 (WB-33): a bot is a Work search result that opens its page.
+test('a bot result is its own type, labelled and opened as a bot', async () => {
+  const { SEARCH_TYPES, SEARCH_LABELS } = await import('../searchTypes.ts') as unknown as { SEARCH_TYPES: string[]; SEARCH_LABELS: Record<string, string> };
+  assert.ok(SEARCH_TYPES.includes('bot'));
+  assert.equal(openLabelFor('bot'), 'Open bot');
+  assert.equal(SEARCH_LABELS['bot'], 'Bots');
+});

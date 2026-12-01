@@ -11,7 +11,7 @@ import { getRunbookSearchEntry, type RunbookSearchEntry } from '../lib/runbooks/
 import { getAsset } from './prompt-library.js';
 import { listRecordingSearchRecords, recordingsAreASource, resolveRecordingSearchRecord, type RecordingSearchRecord } from './recording-search.js';
 import { ensureIndexed } from '../lib/search-index/registry.js';
-import { PEOPLE_ACL, PROPOSAL_ACL, RUN_REPORT_ACL, projectOrgiqRecord } from '../lib/search-index/orgiq.js';
+import { BOT_ACL, PEOPLE_ACL, PROPOSAL_ACL, RUN_REPORT_ACL, projectOrgiqRecord } from '../lib/search-index/orgiq.js';
 import { RUN_REPORT_READ_ACTION, RUN_REPORT_READ_ROLES } from '../lib/run-reports/types.js';
 import { parseQuestion, STOPWORDS, type ParsedQuestion } from '../lib/search-index/question.js';
 import { resolveQuestion, vocabulary, type AnswerReason, type ResolveContext } from '../lib/search-index/resolve.js';
@@ -19,7 +19,7 @@ import type { SearchDoc } from '../lib/search-index/types.js';
 import { mineViewer } from '../lib/mine.js';
 import type { Session } from '../lib/session.js';
 
-export const SEARCH_TYPES = ['person', 'team', 'initiative', 'work', 'decision', 'knowledge', 'asset', 'recording', 'run', 'proposal'] as const;
+export const SEARCH_TYPES = ['person', 'team', 'initiative', 'work', 'decision', 'knowledge', 'asset', 'recording', 'run', 'proposal', 'bot'] as const;
 export type SearchRecordType = typeof SEARCH_TYPES[number];
 export interface SearchRef { type: SearchRecordType; id: string }
 export interface SearchRecord extends SearchRef {
@@ -118,6 +118,7 @@ export function partialSourceTypes(source: string): readonly SearchRecordType[] 
   if (/^Runbooks\b/.test(source)) return ['knowledge'];
   if (/^Run reports\b/.test(source)) return ['run'];
   if (/^Runbook proposals\b/.test(source)) return ['proposal'];
+  if (/^Bots\b/.test(source)) return ['bot'];
   if (/^Agent library\b/.test(source)) return ['asset'];
   if (/^Recording/.test(source)) return ['recording'];
   return SEARCH_TYPES;
@@ -147,7 +148,7 @@ function isoOrUndefined(raw: unknown): string | undefined {
   const d = new Date(hasZone ? isoish : `${isoish}Z`);
   return Number.isFinite(d.getTime()) ? d.toISOString() : undefined;
 }
-async function permissions(principal: PrincipalRef): Promise<{ people: boolean; runs: boolean; proposals: boolean }> {
+async function permissions(principal: PrincipalRef): Promise<{ people: boolean; runs: boolean; proposals: boolean; bots: boolean }> {
   if ((principal.tenant !== 'orgiq' && principal.role !== 'admin') || !(await isAllowed(principal, 'Search'))) {
     throw new AppError(403, 'Search is not permitted');
   }
@@ -155,11 +156,13 @@ async function permissions(principal: PrincipalRef): Promise<{ people: boolean; 
   const runs = principal.role === 'admin' || (RUN_REPORT_READ_ROLES as readonly string[]).includes(principal.role) || await isAllowed(principal, RUN_REPORT_READ_ACTION);
   // The proposals list route (routes/runbooks.ts readGate) is open to any orgiq session: 'ViewRunbooks' there is a log
   // label, not a Cedar action, so asking the policy engine for it would deny every reader and hide every proposal.
-  return { people: await isAllowed(principal, 'ViewOrgChart'), runs, proposals: principal.tenant === 'orgiq' };
+  // Bots answer to the bots list's gate (routes/bots.ts readGate): the same read roles, or ManageBots (W-8).
+  const bots = principal.role === 'admin' || (RUN_REPORT_READ_ROLES as readonly string[]).includes(principal.role) || await isAllowed(principal, 'ManageBots');
+  return { people: await isAllowed(principal, 'ViewOrgChart'), runs, proposals: principal.tenant === 'orgiq', bots };
 }
 /** The doc `acl` values a reader holds. */
-function aclsOf(allowed: { people: boolean; runs: boolean; proposals: boolean }): string[] {
-  return [...(allowed.people ? [PEOPLE_ACL] : []), ...(allowed.runs ? [RUN_REPORT_ACL] : []), ...(allowed.proposals ? [PROPOSAL_ACL] : [])];
+function aclsOf(allowed: { people: boolean; runs: boolean; proposals: boolean; bots: boolean }): string[] {
+  return [...(allowed.people ? [PEOPLE_ACL] : []), ...(allowed.runs ? [RUN_REPORT_ACL] : []), ...(allowed.proposals ? [PROPOSAL_ACL] : []), ...(allowed.bots ? [BOT_ACL] : [])];
 }
 function knowledgeRecord(rb: RunbookSearchEntry): SearchRecord {
   return { id: rb.id, type: 'knowledge', title: rb.title, description: rb.summary,

@@ -37,7 +37,7 @@ export function connectionsView({ type, selectedKeys, query, edges, records }: {
 /** The selection and the records an edge connects to it — nothing else. With
  *  no selection, every record that has at least one edge. Selected records
  *  keep their place first so the canvas centres on them. */
-export function focusedRecords(records: SearchRecord[], edges: SearchEdge[], selectedKeys: string[]): SearchRecord[] {
+export function focusedRecords<R extends SearchRecord>(records: R[], edges: SearchEdge[], selectedKeys: string[]): R[] {
   const keep = new Set(focusedEdges(records, edges, selectedKeys).flatMap(edge => [edge.source, edge.target]));
   const focus = new Set(selectedKeys);
   for (const key of focus) keep.add(key);

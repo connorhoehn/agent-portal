@@ -29,7 +29,7 @@ import {
   assistantStripText, nextQueryAfterSend, nextTabAfterSend, parseRecordKeys, readSearchEvidence, readSearchEdges, searchTitle,
 } from './searchModel';
 import { countIsLowerBound, countedLabel, groupResults, parseSort, partialSourcesTitle, resultsFooter, searchResultType } from './resultsModel';
-import { recordKey, SEARCH_LABELS, SEARCH_TYPES, type SearchRecord, type SearchRecordType, type SearchResponse, type SearchTab } from './searchTypes';
+import { recordKey, SEARCH_LABELS, SEARCH_TYPES, type SearchRecord, type SearchRecordType, type SearchResponse, type SearchTab, type GraphSearchRecord, type GraphRecordType, isGraphRecord, isGraphType } from './searchTypes';
 import { SearchControls, searchControlsMenu, type SearchControlsProps } from './SearchControls';
 import { SearchResults } from './SearchResults';
 
@@ -150,10 +150,10 @@ function SearchWorkspace({ api }: {api: SearchConversationAPI}) {
   },[data,scopes,resolved,api.messages]);
   const evidence=useMemo(()=>api.messages.flatMap(m=>readSearchEvidence(m.toolCalls)),[api.messages]);
   const allGraphRecords=useMemo(()=>{
-    const records=new Map<string,SearchRecord>();
+    const records=new Map<string,GraphSearchRecord>();
     // The search index also returns teams, which the record graph has no node kind for (its palette would throw); a
     // team is drawn by the people it connects, not as a node.
-    for(const r of [...(resolved?.records??[]),...evidence,...(data?.results??[]),...(data?.related??[])]) if((r.type as string)!=='team') records.set(recordKey(r),r);
+    for(const r of [...(resolved?.records??[]),...evidence,...(data?.results??[]),...(data?.related??[])]) if((r.type as string)!=='team'&&isGraphRecord(r)) records.set(recordKey(r),r);
     return [...records.values()];
   },[data,evidence,resolved]);
   const lastAssistant=api.messages.filter(m=>m.role==='assistant').at(-1);
@@ -339,7 +339,7 @@ function SearchWorkspace({ api }: {api: SearchConversationAPI}) {
         <RecordGraph data-testid="search-connections" records={graphRecords} edges={graphRecordEdges} selectedKeys={selected} focusKeys={selected} onSelectionChange={setSelection}
           onAskSelection={askSelection} onOpenRecord={r=>navigate(r.href)}
           layout={(['force','radial','hierarchy'].includes(params.get('layout')??'')?params.get('layout'):'force') as 'force'|'radial'|'hierarchy'}
-          typeFilter={(SEARCH_TYPES.includes(params.get('graphType') as SearchRecordType)?params.get('graphType'):'all') as SearchRecordType|'all'}
+          typeFilter={isGraphType(params.get('graphType'))?params.get('graphType') as GraphRecordType:'all'}
           onTypeFilterChange={graphType=>update({graphType:graphType==='all'?null:graphType})} onLayoutChange={layout=>update({layout})} className="flex-1 min-h-0" />}
     </Stack>;
   const assistantStrip=tab==='connections'&&(lastAnswer||api.isStreaming)&&<Stack gap="none" className="border-t border-border mx-6 shrink-0" data-testid="search-assistant-strip">

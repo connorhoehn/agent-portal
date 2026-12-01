@@ -10,6 +10,8 @@ jest.mock('../../lib/runbooks/search-entries.js', () => ({ listRunbookSearchEntr
 jest.mock('../prompt-library.js', () => ({ listAssets: jest.fn(), getAsset: jest.fn() }));
 jest.mock('../org-teams.js', () => ({ listOrgTeams: jest.fn(async () => []) }));
 jest.mock('../recording-search.js', () => ({ listRecordingSearchRecords: jest.fn(async () => ({ records: [], partial: [] })), resolveRecordingSearchRecord: jest.fn(), recordingsAreASource: jest.fn(() => true) }));
+// Bots are a Work search source since W-8; these tests read none.
+jest.mock('../bots.js', () => ({ ...jest.requireActual('../bots.js'), listBots: jest.fn(async () => []), getBot: jest.fn(async () => null) }));
 import { isAllowed } from '../../lib/authz.js';
 import { aurora } from '../index.js';
 import { listProjects, listProjectSummaries, getProject } from '../projects.js';
@@ -21,6 +23,7 @@ import { listAssets } from '../prompt-library.js';
 import { searchRecords, resolveSearchRecords, resolveSearchContext, recordingSearchResponse } from '../search.js';
 import { listRecordingSearchRecords, recordingsAreASource, resolveRecordingSearchRecord } from '../recording-search.js';
 import { listOrgTeams } from '../org-teams.js';
+import { listBots, getBot } from '../bots.js';
 import { __resetSearchIndex } from '../../lib/search-index/registry.js';
 const principal = { sub: 'member', role: 'member', tenant: 'orgiq' };
 const mock = (fn: unknown) => fn as jest.Mock;
@@ -28,6 +31,8 @@ beforeEach(() => {
   jest.resetAllMocks();
   __resetSearchIndex();
   (listOrgTeams as jest.Mock).mockResolvedValue([]);
+  mock(listBots).mockResolvedValue([]);
+  mock(getBot).mockResolvedValue(null);
   mock(isAllowed).mockResolvedValue(true);
   mock(listRecordingSearchRecords).mockResolvedValue({ records: [], partial: [] });
   mock(recordingsAreASource).mockReturnValue(true);

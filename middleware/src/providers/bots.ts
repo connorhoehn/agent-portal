@@ -14,6 +14,12 @@ import { randomUUID } from 'node:crypto';
 import { exec, withTransaction } from './aurora.js';
 import { config } from '../config.js';
 import { noteSearchWrite } from '../lib/search-index/writes.js';
+import type { SearchWriteRef } from '../lib/search-index/writes.js';
+
+/** A bot is searched in Pipelines and, since W-8 (WB-33), in Work; every bot write updates both. */
+function botSearchRefs(id: string): SearchWriteRef[] {
+  return [{ tenant: 'pipelines', type: 'bot', id }, { type: 'bot', id }];
+}
 import { hasColumns } from './column-probe.js';
 // The vocabulary for "who served this inference". Imported rather than
 // re-declared: bot_runs.model_provider and agent_project_runs.model_provider
@@ -633,7 +639,7 @@ function withMockStats(bot: Bot): Bot {
 
 export async function createBot(input: Parameters<typeof createBotRow>[0]): Promise<Bot | null> {
   const bot = await createBotRow(input);
-  if (bot) await noteSearchWrite({ tenant: 'pipelines', type: 'bot', id: bot.id });
+  if (bot) await noteSearchWrite(...botSearchRefs(bot.id));
   return bot;
 }
 
@@ -728,7 +734,7 @@ export interface BotPatch {
 
 export async function updateBot(id: string, patch: BotPatch): Promise<Bot | null> {
   const bot = await updateBotRow(id, patch);
-  if (bot) await noteSearchWrite({ tenant: 'pipelines', type: 'bot', id });
+  if (bot) await noteSearchWrite(...botSearchRefs(id));
   return bot;
 }
 
@@ -798,7 +804,7 @@ export type DeleteBotOutcome = 'deleted' | 'missing' | 'running';
  */
 export async function deleteBot(id: string): Promise<DeleteBotOutcome> {
   const outcome = await deleteBotRow(id);
-  if (outcome === 'deleted') await noteSearchWrite({ tenant: 'pipelines', type: 'bot', id });
+  if (outcome === 'deleted') await noteSearchWrite(...botSearchRefs(id));
   return outcome;
 }
 
@@ -833,7 +839,7 @@ async function deleteBotRow(id: string): Promise<DeleteBotOutcome> {
 /** Set (or clear, with null) the self-pause. Cleared on resume. */
 export async function setPausedReason(id: string, reason: string | null): Promise<void> {
   await setPausedReasonRow(id, reason);
-  await noteSearchWrite({ tenant: 'pipelines', type: 'bot', id });
+  await noteSearchWrite(...botSearchRefs(id));
 }
 
 async function setPausedReasonRow(id: string, reason: string | null): Promise<void> {
@@ -856,7 +862,7 @@ async function setPausedReasonRow(id: string, reason: string | null): Promise<vo
 
 export async function markBotRan(id: string): Promise<void> {
   await markBotRanRow(id);
-  await noteSearchWrite({ tenant: 'pipelines', type: 'bot', id });
+  await noteSearchWrite(...botSearchRefs(id));
 }
 
 async function markBotRanRow(id: string): Promise<void> {
@@ -1152,7 +1158,7 @@ export async function createBotRun(input: Parameters<typeof insertBotRun>[0]): P
   const run = await insertBotRun(input);
   if (run) {
     emitBotRunChange({ runId: run.id, botId: run.botId, workItemId: run.workItemId });
-    await noteSearchWrite({ tenant: 'pipelines', type: 'run', id: `bot-run:${run.id}` }, run.botId ? { tenant: 'pipelines', type: 'bot', id: run.botId } : null);
+    await noteSearchWrite({ tenant: 'pipelines', type: 'run', id: `bot-run:${run.id}` }, ...(run.botId ? botSearchRefs(run.botId) : []));
   }
   return run;
 }

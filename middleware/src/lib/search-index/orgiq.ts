@@ -30,10 +30,11 @@ import type { RunbookProposal } from '../runbooks/types.js';
 import { getJob } from '../../providers/agent-jobs.js';
 import { listAssets, getAsset, type LibraryAsset } from '../../providers/prompt-library.js';
 import { listOrgTeams, type OrgTeamRoster } from '../../providers/org-teams.js';
+import { listBots, getBot, type Bot } from '../../providers/bots.js';
 import type { Person, Relationship } from '../../providers/types.js';
 import { docKey, type SearchDoc, type SearchDocEdge } from './types.js';
 
-export const ORGIQ_DOC_TYPES = ['person', 'team', 'initiative', 'work', 'decision', 'knowledge', 'asset', 'run', 'proposal'] as const;
+export const ORGIQ_DOC_TYPES = ['person', 'team', 'initiative', 'work', 'decision', 'knowledge', 'asset', 'run', 'proposal', 'bot'] as const;
 export type OrgiqDocType = typeof ORGIQ_DOC_TYPES[number];
 export const PEOPLE_ACL = 'ViewOrgChart';
 /**
@@ -44,6 +45,8 @@ export const PEOPLE_ACL = 'ViewOrgChart';
 export const RUN_REPORT_ACL = 'ReadRunReports';
 /** A runbook proposal is listed behind requireSession('ViewRunbooks') (routes/runbooks.ts); the doc names that action itself. */
 export const PROPOSAL_ACL = 'ViewRunbooks';
+/** A bot answers to the bots list's gate (routes/bots.ts readGate: a read role, or ManageBots); a label, as RUN_REPORT_ACL is. */
+export const BOT_ACL = 'ListBots';
 /** Most run reports and proposals one rebuild reads: the newest. */
 const RUN_WINDOW = 500;
 const enc = encodeURIComponent;
@@ -233,6 +236,18 @@ export function proposalDoc(tenant: string, p: RunbookProposal, title: string): 
   });
 }
 
+/** W-8 (WB-33): a bot in Work's search, found by its name, opening its page. Deleted bots are not projected. */
+export function botDoc(tenant: string, b: Bot): SearchDoc {
+  const reason = !b.enabled ? 'disabled' : b.pausedReason ? `paused: ${b.pausedReason}` : null;
+  const subtitle = ['Bot', b.orgProjectName ?? b.agentProjectRepo ?? null, reason ?? 'active'].filter(Boolean).join(' · ');
+  return doc(tenant, 'bot', b.id, {
+    title: b.name, text: [b.name, b.name.replace(/-/g, ' '), b.prompt, b.template, b.trigger, reason ?? '', subtitle].join(' '),
+    facets: { status: [reason ? 'paused' : 'active'], initiative: [b.orgProjectId ?? ''] },
+    acl: BOT_ACL, updatedAt: isoOrNull(b.lastRunAt ?? b.createdAt),
+    record: { description: b.prompt, subtitle, status: reason ? 'paused' : 'active', href: `/admin/bots/${enc(b.id)}`, sourceRefs: b.orgProjectId ? [{ type: 'initiative', id: b.orgProjectId }] : [] },
+  });
+}
+
 // ── the rebuild ──────────────────────────────────────────────────────────────
 
 export interface OrgiqBuild {
@@ -267,7 +282,7 @@ export async function buildOrgiqDocs(tenant: string): Promise<OrgiqBuild> {
     if (cursor) partial.push('Runbook proposals source window is limited');
     return out;
   };
-  const [graph, teams, projects, work, decisions, designs, knowledge, assets, runs, proposals] = await Promise.all([
+  const [graph, teams, projects, work, decisions, designs, knowledge, assets, runs, proposals, bots] = await Promise.all([
     read('People', aurora.fetchGraph(), null),
     read('Teams', listOrgTeams(), []),
     read('Initiatives', listProjects({ limit: 200 }), []),
@@ -278,6 +293,7 @@ export async function buildOrgiqDocs(tenant: string): Promise<OrgiqBuild> {
     read('Agent library', listAssets({ limit: 200 }), { assets: [], total: 0, facets: { kind: {}, tier: {}, role: {} } }),
     read('Run reports', readRuns(), [] as RunReport[]),
     read('Runbook proposals', readProposals(), [] as RunbookProposal[]),
+    read('Bots', listBots(), [] as Bot[]),
   ]);
   if (graph && graph.peopleTotal > graph.nodes.length) partial.push('People source window is limited');
   if (projects.length >= 200) partial.push('Initiatives source window is limited');
@@ -308,6 +324,7 @@ export async function buildOrgiqDocs(tenant: string): Promise<OrgiqBuild> {
   const workTitle = async (id: string) => workTitles.get(id) ?? (await getWorkItem(id))?.title ?? null;
   for (const r of runs) docs.push(runDoc(tenant, r, await runTitle(r, workTitle)));
   for (const p of proposals) docs.push(proposalDoc(tenant, p, await proposalTitle(p)));
+  bots.forEach(b => docs.push(botDoc(tenant, b)));
   return { docs, partial: [...new Set(partial)], failed };
 }
 
@@ -358,6 +375,11 @@ export async function projectOrgiqRecord(tenant: string, type: OrgiqDocType, id:
     case 'proposal': {
       const p = await runbookStore().getProposal(id);
       return p ? proposalDoc(tenant, p, await proposalTitle(p)) : null;
+    }
+    case 'bot': {
+      // getBot leaves deleted bots out, so a deleted bot's doc is removed.
+      const b = await getBot(id);
+      return b ? botDoc(tenant, b) : null;
     }
   }
 }

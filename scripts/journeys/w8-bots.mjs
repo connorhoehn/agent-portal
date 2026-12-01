@@ -7,6 +7,7 @@
 //   W8.c  she edits the bot's schedule and reads it back in words
 //   W8.d  she deletes the bot, confirmed in place (refused while its run is in flight); it leaves the list and its past
 //         runs are still on record, named for it on Runs
+//   W8.e  she finds the bot by name in Work search and opens it; after W8.d deletes it, search no longer finds it
 //
 //   node scripts/journeys/w8-bots.mjs --out <dir>      (PORTAL_URL, MIDDLEWARE_URL: a mock stack of your own)
 //   or: cd portal && JOURNEY_MIDDLEWARE_PORT=4431 JOURNEY_PORTAL_PORT=5431 node ../scripts/journeys/run-demo-moments.mjs --journey w8-bots
@@ -62,6 +63,14 @@ try {
   await page.goto(`${portal}/admin/bots`, { waitUntil: 'domcontentloaded' });
   await page.getByTestId('bots-table').waitFor({ timeout: 40_000 });
   const row = () => page.getByRole('row').filter({ hasText: bot.name }).first();
+  // Work search for the bot's name, limited to bots: what the API answers and the row the page shows.
+  const searchBots = async () => {
+    const q = encodeURIComponent(bot.name);
+    const found = ((await json(await vera.request.get(`${portal}/api/search?q=${q}&type=bot&limit=20`)))?.results ?? []).filter((r) => r.type === 'bot' && r.id === bot.id);
+    await page.goto(`${portal}/iq/search?q=${q}&type=bot`, { waitUntil: 'domcontentloaded' });
+    await page.getByTestId('search-results').waitFor({ timeout: 40_000 });
+    return { found: found.length > 0, hit: page.getByTestId('search-results').getByText(bot.name, { exact: true }).first() };
+  };
 
   // The question is wide; the table may scroll sideways to show it, but the Bot column stays pinned in view.
   await step('W8.a2 while Run asks, the Bot column stays in view at 1440 and 1280 wide', async () => {
@@ -141,6 +150,16 @@ try {
     return { ok: preview && words && stored === '30 6 * * 2,4', detail: `preview ${preview}; reads in words ${words}; stored "${stored}"; ${editing}, ${file}` };
   });
 
+  await step('W8.e1 she finds the bot by name in Work search and opens it', async () => {
+    const { found, hit } = await searchBots();
+    const shown = await hit.waitFor({ timeout: 20_000 }).then(() => true, () => false);
+    const file = await shot(page, 'W8e-search-finds-the-bot');
+    if (shown) await hit.click();
+    const opened = shown && await page.waitForURL(new RegExp(`/admin/bots/${encodeURIComponent(bot.id)}$`), { timeout: 20_000 }).then(() => true, () => false);
+    const named = opened && await page.getByText(bot.name).first().waitFor({ timeout: 20_000 }).then(() => true, () => false);
+    return { ok: found && shown && opened && named, detail: `API finds it ${found}; row shown ${shown}; opened its page ${opened}; page names it ${named}; ${file}` };
+  });
+
   await step('W8.d she deletes the bot in place; it leaves the list and its past runs stay', async () => {
     const runsBefore = (await json(await vera.request.get(`${portal}/api/bots/${bot.id}/runs`)))?.runs ?? [];
     const question = page.getByRole('group', { name: `Delete ${bot.name} and keep its past runs?` });
@@ -184,6 +203,14 @@ try {
       ok: refused && gone && runsAfter.length === runsBefore.length && runsAfter.length > 0 && named && runPage,
       detail: `refused while running ${refused}; gone from list ${gone}; its runs ${runsBefore.length} -> ${runsAfter.length}; Runs names it "${deletedName}" ${named}; its run page ${runPage}; ${asking}, ${refusedFile}, ${listFile}, ${runsFile}, ${runFile}`,
     };
+  });
+
+  await step('W8.e2 once deleted, Work search no longer finds the bot', async () => {
+    const { found, hit } = await searchBots();
+    await page.waitForLoadState('networkidle', { timeout: 20_000 }).catch(() => {});
+    const shown = await hit.isVisible().catch(() => false);
+    const file = await shot(page, 'W8e-search-after-delete');
+    return { ok: !found && !shown, detail: `API finds it ${found}; row shown ${shown}; ${file}` };
   });
   await page.close();
 } finally {

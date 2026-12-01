@@ -49,7 +49,11 @@ export function docTokens(title: string, text: string): Set<string> {
 /** The posting keys one query term is looked up under. */
 export function termKeys(term: string): string[] {
   const t = term.toLowerCase();
-  return [...new Set([t, stem(t)])].filter(Boolean);
+  // A joined term ("finops-daily-sweep", a bot's name) is never a posting key: docs are filed by words().
+  // Its words are looked up too, so a record named with hyphens is found by its own name (W-8).
+  const parts = words(t);
+  const split = parts.length > 1 ? parts.flatMap(w => [w, stem(w)]) : [];
+  return [...new Set([t, stem(t), ...split])].filter(Boolean);
 }
 
 /** Facet values are matched case-insensitively. */
