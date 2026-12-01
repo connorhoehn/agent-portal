@@ -6,7 +6,9 @@
 // was correct and the fixture was correct in isolation, the only symptom was
 // a demo that read "0 runs today" for the first few hours after midnight.
 
-import { clock, freezeClock, unfreezeClock, isClockFrozen, msSinceUtcMidnight, utcDayStartMs, HOUR_MS, DAY_MS } from '../clock.js';
+import {
+  clock, daysAgoInMonth, freezeClock, unfreezeClock, isClockFrozen, msSinceUtcMidnight, utcDayStartMs, utcMonthStartMs, HOUR_MS, DAY_MS,
+} from '../clock.js';
 
 const SUNDAY_0005 = '2026-09-06T00:05:00.000Z'; // getUTCDay() === 0
 const WEDNESDAY_AFTERNOON = '2026-09-09T15:30:00.000Z'; // getUTCDay() === 3
@@ -141,6 +143,42 @@ describe('daysAgo', () => {
     const restore = freezeClock(WEDNESDAY_AFTERNOON);
     expect(clock.daysAgo(-3)).toBe(WEDNESDAY_AFTERNOON);
     restore();
+  });
+});
+
+describe('daysAgoInMonth — seeded spend stays in this month', () => {
+  const ages = [0.5, 1, 2, 2.9, 3, 5, 26];
+
+  it('is daysAgo once the month is three days old', () => {
+    freezeClock(WEDNESDAY_AFTERNOON);
+    for (const d of ages) expect(daysAgoInMonth(d)).toBe(clock.daysAgo(d));
+  });
+
+  it.each([
+    ['00:05 on the 1st', '2026-12-01T00:05:00.000Z'],
+    ['02:20 on the 1st', '2026-12-01T02:20:00.000Z'],
+    ['New Year, 00:30', '2027-01-01T00:30:00.000Z'],
+    ['noon on the 2nd', '2026-12-02T12:00:00.000Z'],
+    ['late on the 3rd', '2026-12-03T23:59:00.000Z'],
+  ])('at %s: the last three days land in this month, in order, never in the future', (_label, at) => {
+    freezeClock(at);
+    const now = Date.parse(at);
+    const start = utcMonthStartMs(now);
+    const placed = ages.map((d) => Date.parse(daysAgoInMonth(d)));
+    for (const [i, d] of ages.entries()) {
+      expect(placed[i]!).toBeLessThanOrEqual(now);
+      if (d < 3) expect(placed[i]!).toBeGreaterThanOrEqual(start);
+      else expect(placed[i]!).toBe(now - d * DAY_MS); // older rows stay in last month
+    }
+    for (let i = 1; i < placed.length; i += 1) expect(placed[i]!).toBeLessThan(placed[i - 1]!);
+  });
+
+  it('after the 1st, a row that was not today does not become today', () => {
+    freezeClock('2026-12-02T01:00:00.000Z');
+    const today = utcDayStartMs();
+    expect(Date.parse(daysAgoInMonth(1))).toBeLessThan(today);
+    expect(Date.parse(daysAgoInMonth(1))).toBeGreaterThanOrEqual(utcMonthStartMs());
+    expect(daysAgoInMonth(0.02)).toBe(clock.daysAgo(0.02)); // today's row stays put
   });
 });
 
