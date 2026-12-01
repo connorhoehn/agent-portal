@@ -57,7 +57,8 @@ export function routeAgentText(text: string): { action: AgentAction | null; rest
   return found ? { action: found.id, rest: m![2]!.trim() } : { action: null, rest: text.trim() };
 }
 
-export const AGENT_HELP = 'Agent mode runs a command: /summarize, /followups or /deck. Switch to Chat to message the team.';
+/** Agent here asks: a command, or a question this workspace answers from its records (CO-3, AG-5). */
+export const AGENT_HELP = 'Agent runs /summarize, /followups or /deck, and answers questions such as which teams have no assessment lead or which exceptions are still open. Switch to Chat to message the team.';
 
 export interface ComposerAccess { canChat: boolean; canAgent: boolean; readOnlyReason: string | null }
 

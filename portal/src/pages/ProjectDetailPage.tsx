@@ -795,7 +795,9 @@ function ProjectDetailPage() {
         if (accepted === true) paneControl.open('agent');
         return accepted;
       }}
-      defaultMode={composerSeed && onWork ? 'agent' : 'chat'}
+      // Agent by default on every initiative, as on the list (CO-3, AG-10); the composer
+      // remembers a person's last mode per initiative, so one who chose Chat keeps it.
+      defaultMode="agent"
       expanded={!narrowWindow}
       dock={<Stack gap="none" className="max-h-64 overflow-y-auto">{initiativeCall.dock}</Stack>}
       setup={{ draft: '', draftKey: `initiative:${project.id}:discussion`, ...composerSetup }}

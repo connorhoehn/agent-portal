@@ -85,6 +85,8 @@ export function collectionCommandAdapter(grammar: CollectionGrammar, controls: C
   ];
   return {
     id: controls.id ?? `${noun.replace(/\s+/g, '-')}-commands`, label, examples, scopeNote: controls.scopeNote,
+    // Only search, filter, open, refresh and reset: the composer says "Filter" (CO-3, AG-5).
+    does: extra.length ? 'commands' : 'filter',
     ...(controls.showAnswer ? { showAnswer: controls.showAnswer } : {}),
     placeholder: controls.placeholder ?? `Search ${noun}${Object.keys(filters).length ? ', filter' : ''}${controls.open ? ', open a record' : ''}, or refresh…`,
     async execute(text) {

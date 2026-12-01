@@ -138,3 +138,21 @@ describe('access: my requests', () => {
     expect((await ask('access', rhea, 'status of req-9999'))!.text).toMatch(/No request req-9999/);
   });
 });
+
+// CO-3 (AG-7): the portal's list-composer help names only questions this server answers.
+// The examples are read from the portal's one policy file, so the two cannot drift.
+describe('the help promises only what is answered', () => {
+  const policy = require('node:fs').readFileSync(require('node:path').join(__dirname, '../../../../../portal/src/lib/tenantAnswer.ts'), 'utf8') as string;
+  const examples = (tenant: string): string[] => {
+    const block = new RegExp(`\\b${tenant}: \\{ answers: \\[([\\s\\S]*?)\\]`).exec(policy)?.[1] ?? '';
+    return [...block.matchAll(/'([^']+)'/g)].map(m => m[1]!);
+  };
+  test.each([['assessment', [asha, jonas]], ['access', [omar, priya, rhea]]] as const)('%s', async (tenant, people) => {
+    const list = examples(tenant);
+    expect(list.length).toBeGreaterThan(2);
+    for (const q of list) {
+      const answered = await Promise.all(people.map(who => ask(tenant, who, q)));
+      expect({ q, answered: answered.some(Boolean) }).toEqual({ q, answered: true });
+    }
+  });
+});

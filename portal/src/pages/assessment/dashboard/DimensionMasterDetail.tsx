@@ -57,6 +57,7 @@ import type { ConversationRuntime } from '../../../components/chat/ConversationT
 import { ConversationComposer } from '../../../lib/conversationComposer';
 import { useCallBlock, useCallHost } from '../../../lib/conversationCall';
 import { createDeck } from '../decks/decksApi';
+import { askTenantAnswer } from '../../../lib/tenantAnswer';
 import { AGENT_COMMANDS, AGENT_HELP, composerAccess, dimensionPageReference, routeAgentText, teamDiscussionChannel } from './dimensionComposerModel';
 import { useCapabilities } from '../../../lib/capabilities';
 import { useSession } from '../../../lib/auth';
@@ -399,7 +400,13 @@ function DimensionFooter({ teamId, teamName, dimension, onChanged, cardsShownEls
   const { block } = useCallBlock(channel, { enabled: active });
   const runAgent = async (text: string): Promise<boolean | string> => {
     const { action } = routeAgentText(text);
-    if (!action || !access.canAgent) { setNote(AGENT_HELP); return false; }
+    if (!access.canAgent) { setNote(AGENT_HELP); return false; }
+    if (!action) {
+      // Not a command: a question goes to the workspace's answers, so Agent answers here (CO-3, AG-5).
+      const answer = await askTenantAnswer('assessment', text);
+      setNote(answer ? answer.text : `That isn’t a command or a question this workspace answers. ${AGENT_HELP}`);
+      return !!answer;
+    }
     if (action === 'deck') {
       try {
         const { deckId } = await createDeck(teamId, {});
