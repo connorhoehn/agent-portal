@@ -155,6 +155,7 @@ The spend brakes work where they are wired: a refusal is plain, says no work was
 - Why: a ledger row with no known cost leaves its hold until expiry, by design; the mock stream never carries a usage block.
 - Fix: have the mock's final event carry usage, and refuse an unknown agent id as the real runtime would. Size S. Repo: middleware
 - Ledger: new (A-9 notes the mock world has no unknown-cost row; here they are made live)
+- Fixed: 1 December, `210d686d7`. A run shows its booked cost and who dispatched it; each total says what it counts; Cost page dollars follow the budget tier and are labelled estimates; the mock's agent chat settles its hold; the voice hold is released on any failure; an answer shows its charge.
 
 #### AU-10: The Cost page shows dollars to roles the spend report withholds them from, and never meets the ledger
 - Severity: minor
@@ -164,6 +165,7 @@ The spend brakes work where they are wired: a refusal is plain, says no work was
 - Why: two stores price the same chat, and the Cost page sits behind the observability gate, not the budget tier.
 - Fix: decide the tier for the Cost page; label its figures as token estimates, or read the booked row for each invocation. Size M. Repo: middleware and portal
 - Ledger: new
+- Fixed: 1 December, `210d686d7`. A run shows its booked cost and who dispatched it; each total says what it counts; Cost page dollars follow the budget tier and are labelled estimates; the mock's agent chat settles its hold; the voice hold is released on any failure; an answer shows its charge.
 
 #### AU-11: The upload link token travels in the URL, and the body is read before the token is checked
 - Severity: minor
@@ -202,6 +204,7 @@ The spend brakes work where they are wired: a refusal is plain, says no work was
 - Why: the release wraps the insert only.
 - Fix: widen the `try` to start right after the hold. Size S. Repo: middleware
 - Ledger: new
+- Fixed: 1 December, `210d686d7`. A run shows its booked cost and who dispatched it; each total says what it counts; Cost page dollars follow the budget tier and are labelled estimates; the mock's agent chat settles its hold; the voice hold is released on any failure; an answer shows its charge.
 
 ### Already known
 - P-5: the spend map is stale in both directions. Agent chat and summarise are now held and booked (`middleware/src/routes/agents.ts:349`, `middleware/src/lib/conversation-summarize.ts:288`). Still unheld and unbooked: the plan step, the assessment drafter, the conversation artifact drafter, the harness case invoke and replay. Replay was observed: 200, no hold, no row. All twelve direct model calls still book with no person or initiative.

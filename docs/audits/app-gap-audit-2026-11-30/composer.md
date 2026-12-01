@@ -185,6 +185,7 @@ The composer is present on most pages, but only in the deck editor can it change
 - Why: usage is not returned to the pane.
 - Fix: show the charge on answers that have one. Size M. Repo: portal, middleware
 - Ledger: new
+- Fixed: 1 December, `210d686d7`. A run shows its booked cost and who dispatched it; each total says what it counts; Cost page dollars follow the budget tier and are labelled estimates; the mock's agent chat settles its hold; the voice hold is released on any failure; an answer shows its charge.
 
 #### AG-16: Pages with no composer, and one where it is below the fold
 - Severity: minor
@@ -387,6 +388,7 @@ The chat commands work on the mock: `/agent` plans, waits for approval, runs its
 - Why: the report views read the executor, not the ledger's actor.
 - Fix: show the dispatcher and the booked cost. Size M. Repo: portal, middleware
 - Ledger: new
+- Fixed: 1 December, `210d686d7`. A run shows its booked cost and who dispatched it; each total says what it counts; Cost page dollars follow the budget tier and are labelled estimates; the mock's agent chat settles its hold; the voice hold is released on any failure; an answer shows its charge.
 
 #### AG-32: The Inbox count and list do not match what you can act on
 - Severity: minor

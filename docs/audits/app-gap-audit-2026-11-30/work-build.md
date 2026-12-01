@@ -81,6 +81,7 @@ The area loads cleanly: 50 routes walked as the org leader at 1440px gave one fa
 - Why: the mark is the portal workaround at `portal/src/pages/iq/RunPage.tsx:159,262`; the totals' sources were not traced.
 - Fix: show the figure beside the mark, name the dispatcher on the row, and state on each total what it covers. Size M. Repo: portal
 - Ledger: new (the mark itself is row U-1; the spend map is row P-5)
+- Fixed: 1 December, `210d686d7`. A run shows its booked cost and who dispatched it; each total says what it counts; Cost page dollars follow the budget tier and are labelled estimates; the mock's agent chat settles its hold; the voice hold is released on any failure; an answer shows its charge.
 
 #### WB-7: Three pages disagree on what is deployed
 - Severity: major
