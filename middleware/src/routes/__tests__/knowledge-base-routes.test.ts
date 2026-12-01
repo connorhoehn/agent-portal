@@ -21,6 +21,7 @@ jest.mock('../../lib/authz.js', () => ({
     gateCalls.push(action);
     return (_req: unknown, _res: unknown, next: () => void) => next();
   },
+  readForRolesElseAction: () => (_req: unknown, _res: unknown, next: () => void) => next(),
 }));
 jest.mock('../../config.js', () => ({
   config: { knowledgeBase: { id: 'kb-test' } },

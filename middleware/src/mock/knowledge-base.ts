@@ -105,7 +105,9 @@ const uri = (prefix: string, id: string): string =>
 // ─── Documents (Aurora `documents`) ──────────────────────────────────────────
 
 /**
- * The corpus. Two ingestion waves: ten documents landed with the first full
+ * The corpus. Every Work agent reads this base, so it holds team documents
+ * only: nothing about one named person (no performance reviews; ledger P-18,
+ * audit WB-43). Two ingestion waves: ten documents landed with the first full
  * sync three weeks ago, four more this morning — which is what makes the job
  * history below tell a story rather than repeat one number.
  */
@@ -120,8 +122,8 @@ export const kbDocumentRows = defineFixture<IngestedDoc>({
         // ── this morning's wave ──
         { id: 'adr-d-vectordb', source: 'adr', sourceUri: uri('adr', 'adr-d-vectordb'),
           title: 'ADR: Vector DB vendor selection', ingestedAt: recent },
-        { id: 'perf-p-008', source: 'perf_review', sourceUri: uri('perf_review', 'perf-p-008'),
-          title: 'Perf Review: Layla Hassan — Q1 2026', ingestedAt: recent },
+        { id: 'runbook-p-observability', source: 'runbook', sourceUri: uri('runbook', 'runbook-p-observability'),
+          title: 'Runbook: paging and first response for the Observability Platform', ingestedAt: recent },
         { id: 'slack-p-observability-00', source: 'slack_thread',
           sourceUri: uri('slack', 'slack-p-observability-00'),
           title: '#proj-observability — incident triage in the first 10 minutes', ingestedAt: recent },
@@ -145,10 +147,10 @@ export const kbDocumentRows = defineFixture<IngestedDoc>({
           sourceUri: uri('postmortem', 'postmortem-p-rag-search'),
           title: 'Postmortem: vector index rebuild knocked search offline for 40 minutes (RAG Knowledge Search)',
           ingestedAt: older },
-        { id: 'perf-p-004', source: 'perf_review', sourceUri: uri('perf_review', 'perf-p-004'),
-          title: 'Perf Review: Nora DaSilva — Q1 2026', ingestedAt: older },
-        { id: 'perf-p-013', source: 'perf_review', sourceUri: uri('perf_review', 'perf-p-013'),
-          title: 'Perf Review: Caleb Turner — Q1 2026', ingestedAt: older },
+        { id: 'design-p-auth-migration', source: 'design_doc', sourceUri: uri('design_doc', 'design-p-auth-migration'),
+          title: 'Design: Auth Migration cutover and rollback plan', ingestedAt: older },
+        { id: 'design-p-rag-search', source: 'design_doc', sourceUri: uri('design_doc', 'design-p-rag-search'),
+          title: 'Design: rebuilding the RAG Knowledge Search index without taking search offline', ingestedAt: older },
         { id: 'slack-p-auth-migration-00', source: 'slack_thread',
           sourceUri: uri('slack', 'slack-p-auth-migration-00'),
           title: '#proj-auth-migration — weighing two competing library choices', ingestedAt: older },
@@ -178,7 +180,8 @@ export const kbObjectRows = defineFixture<KbObjectRow>({
         switch (source) {
           case 'adr': return 7_412;
           case 'postmortem': return 11_930;
-          case 'perf_review': return 5_268;
+          case 'runbook': return 5_268;
+          case 'design_doc': return 8_906;
           case 'slack_thread': return 3_104;
           default: return 9_845;
         }
@@ -218,7 +221,7 @@ export const kbSummaryRows = defineFixture<KbSummary>({
       id: 'KBMOCK0001AB',
       name: 'orgiq-knowledge-base',
       status: 'ACTIVE',
-      description: 'Org docs, ADRs, postmortems, perf reviews — every Work agent reads this one.',
+      description: 'Org docs, ADRs, postmortems, design docs, runbooks — every Work agent reads this one.',
       embeddingModelArn: 'arn:aws:bedrock:us-east-1::foundation-model/amazon.titan-embed-text-v2:0',
       embeddingModel: 'amazon.titan-embed-text-v2:0',
       vectorStore: 'RDS',

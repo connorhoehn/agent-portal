@@ -45,7 +45,7 @@ function seedRegistry(): KbRegistryEntry[] {
       slug: 'orgiq-default',
       tenant: 'orgiq',
       purpose: 'default',
-      description: 'Org docs, ADRs, postmortems, perf reviews — every Work agent reads this one.',
+      description: 'Org docs, ADRs, postmortems, design docs, runbooks — every Work agent reads this one.',
       // Target prefix of scripts/migrate-s3-prefix.ts (`orgiq/uploads/` once
       // it runs), not where this fixture's own objects live today — see the
       // file header.
