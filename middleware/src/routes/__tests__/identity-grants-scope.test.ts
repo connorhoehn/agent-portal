@@ -73,7 +73,7 @@ import express, { type Request, type Response, type NextFunction } from 'express
 import request from '../../test-support/http.js';
 import { identityRouter } from '../identity.js';
 import { errorHandler } from '../../lib/async-handler.js';
-import { getUser, setGrants } from '../../providers/identity.js';
+import { getUser, listUsers, setGrants } from '../../providers/identity.js';
 
 const getUserMock = getUser as unknown as jest.Mock;
 const setGrantsMock = setGrants as unknown as jest.Mock;
@@ -205,5 +205,45 @@ describe('POST /api/identity/users — tenant scoping on initial grants', () => 
       .send({ id: 'u-new', displayName: 'New User', grants: { orgiq: ['member'] } });
     expect(res.status).toBe(403);
     expect(setGrantsMock).not.toHaveBeenCalled();
+  });
+});
+
+// Ledger P-18 (audit AU-1): hr-admin is a Work role. It reads the people who
+// hold a Work grant, and only their Work grants; the cross-tenant admin keeps
+// the whole directory.
+describe('GET /api/identity/users — hr-admin is a Work role', () => {
+  const people = [
+    { id: 'u-w', displayName: 'Worker', email: null, personId: null, epoch: 0, grants: { orgiq: ['member'], social: ['participant'] } },
+    { id: 'u-a', displayName: 'Assessor', email: null, personId: null, epoch: 0, grants: { assessment: ['assessor'] } },
+    { id: 'u-p', displayName: 'Piper', email: null, personId: null, epoch: 0, grants: { pipelines: ['operator'] } },
+  ];
+  const hrAdmin = { sub: 'u-hr', role: 'hr-admin', tenant: 'orgiq' };
+
+  it('shows an hr-admin only people with a Work grant, and only their Work grants', async () => {
+    (listUsers as unknown as jest.Mock).mockResolvedValueOnce(people);
+    const res = await request(buildApp(hrAdmin)).get('/api/identity/users');
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual([expect.objectContaining({ id: 'u-w', grants: { orgiq: ['member'] } })]);
+  });
+
+  it('applies the limit to the people the hr-admin may see', async () => {
+    (listUsers as unknown as jest.Mock).mockResolvedValueOnce([people[1], people[2], people[0]]);
+    const res = await request(buildApp(hrAdmin)).get('/api/identity/users?limit=1');
+    expect(res.body.map((u: { id: string }) => u.id)).toEqual(['u-w']);
+  });
+
+  it('keeps the full list for the cross-tenant admin', async () => {
+    (listUsers as unknown as jest.Mock).mockResolvedValueOnce(people);
+    const res = await request(buildApp({ sub: 'u-operator', role: 'admin', tenant: 'orgiq' })).get('/api/identity/users');
+    expect(res.body).toHaveLength(3);
+    expect(res.body[0].grants).toEqual({ orgiq: ['member'], social: ['participant'] });
+  });
+
+  it('answers a scoped grant write with that tenant\'s grants only', async () => {
+    const multi = { ...FARAH, grants: { assessment: ['program-lead'], orgiq: ['member'] } };
+    getUserMock.mockResolvedValueOnce(multi).mockResolvedValueOnce({ ...multi, grants: { assessment: ['lead-assessor'], orgiq: ['member'] } });
+    const res = await request(buildApp(programLead)).put('/api/identity/users/u-farah/grants').send({ grants: { assessment: ['lead-assessor'] } });
+    expect(res.status).toBe(200);
+    expect(res.body.grants).toEqual({ assessment: ['lead-assessor'] });
   });
 });

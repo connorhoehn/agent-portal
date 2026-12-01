@@ -49,10 +49,17 @@ const client = new VerifiedPermissionsClient({ region: config.region });
 const identityRead = requireAnyAction(['ViewIdentityAdmin', 'ManageUsers']);
 const identityAdminOnly = requireAction('ViewIdentityAdmin');
 
-/** A scoped (non-admin, non-hr) manager only ever sees their own tenant. */
+/** Every manager but the cross-tenant `admin` sees only their own tenant.
+ * `hr-admin` is a Work role (ledger P-18, audit AU-1): it sees the people who
+ * hold a Work grant, and only their Work grants. */
 function scopedToOwnTenant(session: { role: string; tenant: string } | undefined): string | null {
-  if (!session || session.role === 'admin' || session.role === 'hr-admin') return null;
+  if (!session || session.role === 'admin') return null;
   return session.tenant;
+}
+
+/** A user as a scoped manager may see them: that tenant's grants only. */
+function scopeUser<U extends { grants: Grants }>(user: U, only: string | null): U {
+  return only ? { ...user, grants: { [only]: user.grants[only] ?? [] } } : user;
 }
 
 // ── Roles ─────────────────────────────────────────────────────────────────────
@@ -110,14 +117,14 @@ function clampUsersLimit(raw: unknown): number {
 identityRouter.get('/users', identityRead, asyncHandler(async (req, res) => {
   const only = scopedToOwnTenant(req.session);
   const limit = clampUsersLimit(req.query['limit']);
-  const users = (await listUsers()).slice(0, limit);
   // A tenant-scoped manager sees the people provisioned in their tenant,
   // and only that tenant's grants on them — not the org's whole roster.
-  res.json(only
-    ? users
-      .filter((u) => (u.grants[only] ?? []).length > 0)
-      .map((u) => ({ ...u, grants: { [only]: u.grants[only] ?? [] } }))
-    : users);
+  // The limit counts the people they may see, so it is applied after the filter.
+  const users = (await listUsers())
+    .filter((u) => !only || (u.grants[only] ?? []).length > 0)
+    .slice(0, limit)
+    .map((u) => scopeUser(u, only));
+  res.json(users);
 }));
 
 // ManageUsers is held scoped to one tenant by program-lead (assessment) — the
@@ -238,7 +245,9 @@ identityRouter.put('/users/:id/grants', requireAction('ManageUsers'), asyncHandl
     return;
   }
   await setGrants(userId, merged, from ? { base: from } : {});
-  res.json(await getUser(userId));
+  // The answer, like the list, shows a scoped manager only their tenant's grants.
+  const updated = await getUser(userId);
+  res.json(updated ? scopeUser(updated, scopedToOwnTenant(session)) : updated);
 }));
 
 // Link (or clear) the org-graph person behind an *existing* user. The create

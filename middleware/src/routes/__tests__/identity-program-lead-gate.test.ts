@@ -66,18 +66,22 @@ describe('identity router gates by capability, not by one router-wide action', (
     expect((await request(app).get('/api/identity/schema')).status).toBe(403);
   });
 
-  it('an sme is refused everywhere; hr-admin sees the whole roster', async () => {
+  // hr-admin is a Work role (ledger P-18): it sees the people with a Work
+  // grant; only the cross-tenant admin sees the whole roster.
+  it('an sme is refused everywhere; hr-admin sees the Work roster, admin the whole one', async () => {
     expect((await request(appAs({ role: 'sme', tenant: 'orgiq', sub: 'u-nora' })).get('/api/identity/users')).status).toBe(403);
     const hr = await request(appAs({ role: 'hr-admin', tenant: 'orgiq', sub: 'u-hr' })).get('/api/identity/users');
     expect(hr.status).toBe(200);
-    expect(hr.body).toHaveLength(3);
+    expect(hr.body.map((u: { id: string }) => u.id)).toEqual(['u-nora', 'u-operator']);
+    const admin = await request(appAs({ role: 'admin', tenant: 'orgiq', sub: 'u-operator' })).get('/api/identity/users');
+    expect(admin.body).toHaveLength(3);
   });
 
   // A scale audit flagged this as an unbounded read (`SELECT ... FROM
   // app_users` with no LIMIT). `?limit=` is optional and silently clamped —
   // never a 400 — so the no-params default keeps shipping the whole roster.
   it('clamps `limit`, defaulting to the full roster', async () => {
-    const app = appAs({ role: 'hr-admin', tenant: 'orgiq', sub: 'u-hr' });
+    const app = appAs({ role: 'admin', tenant: 'orgiq', sub: 'u-operator' });
     const capped = await request(app).get('/api/identity/users?limit=1');
     expect(capped.body).toHaveLength(1);
     const uncapped = await request(app).get('/api/identity/users');
