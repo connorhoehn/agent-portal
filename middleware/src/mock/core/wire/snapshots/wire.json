@@ -1,6 +1,6 @@
 {
-  "capturedAt": "2026-12-01T06:26:32.206Z",
-  "serverHandlerSha": "9ab7eb750ceb3867edac514eec8db5623c2804f9307dc360873cbd3db2d83a44",
+  "capturedAt": "2026-12-01T06:55:43.926Z",
+  "serverHandlerSha": "a410a7f1887ffbd7a01cc7d968dd24cb2adaaa8456c243b615bfeaffcfce7776",
   "baseUrl": "http://127.0.0.1:3011",
   "personas": [
     "orgiq/admin",
@@ -2369,6 +2369,7 @@
         "team.followups_open": "number",
         "team.id": "string",
         "team.name": "string",
+        "team.previous_result": "null",
         "team.repos": "array",
         "team.repos[]": "object",
         "team.repos[].gitlab_url": "string",
@@ -2610,6 +2611,14 @@
     },
     "GET /api/assessment/teams/:id/stories/:file": {
       "skipped": "no value found for :file under /api/assessment/teams/TEAM-001/stories (orgiq/admin); no value found for :file under /api/assessment/teams/TEAM-001/stories (assessment/admin); no value found for :id under /api/assessment/teams (anonymous)"
+    },
+    "GET /api/assessment/teams/archived": {
+      "persona": "orgiq/admin",
+      "status": 200,
+      "shape": {
+        "$": "array"
+      },
+      "values": {}
     },
     "GET /api/assessment/work-graph/teams/:id/graph": {
       "skipped": "no value found for :id under /api/assessment/work-graph/teams (orgiq/admin); no value found for :id under /api/assessment/work-graph/teams (assessment/admin); no value found for :id under /api/assessment/work-graph/teams (anonymous)"
@@ -5448,6 +5457,12 @@
         "schema.OrgIQ.actions.ManageSubmissions.appliesTo.principalTypes[]": "string",
         "schema.OrgIQ.actions.ManageSubmissions.appliesTo.resourceTypes": "array",
         "schema.OrgIQ.actions.ManageSubmissions.appliesTo.resourceTypes[]": "string",
+        "schema.OrgIQ.actions.ManageTeamLifecycle": "object",
+        "schema.OrgIQ.actions.ManageTeamLifecycle.appliesTo": "object",
+        "schema.OrgIQ.actions.ManageTeamLifecycle.appliesTo.principalTypes": "array",
+        "schema.OrgIQ.actions.ManageTeamLifecycle.appliesTo.principalTypes[]": "string",
+        "schema.OrgIQ.actions.ManageTeamLifecycle.appliesTo.resourceTypes": "array",
+        "schema.OrgIQ.actions.ManageTeamLifecycle.appliesTo.resourceTypes[]": "string",
         "schema.OrgIQ.actions.ManageTeams": "object",
         "schema.OrgIQ.actions.ManageTeams.appliesTo": "object",
         "schema.OrgIQ.actions.ManageTeams.appliesTo.principalTypes": "array",
@@ -8812,7 +8827,7 @@
         "points[].bucketStart": "string",
         "points[].count": "number",
         "points[].driftP95": "number",
-        "points[].judgeP50": "number",
+        "points[].judgeP50": "null|number",
         "windowHours": "number"
       },
       "values": {}
@@ -12328,6 +12343,7 @@
           "ManageSocialConfig",
           "ManageSprints",
           "ManageSubmissions",
+          "ManageTeamLifecycle",
           "ManageTeams",
           "ManageUsers",
           "Masquerade",
@@ -14151,6 +14167,7 @@
         "ManageSocialConfig",
         "ManageSprints",
         "ManageSubmissions",
+        "ManageTeamLifecycle",
         "ManageTeams",
         "ManageUsers",
         "Masquerade",

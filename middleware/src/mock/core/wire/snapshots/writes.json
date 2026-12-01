@@ -1,6 +1,6 @@
 {
-  "capturedAt": "2026-12-01T06:26:40.565Z",
-  "serverHandlerSha": "9ab7eb750ceb3867edac514eec8db5623c2804f9307dc360873cbd3db2d83a44",
+  "capturedAt": "2026-12-01T06:55:52.717Z",
+  "serverHandlerSha": "a410a7f1887ffbd7a01cc7d968dd24cb2adaaa8456c243b615bfeaffcfce7776",
   "baseUrl": "http://127.0.0.1:3011",
   "policy": "middleware/src/mock/core/wire/write-policy.ts",
   "intercepted": [
@@ -59,10 +59,15 @@
       }
     },
     "DELETE /api/assessment/teams/:id": {
-      "refused": {
-        "rule": "destructive",
-        "reason": "DELETE removes a row. `POST /api/__mock/reset` restores REGISTERED fixtures only, and a good deal of mock state is a module-level array that registers nothing — so a delete is not reliably undoable, and an un-undone one silently shrinks every shape captured after it. The only exceptions are deletes somebody has read and proved restorable, named in RESTORABLE_DELETES with the reason; that only lets it reach the allowlist, where it still needs a full entry like anything else."
-      }
+      "persona": "assessment/admin",
+      "status": 200,
+      "shape": {
+        "$": "object",
+        "archived": "boolean",
+        "ok": "boolean"
+      },
+      "values": {},
+      "sent": []
     },
     "DELETE /api/bots/:id": {
       "refused": {
@@ -167,14 +172,7 @@
       }
     },
     "DELETE /api/graph/work-items/:id/decisions/:decisionId": {
-      "persona": "orgiq/admin",
-      "status": 404,
-      "shape": {
-        "$": "object",
-        "error": "string"
-      },
-      "values": {},
-      "sent": []
+      "skipped": "no value found for :id under /api/graph/work-items (orgiq/admin)"
     },
     "DELETE /api/graph/work-items/:id/documents/:documentId": {
       "refused": {
@@ -219,14 +217,7 @@
       }
     },
     "DELETE /api/local-compute/nodes/:id": {
-      "persona": "orgiq/admin",
-      "status": 200,
-      "shape": {
-        "$": "object",
-        "ok": "boolean"
-      },
-      "values": {},
-      "sent": []
+      "skipped": "no value found for :id under /api/local-compute/nodes (orgiq/admin)"
     },
     "DELETE /api/observability/calibration/cases/:id": {
       "refused": {
@@ -313,14 +304,7 @@
       }
     },
     "PATCH /api/admin/kb-registry/:id": {
-      "persona": "orgiq/admin",
-      "status": 200,
-      "shape": {
-        "$": "object",
-        "ok": "boolean"
-      },
-      "values": {},
-      "sent": []
+      "skipped": "no value found for :id under /api/admin/kb-registry (orgiq/admin)"
     },
     "PATCH /api/assessment/knowledge/doc/comment": {
       "refused": {
@@ -349,6 +333,8 @@
       "shape": {
         "$": "object",
         "archetype": "null",
+        "archived_at": "null",
+        "archived_by": "null",
         "assessment_lead": "string",
         "cohort": "string",
         "contacts": "array",
@@ -369,6 +355,7 @@
         "exceptions[].status": "string",
         "id": "string",
         "name": "string",
+        "previous_result": "null",
         "repos": "array",
         "repos[]": "object",
         "repos[].gitlab_url": "string",
@@ -453,10 +440,7 @@
       }
     },
     "PATCH /api/local-compute/nodes/:id": {
-      "skipped": "HTTP 401: Unauthenticated (orgiq/admin)",
-      "sent": [
-        "label"
-      ]
+      "skipped": "no value found for :id under /api/local-compute/nodes (orgiq/admin)"
     },
     "PATCH /api/observability/calibration/cases/:id": {
       "skipped": "no value found for :id under /api/observability/calibration/cases (orgiq/admin)"
@@ -702,8 +686,7 @@
       }
     },
     "POST /api/admin/kb-registry/:id/sync": {
-      "skipped": "HTTP 401: Unauthenticated (orgiq/admin)",
-      "sent": []
+      "skipped": "no value found for :id under /api/admin/kb-registry (orgiq/admin)"
     },
     "POST /api/admin/kb-registry/reconcile/adopt": {
       "skipped": "no body: `kbId` is a live Bedrock knowledge-base id. Nothing offline enumerates one — GET /reconcile does not surface live AWS ids under the mock providers — and a made-up id would prove nothing."
@@ -1258,7 +1241,29 @@
       "status": 200,
       "shape": {
         "$": "object",
-        "ok": "boolean"
+        "approved_exceptions_cleared": "number",
+        "note": "string",
+        "ok": "boolean",
+        "other_exceptions_cleared": "number",
+        "previous_result": "object",
+        "previous_result.dimensions": "array",
+        "previous_result.dimensions[]": "object",
+        "previous_result.dimensions[].dimension_id": "string",
+        "previous_result.dimensions[].is_na": "boolean",
+        "previous_result.dimensions[].level": "null|number",
+        "previous_result.reset_at": "string",
+        "previous_result.reset_by": "string",
+        "questions_closed": "number"
+      },
+      "values": {},
+      "sent": []
+    },
+    "POST /api/assessment/teams/:id/restore": {
+      "persona": "assessment/admin",
+      "status": 404,
+      "shape": {
+        "$": "object",
+        "error": "string"
       },
       "values": {},
       "sent": []
@@ -2984,8 +2989,7 @@
       }
     },
     "PUT /api/graph/work-items/:id/decisions/:decisionId": {
-      "skipped": "HTTP 401: Unauthenticated (orgiq/admin)",
-      "sent": []
+      "skipped": "no value found for :id under /api/graph/work-items (orgiq/admin)"
     },
     "PUT /api/graph/work-items/:id/documents/:documentId": {
       "refused": {

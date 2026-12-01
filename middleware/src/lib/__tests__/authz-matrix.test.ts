@@ -231,6 +231,8 @@ const MATRIX: Record<string, { tenant: string | null; granted: string[] }> = {
       'ViewAssessment', 'ScoreAssessment', 'ManageSubmissions',
       'RunAssessmentAgent', 'Search', 'LabelFeedback',
       'ApproveException', 'PublishReport', 'ManageKnowledge', 'ViewObservability', 'VoiceNavigate',
+      // Archive, restore and reset a team (ledger AT-3): leads and above, not the assessor.
+      'ManageTeamLifecycle',
     ],
   },
   'assessment/program-lead': {
@@ -239,7 +241,7 @@ const MATRIX: Record<string, { tenant: string | null; granted: string[] }> = {
       'ViewAssessment', 'ScoreAssessment', 'ManageSubmissions',
       'RunAssessmentAgent', 'Search', 'LabelFeedback',
       'ApproveException', 'PublishReport', 'ManageKnowledge', 'ViewObservability',
-      'ManageAssessmentConfig', 'ManageUsers', 'VoiceNavigate',
+      'ManageAssessmentConfig', 'ManageUsers', 'VoiceNavigate', 'ManageTeamLifecycle',
     ],
   },
   // The social tenant (seeds/roles/social/, docs/social-tenant-design.md §4.1):
