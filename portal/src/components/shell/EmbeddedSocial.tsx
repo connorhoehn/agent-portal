@@ -324,7 +324,7 @@ function SocialEntryRow({ social }: { social: EmbeddedSocialContextValue }) {
         onItemClick={(item, entry) => {
           inbox.markAsRead(item.id); const href = entry?.action?.href;
           if (href?.startsWith('/social/dms/')) {
-            try { controller.selectDm(decodeURIComponent(href.slice('/social/dms/'.length))); social.selectPage(false); } catch { /* malformed historical link */ }
+            try { controller.selectDm(decodeURIComponent(new URL(href, 'http://portal.invalid').pathname.slice('/social/dms/'.length))); social.selectPage(false); } catch { /* malformed historical link */ }
           } else if (href?.startsWith('/') && !href.startsWith('//')) navigate(href);
         }} data-testid="shell-social-activity" />
     </Inline>

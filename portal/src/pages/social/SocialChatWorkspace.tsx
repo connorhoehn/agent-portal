@@ -37,6 +37,7 @@
 // The page root is `data-shell-flush`: the shell draws no 24px ring and no
 // breadcrumb row around it, so the rail starts at the content top at x=200.
 
+import { messageLanding } from './messageLanding';
 import { isValidElement, useCallback, useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { ViewportFillRegion } from '@connorhoehn/ui-components';
@@ -179,6 +180,8 @@ export interface WorkspaceRailContext {
 export default function SocialChatWorkspace({ route, embedding }: { route: SocialChatRoute; embedding?: WorkspaceEmbedding }) {
   const { slug: rawSlug, lobby: rawLobby } = useParams<{ slug?: string; lobby?: string }>();
   const [params, setParams] = useSearchParams();
+  // A bell item lands on its message (`?message=<id>`, S-1 CM-13).
+  const landingMessage = messageLanding(params);
   const location = useLocation();
   const navigate = useNavigate();
   const { session } = useSession();
@@ -685,7 +688,12 @@ export default function SocialChatWorkspace({ route, embedding }: { route: Socia
     if (shelf === 'mentions') {
       return mentions.length
         ? <ChannelMentionsPanel className="min-h-0 flex-1" mentions={mentions} data-testid="social-mentions-pane"
-          onJump={(channel, id) => { markRead(id); const s = slugFromChannel(channel); if (s) navigate(channelHref(s, base)); }} />
+          onJump={(channel, id) => {
+            markRead(id); const s = slugFromChannel(channel); if (!s) return;
+            // The item carries its message (S-1, CM-13): land on it.
+            const messageId = inbox.notifications.find((n) => n.id === id)?.payload?.['messageId'];
+            navigate(typeof messageId === 'string' && messageId ? `${channelHref(s, base)}?message=${encodeURIComponent(messageId)}` : channelHref(s, base));
+          }} />
         : <EmptyState align="start" testId="social-mentions-empty" title="No mentions"
           description="When someone writes @ and your name in a channel you are in, it lands here." />;
     }
@@ -713,7 +721,7 @@ export default function SocialChatWorkspace({ route, embedding }: { route: Socia
       }
       if (!openChannel) return <EmptyState align="start" testId="social-channel-missing" title={`#${slug} is not available`} description="This channel does not exist, or it is private and you are not a member." />;
       if (openChannel.joined) {
-        return <SocialConversation focusTarget key={openChannel.channel} channel={openChannel.channel} name={`#${openChannel.slug}`} maySend={mayPost}
+        return <SocialConversation focusTarget focusMessageId={landingMessage} key={openChannel.channel} channel={openChannel.channel} name={`#${openChannel.slug}`} maySend={mayPost}
           description={`${openChannel.memberCount} ${openChannel.memberCount === 1 ? 'member' : 'members'}${openChannel.description ? ` · ${openChannel.description}` : ''}`}
           view={graph ? 'chat' : view} onViewChange={setView} {...graphPropsFor(openChannel.channel, `#${openChannel.slug}`)}
           {...conversationCall(openChannel.channel, `#${openChannel.slug}`)} callInProgress={call.activeLobby === openChannel.channel}
@@ -744,7 +752,7 @@ export default function SocialChatWorkspace({ route, embedding }: { route: Socia
           action={<Button variant="primary" size="sm" onClick={openNewDm} data-testid="social-empty-new-dm">New message</Button>} />;
       }
       if (!mine) return <EmptyState align="start" testId="social-dm-missing" title="This conversation is not yours" description="A direct message opens only for the people it names." />;
-      return <SocialConversation focusTarget key={lobby} channel={lobby} name={dmTitle(dmPeople)} userId={me} displayName={displayName} nameOf={nameOf} maySend={mayPost}
+      return <SocialConversation focusTarget focusMessageId={landingMessage} key={lobby} channel={lobby} name={dmTitle(dmPeople)} userId={me} displayName={displayName} nameOf={nameOf} maySend={mayPost}
         {...(dmPeople.length === 1 && dmPeople[0]?.avatarUrl ? { avatarUrl: dmPeople[0].avatarUrl } : {})}
         online={dmPeople.some((p) => online.has(p.userId))}
         view={graph ? 'chat' : view} onViewChange={setView} {...graphPropsFor(lobby, dmTitle(dmPeople))}
@@ -767,7 +775,7 @@ export default function SocialChatWorkspace({ route, embedding }: { route: Socia
     if (teamsFetch.isLoading && !teamsFetch.data) return <LoadingState label="Loading teams…" />;
     if (teamsFetch.error && !teamsFetch.data) return <ErrorState title="Teams could not be loaded" description={teamsFetch.error} actionLabel="Try again" onAction={teamsFetch.refresh} />;
     if (openTeam) {
-      return <SocialConversation focusTarget key={teamChannel!} channel={teamChannel!} name={`${openTeam.team.name} · ${openTeam.channel.name}`} maySend={mayPost}
+      return <SocialConversation focusTarget focusMessageId={landingMessage} key={teamChannel!} channel={teamChannel!} name={`${openTeam.team.name} · ${openTeam.channel.name}`} maySend={mayPost}
         {...(openTeam.team.description || members.length ? {
           description: [members.length ? `${members.length} ${members.length === 1 ? 'member' : 'members'}` : '', openTeam.team.description ?? ''].filter(Boolean).join(' · '),
         } : {})}

@@ -293,8 +293,8 @@ export interface SocialMention {
 /**
  * The Mentions shelf: the inbox's `mention` items (row 5 of the producer
  * table sends one when `@name` in a channel message names you), newest first.
- * The item id stands in for the message id — the notification does not carry
- * one — so a jump lands on the channel, not the line.
+ * The item id stands in for the message id (the shelf marks the item read by
+ * it); the item's `payload.messageId` is where a jump lands (S-1, CM-13).
  */
 export function mentionItems(entries: readonly SocialInboxEntry[]): SocialMention[] {
   return socialInbox(entries)

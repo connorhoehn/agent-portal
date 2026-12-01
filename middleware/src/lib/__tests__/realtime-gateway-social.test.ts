@@ -277,7 +277,7 @@ const resolvedIds = (o: Open) => o.frames.filter((f) => f.type === 'notification
 const messageId = (o: Open, channel: string, text: string) => (chatMessages(o, channel).find((m) => m.message === text) as unknown as { id: string }).id;
 
 describe('producer row 5 — channel messages (S-1)', () => {
-  it('a plain channel message raises no bell item; a mention does (CM-3)', async () => {
+  it('a plain channel message raises no bell item; a mention does, landing on the message (CM-3, CM-13)', async () => {
     const mira = await connectAs('u-mira', 'Mira Okafor', 'social');
     const lena = await connectAs('u-lena', 'Lena Brandt', 'social'); // a member, not viewing the channel
     const sana = await connectAs('u-sana', 'Sana Iqbal', 'social'); // a member, viewing it
@@ -295,6 +295,7 @@ describe('producer row 5 — channel messages (S-1)', () => {
       expect(newItems(sana)[0]).toMatchObject({
         type: 'mention', title: 'Mira Okafor mentioned you in #general',
         payload: { tenant: 'social', channel: GENERAL, actorId: 'u-mira', messageId: id },
+        action: { href: `/social/channels/general?message=${encodeURIComponent(id)}` },
       });
       expect(newItems(mira)).toEqual([]);
     } finally { for (const o of [mira, lena, sana]) o.ws.close(); }
@@ -358,7 +359,7 @@ describe('producer row 5 — channel messages (S-1)', () => {
 });
 
 describe('DMs and the bell (S-1)', () => {
-  it('reading the DM resolves its item (CM-29)', async () => {
+  it('a DM item lands on its message, and reading the DM resolves it (CM-29, CM-13)', async () => {
     const lena = await connectAs('u-lena', 'Lena Brandt', 'social');
     const sana = await connectAs('u-sana', 'Sana Iqbal', 'social');
     try {
@@ -367,6 +368,8 @@ describe('DMs and the bell (S-1)', () => {
       send(lena, { service: 'chat', action: 'send', channel: DM, message: 'dm for the bell' });
       await until(() => newItems(sana).length >= 1);
       const item = newItems(sana)[0]!;
+      const id = messageId(lena, DM, 'dm for the bell');
+      expect(item['action']).toMatchObject({ href: `/social/dms/${encodeURIComponent(DM)}?message=${encodeURIComponent(id)}` });
       send(sana, { service: 'chat', action: 'join', channel: DM });
       await settle();
       send(sana, { service: 'chat', action: 'read', channel: DM });

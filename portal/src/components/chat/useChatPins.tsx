@@ -65,7 +65,8 @@ export interface ChatPinsState {
   pins: ReturnType<typeof usePins>['pins'];
   unpin: (messageId: string) => void;
   /** Open the pinned original: scroll to it, or fetch it when it is not loaded. */
-  jump: (messageId: string) => Promise<void>;
+  /** Scrolls to a message, loading it when it is older than the thread; `gone` replaces the pinned-message wording when it cannot be found. */
+  jump: (messageId: string, gone?: string) => Promise<void>;
   isLoading: boolean;
   pinsError: Error | null | undefined;
   /** A fetched original is showing beside the latest messages. */
@@ -117,6 +118,7 @@ export function useChatPins({ channel, chat, canPin, currentUser, testId = 'chat
   const setError = reportError ?? setOwnError;
   const reportRef = useRef(setError); reportRef.current = setError;
   const [jumpTo, setJumpTo] = useState<string | null>(null);
+  const goneText = useRef(JUMP_GONE);
   const [older, setOlder] = useState<{ channel: string | null; messages: LoadedMessage[] }>({ channel, messages: [] });
   const threadRef = useRef<HTMLElement | null>(null);
   const currentChannel = useRef(channel);
@@ -165,18 +167,19 @@ export function useChatPins({ channel, chat, canPin, currentUser, testId = 'chat
     const scope: ParentNode | null | undefined = threadSelector ? document.querySelector(threadSelector) : threadRef.current;
     const row = scope?.querySelector<HTMLElement>(`[data-message-id="${CSS.escape(jumpTo)}"]`);
     if (row) { revealInScrollers(row); setJumpTo(null); return; }
-    const timer = window.setTimeout(() => { setError(JUMP_GONE); setJumpTo(null); }, 2_000);
+    const timer = window.setTimeout(() => { setError(goneText.current); setJumpTo(null); }, 2_000);
     return () => window.clearTimeout(timer);
   }, [view, jumpTo, messages]);
 
-  const jump = async (id: string) => {
+  const jump = async (id: string, gone?: string) => {
+    goneText.current = gone ?? JUMP_GONE;
     if (!channel) return;
     setError(null); setView('chat');
     if (messages.some(message => message.id === id)) { setJumpTo(id); return; }
     try {
       const response = await fetch(`/api/chat/message?channel=${encodeURIComponent(channel)}&messageId=${encodeURIComponent(id)}`, { credentials: 'include' });
       const body = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(body.error ?? 'This pinned message is no longer available.');
+      if (!response.ok) throw new Error(gone ?? body.error ?? 'This pinned message is no longer available.');
       if (currentChannel.current !== channel) return;
       const message = body.message as LoadedMessage;
       setOlder(state => ({ channel, messages: [...(state.channel === channel ? state.messages.filter(row => row.id !== id) : []), message] }));

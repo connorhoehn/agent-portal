@@ -20,6 +20,7 @@
 // `social:ch:*` subscribe only from a member and a `social:dm:*` one only from
 // someone the lobby names, so a page mounts this after a join, never before.
 
+import { LANDING_GONE, LANDING_MARK_MS } from './messageLanding';
 import { offlineReason } from '../../components/chat/chatConnection';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useQuoteReply, type ChatReply } from '../../components/chat/ConversationThread';
@@ -95,6 +96,8 @@ export interface SocialConversationProps {
   placeholder: string;
   /** The Social workspace's open conversation: the shell footer's Message lands in this composer. Never set on embedded panels. */
   focusTarget?: boolean;
+  /** The message a link landed on (`?message=<id>`, S-1 CM-13): scrolled to, loaded when older than the thread, and marked. */
+  focusMessageId?: string | null;
   /** Called with the thread's message count whenever it changes (a page marks the conversation read). */
   onMessages?: (count: number) => void;
   /** The newest message, summarised ("Mira: shipping Friday"), or null — the shell's binding strip shows it. */
@@ -180,7 +183,7 @@ export default function SocialConversation(props: SocialConversationProps) {
 function SocialConversationInner({
   channel, name, description, online, avatarUrl, menu, headerActions, onStartCall, callInProgress, recordings, onOpenRecording,
   view, onViewChange, userId, displayName, nameOf, placeholder, onMessages, onLatestMessage,
-  renderSurface, draft, onDraftChange, maySend = false, onRuntimeChange, onSendText, declaredViews, autoRun, onAutoRunDone, focusTarget = false, onToggleGraph, graphOpen = false, graphLabel = 'Work graph', headingLevel, renderGraph, compactCallDock = false,
+  renderSurface, draft, onDraftChange, maySend = false, onRuntimeChange, onSendText, declaredViews, autoRun, onAutoRunDone, focusTarget = false, focusMessageId = null, onToggleGraph, graphOpen = false, graphLabel = 'Work graph', headingLevel, renderGraph, compactCallDock = false,
 }: SocialConversationProps) {
   const chat = useChat(channel);
   // While this conversation holds the shell's call: the call bar and tiles above the input.
@@ -232,6 +235,22 @@ function SocialConversationInner({
     controlledView: { view, onViewChange }, threadSelector: '[data-testid="social-chat-panel"]', reportError: setError,
   });
   const { pins, chat: threadChat } = pinState;
+  // A link that names a message lands on it once the thread is joined: scroll (loading it if older), then mark it a while.
+  const [landedOn, setLandedOn] = useState<string | null>(null);
+  const landed = useRef<string | null>(null);
+  const isJoined = joined?.channel === channel;
+  const jumpTo = pinState.jump;
+  useEffect(() => {
+    if (!focusMessageId || !isJoined || landed.current === `${channel}|${focusMessageId}`) return;
+    landed.current = `${channel}|${focusMessageId}`;
+    setLandedOn(focusMessageId);
+    void jumpTo(focusMessageId, LANDING_GONE);
+  }, [focusMessageId, isJoined, channel, jumpTo]);
+  useEffect(() => {
+    if (!landedOn) return;
+    const timer = window.setTimeout(() => setLandedOn(null), LANDING_MARK_MS);
+    return () => window.clearTimeout(timer);
+  }, [landedOn]);
   // Files ride with Documents (the library merges them into one list); the BFF lists only what this member could download.
   const channelFiles = useChannelFiles(channel, (declaredViews ?? CONVERSATION_VIEWS).includes('files'), threadChat.messages);
   const messages = useMessagePortraits(threadChat.messages);
@@ -376,7 +395,7 @@ function SocialConversationInner({
       >
         {graphOpen && renderGraph ? renderGraph(messages as readonly ChatMessage[]) : graphOpen ? (
           <WorkGraphActivity subject={{ kind: 'conversation', id: channel }} cursorChannel={channel} mode="split" title={`${name} activity`} className="h-full min-h-[360px]" />
-        ) : <WrappedChatPanel key={channel} chat={portraitChat} {...(summarize.localMessages.length ? { localMessages: summarize.localMessages } : {})} reactions={reactions} attachmentSrc={a => attachments.srcFor(a)} pins={pinState.messagePins} currentUserId={userId} displayName={displayName} editable={ready} {...(forward.onForwardMessage ? { onForwardMessage: forward.onForwardMessage } : {})}
+        ) : <WrappedChatPanel key={channel} chat={portraitChat} highlightedMessageId={landedOn} {...(summarize.localMessages.length ? { localMessages: summarize.localMessages } : {})} reactions={reactions} attachmentSrc={a => attachments.srcFor(a)} pins={pinState.messagePins} currentUserId={userId} displayName={displayName} editable={ready} {...(forward.onForwardMessage ? { onForwardMessage: forward.onForwardMessage } : {})}
           renderMessageReferences={message => {
             const page = readDmPageDescriptor(message.metadata?.pageReference);
             return page && typeof message.id === 'string' && channel.startsWith('social:dm:')

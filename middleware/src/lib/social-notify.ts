@@ -178,6 +178,12 @@ export function chatMessageItemId(channel: string, messageId: string): string {
   return `${CHAT_ITEM_PREFIX}${channel}|${messageId}`;
 }
 
+/** `href` with the message it should land on (`?message=<id>`, CM-13). */
+export function withMessageAnchor(href: string, messageId: string | null | undefined): string {
+  if (!messageId) return href;
+  return `${href}${href.includes('?') ? '&' : '?'}message=${encodeURIComponent(messageId)}`;
+}
+
 // Who was handed each chat item, for the conversations whose audience the
 // host cannot list later (a tenant discussion's mentions). Social channels and
 // DMs list their audience from membership and the DM name instead, so this

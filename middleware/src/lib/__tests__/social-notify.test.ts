@@ -48,7 +48,7 @@ import {
   assessmentDocumentHref, hrefInsideTenant, notify, notifyApprovalRequested, notifyDocumentComment,
   notifyPipelineRun, notifyWorkItemAssigned, notifyBudgetGranted, parseDmLobby, resolveMentions, setNotificationSink, tenantLabel, usersHoldingAction,
   type NotificationInputLike, type NotificationRecordLike,
-  chatMessageItemId, refreshChatMessageItems, resolveConversationItems, retractChatMessageItems,
+  chatMessageItemId, refreshChatMessageItems, resolveConversationItems, retractChatMessageItems, withMessageAnchor,
 } from '../social-notify.js';
 
 type Sent = { userId: string; input: NotificationInputLike };
@@ -321,4 +321,9 @@ describe('chat message items follow the conversation (S-1)', () => {
     expect(resolved.filter(([, k]) => k === id).map(([u]) => u).sort()).toEqual(['u-lena', 'u-sana', 'u-sana', 'u-theo']);
   });
 
+  it('links land on the message', () => {
+    expect(withMessageAnchor('/social/channels/general', 'm 1')).toBe('/social/channels/general?message=m%201');
+    expect(withMessageAnchor('/social/dms/x?y=1', 'm1')).toBe('/social/dms/x?y=1&message=m1');
+    expect(withMessageAnchor('/social/channels/general', null)).toBe('/social/channels/general');
+  });
 });

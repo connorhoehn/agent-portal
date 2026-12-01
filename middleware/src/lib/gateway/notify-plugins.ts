@@ -19,7 +19,7 @@
 
 import type { AuthorityScope, RealtimeRouter } from '@connorhoehn/realtime-modules/server';
 import { parseChatPluginMessage, type ChatServiceOpts } from '@connorhoehn/realtime-modules/chat';
-import { chatMessageItemId, conversationHref, notify, notifyTenantChannelMention, parseDmLobby, refreshChatMessageItems, resolveConversationItems, resolveMentions, retractChatMessageItems } from '../social-notify.js';
+import { chatMessageItemId, conversationHref, notify, notifyTenantChannelMention, parseDmLobby, refreshChatMessageItems, resolveConversationItems, resolveMentions, retractChatMessageItems, withMessageAnchor } from '../social-notify.js';
 import type { ChatMessage } from '@connorhoehn/realtime-modules/chat';
 import { currentPageReaders, pageCursorMode, pageThreadUnread } from '../page-thread-unread.js';
 import { socialChat, slugForChannel, type MirroredMembershipStore } from '../social-chat.js';
@@ -125,6 +125,7 @@ export function dmNotifyPlugin(getRouter: () => LiveRouter | null) {
       if (!recipients.length) return;
       const name = frame.displayName ?? sender;
       const { id, at } = messageRef(message);
+      const href = conversationHref(dm.tenant, channel);
       void notify(recipients, {
         ...(id ? { id: chatMessageItemId(channel, id) } : {}),
         type: 'message',
@@ -132,7 +133,8 @@ export function dmNotifyPlugin(getRouter: () => LiveRouter | null) {
         body: snippet(message.message) || 'New message',
         channel,
         payload: { tenant: dm.tenant, kind: 'message', channel, actorId: sender, actorName: name, ...(id ? { messageId: id } : {}), ...(at ? { messageAt: at } : {}) },
-        action: { label: 'Open the conversation', href: conversationHref(dm.tenant, channel) },
+        // Social's DM page scrolls to the message (CM-13); a page huddle's lands on its page.
+        action: { label: 'Open the conversation', href: dm.tenant === 'social' ? withMessageAnchor(href, id) : href },
       });
     },
   };
@@ -248,7 +250,7 @@ export function pageCursorChatOptions(getRouter: () => LiveRouter | null): Pick<
  * not: a mention asks for attention), and a person in the thread it replies in
  * who is not looking at the channel. Plain channel traffic raises no bell item;
  * the conversation list's unread counts carry it. Each item has the message's
- * stable id, so reading the conversation can resolve it.
+ * stable id and lands on the message (`?message=<id>`).
  */
 export async function notifyChannelMessage(ev: {
   channel: string; slug: string; sender: string; name: string; text: string; audience: string[]; live: Set<string> | null;
@@ -257,11 +259,11 @@ export async function notifyChannelMessage(ev: {
   history?: (channel: string) => Promise<readonly Pick<ChatMessage, 'id' | 'userId' | 'metadata'>[]>;
 }): Promise<void> {
   try {
-    const href = `/social/channels/${encodeURIComponent(ev.slug)}`;
+    const href = withMessageAnchor(`/social/channels/${encodeURIComponent(ev.slug)}`, ev.messageId);
     const payload = { tenant: 'social', kind: 'message', channel: ev.channel, actorId: ev.sender, actorName: ev.name,
       ...(ev.messageId ? { messageId: ev.messageId } : {}), ...(ev.messageAt ? { messageAt: ev.messageAt } : {}) };
     const id = ev.messageId ? { id: chatMessageItemId(ev.channel, ev.messageId) } : {};
-    const action = { label: 'Open the channel', href };
+    const action = { label: 'Open the message', href };
     const body = snippet(ev.text) || 'New message';
     const mentioned = (await resolveMentions(ev.text, 'social')).filter((u) => ev.audience.includes(u));
     if (mentioned.length) {
