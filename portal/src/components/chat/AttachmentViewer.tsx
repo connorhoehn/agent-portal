@@ -16,7 +16,7 @@ export function AttachmentViewer({ opener, src, onGoToMessage }: {
     <Stack gap="sm" className="py-2" data-testid="attachment-viewer">
       {error && <InlineAlert tone="warning" onDismiss={opener.dismissError} data-testid="attachment-refused">{error}</InlineAlert>}
       {viewing && (
-        <SubjectHero aspect="wide" data-testid="attachment-viewer-image"
+        <SubjectHero aspect="wide" className="w-full max-w-2xl" data-testid="attachment-viewer-image"
           content={src ? { kind: 'image', src, alt: viewing.attachment.name, label: viewing.attachment.name } : { kind: 'placeholder', text: `Loading ${viewing.attachment.name}…`, label: viewing.attachment.name }}
           actions={
             <Inline gap="sm">

@@ -261,8 +261,9 @@ function SocialConversationInner({
   // The Documents rows are the library's "jump" rows: each carries `upload:<id>`, and a jump to one opens the file.
   const opener = useAttachmentOpener();
   const surfaceFiles = useMemo(() => channelFiles.files.map(f => ({ ...f, messageId: `upload:${f.attachment.id}` })), [channelFiles.files]);
-  const messageOfAttachment = useCallback((id: string) => (threadChat.messages as ReadonlyArray<{ id?: string; attachments?: ReadonlyArray<{ id?: string }> }>)
-    .find(m => m.attachments?.some(a => a.id === id))?.id ?? null, [threadChat.messages]);
+  const messageOfAttachment = useCallback((a: { id: string; url?: string }) => (threadChat.messages as ReadonlyArray<{ id?: string; attachments?: ReadonlyArray<{ id?: string; url?: string }>; metadata?: { attachments?: unknown } }>)
+    .find(m => [...(m.attachments ?? []), ...(Array.isArray(m.metadata?.attachments) ? m.metadata.attachments as ReadonlyArray<{ id?: string; url?: string }> : [])]
+      .some(x => x.id === a.id || (!!a.url && x.url === a.url)))?.id ?? null, [threadChat.messages]);
   const portraitChat = { ...threadChat, messages };
   const listen = gateway?.onMessage;
   useEffect(() => listen?.((frame) => {
@@ -399,7 +400,8 @@ function SocialConversationInner({
         onUnpin={pinState.unpin}
         onJumpToMessage={id => {
           const file = id.startsWith('upload:') ? channelFiles.files.find(f => `upload:${f.attachment.id}` === id) : null;
-          if (file) opener.open(file.attachment, file.messageId || null);
+          // The library turns a file row's click into "go to Chat" first; opening a file stays on the view it was opened from.
+          if (file) { const was = viewNow.current.view; opener.open(file.attachment, file.messageId || null); if (was !== 'chat') viewNow.current.onViewChange(was); }
           else void pinState.jump(id);
         }}
         recordings={recordings ?? []}
@@ -412,7 +414,7 @@ function SocialConversationInner({
       >
         {graphOpen && renderGraph ? renderGraph(messages as readonly ChatMessage[]) : graphOpen ? (
           <WorkGraphActivity subject={{ kind: 'conversation', id: channel }} cursorChannel={channel} mode="split" title={`${name} activity`} className="h-full min-h-[360px]" />
-        ) : <WrappedChatPanel key={channel} chat={portraitChat} highlightedMessageId={landedOn} {...(summarize.localMessages.length ? { localMessages: summarize.localMessages } : {})} reactions={reactions} attachmentSrc={a => attachments.srcFor(a)} onOpenAttachment={a => opener.open(a, messageOfAttachment(a.id))} pins={pinState.messagePins} currentUserId={userId} displayName={displayName} editable={ready} {...(forward.onForwardMessage ? { onForwardMessage: forward.onForwardMessage } : {})}
+        ) : <WrappedChatPanel key={channel} chat={portraitChat} highlightedMessageId={landedOn} {...(summarize.localMessages.length ? { localMessages: summarize.localMessages } : {})} reactions={reactions} attachmentSrc={a => attachments.srcFor(a)} onOpenAttachment={a => opener.open(a, messageOfAttachment(a))} pins={pinState.messagePins} currentUserId={userId} displayName={displayName} editable={ready} {...(forward.onForwardMessage ? { onForwardMessage: forward.onForwardMessage } : {})}
           renderMessageReferences={message => {
             const page = readDmPageDescriptor(message.metadata?.pageReference);
             return page && typeof message.id === 'string' && channel.startsWith('social:dm:')
