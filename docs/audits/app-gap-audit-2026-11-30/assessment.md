@@ -61,6 +61,7 @@ The tenant opens cleanly for all three roles: 16 routes, no page errors apart fr
 - Why: delete and reset use the same `ScoreAssessment` gate as logging a note (`middleware/src/routes/assessment.ts:285`, `:320`), and the confirm text says "This cannot be undone".
 - Fix: give delete and reset their own action for leads and up, and make delete an archive that can be restored. Size M. Repo: middleware, portal
 - Ledger: new
+- Fixed: 1 December, `7b0545d03`. Owner, role, grant and user writes work on the mock; archive, restore and reset are for leads, archive replaces delete, and a reset keeps history, records itself and saves the previous result.
 
 #### AS-5: Evidence cannot be edited or removed
 - Severity: major
@@ -324,6 +325,7 @@ The exception flow works at the API and half-works in the UI. A lead can approve
 - Why: `resetAssessmentImpl` blanks `history` and `follow_up_questions`, dismisses open tasks, skips `team.exceptions` and takes no user (`middleware/src/providers/assessment.ts:750-771`; route `middleware/src/routes/assessment.ts:285-290`).
 - Fix: name everything it removes in the confirmation; keep history and add a "reset by, when" entry; snapshot the previous result (AS-3); handle exceptions consistently; tell the lead; leads only (AS-4). Size M. Repo: middleware, portal
 - Ledger: new
+- Fixed: 1 December, `7b0545d03`. Owner, role, grant and user writes work on the mock; archive, restore and reset are for leads, archive replaces delete, and a reset keeps history, records itself and saves the previous result.
 
 #### AS-28: "Draft story" reports success and produces nothing on the mock
 - Severity: major

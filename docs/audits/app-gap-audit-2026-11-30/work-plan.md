@@ -70,6 +70,7 @@ Reading and navigating Plan and Design is solid: every page loads for all five r
 - Why: both writers return 503 when the mock store is on (`middleware/src/providers/projects.ts:881`, `:935`).
 - Fix: implement both writes against the mock initiatives fixture, as `addContribution` already does (`projects.ts:967-975`). Size S. Repo: middleware
 - Ledger: new
+- Fixed: 1 December, `7b0545d03`. Owner, role, grant and user writes work on the mock; archive, restore and reset are for leads, archive replaces delete, and a reset keeps history, records itself and saves the previous result.
 
 #### WP-6: An initiative cannot be edited, closed or deleted
 - Severity: major

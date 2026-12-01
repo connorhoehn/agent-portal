@@ -24,6 +24,7 @@ The counts in this document are as found on 30 November. Each fix is also marked
 - 1 December, `29b5f3380`: EH-21, EH-22 (ledger P-26). The recording's user id and speech are redacted, the account ids outside infra are placeholders, and a check in CI keeps them out; the seed uses the in-month rule.
 - 1 December, `c9161d142`: CM-1, CM-50, CM-51, CM-52, CM-53, CM-54 (ledger S-4). A running call shows a live strip and list markers to anyone who may read the conversation; they can join it; a second call is refused; a page call is named by its page; the wording is plain (realtime-modules 0.157.0, ui-components 2.552.0).
 - 1 December, `76cf44f23`: CA-2, CA-4, CA-5, CA-9, CA-7, CA-14 (ledger C-29, C-32). A recruiter can end an application before a first round; hold and reject need no scorecard; an owed scorecard can be waived; a move to another day asks seats to accept again; the reminder's mark is stored.
+- 1 December, `7b0545d03`: WP-5, AU-3, AS-4, AS-27 (ledger W-12, AT-3). Owner, role, grant and user writes work on the mock; archive, restore and reset are for leads, archive replaces delete, and a reset keeps history, records itself and saves the previous result.
 
 ## Summary
 

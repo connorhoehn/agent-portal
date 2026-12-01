@@ -47,6 +47,7 @@ The server is the gate nearly everywhere this lane looked. A scripted matrix of 
 - Why: the read side (`listUsers`, `getUser`) has an in-memory cast for the mock; the write side requires the SQL store, so the handler stops at `auroraMissing`.
 - Fix: back `setGrants` and `createUser` with the same in-memory cast under the mock flags, so the user-admin pages work in a demo and the deeper rules (`canGrantAll`, `canEditGrantsOf`) can be walked locally. Size M. Repo: middleware
 - Ledger: new (not found by keyword in `docs/ledger.md`)
+- Fixed: 1 December, `7b0545d03`. Owner, role, grant and user writes work on the mock; archive, restore and reset are for leads, archive replaces delete, and a reset keeps history, records itself and saves the previous result.
 
 #### AU-4: The approval-decision route answers "not found" before it checks authority
 - Severity: minor
