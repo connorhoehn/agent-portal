@@ -25,12 +25,13 @@
 // who the candidate is meeting and when.
 
 import { useCallback, useEffect, useState } from 'react';
-import { Button, Card, EmptyState, Inline, InlineAlert, KeyValue, LoadingState, Stack, T } from '@connorhoehn/ui-components/shared';
+import { Button, Card, EmptyState, Inline, InlineAlert, LoadingState, Stack, T } from '@connorhoehn/ui-components/shared';
 import { GuestStepFrame } from './join/GuestFrame';
 import { ConsentStep } from './join/ConsentStep';
 import { DeviceCheckStep } from './join/DeviceCheckStep';
 import JoinRoom, { type GuestInterview } from './join/JoinRoom';
 import { WaitingStep, opensLine } from './join/WaitingStep';
+import { InterviewFacts } from './join/InterviewFacts';
 import { HeldStep } from './join/HeldStep';
 import { CantMakeTime } from './join/CantMakeTime';
 import { LinkDead, readAdmission, readConsents, readRoom } from './join/guestApi.ts';
@@ -197,9 +198,9 @@ export default function JoinPage() {
       {step === 'landing' && (
         <Stack gap="md">
           <Card padding="lg" data-testid="join-interview">
-            {/* Stacked: each value has the card's whole width, so "When" and "Role" read in full on a phone (C-30, CA-6). */}
-            <KeyValue layout="stack" aria-label="Your interview" data-testid="join-interview-facts"
-              items={[
+            {/* Each value reads in full on a phone (C-30, CA-6): join/InterviewFacts.tsx. */}
+            <InterviewFacts testId="join-interview-facts"
+              facts={[
                 { label: 'Role', value: interview.opening.title },
                 { label: 'Round', value: interview.round.name },
                 { label: 'Length', value: `${interview.round.minutes} minutes` },

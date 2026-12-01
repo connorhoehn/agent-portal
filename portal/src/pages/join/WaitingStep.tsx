@@ -10,8 +10,9 @@
 // Ledger C-30 (CM-63): well before the time the server shuts the waiting room and refuses the knock (nobody is rung); the
 // page then says when the interview is and when to come back, and stops checking until the candidate asks again.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Button, Card, Inline, InlineAlert, KeyValue, Stack, T } from '@connorhoehn/ui-components/shared';
+import { Button, Card, Inline, InlineAlert, Stack, T } from '@connorhoehn/ui-components/shared';
 import { knock, readWaiting } from './guestApi.ts';
+import { InterviewFacts } from './InterviewFacts';
 import { ADMISSION_MAX_POLLS, ADMISSION_POLL_MS, waitingAfterKnock, waitingAfterRead, waitingLine } from './steps.ts';
 
 /** "Wednesday, December 2 at 1:45 PM EST": when the waiting room opens, in the candidate's own zone. */
@@ -106,7 +107,7 @@ export function WaitingStep({ meeting, when, minutes, onAdmitted, onChangeAnswer
               <T size="sm" as="p">You can come back from {opensAt ? opensLine(opensAt) : 'a few minutes before it starts'}. This link keeps working, and your answers are saved.</T>
               <T size="sm" tone="secondary" as="p">Nobody has been told you are here yet.</T>
             </Stack>
-            <KeyValue layout="stack" aria-label="Your interview" data-testid="join-too-early-when" items={[
+            <InterviewFacts testId="join-too-early-when" facts={[
               { label: 'When', value: when },
               { label: 'Length', value: `${minutes} minutes` },
             ]} />
@@ -120,7 +121,7 @@ export function WaitingStep({ meeting, when, minutes, onAdmitted, onChangeAnswer
               {meeting && <T size="sm" as="p" data-testid="join-waiting-meeting">{meeting}</T>}
               <T size="sm" tone="secondary" as="p">Keep this page open. It moves on by itself when you are let in.</T>
             </Stack>
-            <KeyValue layout="stack" aria-label="Your interview" data-testid="join-waiting-when" items={[
+            <InterviewFacts testId="join-waiting-when" facts={[
               { label: 'When', value: when },
               { label: 'Length', value: `${minutes} minutes` },
             ]} />
