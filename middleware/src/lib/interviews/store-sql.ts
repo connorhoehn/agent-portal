@@ -23,7 +23,7 @@ const OPENING_COLUMNS = 'id, title, level, team, location, hiring_manager_id, re
 
 export const LIST_OPENINGS_SQL = `SELECT ${OPENING_COLUMNS}
   FROM interview_openings ORDER BY opened_at DESC, id`;
-export const LIST_CANDIDATES_SQL = `SELECT id, name, email, headline, location, source, resume_file_id, notes, created_at, updated_at
+export const LIST_CANDIDATES_SQL = `SELECT id, name, email, headline, location, source, resume_file_id, notes, created_at, updated_at, notes_updated_by, notes_updated_at
   FROM interview_candidates ORDER BY name, id`;
 export const LIST_APPLICATIONS_SQL = `SELECT id, candidate_id, opening_id, stage, applied_at, history
   FROM interview_applications ORDER BY applied_at, id`;
@@ -161,6 +161,7 @@ export function candidateFromRow(r: Record<string, unknown>): Candidate {
     id: str(r['id']), name: str(r['name']), email: str(r['email']), headline: str(r['headline']), location: str(r['location']),
     source: str(r['source']), resumeFileId: strOrNull(r['resume_file_id']), notes: str(r['notes']), createdAt: isoOf(r['created_at']),
     ...(isoOrNull(r['updated_at']) ? { updatedAt: isoOrNull(r['updated_at'])! } : {}),
+    ...(strOrNull(r['notes_updated_by']) && isoOrNull(r['notes_updated_at']) ? { notesUpdatedBy: strOrNull(r['notes_updated_by'])!, notesUpdatedAt: isoOrNull(r['notes_updated_at'])! } : {}),
   };
 }
 
@@ -512,14 +513,32 @@ export class SqlInterviewsStore implements InterviewsStore {
     SET name = :name, email = :email, headline = :headline, location = :location, updated_at = CAST(:at AS TIMESTAMPTZ)
     WHERE id = :id AND btrim(email) <> ''
       AND date_trunc('milliseconds', COALESCE(updated_at, created_at)) = date_trunc('milliseconds', CAST(:based_on AS TIMESTAMPTZ))
-    RETURNING id, name, email, headline, location, source, resume_file_id, notes, created_at, updated_at),
+    RETURNING id, name, email, headline, location, source, resume_file_id, notes, created_at, updated_at, notes_updated_by, notes_updated_at),
   a AS (
     UPDATE interview_applications SET email_key = lower(btrim(:email))
     WHERE candidate_id IN (SELECT id FROM c) AND email_key IS NOT NULL
     RETURNING id)
   SELECT * FROM c`;
-  static readonly GET_CANDIDATE_SQL = `SELECT id, name, email, headline, location, source, resume_file_id, notes, created_at, updated_at
+  static readonly GET_CANDIDATE_SQL = `SELECT id, name, email, headline, location, source, resume_file_id, notes, created_at, updated_at, notes_updated_by, notes_updated_at
   FROM interview_candidates WHERE id = :id`;
+
+  /** The notes (ledger C-37): written while their own stamp is still the one the editor read (NULL before the first change). */
+  static readonly UPDATE_CANDIDATE_NOTES_SQL = `UPDATE interview_candidates
+    SET notes = :notes, notes_updated_by = :by, notes_updated_at = CAST(:at AS TIMESTAMPTZ)
+    WHERE id = :id AND btrim(email) <> ''
+      AND date_trunc('milliseconds', notes_updated_at) IS NOT DISTINCT FROM date_trunc('milliseconds', CAST(NULLIF(:based_on, '') AS TIMESTAMPTZ))
+    RETURNING id, name, email, headline, location, source, resume_file_id, notes, created_at, updated_at, notes_updated_by, notes_updated_at`;
+
+  async updateCandidateNotes(id: string, notes: string, by: string, at: string, basedOn: string | null): Promise<WriteResult<Candidate>> {
+    const written = await this.exec(SqlInterviewsStore.UPDATE_CANDIDATE_NOTES_SQL, [
+      textParam('id', id), textParam('notes', notes), textParam('by', by), textParam('at', at), textParam('based_on', basedOn ?? ''),
+    ]);
+    if (written[0]) return { ok: true, row: candidateFromRow(written[0]) };
+    const now = (await this.exec(SqlInterviewsStore.GET_CANDIDATE_SQL, [textParam('id', id)]))[0];
+    if (!now) return { ok: false, reason: 'not-found' };
+    const row = candidateFromRow(now);
+    return row.email.trim() === '' ? { ok: false, reason: 'not-found' } : { ok: false, reason: 'stale', row };
+  }
 
   async updateCandidate(id: string, edit: CandidateEdit, at: string, basedOn: string): Promise<WriteResult<Candidate>> {
     const written = await this.exec(SqlInterviewsStore.UPDATE_CANDIDATE_SQL, [

@@ -155,6 +155,8 @@ export interface InterviewsStore extends OpeningWrites, InterviewWrites, Scoreca
    * one-person-per-opening rule follows it: DuplicateCandidateError when another candidate on one of those openings holds it.
    */
   updateCandidate(id: string, edit: CandidateEdit, at: string, basedOn: string): Promise<WriteResult<Candidate>>;
+  /** The notes, written while their stamp (`notesUpdatedAt`, null before the first change) is still `basedOn` (ledger C-37). */
+  updateCandidateNotes(id: string, notes: string, by: string, at: string, basedOn: string | null): Promise<WriteResult<Candidate>>;
 }
 
 /** The order every store returns: the SQL statements' ORDER BY clauses, in code. */
@@ -324,6 +326,14 @@ export class MemoryInterviewsStore implements InterviewsStore {
     if (interviewApplicationsFixture.rows().some((a) => a.candidateId !== id && mine.has(a.openingId)
       && (candidates.find((c) => c.id === a.candidateId)?.email ?? '').trim().toLowerCase() === key)) throw new DuplicateCandidateError();
     Object.assign(row, { name: edit.name, email: edit.email, headline: edit.headline, location: edit.location, updatedAt: at });
+    return { ok: true, row: structuredClone(row) };
+  }
+  async updateCandidateNotes(id: string, notes: string, by: string, at: string, basedOn: string | null): Promise<WriteResult<Candidate>> {
+    const row = interviewCandidatesFixture.rows().find((c) => c.id === id);
+    if (!row || row.email.trim() === '') return { ok: false, reason: 'not-found' };
+    const stamp = row.notesUpdatedAt ? Date.parse(row.notesUpdatedAt) : null;
+    if (stamp !== (basedOn === null ? null : Date.parse(basedOn))) return { ok: false, reason: 'stale', row: structuredClone(row) };
+    Object.assign(row, { notes, notesUpdatedBy: by, notesUpdatedAt: at });
     return { ok: true, row: structuredClone(row) };
   }
 

@@ -171,3 +171,41 @@ describe('PATCH /candidates/:id: the recruiter edits the name, email, headline a
     expect(Object.keys(profileCandidate(c, 'hiring-manager'))).toEqual(expect.arrayContaining(['email', 'version']));
   });
 });
+
+// Ledger C-37: the recruiter's notes on a candidate are shown on the profile and edited in place, recorded under who changed them.
+describe('PUT /candidates/:id/notes: the notes, edited in place', () => {
+  it('saves the notes with who changed them and when, and the profile shows both', async () => {
+    const c = first();
+    const profile0 = (await GRETA.get(`/candidates/${c.id}`)).body.candidate;
+    expect(profile0.notesChanged).toBeNull();
+    const r = await GRETA.put(`/candidates/${c.id}/notes`, { notes: '  Strong on systems design; ask about the migration.  ', notesVersion: profile0.candidate.notesVersion });
+    expect(r.status).toBe(200);
+    expect(r.body.candidate.candidate).toMatchObject({ notes: 'Strong on systems design; ask about the migration.' });
+    expect(r.body.candidate.notesChanged).toMatchObject({ by: { id: 'u-greta', name: 'Greta Lindqvist' } });
+    const profile = (await GRETA.get(`/candidates/${c.id}`)).body.candidate;
+    expect(profile.candidate.notes).toBe('Strong on systems design; ask about the migration.');
+    expect(profile.notesChanged.by.name).toBe('Greta Lindqvist');
+    expect(Date.parse(profile.notesChanged.at)).not.toBeNaN();
+    // The notes are their own stamp: the details' version (what a name or email edit is made against) is unchanged.
+    expect(profile.candidate.version).toBe(profile0.candidate.version);
+  });
+
+  it('a second save against the old notes stamp is stale (409) and answers what is saved now', async () => {
+    const c = first();
+    const v0 = (await GRETA.get(`/candidates/${c.id}`)).body.candidate.candidate.notesVersion;
+    expect((await GRETA.put(`/candidates/${c.id}/notes`, { notes: 'One', notesVersion: v0 })).status).toBe(200);
+    const r = await OPERATOR.put(`/candidates/${c.id}/notes`, { notes: 'Two', notesVersion: v0 });
+    expect(r.status).toBe(409);
+    expect(r.body.candidate.candidate.notes).toBe('One');
+    expect(r.body.error).toMatch(/Greta Lindqvist changed these notes/);
+  });
+
+  it('refuses what is too long, and anyone who may not edit the candidate', async () => {
+    const c = first();
+    const v0 = (await GRETA.get(`/candidates/${c.id}`)).body.candidate.candidate.notesVersion;
+    expect((await GRETA.put(`/candidates/${c.id}/notes`, { notes: 'x'.repeat(4001), notesVersion: v0 })).status).toBe(400);
+    expect((await HUGO.put(`/candidates/${c.id}/notes`, { notes: 'Mine now', notesVersion: v0 })).status).toBe(403);
+    expect((await HUGO.get(`/candidates/${c.id}`)).body.candidate.candidate.notes).toBeUndefined();
+    expect((await HUGO.get(`/candidates/${c.id}`)).body.candidate.notesChanged ?? null).toBeNull();
+  });
+});

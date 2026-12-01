@@ -22,7 +22,7 @@
 // shows its no-file line and the contact fields show what the redaction left.
 
 import {
-  Avatar, Button, Chip, ConfirmButton, DataTable, DetailSection, DropdownMenu, FileUploadDrop, Inline, KeyValue, LoadingState, PageHeader, Stack, T, Tabs, WorkflowStepper,
+  Avatar, Button, Chip, ConfirmButton, DataTable, DetailSection, DropdownMenu, FileUploadDrop, Inline, InlineAlert, KeyValue, LoadingState, PageHeader, Stack, T, Tabs, WorkflowStepper,
   type DataTableColumn,
 } from '@connorhoehn/ui-components/shared';
 import type { ComposerPrompt } from '@connorhoehn/ui-components/social/rich-composer';
@@ -60,6 +60,8 @@ import { CLEAR_CANT_MAKE_LABEL, clearCantMake } from '../../lib/interviewsUpcomi
 import ResumeViewer from './ResumeViewer';
 import ProfileConsents from './ProfileConsents';
 import { CandidateDetailsDialog } from './CandidateDetailsDialog';
+import { InlineEditableText } from '@connorhoehn/ui-components';
+import { notesChangedLine, saveCandidateNotes, type NotesChanged } from '../../lib/interviewsCandidates';
 import { readsConsents } from '../../lib/interviewsRecords';
 
 const ROUND_COLUMNS: DataTableColumn<ProfileRound>[] = [
@@ -243,6 +245,9 @@ function CandidateProfile({ id }: { id: string }) {
           <T size="sm" tone="secondary" data-testid="interviews-profile-redacted">
             This candidate's contact details were removed. Their interview records stay for their period without them.
           </T>
+        )}
+        {manages && !redacted && candidate.notes !== undefined && (
+          <NotesSection candidateId={candidate.id} notes={candidate.notes} notesVersion={candidate.notesVersion ?? null} changed={profile.notesChanged ?? null} onSaved={refresh} />
         )}
         {applications.length === 0 && <T size="sm" tone="secondary">This candidate has no application you can read.</T>}
         {applications.map((a) => <StageSection key={a.applicationId} app={a} several={applications.length > 1} candidateId={candidate.id} manages={manages} onChanged={refresh} />)}
@@ -562,5 +567,33 @@ function DeletionsSection({ rows, asks, onAsk }: { rows: DeletionView[] | null; 
           )}
       </DetailSection>
     </Stack>
+  );
+}
+
+/**
+ * The recruiter's notes on the candidate (ledger C-37), for those who may edit the candidate: the text reads as text,
+ * a click edits it in place, and Enter or leaving the field saves it under the editor's name. No form under the page.
+ */
+function NotesSection({ candidateId, notes, notesVersion, changed, onSaved }: {
+  candidateId: string; notes: string; notesVersion: string | null; changed: NotesChanged | null; onSaved: () => void;
+}) {
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const commit = async (next: string) => {
+    if (next === notes) return;
+    setSaving(true); setError(null);
+    const r = await saveCandidateNotes(candidateId, next, notesVersion);
+    setSaving(false);
+    if (!r.ok) setError(r.error);
+    onSaved();
+  };
+  return (
+    <DetailSection variant="heading" as="h2" title="Notes" hint={notesChangedLine(changed)} data-testid="interviews-profile-notes">
+      <Stack gap="xs">
+        <InlineEditableText label="Notes" value={notes} placeholder="Add notes for the hiring team" maxLength={4000} disabled={saving}
+          onCommit={(v) => void commit(v)} data-testid="interviews-profile-notes-text" />
+        {error && <InlineAlert tone="error" onDismiss={() => setError(null)}>{error}</InlineAlert>}
+      </Stack>
+    </DetailSection>
   );
 }

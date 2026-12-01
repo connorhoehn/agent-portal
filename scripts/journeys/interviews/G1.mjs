@@ -10,6 +10,7 @@
 //   G1e  an opening with no hiring manager: the warning on the opening, the assign form and the debrief
 //   G1g  the waiting candidate while the lead is not on the page: the seats' bells and the candidate's line
 //   G1i  ledger C-6: the candidate says "I can't make this time"; the recruiter sees it on Upcoming and clears it there
+//   G1k  ledger C-37: the recruiter edits a candidate's notes in place; the profile says who changed them; an interviewer never sees them
 // Every screenshot carries: sideways scroll of the page, and whether the element under test clips its text.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -451,6 +452,36 @@ export default async function run(ctx) {
     const after = await snap(page, 'G1i-upcoming-cleared', [1440], 'interviews-upcoming-table');
     await page.close();
     return { ok: told && gone, detail: `candidate told ${told} ${fmt(gShot)}; notice on Upcoming ${fmt(before)}; menu ${fmt(menu)}; cleared ${gone} ${fmt(after)}` };
+  });
+
+  const gretaJ = await signIn(SEED.cast.recruiter);
+
+  // ── G1k: ledger C-37, the candidate's notes edited in place ────────────────────────────────────────────
+  await step('G1k', async () => {
+    const page = await profileOf(gretaJ, SEED.candidates.mateo);
+    await seen(page, 'interviews-profile-notes');
+    const before = (await page.getByTestId('interviews-profile-notes').innerText()).replace(/\s+/g, ' ');
+    await page.getByTestId('interviews-profile-notes-text').click();
+    const input = page.getByTestId('interviews-profile-notes-text-input');
+    await input.waitFor({ timeout: 10_000 });
+    const NOTE = 'Ask about the ledger migration he led; he prefers a January start.';
+    await input.fill(NOTE);
+    const editing = await snap(page, 'G1k-notes-editing', [1440], 'interviews-profile-notes');
+    await input.press('Enter');
+    const saved = await until(async () => /Changed by Greta Lindqvist/.test(await page.getByTestId('interviews-profile-notes').innerText()));
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await seen(page, 'interviews-profile-notes');
+    const text = (await page.getByTestId('interviews-profile-notes').innerText()).replace(/\s+/g, ' ');
+    const shot = await snap(page, 'G1k-notes-saved', [1440, 1280], 'interviews-profile-notes');
+    const fields = await page.getByTestId('interviews-profile-notes').locator('textarea, input').count();
+    await page.close();
+    // An interviewer on Mateo's rounds reads no notes at all.
+    const hugoK = await signIn(SEED.cast.interviewer);
+    const hp = await profileOf(hugoK, SEED.candidates.mateo);
+    const hugoSees = await hp.getByTestId('interviews-profile-notes').count();
+    await hp.close();
+    return { ok: saved && text.includes(NOTE) && /Changed by Greta Lindqvist/.test(text) && fields === 0 && hugoSees === 0,
+      detail: `before "${before.slice(0, 90)}"; editing ${fmt(editing)}; after reload "${text.slice(0, 160)}"; fields left open ${fields}; interviewer sees the notes ${hugoSees > 0} ${fmt(shot)}` };
   });
 
   for (const c of opened.splice(0)) await c.close().catch(() => undefined);

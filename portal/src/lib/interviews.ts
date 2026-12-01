@@ -111,7 +111,9 @@ export interface ProfileApplication {
 /** GET /api/interviews/candidates/:id. */
 export interface CandidateProfile {
   /** An interviewer's read carries only id, name, headline, location and source; the rest is for the recruiter, the hiring manager and the admin. */
-  candidate: { id: string; name: string; headline: string; location: string; source: string; email?: string; notes?: string; resumeFileId?: string | null; createdAt?: string; version?: string };
+  candidate: { id: string; name: string; headline: string; location: string; source: string; email?: string; notes?: string; resumeFileId?: string | null; createdAt?: string; version?: string; notesVersion?: string | null };
+  /** Who last changed the notes and when (ledger C-37); null before the first change and for an interviewer. */
+  notesChanged?: { by: { id: string; name: string }; at: string } | null;
   applications: ProfileApplication[];
 }
 

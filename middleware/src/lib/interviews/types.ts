@@ -184,6 +184,9 @@ export interface Candidate {
    * first edit, in both stores. An edit is a compare-and-set on `updatedAt ?? createdAt` (store.ts updateCandidate).
    */
   updatedAt?: string;
+  /** Who last changed `notes` and when (ledger C-37); absent until the first change. The notes' own stamp, apart from `updatedAt`. */
+  notesUpdatedBy?: string;
+  notesUpdatedAt?: string;
 }
 
 /** The fields the recruiter edits on a candidate's profile (routes/interviews/candidates.ts checkCandidateEdit). */

@@ -174,6 +174,8 @@ export type InterviewerCandidateView = Pick<Candidate, 'id' | 'name' | 'headline
 export type FullCandidateView = Pick<Candidate, 'id' | 'name' | 'email' | 'headline' | 'location' | 'source' | 'resumeFileId' | 'notes' | 'createdAt'> & {
   /** What an edit is made against (types.ts candidateVersion): the last edit's time, else when the record was added. */
   version: string;
+  /** What a notes change is made against: when the notes last changed, null before the first change (ledger C-37). */
+  notesVersion: string | null;
 };
 
 /** Each field is copied by name so a column added to the row never reaches a reader by default. */
@@ -181,13 +183,15 @@ export function profileCandidate(c: Candidate, role: string): InterviewerCandida
   if (!mayReadCandidateContact(role)) return { id: c.id, name: c.name, headline: c.headline, location: c.location, source: c.source };
   return {
     id: c.id, name: c.name, email: c.email, headline: c.headline, location: c.location, source: c.source,
-    resumeFileId: c.resumeFileId, notes: c.notes, createdAt: c.createdAt, version: candidateVersion(c),
+    resumeFileId: c.resumeFileId, notes: c.notes, createdAt: c.createdAt, version: candidateVersion(c), notesVersion: c.notesUpdatedAt ?? null,
   };
 }
 
 export interface CandidateRecord {
   /** Narrowed by role: an interviewer gets `InterviewerCandidateView` (no email, notes, résumé id or added date). */
   candidate: InterviewerCandidateView | FullCandidateView;
+  /** Who last changed the notes and when, for those who read them (ledger C-37); null before the first change and for an interviewer. */
+  notesChanged: { by: PersonRef; at: string } | null;
   /** The current résumé, or null. */
   resume: ResumeSummary | null;
   applications: Array<{
@@ -440,6 +444,7 @@ export class WorldIndex {
   candidateRecord(c: Candidate, resume: { fileName: string; sizeBytes: number; uploadedAt: string; uploadedBy: string } | null = null): CandidateRecord {
     return {
       candidate: profileCandidate(c, this.viewer.role),
+      notesChanged: mayReadCandidateContact(this.viewer.role) && c.notesUpdatedBy && c.notesUpdatedAt ? { by: this.people(c.notesUpdatedBy), at: c.notesUpdatedAt } : null,
       resume: resume ? { fileName: resume.fileName, sizeBytes: resume.sizeBytes, uploadedAt: resume.uploadedAt, uploadedBy: this.people(resume.uploadedBy) } : null,
       applications: this.world.applications.filter((a) => a.candidateId === c.id).flatMap((a) => {
         const o = this.openings.get(a.openingId);

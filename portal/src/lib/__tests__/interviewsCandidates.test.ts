@@ -36,3 +36,21 @@ test('the details form starts from the record and knows when it changed (gap aud
   assert.equal(detailsChanged(was, { ...was, name: ' Robin Example  ' }), false);
   assert.equal(detailsChanged(was, { ...was, email: 'robyn@example.com' }), true);
 });
+
+// Ledger C-37: the notes are edited in place on the profile and say who changed them last.
+test('saveCandidateNotes sends the notes and their stamp; a stale save says who changed them', async () => {
+  const { saveCandidateNotes, notesChangedLine } = await import('../interviewsCandidates.ts');
+  let sent: { url: string; method?: string; body?: string } | null = null;
+  globalThis.fetch = (async (url: string, init?: RequestInit) => {
+    sent = { url, method: init?.method, body: init?.body as string };
+    return new Response(JSON.stringify({ candidate: {} }), { status: 200, headers: { 'content-type': 'application/json' } });
+  }) as typeof fetch;
+  assert.deepEqual(await saveCandidateNotes('cand-1', 'Strong on design', null), { ok: true });
+  assert.match(sent!.url, /\/candidates\/cand-1\/notes$/);
+  assert.equal(sent!.method, 'PUT');
+  assert.deepEqual(JSON.parse(sent!.body!), { notes: 'Strong on design', notesVersion: null });
+  answer(409, { error: 'Greta Lindqvist changed these notes while you were editing.', candidate: {} });
+  assert.deepEqual(await saveCandidateNotes('cand-1', 'x', '2026-12-01T10:00:00.000Z'), { ok: false, error: 'Greta Lindqvist changed these notes while you were editing.' });
+  assert.equal(notesChangedLine(null), 'Only the hiring team reads these notes.');
+  assert.match(notesChangedLine({ by: { id: 'u-greta', name: 'Greta Lindqvist' }, at: '2026-12-01T10:00:00.000Z' }), /^Changed by Greta Lindqvist, /);
+});

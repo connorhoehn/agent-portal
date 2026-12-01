@@ -1,5 +1,5 @@
 // Add a candidate (UI round 2, lane DESK-B; POST /api/interviews/candidates): the form's fields and the one write.
-import { INTERVIEWS_API } from './interviews.ts';
+import { INTERVIEWS_API, dateLabel } from './interviews.ts';
 import type { FieldProblem } from './interviewsKit.ts';
 import { writeJson } from './writeJson.ts';
 
@@ -44,4 +44,20 @@ export async function editCandidate(id: string, version: string, d: CandidateDet
   const r = await writeJson<{ fields?: FieldProblem[]; candidate?: unknown }>(`${INTERVIEWS_API}/candidates/${encodeURIComponent(id)}`, 'PATCH', { version, ...d });
   if (r.ok) return { ok: true };
   return { ok: false, error: r.error ?? 'The details could not be saved. Try again.', fields: r.data?.fields ?? [], stale: r.status === 409 && !!r.data?.candidate };
+}
+
+// ── the notes (ledger C-37) ──────────────────────────────────────────────────
+
+/** Who last changed a candidate's notes and when, as the profile answers it; null before the first change. */
+export interface NotesChanged { by: { id: string; name: string }; at: string }
+
+/** Save the notes against the stamp the page read (null before the first change). A stale save names who changed them. */
+export async function saveCandidateNotes(id: string, notes: string, notesVersion: string | null): Promise<{ ok: true } | { ok: false; error: string }> {
+  const r = await writeJson<{ candidate?: unknown }>(`${INTERVIEWS_API}/candidates/${encodeURIComponent(id)}/notes`, 'PUT', { notes, notesVersion });
+  return r.ok ? { ok: true } : { ok: false, error: r.error ?? 'The notes could not be saved. Try again.' };
+}
+
+/** The line under the notes: who changed them last, or who reads them before anyone has. */
+export function notesChangedLine(changed: NotesChanged | null, nowMs: number = Date.now()): string {
+  return changed ? `Changed by ${changed.by.name}, ${dateLabel(changed.at, nowMs)}` : 'Only the hiring team reads these notes.';
 }

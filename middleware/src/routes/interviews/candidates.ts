@@ -120,6 +120,48 @@ candidatesRouter.patch('/candidates/:id', manage, asyncHandler(async (req, res) 
   res.json({ candidate: record });
 }));
 
+/** The longest notes the profile keeps: a page of prose, well past a recruiter's working notes. */
+export const CANDIDATE_NOTES_MAX = 4000;
+
+/**
+ * The recruiter's notes on a candidate (ledger C-37), edited in place on the profile and recorded under who changed
+ * them. Their own compare-and-set (`notesVersion`, null before the first change), so a notes change never makes the
+ * details' version stale. The same people as the details edit: ManageCandidates, inside the viewer's reach.
+ */
+candidatesRouter.put('/candidates/:id/notes', manage, asyncHandler(async (req, res) => {
+  const session = resolveSession(req)!;
+  const ix = await indexFor(req);
+  const c = ix.candidates.get(param(req, 'id'));
+  if (!c) throw new NotFoundError(NO_CANDIDATE);
+  res.setHeader('Cache-Control', 'no-store');
+  const b = (typeof req.body === 'object' && req.body !== null ? req.body : {}) as Record<string, unknown>;
+  const basedOn = b['notesVersion'] ?? null;
+  if (basedOn !== null && (typeof basedOn !== 'string' || Number.isNaN(Date.parse(basedOn)))) {
+    res.status(400).json({ error: 'This page is out of date. Reload it and try again.', fields: [] });
+    return;
+  }
+  if (typeof b['notes'] !== 'string') { res.status(400).json({ error: 'The notes were not saved: write them as text.', fields: [{ path: 'notes', message: 'Write the notes as text.' }] }); return; }
+  const notes = b['notes'].trim();
+  if (notes.length > CANDIDATE_NOTES_MAX) {
+    const message = `Keep the notes to ${CANDIDATE_NOTES_MAX.toLocaleString('en-US')} characters.`;
+    res.status(400).json({ error: `The notes were not saved: ${message}`, fields: [{ path: 'notes', message }] });
+    return;
+  }
+  if (isRedacted(c)) { res.status(409).json({ error: ERASED }); return; }
+  const at = new Date(Math.max(interviewsNow().getTime(), (c.notesUpdatedAt ? Date.parse(c.notesUpdatedAt) : 0) + 1)).toISOString();
+  const written = await interviewsStore().updateCandidateNotes(c.id, notes, session.sub, at, basedOn as string | null);
+  if (!written.ok && written.reason === 'not-found') { res.status(409).json({ error: ERASED }); return; }
+  const fresh = await indexFor(req);
+  const now = fresh.candidates.get(c.id);
+  const record = now ? fresh.candidateRecord(now) : null;
+  if (!written.ok) {
+    const by = record?.notesChanged?.by.name ?? 'Someone else';
+    res.status(409).json({ error: `${by} changed these notes while you were editing. The page now shows what they saved: check it, then edit again.`, candidate: record });
+    return;
+  }
+  res.json({ candidate: record });
+}));
+
 /** Add a candidate and their application to an opening, at the first stage. */
 candidatesRouter.post('/candidates', manage, asyncHandler(async (req, res) => {
   const session = resolveSession(req)!;

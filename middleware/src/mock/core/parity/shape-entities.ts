@@ -521,6 +521,8 @@ export const SHAPE_ENTITIES: Array<ShapeEntity<any>> = [
     mockId: (c: { id: string }) => c.id,
     unmodelledColumns: {
       updated_at: 'Written only when the recruiter edits a candidate\'s details (routes/interviews/candidates.ts PATCH), and absent from the row otherwise, in both stores. The seed holds no edited candidate: a seeded edit would name a correction nobody made.',
+      notes_updated_by: 'Written only when someone changes the notes in place on the profile (routes/interviews/candidates.ts PUT …/notes, ledger C-37), and absent until then, in both stores. The seeded notes were written with the record, so nobody changed them.',
+      notes_updated_at: 'Written with notes_updated_by, by the same in-place change; absent until then.',
     },
   },
   {
