@@ -53,6 +53,20 @@ export async function saveServerDraft(interviewId: string, draft: object, basedO
   return { ok: false, stale: r.status === 409, value: r.data?.draft ?? null, error: r.error ?? 'Your draft could not be saved.' };
 }
 
+/**
+ * "Stop correcting" (ledger C-5): the server's copy of the abandoned correction is overwritten with the version as
+ * submitted (no reason), so the next visit does not reopen it. There is no delete route; submitting deletes the draft and
+ * retention erases what is left. Nothing is sent when the server holds no draft (`revision` 0 or unknown) or may not be
+ * written now. Answers the save's outcome, or null when nothing was sent.
+ */
+export async function abandonServerCorrection(
+  interviewId: string, submitted: DraftContent, basedOn: number, revision: number | null, canWrite: boolean,
+  save: typeof saveServerDraft = saveServerDraft,
+): Promise<SaveOutcome<MyDraft> | null> {
+  if (!canWrite || revision === null || revision <= 0) return null;
+  return save(interviewId, submitted, basedOn, revision);
+}
+
 /** The parts of a scorecard draft a person fills in, as stored in this browser or on the server. */
 export interface DraftContent {
   ratings?: Record<string, number | null>;

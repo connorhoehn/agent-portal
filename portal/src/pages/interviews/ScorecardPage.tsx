@@ -32,7 +32,7 @@ import { AppLink } from './interviewsCells';
 import { recordPath } from '../../lib/interviewsRecord';
 import { RecordNotFound, UnavailableNotice } from '../../components/UnavailableNotice';
 import { useFetch } from '../../hooks/useFetch';
-import { SAVE_DELAY_MS, chooseDraft, isUntouchedDraft, myDraftUrl, myNotesUrl, offersNotes, saveServerDraft, type MyDraft, type MyNotes } from '../../lib/interviewsPrivateNotes';
+import { SAVE_DELAY_MS, abandonServerCorrection, chooseDraft, isUntouchedDraft, myDraftUrl, myNotesUrl, offersNotes, saveServerDraft, type MyDraft, type MyNotes } from '../../lib/interviewsPrivateNotes';
 import { useCrumbLabel } from '../../lib/crumbLabels';
 import { INTERVIEWS_API, RECOMMENDATION_LABELS, ROUND_TYPE_LABELS, dateLabel, recommendationTone, roundStatus, type Recommendation } from '../../lib/interviews';
 import { MILO_QUESTION_MAX, NO_SEAT_NOT_FOUND, keepExchange, type MiloExchange } from '../../lib/interviewsRoom';
@@ -127,6 +127,15 @@ function ScorecardWorkspace({ view, trail, onChanged }: { view: ScorecardPageVie
     // In a row of its own: alone in the form's column the button stretched to the full width (journey piece G2).
     ? <Inline gap="sm"><Button variant="secondary" size="sm" onClick={() => setDraft((d) => ({ ...d, summary: myNotes!.body }))} data-testid="interviews-scorecard-use-notes">Use my notes from the interview</Button></Inline>
     : null;
+  // Ledger C-5: the server's copy of the abandoned correction goes too, or the next visit brings it back.
+  const stopCorrecting = useCallback(() => {
+    if (!mine) return;
+    const submitted = draftFrom(mine);
+    clearDraft(interview.id, basedOn); setDraft(submitted); setCorrecting(false); setAsking(null);
+    void abandonServerCorrection(interview.id, submitted, basedOn, serverRev.current, serverDraft?.canWrite === true).then((out) => {
+      if (out?.ok) { serverRev.current = out.value.draft?.revision ?? serverRev.current; synced.current = fingerprint(submitted); }
+    });
+  }, [mine, interview.id, basedOn, serverDraft]);
   // A draft saved while correcting reopens the correction.
   useEffect(() => { if (mine && view.canSubmit && loadDraft(interview.id, basedOn)?.reason) setCorrecting(true); }, [mine, view.canSubmit, interview.id, basedOn]);
 
@@ -258,7 +267,7 @@ function ScorecardWorkspace({ view, trail, onChanged }: { view: ScorecardPageVie
             onClick={() => { setProblem(null); if (draft.recapOpened) goTo('recap'); else setAsking('recap'); }}>Continue to the recap</Button>
           {correcting && (
             <Button size="sm" variant="ghost" data-testid="interviews-scorecard-cancel-correction"
-              onClick={() => { clearDraft(interview.id, basedOn); setDraft(draftFrom(mine!)); setCorrecting(false); setAsking(null); }}>Stop correcting</Button>
+              onClick={stopCorrecting}>Stop correcting</Button>
           )}
         </Inline>
       </Stack>
@@ -306,7 +315,7 @@ function ScorecardWorkspace({ view, trail, onChanged }: { view: ScorecardPageVie
           <Button size="sm" variant="ghost" data-testid="interviews-scorecard-back-to-recap" onClick={() => goTo(previousStep('decide'))}>Back to the recap</Button>
           {correcting && (
             <Button size="sm" variant="ghost" data-testid="interviews-scorecard-cancel-correction"
-              onClick={() => { clearDraft(interview.id, basedOn); setDraft(draftFrom(mine!)); setCorrecting(false); setAsking(null); }}>Stop correcting</Button>
+              onClick={stopCorrecting}>Stop correcting</Button>
           )}
         </Inline>
       </Stack>

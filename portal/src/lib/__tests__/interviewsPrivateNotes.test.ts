@@ -1,7 +1,7 @@
 // The private notes' and the server draft's pure parts (lib/interviewsPrivateNotes.ts).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { chooseDraft, isUntouchedDraft, NOTES_PRIVACY_LINE, offersNotes, saveStateLine, saveStateTone, type ServerDraft } from '../interviewsPrivateNotes.ts';
+import { abandonServerCorrection, chooseDraft, isUntouchedDraft, NOTES_PRIVACY_LINE, offersNotes, saveStateLine, saveStateTone, type ServerDraft } from '../interviewsPrivateNotes.ts';
 
 const server = (over: Partial<ServerDraft> = {}): ServerDraft => ({ draft: { summary: 'server' }, basedOn: 0, revision: 3, updatedAt: '2026-11-16T10:05:00.000Z', ...over });
 
@@ -49,4 +49,18 @@ test('the save line says what happened in plain words, and a refusal says why', 
   assert.equal(saveStateLine('saved', 'Your scorecard for this round is in.'), 'Your scorecard for this round is in.');
   assert.equal(saveStateTone('failed'), 'danger');
   assert.equal(saveStateTone('saved'), 'secondary');
+});
+
+// Ledger C-5: "Stop correcting" must not leave the abandoned correction on the server, or the next visit reopens it.
+test('stopping a correction puts the submitted version back over the server copy, and sends nothing when the server holds none', async () => {
+  const calls: Array<{ id: string; draft: object; basedOn: number; revision: number }> = [];
+  const save = async (id: string, draft: object, basedOn: number, revision: number) => { calls.push({ id, draft, basedOn, revision }); return { ok: true as const, value: { draft: { draft: draft as Record<string, unknown>, basedOn, revision: revision + 1, updatedAt: 'now' }, canWrite: true, refusal: null } }; };
+  const submitted = { ratings: { ownership: 3 }, notes: {}, recommendation: 'yes', summary: 'as sent', reason: '' };
+  const out = await abandonServerCorrection('iv-1', submitted, 2, 4, true, save);
+  assert.equal(out?.ok, true);
+  assert.deepEqual(calls, [{ id: 'iv-1', draft: submitted, basedOn: 2, revision: 4 }]);
+  assert.equal(await abandonServerCorrection('iv-1', submitted, 2, 0, true, save), null);
+  assert.equal(await abandonServerCorrection('iv-1', submitted, 2, null, true, save), null);
+  assert.equal(await abandonServerCorrection('iv-1', submitted, 2, 4, false, save), null);
+  assert.equal(calls.length, 1);
 });
