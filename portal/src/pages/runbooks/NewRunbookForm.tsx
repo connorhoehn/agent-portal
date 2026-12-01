@@ -6,7 +6,7 @@ import { Banner, Button, FormField, FormRow, Inline, Input, Select, Stack, T, Te
 import { useFetch } from '../../hooks/useFetch';
 import { writeJson } from '../../lib/writeJson';
 import { LintList, ProposalFields } from './RunbookProposalFields';
-import { NEW_RUNBOOK_BODY_STARTER, newRunbookRequest, proposalHref, refusalMessage, type NewRunbookDraft } from './runbooksModel';
+import { NEW_RUNBOOK_BODY_STARTER, newRunbookRequest, problemLines, proposalHref, refusalMessage, type NewRunbookDraft } from './runbooksModel';
 import type { LintFinding } from './types';
 
 const EMPTY: NewRunbookDraft = { name: '', description: '', scopeKind: 'initiative', scopeRef: '', body: NEW_RUNBOOK_BODY_STARTER, rationale: '' };
@@ -26,11 +26,11 @@ export function NewRunbookForm({ onClose, initial }: { onClose: () => void; init
     const req = newRunbookRequest(draft);
     if (!req.ok) { setError(req.error); setProblems([]); return; }
     setBusy(true); setError(null); setProblems([]);
-    const res = await writeJson<{ proposal: { id: string; lint: LintFinding[] }; code?: string; problems?: string[] }>('/api/runbooks/proposals', 'POST', req.body);
+    const res = await writeJson<{ proposal: { id: string; lint: LintFinding[] }; code?: string; problems?: unknown }>('/api/runbooks/proposals', 'POST', req.body);
     setBusy(false);
     if (!res.ok) {
       setError(refusalMessage(res.status, res.data?.code, res.error));
-      setProblems(res.data?.problems ?? []);
+      setProblems(problemLines(res.data?.problems));
       return;
     }
     const { id, lint } = res.data!.proposal;

@@ -26,7 +26,7 @@ import type { Names } from './runbookNames';
 import { RunbookFiles } from './RunbookFiles';
 import { RestoreRunbook } from './RestoreRunbook';
 import {
-  HEALTH_LABEL, HEALTH_TONE, OUTCOME_LABEL, RECORD_TABS, parseTab, proposalHref, refusalMessage, runPageHref,
+  HEALTH_LABEL, HEALTH_TONE, OUTCOME_LABEL, RECORD_TABS, parseTab, problemLines, proposalHref, refusalMessage, runPageHref,
   runbookHref, runbookEvidenceSentences, scopeLabel, stepMarkers, viewerDiff, type RecordTab,
 } from './runbooksModel';
 import type { LintFinding, RunbookApplication, RunbookEvidence, RunbookRow, RunbookVersion } from './types';
@@ -291,14 +291,14 @@ function SuggestTab({ runbook, version, onOpen, onChanged }: { runbook: RunbookR
   const unchanged = markdown.trim() === version.markdown.trim();
   const submit = async () => {
     setBusy(true); setError(null); setProblems([]);
-    const res = await writeJson<{ proposal: { id: string; lint: LintFinding[] }; code?: string; problems?: string[] }>(
+    const res = await writeJson<{ proposal: { id: string; lint: LintFinding[] }; code?: string; problems?: unknown }>(
       '/api/runbooks/proposals', 'POST',
       { kind: 'edit', runbook_id: runbook.id, base_version: runbook.current_version, markdown, rationale },
     );
     setBusy(false);
     if (!res.ok) {
       setError(refusalMessage(res.status, res.data?.code, res.error));
-      setProblems(res.data?.problems ?? []);
+      setProblems(problemLines(res.data?.problems));
       return;
     }
     setFiled({ id: res.data!.proposal.id, lint: res.data!.proposal.lint });

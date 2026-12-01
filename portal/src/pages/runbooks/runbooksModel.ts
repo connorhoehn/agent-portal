@@ -242,6 +242,23 @@ export function lintCounts(findings: readonly LintFinding[]) {
   return { errors: findings.filter((f) => f.severity === 'error').length, warnings: findings.filter((f) => f.severity === 'warning').length };
 }
 
+/**
+ * The problems a refused proposal lists, one line each. A parse refusal sends
+ * `{ line, message }` objects and a files refusal sends strings; anything else
+ * is dropped rather than handed to React as a child (audit WB-34).
+ */
+export function problemLines(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.flatMap((p): string[] => {
+    if (typeof p === 'string') return p.trim() ? [p] : [];
+    if (p && typeof p === 'object' && typeof (p as { message?: unknown }).message === 'string') {
+      const { line, message } = p as { line?: unknown; message: string };
+      return [typeof line === 'number' ? `line ${line}: ${message}` : message];
+    }
+    return [];
+  });
+}
+
 /** What a refused write says, in the reader's words. Never a bare status. */
 export function refusalMessage(status: number, code: string | undefined, fallback: string | null): string {
   if (code === 'MASQUERADING' || (status === 403 && /masquerad/i.test(fallback ?? ''))) return 'You are viewing as someone else, so proposals and decisions are switched off. Stop masquerading to continue.';
@@ -334,7 +351,8 @@ export function distillationRedirect(pathname: string, search = ''): string {
 
 /** The sections a hand-written runbook starts from, in the canonical headings the server reads. */
 export const NEW_RUNBOOK_BODY_STARTER = [
-  '## Use when', '', '- ', '',
+  // Every bullet carries text: the server's parser refuses an empty "- " under "## Use when" (audit WB-34).
+  '## Use when', '', '- When the situation that calls for it comes up', '',
   '## Steps', '', '1. **Do the first thing**', '   ```sh', '   command', '   ```', '   Expect what you should see', '',
   '## Verify', '', '- How you know it worked',
 ].join('\n');

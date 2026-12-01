@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   briefRefOfRun, distillationRedirect, evidenceSentences, filterProposals, proposalStatusLabel, runbookEvidenceSentences, sameScope, scopeInWords, libraryCommandAdapter, libraryGroups, libraryRows, parseTab,
-  proposalGroups, proposalRows, fileLanguageLabel, fileModeLabel, filesDiffSummary, formatBytes, shortSha, SECTION_KIND_LABEL, refusalMessage, stepMarkers, viewerDiff, NEW_RUNBOOK_BODY_STARTER, newRunbookRequest,
+  proposalGroups, proposalRows, fileLanguageLabel, fileModeLabel, filesDiffSummary, formatBytes, shortSha, SECTION_KIND_LABEL, refusalMessage, stepMarkers, viewerDiff, NEW_RUNBOOK_BODY_STARTER, newRunbookRequest, problemLines,
 } from '../runbooksModel.ts';
 import { briefTaskTitle, buildNames } from '../runbookNames.ts';
 import type { Proposal, RunbookApplication, RunbookRow } from '../types.ts';
@@ -184,4 +184,17 @@ test('a hand-written runbook becomes a new proposal with its scope, or names wha
   assert.deepEqual(newRunbookRequest({ ...draft, name: ' ' }), { ok: false, error: 'Give the runbook a name.' });
   assert.deepEqual(newRunbookRequest({ ...draft, scopeKind: 'initiative', scopeRef: '' }), { ok: false, error: 'Choose the initiative it applies to.' });
   assert.deepEqual(newRunbookRequest({ ...draft, rationale: '' }), { ok: false, error: 'Say why this runbook is worth keeping.' });
+});
+
+test('the new-runbook starter has no empty bullet, which the server parser refuses (WB-34)', () => {
+  const bullets = NEW_RUNBOOK_BODY_STARTER.split('\n').filter((l) => /^\s*- /.test(l) || /^\s*-\s*$/.test(l));
+  assert.ok(bullets.length > 0);
+  for (const b of bullets) assert.match(b, /^\s*- \S/, `empty bullet: ${JSON.stringify(b)}`);
+});
+
+test('a refusal\'s problems read as lines, whether the server sent objects or strings (WB-34)', () => {
+  assert.deepEqual(problemLines([{ line: 7, message: 'expected a "- " list item under "## Use when"' }]), ['line 7: expected a "- " list item under "## Use when"']);
+  assert.deepEqual(problemLines(['scripts/a.sh is too large']), ['scripts/a.sh is too large']);
+  assert.deepEqual(problemLines([{ message: 'no line' }, 3, null, '']), ['no line']);
+  assert.deepEqual(problemLines(undefined), []);
 });

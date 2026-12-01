@@ -47,7 +47,7 @@ export function ProposalFields(p: ProposalFieldsProps) {
       </FormField>
       {p.error && <Banner variant="error" layout="callout" icon title="Not sent" data-testid="suggest-error">{p.error}</Banner>}
       {p.problems.length > 0 && (
-        <Stack gap="xs">{p.problems.map((x) => <T key={x} size="sm" tone="secondary" className="text-danger-fg" wrap>{x}</T>)}</Stack>
+        <Stack gap="xs">{p.problems.map((x, i) => <T key={`${i}:${x}`} size="sm" tone="secondary" className="text-danger-fg" wrap>{x}</T>)}</Stack>
       )}
       {p.lint && <LintList findings={p.lint} />}
     </>
