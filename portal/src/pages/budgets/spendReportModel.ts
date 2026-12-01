@@ -162,6 +162,27 @@ export function floorFigure(row: Pick<BudgetRow, 'allocatedUsd' | 'reserveUsd' |
   };
 }
 
+/**
+ * The Budgets table's Reserve cell (audit WP-3): the part of the allocation set
+ * aside before discretionary work, the larger of the maintenance reserve and
+ * the scheduled spend (plus its holds) already against it. Budget = Reserve +
+ * Spent + Held + Left, where Spent, Held and Left are discretionary: that is
+ * the sum the short "Spent" and "Left" columns only make with this one shown.
+ */
+export function reserveFigure(row: Pick<BudgetRow, 'allocatedUsd' | 'reserveUsd' | 'reserveSource' | 'floorSpentUsd' | 'floorHeldUsd' | 'maintenanceUsd' | 'discretionaryHeldUsd'>): { text: string; title: string } {
+  const budget = discretionaryBudget(row);
+  if (row.allocatedUsd == null || budget == null || row.reserveUsd === undefined) return floorFigure(row);
+  const reserved = row.allocatedUsd - budget;
+  const how = row.reserveSource === 'off' ? 'the reserve is off, so only scheduled spend already made is set aside'
+    : row.reserveSource === 'set' ? 'set by a budget holder' : 'auto: last month’s scheduled spend × 1.1';
+  const held = row.discretionaryHeldUsd ?? 0;
+  return {
+    text: usd(reserved),
+    title: `Set aside for essential bots’ scheduled work (${how}); ${usd(row.floorSpentUsd ?? 0)} of it spent. `
+      + `Budget ${usd(row.allocatedUsd)} = reserve ${usd(reserved)} + discretionary spent${held > 0 ? `, held` : ''} and left.`,
+  };
+}
+
 /** Allocation minus the floor: what the discretionary meter is drawn against. */
 export function discretionaryBudget(row: Pick<BudgetRow, 'allocatedUsd' | 'reserveUsd' | 'floorSpentUsd' | 'floorHeldUsd'>): number | null {
   if (row.allocatedUsd == null) return null;

@@ -208,10 +208,15 @@ export default function BudgetsPage() {
         items={[
           { label: 'allocated', value: usd(summary.totalAllocatedUsd), title: `Allocated for ${MONTH_LABEL}` },
           {
-            label: 'spent this period',
+            label: 'spent this month',
             value: usd(summary.totalSpentThisPeriodUsd),
-            title: `${summary.byTrigger.reduce((n, t) => n + t.runCount, 0)} runs this period`,
+            title: `${summary.byTrigger.reduce((n, t) => n + t.runCount, 0)} ledger entries in ${MONTH_LABEL}, every initiative plus spend on none: the spend report’s month total`,
           },
+          ...(summary.unattributedSpentUsd !== undefined ? [{
+            label: 'of it unattributed',
+            value: usd(summary.unattributedSpentUsd),
+            title: 'Spent this month on no initiative (chats and drafts with no initiative scope, runs nothing claims). The initiatives’ month figures plus this make the total.',
+          }] : []),
           {
             label: summary.totalAllocatedUsd - summary.totalSpentThisPeriodUsd < 0 ? 'over allocation' : 'remaining',
             value: usd(Math.abs(summary.totalAllocatedUsd - summary.totalSpentThisPeriodUsd)),

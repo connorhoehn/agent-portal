@@ -29,7 +29,7 @@ import { usd, ago, rowBudgetStats, budgetPeriodLabel } from './budgetsFormat';
 import type { BudgetAccessLock, BudgetRow, InitiativeOption } from './types';
 import { LockedFigure } from '../projects/BudgetAccess';
 import { SpendFigureCell } from './SpendGroupTable';
-import { discretionaryBudget, floorFigure, moneyOrDash, remainingTone, type InitiativeLedgerRow } from './spendReportModel';
+import { discretionaryBudget, reserveFigure, moneyOrDash, remainingTone, type InitiativeLedgerRow } from './spendReportModel';
 import { ThresholdCell } from './ThresholdCell';
 import { passesThresholdFilter, type ThresholdFilter } from './thresholdModel';
 
@@ -366,12 +366,14 @@ export function InitiativesReport({
       render: (row) => <AllocationCell row={row} canManage={canManage} onSaved={refresh} onRemove={() => setConfirmDelete(row)} />,
     },
     {
+      // Always beside Spent and Left (audit WP-3): those two are discretionary,
+      // so Budget only adds up with the reserve shown. No priority, never folded.
       key: 'floor',
-      header: 'Floor',
+      header: 'Reserve',
+      label: 'Maintenance reserve',
       numeric: true,
-      priority: 4,
       render: (row) => {
-        const f = floorFigure(row);
+        const f = reserveFigure(row);
         return <T tabular tone={f.text === '—' ? 'tertiary' : 'secondary'} title={f.title}>{f.text}</T>;
       },
     },

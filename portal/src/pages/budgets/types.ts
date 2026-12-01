@@ -57,6 +57,8 @@ export interface BudgetSummary {
   totalMaintenanceUsd: number;
   byModel: Array<{ model: string; spentUsd: number; runCount: number }>;
   byTrigger: Array<{ trigger: string; spentUsd: number; runCount: number }>;
+  /** This month's spend no initiative carries; part of the total (ledger P-13). Absent from an older BFF. */
+  unattributedSpentUsd?: number;
 }
 
 export interface InitiativeOption {

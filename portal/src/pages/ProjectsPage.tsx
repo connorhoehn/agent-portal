@@ -35,6 +35,7 @@ import {
   usd,
 } from './projects/projectFormat';
 import type { ProjectSummary, SessionPerson } from './projects/types';
+import type { BudgetSummary } from './budgets/types';
 import type { PersonDetail } from './project-detail/types';
 
 // /iq/projects — the Initiatives explorer with nothing selected (D4).
@@ -111,6 +112,13 @@ function ProjectsPage() {
   // the header carries the one quick request for the tier. A locked budget
   // answer links here with ?request=budget-access, which opens the form.
   const lock = budgetLock(rows);
+  // The org's month total and its unattributed part (ledger P-13): the figure
+  // the Budgets header, the footer and the spend report show. Every initiative
+  // only; Mine sums its own rows. A reader the Budgets read refuses keeps the sum.
+  const org = useFetch<{ summary?: BudgetSummary }>(rows && !lock && scope === 'all' ? '/api/budgets' : null, 30_000);
+  const orgSummary = scope === 'all' && !lock ? org.data?.summary ?? null : null;
+  const spentUsd = orgSummary ? orgSummary.totalSpentThisPeriodUsd : totals.spendUsd;
+  const allocatedUsd = orgSummary ? orgSummary.totalAllocatedUsd : totals.allocatedUsd;
   const wantsRequest = searchParams.get(REQUEST_PARAM) === REQUEST_PARAM_VALUE;
   const dropRequestParam = () => {
     if (!wantsRequest) return;
@@ -244,10 +252,16 @@ function ProjectsPage() {
                 value: <LockedFigure lock={lock} testId="spend-strip-locked" />,
                 title: lock.reason,
               } : {
-                label: `spent in ${SPEND_MONTH.split(' ')[0]}${totals.allocatedUsd > 0 ? ` of ${usd(totals.allocatedUsd)} allocated` : ' · no allocations'}`,
-                value: usd(totals.spendUsd),
-                ...(totals.allocatedUsd > 0 && totals.spendUsd > totals.allocatedUsd ? { tone: 'danger' as const } : {}),
+                label: `spent in ${SPEND_MONTH.split(' ')[0]}${allocatedUsd > 0 ? ` of ${usd(allocatedUsd)} allocated` : ' · no allocations'}`,
+                value: usd(spentUsd),
+                ...(allocatedUsd > 0 && spentUsd > allocatedUsd ? { tone: 'danger' as const } : {}),
+                ...(orgSummary ? { title: 'This calendar month, every initiative plus spend on none: the Budgets page and the spend report show the same figure' } : {}),
               },
+              ...(!lock && orgSummary?.unattributedSpentUsd !== undefined ? [{
+                label: 'of it unattributed',
+                value: usd(orgSummary.unattributedSpentUsd),
+                title: 'Spent this month on no initiative (chats and drafts with no initiative scope, runs nothing claims). The initiatives’ month figures plus this make the total; an initiative on a sprint budget shows its sprint on its row.',
+              }] : []),
             ]}
           />
           {table}
