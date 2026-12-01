@@ -430,7 +430,7 @@ describe('the four 409s are distinguishable', () => {
       heldUsd: 0, unknownCostCount: 0,
       hardCapUsd: 37.5,
     });
-    expect(res.body.error).toMatch(/counting only runs recorded as dispatched by you/);
+    expect(res.body.error).toMatch(/counting only spend recorded as yours on this initiative, box tasks and chats included/);
     expect(res.body.allocation).toBeUndefined();
     expect(res.body.runBudget).toBeUndefined();
   });

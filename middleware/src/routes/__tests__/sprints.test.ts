@@ -521,7 +521,7 @@ describe('GET /api/sprints/envelopes', () => {
     const res = await request(buildApp(sme)).get('/api/sprints/envelopes');
     expect(res.status).toBe(200);
     expect(envelopesMock).toHaveBeenCalledWith('u-nora');
-    expect(res.body).toMatchObject({ personId: 'p-004', resolved: true, attributionAvailable: true, note: expect.stringContaining('dispatched by you') });
+    expect(res.body).toMatchObject({ personId: 'p-004', resolved: true, attributionAvailable: true, note: expect.stringContaining('spend recorded as yours') });
     expect(res.body.envelopes[0]).toMatchObject({ grantId: 'g-1', allocatedUsd: 30, spentUsd: 12.345, remainingUsd: 17.66 });
     // An overrun envelope has nothing left, not negative money.
     expect(res.body.envelopes[1]).toMatchObject({ grantId: 'g-2', spentUsd: 14, remainingUsd: 0 });

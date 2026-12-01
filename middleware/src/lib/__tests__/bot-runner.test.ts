@@ -327,9 +327,22 @@ describe('decideEnvelope', () => {
   // A burn of $2 out of $30 is NOT "this SME has barely spent". It is "$2 of
   // spend is recorded as theirs". Every non-exhausted refusal carries that
   // caveat, because the number is small by construction.
-  it('says the burn counts only runs recorded as dispatched by the caller', () => {
+  it('says the burn counts only spend recorded as the caller\'s', () => {
     const d = decideEnvelope(envelope({ attributedSpentUsd: 28 }), 8, false);
-    expect(reason(d)).toMatch(/counting only runs recorded as dispatched by you/);
+    // The ledger reader (the default since P-13) counts box tasks and chats as well as dispatches.
+    expect(reason(d)).toMatch(/counting only spend recorded as yours on this initiative, box tasks and chats included/);
+  });
+
+  it('says "runs recorded as dispatched by you" when the burn is read from bot runs alone', () => {
+    process.env['SPEND_LEDGER'] = 'off';
+    try {
+      const d = decideEnvelope(envelope({ attributedSpentUsd: 28 }), 8, false);
+      expect(reason(d)).toMatch(/counting only runs recorded as dispatched by you/);
+      const out = decideEnvelope(envelope({ attributedSpentUsd: 30 }), 1.5, false);
+      expect(reason(out)).toContain('($30.00 dispatched by you)');
+    } finally {
+      delete process.env['SPEND_LEDGER'];
+    }
   });
 
   it('reports a spent-out envelope as a fact, with no forecast talk', () => {
@@ -339,7 +352,7 @@ describe('decideEnvelope', () => {
       false,
     );
     expect(reason(d)).toBe(
-      'your $30.00 envelope on Sprint 98 – Span metrics is spent out ($30.00 dispatched by you)'
+      'your $30.00 envelope on Sprint 98 – Span metrics is spent out ($30.00 spent by you)'
       + ' — ask for a larger envelope or pass confirmOverEnvelope',
     );
     // Overspent past the envelope is still "spent out", never a negative left.
@@ -416,7 +429,7 @@ describe('decideEnvelope', () => {
     );
     expect(reason(d)).toBe(
       'estimated $8.00 exceeds the $5.00 left of your $30.00 envelope on Sprint 98 – Span metrics'
-      + ' (counting only runs recorded as dispatched by you)'
+      + ' (counting only spend recorded as yours on this initiative, box tasks and chats included)'
       + ' — ask for a larger envelope or pass confirmOverEnvelope',
     );
   });

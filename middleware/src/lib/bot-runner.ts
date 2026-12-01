@@ -24,6 +24,7 @@ import {
   dispatchedSpendInWindow, runCostSamples, mockRunBackedSettlements, botIsEssential,
   type BotRun, type Bot,
 } from '../providers/bots.js';
+import { spendLedgerMode } from '../providers/spend-ledger.js';
 // Read-only imports. providers/budgets.ts owns the envelope's ledger shape and
 // is not edited from here — the brake consumes listGrants exactly as the
 // Budgets page does, so the number an SME is stopped by and the number they see
@@ -482,6 +483,14 @@ export type EnvelopeDecision =
  *  "this SME has hardly spent". No em dash: the first ' — ' is the remedy
  *  separator and clients split on it. */
 const ATTRIBUTION_NOTE = ' (counting only runs recorded as dispatched by you)';
+/** The same note when the burn is read from the spend ledger (the default
+ *  since P-13): it counts everything booked to you on the initiative, your box
+ *  tasks and agent chats as well as your dispatches, so "runs dispatched by
+ *  you" would understate what the figure holds. */
+const LEDGER_ATTRIBUTION_NOTE = ' (counting only spend recorded as yours on this initiative, box tasks and chats included)';
+function attributionNote(): string {
+  return spendLedgerMode() === 'ledger' ? LEDGER_ATTRIBUTION_NOTE : ATTRIBUTION_NOTE;
+}
 
 /**
  * A sprint name, made safe to embed in a reason string.
@@ -559,12 +568,12 @@ export function decideEnvelope(
   if (remaining <= 0) {
     return {
       kind: 'confirm',
-      reason: `${named} is spent out (${money(attributedSpentUsd)} dispatched by you${held}) — ask for a larger envelope or pass confirmOverEnvelope`,
+      reason: `${named} is spent out (${money(attributedSpentUsd)} ${spendLedgerMode() === 'ledger' ? 'spent' : 'dispatched'} by you${held}) — ask for a larger envelope or pass confirmOverEnvelope`,
       confidence,
     };
   }
 
-  const left = `the ${money(remaining)} left of ${named}${ATTRIBUTION_NOTE}${heldUsd > 0 ? ` (${money(heldUsd)} held by your runs in flight)` : ''}`;
+  const left = `the ${money(remaining)} left of ${named}${attributionNote()}${heldUsd > 0 ? ` (${money(heldUsd)} held by your runs in flight)` : ''}`;
   if (confidence === 'scaled' || f.costUsdP25 == null) {
     return {
       kind: 'confirm',

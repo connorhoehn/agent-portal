@@ -35,6 +35,7 @@ import { getWorkItem, updateWorkItem } from '../providers/work-items.js';
 import { getUser } from '../providers/identity.js';
 import { mineViewer } from '../lib/mine.js';
 import { stewardsInitiative } from '../lib/initiative-scope.js';
+import { spendLedgerMode } from '../providers/spend-ledger.js';
 
 /**
  * The SAME resolution the envelope brake uses (decideEnvelope's input), so what
@@ -189,6 +190,9 @@ interface EnvelopeReadRow {
 /** Said wherever a burn appears, so a small number is never read as "this SME
  *  has hardly spent". Mirrors ATTRIBUTION_NOTE in lib/bot-runner.ts. */
 const ATTRIBUTED_NOTE = 'counts only runs recorded as dispatched by you';
+/** The ledger reader's version (the default since P-13): box tasks and chats
+ *  booked to you count too. */
+const LEDGER_ATTRIBUTED_NOTE = 'counts only spend recorded as yours on the initiative, box tasks and chats included';
 const UNKNOWN_NOTE =
   'this cluster does not record who dispatched a run, so the burn against this envelope is unknown, not zero';
 
@@ -241,7 +245,7 @@ sprintsRouter.get('/envelopes', asyncHandler(async (req, res) => {
     personId: envelopes[0]?.granteePersonId ?? (await mineViewer(session)).personId,
     resolved: true,
     attributionAvailable,
-    note: attributionAvailable ? ATTRIBUTED_NOTE : UNKNOWN_NOTE,
+    note: attributionAvailable ? (spendLedgerMode() === 'ledger' ? LEDGER_ATTRIBUTED_NOTE : ATTRIBUTED_NOTE) : UNKNOWN_NOTE,
     envelopes: rows,
   });
 }));
