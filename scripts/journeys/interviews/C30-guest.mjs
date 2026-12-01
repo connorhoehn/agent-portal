@@ -1,0 +1,106 @@
+// Piece C30-guest (ledger C-30 and C-33): the candidate's own pages and what a round says afterwards.
+//   C30.a  at 390 wide the landing's "When" and "Role" read in full (scroll width no wider than client width), the step
+//          strip shows every step, and the tab names the interview, not "Work Portal"
+//   C30.b  a link opened a day before the round: the landing names the time, the waiting step says the interview has not
+//          started, the knock answers 409 too-early and nobody is rung
+//   C30.c  the link opened in a second browser: the first says "You opened this interview somewhere else"; Continue here
+//          takes it back
+//   C30.d  /join/ with a trailing slash is the candidate's page
+//   C30.e  the record of a round whose runs were simulated says "simulated" in its markers and shows the runner line
+export default async function run(ctx) {
+  const { SEED, record, signIn, resetMock, mintInvite, openGuest, toWaiting, guestApi, clock, api, portal, out, path } = ctx;
+  const why = (e) => (e instanceof Error ? e.message.split('\n')[0] : String(e));
+  const step = async (name, fn) => { try { const r = await fn(); record(name, r.ok, r.detail); } catch (e) { record(name, false, why(e)); } };
+  const opened = [];
+  await resetMock();
+  const greta = await signIn(SEED.cast.recruiter);
+  const iv = SEED.guestInterview; // tomorrow, Hugo leads
+
+  try {
+    await step('C30.a', async () => {
+      const inv = await mintInvite(greta, iv);
+      const g = await openGuest(inv.linkPath, { width: 390 });
+      opened.push(g.context);
+      await g.page.setViewportSize({ width: 390, height: 844 });
+      await g.page.waitForTimeout(800);
+      const facts = await g.page.evaluate(() => [...document.querySelectorAll('[data-testid="join-interview-facts"] dd')].map((dd) => ({ text: dd.textContent, scroll: dd.scrollWidth, client: dd.clientWidth })));
+      const strip = await g.page.evaluate(() => { const s = document.querySelector('[data-testid="join-steps"]'); return s ? { scroll: s.scrollWidth, client: s.clientWidth } : null; });
+      const title = await g.page.title();
+      const file = path.join(out, 'C30a-landing-390.png');
+      await g.page.screenshot({ path: file, fullPage: true });
+      const cut = facts.filter((f) => f.scroll > f.client);
+      const ok = facts.length === 4 && cut.length === 0 && !!strip && strip.scroll <= strip.client + 1 && /interview/i.test(title) && !/Work Portal/.test(title);
+      return { ok, detail: `facts ${facts.map((f) => `"${f.text}" ${f.scroll}/${f.client}`).join(', ')}; strip ${strip?.scroll}/${strip?.client}; title "${title}"; ${path.basename(file)}` };
+    });
+
+    await step('C30.b', async () => {
+      await clock.door('default');
+      const inv = await mintInvite(greta, iv);
+      const g = await openGuest(inv.linkPath, { width: 1280 });
+      opened.push(g.context);
+      const early = await g.page.getByTestId('join-early').innerText({ timeout: 15_000 }).catch(() => '');
+      const end = await toWaiting(g.page);
+      const tooEarly = await g.page.getByTestId('join-too-early').innerText({ timeout: 15_000 }).catch(() => '');
+      const file = path.join(out, 'C30b-too-early.png');
+      await g.page.screenshot({ path: file, fullPage: true });
+      const knock = await guestApi(g.context, 'POST', '/knock');
+      const admission = await api(await signIn(SEED.cast.interviewer), 'GET', `/api/interviews/interviews/${iv}/waiting`);
+      await clock.door('open');
+      const ok = /come back/i.test(early) && end === 'waiting' && /not started yet/i.test(tooEarly) && /Nobody has been told/i.test(tooEarly)
+        && knock.status === 409 && knock.body?.reason === 'too-early' && admission.body?.admission?.state !== 'waiting';
+      return { ok, detail: `landing "${early.slice(0, 140)}"; step ${end}; waiting "${tooEarly.replace(/\s+/g, ' ').slice(0, 160)}"; knock ${knock.status} ${knock.body?.reason}; lead reads ${admission.body?.admission?.state ?? admission.status}; ${path.basename(file)}` };
+    });
+
+    await step('C30.c', async () => {
+      const inv = await mintInvite(greta, iv);
+      const first = await openGuest(inv.linkPath, { width: 1280 });
+      const second = await openGuest(inv.linkPath, { width: 390 });
+      opened.push(first.context, second.context);
+      await first.page.reload({ waitUntil: 'domcontentloaded' });
+      const said = await first.page.getByTestId('join-elsewhere').innerText({ timeout: 20_000 }).catch(() => '');
+      const file = path.join(out, 'C30c-elsewhere.png');
+      await first.page.screenshot({ path: file, fullPage: true });
+      await first.page.getByRole('button', { name: 'Continue here' }).click({ timeout: 5000 });
+      // Back on whichever step this interview's answers lead to (earlier steps answered them): the elsewhere page is gone.
+      const back = await first.page.getByTestId('join-elsewhere').waitFor({ state: 'detached', timeout: 20_000 }).then(() => true).catch(() => false)
+        && await first.page.getByTestId('join-page').first().isVisible().catch(() => false);
+      await second.page.reload({ waitUntil: 'domcontentloaded' });
+      const secondSays = await second.page.getByTestId('join-elsewhere').waitFor({ timeout: 20_000 }).then(() => true).catch(() => false);
+      return { ok: /somewhere else/.test(said) && !/no longer works/.test(said) && back && secondSays, detail: `first "${said.replace(/\s+/g, ' ').slice(0, 120)}"; continued here ${back}; the second then told ${secondSays}; ${path.basename(file)}` };
+    });
+
+    await step('C30.d', async () => {
+      const inv = await mintInvite(greta, iv);
+      const g = await openGuest(inv.linkPath.replace('/join#', '/join/#'), { width: 1280 });
+      opened.push(g.context);
+      // The earlier steps answered this interview's questions, so the page may open on a later step: any guest page will do.
+      const guestPage = await g.page.getByTestId('join-page').first().waitFor({ timeout: 20_000 }).then(() => true).catch(() => false);
+      const title = await g.page.title();
+      const staff = await g.page.getByText(/Nothing lives at/).count();
+      return { ok: guestPage && staff === 0 && !/Work Portal/.test(title), detail: `guest page ${guestPage} (landed ${g.landed}); title "${title}"; address ${new URL(g.page.url()).pathname}` };
+    });
+
+    await step('C30.e', async () => {
+      // The seed's live round has runs on the default runner (mock); its record after the end.
+      const live = SEED.liveInterview ?? 'iv-s4e8u2zk';
+      const hugo = await signIn(SEED.cast.interviewer);
+      const before = await api(hugo, 'GET', `/api/interviews/interviews/${live}`);
+      await api(hugo, 'POST', `/api/interviews/interviews/${live}/end`, { revision: before.body?.interview?.revision });
+      const page = await greta.newPage();
+      await page.goto(`${portal}/interviews/rounds/${live}/record`, { waitUntil: 'domcontentloaded' });
+      const runs = await api(greta, 'GET', `/api/interviews/interviews/${live}/runs`);
+      const mock = (runs.body?.runs ?? []).filter((r) => r.result?.backend === 'mock').length;
+      const note = await page.getByTestId('interview-pad-runner-label').innerText({ timeout: 30_000 }).catch(() => '');
+      const markers = await page.locator('[data-testid="interviews-record-code-playback"] [aria-label*="Run"], [data-testid="interviews-record-code-playback"] [title*="Run"]').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label') || e.getAttribute('title')));
+      const file = path.join(out, 'C30e-record-simulated.png');
+      await page.screenshot({ path: file, fullPage: false });
+      await page.close();
+      const lying = markers.filter((m) => /passed|failed/.test(m ?? ''));
+      const ok = markers.length > 0 && /Simulated runner/.test(note) && lying.length === 0 && markers.every((m) => /simulated/.test(m ?? ''));
+      return { ok, detail: `runs ${runs.body?.runs?.length ?? runs.status} (${mock} simulated); note "${note}"; run markers ${JSON.stringify(markers.slice(0, 4))}; ${path.basename(file)}` };
+    });
+  } finally {
+    for (const c of opened) await c.close().catch(() => {});
+    await clock.door('open').catch(() => {});
+  }
+}
