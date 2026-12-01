@@ -9,6 +9,7 @@
 //   G1h  ledger C-29: Not moving forward from Screening; hold with no scorecard in; waive a scorecard on the debrief
 //   G1e  an opening with no hiring manager: the warning on the opening, the assign form and the debrief
 //   G1g  the waiting candidate while the lead is not on the page: the seats' bells and the candidate's line
+//   G1i  ledger C-6: the candidate says "I can't make this time"; the recruiter sees it on Upcoming and clears it there
 // Every screenshot carries: sideways scroll of the page, and whether the element under test clips its text.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -419,6 +420,36 @@ export default async function run(ctx) {
     save();
     const ok = hb.lines.length > 0 && wb.lines.length > 0 && !leak(hb.lines) && !leak(wb.lines);
     return { ok, detail: `candidate line ${line} ${fmt(cShots)}; Hugo's bell ${JSON.stringify(hb.lines.slice(0, 2))} (names the candidate: ${leak(hb.lines)}, names an opening: ${opening(hb.lines)}); Wen's bell ${JSON.stringify(wb.lines.slice(0, 2))} (names the candidate: ${leak(wb.lines)}); ${[...hShot, ...wShot].length ? 'bell shots ' + fmt([...hShot, ...wShot]) : 'no bell panel opened'}; NOT WALKED: the panel member's Admit (who is in the call comes from live sockets the mock world lacks)` };
+  });
+
+  // ── G1i: ledger C-6, the candidate's "I can't make this time", seen and cleared on Upcoming ────────────────
+  await step('G1i', async () => {
+    const iv = SEED.panelInterview;
+    const inv = await mintInvite(gretaG, iv);
+    if (!inv.linkPath) throw new Error(`no invite: ${inv.status} ${inv.error}`);
+    const g = await openGuest(inv.linkPath, { width: 390 });
+    opened.push(g.context);
+    if (!(await seen(g.page, 'join-cant-make', 20_000))) return { ok: false, detail: 'the door shows no "I can\'t make this time"' };
+    await g.page.getByTestId('join-cant-make').click();
+    await g.page.getByTestId('join-cant-make-note').fill('A family matter that morning; any day next week works.');
+    await g.page.getByTestId('join-cant-make-send').click();
+    const told = await seen(g.page, 'join-cant-make-told', 15_000);
+    const gShot = await snap(g.page, 'G1i-candidate-told', [390], 'join-cant-make-told');
+    await g.page.close().catch(() => undefined);
+    const page = await gretaG.newPage();
+    await page.goto(`${portal}/interviews/upcoming`, { waitUntil: 'domcontentloaded' });
+    await seen(page, 'interviews-upcoming-table');
+    const row = page.getByTestId('interviews-upcoming-table').locator('tr', { has: page.getByTestId('interviews-round-cant-make') }).first();
+    const chipSeen = await row.count().then((n) => n > 0);
+    const before = await snap(page, 'G1i-upcoming-notice', [1440], 'interviews-upcoming-table');
+    if (!chipSeen) { await page.close(); return { ok: false, detail: `candidate told ${told}; no notice on Upcoming ${fmt(before)}` }; }
+    await row.getByTestId('interviews-upcoming-actions').click();
+    const menu = await snap(page, 'G1i-upcoming-menu', [1440], null);
+    await page.getByTestId('interviews-upcoming-cant-make-clear').click();
+    const gone = await until(async () => (await page.getByTestId('interviews-round-cant-make').count()) === 0);
+    const after = await snap(page, 'G1i-upcoming-cleared', [1440], 'interviews-upcoming-table');
+    await page.close();
+    return { ok: told && gone, detail: `candidate told ${told} ${fmt(gShot)}; notice on Upcoming ${fmt(before)}; menu ${fmt(menu)}; cleared ${gone} ${fmt(after)}` };
   });
 
   for (const c of opened.splice(0)) await c.close().catch(() => undefined);

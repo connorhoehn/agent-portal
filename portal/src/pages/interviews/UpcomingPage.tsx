@@ -24,7 +24,7 @@ import {
   type InterviewRow, type ItemsResponse,
 } from '../../lib/interviews';
 import {
-  CONSENT_EFFECTS_PATH, consentColumnLabel, invitationMessage, inviteLine, issueInvite, rescheduledLine, revokeInvite, setRoundTime, showsConsentColumn, type ConsentEffect, type InviteStatus,
+  CLEAR_CANT_MAKE_LABEL, CONSENT_EFFECTS_PATH, clearCantMake, clearsCantMake, consentColumnLabel, invitationMessage, inviteLine, issueInvite, rescheduledLine, revokeInvite, setRoundTime, showsConsentColumn, type ConsentEffect, type InviteStatus,
 } from '../../lib/interviewsUpcoming';
 import { finishedCount, isLive, upcomingRows, type UpcomingShow } from '../../lib/interviewsDesk';
 import { conflictsLine } from '../../lib/interviewsAssign';
@@ -95,8 +95,10 @@ function InviteStatusLoader({ row, override, link }: { row: InterviewRow; overri
 }
 
 /** The row's actions: Join for a live round, and one menu for the time and the link. */
-function RowActions({ row, joinedId, override, busy, onJoin, onSetTime, onClearTime, onMake, onRevoke, closeItems }: {
+function RowActions({ row, joinedId, override, busy, onJoin, onSetTime, onClearTime, onMake, onRevoke, onClearCantMake, closeItems }: {
   row: InterviewRow; joinedId: string | null; override: InviteStatus | undefined; busy: boolean; onJoin(): void; onSetTime(): void; onClearTime(): void; onMake(status: InviteStatus | null): void; onRevoke(): void;
+  /** Ledger C-6: clears the candidate's "can't make this time"; null when the reader may not. */
+  onClearCantMake: (() => void) | null;
   /** End, "Did not take place" and Cancel (RoundCloseDialog roundCloseItems), last in the menu. */
   closeItems: DropdownMenuItem[];
 }) {
@@ -109,6 +111,7 @@ function RowActions({ row, joinedId, override, busy, onJoin, onSetTime, onClearT
     ...(timeable && row.scheduledAt ? [{ label: 'Clear the time…', onSelect: onClearTime }] : []),
     ...(timeable && row.scheduledAt && !busy ? [{ label: live ? 'Make a new link…' : 'Make the invite link', onSelect: () => onMake(status) }] : []),
     ...(timeable && row.scheduledAt && live && !busy ? [{ label: 'Revoke the link…', danger: true, onSelect: onRevoke }] : []),
+    ...(onClearCantMake ? [{ label: CLEAR_CANT_MAKE_LABEL, onSelect: onClearCantMake, 'data-testid': 'interviews-upcoming-cant-make-clear' }] : []),
     ...closeItems,
   ];
   return (
@@ -308,6 +311,7 @@ function UpcomingWorkspace() {
                 <RowActions row={r} joinedId={joinedId} override={statuses.get(r.id)} busy={busy === r.id} onJoin={() => void navigate(roomHref(r.id))}
                   onSetTime={() => { setRowError(null); setEditing(r.id); }} onClearTime={() => ask({ kind: 'time', row: r, iso: null })}
                   onMake={(s) => (s?.state === 'live' ? ask({ kind: 'replace', row: r }) : void make(r))} onRevoke={() => ask({ kind: 'revoke', row: r })}
+                  onClearCantMake={clearsCantMake(r, recruits) ? () => { setRowError(null); void clearCantMake(r.id, r.revision).then((out) => { if (!out.ok) setRowError({ id: r.id, text: out.error }); refresh(); }); } : null}
                   closeItems={roundCloseItems(r, { asRecruiter: recruits, isLead: r.seat === 'lead' }, (mode) => setClosing({ round: r, mode }))} />
               )}
               rowActionsHeader="Actions"

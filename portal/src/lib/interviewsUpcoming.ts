@@ -155,6 +155,11 @@ export function invitationMessage(m: InvitationInput, timeZone?: string): string
 
 // ── The candidate's "I can't make this time" (gap audit 2026-11-20 §6) ─────────────────────────────────────────────────
 
+/** The row menu's item that clears the notice, on Upcoming and on the candidate's profile (ledger C-6). */
+export const CLEAR_CANT_MAKE_LABEL = 'Clear "can\'t make this time"';
+/** Whether the row offers it: a notice is up and the reader recruits (the route answers anyone else not-found). */
+export const clearsCantMake = (row: { cantMake?: { at: string } | null }, asRecruiter: boolean): boolean => asRecruiter && !!row.cantMake;
+
 /** The recruiter clears the notice once they have been in touch (rescheduling and cancelling clear it too). */
 export async function clearCantMake(id: string, revision: number): Promise<{ ok: true } | { ok: false; error: string }> {
   const r = await writeJson<{ interview?: unknown }>(`${INTERVIEWS_API}/interviews/${encodeURIComponent(id)}/cant-make/clear`, 'POST', { revision });

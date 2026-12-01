@@ -66,3 +66,14 @@ test('a changed time says whether the seats were asked again, and offers the inv
   assert.match(rescheduledLine(false), /keep their answers/);
   for (const r of [true, false]) assert.match(rescheduledLine(r), /invitation message/);
 });
+
+// Ledger C-6: Upcoming shows the candidate's "can't make this time" and lets the recruiter clear it there too.
+test('the recruiter, and only the recruiter, is offered to clear a "can\'t make it" notice, and only when there is one', async () => {
+  const { clearsCantMake, CLEAR_CANT_MAKE_LABEL } = await import('../interviewsUpcoming.ts');
+  const notice = { at: '2026-11-28T09:00:00.000Z', note: null };
+  assert.equal(clearsCantMake({ cantMake: notice }, true), true);
+  assert.equal(clearsCantMake({ cantMake: notice }, false), false);
+  assert.equal(clearsCantMake({ cantMake: null }, true), false);
+  assert.equal(clearsCantMake({}, true), false);
+  assert.equal(CLEAR_CANT_MAKE_LABEL, 'Clear "can\'t make this time"');
+});

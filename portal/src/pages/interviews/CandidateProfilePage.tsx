@@ -56,7 +56,7 @@ import {
 } from '../../lib/interviewsRetention';
 import { CantMakeCell, Dash, OpeningStateChip, PanelCell, StageChip } from './interviewsCells';
 import { openingTakesWork } from '../../lib/interviewsKit';
-import { clearCantMake } from '../../lib/interviewsUpcoming';
+import { CLEAR_CANT_MAKE_LABEL, clearCantMake } from '../../lib/interviewsUpcoming';
 import ResumeViewer from './ResumeViewer';
 import ProfileConsents from './ProfileConsents';
 import { CandidateDetailsDialog } from './CandidateDetailsDialog';
@@ -328,7 +328,7 @@ function RoundActions({ round: r, candidateId, applicationId, manages, viewerId,
   }
   const items = [
     // The candidate's "I can't make this time": cleared once the recruiter has been in touch (a new time clears it too).
-    ...(manages && r.cantMake ? [{ label: "Clear \"can't make this time\"", onSelect: () => { void clearCantMake(r.id, r.revision).then(onChanged); }, 'data-testid': 'interviews-round-cant-make-clear' }] : []),
+    ...(manages && r.cantMake ? [{ label: CLEAR_CANT_MAKE_LABEL, onSelect: () => { void clearCantMake(r.id, r.revision).then(onChanged); }, 'data-testid': 'interviews-round-cant-make-clear' }] : []),
     ...(manages && canReassign(r.state) ? [{ label: 'Reassign…', onSelect: reassign }] : []),
     ...roundCloseItems(r, { asRecruiter: manages, isLead: r.lead.id === viewerId }, (mode) => onClose(r, mode)),
   ];
