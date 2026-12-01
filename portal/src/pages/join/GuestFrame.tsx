@@ -17,6 +17,7 @@
 import { useEffect, type ReactNode } from 'react';
 import { AppBrand, AppShell, PageFrame, Stack, WorkflowStepper } from '@connorhoehn/ui-components/shared';
 import { walkedSteps, type JoinStep } from './steps.ts';
+import { guestTitle } from './guestPath.ts';
 
 /** The header's name: the role's interview, or "Interview" while the page does not know the role yet. */
 export const guestBrandName = (role?: string | null): string => (role?.trim() ? `${role.trim()} interview` : 'Interview');
@@ -37,6 +38,8 @@ function useGuestTenantTheme(): void {
 export function GuestShell({ children, bleed = false, role }: { children: ReactNode; bleed?: boolean; role?: string | null }) {
   useGuestTenantTheme();
   const name = guestBrandName(role);
+  // The tab names the interview too (C-30, CA-11): never "Work Portal", another tenant's name.
+  useEffect(() => { document.title = guestTitle(role); }, [role]);
   return <AppShell layout="fill" contentPadding={bleed ? 'none' : 'md'} toastRegion={null}
     header={<AppBrand name={name} size="sm" aria-label={name} />}>
     {children}

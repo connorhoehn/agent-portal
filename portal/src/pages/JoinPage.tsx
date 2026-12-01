@@ -50,7 +50,8 @@ const API = '/api/interview-invite';
 /** Read the token from the fragment and take it out of the address before anything else happens. */
 function takeToken(): string | null {
   const token = window.location.hash.replace(/^#/, '');
-  if (window.location.hash) window.history.replaceState(null, '', window.location.pathname);
+  // The address becomes plain /join (a trailing slash too, C-30), with nothing after it.
+  if (window.location.hash || window.location.pathname !== '/join') window.history.replaceState(null, '', '/join');
   return token || null;
 }
 
