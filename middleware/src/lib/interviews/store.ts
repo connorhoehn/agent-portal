@@ -65,6 +65,11 @@ export interface InterviewWrites {
   cancelInterview(id: string, cancellation: Cancellation, revision: number): Promise<WriteResult<Interview>>;
   /** The candidate's "I can't make this time" (cant-make.ts): set, or cleared (`null`), against `revision`. Nothing else changes. */
   setCantMake(id: string, notice: CantMakeNotice | null, revision: number): Promise<WriteResult<Interview>>;
+  /**
+   * The overdue reminder claims one seat's ring (ledger C-32): adds `key` to the round's marks and answers true, or false when
+   * it was already there (another tick or instance rang it) or the round is gone. No revision bump.
+   */
+  claimOverdueRing(id: string, key: string): Promise<boolean>;
   /** Erasure (retention/erasers.ts): the notices of these interviews go; how many there were. */
   eraseCantMake(interviewIds: readonly string[]): Promise<number>;
   /** A seat's answer: the state, the panel, the acceptances and the declines, against `revision`. */
@@ -209,6 +214,13 @@ export class MemoryInterviewsStore implements InterviewsStore {
 
   async setCantMake(id: string, notice: CantMakeNotice | null, revision: number): Promise<WriteResult<Interview>> {
     return casInterview(id, revision, (i) => { if (notice) i.cantMake = structuredClone(notice); else delete i.cantMake; });
+  }
+
+  async claimOverdueRing(id: string, key: string): Promise<boolean> {
+    const row = interviewsFixture.rows().find((i) => i.id === id);
+    if (!row || row.overdueRung?.includes(key)) return false;
+    row.overdueRung = [...(row.overdueRung ?? []), key];
+    return true;
   }
 
   async eraseCantMake(interviewIds: readonly string[]): Promise<number> {

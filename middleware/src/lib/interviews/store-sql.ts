@@ -28,7 +28,7 @@ export const LIST_CANDIDATES_SQL = `SELECT id, name, email, headline, location, 
 export const LIST_APPLICATIONS_SQL = `SELECT id, candidate_id, opening_id, stage, applied_at, history
   FROM interview_applications ORDER BY applied_at, id`;
 const INTERVIEW_COLUMNS = `id, application_id, round_id, type, lead_id, panel_ids, scheduled_at, minutes, state, question_ids,
-  assigned_by, assigned_at, call_id, started_at, ended_at, acceptances, declines, cancellation, cant_make, revision`;
+  assigned_by, assigned_at, call_id, started_at, ended_at, acceptances, declines, cancellation, cant_make, revision, overdue_rung`;
 export const LIST_INTERVIEWS_SQL = `SELECT ${INTERVIEW_COLUMNS}
   FROM interviews ORDER BY scheduled_at NULLS LAST, id`;
 export const LIST_SCORECARDS_SQL = `SELECT id, interview_id, interviewer_id, ratings, recommendation, summary, submitted_at, version, changed_after_recap, correction_reason, red_flags_seen
@@ -62,13 +62,14 @@ export const GET_INTERVIEW_SQL = `SELECT ${INTERVIEW_COLUMNS}
   FROM interviews WHERE id = :id`;
 /**
  * A taken id inserts nothing and returns no row. TEXT[] travels as JSON text and is turned into an array in the statement.
- * A new round has no cancellation and no candidate's notice: those two columns take NULL, so the values match the columns.
+ * A new round has no cancellation and no candidate's notice: those two columns take NULL, and no overdue marks (an empty
+ * list), so the values match the columns.
  */
 export const INSERT_INTERVIEW_SQL = `INSERT INTO interviews (${INTERVIEW_COLUMNS})
   VALUES (:id, :application_id, :round_id, :type, :lead_id, ARRAY(SELECT jsonb_array_elements_text(CAST(:panel_ids AS JSONB))),
     CAST(:scheduled_at AS TIMESTAMPTZ), :minutes, :state, ARRAY(SELECT jsonb_array_elements_text(CAST(:question_ids AS JSONB))),
     :assigned_by, CAST(:assigned_at AS TIMESTAMPTZ), :call_id, CAST(:started_at AS TIMESTAMPTZ), CAST(:ended_at AS TIMESTAMPTZ),
-    CAST(:acceptances AS JSONB), CAST(:declines AS JSONB), NULL, NULL, 1)
+    CAST(:acceptances AS JSONB), CAST(:declines AS JSONB), NULL, NULL, 1, CAST('[]' AS JSONB))
   ON CONFLICT (id) DO NOTHING
   RETURNING ${INTERVIEW_COLUMNS}`;
 export const ANSWER_SEAT_SQL = `UPDATE interviews
@@ -175,6 +176,7 @@ export function interviewFromRow(r: Record<string, unknown>): Interview {
     endedAt: isoOrNull(r['ended_at']), acceptances: json<SeatAcceptance[]>(r['acceptances'], []), declines: json<SeatDecline[]>(r['declines'], []),
     ...(json<Cancellation | null>(r['cancellation'], null) ? { cancellation: json<Cancellation | null>(r['cancellation'], null) } : {}),
     ...(json<CantMakeNotice | null>(r['cant_make'], null) ? { cantMake: json<CantMakeNotice | null>(r['cant_make'], null) } : {}),
+    ...(json<string[]>(r['overdue_rung'], []).length ? { overdueRung: json<string[]>(r['overdue_rung'], []) } : {}),
     revision: num(r['revision']),
   };
 }
@@ -307,6 +309,16 @@ export class SqlInterviewsStore implements InterviewsStore {
     return this.casInterview(id, await this.exec(SqlInterviewsStore.SET_CANT_MAKE_SQL, [
       textParam('id', id), intParam('revision', revision), textParam('cant_make', notice ? JSON.stringify(notice) : null),
     ]));
+  }
+
+  /** The overdue reminder's claim (ledger C-32): one statement, so two instances cannot both claim a seat. No revision bump. */
+  static readonly CLAIM_OVERDUE_RING_SQL = `UPDATE interviews
+  SET overdue_rung = overdue_rung || jsonb_build_array(CAST(:key AS TEXT))
+  WHERE id = :id AND NOT (overdue_rung ? :key)
+  RETURNING id`;
+
+  async claimOverdueRing(id: string, key: string): Promise<boolean> {
+    return (await this.exec(SqlInterviewsStore.CLAIM_OVERDUE_RING_SQL, [textParam('id', id), textParam('key', key)])).length > 0;
   }
 
   async eraseCantMake(interviewIds: readonly string[]): Promise<number> {

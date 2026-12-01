@@ -46,32 +46,49 @@ describe('dueOverdue', () => {
 });
 
 describe('runOverdueTick', () => {
-  const base = (w = world([iv()])) => { const ring = jest.fn(async () => []); return { ring, deps: { now: () => NOW, load: async () => w as never, ring, enabled: () => true, hours: () => OVERDUE_HOURS } }; };
+  // The once-only mark lives on the interview (ledger C-32, audits CA-7 and CA-14): `claim` is the store's write, and a
+  // world whose interview already carries the mark is a restart that must not ring again.
+  const base = (w = world([iv()])) => {
+    const ring = jest.fn(async () => []);
+    const marks = new Set<string>();
+    const claim = jest.fn(async (_id: string, key: string) => { if (marks.has(key)) return false; marks.add(key); return true; });
+    return { ring, claim, marks, deps: { now: () => NOW, load: async () => w as never, ring, claim, enabled: () => true, hours: () => OVERDUE_HOURS } };
+  };
 
   it('rings an overdue round once, however many ticks run, naming the opening and the round only', async () => {
     const { ring, deps } = base();
-    const keys = new Set<string>();
-    expect(await runOverdueTick(deps, keys)).toBe(2);
-    expect(await runOverdueTick(deps, keys)).toBe(0);
+    expect(await runOverdueTick(deps)).toBe(2);
+    expect(await runOverdueTick(deps)).toBe(0);
     expect(ring).toHaveBeenCalledTimes(1);
     expect(ring).toHaveBeenCalledWith({ interviewId: 'iv-1', hours: 24, openingTitle: 'Data Engineer', roundName: 'System design', userIds: ['u-hugo', 'u-wen'] });
   });
-  it('never after the round is cancelled, and forgets its keys', async () => {
-    const keys = new Set([overdueKey('iv-1', 'u-hugo', hoursAgo(25))]);
-    const { ring, deps } = base(world([iv({ state: 'cancelled' })]));
-    expect(await runOverdueTick(deps, keys)).toBe(0);
+  it('after a restart, the mark stored with the interview keeps it from ringing again', async () => {
+    const stored = iv({ overdueRung: [overdueKey('iv-1', 'u-hugo', hoursAgo(25)), overdueKey('iv-1', 'u-wen', hoursAgo(25))] });
+    const { ring, claim, deps } = base(world([stored]));
+    expect(await runOverdueTick(deps)).toBe(0);
     expect(ring).not.toHaveBeenCalled();
-    expect(keys.size).toBe(0);
+    expect(claim).not.toHaveBeenCalled();
+  });
+  it('a seat another instance claimed first is not rung here', async () => {
+    const { ring, marks, deps } = base();
+    marks.add(overdueKey('iv-1', 'u-hugo', hoursAgo(25)));
+    expect(await runOverdueTick(deps)).toBe(1);
+    expect(ring).toHaveBeenCalledWith(expect.objectContaining({ userIds: ['u-wen'] }));
+  });
+  it('never for a cancelled round', async () => {
+    const { ring, deps } = base(world([iv({ state: 'cancelled' })]));
+    expect(await runOverdueTick(deps)).toBe(0);
+    expect(ring).not.toHaveBeenCalled();
   });
   it('does nothing while the interviews flag is off', async () => {
     const { ring, deps } = base();
-    expect(await runOverdueTick({ ...deps, enabled: () => false }, new Set())).toBe(0);
+    expect(await runOverdueTick({ ...deps, enabled: () => false })).toBe(0);
     expect(ring).not.toHaveBeenCalled();
   });
   it('never throws: a failed load rings nothing', async () => {
     const { ring, deps } = base();
     const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
-    expect(await runOverdueTick({ ...deps, load: async () => { throw new Error('down'); } }, new Set())).toBe(0);
+    expect(await runOverdueTick({ ...deps, load: async () => { throw new Error('down'); } })).toBe(0);
     expect(ring).not.toHaveBeenCalled();
     warn.mockRestore();
   });
@@ -108,7 +125,7 @@ describe('notifyInterviewScorecardOverdue', () => {
     expect(sent[0]!.input.payload).toMatchObject({ tenant: 'interviews', kind: 'interview-scorecard-overdue', audience: 'interviewer' });
   });
 
-  // The rung keys live in memory, so a restart would ring again; the bell's id (round, person) is read back from the inbox.
+  // The second line of defence: were the stored mark lost (claim always wins here), the bell's id (round, person) is read back from the inbox.
   it('after a restart the real notification store holds one reminder for one person and one round', async () => {
     const { RedisNotificationStore } = await import('@connorhoehn/realtime-modules/notification');
     const zsets = new Map<string, Map<string, number>>();
@@ -123,9 +140,42 @@ describe('notifyInterviewScorecardOverdue', () => {
       notifyUser: async (userId, input) => { await store.append(userId, { ...input, type: 'system', timestamp: new Date(tick++).toISOString() } as never); return {}; },
       listForUser: (userId) => store.list(userId) as never,
     });
-    const deps = { now: () => NOW, load: async () => world([iv({ panelIds: [] })]) as never, enabled: () => true, hours: () => 24 };
-    await runOverdueTick(deps, new Set<string>());   // the first run
-    await runOverdueTick(deps, new Set<string>());   // the process restarted: nothing remembered
+    const deps = { now: () => NOW, load: async () => world([iv({ panelIds: [] })]) as never, claim: async () => true, enabled: () => true, hours: () => 24 };
+    await runOverdueTick(deps);   // the first run
+    await runOverdueTick(deps);   // the mark was lost
     expect((await store.list('u-hugo')).filter((r) => /overdue/.test(r.title))).toHaveLength(1);
+  });
+});
+
+describe('the stored once-only mark (ledger C-32)', () => {
+  it('the memory store claims a seat once, and a mock reset forgets it', async () => {
+    const { fixtureRegistry } = await import('../../../mock/core/index.js');
+    const { interviewsFixture } = await import('../../../mock/interviews.js');
+    const { MemoryInterviewsStore } = await import('../store.js');
+    fixtureRegistry.resetAll('default');
+    const store = new MemoryInterviewsStore();
+    const id = interviewsFixture.rows()[0]!.id;
+    const revision = interviewsFixture.rows()[0]!.revision;
+    const key = overdueKey(id, 'u-wen', hoursAgo(25));
+    expect(await store.claimOverdueRing(id, key)).toBe(true);
+    expect(await store.claimOverdueRing(id, key)).toBe(false);
+    expect(await store.claimOverdueRing('iv-nobody', key)).toBe(false);
+    expect(interviewsFixture.rows()[0]).toMatchObject({ overdueRung: [key], revision });
+    fixtureRegistry.resetAll('default');
+    expect(interviewsFixture.rows()[0]!.overdueRung).toBeUndefined();
+    expect(await store.claimOverdueRing(id, key)).toBe(true);
+  });
+
+  it('the SQL store claims in one statement that only matches an unclaimed seat, and reads the marks back', async () => {
+    const { SqlInterviewsStore, interviewFromRow } = await import('../store-sql.js');
+    const calls: Array<{ sql: string; params: unknown }> = [];
+    let claimed = false;
+    const store = new SqlInterviewsStore(async (sql: string, params?: unknown) => { calls.push({ sql, params }); const first = !claimed; claimed = true; return first ? [{ id: 'iv-1' }] : []; });
+    expect(await store.claimOverdueRing('iv-1', 'iv-1|u-wen|x')).toBe(true);
+    expect(await store.claimOverdueRing('iv-1', 'iv-1|u-wen|x')).toBe(false);
+    expect(calls[0]!.sql).toMatch(/NOT \(overdue_rung \? :key\)/);
+    expect(calls[0]!.sql).not.toMatch(/revision/);
+    expect(interviewFromRow({ id: 'iv-1', panel_ids: [], question_ids: [], assigned_at: '2026-11-16 10:00:00', overdue_rung: '["iv-1|u-wen|x"]', revision: 2 }).overdueRung).toEqual(['iv-1|u-wen|x']);
+    expect(interviewFromRow({ id: 'iv-1', panel_ids: [], question_ids: [], assigned_at: '2026-11-16 10:00:00', overdue_rung: '[]', revision: 2 }).overdueRung).toBeUndefined();
   });
 });

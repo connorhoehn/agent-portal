@@ -285,6 +285,12 @@ export interface Interview {
   cancellation?: Cancellation | null;
   /** The candidate's notice that they cannot make the time (cant-make.ts); absent while there is none. Rescheduling, cancelling, the recruiter's clear and erasure remove it. */
   cantMake?: CantMakeNotice | null;
+  /**
+   * The overdue-scorecard reminder's once-only marks (overdue.ts overdueKey: round, seat, end), one per seat rung; absent
+   * while none has rung (ledger C-32). Stored with the round so a restart does not ring again and a mock reset forgets them.
+   * Writing one does not bump `revision`: it is the sweep's bookkeeping, not a change anyone reading the round acts on.
+   */
+  overdueRung?: string[];
   /** Bumped by every write; a write names the revision it was made against (store.ts "Writes"). */
   revision: number;
 }
