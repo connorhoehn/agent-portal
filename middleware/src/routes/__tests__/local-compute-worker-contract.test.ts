@@ -93,7 +93,7 @@ describe('local-compute-worker.mjs — no shell, no blanket permissions', () => 
   });
 
   it('refuses a repo on a host it does not allow before it reaches git', () => {
-    expect(source).toMatch(/function ensureRepo\(rawRepo\) \{[\s\S]*?normaliseRepoUrl\(rawRepo, REPO_HOSTS\.hosts\);\s*if \(!repoUrl\) \{\s*throw/);
+    expect(source).toMatch(/function ensureRepo\(rawRepo, jobId\) \{[\s\S]*?normaliseRepoUrl\(rawRepo, REPO_HOSTS\.hosts\) : null;\s*if \(rawRepo && !repoUrl\) \{\s*throw/);
   });
 });
 
@@ -154,8 +154,9 @@ describe('local-compute-worker.mjs — the repo\'s tests, inside the clone only'
     expect(source).toContain('const tools = toolsForRun(ALLOWED_TOOLS, { cwd, clonePath });');
     expect(source).toContain("'--allowedTools', tools.join(',')");
     expect(source).not.toContain("'--allowedTools', ALLOWED_TOOLS.join(',')");
-    expect(source).toContain('if (!rawRepo) return { cwd: process.cwd(), clonePath: null };');
-    expect(source).toContain('return { cwd: repoPath, clonePath: repoPath };');
+    // The folders themselves: local-compute-workspace.mjs, pinned by behaviour below.
+    expect(readFileSync(WORKSPACE, 'utf8')).toContain('return { jobDir, cwd, clonePath: null };');
+    expect(readFileSync(WORKSPACE, 'utf8')).toContain('return { jobDir, cwd: clonePath, clonePath };');
     expect(source).toContain('await runTask(config, job.id, cwd, prompt, note, clonePath)');
   });
 
@@ -189,5 +190,65 @@ describe('LOCAL_ALLOWED_REPO_HOSTS — the worker and the middleware give one an
       expect(normaliseRepo('https://gitlab.com/acme/api.git', hosts)).toBeNull();
     }
     expect(normaliseRepo('https://evil.example/acme/api', hosts)).toBeNull();
+  });
+});
+
+// Ledger P-19 (audit AU-24): a run works only in a folder made for it. A job
+// with no repository gets a fresh empty folder under the worker's jobs root,
+// never the directory the worker was started from; a repository is cloned
+// fresh per job, never shared by name with another job.
+const WORKSPACE = join(__dirname, '..', '..', '..', '..', 'tools', 'local-compute-workspace.mjs');
+function workspace<T>(body: string): T {
+  const driver = `const w = await import(${JSON.stringify(WORKSPACE)}); const fs = await import('node:fs'); const path = await import('node:path'); const os = await import('node:os');
+    const out = await (async () => { ${body} })(); process.stdout.write(JSON.stringify(out));`;
+  const run = spawnSync(process.execPath, ['--input-type=module', '-e', driver], { encoding: 'utf8' });
+  if (run.status !== 0) throw new Error(run.stderr);
+  return JSON.parse(run.stdout) as T;
+}
+
+describe('local-compute-worker.mjs — each run in its own folder', () => {
+  it('never runs a job in the directory the worker was started from', () => {
+    expect(source).not.toMatch(/cwd:\s*process\.cwd\(\)/);
+    expect(source).toMatch(/function ensureRepo\(rawRepo, jobId\) \{[\s\S]*?prepareWorkspace\(\{ jobsRoot: JOBS_ROOT, jobId/);
+  });
+
+  it('clones into the job\'s own folder and removes that folder when the run ends', () => {
+    expect(source).toContain("execFileSync('git', ['clone', '--', repoUrl, name], { cwd: jobDir, stdio: 'ignore' })");
+    expect(source).not.toContain("['pull', '--ff-only']");
+    expect(source).toMatch(/finally \{\s*if \(workspaceDir\) removeWorkspace\(JOBS_ROOT, workspaceDir\)/);
+  });
+
+  it('gives a job with no repository a fresh empty folder, a new one each time, inside the jobs root', () => {
+    const r = workspace<{ a: string; b: string; root: string; aEmpty: boolean; clone: null; cwd: string }>(`
+      const root = fs.mkdtempSync(path.join(os.tmpdir(), 'p19-'));
+      const a = w.prepareWorkspace({ jobsRoot: path.join(root, 'jobs'), jobId: 'job-1' });
+      const b = w.prepareWorkspace({ jobsRoot: path.join(root, 'jobs'), jobId: 'job-1' });
+      const out = { a: a.jobDir, b: b.jobDir, root: path.join(root, 'jobs'), aEmpty: fs.readdirSync(a.cwd).length === 0, clone: a.clonePath, cwd: a.cwd };
+      fs.rmSync(root, { recursive: true });
+      return out;`);
+    expect(r.a).not.toBe(r.b);
+    expect(r.a.startsWith(r.root)).toBe(true);
+    expect(r.cwd.startsWith(r.a)).toBe(true);
+    expect(r.aEmpty).toBe(true);
+    expect(r.clone).toBeNull();
+  });
+
+  it('a fork and its upstream, or two people\'s jobs on one repository, never share a checkout', () => {
+    const r = workspace<{ fork: string; upstream: string; removed: boolean; refused: string }>(`
+      const root = fs.mkdtempSync(path.join(os.tmpdir(), 'p19-'));
+      const jobsRoot = path.join(root, 'jobs');
+      const clone = (_url, name, dir) => fs.mkdirSync(path.join(dir, name));
+      const fork = w.prepareWorkspace({ jobsRoot, jobId: 'job-a', repoUrl: 'https://github.com/someone/api.git', clone });
+      const upstream = w.prepareWorkspace({ jobsRoot, jobId: 'job-b', repoUrl: 'https://github.com/acme/api.git', clone });
+      w.removeWorkspace(jobsRoot, fork.jobDir);
+      let refused = '';
+      try { w.removeWorkspace(jobsRoot, root); } catch (e) { refused = e.message; }
+      const out = { fork: fork.clonePath, upstream: upstream.clonePath, removed: !fs.existsSync(fork.jobDir), refused };
+      fs.rmSync(root, { recursive: true });
+      return out;`);
+    expect(r.fork).not.toBe(r.upstream);
+    expect(r.fork.endsWith('api')).toBe(true);
+    expect(r.removed).toBe(true);
+    expect(r.refused).toMatch(/not a job folder/);
   });
 });

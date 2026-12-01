@@ -66,7 +66,9 @@
 //                          though the server ignores it (default there:
 //                          claude-sonnet-4-5-20250929).
 //   POLL_INTERVAL_S        how often to poll /claim when idle (default: 10)
-//   REPOS_DIR              where to clone/update repos (default: ~/repos-worker)
+//   REPOS_DIR              where runs work (default: ~/repos-worker): each job gets a
+//                          fresh folder under REPOS_DIR/jobs, its repo cloned into it,
+//                          and the folder is removed when the run ends
 //   LOCAL_ALLOWED_REPO_HOSTS
 //                          comma-separated extra git hosts a job's repo may live on
 //                          (GitHub Enterprise, GitLab), e.g. `github.example.com,gitlab.com`.
@@ -102,11 +104,14 @@ import { randomUUID } from 'node:crypto';
 import { syncProjectSkills, describeSync, skillsNote, BODY_MAX } from './local-compute-skills.mjs';
 import { buildReport, sessionIdFromStream, debriefArgs, readDebriefFolder, debriefAnswerOf, SESSION_UUID } from './local-compute-report.mjs';
 import { allowedToolsFrom, toolsForRun, allowedRepoHosts, normaliseRepoUrl, TEST_TOOLS } from './local-compute-policy.mjs';
-import { join, basename, dirname } from 'node:path';
+import { prepareWorkspace, removeWorkspace } from './local-compute-workspace.mjs';
+import { join, dirname } from 'node:path';
 import { homedir, hostname, platform, arch, loadavg, cpus, totalmem, freemem, uptime } from 'node:os';
 
 const CONFIG_PATH = process.env.ORGIQ_PRESENCE_CONFIG ?? join(homedir(), '.claude-mem', 'orgiq-presence.json');
 const REPOS_DIR = process.env.REPOS_DIR ?? join(homedir(), 'repos-worker');
+// One fresh folder per job under here (local-compute-workspace.mjs), removed when the run ends.
+const JOBS_ROOT = join(REPOS_DIR, 'jobs');
 // Per-job run logs, tail-able while a job runs (`tail -f`), and the source the
 // worker ships to the middleware for the browser log view. Also holds
 // `worker.log`, the durable mirror of this process's OWN scrollback (see
@@ -727,38 +732,26 @@ async function shipLog(config, jobId, chunk) {
 // owner/name is plain. Checked here as well, so a row written before that
 // check (or by another enqueuer) never reaches git.
 //
-// Returns the run's working directory and the clone it is in. A job with no
-// repo runs in the worker's own directory with clonePath null, which is what
-// keeps the test commands off that run (toolsForRun).
-function ensureRepo(rawRepo) {
-  if (!rawRepo) return { cwd: process.cwd(), clonePath: null };
-  const repoUrl = normaliseRepoUrl(rawRepo, REPO_HOSTS.hosts);
-  if (!repoUrl) {
+// Returns the run's working directory, the clone it is in, and the job folder
+// that holds both (local-compute-workspace.mjs). Every job gets a fresh folder
+// under JOBS_ROOT: a job with no repo runs in an empty one with clonePath null,
+// which is what keeps the test commands off that run (toolsForRun); a job with
+// a repo clones it fresh into its own folder, never into a checkout another
+// job (another person's, or a fork with the same name) used.
+function ensureRepo(rawRepo, jobId) {
+  const repoUrl = rawRepo ? normaliseRepoUrl(rawRepo, REPO_HOSTS.hosts) : null;
+  if (rawRepo && !repoUrl) {
     throw new Error(`repo ${JSON.stringify(rawRepo)} is not a repository URL on an allowed host (${REPO_HOSTS.hosts.join(', ')}; LOCAL_ALLOWED_REPO_HOSTS adds more)`);
   }
-  const name = basename(repoUrl, '.git');
-  if (!name || /^\.+$/.test(name) || name.startsWith('-')) throw new Error(`repo name ${JSON.stringify(name)} is not usable`);
-  const repoPath = join(REPOS_DIR, name);
-
-  if (!existsSync(REPOS_DIR)) mkdirSync(REPOS_DIR, { recursive: true });
-
-  // Every git call takes an argument array and no shell: the job's `repo`
-  // once reached `execSync` as part of a command line.
-  if (existsSync(repoPath)) {
-    log.step(`updating ${name}`, 1);
-    // Discard any local changes — the workspace is ephemeral and the worker is
-    // the only writer, so anything uncommitted is leftover junk from a prior run.
-    execFileSync('git', ['reset', '--hard', 'HEAD'], { cwd: repoPath, stdio: 'ignore' });
-    execFileSync('git', ['clean', '-fd'], { cwd: repoPath, stdio: 'ignore' });
-    execFileSync('git', ['pull', '--ff-only'], { cwd: repoPath, stdio: 'ignore' });
-  } else {
+  return prepareWorkspace({ jobsRoot: JOBS_ROOT, jobId, repoUrl, clone: (repoUrl, name, jobDir) => {
     log.step(`cloning ${name}`, 1);
-    // The machine uses its OWN git credentials, not a borrowed token. Shipping
-    // the middleware's GitHub token to a laptop would make a stolen node token
-    // a way to clone every private repo the service account can reach.
-    execFileSync('git', ['clone', '--', repoUrl, name], { cwd: REPOS_DIR, stdio: 'ignore' });
-  }
-  return { cwd: repoPath, clonePath: repoPath };
+    // Every git call takes an argument array and no shell: the job's `repo`
+    // once reached `execSync` as part of a command line. The machine uses its
+    // OWN git credentials, not a borrowed token. Shipping the middleware's
+    // GitHub token to a laptop would make a stolen node token a way to clone
+    // every private repo the service account can reach.
+    execFileSync('git', ['clone', '--', repoUrl, name], { cwd: jobDir, stdio: 'ignore' });
+  } });
 }
 
 // ─── Run ─────────────────────────────────────────────────────────────────────
@@ -1119,22 +1112,6 @@ async function runDebrief(config, jobId, { request, claudeSessionId, workdir, se
   await postDebrief(config, jobId, body);
 }
 
-/** One holder of a checkout at a time: a debrief keeps it until its folder is posted. */
-const checkoutLocks = new Map();
-async function holdCheckout(key, fn) {
-  if (!key) return fn();
-  const prev = checkoutLocks.get(key) ?? Promise.resolve();
-  let release;
-  const mine = new Promise((r) => { release = r; });
-  const chain = prev.then(() => mine);
-  checkoutLocks.set(key, chain);
-  await prev;
-  try { return await fn(); } finally {
-    release();
-    if (checkoutLocks.get(key) === chain) checkoutLocks.delete(key);
-  }
-}
-
 // ─── Main ────────────────────────────────────────────────────────────────────
 
 async function runJob(config, claim) {
@@ -1152,11 +1129,12 @@ async function runJob(config, claim) {
       return;
     }
 
-    // The checkout is this run's from the reset in ensureRepo until its debrief (if any) is posted.
-    const lockKey = repoUrl ? `repo:${basename(String(repoUrl), '.git')}` : null;
-    await holdCheckout(lockKey, async () => {
-    const { cwd, clonePath } = ensureRepo(repoUrl);
-    // Skills go only into a checkout this worker owns (REPOS_DIR/<repo>), never the directory it
+    // The job's own folder, from here until its debrief (if any) is posted; then it is removed.
+    let workspaceDir = null;
+    try {
+    const { jobDir, cwd, clonePath } = ensureRepo(repoUrl, job.id);
+    workspaceDir = jobDir;
+    // Skills go only into a checkout this worker cloned for the job, never the directory it
     // was started from, which may be the operator's home.
     const note = repoUrl
       ? await equipRun(config, job.id, cwd)
@@ -1185,7 +1163,9 @@ async function runJob(config, claim) {
         await postDebrief(config, job.id, { token: reply.debrief.token, sessionUnavailable: true });
       }
     }
-    });
+    } finally {
+      if (workspaceDir) removeWorkspace(JOBS_ROOT, workspaceDir);
+    }
   } catch (err) {
     log.err(`run failed: ${err.message}`, 1);
     await complete(config, job.id, 'failed', { ok: false, result: { error: err.message } }).catch(() => {});

@@ -13,8 +13,9 @@
 //
 // It boots its own mock middleware (dev:mock's environment, its own port, pairings NOT persisted),
 // pairs the REAL tools/local-compute-worker.mjs into a temporary presence file, and gives it:
-//   - a throwaway git repository: a bare origin in a temp folder and its clone at
-//     REPOS_DIR/<name>, so the worker's `git pull --ff-only` stays on the local disk;
+//   - a throwaway git repository: a bare origin in a temp folder, which the worker's git is
+//     pointed at for the job's repository URL (url.insteadOf in its environment), so the
+//     worker's fresh clone for the job stays on the local disk;
 //   - a STUB `claude` first on PATH. For a work turn it records argv and plays a recorded
 //     stream-json session (init, then a final message ending in a lab-report block). For a resume
 //     (`--resume`) it records argv, writes one `.lab/keep/<name>/` folder in the checkout (the
@@ -108,8 +109,17 @@ function makeRepo(reposDir) {
   const origin = join(work, 'origin.git');
   git(['clone', '-q', '--bare', seed, origin], work);
   mkdirSync(reposDir, { recursive: true });
-  git(['clone', '-q', origin, REPO_NAME], reposDir);
-  return join(reposDir, REPO_NAME);
+  return origin;
+}
+
+/** Git config for the worker: the job's repository URL (with or without .git) clones from `origin` on disk. */
+function gitPointedAt(origin, repoUrl) {
+  const bare = repoUrl.replace(/\.git$/, '');
+  return {
+    GIT_CONFIG_COUNT: '2',
+    GIT_CONFIG_KEY_0: `url.${origin}.insteadOf`, GIT_CONFIG_VALUE_0: `${bare}.git`,
+    GIT_CONFIG_KEY_1: `url.${origin}.insteadOf`, GIT_CONFIG_VALUE_1: bare,
+  };
 }
 
 // ── The stub `claude` ───────────────────────────────────────────────────────
@@ -242,7 +252,7 @@ try {
   check(pairing.status === 200 && typeof pairing.body.code === 'string', 'minted a pairing code', JSON.stringify(pairing.body));
 
   const reposDir = join(work, 'repos');
-  const checkout = makeRepo(reposDir);
+  const origin = makeRepo(reposDir);
   const stubDir = join(work, 'bin');
   writeStub(stubDir);
   const presence = join(work, 'orgiq-presence.json');
@@ -254,7 +264,7 @@ try {
     env: {
       ...base, PATH: `${stubDir}:${process.env.PATH}`, ORGIQ_PRESENCE_CONFIG: presence,
       WORKER_LOG_DIR: join(work, 'worker-logs'), REPOS_DIR: reposDir, POLL_INTERVAL_S: '1', JOB_KINDS: 'local:task',
-      ANTHROPIC_MODEL: 'claude-sonnet-5', MAX_CONCURRENCY: '1',
+      ANTHROPIC_MODEL: 'claude-sonnet-5', MAX_CONCURRENCY: '1', ...gitPointedAt(origin, REPO_URL),
     },
   });
   const nodeId = await until('the pairing file', () => existsSync(presence) && JSON.parse(readFileSync(presence, 'utf8')).nodeId, 30_000);
@@ -309,7 +319,10 @@ try {
   let schema = null;
   try { schema = JSON.parse(a[a.indexOf('--json-schema') + 1]); } catch { /* checked below */ }
   check(schema?.required?.includes('kind') && schema?.properties?.kind?.enum?.join() === 'none,new,revise', 'the --json-schema is the debrief answer schema', JSON.stringify(schema));
-  check(resumes[0]?.cwd === checkout, 'the resume ran in the run\'s own checkout', resumes[0]?.cwd);
+  const jobsRoot = join(reposDir, 'jobs');
+  const resumeCwd = String(resumes[0]?.cwd ?? '');
+  check(resumeCwd.startsWith(`${jobsRoot}/job-`) && resumeCwd.endsWith(`/${REPO_NAME}`), 'the resume ran in the run\'s own checkout, in a folder made for the job', resumeCwd);
+  check(!existsSync(dirname(resumeCwd)), 'the job\'s folder is removed once its debrief is posted', dirname(resumeCwd));
   check(!a.includes('--dangerously-skip-permissions'), 'the resume never skips permissions');
 
   // 4. The kept folder became a proposal that passes lint, scoped to the run's repository.

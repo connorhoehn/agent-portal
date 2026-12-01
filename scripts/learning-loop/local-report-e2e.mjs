@@ -189,10 +189,21 @@ function writeStubClaude(dir) {
  * its codebase is a throwaway local repository the worker "pulls" from a bare origin on disk,
  * so nothing reaches the network.
  */
+const AUTH_ORIGIN = join(work, 'origin', 'orgiq-auth-service.git');
+/** Git config for the worker: the codebase's URL (with or without .git) clones from the bare origin on disk. */
+function gitForWorker() {
+  const bare = 'https://github.com/connorhoehn/orgiq-auth-service';
+  return {
+    GIT_CONFIG_COUNT: '2',
+    GIT_CONFIG_KEY_0: `url.${AUTH_ORIGIN}.insteadOf`, GIT_CONFIG_VALUE_0: `${bare}.git`,
+    GIT_CONFIG_KEY_1: `url.${AUTH_ORIGIN}.insteadOf`, GIT_CONFIG_VALUE_1: bare,
+  };
+}
+
 async function givenRunbook({ nodeId, stubDir, reposDir }) {
-  // The initiative's codebase is github.com/connorhoehn/orgiq-auth-service; the worker reuses
-  // REPOS_DIR/<name> when it exists, so a local clone of a bare repo stands in for it.
-  const origin = join(work, 'origin', 'orgiq-auth-service.git');
+  // The initiative's codebase is github.com/connorhoehn/orgiq-auth-service; a bare repo on disk
+  // stands in for it (url.insteadOf in the worker's environment).
+  const origin = AUTH_ORIGIN;
   const seed = join(work, 'seed');
   mkdirSync(seed, { recursive: true });
   const git = (cwd, ...a) => execFileSync('git', ['-c', 'user.name=e2e', '-c', 'user.email=e2e@example.invalid', ...a], { cwd, stdio: 'ignore' });
@@ -203,7 +214,8 @@ async function givenRunbook({ nodeId, stubDir, reposDir }) {
   mkdirSync(dirname(origin), { recursive: true });
   execFileSync('git', ['clone', '-q', '--bare', seed, origin], { stdio: 'ignore' });
   mkdirSync(reposDir, { recursive: true });
-  execFileSync('git', ['clone', '-q', origin, join(reposDir, 'orgiq-auth-service')], { stdio: 'ignore' });
+  // The worker clones the codebase fresh into each job's folder; its git points the
+  // codebase's URL at this origin (gitForWorker, in the worker's environment).
 
   const queue = async () => {
     const q = await call('POST', `/api/local-compute/nodes/${nodeId}/work`, { workItemId: WORK_ITEM });
@@ -273,7 +285,7 @@ try {
     env: {
       ...base, PATH: `${stubDir}:${process.env.PATH}`, ORGIQ_PRESENCE_CONFIG: presence,
       WORKER_LOG_DIR: join(work, 'worker-logs'), REPOS_DIR: join(work, 'repos'), POLL_INTERVAL_S: '1', JOB_KINDS: 'local:task',
-      ANTHROPIC_MODEL: 'claude-sonnet-5',
+      ANTHROPIC_MODEL: 'claude-sonnet-5', ...gitForWorker(),
     },
   });
   const nodeId = await until('the pairing file', () => existsSync(presence) && JSON.parse(readFileSync(presence, 'utf8')).nodeId, 30_000);
