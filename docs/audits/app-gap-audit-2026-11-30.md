@@ -22,6 +22,7 @@ The counts in this document are as found on 30 November. Each fix is also marked
 - 1 December, `b32ab244a`: CA-1, AG-20, AG-29 (ledger C-28, CO-5). An untouched scorecard draft is never stored or uploaded; the Prepare job card takes no focus on load and a decision-blocked item is blocked; every deck edit goes through the Apply card.
 - 1 December, `916c93789`: CM-3, CM-4, CM-5, CM-13, CM-29 (ledger S-1). A channel raises a bell item only for a mention or a thread reply; reading clears it; delete and edit reach the bell; the header bell shows the active tenant; an item lands on its message.
 - 1 December, `29b5f3380`: EH-21, EH-22 (ledger P-26). The recording's user id and speech are redacted, the account ids outside infra are placeholders, and a check in CI keeps them out; the seed uses the in-month rule.
+- 1 December, `c9161d142`: CM-1, CM-50, CM-51, CM-52, CM-53, CM-54 (ledger S-4). A running call shows a live strip and list markers to anyone who may read the conversation; they can join it; a second call is refused; a page call is named by its page; the wording is plain (realtime-modules 0.157.0, ui-components 2.552.0).
 
 ## Summary
 

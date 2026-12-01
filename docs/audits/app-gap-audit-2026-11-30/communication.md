@@ -33,6 +33,7 @@ Core chat is in good shape. With two people in one Social channel, presence, typ
 - Why: The plain mock stack has no call backend; calls need the "social" Docker profile. The line that builds the message was not traced.
 - Fix: Say it in user words, visibly beside the control ("Calls are off in this environment"), and keep the variable names for the console. Size S. A mock call backend would make huddles demoable. Size M. Repo: portal
 - Ledger: new
+- Fixed: 1 December, `c9161d142`. A running call shows a live strip and list markers to anyone who may read the conversation; they can join it; a second call is refused; a page call is named by its page; the wording is plain (realtime-modules 0.157.0, ui-components 2.552.0).
 
 #### CM-2: Palette Enter does nothing when a query returns only search results
 - Severity: major
@@ -523,6 +524,7 @@ Milo's mock walk held up: invite, the consent notice, nothing kept before the ac
 - Why: Only the footer's context control reads the page's running call. For someone already in the call the same header button is disabled with "The call is on — use the call controls at the bottom of the app". The header component was not traced.
 - Fix: When the page has a running call, make the header button "Join call" with the footer's handler. Size S to M. Repo: portal
 - Ledger: new
+- Fixed: 1 December, `c9161d142`. A running call shows a live strip and list markers to anyone who may read the conversation; they can join it; a second call is refused; a page call is named by its page; the wording is plain (realtime-modules 0.157.0, ui-components 2.552.0).
 
 #### CM-51: A running call is not visibly live on its page
 - Severity: major
@@ -535,6 +537,7 @@ Milo's mock walk held up: invite, the consent notice, nothing kept before the ac
 - Why: Live state reaches only the footer control. `middleware/src/lib/work-graph/plane-active.ts:57-68` says a live call is known only when the viewer is in it.
 - Fix: A live strip in the page header in every context (who, how long, Join), and a marker on list rows. Size M. Repo: portal, ui-components
 - Ledger: new
+- Fixed: 1 December, `c9161d142`. A running call shows a live strip and list markers to anyone who may read the conversation; they can join it; a second call is refused; a page call is named by its page; the wording is plain (realtime-modules 0.157.0, ui-components 2.552.0).
 
 #### CM-52: The seeded live huddle shows as live nowhere
 - Severity: major
@@ -547,6 +550,7 @@ Milo's mock walk held up: invite, the consent notice, nothing kept before the ac
 - Why: `middleware/src/mock/social-platform.ts:260-269` seeds two call-log rows, not a call the gateway knows. The Calls table has no live state for a row without an end. The call log is per person.
 - Fix: Render an un-ended answered row as "Live" with Join, and seed a live call the gateway knows so the channel shows it. Size M. Repo: portal, middleware
 - Ledger: new
+- Fixed: 1 December, `c9161d142`. A running call shows a live strip and list markers to anyone who may read the conversation; they can join it; a second call is refused; a page call is named by its page; the wording is plain (realtime-modules 0.157.0, ui-components 2.552.0).
 
 #### CM-53: Joining without a call backend says "This call has ended"
 - Severity: minor
@@ -556,6 +560,7 @@ Milo's mock walk held up: invite, the consent notice, nothing kept before the ac
 - Why: Not traced.
 - Fix: Disable Join for the same reason as Start call, say "Could not connect", and do not count a failed joiner. Size S. Repo: portal
 - Ledger: new; related to CM-1
+- Fixed: 1 December, `c9161d142`. A running call shows a live strip and list markers to anyone who may read the conversation; they can join it; a second call is refused; a page call is named by its page; the wording is plain (realtime-modules 0.157.0, ui-components 2.552.0).
 
 #### CM-54: The callee sees the call under the caller's name
 - Severity: minor
@@ -565,6 +570,7 @@ Milo's mock walk held up: invite, the consent notice, nothing kept before the ac
 - Why: Not traced; the ring appears to carry the caller's name as the title.
 - Fix: Name a page call by its page for everyone. Size S. Repo: portal
 - Ledger: new
+- Fixed: 1 December, `c9161d142`. A running call shows a live strip and list markers to anyone who may read the conversation; they can join it; a second call is refused; a page call is named by its page; the wording is plain (realtime-modules 0.157.0, ui-components 2.552.0).
 
 #### CM-55: Milo and Meetings exist only in Work, but every tenant advertises the assistant
 - Severity: minor
