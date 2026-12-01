@@ -28,6 +28,7 @@ The server is the gate nearly everywhere this lane looked. A scripted matrix of 
 - Why: `scopedToOwnTenant` returns "no scope" for `hr-admin` as well as for the cross-tenant `admin` (`identity.ts:54`); the comment above it shows this is deliberate. The write path uses a different helper (`offendingTenant`) that exempts only `admin`. The read rule contradicts the rule that tenants are separate products.
 - Fix: drop the `hr-admin` exemption in `scopedToOwnTenant`, so hr-admin sees people with a Work grant and only their Work grants; keep the unfiltered list for `admin`. Add the case to the identity route tests. Size S. Repo: middleware
 - Ledger: new
+- Fixed: 1 December, `d65991603`. Revocation and new grants take effect at the next request; hr-admin, the knowledge-base listing, graph scores and the agent fleet are scoped to what their pages show.
 
 #### AU-2: The no-session path cannot be exercised on a local machine
 - Severity: major

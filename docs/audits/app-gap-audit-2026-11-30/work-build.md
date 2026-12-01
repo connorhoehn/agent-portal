@@ -191,6 +191,7 @@ The area loads cleanly: 50 routes walked as the org leader at 1440px gave one fa
 - Why: not traced; the fleet list is not filtered by tenant.
 - Fix: filter the fleet to the reader's tenant. Size S. Repo: middleware
 - Ledger: new
+- Fixed: 1 December, `d65991603`. Revocation and new grants take effect at the next request; hr-admin, the knowledge-base listing, graph scores and the agent fleet are scoped to what their pages show.
 
 #### WB-19: Feeds and columns that are empty on the mock
 - Severity: minor
@@ -475,6 +476,7 @@ The flows the first pass did not reach mostly work at the surface and break one 
 - Why: the route is mounted with a tenant check and no role check (`middleware/src/index.ts:339`, `middleware/src/routes/knowledge-base.ts:27`).
 - Fix: gate the listing like the Knowledge page, and keep personal reviews out of the shared base or filter retrieval by reader. Size M. Repo: middleware
 - Ledger: new
+- Fixed: 1 December, `d65991603`. Revocation and new grants take effect at the next request; hr-admin, the knowledge-base listing, graph scores and the agent fleet are scoped to what their pages show.
 
 #### WB-44: Nothing uploaded can be deleted, and the ingest pages are closed to a role the API serves
 - Severity: minor
@@ -538,6 +540,7 @@ The flows the first pass did not reach mostly work at the surface and break one 
 - Why: READ by a sub-agent: the graph routes are open to every role (`middleware/src/routes/graph.ts:25`), and the portal only hides the field in some places.
 - Fix: drop the field from graph answers for roles without leaderboard access. Size S. Repo: middleware
 - Ledger: new
+- Fixed: 1 December, `d65991603`. Revocation and new grants take effect at the next request; hr-admin, the knowledge-base listing, graph scores and the agent fleet are scoped to what their pages show.
 
 #### WB-50: No score can be traced to the work behind it
 - Severity: minor

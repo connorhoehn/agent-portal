@@ -16,6 +16,7 @@ The counts in this document are as found on 30 November. Each fix is also marked
 - 1 December, `e23bf6199`: AU-25, AU-8 (ledger P-16, P-14). Every by-id registry route checks the entry's tenant; a program owner writes personal budgets only for people on initiatives they own.
 - 1 December, `e23bf6199`: AU-20 and AU-31, the two withheld API findings, are fixed and now published in full in the authority document. HY-5 stays withheld.
 - 1 December, `e23bf6199`: the mock world no longer reads $0 spent on the first days of a month.
+- 1 December, `d65991603`: PA-1, PA-2, AU-1, WB-43, WB-49, WB-18 (ledger P-17, P-18). Revocation and new grants take effect at the next request; hr-admin, the knowledge-base listing, graph scores and the agent fleet are scoped to what their pages show.
 
 ## Summary
 

@@ -33,6 +33,7 @@ Both tenants are on by default: `VITE_ENABLE_PIPELINES` and `VITE_ENABLE_ACCESS`
 - Why: `middleware/src/lib/session.ts:545` re-resolves grants and compares the session epoch only when the cookie is older than `GRANTS_REFRESH_S` (120, line 511). `middleware/src/lib/access-provision.ts:36-38` says the bump retires every cookie "at its next read", and the revoke dialog and banner promise "signed out at its next request" (`portal/src/pages/access/RequestRecordPage.tsx:207`). Expiry is documented as using the same path.
 - Fix: compare the cookie's epoch with the user's current epoch on every request in `sessionMiddleware`, or put the access-governed routers behind the strict live check `/api/session/me` already uses. Size M. Repo: middleware
 - Ledger: new
+- Fixed: 1 December, `d65991603`. Revocation and new grants take effect at the next request; hr-admin, the knowledge-base listing, graph scores and the agent fleet are scoped to what their pages show.
 
 #### PA-2: A new grant is offered at once but cannot be entered for up to two minutes, with no message
 - Severity: major
@@ -42,6 +43,7 @@ Both tenants are on by default: `VITE_ENABLE_PIPELINES` and `VITE_ENABLE_ACCESS`
 - Why: `/api/session/me` reads live grants (`middleware/src/routes/session.ts:122`), but the switch checks the cookie's cached grants (`:302`, and `:276` for roles), which refresh only after 120 s. The chooser does not surface the 403. The notification copy admits the delay ("open pages pick it up within two minutes").
 - Fix: resolve live grants in `/tenant` and `/role` before refusing, and show the refusal in the chooser. Size S. Repo: middleware, portal
 - Ledger: new
+- Fixed: 1 December, `d65991603`. Revocation and new grants take effect at the next request; hr-admin, the knowledge-base listing, graph scores and the agent fleet are scoped to what their pages show.
 
 #### PA-3: A Pipelines-only operator reads Work and Assessment data and decides Work's gates
 - Severity: major
