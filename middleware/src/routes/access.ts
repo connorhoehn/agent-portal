@@ -55,7 +55,7 @@ import { getWorkItem } from '../providers/work-items.js';
 import { expiresAtFor, provisionAccess, revokeAccess, SodBlockedError } from '../lib/access-provision.js';
 import { notifyAccessDelegation, notifyAccessRequest, type AccessNotifyKind } from '../lib/social-notify.js';
 import {
-  accessNow, casRequest, casReviewItem, closeReviewIfDecided, endDelegation, insertDelegation, insertRequest, insertReview, isDerivedCatalogItem, listCatalog, listDelegations, listEvents,
+  accessNow, appendAuditEvent, casRequest, casReviewItem, closeReviewIfDecided, decideCatalogChange, proposeCatalogChange, endDelegation, insertDelegation, insertRequest, insertReview, isDerivedCatalogItem, listCatalog, listDelegations, listEvents,
   listPolicies, listRequests, listReviewItems, listReviews, listSteps, loadDirectory, nextRequestId, saveTransition, updateCatalogItem, updatePolicy, withDirectoryUser,
   type AccessCatalogRow, type AccessDelegationRow, type AccessPolicyRow, type AccessRequestRow, type AccessReviewItemRow, type AccessReviewRow, type AccessStepRow,
 } from '../providers/access.js';
@@ -349,10 +349,41 @@ accessRouter.get('/policies', requireAction('ViewAccess'), asyncHandler(async (r
   res.json({ items: listPolicies().map((p) => presentPolicy(p, ctx.dir)) });
 }));
 
+/** A `from` / `to` query value as an ISO instant: a day (YYYY-MM-DD) covers the whole day; anything unparseable is a 400. */
+function auditBound(raw: unknown, which: 'from' | 'to'): string | undefined {
+  const v = str(raw);
+  if (!v) return undefined;
+  const day = /^\d{4}-\d{2}-\d{2}$/.test(v);
+  const t = Date.parse(day ? `${v}T${which === 'from' ? '00:00:00.000' : '23:59:59.999'}Z` : v);
+  if (!Number.isFinite(t)) throw new ValidationError(`${which} must be a date (YYYY-MM-DD) or an ISO instant`);
+  return new Date(t).toISOString();
+}
+
+const csvCell = (v: string | null | undefined): string => {
+  const s = v ?? '';
+  // A cell that starts like a formula is quoted with a leading apostrophe, so a spreadsheet never runs it.
+  const safe = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
+  return /[",\n\r]/.test(safe) || safe !== s ? `"${safe.replace(/"/g, '""')}"` : safe;
+};
+
+/** The trail as CSV: one header row, then one row per event, newest first. */
+export function auditCsv(items: readonly AccessEvent[]): string {
+  const head = ['When', 'Actor', 'Event', 'Subject', 'Before', 'After', 'Reason'];
+  const rows = items.map((e) => [e.at, e.actor?.displayName ?? 'system', e.kind, e.subject ?? '', e.before ?? '', e.after ?? '', e.reason ?? ''].map(csvCell).join(','));
+  return [head.join(','), ...rows].join('\r\n') + '\r\n';
+}
+
 accessRouter.get('/audit', requireAction('ViewAccess'), asyncHandler(async (req, res) => {
   const ctx = await context(req);
   const requestId = str(req.query['requestId']);
   const q = str(req.query['q'])?.toLowerCase();
+  // Filters (ledger AC-1): the kind of event, who acted (a user id, or "system"), and a date range (inclusive days or instants).
+  const kinds = new Set((str(req.query['kind']) ?? '').split(',').map((k) => k.trim()).filter(Boolean));
+  const actor = str(req.query['actor']);
+  const from = auditBound(req.query['from'], 'from');
+  const to = auditBound(req.query['to'], 'to');
+  const format = str(req.query['format']);
+  if (format !== undefined && format !== 'json' && format !== 'csv') throw new ValidationError('format must be json or csv');
   // The audit follows the request read rule (GET /requests/:id): an access
   // admin (or the cross-tenant admin) reads every event; everyone else the
   // events of requests they may read now — their own, their reports', the ones
@@ -375,7 +406,11 @@ accessRouter.get('/audit', requireAction('ViewAccess'), asyncHandler(async (req,
   // What an event is about, in words (the page never prints a request, policy or delegation id).
   const requestRows = new Map(listRequests().map((r) => [r.id, r]));
   const policyTitles = new Map(w.policies.map((p) => [p.id, p.title]));
-  const subjectOf = (e: { requestId: string | null; policyId: string | null; delegationId: string | null }): string | null => {
+  const catalogTitles = new Map(listCatalog().map((i) => [i.id, i.title]));
+  const reviewTitles = new Map(listReviews().map((v) => [v.id, v.title]));
+  const subjectOf = (e: { requestId: string | null; policyId: string | null; delegationId: string | null; catalogItemId?: string | null; reviewId?: string | null }): string | null => {
+    if (e.catalogItemId) return `Catalog · ${catalogTitles.get(e.catalogItemId) ?? e.catalogItemId}`;
+    if (e.reviewId) return `Review · ${reviewTitles.get(e.reviewId) ?? e.reviewId}`;
     if (e.requestId) {
       const r = requestRows.get(e.requestId);
       return r ? `${(itemOf(r, w) ?? missingItem(r.itemId)).title} · ${personFor(ctx.dir, r.beneficiaryId)?.displayName ?? r.beneficiaryId}` : null;
@@ -384,14 +419,24 @@ accessRouter.get('/audit', requireAction('ViewAccess'), asyncHandler(async (req,
     const d = e.delegationId ? delegations.get(e.delegationId) : null;
     return d ? `Delegation · ${personFor(ctx.dir, d.delegatorId)?.displayName ?? d.delegatorId} to ${personFor(ctx.dir, d.delegateId)?.displayName ?? d.delegateId}` : null;
   };
-  const all = listEvents().filter((e) => seen(e) && (!requestId || e.requestId === requestId));
+  const all = listEvents().filter((e) => seen(e) && (!requestId || e.requestId === requestId)
+    && (kinds.size === 0 || kinds.has(e.kind))
+    && (!actor || (actor === 'system' ? e.actorId === null : e.actorId === actor))
+    && (!from || e.at >= from) && (!to || e.at <= to));
   // The decision that completes a chain writes `step-approved` and `approved` at one instant; the trail shows the pair as one line.
   const collapsed = all.filter((e) => !(e.kind === 'approved' && all.some((o) => o !== e && o.kind === 'step-approved' && o.requestId === e.requestId && o.at === e.at && o.afterStatus === e.afterStatus)));
   const items: AccessEvent[] = collapsed
     .sort((a, b) => b.at.localeCompare(a.at) || b.id.localeCompare(a.id))
-    .map((e) => ({ id: e.id, at: e.at, requestId: e.requestId, policyId: e.policyId, delegationId: e.delegationId, actor: personFor(ctx.dir, e.actorId), kind: e.kind, before: e.beforeStatus, after: e.afterStatus, reason: e.reason, subject: subjectOf(e) }))
+    .map((e) => ({ id: e.id, at: e.at, requestId: e.requestId, policyId: e.policyId, delegationId: e.delegationId, catalogItemId: e.catalogItemId ?? null, reviewId: e.reviewId ?? null, actor: personFor(ctx.dir, e.actorId), kind: e.kind, before: e.beforeStatus, after: e.afterStatus, reason: e.reason, subject: subjectOf(e) }))
     .filter((e) => !q || [e.requestId ?? '', e.policyId ?? '', e.delegationId ?? '', e.subject ?? '', e.kind, e.reason ?? '', e.actor?.displayName ?? ''].some((s) => s.toLowerCase().includes(q)));
   res.setHeader('Cache-Control', 'no-store');
+  if (format === 'csv') {
+    // The export is the filtered set the reader may read, nothing more: the same rows the page shows.
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="access-audit-${accessNow().slice(0, 10)}.csv"`);
+    res.send(auditCsv(items));
+    return;
+  }
   res.json({ items });
 }));
 
@@ -548,7 +593,12 @@ accessRouter.post('/reviews/:id/items/:itemId/decide', requireAction('DecideAcce
       throw err;
     }
   }
-  const after = closeReviewIfDecided(v.id, now) ?? v;
+  if (decision === 'keep') {
+    // A keep certifies the grant for another cycle: it changes what the person may go on doing, so the trail holds it (ledger AC-1).
+    appendAuditEvent({ reviewId: v.id, actorId: ctx.actor.id, kind: 'review-kept', before: null, after: 'keep',
+      reason: `${personFor(ctx.dir, i.userId)?.displayName ?? i.userId} keeps ${i.role} in ${i.tenant}${comment ? `: ${comment}` : ''}`, at: now });
+  }
+  const after = closeReviewIfDecided(v.id, now, ctx.actor.id) ?? v;
   const items = listReviewItems(v.id);
   res.json({
     review: presentReview(after, items, ctx),
@@ -988,7 +1038,30 @@ accessRouter.post('/delegations/:id/end', requireAction('DecideAccess'), asyncHa
 // PUT edits those and refuses the rest — the durations and steward rules are
 // fixed by decisions A4 / A6 in code, not configuration.
 
-function configurationBody() {
+/**
+ * A change loosens a sensitive item when it stops being sensitive, or when a
+ * sensitive item's default becomes standing: either takes the access-admin
+ * step off (or the end off) future requests, so it waits for a second access
+ * admin rather than saving at once (ledger AC-1).
+ */
+export function loosensSensitive(row: Pick<AccessCatalogRow, 'sensitive' | 'defaultDuration'>, patch: { defaultDuration?: AccessDuration; sensitive?: boolean }): boolean {
+  if (!row.sensitive) return false;
+  if (patch.sensitive === false) return true;
+  return patch.defaultDuration === 'standing' && row.defaultDuration !== 'standing';
+}
+
+function presentPending(row: AccessCatalogRow, ctx: Ctx | null) {
+  const p = row.pendingChange;
+  if (!p) return null;
+  return {
+    ...(p.defaultDuration ? { defaultDuration: p.defaultDuration } : {}), ...(p.sensitive !== undefined ? { sensitive: p.sensitive } : {}),
+    proposedBy: ctx ? personFor(ctx.dir, p.proposedBy) : null, proposedAt: p.proposedAt, reason: p.reason,
+    // A second access admin decides it: never the one who proposed it.
+    can: { decide: !!ctx && isAdminRole(ctx) && p.proposedBy !== ctx.actor.id },
+  };
+}
+
+function configurationBody(ctx: Ctx | null = null) {
   return {
     durations: { offered: [...DURATIONS], standingReasonMin: MIN_JUSTIFICATION },
     stewards: [
@@ -1000,20 +1073,21 @@ function configurationBody() {
       { scope: 'sensitive' as const, tenant: 'access', rule: 'access-admin' as const, role: 'access-admin' },
     ],
     // Derived envelope items are a projection of the initiatives, not settings: they are not listed here and PUT refuses them.
-    items: listCatalog().filter((i) => !isDerivedCatalogItem(i.id)).map((i) => ({ id: i.id, title: i.title, kind: i.kind, tenant: i.tenant, defaultDuration: i.defaultDuration, stewardRule: i.stewardRule, sensitive: i.sensitive })),
+    items: listCatalog().filter((i) => !isDerivedCatalogItem(i.id)).map((i) => ({ id: i.id, title: i.title, kind: i.kind, tenant: i.tenant, defaultDuration: i.defaultDuration, stewardRule: i.stewardRule, sensitive: i.sensitive, pendingChange: presentPending(i, ctx) })),
     // Fixed by deployment (ACCESS_ESCALATION_SLA_MS) and the design, shown read-only (2026-10-14).
     escalation: { stepSlaHours: Math.round((escalationSlaMs() / 3_600_000) * 100) / 100, tiers: ['access-admins', 'platform-admins'] as const },
     delegation: { maxDays: MAX_DELEGATION_DAYS },
   };
 }
 
-accessRouter.get('/configuration', requireAction('ViewAccess'), (_req, res) => {
+accessRouter.get('/configuration', requireAction('ViewAccess'), asyncHandler(async (req, res) => {
+  const ctx = await context(req);
   res.setHeader('Cache-Control', 'no-store');
-  res.json(configurationBody());
-});
+  res.json(configurationBody(ctx));
+}));
 
 accessRouter.put('/configuration', requireAction('ManageAccessPolicy'), asyncHandler(async (req, res) => {
-  const b = bodyOf(req, ['durations', 'stewards', 'items', 'escalation', 'delegation']);
+  const b = bodyOf(req, ['durations', 'stewards', 'items', 'escalation', 'delegation', 'reason']);
   if (b['durations'] !== undefined || b['stewards'] !== undefined || b['escalation'] !== undefined || b['delegation'] !== undefined) {
     throw new ValidationError('durations, stewards, escalation and delegation are fixed by the design and the deployment (decisions A4, A6; ACCESS_ESCALATION_SLA_MS); only items[].defaultDuration and items[].sensitive are editable');
   }
@@ -1037,8 +1111,56 @@ accessRouter.put('/configuration', requireAction('ManageAccessPolicy'), asyncHan
     if (it['sensitive'] !== undefined && typeof it['sensitive'] !== 'boolean') throw new ValidationError(`${id}.sensitive must be a boolean`);
     patches.push({ id, ...(it['defaultDuration'] !== undefined ? { defaultDuration: it['defaultDuration'] as AccessDuration } : {}), ...(it['sensitive'] !== undefined ? { sensitive: it['sensitive'] as boolean } : {}) });
   }
-  for (const p of patches) updateCatalogItem(p.id, p);
-  res.json(configurationBody());
+  // Only what actually changes is written (and recorded): the GET shape echoed back is not a change.
+  const changes = patches.map((p) => {
+    const row = catalog.get(p.id)!;
+    return {
+      id: p.id,
+      ...(p.defaultDuration !== undefined && p.defaultDuration !== row.defaultDuration ? { defaultDuration: p.defaultDuration } : {}),
+      ...(p.sensitive !== undefined && p.sensitive !== row.sensitive ? { sensitive: p.sensitive } : {}),
+    };
+  }).filter((c) => c.defaultDuration !== undefined || c.sensitive !== undefined);
+  const held = changes.filter((c) => loosensSensitive(catalog.get(c.id)!, c));
+  const reason = typeof b['reason'] === 'string' ? b['reason'].trim() : '';
+  if (held.length > 0) {
+    if (reason.length < MIN_OVERRIDE_REASON) {
+      throw new ValidationError(`Making a sensitive item standing or not sensitive waits for a second access admin and needs a reason of at least ${MIN_OVERRIDE_REASON} characters (${held.map((c) => catalog.get(c.id)!.title).join(', ')})`);
+    }
+    if (reason.length > MAX_TEXT) throw new ValidationError(`reason must be at most ${MAX_TEXT} characters`);
+    const waiting = held.filter((c) => catalog.get(c.id)!.pendingChange);
+    if (waiting.length) { res.status(409).json({ error: `A change already waits for a second access admin on ${waiting.map((c) => catalog.get(c.id)!.title).join(', ')}` }); return; }
+  }
+  const ctx = await context(req);
+  const now = accessNow();
+  for (const c of changes) {
+    if (held.includes(c)) proposeCatalogChange(c.id, c, ctx.actor.id, reason, now);
+    else updateCatalogItem(c.id, c, ctx.actor.id, now);
+  }
+  res.json({ ...configurationBody(ctx), saved: changes.filter((c) => !held.includes(c)).map((c) => c.id), proposed: held.map((c) => c.id) });
+}));
+
+// A change held for a second access admin (ledger AC-1): another access admin
+// approves it (it applies) or rejects it with a reason; the proposer cannot
+// decide their own. Both are recorded in the trail.
+accessRouter.post('/configuration/items/:id/decide', requireAction('ManageAccessPolicy'), asyncHandler(async (req, res) => {
+  const b = bodyOf(req, ['decision', 'reason']);
+  const decision = b['decision'];
+  if (decision !== 'approve' && decision !== 'reject') throw new ValidationError('decision must be approve or reject');
+  if (b['reason'] !== undefined && b['reason'] !== null && typeof b['reason'] !== 'string') throw new ValidationError('reason must be a string');
+  const reason = str(b['reason']) ?? null;
+  if (decision === 'reject' && !reason) throw new ValidationError('A rejection needs a reason: the proposer reads it in the trail');
+  if (reason && reason.length > MAX_TEXT) throw new ValidationError(`reason must be at most ${MAX_TEXT} characters`);
+  const ctx = await context(req);
+  const id = String(req.params['id']);
+  const row = listCatalog().find((i) => i.id === id);
+  if (!row || isDerivedCatalogItem(id)) throw new NotFoundError(`No catalog item ${id}`);
+  if (!row.pendingChange) { res.status(409).json({ error: `No change waits on ${row.title}` }); return; }
+  if (!isAdminRole(ctx)) { res.status(403).json({ error: 'Only an access admin decides a held configuration change' }); return; }
+  if (row.pendingChange.proposedBy === ctx.actor.id) { res.status(403).json({ error: 'A second access admin decides this change; you proposed it' }); return; }
+  const proposer = personFor(ctx.dir, row.pendingChange.proposedBy)?.displayName ?? row.pendingChange.proposedBy;
+  const done = decideCatalogChange(id, decision === 'approve', ctx.actor.id, `${decision === 'approve' ? 'approved' : 'rejected'} ${proposer}'s change${reason ? ` (${reason})` : ''}`, accessNow());
+  if (!done) { res.status(409).json({ error: `No change waits on ${row.title}` }); return; }
+  res.json(configurationBody(ctx));
 }));
 
 accessRouter.put('/policies/:id', requireAction('ManageAccessPolicy'), asyncHandler(async (req, res) => {

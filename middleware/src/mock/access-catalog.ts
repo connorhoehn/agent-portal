@@ -23,6 +23,21 @@ export interface AccessCatalogRow {
   sensitive: boolean;
   defaultDuration: AccessDuration;
   stewardRule: StewardRule;
+  /**
+   * A change that loosens a sensitive item (it stops being sensitive, or a
+   * sensitive item's default becomes standing) waits here for a second access
+   * admin (ledger AC-1); null or absent when nothing waits.
+   * access_catalog_items.pending_change on the cluster.
+   */
+  pendingChange?: PendingCatalogChange | null;
+}
+
+export interface PendingCatalogChange {
+  defaultDuration?: AccessDuration;
+  sensitive?: boolean;
+  proposedBy: string;
+  proposedAt: string;
+  reason: string;
 }
 
 const role = (tenant: AccessTenant, r: string, title: string, description: string, sensitive: boolean, defaultDuration: AccessDuration): AccessCatalogRow =>

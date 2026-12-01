@@ -7,12 +7,19 @@
 // with PUT /api/access/configuration. A sensitive item adds the access-admin
 // step to requests submitted after the save; requests already open keep the
 // chain computed when they were submitted.
+//
+// Ledger AC-1: every save is in the audit trail with the settings before and
+// after. A change that makes a sensitive item not sensitive, or gives it a
+// standing default, is not saved: it waits, with its reason, for a second
+// access admin, who approves or rejects it in place on this page.
 
 import {
   Button,
   CheckIcon,
   Chip,
+  ConfirmButton,
   DataTable,
+  FormField,
   Inline,
   KeyValue,
   LoadingState,
@@ -22,6 +29,7 @@ import {
   Stack,
   Switch,
   T,
+  Textarea,
   type DataTableColumn,
 } from '@connorhoehn/ui-components/shared';
 import { useState } from 'react';
@@ -31,7 +39,8 @@ import { useFetch } from '../../hooks/useFetch';
 import { useCapabilities } from '../../lib/capabilities';
 import { toastError, toastSuccess } from '../../lib/toastStore';
 import { writeJson } from '../../lib/writeJson';
-import { ACCESS_API, DURATION_LABELS, KIND_LABELS, STEWARD_LABELS, TENANT_LABELS, configurationPatch, type AccessConfiguration, type AccessDuration, type AccessTenant, type ConfigurationEdits as Edits } from '../../lib/accessRequests';
+import { relativeTime } from '../../lib/relativeTime';
+import { ACCESS_API, DURATION_LABELS, KIND_LABELS, STEWARD_LABELS, TENANT_LABELS, configurationPatch, loosensSensitive, type AccessConfiguration, type AccessDuration, type AccessTenant, type ConfigurationEdits as Edits } from '../../lib/accessRequests';
 import { ACCESS_SURFACES } from './accessSurfaces';
 
 type ConfigItem = AccessConfiguration['items'][number];
@@ -59,14 +68,59 @@ export default function ConfigurationPage() {
   const patch = configurationPatch(items, edits);
   const value = <K extends 'defaultDuration' | 'sensitive'>(i: ConfigItem, k: K): ConfigItem[K] => (edits[i.id]?.[k] ?? i[k]) as ConfigItem[K];
   const edit = (id: string, change: Edits[string]) => setEdits((e) => ({ ...e, [id]: { ...e[id], ...change } }));
+  const [reason, setReason] = useState('');
+  const [decideReason, setDecideReason] = useState<Record<string, string>>({});
+  // The changes a second access admin must approve (the server's rule, mirrored so the reason field shows before Save).
+  const held = patch.items.filter((p) => { const row = items.find((i) => i.id === p.id); return !!row && loosensSensitive(row, p); });
+  const reasonMin = 20;
+  const pending = items.filter((i) => i.pendingChange);
 
   async function save() {
     setBusy(true);
-    const res = await writeJson<AccessConfiguration>(`${ACCESS_API}/configuration`, 'PUT', patch);
+    const res = await writeJson<AccessConfiguration & { saved: string[]; proposed: string[] }>(`${ACCESS_API}/configuration`, 'PUT', held.length ? { ...patch, reason: reason.trim() } : patch);
     setBusy(false);
-    if (res.ok) { toastSuccess(null, 'Configuration saved', `${patch.items.length} catalog item${patch.items.length === 1 ? '' : 's'} updated. Open requests keep their chain.`); setEdits({}); refresh(); }
-    else toastError(null, 'Could not save the configuration', res.error ?? undefined);
+    if (res.ok) {
+      const saved = res.data?.saved.length ?? patch.items.length - held.length;
+      const proposed = res.data?.proposed.length ?? held.length;
+      toastSuccess(null, saved ? 'Configuration saved' : 'Change sent for approval',
+        [saved ? `${saved} catalog item${saved === 1 ? '' : 's'} updated; open requests keep their chain.` : '', proposed ? `${proposed} change${proposed === 1 ? '' : 's'} wait${proposed === 1 ? 's' : ''} for a second access admin.` : ''].filter(Boolean).join(' '));
+      setEdits({}); setReason(''); refresh();
+    } else toastError(null, 'Could not save the configuration', res.error ?? undefined);
   }
+
+  async function decidePending(id: string, decision: 'approve' | 'reject') {
+    setBusy(true);
+    const why = decideReason[id]?.trim();
+    const res = await writeJson<AccessConfiguration>(`${ACCESS_API}/configuration/items/${encodeURIComponent(id)}/decide`, 'POST', { decision, ...(why ? { reason: why } : {}) });
+    setBusy(false);
+    if (res.ok) { toastSuccess(null, decision === 'approve' ? 'Change approved' : 'Change rejected', decision === 'approve' ? 'It applies to requests submitted from now on.' : 'The item keeps its settings.'); setDecideReason((r) => ({ ...r, [id]: '' })); refresh(); }
+    else toastError(null, decision === 'approve' ? 'Could not approve the change' : 'Could not reject the change', res.error ?? undefined);
+  }
+
+  const settingsLabel = (c: { defaultDuration?: AccessDuration; sensitive?: boolean }, row: ConfigItem): string =>
+    `${DURATION_LABELS[c.defaultDuration ?? row.defaultDuration]}, ${(c.sensitive ?? row.sensitive) ? 'sensitive' : 'not sensitive'}`;
+  const pendingColumns: DataTableColumn<ConfigItem>[] = [
+    { key: 'title', header: 'Item', render: (i) => <T size="sm" title={i.title} className="block max-w-[16rem] truncate">{i.title}</T> },
+    { key: 'change', header: 'Change', render: (i) => <T size="sm">{`${settingsLabel({}, i)} → ${settingsLabel(i.pendingChange!, i)}`}</T> },
+    { key: 'proposedBy', header: 'Proposed by', render: (i) => <T size="sm">{`${i.pendingChange!.proposedBy?.displayName ?? 'Someone'} · ${relativeTime(i.pendingChange!.proposedAt)}`}</T> },
+    { key: 'reason', header: 'Reason', render: (i) => <T size="sm" className="block max-w-[20rem]">{i.pendingChange!.reason}</T> },
+    {
+      key: 'decide', header: 'Decision', width: '300px',
+      render: (i) => i.pendingChange!.can.decide ? (
+        <Stack gap="xs">
+          <FormField label="Your reason" hint="Needed to reject; recorded in the trail.">
+            {(wiring) => <Textarea {...wiring} rows={1} value={decideReason[i.id] ?? ''} disabled={busy} onChange={(e) => setDecideReason((r) => ({ ...r, [i.id]: e.target.value }))} data-testid={`access-config-pending-reason-${i.id}`} />}
+          </FormField>
+          <Inline gap="xs">
+            <ConfirmButton label="Approve" question={`Apply this change to ${i.title}?`} confirmLabel="Approve" cancelLabel="Not yet" actionKind="approve" busy={busy}
+              onConfirm={() => decidePending(i.id, 'approve')} data-testid={`access-config-pending-approve-${i.id}`} />
+            <ConfirmButton label="Reject" question={`Reject the change to ${i.title}?`} confirmLabel="Reject" cancelLabel="Not yet" tone="destructive" actionKind="reject" busy={busy}
+              disabled={!decideReason[i.id]?.trim()} onConfirm={() => decidePending(i.id, 'reject')} data-testid={`access-config-pending-reject-${i.id}`} />
+          </Inline>
+        </Stack>
+      ) : <T size="xs" tone="secondary">{mayEdit ? 'Another access admin decides it' : 'Waiting for an access admin'}</T>,
+    },
+  ];
 
   const columns: DataTableColumn<ConfigItem>[] = [
     { key: 'title', header: 'Item', render: (i) => <T size="sm" title={i.title} className="block max-w-[18rem] truncate">{i.title}</T> },
@@ -76,7 +130,7 @@ export default function ConfigurationPage() {
     {
       key: 'defaultDuration', header: 'Default duration', width: '168px',
       render: (i) => mayEdit
-        ? <Select size="sm" aria-label={`Default duration for ${i.title}`} value={value(i, 'defaultDuration')} disabled={busy}
+        ? <Select size="sm" aria-label={`Default duration for ${i.title}`} value={value(i, 'defaultDuration')} disabled={busy || !!i.pendingChange}
             onChange={(e) => edit(i.id, { defaultDuration: e.target.value as AccessDuration })}
             options={(data?.durations.offered ?? []).map((d) => ({ value: d, label: DURATION_LABELS[d] }))} data-testid={`access-config-duration-${i.id}`} />
         : DURATION_LABELS[i.defaultDuration],
@@ -84,7 +138,7 @@ export default function ConfigurationPage() {
     {
       key: 'sensitive', header: 'Sensitive', width: '104px',
       render: (i) => mayEdit
-        ? <Switch size="sm" aria-label={`${i.title} is sensitive`} checked={value(i, 'sensitive')} disabled={busy}
+        ? <Switch size="sm" aria-label={`${i.title} is sensitive`} checked={value(i, 'sensitive')} disabled={busy || !!i.pendingChange}
             onChange={(v) => edit(i.id, { sensitive: v })} data-testid={`access-config-sensitive-${i.id}`} />
         : (i.sensitive ? <Chip tone="caution" size="xs">sensitive</Chip> : <T size="xs" tone="tertiary">—</T>),
     },
@@ -93,7 +147,7 @@ export default function ConfigurationPage() {
   return (
     <PageFrame title={page.title} description={page.description} breadcrumbs={trail} data-testid="access-configuration"
         {...(mayEdit ? {
-          actions: <Button size="sm" variant="primary" disabled={busy || patch.items.length === 0} onClick={() => void save()} data-testid="access-configuration-save"><CheckIcon />Save</Button>,
+          actions: <Button size="sm" variant="primary" disabled={busy || patch.items.length === 0 || (held.length > 0 && reason.trim().length < reasonMin)} onClick={() => void save()} data-testid="access-configuration-save"><CheckIcon />Save</Button>,
         } : { badge: <Chip tone="neutral" size="xs">Read-only</Chip> })}>
       {error ? (
         <UnavailableNotice error={error} what="the access configuration" source="Durations, stewards and catalog defaults are read from GET /api/access/configuration" onRetry={refresh} />
@@ -101,6 +155,12 @@ export default function ConfigurationPage() {
         <LoadingState label={isLoading ? 'Loading configuration…' : 'Loading…'} />
       ) : (
         <Stack gap="lg" data-testid="access-configuration-form">
+          {pending.length > 0 && (
+            <PageSection size="sm" title="Waiting for a second access admin" description="These changes take an access-admin step off future requests, or let them run without an end. They apply only when another access admin approves." data-testid="access-config-pending">
+              <DataTable narrow data-testid="access-config-pending-table" data={pending} columns={pendingColumns} keyField={(i) => i.id}
+                staticRows="Each waiting change is decided in its row; it has no page of its own." />
+            </PageSection>
+          )}
           <PageSection size="sm" title="Durations" description="Every request is time-bound unless the requester chooses standing access and gives a second reason. Expiry revokes through the same path as provisioning. Set by the product, not edited here.">
             <KeyValue layout="grid" items={[
               { label: 'Offered', value: <T size="sm">{data.durations.offered.map((d) => DURATION_LABELS[d]).join(', ')}</T> },
@@ -124,10 +184,16 @@ export default function ConfigurationPage() {
             <DataTable narrow data-testid="access-config-items" data={items} columns={columns} keyField={(i) => i.id} emptyMessage="The catalog offers no items."
               staticRows="Each item's settings are edited in its row and saved together below; an item has no page of its own." />
           </PageSection>
+          {mayEdit && held.length > 0 && (
+            <FormField label="Why this change" required
+              hint={`${held.map((h) => items.find((i) => i.id === h.id)?.title ?? h.id).join(', ')}: making a sensitive item standing or not sensitive waits for a second access admin. At least ${reasonMin} characters; they read it before deciding.`}>
+              {(wiring) => <Textarea {...wiring} rows={2} value={reason} disabled={busy} onChange={(e) => setReason(e.target.value)} data-testid="access-configuration-reason" />}
+            </FormField>
+          )}
           {mayEdit && patch.items.length > 0 && (
             <Inline gap="sm" align="center">
               <T size="xs" tone="secondary">{`${patch.items.length} unsaved change${patch.items.length === 1 ? '' : 's'}.`}</T>
-              <Button size="sm" variant="ghost" disabled={busy} onClick={() => setEdits({})} data-testid="access-configuration-discard">Discard</Button>
+              <Button size="sm" variant="ghost" disabled={busy} onClick={() => { setEdits({}); setReason(''); }} data-testid="access-configuration-discard">Discard</Button>
             </Inline>
           )}
         </Stack>

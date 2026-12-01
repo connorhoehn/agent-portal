@@ -69,6 +69,10 @@ ALTER TABLE access_catalog_items DROP CONSTRAINT IF EXISTS access_catalog_items_
 ALTER TABLE access_catalog_items DROP CONSTRAINT IF EXISTS access_catalog_items_shape_check;
 ALTER TABLE access_catalog_items ADD CONSTRAINT access_catalog_items_shape_check CHECK ((kind IN ('tenant-role', 'capability') AND role IS NOT NULL)
   OR (kind IN ('initiative-membership', 'sprint-envelope') AND project_id IS NOT NULL));
+-- Ledger AC-1: a change that loosens a sensitive item (not sensitive, or a
+-- standing default) waits here for a second access admin:
+-- { defaultDuration?, sensitive?, proposedBy, proposedAt, reason }, else NULL.
+ALTER TABLE access_catalog_items ADD COLUMN IF NOT EXISTS pending_change JSONB;
 
 -- ── access_requests ──────────────────────────────────────────────────────────
 -- `kind` (lane A2): a `grant` asks for access and names a catalog item; a
@@ -204,7 +208,9 @@ CREATE TABLE IF NOT EXISTS access_events (
   delegation_id TEXT,
   kind          TEXT NOT NULL CONSTRAINT access_events_kind_check CHECK (kind IN ('submitted', 'step-approved', 'step-rejected', 'info-requested', 'withdrawn',
                   'approved', 'provisioned', 'expired', 'revoked', 'sod-override', 'sod-blocked', 'policy-updated',
-                  'escalated', 'delegated', 'delegation-ended')),
+                  'escalated', 'delegated', 'delegation-ended',
+                  'catalog-updated', 'catalog-change-proposed', 'catalog-change-approved', 'catalog-change-rejected',
+                  'review-opened', 'review-kept', 'review-closed')),
   before_status TEXT,
   after_status  TEXT,
   reason        TEXT,
@@ -213,15 +219,21 @@ CREATE TABLE IF NOT EXISTS access_events (
 ALTER TABLE access_events ADD COLUMN IF NOT EXISTS policy_id TEXT;
 ALTER TABLE access_events ADD COLUMN IF NOT EXISTS delegation_id TEXT;
 ALTER TABLE access_events ALTER COLUMN request_id DROP NOT NULL;
+-- Ledger AC-1: a catalog change (catalog_item_id) or a review campaign's act
+-- (review_id) is recorded too, with no request.
+ALTER TABLE access_events ADD COLUMN IF NOT EXISTS catalog_item_id TEXT;
+ALTER TABLE access_events ADD COLUMN IF NOT EXISTS review_id TEXT;
 -- Clusters created before 2026-10-14 carry the old unnamed target check and the
 -- old kind list; replace both by name (a re-run drops and re-adds the same rule).
 ALTER TABLE access_events DROP CONSTRAINT IF EXISTS access_events_check;
 ALTER TABLE access_events DROP CONSTRAINT IF EXISTS access_events_target_check;
-ALTER TABLE access_events ADD CONSTRAINT access_events_target_check CHECK (request_id IS NOT NULL OR policy_id IS NOT NULL OR delegation_id IS NOT NULL);
+ALTER TABLE access_events ADD CONSTRAINT access_events_target_check CHECK (request_id IS NOT NULL OR policy_id IS NOT NULL OR delegation_id IS NOT NULL OR catalog_item_id IS NOT NULL OR review_id IS NOT NULL);
 ALTER TABLE access_events DROP CONSTRAINT IF EXISTS access_events_kind_check;
 ALTER TABLE access_events ADD CONSTRAINT access_events_kind_check CHECK (kind IN ('submitted', 'step-approved', 'step-rejected', 'info-requested', 'withdrawn',
   'approved', 'provisioned', 'expired', 'revoked', 'sod-override', 'sod-blocked', 'policy-updated',
-  'escalated', 'delegated', 'delegation-ended'));
+  'escalated', 'delegated', 'delegation-ended',
+                  'catalog-updated', 'catalog-change-proposed', 'catalog-change-approved', 'catalog-change-rejected',
+                  'review-opened', 'review-kept', 'review-closed'));
 CREATE INDEX IF NOT EXISTS access_events_request_idx ON access_events (request_id, at);
 
 -- ── access_delegations (2026-10-14) ──────────────────────────────────────────

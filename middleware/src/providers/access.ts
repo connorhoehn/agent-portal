@@ -118,6 +118,8 @@ export function insertReview(
     all.push(row);
     out.push(structuredClone(row));
   }
+  // The trail (ledger AC-1): who opened which campaign, over how many grants.
+  appendAuditEvent({ reviewId: id, actorId: stored.openedBy, kind: 'review-opened', before: null, after: 'open', reason: `${stored.title}: ${out.length} grant${out.length === 1 ? '' : 's'} in ${stored.tenant} to certify`, at: stored.openedAt });
   noteSearchWriteSoon(sref('review', id), ...out.map((i) => sref('review-item', i.id)));
   return { review: structuredClone(stored), items: out };
 }
@@ -138,8 +140,8 @@ export function casReviewItem(id: string, when: { decided: AccessReviewItemRow['
   return structuredClone(row);
 }
 
-/** Close an open campaign once every item carries a decision; returns the stored row. */
-export function closeReviewIfDecided(id: string, at: string): AccessReviewRow | null {
+/** Close an open campaign once every item carries a decision (recorded `review-closed`, the last decider as actor); returns the stored row. */
+export function closeReviewIfDecided(id: string, at: string, actorId: string | null = null): AccessReviewRow | null {
   store();
   const row = accessReviewsFixture.rows().find((r) => r.id === id);
   if (!row) return null;
@@ -147,6 +149,7 @@ export function closeReviewIfDecided(id: string, at: string): AccessReviewRow | 
   if (row.status === 'open' && items.every((i) => i.decision !== null)) {
     row.status = 'closed';
     row.closedAt = at;
+    appendAuditEvent({ reviewId: id, actorId, kind: 'review-closed', before: 'open', after: 'closed', reason: `${row.title}: every grant decided`, at });
   }
   noteSearchWriteSoon(sref('review', id));
   return structuredClone(row);
@@ -288,16 +291,88 @@ export function casRequest(
   return structuredClone(row);
 }
 
-/** Update one catalog item's default duration / sensitive flag (PUT /configuration); returns the stored row or null when unknown. */
-export function updateCatalogItem(id: string, patch: { defaultDuration?: AccessCatalogRow['defaultDuration']; sensitive?: boolean }): AccessCatalogRow | null {
+/** How a catalog item's two settings read in the trail: "7 days, sensitive". */
+export function catalogSettingsLabel(row: Pick<AccessCatalogRow, 'defaultDuration' | 'sensitive'>): string {
+  return `${row.defaultDuration === 'standing' ? 'standing' : row.defaultDuration}, ${row.sensitive ? 'sensitive' : 'not sensitive'}`;
+}
+
+type CatalogPatch = { defaultDuration?: AccessCatalogRow['defaultDuration']; sensitive?: boolean };
+
+/**
+ * One audit row that belongs to no request (ledger AC-1): a catalog item's
+ * change or a review campaign's act. The cluster half is an INSERT into
+ * access_events naming catalog_item_id or review_id (lane E).
+ */
+export function appendAuditEvent(e: { catalogItemId?: string | null; reviewId?: string | null; actorId: string | null; kind: AccessEventRow['kind']; before: string | null; after: string | null; reason: string | null; at: string }): AccessEventRow {
   store();
-  const row = accessCatalogFixture.rows().find((i) => i.id === id);
-  if (!row) return null;
+  const rows = accessEventsFixture.rows();
+  const row: AccessEventRow = {
+    id: nextId('evt', rows.map((r) => r.id)), requestId: null, policyId: null, delegationId: null,
+    catalogItemId: e.catalogItemId ?? null, reviewId: e.reviewId ?? null,
+    at: e.at, actorId: e.actorId, kind: e.kind, beforeStatus: e.before, afterStatus: e.after, reason: e.reason,
+  };
+  rows.push(row);
+  noteSearchWriteSoon(sref('event', row.id));
+  return structuredClone(row);
+}
+
+function applyCatalogPatch(row: AccessCatalogRow, patch: CatalogPatch): void {
   if (patch.defaultDuration) row.defaultDuration = patch.defaultDuration;
   if (patch.sensitive !== undefined) row.sensitive = patch.sensitive;
   // The item's sensitivity shapes every open request's decider chain.
   invalidateAll('access-catalog');
   noteSearchWriteSoon(sref('catalog', row.id), ...openRequestRefs());
+}
+
+/**
+ * Update one catalog item's default duration / sensitive flag (PUT
+ * /configuration) and record `catalog-updated` with the settings before and
+ * after (ledger AC-1). Returns the stored row, or null when unknown.
+ */
+export function updateCatalogItem(id: string, patch: CatalogPatch, actorId: string, at: string = clock.nowIso()): AccessCatalogRow | null {
+  store();
+  const row = accessCatalogFixture.rows().find((i) => i.id === id);
+  if (!row) return null;
+  const before = catalogSettingsLabel(row);
+  applyCatalogPatch(row, patch);
+  appendAuditEvent({ catalogItemId: id, actorId, kind: 'catalog-updated', before, after: catalogSettingsLabel(row), reason: `${row.title}: ${before} → ${catalogSettingsLabel(row)}`, at });
+  return structuredClone(row);
+}
+
+/**
+ * Hold a change that loosens a sensitive item for a second access admin
+ * (ledger AC-1): stored on the item, recorded `catalog-change-proposed`.
+ * Null when the item is unknown or a change already waits on it.
+ */
+export function proposeCatalogChange(id: string, patch: CatalogPatch, actorId: string, reason: string, at: string): AccessCatalogRow | null {
+  store();
+  const row = accessCatalogFixture.rows().find((i) => i.id === id);
+  if (!row || row.pendingChange) return null;
+  row.pendingChange = { ...patch, proposedBy: actorId, proposedAt: at, reason };
+  const after = catalogSettingsLabel({ defaultDuration: patch.defaultDuration ?? row.defaultDuration, sensitive: patch.sensitive ?? row.sensitive });
+  appendAuditEvent({ catalogItemId: id, actorId, kind: 'catalog-change-proposed', before: catalogSettingsLabel(row), after, reason: `${row.title}: ${reason}`, at });
+  noteSearchWriteSoon(sref('catalog', row.id));
+  return structuredClone(row);
+}
+
+/**
+ * A second access admin approves (the change applies) or rejects the change
+ * waiting on an item; either clears it and is recorded, `reason` in the
+ * route's words. Null when nothing waits.
+ */
+export function decideCatalogChange(id: string, approve: boolean, actorId: string, reason: string | null, at: string): AccessCatalogRow | null {
+  store();
+  const row = accessCatalogFixture.rows().find((i) => i.id === id);
+  const pending = row?.pendingChange;
+  if (!row || !pending) return null;
+  const before = catalogSettingsLabel(row);
+  row.pendingChange = null;
+  if (approve) applyCatalogPatch(row, { ...(pending.defaultDuration ? { defaultDuration: pending.defaultDuration } : {}), ...(pending.sensitive !== undefined ? { sensitive: pending.sensitive } : {}) });
+  else noteSearchWriteSoon(sref('catalog', row.id));
+  appendAuditEvent({
+    catalogItemId: id, actorId, kind: approve ? 'catalog-change-approved' : 'catalog-change-rejected', before, after: catalogSettingsLabel(row),
+    reason: `${row.title}: ${reason ?? (approve ? 'approved' : 'rejected')}`, at,
+  });
   return structuredClone(row);
 }
 

@@ -34,7 +34,10 @@ export type Decision = 'approve' | 'reject' | 'info';
 export type AccessEventKind = 'submitted' | 'step-approved' | 'step-rejected' | 'info-requested' | 'withdrawn'
   | 'approved' | 'provisioned' | 'expired' | 'revoked' | 'sod-override' | 'sod-blocked' | 'policy-updated'
   // Escalation timers and delegation (2026-10-14).
-  | 'escalated' | 'delegated' | 'delegation-ended';
+  | 'escalated' | 'delegated' | 'delegation-ended'
+  // Configuration and review acts (ledger AC-1): every act that changes what someone may do leaves a row.
+  | 'catalog-updated' | 'catalog-change-proposed' | 'catalog-change-approved' | 'catalog-change-rejected'
+  | 'review-opened' | 'review-kept' | 'review-closed';
 /** A request asks for access (`grant`) or, from an access review, takes it away (`revocation`, lane A2). */
 export type RequestKind = 'grant' | 'revocation';
 export type ReviewStatus = 'open' | 'closed';
@@ -175,6 +178,8 @@ export interface AccessPolicy {
 export interface AccessEvent {
   /** requestId is null for an event about a policy (`policy-updated`, which names `policyId`) or a delegation (`delegationId`). */
   id: string; at: string; requestId: string | null; policyId: string | null; delegationId: string | null; actor: Person | null;
+  /** The catalog item a `catalog-*` event changed, and the campaign a `review-*` event is about (ledger AC-1), else null. */
+  catalogItemId?: string | null; reviewId?: string | null;
   kind: AccessEventKind;
   before?: string | null; after?: string | null; reason?: string | null;
   /** What the event is about, in words: the item and its beneficiary, the policy's title, or the delegation's parties. */

@@ -125,10 +125,17 @@ export interface ReviewRecord { review: AccessReview; items: AccessReviewItem[] 
 export interface AccessConfiguration {
   durations: { offered: AccessDuration[]; standingReasonMin: number };
   stewards: Array<{ scope: 'tenant-role' | 'initiative-membership' | 'capability' | 'sensitive'; tenant: string | null; rule: string; role: string | null }>;
-  items: Array<{ id: string; title: string; kind: AccessKind; tenant: AccessTenant; defaultDuration: AccessDuration; stewardRule: CatalogItem['stewardRule']; sensitive: boolean }>;
+  items: Array<{ id: string; title: string; kind: AccessKind; tenant: AccessTenant; defaultDuration: AccessDuration; stewardRule: CatalogItem['stewardRule']; sensitive: boolean; pendingChange?: PendingCatalogChange | null }>;
   /** Fixed by the deployment (2026-10-14): how long a step waits before it escalates, and to whom. */
   escalation?: { stepSlaHours: number; tiers: ReadonlyArray<'access-admins' | 'platform-admins'> };
   delegation?: { maxDays: number };
+}
+
+/** A change that loosens a sensitive item, waiting for a second access admin (ledger AC-1). */
+export interface PendingCatalogChange {
+  defaultDuration?: AccessDuration; sensitive?: boolean;
+  proposedBy: AccessPerson | null; proposedAt: string; reason: string;
+  can: { decide: boolean };
 }
 
 /** GET /api/access/delegations (2026-10-14). */
@@ -154,11 +161,15 @@ export interface AccessPolicy {
 
 export type AccessEventKind = 'submitted' | 'step-approved' | 'step-rejected' | 'info-requested' | 'withdrawn'
   | 'approved' | 'provisioned' | 'expired' | 'revoked' | 'sod-override' | 'sod-blocked' | 'policy-updated'
-  | 'escalated' | 'delegated' | 'delegation-ended';
+  | 'escalated' | 'delegated' | 'delegation-ended'
+  | 'catalog-updated' | 'catalog-change-proposed' | 'catalog-change-approved' | 'catalog-change-rejected'
+  | 'review-opened' | 'review-kept' | 'review-closed';
 
 export interface AccessEvent {
   /** requestId is null for a policy change (`policy-updated`), which names `policyId`. */
   id: string; at: string; requestId: string | null; policyId?: string | null; delegationId?: string | null; actor: AccessPerson | null;
+  /** A catalog change or a review campaign's act (ledger AC-1). */
+  catalogItemId?: string | null; reviewId?: string | null;
   kind: AccessEventKind;
   before?: string | null; after?: string | null; reason?: string | null;
   /** What the event is about, in words (the item and its beneficiary, the policy, the delegation). */
@@ -195,6 +206,9 @@ export const EVENT_LABELS: Readonly<Record<AccessEventKind, string>> = {
   'sod-blocked': 'Blocked by policy',
   'policy-updated': 'Policy updated',
   escalated: 'Escalated', delegated: 'Delegated', 'delegation-ended': 'Delegation ended',
+  'catalog-updated': 'Catalog changed', 'catalog-change-proposed': 'Catalog change proposed',
+  'catalog-change-approved': 'Catalog change approved', 'catalog-change-rejected': 'Catalog change rejected',
+  'review-opened': 'Review opened', 'review-kept': 'Access kept', 'review-closed': 'Review closed',
 };
 
 /** A role id in words: "sme" is "SME", "org-leader" is "Org leader" (the audit, the policies, the review items). */
@@ -341,8 +355,10 @@ function relativeSpan(ms: number): string {
 /** Where an audit event opens: its request, or the changed policy's own record
  *  page (`policy-updated` names `policyId`); the policies list only when an
  *  event names neither. */
-export function eventHref(e: Pick<AccessEvent, 'requestId' | 'policyId'> & { delegationId?: string | null }): string {
+export function eventHref(e: Pick<AccessEvent, 'requestId' | 'policyId'> & { delegationId?: string | null; catalogItemId?: string | null; reviewId?: string | null }): string {
   if (e.requestId) return requestHref(e.requestId);
+  if (e.catalogItemId) return '/access/configuration';
+  if (e.reviewId) return `/access/reviews/${encodeURIComponent(e.reviewId)}`;
   if (e.delegationId) return DELEGATIONS_HREF;
   return e.policyId ? policyHref(e.policyId) : '/access/policies';
 }
@@ -519,6 +535,32 @@ export function auditScopeNotice(role: string | null | undefined): string {
 }
 
 // ── Configuration (GET/PUT /api/access/configuration) ──────────────────────
+
+/**
+ * The server's rule (routes/access.ts loosensSensitive, ledger AC-1): a change
+ * that makes a sensitive item not sensitive, or gives it a standing default,
+ * waits for a second access admin and needs a reason.
+ */
+export function loosensSensitive(row: { sensitive: boolean; defaultDuration: AccessDuration }, patch: { defaultDuration?: AccessDuration; sensitive?: boolean }): boolean {
+  if (!row.sensitive) return false;
+  if (patch.sensitive === false) return true;
+  return patch.defaultDuration === 'standing' && row.defaultDuration !== 'standing';
+}
+
+/** The audit trail's server filters (ledger AC-1): kind, actor (a user id or "system") and a date range. */
+export interface AuditFilters { kind: string; actor: string; from: string; to: string }
+
+/** GET /api/access/audit with the filters; `csv` asks for the export of the same set. */
+export function auditUrl(f: AuditFilters, csv = false): string {
+  const q = new URLSearchParams();
+  if (f.kind) q.set('kind', f.kind);
+  if (f.actor) q.set('actor', f.actor);
+  if (f.from) q.set('from', f.from);
+  if (f.to) q.set('to', f.to);
+  if (csv) q.set('format', 'csv');
+  const qs = q.toString();
+  return `${ACCESS_API}/audit${qs ? `?${qs}` : ''}`;
+}
 
 /** Unsaved per-item edits on the configuration page. */
 export type ConfigurationEdits = Record<string, { defaultDuration?: AccessDuration; sensitive?: boolean }>;

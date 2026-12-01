@@ -71,6 +71,10 @@ export interface AccessEventRow {
   policyId: string | null;
   /** The delegation a `delegated` / `delegation-ended` event is about, else null. */
   delegationId: string | null;
+  /** The catalog item a `catalog-*` event changed (ledger AC-1); absent or null otherwise. */
+  catalogItemId?: string | null;
+  /** The review campaign a `review-*` event is about (ledger AC-1); absent or null otherwise. */
+  reviewId?: string | null;
   at: string;
   actorId: string | null;
   kind: AccessEventKind;
