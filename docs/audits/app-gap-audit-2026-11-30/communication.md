@@ -293,6 +293,7 @@ Direct messages, threads, forwarding and channel, team and hangout creation all 
 - Why: The uploads router has a PUT, a list and a GET, and no delete. Nothing ties a file's life to its message.
 - Fix: On message delete, mark its uploads removed so the list and the GET refuse them; add a delete for the uploader. Size M. Repo: middleware
 - Ledger: new
+- Fixed: 1 December, `5b3546fa9`. A shared file opens or downloads; a deleted message's file is gone for everyone; a refused file is refused when picked; the recording Share control is removed until a guest page exists.
 
 #### CM-23: A shared file cannot be opened or downloaded anywhere in the UI
 - Severity: major
@@ -302,6 +303,7 @@ Direct messages, threads, forwarding and channel, team and hangout creation all 
 - Why: The library's `ChatAttachment` renders a button only when it is given an open handler. The page passes `attachmentSrc` and no handler.
 - Fix: Pass an open handler that downloads the file, or opens an image in the layout, and add a download action to the Documents rows. Size S to M. Repo: portal
 - Ledger: new
+- Fixed: 1 December, `5b3546fa9`. A shared file opens or downloads; a deleted message's file is gone for everyone; a refused file is refused when picked; the recording Share control is removed until a guest page exists.
 
 #### CM-24: A private channel can never get a second member, and its owner loses it with one click
 - Severity: major
@@ -353,6 +355,7 @@ Direct messages, threads, forwarding and channel, team and hangout creation all 
 - Why: Type is checked only by the server on PUT, and size only at send (`middleware/src/lib/gateway-attachments.ts:102-108`, `:235-237`). The messages are passed through unworded.
 - Fix: Check type and size when the file is picked, name the file, and say "10 MB" and the allowed kinds. Size S. Repo: portal
 - Ledger: new
+- Fixed: 1 December, `5b3546fa9`. A shared file opens or downloads; a deleted message's file is gone for everyone; a refused file is refused when picked; the recording Share control is removed until a guest page exists.
 
 #### CM-29: Opening a direct message does not clear its bell item
 - Severity: minor

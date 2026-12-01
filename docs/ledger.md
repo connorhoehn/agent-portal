@@ -14,7 +14,7 @@ Keeping it: when a row is done, delete it and name the row id in the commit mess
 - **`main` was green** at `db9474c39`, the commit the audit ran against.
 - **The deck builder is built** (K-1): designed layouts, editing in place, the composer's proposal card and five sample decks are on `main`.
 - **Carried over from 27 November and not re-checked:** the two side worktrees (B-3, B-4), Actions on the private repositories (CI-1), and Milo's rebuild, half landed (M-1 to M-3).
-- **142 rows are open:** Candidates 23, platform and money 19, dependency repositories 14, Milo 13, CI 10, Work 9, Social and the shell 9, meeting assistant 9, Assessment 6, the agent composer 6, Access 5, branches 4, voice 4, UI library 4, Pipelines 3, documents 3, planned 1.
+- **141 rows are open:** Candidates 23, platform and money 19, dependency repositories 14, Milo 13, CI 10, Work 9, meeting assistant 9, Social and the shell 8, Assessment 6, the agent composer 6, Access 5, branches 4, voice 4, UI library 4, Pipelines 3, documents 3, planned 1.
 
 ## Closed since the first sweep
 
@@ -213,7 +213,6 @@ From the [app gap audit of 30 November](audits/app-gap-audit-2026-11-30.md). Ids
 | Id | Item | Evidence | Status | Next action | Size |
 |---|---|---|---|---|---|
 | S-2 | Channels cannot be managed or moderated: no rename, archive, delete or member list; a private channel can never get a second member, and its owner loses it with one click; no role can remove another person's message or act on a person, and nothing is logged; channel rows show no unread marker. | Audit CM-6 to CM-9, CM-24, CM-25, CM-31, CM-36 | Open | Channel management routes and menu items; a moderator remove-message verb in realtime-modules with a visible log; unread counts on the channel list | L |
-| S-3 | Files: a shared file cannot be opened or downloaded anywhere in the UI; deleting a message leaves its file listed and downloadable; a refused file fails only on send, with a raw status; a recording's share link leads nowhere and cannot be listed or revoked. | Audit CM-22, CM-23, CM-28, AU-12; `middleware/src/lib/gateway-attachments.ts:222-299` | Open | Pass an open handler to the attachment; tie a file's life to its message; check type and size when the file is picked; serve the share link or remove the control | M |
 | S-5 | Search and the palette: Enter does nothing when a query returns only records; an exact title ranks below fuzzy commands; Work's search does not cover the chat it embeds; Candidates has no search. | Audit CM-2, CM-10 to CM-12 | Open | Put record rows in the keyboard list (ui-components); rank an exact title first; decide message and candidate indexing | M |
 | S-6 | The assistant and the voice log are uneven across tenants: the voice log exists in two of the five voice tenants and only on the dev server; Milo and Meetings exist only in Work while every tenant's session advertises the assistant; someone outside a call is not told that Milo is transcribing it. | Audit CM-55, CM-58 to CM-62; `portal/src/App.tsx:23` | Open | One voice log every voice tenant can reach, in production builds too. Decision to implement: stop advertising and polling the assistant in tenants that do not grant it, until M-6; show "Milo is listening" beside Join | M |
 | S-7 | The owner's no-modals rule: 65 files use a modal, dialog or drawer that is not a confirmation, in every tenant. | Audit SW-10, CM-26, AS-13, WP-12, CA-12, PA-14, WB-28, WB-45 | Open | Move each into the page layout or the right-hand pane, the heaviest files first | L |
@@ -221,6 +220,7 @@ From the [app gap audit of 30 November](audits/app-gap-audit-2026-11-30.md). Ids
 | S-9 | Tenants as separate products: every page of every tenant is titled "Work Portal"; the workspace chooser is branded "WORK"; landing pages open on a "Pick a…" placeholder; record pages are laid out several ways; settings are named three ways. | Audit SW-1, SW-25, SW-27, SW-30, SW-38; `portal/index.html:9` | Open | Title and brand from the tenant's display name; open the most recent item on a landing page; one record frame | M |
 | S-10 | The smaller gaps in Social and the shell: direct messages have no group or mute, forwarding gives no confirmation, raw ids, card grids where tables are the rule, copy slips, an empty footer bar in Candidates. | Audit: the minor and polish findings in the Communication and sweep documents | Open | Work through them page by page | M |
 | S-11 | A person who is in a call sees their composer read "Previous huddle — This huddle has ended" and cannot type in it. Seen in the live-call walk on 1 December. | `scripts/journeys/live-call-strip.mjs`, the screenshot after the third person joins | Open | Bind the composer to the running call's conversation when a person joins from the strip | S |
+| S-12 | A recording cannot be shared with someone outside: the Share control was removed on 1 December because its link led nowhere. | Audit AU-12 | Open | A guest page scoped to one recording, with list and revoke beside it | M |
 
 ## The agent composer
 
@@ -329,7 +329,7 @@ From the [app gap audit of 30 November](audits/app-gap-audit-2026-11-30.md). Ids
 
 | Id | Item | Evidence | Status | Next action | Size |
 |---|---|---|---|---|---|
-| U-4 | Library gaps the audit traced to ui-components: the list-rail frame has no phone-width behaviour (S-8); the palette's keyboard list leaves out record rows (S-5); `KeyValue` never wraps a value (C-30); the reply action leaves focus on its popover; `ChangeReviewCard` labels a required reason optional. | Audit SW-22, CM-2, CA-6, CM-30, WB-38 | Open | One library batch | M |
+| U-4 | Library gaps the audit traced to ui-components: the list-rail frame has no phone-width behaviour (S-8); the palette's keyboard list leaves out record rows (S-5); `KeyValue` never wraps a value (C-30); the reply action leaves focus on its popover; `ChangeReviewCard` labels a required reason optional. | Audit SW-22, CM-2, CA-6, CM-30, WB-38 Since 1 December the portal also carries workarounds the library should absorb: the conversation composer has no accept, size or refusal props; a Documents row has no open or download action of its own; the image viewer for an attachment is portal code; the composer's status line does not wrap; `ActiveCallBanner` and the call log got their props in 2.552.0. | Open | One library batch | M |
 
 ## Dependency repositories and pins
 

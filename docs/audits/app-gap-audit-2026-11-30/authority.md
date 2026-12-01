@@ -180,6 +180,7 @@ The spend brakes work where they are wired: a refusal is plain, says no work was
 - Why: the create half was built and the open, list and revoke halves were not.
 - Fix: serve the link from a guest page scoped to one recording, or remove the control until it exists; add list and revoke beside it. Size M. Repo: middleware and portal
 - Ledger: new
+- Fixed: 1 December, `5b3546fa9`. A shared file opens or downloads; a deleted message's file is gone for everyone; a refused file is refused when picked; the recording Share control is removed until a guest page exists.
 
 #### AU-13: The candidate's room answer carries the lead's internal user id
 - Severity: polish
