@@ -15,6 +15,7 @@
 import { Button, Chip, DetailPage, DetailSection, Inline, LoadingState, MetaLine, Stack, T } from '@connorhoehn/ui-components/shared';
 import { CodePlayback, CodeRunOutput } from '@connorhoehn/ui-components/code-pad';
 import { SplitPane } from '@connorhoehn/ui-components/shared';
+import { PadRunnerNote } from './pad/PadRunControl';
 import { RecordingPlayer, TranscriptPanel, type RecordingPlayerHandle } from '@connorhoehn/ui-components/video';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
@@ -31,7 +32,7 @@ import {
 } from '../../lib/interviewsRecord';
 import { runOutputModel, type RunView } from '../../lib/interviewsPad';
 import { NO_SEAT_NOT_FOUND, roomHref, roomPath } from '../../lib/interviewsRoom';
-import { framesOf, markersOf, mergeCloseMarkers, revealMoments, padLogUrl, playbackDurationMs, readWholePadLog, runAtTime, type PadLogEvent, type PlaybackMarker } from '../../lib/interviewsPlayback';
+import { framesOf, markersOf, mergeCloseMarkers, revealMoments, padLogUrl, playbackDurationMs, readWholePadLog, runAtTime, runIsSimulated, type PadLogEvent, type PlaybackMarker } from '../../lib/interviewsPlayback';
 
 type Trail = ReturnType<typeof useFlushTrailItems>;
 
@@ -170,14 +171,22 @@ function RecordWorkspace({ record, trail }: { record: InterviewRecordView; trail
     <T size="sm" tone="secondary" wrap data-testid="interviews-record-recording-line">{recordingNote}</T>
   );
 
-  const outputBlock = runs.length > 0 ? (
-    <CodeRunOutput variant="flush" className="h-full min-h-0" data-testid="interviews-record-run-output"
+  // C-33 (CA-22): runs on the simulated runner carry the pad's runner line here too, so nobody reads example output as this code's.
+  const simulated = runs.some(runIsSimulated);
+  const runOutput = runs.length > 0 ? (
+    <CodeRunOutput variant="flush" className={simulated ? 'min-h-0 flex-1' : 'h-full min-h-0'} data-testid="interviews-record-run-output"
       status={runModel?.status ?? null} stdout={runModel?.stdout ?? ''} stderr={runModel?.stderr ?? ''} compileOutput={runModel?.compileOutput ?? ''}
       truncated={runModel?.truncated ?? { stdout: false, stderr: false }} exitCode={runModel?.exitCode ?? null} timeMs={runModel?.timeMs ?? null}
       peakMemoryMb={runModel?.peakMemoryMb ?? null} {...(runModel?.runBy ? { runBy: runModel.runBy } : {})}
       {...(runModel?.languageLabel ? { languageLabel: runModel.languageLabel } : {})} {...(runModel?.runtimeVersion ? { runtimeVersion: runModel.runtimeVersion } : {})}
       emptyMessage="Nothing had been run yet at this moment." />
   ) : null;
+  const outputBlock = runOutput && simulated ? (
+    <Stack gap="sm" className="h-full min-h-0" data-testid="interviews-record-run-simulated">
+      <PadRunnerNote runner="simulated" />
+      {runOutput}
+    </Stack>
+  ) : runOutput;
   const playback = (
     <CodePlayback frames={frames} markers={playbackMarkers} durationMs={durationMs} timeMs={Math.min(timeMs, durationMs)} onTimeChange={moveTo}
       emptyMessage={codeEmptyLine(record)} className="h-full min-h-0 min-w-0" data-testid="interviews-record-code-playback" />

@@ -2,7 +2,7 @@
 // to, the whole log read through its pages, and the run a moment belongs to.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { framesOf, markersOf, revealMoments, mergeCloseMarkers, padLogUrl, pasteLabel, playbackDurationMs, readWholePadLog, runAtTime, type PadLogEvent, type PadLogPage } from '../interviewsPlayback.ts';
+import { framesOf, markersOf, runIsSimulated, revealMoments, mergeCloseMarkers, padLogUrl, pasteLabel, playbackDurationMs, readWholePadLog, runAtTime, type PadLogEvent, type PadLogPage } from '../interviewsPlayback.ts';
 import type { RunView } from '../interviewsPad.ts';
 
 const START = '2026-11-10T14:00:00.000Z';
@@ -122,4 +122,19 @@ test('the lead\'s reveal of the provided design is a moment of its own, named fo
   const m = markersOf({ events: [reveal], startedAt: START, recordMarkers: [], runs: [], questions: [{ id: 'q-design', prompt: 'Design Twitter: people post short messages.' }] });
   assert.deepEqual(m, [{ atMs: 1_500_000, kind: 'reveal', label: 'Provided design shown', detail: 'Hugo Marchetti showed the provided design for "Design Twitter: people post short messages." to the candidate' }]);
   assert.deepEqual(revealMoments([reveal], START), [{ questionId: 'q-design', atMs: 1_500_000, label: 'Provided design shown to the candidate', by: 'Hugo Marchetti' }]);
+});
+
+// Ledger C-33 (CA-22): a run on the simulated runner (`backend: "mock"`) never reads as a real pass or failure on the record.
+test('a simulated run\'s marker says simulated, never passed or failed', () => {
+  const mock = (r: (typeof RUNS)[number]) => ({ ...r, result: { status: r.status, exitCode: 0, compileOutput: '', stdout: '', stderr: '', truncated: { stdout: false, stderr: false }, timeMs: 300, peakMemoryMb: 18, backend: 'mock', runtimeVersion: '3.12.7' } });
+  const m = markersOf({ events: [], startedAt: START, recordMarkers: [], runs: RUNS.map(mock), questions: [] }).filter((x) => x.kind === 'run');
+  assert.equal(m.length, 2);
+  for (const x of m) {
+    assert.match(`${x.label} ${x.detail}`, /simulated/);
+    assert.doesNotMatch(`${x.label} ${x.detail}`, /passed|failed/);
+  }
+  assert.equal(runIsSimulated(mock(RUNS[0]!)), true);
+  assert.equal(runIsSimulated(RUNS[0]!), false);
+  // A real run keeps its ending.
+  assert.match(markersOf({ events: [], startedAt: START, recordMarkers: [], runs: RUNS, questions: [] }).find((x) => x.kind === 'run')!.detail!, /failed/);
 });

@@ -73,6 +73,9 @@ const RUN_ENDING: Partial<Record<RunView['status'], string>> = {
   succeeded: 'passed', failed: 'failed', compile_error: 'did not compile', timed_out: 'ran out of time', runner_timeout: 'could not be started', memory_exceeded: 'ran out of memory', cancelled: 'was cancelled', internal_error: 'could not finish',
 };
 
+/** A run on the simulated runner (its result's `backend` is `mock`): example output, not this code's (C-33, CA-22). */
+export const runIsSimulated = (r: Pick<RunView, 'result'>): boolean => r.result?.backend === 'mock';
+
 /**
  * Every place to jump to, in time order: questions (the lead's marked moments and the pad's inserted questions, once
  * each: an inserted question the record already marks with the same words is not repeated), runs and pastes.
@@ -101,6 +104,11 @@ export function markersOf(input: {
     }
   }
   input.runs.forEach((r, i) => {
+    // A simulated run printed example output: it neither passed nor failed (C-33, CA-22).
+    if (runIsSimulated(r)) {
+      out.push({ atMs: msFrom(input.startedAt, r.queuedAt), kind: 'run', label: `Run ${i + 1}, simulated`, detail: `Run ${i + 1} was simulated (example output, not this code's), by ${r.startedBy.name}`, runId: r.runId, runNo: i + 1 });
+      return;
+    }
     const ending = RUN_ENDING[r.status];
     out.push({ atMs: msFrom(input.startedAt, r.queuedAt), kind: 'run', label: `Run ${i + 1}`, detail: `Run ${i + 1} ${ending ?? 'was started'}, by ${r.startedBy.name}`, runId: r.runId, runNo: i + 1 });
   });
