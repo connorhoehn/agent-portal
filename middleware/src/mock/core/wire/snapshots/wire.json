@@ -1,6 +1,6 @@
 {
-  "capturedAt": "2026-12-01T08:05:59.100Z",
-  "serverHandlerSha": "bcf858e4184f0c0c7cf5ecd9801b7341ef52d4d2c76fa45865093f1079eface7",
+  "capturedAt": "2026-12-01T08:22:34.803Z",
+  "serverHandlerSha": "47fe1515685eb33eb1dc22ffa5a745219e3ce8d7356f194d421c5be71327db9c",
   "baseUrl": "http://127.0.0.1:3011",
   "personas": [
     "orgiq/admin",
@@ -4095,12 +4095,12 @@
         "boxes[].status": "string",
         "boxes[].stopsInMs": "number",
         "boxes[].taskMsLeft": "number",
+        "boxes[].taskStartedAt": "string",
         "boxes[].tokensUsed": "number"
       },
       "values": {
         "boxes[].status": [
           "idle",
-          "provisioning",
           "running",
           "waiting"
         ]
@@ -8847,7 +8847,7 @@
         "points[].bucketStart": "string",
         "points[].count": "number",
         "points[].driftP95": "number",
-        "points[].judgeP50": "null|number",
+        "points[].judgeP50": "number",
         "windowHours": "number"
       },
       "values": {}
@@ -12677,7 +12677,7 @@
       "values": {}
     },
     "GET /api/social/dms/page-reference": {
-      "skipped": "HTTP 400 (orgiq/admin); HTTP 400 (assessment/admin); HTTP 400 (anonymous)"
+      "skipped": "HTTP 400 (orgiq/admin); HTTP 400 (assessment/admin); HTTP 403 (anonymous)"
     },
     "GET /api/social/embedded": {
       "persona": "orgiq/admin",

@@ -308,42 +308,42 @@
     {
       "method": "GET",
       "path": "/api/agent-projects",
-      "source": "src/routes/agent-projects.ts:34"
+      "source": "src/routes/agent-projects.ts:35"
     },
     {
       "method": "POST",
       "path": "/api/agent-projects",
-      "source": "src/routes/agent-projects.ts:50"
+      "source": "src/routes/agent-projects.ts:51"
     },
     {
       "method": "DELETE",
       "path": "/api/agent-projects/:id",
-      "source": "src/routes/agent-projects.ts:72"
+      "source": "src/routes/agent-projects.ts:73"
     },
     {
       "method": "POST",
       "path": "/api/agent-projects/:id/clone-command",
-      "source": "src/routes/agent-projects.ts:100"
+      "source": "src/routes/agent-projects.ts:101"
     },
     {
       "method": "POST",
       "path": "/api/agent-projects/:id/cloned",
-      "source": "src/routes/agent-projects.ts:128"
+      "source": "src/routes/agent-projects.ts:129"
     },
     {
       "method": "GET",
       "path": "/api/agent-projects/:id/runs",
-      "source": "src/routes/agent-projects.ts:81"
+      "source": "src/routes/agent-projects.ts:82"
     },
     {
       "method": "POST",
       "path": "/api/agent-projects/:id/runs",
-      "source": "src/routes/agent-projects.ts:141"
+      "source": "src/routes/agent-projects.ts:142"
     },
     {
       "method": "POST",
       "path": "/api/agent-projects/runs/:runId/finish",
-      "source": "src/routes/agent-projects.ts:191"
+      "source": "src/routes/agent-projects.ts:192"
     },
     {
       "method": "GET",
@@ -543,27 +543,27 @@
     {
       "method": "GET",
       "path": "/api/assessment/knowledge/doc/proposals",
-      "source": "src/routes/assessment-document-proposals.ts:19"
+      "source": "src/routes/assessment-document-proposals.ts:23"
     },
     {
       "method": "POST",
       "path": "/api/assessment/knowledge/doc/proposals",
-      "source": "src/routes/assessment-document-proposals.ts:21"
+      "source": "src/routes/assessment-document-proposals.ts:25"
     },
     {
       "method": "GET",
       "path": "/api/assessment/knowledge/doc/proposals/:proposalId",
-      "source": "src/routes/assessment-document-proposals.ts:20"
-    },
-    {
-      "method": "POST",
-      "path": "/api/assessment/knowledge/doc/proposals/:proposalId/decision",
       "source": "src/routes/assessment-document-proposals.ts:24"
     },
     {
       "method": "POST",
+      "path": "/api/assessment/knowledge/doc/proposals/:proposalId/decision",
+      "source": "src/routes/assessment-document-proposals.ts:28"
+    },
+    {
+      "method": "POST",
       "path": "/api/assessment/knowledge/doc/proposals/:proposalId/revision",
-      "source": "src/routes/assessment-document-proposals.ts:22"
+      "source": "src/routes/assessment-document-proposals.ts:26"
     },
     {
       "method": "POST",
@@ -1288,117 +1288,117 @@
     {
       "method": "GET",
       "path": "/api/capabilities/browser-sessions",
-      "source": "src/routes/capabilities.ts:161"
+      "source": "src/routes/capabilities.ts:162"
     },
     {
       "method": "POST",
       "path": "/api/capabilities/browser-sessions",
-      "source": "src/routes/capabilities.ts:166"
+      "source": "src/routes/capabilities.ts:174"
     },
     {
       "method": "DELETE",
       "path": "/api/capabilities/browser-sessions/:sessionId",
-      "source": "src/routes/capabilities.ts:202"
+      "source": "src/routes/capabilities.ts:211"
     },
     {
       "method": "DELETE",
       "path": "/api/capabilities/browser-sessions/:sessionId/journey",
-      "source": "src/routes/capabilities.ts:279"
+      "source": "src/routes/capabilities.ts:289"
     },
     {
       "method": "GET",
       "path": "/api/capabilities/browser-sessions/:sessionId/journey",
-      "source": "src/routes/capabilities.ts:262"
+      "source": "src/routes/capabilities.ts:272"
     },
     {
       "method": "POST",
       "path": "/api/capabilities/browser-sessions/:sessionId/navigate",
-      "source": "src/routes/capabilities.ts:220"
+      "source": "src/routes/capabilities.ts:229"
     },
     {
       "method": "POST",
       "path": "/api/capabilities/browser-sessions/:sessionId/screenshot",
-      "source": "src/routes/capabilities.ts:388"
+      "source": "src/routes/capabilities.ts:399"
     },
     {
       "method": "GET",
       "path": "/api/capabilities/browser/crawl",
-      "source": "src/routes/capabilities.ts:426"
+      "source": "src/routes/capabilities.ts:437"
     },
     {
       "method": "POST",
       "path": "/api/capabilities/browser/crawl",
-      "source": "src/routes/capabilities.ts:409"
+      "source": "src/routes/capabilities.ts:420"
     },
     {
       "method": "GET",
       "path": "/api/capabilities/browser/crawl/:crawlId",
-      "source": "src/routes/capabilities.ts:430"
+      "source": "src/routes/capabilities.ts:441"
     },
     {
       "method": "POST",
       "path": "/api/capabilities/browser/crawl/:crawlId/cancel",
-      "source": "src/routes/capabilities.ts:436"
+      "source": "src/routes/capabilities.ts:447"
     },
     {
       "method": "GET",
       "path": "/api/capabilities/browser/crawl/:crawlId/stream",
-      "source": "src/routes/capabilities.ts:442"
+      "source": "src/routes/capabilities.ts:453"
     },
     {
       "method": "POST",
       "path": "/api/capabilities/browser/web-qa",
-      "source": "src/routes/capabilities.ts:287"
+      "source": "src/routes/capabilities.ts:297"
     },
     {
       "method": "POST",
       "path": "/api/capabilities/code-interpreter/execute",
-      "source": "src/routes/capabilities.ts:129"
+      "source": "src/routes/capabilities.ts:130"
     },
     {
       "method": "GET",
       "path": "/api/capabilities/code-sessions",
-      "source": "src/routes/capabilities.ts:118"
+      "source": "src/routes/capabilities.ts:119"
     },
     {
       "method": "DELETE",
       "path": "/api/capabilities/code-sessions/:sessionId",
-      "source": "src/routes/capabilities.ts:123"
+      "source": "src/routes/capabilities.ts:124"
     },
     {
       "method": "GET",
       "path": "/api/capabilities/guardrail",
-      "source": "src/routes/capabilities.ts:60"
+      "source": "src/routes/capabilities.ts:61"
     },
     {
       "method": "GET",
       "path": "/api/capabilities/guardrail/metrics",
-      "source": "src/routes/capabilities.ts:65"
+      "source": "src/routes/capabilities.ts:66"
     },
     {
       "method": "PATCH",
       "path": "/api/capabilities/guardrail/pii",
-      "source": "src/routes/capabilities.ts:71"
+      "source": "src/routes/capabilities.ts:72"
     },
     {
       "method": "POST",
       "path": "/api/capabilities/guardrail/topics",
-      "source": "src/routes/capabilities.ts:85"
+      "source": "src/routes/capabilities.ts:86"
     },
     {
       "method": "DELETE",
       "path": "/api/capabilities/guardrail/topics/:name",
-      "source": "src/routes/capabilities.ts:92"
+      "source": "src/routes/capabilities.ts:93"
     },
     {
       "method": "PATCH",
       "path": "/api/capabilities/guardrail/topics/:name",
-      "source": "src/routes/capabilities.ts:78"
+      "source": "src/routes/capabilities.ts:79"
     },
     {
       "method": "GET",
       "path": "/api/capabilities/reconcile",
-      "source": "src/routes/capabilities.ts:473"
+      "source": "src/routes/capabilities.ts:484"
     },
     {
       "method": "POST",
@@ -1843,12 +1843,12 @@
     {
       "method": "GET",
       "path": "/api/drop/:token",
-      "source": "src/routes/drop.ts:90"
+      "source": "src/routes/drop.ts:128"
     },
     {
       "method": "POST",
       "path": "/api/drop/:token/upload",
-      "source": "src/routes/drop.ts:102"
+      "source": "src/routes/drop.ts:140"
     },
     {
       "method": "GET",
@@ -2228,162 +2228,162 @@
     {
       "method": "POST",
       "path": "/api/ingest/crawl",
-      "source": "src/routes/ingest.ts:390"
+      "source": "src/routes/ingest.ts:391"
     },
     {
       "method": "GET",
       "path": "/api/ingest/crawl-targets",
-      "source": "src/routes/ingest.ts:579"
+      "source": "src/routes/ingest.ts:580"
     },
     {
       "method": "POST",
       "path": "/api/ingest/crawl-targets",
-      "source": "src/routes/ingest.ts:583"
+      "source": "src/routes/ingest.ts:584"
     },
     {
       "method": "DELETE",
       "path": "/api/ingest/crawl-targets/:id",
-      "source": "src/routes/ingest.ts:636"
+      "source": "src/routes/ingest.ts:637"
     },
     {
       "method": "PATCH",
       "path": "/api/ingest/crawl-targets/:id",
-      "source": "src/routes/ingest.ts:614"
+      "source": "src/routes/ingest.ts:615"
     },
     {
       "method": "POST",
       "path": "/api/ingest/crawl-targets/:id/run",
-      "source": "src/routes/ingest.ts:642"
+      "source": "src/routes/ingest.ts:643"
     },
     {
       "method": "DELETE",
       "path": "/api/ingest/crawl/:id",
-      "source": "src/routes/ingest.ts:421"
+      "source": "src/routes/ingest.ts:422"
     },
     {
       "method": "GET",
       "path": "/api/ingest/crawl/:id",
-      "source": "src/routes/ingest.ts:415"
+      "source": "src/routes/ingest.ts:416"
     },
     {
       "method": "GET",
       "path": "/api/ingest/crawl/:id/manifest",
-      "source": "src/routes/ingest.ts:536"
+      "source": "src/routes/ingest.ts:537"
     },
     {
       "method": "GET",
       "path": "/api/ingest/crawl/:id/page/:idx",
-      "source": "src/routes/ingest.ts:472"
+      "source": "src/routes/ingest.ts:473"
     },
     {
       "method": "GET",
       "path": "/api/ingest/crawl/:id/page/:idx/screenshot",
-      "source": "src/routes/ingest.ts:497"
+      "source": "src/routes/ingest.ts:498"
     },
     {
       "method": "GET",
       "path": "/api/ingest/crawl/:id/stream",
-      "source": "src/routes/ingest.ts:427"
+      "source": "src/routes/ingest.ts:428"
     },
     {
       "method": "POST",
       "path": "/api/ingest/crawl/:id/sync",
-      "source": "src/routes/ingest.ts:565"
+      "source": "src/routes/ingest.ts:566"
     },
     {
       "method": "GET",
       "path": "/api/ingest/crawls",
-      "source": "src/routes/ingest.ts:411"
+      "source": "src/routes/ingest.ts:412"
     },
     {
       "method": "GET",
       "path": "/api/ingest/data-sources",
-      "source": "src/routes/ingest.ts:73"
+      "source": "src/routes/ingest.ts:74"
     },
     {
       "method": "GET",
       "path": "/api/ingest/job/:jobId",
-      "source": "src/routes/ingest.ts:103"
+      "source": "src/routes/ingest.ts:104"
     },
     {
       "method": "GET",
       "path": "/api/ingest/jobs",
-      "source": "src/routes/ingest.ts:88"
+      "source": "src/routes/ingest.ts:89"
     },
     {
       "method": "GET",
       "path": "/api/ingest/kb",
-      "source": "src/routes/ingest.ts:66"
+      "source": "src/routes/ingest.ts:67"
     },
     {
       "method": "GET",
       "path": "/api/ingest/queue",
-      "source": "src/routes/ingest.ts:167"
+      "source": "src/routes/ingest.ts:168"
     },
     {
       "method": "GET",
       "path": "/api/ingest/schedules",
-      "source": "src/routes/ingest.ts:195"
+      "source": "src/routes/ingest.ts:196"
     },
     {
       "method": "POST",
       "path": "/api/ingest/schedules",
-      "source": "src/routes/ingest.ts:199"
+      "source": "src/routes/ingest.ts:200"
     },
     {
       "method": "DELETE",
       "path": "/api/ingest/schedules/:id",
-      "source": "src/routes/ingest.ts:225"
+      "source": "src/routes/ingest.ts:226"
     },
     {
       "method": "PATCH",
       "path": "/api/ingest/schedules/:id/toggle",
-      "source": "src/routes/ingest.ts:234"
+      "source": "src/routes/ingest.ts:235"
     },
     {
       "method": "POST",
       "path": "/api/ingest/start",
-      "source": "src/routes/ingest.ts:248"
+      "source": "src/routes/ingest.ts:249"
     },
     {
       "method": "GET",
       "path": "/api/ingest/stats",
-      "source": "src/routes/ingest.ts:323"
+      "source": "src/routes/ingest.ts:324"
     },
     {
       "method": "GET",
       "path": "/api/ingest/storage",
-      "source": "src/routes/ingest.ts:661"
+      "source": "src/routes/ingest.ts:662"
     },
     {
       "method": "GET",
       "path": "/api/ingest/stream",
-      "source": "src/routes/ingest.ts:119"
+      "source": "src/routes/ingest.ts:120"
     },
     {
       "method": "POST",
       "path": "/api/ingest/survey",
-      "source": "src/routes/ingest.ts:690"
+      "source": "src/routes/ingest.ts:691"
     },
     {
       "method": "GET",
       "path": "/api/ingest/survey/:id",
-      "source": "src/routes/ingest.ts:707"
+      "source": "src/routes/ingest.ts:710"
     },
     {
       "method": "POST",
       "path": "/api/ingest/survey/:id/target",
-      "source": "src/routes/ingest.ts:719"
+      "source": "src/routes/ingest.ts:722"
     },
     {
       "method": "GET",
       "path": "/api/ingest/surveys",
-      "source": "src/routes/ingest.ts:703"
+      "source": "src/routes/ingest.ts:706"
     },
     {
       "method": "POST",
       "path": "/api/ingest/upload",
-      "source": "src/routes/ingest.ts:353"
+      "source": "src/routes/ingest.ts:354"
     },
     {
       "method": "GET",
@@ -4433,7 +4433,7 @@
     {
       "method": "GET",
       "path": "/api/social/dms/page-reference",
-      "source": "src/routes/dm-page-references.ts:6"
+      "source": "src/routes/dm-page-references.ts:7"
     },
     {
       "method": "POST",
@@ -4973,42 +4973,42 @@
     {
       "method": "DELETE",
       "path": "/internal/devbox/:sessionId",
-      "source": "src/routes/internal-devbox.ts:381"
+      "source": "src/routes/internal-devbox.ts:382"
     },
     {
       "method": "GET",
       "path": "/internal/devbox/:sessionId/files",
-      "source": "src/routes/internal-devbox.ts:330"
+      "source": "src/routes/internal-devbox.ts:331"
     },
     {
       "method": "GET",
       "path": "/internal/devbox/:sessionId/files/:fileId",
-      "source": "src/routes/internal-devbox.ts:352"
+      "source": "src/routes/internal-devbox.ts:353"
     },
     {
       "method": "POST",
       "path": "/internal/devbox/:sessionId/shell-url",
-      "source": "src/routes/internal-devbox.ts:303"
+      "source": "src/routes/internal-devbox.ts:304"
     },
     {
       "method": "POST",
       "path": "/internal/devbox/:sessionId/task",
-      "source": "src/routes/internal-devbox.ts:209"
+      "source": "src/routes/internal-devbox.ts:210"
     },
     {
       "method": "GET",
       "path": "/internal/devbox/boxes/:boxId/tail",
-      "source": "src/routes/internal-devbox.ts:293"
+      "source": "src/routes/internal-devbox.ts:294"
     },
     {
       "method": "POST",
       "path": "/internal/devbox/sessions",
-      "source": "src/routes/internal-devbox.ts:174"
+      "source": "src/routes/internal-devbox.ts:175"
     },
     {
       "method": "GET",
       "path": "/internal/devbox/status",
-      "source": "src/routes/internal-devbox.ts:163"
+      "source": "src/routes/internal-devbox.ts:164"
     },
     {
       "method": "POST",
