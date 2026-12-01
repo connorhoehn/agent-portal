@@ -203,102 +203,102 @@
     {
       "method": "GET",
       "path": "/api/admin/kb-registry",
-      "source": "src/routes/kb-admin.ts:246"
+      "source": "src/routes/kb-admin.ts:250"
     },
     {
       "method": "POST",
       "path": "/api/admin/kb-registry",
-      "source": "src/routes/kb-admin.ts:258"
+      "source": "src/routes/kb-admin.ts:262"
     },
     {
       "method": "DELETE",
       "path": "/api/admin/kb-registry/:id",
-      "source": "src/routes/kb-admin.ts:515"
+      "source": "src/routes/kb-admin.ts:537"
     },
     {
       "method": "GET",
       "path": "/api/admin/kb-registry/:id",
-      "source": "src/routes/kb-admin.ts:461"
+      "source": "src/routes/kb-admin.ts:485"
     },
     {
       "method": "PATCH",
       "path": "/api/admin/kb-registry/:id",
-      "source": "src/routes/kb-admin.ts:489"
+      "source": "src/routes/kb-admin.ts:512"
     },
     {
       "method": "GET",
       "path": "/api/admin/kb-registry/:id/docs",
-      "source": "src/routes/kb-admin.ts:771"
+      "source": "src/routes/kb-admin.ts:795"
     },
     {
       "method": "GET",
       "path": "/api/admin/kb-registry/:id/jobs",
-      "source": "src/routes/kb-admin.ts:686"
+      "source": "src/routes/kb-admin.ts:711"
     },
     {
       "method": "GET",
       "path": "/api/admin/kb-registry/:id/landing-zone/files",
-      "source": "src/routes/kb-admin.ts:429"
+      "source": "src/routes/kb-admin.ts:455"
     },
     {
       "method": "POST",
       "path": "/api/admin/kb-registry/:id/landing-zone/upload",
-      "source": "src/routes/kb-admin.ts:439"
+      "source": "src/routes/kb-admin.ts:464"
     },
     {
       "method": "POST",
       "path": "/api/admin/kb-registry/:id/provision",
-      "source": "src/routes/kb-admin.ts:533"
+      "source": "src/routes/kb-admin.ts:554"
     },
     {
       "method": "GET",
       "path": "/api/admin/kb-registry/:id/status",
-      "source": "src/routes/kb-admin.ts:554"
+      "source": "src/routes/kb-admin.ts:574"
     },
     {
       "method": "POST",
       "path": "/api/admin/kb-registry/:id/sync",
-      "source": "src/routes/kb-admin.ts:630"
+      "source": "src/routes/kb-admin.ts:656"
     },
     {
       "method": "GET",
       "path": "/api/admin/kb-registry/check",
-      "source": "src/routes/kb-admin.ts:89"
+      "source": "src/routes/kb-admin.ts:91"
     },
     {
       "method": "GET",
       "path": "/api/admin/kb-registry/health",
-      "source": "src/routes/kb-admin.ts:114"
+      "source": "src/routes/kb-admin.ts:118"
     },
     {
       "method": "GET",
       "path": "/api/admin/kb-registry/reconcile",
-      "source": "src/routes/kb-admin.ts:363"
+      "source": "src/routes/kb-admin.ts:368"
     },
     {
       "method": "POST",
       "path": "/api/admin/kb-registry/reconcile/adopt",
-      "source": "src/routes/kb-admin.ts:368"
+      "source": "src/routes/kb-admin.ts:376"
     },
     {
       "method": "GET",
       "path": "/api/admin/kb-registry/upload-links",
-      "source": "src/routes/kb-admin.ts:380"
+      "source": "src/routes/kb-admin.ts:389"
     },
     {
       "method": "POST",
       "path": "/api/admin/kb-registry/upload-links",
-      "source": "src/routes/kb-admin.ts:385"
+      "source": "src/routes/kb-admin.ts:408"
     },
     {
       "method": "DELETE",
       "path": "/api/admin/kb-registry/upload-links/:linkId",
-      "source": "src/routes/kb-admin.ts:418"
+      "source": "src/routes/kb-admin.ts:442"
     },
     {
       "method": "GET",
       "path": "/api/admin/kb-registry/upload-links/:linkId/files",
-      "source": "src/routes/kb-admin.ts:414"
+      "source": "src/routes/kb-admin.ts:436"
     },
     {
       "method": "GET",
@@ -948,7 +948,7 @@
     {
       "method": "GET",
       "path": "/api/auth/callback",
-      "source": "src/routes/auth.ts:94"
+      "source": "src/routes/auth.ts:104"
     },
     {
       "method": "GET",
@@ -963,7 +963,7 @@
     {
       "method": "POST",
       "path": "/api/auth/logout",
-      "source": "src/routes/auth.ts:150"
+      "source": "src/routes/auth.ts:166"
     },
     {
       "method": "GET",
@@ -2138,7 +2138,7 @@
     {
       "method": "GET",
       "path": "/api/health",
-      "source": "src/index.ts:265"
+      "source": "src/index.ts:267"
     },
     {
       "method": "GET",
@@ -2213,162 +2213,162 @@
     {
       "method": "POST",
       "path": "/api/ingest/crawl",
-      "source": "src/routes/ingest.ts:389"
+      "source": "src/routes/ingest.ts:390"
     },
     {
       "method": "GET",
       "path": "/api/ingest/crawl-targets",
-      "source": "src/routes/ingest.ts:578"
+      "source": "src/routes/ingest.ts:579"
     },
     {
       "method": "POST",
       "path": "/api/ingest/crawl-targets",
-      "source": "src/routes/ingest.ts:582"
+      "source": "src/routes/ingest.ts:583"
     },
     {
       "method": "DELETE",
       "path": "/api/ingest/crawl-targets/:id",
-      "source": "src/routes/ingest.ts:635"
+      "source": "src/routes/ingest.ts:636"
     },
     {
       "method": "PATCH",
       "path": "/api/ingest/crawl-targets/:id",
-      "source": "src/routes/ingest.ts:613"
+      "source": "src/routes/ingest.ts:614"
     },
     {
       "method": "POST",
       "path": "/api/ingest/crawl-targets/:id/run",
-      "source": "src/routes/ingest.ts:641"
+      "source": "src/routes/ingest.ts:642"
     },
     {
       "method": "DELETE",
       "path": "/api/ingest/crawl/:id",
-      "source": "src/routes/ingest.ts:420"
+      "source": "src/routes/ingest.ts:421"
     },
     {
       "method": "GET",
       "path": "/api/ingest/crawl/:id",
-      "source": "src/routes/ingest.ts:414"
+      "source": "src/routes/ingest.ts:415"
     },
     {
       "method": "GET",
       "path": "/api/ingest/crawl/:id/manifest",
-      "source": "src/routes/ingest.ts:535"
+      "source": "src/routes/ingest.ts:536"
     },
     {
       "method": "GET",
       "path": "/api/ingest/crawl/:id/page/:idx",
-      "source": "src/routes/ingest.ts:471"
+      "source": "src/routes/ingest.ts:472"
     },
     {
       "method": "GET",
       "path": "/api/ingest/crawl/:id/page/:idx/screenshot",
-      "source": "src/routes/ingest.ts:496"
+      "source": "src/routes/ingest.ts:497"
     },
     {
       "method": "GET",
       "path": "/api/ingest/crawl/:id/stream",
-      "source": "src/routes/ingest.ts:426"
+      "source": "src/routes/ingest.ts:427"
     },
     {
       "method": "POST",
       "path": "/api/ingest/crawl/:id/sync",
-      "source": "src/routes/ingest.ts:564"
+      "source": "src/routes/ingest.ts:565"
     },
     {
       "method": "GET",
       "path": "/api/ingest/crawls",
-      "source": "src/routes/ingest.ts:410"
+      "source": "src/routes/ingest.ts:411"
     },
     {
       "method": "GET",
       "path": "/api/ingest/data-sources",
-      "source": "src/routes/ingest.ts:72"
+      "source": "src/routes/ingest.ts:73"
     },
     {
       "method": "GET",
       "path": "/api/ingest/job/:jobId",
-      "source": "src/routes/ingest.ts:102"
+      "source": "src/routes/ingest.ts:103"
     },
     {
       "method": "GET",
       "path": "/api/ingest/jobs",
-      "source": "src/routes/ingest.ts:87"
+      "source": "src/routes/ingest.ts:88"
     },
     {
       "method": "GET",
       "path": "/api/ingest/kb",
-      "source": "src/routes/ingest.ts:65"
+      "source": "src/routes/ingest.ts:66"
     },
     {
       "method": "GET",
       "path": "/api/ingest/queue",
-      "source": "src/routes/ingest.ts:166"
+      "source": "src/routes/ingest.ts:167"
     },
     {
       "method": "GET",
       "path": "/api/ingest/schedules",
-      "source": "src/routes/ingest.ts:194"
+      "source": "src/routes/ingest.ts:195"
     },
     {
       "method": "POST",
       "path": "/api/ingest/schedules",
-      "source": "src/routes/ingest.ts:198"
+      "source": "src/routes/ingest.ts:199"
     },
     {
       "method": "DELETE",
       "path": "/api/ingest/schedules/:id",
-      "source": "src/routes/ingest.ts:224"
+      "source": "src/routes/ingest.ts:225"
     },
     {
       "method": "PATCH",
       "path": "/api/ingest/schedules/:id/toggle",
-      "source": "src/routes/ingest.ts:233"
+      "source": "src/routes/ingest.ts:234"
     },
     {
       "method": "POST",
       "path": "/api/ingest/start",
-      "source": "src/routes/ingest.ts:247"
+      "source": "src/routes/ingest.ts:248"
     },
     {
       "method": "GET",
       "path": "/api/ingest/stats",
-      "source": "src/routes/ingest.ts:322"
+      "source": "src/routes/ingest.ts:323"
     },
     {
       "method": "GET",
       "path": "/api/ingest/storage",
-      "source": "src/routes/ingest.ts:660"
+      "source": "src/routes/ingest.ts:661"
     },
     {
       "method": "GET",
       "path": "/api/ingest/stream",
-      "source": "src/routes/ingest.ts:118"
+      "source": "src/routes/ingest.ts:119"
     },
     {
       "method": "POST",
       "path": "/api/ingest/survey",
-      "source": "src/routes/ingest.ts:689"
+      "source": "src/routes/ingest.ts:690"
     },
     {
       "method": "GET",
       "path": "/api/ingest/survey/:id",
-      "source": "src/routes/ingest.ts:706"
+      "source": "src/routes/ingest.ts:707"
     },
     {
       "method": "POST",
       "path": "/api/ingest/survey/:id/target",
-      "source": "src/routes/ingest.ts:718"
+      "source": "src/routes/ingest.ts:719"
     },
     {
       "method": "GET",
       "path": "/api/ingest/surveys",
-      "source": "src/routes/ingest.ts:702"
+      "source": "src/routes/ingest.ts:703"
     },
     {
       "method": "POST",
       "path": "/api/ingest/upload",
-      "source": "src/routes/ingest.ts:352"
+      "source": "src/routes/ingest.ts:353"
     },
     {
       "method": "GET",
@@ -3778,27 +3778,27 @@
     {
       "method": "GET",
       "path": "/api/pipelines/approvals",
-      "source": "src/routes/pipelines.ts:338"
+      "source": "src/routes/pipelines.ts:351"
     },
     {
       "method": "POST",
       "path": "/api/pipelines/approvals/:id/decide",
-      "source": "src/routes/pipelines.ts:343"
+      "source": "src/routes/pipelines.ts:356"
     },
     {
       "method": "GET",
       "path": "/api/pipelines/artifacts",
-      "source": "src/routes/pipelines.ts:195"
+      "source": "src/routes/pipelines.ts:208"
     },
     {
       "method": "GET",
       "path": "/api/pipelines/configuration",
-      "source": "src/routes/pipelines.ts:366"
+      "source": "src/routes/pipelines.ts:379"
     },
     {
       "method": "PUT",
       "path": "/api/pipelines/configuration",
-      "source": "src/routes/pipelines.ts:371"
+      "source": "src/routes/pipelines.ts:384"
     },
     {
       "method": "GET",
@@ -3873,22 +3873,22 @@
     {
       "method": "GET",
       "path": "/api/pipelines/definitions",
-      "source": "src/routes/pipelines.ts:247"
+      "source": "src/routes/pipelines.ts:260"
     },
     {
       "method": "GET",
       "path": "/api/pipelines/definitions/:id",
-      "source": "src/routes/pipelines.ts:255"
+      "source": "src/routes/pipelines.ts:268"
     },
     {
       "method": "PUT",
       "path": "/api/pipelines/definitions/:id/approvers",
-      "source": "src/routes/pipelines.ts:275"
+      "source": "src/routes/pipelines.ts:288"
     },
     {
       "method": "POST",
       "path": "/api/pipelines/definitions/:id/dry-run",
-      "source": "src/routes/pipelines.ts:287"
+      "source": "src/routes/pipelines.ts:300"
     },
     {
       "method": "GET",
@@ -3898,22 +3898,22 @@
     {
       "method": "GET",
       "path": "/api/pipelines/runbooks",
-      "source": "src/routes/pipelines.ts:325"
+      "source": "src/routes/pipelines.ts:338"
     },
     {
       "method": "GET",
       "path": "/api/pipelines/runs",
-      "source": "src/routes/pipelines.ts:191"
+      "source": "src/routes/pipelines.ts:204"
     },
     {
       "method": "GET",
       "path": "/api/pipelines/runs/:id",
-      "source": "src/routes/pipelines.ts:192"
+      "source": "src/routes/pipelines.ts:205"
     },
     {
       "method": "POST",
       "path": "/api/pipelines/runs/:id/cancel",
-      "source": "src/routes/pipelines.ts:357"
+      "source": "src/routes/pipelines.ts:370"
     },
     {
       "method": "POST",
@@ -3923,12 +3923,12 @@
     {
       "method": "GET",
       "path": "/api/pipelines/runs/:id/events",
-      "source": "src/routes/pipelines.ts:194"
+      "source": "src/routes/pipelines.ts:207"
     },
     {
       "method": "GET",
       "path": "/api/pipelines/runs/:id/steps",
-      "source": "src/routes/pipelines.ts:193"
+      "source": "src/routes/pipelines.ts:206"
     },
     {
       "method": "GET",
@@ -4183,82 +4183,82 @@
     {
       "method": "GET",
       "path": "/api/sdlc/changes",
-      "source": "src/routes/sdlc.ts:232"
+      "source": "src/routes/sdlc.ts:256"
     },
     {
       "method": "GET",
       "path": "/api/sdlc/changes/:id",
-      "source": "src/routes/sdlc.ts:240"
+      "source": "src/routes/sdlc.ts:267"
     },
     {
       "method": "POST",
       "path": "/api/sdlc/changes/:id/address",
-      "source": "src/routes/sdlc.ts:349"
+      "source": "src/routes/sdlc.ts:376"
     },
     {
       "method": "POST",
       "path": "/api/sdlc/changes/:id/decide",
-      "source": "src/routes/sdlc.ts:261"
+      "source": "src/routes/sdlc.ts:288"
     },
     {
       "method": "POST",
       "path": "/api/sdlc/changes/:id/deliver",
-      "source": "src/routes/sdlc.ts:395"
+      "source": "src/routes/sdlc.ts:422"
     },
     {
       "method": "GET",
       "path": "/api/sdlc/changes/:id/evaluations",
-      "source": "src/routes/sdlc.ts:247"
+      "source": "src/routes/sdlc.ts:274"
     },
     {
       "method": "POST",
       "path": "/api/sdlc/changes/:id/rereview",
-      "source": "src/routes/sdlc.ts:314"
+      "source": "src/routes/sdlc.ts:341"
     },
     {
       "method": "GET",
       "path": "/api/sdlc/policies",
-      "source": "src/routes/sdlc.ts:114"
+      "source": "src/routes/sdlc.ts:113"
     },
     {
       "method": "POST",
       "path": "/api/sdlc/policies",
-      "source": "src/routes/sdlc.ts:122"
+      "source": "src/routes/sdlc.ts:121"
     },
     {
       "method": "DELETE",
       "path": "/api/sdlc/policies/:id",
-      "source": "src/routes/sdlc.ts:142"
+      "source": "src/routes/sdlc.ts:141"
     },
     {
       "method": "GET",
       "path": "/api/sdlc/policy-proposals",
-      "source": "src/routes/sdlc.ts:204"
+      "source": "src/routes/sdlc.ts:203"
     },
     {
       "method": "POST",
       "path": "/api/sdlc/policy-proposals/:id/decide",
-      "source": "src/routes/sdlc.ts:210"
+      "source": "src/routes/sdlc.ts:209"
     },
     {
       "method": "GET",
       "path": "/api/sdlc/policy-sets/:scope",
-      "source": "src/routes/sdlc.ts:165"
+      "source": "src/routes/sdlc.ts:164"
     },
     {
       "method": "PUT",
       "path": "/api/sdlc/policy-sets/:scope",
-      "source": "src/routes/sdlc.ts:182"
+      "source": "src/routes/sdlc.ts:181"
     },
     {
       "method": "GET",
       "path": "/api/sdlc/policy-sets/:scope/versions",
-      "source": "src/routes/sdlc.ts:171"
+      "source": "src/routes/sdlc.ts:170"
     },
     {
       "method": "GET",
       "path": "/api/sdlc/policy-sets/:scope/versions/:version",
-      "source": "src/routes/sdlc.ts:176"
+      "source": "src/routes/sdlc.ts:175"
     },
     {
       "method": "GET",
@@ -4733,22 +4733,22 @@
     {
       "method": "GET",
       "path": "/api/user-budgets",
-      "source": "src/routes/user-budgets.ts:57"
+      "source": "src/routes/user-budgets.ts:60"
     },
     {
       "method": "DELETE",
       "path": "/api/user-budgets/:userId",
-      "source": "src/routes/user-budgets.ts:113"
+      "source": "src/routes/user-budgets.ts:117"
     },
     {
       "method": "GET",
       "path": "/api/user-budgets/:userId",
-      "source": "src/routes/user-budgets.ts:75"
+      "source": "src/routes/user-budgets.ts:78"
     },
     {
       "method": "PUT",
       "path": "/api/user-budgets/:userId",
-      "source": "src/routes/user-budgets.ts:83"
+      "source": "src/routes/user-budgets.ts:86"
     },
     {
       "method": "DELETE",
@@ -4953,7 +4953,7 @@
     {
       "method": "GET",
       "path": "/health",
-      "source": "src/index.ts:264"
+      "source": "src/index.ts:266"
     },
     {
       "method": "DELETE",
@@ -5038,7 +5038,7 @@
     {
       "method": "GET",
       "path": "/livez",
-      "source": "src/index.ts:266"
+      "source": "src/index.ts:268"
     }
   ],
   "unresolved": []

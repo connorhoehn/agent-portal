@@ -12,6 +12,10 @@ Every finding says whether it was OBSERVED in the running app or READ from the c
 
 The counts in this document are as found on 30 November. Each fix is also marked on its finding.
 - 30 November, `02240e622`: WP-1, WB-34, AG-2 (ledger W-1, W-3, CO-1). A childless epic shows with Add story; the runbook form renders the server's problems and its starting text passes; the mock picks its answer from the question alone.
+- 1 December, `e23bf6199`: WB-1, WB-2, WB-3, WB-8, WB-29, SW-2 (ledger W-2). The run page links to the real change page and loads its timeline; a dispatcher can read their own run's change; failed demo runs offer Retry.
+- 1 December, `e23bf6199`: AU-25, AU-8 (ledger P-16, P-14). Every by-id registry route checks the entry's tenant; a program owner writes personal budgets only for people on initiatives they own.
+- 1 December, `e23bf6199`: AU-20 and AU-31, the two withheld API findings, are fixed and now published in full in the authority document. HY-5 stays withheld.
+- 1 December, `e23bf6199`: the mock world no longer reads $0 spent on the first days of a month.
 
 ## Summary
 

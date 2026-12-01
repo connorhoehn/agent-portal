@@ -1,6 +1,6 @@
 {
-  "capturedAt": "2026-12-01T02:01:07.119Z",
-  "serverHandlerSha": "531b68d1a36e31642e93c60fd8553f937f5c5c5166dbd991a18c48ceffd1617d",
+  "capturedAt": "2026-12-01T02:47:32.897Z",
+  "serverHandlerSha": "7df7eefca139d0ea8f109fb4cb03fda82609210cbb5e28bbb0be627df15ade3e",
   "baseUrl": "http://127.0.0.1:3011",
   "personas": [
     "orgiq/admin",
@@ -8807,7 +8807,7 @@
         "points[].bucketStart": "string",
         "points[].count": "number",
         "points[].driftP95": "number",
-        "points[].judgeP50": "null|number",
+        "points[].judgeP50": "number",
         "windowHours": "number"
       },
       "values": {}
@@ -13640,6 +13640,7 @@
       "values": {
         "edges[].status": [
           "completed",
+          "error",
           "idle",
           "running",
           "waiting"
@@ -13653,6 +13654,7 @@
         ],
         "nodes[].status": [
           "completed",
+          "error",
           "idle",
           "running",
           "waiting"
@@ -13770,9 +13772,9 @@
         "jobs": "array",
         "jobs[]": "object",
         "jobs[].attempts": "number",
-        "jobs[].botId": "string",
-        "jobs[].botName": "string",
-        "jobs[].botTrigger": "string",
+        "jobs[].botId": "null|string",
+        "jobs[].botName": "null|string",
+        "jobs[].botTrigger": "null|string",
         "jobs[].boxId": "null",
         "jobs[].claimedAt": "string",
         "jobs[].createdAt": "string",
@@ -13784,9 +13786,11 @@
         "jobs[].maxAttempts": "number",
         "jobs[].payload": "object",
         "jobs[].payload.botId": "string",
+        "jobs[].payload.initiativeId": "string",
         "jobs[].payload.model": "string",
         "jobs[].payload.prompt": "string",
         "jobs[].payload.requiresReview": "boolean",
+        "jobs[].payload.workItemId": "string",
         "jobs[].priority": "number",
         "jobs[].result": "null|object",
         "jobs[].result.costUsd": "number",

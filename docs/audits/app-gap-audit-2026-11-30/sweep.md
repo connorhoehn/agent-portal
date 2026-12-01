@@ -42,6 +42,7 @@ Every static route renders for at least one role, and every role gate behaved as
 - Why: the gates at `portal/src/App.tsx:876-884` admit hr-admin, program-owner, org-leader and sme to the list, and hr-admin and program-owner to the record. The API requires the `ManageDevbox` action, which program-owner and org-leader do not hold.
 - Fix: make the gate match the action, or grant read; show the no-access page instead of a page with a failed request. Size S. Repo: portal
 - Ledger: new
+- Fixed: 1 December, `e23bf6199`. The run page links to the real change page and loads its timeline; a dispatcher can read their own run's change; failed demo runs offer Retry.
 
 #### SW-3: Assessment pages call a collaboration endpoint that answers 503 on the mock
 - Severity: minor

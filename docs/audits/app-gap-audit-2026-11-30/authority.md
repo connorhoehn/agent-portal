@@ -139,6 +139,7 @@ The spend brakes work where they are wired: a refusal is plain, says no work was
 - Why: the write gate is the budget action plus "not yourself". Initiative budgets add an ownership check; personal budgets have none, so a role scoped to its own initiatives has org-wide reach here.
 - Fix: limit a program owner's personal-budget writes to people on initiatives they own, or reserve them to org-wide roles; never let a holder lower or delete the budget of a higher role. Size S to M. Repo: middleware
 - Ledger: new (P-8 lists "program-owner scope" among open authority decisions; it does not name this route)
+- Fixed: 1 December, `e23bf6199`. Every by-id registry route checks the entry's tenant; a program owner writes personal budgets only for people on initiatives they own.
 
 #### AU-9: The mock agent stream reports no usage, so chats leave unknown-cost rows and 20-minute holds
 - Severity: minor
@@ -237,8 +238,8 @@ Ownership between same-role peers holds almost everywhere: saved searches, voice
 ### Top gaps
 1. AU-25 A Work hr-admin reads, uploads into, renames and deletes another tenant's knowledge base through the per-id and per-slug registry routes.
 2. AU-21 A job its owner cancelled on their own paired machine can be put back on that machine by a same-role peer or an org leader.
-3. AU-31 Withheld until it is fixed.
-4. AU-20 Withheld until it is fixed.
+3. AU-31 The sign-in callback wrote its `error` value into an HTML answer (fixed).
+4. AU-20 A development-mode server accepted any Host name (fixed).
 5. AU-24 A local machine run has a wider blast radius than the job implies: jobs with no repository run where the worker was started, and checkouts are shared by repository name.
 6. AU-22 Every Work member reads the prompt of another person's machine job, and an SME peer can cancel it.
 7. AU-26 The interactive browser takes any URL and scheme, while the crawlers refuse non-public destinations.
@@ -248,10 +249,14 @@ Ownership between same-role peers holds almost everywhere: saved searches, voice
 
 ### Findings
 
-#### AU-20: Withheld until it is fixed
+#### AU-20: A development-mode server accepted any Host name
 - Severity: major
 - Kind: trust
-- A finding in this area is withheld until it is fixed. The owner has the detail.
+- Where: every route on a development-mode server; `middleware/src/lib/browser-origin.ts`
+- Evidence: OBSERVED, twice. A development-mode server accepted any Host header and treated an Origin that matched that Host as its own, so a web page whose host name pointed at the local machine could act as the demo identity.
+- Fix: done. A development server now answers only to its own host names, and browser origins are checked only against the configured public origins, never the request's Host. Size S. Repo: middleware
+- Fixed: 1 December, `e23bf6199`.
+- Ledger: was row P-21
 
 #### AU-21: A job cancelled on one person's paired machine can be put back on it by someone else
 - Severity: major
@@ -301,6 +306,7 @@ Ownership between same-role peers holds almost everywhere: saved searches, voice
   - listed its landing zone and uploaded into it (200);
   - read the link's files and its queue statistics (200);
   - renamed it (200) and deleted it (200, "deprovisioning started").
+- Fixed: 1 December, `e23bf6199`. Every by-id registry route checks the entry's tenant; a program owner writes personal budgets only for people on initiatives they own.
 
   Assessment's own program lead cannot reach the registry at all (403). The three seeded knowledge bases all belong to Work, so the target had to be created for the test.
 - Why: the list and create routes take the tenant from the session (`kb-admin.ts:246-253`, with the comment "Tenant scope comes from the session, never the client"). The routes that look an entry up by id or slug never compare its tenant with the caller's. The mount (`middleware/src/index.ts:346`) is a role gate only.
@@ -352,10 +358,14 @@ Ownership between same-role peers holds almost everywhere: saved searches, voice
 - Fix: strip control characters other than tab and line breaks when a spec is validated. Size S. Repo: realtime-modules
 - Ledger: new
 
-#### AU-31: Withheld until it is fixed
+#### AU-31: The sign-in callback wrote its `error` value into an HTML answer
 - Severity: major
 - Kind: trust
-- A finding in this area is withheld until it is fixed. The owner has the detail.
+- Where: `GET /api/auth/callback`, only when single sign-on is configured; `middleware/src/routes/auth.ts`
+- Evidence: OBSERVED, twice, on a server with a dummy single sign-on configuration. The callback wrote the identity provider's `error` value into an HTML answer without escaping it.
+- Fix: done. The callback answers in plain text and names only standard OAuth error codes, and the API's content policy adds `form-action 'none'` and `base-uri 'none'`. Size S. Repo: middleware
+- Fixed: 1 December, `e23bf6199`.
+- Ledger: was row P-21
 
 ### Already known
 - P-9: the bucket name that carries the cloud account number also appears in the answers of `/api/ingest/upload` and `/api/ingest/queue` on the mock.

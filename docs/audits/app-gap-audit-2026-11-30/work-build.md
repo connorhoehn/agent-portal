@@ -33,6 +33,7 @@ The area loads cleanly: 50 routes walked as the org leader at 1440px gave one fa
 - Why: `portal/src/pages/iq/RunPage.tsx:135` builds `/iq/changes/<id>`; the only change route is `/admin/changes/:id` (`portal/src/App.tsx:883`).
 - Fix: point the link at `/admin/changes/:id` or add a redirect, and label it with the change's title instead of a UUID. Size S. Repo: portal
 - Ledger: new
+- Fixed: 1 December, `e23bf6199`. The run page links to the real change page and loads its timeline; a dispatcher can read their own run's change; failed demo runs offer Retry.
 
 #### WB-2: The people who dispatch a run cannot read the change it produced
 - Severity: major
@@ -42,6 +43,7 @@ The area loads cleanly: 50 routes walked as the org leader at 1440px gave one fa
 - Why: reads need `ManageDevbox` (`middleware/src/routes/sdlc.ts:38`); the portal gates the list to four roles (`portal/src/App.tsx:877`) and the detail to hr-admin and program-owner (`:884`).
 - Fix: decide who reviews agent changes (at least let a dispatcher read their own run's change), make the route gates match the API, and have lock text offer only roles the reader holds. Size M. Repo: portal and middleware
 - Ledger: new
+- Fixed: 1 December, `e23bf6199`. The run page links to the real change page and loads its timeline; a dispatcher can read their own run's change; failed demo runs offer Retry.
 
 #### WB-3: The run page asks the runs API for the wrong id, so the timeline never loads and Retry is never offered
 - Severity: major
@@ -51,6 +53,7 @@ The area loads cleanly: 50 routes walked as the org leader at 1440px gave one fa
 - Why: `facadeIdOf` prefixes any bare reference with `job:` (`portal/src/pages/iq/runsModel.ts:51`), but a governed run's id in `GET /api/runs` is `project-run:<ref>`. Retry needs that read to say the run is a queue job (`runsModel.ts:162`, `portal/src/pages/iq/RunPage.tsx:83`), and the seeded failed runs are not jobs there.
 - Fix: resolve the id from the report's executor, or let the API look a reference up across its sources; seed failed runs that are real queue jobs. Size M. Repo: portal and middleware (mock)
 - Ledger: new
+- Fixed: 1 December, `e23bf6199`. The run page links to the real change page and loads its timeline; a dispatcher can read their own run's change; failed demo runs offer Retry.
 
 #### WB-4: A run in flight is not on the Runs page, the Inbox says it is, and there is no cancel
 - Severity: major
@@ -96,6 +99,7 @@ The area loads cleanly: 50 routes walked as the org leader at 1440px gave one fa
 - Why: the outcome is written once into the run report; the change's state is not read back.
 - Fix: derive the shown outcome from the change's current state, or word it "Awaiting delivery". Size S. Repo: portal
 - Ledger: new
+- Fixed: 1 December, `e23bf6199`. The run page links to the real change page and loads its timeline; a dispatcher can read their own run's change; failed demo runs offer Retry.
 
 #### WB-9: The Inbox counts items the reader cannot decide
 - Severity: minor
@@ -343,6 +347,7 @@ The flows the first pass did not reach mostly work at the surface and break one 
 - Why: `portal/src/pages/bots/BotDetailPage.tsx:236` links to a page gated to hr-admin, while the Bots pages open for four roles (`portal/src/App.tsx:864-873`).
 - Fix: link the run to `/iq/runs/<ref>` and the change to its own page; make the gates agree. Size S. Repo: portal
 - Ledger: new
+- Fixed: 1 December, `e23bf6199`. The run page links to the real change page and loads its timeline; a dispatcher can read their own run's change; failed demo runs offer Retry.
 
 #### WB-30: A bot's schedule, name and target cannot be changed, and the schedule is a raw cron string everywhere
 - Severity: minor
