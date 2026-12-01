@@ -228,9 +228,6 @@ export function TeamScorecard({ teamId, tab, onTabChange, revealDiscussion = fal
                 {compact && facts}
                 <T size="sm" tone="primary" wrap>{certHeadline}</T>
                 {certSubline && <T size="xs" tone="secondary" wrap>{certSubline}</T>}
-                {live.notice && (
-                  <InlineAlert tone="info" onDismiss={live.dismiss} data-testid="scorecard-live-notice">{live.notice}</InlineAlert>
-                )}
                 <WorkflowStepper steps={workflow_steps} className="py-1" />
                 <EvidenceCoverage dimensions={dimensions} />
                 {team.previous_result && (
@@ -273,6 +270,12 @@ export function TeamScorecard({ teamId, tab, onTabChange, revealDiscussion = fal
         activeTab={tab}
         onTabChange={(id) => onTabChange(id as ScorecardTab)}
       />
+      {/* AT-5 (audit AS-36): said under the header, not in its info popover, so the other person sees it. */}
+      {live.notice && (
+        <Stack gap="none" className="px-[var(--ui-page-gutter)] py-2">
+          <InlineAlert tone="info" onDismiss={live.dismiss} data-testid="scorecard-live-notice">{live.notice}</InlineAlert>
+        </Stack>
+      )}
       </Stack>
   );
 

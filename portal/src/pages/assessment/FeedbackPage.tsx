@@ -401,11 +401,11 @@ export default function FeedbackPage() {
             },
             {
               key: 'question', header: 'Question',
-              render: (t) => <T size="sm" title={t.question}>{t.question.length > 72 ? `${t.question.slice(0, 72)}…` : t.question}</T>,
+              render: (t) => <T size="sm" title={t.question}>{t.question.length > 60 ? `${t.question.slice(0, 60)}…` : t.question}</T>,
             },
             {
               key: 'owner_name', header: 'Owner', sortable: true,
-              render: (t) => <T size="sm" title={t.owner_name ?? undefined} weight={t.mine ? 'medium' : undefined}>{t.owner_name ?? '—'}</T>,
+              render: (t) => <T size="sm" className="block max-w-[11rem] truncate" title={t.owner_name ?? undefined} weight={t.mine ? 'medium' : undefined}>{t.owner_name ?? '—'}</T>,
             },
             { key: 'created_at', header: 'Raised', sortable: true, numeric: true, render: (t) => <T size="sm" className="justify-end" title={t.source ? `source: ${t.source}` : undefined}>{formatRelativeTime(t.created_at)}</T> },
             // Status earns its width only when the rows can disagree. Under

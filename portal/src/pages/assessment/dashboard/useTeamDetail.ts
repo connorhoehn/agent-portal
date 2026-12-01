@@ -42,6 +42,7 @@ export function useScorecardLive(teamId: string | null, refresh: () => void): { 
   const mySub = session?.sub ?? null;
   const { events } = useAssessmentEvents();
   const appliedCountRef = useRef(0);
+  const openedAt = useRef(new Date().toISOString());
   const [notice, setNotice] = useState<string | null>(null);
   useEffect(() => {
     if (events.length <= appliedCountRef.current) return;
@@ -49,7 +50,7 @@ export function useScorecardLive(teamId: string | null, refresh: () => void): { 
     appliedCountRef.current = events.length;
     if (!teamId) return;
     let latest: string | null = null;
-    for (const event of fresh) latest = scorecardRefetchNotice(event, teamId, mySub) ?? latest;
+    for (const event of fresh) latest = scorecardRefetchNotice(event, teamId, mySub, openedAt.current) ?? latest;
     if (latest) {
       setNotice(latest);
       refresh();

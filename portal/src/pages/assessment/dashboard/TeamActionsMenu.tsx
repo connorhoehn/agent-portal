@@ -53,6 +53,9 @@ export function TeamActionsMenu({ teamId, teamName, currentLead, version, openQu
   const [busy, setBusy] = useState(false);
   // AT-5 (audit AS-36): the server's sentence when someone else changed the team first.
   const [leadConflict, setLeadConflict] = useState<string | null>(null);
+  // The version the edit started from: captured when the dialog opens, so a
+  // change someone else saves while it is open is refused rather than overwritten.
+  const [editingFrom, setEditingFrom] = useState<string | undefined>(undefined);
 
   useEffect(() => { if (leadOpen) { setLead(currentLead); setLeadConflict(null); } }, [leadOpen, currentLead]);
 
@@ -64,7 +67,7 @@ export function TeamActionsMenu({ teamId, teamName, currentLead, version, openQu
   async function saveLead() {
     setBusy(true);
     try {
-      await sendJson(`/api/assessment/teams/${encodeURIComponent(teamId)}`, 'PATCH', leadSaveBody(lead, version));
+      await sendJson(`/api/assessment/teams/${encodeURIComponent(teamId)}`, 'PATCH', leadSaveBody(lead, editingFrom ?? version));
       toastSuccess(null, 'Assessment lead updated');
       setLeadOpen(false);
       onChanged();
@@ -72,6 +75,7 @@ export function TeamActionsMenu({ teamId, teamName, currentLead, version, openQu
       if (err instanceof HttpError && err.status === 409) {
         // Shown in place; the scorecard refetches so the next save is against the new version.
         setLeadConflict(err.message);
+        setEditingFrom(undefined); // the next save goes against the refetched version
         onChanged();
       } else {
         toastError(null, 'Could not update lead', (err as Error).message);
@@ -111,7 +115,7 @@ export function TeamActionsMenu({ teamId, teamName, currentLead, version, openQu
 
   const ITEMS: Record<TeamActionKey, { label: string; danger?: boolean; onSelect: () => void }> = {
     deck: { label: 'Create review deck', onSelect: () => navigate(deckPaths.newPage(teamId)) },
-    lead: { label: 'Change lead', onSelect: () => setLeadOpen(true) },
+    lead: { label: 'Change lead', onSelect: () => { setEditingFrom(version); setLeadOpen(true); } },
     reset: { label: 'Reset assessment', onSelect: () => setResetOpen(true) },
     archive: { label: 'Archive team', danger: true, onSelect: () => setDeleteOpen(true) },
   };

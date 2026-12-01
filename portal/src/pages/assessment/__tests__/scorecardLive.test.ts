@@ -28,3 +28,8 @@ test('the lead save carries the version the page was opened at', () => {
   assert.deepEqual(leadSaveBody(' Dana Ko ', '2026-12-01T09:00:00Z'), { assessment_lead: 'Dana Ko', expected_updated_at: '2026-12-01T09:00:00Z' });
   assert.deepEqual(leadSaveBody('Dana Ko', undefined), { assessment_lead: 'Dana Ko' });
 });
+
+test('an event replayed from before the page opened is not news', () => {
+  assert.equal(scorecardRefetchNotice(changed, 't1', 'u1', '2026-12-01T11:00:00Z'), null);
+  assert.ok(scorecardRefetchNotice(changed, 't1', 'u1', '2026-12-01T09:00:00Z'));
+});

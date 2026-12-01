@@ -5,7 +5,10 @@
 import type { AssessmentSSEEvent } from '../knowledge/types.ts';
 
 /** The notice to show after refetching for this event, or null when the event is not a reason to. */
-export function scorecardRefetchNotice(event: AssessmentSSEEvent, teamId: string, mySub: string | null): string | null {
+export function scorecardRefetchNotice(event: AssessmentSSEEvent, teamId: string, mySub: string | null, since?: string): string | null {
+  // The stream replays its buffer on connect; what happened before the page
+  // loaded is already in what it fetched.
+  if (since && 'ts' in event && event.ts && event.ts < since) return null;
   if (event.type === 'team.changed') {
     if (event.team_id !== teamId || event.by === mySub) return null;
     return `${event.by_name || 'Someone'} changed this team. The scorecard is up to date.`;
