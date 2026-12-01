@@ -4,24 +4,26 @@
 import { INTERVIEWS_API, type ApplicationStage, type InterviewState } from './interviews.ts';
 import { writeJson } from './writeJson.ts';
 
-export type StageMoveKind = 'screen' | 'hire' | 'decline' | 'reopen';
+export type StageMoveKind = 'screen' | 'pass' | 'hire' | 'decline' | 'reopen';
 
 export const STAGE_MOVE_LIMITS = { reasonMin: 10, reasonMax: 1000 } as const;
 
 /** The same words the server's refusals and the debrief's copy use (middleware stage-moves.ts STAGE_MOVE_LABEL). */
 export const STAGE_MOVE_LABEL: Readonly<Record<StageMoveKind, string>> = {
   screen: 'Start screening',
+  pass: 'Not moving forward',
   hire: 'Mark hired',
   decline: 'Offer declined',
   reopen: 'Reopen',
 };
 
 /** true: a reason is required; false: an optional note; null: nothing to say. */
-export const STAGE_MOVE_REASON: Readonly<Record<StageMoveKind, boolean | null>> = { screen: null, hire: false, decline: true, reopen: true };
+export const STAGE_MOVE_REASON: Readonly<Record<StageMoveKind, boolean | null>> = { screen: null, pass: true, hire: false, decline: true, reopen: true };
 
 /** What the dialog says each move does. */
 export const STAGE_MOVE_BODY: Readonly<Record<StageMoveKind, string>> = {
   screen: 'The candidate moves to screening: you have started looking at them.',
+  pass: 'The application closes before any interview. Say why; it is recorded with the move and shows in the candidate\'s activity.',
   hire: 'The offer was accepted. The candidate moves to hired, and the application is closed for good.',
   decline: 'The offer was declined or pulled. The candidate moves to rejected. Say what happened; it is recorded with the move.',
   reopen: 'The application comes back into the loop. Say why; it is recorded with the move.',
@@ -36,7 +38,8 @@ export const reopenTarget = (rounds: ReadonlyArray<{ state: InterviewState }>): 
 
 /** The moves the recruiter may make now, with where each goes. */
 export function stageMovesFor(stage: ApplicationStage, rounds: ReadonlyArray<{ state: InterviewState }>): Array<{ move: StageMoveKind; to: ApplicationStage }> {
-  if (stage === 'applied') return [{ move: 'screen', to: 'screening' }];
+  if (stage === 'applied') return [{ move: 'screen', to: 'screening' }, { move: 'pass', to: 'rejected' }];
+  if (stage === 'screening') return [{ move: 'pass', to: 'rejected' }];
   if (stage === 'offer') return [{ move: 'hire', to: 'hired' }, { move: 'decline', to: 'rejected' }];
   if (REOPENABLE.has(stage)) return [{ move: 'reopen', to: reopenTarget(rounds) }];
   return [];

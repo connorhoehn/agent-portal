@@ -81,7 +81,7 @@ export type DecisionMove = { ok: true; to: ApplicationStage } | { ok: false; mes
 
 /** May `decision` be made on an application at `stage` with these rounds and scorecards, and where does it move it? */
 export function decisionMove(stage: ApplicationStage, decision: Decision, interviews: readonly Interview[], cards: readonly Scorecard[]): DecisionMove {
-  if (NOT_YET.has(stage)) return { ok: false, message: 'Nobody has interviewed this candidate yet. The recruiter moves them until the first round is in: Start screening under Move stage, then Assign a round.' };
+  if (NOT_YET.has(stage)) return { ok: false, message: 'Nobody has interviewed this candidate yet. The recruiter moves them until the first round is in: Start screening or Not moving forward under Move stage, then Assign a round.' };
   if (!DECIDABLE.has(stage)) return { ok: false, message: CLOSED_FOR_DECISION[stage] ?? 'This application is closed, so its stage does not change any more.' };
   if (decision === 'hold' && stage === 'on-hold') return { ok: false, message: 'This candidate is already on hold.' };
   const ids = new Set(interviews.map((i) => i.id));

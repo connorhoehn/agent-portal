@@ -4,6 +4,8 @@
 //
 //   move       from                          to                                         reason
 //   screen     applied                       screening                                  none (the recruiter has started looking)
+//   pass       applied, screening            rejected ("Not moving forward")            required (ledger C-29, audit CA-2:
+//                                                                                       before a round there is no debrief)
 //   hire       offer                         hired                                      optional note (the offer was accepted)
 //   decline    offer                         rejected                                   required (the offer was declined or pulled)
 //   reopen     rejected, withdrawn, on-hold  interviewing when a round was held or is   required
@@ -16,25 +18,27 @@
 import type { Checked, FieldProblem } from './kit.js';
 import type { Application, ApplicationStage, Interview, InterviewState, StageChange } from './types.js';
 
-export type StageMoveKind = 'screen' | 'hire' | 'decline' | 'reopen';
-export const STAGE_MOVES: readonly StageMoveKind[] = ['screen', 'hire', 'decline', 'reopen'];
+export type StageMoveKind = 'screen' | 'pass' | 'hire' | 'decline' | 'reopen';
+export const STAGE_MOVES: readonly StageMoveKind[] = ['screen', 'pass', 'hire', 'decline', 'reopen'];
 
 export const STAGE_MOVE_LIMITS = { reasonMin: 10, reasonMax: 1000 } as const;
 
 /** The words the page and the refusals use for each move: the profile's "Move stage" menu names them the same way. */
 export const STAGE_MOVE_LABEL: Readonly<Record<StageMoveKind, string>> = {
   screen: 'Start screening',
+  pass: 'Not moving forward',
   hire: 'Mark hired',
   decline: 'Offer declined',
   reopen: 'Reopen',
 };
 
 /** Whether the move needs a reason (true), takes an optional note (false), or takes nothing (null). */
-export const STAGE_MOVE_REASON: Readonly<Record<StageMoveKind, boolean | null>> = { screen: null, hire: false, decline: true, reopen: true };
+export const STAGE_MOVE_REASON: Readonly<Record<StageMoveKind, boolean | null>> = { screen: null, pass: true, hire: false, decline: true, reopen: true };
 
 /** What the history records when the recruiter gives no note. */
 const DEFAULT_REASON: Readonly<Record<StageMoveKind, string>> = {
   screen: 'Screening started.',
+  pass: 'Not moving forward.',
   hire: 'The offer was accepted.',
   decline: 'The offer was declined.',
   reopen: 'Reopened.',
@@ -56,6 +60,9 @@ export function stageMove(stage: ApplicationStage, move: StageMoveKind, intervie
     case 'screen':
       if (stage === 'applied') return { ok: true, to: 'screening' };
       return { ok: false, message: stage === 'screening' ? 'This candidate is already in screening.' : 'Only a new application moves to screening; this one is past it.' };
+    case 'pass':
+      if (stage === 'applied' || stage === 'screening') return { ok: true, to: 'rejected' };
+      return { ok: false, message: stage === 'rejected' ? 'This candidate is already not moving forward.' : 'Only a candidate at Applied or Screening is turned down here. Once a round is in, the hiring manager rejects on the debrief; with an offer, use Offer declined.' };
     case 'hire':
       if (stage === 'offer') return { ok: true, to: 'hired' };
       return { ok: false, message: stage === 'hired' ? 'This candidate is already hired.' : 'Only a candidate with an offer can be marked hired. The hiring manager advances them to an offer on the debrief.' };

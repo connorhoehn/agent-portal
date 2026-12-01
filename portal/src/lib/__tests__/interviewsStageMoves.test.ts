@@ -5,10 +5,11 @@ import assert from 'node:assert/strict';
 import { NO_HIRING_MANAGER_WARNING, STAGE_MOVE_LABEL, noHiringManagerFix, openingEditHref, reopenTarget, stageMoveReasonProblem, stageMovesFor } from '../interviewsStageMoves.ts';
 
 test('the menu offers only the moves the stage takes', () => {
-  assert.deepEqual(stageMovesFor('applied', []), [{ move: 'screen', to: 'screening' }]);
+  assert.deepEqual(stageMovesFor('applied', []), [{ move: 'screen', to: 'screening' }, { move: 'pass', to: 'rejected' }]);
+  assert.deepEqual(stageMovesFor('screening', []), [{ move: 'pass', to: 'rejected' }]);
   assert.deepEqual(stageMovesFor('offer', []), [{ move: 'hire', to: 'hired' }, { move: 'decline', to: 'rejected' }]);
   for (const s of ['rejected', 'withdrawn', 'on-hold'] as const) assert.deepEqual(stageMovesFor(s, []), [{ move: 'reopen', to: 'screening' }]);
-  for (const s of ['screening', 'interviewing', 'debrief', 'hired'] as const) assert.deepEqual(stageMovesFor(s, []), []);
+  for (const s of ['interviewing', 'debrief', 'hired'] as const) assert.deepEqual(stageMovesFor(s, []), []);
 });
 
 test('reopen goes back to interviewing when a round was held or is still to run', () => {
@@ -27,7 +28,7 @@ test('the reason: required on Offer declined and Reopen, optional on Mark hired'
 });
 
 test('the labels are the ones the hiring manager\'s refusals name', () => {
-  assert.deepEqual(STAGE_MOVE_LABEL, { screen: 'Start screening', hire: 'Mark hired', decline: 'Offer declined', reopen: 'Reopen' });
+  assert.deepEqual(STAGE_MOVE_LABEL, { screen: 'Start screening', pass: 'Not moving forward', hire: 'Mark hired', decline: 'Offer declined', reopen: 'Reopen' });
 });
 
 test('no hiring manager: one warning, and the fix for whoever reads it', () => {

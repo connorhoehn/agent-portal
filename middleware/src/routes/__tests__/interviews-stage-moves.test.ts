@@ -120,6 +120,20 @@ describe('the recruiter\'s moves', () => {
     expect(appOf(APPLIED).history.at(-1)).toMatchObject({ stage: 'screening', by: 'u-greta', reason: 'Screening started.' });
   });
 
+  it('turns a candidate down at Applied or Screening with a required reason (ledger C-29, audit CA-2)', async () => {
+    expect((await move(GRETA, APPLIED, { move: 'pass', basedOn: basedOn(APPLIED) })).status).toBe(400);
+    await move(GRETA, APPLIED, { move: 'screen', basedOn: basedOn(APPLIED) });
+    const r = await move(GRETA, APPLIED, { move: 'pass', basedOn: basedOn(APPLIED), reason: 'Needs visa sponsorship we cannot offer for this role.' });
+    expect(r.status).toBe(200);
+    expect(r.body.application).toMatchObject({ id: APPLIED, stage: 'rejected' });
+    expect(appOf(APPLIED).history.at(-1)).toMatchObject({ stage: 'rejected', by: 'u-greta', reason: 'Needs visa sponsorship we cannot offer for this role.' });
+    // Past screening it is the hiring manager's, on the debrief.
+    const late = await move(GRETA, DEBRIEF, { move: 'pass', basedOn: basedOn(DEBRIEF), reason: 'Not the level we need here.' });
+    expect(late.status).toBe(409);
+    expect(late.body.error).toMatch(/debrief/);
+    for (const as of [WEN, AMARA]) expect((await move(as, REJECTED, { move: 'pass', basedOn: basedOn(REJECTED), reason: 'Not the level we need here.' })).status).toBe(404);
+  });
+
   it('marks an offer hired, with the note when there is one', async () => {
     await toOffer();
     const r = await move(GRETA, DEBRIEF, { move: 'hire', basedOn: basedOn(DEBRIEF), reason: 'Signed; starts on the first of the month.' });

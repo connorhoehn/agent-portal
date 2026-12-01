@@ -1,5 +1,5 @@
 // The recruiter's "Move stage" on a candidate's application (lib/interviewsStageMoves.ts; gap audit 2026-11-20 §2): a
-// menu that offers only the moves the stage takes (Start screening, Mark hired, Offer declined, Reopen), and the dialog
+// menu that offers only the moves the stage takes (Start screening, Not moving forward, Mark hired, Offer declined, Reopen), and the dialog
 // that asks once with the reason when the move needs one. Sits beside "Mark withdrawn" on the profile's stage section.
 // The server decides; a refusal is shown in the dialog.
 import { ConfirmDialog, DropdownMenu, FormField, InlineAlert, Stack, T, Textarea } from '@connorhoehn/ui-components/shared';
@@ -46,7 +46,7 @@ function StageMoveDialog({ app, pick, onClose, onDone }: { app: App; pick: { mov
   };
 
   return (
-    <ConfirmDialog open onCancel={onClose} onConfirm={() => { void confirm(); }} tone={pick.move === 'decline' ? 'destructive' : 'caution'}
+    <ConfirmDialog open onCancel={onClose} onConfirm={() => { void confirm(); }} tone={pick.move === 'decline' || pick.move === 'pass' ? 'destructive' : 'caution'}
       title={`${STAGE_MOVE_LABEL[pick.move]}?`} confirmLabel={STAGE_MOVE_LABEL[pick.move]} cancelLabel="Keep the stage" confirmDisabled={busy || (needs === true && !!problem && touched)}>
       <Stack gap="sm" data-testid="interviews-stage-move-dialog">
         <T size="sm" tone="secondary" wrap>{`${STAGE_LABELS[app.stage]} to ${STAGE_LABELS[pick.to]}. ${STAGE_MOVE_BODY[pick.move]}`}</T>

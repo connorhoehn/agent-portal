@@ -8,6 +8,8 @@ const rounds = (...states: InterviewState[]) => states.map((state) => ({ state }
 
 const ALLOWED: Array<[ApplicationStage, StageMoveKind, ApplicationStage]> = [
   ['applied', 'screen', 'screening'],
+  ['applied', 'pass', 'rejected'],
+  ['screening', 'pass', 'rejected'],
   ['offer', 'hire', 'hired'],
   ['offer', 'decline', 'rejected'],
   ['rejected', 'reopen', 'screening'],
@@ -47,10 +49,11 @@ describe('stageMove', () => {
   });
 
   it('allowedStageMoves lists exactly what the page offers', () => {
-    expect(allowedStageMoves('applied', [])).toEqual([{ move: 'screen', to: 'screening' }]);
+    expect(allowedStageMoves('applied', [])).toEqual([{ move: 'screen', to: 'screening' }, { move: 'pass', to: 'rejected' }]);
+    expect(allowedStageMoves('screening', [])).toEqual([{ move: 'pass', to: 'rejected' }]);
     expect(allowedStageMoves('offer', [])).toEqual([{ move: 'hire', to: 'hired' }, { move: 'decline', to: 'rejected' }]);
     expect(allowedStageMoves('withdrawn', rounds('ended'))).toEqual([{ move: 'reopen', to: 'interviewing' }]);
-    for (const s of ['screening', 'interviewing', 'debrief', 'hired'] as const) expect(allowedStageMoves(s, [])).toEqual([]);
+    for (const s of ['interviewing', 'debrief', 'hired'] as const) expect(allowedStageMoves(s, [])).toEqual([]);
   });
 });
 
@@ -86,6 +89,14 @@ describe('the history entry and the copy', () => {
     const at = '2026-11-26T10:00:00.000Z';
     expect(stageMoveChange({ to: 'hired', move: 'hire', reason: null, by: 'u-rec', at })).toEqual({ stage: 'hired', at, by: 'u-rec', reason: 'The offer was accepted.' });
     expect(stageMoveChange({ to: 'screening', move: 'reopen', reason: 'Back in.', by: 'u-rec', at })).toEqual({ stage: 'screening', at, by: 'u-rec', reason: 'Back in.' });
+  });
+
+  it('not moving forward needs a reason and records it as a rejection (ledger C-29, audit CA-2)', () => {
+    expect(checkStageMove({ move: 'pass', basedOn: 2 }).ok).toBe(false);
+    expect(checkStageMove({ move: 'pass', basedOn: 2, reason: 'Needs EU work authorisation we cannot sponsor.' }).ok).toBe(true);
+    const at = '2026-11-26T10:00:00.000Z';
+    expect(stageMoveChange({ to: 'rejected', move: 'pass', reason: 'Not the level we need.', by: 'u-rec', at })).toEqual({ stage: 'rejected', at, by: 'u-rec', reason: 'Not the level we need.' });
+    expect(STAGE_MOVE_LABEL.pass).toBe('Not moving forward');
   });
 
   it('the hiring manager\'s refusals name the recruiter\'s moves by the labels the page uses', () => {
