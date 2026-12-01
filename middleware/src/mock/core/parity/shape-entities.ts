@@ -152,6 +152,8 @@ export const SHAPE_ENTITIES: Array<ShapeEntity<any>> = [
     mockRows: async () => (await assessment()).teamsFixture.rows('default'),
     mockId: (t: { id: string }) => t.id,
     unmodelledColumns: {
+      updated_by_name:
+        'AT-5: who last changed the team, written by a save or a history entry and named when a stale save is refused. A seeded team was changed by nobody signed in, so a name here would invent one.',
       status:
         'Deliberately never stored. A team\'s status is `deriveTeamStatus(dimensions)` at read time — typing it beside the scores is how a team shipped reading "New · 17/17 assessed". The column\'s own default is `\'active\'`, which is not even one of the three values the portal can render, so the fixture carrying it would be worse than carrying nothing.',
     },
@@ -470,6 +472,8 @@ export const SHAPE_ENTITIES: Array<ShapeEntity<any>> = [
     unmodelledColumns: {
       key:
         'The table holds exactly one row, keyed `\'default\'` by the column\'s own DEFAULT, and PUT /configuration replaces it wholesale. The fixture is that one row, so there is no second row a key could distinguish it from.',
+      updated_by_name:
+        'AT-5: who last saved the configuration, written by PUT /configuration from the session. The seeded row was saved by nobody signed in.',
     },
   },
   {

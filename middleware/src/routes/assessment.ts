@@ -27,6 +27,7 @@ import { ADMIN_ROLE } from '../lib/session.js';
 import { logAuthz } from '../lib/audit.js';
 import { initSSE, writeSSE, endSSE } from '../lib/sse.js';
 import { assessmentBroker } from '../lib/assessment-broker.js';
+import { naDecidedBell, naRequestedBell, startAssessmentBells } from '../lib/assessment-bells.js';
 import * as provider from '../providers/assessment.js';
 import { isValidTeamId } from '../providers/assessment.js';
 import { documentCommentTargetIds } from '../providers/document-comments.js';
@@ -71,6 +72,23 @@ const submissionsGate = requireAction('ManageSubmissions');
 // AT-3: archive, restore and reset are for the lead assessor and the program
 // lead, not the assessor (seeds/roles/assessment/*.cedar).
 const lifecycleGate = requireAction('ManageTeamLifecycle');
+
+// AT-5: a finished or failed run rings its launcher (every completion path publishes on the broker).
+startAssessmentBells();
+
+/**
+ * AT-5 (audit AS-36): tell open scorecards a team changed, and who changed
+ * it, so the other person's page refetches. Content-free.
+ */
+async function teamChanged(req: express.Request, teamId: string, what: string): Promise<void> {
+  try {
+    const updatedAt = (await provider.getTeamDetail(teamId))?.team.updated_at ?? null;
+    const actor = teamActor(req);
+    assessmentBroker.publish({
+      type: 'team.changed', team_id: teamId, by: actor.sub, by_name: actor.name, what, updated_at: updatedAt, ts: new Date().toISOString(),
+    });
+  } catch { /* the event never fails the write it follows */ }
+}
 
 /** Who is acting, for the record a lifecycle act leaves. */
 function teamActor(req: express.Request): provider.TeamActor {
@@ -225,6 +243,8 @@ assessmentRouter.post('/teams/:id/exceptions', scoreGate, asyncHandler(async (re
   const body = req.body as { dimension_id?: unknown; reason?: unknown };
   const result = await provider.requestException(id, String(body?.dimension_id ?? ''), body?.reason, teamActor(req));
   if (!result.ok) { refuse(res, result); return; }
+  void naRequestedBell(id, result.exception);
+  await teamChanged(req, id, 'exception');
   res.status(201).json(result.exception);
 }));
 
@@ -263,6 +283,8 @@ assessmentRouter.patch('/teams/:id/exceptions/:dimensionId', approveGate, asyncH
     res.status(409).json({ error: result.reason, gate: 'self-approval', confirmFlag: 'override' });
     return;
   }
+  void naDecidedBell(id, result.exception, teamActor(req));
+  await teamChanged(req, id, 'exception');
   if (override) {
     logAuthz({
       decision: 'ALLOW', action: 'ApproveException.Override', sub: approvedBy, role, path: req.path,
@@ -348,6 +370,7 @@ assessmentRouter.post('/teams/:id/scores/apply', scoreGate, asyncHandler(async (
   });
   const result = await provider.applyScores(id, body, req.session?.sub);
   if (!result) throw new NotFoundError(`team ${id} not found`);
+  await teamChanged(req, id, 'scores');
   res.json(result);
 }));
 
@@ -360,6 +383,7 @@ assessmentRouter.post('/teams/:id/reset-assessment', lifecycleGate, asyncHandler
     teamId: id, teamName: outcome.team.name, leadName: outcome.team.assessment_lead,
     kind: 'reset', byUserId: actor.sub, byName: actor.name, detail: outcome.note,
   });
+  await teamChanged(req, id, 'reset');
   res.json({
     ok: true, note: outcome.note, previous_result: outcome.previous_result,
     approved_exceptions_cleared: outcome.approved_exceptions_cleared,
@@ -377,7 +401,7 @@ assessmentRouter.get('/teams/:id', viewGate, asyncHandler(async (req, res) => {
 
 assessmentRouter.patch('/teams/:id', scoreGate, asyncHandler(async (req, res) => {
   const id = requireTeamId(req.params['id']);
-  const body = req.body as { name?: string; cohort?: Cohort; assessment_lead?: string; status?: string };
+  const body = req.body as { name?: string; cohort?: Cohort; assessment_lead?: string; status?: string; expected_updated_at?: unknown };
   // A bogus cohort or status here isn't just wrong on this team's card — every
   // caller of GET /rollup groups by cohort/status and throws on a value it
   // doesn't recognize, so one unvalidated PATCH could break the page for
@@ -391,8 +415,17 @@ assessmentRouter.patch('/teams/:id', scoreGate, asyncHandler(async (req, res) =>
   if (body.status !== undefined && !VALID_TEAM_STATUSES.has(body.status)) {
     throw new ValidationError(`status must be one of ${[...VALID_TEAM_STATUSES].join(', ')}`);
   }
-  const team = await provider.patchTeam(id, body);
+  // AT-5 (audit AS-36): a save carries the version it read; one made against a
+  // version someone else has since changed is refused by name, not applied.
+  const expected = typeof body.expected_updated_at === 'string' && body.expected_updated_at ? body.expected_updated_at : null;
+  const { name, cohort, assessment_lead, status } = body;
+  const team = await provider.patchTeam(id, { name, cohort, assessment_lead, status }, teamActor(req), expected);
   if (!team) throw new NotFoundError(`team ${id} not found`);
+  if ('conflict' in team) {
+    res.status(409).json({ error: team.reason, gate: 'stale-version', changed_by: team.by_name, updated_at: team.updated_at });
+    return;
+  }
+  await teamChanged(req, id, 'team');
   res.json(team);
 }));
 
@@ -619,7 +652,21 @@ assessmentRouter.put('/configuration', configGate, asyncHandler(async (req, res)
       throw new ValidationError('motions must be an array of {cohort, title, tag, accent, description}');
     }
   }
-  res.json(await provider.updateConfiguration(body as { target_level?: number; motions?: MotionConfig[] }));
+  // AT-5 (audit AS-39): a target change answers 409 with the count of teams
+  // whose headline changes until it is sent again with confirm_target_change.
+  const outcome = await provider.updateConfiguration(
+    { target_level: body.target_level, motions: body.motions as MotionConfig[] | undefined }, teamActor(req),
+    (req.body as { confirm_target_change?: unknown })?.confirm_target_change === true,
+  );
+  if (!outcome.ok) {
+    res.status(409).json({
+      error: outcome.reason, gate: 'target-level', confirmFlag: 'confirm_target_change',
+      from: outcome.confirm.from, to: outcome.confirm.to, teams_changing: outcome.confirm.teams.length, teams: outcome.confirm.teams,
+    });
+    return;
+  }
+  for (const t of outcome.impact?.teams ?? []) await teamChanged(req, t.team_id, 'target-level');
+  res.json(outcome.configuration);
 }));
 
 // ─── Submissions ────────────────────────────────────────────────────────────

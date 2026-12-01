@@ -509,3 +509,10 @@ ALTER TABLE assessment_team_exceptions ADD COLUMN IF NOT EXISTS submission_id TE
 -- AT-9: who else was in the conversation a note records. The author stays
 -- captured_by (the session); attendees are optional and typed by the author.
 ALTER TABLE assessment_evidence ADD COLUMN IF NOT EXISTS attendees TEXT[] NOT NULL DEFAULT '{}';
+
+-- AT-5: who last changed a team's own fields, for the sentence a stale save
+-- is refused with (the write compares updated_at), and who last saved the
+-- configuration. A target-level change is also written into the history of
+-- each team whose headline it changes.
+ALTER TABLE assessment_teams         ADD COLUMN IF NOT EXISTS updated_by_name TEXT;
+ALTER TABLE assessment_configuration ADD COLUMN IF NOT EXISTS updated_by_name TEXT;

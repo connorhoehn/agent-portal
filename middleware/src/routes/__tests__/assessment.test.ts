@@ -292,9 +292,10 @@ describe('gating: program-lead-only configuration', () => {
   });
 
   it('200s a program-lead', async () => {
+    // AT-5: a target change that re-grades teams is confirmed (assessment-at5.test.ts covers the ask).
     const res = await request(buildApp({ role: 'program-lead' }))
       .put('/api/assessment/configuration')
-      .send({ target_level: 4 });
+      .send({ target_level: 4, confirm_target_change: true });
     expect(res.status).toBe(200);
     expect(res.body.target_level).toBe(4);
   });

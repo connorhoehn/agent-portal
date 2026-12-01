@@ -90,7 +90,7 @@ function emptyDimensionScore(dimensionId: string): M.MockDimensionScore {
 
 const TEAM_COLUMNS = `id, name, cohort, status, workflow_step, assessment_lead, contacts, repos, contributors,
        archetype, rubric_version, created_at::text AS created_at, updated_at::text AS updated_at,
-       archived_at::text AS archived_at, archived_by, previous_result`;
+       archived_at::text AS archived_at, archived_by, previous_result, updated_by_name`;
 
 /** Every read that resolves a team sees live teams only; an archived team
  * (AT-3) is reached through fetchArchivedTeams and restoreTeamRow. */
@@ -139,6 +139,7 @@ function rowToTeam(r: Record<string, unknown>, exceptions: M.TeamException[]): M
     archived_at: toStrOrNull(r['archived_at']),
     archived_by: toStrOrNull(r['archived_by']),
     previous_result: parseJson<M.PreviousResult | null>(r['previous_result'], null),
+    ...(r['updated_by_name'] == null ? {} : { updated_by_name: toStr(r['updated_by_name']) }),
   };
 }
 
@@ -228,14 +229,19 @@ export async function createTeamRow(input: { id: string; name: string; cohort: M
 
 export async function patchTeamRow(
   id: string, patch: { name?: string; cohort?: M.Cohort; assessment_lead?: string; status?: string },
-): Promise<M.MockTeam | null> {
+  byName?: string | null, expectedUpdatedAt?: string | null,
+): Promise<M.MockTeam | null | { conflict: M.MockTeam }> {
   const existing = await fetchTeam(id);
   if (!existing) return null;
-  await exec(
+  // AT-5 (audit AS-36): compare-and-set on updated_at when the caller sent the version it read.
+  const rows = await exec(
     `UPDATE assessment_teams
-        SET name = :name, cohort = :cohort, assessment_lead = :lead, status = :status, updated_at = NOW()
-      WHERE id = :id`,
+        SET name = :name, cohort = :cohort, assessment_lead = :lead, status = :status, updated_at = NOW(),
+            updated_by_name = COALESCE(:by_name, updated_by_name)
+      WHERE id = :id AND (:expected::text IS NULL OR updated_at = :expected::timestamptz)
+      RETURNING id`,
     [
+      maybe('by_name', byName ?? null), maybe('expected', expectedUpdatedAt ?? null),
       s('id', id), s('name', patch.name ?? existing.name), s('cohort', patch.cohort ?? existing.cohort),
       s('lead', patch.assessment_lead ?? existing.assessment_lead),
       // `M.MockTeam.status` is optional now — every read derives it with
@@ -243,6 +249,10 @@ export async function patchTeamRow(
       s('status', patch.status ?? existing.status ?? 'NEW'),
     ],
   );
+  if (!rows.length) {
+    const now = await fetchTeam(id);
+    return now ? { conflict: now } : null;
+  }
   return fetchTeam(id);
 }
 
@@ -325,8 +335,9 @@ export async function patchExceptionRow(
   return rows.length ? rowToException(rows[0]!) : null;
 }
 
-export async function touchTeamUpdatedAt(teamId: string, at: string): Promise<void> {
-  await exec(`UPDATE assessment_teams SET updated_at = :at::timestamptz WHERE id = :id`, [s('at', at), s('id', teamId)]);
+export async function touchTeamUpdatedAt(teamId: string, at: string, byName?: string | null): Promise<void> {
+  await exec(`UPDATE assessment_teams SET updated_at = :at::timestamptz, updated_by_name = COALESCE(:by_name, updated_by_name) WHERE id = :id`,
+    [s('at', at), s('id', teamId), maybe('by_name', byName ?? null)]);
 }
 
 /** Writes the team's workflow status (M.deriveTeamStatus's output — always
@@ -978,24 +989,28 @@ export async function setFollowUpStatus(questionId: string, status: 'ANSWERED' |
 // ─── Configuration ──────────────────────────────────────────────────────────
 
 export async function fetchConfiguration(): Promise<M.AssessmentConfiguration> {
-  const rows = await exec(`SELECT target_level, motions, updated_at::text AS updated_at FROM assessment_configuration WHERE key = 'default'`);
+  const rows = await exec(`SELECT target_level, motions, updated_at::text AS updated_at, updated_by_name FROM assessment_configuration WHERE key = 'default'`);
   if (!rows.length) return { target_level: 3, motions: [], updated_at: new Date(0).toISOString() };
   const r = rows[0]!;
   return {
     target_level: toNum(r['target_level'], 3),
     motions: parseJson<M.MotionConfig[]>(r['motions'], []),
     updated_at: toStr(r['updated_at']),
+    ...(r['updated_by_name'] == null ? {} : { updated_by_name: toStr(r['updated_by_name']) }),
   };
 }
 
-export async function upsertConfiguration(patch: { target_level?: number; motions?: M.MotionConfig[] }): Promise<M.AssessmentConfiguration> {
+export async function upsertConfiguration(
+  patch: { target_level?: number; motions?: M.MotionConfig[] }, byName?: string | null,
+): Promise<M.AssessmentConfiguration> {
   const current = await fetchConfiguration();
   const next = { target_level: patch.target_level ?? current.target_level, motions: patch.motions ?? current.motions };
   await exec(
-    `INSERT INTO assessment_configuration (key, target_level, motions, updated_at)
-     VALUES ('default', :target, :motions::jsonb, NOW())
-     ON CONFLICT (key) DO UPDATE SET target_level = EXCLUDED.target_level, motions = EXCLUDED.motions, updated_at = EXCLUDED.updated_at`,
-    [int('target', next.target_level), jsonp('motions', next.motions)],
+    `INSERT INTO assessment_configuration (key, target_level, motions, updated_at, updated_by_name)
+     VALUES ('default', :target, :motions::jsonb, NOW(), :by_name)
+     ON CONFLICT (key) DO UPDATE SET target_level = EXCLUDED.target_level, motions = EXCLUDED.motions, updated_at = EXCLUDED.updated_at,
+       updated_by_name = COALESCE(EXCLUDED.updated_by_name, assessment_configuration.updated_by_name)`,
+    [int('target', next.target_level), jsonp('motions', next.motions), maybe('by_name', byName ?? null)],
   );
   return fetchConfiguration();
 }

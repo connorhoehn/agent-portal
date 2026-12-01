@@ -38,7 +38,10 @@ export type AssessmentEvent =
   | { type: 'run.started'; run_id: string; command: string; team_id: string | null; ts: string }
   | { type: 'run.progress'; run_id: string; command: string; team_id: string | null; percent: number; ts: string }
   | { type: 'run.completed'; run_id: string; command: string; team_id: string | null; summary: string; ts: string }
-  | { type: 'run.failed'; run_id: string; command: string; team_id: string | null; reason: string; ts: string };
+  | { type: 'run.failed'; run_id: string; command: string; team_id: string | null; reason: string; ts: string }
+  // AT-5 (audit AS-36): someone changed a team's scorecard; an open scorecard
+  // refetches when the change was someone else's. Content-free: who and what.
+  | { type: 'team.changed'; team_id: string; by: string; by_name: string; what: string; updated_at: string | null; ts: string };
 
 /** Sent to a single reconnecting client when its Last-Event-ID predates the
  *  ring buffer's retention — see `gapFrameFor`. Never published/buffered. */
@@ -101,7 +104,7 @@ export interface BufferedAssessmentEvent {
 // another tenant off this route. If a second tenant is ever published here,
 // `partitionKeyFor` is the one place to prepend the tenant — and the resource
 // ids would have to be made tenant-unique at the same time.
-export type ReplayChannel = 'presence' | 'doc' | 'pull' | 'run' | 'run-progress';
+export type ReplayChannel = 'presence' | 'doc' | 'pull' | 'run' | 'run-progress' | 'team';
 
 export interface ChannelPolicy {
   /** Max entries held for ONE key in this channel. */
@@ -130,6 +133,8 @@ export const REPLAY_CHANNELS: Readonly<Record<ReplayChannel, ChannelPolicy>> = {
   run: { capacity: 16, superseding: false },
   // Section sync progress; a pull emits one per page batch.
   pull: { capacity: 32, superseding: false },
+  // One team's changes (AT-5): a reader only needs to know it changed, so the latest wins.
+  team: { capacity: 1, superseding: true },
 };
 
 // Backstop against key explosion. Retirement is age-first (see `sweep`); this
@@ -159,6 +164,7 @@ export function partitionKeyFor(event: AssessmentEvent): string {
     case 'run.started':
     case 'run.completed':
     case 'run.failed': return `run:${event.run_id}`;
+    case 'team.changed': return `team:${event.team_id}`;
   }
   // Unreachable for a well-typed event; a malformed one must not be able to
   // take `publish` down, so it lands in a shared catch-all rather than

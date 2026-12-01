@@ -152,19 +152,23 @@ describe('the lead is told', () => {
   it('a bell item to the team lead when someone else resets or archives the team, none for their own act', async () => {
     const sent: Array<{ userId: string; title: string }> = [];
     setNotificationSink({ notifyUser: async (userId, input) => { sent.push({ userId, title: input.title }); } });
-    // TEAM-001's lead is Jonas Lindqvist.
+    // TEAM-001's roster: Jonas Lindqvist leads, Asha Nair contributes (AT-5: the team's assessors are told).
     await request(buildApp(PROGRAM_LEAD)).post('/api/assessment/teams/TEAM-001/reset-assessment');
+    await new Promise((r) => setTimeout(r, 20));
     await request(buildApp(PROGRAM_LEAD)).delete('/api/assessment/teams/TEAM-001');
     await new Promise((r) => setImmediate(r));
     await new Promise((r) => setTimeout(r, 20));
     expect(sent).toEqual([
       { userId: 'u-jonas', title: 'Farah Osei reset the assessment of Northstar Payments' },
+      { userId: 'u-asha', title: 'Farah Osei reset the assessment of Northstar Payments' },
       { userId: 'u-jonas', title: 'Farah Osei archived Northstar Payments' },
+      { userId: 'u-asha', title: 'Farah Osei archived Northstar Payments' },
     ]);
     sent.length = 0;
     fixtureRegistry.resetAll();
     await request(buildApp(LEAD)).post('/api/assessment/teams/TEAM-001/reset-assessment');
     await new Promise((r) => setTimeout(r, 20));
-    expect(sent).toEqual([]);
+    // Never the person who did it.
+    expect(sent.map((x) => x.userId)).toEqual(['u-asha']);
   });
 });

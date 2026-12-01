@@ -716,12 +716,29 @@ export async function patchTeam(...a: Parameters<typeof patchTeamImpl>): ReturnT
   return result;
 }
 
+/** AT-5 (audit AS-36): a save made against a version someone else has since changed. */
+export interface TeamConflict { conflict: true; by_name: string | null; updated_at: string; reason: string }
+
+function teamConflict(team: M.MockTeam): TeamConflict {
+  const by = team.updated_by_name?.trim() || null;
+  return {
+    conflict: true, by_name: by, updated_at: team.updated_at,
+    reason: `${by ?? 'Someone else'} changed this team after you opened it, so your change was not saved. Reload to see theirs, then make yours again.`,
+  };
+}
+
 async function patchTeamImpl(
   id: string, patch: Partial<Pick<M.MockTeam, 'name' | 'cohort' | 'assessment_lead' | 'status'>>,
-): Promise<M.MockTeam | null> {
-  if (!config.mock.aurora) return A.patchTeamRow(id, patch);
+  actor?: TeamActor, expectedUpdatedAt?: string | null,
+): Promise<M.MockTeam | TeamConflict | null> {
+  if (!config.mock.aurora) {
+    const out = await A.patchTeamRow(id, patch, actor?.name ?? null, expectedUpdatedAt ?? null);
+    return out && 'conflict' in out ? teamConflict(out.conflict) : out;
+  }
   const team = M.activeTeams().find((t) => t.id === id);
   if (!team) return null;
+  if (expectedUpdatedAt && expectedUpdatedAt !== team.updated_at) return teamConflict(team);
+  if (actor) team.updated_by_name = actor.name;
   if (patch.name !== undefined) team.name = patch.name;
   if (patch.cohort !== undefined) team.cohort = patch.cohort;
   if (patch.assessment_lead !== undefined) team.assessment_lead = patch.assessment_lead;
@@ -1170,7 +1187,7 @@ async function findEvidence(teamId: string, evidenceId: string): Promise<
 async function appendHistory(teamId: string, dimensionId: string, entry: M.DimensionHistoryEntry): Promise<void> {
   if (!config.mock.aurora) {
     await A.insertHistoryRow(teamId, dimensionId, entry);
-    await A.touchTeamUpdatedAt(teamId, entry.changed_at);
+    await A.touchTeamUpdatedAt(teamId, entry.changed_at, entry.changed_by);
     return;
   }
   const dims = M.scoresFor(teamId);
@@ -1178,7 +1195,7 @@ async function appendHistory(teamId: string, dimensionId: string, entry: M.Dimen
   const prev = dims[dimensionId] ?? emptyScore(dimensionId);
   dims[dimensionId] = { ...prev, history: [...prev.history, entry] };
   const team = M.activeTeams().find((t) => t.id === teamId);
-  if (team) team.updated_at = entry.changed_at;
+  if (team) { team.updated_at = entry.changed_at; team.updated_by_name = entry.changed_by; }
 }
 
 /** A history entry that records an act without changing the level. */
@@ -1629,6 +1646,8 @@ export interface AppliedScore {
   na_claimed?: boolean;
   /** Why an N/A claim opened no request (AT-9): a lead already denied it from this submission. */
   na_refused?: string;
+  /** This application opened an N/A request for the claim (AT-5: it rings the leads). */
+  na_requested?: boolean;
 }
 
 export interface RejectedScore {
@@ -1847,6 +1866,7 @@ function computeScoreEntry(
     dimension_id: entry.dimension_id, current_level: newScore.current_level,
     cap_applied: capApplied, ...(naClaimed && { na_claimed: true }),
     ...(deniedBefore && { na_refused: DENIED_CLAIM_SENTENCE }),
+    ...(exceptionToRequest && { na_requested: true }),
   };
 
   return { ok: true, result: { newScore, historyEntry, newEvidence, newFollowups, applied, exceptionToRequest } };
@@ -1859,6 +1879,16 @@ function computeScoreEntry(
 // part of the payload itself, so an agent's own output can't forge it.
 export async function applyScores(...a: Parameters<typeof applyScoresImpl>): ReturnType<typeof applyScoresImpl> {
   const result = await applyScoresImpl(...a);
+  // AT-5: a request this application opened rings the leads who may decide it.
+  try {
+    const claimed = new Set(result?.applied.filter((x) => x.na_requested).map((x) => x.dimension_id) ?? []);
+    const opened = claimed.size === 0 ? [] : ((await listExceptions(a[0]))?.exceptions ?? [])
+      .filter((e) => e.status === 'requested' && claimed.has(e.dimension_id));
+    if (opened.length) {
+      const { naRequestedBell } = await import('../lib/assessment-bells.js');
+      for (const ex of opened) void naRequestedBell(a[0], ex);
+    }
+  } catch { /* the bell never fails the write it follows */ }
   try { await noteSearchWrite(...await (await searchRefs()).assessmentTeamRefs([a[0]])); } catch { /* the index never fails the write it follows */ }
   return result;
 }
@@ -2855,13 +2885,82 @@ export async function updateConfiguration(...a: Parameters<typeof updateConfigur
   return result;
 }
 
-async function updateConfigurationImpl(patch: { target_level?: number; motions?: M.MotionConfig[] }): Promise<M.AssessmentConfiguration> {
-  if (!config.mock.aurora) return A.upsertConfiguration(patch);
-  const cfg = M.configuration();
-  if (patch.target_level !== undefined) cfg.target_level = patch.target_level;
-  if (patch.motions !== undefined) cfg.motions = patch.motions;
-  cfg.updated_at = clock.nowIso();
-  return cfg;
+export interface TargetLevelImpact {
+  from: number;
+  to: number;
+  /** The live teams whose headline reads differently under the new target. */
+  teams: Array<{ team_id: string; name: string; before: string; after: string }>;
+}
+
+/** AT-5 (audit AS-39): which teams' headline a new target level changes. */
+export async function targetLevelImpact(to: number): Promise<TargetLevelImpact> {
+  const [teams, dimsByTeam, cfg] = config.mock.aurora
+    ? [M.activeTeams(), new Map(M.activeTeams().map((t) => [t.id, M.scoresFor(t.id) ?? {}])), M.configuration()]
+    : await Promise.all([A.fetchAllTeams(), A.fetchAllDimensionScores(), A.fetchConfiguration()]);
+  const from = cfg.target_level;
+  const changed: TargetLevelImpact['teams'] = [];
+  if (to !== from) {
+    for (const team of teams) {
+      const dims = Object.values(dimsByTeam.get(team.id) ?? {});
+      const before = teamCertification(dims, from).headline;
+      const after = teamCertification(dims, to).headline;
+      if (before !== after) changed.push({ team_id: team.id, name: team.name, before, after });
+    }
+  }
+  return { from, to, teams: changed };
+}
+
+export type ConfigurationOutcome =
+  | { ok: true; configuration: M.AssessmentConfiguration; impact: TargetLevelImpact | null }
+  | { ok: false; confirm: TargetLevelImpact; reason: string };
+
+/**
+ * Save the configuration. A target-level change re-grades teams, so it needs
+ * `confirmTarget` (AT-5, audit AS-39): without it the answer is the count of
+ * teams whose headline changes and nothing is saved. With it, each affected
+ * team's history records who changed the target, when, from and to.
+ */
+async function updateConfigurationImpl(
+  patch: { target_level?: number; motions?: M.MotionConfig[] }, actor?: TeamActor, confirmTarget = false,
+): Promise<ConfigurationOutcome> {
+  const current = config.mock.aurora ? M.configuration() : await A.fetchConfiguration();
+  const changing = patch.target_level !== undefined && patch.target_level !== current.target_level;
+  const impact = changing ? await targetLevelImpact(patch.target_level!) : null;
+  if (impact && !confirmTarget) {
+    const n = impact.teams.length;
+    return {
+      ok: false, confirm: impact,
+      reason: `Changing the target from Level ${impact.from} to Level ${impact.to} changes the headline of ${n} team${n === 1 ? '' : 's'}. Confirm to save.`,
+    };
+  }
+  let saved: M.AssessmentConfiguration;
+  if (!config.mock.aurora) {
+    saved = await A.upsertConfiguration(patch, actor?.name ?? null);
+  } else {
+    const cfg = M.configuration();
+    if (patch.target_level !== undefined) cfg.target_level = patch.target_level;
+    if (patch.motions !== undefined) cfg.motions = patch.motions;
+    cfg.updated_at = clock.nowIso();
+    if (actor) cfg.updated_by_name = actor.name;
+    saved = cfg;
+  }
+  if (impact && impact.teams.length) {
+    const at = clock.nowIso();
+    const by = actor?.name ?? 'someone';
+    for (const t of impact.teams) {
+      // Recorded on the team's first dimension, as a reset with nothing scored
+      // is; the dimension's own level does not change.
+      const first = M.DIMENSION_IDS[0]!;
+      const level = (config.mock.aurora ? M.scoresFor(t.team_id)?.[first] : (await A.fetchDimensionScores(t.team_id))[first])?.current_level ?? null;
+      await appendHistory(t.team_id, first, {
+        from_level: level, to_level: level, is_na: false, na_claimed: false, evidence_ids: [], source_meeting: 'configuration',
+        rationale: `Target level changed from Level ${impact.from} to Level ${impact.to} by ${by}, ${resetDateLabel(at)}.`
+          + ` The headline went from "${t.before}" to "${t.after}".`,
+        changed_at: at, changed_by: by,
+      });
+    }
+  }
+  return { ok: true, configuration: saved, impact };
 }
 
 // ─── Submissions ────────────────────────────────────────────────────────────

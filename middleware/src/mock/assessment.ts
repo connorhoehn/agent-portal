@@ -3131,6 +3131,8 @@ export interface MockTeam {
   archived_at?: string | null;
   /** Who archived it — the display name, as `assessment_lead` is stored. */
   archived_by?: string | null;
+  /** Who last changed the team's own fields (AT-5): the name a stale save is refused with. */
+  updated_by_name?: string | null;
   /** The scores as they stood before the last reset (AT-3), so a reset never
    * loses the previous result. A full round model is AT-2. */
   previous_result?: PreviousResult | null;
@@ -4531,6 +4533,8 @@ export interface AssessmentConfiguration {
   target_level: number;
   motions: MotionConfig[];
   updated_at: string;
+  /** Who last saved it (AT-5, audit AS-39). */
+  updated_by_name?: string | null;
 }
 
 // Mutable — PUT /configuration replaces this wholesale under mock.

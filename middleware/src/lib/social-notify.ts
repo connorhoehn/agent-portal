@@ -438,31 +438,144 @@ export interface AssessmentTeamLifecycleEvent {
   detail?: string;
 }
 
+/** The people on a team's roster who assess it: its lead and contributors (AT-5). */
+async function teamAssessors(teamId: string): Promise<string[]> {
+  try {
+    const { listAssessmentTeamRosters } = await import('../providers/assessment-team-members.js');
+    const roster = (await listAssessmentTeamRosters([teamId])).get(teamId) ?? [];
+    return roster.filter((r) => r.role === 'lead' || r.role === 'contributor').map((r) => r.userId);
+  } catch {
+    return [];
+  }
+}
+
+const teamHref = (teamId: string, dimensionId?: string): string =>
+  `/assessment/teams/${encodeURIComponent(teamId)}${dimensionId ? `?dimension=${encodeURIComponent(dimensionId)}` : ''}`;
+
 /**
- * AT-3: the team's lead is told when someone else resets or archives their
- * team. The lead is stored as a display name, so it resolves to the assessment
- * user with that name; nobody is told about their own act.
+ * AT-3, widened by AT-5 (audit AS-26): a reset or an archive goes to the
+ * team's assessors (its roster lead and contributors) and to the lead named
+ * on the team; nobody is told about their own act.
  */
 export async function notifyAssessmentTeamLifecycle(ev: AssessmentTeamLifecycleEvent): Promise<string[]> {
   try {
-    if (!sink || !ev.leadName.trim()) return [];
-    const lead = (await listUsers()).find((u) =>
-      u.displayName === ev.leadName.trim() && (u.grants['assessment'] ?? []).length > 0);
-    if (!lead || lead.id === ev.byUserId) return [];
+    if (!sink) return [];
+    const named = ev.leadName.trim()
+      ? (await listUsers()).find((u) => u.displayName === ev.leadName.trim() && (u.grants['assessment'] ?? []).length > 0)?.id
+      : undefined;
+    const to = [...new Set([...(await teamAssessors(ev.teamId)), ...(named ? [named] : [])])].filter((u) => u !== ev.byUserId);
+    if (!to.length) return [];
     const reset = ev.kind === 'reset';
-    return await notify([lead.id], {
+    return await notify(to, {
       type: reset ? 'assessment-team-reset' : 'assessment-team-archived',
       title: reset ? `${ev.byName} reset the assessment of ${ev.teamName}` : `${ev.byName} archived ${ev.teamName}`,
       body: reset
         ? (ev.detail ?? 'Every score is back to unassessed; the previous result is kept on the scorecard.')
         : 'It has left the desk. Its scores and submissions are kept; a lead can restore it from the Archived filter.',
-      payload: { tenant: 'assessment', kind: ev.kind, teamId: ev.teamId },
+      payload: { tenant: 'assessment', kind: ev.kind, teamId: ev.teamId, actorId: ev.byUserId },
       action: reset
-        ? { label: 'Open the scorecard', href: `/assessment/teams/${encodeURIComponent(ev.teamId)}` }
+        ? { label: 'Open the scorecard', href: teamHref(ev.teamId) }
         : { label: 'Open the archived teams', href: '/assessment/teams?view=archived' },
     });
   } catch (err) {
     console.warn(`[social-notify] team lifecycle producer failed: ${(err as Error).message}`);
+    return [];
+  }
+}
+
+export interface AssessmentNaRequestedEvent {
+  teamId: string;
+  teamName: string;
+  dimensionId: string;
+  dimensionTitle: string;
+  /** The session that asked, or the person who launched the run that asked. */
+  requesterId: string | null;
+  requesterName: string;
+  reason: string;
+}
+
+/**
+ * AT-5 (audit AS-26): an N/A request goes to every lead who may decide it,
+ * which is everyone holding ApproveException except the person who asked.
+ */
+export async function notifyAssessmentNaRequested(ev: AssessmentNaRequestedEvent): Promise<string[]> {
+  try {
+    if (!sink) return [];
+    const to = (await usersHoldingAction('assessment', 'ApproveException')).filter((u) => u !== ev.requesterId);
+    if (!to.length) return [];
+    return await notify(to, {
+      type: 'system',
+      title: `${ev.requesterName} asked for N/A on ${snippet(ev.dimensionTitle, 60)} for ${ev.teamName}`,
+      body: `Reason: ${snippet(ev.reason, 200)} Open the dimension to approve or deny it.`,
+      payload: { tenant: 'assessment', kind: 'na-requested', teamId: ev.teamId, dimensionId: ev.dimensionId, actorId: ev.requesterId },
+      action: { label: 'Decide the request', href: teamHref(ev.teamId, ev.dimensionId) },
+    });
+  } catch (err) {
+    console.warn(`[social-notify] N/A request producer failed: ${(err as Error).message}`);
+    return [];
+  }
+}
+
+export interface AssessmentNaDecidedEvent {
+  teamId: string;
+  teamName: string;
+  dimensionId: string;
+  dimensionTitle: string;
+  requesterId: string | null;
+  deciderId: string;
+  deciderName: string;
+  status: 'approved' | 'denied';
+  reason?: string | null;
+}
+
+/** AT-5: a decision goes to the person who asked (a run's launcher when a run asked), never to the decider. */
+export async function notifyAssessmentNaDecided(ev: AssessmentNaDecidedEvent): Promise<string[]> {
+  try {
+    if (!sink || !ev.requesterId || ev.requesterId.startsWith('agent:') || ev.requesterId === ev.deciderId) return [];
+    const approved = ev.status === 'approved';
+    return await notify([ev.requesterId], {
+      type: 'system',
+      title: `${ev.deciderName} ${approved ? 'approved' : 'denied'} N/A on ${snippet(ev.dimensionTitle, 60)} for ${ev.teamName}`,
+      body: approved
+        ? `The dimension is now not applicable.${ev.reason ? ` Reason: ${snippet(ev.reason, 200)}` : ''}`
+        : `The dimension stays in scope for scoring.${ev.reason ? ` Reason: ${snippet(ev.reason, 200)}` : ''}`,
+      payload: { tenant: 'assessment', kind: 'na-decided', teamId: ev.teamId, dimensionId: ev.dimensionId, actorId: ev.deciderId },
+      action: { label: 'Open the dimension', href: teamHref(ev.teamId, ev.dimensionId) },
+    });
+  } catch (err) {
+    console.warn(`[social-notify] N/A decision producer failed: ${(err as Error).message}`);
+    return [];
+  }
+}
+
+export interface AssessmentRunFinishedEvent {
+  runId: string;
+  command: string;
+  teamId: string | null;
+  teamName?: string | null;
+  launchedBy: string | null | undefined;
+  /** Who stopped it, when someone did: they are not told about their own act. */
+  stoppedBy?: string | null;
+  status: 'completed' | 'failed';
+  summary: string;
+}
+
+/** AT-5: a finished or failed run goes to the person who launched it. */
+export async function notifyAssessmentRunFinished(ev: AssessmentRunFinishedEvent): Promise<string[]> {
+  try {
+    if (!sink || !ev.launchedBy || ev.launchedBy.startsWith('agent:') || ev.launchedBy === ev.stoppedBy) return [];
+    const where = ev.teamName ? ` on ${ev.teamName}` : '';
+    return await notify([ev.launchedBy], {
+      type: 'system',
+      title: ev.status === 'completed' ? `Your ${ev.command} run finished${where}` : `Your ${ev.command} run failed${where}`,
+      body: snippet(ev.summary || (ev.status === 'completed' ? 'It finished.' : 'It did not finish.'), 200),
+      payload: { tenant: 'assessment', kind: `run-${ev.status}`, runId: ev.runId, teamId: ev.teamId, actorId: ev.stoppedBy ?? null },
+      action: ev.teamId
+        ? { label: 'Open the scorecard', href: teamHref(ev.teamId) }
+        : { label: 'Open the run ledger', href: '/assessment/runs' },
+    });
+  } catch (err) {
+    console.warn(`[social-notify] run producer failed: ${(err as Error).message}`);
     return [];
   }
 }

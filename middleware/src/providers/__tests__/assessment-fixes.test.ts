@@ -43,7 +43,7 @@ describe('applyScores: is_na is a claim, not a grant (ApproveException gate)', (
     });
 
     // The claim is reported back...
-    expect(result!.applied).toEqual([{ dimension_id: freeDim, current_level: 3, cap_applied: false, na_claimed: true }]);
+    expect(result!.applied).toEqual([{ dimension_id: freeDim, current_level: 3, cap_applied: false, na_claimed: true, na_requested: true }]);
     // ...but the stored dimension is NOT flipped to not_applicable.
     const detail = await provider.getTeamDetail('TEAM-001');
     const dim = detail!.dimensions.find((d) => d.id === freeDim)!;
