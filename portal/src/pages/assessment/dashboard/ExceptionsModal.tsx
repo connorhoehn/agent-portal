@@ -26,6 +26,7 @@ import { useCapabilities } from '../../../lib/capabilities';
 import { toastError, toastSuccess } from '../../../lib/toastStore';
 import { sendJson } from '../../../lib/writeJson';
 import { fmtDate, type ExceptionStatus, type TeamException, type TeamExceptionsResponse } from '../types';
+import { EXCEPTION_REASON_LAYOUT } from './exceptionsModel';
 
 // Named apart from RunsPage.tsx's run-status table — both used to be called
 // `STATUS_STATE` locally, which read as the same concept from the name alone
@@ -105,6 +106,9 @@ export function ExceptionsModal({ open, onClose, teamId, dimensionTitle }: Excep
           // A modal's list of one team's N/A exceptions — 10 keeps the modal
           // from growing past a comfortable dialog height.
           pageSize={10}
+          // At phone width each exception becomes a stacked card, so Approve
+          // and Deny sit under the row instead of past the dialog's edge.
+          narrow
           rowActions={canDecide ? (e) => (
             e.status === 'requested' ? (
               <>
@@ -116,7 +120,7 @@ export function ExceptionsModal({ open, onClose, teamId, dimensionTitle }: Excep
           columns={[
             { key: 'dimension_id', header: 'Dimension', render: (e) => dimensionTitle(e.dimension_id) },
             { key: 'source', header: 'Source', render: (e) => <Chip size="xs" tone="neutral">{e.source}</Chip> },
-            { key: 'reason', header: 'Reason', render: (e) => <T size="sm" title={e.reason}>{e.reason}</T> },
+            { key: 'reason', header: 'Reason', ...EXCEPTION_REASON_LAYOUT, render: (e) => <T size="sm">{e.reason}</T> },
             {
               key: 'status',
               header: 'Status',
