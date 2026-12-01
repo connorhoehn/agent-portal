@@ -6,7 +6,7 @@ import type { Bucket, InterviewRow, InterviewState } from '../interviews.ts';
 import { deskTabCounts, deskTabOf, deskTabRows, finishedCount, firstDeskTab, isLive, upcomingRows } from '../interviewsDesk.ts';
 
 const row = (id: string, state: InterviewState, bucket: Bucket, scheduledAt: string | null, name = id): InterviewRow => ({
-  id, candidate: { id: `c-${id}`, name, headline: '' }, opening: { id: 'op', title: 'Opening', team: 'Team' }, applicationId: 'app',
+  id, candidate: { id: `c-${id}`, name, headline: '' }, opening: { id: 'op', title: 'Opening', team: 'Team', state: 'open' }, applicationId: 'app',
   round: { id: 'r', name: 'Round', type: 'technical', minutes: 45 }, lead: { id: 'u-1', name: 'Lead' }, panel: [], scheduledAt, state, bucket, seat: 'lead',
   questions: 0, myScorecard: null, scorecardsIn: 0, seats: [], myAnswer: null, declines: [], revision: 1,
 } as InterviewRow);

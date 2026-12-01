@@ -35,6 +35,7 @@ jest.mock('@aws-sdk/client-verifiedpermissions', () => ({
   IsAuthorizedCommand: class {},
 }));
 jest.mock('../../providers/identity.js', () => ({ ...jest.requireActual('../../providers/identity.js'), listUsers: jest.fn() }));
+jest.mock('../../lib/social-notify.js', () => ({ ...jest.requireActual('../../lib/social-notify.js'), notifyInterviewOpeningClosed: jest.fn(async () => []) }));
 
 import express from 'express';
 import { KIT_BODY_LIMIT } from '../interviews/body-limits.js';
@@ -46,6 +47,8 @@ import { interviewsFlagGate, interviewsRouter } from '../interviews.js';
 import { fixtureRegistry } from '../../mock/core/index.js';
 import type { Session } from '../../lib/session.js';
 import type { OpeningKit } from '../../lib/interviews/types.js';
+import { notifyInterviewOpeningClosed } from '../../lib/social-notify.js';
+import { interviewApplicationsFixture, interviewsFixture } from '../../mock/interviews.js';
 
 const u = (id: string, displayName: string, grants: Record<string, string[]>): UserInfo =>
   ({ id, displayName, email: null, personId: null, epoch: 0, grants });
@@ -122,6 +125,29 @@ describe('the recruiter writes', () => {
     const o = (await GRETA.get('/openings/op-em')).body.opening;
     expect(o.questions.map((q: { id: string }) => q.id)).toEqual(kit.questions.map((q) => q.id));
     expect(o.questions[0].followUps).toEqual(['Which team first?']);
+  });
+
+  it('C-33 (CA-24): closing an opening with scheduled rounds rings their seats and the hiring manager once, and cancels nothing', async () => {
+    (notifyInterviewOpeningClosed as jest.Mock).mockClear();
+    const apps = new Set(interviewApplicationsFixture.rows().filter((a) => a.openingId === 'op-ios').map((a) => a.id));
+    const upcoming = interviewsFixture.rows().filter((i) => apps.has(i.applicationId) && ['assigned', 'accepted', 'ready'].includes(i.state));
+    expect(upcoming.length).toBeGreaterThan(0);
+    const before = upcoming.map((i) => i.state);
+    const o = (await GRETA.get('/openings/op-ios')).body.opening;
+    const body = { revision: o.revision, title: o.title, level: o.level, team: o.team, location: o.location, hiringManagerId: o.hiringManager?.id ?? null, budgetCapUsd: null };
+    const closed = await GRETA.put('/openings/op-ios/details', { ...body, state: 'closed' });
+    expect(closed.status).toBe(200);
+    await new Promise((r) => setImmediate(r));
+    expect(notifyInterviewOpeningClosed).toHaveBeenCalledTimes(1);
+    const ev = (notifyInterviewOpeningClosed as jest.Mock).mock.calls[0]![0];
+    const seats = [...new Set(upcoming.flatMap((i) => [i.leadId, ...i.panelIds]))];
+    expect(ev).toMatchObject({ openingId: 'op-ios', openingTitle: o.title, actorId: 'u-greta', scheduledRounds: upcoming.length });
+    expect([...ev.userIds].sort()).toEqual([...new Set([...seats, ...(o.hiringManager ? [o.hiringManager.id] : [])])].filter((u) => u !== 'u-greta').sort());
+    expect(upcoming.map((i) => i.state)).toEqual(before);
+    // Saving it again while closed rings nobody.
+    expect((await GRETA.put('/openings/op-ios/details', { ...body, revision: closed.body.opening.revision, state: 'closed', title: 'iOS Engineer (closed)' })).status).toBe(200);
+    await new Promise((r) => setImmediate(r));
+    expect(notifyInterviewOpeningClosed).toHaveBeenCalledTimes(1);
   });
 
   it('edits the details, leaving the kit', async () => {

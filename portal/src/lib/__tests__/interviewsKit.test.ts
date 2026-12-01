@@ -99,3 +99,17 @@ test('a technical round offers the line the interviewer reads out: how to ask Mi
   assert.equal(offeredIntro({ type: 'behavioural' }), null);
   assert.equal(blankRound('rd-new').intro, undefined); // nothing saved: the offered line is read
 });
+
+test('C-33 (CA-24): the state question names what the opening still has and that it continues; only an open opening takes new work', async () => {
+  const { openingStateQuestion, openingTakesWork } = await import('../interviewsKit.ts');
+  assert.equal(openingStateQuestion('open', 'open', 5, 2), null);
+  assert.equal(openingStateQuestion('open', 'closed', 5, 2),
+    'Close this opening? It still has 5 candidates and 2 scheduled rounds. They continue: closing cancels nothing, and nobody new can be added or assigned a round until it is open again. The people on those rounds and the hiring manager are told.');
+  assert.equal(openingStateQuestion('open', 'paused', 1, 0),
+    'Pause this opening? It still has 1 candidate and no scheduled rounds. They continue: pausing cancels nothing, and nobody new can be added or assigned a round until it is open again.');
+  assert.equal(openingStateQuestion('closed', 'paused', 1, 1)?.startsWith('Pause this opening?'), true);
+  assert.equal(openingStateQuestion('paused', 'open', 1, 1), null);
+  assert.equal(openingTakesWork('open'), true);
+  assert.equal(openingTakesWork('paused'), false);
+  assert.equal(openingTakesWork('closed'), false);
+});

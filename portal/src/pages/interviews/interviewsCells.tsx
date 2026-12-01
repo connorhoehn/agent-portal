@@ -10,7 +10,7 @@ import demoPortraits from '../../lib/demoPortraits.json';
 import { useSession } from '../../lib/auth';
 import { debriefHref, readsDebrief } from '../../lib/interviewsDebrief';
 import { NO_HIRING_MANAGER_WARNING, noHiringManagerFix, openingEditHref } from '../../lib/interviewsStageMoves';
-import { NO_SPENDING_CAP_WARNING, noSpendingCapFix } from '../../lib/interviewsKit';
+import { NO_SPENDING_CAP_WARNING, OPENING_STATE_LABELS, OPENING_STATE_TONES, noSpendingCapFix, type OpeningState } from '../../lib/interviewsKit';
 import {
   RECOMMENDATION_LABELS, STAGE_LABELS, lastResultLine, recommendationTone, stageTone,
   type ApplicationStage, type ResultBrief,
@@ -50,6 +50,12 @@ export function PanelCell({ lead, panel }: { lead: { id: string; name: string };
       {panel.length > 0 && <AvatarGroup size={24} items={panel.map((p) => ({ name: p.name, src: PORTRAITS.get(p.id) || undefined }))} />}
     </Inline>
   );
+}
+
+/** An opening's state (C-33, CA-24). `quietWhenOpen`: draw nothing for an open opening, where the state is news only when it is not. */
+export function OpeningStateChip({ state, quietWhenOpen = false, testId }: { state: OpeningState; quietWhenOpen?: boolean; testId?: string }) {
+  if (quietWhenOpen && state === 'open') return null;
+  return <Chip tone={OPENING_STATE_TONES[state]} size="sm" data-testid={testId}>{OPENING_STATE_LABELS[state]}</Chip>;
 }
 
 export function StageChip({ stage }: { stage: ApplicationStage }) {

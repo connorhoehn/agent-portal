@@ -15,6 +15,24 @@ export const PAD_LANGUAGE_LABELS: Readonly<Record<PadLanguage, string>> = {
 };
 export type OpeningState = 'open' | 'paused' | 'closed';
 export const OPENING_STATE_LABELS: Readonly<Record<OpeningState, string>> = { open: 'Open', paused: 'Paused', closed: 'Closed' };
+export const OPENING_STATE_TONES: Readonly<Record<OpeningState, 'success' | 'warning' | 'neutral'>> = { open: 'success', paused: 'warning', closed: 'neutral' };
+
+/** Only an open opening takes a new candidate or a new round (the server refuses the rest with 409; C-33, CA-24). */
+export const openingTakesWork = (state: OpeningState): boolean => state === 'open';
+
+const count = (n: number, one: string, many: string): string => (n === 0 ? `no ${many}` : n === 1 ? `1 ${one}` : `${n} ${many}`);
+
+/**
+ * The save prompt's question when the state moves to paused or closed (C-33, CA-24): what the opening still has, and that it
+ * continues; closing cancels nothing. Null for any other change. `candidates` and `scheduled` are the opening's counts.
+ */
+export function openingStateQuestion(from: OpeningState, to: OpeningState, candidates: number, scheduled: number): string | null {
+  if (from === to || to === 'open') return null;
+  const verb = to === 'closed' ? 'Close' : 'Pause';
+  const told = to === 'closed' && scheduled > 0 ? ' The people on those rounds and the hiring manager are told.' : '';
+  return `${verb} this opening? It still has ${count(candidates, 'candidate', 'candidates')} and ${count(scheduled, 'scheduled round', 'scheduled rounds')}. `
+    + `They continue: ${to === 'closed' ? 'closing' : 'pausing'} cancels nothing, and nobody new can be added or assigned a round until it is open again.${told}`;
+}
 
 /**
  * A round, with the competencies it assesses (ids, in the kit's order). The server names them for every round it

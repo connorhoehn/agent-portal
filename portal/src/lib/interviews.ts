@@ -19,7 +19,7 @@ export interface ResultBrief { recommendation: Recommendation; roundName: string
 export interface CandidateRow {
   applicationId: string;
   candidate: { id: string; name: string; headline: string; location: string; source: string };
-  opening: { id: string; title: string; team: string };
+  opening: { id: string; title: string; team: string; state: 'open' | 'paused' | 'closed' };
   stage: ApplicationStage;
   appliedAt: string;
   stageChangedAt: string;
@@ -64,7 +64,7 @@ export interface OpeningRow {
 export interface InterviewRow {
   id: string;
   candidate: { id: string; name: string; headline: string };
-  opening: { id: string; title: string; team: string };
+  opening: { id: string; title: string; team: string; state: 'open' | 'paused' | 'closed' };
   applicationId: string;
   round: { id: string; name: string; type: RoundType; minutes: number };
   lead: PersonRef;
@@ -103,7 +103,7 @@ export interface RoundResult { interviewer: PersonRef; recommendation: Recommend
 export interface ProfileRound extends InterviewRow { results: RoundResult[] }
 export interface ProfileApplication {
   applicationId: string;
-  opening: { id: string; title: string; team: string };
+  opening: { id: string; title: string; team: string; state: 'open' | 'paused' | 'closed' };
   stage: ApplicationStage;
   history: StageMove[];
   interviews: ProfileRound[];

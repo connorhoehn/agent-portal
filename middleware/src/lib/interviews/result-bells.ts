@@ -12,7 +12,7 @@
 // (with `import { interviewEnded, scorecardSubmitted } from '../../lib/interviews/result-bells.js';`). The third is called
 // by routes/interviews/debrief.ts itself. Each never throws and logs nothing of the interview.
 import { runWithDbTenant } from '../../providers/db-tenant.js';
-import { notifyInterviewCancelled, notifyInterviewDecided, notifyInterviewScorecardDue, notifyInterviewScorecardIn } from '../social-notify.js';
+import { notifyInterviewCancelled, notifyInterviewDecided, notifyInterviewOpeningClosed, notifyInterviewScorecardDue, notifyInterviewScorecardIn } from '../social-notify.js';
 import { CANCEL_REASON_LABEL } from './cancel.js';
 import { seatedOf } from './scorecard.js';
 import { loadWorld } from './store.js';
@@ -37,6 +37,28 @@ export async function interviewEnded(interviewId: string): Promise<string[]> {
     return await notifyInterviewScorecardDue({
       interviewId, openingTitle: found.opening.title, roundName: found.roundName, userIds: seatedOf(found.interview),
     });
+  } catch {
+    return [];
+  }
+}
+
+/** The rounds of an opening still to happen (not live, not over). */
+const SCHEDULED: ReadonlySet<Interview['state']> = new Set(['assigned', 'accepted', 'ready']);
+
+/**
+ * An opening was closed (C-33, CA-24) → the seats of its scheduled rounds and its hiring manager, when it has any scheduled
+ * round. Closing cancels nothing. Never throws.
+ */
+export async function openingClosed(openingId: string, actorId: string): Promise<string[]> {
+  try {
+    const world = await load();
+    const opening = world.openings.find((o) => o.id === openingId);
+    if (!opening || opening.state !== 'closed') return [];
+    const apps = new Set(world.applications.filter((a) => a.openingId === openingId).map((a) => a.id));
+    const rounds = world.interviews.filter((i) => apps.has(i.applicationId) && SCHEDULED.has(i.state));
+    if (!rounds.length) return [];
+    const userIds = [...new Set([...rounds.flatMap(seatedOf), ...(opening.hiringManagerId ? [opening.hiringManagerId] : [])])];
+    return await notifyInterviewOpeningClosed({ openingId, openingTitle: opening.title, userIds, actorId, scheduledRounds: rounds.length });
   } catch {
     return [];
   }

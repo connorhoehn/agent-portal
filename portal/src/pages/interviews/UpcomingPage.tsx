@@ -30,7 +30,7 @@ import { finishedCount, isLive, upcomingRows, type UpcomingShow } from '../../li
 import { conflictsLine } from '../../lib/interviewsAssign';
 import { roomEntryLabel, roomHref } from '../../lib/interviewsRoom';
 import { useJoinedInterviewCall } from '../../components/shell/InterviewRoomFooter';
-import { CantMakeCell, PanelCell, PersonCell } from './interviewsCells';
+import { CantMakeCell, OpeningStateChip, PanelCell, PersonCell } from './interviewsCells';
 import { interviewsCollectionAdapter } from './interviewsCollectionCommands';
 
 type TimeFilter = '' | 'no-time' | 'timed';
@@ -216,7 +216,11 @@ function UpcomingWorkspace() {
     {
       key: 'round', header: 'Opening and round',
       render: (r) => (
-        <T size="sm" title={`${r.opening.title}, ${r.opening.team}; ${ROUND_TYPE_LABELS[r.round.type]}, ${r.round.minutes} minutes`}>{`${r.opening.title} · ${r.round.name}`}</T>
+        // A paused or closed opening says so: its rounds go ahead, but it takes no new ones (C-33, CA-24).
+        <Inline gap="xs" wrap={false} className="min-w-0">
+          <T size="sm" title={`${r.opening.title}, ${r.opening.team}; ${ROUND_TYPE_LABELS[r.round.type]}, ${r.round.minutes} minutes`}>{`${r.opening.title} · ${r.round.name}`}</T>
+          <OpeningStateChip state={r.opening.state} quietWhenOpen testId="interviews-upcoming-opening-state" />
+        </Inline>
       ),
     },
     { key: 'people', header: 'Lead and panel', render: (r) => <PanelCell lead={r.lead} panel={r.panel} /> },

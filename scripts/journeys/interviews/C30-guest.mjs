@@ -10,8 +10,11 @@
 //   C30.f  (C-33, CA-23) a scorecard that names the candidate: "Delete personal data"'s prompt says the name comes out of
 //          scorecard text and that the recordings and transcripts are not removed; after it the scorecard reads "[candidate]"
 //          and the deletion's log row lists the recordings and transcripts under Not removed
+//   C30.g  (C-33, CA-24) iOS Engineer closed: the Openings table shows Closed, Aiko's profile shows the state where Assign a
+//          round was and no Assign, Upcoming marks its rounds Closed, the rounds are not cancelled, and the hiring manager's
+//          bell says it is closed
 export default async function run(ctx) {
-  const { SEED, record, signIn, resetMock, mintInvite, openGuest, toWaiting, guestApi, clock, api, portal, out, path } = ctx;
+  const { SEED, record, bells, signIn, resetMock, mintInvite, openGuest, toWaiting, guestApi, clock, api, portal, out, path } = ctx;
   const why = (e) => (e instanceof Error ? e.message.split('\n')[0] : String(e));
   const step = async (name, fn) => { try { const r = await fn(); record(name, r.ok, r.detail); } catch (e) { record(name, false, why(e)); } };
   const opened = [];
@@ -139,6 +142,47 @@ export default async function run(ctx) {
       const ok = !!who.name && (sub.status === 200 || sub.status === 201) && /replaced with \[candidate\]/.test(prompt) && /Not removed: the recordings and transcripts/.test(prompt)
         && /recordings and transcripts: not part of this request/i.test(table) && /\[candidate\]/.test(text) && !named;
       return { ok, detail: `scorecard ${sub.status}; prompt "${prompt.slice(-160)}"; log "${table.slice(0, 220)}"; scorecard now ${text.slice(0, 160)}; ${path.basename(promptShot)}, ${path.basename(logShot)}` };
+    });
+
+    await step('C30.g', async () => {
+      const op = SEED.openings.ios;
+      const aiko = SEED.candidates.aiko;
+      const o = (await api(greta, 'GET', `/api/interviews/openings/${op}`)).body?.opening;
+      const put = await api(greta, 'PUT', `/api/interviews/openings/${op}/details`, {
+        revision: o?.revision, title: o?.title, level: o?.level, team: o?.team, location: o?.location,
+        hiringManagerId: o?.hiringManager?.id ?? null, state: 'closed', budgetCapUsd: o?.budgetCapUsd ?? null,
+      });
+      const page = await greta.newPage();
+      await page.goto(`${portal}/interviews/openings`, { waitUntil: 'domcontentloaded' });
+      const row = page.getByTestId('interviews-openings-table').getByRole('row').filter({ hasText: o?.title ?? 'iOS' }).first();
+      const tableState = await row.getByTestId('interviews-opening-state').innerText({ timeout: 30_000 }).catch(() => '');
+      const listShot = path.join(out, 'C30g-openings-closed.png');
+      await page.screenshot({ path: listShot, fullPage: false });
+      await page.goto(`${portal}/interviews/candidates/${aiko}`, { waitUntil: 'domcontentloaded' });
+      const profileState = (await page.getByTestId('interviews-profile-opening-state').first().innerText({ timeout: 30_000 }).catch(() => '')).replace(/\s+/g, ' ');
+      const assign = await page.getByTestId('interviews-profile-assign').count();
+      // Drawn, not just present: a heading section's actions are see-through until hovered unless they are always shown.
+      const opacity = await page.getByTestId('interviews-profile-opening-state').first().evaluate((el) => { let o = 1; for (let p = el; p; p = p.parentElement) o *= Number(getComputedStyle(p).opacity); return o; }).catch(() => 0);
+      const profileShot = path.join(out, 'C30g-profile-closed.png');
+      await page.screenshot({ path: profileShot, fullPage: false });
+      await page.goto(`${portal}/interviews/upcoming`, { waitUntil: 'domcontentloaded' });
+      await page.getByTestId('interviews-upcoming-opening-state').first().waitFor({ timeout: 30_000 }).catch(() => {});
+      const upcomingStates = await page.getByTestId('interviews-upcoming-opening-state').allInnerTexts();
+      const upShot = path.join(out, 'C30g-upcoming-closed.png');
+      await page.screenshot({ path: upShot, fullPage: false });
+      await page.close();
+      const rounds = (await api(greta, 'GET', `/api/interviews/candidates/${aiko}`)).body?.candidate?.applications?.flatMap((a) => a.interviews ?? []) ?? [];
+      // iOS Engineer names no hiring manager in the seed, so the bell is read by the lead of Aiko's scheduled round.
+      const seat = rounds.find((r) => r.lead?.id && r.lead.id !== SEED.cast.recruiter)?.lead?.id ?? o?.hiringManager?.id ?? null;
+      const hm = seat ? await signIn(seat) : null;
+      const hmPage = hm ? await hm.newPage() : null;
+      if (hmPage) await hmPage.goto(`${portal}/interviews/upcoming`, { waitUntil: "domcontentloaded" });
+      let bellError = '';
+      const rung = hmPage ? (await bells(hmPage, /is closed/).catch((e) => { bellError = why(e); return { lines: [] }; })).lines : [];
+      await hmPage?.close();
+      const ok = put.status === 200 && /Closed/.test(tableState) && /Closed/.test(profileState) && opacity > 0.9 && assign === 0
+        && upcomingStates.length > 0 && upcomingStates.every((t) => /Closed/.test(t)) && !rounds.some((r) => r.state === 'cancelled') && rung.length > 0;
+      return { ok, detail: `close ${put.status}; table "${tableState}"; profile "${profileState}" (opacity ${opacity}), Assign ${assign}; Upcoming ${JSON.stringify(upcomingStates)}; rounds ${rounds.map((r) => r.state).join(',')}; ${seat}'s bell ${JSON.stringify(rung.slice(0, 1))}${bellError ? ` (${bellError})` : ''}; ${[listShot, profileShot, upShot].map((f) => path.basename(f)).join(', ')}` };
     });
   } finally {
     for (const c of opened) await c.close().catch(() => {});

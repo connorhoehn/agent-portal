@@ -31,6 +31,7 @@ import { INTERVIEWS_TENANT } from '../../lib/interviews/types.js';
 import { EMPTY_KIT, checkKit, checkOpeningDetails, kitInUse, openingIdFor, problemsLine, type FieldProblem } from '../../lib/interviews/kit.js';
 import { indexFor, param } from '../../lib/interviews/request.js';
 import { openingMoney } from '../../lib/interviews/spend.js';
+import { openingClosed } from '../../lib/interviews/result-bells.js';
 import { interviewsStore } from '../../lib/interviews/store-select.js';
 import type { WriteResult } from '../../lib/interviews/store.js';
 import type { Opening } from '../../lib/interviews/types.js';
@@ -127,7 +128,10 @@ openingsRouter.put('/openings/:id/details', manage, asyncHandler(async (req, res
   if (revision === null) { res.status(400).json({ error: OUT_OF_DATE, fields: [] }); return; }
   const checked = checkOpeningDetails(req.body, new Set((await hiringManagers()).map((p) => p.id)));
   if (!checked.ok) { refuse(res, 'details', checked.problems); return; }
-  await answerWrite(req, res, await interviewsStore().updateOpeningDetails(o.id, checked.value, revision));
+  const written = await interviewsStore().updateOpeningDetails(o.id, checked.value, revision);
+  await answerWrite(req, res, written);
+  // Closing cancels nothing; the seats of its scheduled rounds and the hiring manager hear of it (C-33, CA-24).
+  if (written.ok && o.state !== 'closed' && checked.value.state === 'closed') void openingClosed(o.id, resolveSession(req)!.sub);
 }));
 
 /** Replace an opening's kit as a whole. Body: `{ revision, kit: { rounds, competencies, questions } }`. */

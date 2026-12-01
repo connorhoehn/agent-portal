@@ -30,7 +30,7 @@ export interface ResultBrief { recommendation: Recommendation; roundName: string
 export interface CandidateRow {
   applicationId: string;
   candidate: { id: string; name: string; headline: string; location: string; source: string };
-  opening: { id: string; title: string; team: string };
+  opening: { id: string; title: string; team: string; state: OpeningState };
   stage: ApplicationStage;
   appliedAt: string;
   stageChangedAt: string;
@@ -87,7 +87,7 @@ export interface OpeningRecord extends OpeningRow {
 export interface InterviewRow {
   id: string;
   candidate: { id: string; name: string; headline: string };
-  opening: { id: string; title: string; team: string };
+  opening: { id: string; title: string; team: string; state: OpeningState };
   applicationId: string;
   round: { id: string; name: string; type: RoundType; minutes: number };
   lead: PersonRef;
@@ -192,7 +192,7 @@ export interface CandidateRecord {
   resume: ResumeSummary | null;
   applications: Array<{
     applicationId: string;
-    opening: { id: string; title: string; team: string };
+    opening: { id: string; title: string; team: string; state: OpeningState };
     stage: ApplicationStage;
     /** Each move with who made it by name (null: the candidate's own application). Empty for an interviewer, who never reads the decision or its reason (scope.ts mayReadStageHistory). */
     history: Array<StageChange & { byName: string | null }>;
@@ -307,7 +307,7 @@ export class WorldIndex {
       return [{
         applicationId: a.id,
         candidate: { id: c.id, name: c.name, headline: c.headline, location: c.location, source: c.source },
-        opening: { id: o.id, title: o.title, team: o.team },
+        opening: { id: o.id, title: o.title, team: o.team, state: o.state },
         stage: a.stage,
         appliedAt: a.appliedAt,
         stageChangedAt: a.history[a.history.length - 1]?.at ?? a.appliedAt,
@@ -372,7 +372,7 @@ export class WorldIndex {
     return {
       id: i.id,
       candidate: { id: c.id, name: c.name, headline: c.headline },
-      opening: { id: o.id, title: o.title, team: o.team },
+      opening: { id: o.id, title: o.title, team: o.team, state: o.state },
       applicationId: a.id,
       round: { id: i.roundId, name: round?.name ?? UNKNOWN_ROUND, type: i.type, minutes: i.minutes },
       lead: this.people(i.leadId),
@@ -441,7 +441,7 @@ export class WorldIndex {
         const o = this.openings.get(a.openingId);
         if (!o) return [];
         return [{
-          applicationId: a.id, opening: { id: o.id, title: o.title, team: o.team }, stage: a.stage,
+          applicationId: a.id, opening: { id: o.id, title: o.title, team: o.team, state: o.state }, stage: a.stage,
           // An interviewer reads no stage history: it carries the hiring decision and its reason (E4 #29).
           history: mayReadStageHistory(this.viewer.role) ? a.history.map((h) => ({ ...h, byName: h.by ? this.people(h.by).name : null })) : [],
           interviews: this.interviewsOf(a.id).flatMap((i) => {

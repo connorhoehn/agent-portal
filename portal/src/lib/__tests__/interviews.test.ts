@@ -38,7 +38,7 @@ test('tones: a go is success, a no caution, a strong no danger; stages read calm
 });
 
 const row = (over: Partial<InterviewRow>): InterviewRow => ({
-  id: 'iv', candidate: { id: 'c', name: 'C', headline: '' }, opening: { id: 'o', title: 'O', team: 'T' }, applicationId: 'a',
+  id: 'iv', candidate: { id: 'c', name: 'C', headline: '' }, opening: { id: 'o', title: 'O', team: 'T', state: 'open' }, applicationId: 'a',
   round: { id: 'r', name: 'Coding', type: 'technical', minutes: 60 }, lead: { id: 'u', name: 'U' }, panel: [], scheduledAt: null,
   state: 'accepted', bucket: 'upcoming', seat: 'lead', questions: 0, myScorecard: null, scorecardsIn: 0,
   seats: [], myAnswer: 'accepted', declines: [], revision: 1, ...over,

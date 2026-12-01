@@ -16,7 +16,7 @@ import { ofTotal } from '../../lib/plural';
 import { INTERVIEWS_API, byStageLine, matches, type ItemsResponse } from '../../lib/interviews';
 import { OPENING_STATE_LABELS, kitLine, kitTitle, type OpeningListRow, type OpeningState } from '../../lib/interviewsKit';
 import { SETTINGS_HREF } from '../../lib/interviewsSettings';
-import { Dash, PersonCell } from './interviewsCells';
+import { Dash, OpeningStateChip, PersonCell } from './interviewsCells';
 import { interviewsCollectionAdapter } from './interviewsCollectionCommands';
 
 const STATES: readonly OpeningState[] = ['open', 'paused', 'closed'];
@@ -26,6 +26,8 @@ const COLUMNS: DataTableColumn<OpeningListRow>[] = [
     key: 'title', header: 'Opening', sortable: true, compare: (a, b) => a.title.localeCompare(b.title),
     render: (r) => <T size="sm" weight="medium" title={`${r.title}, ${r.level} · ${r.location}`} className="block max-w-[16rem] truncate" data-testid="interviews-opening-title">{r.title}</T>,
   },
+  { key: 'state', header: 'State', sortable: true, compare: (a, b) => STATES.indexOf(a.state) - STATES.indexOf(b.state),
+    render: (r) => <OpeningStateChip state={r.state} testId="interviews-opening-state" /> },
   { key: 'team', header: 'Team', sortable: true, compare: (a, b) => a.team.localeCompare(b.team),
     render: (r) => <T size="sm" className="block max-w-[10rem] truncate">{r.team}</T> },
   {

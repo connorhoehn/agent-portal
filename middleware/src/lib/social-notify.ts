@@ -1283,6 +1283,40 @@ export async function notifyInterviewCancelled(ev: InterviewCancelledEvent): Pro
   }
 }
 
+export interface InterviewOpeningClosedEvent {
+  openingId: string;
+  openingTitle: string;
+  /** The seats of the opening's scheduled rounds and its hiring manager. */
+  userIds: readonly string[];
+  actorId: string;
+  scheduledRounds: number;
+}
+
+/**
+ * An opening with scheduled rounds was closed (routes/interviews/openings.ts, C-33 CA-24) → the seats of those rounds and the
+ * hiring manager, but not who closed it. Closing cancels nothing: the bell says the rounds go ahead unless someone cancels them.
+ */
+export async function notifyInterviewOpeningClosed(ev: InterviewOpeningClosedEvent): Promise<string[]> {
+  try {
+    if (!sink) return [];
+    const to = [...new Set(ev.userIds.filter((u) => u !== ev.actorId))];
+    if (!to.length) return [];
+    const by = await displayName(ev.actorId);
+    const rounds = ev.scheduledRounds === 1 ? '1 scheduled round' : `${ev.scheduledRounds} scheduled rounds`;
+    return await notify(to, {
+      id: `interview-opening-closed:${ev.openingId}:${Date.now().toString(36)}`,
+      type: 'system',
+      title: `${snippet(ev.openingTitle, 80)} is closed`,
+      body: `Closed by ${by}. It still has ${rounds}; they go ahead unless someone cancels them.`,
+      payload: { tenant: 'interviews', kind: 'interview-opening-closed', audience: 'interviewer', actorId: ev.actorId },
+      action: { label: 'Open Upcoming', href: '/interviews/upcoming' },
+    });
+  } catch (err) {
+    console.warn(`[social-notify] interview-opening-closed producer failed: ${(err as Error).message}`);
+    return [];
+  }
+}
+
 export interface InterviewCantMakeEvent {
   interviewId: string;
   openingTitle: string;

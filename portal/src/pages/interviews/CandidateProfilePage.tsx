@@ -54,7 +54,8 @@ import {
   REDACTED_NAME, askedByLine, deletionDone, deletionQuestion, deletionState, personalDeletionQuestion, deletionsPath, lateLine, leftLines, removedLine, requestDeletion,
   type DeletionView, type RetentionPeriods,
 } from '../../lib/interviewsRetention';
-import { CantMakeCell, Dash, PanelCell, StageChip } from './interviewsCells';
+import { CantMakeCell, Dash, OpeningStateChip, PanelCell, StageChip } from './interviewsCells';
+import { openingTakesWork } from '../../lib/interviewsKit';
 import { clearCantMake } from '../../lib/interviewsUpcoming';
 import ResumeViewer from './ResumeViewer';
 import ProfileConsents from './ProfileConsents';
@@ -314,11 +315,11 @@ function StageSection({ app, several, candidateId, manages, onChanged }: { app: 
  * round offers "Assign again" as a button (gap audit 2026-11-20 §1). Every other move sits in the row's menu: Reassign,
  * and the recruiter's End, "Did not take place" and Cancel (RoundCloseDialog), or the lead's "Did not take place".
  */
-function RoundActions({ round: r, candidateId, applicationId, manages, viewerId, onClose, onChanged }: {
-  round: ProfileRound; candidateId: string; applicationId: string; manages: boolean; viewerId: string; onClose: (r: ProfileRound, mode: RoundCloseMode) => void; onChanged: () => void;
+function RoundActions({ round: r, candidateId, applicationId, manages, viewerId, onClose, onChanged, takesNew = true }: {
+  round: ProfileRound; candidateId: string; applicationId: string; manages: boolean; viewerId: string; /** false on a paused or closed opening (C-33, CA-24) */ takesNew?: boolean; onClose: (r: ProfileRound, mode: RoundCloseMode) => void; onChanged: () => void;
 }) {
   const navigate = useNavigate();
-  if (manages && canAssignAgain(r.state)) {
+  if (manages && takesNew && canAssignAgain(r.state)) {
     return <Button size="sm" variant="secondary" data-testid="interviews-profile-assign-again" onClick={() => navigate(assignHref(candidateId, { application: applicationId }))}>Assign again</Button>;
   }
   const reassign = () => navigate(assignHref(candidateId, { round: r.id }));
@@ -342,7 +343,14 @@ function RoundsSection({ app, several, candidateId, assigns, viewerId, onChanged
   const rounds = [...app.interviews].sort((a, b) => (a.scheduledAt ?? '9999').localeCompare(b.scheduledAt ?? '9999'));
   return (
     <DetailSection variant="heading" as="h2" first title={several ? `Rounds, ${app.opening.title}` : 'Rounds'} hint={plural(rounds.length, 'round')} data-testid="interviews-profile-rounds-section"
-      actions={assigns && !CLOSED_STAGES.has(app.stage) ? (
+      // A paused or closed opening takes no new round: its state stands where Assign would be, shown at all times (C-33, CA-24).
+      actionsVisibility={openingTakesWork(app.opening.state) ? undefined : 'always'}
+      actions={!openingTakesWork(app.opening.state) ? (
+        <Inline gap="xs" wrap={false} data-testid="interviews-profile-opening-state">
+          <OpeningStateChip state={app.opening.state} />
+          <T size="xs" tone="secondary">{`${app.opening.title} takes no new rounds; these go ahead`}</T>
+        </Inline>
+      ) : assigns && !CLOSED_STAGES.has(app.stage) ? (
         <Button size="sm" variant="secondary" data-testid="interviews-profile-assign"
           onClick={() => navigate(assignHref(candidateId, { application: app.applicationId }))}>Assign a round</Button>
       ) : undefined}>
@@ -351,7 +359,7 @@ function RoundsSection({ app, several, candidateId, assigns, viewerId, onChanged
         keyField={(r) => r.id} staticRows="Each round with its status and result; its record opens from the Record column" emptyMessage="No round has been assigned yet."
         {...(acts ? {
           rowActionsHeader: 'Actions', rowActionsHeaderHidden: true,
-          rowActions: (r: ProfileRound) => <RoundActions round={r} candidateId={candidateId} applicationId={app.applicationId} manages={assigns} viewerId={viewerId} onClose={(round, mode) => setClosing({ round, mode })} onChanged={onChanged} />,
+          rowActions: (r: ProfileRound) => <RoundActions round={r} candidateId={candidateId} applicationId={app.applicationId} manages={assigns} takesNew={openingTakesWork(app.opening.state)} viewerId={viewerId} onClose={(round, mode) => setClosing({ round, mode })} onChanged={onChanged} />,
         } : {})} />
       <RoundCloseDialog round={closing?.round ?? null} mode={closing?.mode ?? null} onClose={() => setClosing(null)} onDone={onChanged} />
     </DetailSection>

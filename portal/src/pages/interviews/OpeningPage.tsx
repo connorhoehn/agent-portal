@@ -24,7 +24,7 @@ import { useSession } from '../../lib/auth';
 import { useCapabilities } from '../../lib/capabilities';
 import { INTERVIEWS_API, ROUND_TYPE_LABELS, byStageLine, candidateHref, type ItemsResponse, nextInterviewLine, type PipelineEntry, type RoundType } from '../../lib/interviews';
 import {
-  OPENING_STATE_LABELS, PAD_LANGUAGES, PAD_LANGUAGE_LABELS, changesLine, detailsChanged, detailsOf, kitChanges, kitOf, padLine, problemsByPath,
+  OPENING_STATE_LABELS, PAD_LANGUAGES, openingStateQuestion, PAD_LANGUAGE_LABELS, changesLine, detailsChanged, detailsOf, kitChanges, kitOf, padLine, problemsByPath,
   moneyLine, openingMoneyPath, readsOpeningMoney, saveDetails, saveKit, starterLine, type OpeningMoney, type KitCompetency, type KitQuestion, type KitRound, type OpeningDetails, type OpeningKit, type OpeningRecord, type OpeningListRow,
 } from '../../lib/interviewsKit';
 import { Dash, NoHiringManagerAlert, PersonCell, ResultChip, StageChip } from './interviewsCells';
@@ -361,7 +361,8 @@ function OpeningEditor({ opening, money, trail, onSaved }: { opening: OpeningRec
     if (ask.kind === 'save') {
       return [{
         id: `${scope}:save-${ask.n}`, scope, kind: 'choice', eyebrow: 'Save the kit', title: base.title, fields,
-        question: 'Save these changes? Interviews already arranged keep the questions chosen for them.',
+        // Closing or pausing says what the opening still has and that it continues (C-33, CA-24).
+        question: openingStateQuestion(base.state, details.state, base.candidates, base.upcoming) ?? 'Save these changes? Interviews already arranged keep the questions chosen for them.',
         options: [{ id: 'save', label: 'Save', emphasis: 'primary' }, { id: 'keep', label: 'Keep editing' }],
         onAnswer: async (a) => {
           if (!('optionId' in a) || a.optionId !== 'save') { setAsk(null); return { receipt: 'Still editing. Nothing was saved.' }; }
