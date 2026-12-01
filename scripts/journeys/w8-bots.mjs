@@ -2,9 +2,11 @@
 // Ledger W-8 (audit WB-26, WB-27, WB-30, WB-32, WB-33): bots on the mock, walked by the org leader.
 //   W8.a  Vera runs a bot from its list row: Run asks in place what it may spend (an estimate over the bot's per-run
 //         budget is in the question, and confirming it is what lets the run spend it), Run now starts it, the row updates
+//   W8.a2 while Run asks on a row, the Bot column stays in view (1440 and 1280 wide)
 //   W8.b  a bot at its run cap says so on its row, and Run now refuses in a plain sentence
 //   W8.c  she edits the bot's schedule and reads it back in words
-//   W8.d  she deletes the bot, confirmed in place; it leaves the list and its past runs are still on record
+//   W8.d  she deletes the bot, confirmed in place (refused while its run is in flight); it leaves the list and its past
+//         runs are still on record, named for it on Runs
 //
 //   node scripts/journeys/w8-bots.mjs --out <dir>      (PORTAL_URL, MIDDLEWARE_URL: a mock stack of your own)
 //   or: cd portal && JOURNEY_MIDDLEWARE_PORT=4431 JOURNEY_PORTAL_PORT=5431 node ../scripts/journeys/run-demo-moments.mjs --journey w8-bots
@@ -57,11 +59,33 @@ try {
   await page.getByTestId('bots-table').waitFor({ timeout: 40_000 });
   const row = () => page.getByRole('row').filter({ hasText: bot.name }).first();
 
+  // The question is wide; the table may scroll sideways to show it, but the Bot column stays pinned in view.
+  await step('W8.a2 while Run asks, the Bot column stays in view at 1440 and 1280 wide', async () => {
+    const seen = [];
+    for (const width of [1440, 1280]) {
+      await page.setViewportSize({ width, height: 900 });
+      await row().getByRole('button', { name: 'Run', exact: true }).click();
+      await row().getByRole('group', { name: /^Run / }).waitFor({ timeout: 10_000 });
+      await page.waitForTimeout(300);
+      const link = row().getByRole('link', { name: bot.name });
+      const visible = await link.evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        const hit = document.elementFromPoint(r.left + Math.min(r.width / 2, 20), r.top + r.height / 2);
+        return r.width > 0 && hit != null && (hit === el || el.contains(hit));
+      });
+      const file = await shot(page, `W8a2-bot-column-in-view-${width}`);
+      seen.push({ width, visible, file });
+      await row().getByRole('button', { name: 'Cancel', exact: true }).click();
+    }
+    await page.setViewportSize({ width: 1440, height: 900 });
+    return { ok: seen.every((s) => s.visible), detail: seen.map((s) => `${s.width}: Bot in view ${s.visible} (${s.file})`).join('; ') };
+  });
+
   await step('W8.a Run from the list row confirms in place, names the spend, and the row updates', async () => {
     const before = (await getBot())?.bot;
     const rowBefore = await row().innerText();
     await row().getByRole('button', { name: 'Run', exact: true }).click();
-    const question = row().getByRole('group', { name: /^Run .* (now, (spending up to|with no spending limit)|at an estimated \$[\d.]+, over its \$[\d.]+ run budget\?)/ });
+    const question = row().getByRole('group', { name: /^Run (now, (spending up to|with no spending limit)|at an estimated \$[\d.]+, over its \$[\d.]+ run budget\?)/ });
     await question.waitFor({ timeout: 10_000 });
     const asked = await question.getAttribute('aria-label') ?? await question.innerText();
     const asking = await shot(page, 'W8a-run-confirm-in-row');
@@ -115,10 +139,24 @@ try {
 
   await step('W8.d she deletes the bot in place; it leaves the list and its past runs stay', async () => {
     const runsBefore = (await json(await vera.request.get(`${portal}/api/bots/${bot.id}/runs`)))?.runs ?? [];
-    await page.getByRole('button', { name: 'Delete', exact: true }).click();
     const question = page.getByRole('group', { name: `Delete ${bot.name} and keep its past runs?` });
-    await question.waitFor({ timeout: 10_000 });
+    const askDelete = async () => {
+      await page.getByRole('button', { name: 'Delete', exact: true }).click();
+      await question.waitFor({ timeout: 10_000 });
+    };
+    // The run she started in W8.a is still running (no machine works the mock's queue), so the
+    // first delete is refused in words; she cancels that run and deletes again.
+    await askDelete();
     const asking = await shot(page, 'W8d-delete-confirm-in-place');
+    await question.getByRole('button', { name: 'Delete bot' }).click();
+    const refusal = page.getByText(/is still running\. Cancel it on Runs or let it finish/).first();
+    const refused = await refusal.waitFor({ timeout: 15_000 }).then(() => true, () => false);
+    const refusedFile = await shot(page, 'W8d-delete-refused-while-running');
+    for (const run of runsBefore.filter((r) => r.status === 'running')) {
+      const cancelled = await vera.request.post(`${portal}/api/bots/runs/${run.id}/cancel`, { data: {} });
+      assert.equal(cancelled.status(), 200, `cancel run ${run.id}: ${cancelled.status()}`);
+    }
+    await askDelete();
     await question.getByRole('button', { name: 'Delete bot' }).click();
     await page.waitForURL(/\/admin\/bots$/, { timeout: 20_000 });
     await page.getByTestId('bots-table').waitFor({ timeout: 40_000 });
@@ -130,8 +168,8 @@ try {
     const named = await page.getByText(bot.name).first().waitFor({ timeout: 30_000 }).then(() => true, () => false);
     const runsFile = await shot(page, 'W8d-runs-still-name-the-bot');
     return {
-      ok: gone && runsAfter.length === runsBefore.length && runsAfter.length > 0 && named,
-      detail: `gone from list ${gone}; its runs ${runsBefore.length} -> ${runsAfter.length}; Runs names it ${named}; ${asking}, ${listFile}, ${runsFile}`,
+      ok: refused && gone && runsAfter.length === runsBefore.length && runsAfter.length > 0 && named,
+      detail: `refused while running ${refused}; gone from list ${gone}; its runs ${runsBefore.length} -> ${runsAfter.length}; Runs names it ${named}; ${asking}, ${refusedFile}, ${listFile}, ${runsFile}`,
     };
   });
   await page.close();

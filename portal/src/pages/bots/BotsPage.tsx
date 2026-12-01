@@ -428,6 +428,9 @@ export default function BotsPage() {
             data={filtered}
             keyField={(b) => b.id}
             onRowClick={(b) => navigate(`/admin/bots/${b.id}`)}
+            // Run's question is wide and the table scrolls sideways to show it; the Bot column
+            // stays pinned so the row still says which bot is being asked about (W-8).
+            stickyFirstColumn
             striped
             emptyMessage={hasFilters ? 'No bots match the current filters.' : 'No bots yet.'}
             columns={columns}

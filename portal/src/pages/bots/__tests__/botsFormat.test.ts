@@ -340,18 +340,18 @@ test('cronInWords reads the common schedule shapes and never guesses', () => {
 // W-8 (WB-32): Run now on a list row says what it may spend before it spends.
 test('rowRunQuestion names the most the run may spend', () => {
   const base = { name: 'Sweep', budgetPerRunUsd: null, budgetPerDayUsd: null, todaySpendUsd: 0.4 };
-  assert.equal(rowRunQuestion({ ...base, budgetPerRunUsd: 0.5 }), 'Run Sweep now, spending up to $0.50?');
-  assert.equal(rowRunQuestion({ ...base, budgetPerDayUsd: 2 }), 'Run Sweep now, spending up to the $1.60 left of its daily budget?');
-  assert.equal(rowRunQuestion(base), 'Run Sweep now, with no spending limit of its own?');
+  assert.equal(rowRunQuestion({ ...base, budgetPerRunUsd: 0.5 }), 'Run now, spending up to $0.50?');
+  assert.equal(rowRunQuestion({ ...base, budgetPerDayUsd: 2 }), 'Run now, spending up to the $1.60 left of its daily budget?');
+  assert.equal(rowRunQuestion(base), 'Run now, with no spending limit of its own?');
 });
 
 // W-8: the server refuses a run whose estimate is over the bot's per-run budget unless the person
 // confirmed that; the row says so up front, so Run now is the confirmation.
 test('rowRunQuestion puts an estimate over the per-run budget in the question', () => {
   const base = { name: 'Sweep', budgetPerRunUsd: 0.5, budgetPerDayUsd: null, todaySpendUsd: 0 };
-  assert.equal(rowRunQuestion(base, 1.5), 'Run Sweep at an estimated $1.50, over its $0.50 run budget?');
-  assert.equal(rowRunQuestion(base, 0.4), 'Run Sweep now, spending up to $0.50?');
-  assert.equal(rowRunQuestion(base, null), 'Run Sweep now, spending up to $0.50?');
+  assert.equal(rowRunQuestion(base, 1.5), 'Run at an estimated $1.50, over its $0.50 run budget?');
+  assert.equal(rowRunQuestion(base, 0.4), 'Run now, spending up to $0.50?');
+  assert.equal(rowRunQuestion(base, null), 'Run now, spending up to $0.50?');
   assert.equal(rowRunOverBudget(base, 1.5), true);
   assert.equal(rowRunOverBudget(base, 0.5), false);
   assert.equal(rowRunOverBudget(base, null), false);

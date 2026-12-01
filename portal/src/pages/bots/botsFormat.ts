@@ -99,7 +99,8 @@ export function cronInWords(expr: string | null | undefined): string {
 
 /**
  * W-8 (WB-32): the question "Run now" asks on a list row before it spends —
- * what the run may cost, from the bot's own limits.
+ * what the run may cost, from the bot's own limits. It leaves out the bot's name: the row's
+ * pinned Bot column says which bot, and the shorter sentence keeps the table from scrolling.
  */
 export function rowRunQuestion(
   bot: Pick<Bot, 'name' | 'budgetPerRunUsd' | 'budgetPerDayUsd' | 'todaySpendUsd'>,
@@ -109,14 +110,14 @@ export function rowRunQuestion(
   // The server refuses a run whose estimate (its p75) is over the per-run budget unless the person
   // confirmed exactly that, so the question says it and Run now is the confirmation.
   if (rowRunOverBudget(bot, estimateUsdP75)) {
-    return `Run ${bot.name} at an estimated ${money(estimateUsdP75!)}, over its ${money(bot.budgetPerRunUsd!)} run budget?`;
+    return `Run at an estimated ${money(estimateUsdP75!)}, over its ${money(bot.budgetPerRunUsd!)} run budget?`;
   }
-  if (bot.budgetPerRunUsd != null) return `Run ${bot.name} now, spending up to ${money(bot.budgetPerRunUsd)}?`;
+  if (bot.budgetPerRunUsd != null) return `Run now, spending up to ${money(bot.budgetPerRunUsd)}?`;
   if (bot.budgetPerDayUsd != null) {
     const left = Math.max(0, bot.budgetPerDayUsd - bot.todaySpendUsd);
-    return `Run ${bot.name} now, spending up to the ${money(left)} left of its daily budget?`;
+    return `Run now, spending up to the ${money(left)} left of its daily budget?`;
   }
-  return `Run ${bot.name} now, with no spending limit of its own?`;
+  return `Run now, with no spending limit of its own?`;
 }
 
 /** Whether a run's estimate is over the bot's per-run budget, the one case the run route asks `confirmOverRunBudget` for. */
