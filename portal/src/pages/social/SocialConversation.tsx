@@ -258,9 +258,8 @@ function SocialConversationInner({
   const channelFiles = useChannelFiles(channel, (declaredViews ?? CONVERSATION_VIEWS).includes('files'), threadChat.messages);
   const messages = useMessagePortraits(threadChat.messages);
   // A shared file opens (S-3, CM-23): an image in the page under the header, anything else downloads.
-  // The Documents rows are the library's "jump" rows: each carries `upload:<id>`, and a jump to one opens the file.
+  // A Documents row's Open and Download act where the reader is; the row's own click goes to its message.
   const opener = useAttachmentOpener();
-  const surfaceFiles = useMemo(() => channelFiles.files.map(f => ({ ...f, messageId: `upload:${f.attachment.id}` })), [channelFiles.files]);
   const messageOfAttachment = useCallback((a: { id: string; url?: string }) => (threadChat.messages as ReadonlyArray<{ id?: string; attachments?: ReadonlyArray<{ id?: string; url?: string }>; metadata?: { attachments?: unknown } }>)
     .find(m => [...(m.attachments ?? []), ...(Array.isArray(m.metadata?.attachments) ? m.metadata.attachments as ReadonlyArray<{ id?: string; url?: string }> : [])]
       .some(x => x.id === a.id || (!!a.url && x.url === a.url)))?.id ?? null, [threadChat.messages]);
@@ -394,16 +393,13 @@ function SocialConversationInner({
         view={view}
         onViewChange={onViewChange}
         documents={documents}
-        files={surfaceFiles}
+        files={channelFiles.files}
+        onOpenFile={file => opener.open(file.attachment, file.messageId || null)}
+        onDownloadFile={file => void opener.download(file.attachment)}
         thumbnailSrc={a => attachments.srcFor(a)}
         pins={pins}
         onUnpin={pinState.unpin}
-        onJumpToMessage={id => {
-          const file = id.startsWith('upload:') ? channelFiles.files.find(f => `upload:${f.attachment.id}` === id) : null;
-          // The library turns a file row's click into "go to Chat" first; opening a file stays on the view it was opened from.
-          if (file) { const was = viewNow.current.view; opener.open(file.attachment, file.messageId || null); if (was !== 'chat') viewNow.current.onViewChange(was); }
-          else void pinState.jump(id);
-        }}
+        onJumpToMessage={id => void pinState.jump(id)}
         recordings={recordings ?? []}
         {...(onOpenRecording ? { onOpenRecording } : {})}
         {...(onStartCall ? { onStartCall } : {})}

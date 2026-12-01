@@ -154,7 +154,7 @@ try {
   check('Sana\'s Documents view lists both files', listedBefore.some((t) => t.includes(IMAGE)) && listedBefore.some((t) => t.includes(NOTES)), `${listedBefore.length} rows`);
   const [rowDownload] = await Promise.all([
     sana.waitForEvent('download', { timeout: 15_000 }).catch(() => null),
-    sana.locator('[data-testid="channel-file"]', { hasText: NOTES }).locator('button').first().click(),
+    sana.locator('[data-testid="channel-file"]', { hasText: NOTES }).getByTestId('channel-file-download').click(),
   ]);
   await sleep(500);
   const stillDocuments = await sana.locator('[data-testid="channel-file"]').count();
