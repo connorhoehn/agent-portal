@@ -57,8 +57,8 @@ test('Start call is on only with a gateway, platform-api, a connection and someo
     assert.equal(a.ok, false);
     return a.ok ? '' : a.reason;
   };
-  assert.match(off({ gatewayConfigured: false }), /VITE_GATEWAY_URL/);
-  assert.match(off({ platformApiUrl: null }), /platform-api/);
+  assert.match(off({ gatewayConfigured: false }), /Calls are off in this environment/);
+  assert.match(off({ platformApiUrl: null }), /Calls are off in this environment/);
   assert.match(off({ connectionState: 'reconnecting' }), /Connecting/);
   assert.match(off({ usersLoaded: false }), /Finding/);
   assert.match(off({ targets: [] }), /Nobody else/);
