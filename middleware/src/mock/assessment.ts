@@ -3624,11 +3624,14 @@ const seedRuns = (): MockRun[] => {
   "command": "score-dimensions",
   "team_id": "TEAM-003",
   "args": {},
-  "status": "running",
+  // Seeded finished: no timer ever completed a seeded "running" record, so it
+  // stayed running for ever and every score-dimensions launch for TEAM-003
+  // answered 409 (AT-1 / AS-41). A live run comes from launchRun.
+  "status": "completed",
   "source": "agent",
   "started_at": t3Running,
-  "finished_at": null,
-  "summary": "Scoring dimensions 9-17 from the governance charter and latency dashboard classified today.",
+  "finished_at": new Date(Date.parse(t3Running) + 4 * 60_000).toISOString(),
+  "summary": "Re-checked dimensions 9-17 against the governance charter and latency dashboard classified today; no score changed.",
   "error": null,
   "files_written": []
  }

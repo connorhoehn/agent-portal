@@ -228,11 +228,13 @@ describe('POST /runs — duplicate guard and concurrency cap', () => {
   });
 
   it('429s once three runs are already in flight', async () => {
-    // The mock fixture seeds one running record (TEAM-003 score-dimensions);
-    // the test above added a second (TEAM-005 score-dimensions). One more
-    // distinct (command, team) pair reaches the cap of 3.
+    // The test above left one run in flight (TEAM-005 score-dimensions); the
+    // seed holds none (AS-41). Two more distinct (command, team) pairs reach
+    // the cap of 3.
     await request(buildApp({ role: 'assessor' })).post('/api/assessment/runs')
       .send({ command: 'classify-transcript', team_id: 'TEAM-004' });
+    await request(buildApp({ role: 'assessor' })).post('/api/assessment/runs')
+      .send({ command: 'classify-transcript', team_id: 'TEAM-002' });
 
     const capped = await request(buildApp({ role: 'assessor' })).post('/api/assessment/runs')
       .send({ command: 'draw-diagram', team_id: 'TEAM-001' });

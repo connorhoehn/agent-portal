@@ -192,9 +192,9 @@ describe('launchRun: duplicate guard and concurrency cap', () => {
   });
 
   it('429s once the concurrency cap (3) is already reached by other running records', async () => {
-    // The mock fixture seeds one running record (TEAM-003's score-dimensions
-    // run), and the two tests above each added one more — three concurrently
-    // running against the live ledger.
+    // The two tests above each left one run in flight and the seed holds none
+    // (AS-41), so one more reaches three running against the live ledger.
+    expect((await provider.launchRun('classify-transcript', {}, 'TEAM-cap-c')).ok).toBe(true);
     const running = M.runs().filter((r) => r.status === 'running').length;
     expect(running).toBeGreaterThanOrEqual(3);
     const capped = await provider.launchRun('draw-diagram', {}, 'TEAM-cap-c');
