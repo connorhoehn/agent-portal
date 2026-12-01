@@ -20,7 +20,8 @@ import {
   triggerKbSyncForCrawl,
   getStorageBreakdown,
 } from '../providers/knowledge-base.js';
-import { getKbBySlug, listKbs } from '../providers/kb-registry.js';
+import { listKbs } from '../providers/kb-registry.js';
+import { findKbForCaller } from '../lib/kb-scope.js';
 import {
   listSchedules,
   addSchedule,
@@ -178,7 +179,7 @@ ingestRouter.get('/queue', asyncHandler(async (req, res) => {
   // different claims and only the first one is ours to make.
   let prefix: string | undefined;
   if (kbSlug) {
-    const entry = await getKbBySlug(kbSlug);
+    const entry = await findKbForCaller(req, { slug: kbSlug });
     if (!entry) {
       res.status(404).json({ error: `No knowledge base is registered with slug "${kbSlug}"` });
       return;
@@ -262,7 +263,7 @@ ingestRouter.post('/start', asyncHandler(async (req, res) => {
   // to resolve now refuses with the reason named. There is no fall-through: a
   // caller that asked for one KB never gets a job against a different one.
   if (kbSlug) {
-    const entry = await getKbBySlug(kbSlug);
+    const entry = await findKbForCaller(req, { slug: kbSlug });
     if (!entry) {
       res.status(404).json({ error: `No knowledge base is registered with slug "${kbSlug}"` });
       return;
@@ -664,7 +665,7 @@ ingestRouter.get('/storage', asyncHandler(async (req, res) => {
   // prefix it summed.
   let prefix: string | undefined;
   if (kbSlug) {
-    const entry = await getKbBySlug(kbSlug);
+    const entry = await findKbForCaller(req, { slug: kbSlug });
     if (!entry) {
       res.status(404).json({ error: `No knowledge base is registered with slug "${kbSlug}"` });
       return;

@@ -18,6 +18,7 @@ import { clock } from '../mock/core/clock.js';
 import {
   claimUploadSlot,
   filesForLink,
+  findLinkById,
   findLinkByTokenHash,
   insertLink,
   linksForKb,
@@ -208,6 +209,18 @@ export async function listUploadLinks(kbSlug?: string): Promise<UploadLink[]> {
       )
     : await exec(`SELECT * FROM kb_upload_links ORDER BY created_at DESC LIMIT 100`);
   return rows.map(rowToLink);
+}
+
+/** One link by id, whatever its state; null when there is none. */
+export async function getUploadLink(id: string): Promise<UploadLink | null> {
+  if (config.mock.aurora) {
+    const row = findLinkById(id);
+    return row ? mockRowToLink(row) : null;
+  }
+  // The column is a uuid; anything else cannot match and must not reach the cast.
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) return null;
+  const rows = await exec(`SELECT * FROM kb_upload_links WHERE id = :id::uuid`, [s('id', id)]);
+  return rows[0] ? rowToLink(rows[0]) : null;
 }
 
 export async function revokeUploadLink(id: string): Promise<boolean> {

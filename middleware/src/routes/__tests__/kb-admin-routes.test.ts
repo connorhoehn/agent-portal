@@ -56,7 +56,7 @@ jest.mock('../../providers/kb-reconcile.js', () => ({
 }));
 jest.mock('../../providers/upload-links.js', () => ({
   createUploadLink: jest.fn(), listUploadLinks: jest.fn(),
-  revokeUploadLink: jest.fn(), listLinkFiles: jest.fn(),
+  revokeUploadLink: jest.fn(), listLinkFiles: jest.fn(), getUploadLink: jest.fn(),
 }));
 jest.mock('../../providers/landing-zones.js', () => ({
   listLandingZoneFiles: jest.fn(), uploadToLandingZone: jest.fn(),
@@ -82,7 +82,7 @@ import {
 } from '../../providers/kb-registry.js';
 import { adoptKnowledgeBase } from '../../providers/kb-reconcile.js';
 import {
-  createUploadLink, listUploadLinks, revokeUploadLink, listLinkFiles,
+  createUploadLink, listUploadLinks, revokeUploadLink, listLinkFiles, getUploadLink,
 } from '../../providers/upload-links.js';
 import { listLandingZoneFiles, uploadToLandingZone } from '../../providers/landing-zones.js';
 import { exec } from '../../providers/aurora.js';
@@ -348,6 +348,7 @@ describe('POST /reconcile/adopt', () => {
   });
 
   it('repoints the row, and 502s when the adoption itself failed', async () => {
+    m(getKbBySlug).mockResolvedValue(KB);
     m(adoptKnowledgeBase).mockResolvedValue({ ok: true, slug: 'orgiq-default', kbId: 'KB999', dataSourceId: 'DS999' });
     const ok = await request(buildApp()).post('/api/admin/kb-registry/reconcile/adopt')
       .send({ slug: 'orgiq-default', kbId: 'KB999' });
@@ -368,7 +369,9 @@ describe('POST /reconcile/adopt', () => {
 
 describe('upload links', () => {
   it('GET /upload-links resolves above /:id and filters by kbSlug', async () => {
-    m(listUploadLinks).mockResolvedValue([{ id: 'ul-1', label: 'Vendor A' }]);
+    m(listUploadLinks).mockResolvedValue([{ id: 'ul-1', label: 'Vendor A', kbSlug: 'orgiq-default' }]);
+    m(listKbs).mockResolvedValue([KB]);
+    m(getKbBySlug).mockResolvedValue(KB);
     const app = buildApp();
     await request(app).get('/api/admin/kb-registry/upload-links');
     await request(app).get('/api/admin/kb-registry/upload-links?kbSlug=orgiq-default');
@@ -415,16 +418,18 @@ describe('upload links', () => {
     });
   });
 
-  it('POST /upload-links records a null creator for an unauthenticated caller', async () => {
+  it('POST /upload-links records a null creator for a session with no subject', async () => {
     m(getKbBySlug).mockResolvedValue(KB);
     m(createUploadLink).mockResolvedValue({ link: {}, token: 't' });
-    await request(buildApp(null)).post('/api/admin/kb-registry/upload-links')
+    await request(buildApp({ role: 'hr-admin', tenant: 'orgiq' })).post('/api/admin/kb-registry/upload-links')
       .send({ kbSlug: 'orgiq-default', label: 'Vendor A' });
     expect((m(createUploadLink).mock.calls[0]![0] as { createdBy: null }).createdBy).toBeNull();
   });
 
   it('GET /upload-links/:id/files wraps the files for THAT link', async () => {
     m(listLinkFiles).mockResolvedValue([{ key: 'orgiq/a.pdf', size: 12 }]);
+    m(getUploadLink).mockResolvedValue({ id: 'ul-1', kbSlug: 'orgiq-default' });
+    m(getKbBySlug).mockResolvedValue(KB);
     const res = await request(buildApp()).get('/api/admin/kb-registry/upload-links/ul-1/files');
     expect(res.status).toBe(200);
     expect(Object.keys(res.body)).toEqual(['files']);
@@ -432,6 +437,8 @@ describe('upload links', () => {
   });
 
   it('DELETE /upload-links/:id 404s a link that was already revoked', async () => {
+    m(getUploadLink).mockResolvedValue({ id: 'ul-1', kbSlug: 'orgiq-default' });
+    m(getKbBySlug).mockResolvedValue(KB);
     m(revokeUploadLink).mockResolvedValue(false);
     const gone = await request(buildApp()).delete('/api/admin/kb-registry/upload-links/ul-x');
     expect(gone.status).toBe(404);
@@ -558,11 +565,11 @@ describe('GET /:id/status (SSE)', () => {
     expect(res.text).toMatch(/OpenSearch quota exceeded/);
   });
 
-  it('closes with an error for a row that is not in the registry', async () => {
+  it('404s a row that is not in the registry before opening the stream', async () => {
     m(getKb).mockResolvedValue(null);
     const res = await request(buildApp()).get('/api/admin/kb-registry/kb-x/status');
-    expect(res.text).toMatch(/"type":"error"/);
-    expect(res.text).toMatch(/KB registry entry not found/);
+    expect(res.status).toBe(404);
+    expect(res.body.error).toMatch(/Knowledge base not found/);
   });
 });
 

@@ -49,6 +49,8 @@ import {
 import { listLandingZoneFiles, uploadToLandingZone } from '../providers/landing-zones.js';
 
 import { reasonLine } from '../lib/upstream.js';
+import { kbForCaller, findKbForCaller, kbInCallerScope } from '../lib/kb-scope.js';
+import { getUploadLink } from '../providers/upload-links.js';
 /**
  * Marks a response whose query failed — the wrapper from routes/cost.ts, kept
  * local so each router owns its own copy.
@@ -99,11 +101,13 @@ kbAdminRouter.get('/check', asyncHandler(async (req, res) => {
     ? all.find(kb => kb.name.toLowerCase() === name.toLowerCase()) ?? null
     : null;
 
+  // Availability is global (a slug is unique across tenants), but another
+  // tenant's entry is never named.
   res.json({
     slugAvailable: !bySlug,
     nameAvailable: !nameConflict,
-    slugConflict: bySlug ? bySlug.name : null,
-    nameConflict: nameConflict ? nameConflict.slug : null,
+    slugConflict: bySlug && kbInCallerScope(req, bySlug) ? bySlug.name : null,
+    nameConflict: nameConflict && kbInCallerScope(req, nameConflict) ? nameConflict.slug : null,
   });
 }));
 
@@ -111,8 +115,8 @@ kbAdminRouter.get('/check', asyncHandler(async (req, res) => {
 // Summary of all KB statuses for the portal dashboard widget.
 // Must be registered before GET /:id so it isn't swallowed by the param route.
 
-kbAdminRouter.get('/health', asyncHandler(async (_req, res) => {
-  const kbs = await listKbs();
+kbAdminRouter.get('/health', asyncHandler(async (req, res) => {
+  const kbs = (await listKbs()).filter(kb => kbInCallerScope(req, kb));
 
   // Offline: listKbs() already served the mock registry (three rows, one —
   // KBMOCK-GONE — deliberately drifted). Report that drift synthetically
@@ -333,7 +337,8 @@ kbAdminRouter.post('/', asyncHandler(async (req, res) => {
     listKbs().then(all => all.find(kb => kb.name.toLowerCase() === input.name.toLowerCase())),
   ]);
   if (slugConflict) {
-    res.status(409).json({ error: `Slug "${input.slug}" is already used by knowledge base "${slugConflict.name}". Choose a different slug.` });
+    const owner = kbInCallerScope(req, slugConflict) ? ` by knowledge base "${slugConflict.name}"` : '';
+    res.status(409).json({ error: `Slug "${input.slug}" is already used${owner}. Choose a different slug.` });
     return;
   }
   if (nameConflict) {
@@ -360,14 +365,18 @@ kbAdminRouter.post('/', asyncHandler(async (req, res) => {
 // with status ACTIVE, while the knowledge base agents actually query was
 // absent. This is the endpoint that makes that visible instead of rendering
 // the fiction as fact.
-kbAdminRouter.get('/reconcile', asyncHandler(async (_req, res) => {
-  res.json(await reconcileKnowledgeBases());
+kbAdminRouter.get('/reconcile', asyncHandler(async (req, res) => {
+  const out = await reconcileKnowledgeBases();
+  // Registry rows of another tenant are left out; a live knowledge base with
+  // no registry row has no tenant yet and stays visible so it can be adopted.
+  res.json({ ...out, entries: out.entries.filter(e => e.tenant === null || kbInCallerScope(req, { tenant: e.tenant })) });
 }));
 
 // ── POST /reconcile/adopt — repoint a row at a knowledge base that exists ───
 kbAdminRouter.post('/reconcile/adopt', asyncHandler(async (req, res) => {
   const { slug, kbId } = (req.body ?? {}) as { slug?: string; kbId?: string };
   if (!slug || !kbId) throw new ValidationError('slug and kbId are required');
+  await kbForCaller(req, { slug }, `No knowledge base registered as "${slug}"`);
   const out = await adoptKnowledgeBase(slug, kbId);
   if (!out.ok) { res.status(502).json({ error: out.error }); return; }
   res.json(out);
@@ -379,8 +388,22 @@ kbAdminRouter.post('/reconcile/adopt', asyncHandler(async (req, res) => {
 
 kbAdminRouter.get('/upload-links', asyncHandler(async (req, res) => {
   const kbSlug = req.query['kbSlug'] ? String(req.query['kbSlug']) : undefined;
-  res.json({ links: await listUploadLinks(kbSlug) });
+  if (kbSlug) {
+    await kbForCaller(req, { slug: kbSlug }, `No knowledge base registered as "${kbSlug}"`);
+    res.json({ links: await listUploadLinks(kbSlug) });
+    return;
+  }
+  // Every link, filtered to knowledge bases in the caller's tenant.
+  const inScope = new Set((await listKbs()).filter(kb => kbInCallerScope(req, kb)).map(kb => kb.slug));
+  res.json({ links: (await listUploadLinks()).filter(link => inScope.has(link.kbSlug)) });
 }));
+
+/** The link, or 404 when there is none or its knowledge base is outside the caller's tenant. */
+async function linkForCaller(req: express.Request, linkId: string, message: string) {
+  const link = await getUploadLink(linkId);
+  if (!link || !(await findKbForCaller(req, { slug: link.kbSlug }))) throw new NotFoundError(message);
+  return link;
+}
 
 kbAdminRouter.post('/upload-links', asyncHandler(async (req, res) => {
   const body = (req.body ?? {}) as {
@@ -394,8 +417,7 @@ kbAdminRouter.post('/upload-links', asyncHandler(async (req, res) => {
     throw new ValidationError('label is required — name who this link is for');
   }
 
-  const kb = await getKbBySlug(body.kbSlug);
-  if (!kb) throw new NotFoundError(`No knowledge base registered as "${body.kbSlug}"`);
+  await kbForCaller(req, { slug: body.kbSlug }, `No knowledge base registered as "${body.kbSlug}"`);
 
   const created = await createUploadLink({
     kbSlug: body.kbSlug,
@@ -412,11 +434,15 @@ kbAdminRouter.post('/upload-links', asyncHandler(async (req, res) => {
 }));
 
 kbAdminRouter.get('/upload-links/:linkId/files', asyncHandler(async (req, res) => {
-  res.json({ files: await listLinkFiles(String(req.params['linkId'] ?? '')) });
+  const linkId = String(req.params['linkId'] ?? '');
+  await linkForCaller(req, linkId, 'No upload link with that id');
+  res.json({ files: await listLinkFiles(linkId) });
 }));
 
 kbAdminRouter.delete('/upload-links/:linkId', asyncHandler(async (req, res) => {
-  const ok = await revokeUploadLink(String(req.params['linkId'] ?? ''));
+  const linkId = String(req.params['linkId'] ?? '');
+  await linkForCaller(req, linkId, 'No live upload link with that id');
+  const ok = await revokeUploadLink(linkId);
   if (!ok) throw new NotFoundError('No live upload link with that id');
   res.json({ ok: true });
 }));
@@ -427,8 +453,7 @@ kbAdminRouter.delete('/upload-links/:linkId', asyncHandler(async (req, res) => {
 // while; they were never implemented, so every upload from it 404'd.
 
 kbAdminRouter.get('/:id/landing-zone/files', asyncHandler(async (req, res) => {
-  const entry = await getKb(String(req.params['id'] ?? ''));
-  if (!entry) throw new NotFoundError('Knowledge base not found');
+  const entry = await kbForCaller(req, { id: String(req.params['id'] ?? '') });
   const limit = Math.min(Number(req.query['limit'] ?? 50) || 50, 200);
   const token = req.query['nextToken'] ? String(req.query['nextToken']) : undefined;
   res.json(await listLandingZoneFiles(entry.s3Prefix, {
@@ -440,8 +465,7 @@ kbAdminRouter.post(
   '/:id/landing-zone/upload',
   express.raw({ type: '*/*', limit: '50mb' }),
   asyncHandler(async (req, res) => {
-    const entry = await getKb(String(req.params['id'] ?? ''));
-    if (!entry) throw new NotFoundError('Knowledge base not found');
+    const entry = await kbForCaller(req, { id: String(req.params['id'] ?? '') });
 
     const filename = String(req.query['filename'] ?? '').trim();
     if (!filename) throw new ValidationError('filename query parameter is required');
@@ -459,8 +483,7 @@ kbAdminRouter.post(
 );
 
 kbAdminRouter.get('/:id', asyncHandler(async (req, res) => {
-  const entry = await getKb(String(req.params['id'] ?? ''));
-  if (!entry) throw new NotFoundError('Knowledge base not found');
+  const entry = await kbForCaller(req, { id: String(req.params['id'] ?? '') });
 
   // If we have a Bedrock KB ID and the DB says ACTIVE/UPDATING, merge live status.
   // Skipped entirely under mock — the fixture's own status is already the
@@ -487,8 +510,7 @@ kbAdminRouter.get('/:id', asyncHandler(async (req, res) => {
 // ─── PATCH /:id ───────────────────────────────────────────────────────────────
 
 kbAdminRouter.patch('/:id', asyncHandler(async (req, res) => {
-  const entry = await getKb(String(req.params['id'] ?? ''));
-  if (!entry) throw new NotFoundError('Knowledge base not found');
+  const entry = await kbForCaller(req, { id: String(req.params['id'] ?? '') });
 
   const body = req.body as { name?: unknown; description?: unknown };
   const patch: { name?: string; description?: string } = {};
@@ -513,8 +535,7 @@ kbAdminRouter.patch('/:id', asyncHandler(async (req, res) => {
 // ─── DELETE /:id ──────────────────────────────────────────────────────────────
 
 kbAdminRouter.delete('/:id', asyncHandler(async (req, res) => {
-  const entry = await getKb(String(req.params['id'] ?? ''));
-  if (!entry) throw new NotFoundError('Knowledge base not found');
+  const entry = await kbForCaller(req, { id: String(req.params['id'] ?? '') });
 
   // Fire-and-forget deprovisioning — do NOT await
   deprovisionKb(entry.id).catch((err: unknown) => {
@@ -531,8 +552,7 @@ kbAdminRouter.delete('/:id', asyncHandler(async (req, res) => {
 //   - Failed rows that need to be retried after a bug fix
 
 kbAdminRouter.post('/:id/provision', asyncHandler(async (req, res) => {
-  const entry = await getKb(String(req.params['id'] ?? ''));
-  if (!entry) throw new NotFoundError('Knowledge base not found');
+  const entry = await kbForCaller(req, { id: String(req.params['id'] ?? '') });
 
   if (!['PENDING', 'FAILED'].includes(entry.status)) {
     res.status(409).json({
@@ -553,6 +573,12 @@ kbAdminRouter.post('/:id/provision', asyncHandler(async (req, res) => {
 
 kbAdminRouter.get('/:id/status', async (req, res) => {
   const id = String(req.params['id'] ?? '');
+  try {
+    if (!(await findKbForCaller(req, { id }))) { res.status(404).json({ error: 'Knowledge base not found' }); return; }
+  } catch (err) {
+    res.status(500).json({ error: reasonLine(err) });
+    return;
+  }
 
   res.setHeader('Content-Type', 'text/event-stream');
   res.setHeader('Cache-Control', 'no-cache');
@@ -628,8 +654,7 @@ kbAdminRouter.get('/:id/status', async (req, res) => {
 // ─── POST /:id/sync ───────────────────────────────────────────────────────────
 
 kbAdminRouter.post('/:id/sync', asyncHandler(async (req, res) => {
-  const entry = await getKb(String(req.params['id'] ?? ''));
-  if (!entry) throw new NotFoundError('Knowledge base not found');
+  const entry = await kbForCaller(req, { id: String(req.params['id'] ?? '') });
 
   if (!entry.bedrockKbId || !entry.dataSourceId) {
     res.status(400).json({
@@ -684,8 +709,7 @@ kbAdminRouter.post('/:id/sync', asyncHandler(async (req, res) => {
 // ─── GET /:id/jobs ────────────────────────────────────────────────────────────
 
 kbAdminRouter.get('/:id/jobs', asyncHandler(async (req, res) => {
-  const entry = await getKb(String(req.params['id'] ?? ''));
-  if (!entry) throw new NotFoundError('Knowledge base not found');
+  const entry = await kbForCaller(req, { id: String(req.params['id'] ?? '') });
 
   if (!entry.bedrockKbId || !entry.dataSourceId) {
     res.json({ jobs: [] });
@@ -769,8 +793,7 @@ kbAdminRouter.get('/:id/jobs', asyncHandler(async (req, res) => {
 // ─── GET /:id/docs ────────────────────────────────────────────────────────────
 
 kbAdminRouter.get('/:id/docs', asyncHandler(async (req, res) => {
-  const entry = await getKb(String(req.params['id'] ?? ''));
-  if (!entry) throw new NotFoundError('Knowledge base not found');
+  const entry = await kbForCaller(req, { id: String(req.params['id'] ?? '') });
 
   const limitRaw = req.query['limit'];
   const lim = limitRaw ? Math.min(Math.max(1, parseInt(String(limitRaw), 10) || 50), 500) : 50;

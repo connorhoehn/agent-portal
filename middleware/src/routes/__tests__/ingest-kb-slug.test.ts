@@ -70,6 +70,8 @@ const execMock = exec as unknown as jest.Mock;
 function buildApp() {
   const app = express();
   app.use(express.json());
+  // The registry is tenant-scoped (lib/kb-scope.ts): a Work caller.
+  app.use((req, _res, next) => { (req as unknown as { session: unknown }).session = { sub: 'u-test', role: 'hr-admin', tenant: 'orgiq' }; next(); });
   app.use('/api/ingest', ingestRouter);
   app.use(errorHandler);
   return app;
