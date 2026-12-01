@@ -2,19 +2,20 @@
 // A running call is visibly live on its page to every reader (ledger S-4; audit CM-50 to CM-54, CM-1), walked in a browser on the
 // default mock world with no media:
 //   1 the page huddle: Vera starts it from the footer; Mia sees the strip, joins from it into that same call; both leave, it is gone
-//   2 Vera starts a call from the header (it rings the owner and SMEs) and Nora accepts
+//   2 Vera starts a call from the header (it rings the owner and SMEs) and Nora accepts; Nora's call is titled with the
+//     initiative's name, not Vera's (the ring carries the page's name: CM-54)
 //   3 Mia, who is not in it, sees the strip with both names and Join
 //   4 Mia's initiatives list marks the initiative Live
-//   5 Mia joins the rung call from the strip and lands in that call (the strip's data-call-id), not a second one. Fails today:
-//     realtime-modules admits a newcomer to a call that rang people only if it was rung (CallService `isOpenHuddle`)
-//   6 everyone leaves and the strip goes (a rung call left with one person seated reads as over: lib/live-calls.ts occupancyRunning)
+//   5 Mia joins the rung call from the strip and lands in that call (the strip's data-call-id), not a second one
+//     (realtime-modules 0.157 admits an authorized reader to a running rung call outside a DM)
+//   6 everyone leaves and the strip goes (realtime-modules 0.157 closes a rung call at one seat)
 //   7 a #general member who is not in the seeded huddle sees the strip on the channel, and the channel list marks it Live
 //   8 Communication's Calls: a running call's row reads "Live" with Join (not "Call back"), and Join opens the conversation
 //
 // Two (then three) people share one call the way meeting-assistant.mjs does: the SFU session metadata is the only stub (the
 // realtime token advertises a stand-in platform API that answers join/end; mic and camera stay off). Seats and the gateway are real.
 //
-//   JOURNEY_MIDDLEWARE_PORT=4412 JOURNEY_PORTAL_PORT=5412 node scripts/journeys/run-demo-moments.mjs --journey live-call-strip
+//   JOURNEY_MIDDLEWARE_PORT=4414 JOURNEY_PORTAL_PORT=5414 node scripts/journeys/run-demo-moments.mjs --journey live-call-strip
 //
 // Exit codes: 0 every step passed, 1 a step failed, 2 the stack is unreachable.
 import fs from 'node:fs';
@@ -165,14 +166,18 @@ async function main() {
       await nora.page.getByTestId('shell-call-dock').waitFor({ timeout: 30000 });
       await shot(nora.page, '1-nora-in-call');
       const calls = await waitFor(async () => { const c = await live(vera, 'lobby=orgiq:initiative:p-observability'); return c[0]?.participants.length === 2 ? c : null; }, 15000, 'two people in the live call');
-      return `live call ${calls[0].callId}: ${calls[0].participants.map((x) => x.displayName).join(', ')}`;
+      // The callee's call is named by the page, not by whoever rang (CM-54).
+      const heading = (await nora.page.getByTestId('initiative-header').innerText({ timeout: 10000 })).split('\n').map((l) => l.trim()).filter(Boolean);
+      const title = (await nora.page.getByTestId('call-dock-title').first().innerText({ timeout: 10000 }).catch(() => '')).trim();
+      check(title.length > 0 && heading.some((l) => title.includes(l) && l.length > 3) && !/Vera/.test(title), `Nora's call is titled "${title}"; the page header reads "${heading.slice(0, 3).join(' | ')}"`);
+      return `live call ${calls[0].callId}: ${calls[0].participants.map((x) => x.displayName).join(', ')}; Nora's call is titled "${title}"`;
     });
 
     await step('3: Mia, not in the call, sees the strip on the page with both names and Join', async () => {
       const strip = mia.page.getByTestId('live-call-strip');
       await strip.waitFor({ timeout: 25000 });
       stripCallId = await strip.getAttribute('data-call-id');
-      const who = await mia.page.getByTestId('live-call-strip-who').innerText();
+      const who = await strip.getByTestId('active-call-names').innerText();
       check(/Vera/.test(who) && /Nora/.test(who), `the strip names "${who}"`);
       check(await strip.getByRole('button', { name: /Join/ }).count() >= 1, 'no Join on the strip');
       check(await vera.page.getByTestId('live-call-strip').count() === 0, 'the caller sees her own call\'s strip');
@@ -194,6 +199,7 @@ async function main() {
 
     await step('5: Mia joins the rung call from the strip and lands in that call, not a second one', async () => {
       const refused = [];
+      const before = mia.callIds.length;
       mia.page.on('websocket', (ws) => ws.on('framereceived', (f) => { const t = String(f.payload); if (/not-in-call/.test(t)) refused.push(t.slice(0, 160)); }));
       await mia.page.getByTestId('live-call-strip').getByRole('button', { name: /Join/ }).first().click();
       await mia.page.getByTestId('shell-call-dock').waitFor({ timeout: 30000 });
@@ -202,8 +208,10 @@ async function main() {
       const calls = await live(vera, 'lobby=orgiq:initiative:p-observability');
       check(calls.length === 1 && calls[0].callId === stripCallId, `the live call is ${calls.map((c) => c.callId).join(', ')}, the strip said ${stripCallId}`);
       const names = calls[0].participants.map((x) => x.displayName);
-      check(names.length === 3, `the call holds ${names.join(', ')} (the gateway refused Mia's accept: ${refused.length ? 'yes' : 'no'}). A rung call admits only the people it rang (realtime-modules CallService isOpenHuddle); see the S-4 report`);
-      check(mia.callIds.every((id) => id === stripCallId), `Mia's browser talks to ${mia.callIds.join(', ')}, the strip said ${stripCallId}`);
+      check(names.length === 3, `the call holds ${names.join(', ')} (the gateway refused Mia's accept: ${refused.length ? refused[0] : 'no'})`);
+      // The stand-in SFU never carries media, so the dock's media line reads "Connecting…" for everyone; a refused join shows here instead.
+      check(await mia.page.getByTestId('live-call-strip-failed').count() === 0, `Mia's join was refused: ${await mia.page.getByTestId('live-call-strip-failed').first().innerText().catch(() => '')}`);
+      check(mia.callIds.slice(before).every((id) => id === stripCallId), `Mia's browser talks to ${mia.callIds.slice(before).join(', ')}, the strip said ${stripCallId}`);
       return `one call ${stripCallId}: ${names.join(', ')}`;
     });
 
@@ -222,7 +230,7 @@ async function main() {
       sana = await person(SANA, '/social/channels/general');
       const strip = sana.page.getByTestId('live-call-strip');
       await strip.waitFor({ timeout: 30000 }).catch(() => { throw new StepFailure('no strip on #general'); });
-      const who = await sana.page.getByTestId('live-call-strip-who').innerText();
+      const who = await strip.getByTestId('active-call-names').innerText();
       check(/Mira/.test(who) && /Lena/.test(who), `the strip names "${who}"`);
       const marked = await sana.page.locator('[aria-label="Call in progress"]').first().waitFor({ timeout: 25000 }).then(() => true, () => false);
       check(marked, 'no Live marker on the channel list');

@@ -51,6 +51,16 @@ export function callPeopleHref(channel: string | null, tenant: string | null): s
   return callChannelHref(channel) ?? hrefFromCallChannel(channel) ?? pageHuddleHref(channel);
 }
 
+/**
+ * The title a rung person's call shows (ui-components `CallHostProvider ringTitle`, ledger S-4 CM-54):
+ * a call about a page carries the page's name on its ring and is named by it for everyone; a call
+ * between people (a DM lobby, `dm:` or `dmg:` after any tenant prefix) keeps the caller's name.
+ */
+export function ringCallTitle(ring: { lobbyName: string; title?: string | null }): string | null {
+  if (/(^|:)dmg?:/.test(ring.lobbyName)) return null;
+  return ring.title?.trim() || null;
+}
+
 /** Accept keeps an already bound workspace (including a deck) and its leaf
  * selection. A call about another place still opens that canonical place. */
 export function acceptedCallHref(channel: string | null, currentHref: string, boundChannel: string | null): string | null {

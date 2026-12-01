@@ -37,17 +37,15 @@ export interface LobbyOccupancy {
 }
 
 /**
- * Whether the lobby's call is running for everyone else: a page huddle while
- * anyone is in it; a call that rang people while two or more are in it. The
- * client ends a rung call when its last other person leaves ("a call with only
- * you on it is over", realtime-modules useConversationCall `peer-left`) without
- * telling the gateway, which keeps that person seated until their socket goes;
- * without this rule that seat reads as a live call and blocks the next one.
+ * Whether the lobby's call is running for everyone else: anyone is in it.
+ * realtime-modules 0.157 closes a call that rang people when an explicit leave
+ * (or a dropped connection, after the rejoin grace) leaves it one seat, and its
+ * client sends `ended` when the last other person goes, so the gateway no longer
+ * keeps a one-person rung call; the portal's page calls are not `room:` lobbies,
+ * the only ones the library leaves open at one seat besides a page huddle.
  */
 export function occupancyRunning(occ: LobbyOccupancy | null | undefined): occ is LobbyOccupancy & { callId: string } {
-  if (!occ?.active || !occ.callId) return false;
-  const people = new Set(occ.participantUserIds).size;
-  return occ.pageHuddle ? people > 0 : people > 1;
+  return !!occ?.active && !!occ.callId && new Set(occ.participantUserIds).size > 0;
 }
 
 type Source = (lobbyName: string) => Promise<LobbyOccupancy | null>;

@@ -38,6 +38,7 @@ export function useInitiativeCall({ project, owner, smes, onOpenPeople }: UseIni
     // The initiative's central composer owns the bounded call dock.
     compactDock: true,
     bindFooter: false,
+    ringTitle: project?.name || undefined,
   });
   // Footer Huddle opens or joins the shared page lobby. The header's Start
   // call can still ring the owner/SMEs into that same authorized lobby.

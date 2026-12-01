@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { acceptedCallHref, callPeopleHref, callScopeKey, hasJoinedCall, huddleChatScopeTenant, idleHuddleControls, pageHuddleHref, shellCallDockTestId } from '../callShellModel.ts';
+import { acceptedCallHref, callPeopleHref, callScopeKey, hasJoinedCall, huddleChatScopeTenant, idleHuddleControls, pageHuddleHref, ringCallTitle, shellCallDockTestId } from '../callShellModel.ts';
 
 test('the footer huddle controls name only the viewing tenant\'s own places, and hide without a grant or a huddle page (UX walk D)', () => {
   // Pipelines and Access, no Social grant, no page huddle: no Huddle or Message at all.
@@ -80,4 +80,11 @@ test('every joined call asks the server for its huddle conversation under the se
   assert.equal(huddleChatScopeTenant('social', true), 'social');
   assert.equal(huddleChatScopeTenant('orgiq', false), null);
   assert.equal(huddleChatScopeTenant(null, true), null);
+});
+
+test('a rung page call is titled by its page; a call between people keeps the caller (S-4, CM-54)', () => {
+  assert.equal(ringCallTitle({ lobbyName: 'orgiq:initiative:p-observability', title: ' Observability Platform ' }), 'Observability Platform');
+  assert.equal(ringCallTitle({ lobbyName: 'orgiq:initiative:p-observability' }), null);
+  assert.equal(ringCallTitle({ lobbyName: 'orgiq:dm:u-mia:u-vera', title: 'Observability Platform' }), null);
+  assert.equal(ringCallTitle({ lobbyName: 'dmg:abc123', title: 'x' }), null);
 });

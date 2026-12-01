@@ -56,7 +56,7 @@ import { hostname } from 'node:os';
 import { RedisPresenceStore } from '@connorhoehn/realtime-modules/presence';
 import { boundedPresence } from './gateway-presence.js';
 import { attachRealtime, createBoundedRedis, type BoundedRedis, type RealtimeLeaseGroup, chat, presence, notifications, reactions, fileUploads, workGraph, baseChannel, LocalRealtimeRouter, RedisRealtimeRouter, withAuthorityCache, withPrincipalRevalidation, type AuthorityVerdictCache, type RealtimeHandle, type RedisRealtimeRouterOptions, type ChannelAuthorize, type ClientMessageFilter, type PrincipalRevalidation } from '@connorhoehn/realtime-modules/server';
-import { RedisCallStateStore, InMemoryCallStateStore } from '@connorhoehn/realtime-modules/call';
+import { RedisCallStateStore, InMemoryCallStateStore, type CallService } from '@connorhoehn/realtime-modules/call';
 import { MeetingService } from '@connorhoehn/realtime-modules/meeting';
 import { createOrgiqWorkGraphStream, isWorkGraphStreamPublisher } from './work-graph/stream.js';
 import { tenantCursor } from './gateway-cursor.js';
@@ -395,8 +395,8 @@ export function attachRealtimeGateway(server: Server, opts: AttachGatewayOptions
         stateStore, getLobby, getCtx,
         // One call per conversation (ledger S-4): the lobby's running call, as its watchers see it.
         runningCall: async (lobby) => {
-          const svc = handleRef?.services['call'] as { buildLobbyOccupancy?: (l: string) => Promise<LobbyOccupancy> } | undefined;
-          const occ = await svc?.buildLobbyOccupancy?.(lobby);
+          const svc = handleRef?.services['call'] as CallService | undefined;
+          const occ: LobbyOccupancy | undefined = await svc?.lobbyOccupancy(lobby);
           return occupancyRunning(occ)
             ? { callId: occ.callId, frame: { type: 'call', action: 'lobby-occupancy', data: occ, timestamp: new Date().toISOString() } } : null;
         },
@@ -466,15 +466,10 @@ export function attachRealtimeGateway(server: Server, opts: AttachGatewayOptions
   setCallMediaProofRuntime(new CallMediaProofRuntime({ calls: baseStateStore, router: handle.router, lobbyAllowed: lobbyGuard }));
   setNotificationSink(handle.services.notification ?? null);
   // Who is in a conversation's live call, for its readers (lib/live-calls.ts, ledger S-4): the
-  // call service's lobby occupancy, the snapshot a client's `watch` gets. realtime-modules 0.156
-  // keeps `buildLobbyOccupancy` private; a public lobby read is a library follow-up.
-  // Lists (a live marker on rows) need the lobbies with a call on this node: the service's own map, also private.
-  const callService = handle.services['call'] as { buildLobbyOccupancy?: (lobby: string) => Promise<LobbyOccupancy & { lobbyName: string }>;
-    activeCalls?: Map<string, { lobbyName?: string }> } | undefined;
-  if (typeof callService?.buildLobbyOccupancy === 'function') {
-    setLiveCallSource((lobby) => callService.buildLobbyOccupancy!(lobby),
-      () => [...(callService.activeCalls?.values() ?? [])].map((c) => c.lobbyName).filter((l): l is string => typeof l === 'string'));
-  }
+  // call service's lobby occupancy (the snapshot a client's `watch` gets) and, for lists that
+  // have no lobby to ask about, the lobbies with a call on this node (realtime-modules 0.157).
+  const callService = handle.services['call'] as CallService | undefined;
+  if (callService) setLiveCallSource((lobby) => callService.lobbyOccupancy(lobby), () => callService.liveLobbies());
   // The routes read the same backend; a mock reset drops the ChatService's
   // per-channel caches so the rebuilt fixture rows are what the next join reads.
   setSocialChatBackend(chatBackend, () => {

@@ -46,6 +46,11 @@ export interface UsePeopleCallInput {
   compactDock?: boolean;
   /** False when the page separately binds a shared huddle for its footer. */
   bindFooter?: boolean;
+  /**
+   * The ring's title for a call about a page (its name, ledger S-4 CM-54): the people rung see the
+   * page's name on the ring and on their call. Omitted for a call between people (they see the caller).
+   */
+  ringTitle?: string;
 }
 
 export interface PeopleCallView {
@@ -63,7 +68,7 @@ export interface PeopleCallView {
 }
 
 export function usePeopleCall({
-  people: peopleIn, channel, title, nobodyReason, startTestId, compactDock = false, bindFooter = true,
+  people: peopleIn, channel, title, nobodyReason, startTestId, compactDock = false, bindFooter = true, ringTitle,
 }: UsePeopleCallInput): PeopleCallView {
   const host = useCallHost();
   const people = useMemo(() => uniquePeople(peopleIn), [peopleIn]);
@@ -95,7 +100,7 @@ export function usePeopleCall({
 
   if (!host || !channel) return { startButton: null, dock: null, targets, inCall: false };
   const { call } = host;
-  startRef.current = () => { void call.start(targets); };
+  startRef.current = () => { void call.start(targets, ringTitle ? { title: ringTitle } : undefined); };
   const ready = availability!; // non-null: `host` is
   // The shell's call is this page's when the bound lobby is this page's (or,
   // for a callee, the ring carried this page's channel).
@@ -126,7 +131,7 @@ export function usePeopleCall({
           : inCall ? 'The call is on — use the call controls at the bottom of the app'
           : running ? 'Join the call running on this page'
           : [callLabel(targets), skippedText].filter(Boolean).join(' — ')}
-        onClick={() => { if (running) void call.rejoin(); else void call.start(targets); }}
+        onClick={() => { if (running) void call.rejoin(); else void call.start(targets, ringTitle ? { title: ringTitle } : undefined); }}
       >
         <Inline gap="xs" align="center">
           <PhoneIcon size={14} aria-hidden="true" />

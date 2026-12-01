@@ -83,12 +83,6 @@ export function callsOff(detail: string): { ok: false; reason: string; off: true
   if (!toldConsole.has(detail)) { toldConsole.add(detail); console.info(`[calls] ${CALLS_OFF}: ${detail}`); }
   return { ok: false, reason: CALLS_OFF, off: true };
 }
-/** A reason the library or the server wrote in configuration words, said plainly (the detail goes to the console). */
-export function plainCallReason(reason: string | null | undefined): string | null {
-  if (!reason) return null;
-  return /platformApiUrl|VITE_|gatewayUrl|REALTIME_/.test(reason) ? callsOff(reason).reason : reason;
-}
-
 export function callAvailability(input: {
   gatewayConfigured: boolean;
   connectionState: string;

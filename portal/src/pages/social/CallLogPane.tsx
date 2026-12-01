@@ -37,12 +37,12 @@ export default function CallLogPane({ calls, me, nameOf, rooms, call }: { calls:
   const callSomeone = embedded ? `${route}/dms` : `${route}/contacts`;
   const { data, isLoading, error, refresh } = calls;
 
-  // A call still running reads "Live" with Join, not "Call back" (ledger S-4, CM-52): Join opens the
-  // conversation, whose strip joins that same call.
+  // A call still running reads "Live" with Join, not "Call back" (ledger S-4, CM-52), in the list's
+  // live tone (ui-components 2.552 `CallLogEntry.live`): Join opens the conversation, whose strip joins that same call.
   const liveCalls = useLiveCalls('tenant');
   const liveIds = useMemo(() => new Set([...liveCalls.byLobby.values()].map((c) => c.callId)), [liveCalls.byLobby]);
   const allRows = useMemo(() => callRows(data?.calls ?? [], me, nameOf, rooms)
-    .map((r) => (liveIds.has(r.id) ? { ...r, outcome: 'Live', missed: false, duration: '' } : r)), [data, me, nameOf, rooms, liveIds]);
+    .map((r) => (liveIds.has(r.id) ? { ...r, outcome: 'Live', missed: false, duration: '', live: true } : r)), [data, me, nameOf, rooms, liveIds]);
   const liveHref = (row: CallRow) => (liveIds.has(row.id) ? liveCallHref(row.lobbyName, route) : null);
 
   const callBack = (row: CallRow) => {

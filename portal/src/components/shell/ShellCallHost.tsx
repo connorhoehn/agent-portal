@@ -16,7 +16,7 @@ import { useSelfAvatar, usePeopleDirectory } from '../../hooks/usePageCalls';
 import { callLogEvents, reportCallLogEvents, type CallLogEventBody } from '../../pages/social/socialCallLog';
 import { isPageCallLobby, pageHuddleLogBodies, startPageHuddleTracker, type PageHuddleTracker } from '../../lib/pageCalls';
 import { roomSlugFromLobby } from '../../pages/social/socialPlatform';
-import { acceptedCallHref, callPeopleHref, callScopeKey, shellCallDockTestId } from './callShellModel';
+import { acceptedCallHref, callPeopleHref, callScopeKey, ringCallTitle, shellCallDockTestId } from './callShellModel';
 import { HuddleChatProvider, HuddleChatPanel, HuddleReactionOverlay, useHuddleChat, useHuddleChatToggle, useHuddleReact } from './HuddleChat';
 import { PostCallRecordingMonitor } from '../recordings/PostCallRecording';
 import { SHELL_MEETING } from '../../lib/meetingRooms';
@@ -175,7 +175,7 @@ export function ShellCallHost({ children, onDialogueChange }: { children: ReactN
   return <CallHostProvider scopeKey={callScopeKey(session)} self={self} tenant={session?.tenant ?? null} callNoun={session?.tenant === 'interviews' ? 'call' : 'huddle'}
     platformApiUrl={platformApiUrl} getIdToken={getToken} videoUrl={videoUrl}
     gateway={frames.gateway} gatewayConfigured={frames.configured} connectionState={frames.connectionState}
-    onAccept={onAccept} onCallEvent={onCallEvent} nameFor={nameFor} preJoinStorageKey={PRE_JOIN_KEY}
+    onAccept={onAccept} onCallEvent={onCallEvent} nameFor={nameFor} preJoinStorageKey={PRE_JOIN_KEY} ringTitle={ringCallTitle}
     // The meeting rides only the lobbies lib/meetingRooms.ts names (initiative huddles, behind VITE_MEETING_ROOMS).
     meeting={SHELL_MEETING}>
     <BoundCallWorkspace channel={boundChannel} />

@@ -8,7 +8,6 @@ import assert from 'node:assert/strict';
 
 import {
   callAvailability,
-  plainCallReason,
   callChannelHref,
   callLabel,
   callTargets,
@@ -58,8 +57,6 @@ test('with no call backend the reason is plain words; the variable names go to t
     assert.equal(!off.ok && off.reason, 'Calls are off in this environment');
     assert.equal(callAvailability({ ...base, gatewayConfigured: false }).ok === false && 'Calls are off in this environment', 'Calls are off in this environment');
     assert.ok(logged.some((l) => String(l).includes('VITE_PLATFORM_API_URL')));
-    assert.equal(plainCallReason('Calls need platform-api — no platformApiUrl (REALTIME_PLATFORM_PUBLIC_URL)'), 'Calls are off in this environment');
-    assert.equal(plainCallReason('Sign in to start a call'), 'Sign in to start a call');
   } finally { console.info = info; }
 });
 

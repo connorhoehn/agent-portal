@@ -369,11 +369,11 @@ function SocialConversationInner({
       {summarize.error && <InlineAlert tone="error" onDismiss={summarize.clearError}>{summarize.error}</InlineAlert>}
       {view === 'pins' && pinState.isLoading && <InlineAlert tone="info">Loading pinned messages…</InlineAlert>}
       {pinState.fetchedShown && <InlineAlert tone="info">Showing the pinned message alongside the latest conversation. Messages between them are not loaded.</InlineAlert>}
-      {/* A call running in this conversation, for every member (ledger S-4). */}
-      <Stack gap="none" className="px-[var(--ui-content-gutter,1rem)] empty:hidden"><LiveCallStrip lobbyName={channel} /></Stack>
       <WrappedConversationSurface
         className="min-h-0 min-w-0 flex-1"
         headerClassName="px-[var(--ui-content-gutter,1rem)] py-2"
+        // A call running in this conversation, for every member, under its header (ledger S-4).
+        belowHeader={<Stack gap="none" className="px-[var(--ui-content-gutter,1rem)] empty:hidden"><LiveCallStrip lobbyName={channel} /></Stack>}
         name={name}
         headingLevel={headingLevel}
         {...(description ? { description } : {})}

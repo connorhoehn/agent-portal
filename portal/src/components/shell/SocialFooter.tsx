@@ -28,7 +28,6 @@
 // confirm, Milo's suggestion) is a button on the row that opens the question in
 // a popover (InterviewRoomFooter), not a card above it. Below 40rem the phone layout keeps its own rules
 // (socialFooter.css).
-import { plainCallReason } from '../../lib/conversationCallModel';
 import { useId, useLayoutEffect, useRef } from 'react';
 import { conversationCallDockProps } from '@connorhoehn/realtime-modules/client/video';
 import { Button, IconButton, Inline, Stack, T, Tooltip } from '@connorhoehn/ui-components/shared';
@@ -190,12 +189,12 @@ function FooterIdle() {
   const idle = idleHuddleControls({ tenant: session?.tenant, hasLobby: !!lobby, hasSocialGrant: (session?.grants.social?.length ?? 0) > 0 });
   if (!idle.show) return null;
   const startReason = !lobby ? idle.startReason ?? undefined
-    : plainCallReason(lobby.startBlockedReason) ?? (host?.startBound ? undefined : 'This page cannot start a huddle');
+    : lobby.startBlockedReason ?? (host?.startBound ? undefined : 'This page cannot start a huddle');
   const messageReason = !lobby ? idle.messageReason ?? undefined
     : composerMounted || pane.registered ? undefined : 'Start the huddle to message it, or open a page with a conversation';
   // A huddle already live on this page (the host watches the lobby, realtime-modules 0.136): who is in it, and Join.
   const live = lobby && host?.call.phase === 'idle' ? host.call.call : null;
-  const joinOff = plainCallReason(host?.unavailableReason ?? null) ?? undefined;
+  const joinOff = host?.unavailableReason ?? undefined;
   const inLive = (live?.participants ?? []).filter(p => !p.isLocal && (p.state === 'in-call' || p.state === 'reconnecting'));
   if (live && inLive.length > 0) return <HuddleBar
     name={lobby!.title}

@@ -113,10 +113,10 @@ describe('which calls are running for everyone else', () => {
   it('a page huddle with one person in it is running', () => {
     expect(occupancyRunning(occ(['ana'], true))).toBe(true);
   });
-  it('a rung call left with one person seated is over (the client ended it on peer-left)', () => {
-    expect(occupancyRunning(occ(['ana']))).toBe(false);
-    expect(occupancyRunning(occ(['ana', 'ana']))).toBe(false);
+  it('a rung call with anyone in it is running (the library closes it at one seat, realtime-modules 0.157)', () => {
+    expect(occupancyRunning(occ(['ana']))).toBe(true);
     expect(occupancyRunning(occ(['ana', 'bo']))).toBe(true);
+    expect(occupancyRunning({ active: true, callId: 'c1', participantUserIds: [], startedAt: null })).toBe(false);
   });
   it('an inactive lobby is not running', () => {
     expect(occupancyRunning({ active: false, callId: null, participantUserIds: [], startedAt: null })).toBe(false);

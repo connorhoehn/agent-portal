@@ -70,7 +70,7 @@ export function useDocumentCall({ docId, href, title, people, onOpenPeople }: {
   const availability = early!; // non-null: `host` is
   startRef.current = () => {
     if (blocked || !here) return;
-    if (availability.ok && !(call.phase === 'idle' && call.call)) { void call.start(targets); return; }
+    if (availability.ok && !(call.phase === 'idle' && call.call)) { void call.start(targets, title ? { title } : undefined); return; }
     pageHuddleStart(call);
   };
   const reason = availability.ok ? null : availability.reason;
@@ -86,7 +86,7 @@ export function useDocumentCall({ docId, href, title, people, onOpenPeople }: {
       if (reason) { setNotice(reason); return; }
       if (call.phase === 'calling') return;
       setNotice(null);
-      void call.start(targets);
+      void call.start(targets, title ? { title } : undefined);
     },
   };
   // Playback and device controls stay in the persistent shell after this

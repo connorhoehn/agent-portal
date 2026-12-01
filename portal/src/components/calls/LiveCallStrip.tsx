@@ -5,14 +5,14 @@
 // rule (it also knows the mock's seeded huddle, which no gateway holds). A slow poll covers a
 // page with no gateway.
 //
-// Drawn with the library's ActiveCallBanner; what the library still lacks is listed in the S-4
-// commit (names as text beside the faces, a disabled reason on Join, a live marker chip).
+// Drawn with the library's ActiveCallBanner (ui-components 2.552: the names beside the faces, a
+// disabled Join with its reason). A refused join (realtime-modules 0.157 phase `failed`) says so
+// here instead of leaving the viewer on "Connecting…".
 import { useEffect, useMemo, useState } from 'react';
 import { useLobbyCall } from '@connorhoehn/realtime-modules/client/video';
-import { ActiveCallBanner, Chip, Stack, T } from '@connorhoehn/ui-components/shared';
+import { ActiveCallBanner, Chip, Stack, T, activeCallParticipantsLabel } from '@connorhoehn/ui-components/shared';
 import { useFetch } from '../../hooks/useFetch';
 import { useCallHost } from '../../lib/conversationCall';
-import { plainCallReason } from '../../lib/conversationCallModel';
 
 export interface LiveCallView {
   lobbyName: string;
@@ -58,30 +58,45 @@ export function LiveCallStrip({ lobbyName, onJoin }: { lobbyName: string | null;
   const host = useCallHost();
   const [dismissed, setDismissed] = useState<string | null>(null);
   const [joining, setJoining] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
   const selfId = host?.self?.userId ?? null;
   const phase = host?.call.phase ?? 'idle';
+  const error = host?.call.error ?? null;
   const mineHere = !!host && host.lobby?.lobbyName === lobbyName && phase !== 'idle' && phase !== 'ended' && phase !== 'failed';
   useEffect(() => { if (mineHere || !live) setJoining(false); }, [mineHere, live]);
+  useEffect(() => { if (mineHere) setFailed(null); }, [mineHere]);
+  // The gateway refused the join (not admitted, or the call is gone): stop "Connecting…" and say why.
+  useEffect(() => {
+    if (!joining || phase !== 'failed') return;
+    setJoining(false);
+    setFailed(error?.code === 'not-in-call' ? 'Could not join this call: it has ended or you were not admitted.' : 'Could not join this call.');
+  }, [joining, phase, error?.code]);
   if (!live || !lobbyName || mineHere || dismissed === live.callId) return null;
   if (selfId && live.participants.some((p) => p.userId === selfId)) return null;
-  const blocked = plainCallReason(host?.unavailableReason ?? host?.lobby?.startBlockedReason ?? null);
+  const blocked = host?.unavailableReason ?? host?.lobby?.startBlockedReason ?? null;
   const elapsedMs = live.startedAt ? Math.max(0, Date.now() - Date.parse(live.startedAt)) : 0;
+  const names = live.participants.map((p) => p.displayName);
   const join = () => {
     if (blocked) return;
+    setFailed(null);
     setJoining(true);
     if (onJoin) { onJoin(); return; }
     if (!host) return;
     // The shell watches the bound lobby; its idle call is the live one to walk into (realtime-modules `rejoin`).
-    if (host.lobby?.lobbyName === lobbyName && host.call.phase === 'idle' && host.call.call?.callId) void host.call.rejoin();
+    if (host.lobby?.lobbyName === lobbyName && (host.call.phase === 'idle' || host.call.phase === 'failed') && host.call.call?.callId) void host.call.rejoin();
     else host.startBound?.();
   };
   return (
-    <Stack gap="xs" data-testid="live-call-strip" data-call-id={live.callId} data-participants={live.participants.map((p) => p.displayName).join('|')}>
+    <Stack gap="xs" data-testid="live-call-strip" data-call-id={live.callId} data-participants={names.join('|')}>
       <ActiveCallBanner open onJoin={join} onDismiss={() => setDismissed(live.callId)} lobbyLabel=""
-        participants={live.participants.map((p) => ({ userId: p.userId, name: p.displayName }))} elapsedMs={elapsedMs} loading={joining} />
-      <T size="xs" data-testid="live-call-strip-who">
-        {live.participants.map((p) => p.displayName).join(', ')} {live.participants.length === 1 ? 'is' : 'are'} in the call.{blocked ? ` ${blocked}, so you cannot join from here.` : ''}
-      </T>
+        participants={live.participants.map((p) => ({ userId: p.userId, name: p.displayName }))} elapsedMs={elapsedMs} loading={joining}
+        participantsLabel={`${activeCallParticipantsLabel(names)} ${names.length === 1 ? 'is' : 'are'} in the call`}
+        joinDisabledReason={blocked ? `${blocked}, so you cannot join from here` : null} />
+      {failed !== null && (
+        <T size="xs" tone="danger" role="alert" data-testid="live-call-strip-failed">
+          {failed}
+        </T>
+      )}
     </Stack>
   );
 }
