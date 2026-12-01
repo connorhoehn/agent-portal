@@ -352,6 +352,18 @@ export interface Evidence {
   status: EvidenceStatus;
 }
 
+/** One item of GET /teams/:id/evidence: scored or awaiting, with who recorded
+ *  it and, once withdrawn or corrected, the record of that (AT-4). */
+export interface TeamEvidenceItem extends Omit<Evidence, 'provenance' | 'dimension_id'> {
+  dimension_id: string;
+  captured_by?: string;
+  captured_by_sub?: string | null;
+  withdrawn_at?: string | null;
+  withdrawn_by?: string | null;
+  withdrawn_reason?: string | null;
+  corrections?: Array<{ previous_excerpt: string; corrected_at: string; corrected_by: string }>;
+}
+
 export interface FollowUpQuestion {
   question_id: string;
   text: string;
@@ -428,6 +440,13 @@ export interface TeamException {
   reason: string;
   approved_by: string;
   approved_at: string;
+  /** Who asked (session subject; `agent:<command>` for an old run-opened request) and their name, when known. */
+  requested_by?: string;
+  requested_by_name?: string | null;
+  requested_at?: string | null;
+  /** The decider's name and reason (AT-4). */
+  approved_by_name?: string | null;
+  decision_reason?: string | null;
 }
 
 export interface ArchetypeOption {

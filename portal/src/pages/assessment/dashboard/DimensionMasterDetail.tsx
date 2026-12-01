@@ -50,6 +50,7 @@ import { DimensionRailControls, DimensionRailList } from './DimensionRail';
 import { DimensionDetailHeader } from './DimensionDetailHeader';
 import { LevelBadge } from './LevelBadge';
 import { EvidenceDraftsPanel } from './EvidenceDraftsPanel';
+import { ExceptionPanel, ManagedEvidence } from './DimensionStewardship';
 import { usePageHuddleComposer } from '../../../components/shell/HuddleComposerDock';
 import type { ConversationRuntime } from '../../../components/chat/ConversationThread';
 import { ConversationComposer } from '../../../lib/conversationComposer';
@@ -245,50 +246,6 @@ function HowAssessedTab({ dimension }: { dimension: Dimension }) {
   );
 }
 
-function EvidenceTab({ dimension }: { dimension: Dimension }) {
-  if (dimension.evidence.length === 0) {
-    return <InlinePlaceholder>No evidence captured yet.</InlinePlaceholder>;
-  }
-  const scored = dimension.evidence.filter((e) => e.scored);
-  const awaiting = dimension.evidence.filter((e) => !e.scored);
-  return (
-    <Stack gap="lg">
-      {scored.length > 0 && (
-        <DetailSection title="Used in the assessment" hint={String(scored.length)} first>
-          <Stack gap="sm">
-            {scored.map((ev) => (
-              <Card key={ev.evidence_id} padding="sm">
-                <Inline justify="between" align="center" gap="sm">
-                  <Chip size="xs" uppercase>{ev.source_type}</Chip>
-                  <MetaLine items={[ev.supports_level === null ? 'assessed' : `supports L${ev.supports_level}`]} />
-                </Inline>
-                <Stack gap="none" className="text-sm text-text-primary">{ev.excerpt}</Stack>
-              </Card>
-            ))}
-          </Stack>
-        </DetailSection>
-      )}
-      {awaiting.length > 0 && (
-        <DetailSection title="Ingested, awaiting assessment" hint={String(awaiting.length)}>
-          <Stack gap="xs">
-            <InlinePlaceholder>
-              Captured at intake and linked to this dimension. It has not been assessed against the rubric yet.
-            </InlinePlaceholder>
-            <Stack gap="sm">
-              {awaiting.map((ev) => (
-                <Card key={ev.evidence_id} padding="sm" className="border-dashed border-warning">
-                  <Chip size="xs" uppercase>{ev.source_type}</Chip>
-                  <Stack gap="none" className="mt-1 text-sm text-text-primary">{ev.excerpt}</Stack>
-                </Card>
-              ))}
-            </Stack>
-          </Stack>
-        </DetailSection>
-      )}
-    </Stack>
-  );
-}
-
 function DefinitionTab({ dimension }: { dimension: Dimension }) {
   return (
     <Stack gap="lg">
@@ -367,6 +324,7 @@ function DetailPane({ dimension, index, teamId, tab, onTabChange, command, onCha
       <Stack gap="sm" className="border-b border-border px-5 pb-5">
         <CertificationStatement dimension={dimension} />
         <MeasuredAgainst dimension={dimension} />
+        <ExceptionPanel teamId={teamId} dimension={dimension} onChanged={onChanged} />
         {dimension.definition && (
           <Stack gap="none" className="text-sm leading-relaxed text-text-secondary">{dimension.definition}</Stack>
         )}
@@ -379,7 +337,7 @@ function DetailPane({ dimension, index, teamId, tab, onTabChange, command, onCha
       <Stack gap="none" className="p-5">
         {tab === 'progress' && <ProgressTab dimension={dimension} teamId={teamId} onChanged={onChanged} command={command} />}
         {tab === 'assessed' && <HowAssessedTab dimension={dimension} />}
-        {tab === 'evidence' && <EvidenceTab dimension={dimension} />}
+        {tab === 'evidence' && <ManagedEvidence teamId={teamId} dimension={dimension} onChanged={onChanged} />}
         {tab === 'definition' && <DefinitionTab dimension={dimension} />}
         {tab === 'history' && <HistoryTab dimension={dimension} />}
       </Stack>
