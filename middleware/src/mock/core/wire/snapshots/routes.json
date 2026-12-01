@@ -2658,7 +2658,7 @@
     {
       "method": "GET",
       "path": "/api/interviews/interviewers",
-      "source": "src/routes/interviews/assignments.ts:105"
+      "source": "src/routes/interviews/assignments.ts:106"
     },
     {
       "method": "GET",
@@ -2668,7 +2668,7 @@
     {
       "method": "POST",
       "path": "/api/interviews/interviews",
-      "source": "src/routes/interviews/assignments.ts:111"
+      "source": "src/routes/interviews/assignments.ts:112"
     },
     {
       "method": "GET",
@@ -2683,7 +2683,7 @@
     {
       "method": "POST",
       "path": "/api/interviews/interviews/:id/answer",
-      "source": "src/routes/interviews/assignments.ts:131"
+      "source": "src/routes/interviews/assignments.ts:132"
     },
     {
       "method": "POST",
@@ -2813,12 +2813,12 @@
     {
       "method": "PUT",
       "path": "/api/interviews/interviews/:id/panel",
-      "source": "src/routes/interviews/assignments.ts:205"
+      "source": "src/routes/interviews/assignments.ts:206"
     },
     {
       "method": "POST",
       "path": "/api/interviews/interviews/:id/panel-notice",
-      "source": "src/routes/interviews/assignments.ts:184"
+      "source": "src/routes/interviews/assignments.ts:185"
     },
     {
       "method": "POST",
@@ -2923,7 +2923,7 @@
     {
       "method": "PUT",
       "path": "/api/interviews/interviews/:id/time",
-      "source": "src/routes/interviews/assignments.ts:223"
+      "source": "src/routes/interviews/assignments.ts:224"
     },
     {
       "method": "GET",
@@ -2943,7 +2943,7 @@
     {
       "method": "GET",
       "path": "/api/interviews/interviews/panel-notice",
-      "source": "src/routes/interviews/assignments.ts:169"
+      "source": "src/routes/interviews/assignments.ts:170"
     },
     {
       "method": "GET",
