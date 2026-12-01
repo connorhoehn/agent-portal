@@ -60,6 +60,7 @@ import DropStep from './submissions/DropStep';
 import PreviewStep from './submissions/PreviewStep';
 import FetchLinksStep from './submissions/FetchLinksStep';
 import RunPromptStep from './submissions/RunPromptStep';
+import { CLEAR_SUBMISSIONS_PATH, clearSubmissionsBody } from './submissions/clearRequest';
 
 type WizardStepKey = 'drop' | 'preview' | 'fetch' | 'run';
 
@@ -293,7 +294,7 @@ export default function SubmissionsPage() {
     if (targets.length === 0) return;
     setBusy(true);
     try {
-      await sendJson('/api/assessment/submissions/clear', 'POST', { items: targets, reset_assessments: true });
+      await sendJson(CLEAR_SUBMISSIONS_PATH, 'POST', clearSubmissionsBody(targets));
       toastSuccess(null, `Cleared ${targets.length} submission${targets.length === 1 ? '' : 's'}`);
       setSelected(new Set());
       load();
