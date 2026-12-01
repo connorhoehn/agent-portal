@@ -11,6 +11,7 @@ import {
   setDeckRenderClockForTests, themeHash,
 } from '../render.js';
 import { ByteLru } from '../byte-lru.js';
+import { stripDeckControlChars } from '../control-chars.js';
 import { resolveDeckTheme, tenantDeckTheme, tenantDeckThemeAdjustments } from '../themes.js';
 import { TENANT_BRANDS } from '../../tenants.generated.js';
 import { hidePptxNodeDetection } from '../../../test-support/pptxTestEnv.js';
@@ -131,6 +132,22 @@ describe('the preview', () => {
 
 describe('the render cache', () => {
   beforeEach(() => renderCache.clear());
+
+  it('a control character in deck text never reaches the exported PowerPoint (P-24, AU-30)', async () => {
+    const valid = validateDeckSpec({
+      title: 'Quarter\u0007 review',
+      slides: [{ id: 'title', layout: 'title', title: 'Quarter\u0001 review\u001b', sources: src }],
+    });
+    if (!valid.ok) throw new Error(valid.errors.join('; '));
+    const file = await renderRevisionBytes('rev-ctrl-1', valid.spec, builtinTheme('plain'), 'pptx');
+    const zip = await (await import('jszip')).default.loadAsync(file.bytes);
+    for (const name of ['docProps/core.xml', 'ppt/slides/slide1.xml']) {
+      const xml = await zip.file(name)!.async('string');
+      // eslint-disable-next-line no-control-regex
+      expect(xml).not.toMatch(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/);
+    }
+    expect(stripDeckControlChars({ a: ['x\u0000y', 'tab\tline\nreturn\r'], n: 3 })).toEqual({ a: ['xy', 'tab\tline\nreturn\r'], n: 3 });
+  });
 
   it('a second request for the same revision, format and theme does not render again', async () => {
     const spec = deck('plain');

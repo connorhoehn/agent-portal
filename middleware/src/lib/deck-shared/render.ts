@@ -17,6 +17,7 @@
 // so the key is the revision id, the format, the engine version and a hash of
 // the resolved theme.
 
+import { stripDeckControlChars } from './control-chars.js';
 import { createHash } from 'node:crypto';
 import JSZip from 'jszip';
 import { deckWarnings, type DeckSpec } from '@connorhoehn/realtime-modules/deck';
@@ -242,7 +243,8 @@ export async function renderRevisionBytes(
   const key = `${revisionId}|${format}|${DECK_ENGINE_VERSION}|${themeHash(theme)}`;
   const hit = renderCache.get(key);
   if (hit) return hit;
-  const file = await renderDeckFile(spec, theme, format);
+  // A revision stored before the save path stripped control characters, or written by an agent, still exports well formed.
+  const file = await renderDeckFile(stripDeckControlChars(spec), theme, format);
   renderCache.set(key, file);
   return file;
 }

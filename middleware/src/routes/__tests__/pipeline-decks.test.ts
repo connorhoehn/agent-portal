@@ -173,6 +173,21 @@ describe('run report deck — authz', () => {
 });
 
 describe('run report deck — revisions, preview, download', () => {
+  it('a saved revision keeps no control characters in its text (P-24, AU-30)', async () => {
+    const runId = await pickRun();
+    const app = as('operator');
+    const made = (await request(app).post(`/api/pipelines/runs/${encodeURIComponent(runId)}/decks`).send({})).body;
+    const spec: DeckSpec = (await request(app).get(`/api/pipelines/decks/${made.deckId}/revisions/${made.revisionId}/spec`)).body;
+    const edited = { ...spec, title: 'Run\u0007 review', slides: spec.slides.map((s) => (s.id === 'summary' ? { ...s, title: 'Exec\u0001utive\tview' } : s)) };
+    const saved = await request(app).post(`/api/pipelines/decks/${made.deckId}/revisions`).send({ spec: edited, baseRevisionId: made.revisionId, label: 'Re\u001btitled' });
+    expect(saved.status).toBe(201);
+    expect(saved.body.label).toBe('Retitled');
+    const stored: DeckSpec = (await request(app).get(`/api/pipelines/decks/${made.deckId}/revisions/${saved.body.id}/spec`)).body;
+    expect(stored.title).toBe('Run review');
+    expect(stored.slides.find((s) => s.id === 'summary')!.title).toBe('Executive view'); // the engine folds the tab in a title to a space
+    await request(app).post('/api/__mock/reset');
+  });
+
   it('saves a person edit; a stale base is 409; reset clears decks', async () => {
     const runId = await pickRun();
     const app = as('operator');

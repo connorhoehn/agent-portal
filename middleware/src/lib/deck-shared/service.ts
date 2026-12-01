@@ -4,6 +4,7 @@
 // everything else — validation, CAS append, the SVG preview, the .pptx and its
 // filename — is here once.
 
+import { stripControlChars, stripDeckControlChars } from './control-chars.js';
 import { config } from '../../config.js';
 import { agentcore } from '../../providers/index.js';
 import { validateDeckSpec, type DeckSpec } from '@connorhoehn/realtime-modules/deck';
@@ -46,7 +47,8 @@ export async function savePersonRevision<D extends DeckHead>(
   body: { spec?: unknown; baseRevisionId?: unknown; lockedSlideIds?: unknown; label?: unknown }, sub: string | null,
 ): Promise<Result<DeckRevisionSummary>> {
   if (!revisions.isRevisionId(body.baseRevisionId)) return { ok: false, status: 400, reason: 'baseRevisionId must name a revision' };
-  const valid = validateDeckSpec(body.spec);
+  // Control characters other than tab and line breaks are dropped before validation (control-chars.ts).
+  const valid = validateDeckSpec(stripDeckControlChars(body.spec));
   if (!valid.ok) return { ok: false, status: 400, reason: 'invalid DeckSpec', details: { errors: valid.errors } };
   const hostErrors = hostSpecErrors(valid.spec);
   if (hostErrors.length) return { ok: false, status: 400, reason: 'invalid DeckSpec', details: { errors: hostErrors } };
@@ -57,14 +59,14 @@ export async function savePersonRevision<D extends DeckHead>(
     }
     locked = [...new Set(body.lockedSlideIds as string[])];
   }
-  if (body.label !== undefined && (typeof body.label !== 'string' || !body.label.trim())) return { ok: false, status: 400, reason: 'label must be a non-empty string' };
+  if (body.label !== undefined && (typeof body.label !== 'string' || !stripControlChars(body.label).trim())) return { ok: false, status: 400, reason: 'label must be a non-empty string' };
   const deck = await lookup();
   if (!deck) return { ok: false, status: 404, reason: 'deck not found' };
   const base = deck.headRevisionId === body.baseRevisionId ? await revisions.getRevision(deckId, body.baseRevisionId) : null;
   if (!base) return { ok: false, status: 409, reason: 'the deck has a newer revision', details: { activeRevisionId: deck.headRevisionId } };
   const appended = await revisions.append({
     id: revisions.newRevisionId(), deckId, baseRevisionId: base.id,
-    label: typeof body.label === 'string' ? clip(body.label, 80) : 'Edited',
+    label: typeof body.label === 'string' ? clip(stripControlChars(body.label), 80) : 'Edited',
     spec: valid.spec, lockedSlideIds: (locked ?? base.lockedSlideIds).filter((id) => valid.spec.slides.some((s) => s.id === id)),
     producedBy: `person:${sub ?? 'unknown'}`, createdBy: sub, summary: null,
   });
