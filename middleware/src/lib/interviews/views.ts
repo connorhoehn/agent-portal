@@ -281,10 +281,14 @@ export class WorldIndex {
     return { id: i.id, roundName: roundOf(this.openingOfInterview(i), i.roundId)?.name ?? UNKNOWN_ROUND, type: i.type, scheduledAt: i.scheduledAt, state: i.state, lead: this.people(i.leadId) };
   }
 
-  /** The earliest interview still to happen on an application. */
+  /**
+   * The earliest interview still to happen on an application. A missed round (missed.ts) is not "next": its window is
+   * over, and Upcoming and the profile's rounds already say Missed (ledger C-17).
+   */
   nextInterview(applicationId: string): InterviewBrief | null {
+    const now = this.nowMs();
     const next = this.interviewsOf(applicationId)
-      .filter((i) => OPEN_STATES.has(i.state) && i.scheduledAt !== null)
+      .filter((i) => OPEN_STATES.has(i.state) && i.scheduledAt !== null && !isMissed(i, now))
       .sort((a, b) => a.scheduledAt!.localeCompare(b.scheduledAt!))[0];
     return next ? this.brief(next) : null;
   }

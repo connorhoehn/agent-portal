@@ -24,12 +24,12 @@ import {
   type InterviewRow, type ItemsResponse,
 } from '../../lib/interviews';
 import {
-  CLEAR_CANT_MAKE_LABEL, CONSENT_EFFECTS_PATH, clearCantMake, clearsCantMake, consentColumnLabel, invitationMessage, inviteLine, issueInvite, rescheduledLine, revokeInvite, setRoundTime, showsConsentColumn, type ConsentEffect, type InviteStatus,
+  CLEAR_CANT_MAKE_LABEL, CONSENT_EFFECTS_PATH, clearCantMake, clearsCantMake, consentColumnLabel, invitationMessage, inviteLine, issueInvite, rescheduledLine, revokeInvite, savedTimeLine, setRoundTime, showsConsentColumn, type ConsentEffect, type InviteStatus,
 } from '../../lib/interviewsUpcoming';
 import { finishedCount, isLive, upcomingRows, type UpcomingShow } from '../../lib/interviewsDesk';
-import { conflictsLine } from '../../lib/interviewsAssign';
 import { roomEntryLabel, roomHref } from '../../lib/interviewsRoom';
 import { useJoinedInterviewCall } from '../../components/shell/InterviewRoomFooter';
+import { conflictsLine } from '../../lib/interviewsAssign';
 import { CantMakeCell, OpeningStateChip, PanelCell, PersonCell } from './interviewsCells';
 import { interviewsCollectionAdapter } from './interviewsCollectionCommands';
 
@@ -179,8 +179,8 @@ function UpcomingWorkspace() {
           if (!out.ok) { if (out.stale) refresh(); return { error: out.error }; }
           setPending(null); setEditing(null);
           // Double-booking is a warning (ledger row C-17): the time is saved, and the clash is said in the same words.
+          setSaved((m) => new Map(m).set(row.id, savedTimeLine(!!next, out.conflicts)));
           const clash = out.conflicts.length ? ` ${conflictsLine(out.conflicts)}` : '';
-          setSaved((m) => new Map(m).set(row.id, next ? `Saved: ${whenWithZone(next)}.${clash}` : 'The time was cleared.'));
           // A changed time (not a first one) offers the invitation message again (ledger C-29, CA-9).
           if (next && row.scheduledAt) setRescheduled((m) => new Map(m).set(row.id, rescheduledLine(out.reasked)));
           refresh();

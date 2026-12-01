@@ -393,6 +393,7 @@ describe('a missed round says so (ledger row C-17)', () => {
   it('reads missed once its window has passed by the tenant\'s clock, keeps its state, and can still be marked as not held', async () => {
     const before = await rowOf(GRETA, 'iv-k1p5w8ra'); // ready, ten minutes, tomorrow
     expect(before).toMatchObject({ state: 'ready', missed: false });
+    expect(((await GRETA.get('/candidates')).body.items as Array<{ nextInterview: { id: string } | null }>).map((r) => r.nextInterview?.id)).toContain('iv-k1p5w8ra');
     const end = Date.parse(before.scheduledAt) + before.round.minutes * 60_000;
     expect(setInterviewsClockOffset(end - Date.now() - 60_000, true)).toBe(true);
     expect((await rowOf(GRETA, 'iv-k1p5w8ra')).missed).toBe(false);
@@ -401,6 +402,9 @@ describe('a missed round says so (ledger row C-17)', () => {
     expect(after).toMatchObject({ state: 'ready', missed: true, revision: before.revision });
     const listed = (await GRETA.get('/interviews')).body.items.find((r: { id: string }) => r.id === 'iv-k1p5w8ra');
     expect(listed.missed).toBe(true);
+    // Not the candidate's "next interview" any more (the Candidates list): the Missed label on Upcoming and the profile says it.
+    const nextIds = async () => ((await GRETA.get('/candidates')).body.items as Array<{ nextInterview: { id: string } | null }>).map((r) => r.nextInterview?.id);
+    expect(await nextIds()).not.toContain('iv-k1p5w8ra');
     const notHeld = await GRETA.post('/interviews/iv-k1p5w8ra/not-held', { revision: after.revision, reason: 'did_not_take_place' });
     expect(notHeld.status).toBe(200);
     expect((await rowOf(GRETA, 'iv-k1p5w8ra'))).toMatchObject({ state: 'cancelled', missed: false });

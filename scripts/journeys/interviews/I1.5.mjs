@@ -84,7 +84,7 @@ export default async function run({ portal, SEED, record, signIn, shoot, resetMo
     await deck.getByRole('button', { name: /Confirm/ }).click();
     await page.getByText('The time was cleared.').first().waitFor({ timeout: 30_000 });
     const cleared = await readInterview(greta, aiko);
-    const ok = /^Saved:/.test(saved) && Math.abs(Date.parse(moved.scheduledAt) - target.getTime()) < 60_000 && moved.state === before.state && got.lines.length > 0 && !/Aiko|Tanaka/.test(got.lines.join(' '))
+    const ok = /^Saved\./.test(saved) && Math.abs(Date.parse(moved.scheduledAt) - target.getTime()) < 60_000 && moved.state === before.state && got.lines.length > 0 && !/Aiko|Tanaka/.test(got.lines.join(' '))
       && cleared.scheduledAt === null;
     record('I1.5c', ok, `confirmed: "${saved}", the round stays ${moved.state}, the lead's bell ${JSON.stringify(got.lines.slice(0, 1))}; cleared: time ${cleared.scheduledAt}`);
   } catch (e) { record('I1.5c', false, `set and clear: ${e.message.split('\n')[0]}`); }

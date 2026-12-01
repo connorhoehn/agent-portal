@@ -77,3 +77,14 @@ test('the recruiter, and only the recruiter, is offered to clear a "can\'t make 
   assert.equal(clearsCantMake({}, true), false);
   assert.equal(CLEAR_CANT_MAKE_LABEL, 'Clear "can\'t make this time"');
 });
+
+// Ledger C-17: the note under a changed time does not repeat the time the cell already shows, and a clash stays short.
+test('the saved note after a change of time does not repeat the time, and says a clash in the assign form\'s words', async () => {
+  const { savedTimeLine } = await import('../interviewsUpcoming.ts');
+  const c = (name: string, at: string, minutes = 60) => ({ person: { id: name, name }, interviewId: 'iv', scheduledAt: at, minutes });
+  assert.equal(savedTimeLine(true, [], 'UTC'), 'Saved.');
+  assert.equal(savedTimeLine(false, [], 'UTC'), 'The time was cleared.');
+  const line = savedTimeLine(true, [c('Hugo Marchetti', '2026-12-02T10:00:00.000Z')], 'UTC');
+  assert.equal(line, 'Saved. Hugo Marchetti is also on a round from 10:00 to 11:00 that day.');
+  assert.doesNotMatch(line, /Dec|2026|UTC|GMT/);
+});

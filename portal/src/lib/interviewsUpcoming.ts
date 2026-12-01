@@ -4,7 +4,7 @@
 
 import { INTERVIEWS_API } from './interviews.ts';
 import { writeJson } from './writeJson.ts';
-import type { SeatConflict } from './interviewsAssign.ts';
+import { conflictsLine, type SeatConflict } from './interviewsAssign.ts';
 
 export type InviteState = 'none' | 'live' | 'revoked' | 'expired' | 'closed' | 'other-interview';
 export interface InviteStatus {
@@ -151,6 +151,15 @@ export function invitationMessage(m: InvitationInput, timeZone?: string): string
     '',
     `${expect} The link is yours alone, so please do not share it. If you cannot make this time, open the link and tell us.`,
   ].join('\n');
+}
+
+/**
+ * The note under a round's time after a change (ledger C-17). The cell above already shows the time, so the note does
+ * not repeat it; a double-booking (a warning, the time is saved) is said in the assign form's words (conflictsLine).
+ */
+export function savedTimeLine(hasTime: boolean, conflicts: readonly SeatConflict[], timeZone?: string): string {
+  if (!hasTime) return 'The time was cleared.';
+  return conflicts.length ? `Saved. ${conflictsLine(conflicts, timeZone)}` : 'Saved.';
 }
 
 // ── The candidate's "I can't make this time" (gap audit 2026-11-20 §6) ─────────────────────────────────────────────────
