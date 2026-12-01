@@ -338,9 +338,9 @@ function mockSummaryRow(p: MockInitiative): Omit<ProjectSummary, keyof typeof EM
     id: p.id,
     name: p.name,
     status: p.status,
-    contributorCount: 1 + p.smes.length,
+    contributorCount: (p.owner ? 1 : 0) + p.smes.length,
     createdAt: p.createdAt,
-    topContributorNames: [p.owner, ...p.smes].map(castName),
+    topContributorNames: [p.owner, ...p.smes].filter(Boolean).map(castName),
     // Overwritten from the ledger's run-derived activity at the return site;
     // createdAt is Aurora's own fallback (`lastAgent ?? createdAt`).
     lastActivityAt: p.createdAt,
@@ -419,9 +419,9 @@ export async function listProjects(opts: {
       return {
         ...p, ...EMPTY_ROLLUPS,
         ownerId: cast.owner,
-        ownerName: p.topContributorNames[0] ?? null,
-        smeNames: p.topContributorNames.slice(1),
-        team: [cast.owner, ...cast.smes.filter(id => id !== cast.owner)].map(personId => ({
+        ownerName: cast.owner ? castName(cast.owner) : null,
+        smeNames: cast.smes.map(castName),
+        team: [cast.owner, ...cast.smes.filter(id => id !== cast.owner)].filter(Boolean).map(personId => ({
           personId, name: castName(personId), role: personId === cast.owner ? 'owner' as const : 'sme' as const,
           avatarUrl: mockAvatarUrl(personId),
         })),
@@ -659,6 +659,13 @@ export async function listProjectSummaries(ids: string[]): Promise<Map<string, s
   return out;
 }
 
+/** A mock contributor's role chip: the governance editor's override when one
+    was set, else the seed's default ('owner' for the owner, 'sme' otherwise). */
+function mockContributionRole(p: MockInitiative, personId: string): string | null {
+  if (p.roles && personId in p.roles) return p.roles[personId] ?? null;
+  return personId === p.owner ? 'owner' : 'sme';
+}
+
 export async function getProject(id: string): Promise<ProjectDetail | null> {
   if (config.mock.aurora) {
     const cast = findInitiative(id);
@@ -688,8 +695,8 @@ export async function getProject(id: string): Promise<ProjectDetail | null> {
       // The owner first, then SMEs — the order Aurora's `weight DESC` returns
       // for the operating model's two weights.
       contributors: [
-        { ...castMember(cast.owner)!, role: 'owner', weight: 1.0, avatarUrl: mockAvatarUrl(cast.owner) },
-        ...cast.smes.map((pid) => ({ ...castMember(pid)!, role: 'sme', weight: 0.8, avatarUrl: mockAvatarUrl(pid) })),
+        ...(cast.owner ? [{ ...castMember(cast.owner)!, role: mockContributionRole(cast, cast.owner), weight: 1.0, avatarUrl: mockAvatarUrl(cast.owner) }] : []),
+        ...cast.smes.map((pid) => ({ ...castMember(pid)!, role: mockContributionRole(cast, pid), weight: 0.8, avatarUrl: mockAvatarUrl(pid) })),
       ],
     };
   }
@@ -878,7 +885,24 @@ export async function updateProjectOwner(
   ownerId: string | null,
 ): Promise<GovernanceWriteResult> {
   if (config.mock.aurora) {
-    return { ok: false, status: 503, error: 'project owner updates require Aurora' };
+    // The fixture's shape of the same write: the owner field moves, the
+    // previous owner stays on as a contributor (the cluster keeps their
+    // contribution row), the new owner leaves the SME list so they are not
+    // listed twice, and any other 'owner' role chip is demoted to 'sme'.
+    const p = findInitiative(projectId);
+    if (!p) return { ok: false, status: 404, error: 'Project not found' };
+    if (ownerId != null && !castMember(ownerId)) return { ok: false, status: 400, error: 'No such person' };
+    const previous = p.owner;
+    if (previous && previous !== ownerId && !p.smes.includes(previous)) p.smes.push(previous);
+    if (ownerId != null) p.smes = p.smes.filter((id) => id !== ownerId);
+    p.owner = ownerId ?? '';
+    if (ownerId != null && p.roles) {
+      for (const [pid, role] of Object.entries(p.roles)) {
+        if (role === 'owner' && pid !== ownerId) p.roles[pid] = 'sme';
+      }
+    }
+    await noteSearchWrite({ type: 'initiative', id: projectId });
+    return { ok: true };
   }
 
   if (ownerId != null) {
@@ -932,7 +956,14 @@ export async function setContributionRole(
   role: string | null,
 ): Promise<GovernanceWriteResult> {
   if (config.mock.aurora) {
-    return { ok: false, status: 503, error: 'contribution role updates require Aurora' };
+    const p = findInitiative(projectId);
+    if (!p) return { ok: false, status: 404, error: 'Project not found' };
+    if (p.owner !== personId && !p.smes.includes(personId)) {
+      return { ok: false, status: 404, error: 'No contribution row for that person on this project' };
+    }
+    p.roles = { ...p.roles, [personId]: role };
+    await noteSearchWrite({ type: 'initiative', id: projectId });
+    return { ok: true };
   }
 
   const params = [strParam('pid', projectId), strParam('person', personId)];

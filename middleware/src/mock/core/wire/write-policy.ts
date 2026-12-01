@@ -1251,7 +1251,7 @@ export const WRITE_SPECS: readonly WriteSpec[] = [
   {
     route: 'PATCH /api/graph/projects/:id',
     persona: 'orgiq/admin',
-    safe: "`updateProjectOwner` is mock-branched and answers 503 without touching anything, so this pins the refusal shape rather than the success one.",
+    safe: "Under MOCK_AURORA `updateProjectOwner` moves `owner` on one row of the registered `initiatives` fixture (mock/initiatives.ts); clearing it (null) keeps the previous owner on as a contributor, and reset puts the seeded owner back. No AWS, no fs, no timer.",
     bodyFrom: 'routes/projects.ts: `ownerId` is required as a key and may be null.',
     intercepts: ['aurora'],
     build: ok({ ownerId: null }),
@@ -1259,7 +1259,8 @@ export const WRITE_SPECS: readonly WriteSpec[] = [
   {
     route: 'PATCH /api/graph/projects/:id/contributors/:personId',
     persona: 'orgiq/admin',
-    safe: 'The contribution-role update is mock-branched and answers 503 without touching anything, so this pins the refusal shape.',
+    safe: 'Under MOCK_AURORA `setContributionRole` writes one entry of `roles` on a row of the registered `initiatives` fixture (mock/initiatives.ts); reset drops it. No AWS, no fs, no timer. A person with no contribution on the resolved initiative answers 404, the real shape.',
+    alsoAccept: [404],
     bodyFrom: 'routes/projects.ts: `role` is required as a key and may be null.',
     intercepts: ['aurora'],
     build: ok({ role: null }),

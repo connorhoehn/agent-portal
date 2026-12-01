@@ -38,6 +38,11 @@ export interface MockInitiative {
   owner: string;
   /** project_contributions rows with role 'sme'. */
   smes: string[];
+  /** A contribution role set through the governance editor, by person id —
+      overrides the default ('owner' for the owner, 'sme' for the rest); null
+      is a cleared role. Absent on the seed. Written by the mock branch of
+      providers/projects.ts setContributionRole. */
+  roles?: Record<string, string | null>;
   /** projects.sponsor_person_id — mirrors the generator's INITIATIVES[*].sponsor. */
   sponsor: string;
   /** projects.summary — 1–3 sentences, the generator's `description`. */
