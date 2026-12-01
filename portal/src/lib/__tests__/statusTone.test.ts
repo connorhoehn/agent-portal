@@ -73,3 +73,10 @@ test('presenceChip', () => {
   assert.deepEqual(presenceChip('stale'), { tone: 'warning', dot: 'static', label: 'stale' });
   assert.deepEqual(presenceChip('offline'), { tone: 'neutral', dot: 'static', label: 'offline' });
 });
+
+// W-8 (WB-27): a bot stopped by its own brakes says which one on its row.
+test('botStatusChip names the run cap and the spent daily budget', () => {
+  assert.equal(botStatusChip({ enabled: true, pausedReason: null, maxRunsPerDay: 3, todayRunCount: 3 }).label, "at today's run cap");
+  assert.equal(botStatusChip({ enabled: true, pausedReason: null, maxRunsPerDay: 3, todayRunCount: 2 }).label, 'enabled');
+  assert.equal(botStatusChip({ enabled: true, pausedReason: 'daily budget reached' }).label, 'budget spent today');
+});

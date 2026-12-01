@@ -103,6 +103,9 @@ export function severityTone(severity: string | null | undefined): ChipTone {
 export interface BotStatusInput {
   enabled: boolean;
   pausedReason?: string | null;
+  /** Today's figures, when the reader has them: a bot at its run cap says so. */
+  maxRunsPerDay?: number | null;
+  todayRunCount?: number | null;
 }
 
 export interface BotStatusChip {
@@ -114,7 +117,14 @@ export interface BotStatusChip {
 export function botStatusChip(bot: BotStatusInput, isPulling?: boolean): BotStatusChip {
   const paused = !bot.enabled || bot.pausedReason != null;
   if (isPulling) return { tone: 'success', label: 'processing' };
+  // A bot its own daily budget paused says why on the row, not in a tooltip (W-8).
+  if (paused && bot.pausedReason === 'daily budget reached') {
+    return { tone: 'warning', label: 'budget spent today', title: 'It spent its daily budget and paused itself. Resume it to run it again, or raise its daily budget.' };
+  }
   if (paused) return { tone: 'warning', label: 'paused', title: bot.pausedReason ?? undefined };
+  if (bot.maxRunsPerDay != null && bot.maxRunsPerDay > 0 && (bot.todayRunCount ?? 0) >= bot.maxRunsPerDay) {
+    return { tone: 'warning', label: 'at today\'s run cap', title: `It has used its ${bot.maxRunsPerDay} run${bot.maxRunsPerDay === 1 ? '' : 's'} for today and runs again tomorrow.` };
+  }
   if (isPulling === false) return { tone: 'neutral', label: 'idle' };
   return { tone: 'success', label: 'enabled' };
 }
