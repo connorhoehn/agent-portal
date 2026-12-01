@@ -9,7 +9,9 @@
 //   reads  — org-leader, hr-admin, program-owner, else ManageBudgets.
 //   writes — ManageBudgets, and never on your own row (nor, while
 //            masquerading, on the real actor's): a user never raises their own.
-//            Not initiative-scoped: a user budget spans initiatives.
+//            A program owner writes only for people on an initiative they own,
+//            never for a higher role (lib/budget-scope.ts, ledger P-14);
+//            org-wide roles are not narrowed.
 // A user reads their own budget at GET /api/me/spend (`budget`).
 
 import { Router, type Request } from 'express';
@@ -21,6 +23,7 @@ import {
 } from '../providers/user-budgets.js';
 import { openHeldUsdForActor, missingHoldsTable } from '../providers/spend-holds.js';
 import { configuredThresholds, thresholdState } from '../lib/budget-threshold-rules.js';
+import { requireUserBudgetScope } from '../lib/budget-scope.js';
 
 export const userBudgetsRouter: Router = Router();
 
@@ -87,6 +90,7 @@ userBudgetsRouter.put('/:userId', manageGate, asyncHandler(async (req, res) => {
     res.status(403).json({ error: 'A user never sets their own budget; ask another budget holder.', gate: 'self-budget' });
     return;
   }
+  if (!await requireUserBudgetScope(req, res, userId)) return;
   const body = (req.body ?? {}) as { allocatedUsd?: unknown; hardCapUsd?: unknown; note?: unknown };
   const allocatedUsd = typeof body.allocatedUsd === 'number' ? body.allocatedUsd : NaN;
   if (!Number.isFinite(allocatedUsd) || allocatedUsd < 0) throw new ValidationError('allocatedUsd must be a finite number >= 0');
@@ -116,6 +120,7 @@ userBudgetsRouter.delete('/:userId', manageGate, asyncHandler(async (req, res) =
     res.status(403).json({ error: 'A user never removes their own budget; ask another budget holder.', gate: 'self-budget' });
     return;
   }
+  if (!await requireUserBudgetScope(req, res, userId)) return;
   if (!await deleteUserBudget(userId)) throw new NotFoundError('No budget for that user');
   res.json({ ok: true });
 }));
