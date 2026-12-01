@@ -274,6 +274,10 @@ describe('the exchange and the guest\'s read', () => {
     expect(refused.body).toEqual({ error: 'This link no longer works.', reason: 'opened-elsewhere' });
     // Nothing else of the interview in that answer, and the cookie is kept so the page can continue here.
     expect(([] as string[]).concat(refused.headers['set-cookie'] ?? []).some((c) => c.startsWith(`${GUEST_COOKIE_NAME}=;`))).toBe(false);
+    // The page asks the room first on a reload: that read must not drop the cookie either.
+    const room = await request(app).get('/api/interview-invite/room').set('Cookie', first);
+    expect(room.body.reason).toBe('opened-elsewhere');
+    expect(([] as string[]).concat(room.headers['set-cookie'] ?? []).some((c) => c.startsWith(`${GUEST_COOKIE_NAME}=;`))).toBe(false);
     const back = await request(app).post('/api/interview-invite/reclaim').set('Cookie', first).send();
     expect(back.status).toBe(200);
     expect(back.body.interview.round.name).toBe('Coding');

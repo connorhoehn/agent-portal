@@ -174,7 +174,7 @@ export function requireGuest(opts: GuestLoadOptions = {}) {
       res.setHeader('Referrer-Policy', 'no-referrer');
       if (!loaded) {
         // Replaced by another opening of a link that still works: say so, and keep the cookie so the page can continue here.
-        if (raw && !opts.endedAfterAdmission && await replacedGuestInvite(raw)) { res.status(404).json(GUEST_ELSEWHERE); return; }
+        if (raw && await replacedGuestInvite(raw)) { res.status(404).json(GUEST_ELSEWHERE); return; }
         // The cookie stays while it still opens the ended room (an admitted guest after the end, finding I2.4e): every other read
         // is refused, but a reload keeps showing "the interview has ended" with the deletion line, not "this link no longer works".
         if (raw && (opts.endedAfterAdmission || !(await loadGuest(raw, interviewsNow(), { endedAfterAdmission: true })))) clearGuestCookie(res);
