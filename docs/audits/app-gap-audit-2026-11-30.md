@@ -32,6 +32,7 @@ The counts in this document are as found on 30 November. Each fix is also marked
 - 1 December, `1b9499157`: CA-3 (ledger C-35, C-31). The candidate's call bar collapses into More at phone width with Leave always on the row; a room on a site with no video calls says so and the lead can start and end the round without a call.
 - 1 December, `6200e7aa8`: AU-21, AU-22, AU-24 (ledger P-19). Only a machine's owner can put a job back on it; a machine job's prompt and output are read by its owner, its requester and the trace roles; each job runs in its own fresh folder.
 - 1 December, `448102a21`: AS-5, AS-25, AS-33, AS-35, AS-40 (ledger AT-4). Evidence is corrected by its author and withdrawn with a reason; N/A is requested on the dimension and shows pending or denied; a decision can be changed with a reason; a lead cannot approve their own request; a note goes under the signed-in person's name.
+- 1 December, `219c4904d`:  (ledger S-11, C-36). A composer left on an ended huddle moves to the running call on join; admitting a candidate sends the room a live event, so the lead's page refreshes at once.
 
 ## Summary
 

@@ -14,7 +14,7 @@ Keeping it: when a row is done, delete it and name the row id in the commit mess
 - **`main` was green** at `db9474c39`, the commit the audit ran against.
 - **The deck builder is built** (K-1): designed layouts, editing in place, the composer's proposal card and five sample decks are on `main`.
 - **Carried over from 27 November and not re-checked:** the two side worktrees (B-3, B-4), Actions on the private repositories (CI-1), and Milo's rebuild, half landed (M-1 to M-3).
-- **140 rows are open:** Candidates 21, platform and money 19, dependency repositories 14, Milo 13, CI 10, Work 9, Social and the shell 9, meeting assistant 9, the agent composer 6, Assessment 5, Access 5, branches 4, voice 4, UI library 4, Pipelines 3, documents 3, planned 1.
+- **138 rows are open:** Candidates 20, platform and money 19, dependency repositories 14, Milo 13, CI 10, Work 9, meeting assistant 9, Social and the shell 8, Assessment 6, the agent composer 6, Access 5, branches 4, voice 4, UI library 4, Pipelines 3, documents 3, planned 1.
 
 ## Closed since the first sweep
 
@@ -151,7 +151,6 @@ From the [app gap audit of 30 November](audits/app-gap-audit-2026-11-30.md). Ids
 | Id | Item | Evidence | Status | Next action | Size |
 |---|---|---|---|---|---|
 | C-34 | The smaller Candidates gaps: a panel member belled with no way to admit, a room that does not notice the round ended, an interviewer taken off a round and not told, no export of a candidate's file, a second kit save that must be retyped, PDF-only résumés, phone-width profile pages. | Audit: the minor and polish findings in the Candidates document | Open | Work through them | M |
-| C-36 | After the lead admits a candidate, the lead's own page keeps showing "Waiting to be let in" and a stale knock prompt until it is reloaded. | `scripts/journeys/interviews/C31-callsoff.mjs` reloads to get past it | Open | Refresh the room's door state on the admit answer and on the room event | S |
 
 ## Work tenant
 
@@ -217,7 +216,6 @@ From the [app gap audit of 30 November](audits/app-gap-audit-2026-11-30.md). Ids
 | S-8 | Phone width: every page built on a list rail keeps the rail and squeezes its content to a sliver, Work's home among them. | Audit SW-22, WP-11, AS-19, AS-42, CA-8, AG-17, WB-58 | Open | Collapse the list rail below about 640px in the library's frame, then adopt it in the portal | M |
 | S-9 | Tenants as separate products: every page of every tenant is titled "Work Portal"; the workspace chooser is branded "WORK"; landing pages open on a "Pick a…" placeholder; record pages are laid out several ways; settings are named three ways. | Audit SW-1, SW-25, SW-27, SW-30, SW-38; `portal/index.html:9` | Open | Title and brand from the tenant's display name; open the most recent item on a landing page; one record frame | M |
 | S-10 | The smaller gaps in Social and the shell: direct messages have no group or mute, forwarding gives no confirmation, raw ids, card grids where tables are the rule, copy slips, an empty footer bar in Candidates. | Audit: the minor and polish findings in the Communication and sweep documents | Open | Work through them page by page | M |
-| S-11 | A person who is in a call sees their composer read "Previous huddle — This huddle has ended" and cannot type in it. Seen in the live-call walk on 1 December. | `scripts/journeys/live-call-strip.mjs`, the screenshot after the third person joins | Open | Bind the composer to the running call's conversation when a person joins from the strip | S |
 | S-12 | A recording cannot be shared with someone outside: the Share control was removed on 1 December because its link led nowhere. | Audit AU-12 | Open | A guest page scoped to one recording, with list and revoke beside it | M |
 
 ## The agent composer
