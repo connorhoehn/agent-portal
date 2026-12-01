@@ -1023,6 +1023,37 @@ def days(n: int) -> str:
     return f"NOW() - INTERVAL '{n} days'"
 
 
+# How many days of history `days_in_month` folds into a young month: the
+# mock's MONTH_LEAD_IN_DAYS (middleware/src/mock/core/clock.ts).
+MONTH_LEAD_IN_DAYS = 3
+
+
+def days_in_month(n: int, lead_in: int = MONTH_LEAD_IN_DAYS) -> str:
+    """TIMESTAMPTZ n days in the past for a row whose COST counts this month.
+
+    The SQL form of the mock's `daysAgoInMonth` (middleware/src/mock/core/clock.ts).
+    Plain `days(n)` puts every row older than today into last month on the 1st
+    (UTC), so a database seeded in the first days of a month read $0 spent.
+    While the month is younger than `lead_in` days, a row of the last `lead_in`
+    days that falls before today is squeezed proportionally into the part of
+    the month before today (on the 1st, into the hours since midnight); order
+    is kept and a row `lead_in` days old or older stays where `days(n)` puts it.
+    From day `lead_in` on this IS `days(n)`.
+    """
+    if n <= 0 or n >= lead_in:
+        return days(max(0, n))
+    t = f"(NOW() - INTERVAL '{n} days')"
+    start = f"(NOW() - INTERVAL '{lead_in} days')"
+    month = "(date_trunc('month', NOW() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC')"
+    today = "(date_trunc('day', NOW() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC')"
+    end = f"(CASE WHEN {today} > {month} THEN {today} ELSE NOW() END)"
+    return (
+        f"(CASE WHEN {start} >= {month} OR {t} >= {end} THEN {t} "
+        f"ELSE date_trunc('milliseconds', {month} + ({t} - {start}) * "
+        f"(EXTRACT(EPOCH FROM {end} - {month}) / EXTRACT(EPOCH FROM {end} - {start}))) END)"
+    )
+
+
 def date_expr(offset: int) -> str:
     """DATE expression offset days from today (negative = past)."""
     if offset < 0:
@@ -1302,13 +1333,15 @@ def main() -> None:
                 status = note.get('status')  # None (finished), 'failed' or 'skipped'
                 seconds = int(note.get('seconds', 240))
                 reason = note['reason']
-                end = f"{days(age)} + INTERVAL '{seconds} seconds'"
+                # Spend counts this month: the mock's daysAgoInMonth rule (P-26).
+                started = days_in_month(age)
+                end = f"{started} + INTERVAL '{seconds} seconds'"
                 if status == 'skipped':
                     # A skipped firing never dispatched: no job, no spend.
                     emit(
                         "INSERT INTO bot_runs (id, bot_id, trigger, job_id, status, cost_usd, started_at, finished_at, outcome) "
                         f"VALUES ('{run_uuid(pid, j + 1)}', '{bid}', 'cron', NULL, 'skipped', 0, "
-                        f"{days(age)}, {end}, '{{\"reason\": \"{q(reason)}\"}}'::jsonb) "
+                        f"{started}, {end}, '{{\"reason\": \"{q(reason)}\"}}'::jsonb) "
                         "ON CONFLICT (id) DO NOTHING"
                     )
                     continue
@@ -1321,14 +1354,14 @@ def main() -> None:
                     f"VALUES ('{jid}', 'devbox:task', '{q(bot['name'])}', "
                     f"'{{\"prompt\": \"{q(prompt_excerpt(bot['mission']))}\", \"requiresReview\": true, \"botId\": \"{bid}\", \"model\": \"us.amazon.nova-lite-v1:0\"}}'::jsonb, "
                     f"'{job_status}', 100, 1, 1, {result}, {job_error}, "
-                    f"'scheduler', {days(age)}, {end}, '{bid}') "
+                    f"'scheduler', {started}, {end}, '{bid}') "
                     "ON CONFLICT (id) DO NOTHING"
                 )
                 outcome = f'{{\"reason\": \"{q(reason)}\"' + (f', \"error\": \"{q(reason)}\"' if status == 'failed' else '') + '}'
                 emit(
                     "INSERT INTO bot_runs (id, bot_id, trigger, job_id, status, cost_usd, started_at, finished_at, outcome) "
                     f"VALUES ('{run_uuid(pid, j + 1)}', '{bid}', 'cron', '{jid}', '{job_status}', {cost}, "
-                    f"{days(age)}, {end}, '{outcome}'::jsonb) "
+                    f"{started}, {end}, '{outcome}'::jsonb) "
                     "ON CONFLICT (id) DO NOTHING"
                 )
             # No 'queued' rows are seeded. The job dispatcher claims any queued
