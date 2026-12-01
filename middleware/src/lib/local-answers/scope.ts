@@ -54,3 +54,14 @@ export function scopeContextLine(scope: AnswerScope | null, stance: AnswerStance
   const advise = stance === 'advise' ? 'Advise only; do not change anything.' : '';
   return [about, advise].filter(Boolean).join(' ');
 }
+
+/**
+ * The person's own question, with the scope line `scopeContextLine` appended
+ * to it removed. Anything that routes on the question (the dev:mock agent's
+ * canned table) must not read the record id in "About the initiative
+ * p-auth-migration." as a word the person asked about.
+ */
+const SCOPE_LINE = /\n\n(?:About (?:the organisation's initiatives|the initiative \S+|the work item \S+)\.)?(?: ?Advise only; do not change anything\.)?\s*$/;
+export function withoutScopeContextLine(message: string): string {
+  return message.replace(SCOPE_LINE, '');
+}

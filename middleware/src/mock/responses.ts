@@ -10,6 +10,7 @@ import { defineFixture, fixtureRegistry } from './core/index.js';
 import { documentEditReply } from './document-agent-edits.js';
 import type { WorkItem } from '../providers/work-items.js';
 import { presentationQuestionPreview } from './presentation-question.js';
+import { withoutScopeContextLine } from '../lib/local-answers/scope.js';
 
 export interface MockResponse {
   keywords: string[];
@@ -146,7 +147,9 @@ export const chatResponses = defineFixture<MockResponse>({
  */
 export function questionOf(message: string): string {
   const end = message.lastIndexOf('</search_context>');
-  return (end >= 0 ? message.slice(end + '</search_context>'.length) : message).trim();
+  // The server also appends the composer's scope line ("About the initiative
+  // p-auth-migration. Advise only; …") — the id in it is not the question.
+  return withoutScopeContextLine(end >= 0 ? message.slice(end + '</search_context>'.length) : message).trim();
 }
 
 const defaultResponse: MockResponse = {
@@ -169,6 +172,9 @@ People and decisions are answered from the search index:
 - **Your work** — "What am I working on?"`,
 };
 
+const CHANGE_REQUEST = /^(?:please\s+)?(?:mark|assign|reassign|add|create|rename|approve|reject|decide|delete|remove|close|reopen|move|set|change|update|cancel|archive|start|schedule)\b/i;
+const WORK_ITEM_KEY = /\b[A-Z][A-Z0-9]*(?:-[A-Z][A-Z0-9]*)*-\d+\b/g;
+
 export function selectMockResponse(message: string, structuredInput?: Record<string, unknown>): MockResponse {
   const presentation = presentationQuestionPreview(structuredInput?.presentationQuestion);
   if (presentation) return presentation;
@@ -178,7 +184,13 @@ export function selectMockResponse(message: string, structuredInput?: Record<str
   // one text message).
   const edit = documentEditReply(structuredInput ?? message);
   if (edit !== null) return { keywords: [], toolCalls: [], response: edit };
-  const lower = questionOf(message).toLowerCase();
+  const question = questionOf(message);
+  // The canned rows are topic summaries. A request to change something ("Mark
+  // ORG-AUTH-9 as done", "Rename Auth Migration…") is not a question about the
+  // topic its words happen to name, so it gets the honest fall-through.
+  if (CHANGE_REQUEST.test(question)) return defaultResponse;
+  // A work item key (ORG-AUTH-9) is a record name, not a topic word.
+  const lower = question.replace(WORK_ITEM_KEY, ' ').toLowerCase();
   const selected = chatResponses.rows().find(r => r.keywords.some(keyword =>
     new RegExp(`(?:^|[^a-z0-9])${keyword.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:$|[^a-z0-9])`, 'i').test(lower))) ?? defaultResponse;
   if (selected.response !== 'Observability work summary') return selected;
