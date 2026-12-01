@@ -578,6 +578,7 @@ export const SHAPE_ENTITIES: Array<ShapeEntity<any>> = [
     unmodelledColumns: {
       cancellation: 'Written only when a round is cancelled (lib/interviews/cancel.ts), and absent from the row otherwise, in both stores. The seed holds no cancelled round: a seeded one would have to name who cancelled it and why, for an act nobody performed.',
       cant_make: 'Written only when a candidate says they cannot make the time (lib/interviews/cant-make.ts), and absent from the row otherwise, in both stores. The seed holds none: it would put words in a candidate\'s mouth for a notice nobody sent.',
+      waivers: 'Written only when a recruiter waives a scorecard or a closing application closes the owed ones (lib/interviews/waive.ts), and absent from the row otherwise, in both stores. The seed holds none: a seeded waiver would name who let a seat off, for an act nobody performed.',
       overdue_rung: 'The overdue reminder\'s once-only marks (lib/interviews/overdue-sweep.ts), written only when a seat is rung and absent from the row while none has been, in both stores. The seed holds none, so a mock reset forgets every ring.',
     },
   },

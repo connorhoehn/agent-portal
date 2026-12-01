@@ -9,7 +9,7 @@ import { interviewsEnabled } from './flag.js';
 import { loadWorld } from './store.js';
 import { interviewsStore } from './store-select.js';
 import { dueOverdue, overdueHours } from './overdue.js';
-import { notifyInterviewScorecardOverdue } from '../social-notify.js';
+import { notifyInterviewScorecardOverdue, notifyInterviewScorecardOverdueRecruiter } from '../social-notify.js';
 import { interviewsNowMs } from './clock.js';
 
 export const OVERDUE_TICK_MS = 60_000;
@@ -20,6 +20,8 @@ export interface OverdueDeps {
   now: () => number;
   load: () => Promise<Awaited<ReturnType<typeof loadWorld>>>;
   ring: typeof notifyInterviewScorecardOverdue;
+  /** The recruiter's copy (ledger C-29, audit CA-5). */
+  ringRecruiter: typeof notifyInterviewScorecardOverdueRecruiter;
   /** Claim one seat's ring in the store; false when it was already claimed. */
   claim: (interviewId: string, key: string) => Promise<boolean>;
   enabled: () => boolean;
@@ -28,6 +30,7 @@ export interface OverdueDeps {
 }
 
 const defaults: OverdueDeps = { now: interviewsNowMs, load: () => loadWorld(interviewsStore()), ring: notifyInterviewScorecardOverdue,
+  ringRecruiter: notifyInterviewScorecardOverdueRecruiter,
   claim: (id, key) => interviewsStore().claimOverdueRing(id, key), enabled: interviewsEnabled, hours: () => overdueHours() };
 
 /** One pass; returns how many rings it sent. Never throws. */
@@ -57,6 +60,14 @@ export async function runOverdueTick(deps: Partial<OverdueDeps> = {}): Promise<n
         userIds: claimed.map((r) => r.userId),
       });
       sent += claimed.length;
+      // The opening's recruiter hears once per round too, claimed with the round's end under their own key.
+      if (opening?.recruiterId && interview.endedAt && await d.claim(interview.id, `${interview.id}|recruiter:${opening.recruiterId}|${interview.endedAt}`)) {
+        await d.ringRecruiter({
+          interviewId: interview.id, hours, owing: rings.length,
+          openingTitle: opening.title, roundName: opening.kit.rounds.find((x) => x.id === interview.roundId)?.name ?? 'Interview',
+          userIds: [opening.recruiterId],
+        });
+      }
     }
     return sent;
   } catch (err) {

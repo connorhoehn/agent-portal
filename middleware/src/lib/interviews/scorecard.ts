@@ -243,8 +243,10 @@ export function newScorecardVersion(args: {
 export const seatedOf = (i: Pick<Interview, 'leadId' | 'panelIds'>): string[] => [i.leadId, ...i.panelIds];
 
 /** Should the interview move to `scored` now? Only from `ended`, once every seated person's scorecard is in. */
-export function isScoredNow(i: Pick<Interview, 'id' | 'leadId' | 'panelIds' | 'state'>, cards: readonly Scorecard[]): boolean {
+export function isScoredNow(i: Pick<Interview, 'id' | 'leadId' | 'panelIds' | 'state' | 'waivers'>, cards: readonly Scorecard[]): boolean {
   if (i.state !== 'ended') return false;
   const authors = new Set(cards.filter((s) => s.interviewId === i.id).map((s) => s.interviewerId));
-  return seatedOf(i).every((p) => authors.has(p));
+  // A waived seat (waive.ts, ledger C-29) does not hold the round back.
+  const waived = new Set((i.waivers ?? []).map((w) => w.userId));
+  return seatedOf(i).every((p) => authors.has(p) || waived.has(p));
 }

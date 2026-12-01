@@ -241,6 +241,16 @@ export const CANCEL_REASONS: readonly CancelReason[] = ['candidate_unavailable',
   'no_show', 'did_not_take_place', 'candidate_withdrew'];
 
 /** Who cancelled a round, when, why, and the optional note (at most 280 characters). */
+/** A scorecard a seat no longer owes (ledger C-29, lib/interviews/waive.ts): who let them off, when, and why. */
+export interface ScorecardWaiver {
+  userId: string;
+  by: string;
+  at: string;
+  reason: string;
+  /** Set when the application's closing waived it, not a recruiter's own waiver. */
+  closed?: boolean;
+}
+
 export interface Cancellation {
   reason: CancelReason;
   note: string | null;
@@ -291,6 +301,8 @@ export interface Interview {
    * Writing one does not bump `revision`: it is the sweep's bookkeeping, not a change anyone reading the round acts on.
    */
   overdueRung?: string[];
+  /** Scorecards waived on this round (lib/interviews/waive.ts), oldest first; absent while none is. */
+  waivers?: ScorecardWaiver[];
   /** Bumped by every write; a write names the revision it was made against (store.ts "Writes"). */
   revision: number;
 }

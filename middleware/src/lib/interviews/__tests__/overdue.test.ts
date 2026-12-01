@@ -179,3 +179,22 @@ describe('the stored once-only mark (ledger C-32)', () => {
     expect(interviewFromRow({ id: 'iv-1', panel_ids: [], question_ids: [], assigned_at: '2026-11-16 10:00:00', overdue_rung: '[]', revision: 2 }).overdueRung).toBeUndefined();
   });
 });
+
+describe('waivers and the recruiter (ledger C-29, audit CA-5)', () => {
+  it('a waived seat owes nothing, so it is not rung', () => {
+    const waived = iv({ waivers: [{ userId: 'u-wen', by: 'u-greta', at: hoursAgo(2), reason: 'Left the company.' }] });
+    expect(users(dueOverdue([waived], [], NOW, new Set()))).toEqual(['u-hugo']);
+  });
+  it('the opening\'s recruiter gets one copy per round, naming how many are owed and never the candidate', async () => {
+    const w = { ...world([iv()]), openings: [{ id: 'op-1', title: 'Data Engineer', recruiterId: 'u-greta', kit: { rounds: [{ id: 'r-1', name: 'System design' }] } }] };
+    const marks = new Set<string>();
+    const ring = jest.fn(async () => []);
+    const ringRecruiter = jest.fn(async () => []);
+    const deps = { now: () => NOW, load: async () => w as never, ring, ringRecruiter, enabled: () => true, hours: () => OVERDUE_HOURS,
+      claim: async (_id: string, key: string) => { if (marks.has(key)) return false; marks.add(key); return true; } };
+    await runOverdueTick(deps);
+    await runOverdueTick(deps);
+    expect(ringRecruiter).toHaveBeenCalledTimes(1);
+    expect(ringRecruiter).toHaveBeenCalledWith({ interviewId: 'iv-1', hours: 24, owing: 2, openingTitle: 'Data Engineer', roundName: 'System design', userIds: ['u-greta'] });
+  });
+});

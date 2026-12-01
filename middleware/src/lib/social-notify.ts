@@ -1157,6 +1157,48 @@ export async function notifyInterviewScorecardOverdue(ev: InterviewScorecardOver
   }
 }
 
+export interface InterviewScorecardOverdueRecruiterEvent {
+  interviewId: string;
+  openingTitle: string;
+  roundName: string;
+  hours: number;
+  /** How many seats on the round still owe. */
+  owing: number;
+  /** The opening's recruiter. */
+  userIds: readonly string[];
+}
+
+/**
+ * The recruiter's copy of the overdue reminder (ledger C-29, audit CA-5): the round still owes scorecards, so they can
+ * chase the seat or waive it on the debrief. Once per round and recruiter, as the seat's own copy is. Never names the
+ * candidate: it opens the debrief by the round.
+ */
+export async function notifyInterviewScorecardOverdueRecruiter(ev: InterviewScorecardOverdueRecruiterEvent): Promise<string[]> {
+  try {
+    if (!sink) return [];
+    const sent: string[] = [];
+    const inbox = notificationInbox();
+    const since = ev.hours === 24 ? 'a day' : ev.hours === 1 ? 'an hour' : ev.hours % 24 === 0 ? `${ev.hours / 24} days` : `${ev.hours} hours`;
+    const cards = ev.owing === 1 ? 'A scorecard is' : `${ev.owing} scorecards are`;
+    for (const userId of new Set(ev.userIds)) {
+      const id = `interview-scorecard-overdue-recruiter:${roundKey(ev.interviewId)}:${userId}`;
+      if (inbox && (await inbox.listForUser(userId).catch(() => [])).some((r) => r.id === id)) continue;
+      sent.push(...await notify([userId], {
+        id,
+        type: 'system',
+        title: `Scorecards overdue: ${snippet(ev.roundName, 60)} for ${snippet(ev.openingTitle, 80)}`,
+        body: `${cards} still not in more than ${since} after the interview ended. Remind the interviewer, or waive it on the debrief with a reason.`,
+        payload: { tenant: 'interviews', kind: 'interview-scorecard-overdue', audience: 'recruiter' },
+        action: { label: 'Open the debrief', href: `/interviews/rounds/${encodeURIComponent(ev.interviewId)}/debrief` },
+      }));
+    }
+    return sent;
+  } catch (err) {
+    console.warn(`[social-notify] interview-scorecard-overdue-recruiter producer failed: ${(err as Error).message}`);
+    return [];
+  }
+}
+
 export interface InterviewCancelledEvent {
   interviewId: string;
   openingTitle: string;

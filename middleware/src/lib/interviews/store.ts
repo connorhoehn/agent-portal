@@ -21,7 +21,7 @@
 // saved first, with the row as it now is).
 
 import { interviewApplicationsFixture, interviewCandidatesFixture, interviewOpeningsFixture, interviewScorecardsFixture, interviewsFixture } from '../../mock/interviews.js';
-import type { Application, Cancellation, Candidate, CandidateEdit, CantMakeNotice, Interview, InterviewState, InterviewsWorld, Opening, OpeningDetails, OpeningKit, Scorecard, StageChange } from './types.js';
+import type { Application, Cancellation, ScorecardWaiver, Candidate, CandidateEdit, CantMakeNotice, Interview, InterviewState, InterviewsWorld, Opening, OpeningDetails, OpeningKit, Scorecard, StageChange } from './types.js';
 import type { Reassignment, SeatAnswerChange } from './assign.js';
 import type { PrivateNote, ScorecardDraft } from './private-notes.js';
 import { candidateVersion } from './types.js';
@@ -70,6 +70,8 @@ export interface InterviewWrites {
    * it was already there (another tick or instance rang it) or the round is gone. No revision bump.
    */
   claimOverdueRing(id: string, key: string): Promise<boolean>;
+  /** Waivers appended to the round and its state set (waive.ts stateAfterWaivers), against `revision`. */
+  waiveScorecards(id: string, waivers: ScorecardWaiver[], state: InterviewState, revision: number): Promise<WriteResult<Interview>>;
   /** Erasure (retention/erasers.ts): the notices of these interviews go; how many there were. */
   eraseCantMake(interviewIds: readonly string[]): Promise<number>;
   /** A seat's answer: the state, the panel, the acceptances and the declines, against `revision`. */
@@ -221,6 +223,10 @@ export class MemoryInterviewsStore implements InterviewsStore {
     if (!row || row.overdueRung?.includes(key)) return false;
     row.overdueRung = [...(row.overdueRung ?? []), key];
     return true;
+  }
+
+  async waiveScorecards(id: string, waivers: ScorecardWaiver[], state: InterviewState, revision: number): Promise<WriteResult<Interview>> {
+    return casInterview(id, revision, (i) => { i.waivers = [...(i.waivers ?? []), ...structuredClone(waivers)]; i.state = state; });
   }
 
   async eraseCantMake(interviewIds: readonly string[]): Promise<number> {

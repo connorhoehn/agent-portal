@@ -15,6 +15,7 @@ import { competencyIdsOfRound } from '../kit.js';
 import { reachOf } from '../scope.js';
 import type { ApplicationStage, Interview, InterviewState, KitCompetency, Recommendation, RoundType, StageChange } from '../types.js';
 import type { PersonRef, WorldIndex } from '../views.js';
+import { waivedSeats } from '../waive.js';
 import { DECISIONS, DECISION_LIMITS, DECISION_TARGET, decisionMove, isDecisionChange, scorecardsMissing, type Decision } from './rules.js';
 
 export interface DebriefScorecard {
@@ -56,6 +57,11 @@ export interface DebriefRound {
   redFlags: Array<{ text: string; by: PersonRef[] }>;
   /** Seats whose scorecard is not in on a round that has been held; empty before the round runs. */
   due: PersonRef[];
+  /** Scorecards waived on this round (ledger C-29): whose, by whom, when and why; `closed` when the application's closing waived it. */
+  waived: Array<{ interviewer: PersonRef; by: PersonRef; at: string; reason: string; closed: boolean }>;
+  /** The round's revision and whether the viewer (the recruiter or an admin) may waive what is still due on it. */
+  revision: number;
+  mayWaive: boolean;
   /** The recap's API path (E3) and the record's page path (E2), once the round has been held; null before. */
   recapPath: string | null;
   recordPath: string | null;
@@ -144,7 +150,10 @@ function roundOf(ix: WorldIndex, i: Interview, names: ReadonlyMap<string, string
       ...(s.redFlagsSeen?.length ? { redFlagsSeen: [...s.redFlagsSeen] } : {}),
     })),
     redFlags: redFlagsTicked(bySeat).map((f) => ({ text: f.text, by: f.by.map((p) => ix.people(p)) })),
-    due: held ? seats.filter((p) => !latest.some((s) => s.interviewerId === p)).map((p) => ix.people(p)) : [],
+    due: held ? seats.filter((p) => !latest.some((s) => s.interviewerId === p) && !waivedSeats(i).has(p)).map((p) => ix.people(p)) : [],
+    waived: (i.waivers ?? []).map((w) => ({ interviewer: ix.people(w.userId), by: ix.people(w.by), at: w.at, reason: w.reason, closed: w.closed === true })),
+    revision: i.revision,
+    mayWaive: i.state === 'ended' && (ix.viewer.role === 'recruiter' || ix.viewer.role === 'admin'),
     recapPath: held ? `/api/interviews/interviews/${encodeURIComponent(i.id)}/recap` : null,
     recordPath: held ? `/interviews/rounds/${encodeURIComponent(i.id)}/record` : null,
   };

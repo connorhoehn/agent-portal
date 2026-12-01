@@ -19,6 +19,7 @@ import { interviewsAction } from '../../lib/interviews/gate.js';
 import { indexFor, param } from '../../lib/interviews/request.js';
 import { checkStageMove, roundsOf, stageMove, stageMoveChange } from '../../lib/interviews/stage-moves.js';
 import { interviewsStore } from '../../lib/interviews/store-select.js';
+import { closeOwedScorecardsOf } from '../../lib/interviews/waive-close.js';
 
 export const stageMovesRouter = Router();
 
@@ -49,5 +50,7 @@ stageMovesRouter.post('/applications/:id/move', manage, asyncHandler(async (req,
     res.status(409).json({ error: STALE, application: { id: written.row.id, stage: written.row.stage } });
     return;
   }
+  // A closing move closes the owed scorecards with it (ledger C-29, CA-5).
+  await closeOwedScorecardsOf(app.id, written.row.stage, session.sub);
   res.json({ application: { id: written.row.id, stage: written.row.stage, basedOn: written.row.history.length } });
 }));

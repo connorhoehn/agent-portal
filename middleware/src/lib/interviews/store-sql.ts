@@ -10,7 +10,7 @@
 // text and JSONB as JSON text, each CAST in the statement; an absent value is NULL.
 import type { SqlParameter } from '@aws-sdk/client-rds-data';
 import type {
-  Application, ApplicationStage, Cancellation, Candidate, CandidateEdit, CantMakeNotice, CompetencyRating, Interview, InterviewState, Opening, OpeningKit, OpeningState,
+  Application, ApplicationStage, Cancellation, Candidate, CandidateEdit, CantMakeNotice, CompetencyRating, ScorecardWaiver, Interview, InterviewState, Opening, OpeningKit, OpeningState,
   OpeningDetails, Recommendation, RoundType, Scorecard, SeatAcceptance, SeatDecline, StageChange,
 } from './types.js';
 import { DuplicateCandidateError, type InterviewsStore, type NewOpening, type WriteResult } from './store.js';
@@ -28,7 +28,7 @@ export const LIST_CANDIDATES_SQL = `SELECT id, name, email, headline, location, 
 export const LIST_APPLICATIONS_SQL = `SELECT id, candidate_id, opening_id, stage, applied_at, history
   FROM interview_applications ORDER BY applied_at, id`;
 const INTERVIEW_COLUMNS = `id, application_id, round_id, type, lead_id, panel_ids, scheduled_at, minutes, state, question_ids,
-  assigned_by, assigned_at, call_id, started_at, ended_at, acceptances, declines, cancellation, cant_make, revision, overdue_rung`;
+  assigned_by, assigned_at, call_id, started_at, ended_at, acceptances, declines, cancellation, cant_make, revision, overdue_rung, waivers`;
 export const LIST_INTERVIEWS_SQL = `SELECT ${INTERVIEW_COLUMNS}
   FROM interviews ORDER BY scheduled_at NULLS LAST, id`;
 export const LIST_SCORECARDS_SQL = `SELECT id, interview_id, interviewer_id, ratings, recommendation, summary, submitted_at, version, changed_after_recap, correction_reason, red_flags_seen
@@ -69,7 +69,7 @@ export const INSERT_INTERVIEW_SQL = `INSERT INTO interviews (${INTERVIEW_COLUMNS
   VALUES (:id, :application_id, :round_id, :type, :lead_id, ARRAY(SELECT jsonb_array_elements_text(CAST(:panel_ids AS JSONB))),
     CAST(:scheduled_at AS TIMESTAMPTZ), :minutes, :state, ARRAY(SELECT jsonb_array_elements_text(CAST(:question_ids AS JSONB))),
     :assigned_by, CAST(:assigned_at AS TIMESTAMPTZ), :call_id, CAST(:started_at AS TIMESTAMPTZ), CAST(:ended_at AS TIMESTAMPTZ),
-    CAST(:acceptances AS JSONB), CAST(:declines AS JSONB), NULL, NULL, 1, CAST('[]' AS JSONB))
+    CAST(:acceptances AS JSONB), CAST(:declines AS JSONB), NULL, NULL, 1, CAST('[]' AS JSONB), CAST('[]' AS JSONB))
   ON CONFLICT (id) DO NOTHING
   RETURNING ${INTERVIEW_COLUMNS}`;
 export const ANSWER_SEAT_SQL = `UPDATE interviews
@@ -176,6 +176,7 @@ export function interviewFromRow(r: Record<string, unknown>): Interview {
     endedAt: isoOrNull(r['ended_at']), acceptances: json<SeatAcceptance[]>(r['acceptances'], []), declines: json<SeatDecline[]>(r['declines'], []),
     ...(json<Cancellation | null>(r['cancellation'], null) ? { cancellation: json<Cancellation | null>(r['cancellation'], null) } : {}),
     ...(json<CantMakeNotice | null>(r['cant_make'], null) ? { cantMake: json<CantMakeNotice | null>(r['cant_make'], null) } : {}),
+    ...(json<ScorecardWaiver[]>(r['waivers'], []).length ? { waivers: json<ScorecardWaiver[]>(r['waivers'], []) } : {}),
     ...(json<string[]>(r['overdue_rung'], []).length ? { overdueRung: json<string[]>(r['overdue_rung'], []) } : {}),
     revision: num(r['revision']),
   };
@@ -308,6 +309,18 @@ export class SqlInterviewsStore implements InterviewsStore {
   async setCantMake(id: string, notice: CantMakeNotice | null, revision: number): Promise<WriteResult<Interview>> {
     return this.casInterview(id, await this.exec(SqlInterviewsStore.SET_CANT_MAKE_SQL, [
       textParam('id', id), intParam('revision', revision), textParam('cant_make', notice ? JSON.stringify(notice) : null),
+    ]));
+  }
+
+  /** Waivers (ledger C-29, waive.ts): appended, and the state the rule chose, against the revision. */
+  static readonly WAIVE_SCORECARDS_SQL = `UPDATE interviews
+  SET waivers = waivers || CAST(:waivers AS JSONB), state = :state, revision = revision + 1
+  WHERE id = :id AND revision = :revision
+  RETURNING ${INTERVIEW_COLUMNS}`;
+
+  async waiveScorecards(id: string, waivers: ScorecardWaiver[], state: InterviewState, revision: number): Promise<WriteResult<Interview>> {
+    return this.casInterview(id, await this.exec(SqlInterviewsStore.WAIVE_SCORECARDS_SQL, [
+      textParam('id', id), intParam('revision', revision), textParam('waivers', JSON.stringify(waivers)), textParam('state', state),
     ]));
   }
 

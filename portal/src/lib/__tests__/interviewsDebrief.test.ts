@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  confirmQuestion, debriefHref, dueLine, missingLine, readsDebrief, reasonProblem, recapLine, redFlagLines, roundEmptyLine, scorecardNotes, sideBySide, applicationSideBySide,
+  confirmQuestion, debriefHref, dueLine, missingLine, readsDebrief, reasonProblem, recapLine, redFlagLines, roundEmptyLine, scorecardNotes, waivedLine, waiveReasonProblem, sideBySide, applicationSideBySide,
   type DebriefApplication, type DebriefScorecard,
 } from '../interviewsDebrief.ts';
 
@@ -44,6 +44,12 @@ test('a round with nothing in says why; one with some in names who is still due'
   assert.equal(roundEmptyLine({ state: 'ended', due: [{ id: 'u-wen', name: 'Wen Zhao' }], scorecards: [] }), 'Nothing is in yet. Due from Wen Zhao.');
   assert.equal(roundEmptyLine({ state: 'ready', due: [], scorecards: [] }), 'This round has not been held yet.');
   assert.equal(roundEmptyLine({ state: 'cancelled', due: [], scorecards: [] }), 'This round did not go ahead.');
+  // Ledger C-29: a round whose every owed scorecard was waived says so, and each waiver reads with who and why.
+  const w = { interviewer: { id: 'u-wen', name: 'Wen Zhao' }, by: { id: 'u-greta', name: 'Greta Lindqvist' }, at: '2026-11-30T10:00:00.000Z', reason: 'Wen left before writing it.', closed: false };
+  assert.equal(roundEmptyLine({ state: 'scored', due: [], scorecards: [], waived: [w] }), 'No scorecard is in: every one owed on this round was waived.');
+  assert.equal(waivedLine(w), 'Wen Zhao\'s scorecard was waived by Greta Lindqvist: Wen left before writing it.');
+  assert.equal(waiveReasonProblem('short'), 'Say why in a sentence. Your reason is shown on the debrief.');
+  assert.equal(waiveReasonProblem('A full sentence of reason.'), null);
   assert.equal(roundEmptyLine({ state: 'scored', due: [], scorecards: [card('a', 'A')] }), null);
   assert.equal(dueLine({ due: [{ id: 'x', name: 'Ola Brandt' }], scorecards: [card('a', 'A')] }), 'Still due from Ola Brandt.');
   assert.equal(dueLine({ due: [], scorecards: [card('a', 'A')] }), null);

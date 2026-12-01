@@ -43,6 +43,11 @@ export interface DebriefRound {
   /** The red flags ticked on the round's submitted scorecards, each once with who ticked it; empty when none. */
   redFlags: Array<{ text: string; by: PersonRef[] }>;
   due: PersonRef[];
+  /** Scorecards waived on this round (ledger C-29): whose, by whom, when and why; `closed` when the application's closing waived it. */
+  waived: Array<{ interviewer: PersonRef; by: PersonRef; at: string; reason: string; closed: boolean }>;
+  /** The round's revision, and whether the viewer may waive what is still due on it (the recruiter, an admin). */
+  revision: number;
+  mayWaive: boolean;
   recapPath: string | null;
   recordPath: string | null;
 }
@@ -115,9 +120,10 @@ export function missingLine(n: number | null, tense: 'now' | 'then' = 'then'): s
 }
 
 /** One line under a round with nothing to read side by side yet. */
-export function roundEmptyLine(r: Pick<DebriefRound, 'state' | 'due' | 'scorecards'>): string | null {
+export function roundEmptyLine(r: Pick<DebriefRound, 'state' | 'due' | 'scorecards'> & { waived?: DebriefRound['waived'] }): string | null {
   if (r.scorecards.length) return null;
   if (r.state === 'declined' || r.state === 'cancelled') return 'This round did not go ahead.';
+  if (!r.due.length && r.waived?.length) return 'No scorecard is in: every one owed on this round was waived.';
   if (!r.due.length) return 'This round has not been held yet.';
   return `Nothing is in yet. Due from ${r.due.map((p) => p.name).join(' and ')}.`;
 }
@@ -227,4 +233,26 @@ export async function decideStage(applicationId: string, body: { decision: Decis
     `${INTERVIEWS_API}/applications/${encodeURIComponent(applicationId)}/stage`, 'POST', body);
   if (r.ok) return { ok: true, view: r.data?.debrief ?? null };
   return { ok: false, error: r.data?.fields?.[0]?.message ?? r.error ?? 'The decision could not be recorded. Try again.', stale: r.status === 409, view: r.data?.debrief ?? null };
+}
+
+export const WAIVE_LIMITS = { reasonMin: 10, reasonMax: 1000 } as const;
+
+/** The waiver's reason as typed, in words when it does not do; null when it does. */
+export function waiveReasonProblem(reason: string): string | null {
+  const r = reason.trim();
+  if (r.length < WAIVE_LIMITS.reasonMin) return 'Say why in a sentence. Your reason is shown on the debrief.';
+  if (r.length > WAIVE_LIMITS.reasonMax) return `Keep the reason under ${WAIVE_LIMITS.reasonMax} characters.`;
+  return null;
+}
+
+/** One line per waived scorecard: "Wen Zhao's scorecard was waived by Greta Lindqvist: why." */
+export const waivedLine = (w: DebriefRound['waived'][number]): string =>
+  (w.closed ? `${w.interviewer.name}'s scorecard was closed when ${w.by.name} closed the application. ${w.reason}`
+    : `${w.interviewer.name}'s scorecard was waived by ${w.by.name}: ${w.reason}`);
+
+/** The recruiter waives a scorecard a seat owes (middleware routes/interviews/waive.ts). */
+export async function waiveScorecard(interviewId: string, body: { interviewerId: string; reason: string; revision: number }): Promise<{ ok: true } | { ok: false; error: string }> {
+  const r = await writeJson<{ fields?: Array<{ message: string }> }>(`${INTERVIEWS_API}/interviews/${encodeURIComponent(interviewId)}/waive`, 'POST', { ...body, reason: body.reason.trim() });
+  if (r.ok) return { ok: true };
+  return { ok: false, error: r.data?.fields?.[0]?.message ?? r.error ?? 'The scorecard could not be waived. Try again.' };
 }

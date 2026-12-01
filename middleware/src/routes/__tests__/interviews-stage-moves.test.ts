@@ -40,7 +40,7 @@ import { getUser, listUsers, type UserInfo } from '../../providers/identity.js';
 import { interviewsFlagGate, interviewsRouter } from '../interviews.js';
 import { fixtureRegistry } from '../../mock/core/index.js';
 import type { Session } from '../../lib/session.js';
-import { interviewApplicationsFixture } from '../../mock/interviews.js';
+import { interviewApplicationsFixture, interviewsFixture } from '../../mock/interviews.js';
 
 const u = (id: string, displayName: string, grants: Record<string, string[]>): UserInfo =>
   ({ id, displayName, email: null, personId: null, epoch: 0, grants });
@@ -240,5 +240,44 @@ describe('the debrief says why there is no decision control', () => {
     const a = (await AMARA.get('/candidates/cand-qz63q3a3/debrief')).body.debrief.applications[0];
     expect(a.history.at(-1)).toMatchObject({ stage: 'hired', by: 'u-greta', byName: 'Greta Lindqvist', reason: 'Signed; starts on the first of the month.', decision: null });
     expect(a.decide.options.every((o: { allowed: boolean }) => !o.allowed)).toBe(true);
+  });
+});
+
+// Ledger C-29 (audit CA-5): the recruiter waives a scorecard a seat owes; a closing application closes the owed ones.
+// iv-g9r1y8lp: Jonah's Leadership round on the EM opening (app-5j2chffb), Wen leading alone, ended, nothing in.
+describe('waiving a scorecard', () => {
+  const ROUND = 'iv-g9r1y8lp';
+  const round = () => interviewsFixture.rows().find((i) => i.id === ROUND)!;
+  const waive = (as: ReturnType<typeof who>, body: Record<string, unknown>) => as.post(`/interviews/${ROUND}/waive`, body);
+  const WAIVE_WHY = 'Wen left the company before writing it up.';
+
+  it('the recruiter waives with a reason: the seat stops owing, the round moves on, and the debrief says who and why', async () => {
+    expect((await waive(GRETA, { interviewerId: 'u-wen', revision: round().revision })).status).toBe(400);
+    const r = await waive(GRETA, { interviewerId: 'u-wen', reason: WAIVE_WHY, revision: round().revision });
+    expect(r.status).toBe(200);
+    expect(r.body.interview).toMatchObject({ id: ROUND, state: 'scored', waived: 'u-wen' });
+    expect(round().waivers).toEqual([{ userId: 'u-wen', by: 'u-greta', at: expect.any(String), reason: WAIVE_WHY }]);
+    const d = (await GRETA.get('/candidates/cand-zrtncmb2/debrief')).body.debrief.applications[0];
+    const row = d.rounds.find((x: { interviewId: string }) => x.interviewId === ROUND);
+    expect(row.due).toEqual([]);
+    expect(row.waived).toEqual([expect.objectContaining({ interviewer: expect.objectContaining({ id: 'u-wen' }), by: expect.objectContaining({ id: 'u-greta' }), reason: WAIVE_WHY, closed: false })]);
+    // Once waived it is not waived again.
+    expect((await waive(GRETA, { interviewerId: 'u-wen', reason: WAIVE_WHY, revision: round().revision })).status).toBe(409);
+  });
+
+  it('refuses a stale read, a seat that is not on the round, and anyone who does not arrange rounds', async () => {
+    const before = round().revision;
+    expect((await waive(GRETA, { interviewerId: 'u-wen', reason: WAIVE_WHY, revision: before + 1 })).status).toBe(409);
+    expect((await waive(GRETA, { interviewerId: 'u-hugo', reason: WAIVE_WHY, revision: before })).status).toBe(409);
+    for (const as of [WEN, AMARA, GRETA_AS_INTERVIEWER]) expect((await waive(as, { interviewerId: 'u-wen', reason: WAIVE_WHY, revision: before })).status).toBe(404);
+    expect((await waive(PRIYA, { interviewerId: 'u-wen', reason: WAIVE_WHY, revision: before })).status).toBe(403);
+    expect(round().revision).toBe(before);
+    expect(round().waivers).toBeUndefined();
+  });
+
+  it('a closing application closes the owed scorecards, by whoever closed it', async () => {
+    const r = await AMARA.post('/applications/app-5j2chffb/stage', { decision: 'reject', reason: 'Not the leadership depth this team needs now.', basedOn: basedOn('app-5j2chffb') });
+    expect(r.status).toBe(201);
+    expect(round()).toMatchObject({ state: 'scored', waivers: [expect.objectContaining({ userId: 'u-wen', by: 'u-amara', closed: true })] });
   });
 });

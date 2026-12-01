@@ -2568,17 +2568,17 @@
     {
       "method": "POST",
       "path": "/api/interviews/applications/:id/move",
-      "source": "src/routes/interviews/stage-moves.ts:30"
+      "source": "src/routes/interviews/stage-moves.ts:31"
     },
     {
       "method": "POST",
       "path": "/api/interviews/applications/:id/stage",
-      "source": "src/routes/interviews/debrief.ts:78"
+      "source": "src/routes/interviews/debrief.ts:79"
     },
     {
       "method": "POST",
       "path": "/api/interviews/applications/:id/withdraw",
-      "source": "src/routes/interviews/cancel.ts:98"
+      "source": "src/routes/interviews/cancel.ts:99"
     },
     {
       "method": "GET",
@@ -2588,7 +2588,7 @@
     {
       "method": "GET",
       "path": "/api/interviews/candidates",
-      "source": "src/routes/interviews.ts:88"
+      "source": "src/routes/interviews.ts:90"
     },
     {
       "method": "POST",
@@ -2598,7 +2598,7 @@
     {
       "method": "GET",
       "path": "/api/interviews/candidates/:id",
-      "source": "src/routes/interviews.ts:97"
+      "source": "src/routes/interviews.ts:99"
     },
     {
       "method": "PATCH",
@@ -2613,7 +2613,7 @@
     {
       "method": "GET",
       "path": "/api/interviews/candidates/:id/debrief",
-      "source": "src/routes/interviews/debrief.ts:36"
+      "source": "src/routes/interviews/debrief.ts:37"
     },
     {
       "method": "POST",
@@ -2663,7 +2663,7 @@
     {
       "method": "GET",
       "path": "/api/interviews/interviews",
-      "source": "src/routes/interviews.ts:113"
+      "source": "src/routes/interviews.ts:115"
     },
     {
       "method": "POST",
@@ -2673,7 +2673,7 @@
     {
       "method": "GET",
       "path": "/api/interviews/interviews/:id",
-      "source": "src/routes/interviews.ts:125"
+      "source": "src/routes/interviews.ts:127"
     },
     {
       "method": "POST",
@@ -2713,7 +2713,7 @@
     {
       "method": "POST",
       "path": "/api/interviews/interviews/:id/cancel",
-      "source": "src/routes/interviews/cancel.ts:95"
+      "source": "src/routes/interviews/cancel.ts:96"
     },
     {
       "method": "POST",
@@ -2798,7 +2798,7 @@
     {
       "method": "POST",
       "path": "/api/interviews/interviews/:id/not-held",
-      "source": "src/routes/interviews/cancel.ts:96"
+      "source": "src/routes/interviews/cancel.ts:97"
     },
     {
       "method": "POST",
@@ -2936,6 +2936,11 @@
       "source": "src/routes/interviews/admission.ts:59"
     },
     {
+      "method": "POST",
+      "path": "/api/interviews/interviews/:id/waive",
+      "source": "src/routes/interviews/waive.ts:30"
+    },
+    {
       "method": "GET",
       "path": "/api/interviews/interviews/panel-notice",
       "source": "src/routes/interviews/assignments.ts:169"
@@ -2943,7 +2948,7 @@
     {
       "method": "GET",
       "path": "/api/interviews/openings",
-      "source": "src/routes/interviews.ts:66"
+      "source": "src/routes/interviews.ts:68"
     },
     {
       "method": "POST",
@@ -2953,7 +2958,7 @@
     {
       "method": "GET",
       "path": "/api/interviews/openings/:id",
-      "source": "src/routes/interviews.ts:74"
+      "source": "src/routes/interviews.ts:76"
     },
     {
       "method": "PUT",

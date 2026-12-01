@@ -6,7 +6,7 @@
 // that has submitted any version is not rung. A ring is keyed by the round, the person and the instant it ended, so it is
 // rung once; the bell's own id carries the round and the person, so the inbox keeps it once across a restart.
 import type { Interview, Scorecard } from './types.js';
-import { seatedOf } from './scorecard.js';
+import { owingSeats } from './waive.js';
 
 /** How many hours after the end the reminder rings, when the deployment sets nothing. */
 export const OVERDUE_HOURS = 24;
@@ -52,9 +52,8 @@ export function dueOverdue(interviews: readonly Interview[], scorecards: readonl
     if (interview.state !== 'ended' || !interview.endedAt) continue;
     const ended = Date.parse(interview.endedAt);
     if (!Number.isFinite(ended) || nowMs - ended < hours * 3_600_000) continue;
-    const authors = new Set(scorecards.filter((s) => s.interviewId === interview.id).map((s) => s.interviewerId));
-    for (const userId of new Set(seatedOf(interview))) {
-      if (authors.has(userId)) continue;
+    // A seat that submitted or was waived (waive.ts, ledger C-29) owes nothing.
+    for (const userId of owingSeats(interview, scorecards)) {
       const key = overdueKey(interview.id, userId, interview.endedAt);
       if (!rung.has(key)) out.push({ interview, userId, key });
     }

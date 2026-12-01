@@ -29,6 +29,7 @@ import { cancelRouter } from './interviews/cancel.js';
 import { cantMakeRouter } from './interviews/cant-make.js';
 import { privateNotesRouter } from './interviews/private-notes.js';
 import { stageMovesRouter } from './interviews/stage-moves.js';
+import { waiveRouter } from './interviews/waive.js';
 import { recordRouter } from './interviews/record.js';
 import { consentEffectsRouter } from './interviews/consent-effects.js';
 import { openingsRouter } from './interviews/openings.js';
@@ -62,7 +63,8 @@ interviewsRouter.use(assignmentsRouter); // lane ASSIGN (row I1.4): assign a rou
 interviewsRouter.use(roomRouter); // lane ROOM (row I2.4): the panel's room, start and end the interview
 interviewsRouter.use(cancelRouter); // ledger C-1: cancel a round, did not take place, withdraw an application
 interviewsRouter.use(cantMakeRouter); // gap audit §6: the recruiter clears the candidate's "I can't make this time"
-interviewsRouter.use(stageMovesRouter); // ledger C-2: the recruiter's stage moves (screening, hired, offer declined, reopen)
+interviewsRouter.use(stageMovesRouter); // ledger C-2: the recruiter's stage moves (screening, not moving forward, hired, offer declined, reopen)
+interviewsRouter.use(waiveRouter); // ledger C-29: the recruiter waives a scorecard a seat owes
 interviewsRouter.get('/openings', asyncHandler(async (req, res) => {
   const ix = await indexFor(req);
   res.setHeader('Cache-Control', 'no-store');

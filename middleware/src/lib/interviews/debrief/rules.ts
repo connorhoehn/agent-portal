@@ -29,7 +29,7 @@
 // history. The write is against `basedOn`, the length of the history the page read; anything else is stale.
 
 import type { Application, ApplicationStage, Interview, InterviewState, Scorecard, StageChange } from '../types.js';
-import { seatedOf } from '../scorecard.js';
+import { owingSeats } from '../waive.js';
 
 export type Decision = 'advance' | 'hold' | 'reject';
 export const DECISIONS: readonly Decision[] = ['advance', 'hold', 'reject'];
@@ -63,10 +63,7 @@ export const STALE_DECISION = 'The stage changed while you were reading. The pag
 
 /** The seats whose scorecard is still due on the held rounds of an application. */
 export function scorecardsMissing(interviews: readonly Interview[], cards: readonly Scorecard[]): number {
-  return interviews.filter((i) => HELD.has(i.state)).reduce((n, i) => {
-    const authors = new Set(cards.filter((s) => s.interviewId === i.id).map((s) => s.interviewerId));
-    return n + seatedOf(i).filter((p) => !authors.has(p)).length;
-  }, 0);
+  return interviews.filter((i) => HELD.has(i.state)).reduce((n, i) => n + owingSeats(i, cards).length, 0);
 }
 
 /** Why a stage takes no decision, naming the recruiter's step (lib/interviews/stage-moves.ts STAGE_MOVE_LABEL) where there is one. */

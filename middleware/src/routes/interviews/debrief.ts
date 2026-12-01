@@ -20,6 +20,7 @@
 import { Router, type NextFunction, type Request, type Response } from 'express';
 import { asyncHandler, NotFoundError } from '../../lib/async-handler.js';
 import { requireAction, resolveSession } from '../../lib/authz.js';
+import { closeOwedScorecardsOf } from '../../lib/interviews/waive-close.js';
 import { NO_DEBRIEF_HERE, ONLY_THE_HIRING_MANAGER, STALE_DECISION, checkDecision, decisionChange, decisionMove, scorecardsMissing, toReview } from '../../lib/interviews/debrief/rules.js';
 import { debriefView, type DebriefView } from '../../lib/interviews/debrief/view.js';
 import { indexFor, param } from '../../lib/interviews/request.js';
@@ -103,6 +104,7 @@ debriefRouter.post('/applications/:id/stage', readersDoNotDecide, requireAction(
     return;
   }
   await markReviewed(app.id);
+  await closeOwedScorecardsOf(app.id, out.row.stage, session.sub);
   void stageDecided(app.id, session.sub);
   res.status(201).json({ debrief: await debriefOf(req, app.candidateId) });
 }));

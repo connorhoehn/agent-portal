@@ -32,6 +32,7 @@ import type { WriteResult } from '../../lib/interviews/store.js';
 import type { Interview } from '../../lib/interviews/types.js';
 import { interviewsNow } from '../../lib/interviews/clock.js';
 import { closeRoom } from './room.js';
+import { closeOwedScorecardsOf } from '../../lib/interviews/waive-close.js';
 
 export const cancelRouter = Router();
 
@@ -123,6 +124,7 @@ cancelRouter.post('/applications/:id/withdraw', manage, asyncHandler(async (req,
     }
     if (r.ok) { cancelled.push(i.id); await closeRoom(i.id); }
   }
+  await closeOwedScorecardsOf(app.id, decided.row.stage, session.sub); // ledger C-29: held rounds stop owing too
   res.json({ application: { id: app.id, stage: decided.row.stage }, cancelled });
   for (const id of cancelled) void interviewCancelled(id, session.sub);
 }));

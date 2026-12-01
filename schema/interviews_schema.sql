@@ -146,7 +146,9 @@ CREATE TABLE IF NOT EXISTS interviews (
   revision           INTEGER NOT NULL DEFAULT 1 CHECK (revision >= 1),
   -- The overdue-scorecard reminder's once-only marks, one "round|seat|end" key per seat rung (lib/interviews/overdue-sweep.ts).
   -- Kept with the round so a restart does not ring again; claiming one does not bump revision.
-  overdue_rung       JSONB NOT NULL DEFAULT '[]'
+  overdue_rung       JSONB NOT NULL DEFAULT '[]',
+  -- Scorecards a seat no longer owes: [{ userId, by, at, reason, closed? }] (lib/interviews/waive.ts). Empty until one is waived.
+  waivers            JSONB NOT NULL DEFAULT '[]'
 );
 ALTER TABLE interviews DROP COLUMN IF EXISTS invite_token_hash;
 -- When the lead started it (the record's clock and header show when it ran, not when it was set for); for tables made before it.
@@ -162,6 +164,8 @@ ALTER TABLE interviews ADD COLUMN IF NOT EXISTS cancellation JSONB;
 ALTER TABLE interviews ADD COLUMN IF NOT EXISTS cant_make JSONB;
 -- The overdue reminder's once-only marks (lib/interviews/overdue-sweep.ts). An empty list until a seat is rung.
 ALTER TABLE interviews ADD COLUMN IF NOT EXISTS overdue_rung JSONB NOT NULL DEFAULT '[]';
+-- Waived scorecards (lib/interviews/waive.ts). An empty list until one is waived.
+ALTER TABLE interviews ADD COLUMN IF NOT EXISTS waivers JSONB NOT NULL DEFAULT '[]';
 CREATE INDEX IF NOT EXISTS interviews_application_idx ON interviews (application_id);
 CREATE INDEX IF NOT EXISTS interviews_lead_idx ON interviews (lead_id);
 

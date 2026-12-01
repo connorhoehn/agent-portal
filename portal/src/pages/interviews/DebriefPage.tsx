@@ -15,7 +15,7 @@
 // this resolves the round to its candidate's debrief.
 
 import {
-  Button, Chip, DataTable, DetailPage, DetailSection, Disclosure, Inline, InlineAlert, LoadingState, MetaLine, Stack, T, type DataTableColumn, type DataTableColumnGroup,
+  Button, Chip, DataTable, DetailPage, DetailSection, Disclosure, FormField, Inline, InlineAlert, LoadingState, MetaLine, Stack, T, Textarea, type DataTableColumn, type DataTableColumnGroup,
 } from '@connorhoehn/ui-components/shared';
 import type { ComposerPrompt } from '@connorhoehn/ui-components/social/rich-composer';
 import { useMemo, useState } from 'react';
@@ -35,6 +35,7 @@ import {
   type DebriefApplication, type DebriefMove, type DebriefRound, type DebriefView, type Decision, type RecapBody, type SideCell, type SideRow,
 } from '../../lib/interviewsDebrief';
 import { plural } from '../../lib/plural';
+import { WAIVE_LIMITS, waiveReasonProblem, waiveScorecard, waivedLine } from '../../lib/interviewsDebrief';
 import { Dash, PanelCell, StageChip } from './interviewsCells';
 
 export default function DebriefPage() {
@@ -138,7 +139,7 @@ function DebriefWorkspace({ view, trail, onChanged }: { view: DebriefView; trail
         ]} />}
         tabs={[
           { id: 'rounds', label: 'Rounds', badge: rounds.length || undefined, testId: 'interviews-debrief-tab-rounds',
-            content: <Stack gap="lg">{view.applications.map((a) => <ApplicationRounds key={a.applicationId} app={a} several={several} />)}</Stack> },
+            content: <Stack gap="lg">{view.applications.map((a) => <ApplicationRounds key={a.applicationId} app={a} several={several} onChanged={onChanged} />)}</Stack> },
           { id: 'history', label: 'Stage history', testId: 'interviews-debrief-tab-history',
             content: <Stack gap="lg">{view.applications.map((a) => <StageHistory key={a.applicationId} app={a} several={several} />)}</Stack> },
         ]} />
@@ -147,7 +148,7 @@ function DebriefWorkspace({ view, trail, onChanged }: { view: DebriefView; trail
   );
 }
 
-function ApplicationRounds({ app, several }: { app: DebriefApplication; several: boolean }) {
+function ApplicationRounds({ app, several, onChanged }: { app: DebriefApplication; several: boolean; onChanged: () => void }) {
   const blocked = app.decide && !app.decide.options.some((o) => o.allowed)
     ? app.decide.options.find((o) => o.decision === 'reject')?.refusal ?? null : null;
   const { columns, rows } = applicationSideBySide(app.rounds, app.competencies);
@@ -176,7 +177,7 @@ function ApplicationRounds({ app, several }: { app: DebriefApplication; several:
         <DataTable rowHeight="content" stickyFirstColumn columnGroups={columnGroups} data-testid="interviews-debrief-side-by-side" aria-label={`${app.opening.title}: scorecards side by side`} data={rows} columns={tableColumns}
           keyField={(r) => r.id} staticRows="Each competency as each interviewer rated it, read in place" />
       )}
-      {app.rounds.map((r) => <RoundBlock key={r.interviewId} round={r} nested={several} />)}
+      {app.rounds.map((r) => <RoundBlock key={r.interviewId} round={r} nested={several} onChanged={onChanged} />)}
     </Stack>
   );
   return several
@@ -185,7 +186,7 @@ function ApplicationRounds({ app, several }: { app: DebriefApplication; several:
 }
 
 /** What the table does not say about one round: when it was, who sat on it, who is still due, the red flags ticked, and Milo's recap under it. */
-function RoundBlock({ round, nested }: { round: DebriefRound; nested: boolean }) {
+function RoundBlock({ round, nested, onChanged }: { round: DebriefRound; nested: boolean; onChanged: () => void }) {
   const navigate = useNavigate();
   const status = roundStatus(round.state);
   const empty = roundEmptyLine(round);
@@ -210,11 +211,54 @@ function RoundBlock({ round, nested }: { round: DebriefRound; nested: boolean })
       <Stack gap="sm">
         {empty && <T size="sm" tone="secondary" data-testid="interviews-debrief-round-empty">{empty}</T>}
         {due && <T size="sm" tone="secondary" data-testid="interviews-debrief-due">{due}</T>}
+        {(round.waived ?? []).map((w) => <T key={`${w.interviewer.id}:${w.at}`} size="sm" tone="secondary" wrap data-testid="interviews-debrief-waived">{waivedLine(w)}</T>)}
+        {round.mayWaive && round.due.map((p) => <WaiveScorecard key={p.id} round={round} person={p} onDone={onChanged} />)}
         {flags.map((f) => <T key={f} size="sm" data-testid="interviews-debrief-red-flag">{f}</T>)}
         {notes.map((n) => <T key={n} size="xs" tone="secondary" data-testid="interviews-debrief-note">{n}</T>)}
         {round.recapPath && <RecapInPlace path={round.recapPath} />}
       </Stack>
     </DetailSection>
+  );
+}
+
+/** The recruiter's "Waive" for one seat still due (ledger C-29): asks for the reason in place, like "Mark withdrawn" confirms in place. */
+function WaiveScorecard({ round, person, onDone }: { round: DebriefRound; person: { id: string; name: string }; onDone: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState('');
+  const [touched, setTouched] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const problem = waiveReasonProblem(reason);
+  if (!open) {
+    return (
+      <Inline gap="sm" align="center">
+        <Button size="sm" variant="secondary" data-testid="interviews-debrief-waive" onClick={() => setOpen(true)}>{`Waive ${person.name}'s scorecard…`}</Button>
+      </Inline>
+    );
+  }
+  const confirm = async () => {
+    setTouched(true);
+    if (problem) return;
+    setBusy(true);
+    setError(null);
+    const out = await waiveScorecard(round.interviewId, { interviewerId: person.id, reason, revision: round.revision });
+    setBusy(false);
+    if (out.ok) { setOpen(false); onDone(); return; }
+    setError(out.error);
+  };
+  return (
+    <Stack gap="sm" data-testid="interviews-debrief-waive-form">
+      <FormField label={`Why waive ${person.name}'s scorecard?`} required
+        hint={`Required, ${WAIVE_LIMITS.reasonMin} to ${WAIVE_LIMITS.reasonMax} characters. It is shown on this debrief with your name; ${person.name} no longer owes it.`}
+        error={touched ? problem ?? undefined : undefined}>
+        {({ labelId: _labelId, ...w }) => <Textarea {...w} minRows={2} autoResize value={reason} onChange={(e) => setReason(e.target.value)} data-testid="interviews-debrief-waive-reason" />}
+      </FormField>
+      {error && <InlineAlert tone="error" data-testid="interviews-debrief-waive-error">{error}</InlineAlert>}
+      <Inline gap="sm">
+        <Button size="sm" variant="primary" disabled={busy} data-testid="interviews-debrief-waive-confirm" onClick={() => { void confirm(); }}>Waive the scorecard</Button>
+        <Button size="sm" variant="ghost" disabled={busy} onClick={() => { setOpen(false); setReason(''); setTouched(false); setError(null); }}>Keep it due</Button>
+      </Inline>
+    </Stack>
   );
 }
 

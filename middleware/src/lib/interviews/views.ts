@@ -226,7 +226,8 @@ export function bucketFor(interview: Interview, viewer: Viewer, scorecards: read
   if (interview.state === 'accepted' && seat === 'lead') return 'to-prepare';
   if (OPEN_STATES.has(interview.state)) return 'upcoming';
   const seated = interview.leadId === viewer.id || interview.panelIds.includes(viewer.id);
-  const mineIn = scorecards.some((s) => s.interviewId === interview.id && s.interviewerId === viewer.id);
+  // A waived scorecard (waive.ts, ledger C-29) is off the viewer's desk, as one submitted is.
+  const mineIn = scorecards.some((s) => s.interviewId === interview.id && s.interviewerId === viewer.id) || (interview.waivers ?? []).some((w) => w.userId === viewer.id);
   // Ended: due until every seat's is in; the viewer whose own is in is done with it (row I5.3).
   if (interview.state === 'ended') return seated && mineIn ? 'done' : 'scorecard-due';
   if (seated && !mineIn) return 'scorecard-due';
