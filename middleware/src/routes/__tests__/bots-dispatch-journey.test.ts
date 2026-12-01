@@ -25,6 +25,9 @@ jest.mock('../../lib/authz.js', () => ({
   readForRolesElseAction: () => (_req: unknown, _res: unknown, next: () => void) => next(),
   requireAction: () => (_req: unknown, _res: unknown, next: () => void) => next(),
   requireSession: () => (_req: unknown, _res: unknown, next: () => void) => next(),
+  // The queue reads now ask who is looking (ledger P-19).
+  resolveSession: (req: { session?: unknown }) => req.session ?? null,
+  isAllowed: async () => true,
 }));
 jest.mock('../../lib/devbox-arn.js', () => ({
   resolveDevboxArn: jest.fn(async () => null),

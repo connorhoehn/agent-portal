@@ -4858,122 +4858,122 @@
     {
       "method": "GET",
       "path": "/api/work/ask-suggestions",
-      "source": "src/routes/work.ts:154"
+      "source": "src/routes/work.ts:157"
     },
     {
       "method": "POST",
       "path": "/api/work/dispatch",
-      "source": "src/routes/work.ts:405"
+      "source": "src/routes/work.ts:462"
     },
     {
       "method": "GET",
       "path": "/api/work/events",
-      "source": "src/routes/work.ts:411"
+      "source": "src/routes/work.ts:468"
     },
     {
       "method": "GET",
       "path": "/api/work/findings",
-      "source": "src/routes/work.ts:420"
+      "source": "src/routes/work.ts:477"
     },
     {
       "method": "POST",
       "path": "/api/work/findings/:id/analyze",
-      "source": "src/routes/work.ts:599"
+      "source": "src/routes/work.ts:656"
     },
     {
       "method": "POST",
       "path": "/api/work/findings/:id/dismiss",
-      "source": "src/routes/work.ts:637"
+      "source": "src/routes/work.ts:694"
     },
     {
       "method": "POST",
       "path": "/api/work/findings/:id/promote",
-      "source": "src/routes/work.ts:557"
+      "source": "src/routes/work.ts:614"
     },
     {
       "method": "POST",
       "path": "/api/work/findings/analyze-batch",
-      "source": "src/routes/work.ts:627"
+      "source": "src/routes/work.ts:684"
     },
     {
       "method": "GET",
       "path": "/api/work/findings/stats",
-      "source": "src/routes/work.ts:633"
+      "source": "src/routes/work.ts:690"
     },
     {
       "method": "GET",
       "path": "/api/work/jobs",
-      "source": "src/routes/work.ts:194"
+      "source": "src/routes/work.ts:197"
     },
     {
       "method": "POST",
       "path": "/api/work/jobs",
-      "source": "src/routes/work.ts:237"
+      "source": "src/routes/work.ts:261"
     },
     {
       "method": "DELETE",
       "path": "/api/work/jobs/:id",
-      "source": "src/routes/work.ts:394"
+      "source": "src/routes/work.ts:446"
     },
     {
       "method": "GET",
       "path": "/api/work/jobs/:id",
-      "source": "src/routes/work.ts:201"
+      "source": "src/routes/work.ts:206"
     },
     {
       "method": "POST",
       "path": "/api/work/jobs/:id/requeue",
-      "source": "src/routes/work.ts:365"
+      "source": "src/routes/work.ts:391"
     },
     {
       "method": "POST",
       "path": "/api/work/jobs/:id/review",
-      "source": "src/routes/work.ts:334"
+      "source": "src/routes/work.ts:358"
     },
     {
       "method": "GET",
       "path": "/api/work/proposals",
-      "source": "src/routes/work.ts:650"
+      "source": "src/routes/work.ts:707"
     },
     {
       "method": "POST",
       "path": "/api/work/proposals",
-      "source": "src/routes/work.ts:657"
+      "source": "src/routes/work.ts:714"
     },
     {
       "method": "POST",
       "path": "/api/work/proposals/:id/decide",
-      "source": "src/routes/work.ts:678"
+      "source": "src/routes/work.ts:735"
     },
     {
       "method": "GET",
       "path": "/api/work/suggestions",
-      "source": "src/routes/work.ts:143"
+      "source": "src/routes/work.ts:146"
     },
     {
       "method": "GET",
       "path": "/api/work/summary",
-      "source": "src/routes/work.ts:58"
+      "source": "src/routes/work.ts:61"
     },
     {
       "method": "GET",
       "path": "/api/work/sweeps/jobs",
-      "source": "src/routes/work.ts:500"
+      "source": "src/routes/work.ts:557"
     },
     {
       "method": "GET",
       "path": "/api/work/sweeps/jobs/:id",
-      "source": "src/routes/work.ts:491"
+      "source": "src/routes/work.ts:548"
     },
     {
       "method": "POST",
       "path": "/api/work/sweeps/run",
-      "source": "src/routes/work.ts:459"
+      "source": "src/routes/work.ts:516"
     },
     {
       "method": "GET",
       "path": "/api/work/sweeps/runs",
-      "source": "src/routes/work.ts:516"
+      "source": "src/routes/work.ts:573"
     },
     {
       "method": "GET",
