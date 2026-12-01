@@ -15,6 +15,7 @@ import {
   DropdownMenu,
   FormField,
   Inline,
+  InlineAlert,
   Input,
   Modal,
   Stack,
@@ -23,7 +24,8 @@ import {
 import { resetConfirmLines, teamActionKeys, type TeamActionKey } from './teamLifecycleModel';
 import { useCapabilities } from '../../../lib/capabilities';
 import { toastError, toastSuccess } from '../../../lib/toastStore';
-import { sendJson } from '../../../lib/writeJson';
+import { HttpError, sendJson } from '../../../lib/writeJson';
+import { leadSaveBody } from './scorecardLive';
 import { useNavigate } from 'react-router';
 import { deckPaths } from '../decks/decksApi';
 
@@ -31,6 +33,8 @@ interface TeamActionsMenuProps {
   teamId: string;
   teamName: string;
   currentLead: string;
+  /** The team's updated_at when the page loaded — sent with Change lead so a stale save is refused (AT-5). */
+  version?: string;
   /** The scorecard's open follow-up count, named in the reset confirmation. */
   openQuestions?: number;
   /** PATCH (lead) or POST reset-assessment succeeded — refetch the team detail. */
@@ -39,7 +43,7 @@ interface TeamActionsMenuProps {
   onDeleted: () => void;
 }
 
-export function TeamActionsMenu({ teamId, teamName, currentLead, openQuestions = 0, onChanged, onDeleted }: TeamActionsMenuProps) {
+export function TeamActionsMenu({ teamId, teamName, currentLead, version, openQuestions = 0, onChanged, onDeleted }: TeamActionsMenuProps) {
   const { can, ready } = useCapabilities();
   const [leadOpen, setLeadOpen] = useState(false);
   const [resetOpen, setResetOpen] = useState(false);
@@ -47,8 +51,10 @@ export function TeamActionsMenu({ teamId, teamName, currentLead, openQuestions =
   const navigate = useNavigate();
   const [lead, setLead] = useState(currentLead);
   const [busy, setBusy] = useState(false);
+  // AT-5 (audit AS-36): the server's sentence when someone else changed the team first.
+  const [leadConflict, setLeadConflict] = useState<string | null>(null);
 
-  useEffect(() => { if (leadOpen) setLead(currentLead); }, [leadOpen, currentLead]);
+  useEffect(() => { if (leadOpen) { setLead(currentLead); setLeadConflict(null); } }, [leadOpen, currentLead]);
 
   const canScore = ready && can('ScoreAssessment');
   const canDeck = ready && can('RunAssessmentAgent');
@@ -58,12 +64,18 @@ export function TeamActionsMenu({ teamId, teamName, currentLead, openQuestions =
   async function saveLead() {
     setBusy(true);
     try {
-      await sendJson(`/api/assessment/teams/${encodeURIComponent(teamId)}`, 'PATCH', { assessment_lead: lead.trim() });
+      await sendJson(`/api/assessment/teams/${encodeURIComponent(teamId)}`, 'PATCH', leadSaveBody(lead, version));
       toastSuccess(null, 'Assessment lead updated');
       setLeadOpen(false);
       onChanged();
     } catch (err) {
-      toastError(null, 'Could not update lead', (err as Error).message);
+      if (err instanceof HttpError && err.status === 409) {
+        // Shown in place; the scorecard refetches so the next save is against the new version.
+        setLeadConflict(err.message);
+        onChanged();
+      } else {
+        toastError(null, 'Could not update lead', (err as Error).message);
+      }
     } finally {
       setBusy(false);
     }
@@ -129,9 +141,12 @@ export function TeamActionsMenu({ teamId, teamName, currentLead, openQuestions =
           </Inline>
         }
       >
-        <FormField label="Assessment lead">
-          {({ id }) => <Input id={id} value={lead} placeholder="e.g. Dana Ko" onChange={(e) => setLead(e.target.value)} />}
-        </FormField>
+        <Stack gap="sm">
+          {leadConflict && <InlineAlert tone="warning" data-testid="lead-save-conflict">{leadConflict}</InlineAlert>}
+          <FormField label="Assessment lead">
+            {({ id }) => <Input id={id} value={lead} placeholder="e.g. Dana Ko" onChange={(e) => setLead(e.target.value)} />}
+          </FormField>
+        </Stack>
       </Modal>
 
       <ConfirmDialog

@@ -177,6 +177,8 @@ export type AssessmentSSEEvent =
   | { type: 'run.progress'; run_id: string; command: string; team_id: string | null; percent: number; ts: string }
   | { type: 'run.completed'; run_id: string; command: string; team_id: string | null; summary: string; ts: string }
   | { type: 'run.failed'; run_id: string; command: string; team_id: string | null; reason: string; ts: string }
+  // AT-5 (audit AS-36): someone changed a team's scorecard (who and what, no content).
+  | { type: 'team.changed'; team_id: string; by: string; by_name: string; what: string; updated_at: string | null; ts: string }
   // Synthesized server-side for a single reconnecting client when its
   // Last-Event-ID predates the broker's ring buffer retention — some events
   // between what it last saw and now are gone for good. Never appears in

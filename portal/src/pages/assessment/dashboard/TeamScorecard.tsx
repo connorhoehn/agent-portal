@@ -34,6 +34,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { SidePane, useSidePane } from '@connorhoehn/ui-components';
 import {
+  InlineAlert,
   Button,
   Chip,
   MetaLine,
@@ -74,7 +75,7 @@ import { StoriesPanel } from './StoriesPanel';
 import { TeamActionsMenu } from './TeamActionsMenu';
 import { previousLevels, previousResultCounts, previousResultLine } from './teamLifecycleModel';
 import { TeamFiles } from './TeamFiles';
-import { useTeamDetail } from './useTeamDetail';
+import { useScorecardLive, useTeamDetail } from './useTeamDetail';
 import { SCORECARD_TABS, scorecardFacts, type ScorecardTab } from './scorecardHeaderModel';
 import { fmtDate, teamCertificationHeadline, teamCertificationSubline } from '../types';
 import { formatTeamStatus } from '../assessmentFormat';
@@ -97,6 +98,8 @@ interface TeamScorecardProps {
 export function TeamScorecard({ teamId, tab, onTabChange, revealDiscussion = false }: TeamScorecardProps) {
   const navigate = useNavigate();
   const { data, isLoading, isError, notFound, refresh } = useTeamDetail(teamId);
+  // AT-5 (audit AS-36): someone else's change, or a finished run, refetches this page.
+  const live = useScorecardLive(teamId, refresh);
   // `?dimension=<id>` opens that dimension (a dimension reference card's Open lands here).
   const [searchParams] = useSearchParams();
   const linkedDimension = searchParams.get('dimension');
@@ -225,6 +228,9 @@ export function TeamScorecard({ teamId, tab, onTabChange, revealDiscussion = fal
                 {compact && facts}
                 <T size="sm" tone="primary" wrap>{certHeadline}</T>
                 {certSubline && <T size="xs" tone="secondary" wrap>{certSubline}</T>}
+                {live.notice && (
+                  <InlineAlert tone="info" onDismiss={live.dismiss} data-testid="scorecard-live-notice">{live.notice}</InlineAlert>
+                )}
                 <WorkflowStepper steps={workflow_steps} className="py-1" />
                 <EvidenceCoverage dimensions={dimensions} />
                 {team.previous_result && (
@@ -254,6 +260,7 @@ export function TeamScorecard({ teamId, tab, onTabChange, revealDiscussion = fal
               teamId={team.id}
               teamName={team.name}
               currentLead={team.assessment_lead}
+              version={team.updated_at}
               openQuestions={team.followups_open}
               onChanged={refresh}
               onDeleted={() => navigate('/assessment/teams')}
