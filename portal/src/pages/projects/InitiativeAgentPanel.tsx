@@ -1,3 +1,4 @@
+import { AnswerCharge } from '../../components/chat/AnswerCharge';
 import { useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react';
 import { useNavigate } from 'react-router';
 import { useAgentStream } from '@connorhoehn/realtime-modules/agent-streaming/client';
@@ -41,15 +42,21 @@ export function InitiativeAgentPanel({ ref, projectId, onOpenWorkItem, assistant
   const [startedAt, setStartedAt] = useState(0);
   const [elapsed, setElapsed] = useState(0);
   const transcriptRef = useRef<HTMLDivElement | null>(null);
+  const [latestRunId, setLatestRunId] = useState<string | null>(null);
   const followOutput = useRef(true);
   const stream = useAgentStream({
     url: '/api/agents/orgiq-supervisor/invoke',
-    fetch: (input, init) => agentInvokeFetch(input, {
-      ...init,
-      signal: abort.current
-        ? AbortSignal.any([abort.current.signal, ...(init?.signal ? [init.signal] : [])])
-        : init?.signal,
-    }),
+    fetch: async (input, init) => {
+      const res = await agentInvokeFetch(input, {
+        ...init,
+        signal: abort.current
+          ? AbortSignal.any([abort.current.signal, ...(init?.signal ? [init.signal] : [])])
+          : init?.signal,
+      });
+      // The run id the invoke answered in, so the turn can say what it was charged (P-15, AG-15).
+      setLatestRunId(res.headers.get('X-AGUI-Run-Id'));
+      return res;
+    },
     buildBody: (message, { sessionId }) => initiativeAgentBody(message, currentRequest.current, sessionId ?? undefined),
   });
   const { messages, steps, activeToolCalls, streamingText, isStreaming, error, sendMessage } = stream;
@@ -165,6 +172,7 @@ export function InitiativeAgentPanel({ ref, projectId, onOpenWorkItem, assistant
       {latest && !isStreaming && !error && !stopped && !hasAnswer && <InlineAlert tone="warning">
         <Stack gap="sm"><T size="sm">No result received.</T><Button size="sm" variant="secondary" onClick={() => submit(latest)}>Retry this task</Button></Stack>
       </InlineAlert>}
+      {latest && !isStreaming && hasAnswer && <AnswerCharge runId={latestRunId} />}
       {latest && !isStreaming && <T size="xs" tone="secondary" wrap>Ask a follow-up using Agent in the composer below.</T>}
     </Stack>
   </Stack>;

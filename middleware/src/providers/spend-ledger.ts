@@ -727,6 +727,31 @@ export async function bookedForRuns(runRefs: readonly string[]): Promise<Map<str
   return out;
 }
 
+/**
+ * One ledger row's booked figure, read only for the person it was charged to (P-15, AG-15: an answer
+ * shows its charge). Null when there is no row, the row is someone else's, or its cost is unknown.
+ */
+export async function chargeOf(source: SpendSource, sourceId: string, actorId: string): Promise<{ usd: number; basis: CostBasis } | null> {
+  if (config.mock.aurora) {
+    try {
+      const e = spendEntries.rows().find((x) => x.source === source && x.sourceId === sourceId);
+      return e && e.actorId === actorId && e.costUsd != null ? { usd: e.costUsd, basis: e.costBasis } : null;
+    } catch { return null; }
+  }
+  try {
+    const rows = await exec(
+      `SELECT cost_usd::float8 AS cost_usd, cost_basis FROM spend_entries
+        WHERE source = :source AND source_id = :sid AND actor_id = :actor AND cost_usd IS NOT NULL`,
+      [s('source', source), s('sid', sourceId), s('actor', actorId)],
+    );
+    const r = rows[0];
+    return r ? { usd: Number(r['cost_usd']), basis: String(r['cost_basis']) as CostBasis } : null;
+  } catch (err) {
+    if (missingTable(err)) return null;
+    throw err;
+  }
+}
+
 /** Offline the fixtures ARE the ledger, so readers that switch on SPEND_LEDGER read it regardless. */
 export function ledgerIsFixture(): boolean {
   return config.mock.aurora === true;

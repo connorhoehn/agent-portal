@@ -133,7 +133,10 @@ export interface RecordAgentInvokeInput {
  * the price table); written with an unknown cost when there is none. Best
  * effort, like every ledger write: it never fails the answer.
  */
-export async function recordAgentInvoke(input: RecordAgentInvokeInput): Promise<void> {
+/** What one invoke was charged: the booked figure and its basis, or null when it could not be recorded. */
+export interface AgentInvokeCharge { costUsd: number | null; costBasis: 'reported' | 'estimated' | 'unknown' }
+
+export async function recordAgentInvoke(input: RecordAgentInvokeInput): Promise<AgentInvokeCharge | null> {
   try {
     const [{ recordSpend }, { estimateUsageCost }] = await Promise.all([
       import('../providers/spend-ledger.js'), import('./model-prices.js'),
@@ -157,7 +160,9 @@ export async function recordAgentInvoke(input: RecordAgentInvokeInput): Promise<
       outputTokens: input.usage?.usage.outputTokens ?? null,
       provider: 'bedrock',
     });
+    return { costUsd, costBasis: costUsd == null ? 'unknown' : reported != null ? 'reported' : 'estimated' };
   } catch (err) {
     console.warn(`[agent-invoke-spend] ${input.feature} ${input.sourceId} not recorded: ${(err as Error).message}`);
+    return null;
   }
 }

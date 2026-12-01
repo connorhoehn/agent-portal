@@ -50,6 +50,7 @@ import { friendlyToolName } from '../components/chat/toolCallSummary';
 import { coalesceAssistantMessages } from '../components/chat/coalesceMessages';
 import { collapseFailedTurn } from '../components/chat/collapseFailedTurn';
 import { FeedbackControl } from '../components/chat/FeedbackControl';
+import { AnswerCharge } from '../components/chat/AnswerCharge';
 import { agentInvokeFetch } from '../components/chat/agentInvokeFetch';
 import { readSearchEvidence, linkSearchCitations } from './search/searchModel';
 import { claimDeepLinkPrompt, createTurnGate } from './search/turnGate';
@@ -844,7 +845,10 @@ function InvokePage({ renderWorkspace, renderAnswerEvidence, contextRefs = [], a
                 {renderWorkspace && msg.role === 'assistant' && renderAnswerEvidence?.(msg.toolCalls)}
                 {(!renderWorkspace || sources.some(source => source.kind !== 'graph') || !readSearchEvidence(msg.toolCalls).length) && <SourceChips sources={sources} {...(provenance ? { provenance } : {})} />}
                 {msg.role === 'assistant' && (
-                  <FeedbackControl invocationId={answerInvocationId(msg)} runId={runIdByMessage[msg.id]} />
+                  <>
+                    <FeedbackControl invocationId={answerInvocationId(msg)} runId={runIdByMessage[msg.id]} />
+                    <AnswerCharge runId={runIdByMessage[msg.id]} />
+                  </>
                 )}
               </Stack>
             );

@@ -8,7 +8,7 @@ const mockStream = {
   runId: 'run-1', closed: false,
   stepStarted: jest.fn(), stepFinished: jest.fn(),
   toolCallStart: jest.fn(), toolCallArgs: jest.fn(), toolCallEnd: jest.fn(), toolCallResult: jest.fn(),
-  textMessageStart: jest.fn(), textMessageContent: jest.fn(), textMessageEnd: jest.fn(), runFinished: jest.fn(),
+  textMessageStart: jest.fn(), textMessageContent: jest.fn(), textMessageEnd: jest.fn(), runFinished: jest.fn(), custom: jest.fn(),
 };
 jest.mock('@connorhoehn/realtime-modules/agent-streaming', () => ({
   agentStreamMiddleware: (handler: (req: unknown, stream: unknown, signal: AbortSignal) => Promise<void>) =>
@@ -104,6 +104,25 @@ describe('the chat invoke reserves and records spend', () => {
     })]);
     expect(invokeRows()[0]!.costUsd).toBeCloseTo(12 * 0.0008 + 0.8 * 0.0032, 6);
     expect(mockHolds()).toEqual([expect.objectContaining({ source: 'agent_invoke', sourceId: runId, actorId: USER, status: 'settled' })]);
+  });
+
+  it('a charged answer says what it was charged, to the person charged only; a free one says nothing (P-15, AG-15)', async () => {
+    userBudgets.rows().push({ userId: USER, allocatedUsd: 1_000, hardCapUsd: null, note: null, setBy: 'u-release' });
+    streamAnswer({ usage: { inputTokens: 12_000, outputTokens: 800 } });
+    const res = await invoke();
+    const runId = res.headers[AGUI_RUN_ID_HEADER.toLowerCase()];
+    expect(mockStream.custom).toHaveBeenCalledWith('charge', expect.objectContaining({ basis: 'estimated' }));
+    const mine = await request(app).get(`/api/agents/runs/${runId}/charge`);
+    expect(mine.body.charge).toMatchObject({ basis: 'estimated' });
+    expect(mine.body.charge.usd).toBeCloseTo(12 * 0.0008 + 0.8 * 0.0032, 6);
+    principal = { sub: 'u-someone-else', role: 'org-leader', tenant: 'orgiq' };
+    expect((await request(app).get(`/api/agents/runs/${runId}/charge`)).body).toEqual({ charge: null });
+    principal = { sub: USER, role: 'org-leader', tenant: 'orgiq' };
+    streamAnswer();
+    mockStream.custom.mockClear();
+    const free = await invoke();
+    expect(mockStream.custom).not.toHaveBeenCalled();
+    expect((await request(app).get(`/api/agents/runs/${free.headers[AGUI_RUN_ID_HEADER.toLowerCase()]}/charge`)).body).toEqual({ charge: null });
   });
 
   it('an invoke whose answer carries no usage still writes its row, with an unknown cost, and keeps the hold until it expires', async () => {

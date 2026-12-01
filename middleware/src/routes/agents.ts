@@ -58,6 +58,19 @@ agentsRouter.get('/', requireTenant('orgiq'), asyncHandler(async (req, res) => {
   res.json({ agents: listing.items.filter((r: { id: string; name?: string }) => agentServesSession([r.id, r.name], session)), ...degradedFields(listing) });
 }));
 
+// GET /api/agents/runs/:runId/charge — what one of the caller's own answers was charged (P-15, AG-15):
+// the agent_invoke ledger row keyed by the run id the invoke answered in X-AGUI-Run-Id. `charge` is
+// null for an answer that was free, not booked yet, or not the caller's.
+agentsRouter.get('/runs/:runId/charge', asyncHandler(async (req, res) => {
+  const session = resolveSession(req);
+  const runId = String(req.params['runId'] ?? '');
+  res.set('Cache-Control', 'no-store');
+  if (!session || !/^[A-Za-z0-9._:-]{1,128}$/.test(runId)) { res.json({ charge: null }); return; }
+  const { chargeOf } = await import('../providers/spend-ledger.js');
+  const charge = await chargeOf('agent_invoke', runId, session.sub);
+  res.json({ charge: charge && charge.usd > 0 ? charge : null });
+}));
+
 agentsRouter.get('/:agentId/metrics', requireTenant('orgiq'), asyncHandler(async (req, res) => {
   const agentId = String(req.params['agentId'] ?? '');
   if (!agentServesSession(agentId, resolveSession(req))) { res.status(404).json({ error: 'Agent not found' }); return; }
@@ -398,6 +411,7 @@ agentsRouter.post('/:agentId/invoke', invokeLimit, requireAction('Search'), requ
   const hold = invokeHolds.get(req);
   let invoked = false;
   let usage: import('../lib/agent-invoke-spend.js').InvokeUsage | null = null;
+  let recorded = false;
   try {
     const { resolveSearchContext } = refs.length ? await import('../providers/search.js') : { resolveSearchContext: null };
     const context = refs.length && principal && resolveSearchContext
@@ -668,13 +682,24 @@ agentsRouter.post('/:agentId/invoke', invokeLimit, requireAction('Search'), requ
       maybeGenerateTitle(canonicalSessionId, rawUserMessage);
     }
 
+    // Book the turn before the run finishes, so the answer can say what it was charged (P-15, AG-15):
+    // a CUSTOM `charge` event with the booked figure, sent only when there was one.
+    if (hold && invoked) {
+      recorded = true;
+      const charge = await (await import('../lib/agent-invoke-spend.js')).recordAgentInvoke({
+        sourceId: hold.sourceId, actorId: hold.actorId, initiativeId: hold.initiativeId,
+        feature: `chat:${agentId}`, usage,
+      });
+      if (charge?.costUsd != null && charge.costUsd > 0) stream.custom('charge', { usd: charge.costUsd, basis: charge.costBasis });
+    }
+
     closeAgentRun(stream.runId, 'completed');
     stream.runFinished();
   } finally {
     // One ledger row per invoke that reached the runtime, priced from the
     // final event's usage when it carries one; a hold whose invoke never
     // started (an error before the call) is given back instead.
-    if (hold) {
+    if (hold && !recorded) {
       const spend = await import('../lib/agent-invoke-spend.js');
       if (invoked) {
         await spend.recordAgentInvoke({

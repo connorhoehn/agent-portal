@@ -156,6 +156,12 @@ initiative is the calendar month, so that one row differs by the window.
   back. The mock's final event carries a usage block, so a mock chat books an
   estimated figure and settles its hold, and the mock refuses an unknown agent
   id or an empty turn as the runtime does.
+- A chat answer shows its charge: the invoke books its row before the run
+  finishes (and sends a CUSTOM `charge` event when there was one), and
+  `GET /api/agents/runs/:runId/charge` answers the booked figure for the
+  caller's own answer, keyed by the `X-AGUI-Run-Id` the invoke returned. The
+  Search answer and the initiative's Agent pane show it; a free answer shows
+  nothing.
 
 ## 2. The minimum change: a real figure on every path
 
