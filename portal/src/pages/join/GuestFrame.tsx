@@ -7,6 +7,7 @@
 //   - `GuestStepFrame`: every step before and after the call (landing, your answers, camera and microphone,
 //     waiting, held, ended, and the plain pages for a dead link) in ONE centred `PageFrame`, with the library's
 //     `WorkflowStepper` over the four steps a candidate walks.
+//     On a phone the strip wraps onto a second row and the heading wraps, so no step and no word is cut (C-30, CA-6).
 //   - `GuestShell` alone, full bleed, for the room (JoinRoom), whose stage and pane fill it.
 //
 // UI round 3 (lane ROOM-2): the steps sit on the library's centred column (`PageFrame column="centered"`), and the
@@ -52,9 +53,9 @@ export function GuestStepFrame({ title, description, step, fill = false, role, c
 }) {
   return <GuestShell role={role ?? null}>
     <PageFrame title={title} {...(description ? { description } : {})} body={fill ? 'fill' : 'scroll'}
-      column="centered" columnWidth="4xl" data-testid="join-page">
+      titleOverflow="wrap" column="centered" columnWidth="4xl" data-testid="join-page">
       <Stack gap="lg" className={fill ? 'min-h-0 flex-1' : undefined}>
-        {step && <WorkflowStepper currentTone="primary" steps={walkedSteps(step)} aria-label="Your steps to the interview" data-testid="join-steps" />}
+        {step && <WorkflowStepper currentTone="primary" wrap steps={walkedSteps(step)} aria-label="Your steps to the interview" data-testid="join-steps" />}
         {children}
       </Stack>
     </PageFrame>

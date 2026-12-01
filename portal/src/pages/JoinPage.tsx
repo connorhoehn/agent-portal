@@ -160,7 +160,8 @@ export default function JoinPage() {
       {step === 'landing' && (
         <Stack gap="md">
           <Card padding="lg" data-testid="join-interview">
-            <KeyValue
+            {/* Stacked: each value has the card's whole width, so "When" and "Role" read in full on a phone (C-30, CA-6). */}
+            <KeyValue layout="stack" aria-label="Your interview" data-testid="join-interview-facts"
               items={[
                 { label: 'Role', value: interview.opening.title },
                 { label: 'Round', value: interview.round.name },

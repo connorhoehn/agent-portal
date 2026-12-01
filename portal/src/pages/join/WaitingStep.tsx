@@ -98,7 +98,7 @@ export function WaitingStep({ meeting, when, minutes, onAdmitted, onChangeAnswer
               {meeting && <T size="sm" as="p" data-testid="join-waiting-meeting">{meeting}</T>}
               <T size="sm" tone="secondary" as="p">Keep this page open. It moves on by itself when you are let in.</T>
             </Stack>
-            <KeyValue aria-label="Your interview" data-testid="join-waiting-when" items={[
+            <KeyValue layout="stack" aria-label="Your interview" data-testid="join-waiting-when" items={[
               { label: 'When', value: when },
               { label: 'Length', value: `${minutes} minutes` },
             ]} />
