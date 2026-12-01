@@ -1128,6 +1128,12 @@ function isDecided(score: M.MockDimensionScore | undefined): boolean {
   return !!score && (score.current_level !== null || score.is_na);
 }
 
+/** A reason as a sentence: ends in one full stop, never two. */
+function asSentence(text: string): string {
+  const t = text.trim();
+  return /[.!?]$/.test(t) ? t : `${t}.`;
+}
+
 /** Up to 80 characters of an excerpt, for a history line. */
 function quoteExcerpt(text: string): string {
   const t = text.replace(/\s+/g, ' ').trim();
@@ -1215,7 +1221,7 @@ export async function withdrawEvidence(
   }
   if (item.dimension_id) {
     await appendHistory(teamId, item.dimension_id, noteEntry(score,
-      `Evidence withdrawn by ${actor.name}: ${quoteExcerpt(item.excerpt)}. Reason: ${reason}. It no longer counts toward the grade.`,
+      `Evidence withdrawn by ${actor.name}: ${quoteExcerpt(item.excerpt)}. Reason: ${asSentence(reason)} It no longer counts toward the grade.`,
       actor.name, at, [evidenceId]));
   }
   return { ok: true, evidence: { ...item, ...w } };
@@ -1385,17 +1391,17 @@ async function patchExceptionImpl(
   const at = exception.approved_at || clock.nowIso();
   const dims = config.mock.aurora ? M.scoresFor(teamId) ?? {} : await A.fetchDimensionScores(teamId);
   const prev = dims[dimensionId] ?? emptyScore(dimensionId);
-  const why = reason ? ` Reason: ${reason}` : '';
+  const why = reason ? ` Reason: ${asSentence(reason)}` : '';
   const rationale = changing
     ? `Decision on the N/A request changed to ${patch.status} by ${by} (${was}).${why} The request: ${exception.reason}`
-    : `N/A exception ${patch.status} by ${by}: ${exception.reason}.${why}`;
+    : `N/A exception ${patch.status} by ${by}: ${asSentence(exception.reason)}${why}`;
   // Approved: the dimension leaves scope. Denied after an approval: it comes
   // back in scope, unassessed until it is scored again.
   const isNa = patch.status === 'approved';
   const levelChanges = isNa || prev.is_na;
   const entry: M.DimensionHistoryEntry = {
     from_level: prev.current_level, to_level: levelChanges ? null : prev.current_level, is_na: isNa, na_claimed: false,
-    rationale: patch.status === 'approved' && !changing ? `N/A exception approved: ${exception.reason}. Decided by ${by}.${why}` : rationale,
+    rationale: patch.status === 'approved' && !changing ? `N/A exception approved: ${asSentence(exception.reason)} Decided by ${by}.${why}` : rationale,
     evidence_ids: [], source_meeting: `teams/${teamId} (exception review)`, changed_at: at, changed_by: by,
   };
   const newScore: M.MockDimensionScore = levelChanges

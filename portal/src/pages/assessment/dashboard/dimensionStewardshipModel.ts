@@ -17,6 +17,12 @@ export function currentException(exceptions: TeamException[], dimensionId: strin
   return forDim.find((e) => e.status === 'requested') ?? forDim.at(-1) ?? null;
 }
 
+/** Text as a sentence: one closing full stop, never two. */
+function asSentence(text: string): string {
+  const t = text.trim();
+  return /[.!?]$/.test(t) ? t : `${t}.`;
+}
+
 function requester(ex: TeamException): string {
   if (ex.requested_by_name) return ex.requested_by_name;
   if (ex.requested_by?.startsWith('agent:')) return 'a scoring run';
@@ -31,14 +37,14 @@ function decider(ex: TeamException): string {
 export function exceptionSentence(ex: TeamException | null): string | null {
   if (!ex) return null;
   const when = (iso?: string | null) => (iso ? ` on ${fmtDate(iso)}` : '');
-  const why = ex.decision_reason ? ` Reason: ${ex.decision_reason}` : '';
+  const why = ex.decision_reason ? ` Reason: ${asSentence(ex.decision_reason)}` : '';
   if (ex.status === 'requested') {
-    return `N/A requested by ${requester(ex)}${when(ex.requested_at)}: ${ex.reason} Waiting for a lead to decide.`;
+    return `N/A requested by ${requester(ex)}${when(ex.requested_at)}: ${asSentence(ex.reason)} Waiting for a lead to decide.`;
   }
   if (ex.status === 'denied') {
-    return `N/A denied by ${decider(ex)}${when(ex.approved_at)}. The dimension stays in scope. Asked by ${requester(ex)}: ${ex.reason}${why}`;
+    return `N/A denied by ${decider(ex)}${when(ex.approved_at)}. The dimension stays in scope. Asked by ${requester(ex)}: ${asSentence(ex.reason)}${why}`;
   }
-  return `Not applicable, approved by ${decider(ex)}${when(ex.approved_at)}. Asked by ${requester(ex)}: ${ex.reason}${why}`;
+  return `Not applicable, approved by ${decider(ex)}${when(ex.approved_at)}. Asked by ${requester(ex)}: ${asSentence(ex.reason)}${why}`;
 }
 
 export type DecisionAccess =
@@ -74,5 +80,5 @@ export function mayWithdraw(item: TeamEvidenceItem, viewer: Viewer): boolean {
 /** "Withdrawn by Jonas Lindqvist on 1 Dec 2026: reason." */
 export function withdrawnSentence(item: TeamEvidenceItem): string | null {
   if (!item.withdrawn_at) return null;
-  return `Withdrawn by ${item.withdrawn_by ?? 'someone'} on ${fmtDate(item.withdrawn_at)}: ${item.withdrawn_reason ?? ''} It no longer counts toward the grade.`;
+  return `Withdrawn by ${item.withdrawn_by ?? 'someone'} on ${fmtDate(item.withdrawn_at)}: ${asSentence(item.withdrawn_reason ?? '')} It no longer counts toward the grade.`;
 }
