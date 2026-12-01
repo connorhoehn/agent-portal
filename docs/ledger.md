@@ -14,7 +14,7 @@ Keeping it: when a row is done, delete it and name the row id in the commit mess
 - **`main` was green** at `db9474c39`, the commit the audit ran against.
 - **The deck builder is built** (K-1): designed layouts, editing in place, the composer's proposal card and five sample decks are on `main`.
 - **Carried over from 27 November and not re-checked:** the two side worktrees (B-3, B-4), Actions on the private repositories (CI-1), and Milo's rebuild, half landed (M-1 to M-3).
-- **133 rows are open:** platform and money 19, Candidates 16, dependency repositories 14, Milo 13, CI 10, Work 9, meeting assistant 9, Social and the shell 8, the agent composer 6, Access 5, branches 4, Assessment 4, voice 4, UI library 4, Pipelines 3, documents 3, planned 1.
+- **126 rows are open:** platform and money 19, Candidates 15, dependency repositories 14, Milo 12, Work 9, meeting assistant 9, Social and the shell 8, CI 6, the agent composer 6, Assessment 5, Access 5, branches 4, UI library 4, Pipelines 3, voice 3, documents 2, planned 1.
 
 ## Closed since the first sweep
 
@@ -89,14 +89,10 @@ The earlier list follows and keeps its own numbers.
 | Id | Item | Evidence | Status | Next action | Size |
 |---|---|---|---|---|---|
 | CI-1 | Actions does not start jobs on the private chain repositories: realtime-examples, pipeline-runtime, distributed-core, service-runtime. Every run since 11 November is red without executing. | Latest `main` runs of 11 to 18 November in each repository | Open, account-level | Owner restores Actions for private repositories, then re-runs the latest `main` run in each; expect first-run failures to fix | S (owner) |
-| CI-2 | The voice inventory check marks a route stale whenever its line number moves, so every merge needs a recapture (recaptured on 26 November). | `scripts/voice/inventory.mjs:789-790` | Open | Key the check on method and path and drop the timestamps | S |
 | CI-6 | platform-api's latest run died in `npm ci` while preparing a git dependency; no test ran. The two runs before it were green. | Run of 19 November on `e029313` | Cause unverified | Re-run once; if it repeats, check the dependency token against the private repositories | S |
 | CI-7 | The portal's CI dependency token is the owner's CLI token, so logging out revokes it. | `docs/next-steps.md:455` | Unverified | Swap in a dedicated token and record it | S |
-| CI-8 | `scripts/check-search-writers.mjs` fails with nine writers that never call the search hook (two on 7 November), among them the thread writers in `social-chat.ts` and `setBotEssential` in `bots.ts`. | Run on 25 November | Open | Hook or exempt each with a reason, then add the check to CI so the count cannot grow | S |
 | CI-9 | Three kept validators were failing on real debt on 7 November and were not re-run: route coverage (11 untested routes), component discipline (raw styled elements over budget), mock floor (stale wire snapshots). | `docs/next-steps.md:31-33` | Unverified | Run each with `--quick`, record the counts, then burn down or delete | M |
-| CI-10 | The Milo text judge is not in CI. | `.github/workflows/ci.yml`; `docs/milo-rebuild/REBUILD-PLAN.md:100` | Open | Add an offline judge job with the stand-in decide; the live run needs a key and stays manual | S |
 | CI-12 | Failures seen once each on 26 and 27 November and not since: the portal's `npm ci` died compiling a native module inside a git dependency (the same failure as CI-6), and `json-body.test.ts` answered 404 for a board snapshot in one full local run. | CI run on `92071b525`, shard 1; a local full run of 27 November | Unverified | Record a second sighting here and fix it then | S |
-| CI-13 | The interviews journey's own self-check fails two of its steps before any piece runs: a guest at a staff route answers 401, and one refusal table expects 403 where the route answers 401. | `npm run journey:interviews -- --harness-check` (steps H0.b, H0.i), run on 27 November | Open | Decide which is right, the route's 401 or the table's 403, and make them agree | S |
 
 ### From the app gap audit of 30 November
 
@@ -128,7 +124,7 @@ Fourteen items in the plan and the audit have closed since they were written and
 |---|---|---|---|---|---|
 | C-18 | A new opening's kit starts empty with no way to copy another's. Needs a body field or route, a snapshot recapture and a picker on the new-opening page. | `middleware/src/routes/interviews/openings.ts:103` | Open | Copy a kit from another opening | M |
 | C-37 | The candidate `notes` field is stored and shown nowhere, and Milo has one setting per interview. | `middleware/src/lib/interviews/milo-settings.ts` | Open | Show `notes` on the profile with an edit in place, or drop the column with a migration | S |
-| C-38 | The interviews gate answered a guest and a signed-out caller 401 on one run and 403 on the next for the same request, so both are left out of the access tables I3.11 and I1.5. Three steps of walk piece I1.5 also fail (I1.5a, I1.5c, the 404 table); not confirmed against an older base. | Walk output of 1 December; judge piece `I3.11.sh` | Open | Find why the answer differs between runs, settle on one, put both callers back in the tables, and bring I1.5 up to date | S |
+| C-39 | Two walk failures seen on 1 December and not yet looked at: the starting-soon sweep rings no bell (harness check H0.h), and one of two open interview windows stays in after a reload (I2.1g). | `npm run journey:interviews`; walk piece I2.1 | Open | Reproduce each, decide product or walk, fix | S |
 
 ### Delivery and coverage
 
@@ -244,7 +240,6 @@ Recorded and reported: the phase-1 board film, film 3 (board, name required), fi
 | M-11 | Library workarounds remain: the board fit strips a toolbar class inside the canvas library, and one test-id restyle is left. | Audit finding F12; `portal/src/lib/interviewsBoard.ts:168-173`; `portal/src/components/calls/RoomCallGallery.tsx` | Partly | Ship a `fit` prop on the canvas in ui-components, then delete the workaround | M |
 | M-12 | The delivered films and their handoff note live in a folder outside the repository, and two reports cite it by a home-relative path. | Film 7 and 8 reports on the film branch | Open | Decide where delivered films live (a release asset or a private bucket) and replace the paths | S |
 | M-13 | The scorecard's rating form has six advisory findings: placeholder contrast 4.2:1 and label baseline alignment. | Film 7 report on the film branch | Open | Fix in the library's form field tokens | S |
-| M-14 | Undocumented settings: `TRANSCRIBE_MODEL`, `MOCK_TOOL_GAP_MS`, `HF_GATE_TX_QUIET_MS`, `MILO_TURN_OWNER`, `MILO_DECIDE_MODEL`, `MILO_PAD_WRITER_LIVE`, `INTERVIEWS_RECAP_MODEL`. | Audit finding F14; found only in code and the audit | Open | One table of settings in the README or the Milo docs | S |
 
 ## Platform, deploy and money
 
@@ -288,7 +283,6 @@ Built and hardened through 10 November; nothing has changed since the interviews
 | V-1 | The capability catalogue is 652 characters under the context-window limit, so the next capability has to trim first. | `docs/voice-navigator-gaps.md` "Coverage (10 November)"; `portal/src/lib/voice/__tests__/contextWindow.test.ts:129` | Open | Trim or split the catalogue per tenant before adding Candidates or access capabilities | M |
 | V-2 | Three catalogue gaps: decision records are found only by a naming convention, the bell's entries have no read route of their own, and a runbook is still called a "document" in one knowledge search line. | `docs/voice-navigator-gaps.md` "Coverage (10 November)", Open | Open | Three small fixes | S |
 | V-3 | No real session has run in a deployed environment, and the four and a half silent minutes of 9 November have no proven cause. | `docs/next-steps.md:460`, `:767` | Open | Cloud-side; diagnostics are in place for the next occurrence | S |
-| V-4 | No voice document mentions the Candidates, access or pipelines tenants, so whether the navigator is offered there is undocumented. | `docs/voice-navigator-spec.md` | Unverified | State the position per tenant in the spec | S |
 
 ## Meeting assistant and learning loop
 
@@ -304,7 +298,7 @@ The learning loop is done. The meeting assistant outside interviews is merged wi
 | A-6 | Package 8: joining scheduled rooms on its own, a real media participant, minutes from the recorded transcript. | `docs/next-steps.md:1093` | Open | Not before M-6 | L |
 | A-7 | Small leftovers: unit-test-only paths with no walk step, "Create work item" pressed twice across two servers, the meeting page missing from the DOM audit's route list, the proposal bell wording, the call bar `truncate` workaround. | `docs/meeting-assistant-audit.md` "Still open" (third sweep) | Open | Batch into one cleanup lane | M |
 | A-8 | Films that were asked for and not made: document collaboration, the whiteboard, and the access tenant with live cursors. | `docs/next-steps.md:1081` | Open | The film tooling is on `main` now; schedule when wanted | M |
-| A-9 | The mock world has no ledger entry with an unknown cost and fewer runs than one page, so two walk assertions only run "when present". | `docs/next-steps.md:1041` | Open | Add one unknown-cost row and enough runs to the mock world | S |
+| A-9 | The mock world has no ledger entry with an unknown cost and fewer runs than one page, so two walk assertions only run "when present". | `docs/next-steps.md:1041` The Runs page asks for 100 rows at a time, so the mock needs more than 100 runs (`middleware/src/mock/run-reports.ts`); the two checks are in `scripts/journeys/learning-loop-value-sweep.mjs`. | Open | Add one unknown-cost row and enough runs to the mock world | S |
 
 ## UI library
 
@@ -355,7 +349,6 @@ From the [app gap audit of 30 November](audits/app-gap-audit-2026-11-30.md). Ids
 | Id | Item | Evidence | Status | Next action | Size |
 |---|---|---|---|---|---|
 | H-1 | `docs/next-steps.md` is 1,101 lines of dated narrative with open items buried between closed ones. Its status table describes 6 November; it says CI is green, that the access tenant is unfinished and that the microVM runner has never run in the cloud. It has no Milo section. | `docs/next-steps.md:7-18`, `:20-45`, `:74`, `:455` | Partly (it now points here) | Strike the stale lines as their rows here are closed; keep section 9 as the decision record | S |
-| H-3 | `scripts/audit-loop/run.sh` points at three files that no longer exist, so it cannot run. | Path check on 25 November | Open | Delete the folder or restore the prompts | S |
 
 ### From the app gap audit of 30 November
 
