@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 
 import {
   callAvailability,
+  plainCallReason,
   callChannelHref,
   callLabel,
   callTargets,
@@ -44,6 +45,22 @@ test('the page words the nobody-to-call reason', () => {
   const base = { gatewayConfigured: true, connectionState: 'connected', platformApiUrl: 'http://p', signedIn: true, usersLoaded: true, targets: [] };
   assert.deepEqual(callAvailability({ ...base, nobodyReason: 'Select people with a sign-in to call them' }), { ok: false, reason: 'Select people with a sign-in to call them' });
   assert.equal(callAvailability(base).ok, false);
+});
+
+test('with no call backend the reason is plain words; the variable names go to the console (S-4, CM-1)', () => {
+  const base = { gatewayConfigured: true, connectionState: 'connected', platformApiUrl: null, signedIn: true, usersLoaded: true, targets: [{ userId: 'u-a', displayName: 'A' }] };
+  const logged: unknown[] = [];
+  const info = console.info;
+  console.info = (...args: unknown[]) => { logged.push(args.join(' ')); };
+  try {
+    const off = callAvailability(base);
+    assert.equal(off.ok, false);
+    assert.equal(!off.ok && off.reason, 'Calls are off in this environment');
+    assert.equal(callAvailability({ ...base, gatewayConfigured: false }).ok === false && 'Calls are off in this environment', 'Calls are off in this environment');
+    assert.ok(logged.some((l) => String(l).includes('VITE_PLATFORM_API_URL')));
+    assert.equal(plainCallReason('Calls need platform-api — no platformApiUrl (REALTIME_PLATFORM_PUBLIC_URL)'), 'Calls are off in this environment');
+    assert.equal(plainCallReason('Sign in to start a call'), 'Sign in to start a call');
+  } finally { console.info = info; }
 });
 
 test('targets skip yourself and unlinked people; duplicates collapse', () => {

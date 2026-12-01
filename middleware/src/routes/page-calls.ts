@@ -18,10 +18,12 @@ import { AppError, asyncHandler, NotFoundError, ValidationError } from '../lib/a
 import { withCallAvatars } from '../lib/call-log-avatars.js';
 import { isAllowed, requireSession, resolveSession } from '../lib/authz.js';
 import { sessionGatewayContext } from '../lib/live-principal.js';
-import { admitLobbyRead } from '../lib/gateway/authority.js';
+import { admitLobbyRead, admitSocialConversation } from '../lib/gateway/authority.js';
 import { ADMIN_ROLE, type Session } from '../lib/session.js';
 import { tenantChannelFamily, TENANT_PARTITIONS } from '../lib/tenant-channels.js';
 import { listCallRows, socialPlatformBackend, type SocialCallLogRow } from '../providers/social-platform.js';
+import { candidateLiveLobbies, liveCallIn, namesFor, type LiveCall } from '../lib/live-calls.js';
+import type { LiveGatewayAuth } from '../lib/live-principal.js';
 
 export const pageCallsRouter = Router();
 
@@ -80,6 +82,50 @@ pageCallsRouter.get('/tenant', requireSession('ReadPageCalls'), asyncHandler(asy
   const calls = rows.filter((_, i) => admitted[i]);
   res.json({ source: unavailable ? 'unavailable' : source(), ...(unavailable ? { unavailable } : {}), tenant, calls: await withCallAvatars(calls), counts: { total: calls.length, missed: missedFor(calls) } });
 }));
+
+/**
+ * `GET /api/calls/live?lobby=<l>[&lobby=<l2>…]` (ledger S-4, audit CM-51): the
+ * live call in each conversation, with who is in it — for anyone who may read
+ * the conversation, not only for the people in the call. The authority is the
+ * conversation's own read rule, asked fresh per lobby: a Social conversation's
+ * membership (`admitSocialConversation`, the `/api/chat` rule), a tenant page
+ * lobby's `admitLobbyRead` (as `GET /api/calls?lobby=` above). One lobby
+ * answers 404 (another tenant's, or none) and 403 (not a reader) like that
+ * route; several drop the ones the caller may not read. `?scope=tenant` lists
+ * every live call in the active tenant the caller may read.
+ */
+pageCallsRouter.get('/live', requireSession('ReadLiveCalls'), asyncHandler(async (req, res) => {
+  const session = sessionOf(req);
+  const raw = req.query['lobby'];
+  const asked = [...new Set((Array.isArray(raw) ? raw : [raw]).filter((l): l is string => typeof l === 'string' && l.length > 0 && l.length <= 256))].slice(0, 50);
+  // No lobby: every live call in the ACTIVE tenant the caller may read (a list's live markers).
+  const all = req.query['scope'] === 'tenant';
+  if (asked.length === 0 && !all) throw new ValidationError('lobby is required');
+  const lobbies = all ? candidateLiveLobbies().filter((l) => l.startsWith(`${session.tenant}:`)) : asked;
+  if (lobbies.length === 0) { res.json({ calls: [] }); return; }
+  const verdicts = await Promise.all(lobbies.map((lobby) => liveReadVerdict(session, lobby)));
+  if (!all && lobbies.length === 1 && verdicts[0] !== 'ok') {
+    if (verdicts[0] === 'denied') throw new AppError(403, 'You cannot read this conversation');
+    throw new NotFoundError('no such call lobby');
+  }
+  const readable = lobbies.filter((_, i) => verdicts[i] === 'ok');
+  const found = (await Promise.all(readable.map((lobby) => liveCallIn(lobby)))).filter((c): c is LiveCall => !!c);
+  const names = await namesFor(found.flatMap((c) => c.participantUserIds));
+  res.json({ calls: found.map((c) => ({ ...c, participants: c.participantUserIds.map((userId) => ({ userId, displayName: names[userId] ?? userId })) })) });
+}));
+
+async function liveReadVerdict(session: Session, lobby: string): Promise<'ok' | 'denied' | 'not-found'> {
+  if (lobby.startsWith('social:')) {
+    if (session.tenant !== 'social' && session.role !== ADMIN_ROLE) return 'not-found';
+    const auth = sessionGatewayContext(session) as LiveGatewayAuth;
+    try { return await admitSocialConversation(session.sub, lobby, auth) ? 'ok' : 'denied'; } catch { return 'denied'; }
+  }
+  const family = tenantChannelFamily(lobby);
+  if (!family || !family.lobby || !TENANT_PARTITIONS.has(family.tenant)) return 'not-found';
+  if (family.tenant !== session.tenant && session.role !== ADMIN_ROLE) return 'not-found';
+  const verdict = await admitLobbyRead(sessionGatewayContext(session), lobby).catch(() => 'denied' as const);
+  return verdict === 'ok' ? 'ok' : verdict === 'denied' ? 'denied' : 'not-found';
+}
 
 /**
  * The call log is a forwarded service (platform-api). When it is down the page

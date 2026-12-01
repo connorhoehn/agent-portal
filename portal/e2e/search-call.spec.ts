@@ -45,10 +45,10 @@ async function veraReadyToCall(page: Page) {
   const start = page.getByTestId('search-start-call');
   await expect(start).toBeVisible({ timeout: 20_000 });
   // Availability settles once the socket connects and the roster maps p-004.
-  await expect.poll(async () => (await start.isEnabled()) || /Calls need/.test((await start.getAttribute('title')) ?? ''),
+  await expect.poll(async () => (await start.isEnabled()) || /Calls need|Calls are off/.test((await start.getAttribute('title')) ?? ''),
     { timeout: 20_000 }).toBe(true);
   const title = (await start.getAttribute('title')) ?? '';
-  test.skip(/Calls need/.test(title), `${PORTAL} cannot place calls: ${title}`);
+  test.skip(/Calls need|Calls are off/.test(title), `${PORTAL} cannot place calls: ${title}`);
   await expect(start).toBeEnabled();
   expect(title).toContain('Call Nora DaSilva');
   return start;

@@ -68,7 +68,26 @@ export function skippedNotice(skipped: CallPerson[]): string | null {
   return `${list} ${names.length === 1 ? 'has' : 'have'} no Work sign-in in this workspace, so the call will not ring them.`;
 }
 
-export type CallAvailability = { ok: true } | { ok: false; reason: string };
+export type CallAvailability = { ok: true } | { ok: false; reason: string; off?: true };
+
+/**
+ * What a person reads when this environment has no call backend (ledger S-4, audit CM-1, SW-28):
+ * plain words on the page; the environment variables go to the browser console for whoever runs it.
+ */
+export const CALLS_OFF = 'Calls are off in this environment';
+const GATEWAY_MISSING = 'Calls need the realtime gateway — the middleware returned no gatewayUrl and VITE_GATEWAY_URL is not set';
+const PLATFORM_MISSING = 'Calls need platform-api — the middleware returned no platformApiUrl (REALTIME_PLATFORM_PUBLIC_URL) and VITE_PLATFORM_API_URL is not set';
+const toldConsole = new Set<string>();
+/** The plain sentence; the operator's detail is logged once per page load. */
+export function callsOff(detail: string): { ok: false; reason: string; off: true } {
+  if (!toldConsole.has(detail)) { toldConsole.add(detail); console.info(`[calls] ${CALLS_OFF}: ${detail}`); }
+  return { ok: false, reason: CALLS_OFF, off: true };
+}
+/** A reason the library or the server wrote in configuration words, said plainly (the detail goes to the console). */
+export function plainCallReason(reason: string | null | undefined): string | null {
+  if (!reason) return null;
+  return /platformApiUrl|VITE_|gatewayUrl|REALTIME_/.test(reason) ? callsOff(reason).reason : reason;
+}
 
 export function callAvailability(input: {
   gatewayConfigured: boolean;
@@ -80,8 +99,8 @@ export function callAvailability(input: {
   /** Why nobody can be rung, in the page's words. */
   nobodyReason?: string;
 }): CallAvailability {
-  if (!input.gatewayConfigured) return { ok: false, reason: 'Calls need the realtime gateway — the middleware returned no gatewayUrl and VITE_GATEWAY_URL is not set' };
-  if (!input.platformApiUrl) return { ok: false, reason: 'Calls need platform-api — the middleware returned no platformApiUrl (REALTIME_PLATFORM_PUBLIC_URL) and VITE_PLATFORM_API_URL is not set' };
+  if (!input.gatewayConfigured) return callsOff(GATEWAY_MISSING);
+  if (!input.platformApiUrl) return callsOff(PLATFORM_MISSING);
   if (!input.signedIn) return { ok: false, reason: 'Sign in to start a call' };
   if (input.connectionState !== 'connected') return { ok: false, reason: 'Connecting to the realtime gateway…' };
   if (!input.usersLoaded) return { ok: false, reason: 'Finding who to call…' };

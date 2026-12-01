@@ -119,6 +119,8 @@ import {
 } from './project-detail/writeJson';
 import { InitiativeAgentPanel, type InitiativeAgentHandle } from './projects/InitiativeAgentPanel';
 import { useInitiativeCall } from './projects/InitiativeCall';
+import { initiativeHuddleLobby } from './projects/initiativeCallModel';
+import { LiveCallStrip } from '../components/calls/LiveCallStrip';
 import { postInitiativeComment } from './projects/initiativeComment';
 import { InitiativeComposer } from './projects/InitiativeComposer';
 import { CHANNEL_FILTERS, channelConversationMessages, initiativeConversationMessages, parseChannelFilter, type ChannelConversationFilter, type InitiativeConversationFilter } from './projects/initiativeConversationModel';
@@ -760,6 +762,8 @@ function ProjectDetailPage() {
         className="px-6"
         data-testid="initiative-header"
       />
+      {/* A call running on this initiative, for everyone who may read it (ledger S-4). */}
+      <Stack gap="none" className="px-6 empty:hidden"><LiveCallStrip lobbyName={initiativeHuddleLobby(project.id)} /></Stack>
     </Stack>
   );
 

@@ -1,0 +1,87 @@
+// A running call, visible on its page to everyone who may read the page (ledger S-4, audit CM-51):
+// "Call in progress", who is in it, how long it has run, and Join. Real time: the gateway's lobby
+// watch (realtime-modules `useLobbyCall`) says when someone joins or leaves or the call ends, and
+// each change re-reads GET /api/calls/live, the server's answer under the conversation's own read
+// rule (it also knows the mock's seeded huddle, which no gateway holds). A slow poll covers a
+// page with no gateway.
+//
+// Drawn with the library's ActiveCallBanner; what the library still lacks is listed in the S-4
+// commit (names as text beside the faces, a disabled reason on Join, a live marker chip).
+import { useEffect, useMemo, useState } from 'react';
+import { useLobbyCall } from '@connorhoehn/realtime-modules/client/video';
+import { ActiveCallBanner, Chip, Stack, T } from '@connorhoehn/ui-components/shared';
+import { useFetch } from '../../hooks/useFetch';
+import { useCallHost } from '../../lib/conversationCall';
+import { plainCallReason } from '../../lib/conversationCallModel';
+
+export interface LiveCallView {
+  lobbyName: string;
+  callId: string;
+  participants: { userId: string; displayName: string }[];
+  startedAt: string | null;
+  source: 'gateway' | 'seeded';
+}
+
+const POLL_MS = 20_000;
+
+/** The live call in each of these lobbies the viewer may read (`scope: 'tenant'`: every one in the active tenant). */
+export function useLiveCalls(lobbies: readonly string[] | 'tenant', opts: { enabled?: boolean } = {}): { byLobby: Map<string, LiveCallView>; refresh: () => void } {
+  const key = lobbies === 'tenant' ? 'scope=tenant' : [...lobbies].sort().map((l) => `lobby=${encodeURIComponent(l)}`).join('&');
+  const url = opts.enabled === false || !key ? null : `/api/calls/live?${key}`;
+  const { data, refresh } = useFetch<{ calls: LiveCallView[] }>(url, POLL_MS);
+  const byLobby = useMemo(() => new Map((data?.calls ?? []).map((c) => [c.lobbyName, c])), [data]);
+  return { byLobby, refresh };
+}
+
+/** One lobby's live call, refreshed the moment the gateway's watch reports a change. */
+export function useLiveCall(lobbyName: string | null): LiveCallView | null {
+  const occ = useLobbyCall(lobbyName, { enabled: !!lobbyName });
+  const { byLobby, refresh } = useLiveCalls(lobbyName ? [lobbyName] : [], { enabled: !!lobbyName });
+  const signature = `${occ.live}:${occ.callId ?? ''}:${occ.participantUserIds.join(',')}`;
+  useEffect(() => { refresh(); }, [signature]); // eslint-disable-line react-hooks/exhaustive-deps
+  return lobbyName ? byLobby.get(lobbyName) ?? null : null;
+}
+
+/** "Live" on a list row whose conversation has a running call. */
+export function LiveCallMarker({ call }: { call: LiveCallView | null | undefined }) {
+  if (!call) return null;
+  const names = call.participants.map((p) => p.displayName).join(', ');
+  return <Chip tone="success" size="xs" title={`Live call: ${names}`} data-testid="live-call-marker">Live · {call.participants.length}</Chip>;
+}
+
+/**
+ * The strip for the page header area. Hidden from the people already in the call and while this
+ * viewer's own call is in this lobby. `onJoin` overrides the default join (the shell's bound call).
+ */
+export function LiveCallStrip({ lobbyName, onJoin }: { lobbyName: string | null; onJoin?: () => void }) {
+  const live = useLiveCall(lobbyName);
+  const host = useCallHost();
+  const [dismissed, setDismissed] = useState<string | null>(null);
+  const [joining, setJoining] = useState(false);
+  const selfId = host?.self?.userId ?? null;
+  const phase = host?.call.phase ?? 'idle';
+  const mineHere = !!host && host.lobby?.lobbyName === lobbyName && phase !== 'idle' && phase !== 'ended' && phase !== 'failed';
+  useEffect(() => { if (mineHere || !live) setJoining(false); }, [mineHere, live]);
+  if (!live || !lobbyName || mineHere || dismissed === live.callId) return null;
+  if (selfId && live.participants.some((p) => p.userId === selfId)) return null;
+  const blocked = plainCallReason(host?.unavailableReason ?? host?.lobby?.startBlockedReason ?? null);
+  const elapsedMs = live.startedAt ? Math.max(0, Date.now() - Date.parse(live.startedAt)) : 0;
+  const join = () => {
+    if (blocked) return;
+    setJoining(true);
+    if (onJoin) { onJoin(); return; }
+    if (!host) return;
+    // The shell watches the bound lobby; its idle call is the live one to walk into (realtime-modules `rejoin`).
+    if (host.lobby?.lobbyName === lobbyName && host.call.phase === 'idle' && host.call.call?.callId) void host.call.rejoin();
+    else host.startBound?.();
+  };
+  return (
+    <Stack gap="xs" data-testid="live-call-strip" data-call-id={live.callId} data-participants={live.participants.map((p) => p.displayName).join('|')}>
+      <ActiveCallBanner open onJoin={join} onDismiss={() => setDismissed(live.callId)} lobbyLabel=""
+        participants={live.participants.map((p) => ({ userId: p.userId, name: p.displayName }))} elapsedMs={elapsedMs} loading={joining} />
+      <T size="xs" data-testid="live-call-strip-who">
+        {live.participants.map((p) => p.displayName).join(', ')} {live.participants.length === 1 ? 'is' : 'are'} in the call.{blocked ? ` ${blocked}, so you cannot join from here.` : ''}
+      </T>
+    </Stack>
+  );
+}

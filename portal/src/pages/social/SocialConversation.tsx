@@ -20,6 +20,7 @@
 // `social:ch:*` subscribe only from a member and a `social:dm:*` one only from
 // someone the lobby names, so a page mounts this after a join, never before.
 
+import { LiveCallStrip } from '../../components/calls/LiveCallStrip';
 import { LANDING_GONE, LANDING_MARK_MS } from './messageLanding';
 import { offlineReason } from '../../components/chat/chatConnection';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -368,6 +369,8 @@ function SocialConversationInner({
       {summarize.error && <InlineAlert tone="error" onDismiss={summarize.clearError}>{summarize.error}</InlineAlert>}
       {view === 'pins' && pinState.isLoading && <InlineAlert tone="info">Loading pinned messages…</InlineAlert>}
       {pinState.fetchedShown && <InlineAlert tone="info">Showing the pinned message alongside the latest conversation. Messages between them are not loaded.</InlineAlert>}
+      {/* A call running in this conversation, for every member (ledger S-4). */}
+      <Stack gap="none" className="px-[var(--ui-content-gutter,1rem)] empty:hidden"><LiveCallStrip lobbyName={channel} /></Stack>
       <WrappedConversationSurface
         className="min-h-0 min-w-0 flex-1"
         headerClassName="px-[var(--ui-content-gutter,1rem)] py-2"

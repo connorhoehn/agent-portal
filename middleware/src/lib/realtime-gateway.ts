@@ -89,6 +89,7 @@ import { interviewPads } from './interviews/pad/feature.js';
 import { isPadNamedFrame, padFrameForGuest } from './interviews/pad/guest-view.js';
 
 // Everything the pre-split file exported, from where it lives now.
+import { setLiveCallSource, type LobbyOccupancy } from './live-calls.js';
 export { lobbyGuard, channelGuard } from './gateway/authority.js';
 export { authenticateGatewayUpgrade, gatewayAuthFromClaims, realtimeGatewayEnabled, type RealtimeGatewayAuth } from './gateway/auth.js';
 export { notifyMissedCall } from './gateway/calls.js';
@@ -456,6 +457,16 @@ export function attachRealtimeGateway(server: Server, opts: AttachGatewayOptions
   setCallChatRuntime(chatRuntime);
   setCallMediaProofRuntime(new CallMediaProofRuntime({ calls: baseStateStore, router: handle.router, lobbyAllowed: lobbyGuard }));
   setNotificationSink(handle.services.notification ?? null);
+  // Who is in a conversation's live call, for its readers (lib/live-calls.ts, ledger S-4): the
+  // call service's lobby occupancy, the snapshot a client's `watch` gets. realtime-modules 0.156
+  // keeps `buildLobbyOccupancy` private; a public lobby read is a library follow-up.
+  // Lists (a live marker on rows) need the lobbies with a call on this node: the service's own map, also private.
+  const callService = handle.services['call'] as { buildLobbyOccupancy?: (lobby: string) => Promise<LobbyOccupancy & { lobbyName: string }>;
+    activeCalls?: Map<string, { lobbyName?: string }> } | undefined;
+  if (typeof callService?.buildLobbyOccupancy === 'function') {
+    setLiveCallSource((lobby) => callService.buildLobbyOccupancy!(lobby),
+      () => [...(callService.activeCalls?.values() ?? [])].map((c) => c.lobbyName).filter((l): l is string => typeof l === 'string'));
+  }
   // The routes read the same backend; a mock reset drops the ChatService's
   // per-channel caches so the rebuilt fixture rows are what the next join reads.
   setSocialChatBackend(chatBackend, () => {
@@ -497,6 +508,7 @@ export function attachRealtimeGateway(server: Server, opts: AttachGatewayOptions
       // Keep feature runtimes/ports live until socket disconnect hooks finish.
       try { await baseDispose(); } finally {
         stopWorkGraph();
+        setLiveCallSource(null);
         bindMeetingRooms(null);
         registeredMeeting.dispose();
         meetingService = null;
