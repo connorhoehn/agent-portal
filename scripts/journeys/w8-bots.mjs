@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Ledger W-8 (audit WB-26, WB-27, WB-30, WB-32, WB-33): bots on the mock, walked by the org leader.
-//   W8.a  Vera runs a bot from its list row: Run asks in place what it may spend, Run now starts it, the row updates
+//   W8.a  Vera runs a bot from its list row: Run asks in place what it may spend (an estimate over the bot's per-run
+//         budget is in the question, and confirming it is what lets the run spend it), Run now starts it, the row updates
 //   W8.b  a bot at its run cap says so on its row, and Run now refuses in a plain sentence
 //   W8.c  she edits the bot's schedule and reads it back in words
 //   W8.d  she deletes the bot, confirmed in place; it leaves the list and its past runs are still on record
@@ -60,7 +61,7 @@ try {
     const before = (await getBot())?.bot;
     const rowBefore = await row().innerText();
     await row().getByRole('button', { name: 'Run', exact: true }).click();
-    const question = row().getByRole('group', { name: /^Run .* now, (spending up to|with no spending limit)/ });
+    const question = row().getByRole('group', { name: /^Run .* (now, (spending up to|with no spending limit)|at an estimated \$[\d.]+, over its \$[\d.]+ run budget\?)/ });
     await question.waitFor({ timeout: 10_000 });
     const asked = await question.getAttribute('aria-label') ?? await question.innerText();
     const asking = await shot(page, 'W8a-run-confirm-in-row');

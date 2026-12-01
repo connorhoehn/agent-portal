@@ -27,7 +27,8 @@ import { BotCreateWizard } from './BotCreateWizard';
 import { CollectionCommandPage } from '../../components/collections/CollectionCommandPage';
 import { CollectionCommandHost } from '../../components/collections/CollectionCommandHost';
 import { botsCommandAdapter } from './botsCommands';
-import { botInitiatives, botIsPaused, botListLastRanText, botScheduleText, botsRollup, botsSummaryLine, filterBots, rowRunQuestion, type BotStatusFilter } from './botsFormat';
+import { botInitiatives, botIsPaused, botListLastRanText, botScheduleText, botsRollup, botsSummaryLine, botEstimateKey, filterBots, rowRunOverBudget, rowRunQuestion, type BotStatusFilter } from './botsFormat';
+import { useBotRunEstimates } from './useBotRunEstimates';
 import { botRunRefusalMessage, type BotRunRefusal } from '../../lib/dispatchGates';
 
 // ─── Types (the /api/bots contract) ──────────────────────────────────────────
@@ -159,11 +160,18 @@ export default function BotsPage() {
   // not offered from a scan of the fleet. Keyed by bot id + which action is
   // in flight, so one row's request can't disable a different row's buttons.
   const [rowBusy, setRowBusy] = useState<Record<string, 'run' | 'pause' | 'resume' | null>>({});
+  // What each bot's next run is estimated to cost: an estimate over the per-run budget is
+  // part of Run's question, and confirming that question is what lets the server spend it.
+  const [runsLanded, setRunsLanded] = useState(0);
+  const estimates = useBotRunEstimates(bots, runsLanded);
+  const estimateFor = (bot: Bot): number | null => estimates.get(botEstimateKey(bot)) ?? null;
 
   async function runBotNow(bot: Bot) {
     if (rowBusy[bot.id]) return;
     setRowBusy((prev) => ({ ...prev, [bot.id]: 'run' }));
-    const res = await writeJson<BotRunRefusal>(`/api/bots/${bot.id}/run`, 'POST', {});
+    // confirmOverRunBudget only when the question the person confirmed named the overage.
+    const overBudget = rowRunOverBudget(bot, estimateFor(bot));
+    const res = await writeJson<BotRunRefusal>(`/api/bots/${bot.id}/run`, 'POST', overBudget ? { confirmOverRunBudget: true } : {});
     if (res.status === 409) {
       toastError(null, 'Not run', botRunRefusalMessage(res.data, 'The bot refused this run (budget or run cap reached).'));
     } else if (!res.ok) {
@@ -171,6 +179,7 @@ export default function BotsPage() {
     } else {
       toastSuccess(null, 'Run started', `${bot.name} — open it to watch live.`);
       refresh();
+      setRunsLanded((n) => n + 1);
     }
     setRowBusy((prev) => ({ ...prev, [bot.id]: null }));
   }
@@ -323,7 +332,7 @@ export default function BotsPage() {
             {/* Confirmed in place, with what the run may spend, before it spends. */}
             <ConfirmButton
               label="Run"
-              question={rowRunQuestion(bot)}
+              question={rowRunQuestion(bot, estimateFor(bot))}
               confirmLabel="Run now"
               busy={busy === 'run'}
               onConfirm={() => runBotNow(bot)}

@@ -101,14 +101,39 @@ export function cronInWords(expr: string | null | undefined): string {
  * W-8 (WB-32): the question "Run now" asks on a list row before it spends —
  * what the run may cost, from the bot's own limits.
  */
-export function rowRunQuestion(bot: Pick<Bot, 'name' | 'budgetPerRunUsd' | 'budgetPerDayUsd' | 'todaySpendUsd'>): string {
+export function rowRunQuestion(
+  bot: Pick<Bot, 'name' | 'budgetPerRunUsd' | 'budgetPerDayUsd' | 'todaySpendUsd'>,
+  estimateUsdP75: number | null = null,
+): string {
   const money = (n: number): string => `$${n.toFixed(2)}`;
+  // The server refuses a run whose estimate (its p75) is over the per-run budget unless the person
+  // confirmed exactly that, so the question says it and Run now is the confirmation.
+  if (rowRunOverBudget(bot, estimateUsdP75)) {
+    return `Run ${bot.name} at an estimated ${money(estimateUsdP75!)}, over its ${money(bot.budgetPerRunUsd!)} run budget?`;
+  }
   if (bot.budgetPerRunUsd != null) return `Run ${bot.name} now, spending up to ${money(bot.budgetPerRunUsd)}?`;
   if (bot.budgetPerDayUsd != null) {
     const left = Math.max(0, bot.budgetPerDayUsd - bot.todaySpendUsd);
     return `Run ${bot.name} now, spending up to the ${money(left)} left of its daily budget?`;
   }
   return `Run ${bot.name} now, with no spending limit of its own?`;
+}
+
+/** Whether a run's estimate is over the bot's per-run budget, the one case the run route asks `confirmOverRunBudget` for. */
+export function rowRunOverBudget(bot: Pick<Bot, 'budgetPerRunUsd'>, estimateUsdP75: number | null): boolean {
+  return bot.budgetPerRunUsd != null && estimateUsdP75 != null && estimateUsdP75 > bot.budgetPerRunUsd;
+}
+
+/** Bots on one model and codebase share an estimate, so the list asks once per pair. */
+export function botEstimateKey(bot: Pick<Bot, 'model' | 'agentProjectId'>): string {
+  return `${bot.model}\u0000${bot.agentProjectId ?? ''}`;
+}
+
+/** The estimate a bot's run is priced on: the same route and inputs the run route's budget check uses (no points). */
+export function botEstimateUrl(bot: Pick<Bot, 'model' | 'agentProjectId'>): string {
+  const params = new URLSearchParams({ model: bot.model });
+  if (bot.agentProjectId) params.set('agentProjectId', bot.agentProjectId);
+  return `/api/bots/estimate?${params.toString()}`;
 }
 
 /** When a bot fires, in the words the page prints: a scheduled automation or one that runs on demand. */
