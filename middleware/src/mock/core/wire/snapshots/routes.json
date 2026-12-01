@@ -303,7 +303,7 @@
     {
       "method": "GET",
       "path": "/api/agent-detail/:agentId",
-      "source": "src/routes/agent-detail.ts:272"
+      "source": "src/routes/agent-detail.ts:273"
     },
     {
       "method": "GET",
@@ -348,17 +348,17 @@
     {
       "method": "GET",
       "path": "/api/agents",
-      "source": "src/routes/agents.ts:51"
+      "source": "src/routes/agents.ts:55"
     },
     {
       "method": "POST",
       "path": "/api/agents/:agentId/invoke",
-      "source": "src/routes/agents.ts:293"
+      "source": "src/routes/agents.ts:289"
     },
     {
       "method": "GET",
       "path": "/api/agents/:agentId/metrics",
-      "source": "src/routes/agents.ts:56"
+      "source": "src/routes/agents.ts:61"
     },
     {
       "method": "GET",
@@ -1948,22 +1948,22 @@
     {
       "method": "GET",
       "path": "/api/graph/entities",
-      "source": "src/routes/graph.ts:8"
+      "source": "src/routes/graph.ts:25"
     },
     {
       "method": "GET",
       "path": "/api/graph/help",
-      "source": "src/routes/graph.ts:27"
+      "source": "src/routes/graph.ts:44"
     },
     {
       "method": "GET",
       "path": "/api/graph/people/:personId",
-      "source": "src/routes/graph.ts:46"
+      "source": "src/routes/graph.ts:63"
     },
     {
       "method": "GET",
       "path": "/api/graph/people/:personId/evidence",
-      "source": "src/routes/graph.ts:55"
+      "source": "src/routes/graph.ts:72"
     },
     {
       "method": "GET",
@@ -1983,7 +1983,7 @@
     {
       "method": "GET",
       "path": "/api/graph/projects-graph",
-      "source": "src/routes/graph.ts:18"
+      "source": "src/routes/graph.ts:35"
     },
     {
       "method": "GET",
@@ -2048,7 +2048,7 @@
     {
       "method": "GET",
       "path": "/api/graph/skills-graph",
-      "source": "src/routes/graph.ts:13"
+      "source": "src/routes/graph.ts:30"
     },
     {
       "method": "GET",
@@ -2143,72 +2143,72 @@
     {
       "method": "GET",
       "path": "/api/identity/policies",
-      "source": "src/routes/identity.ts:355"
+      "source": "src/routes/identity.ts:364"
     },
     {
       "method": "POST",
       "path": "/api/identity/policies",
-      "source": "src/routes/identity.ts:373"
+      "source": "src/routes/identity.ts:382"
     },
     {
       "method": "DELETE",
       "path": "/api/identity/policies/:id",
-      "source": "src/routes/identity.ts:415"
+      "source": "src/routes/identity.ts:424"
     },
     {
       "method": "PUT",
       "path": "/api/identity/policies/:id",
-      "source": "src/routes/identity.ts:393"
+      "source": "src/routes/identity.ts:402"
     },
     {
       "method": "POST",
       "path": "/api/identity/policies/test",
-      "source": "src/routes/identity.ts:310"
+      "source": "src/routes/identity.ts:319"
     },
     {
       "method": "GET",
       "path": "/api/identity/roles",
-      "source": "src/routes/identity.ts:62"
+      "source": "src/routes/identity.ts:69"
     },
     {
       "method": "GET",
-      "path": "/api/identity/schema",
-      "source": "src/routes/identity.ts:438"
-    },
-    {
-      "method": "PUT",
       "path": "/api/identity/schema",
       "source": "src/routes/identity.ts:447"
     },
     {
+      "method": "PUT",
+      "path": "/api/identity/schema",
+      "source": "src/routes/identity.ts:456"
+    },
+    {
       "method": "GET",
       "path": "/api/identity/tenants",
-      "source": "src/routes/identity.ts:70"
+      "source": "src/routes/identity.ts:77"
     },
     {
       "method": "POST",
       "path": "/api/identity/tenants",
-      "source": "src/routes/identity.ts:88"
+      "source": "src/routes/identity.ts:95"
     },
     {
       "method": "GET",
       "path": "/api/identity/users",
-      "source": "src/routes/identity.ts:110"
+      "source": "src/routes/identity.ts:117"
     },
     {
       "method": "POST",
       "path": "/api/identity/users",
-      "source": "src/routes/identity.ts:135"
+      "source": "src/routes/identity.ts:142"
     },
     {
       "method": "PUT",
       "path": "/api/identity/users/:id/grants",
-      "source": "src/routes/identity.ts:174"
+      "source": "src/routes/identity.ts:181"
     },
     {
       "method": "PUT",
       "path": "/api/identity/users/:id/person",
-      "source": "src/routes/identity.ts:250"
+      "source": "src/routes/identity.ts:259"
     },
     {
       "method": "POST",
@@ -3018,17 +3018,17 @@
     {
       "method": "GET",
       "path": "/api/knowledge-base/data-sources",
-      "source": "src/routes/knowledge-base.ts:41"
+      "source": "src/routes/knowledge-base.ts:46"
     },
     {
       "method": "GET",
       "path": "/api/knowledge-base/documents",
-      "source": "src/routes/knowledge-base.ts:27"
+      "source": "src/routes/knowledge-base.ts:32"
     },
     {
       "method": "POST",
       "path": "/api/knowledge-base/sync",
-      "source": "src/routes/knowledge-base.ts:51"
+      "source": "src/routes/knowledge-base.ts:56"
     },
     {
       "method": "GET",
@@ -4273,62 +4273,62 @@
     {
       "method": "GET",
       "path": "/api/session/capabilities",
-      "source": "src/routes/session.ts:176"
+      "source": "src/routes/session.ts:177"
     },
     {
       "method": "POST",
       "path": "/api/session/login",
-      "source": "src/routes/session.ts:254"
+      "source": "src/routes/session.ts:255"
     },
     {
       "method": "POST",
       "path": "/api/session/logout",
-      "source": "src/routes/session.ts:409"
+      "source": "src/routes/session.ts:432"
     },
     {
       "method": "POST",
       "path": "/api/session/masquerade",
-      "source": "src/routes/session.ts:344"
+      "source": "src/routes/session.ts:367"
     },
     {
       "method": "POST",
       "path": "/api/session/masquerade/stop",
-      "source": "src/routes/session.ts:392"
+      "source": "src/routes/session.ts:415"
     },
     {
       "method": "GET",
       "path": "/api/session/me",
-      "source": "src/routes/session.ts:115"
+      "source": "src/routes/session.ts:116"
     },
     {
       "method": "GET",
       "path": "/api/session/person",
-      "source": "src/routes/session.ts:146"
+      "source": "src/routes/session.ts:147"
     },
     {
       "method": "GET",
       "path": "/api/session/realtime-token",
-      "source": "src/routes/session.ts:205"
+      "source": "src/routes/session.ts:206"
     },
     {
       "method": "POST",
       "path": "/api/session/revoke-others",
-      "source": "src/routes/session.ts:329"
+      "source": "src/routes/session.ts:352"
     },
     {
       "method": "POST",
       "path": "/api/session/role",
-      "source": "src/routes/session.ts:271"
+      "source": "src/routes/session.ts:294"
     },
     {
       "method": "POST",
       "path": "/api/session/tenant",
-      "source": "src/routes/session.ts:294"
+      "source": "src/routes/session.ts:317"
     },
     {
       "method": "GET",
       "path": "/api/session/users",
-      "source": "src/routes/session.ts:241"
+      "source": "src/routes/session.ts:242"
     },
     {
       "method": "GET",

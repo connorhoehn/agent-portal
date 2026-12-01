@@ -279,8 +279,9 @@ agentDetailRouter.get('/:agentId', asyncHandler(async (req, res) => {
   // looks like the agent is gone.
   const runtime = listing.items.find((r: { id: string; name: string }) =>
     r.id === wanted || r.name === wanted || agentSlug(r.name) === agentSlug(wanted));
-  // Another tenant's runtime reads as absent, as it does in the fleet list.
-  if (runtime && !agentServesSession([runtime.id, runtime.name], req.session)) throw new NotFoundError(`No agent runtime matching "${wanted}"`);
+  // Another tenant's runtime reads as absent, as it does in the fleet list. A caller with no session is refused
+  // further down with a 401, not told "not found" here.
+  if (runtime && req.session && !agentServesSession([runtime.id, runtime.name], req.session)) throw new NotFoundError(`No agent runtime matching "${wanted}"`);
   if (!runtime) {
     if (listing.degraded) {
       res.status(503).json({
