@@ -869,7 +869,17 @@ export const PARITY_ENTITIES: Array<ParityEntity<any>> = [
         seed: 'bot_id',
         label: 'definitionId',
         mock: (r: { definitionId: string }) => r.definitionId,
-        normalize: (v: SeedValue) => (typeof v === 'string' ? `bot:${v}` : null),
+        // The projection's own rule (lib/pipeline-runs.ts): a bot's job runs
+        // under its bot; a job without one under the definition its payload
+        // names, else under its kind — the failed demo auth jobs, asked for by
+        // hand, are `job-kind:devbox:task`.
+        normalize: (v: SeedValue, row: SeedRow) => {
+          if (typeof v === 'string') return `bot:${v}`;
+          const named = jsonScalar('definitionId')(row.values['payload'] ?? null);
+          if (typeof named === 'string') return named;
+          const kind = row.values['kind'];
+          return typeof kind === 'string' ? `job-kind:${kind}` : null;
+        },
       },
     ],
     uncheckedColumns: {

@@ -1338,6 +1338,33 @@ def main() -> None:
             # above is what shows the loop and the maintenance baseline; the
             # queue fills for real once a bot is un-paused.
 
+    # The failed demo runs of the auth service, as the queue jobs they were.
+    # middleware/src/mock/run-reports.ts (demoAuthReports) reports these runs
+    # and middleware/src/mock/agent-jobs.ts (failedDemoJobs) seeds them as
+    # failed jobs so a failed run's page can offer Retry; the rows here are the
+    # same jobs, field for field: asked for by hand from the portal, charged to
+    # the run's initiative, one attempt each, the first obstacle as the error.
+    csrf_wall = ('The required CSRF check failed on the pull request, and the evaluator '
+                 'named the lines it judged as weakening the check.')
+    callback_wall = ("The tenant's origin was missing from its Cognito app client's callback list, "
+                     'so the hosted-UI redirect still resolved to the old domain.')
+    L.append('')
+    L.append('-- Failed demo runs of the auth service as queue jobs (mock/agent-jobs.ts failedDemoJobs).')
+    for jid, wid, hours_ago, summary, error in (
+        ('sess-auth-03', 'wi-auth-e1-b4', 30, 'Stopped at the pull request: the required check stayed red.', csrf_wall),
+        ('sess-auth-06', 'wi-auth-e2-s2', 7, 'The cutover rehearsal failed at the flip.', callback_wall),
+        ('sess-auth-07', 'wi-auth-e2-s1', 5, 'Rehearsed the second tenant; the flip failed the same way.', callback_wall.rstrip('.')),
+    ):
+        ended = f"NOW() - INTERVAL '{hours_ago} hours'"
+        emit(
+            "INSERT INTO agent_jobs (id, kind, title, payload, status, priority, attempts, max_attempts, result, error, created_by, created_at, finished_at, bot_id) "
+            f"VALUES ('{jid}', 'devbox:task', '{q(summary)}', "
+            f"'{{\"prompt\": \"{q(summary)}\", \"initiativeId\": \"p-auth-migration\", \"workItemId\": \"{wid}\"}}'::jsonb, "
+            f"'failed', 100, 1, 1, NULL, '{q(error)}', "
+            f"'portal', {ended} - INTERVAL '20 minutes', {ended}, NULL) "
+            "ON CONFLICT (id) DO NOTHING"
+        )
+
     # Work-item briefs and the titles that changed with them (see BRIEFS).
     L.append('')
     L.append('-- Work-item briefs: title, summary, why-this-matters, blocked reason, next step.')
