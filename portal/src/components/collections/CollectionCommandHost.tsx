@@ -92,11 +92,15 @@ export function CollectionCommandHost({ adapter, disabled = false, disabledReaso
       offModes={{ chat: 'This input controls the table; it does not post to a conversation', terminal: 'This table has no terminal' }}
       label={`${adapter.label} ${words.noun}`} inputLabel={`${adapter.label} ${words.noun}`} presentation="prompt"
       data-testid="collection-command-composer" composerTestId="collection-command-input"
+      // The input drives the table, so wherever the composer names its mode it says Filter or Commands, never Agent.
+      modeLabels={{ agent: words.chip }}
       modePlaceholders={{ agent: adapter.placeholder }}
       submitLabel={{ agent: words.submit }} answersFocus disabled={disabled || busy || !!pending}
       {...(submitDisabledReason ? { submitDisabledReason } : {})}
       allowEmoji={false} persistDraft={false} onAgent={submit}
       {...(prompts?.length ? { prompts } : {})}
+      // The help button stays in reach on the folded idle row too.
+      modeRowEndOnIdle
       modeRowEnd={<><Tooltip content="Supported table commands"><IconButton ref={helpRef} size="sm" aria-label={`Available ${adapter.label.toLowerCase()} commands`}
         icon={<InfoIcon size={14} />} aria-haspopup="dialog" aria-expanded={helpOpen} onClick={() => setHelpOpen(!helpOpen)} /></Tooltip>
         <InlinePopover open={helpOpen} onClose={() => setHelpOpen(false)} trigger={helpRef} kind="command-help"
@@ -109,7 +113,7 @@ export function CollectionCommandHost({ adapter, disabled = false, disabledReaso
             <T size="xs" tone="secondary">{adapter.scopeNote}</T>
           </Stack>
         </InlinePopover></>}
-      status={notice ? { text: notice.text, tone: notice.tone, onDismiss: () => { if (notice.answer) adapter.showAnswer?.(null); setNotice(null); }, 'data-testid': notice.answer ? 'collection-command-answer' : 'collection-command-result' } : null} />
+      status={notice ? { text: notice.text, tone: notice.tone, ...(notice.tone === 'danger' ? { wrap: true } : {}), onDismiss: () => { if (notice.answer) adapter.showAnswer?.(null); setNotice(null); }, 'data-testid': notice.answer ? 'collection-command-answer' : 'collection-command-result' } : null} />
     <ConfirmDialog open={!!pending} title={pending?.title ?? 'Confirm operation'} body={pending?.body ?? ''}
       confirmLabel={pending?.label ?? 'Confirm'} cancelLabel="Keep it" tone="destructive"
       onCancel={() => { setPending(undefined); setNotice({ text: 'Operation dismissed. Nothing was changed.', tone: 'info' }); }}
