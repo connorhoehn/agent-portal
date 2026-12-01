@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { InitiativeDiscussionDelivery, inquiryInvitationFeedback, invitationTargets, mentionedInquiryPeople, readInitiativeDestination, rememberInitiativeDestination } from '../initiativeChatDelivery.ts';
+import { InitiativeDiscussionDelivery, inquiryInvitationFeedback, invitationTargets, mentionedInquiryPeople, readInitiativeDestination, recipientOnCallJoin, rememberInitiativeDestination } from '../initiativeChatDelivery.ts';
 
 const people = [{ userId: 'caleb', displayName: 'Caleb Turner' }, { userId: 'caleb-jr', displayName: 'Caleb Turner Jr' }, { userId: 'nora', displayName: 'Nora DaSilva' }];
 test('mentions remain exact current-directory people, including longer names and multiple mentions', () => {
@@ -66,4 +66,22 @@ test('invitation receipts follow only native request/call/recipient correlation 
   assert.match(inquiryInvitationFeedback(receipt,[{...row,state:'failed',error:'Posting denied'}],null)!,/Invitation to Caleb Turner failed: Posting denied/);
   assert.equal(inquiryInvitationFeedback(receipt,[{...row,state:'accepted'}],null),'Caleb Turner accepted the invitation.');
   assert.equal(inquiryInvitationFeedback(receipt,[row],'Uncorrelated older gateway refusal'),'Invitation request is unconfirmed: Uncorrelated older gateway refusal');
+});
+
+test('joining a running call rebinds an empty composer left on an ended huddle to that call (S-11)', () => {
+  const base = { currentHuddle: 'huddle:call-2', mode: 'chat' as const, editorEmpty: true, hasFiles: false, reviewingRetiredDraft: false };
+  // The walk: Mia joined and left a first huddle, then joined the rung call from the page's strip.
+  assert.equal(recipientOnCallJoin({ ...base, recipient: 'huddle:call-1' }), 'huddle:call-2');
+  assert.equal(recipientOnCallJoin({ ...base, recipient: 'huddle:call-1', mode: 'agent' }), 'huddle:call-2');
+  // Unchanged: a fresh or Discussion-bound chat composer takes the call; agent mode keeps the Discussion.
+  assert.equal(recipientOnCallJoin({ ...base, recipient: null }), 'huddle:call-2');
+  assert.equal(recipientOnCallJoin({ ...base, recipient: 'discussion' }), 'huddle:call-2');
+  assert.equal(recipientOnCallJoin({ ...base, recipient: 'discussion', mode: 'agent' }), null);
+  // A draft, files, a retained draft under review or a private destination stay where they are.
+  assert.equal(recipientOnCallJoin({ ...base, recipient: 'huddle:call-1', editorEmpty: false }), null);
+  assert.equal(recipientOnCallJoin({ ...base, recipient: 'huddle:call-1', hasFiles: true }), null);
+  assert.equal(recipientOnCallJoin({ ...base, recipient: 'huddle:call-1', reviewingRetiredDraft: true }), null);
+  assert.equal(recipientOnCallJoin({ ...base, recipient: 'person:nora' }), null);
+  assert.equal(recipientOnCallJoin({ ...base, recipient: 'huddle:call-2' }), null);
+  assert.equal(recipientOnCallJoin({ ...base, currentHuddle: null, recipient: 'huddle:call-1' }), null);
 });

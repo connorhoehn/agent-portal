@@ -43,7 +43,7 @@ import { useSession } from '../../lib/auth';
 import { useCallHost } from '../../lib/conversationCall';
 import { callScopeKey } from '../../components/shell/callShellModel';
 import { readSharedPeople } from '../../components/shell/tenantDirectModel';
-import { InitiativeDiscussionDelivery, inquiryInvitationFeedback, invitationTargets, mentionedInquiryPeople, readInitiativeDestination, rememberInitiativeDestination,
+import { InitiativeDiscussionDelivery, inquiryInvitationFeedback, invitationTargets, mentionedInquiryPeople, readInitiativeDestination, recipientOnCallJoin, rememberInitiativeDestination,
   type InquiryInvitationReceipt, type InquiryPerson } from './initiativeChatDelivery';
 import { planeViewHref } from '../../components/communication/planeRailModel';
 
@@ -142,17 +142,16 @@ function DockedComposer({
   useEffect(() => { rememberInitiativeDestination(destinationStorage(), scopeKey, { recipient, mode }); }, [scopeKey, recipient, mode]);
 
   const currentHuddle = huddle?.callId ? `huddle:${huddle.callId}` : null;
-  // A newly joined call can take an empty chat composer. An existing draft,
-  // attachment or explicit private destination stays exactly where it was.
-  useEffect(() => {
-    const editor = composerRef.current?.editor;
-    if (!currentHuddle || mode !== 'chat' || (recipient && recipient !== 'discussion') || !editor?.isEmpty) return;
-    if (draftHasFiles.current) return;
-    setRecipient(currentHuddle);
-  }, [currentHuddle]); // eslint-disable-line react-hooks/exhaustive-deps
   const retiredDrafts = (huddle?.retiredDrafts ?? []).filter(row => row.scope.actorId === session?.sub
     && row.scope.tenant === session?.tenant && row.scope.identityKey === callScopeKey(session));
   const selectedRetiredDraft = retiredDrafts.find(row => `huddle:${row.scope.callId}` === recipient && recipient !== currentHuddle);
+  // A newly joined call can take an empty composer, including one left on an ended huddle (S-11).
+  // An existing draft, attachment, retained draft or explicit private destination stays where it was.
+  useEffect(() => {
+    const next = recipientOnCallJoin({ currentHuddle, recipient, mode, editorEmpty: !!composerRef.current?.editor?.isEmpty,
+      hasFiles: draftHasFiles.current, reviewingRetiredDraft: !!selectedRetiredDraft });
+    if (next) setRecipient(next);
+  }, [currentHuddle]); // eslint-disable-line react-hooks/exhaustive-deps
   const recoveryDraft = retiredDrafts.find(row => row.scope.callId === huddleRecovery);
   const visibleRetiredDraft = selectedRetiredDraft ?? retiredDrafts.find(row => row.scope.callId === retiredChoice) ?? recoveryDraft ?? retiredDrafts.at(-1);
   const invitationCallScope = `${scopeKey}:${huddle?.callId ?? ''}:${host?.call.call?.callId ?? ''}:${host?.self?.userId ?? ''}:${host?.tenant ?? ''}:${host?.connectionState ?? ''}`;

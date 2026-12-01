@@ -22,6 +22,21 @@ export function rememberInitiativeDestination(storage: DestinationStorage | null
   try { storage?.setItem(destinationKey(scope), JSON.stringify(value)); } catch { /* Native draft remains usable when storage is unavailable. */ }
 }
 
+/**
+ * The destination an empty composer takes when its person is in a running call, or null to leave it.
+ * A fresh or Discussion-bound chat composer takes the call. A composer left on a huddle that has
+ * ended takes it too, in either mode (S-11: it otherwise read "Previous huddle" and was read-only
+ * inside the next call). A draft, files, a retained draft under review or a private destination stay.
+ */
+export function recipientOnCallJoin(input: { currentHuddle: string | null; recipient: string | null; mode: 'agent' | 'chat';
+  editorEmpty: boolean; hasFiles: boolean; reviewingRetiredDraft: boolean }): string | null {
+  const { currentHuddle, recipient } = input;
+  if (!currentHuddle || recipient === currentHuddle || !input.editorEmpty || input.hasFiles) return null;
+  if (!recipient || recipient === 'discussion') return input.mode === 'chat' ? currentHuddle : null;
+  if (recipient.startsWith('huddle:')) return input.reviewingRetiredDraft ? null : currentHuddle;
+  return null;
+}
+
 export interface InquiryInvitationReceipt { requestId: string; callId: string; userIds: readonly string[] }
 export interface InquiryInvitationState { requestId: string; callId: string; userId: string; displayName: string;
   state: 'requested' | 'accepted' | 'declined' | 'busy' | 'failed'; error?: string }

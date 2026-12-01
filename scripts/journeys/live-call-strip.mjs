@@ -212,6 +212,8 @@ async function main() {
       // The stand-in SFU never carries media, so the dock's media line reads "Connecting…" for everyone; a refused join shows here instead.
       check(await mia.page.getByTestId('live-call-strip-failed').count() === 0, `Mia's join was refused: ${await mia.page.getByTestId('live-call-strip-failed').first().innerText().catch(() => '')}`);
       check(mia.callIds.slice(before).every((id) => id === stripCallId), `Mia's browser talks to ${mia.callIds.slice(before).join(', ')}, the strip said ${stripCallId}`);
+      // S-11: Mia was in step 1's huddle; her composer must follow her into this call, not stay on the ended one.
+      check(await mia.page.getByText(/This huddle has ended/).count() === 0, `Mia's composer is still bound to the ended huddle: "${(await mia.page.getByTestId('initiative-composer').innerText().catch(() => '')).split('\n').slice(0, 4).join(' | ')}"`);
       return `one call ${stripCallId}: ${names.join(', ')}`;
     });
 
