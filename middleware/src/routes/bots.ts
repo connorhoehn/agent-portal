@@ -26,10 +26,10 @@ import {
   listMarketplaceRuns,
   listActiveRuns, runCostSamples, perPointCostSamples, setBotEssential, botIsEssential,
   getBotRunById, cancelBotRun, type BotRun,
-  type BotTemplate, type BotTrigger, type BotPatch,
+  type Bot, type BotTemplate, type BotTrigger, type BotPatch,
 } from '../providers/bots.js';
 import {
-  fireBot, dispatchWorkItem, preflightWorkItem, decideRunBudget,
+  fireBot, decideFire, dispatchWorkItem, preflightWorkItem, decideRunBudget,
   grantScopedDispatchVerdict, resolveBotInitiativeId, dispatchHoldTtlMs,
 } from '../lib/bot-runner.js';
 import { requireInitiativeScope } from '../lib/initiative-scope.js';
@@ -849,13 +849,41 @@ botsRouter.delete('/:id', manageGate, asyncHandler(async (req, res) => {
   const existing = await getBot(id);
   if (!existing) throw new NotFoundError('No such bot');
   if (!await requireInitiativeScope(req, res, await resolveBotInitiativeId(existing), { action: 'manage bots' })) return;
-  const ok = await deleteBot(id);
-  if (!ok) throw new NotFoundError('No such bot');
+  // A soft delete (W-8): the bot leaves the roster and its triggers; its past
+  // runs stay on record under its name. Refused while a run is in flight.
+  const outcome = await deleteBot(id);
+  if (outcome === 'missing') throw new NotFoundError('No such bot');
+  if (outcome === 'running') {
+    res.status(409).json({
+      error: `A run of ${existing.name} is still running. Cancel it on Runs or let it finish, then delete the bot.`,
+    });
+    return;
+  }
   unregisterBot(id);
   res.json({ ok: true });
 }));
 
 // ─── Controls ────────────────────────────────────────────────────────────────
+
+/**
+ * W-8 (WB-27): the bot's own brakes, said as a sentence a person can act on.
+ * decideFire's reasons are terse because they are recorded on skipped runs and
+ * counted by the spend report; this is only how the Run now refusal reads.
+ */
+export function plainFireRefusal(bot: Pick<Bot, 'name' | 'maxRunsPerDay' | 'budgetPerDayUsd'>, reason: string): string {
+  if (reason.startsWith('max runs per day reached')) {
+    const n = bot.maxRunsPerDay;
+    return `${bot.name} has used its ${n} run${n === 1 ? '' : 's'} for today. It can run again tomorrow, or raise its runs per day.`;
+  }
+  if (reason === 'daily budget reached' || reason === 'bot is paused: daily budget reached') {
+    const budget = bot.budgetPerDayUsd != null ? `$${bot.budgetPerDayUsd.toFixed(2)} ` : '';
+    return `${bot.name} has spent its ${budget}daily budget, so it has paused itself. It can run again tomorrow, or raise its daily budget and resume it.`;
+  }
+  if (reason.startsWith('bot is paused: ')) return `${bot.name} is paused (${reason.slice('bot is paused: '.length)}). Resume it to run it.`;
+  if (reason === 'bot is disabled') return `${bot.name} is switched off. Resume it to run it.`;
+  if (reason.startsWith('maxRunsPerDay is 0')) return `${bot.name} is set to 0 runs per day, so it never runs. Raise its runs per day to run it.`;
+  return reason;
+}
 
 botsRouter.post('/:id/run', manageGate, asyncHandler(async (req, res) => {
   const id = String(req.params['id'] ?? '');
@@ -875,7 +903,9 @@ botsRouter.post('/:id/run', manageGate, asyncHandler(async (req, res) => {
   // spends under (DE-44 row 3). The envelope and allocation brakes the
   // dispatch route runs are DE-34/DE-36.
   if (!await requireInitiativeScope(req, res, await resolveBotInitiativeId(bot), { spend: true, action: 'run bots' })) return;
-  if (bot.budgetPerRunUsd != null) {
+  // A bot its own brakes will stop skips the per-run price check: asking the
+  // reader to confirm a price for a run that cannot happen is a dead end.
+  if (bot.budgetPerRunUsd != null && decideFire(bot).kind === 'fire') {
     // A bot fires a whole run, not a sized item, so points is null and the
     // forecast is run-level by construction — same loader as the marketplace,
     // so a bot and a work item are never priced by two different chains.
@@ -915,7 +945,7 @@ botsRouter.post('/:id/run', manageGate, asyncHandler(async (req, res) => {
       res.status(r.status).json(r.body);
       return;
     }
-    res.status(409).json({ error: result.reason });
+    res.status(409).json({ error: plainFireRefusal(bot, result.reason), reason: result.reason });
     return;
   }
   res.status(202).json({ run: result.run });

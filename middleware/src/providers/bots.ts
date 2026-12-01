@@ -100,6 +100,10 @@ export interface Bot {
   createdAt: string;
   lastRunAt: string | null;
   pausedReason: string | null;
+  /** When the bot was deleted (W-8). A deleted bot leaves the roster and stops
+   *  firing, but the row stays so its past runs and their spend keep its name.
+   *  Absent/null = live. */
+  deletedAt?: string | null;
   /** Today's summed bot_runs cost — what the daily budget brake compares against. */
   todaySpendUsd: number;
   todayRunCount: number;
@@ -162,6 +166,7 @@ function rowToBot(r: Record<string, unknown>): Bot {
     createdAt: toStr(r['created_at']),
     lastRunAt: r['last_run_at'] ? toStr(r['last_run_at']) : null,
     pausedReason: r['paused_reason'] ? toStr(r['paused_reason']) : null,
+    deletedAt: r['deleted_at'] ? toStr(r['deleted_at']) : null,
     todaySpendUsd: toNum(r['today_spend_usd']),
     todayRunCount: toNum(r['today_run_count']),
   };
@@ -554,8 +559,8 @@ function countMockRunningRuns(): number {
  * does not exist. Two answers, one shape; this is the one that says which.
  */
 export async function listBotsResult(): Promise<Upstream<Bot[]>> {
-  if (config.mock.aurora) return reached(MOCK_BOTS);
-  const rows = await safeExecResult(`${BOT_SELECT} ORDER BY b.created_at DESC LIMIT 200`);
+  if (config.mock.aurora) return reached(MOCK_BOTS.filter((b) => !b.deletedAt).map(withMockStats));
+  const rows = await safeExecResult(`${BOT_SELECT} WHERE b.deleted_at IS NULL ORDER BY b.created_at DESC LIMIT 200`);
   const bots = rows.items.map(rowToBot);
   return rows.degraded ? unreachable(bots, rows.error) : reached(bots);
 }
@@ -581,7 +586,7 @@ export async function setBotEssential(id: string, essential: boolean | null): Pr
     const bot = MOCK_BOTS.find((b) => b.id === id);
     if (!bot) return null;
     bot.essential = essential;
-    return bot;
+    return withMockStats(bot);
   }
   if (!isUuid(id)) return null;
   const rows = await exec(
@@ -592,11 +597,34 @@ export async function setBotEssential(id: string, essential: boolean | null): Pr
   return getBot(id);
 }
 
-export async function getBot(id: string): Promise<Bot | null> {
-  if (config.mock.aurora) return MOCK_BOTS.find((b) => b.id === id) ?? null;
+/**
+ * One bot. A deleted bot reads as missing (every route 404s it, the scheduler
+ * drops it) unless the caller asks for it by `includeDeleted` — which is how a
+ * past run still finds the name of the bot that made it.
+ */
+export async function getBot(id: string, opts: { includeDeleted?: boolean } = {}): Promise<Bot | null> {
+  if (config.mock.aurora) {
+    const bot = MOCK_BOTS.find((b) => b.id === id);
+    if (!bot || (bot.deletedAt && !opts.includeDeleted)) return null;
+    return withMockStats(bot);
+  }
   if (!isUuid(id)) return null;
-  const rows = await safeExec(`${BOT_SELECT} WHERE b.id = :id::uuid`, [s('id', id)]);
+  const live = opts.includeDeleted ? '' : ' AND b.deleted_at IS NULL';
+  const rows = await safeExec(`${BOT_SELECT} WHERE b.id = :id::uuid${live}`, [s('id', id)]);
   return rows[0] ? rowToBot(rows[0]) : null;
+}
+
+/**
+ * W-8 (WB-27): the mock's lastRunAt / todaySpendUsd / todayRunCount, derived at
+ * READ time from every run on record for the bot — the seeded history and the
+ * runs this process recorded, whose cost the settle path writes from the spend
+ * the run booked. They were derived once, when the roster row was built, so the
+ * fire guard read frozen figures and the run cap and the daily budget could
+ * never trip. Written back onto the fixture row so the other readers of
+ * MOCK_BOTS see the same figures the route answered.
+ */
+function withMockStats(bot: Bot): Bot {
+  return Object.assign(bot, deriveBotStats([...seededRunsFor(bot.id), ...liveRunsFor(bot.id)]));
 }
 
 export async function createBot(input: Parameters<typeof createBotRow>[0]): Promise<Bot | null> {
@@ -709,10 +737,10 @@ async function updateBotRow(id: string, patch: BotPatch): Promise<Bot | null> {
     // route answered 200 with a bot that was never actually re-enabled).
     // Only `enabled` is wired up — the only field either mock caller sets —
     // other BotPatch keys remain unsupported in mock mode, same as before.
-    const bot = MOCK_BOTS.find((b) => b.id === id);
+    const bot = MOCK_BOTS.find((b) => b.id === id && !b.deletedAt);
     if (!bot) return null;
     if (patch.enabled !== undefined) bot.enabled = patch.enabled;
-    return bot;
+    return withMockStats(bot);
   }
   if (!isUuid(id)) return null;
   // Only the provided keys are written, so a PATCH that sets one field cannot
@@ -747,16 +775,50 @@ async function updateBotRow(id: string, patch: BotPatch): Promise<Bot | null> {
   return getBot(id);
 }
 
-export async function deleteBot(id: string): Promise<boolean> {
-  const gone = await deleteBotRow(id);
-  if (gone) await noteSearchWrite({ tenant: 'pipelines', type: 'bot', id });
-  return gone;
+/** What a delete did: the bot is gone, there was no such (live) bot, or a run
+ *  of it is still in flight and the delete was refused. */
+export type DeleteBotOutcome = 'deleted' | 'missing' | 'running';
+
+/**
+ * Delete a bot (W-8, WB-26). A soft delete: the row is stamped `deleted_at`
+ * and switched off, so it leaves the roster and every trigger, while its past
+ * runs — and the spend they booked — keep their bot and its name. A hard
+ * DELETE cascaded to bot_runs and took the cost history with it. Refused while
+ * a run of the bot is in flight (the same 24-hour window the concurrency
+ * ceiling counts), because that run still has to settle against the bot.
+ */
+export async function deleteBot(id: string): Promise<DeleteBotOutcome> {
+  const outcome = await deleteBotRow(id);
+  if (outcome === 'deleted') await noteSearchWrite({ tenant: 'pipelines', type: 'bot', id });
+  return outcome;
 }
 
-async function deleteBotRow(id: string): Promise<boolean> {
-  if (config.mock.aurora || !isUuid(id)) return false;
-  const rows = await exec(`DELETE FROM bots WHERE id = :id::uuid RETURNING id`, [s('id', id)]);
-  return rows.length > 0;
+async function deleteBotRow(id: string): Promise<DeleteBotOutcome> {
+  if (config.mock.aurora) {
+    // Used to answer false outright, which the route turned into "No such bot".
+    const bot = MOCK_BOTS.find((b) => b.id === id && !b.deletedAt);
+    if (!bot) return 'missing';
+    const cutoff = clock.now().getTime() - 24 * HOUR_MS;
+    const inFlight = allMockRuns().some(
+      (r) => r.botId === id && r.status === 'running' && Date.parse(r.startedAt) > cutoff,
+    );
+    if (inFlight) return 'running';
+    bot.deletedAt = clock.nowIso();
+    bot.enabled = false;
+    return 'deleted';
+  }
+  if (!isUuid(id)) return 'missing';
+  const rows = await exec(
+    `UPDATE bots SET deleted_at = NOW(), enabled = FALSE, updated_at = NOW()
+      WHERE id = :id::uuid AND deleted_at IS NULL
+        AND NOT EXISTS (SELECT 1 FROM bot_runs r
+                         WHERE r.bot_id = :id::uuid AND r.status = 'running'
+                           AND r.started_at > NOW() - INTERVAL '24 hours')
+      RETURNING id`,
+    [s('id', id)],
+  );
+  if (rows.length > 0) return 'deleted';
+  return (await getBot(id)) ? 'running' : 'missing';
 }
 
 /** Set (or clear, with null) the self-pause. Cleared on resume. */
@@ -1325,7 +1387,11 @@ export async function countRunningRuns(): Promise<number> {
 }
 
 export async function todayStats(botId: string): Promise<{ spendUsd: number; runCount: number }> {
-  if (config.mock.aurora || !isUuid(botId)) return { spendUsd: 0, runCount: 0 };
+  if (config.mock.aurora) {
+    const d = deriveBotStats([...seededRunsFor(botId), ...liveRunsFor(botId)]);
+    return { spendUsd: d.todaySpendUsd, runCount: d.todayRunCount };
+  }
+  if (!isUuid(botId)) return { spendUsd: 0, runCount: 0 };
   const rows = await exec(
     `SELECT COALESCE(SUM(cost_usd), 0)::float8 AS spend,
             COUNT(*) FILTER (WHERE status <> 'skipped')::int AS runs

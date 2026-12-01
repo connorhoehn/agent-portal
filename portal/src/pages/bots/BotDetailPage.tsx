@@ -12,7 +12,7 @@ import {
   Card,
   Checkbox,
   Chip,
-  ConfirmDialog,
+  ConfirmButton,
   DataTable,
   DetailSection,
   FormField,
@@ -271,8 +271,6 @@ export default function BotDetailPage() {
   const [runOpen, setRunOpen] = useState(false);
   const [instruction, setInstruction] = useState('');
 
-  // Delete
-  const [confirmDelete, setConfirmDelete] = useState(false);
 
   // Guardrails edit
   const [editGuards, setEditGuards] = useState(false);
@@ -357,11 +355,10 @@ export default function BotDetailPage() {
     const res = await writeJson(`/api/bots/${bot.id}`, 'DELETE');
     if (!res.ok) {
       toastError(null, 'Could not delete', res.error ?? `HTTP ${res.status}`);
-      setConfirmDelete(false);
       setBusy(null);
       return;
     }
-    toastSuccess(null, 'Bot deleted', `${bot.name} and its run history are gone.`);
+    toastSuccess(null, 'Bot deleted', `${bot.name} no longer runs. Its past runs stay on Runs under its name.`);
     navigate('/admin/bots');
     setBusy(null);
   }
@@ -456,9 +453,14 @@ export default function BotDetailPage() {
               <Button variant="secondary" size="sm" disabled={busy === 'pause' || busy === 'resume'} onClick={() => void pauseOrResume()}>
                 {paused ? 'Resume' : 'Pause'}
               </Button>
-              <Button variant="danger" size="sm" onClick={() => setConfirmDelete(true)}>
-                Delete
-              </Button>
+              <ConfirmButton
+                label="Delete"
+                question={`Delete ${bot.name} and keep its past runs?`}
+                confirmLabel="Delete bot"
+                tone="destructive"
+                busy={busy === 'delete'}
+                onConfirm={() => deleteBot()}
+              />
             </Inline>
           )}
         </Inline>
@@ -745,16 +747,6 @@ export default function BotDetailPage() {
         )}
       </DetailSection>
 
-      <ConfirmDialog
-        open={confirmDelete}
-        tone="destructive"
-        title={`Delete ${bot.name}?`}
-        body="The bot, its schedule, and its run history are removed. Changes it already shipped stay in the Changes queue and on GitHub."
-        confirmLabel={busy === 'delete' ? 'Deleting…' : 'Delete bot'}
-        confirmDisabled={busy === 'delete'}
-        onConfirm={() => void deleteBot()}
-        onCancel={() => setConfirmDelete(false)}
-      />
     </PageSection>
   );
 }

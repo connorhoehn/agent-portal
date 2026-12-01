@@ -110,3 +110,9 @@ ALTER TABLE agent_jobs            ADD COLUMN IF NOT EXISTS bot_id UUID;
 -- this column existed. Idempotent, and safe on a live table: the default is
 -- FALSE, so every existing bot keeps its current unbraked behaviour.
 ALTER TABLE bots ADD COLUMN IF NOT EXISTS enforce_allocation BOOLEAN NOT NULL DEFAULT FALSE;
+
+-- Deleting a bot is a soft delete (W-8): the row leaves the roster and every
+-- trigger, but stays so its past runs and the spend they booked keep its name.
+-- A hard DELETE cascaded to bot_runs and took that history with it.
+-- Idempotent, and safe on a live table: NULL is "live" for every existing bot.
+ALTER TABLE bots ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ;

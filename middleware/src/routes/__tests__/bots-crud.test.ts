@@ -53,7 +53,7 @@ jest.mock('../../providers/bots.js', () => ({
   listMarketplaceRuns: jest.fn(), runCostSamples: jest.fn(), perPointCostSamples: jest.fn(),
 }));
 jest.mock('../../lib/bot-runner.js', () => ({
-  fireBot: jest.fn(), dispatchWorkItem: jest.fn(), preflightWorkItem: jest.fn(),
+  fireBot: jest.fn(), decideFire: jest.fn(() => ({ kind: 'fire' })), dispatchWorkItem: jest.fn(), preflightWorkItem: jest.fn(),
   decideRunBudget: jest.fn(), decideAllocation: jest.fn(), decideEnvelope: jest.fn(),
   loadEnvelope: jest.fn(), grantScopedDispatchVerdict: jest.fn(),
   resolveBotInitiativeId: jest.fn(async (b: { orgProjectId?: string | null }) => b.orgProjectId ?? null),
@@ -324,14 +324,14 @@ describe('PATCH /api/bots/:id', () => {
 
 describe('DELETE /api/bots/:id', () => {
   it('deletes and DISARMS the live cron; 404s a bot that was not there', async () => {
-    m(deleteBot).mockResolvedValue(true);
+    m(deleteBot).mockResolvedValue('deleted');
     const ok = await request(buildApp()).delete('/api/bots/bot-1');
     expect(ok.status).toBe(200);
     expect(ok.body).toEqual({ ok: true });
     expect(unregisterBot).toHaveBeenCalledWith('bot-1');
 
     jest.clearAllMocks();
-    m(deleteBot).mockResolvedValue(false);
+    m(deleteBot).mockResolvedValue('missing');
     const missing = await request(buildApp()).delete('/api/bots/bot-x');
     expect(missing.status).toBe(404);
     // A delete that did nothing must not disarm anything either.
@@ -400,7 +400,7 @@ describe('POST /api/bots/:id/run', () => {
     m(fireBot).mockResolvedValue({ ok: false, reason: 'bot is paused' });
     const res = await request(buildApp()).post('/api/bots/bot-1/run').send({});
     expect(res.status).toBe(409);
-    expect(res.body).toEqual({ error: 'bot is paused' });
+    expect(res.body).toEqual({ error: 'bot is paused', reason: 'bot is paused' });
   });
 });
 
