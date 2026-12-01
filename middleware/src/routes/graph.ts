@@ -2,12 +2,29 @@ import { Router } from 'express';
 import { aurora } from '../providers/index.js';
 import { asyncHandler } from '../lib/async-handler.js';
 import { findHelp } from '../lib/help-search.js';
+import { isAllowed, resolveSession } from '../lib/authz.js';
+import type { Request } from 'express';
 
 export const graphRouter = Router();
 
-graphRouter.get('/entities', asyncHandler(async (_req, res) => {
+// Per-person scores are the leaderboard's (ViewLeaderboard: org-leader,
+// hr-admin, admin). This router's ViewOrgChart gate is held by every orgiq
+// role, so its answers carry them only for a caller who may see the
+// leaderboard (ledger P-18, audit WB-49).
+const SCORE_FIELDS = ['influenceScore', 'scoredAt'] as const;
+async function seesScores(req: Request): Promise<boolean> {
+  const session = resolveSession(req);
+  return !!session && await isAllowed(session, 'ViewLeaderboard');
+}
+function withoutScores<T extends object>(person: T): T {
+  const copy = { ...person } as Record<string, unknown>;
+  for (const field of SCORE_FIELDS) delete copy[field];
+  return copy as T;
+}
+
+graphRouter.get('/entities', asyncHandler(async (req, res) => {
   const snapshot = await aurora.fetchGraph();
-  res.json(snapshot);
+  res.json(await seesScores(req) ? snapshot : { ...snapshot, nodes: snapshot.nodes.map(withoutScores) });
 }));
 
 graphRouter.get('/skills-graph', asyncHandler(async (_req, res) => {
@@ -47,7 +64,7 @@ graphRouter.get('/people/:personId', asyncHandler(async (req, res) => {
   const personId = req.params['personId'];
   const detail = typeof personId === 'string' ? await aurora.fetchPersonGraph(personId) : null;
   if (!detail) { res.status(404).json({ error: 'Person not found' }); return; }
-  res.json(detail);
+  res.json(await seesScores(req) ? detail : withoutScores(detail));
 }));
 
 // Documents that mention this person — the evidence behind skills/scores.

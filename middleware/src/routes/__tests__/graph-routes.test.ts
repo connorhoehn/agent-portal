@@ -20,6 +20,10 @@
 //   * the empty branch of /people/:id/evidence — `{documents: []}`, never a
 //     404, because an un-ingested corpus is not a missing person.
 
+jest.mock('../../config.js', () => ({
+  config: { region: 'us-east-1', mock: { aurora: true }, auth: { sessionSigningSecretArn: '', policyStoreId: '' } },
+}));
+jest.mock('../../lib/role-registry.js', () => ({ roleRegistry: () => jest.requireActual('../../test-support/seed-roles').seedRoleRegistry() }));
 jest.mock('../../providers/index.js', () => ({
   aurora: {
     fetchGraph: jest.fn(),
@@ -50,9 +54,13 @@ function doc(id: string) {
   };
 }
 
-function buildApp() {
+function buildApp(role = 'org-leader') {
   const app = express();
   app.use(express.json());
+  app.use((req, _res, next) => {
+    (req as unknown as { session: unknown }).session = { sub: 'u-test', role, tenant: 'orgiq', grants: { orgiq: [role] }, iat: 0 };
+    next();
+  });
   app.use('/api/graph', graphRouter);
   app.use(errorHandler);
   return app;
@@ -212,5 +220,33 @@ describe('GET /api/graph/people/:personId/evidence', () => {
     const res = await request(buildApp()).get('/api/graph/people/p-004/evidence');
     expect(res.status).toBe(200);
     expect(res.body).toEqual({ documents: [] });
+  });
+});
+
+// Ledger P-18 (audit WB-49): per-person scores are the leaderboard's. The
+// graph is readable by every orgiq role, so it carries them only for a caller
+// holding ViewLeaderboard.
+describe('per-person scores reach only the leaderboard audience', () => {
+  const scored = { ...PERSON, influenceScore: 0.9582 };
+  beforeEach(() => {
+    a['fetchGraph']!.mockResolvedValue({ nodes: [scored], edges: [], departments: [], peopleTotal: 1 });
+    a['fetchPersonGraph']!.mockResolvedValue({ ...scored, scoredAt: '2026-11-01', connections: [] });
+  });
+
+  it.each(['member', 'sme', 'program-owner'])('drops the score fields for a %s', async (role) => {
+    const entities = await request(buildApp(role)).get('/api/graph/entities');
+    expect(entities.status).toBe(200);
+    expect(entities.body.nodes[0]).not.toHaveProperty('influenceScore');
+    expect(entities.body.nodes[0].name).toBe('Nora Vance');
+    const person = await request(buildApp(role)).get('/api/graph/people/p-004');
+    expect(person.status).toBe(200);
+    expect(person.body).not.toHaveProperty('influenceScore');
+    expect(person.body).not.toHaveProperty('scoredAt');
+    expect(person.body.name).toBe('Nora Vance');
+  });
+
+  it.each(['org-leader', 'hr-admin', 'admin'])('keeps them for a %s', async (role) => {
+    expect((await request(buildApp(role)).get('/api/graph/entities')).body.nodes[0].influenceScore).toBe(0.9582);
+    expect((await request(buildApp(role)).get('/api/graph/people/p-004')).body.influenceScore).toBe(0.9582);
   });
 });
