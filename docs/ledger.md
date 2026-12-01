@@ -150,7 +150,6 @@ From the [app gap audit of 30 November](audits/app-gap-audit-2026-11-30.md). Ids
 
 | Id | Item | Evidence | Status | Next action | Size |
 |---|---|---|---|---|---|
-| C-31 | Without the media stack a round cannot be started or ended from any page, and both seats see a disabled button explained in environment-variable names. | Audit CA-3; `portal/src/lib/conversationCallModel.ts:84` | Open | A plain sentence for both seats, and a stand-in call or a "start without a call" control in the mock world | M |
 | C-34 | The smaller Candidates gaps: a panel member belled with no way to admit, a room that does not notice the round ended, an interviewer taken off a round and not told, no export of a candidate's file, a second kit save that must be retyped, PDF-only résumés, phone-width profile pages. | Audit: the minor and polish findings in the Candidates document | Open | Work through them | M |
 
 ## Work tenant

@@ -60,6 +60,8 @@ const subscribe = (l: () => void) => { listeners.add(l); return () => { listener
 const snapshot = () => current;
 const askedSnapshot = () => endAsked;
 const setEndAsked = (v: boolean) => { if (endAsked !== v) { endAsked = v; emit(); } };
+/** The room's own End interview (ledger C-31: with no video calls there is no call bar to carry it): asks the same question. */
+export const askToEndInterview = (): void => setEndAsked(true);
 const receiptSnapshot = () => receipt;
 const setReceipt = (v: string | null) => { if (receipt !== v) { receipt = v; emit(); } };
 

@@ -64,6 +64,7 @@ The happy path works when driven through the pages: a recruiter can create an op
 - Why: the reason string is `portal/src/lib/conversationCallModel.ts:84`. The lead's join is the only start (`portal/src/pages/interviews/InterviewRoomPage.tsx:113-118`), and End lives in the call's footer.
 - Fix: a visible plain sentence for both seats (the candidate's must not name settings), and a stand-in call or a "start without a call" control in the mock world. Size M. Repo: portal, middleware
 - Ledger: new
+- Fixed: 1 December (ledger C-31). With no video calls each seat reads a sentence on the page that names no setting; the lead has Start without a call and then End interview in the room's header, and the candidate's disabled Join gives a plain reason. Walk piece C31-callsoff.
 
 #### CA-4: With no scorecard in, the hiring manager cannot hold or reject
 - Severity: major

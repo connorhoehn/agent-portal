@@ -372,3 +372,29 @@ test('the knock prompt: the lead on every knock; a panel member only when the se
   assert.equal(knockAnswersFor(true, true, { ...waiting, state: 'admitted' }), null);
   assert.equal(knockAnswersFor(false, true, null), null);
 });
+
+// Ledger C-31 (audit CA-3): without the media stack nobody could start or end a round, and both seats read a disabled
+// button explained in setting names. Each seat now reads a plain sentence, and the lead starts and ends the round without
+// a call; the candidate's words never name a setting.
+test('C-31: with calls off, each seat reads a plain sentence and the lead gets a way to start and end without a call', async () => {
+  const { callsOffWords, roomHeaderHint } = await import('../interviewsRoom.ts');
+  const settingish = /platform|gateway|VITE_|REALTIME_|environment|middleware|api/i;
+  const before = callsOffWords('lead', false);
+  assert.equal(before.action, 'start');
+  assert.match(before.hint, /Start without a call/);
+  const during = callsOffWords('lead', true);
+  assert.equal(during.action, 'end');
+  assert.match(during.hint, /End interview/);
+  assert.equal(callsOffWords('panel', false).action, null);
+  assert.match(callsOffWords('panel', true).hint, /lead/);
+  const guest = callsOffWords('candidate', false);
+  assert.equal(guest.action, null);
+  for (const w of [before, during, callsOffWords('panel', false), guest]) assert.doesNotMatch(`${w.hint} ${w.joinReason}`, settingish);
+  // The header's hint says it, in place of "Join the call from the bar"; a lost call's words still come first.
+  const base = { open: true, over: false, lostBody: null, here: false, live: false, roomLive: false, lead: true };
+  assert.equal(roomHeaderHint({ ...base, callsOff: true }), before.hint);
+  assert.equal(roomHeaderHint({ ...base, roomLive: true, callsOff: true }), during.hint);
+  assert.match(roomHeaderHint({ ...base, callsOff: false }), /Join the call/);
+  assert.equal(roomHeaderHint({ ...base, lostBody: 'lost', callsOff: true }), 'lost');
+  assert.match(roomHeaderHint({ ...base, open: false, over: true, callsOff: true }), /scorecard/);
+});

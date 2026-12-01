@@ -27,7 +27,7 @@ import { canMarkNotHeld } from '../../lib/interviewsCancel';
 import { RoundCloseDialog } from './RoundCloseDialog';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
-import { Button, ChatComposer, Chip, Disclosure, EmptyState, Inline, KeyValue, LoadingState, PageHeader, PageSection, Stack, T, Tabs } from '@connorhoehn/ui-components/shared';
+import { AccessNotice, Button, ChatComposer, Chip, Disclosure, EmptyState, Inline, KeyValue, LoadingState, PageHeader, PageSection, Stack, T, Tabs } from '@connorhoehn/ui-components/shared';
 import { TranscriptPanel } from '@connorhoehn/ui-components/video';
 import { RecordNotFound, UnavailableNotice, isNotFoundError } from '../../components/UnavailableNotice';
 import { useFetch } from '../../hooks/useFetch';
@@ -43,7 +43,7 @@ import { RoomCallDockedPane, RoomCallGallery, useRoomCallMode } from '../../comp
 import { usePageChromeFold } from '../../components/shell/pageChrome';
 import { scorecardPath } from '../../lib/interviewsScorecard';
 import { InterviewHintListener, type InterviewHint } from '../../lib/InterviewHintListener';
-import { useRegisterInterviewRoomFooter, type InterviewRoomFooterState } from '../../components/shell/InterviewRoomFooter';
+import { askToEndInterview, useRegisterInterviewRoomFooter, type InterviewRoomFooterState } from '../../components/shell/InterviewRoomFooter';
 import { whenWithZone } from '../../lib/interviews';
 import { PadTab } from './room/PadTab';
 import { NotesTab } from './room/NotesTab';
@@ -59,7 +59,7 @@ import {
   roomCallTitle, roomPath, startInterview, startsOnJoin, type Admission, type ConsentPart, type RoomQuestion, type RoomView,
   MILO_NOTES_POLL_MS, MILO_QUESTION_MAX, TRANSCRIPT_POLL_MS, askMilo, askedByLabel, asksMilo, keepExchange, liveTranscriptSegments, mergeTranscript,
   pollsMilo, readLiveTranscript, readMiloNotes, type LiveTranscriptLine, type MiloExchange, type MiloNotes,
-  ROOM_MESSAGE_TAB, candidateLine, candidateStatusTone, defaultRoomTab, roomHeaderHint, panelLine, roomHeadline, roomTabOf, roomTabs, roundCrumbLabel, offForFact, type RoomTabId,
+  ROOM_MESSAGE_TAB, candidateLine, candidateStatusTone, defaultRoomTab, roomHeaderHint, callsOffWords, panelLine, roomHeadline, roomTabOf, roomTabs, roundCrumbLabel, offForFact, type RoomTabId,
   queuePadQuestion, sayQuestion, type MiloAsked, type MiloAskWhy, type MiloSaid, miloInviteBlock,
   NO_SEAT_NOT_FOUND, callLossWords, miloLostLine,
 } from '../../lib/interviewsRoom';
@@ -225,6 +225,18 @@ function InterviewRoom({ id }: { id: string }) {
     if (room) hostRef.current?.unbind(room.lobbyName);
     navigate(MY_INTERVIEWS_HREF);
   }, [room, call.here, leave, navigate]);
+  // Ledger C-31: no video calls on this site (a setting is missing; the host logs which). The lead starts the round from the
+  // room's header instead, as the lead's join would (and ends it there too; see RoomWorkspace).
+  const callsOff = !!host?.unavailableDetail;
+  const [startError, setStartError] = useState<string | null>(null);
+  const startWithoutCall = useCallback(async () => {
+    if (!room || started.current) return;
+    started.current = true;
+    setStartError(null);
+    const out = await startInterview(room.id, room.revision);
+    if (!out.ok) { started.current = false; setStartError(out.error); }
+    refresh();
+  }, [room, refresh]);
   const knock = useCallback(async (admit: boolean): Promise<{ error?: string }> => {
     const out = await answerKnock(id, admit);
     if (!out.ok) return { error: out.error };
@@ -256,7 +268,8 @@ function InterviewRoom({ id }: { id: string }) {
     <RoomWorkspace room={room} here={call.here} joined={joined} live={call.live} admission={admission} off={offForFact(consents.error ? null : consents.data?.off)}
       onBack={() => navigate(MY_INTERVIEWS_HREF)} lost={lost.loss ? callLossWords(room.seat === 'lead' ? 'lead' : 'panel') : null} onRestart={lost.restart}
       miloLine={lost.loss ? miloLostLine(lostMilo.view, room.seat) : null} onBoardCheckpoints={setBoardCheckpoints}
-      folded={drawn} onNotHeld={() => setNotHeld(true)} />
+      folded={drawn} onNotHeld={() => setNotHeld(true)}
+      callsOff={callsOff && !call.live} onStartWithoutCall={() => { void startWithoutCall(); }} startError={startError} />
     <RoundCloseDialog round={notHeld ? room : null} mode={notHeld ? 'not-held' : null} onClose={() => setNotHeld(false)} onDone={() => { void closedNotHeld(); }} />
     {drawn && callMode !== 'docked' && <RoomCallGallery mode={callMode} onMode={setCallMode} positionKey="interviews.room.call-gallery.position.v2"
       count={callCounts(host?.call.call ?? null).joined} recordingNote={host?.recordingNote ?? null} testId="interview-room-gallery" />}
@@ -265,11 +278,12 @@ function InterviewRoom({ id }: { id: string }) {
 }
 
 /** The header line's state: what the call is doing, for this seat. */
-function roomStateTitle(room: RoomView, live: boolean, lost: { title: string } | null): string {
+function roomStateTitle(room: RoomView, live: boolean, lost: { title: string } | null, callsOff = false): string {
   if (!OPEN_STATES.has(room.state)) return room.state === 'ended' || room.state === 'scored' || room.state === 'reviewed' ? 'This interview has ended' : 'This interview is not ready for a call';
   if (lost) return lost.title;
   if (live) return 'The call is on';
   if (room.state === 'live') return 'The interview is live';
+  if (callsOff) return room.seat === 'lead' ? 'The interview has not started' : 'Waiting for the lead';
   return room.seat === 'lead' ? 'The call has not started' : 'Waiting for the lead';
 }
 
@@ -280,7 +294,9 @@ function roomStateTitle(room: RoomView, live: boolean, lost: { title: string } |
  * the call is this room's, the room is the huddle pane's owner (pages/social/RoomPane.tsx's pattern): the shell's own
  * chat pane never opens, and a focus request for the call's chat (the footer's Message) selects the Chat tab.
  */
-function RoomWorkspace({ room, here, joined, live, admission, off, onBack, lost, onRestart, miloLine, onBoardCheckpoints, folded, onNotHeld }: {
+function RoomWorkspace({ room, here, joined, live, admission, off, onBack, lost, onRestart, miloLine, onBoardCheckpoints, folded, onNotHeld, callsOff = false, onStartWithoutCall, startError = null }: {
+  /** Ledger C-31: this site has no video calls; the lead starts (`onStartWithoutCall`) and ends the round from the header. */
+  callsOff?: boolean; onStartWithoutCall?: () => void; startError?: string | null;
   /** The lead's "Did not take place" (gap audit 2026-11-20 §1): offered on a live round, or one past its start. */
   onNotHeld?: () => void;
   room: RoomView; here: boolean; /** This person is in the call (not only bound to its lobby). */ joined: boolean; live: boolean; admission: Admission | null; off: string | null; onBack(): void;
@@ -314,7 +330,9 @@ function RoomWorkspace({ room, here, joined, live, admission, off, onBack, lost,
   const lead = room.seat === 'lead';
   // Any seat reads whether the candidate is here (the panel waits with them for the lead).
   const waiting = candidateLine(admission, room.seat);
-  const hint = roomHeaderHint({ open, over, lostBody: lost ? lost.body : null, here: joined, live, roomLive: room.state === 'live', lead });
+  const hint = roomHeaderHint({ open, over, lostBody: lost ? lost.body : null, here: joined, live, roomLive: room.state === 'live', lead, callsOff })
+    + (startError ? ` ${startError}` : '');
+  const offAction = callsOff && open && !lost && lead ? callsOffWords('lead', room.state === 'live').action : null;
   // The page's side inset while the shell's gutter is folded (every tab body, the header and the tab row; the board's
   // own toolbar row carries its inset).
   const inset = folded ? 'px-[var(--ui-page-gutter)]' : '';
@@ -329,6 +347,8 @@ function RoomWorkspace({ room, here, joined, live, admission, off, onBack, lost,
   ];
   const action = !open ? <Button variant="secondary" size="sm" onClick={onBack} data-testid="interview-room-closed">Open My interviews</Button>
     : lost?.action && onRestart ? <Button variant="primary" size="sm" onClick={onRestart} data-testid="interview-room-restart-call">{lost.action}</Button>
+    : offAction === 'start' && startsOnJoin(room) && onStartWithoutCall ? <Button variant="primary" size="sm" onClick={onStartWithoutCall} data-testid="interview-room-start-without-call">Start without a call</Button>
+    : offAction === 'end' ? <Button variant="secondary" size="sm" onClick={askToEndInterview} data-testid="interview-room-end-without-call">End interview</Button>
     : null;
   const notHeld = lead && onNotHeld && canMarkNotHeld(room)
     ? <Button variant="secondary" size="sm" onClick={onNotHeld} data-testid="interview-room-not-held">Did not take place</Button> : null;
@@ -341,8 +361,11 @@ function RoomWorkspace({ room, here, joined, live, admission, off, onBack, lost,
   </Inline> : undefined;
   return <Stack gap="none" className="min-h-0 min-w-0 flex-1" data-testid="interview-room-pane">
     {/* The page's one h1 (the shell's trail is only a breadcrumb): the essentials, the candidate's status, what the call is doing. */}
-    <PageHeader density="compact" title={roomHeadline(room)} description={`${roomStateTitle(room, live, lost)}. ${hint}${miloLine ? ` ${miloLine}` : ''}`}
+    <PageHeader density="compact" title={roomHeadline(room)} description={`${roomStateTitle(room, live, lost, callsOff)}. ${hint}${miloLine ? ` ${miloLine}` : ''}`}
       badge={badge} actions={actions ?? undefined} className={inset || undefined} data-testid={lost ? 'interview-room-call-lost' : 'interview-room-idle'} />
+    {/* Ledger C-31: said on the page, not only behind the header's info icon or the disabled Join's tooltip. */}
+    {callsOff && open && !lost && <AccessNotice tone="info" title={callsOffWords(lead ? 'lead' : 'panel', room.state === 'live').hint}
+      className={inset || undefined} data-testid="interview-room-calls-off" />}
     {/* A seat that is not in the running interview call sees it, who is in it, and Join (ledger S-4); the same strip as a page call's. */}
     {room.state === 'live' && <Stack gap="none" className={`empty:hidden ${inset}`}><LiveCallStrip lobbyName={room.lobbyName} /></Stack>}
     <Tabs idPrefix="interview-room" aria-label="The interview room" variant="underline" items={tabs} value={tab}

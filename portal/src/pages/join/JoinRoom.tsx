@@ -24,13 +24,13 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { conversationCallDockProps } from '@connorhoehn/realtime-modules/client/video';
 import { SidePaneProvider, SidePaneSplit } from '@connorhoehn/ui-components';
-import { EmptyState, Inline, LoadingState, PageHeader, Stack } from '@connorhoehn/ui-components/shared';
+import { AccessNotice, EmptyState, Inline, LoadingState, PageHeader, Stack } from '@connorhoehn/ui-components/shared';
 import { HuddleBar, type HuddleBarMedia, type HuddleBarPhase } from '@connorhoehn/ui-components/video';
 import { CallBlock, CallMediaOutlet, callCounts, callDrawn, useCallBlock, useCallBlockPlacement, useCallHost } from '../../lib/conversationCall';
 import { RoomCallDockedPane, RoomCallGallery, useRoomCallMode } from '../../components/calls/RoomCallGallery';
 import { usePublishCollaborationFloor } from '../../components/shell/footerPanel';
 import { hasJoinedCall } from '../../components/shell/callShellModel';
-import { callLossWords, callTimeLabel, guestRoomNameFor } from '../../lib/interviewsRoom';
+import { callLossWords, callsOffWords, callTimeLabel, guestRoomNameFor } from '../../lib/interviewsRoom';
 import { useInterviewCallLoss } from '../../lib/useInterviewCallLoss';
 import type { RealtimeToken } from '../../lib/realtimeToken';
 import { GuestCallHost } from './GuestCallHost';
@@ -217,9 +217,12 @@ function GuestRoomCall({ room, role, panel, over, onEnded, transcriptAccepted }:
   const floorRing = useGuestFloorRing(room);
   useEffect(() => { if (!joined) setMiloAnswer(null); }, [joined]);
 
+  // Ledger C-31: no video calls on this site. The candidate reads a plain sentence on the page, never the setting's name.
+  const callsOff = !!host?.unavailableDetail;
   const idle = {
     title: view === 'lost' ? lostWords.title : view === 'rejoin' ? 'You left the call' : 'Your interviewer has let you in',
     body: view === 'lost' ? lostWords.body : view === 'rejoin' ? 'You can join again from the bar at the bottom of the window while the interview is on.'
+      : callsOff ? callsOffWords('candidate', false).hint
       : 'Join the call from the bar at the bottom of the window. You will check your camera and microphone first.',
     testId: view === 'lost' ? 'join-room-call-lost' : view === 'rejoin' ? 'join-room-left' : 'join-room-idle',
   };
@@ -234,9 +237,12 @@ function GuestRoomCall({ room, role, panel, over, onEnded, transcriptAccepted }:
   if (technical) {
     // The full-width room: the header line (the round, its length, what the call is doing) and the tabs take the page.
     const inset = 'px-[var(--ui-page-gutter)]';
-    const header = <PageHeader density="compact" title={`${room.round.name} · ${room.round.minutes} min`}
+    const heading = <PageHeader density="compact" title={`${room.round.name} · ${room.round.minutes} min`}
       description={drawn ? 'You are in the call: microphone, camera and Leave are in the bar at the bottom of the window.' : `${idle.title}. ${idle.body}`}
       className={inset} data-testid={drawn ? 'join-room-header' : idle.testId} />;
+    // Ledger C-31: with no video calls the sentence is said on the page, not only behind the header's info icon.
+    const header = callsOff && view === 'join' ? <Stack gap="none">{heading}
+      <AccessNotice tone="info" title={callsOffWords('candidate', false).hint} className={inset} data-testid="join-room-calls-off" /></Stack> : heading;
     return <GuestShell bleed role={role}>
       <SidePaneProvider storageKey="join.room-pane" bounds={{ minSecondaryPx: 320, fitPrimaryPx: 480 }}>
         <Stack gap="none" className="h-full min-h-0 w-full bg-surface" data-testid="join-room">
@@ -298,7 +304,9 @@ function GuestCallBar({ room, panel, chatOpen, onToggleChat, onMiloLine }: { roo
       participantCount={inLive.length} onJoin={() => { void call.rejoin(); }} joinLabel="Join the call"
       className={className} data-testid="join-room-bar" />;
     return <HuddleBar name={title} showContext={false} phase="idle" onStart={host.startBound ?? noop} startLabel="Join the call"
-      {...(host.unavailableReason ? { startDisabledReason: host.unavailableReason } : !host.startBound ? { startDisabledReason: 'The call is still opening.' } : {})}
+      // The candidate's reason never names a setting (ledger C-31); the host's own words are for staff.
+      {...(host.unavailableDetail ? { startDisabledReason: callsOffWords('candidate', false).joinReason }
+        : host.unavailableReason ? { startDisabledReason: host.unavailableReason } : !host.startBound ? { startDisabledReason: 'The call is still opening.' } : {})}
       className={className} data-testid="join-room-bar" />;
   }
 
