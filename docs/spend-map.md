@@ -137,8 +137,9 @@ initiative is the calendar month, so that one row differs by the window.
   `GET /api/run-reports` and the work-item and initiative report lists carry
   `booked` per report, and `GET /api/runs/:ref/booked` answers one run
   (`lib/run-reports/booked.ts`). The figure is the run's job rows (`job`,
-  summed across attempts) or the bot run that rode the job (`bot_run` on
-  `bot_runs.job_id`); the name is the row's `actor_id`, else the bot that fired
+  summed across attempts), its codebase run (`agent_project_run`), or the bot
+  run that rode either (`bot_run` on `bot_runs.job_id` or `bot_runs.run_id`; a
+  marketplace dispatch reports under its codebase run's id); the name is the row's `actor_id`, else the bot that fired
   it. Dollars follow the budget read tier, except a run the reader was charged
   for. A simulated run keeps its "Demo data" mark and shows the booked figure as
   "example".

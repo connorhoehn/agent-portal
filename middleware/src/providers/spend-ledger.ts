@@ -658,8 +658,10 @@ export async function getActorSpend(actorId: string, period: SpendPeriod): Promi
 
 /**
  * What the ledger booked for a run, keyed by its run ref (P-15): the job's rows
- * (`job`, `<ref>:<attempt>`, summed across attempts) or the bot run that rode the
- * job (`bot_run`, joined on `bot_runs.job_id`). `actorId` is the person the
+ * (`job`, `<ref>:<attempt>`, summed across attempts), a direct codebase run
+ * (`agent_project_run`, keyed by the run id), or the bot run that rode either
+ * (`bot_run`, joined on `bot_runs.job_id` or `bot_runs.run_id`: a marketplace
+ * dispatch reports under its codebase run's id). `actorId` is the person the
  * ledger charged (the dispatcher); null with a `botId` when a bot fired it on
  * its own. `usd` is null when no row has a known cost yet.
  */
@@ -688,14 +690,16 @@ export async function bookedForRuns(runRefs: readonly string[]): Promise<Map<str
   if (config.mock.aurora) {
     try {
       for (const e of spendEntries.rows()) {
-        if (e.source !== 'job' || !wanted.has(refOfJobRow(e.sourceId))) continue;
-        foldBooked(out, refOfJobRow(e.sourceId), { usd: e.costUsd, actorId: e.actorId, botId: null, trigger: e.trigger });
+        const ref = e.source === 'job' ? refOfJobRow(e.sourceId) : e.source === 'agent_project_run' ? e.sourceId : null;
+        if (!ref || !wanted.has(ref)) continue;
+        foldBooked(out, ref, { usd: e.costUsd, actorId: e.actorId, botId: null, trigger: e.trigger });
       }
     } catch { /* fixture not loaded: nothing booked */ }
     const { allMockRuns } = await import('../mock/bots.js');
     for (const r of allMockRuns()) {
-      if (!r.jobId || !wanted.has(r.jobId) || (r.status !== 'done' && r.status !== 'failed')) continue;
-      foldBooked(out, r.jobId, { usd: r.costUsd ?? null, actorId: r.dispatchedBy ?? null, botId: r.botId, trigger: r.trigger });
+      const ref = r.jobId && wanted.has(r.jobId) ? r.jobId : r.runId && wanted.has(r.runId) ? r.runId : null;
+      if (!ref || (r.status !== 'done' && r.status !== 'failed')) continue;
+      foldBooked(out, ref, { usd: r.costUsd ?? null, actorId: r.dispatchedBy ?? null, botId: r.botId, trigger: r.trigger });
     }
     return out;
   }
@@ -703,9 +707,14 @@ export async function bookedForRuns(runRefs: readonly string[]): Promise<Map<str
     const params = refs.map((r, i) => s(`r${i}`, r));
     const list = params.map((p) => `:${p.name}`).join(', ');
     const rows = await exec(
-      `SELECT br.job_id AS ref, se.cost_usd::float8 AS cost_usd, se.actor_id, br.bot_id::text AS bot_id, se.trigger
+      `SELECT CASE WHEN br.job_id IN (${list}) THEN br.job_id ELSE br.run_id::text END AS ref,
+              se.cost_usd::float8 AS cost_usd, se.actor_id, br.bot_id::text AS bot_id, se.trigger
          FROM spend_entries se JOIN bot_runs br ON se.source = 'bot_run' AND se.source_id = br.id::text
-        WHERE br.job_id IN (${list})
+        WHERE br.job_id IN (${list}) OR br.run_id::text IN (${list})
+       UNION ALL
+       SELECT se.source_id, se.cost_usd::float8, se.actor_id, NULL, se.trigger
+         FROM spend_entries se
+        WHERE se.source = 'agent_project_run' AND se.source_id IN (${list})
        UNION ALL
        SELECT regexp_replace(se.source_id, ':[0-9]+$', '') AS ref, se.cost_usd::float8, se.actor_id, NULL, se.trigger
          FROM spend_entries se

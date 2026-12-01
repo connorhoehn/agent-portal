@@ -38,6 +38,14 @@ it("names the dispatcher of a marketplace run and books its cost to the run's jo
   });
 });
 
+it('finds a marketplace dispatch by the codebase run it reported under (bot_runs.run_id)', async () => {
+  liveBotRuns.rows().push({
+    id: 'br-4', botId: null, trigger: 'marketplace', jobId: null, runId: 'apr-4', workItemId: 'w-1', status: 'done',
+    costUsd: 0.07, dispatchedBy: 'u-vera', startedAt: '2026-12-01T10:00:00Z', finishedAt: '2026-12-01T10:01:00Z',
+  } as unknown as BotRun);
+  expect((await bookedViews(['apr-4'], leader)).get('apr-4')).toMatchObject({ usd: 0.07, dispatchedBy: { name: 'Vera Green' } });
+});
+
 it('sums a queue job across attempts and withholds the figure from a member who was not charged', async () => {
   await recordSpend({ source: 'job', sourceId: 'job-2:1', initiativeId: null, boxId: null, actorId: 'u-vera', model: null, costUsd: 0.1 });
   await recordSpend({ source: 'job', sourceId: 'job-2:2', initiativeId: null, boxId: null, actorId: 'u-vera', model: null, costUsd: 0.05 });
