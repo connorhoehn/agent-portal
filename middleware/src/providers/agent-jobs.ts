@@ -30,6 +30,7 @@ import { clock } from '../mock/core/index.js';
 // and the pull-side claim-token map. See mock/agent-jobs.ts for why the seed
 // and the claim tokens live there instead of here.
 import { agentJobs, mockJobs, MOCK_CLAIM_TOKENS } from '../mock/agent-jobs.js';
+import { MOCK_BOTS } from '../mock/bots.js';
 // The kinds only a paired workstation may run. Imported here rather than
 // duplicated because `claimNextJob` (push side) must EXCLUDE exactly the set
 // `claimNextJobForWorker` (pull side) selects — two copies that drifted apart
@@ -320,6 +321,10 @@ async function enqueueJobRow(input: {
   /** §9: the job this one resumes. Only a microvm job may name one. */
   resumeOfJobId?: string | null;
 }): Promise<AgentJob | null> {
+  const mockBotJoin = (botId: string | null): { botName: string | null; botTrigger: string | null } => {
+    const bot = botId ? MOCK_BOTS.find((b) => b.id === botId) : undefined;
+    return { botName: bot?.name ?? null, botTrigger: bot?.trigger ?? null };
+  };
   // The runner comes from the initiative's profile, never the caller
   // (lib/microvm-enqueue.ts): an egress-allowlist profile routes the job to the
   // microVM runner, and refuses the payload fields that runner does not take.
@@ -347,8 +352,10 @@ async function enqueueJobRow(input: {
       startedAt: null,
       finishedAt: null,
       botId: input.botId ?? null,
-      botName: null,
-      botTrigger: null,
+      // The SELECT's join (`b.name AS bot_name, b.trigger AS bot_trigger`), on
+      // the mock roster — deleted bots included, as the join does. These were
+      // null, so a bot's run on Runs read "Run" by "Bot" (W-8, WB-33).
+      ...mockBotJoin(input.botId ?? null),
       // Only when they say something, so a fleet row reads as it always has.
       ...(runner !== 'fleet' ? { runner } : {}),
       ...(actorSub ? { actorSub } : {}),

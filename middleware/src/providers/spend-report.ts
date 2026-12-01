@@ -350,7 +350,7 @@ async function labelsFor(by: SpendGroupBy, keys: ReadonlyArray<string | null>): 
   } else if (by === 'bot') {
     out.set(null, NOT_FROM_A_BOT);
     let bots: Array<{ id: string; name: string }> = [];
-    try { bots = await listBots(); } catch { bots = []; }
+    try { bots = await listBots({ includeDeleted: true }); } catch { bots = []; }
     for (const k of real) out.set(k, bots.find((b) => b.id === k)?.name ?? k);
   } else if (by === 'source') {
     for (const k of real) out.set(k, SOURCE_LABELS[k] ?? k);
@@ -715,7 +715,7 @@ export async function listSpendEntries(opts: {
 
   let bots: Array<{ id: string; name: string }> = [];
   let users: Array<{ id: string; displayName: string }> = [];
-  if (page.some((e) => e.botId)) { try { bots = await listBots(); } catch { bots = []; } }
+  if (page.some((e) => e.botId)) { try { bots = await listBots({ includeDeleted: true }); } catch { bots = []; } }
   if (page.some((e) => e.actorId)) { try { users = await listUsers(); } catch { users = []; } }
   const meetingWhat = await meetingRowsWhat(page.filter((e) => e.source === 'meeting_assistant').map((e) => e.sourceId));
   const entries: SpendEntryRow[] = page.map((e) => {

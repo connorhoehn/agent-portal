@@ -567,8 +567,12 @@ export async function listBotsResult(): Promise<Upstream<Bot[]>> {
 
 /** The lossy view. Kept for lib/bot-scheduler.ts (which registers cron bots at
  *  boot and has no response to mark) and for the parity harness. */
-export async function listBots(): Promise<Bot[]> {
-  return (await listBotsResult()).items;
+export async function listBots(opts: { includeDeleted?: boolean } = {}): Promise<Bot[]> {
+  if (!opts.includeDeleted) return (await listBotsResult()).items;
+  // Every bot ever made, deleted ones included: the spend report names the
+  // bot behind past spend, and a deleted bot's runs keep its name (W-8).
+  if (config.mock.aurora) return MOCK_BOTS.map(withMockStats);
+  return (await safeExec(`${BOT_SELECT} ORDER BY b.created_at DESC LIMIT 500`)).map(rowToBot);
 }
 
 /** COALESCE(bots.essential, bots.trigger = 'cron'): whether a bot's scheduled firings are floor spend (DE-55). */
