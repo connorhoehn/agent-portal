@@ -40,6 +40,17 @@ export interface RunReportRow {
   debrief?: RunReportDebrief | null;
   /** What the ledger booked for the run and whom it charged (P-15); absent when the ledger has no row. */
   booked?: RunBooked;
+  /** The bot that made the run (W-8), deleted ones included; absent for a run no bot made. */
+  bot?: RunBot;
+}
+
+/** GET /api/run-reports' `bot` and GET /api/runs/:ref/booked's (middleware lib/run-reports/booked.ts runBots). */
+export interface RunBot { id: string; name: string; deleted: boolean }
+
+/** A run's bot as Runs prints it: its name, marked when the bot has since been deleted. */
+export function runBotLabel(bot: RunBot | null | undefined): string | null {
+  if (!bot) return null;
+  return bot.deleted ? `${bot.name} (deleted)` : bot.name;
 }
 
 /** GET /api/run-reports' `booked` (middleware lib/run-reports/booked.ts). `usd` is null when unknown or withheld. */
@@ -134,6 +145,8 @@ export const debriefWords = (r: Pick<RunReportRow, 'debrief'>): string => (r.deb
  * façade knows one (a bot that fired on a schedule); else "Your machine" or the executor's word.
  */
 export function whoRan(executor: RunExecutor, botName: string | null | undefined, booked?: RunBooked | null): string {
+  // A bot's run that a person started from the bot (W-8): both, the bot first, as the run is the bot's.
+  if (botName && booked?.dispatchedBy?.name) return `${botName}, run by ${booked.dispatchedBy.name}`;
   if (booked?.dispatchedBy?.name) return booked.dispatchedBy.name;
   if (executor === 'local') return EXECUTOR_WORD.local;
   return botName ? botName : EXECUTOR_WORD[executor];

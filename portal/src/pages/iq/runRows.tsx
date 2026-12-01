@@ -8,7 +8,7 @@ import { usd } from '../../lib/format';
 import { relativeTime } from '../../lib/relativeTime';
 import type { RunListResponse } from '../../lib/pipelineRuns';
 import { RecordLink } from '../decisions/RecordLink';
-import { costWords, debriefWords, EXAMPLE_FIGURE_HINT, exampleFigure, failureWords, isSimulated, learnedDot, reportsQuery, shownOutcome, whoRan, type RunReportRow } from './runsModel';
+import { costWords, debriefWords, EXAMPLE_FIGURE_HINT, exampleFigure, failureWords, isSimulated, learnedDot, reportsQuery, runBotLabel, shownOutcome, whoRan, type RunReportRow } from './runsModel';
 
 export interface RunRow extends RunReportRow { what: string; who: string; initiativeName: string | null; changeStatus: string | null }
 
@@ -63,8 +63,10 @@ export function useRunRows(filters: RunFilters) {
     const changeStatus = new Map((changes.data?.changes ?? []).map((c) => [c.id, c.status]));
     return (reports.data?.reports ?? []).map((r) => {
       const known = bots.get(r.runRef);
-      const what = titles.get(r.runRef) ?? known?.title ?? (r.workItemId ? workTitles.get(r.workItemId) : undefined) ?? 'Run';
-      return { ...r, what, who: whoRan(r.executor, known?.bot, r.booked), initiativeName: r.initiativeId ? projects.get(r.initiativeId) ?? null : null, changeStatus: r.changes.changeRequestId ? changeStatus.get(r.changes.changeRequestId) ?? null : null };
+      // The report's own bot (W-8) names it whether or not the façade lists the run, a deleted bot's included.
+      const bot = runBotLabel(r.bot);
+      const what = titles.get(r.runRef) ?? known?.title ?? (r.workItemId ? workTitles.get(r.workItemId) : undefined) ?? bot ?? 'Run';
+      return { ...r, what, who: whoRan(r.executor, bot ?? known?.bot, r.booked), initiativeName: r.initiativeId ? projects.get(r.initiativeId) ?? null : null, changeStatus: r.changes.changeRequestId ? changeStatus.get(r.changes.changeRequestId) ?? null : null };
     });
   }, [reports.data, jobs.data, facade.data, initiatives.data, work.data, changes.data]);
 

@@ -1025,6 +1025,41 @@ export function mockAllRuns(): BotRun[] {
 }
 
 /**
+ * W-8 (WB-33): which bot made each run a page lists, by the ref a run report
+ * carries (the queue job's id, or the agent run's id for a run with no job).
+ * Deleted bots' runs included: their rows stay. Refs no bot made are absent.
+ */
+export async function botIdsForRunRefs(refs: readonly string[]): Promise<Map<string, string>> {
+  const want = new Set(refs.filter((r) => r.length > 0));
+  const out = new Map<string, string>();
+  if (want.size === 0) return out;
+  if (config.mock.aurora) {
+    for (const r of allMockRuns()) {
+      if (!r.botId) continue;
+      if (r.jobId && want.has(r.jobId)) out.set(r.jobId, r.botId);
+      if (r.runId && want.has(r.runId)) out.set(r.runId, r.botId);
+    }
+    return out;
+  }
+  const params: SqlParameter[] = [];
+  const placeholders = [...want].slice(0, 500).map((ref, i) => { params.push(s(`ref${i}`, ref)); return `:ref${i}`; });
+  const rows = await safeExec(
+    `SELECT bot_id::text AS bot_id, job_id::text AS job_id, run_id::text AS run_id FROM bot_runs
+      WHERE bot_id IS NOT NULL AND (job_id::text IN (${placeholders.join(', ')}) OR run_id::text IN (${placeholders.join(', ')}))`,
+    params,
+  );
+  for (const row of rows) {
+    const botId = row['bot_id'] ? toStr(row['bot_id']) : null;
+    if (!botId) continue;
+    for (const key of ['job_id', 'run_id'] as const) {
+      const ref = row[key] ? toStr(row[key]) : null;
+      if (ref && want.has(ref)) out.set(ref, botId);
+    }
+  }
+  return out;
+}
+
+/**
  * **The one place mock attribution is resolved**: every `bot_run` this process
  * can see that belongs to `orgProjectId`, seeded history and live rows alike.
  *

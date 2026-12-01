@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
-  botRunSummary, canRetryRun, changeHref, costWords, didNotReport, facadeIdOf, isSimulated, learnedDot, reportsByRunRef, reportsQuery, runRefOf, runsListHref, shownOutcome, stepDetail, stepWords, whoRan, exampleFigure,
+  botRunSummary, canRetryRun, changeHref, costWords, didNotReport, facadeIdOf, isSimulated, learnedDot, reportsByRunRef, reportsQuery, runRefOf, runsListHref, shownOutcome, stepDetail, stepWords, whoRan, exampleFigure, runBotLabel,
 } from '../runsModel.ts';
 
 const usd = (n: number) => `$${n.toFixed(2)}`;
@@ -53,6 +53,16 @@ describe('runsModel', () => {
     assert.equal(costWords({ billedUsd: 0.09, reportedUsd: null, basis: 'billed' }, usd, { ...vera, usd: 0.12 }), '$0.12');
     assert.equal(exampleFigure(vera, usd), '$0.03 example');
     assert.equal(exampleFigure({ ...vera, usd: null, withheld: true }, usd), null);
+  });
+
+  // W-8 (WB-33): a bot's run names its bot, a deleted one marked; a person who started it is named beside it.
+  it("names a bot's run by its bot, deleted ones marked, and the person who started it", () => {
+    assert.equal(runBotLabel({ id: 'b-1', name: 'obs-nightly', deleted: false }), 'obs-nightly');
+    assert.equal(runBotLabel({ id: 'b-1', name: 'obs-nightly', deleted: true }), 'obs-nightly (deleted)');
+    assert.equal(runBotLabel(undefined), null);
+    const vera = { usd: 0.5, withheld: false, dispatchedBy: { id: 'u-vera', name: 'Vera Green' }, botId: 'b-1', trigger: 'manual' };
+    assert.equal(whoRan('fleet', 'obs-nightly (deleted)', vera), 'obs-nightly (deleted), run by Vera Green');
+    assert.equal(whoRan('fleet', 'obs-nightly', { ...vera, dispatchedBy: null }), 'obs-nightly');
   });
 
   it('says a run did not report, in those words, only when the block was missing or unreadable', () => {

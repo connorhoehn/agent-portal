@@ -7,6 +7,7 @@
 
 import { bookedForRuns } from '../../providers/spend-ledger.js';
 import { listUsers } from '../../providers/identity.js';
+import { botIdsForRunRefs, listBots } from '../../providers/bots.js';
 import { canReadBudgets } from '../budget-read-tier.js';
 import type { Grants } from '../session.js';
 
@@ -55,8 +56,40 @@ export async function bookedViews(refs: readonly string[], reader: Reader): Prom
   return out;
 }
 
-/** `reports` with `booked` set on each that the ledger has a row for. */
-export async function withBooked<T extends { runRef: string }>(reports: T[], reader: Reader): Promise<Array<T & { booked?: RunBookedView }>> {
-  const views = await bookedViews(reports.map((r) => r.runRef), reader);
-  return reports.map((r) => { const b = views.get(r.runRef); return b ? { ...r, booked: b } : r; });
+/** The bot that made a run, by name; `deleted` once the bot is (its runs stay on record under its name). */
+export interface RunBotView { id: string; name: string; deleted: boolean }
+
+/**
+ * W-8 (WB-33): the bot behind each ref, from the ledger's row when it has one and the bot's own run row
+ * otherwise (a run the ledger never booked, a seeded run with no job), deleted bots included.
+ */
+export async function runBots(refs: readonly string[], ledger: ReadonlyMap<string, { botId: string | null }> = new Map()): Promise<Map<string, RunBotView>> {
+  const out = new Map<string, RunBotView>();
+  const ids = new Map<string, string>();
+  for (const ref of refs) { const id = ledger.get(ref)?.botId; if (id) ids.set(ref, id); }
+  const rest = refs.filter((r) => !ids.has(r));
+  if (rest.length > 0) {
+    try { for (const [ref, id] of await botIdsForRunRefs(rest)) ids.set(ref, id); } catch { /* a name is a courtesy */ }
+  }
+  if (ids.size === 0) return out;
+  let bots: Awaited<ReturnType<typeof listBots>> = [];
+  try { bots = await listBots({ includeDeleted: true }); } catch { return out; }
+  const byId = new Map(bots.map((b) => [b.id, b]));
+  for (const [ref, id] of ids) {
+    const bot = byId.get(id);
+    if (bot) out.set(ref, { id: bot.id, name: bot.name, deleted: bot.deletedAt != null });
+  }
+  return out;
+}
+
+/** `reports` with `booked` set on each that the ledger has a row for, and `bot` on each a bot made. */
+export async function withBooked<T extends { runRef: string }>(reports: T[], reader: Reader): Promise<Array<T & { booked?: RunBookedView; bot?: RunBotView }>> {
+  const refs = reports.map((r) => r.runRef);
+  const views = await bookedViews(refs, reader);
+  const bots = await runBots(refs, views);
+  return reports.map((r) => {
+    const b = views.get(r.runRef);
+    const bot = bots.get(r.runRef);
+    return { ...r, ...(b ? { booked: b } : {}), ...(bot ? { bot } : {}) };
+  });
 }

@@ -26,7 +26,7 @@
 import { Router, type RequestHandler, type Response } from 'express';
 import { asyncHandler, ValidationError } from '../lib/async-handler.js';
 import { requireAction, requireTenant, resolveSession } from '../lib/authz.js';
-import { bookedViews, withBooked } from '../lib/run-reports/booked.js';
+import { bookedViews, runBots, withBooked } from '../lib/run-reports/booked.js';
 import { rateLimit } from '../lib/rate-limit.js';
 import { LAB_CALLBACK_SERVICE_AUTH, hasServiceAuth } from '../lib/service-auth.js';
 import { loadWorkContext, planRunBrief } from '../lib/run-brief.js';
@@ -194,8 +194,10 @@ export function createSessionBriefsRouter(deps: SessionBriefDeps): Router {
     asyncHandler(async (req, res) => {
       const ref = String(req.params['ref']);
       const views = await bookedViews([ref], resolveSession(req));
+      // The bot that made it, by name, deleted ones marked (W-8): a run the ledger never booked still has one.
+      const bots = await runBots([ref], views);
       res.setHeader('Cache-Control', 'no-store');
-      res.json({ booked: views.get(ref) ?? null });
+      res.json({ booked: views.get(ref) ?? null, bot: bots.get(ref) ?? null });
     }));
 
   router.get('/work-items/:id/run-reports', briefLimit, requireTenant('orgiq'), requireAction('ViewSessionBrief'),

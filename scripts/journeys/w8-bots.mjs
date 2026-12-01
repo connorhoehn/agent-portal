@@ -49,8 +49,12 @@ const json = async (res) => { try { return await res.json(); } catch { return nu
 try {
   const vera = await signIn('u-vera', 'org-leader');
   const roster = (await json(await vera.request.get(`${portal}/api/bots`)))?.bots ?? [];
-  // An initiative bot (its runs are queue jobs), live, that Vera may manage.
-  const bot = roster.find((b) => b.orgProjectId && !b.agentProjectId && b.enabled && !b.pausedReason && b.manageable && b.trigger === 'cron')
+  // An initiative bot (its runs are queue jobs), live, that Vera may manage, preferring one with a run on Runs
+  // (a run report) so W8.d can read that run's bot after the bot is deleted.
+  const reports = (await json(await vera.request.get(`${portal}/api/run-reports?limit=200`)))?.reports ?? [];
+  const reported = new Map(reports.filter((r) => r.bot).map((r) => [r.bot.id, r.runRef]));
+  const live = (b) => b.orgProjectId && !b.agentProjectId && b.enabled && !b.pausedReason && b.manageable && b.trigger === 'cron';
+  const bot = roster.find((b) => live(b) && reported.has(b.id)) ?? roster.find(live)
     ?? roster.find((b) => b.enabled && !b.pausedReason && b.manageable);
   assert.ok(bot, 'no live bot Vera may manage');
   const getBot = async () => json(await vera.request.get(`${portal}/api/bots/${bot.id}`));
@@ -163,13 +167,22 @@ try {
     const gone = await page.getByRole('row').filter({ hasText: bot.name }).count() === 0;
     const listFile = await shot(page, 'W8d-list-without-bot');
     const runsAfter = (await json(await vera.request.get(`${portal}/api/bots/${bot.id}/runs`)))?.runs ?? [];
-    // The run Vera started in W8.a is a queue job: Runs still names the bot that made it.
+    // Its past run on Runs still names the bot that made it, marked deleted, and so does that run's page.
+    const deletedName = `${bot.name} (deleted)`;
     await page.goto(`${portal}/iq/runs`, { waitUntil: 'domcontentloaded' });
-    const named = await page.getByText(bot.name).first().waitFor({ timeout: 30_000 }).then(() => true, () => false);
+    const named = await page.getByText(deletedName).first().waitFor({ timeout: 30_000 }).then(() => true, () => false);
     const runsFile = await shot(page, 'W8d-runs-still-name-the-bot');
+    const ref = reported.get(bot.id);
+    let runPage = false;
+    let runFile = 'no run report for this bot';
+    if (ref) {
+      await page.goto(`${portal}/iq/runs/${encodeURIComponent(ref)}`, { waitUntil: 'domcontentloaded' });
+      runPage = await page.getByText(deletedName).first().waitFor({ timeout: 30_000 }).then(() => true, () => false);
+      runFile = await shot(page, 'W8d-run-page-names-the-bot');
+    }
     return {
-      ok: refused && gone && runsAfter.length === runsBefore.length && runsAfter.length > 0 && named,
-      detail: `refused while running ${refused}; gone from list ${gone}; its runs ${runsBefore.length} -> ${runsAfter.length}; Runs names it ${named}; ${asking}, ${refusedFile}, ${listFile}, ${runsFile}`,
+      ok: refused && gone && runsAfter.length === runsBefore.length && runsAfter.length > 0 && named && runPage,
+      detail: `refused while running ${refused}; gone from list ${gone}; its runs ${runsBefore.length} -> ${runsAfter.length}; Runs names it "${deletedName}" ${named}; its run page ${runPage}; ${asking}, ${refusedFile}, ${listFile}, ${runsFile}, ${runFile}`,
     };
   });
   await page.close();

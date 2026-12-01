@@ -32,7 +32,7 @@ import type { Brief, BriefOffer } from '../runbooks/types';
 import { useRunbookNames } from '../runbooks/useRunbookNames';
 import type { Names } from '../runbooks/runbookNames';
 import {
-  EXECUTOR_WORD, canRetryRun, changeHref, OUTCOME_LABEL, OUTCOME_TONE, costWords, didNotReport, facadeIdOf, failureWords, isSimulated, runRefOf, runsListHref, shownOutcome, stepDetail, stepWords, whoRan,
+  EXECUTOR_WORD, canRetryRun, changeHref, OUTCOME_LABEL, OUTCOME_TONE, costWords, didNotReport, facadeIdOf, failureWords, isSimulated, runRefOf, runsListHref, shownOutcome, stepDetail, stepWords, whoRan, runBotLabel, type RunBot,
   type RunReportRow, type RunBooked, EXAMPLE_FIGURE_HINT, exampleFigure,
 } from './runsModel';
 
@@ -50,7 +50,7 @@ export default function RunPage() {
   const reportFeed = useFetch<{ report: RunReportRow }>(ref ? `/api/runs/${encodeURIComponent(ref)}/report` : null, 0);
   const briefFeed = useFetch<{ brief: Brief }>(ref ? `/api/runs/${encodeURIComponent(ref)}/brief` : null, 0);
   // What the ledger booked for the run and whom it charged (P-15); the report itself is immutable, this is not.
-  const bookedFeed = useFetch<{ booked: RunBooked | null }>(ref ? `/api/runs/${encodeURIComponent(ref)}/booked` : null, 0);
+  const bookedFeed = useFetch<{ booked: RunBooked | null; bot?: RunBot | null }>(ref ? `/api/runs/${encodeURIComponent(ref)}/booked` : null, 0);
   const booked = bookedFeed.data?.booked ?? null;
   const facade = usePipelineRun('/api/runs', facadeId);
   const report = reportFeed.data?.report ?? null;
@@ -61,7 +61,7 @@ export default function RunPage() {
   const change = changeFeed.data?.change ?? null;
   // A run with no queue record (a fleet or local run) is named for the work item it was about, as the Runs list names it.
   const itemTitle = report?.workItemId ? (Array.isArray(board.data) ? board.data : []).find((w) => w.id === report.workItemId)?.title : undefined;
-  const heading = facade.run?.context.title ?? itemTitle;
+  const heading = facade.run?.context.title ?? itemTitle ?? runBotLabel(bookedFeed.data?.bot) ?? undefined;
   const title = heading ?? 'Run';
   useCrumbLabel(id, heading);
   const { can, ready } = useCapabilities();
@@ -105,7 +105,8 @@ export default function RunPage() {
   const tab = params.get('tab') ?? 'report';
   const setTab = (next: string) => setParams((prev) => { const p = new URLSearchParams(prev); if (next === 'report') p.delete('tab'); else p.set('tab', next); return p; }, { replace: true });
   const simulated = report ? isSimulated(report) : false;
-  const botName = facade.run?.context.kind === 'bot' ? facade.run.context.title : null;
+  // The bot that made the run by its own name (W-8), a deleted one marked; the façade's title when the route has none.
+  const botName = runBotLabel(bookedFeed.data?.bot) ?? (facade.run?.context.kind === 'bot' ? facade.run.context.title : null);
   const tabs: DetailPageTab[] = [
     { id: 'brief', label: 'Brief', testId: 'run-tab-brief', content: <BriefSection feed={briefFeed} /> },
     { id: 'report', label: 'Report', testId: 'run-tab-report', content: <ReportSection report={report} changeStatus={change?.status ?? null} endedWithoutReport={endedWithoutReport} missing={reportFeed.error} who={report ? whoRan(report.executor, botName) : null} booked={booked} onRetry={reportFeed.refresh} /> },

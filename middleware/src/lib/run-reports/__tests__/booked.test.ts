@@ -65,3 +65,36 @@ it('names the bot when a bot fired the run on a schedule, and leaves a run with 
   expect(out[0]).toMatchObject({ booked: { dispatchedBy: null, botId: 'bot-9', trigger: 'cron', usd: 0.2 } });
   expect(out[1]).toEqual({ runRef: 'job-none' });
 });
+
+// W-8 (WB-33): a bot's run names its bot on Runs, whether or not the ledger booked it, and a
+// deleted bot's runs still name it, marked deleted.
+describe("a bot's run names its bot", () => {
+  const { MOCK_BOTS } = jest.requireActual('../../../mock/bots.js') as typeof import('../../../mock/bots.js');
+  afterEach(() => { for (const b of MOCK_BOTS) b.deletedAt = null; });
+
+  it('by its job, with no ledger row', async () => {
+    const bot = MOCK_BOTS[0]!;
+    liveBotRuns.rows().push({
+      id: 'br-2', botId: bot.id, trigger: 'manual', jobId: 'job-w8-a', runId: null, workItemId: null, status: 'done',
+      costUsd: null, startedAt: '2026-12-01T10:00:00Z', finishedAt: '2026-12-01T10:01:00Z',
+    } as unknown as BotRun);
+    const [row] = await withBooked([{ runRef: 'job-w8-a' }], leader);
+    expect(row!.bot).toEqual({ id: bot.id, name: bot.name, deleted: false });
+  });
+
+  it('by its run id when it has no job, and marked deleted once the bot is', async () => {
+    const bot = MOCK_BOTS[1]!;
+    bot.deletedAt = '2026-12-01T11:00:00Z';
+    liveBotRuns.rows().push({
+      id: 'br-3', botId: bot.id, trigger: 'cron', jobId: null, runId: 'run-w8-b', workItemId: null, status: 'done',
+      costUsd: null, startedAt: '2026-12-01T10:00:00Z', finishedAt: '2026-12-01T10:01:00Z',
+    } as unknown as BotRun);
+    const [row] = await withBooked([{ runRef: 'run-w8-b' }], leader);
+    expect(row!.bot).toEqual({ id: bot.id, name: bot.name, deleted: true });
+  });
+
+  it('leaves a run no bot made without one', async () => {
+    const [row] = await withBooked([{ runRef: 'sess-nobody' }], leader);
+    expect(row!.bot).toBeUndefined();
+  });
+});
