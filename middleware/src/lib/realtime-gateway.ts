@@ -282,9 +282,9 @@ export function attachRealtimeGateway(server: Server, opts: AttachGatewayOptions
   const inbox = createGatewayNotificationStore(redis);
   const chatBackend = opts.socialChat ?? createSocialChatBackend();
   const chatOpts = chatBackend.chatOptions();
-  // The bell follows the conversation (S-1): a read resolves the reader's items.
-  const bell = bellChatHooks();
-  const storeHooks = chatOpts as Pick<ChatServiceOpts, 'onReadReceipt'>;
+  // The bell follows the conversation (S-1): a read resolves, a delete retracts, an edit refreshes.
+  const bell = bellChatHooks(() => chatBackend.membershipStore);
+  const storeHooks = chatOpts as Pick<ChatServiceOpts, 'onMessageChanged' | 'onReadReceipt'>;
   // The orgiq work graph's live stream (lib/work-graph/stream.ts).
   const workGraphStream = createOrgiqWorkGraphStream();
   // Bound after attach: the plugin and onConnect run only once sockets exist.
@@ -369,6 +369,7 @@ export function attachRealtimeGateway(server: Server, opts: AttachGatewayOptions
       // membership rows come from the call-chat mirror and its sends carry the
       // huddle contract (lib/call-chat-send.ts withHuddleChat).
       withHuddleChat(withAssessmentPageReferences(withDmPageReferences(chat({ ...chatOpts, chatStore: chatOpts.chatStore,
+        onMessageChanged: bothHooks(storeHooks.onMessageChanged, bell.onMessageChanged),
         onReadReceipt: bothHooks(storeHooks.onReadReceipt, bell.onReadReceipt),
         membershipStore: huddleMembershipStore(chatOpts.membershipStore, () => chatRuntime),
         // The sender is the record owner: an identity clone chats as its

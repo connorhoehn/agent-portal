@@ -48,7 +48,7 @@ import {
   assessmentDocumentHref, hrefInsideTenant, notify, notifyApprovalRequested, notifyDocumentComment,
   notifyPipelineRun, notifyWorkItemAssigned, notifyBudgetGranted, parseDmLobby, resolveMentions, setNotificationSink, tenantLabel, usersHoldingAction,
   type NotificationInputLike, type NotificationRecordLike,
-  chatMessageItemId, resolveConversationItems,
+  chatMessageItemId, refreshChatMessageItems, resolveConversationItems, retractChatMessageItems,
 } from '../social-notify.js';
 
 type Sent = { userId: string; input: NotificationInputLike };
@@ -308,4 +308,17 @@ describe('chat message items follow the conversation (S-1)', () => {
     expect(await resolveConversationItems('u-sana', CH, '2026-11-30T11:00:00.000Z')).toBe(2);
     expect(resolved.map(([, k]) => k).sort()).toEqual([chatMessageItemId(CH, 'm1'), 'legacy'].sort());
   });
+
+  it('a delete resolves the item for the whole audience; an edit re-sends it with the new text, or drops a mention the text no longer makes', async () => {
+    const id = chatMessageItemId(CH, 'm1');
+    inbox.set('u-sana', [{ id, type: 'mention', title: 'Mira mentioned you', body: 'old', read: true, timestamp: '2026-11-30T10:00:00.000Z', payload: { kind: 'mention' } }]);
+    inbox.set('u-lena', [{ id, type: 'mention', title: 'Mira mentioned you', body: 'old', payload: { kind: 'mention' } }]);
+    expect(await refreshChatMessageItems(CH, 'm1', '@Sana Iqbal new words', ['u-sana', 'u-lena'], 'social')).toBe(1);
+    expect(inbox.get('u-sana')).toEqual([expect.objectContaining({ id, body: '@Sana Iqbal new words', read: true, timestamp: '2026-11-30T10:00:00.000Z' })]);
+    expect(inbox.get('u-lena')).toEqual([]);
+    await retractChatMessageItems(CH, 'm1', ['u-sana', 'u-theo']);
+    expect(inbox.get('u-sana')).toEqual([]);
+    expect(resolved.filter(([, k]) => k === id).map(([u]) => u).sort()).toEqual(['u-lena', 'u-sana', 'u-sana', 'u-theo']);
+  });
+
 });

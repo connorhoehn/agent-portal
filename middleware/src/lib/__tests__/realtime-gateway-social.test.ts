@@ -338,6 +338,23 @@ describe('producer row 5 — channel messages (S-1)', () => {
       await until(() => resolvedIds(sana).includes(item));
     } finally { for (const o of [mira, sana]) o.ws.close(); }
   });
+
+  it('a deleted mention leaves the bell; an edited one carries the new text (CM-4)', async () => {
+    const mira = await connectAs('u-mira', 'Mira Okafor', 'social');
+    const sana = await connectAs('u-sana', 'Sana Iqbal', 'social');
+    try {
+      send(mira, { service: 'chat', action: 'join', channel: GENERAL });
+      await settle();
+      send(mira, { service: 'chat', action: 'send', channel: GENERAL, message: '@Sana Iqbal first words' });
+      await until(() => newItems(sana).length >= 1 && chatMessages(mira, GENERAL).some((m) => m.message === '@Sana Iqbal first words'));
+      const id = messageId(mira, GENERAL, '@Sana Iqbal first words');
+      const item = newItems(sana)[0]!['id'] as string;
+      send(mira, { service: 'chat', action: 'edit', channel: GENERAL, messageId: id, message: '@Sana Iqbal second words' });
+      await until(() => newItems(sana).some((n) => n['id'] === item && n['body'] === '@Sana Iqbal second words'));
+      send(mira, { service: 'chat', action: 'delete', channel: GENERAL, messageId: id });
+      await until(() => resolvedIds(sana).filter((r) => r === item).length >= 2);
+    } finally { for (const o of [mira, sana]) o.ws.close(); }
+  });
 });
 
 describe('DMs and the bell (S-1)', () => {

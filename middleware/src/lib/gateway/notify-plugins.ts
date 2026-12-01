@@ -19,7 +19,7 @@
 
 import type { AuthorityScope, RealtimeRouter } from '@connorhoehn/realtime-modules/server';
 import { parseChatPluginMessage, type ChatServiceOpts } from '@connorhoehn/realtime-modules/chat';
-import { chatMessageItemId, conversationHref, notify, notifyTenantChannelMention, parseDmLobby, resolveConversationItems, resolveMentions } from '../social-notify.js';
+import { chatMessageItemId, conversationHref, notify, notifyTenantChannelMention, parseDmLobby, refreshChatMessageItems, resolveConversationItems, resolveMentions, retractChatMessageItems } from '../social-notify.js';
 import type { ChatMessage } from '@connorhoehn/realtime-modules/chat';
 import { currentPageReaders, pageCursorMode, pageThreadUnread } from '../page-thread-unread.js';
 import { socialChat, slugForChannel, type MirroredMembershipStore } from '../social-chat.js';
@@ -280,14 +280,39 @@ export async function notifyChannelMessage(ev: {
 }
 
 /**
- * The chat service's after-the-fact hook that keeps the bell honest (S-1):
- * a read cursor that moves resolves the reader's items on that conversation
- * (CM-3, CM-29). Fire-and-forget, like the service's hooks.
+ * Who may hold a chat message's bell item: a social channel's members (removed
+ * ones too: an item outlives a removal) or a DM's named members. Other
+ * conversations answer nothing here; the notify seam remembers whom it handed
+ * their items to.
  */
-export function bellChatHooks(): Required<Pick<ChatServiceOpts, 'onReadReceipt'>> {
+async function chatItemAudience(channel: string, members: () => MirroredMembershipStore): Promise<string[]> {
+  const dm = parseDmLobby(channel);
+  if (dm) return dm.members;
+  if (!slugForChannel(channel)) return [];
+  try { return (await members().listMembers(channel)).map((m) => m.userId); } catch { return []; }
+}
+
+function tenantOfChannel(channel: string): string {
+  return parseDmLobby(channel)?.tenant ?? channel.split(':')[0] ?? 'social';
+}
+
+/**
+ * The chat service's after-the-fact hooks that keep the bell honest (S-1):
+ * a read cursor that moves resolves the reader's items on that conversation
+ * (CM-3, CM-29); a deleted message's items leave every bell; an edited one's
+ * items carry the new text (CM-4). Fire-and-forget, like the service's hooks.
+ */
+export function bellChatHooks(members: () => MirroredMembershipStore = () => socialChat().membershipStore): Required<Pick<ChatServiceOpts, 'onMessageChanged' | 'onReadReceipt'>> {
   return {
     onReadReceipt: ({ channel, receipt }) => {
       void resolveConversationItems(receipt.userId, channel, receipt.readAt);
+    },
+    onMessageChanged: ({ channel, kind, message }) => {
+      void (async () => {
+        const audience = await chatItemAudience(channel, members);
+        if (kind === 'deleted') await retractChatMessageItems(channel, message.id, audience);
+        else await refreshChatMessageItems(channel, message.id, message.message, audience, tenantOfChannel(channel));
+      })().catch((err: unknown) => console.warn(`[realtime-gateway] bell ${kind} hook failed: ${(err as Error).message}`));
     },
   };
 }

@@ -146,6 +146,7 @@ export async function notify(userIds: readonly string[], input: SocialNotifyInpu
     for (const userId of unique) {
       if (!(await holdsGrant(userId, tenant))) continue;
       allowed.push(userId);
+      if (shaped.id?.startsWith(CHAT_ITEM_PREFIX)) rememberChatItemRecipient(shaped.id, userId);
       try {
         await active.notifyUser(userId, shaped);
       } catch (err) {
@@ -159,19 +160,42 @@ export async function notify(userIds: readonly string[], input: SocialNotifyInpu
   }
 }
 
-// ── Chat message items: one id per message, cleared by reading (S-1) ──
+// ── Chat message items: one id per message, cleared by reading, retracted by delete (S-1) ──
 //
 // A chat message's bell item has the same id in every recipient's inbox
 // (`chat-msg:<channel>|<message id>`), so the message's later life can find it:
-// a read cursor that moves past it resolves it for the reader (CM-3, CM-29).
-// The library's `resolve` removes the record from the store and from every
-// open inbox of the user.
+// a read cursor that moves past it resolves it for the reader (CM-3, CM-29), a
+// delete resolves it for everyone who may hold it and an edit re-sends it with
+// the new text (CM-4). The library's `resolve` removes the record from the
+// store and from every open inbox of the user; it has no in-place update, so
+// an edit is a resolve followed by the same id again, with its original time
+// and read state.
 
 export const CHAT_ITEM_PREFIX = 'chat-msg:';
 
 /** The bell item id of message `messageId` on `channel`. */
 export function chatMessageItemId(channel: string, messageId: string): string {
   return `${CHAT_ITEM_PREFIX}${channel}|${messageId}`;
+}
+
+// Who was handed each chat item, for the conversations whose audience the
+// host cannot list later (a tenant discussion's mentions). Social channels and
+// DMs list their audience from membership and the DM name instead, so this
+// index only narrows; it is bounded and per process.
+const CHAT_RECIPIENTS_MAX = 5_000;
+const chatRecipients = new Map<string, Set<string>>();
+function rememberChatItemRecipient(itemId: string, userId: string): void {
+  let set = chatRecipients.get(itemId);
+  if (!set) {
+    if (chatRecipients.size >= CHAT_RECIPIENTS_MAX) chatRecipients.delete(chatRecipients.keys().next().value!);
+    set = new Set();
+    chatRecipients.set(itemId, set);
+  }
+  set.add(userId);
+}
+/** Who this process handed `itemId` to (tests and the retract path). */
+export function chatItemRecipients(itemId: string): string[] {
+  return [...(chatRecipients.get(itemId) ?? [])];
 }
 
 function isConversationItem(record: NotificationRecordLike, channel: string): boolean {
@@ -204,6 +228,61 @@ export async function resolveConversationItems(userId: string, channel: string, 
     return keys.length;
   } catch (err) {
     console.warn(`[social-notify] conversation resolve for ${userId} failed: ${(err as Error).message}`);
+    return 0;
+  }
+}
+
+/**
+ * Message `messageId` on `channel` was deleted: its item leaves the bell of
+ * everyone in `audience` (and anyone this process handed it to). Never throws.
+ */
+export async function retractChatMessageItems(channel: string, messageId: string, audience: readonly string[]): Promise<number> {
+  try {
+    const active = sink;
+    if (!active?.resolveMany || !messageId) return 0;
+    const itemId = chatMessageItemId(channel, messageId);
+    const users = new Set([...audience, ...chatItemRecipients(itemId)]);
+    for (const userId of users) {
+      try { await active.resolveMany(userId, [itemId]); } catch (err) {
+        console.warn(`[social-notify] retract for ${userId} failed: ${(err as Error).message}`);
+      }
+    }
+    chatRecipients.delete(itemId);
+    return users.size;
+  } catch (err) {
+    console.warn(`[social-notify] retract failed: ${(err as Error).message}`);
+    return 0;
+  }
+}
+
+/**
+ * Message `messageId` on `channel` was edited to `text`: each holder's item is
+ * sent again under the same id with the new text, keeping its time and read
+ * state. A mention item whose person the new text no longer names is resolved
+ * instead. Needs the inbox read (`listForUser`); never throws.
+ */
+export async function refreshChatMessageItems(channel: string, messageId: string, text: string, audience: readonly string[], tenant: string): Promise<number> {
+  try {
+    const active = sink;
+    if (!active?.resolveMany || !active.listForUser || !messageId) return 0;
+    const itemId = chatMessageItemId(channel, messageId);
+    const still = text.includes('@') ? new Set(await resolveMentions(text, tenant)) : new Set<string>();
+    let refreshed = 0;
+    for (const userId of new Set([...audience, ...chatItemRecipients(itemId)])) {
+      try {
+        const record = (await active.listForUser(userId)).find((r) => r.id === itemId);
+        if (!record?.title) continue;
+        await active.resolveMany(userId, [itemId]);
+        if (record.payload?.['kind'] === 'mention' && !still.has(userId)) continue;
+        await active.notifyUser(userId, { ...record, type: record.type ?? 'message', title: record.title, body: snippet(text) || 'New message' });
+        refreshed++;
+      } catch (err) {
+        console.warn(`[social-notify] refresh for ${userId} failed: ${(err as Error).message}`);
+      }
+    }
+    return refreshed;
+  } catch (err) {
+    console.warn(`[social-notify] refresh failed: ${(err as Error).message}`);
     return 0;
   }
 }
