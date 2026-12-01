@@ -19,7 +19,7 @@ import { rankSuggestions, askSuggestionsFrom, seesEveryInitiative } from '../lib
 import { initSSE, writeSSE, endSSE } from '../lib/sse.js';
 import {
   enqueueJob, listJobs, getJob, reviewJob, cancelJob, queueStats,
-  requeueJob, withToolCallList,
+  requeueJob, withToolCallList, type AgentJob,
 } from '../providers/agent-jobs.js';
 import {
   runSweep, runAllSweeps, listFindings, setFindingStatus, getFinding, findingStats,
@@ -38,7 +38,7 @@ import { analyzeDocumentLinks, analyzeDocumentFindings } from '../providers/doc-
 import { listConsults } from '../providers/lab.js';
 import { LOCAL_JOB_KINDS } from '../lib/local-work.js';
 import { getNode, listNodesByOwner } from '../providers/local-compute.js';
-import { machineOfJob, requestedJob } from '../lib/machine-jobs.js';
+import { machineOfJob, requestedJob, readsJobText, withoutJobText } from '../lib/machine-jobs.js';
 
 export { requestedJob };
 
@@ -198,14 +198,35 @@ workRouter.get('/jobs', asyncHandler(async (req, res) => {
   const status = typeof req.query['status'] === 'string' ? req.query['status'] : undefined;
   const limit = parseInt((req.query['limit'] as string) ?? '50', 10);
   const jobs = await listJobs({ ...(status ? { status } : {}), limit });
-  res.json({ jobs: jobs.map((j) => withToolCallList(j)) });
+  const viewer = resolveSession(req);
+  const ownerOf = machineOwners();
+  res.json({ jobs: await Promise.all(jobs.map((j) => jobForViewer(viewer, j, ownerOf))) });
 }));
 
 workRouter.get('/jobs/:id', asyncHandler(async (req, res) => {
   const job = await getJob(String(req.params['id'] ?? ''));
   if (!job) { res.status(404).json({ error: 'job not found' }); return; }
-  res.json(withToolCallList(job));
+  res.json(await jobForViewer(resolveSession(req), job, machineOwners()));
 }));
+
+/** A machine's owner by id, looked up once per request (null when the machine is gone). */
+function machineOwners(): (nodeId: string) => Promise<string | null> {
+  const seen = new Map<string, Promise<string | null>>();
+  return (nodeId) => {
+    let owner = seen.get(nodeId);
+    if (!owner) {
+      owner = getNode(nodeId).then((n) => n?.ownerId ?? null, () => null);
+      seen.set(nodeId, owner);
+    }
+    return owner;
+  };
+}
+
+/** The row as this viewer may read it: a machine job's text only for its owner, requester and stewards (lib/machine-jobs.ts). */
+async function jobForViewer(viewer: Session | null, job: AgentJob, ownerOf: (nodeId: string) => Promise<string | null>) {
+  if (await readsJobText(viewer, job, ownerOf)) return withToolCallList(job);
+  return withoutJobText(job);
+}
 
 /**
  * Queue a job — and record what it serves.
@@ -406,7 +427,7 @@ workRouter.post('/jobs/:id/requeue', asyncHandler(async (req, res) => {
       reroute = { nodeId: own };
     }
   }
-  const job = await requeueJob(id, session.sub, reroute);
+  const job = reroute ? await requeueJob(id, session.sub, reroute) : await requeueJob(id, session.sub);
   if (!job) {
     res.status(409).json({ error: `only failed or cancelled jobs can be requeued (this one is ${dead.status})` });
     return;
@@ -424,7 +445,12 @@ async function ownMachineTakingWork(session: Session): Promise<string | null> {
 
 workRouter.delete('/jobs/:id', requireAction('ManageDevbox'), asyncHandler(async (req, res) => {
   const id = String(req.params['id'] ?? '');
-  const served = await jobInitiative(id);
+  const target = await getJob(id);
+  if (target && !await readsJobText(resolveSession(req), target, machineOwners())) {
+    res.status(403).json({ error: 'This job runs on another person\'s machine. Only its owner, the person who asked for it, or an org leader can cancel it.' });
+    return;
+  }
+  const served = target ? { found: true, initiativeId: initiativeOfJob(target) } : { found: false, initiativeId: null };
   if (served.found && !await requireInitiativeScope(req, res, served.initiativeId, { action: 'cancel jobs' })) return;
   const ok = await cancelJob(id);
   if (!ok) { res.status(409).json({ error: 'job is not cancellable (already running or finished)' }); return; }

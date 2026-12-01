@@ -62,7 +62,7 @@ const requeue = (sub: string, role = 'sme') => request(app).post('/api/work/jobs
 
 it('the machine\'s owner puts their cancelled job back on their machine', async () => {
   expect((await requeue('user-a')).status).toBe(201);
-  expect(requeueJob).toHaveBeenCalledWith('job-a', 'user-a', undefined);
+  expect(requeueJob).toHaveBeenCalledWith('job-a', 'user-a');
 });
 
 it('a peer with no machine of their own is refused with a plain sentence', async () => {

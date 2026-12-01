@@ -72,7 +72,12 @@ interface Job {
   botId: string | null;
   botName: string | null;
   botTrigger: string | null;
+  /** A job on another person's paired machine: the server left out its prompt and output (middleware lib/machine-jobs.ts). */
+  textHidden?: boolean;
 }
+
+/** What a viewer who may not read a machine job's text sees in its place. */
+const MACHINE_TEXT_HIDDEN = "This job runs on another person's computer. Only that person, whoever asked for the job, and org leaders can read its task and output.";
 
 /**
  * Turn a raw Claude Code stream event into an activity line.
@@ -392,10 +397,10 @@ function JobDetailContent() {
       {tab === 'summary' && <Stack gap="lg" className="max-w-4xl">
         <PageSection size="sm" title="Outcome">
           <T wrap className={`text-sm ${job.error ? 'text-danger' : 'text-text-primary'}`}>
-            {job.error ?? job.result?.summary ?? (job.status === 'queued' ? (claimRefusalLine(job.payload) ?? 'Waiting for a worker.') : isLive ? 'This run is in progress.' : 'No outcome recorded.')}
+            {job.textHidden ? MACHINE_TEXT_HIDDEN : job.error ?? job.result?.summary ?? (job.status === 'queued' ? (claimRefusalLine(job.payload) ?? 'Waiting for a worker.') : isLive ? 'This run is in progress.' : 'No outcome recorded.')}
           </T>
         </PageSection>
-        <PageSection size="sm" title="Task"><T size="sm" wrap className="text-text-secondary whitespace-pre-wrap">{prompt || 'No prompt recorded.'}</T></PageSection>
+        <PageSection size="sm" title="Task"><T size="sm" wrap className="text-text-secondary whitespace-pre-wrap">{job.textHidden ? MACHINE_TEXT_HIDDEN : prompt || 'No prompt recorded.'}</T></PageSection>
         <PageSection size="sm" title="Technical details">
           <Stack gap="sm">
             <KeyValue mono label="Run ID" value={job.id} /><KeyValue mono label="Kind" value={job.kind} />
@@ -420,7 +425,9 @@ function JobDetailContent() {
       {tab === 'outputs' && <Stack gap="lg">
         {job.result?.summary && <PageSection size="sm" title="Recorded result"><T size="sm" wrap className="whitespace-pre-wrap">{job.result.summary}</T></PageSection>}
         {toolResults}
-        {!job.result?.summary && !tools.length && <EmptyState title="No outputs recorded" />}
+        {!job.result?.summary && !tools.length && (job.textHidden
+          ? <EmptyState title="Output not shown" body={MACHINE_TEXT_HIDDEN} />
+          : <EmptyState title="No outputs recorded" />)}
       </Stack>}
       {tab === 'changes' && <Stack gap="sm">
         {proposalsError || proposalsDegraded ? <ErrorState title="Run changes unavailable" body={proposalsError || proposalsDegraded || 'Run changes are unavailable.'} actionLabel="Retry" onAction={refreshProposals} /> : proposalsLoading && !proposalsData ? <LoadingState /> : changes.length ? changes.map((change) => <Link key={change.id} to={`/iq/work/changes?job=${encodeURIComponent(job.id)}`} className="border-b border-border py-3 text-sm text-primary hover:underline">{change.kind} · {change.status}{change.rationale ? ` — ${change.rationale}` : ''}</Link>) : <EmptyState title="No graph changes recorded" />}
