@@ -17,7 +17,7 @@ export function refusalFor(file: PickedFile, rule: UploadRule | null): string | 
   if (!rule) return null;
   let allowed = true;
   try { allowed = new RegExp(`^(?:${rule.typePattern})$`, 'i').test(sentType(file)); } catch { allowed = true; }
-  if (!allowed) return `${file.name} can't be attached. You can share ${rule.kinds}.`;
+  if (!allowed) return `${file.name} can't be attached. You can share files up to ${rule.maxSize}: ${rule.kinds}.`;
   if (file.size > rule.maxBytes) return `${file.name} is larger than the ${rule.maxSize} limit.`;
   return null;
 }
@@ -32,7 +32,7 @@ export function screenFiles<F extends PickedFile>(files: readonly F[], rule: Upl
 /** A server refusal ("HTTP 415", "file exceeds 10485760 byte limit") as a sentence about `name`. */
 export function plainUploadError(name: string, raw: string | undefined, rule: UploadRule | null): string {
   const text = raw ?? '';
-  if (/\b415\b|unsupported|cannot be attached/i.test(text)) return rule ? `${name} can't be attached. You can share ${rule.kinds}.` : `${name} is not a kind of file that can be attached.`;
+  if (/\b415\b|unsupported|cannot be attached/i.test(text)) return rule ? `${name} can't be attached. You can share files up to ${rule.maxSize}: ${rule.kinds}.` : `${name} is not a kind of file that can be attached.`;
   if (/\b413\b|too large|exceeds|larger than/i.test(text)) return `${name} is larger than the ${rule?.maxSize ?? 'upload'} limit.`;
   if (/\b403\b|forbidden/i.test(text)) return `You can no longer share files in this conversation.`;
   if (/\b401\b/.test(text)) return `Your session ended; sign in again to send ${name}.`;

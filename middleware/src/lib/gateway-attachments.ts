@@ -106,13 +106,13 @@ export const UPLOAD_MAX_BYTES_DEFAULT = 10 * 1024 * 1024;
  * when it is picked (S-3, CM-28), so the two cannot drift.
  */
 export const UPLOAD_KINDS: ReadonlyArray<{ words: string; pattern: string }> = [
-  { words: 'images (PNG, JPEG, GIF, WebP, AVIF)', pattern: 'image\\/(png|jpe?g|gif|webp|avif)' },
+  { words: 'images', pattern: 'image\\/(png|jpe?g|gif|webp|avif)' },
   { words: 'PDFs', pattern: 'application\\/pdf' },
-  { words: 'Word, Excel and PowerPoint files', pattern: 'application\\/(msword|vnd\\.openxmlformats-officedocument\\.[a-z.]+|vnd\\.ms-(excel|powerpoint))' },
+  { words: 'Office documents', pattern: 'application\\/(msword|vnd\\.openxmlformats-officedocument\\.[a-z.]+|vnd\\.ms-(excel|powerpoint))' },
   { words: 'ZIP archives', pattern: 'application\\/zip' },
-  { words: 'text, CSV and Markdown', pattern: 'text\\/(plain|csv|markdown)' },
+  { words: 'text', pattern: 'text\\/(plain|csv|markdown)' },
   { words: 'audio', pattern: 'audio\\/[a-z0-9.+-]+' },
-  { words: 'MP4, WebM and QuickTime video', pattern: 'video\\/(mp4|webm|quicktime)' },
+  { words: 'video', pattern: 'video\\/(mp4|webm|quicktime)' },
 ];
 const ALLOWED_TYPE = new RegExp(`^(${UPLOAD_KINDS.map((k) => k.pattern).join('|')})$`, 'i');
 
@@ -124,10 +124,10 @@ export function sizeInWords(bytes: number): string {
   return kb >= 1 ? `${Math.round(kb)} KB` : `${bytes} bytes`;
 }
 
-/** "images (…), PDFs, … and MP4, WebM and QuickTime video". */
+/** "images, PDFs, Office documents, ZIP archives, text, audio or video": short enough for one status line. */
 export function uploadKindsInWords(): string {
   const words = UPLOAD_KINDS.map((k) => k.words);
-  return `${words.slice(0, -1).join('; ')}; and ${words[words.length - 1]}`;
+  return `${words.slice(0, -1).join(', ')} or ${words[words.length - 1]}`;
 }
 
 /** What the composer checks a picked file against: the same pattern and cap the PUT enforces. */
@@ -332,7 +332,7 @@ export function createUploadsRouter(
     }
     if (found.status === 'cancelled' || found.status === 'failed') return fail(res, 409, 'UPLOAD_TERMINAL', `Upload is ${found.status}`);
     const contentType = (req.get('content-type') ?? 'application/octet-stream').split(';')[0]!.trim().toLowerCase();
-    if (!uploadTypeAllowed(contentType)) return fail(res, 415, 'UNSUPPORTED_TYPE', `${found.filename} cannot be attached. You can share ${uploadKindsInWords()}.`);
+    if (!uploadTypeAllowed(contentType)) return fail(res, 415, 'UNSUPPORTED_TYPE', `${found.filename} cannot be attached. You can share files up to ${sizeInWords(be.maxBytes)}: ${uploadKindsInWords()}.`);
     const declared = Number(req.get('content-length'));
     if (Number.isFinite(declared) && declared > be.maxBytes) return fail(res, 413, 'PAYLOAD_TOO_LARGE', `${found.filename} is larger than the ${sizeInWords(be.maxBytes)} limit`);
     try {

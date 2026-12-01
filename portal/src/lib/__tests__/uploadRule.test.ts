@@ -3,12 +3,12 @@ import assert from 'node:assert/strict';
 import { plainUploadError, refusalFor, screenFiles, type UploadRule } from '../uploadRule.ts';
 
 // The shape GET /api/uploads/rules answers (middleware gateway-attachments uploadRule()).
-const RULE: UploadRule = { maxBytes: 10 * 1024 * 1024, maxSize: '10 MB', kinds: 'images (PNG, JPEG, GIF, WebP, AVIF); PDFs; and text, CSV and Markdown',
+const RULE: UploadRule = { maxBytes: 10 * 1024 * 1024, maxSize: '10 MB', kinds: 'images, PDFs or text',
   typePattern: 'image\\/(png|jpe?g|gif|webp|avif)|application\\/pdf|text\\/(plain|csv|markdown)' };
 
 test('a refused kind is refused at pick, naming the file and the kinds allowed', () => {
   assert.equal(refusalFor({ name: 'tool.exe', size: 10, type: 'application/x-msdownload' }, RULE),
-    'tool.exe can\'t be attached. You can share images (PNG, JPEG, GIF, WebP, AVIF); PDFs; and text, CSV and Markdown.');
+    'tool.exe can\'t be attached. You can share files up to 10 MB: images, PDFs or text.');
   assert.match(refusalFor({ name: 'odd', size: 10, type: '' }, RULE) ?? '', /^odd can't be attached/);
   assert.match(refusalFor({ name: 'drawing.svg', size: 10, type: 'image/svg+xml' }, RULE) ?? '', /^drawing\.svg/);
 });

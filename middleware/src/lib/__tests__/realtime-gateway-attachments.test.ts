@@ -468,6 +468,6 @@ describe('the one upload rule (S-3, CM-28)', () => {
     const url = (farah.frames.find((f) => f.type === 'fileupload:url' && f['id'] === 'r-1') as Frame & { uploadUrl: string }).uploadUrl;
     const res = await fetch(`http://127.0.0.1:${port}${url}`, { method: 'PUT', headers: { Authorization: `Bearer ${tokens.get('u-farah')}`, 'Content-Type': 'text/html' }, body: '<p>' });
     expect(res.status).toBe(415);
-    expect(((await res.json()) as { error: { message: string } }).error.message).toMatch(/^page\.html cannot be attached\. You can share .*PDFs/);
+    expect(((await res.json()) as { error: { message: string } }).error.message).toBe('page.html cannot be attached. You can share files up to 64 bytes: images, PDFs, Office documents, ZIP archives, text, audio or video.');
   });
 });
