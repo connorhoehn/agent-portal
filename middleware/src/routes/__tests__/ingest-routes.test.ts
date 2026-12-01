@@ -50,6 +50,7 @@ jest.mock('../../lib/crawl-targets.js', () => ({
   listCrawlTargets: jest.fn(), getCrawlTarget: jest.fn(), addCrawlTarget: jest.fn(),
   updateCrawlTarget: jest.fn(), removeCrawlTarget: jest.fn(), recordTargetRun: jest.fn(),
 }));
+jest.mock('node:dns/promises', () => ({ lookup: jest.fn(async () => [{ address: '93.184.216.34', family: 4 }]) }));
 jest.mock('../../lib/site-survey.js', () => ({
   startSurvey: jest.fn(), getSurvey: jest.fn(), listSurveys: jest.fn(),
 }));
@@ -728,6 +729,13 @@ describe('site survey', () => {
       { path: '/docs/broken', status: 'error' },
     ],
   };
+
+  it('POST /survey refuses a non-public destination at the door with a 400 (P-24, AU-27)', async () => {
+    const res = await request(buildApp()).post('/api/ingest/survey').send({ startUrl: 'http://127.0.0.1/' });
+    expect(res.status).toBe(400);
+    expect(res.body.error).toMatch(/Non-public/);
+    expect(startSurvey).not.toHaveBeenCalled();
+  });
 
   it('POST /survey 400s a missing startUrl and 202s a started survey', async () => {
     const app = buildApp();

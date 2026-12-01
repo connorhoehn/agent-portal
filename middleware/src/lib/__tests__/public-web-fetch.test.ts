@@ -5,7 +5,8 @@ jest.mock('node:https', () => ({ request: jest.fn() }));
 import { lookup } from 'node:dns/promises';
 import { request as httpRequest } from 'node:http';
 import { request as httpsRequest } from 'node:https';
-import { isPublicAddress, publicWebFetch } from '../public-web-fetch.js';
+import { isPublicAddress, publicWebFetch, assertPublicWebTarget } from '../public-web-fetch.js';
+import { ValidationError } from '../async-handler.js';
 
 const dns = lookup as jest.Mock;
 const http = httpRequest as unknown as jest.Mock;
@@ -84,4 +85,14 @@ it('rejects compressed responses rather than decompressing unbounded input', asy
 it('does not connect after an aborted request', async () => {
   await expect(publicWebFetch('https://example.com/', { signal: AbortSignal.abort(new Error('cancelled')) })).rejects.toThrow('cancelled');
   expect(https).not.toHaveBeenCalled();
+});
+
+it('refuses a destination with a validation error, so a route answers 400 with the reason (P-24, AU-27)', async () => {
+  for (const url of ['http://169.254.169.254/', 'file:///etc/hosts', 'not a url']) {
+    await expect(assertPublicWebTarget(url)).rejects.toBeInstanceOf(ValidationError);
+  }
+  dns.mockResolvedValueOnce([{ address: '10.0.0.1', family: 4 }]);
+  await expect(assertPublicWebTarget('https://intranet.example/')).rejects.toMatchObject({ status: 400, message: 'Non-public crawl address is forbidden' });
+  dns.mockRejectedValueOnce(new Error('ENOTFOUND'));
+  await expect(assertPublicWebTarget('https://nowhere.example/')).rejects.toMatchObject({ status: 400 });
 });

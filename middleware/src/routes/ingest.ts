@@ -3,6 +3,7 @@ import express from 'express';
 import type { Readable } from 'node:stream';
 import { S3Client, GetObjectCommand } from '@aws-sdk/client-s3';
 import { asyncHandler, ValidationError } from '../lib/async-handler.js';
+import { assertPublicWebTarget } from '../lib/public-web-fetch.js';
 import { reservedUploadName } from '../lib/kb-prefixes.js';
 import { initSSE, writeSSE, endSSE } from '../lib/sse.js';
 import { config } from '../config.js';
@@ -692,6 +693,8 @@ ingestRouter.post('/survey', asyncHandler(async (req, res) => {
     startUrl?: string; maxPages?: number; useBrowserFallback?: boolean;
   };
   if (!body.startUrl?.trim()) throw new ValidationError('startUrl is required');
+  // Refused at the door like the crawl routes, not only inside the finished job.
+  await assertPublicWebTarget(body.startUrl.trim());
   const survey = await startSurvey({
     startUrl: body.startUrl.trim(),
     ...(body.maxPages !== undefined && { maxPages: Number(body.maxPages) }),

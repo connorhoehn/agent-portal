@@ -6,6 +6,7 @@ import { lookup } from 'node:dns/promises';
 import { BlockList, isIP } from 'node:net';
 import { request as httpRequest } from 'node:http';
 import { request as httpsRequest } from 'node:https';
+import { ValidationError } from './async-handler.js';
 
 const denied = new BlockList();
 for (const [address, prefix] of [
@@ -25,14 +26,17 @@ export function isPublicAddress(address: string): boolean {
     : family === 6 && globalV6.check(address, 'ipv6') && !denied.check(address, 'ipv6');
 }
 
+// Refusals are ValidationErrors: a route that awaits the guard answers 400 with
+// the reason instead of an unhandled 500.
 export function publicWebUrl(input: string): URL {
-  const url = new URL(input);
+  let url: URL;
+  try { url = new URL(input); } catch { throw new ValidationError('Name a full http:// or https:// URL'); }
   if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password ||
       (url.port && url.port !== '80' && url.port !== '443')) {
-    throw new Error('Crawling requires a public HTTP(S) URL on port 80 or 443 without credentials');
+    throw new ValidationError('Crawling requires a public HTTP(S) URL on port 80 or 443 without credentials');
   }
   const hostname = url.hostname.replace(/^\[|\]$/g, '');
-  if (isIP(hostname) && !isPublicAddress(hostname)) throw new Error('Non-public crawl address is forbidden');
+  if (isIP(hostname) && !isPublicAddress(hostname)) throw new ValidationError('Non-public crawl address is forbidden');
   return url;
 }
 
@@ -54,7 +58,7 @@ export async function publicWebFetch(input: string, options: { headers?: Record<
       if (signal.aborted) abort();
     });
     if (!addresses.length || addresses.some(a => !isPublicAddress(a.address))) {
-      throw new Error('Non-public crawl address is forbidden');
+      throw new ValidationError('Non-public crawl address is forbidden');
     }
     const pinned = addresses[0]!;
     const response = await new Promise<{ status: number; headers: Headers; body: Buffer }>((resolve, reject) => {
@@ -108,12 +112,17 @@ export async function assertPublicWebTarget(input: string): Promise<void> {
   const url = publicWebUrl(input);
   const hostname = url.hostname.replace(/^\[|\]$/g, '');
   const signal = AbortSignal.timeout(8_000);
-  const addresses = isIP(hostname) ? [{ address: hostname }] : await new Promise<Array<{ address: string }>>((resolve, reject) => {
-    const abort = (): void => reject(signal.reason);
-    signal.addEventListener('abort', abort, { once: true });
-    lookup(hostname, { all: true }).then(resolve, reject).finally(() => signal.removeEventListener('abort', abort));
-  });
+  let addresses: Array<{ address: string }>;
+  try {
+    addresses = isIP(hostname) ? [{ address: hostname }] : await new Promise<Array<{ address: string }>>((resolve, reject) => {
+      const abort = (): void => reject(signal.reason);
+      signal.addEventListener('abort', abort, { once: true });
+      lookup(hostname, { all: true }).then(resolve, reject).finally(() => signal.removeEventListener('abort', abort));
+    });
+  } catch {
+    throw new ValidationError(`The address ${hostname} could not be resolved`);
+  }
   if (!addresses.length || addresses.some(a => !isPublicAddress(a.address))) {
-    throw new Error('Non-public crawl address is forbidden');
+    throw new ValidationError('Non-public crawl address is forbidden');
   }
 }
