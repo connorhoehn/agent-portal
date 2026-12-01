@@ -50,6 +50,7 @@ The happy path works when driven through the pages: a recruiter can create an op
 - Why: `middleware/src/lib/interviews/stage-moves.ts:55-68` has screen, hire, decline (from offer) and reopen only. `middleware/src/lib/interviews/debrief/rules.ts:53-54,84` closes the decision at Applied and Screening. The seed has a candidate rejected at screening by the recruiter (`middleware/src/mock/interviews.ts:270`), a state the product cannot produce.
 - Fix: a recruiter "Not moving forward" move from Applied and Screening, with a reason. Size S. Repo: middleware, portal
 - Ledger: new (C-2 lists the four moves built; this one is absent)
+- Fixed: 1 December, `76cf44f23`. A recruiter can end an application before a first round; hold and reject need no scorecard; an owed scorecard can be waived; a move to another day asks seats to accept again; the reminder's mark is stored.
 
 #### CA-3: Without the media stack a round cannot start or end, and the candidate sees developer wording
 - Severity: major
@@ -72,6 +73,7 @@ The happy path works when driven through the pages: a recruiter can create an op
 - Why: `middleware/src/lib/interviews/debrief/rules.ts:88` applies the scorecard test to every decision, not only advance.
 - Fix: allow hold and reject with a reason when no scorecard is in. Size S. Repo: middleware
 - Ledger: new
+- Fixed: 1 December, `76cf44f23`. A recruiter can end an application before a first round; hold and reject need no scorecard; an owed scorecard can be waived; a move to another day asks seats to accept again; the reminder's mark is stored.
 
 #### CA-5: A seat that never scores owes forever
 - Severity: major
@@ -81,6 +83,7 @@ The happy path works when driven through the pages: a recruiter can create an op
 - Why: nothing waives or reassigns a scorecard. The one reminder rings once after 24 hours (`middleware/src/lib/interviews/overdue.ts:49-62`) and goes only to the seat, never to the recruiter or hiring manager.
 - Fix: a recruiter "waive this scorecard" with a reason, closing owed cards when the application closes, and a copy of the reminder to the recruiter. Size M. Repo: middleware, portal
 - Ledger: new (C-17 covers the reminder itself)
+- Fixed: 1 December, `76cf44f23`. A recruiter can end an application before a first round; hold and reject need no scorecard; an owed scorecard can be waived; a move to another day asks seats to accept again; the reminder's mark is stored.
 
 #### CA-6: The candidate's interview time is cut off on a phone
 - Severity: major
@@ -102,6 +105,7 @@ The happy path works when driven through the pages: a recruiter can create an op
 - Why: the once-only set is module memory (`middleware/src/lib/interviews/overdue-sweep.ts:19`) and `/api/__mock/reset` does not clear it. Probable trigger (not isolated): the 60-second timer ticking while an earlier step holds the mock clock 8 days ahead, so the seeded round is rung before G3c.
 - Fix: clear the set on mock reset. Size S. Repo: middleware
 - Ledger: new (C-17 records G3 as seen)
+- Fixed: 1 December, `76cf44f23`. A recruiter can end an application before a first round; hold and reject need no scorecard; an owed scorecard can be waived; a move to another day asks seats to accept again; the reminder's mark is stored.
 
 #### CA-8: Candidate profile and opening pages do not fit a phone
 - Severity: minor
@@ -120,6 +124,7 @@ The happy path works when driven through the pages: a recruiter can create an op
 - Why: `middleware/src/routes/interviews/assignments.ts:223-239` writes the time and bells the lead and panel; nothing asks them again. Not sending email is by design.
 - Fix: on a change of day, set seats back to "to accept" or ask them to confirm, and offer the invitation message again. Size M. Repo: middleware, portal
 - Ledger: new
+- Fixed: 1 December, `76cf44f23`. A recruiter can end an application before a first round; hold and reject need no scorecard; an owed scorecard can be waived; a move to another day asks seats to accept again; the reminder's mark is stored.
 
 #### CA-10: The opening's read view calls a whiteboard round "Code pad"
 - Severity: minor
@@ -165,6 +170,7 @@ The happy path works when driven through the pages: a recruiter can create an op
 - Why: no stored marker.
 - Fix: store the mark with the interview or the notification. Size S. Repo: middleware
 - Ledger: new (C-4 records the same weakness for the waiting-room bell only)
+- Fixed: 1 December, `76cf44f23`. A recruiter can end an application before a first round; hold and reject need no scorecard; an owed scorecard can be waived; a move to another day asks seats to accept again; the reminder's mark is stored.
 
 #### CA-15: Normal states log console errors
 - Severity: minor
