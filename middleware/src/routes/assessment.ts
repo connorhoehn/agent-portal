@@ -466,13 +466,19 @@ assessmentRouter.get('/rollup', viewGate, asyncHandler(async (req, res) => {
 
 assessmentRouter.get('/feedback', viewGate, asyncHandler(async (req, res) => {
   const { status, team, kind } = req.query as { status?: string; team?: string; kind?: string };
-  res.json({ tasks: await provider.listFeedback({ status, team, kind }) });
+  // AT-5 (audit AS-38): `mine` marks the tasks waiting on this session — its
+  // own, or a review it may decide; the page's "Waiting on you" counts those.
+  const sub = req.session?.sub ?? null;
+  const tasks = (await provider.listFeedback({ status, team, kind })).map(({ owners, ...t }) => ({
+    ...t, mine: sub !== null && (owners ? owners.includes(sub) : t.owner === sub),
+  }));
+  res.json({ tasks });
 }));
 
 assessmentRouter.post('/feedback', scoreGate, asyncHandler(async (req, res) => {
   const body = req.body as { team_id?: string | null; kind?: string; question?: string; dimension_id?: string | null };
   if (!body.question || typeof body.question !== 'string') throw new ValidationError('question is required');
-  const task = await provider.createFeedback({ team_id: body.team_id ?? null, kind: body.kind ?? 'general', question: body.question, dimension_id: body.dimension_id ?? null });
+  const task = await provider.createFeedback({ team_id: body.team_id ?? null, kind: body.kind ?? 'general', question: body.question, dimension_id: body.dimension_id ?? null, owner: teamActor(req) });
   res.status(201).json(task);
 }));
 

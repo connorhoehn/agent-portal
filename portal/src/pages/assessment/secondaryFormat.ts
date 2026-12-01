@@ -434,6 +434,8 @@ export function applyRunEvent(runs: RunRecord[], event: AssessmentSSEEvent): Run
 export function splitOpenFeedback(tasks: readonly FeedbackTask[]): {
   questions: FeedbackTask[];
   decisions: FeedbackTask[];
+  /** AT-5 (audit AS-38): the open tasks the server marked as this session's — its own, or a review it may decide. */
+  waitingOnYou: FeedbackTask[];
   teamsWithOpenQuestions: number;
 } {
   const open = tasks.filter((t) => t.status === 'OPEN');
@@ -441,6 +443,7 @@ export function splitOpenFeedback(tasks: readonly FeedbackTask[]): {
   return {
     questions,
     decisions: open.filter((t) => t.kind !== 'follow_up'),
+    waitingOnYou: open.filter((t) => t.mine === true),
     teamsWithOpenQuestions: new Set(questions.map((t) => t.team_id)).size,
   };
 }

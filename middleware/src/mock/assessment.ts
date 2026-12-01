@@ -3761,6 +3761,10 @@ export interface FeedbackTask {
   created_at: string;
   resolved_at: string | null;
   response: string | null;
+  /** AT-5 (audit AS-38): whose task it is (user id) and their name. A task a
+   * person raises is theirs; null on a task nobody has taken. */
+  owner: string | null;
+  owner_name: string | null;
 }
 
 // Stored tasks only — the provider merges in virtual tasks synthesized from
@@ -3769,6 +3773,8 @@ export interface FeedbackTask {
 const seedFeedback = (): FeedbackTask[] => [
  {
   "task_id": "fb-f66662469029",
+  "owner": "u-jonas",
+  "owner_name": "Jonas Lindqvist",
   "team_id": "TEAM-001",
   "kind": "exception_review",
   "status": "OPEN",
@@ -3780,6 +3786,8 @@ const seedFeedback = (): FeedbackTask[] => [
  },
  {
   "task_id": "fb-498e9969570b",
+  "owner": "u-jonas",
+  "owner_name": "Jonas Lindqvist",
   "team_id": "TEAM-003",
   "kind": "clarification",
   "status": "RESOLVED",
@@ -3791,6 +3799,8 @@ const seedFeedback = (): FeedbackTask[] => [
  },
  {
   "task_id": "fb-b1fb64d31abc",
+  "owner": "u-farah",
+  "owner_name": "Farah Osei",
   "team_id": null,
   "kind": "general",
   "status": "DISMISSED",
@@ -3802,6 +3812,8 @@ const seedFeedback = (): FeedbackTask[] => [
  },
  {
   "task_id": "fb-link-eng-data",
+  "owner": "u-farah",
+  "owner_name": "Farah Osei",
   "team_id": "TEAM-004",
   "kind": "general",
   "status": "OPEN",
@@ -3813,6 +3825,8 @@ const seedFeedback = (): FeedbackTask[] => [
  },
  {
   "task_id": "fb-link-notifications-repos",
+  "owner": "u-farah",
+  "owner_name": "Farah Osei",
   "team_id": "TEAM-005",
   "kind": "general",
   "status": "OPEN",

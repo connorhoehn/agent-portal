@@ -515,3 +515,15 @@ test('linkAddress names a link by host and path', () => {
   assert.equal(linkAddress('https://docs.example.com/a?page=2'), 'docs.example.com/a?page=2');
   assert.equal(linkAddress('not a url'), 'not a url');
 });
+
+// AT-5 (audit AS-38): "waiting on you" is the session's own open tasks, whatever their kind.
+test('splitOpenFeedback: waiting on you counts only the open tasks marked as the session\'s', () => {
+  const { waitingOnYou } = splitOpenFeedback([
+    task({ task_id: 'a', mine: true }),
+    task({ task_id: 'b', kind: 'exception_review', mine: true }),
+    task({ task_id: 'c', kind: 'exception_review', mine: false }),
+    task({ task_id: 'd', mine: true, status: 'RESOLVED' }),
+    task({ task_id: 'e' }),
+  ]);
+  assert.deepEqual(waitingOnYou.map((t) => t.task_id), ['a', 'b']);
+});

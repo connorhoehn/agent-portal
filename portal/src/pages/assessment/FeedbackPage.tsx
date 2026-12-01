@@ -282,7 +282,7 @@ export default function FeedbackPage() {
   // counts follow-ups only; the label called a decision a question; and the
   // kind was rendered nowhere at all, so the odd row was indistinguishable
   // from the other twenty-four.
-  const { questions: openQuestions, decisions: openDecisions } =
+  const { questions: openQuestions, waitingOnYou } =
     splitOpenFeedback(tasks);
   const openCount = openQuestions.length;
   const selected = rows.find((t) => t.task_id === selectedId) ?? tasks.find((t) => t.task_id === selectedId) ?? null;
@@ -344,8 +344,10 @@ export default function FeedbackPage() {
           { label: openCount === 1 ? 'open question' : 'open questions', value: openCount, ...(openCount > 0 ? { tone: 'danger' as const } : {}) },
           // Not folded into the count above and not hidden either: these are
           // real open work, they are just yours rather than the team.
-          ...(openDecisions.length > 0
-            ? [{ label: 'waiting on you', value: openDecisions.length, tone: 'accent' as const }]
+          // AT-5 (audit AS-38): the tasks the server marked as this person's,
+          // so two people see two different numbers.
+          ...(waitingOnYou.length > 0
+            ? [{ label: 'waiting on you', value: waitingOnYou.length, tone: 'accent' as const }]
             : []),
           { label: 'showing', value: rows.length },
         ]}
@@ -400,6 +402,10 @@ export default function FeedbackPage() {
             {
               key: 'question', header: 'Question',
               render: (t) => <T size="sm" title={t.question}>{t.question.length > 72 ? `${t.question.slice(0, 72)}…` : t.question}</T>,
+            },
+            {
+              key: 'owner_name', header: 'Owner', sortable: true,
+              render: (t) => <T size="sm" title={t.owner_name ?? undefined} weight={t.mine ? 'medium' : undefined}>{t.owner_name ?? '—'}</T>,
             },
             { key: 'created_at', header: 'Raised', sortable: true, numeric: true, render: (t) => <T size="sm" className="justify-end" title={t.source ? `source: ${t.source}` : undefined}>{formatRelativeTime(t.created_at)}</T> },
             // Status earns its width only when the rows can disagree. Under

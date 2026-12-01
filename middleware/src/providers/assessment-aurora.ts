@@ -157,6 +157,18 @@ export async function fetchExceptions(teamId: string): Promise<M.TeamException[]
   return rows.map(rowToException);
 }
 
+/** Every pending N/A request on a team that is not archived (AT-5: review tasks for the leads). */
+export async function fetchRequestedExceptions(): Promise<Array<{ teamId: string; ex: M.TeamException }>> {
+  const rows = await exec(
+    `SELECT team_id, ${EXCEPTION_COLS}
+       FROM assessment_team_exceptions
+      WHERE status = 'requested'
+        AND team_id IN (SELECT id FROM assessment_teams WHERE archived_at IS NULL)`,
+    [],
+  );
+  return rows.map((r) => ({ teamId: toStr(r['team_id']), ex: rowToException(r) }));
+}
+
 /** The exception for (team, dimension) in any state, or null (AT-4: a lead may change a decision). */
 export async function fetchException(teamId: string, dimensionId: string): Promise<M.TeamException | null> {
   const rows = await exec(
@@ -902,11 +914,11 @@ function rowToFeedbackTask(r: Record<string, unknown>): M.FeedbackTask {
     task_id: toStr(r['task_id']), team_id: toStrOrNull(r['team_id']), kind: toStr(r['kind']),
     status: toStr(r['status']) as M.FeedbackStatus, dimension_id: toStrOrNull(r['dimension_id']),
     question: toStr(r['question']), created_at: toStr(r['created_at']), resolved_at: toStrOrNull(r['resolved_at']),
-    response: toStrOrNull(r['response']),
+    response: toStrOrNull(r['response']), owner: toStrOrNull(r['owner']), owner_name: toStrOrNull(r['owner_name']),
   };
 }
 
-const FEEDBACK_COLS = `task_id, team_id, kind, status, dimension_id, question, response,
+const FEEDBACK_COLS = `task_id, team_id, kind, status, dimension_id, question, response, owner, owner_name,
                         created_at::text AS created_at, resolved_at::text AS resolved_at`;
 
 export async function fetchFeedbackTasks(filters: { status?: string; team?: string; kind?: string }): Promise<M.FeedbackTask[]> {
@@ -927,9 +939,10 @@ export async function fetchFeedbackTask(taskId: string): Promise<M.FeedbackTask 
 
 export async function insertFeedbackTask(task: M.FeedbackTask): Promise<void> {
   await exec(
-    `INSERT INTO assessment_feedback_tasks (task_id, team_id, kind, status, dimension_id, question, created_at)
-     VALUES (:id, :team, :kind, 'OPEN', :dim, :question, :created::timestamptz)`,
-    [s('id', task.task_id), maybe('team', task.team_id), s('kind', task.kind), maybe('dim', task.dimension_id), s('question', task.question), s('created', task.created_at)],
+    `INSERT INTO assessment_feedback_tasks (task_id, team_id, kind, status, dimension_id, question, owner, owner_name, created_at)
+     VALUES (:id, :team, :kind, 'OPEN', :dim, :question, :owner, :owner_name, :created::timestamptz)`,
+    [s('id', task.task_id), maybe('team', task.team_id), s('kind', task.kind), maybe('dim', task.dimension_id), s('question', task.question),
+      maybe('owner', task.owner), maybe('owner_name', task.owner_name), s('created', task.created_at)],
   );
 }
 

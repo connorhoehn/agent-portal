@@ -1990,6 +1990,60 @@ async function addFollowUpsImpl(
 
 export interface FeedbackTaskOut extends M.FeedbackTask {
   virtual: boolean;
+  /** AT-5 (audit AS-38): everyone the task waits on (user ids) when that is
+   * more than its one owner — a review task waits on every lead who may decide
+   * it. The route turns it into the session's `mine` and does not send it. */
+  owners?: string[];
+}
+
+/** The tenant's people: who may decide an N/A request, and names both ways. Lazy, like social-notify's role read. */
+async function assessmentPeople(): Promise<{ deciders: string[]; nameOf: (id: string) => string | null; idOf: (name: string) => string | null }> {
+  try {
+    const [{ usersHoldingAction }, { listUsers }] = await Promise.all([import('../lib/social-notify.js'), import('./identity.js')]);
+    const [deciders, users] = await Promise.all([usersHoldingAction('assessment', 'ApproveException'), listUsers()]);
+    const people = users.filter((u) => (u.grants['assessment']?.length ?? 0) > 0);
+    return {
+      deciders,
+      nameOf: (id) => people.find((u) => u.id === id)?.displayName ?? null,
+      idOf: (name) => people.find((u) => u.displayName === name.trim())?.id ?? null,
+    };
+  } catch {
+    return { deciders: [], nameOf: () => null, idOf: () => null };
+  }
+}
+
+/** A pending N/A request as a task for the leads who may decide it, never its requester (AT-5, audit AS-38). */
+function reviewTask(teamId: string, ex: M.TeamException, people: Awaited<ReturnType<typeof assessmentPeople>>): FeedbackTaskOut {
+  const owners = people.deciders.filter((u) => u !== ex.requested_by);
+  const names = owners.map((u) => people.nameOf(u)).filter((n): n is string => !!n);
+  const asked = ex.requested_by_name || 'A scoring run';
+  return {
+    task_id: `review-na-${teamId}-${ex.dimension_id}`, team_id: teamId, kind: 'exception_review', status: 'OPEN',
+    dimension_id: ex.dimension_id, question: `${asked} asked for N/A: ${ex.reason}`.trim(),
+    created_at: ex.requested_at || ex.approved_at || clock.nowIso(), resolved_at: null, response: null,
+    owner: null, owner_name: names.length ? names.join(' or ') : 'A lead', owners, virtual: true,
+  };
+}
+
+/** Review tasks for every pending request a stored exception_review task does not already cover. */
+async function reviewTasks(stored: M.FeedbackTask[]): Promise<FeedbackTaskOut[]> {
+  const pending: Array<{ teamId: string; ex: M.TeamException }> = !config.mock.aurora
+    ? await A.fetchRequestedExceptions()
+    : M.activeTeams().flatMap((t) => t.exceptions.filter((e) => e.status === 'requested').map((ex) => ({ teamId: t.id, ex })));
+  if (pending.length === 0) return [];
+  const covered = new Set(stored.filter((t) => t.kind === 'exception_review' && t.status === 'OPEN').map((t) => `${t.team_id}:${t.dimension_id}`));
+  const people = await assessmentPeople();
+  return pending.filter(({ teamId, ex }) => !covered.has(`${teamId}:${ex.dimension_id}`)).map(({ teamId, ex }) => reviewTask(teamId, ex, people));
+}
+
+/** A follow-up waits on the team's assessment lead. */
+async function withFollowUpOwners(tasks: FeedbackTaskOut[], leadOf: (teamId: string) => string | null): Promise<FeedbackTaskOut[]> {
+  if (tasks.length === 0) return tasks;
+  const people = await assessmentPeople();
+  return tasks.map((t) => {
+    const lead = t.team_id ? leadOf(t.team_id) : null;
+    return lead ? { ...t, owner: people.idOf(lead), owner_name: lead } : t;
+  });
 }
 
 function virtualFeedbackTasks(): FeedbackTaskOut[] {
@@ -2004,7 +2058,7 @@ function virtualFeedbackTasks(): FeedbackTaskOut[] {
         out.push({
           task_id: `virtual-${q.question_id}`, team_id: team.id, kind: 'follow_up', status: 'OPEN',
           dimension_id: dimId, question: q.text, created_at: score.updated_at, resolved_at: null,
-          response: null, virtual: true,
+          response: null, owner: null, owner_name: null, virtual: true,
         });
       }
     }
@@ -2017,7 +2071,7 @@ async function auroraVirtualFeedbackTasks(): Promise<FeedbackTaskOut[]> {
   return rows.map((r) => ({
     task_id: `virtual-${r.question_id}`, team_id: r.team_id, kind: 'follow_up', status: 'OPEN',
     dimension_id: r.dimension_id, question: r.text, created_at: r.created_at, resolved_at: null,
-    response: null, virtual: true,
+    response: null, owner: null, owner_name: null, virtual: true,
   }));
 }
 
@@ -2032,7 +2086,16 @@ export async function listFeedback(filters: { status?: string; team?: string; ki
       A.fetchFeedbackTasks({ team: filters.team, kind: filters.kind }),
       auroraVirtualFeedbackTasks(),
     ]);
-    let all: FeedbackTaskOut[] = [...stored.map((t) => ({ ...t, virtual: false })), ...virtual];
+    const leads = new Map<string, string>();
+    for (const id of new Set(virtual.map((t) => t.team_id).filter((x): x is string => !!x))) {
+      const team = await A.fetchTeam(id);
+      if (team) leads.set(id, team.assessment_lead);
+    }
+    let all: FeedbackTaskOut[] = [
+      ...stored.map((t) => ({ ...t, virtual: false })),
+      ...await withFollowUpOwners(virtual, (id) => leads.get(id) ?? null),
+      ...await reviewTasks(stored),
+    ];
     if (filters.status) all = all.filter((t) => t.status === filters.status);
     if (filters.team) all = all.filter((t) => t.team_id === filters.team);
     if (filters.kind) all = all.filter((t) => t.kind === filters.kind);
@@ -2040,7 +2103,8 @@ export async function listFeedback(filters: { status?: string; team?: string; ki
   }
   let all: FeedbackTaskOut[] = [
     ...M.feedback().map((t) => ({ ...t, virtual: false })),
-    ...virtualFeedbackTasks(),
+    ...await withFollowUpOwners(virtualFeedbackTasks(), (id) => M.findTeam(id)?.assessment_lead ?? null),
+    ...await reviewTasks(M.feedback()),
   ];
   if (filters.status) all = all.filter((t) => t.status === filters.status);
   if (filters.team) all = all.filter((t) => t.team_id === filters.team);
@@ -2055,7 +2119,7 @@ export async function getFeedbackTask(taskId: string): Promise<FeedbackTaskOut |
       if (!q) return null;
       return {
         task_id: taskId, team_id: q.team_id, kind: 'follow_up', status: 'OPEN', dimension_id: q.dimension_id,
-        question: q.text, created_at: q.created_at, resolved_at: null, response: null, virtual: true,
+        question: q.text, created_at: q.created_at, resolved_at: null, response: null, owner: null, owner_name: null, virtual: true,
       };
     }
     const stored = await A.fetchFeedbackTask(taskId);
@@ -2093,11 +2157,14 @@ export async function createFeedback(...a: Parameters<typeof createFeedbackImpl>
 
 async function createFeedbackImpl(payload: {
   team_id?: string | null; kind: string; question: string; dimension_id?: string | null;
+  /** Who raised it; the task is theirs until someone else takes it (AT-5). */
+  owner?: { sub: string; name: string } | null;
 }): Promise<M.FeedbackTask> {
   const task: M.FeedbackTask = {
     task_id: `fb-${hex()}`, team_id: payload.team_id ?? null, kind: payload.kind,
     status: 'OPEN', dimension_id: payload.dimension_id ?? null, question: payload.question,
     created_at: clock.nowIso(), resolved_at: null, response: null,
+    owner: payload.owner?.sub ?? null, owner_name: payload.owner?.name ?? null,
   };
   if (!config.mock.aurora) { await A.insertFeedbackTask(task); return task; }
   M.feedback().push(task);
@@ -2120,7 +2187,7 @@ async function resolveFeedbackImpl(taskId: string, response: string): Promise<M.
       return {
         task_id: taskId, team_id: q.team_id, kind: 'follow_up', status: 'RESOLVED',
         dimension_id: q.dimension_id, question: q.text, created_at: q.created_at,
-        resolved_at: clock.nowIso(), response,
+        resolved_at: clock.nowIso(), response, owner: null, owner_name: null,
       };
     }
     return A.resolveFeedbackTaskRow(taskId, response);
@@ -2133,7 +2200,7 @@ async function resolveFeedbackImpl(taskId: string, response: string): Promise<M.
     return {
       task_id: taskId, team_id: hit.team.id, kind: 'follow_up', status: 'RESOLVED',
       dimension_id: hit.dimId, question: hit.q.text, created_at: createdAt,
-      resolved_at: clock.nowIso(), response,
+      resolved_at: clock.nowIso(), response, owner: null, owner_name: null,
     };
   }
   const task = M.feedback().find((t) => t.task_id === taskId);
@@ -2160,7 +2227,7 @@ async function dismissFeedbackImpl(taskId: string): Promise<M.FeedbackTask | nul
       return {
         task_id: taskId, team_id: q.team_id, kind: 'follow_up', status: 'DISMISSED',
         dimension_id: q.dimension_id, question: q.text, created_at: q.created_at,
-        resolved_at: clock.nowIso(), response: null,
+        resolved_at: clock.nowIso(), response: null, owner: null, owner_name: null,
       };
     }
     return A.dismissFeedbackTaskRow(taskId);
@@ -2173,7 +2240,7 @@ async function dismissFeedbackImpl(taskId: string): Promise<M.FeedbackTask | nul
     return {
       task_id: taskId, team_id: hit.team.id, kind: 'follow_up', status: 'DISMISSED',
       dimension_id: hit.dimId, question: hit.q.text, created_at: createdAt,
-      resolved_at: clock.nowIso(), response: null,
+      resolved_at: clock.nowIso(), response: null, owner: null, owner_name: null,
     };
   }
   const task = M.feedback().find((t) => t.task_id === taskId);

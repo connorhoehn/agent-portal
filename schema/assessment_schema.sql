@@ -236,6 +236,9 @@ CREATE TABLE IF NOT EXISTS assessment_feedback_tasks (
   resolved_by   TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_assessment_feedback_open ON assessment_feedback_tasks(status, team_id);
+-- AT-5 (audit AS-38): whose task it is, so "Waiting on you" counts a person's own.
+ALTER TABLE assessment_feedback_tasks ADD COLUMN IF NOT EXISTS owner      TEXT;
+ALTER TABLE assessment_feedback_tasks ADD COLUMN IF NOT EXISTS owner_name TEXT;
 
 -- ---------------------------------------------------------------------------
 -- Knowledge (Workspace / Enterprise / Rules / Prompts). A section is either

@@ -178,6 +178,11 @@ export interface FeedbackTask {
   response: string | null;
   resolved_at: string | null;
   resolved_by?: string | null;
+  /** AT-5 (audit AS-38): whose task it is; a review task names every lead who may decide it. */
+  owner?: string | null;
+  owner_name?: string | null;
+  /** True when the task waits on the signed-in person (set by GET /feedback). */
+  mine?: boolean;
 }
 
 export interface FeedbackListResponse {

@@ -326,7 +326,7 @@ describe('feedback tasks', () => {
     const task = await A.fetchFeedbackTask('fb-1');
     expect(task).toEqual({
       task_id: 'fb-1', team_id: null, kind: 'general', status: 'OPEN', dimension_id: null,
-      question: 'q', created_at: '2026-01-01T00:00:00Z', resolved_at: null, response: null,
+      question: 'q', created_at: '2026-01-01T00:00:00Z', resolved_at: null, response: null, owner: null, owner_name: null,
     });
   });
 
