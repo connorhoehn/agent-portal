@@ -64,8 +64,10 @@ services:
       - INSECURE_DEV_MODE=true
       # The dev flag binds loopback by default (lib/bind-host.ts); inside a
       # container that is unreachable, and the published port above is
-      # already pinned to the host's 127.0.0.1.
+      # already pinned to the host's 127.0.0.1. Under the dev flag a
+      # non-loopback bind needs this second switch (lib/bind-host.ts).
       - BIND_HOST=0.0.0.0
+      - INSECURE_DEV_MODE_ALLOW_NETWORK_BIND=true
       # A dev server answers only to its own host names (lib/browser-origin.ts
       # devHostGuard); the portal container reaches it by this service name.
       - DEV_ALLOWED_HOSTS=middleware

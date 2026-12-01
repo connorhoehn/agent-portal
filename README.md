@@ -57,7 +57,7 @@ Environment variables for the run:
 | `PORT` | middleware | `3001` | API port. |
 | `PORTAL_PORT` | portal | `5183` | Dev server port. When set, Vite fails instead of picking another port if it is taken. |
 | `API_PROXY_TARGET` | portal | probes `127.0.0.1:3001`, then `:3011` | Where `/api` is proxied. Set it when the middleware runs on another port, e.g. `PORT=3937` with `API_PROXY_TARGET=http://127.0.0.1:3937`. |
-| `BIND_HOST` | middleware, portal | `127.0.0.1` in dev | Interface to listen on. Both servers are loopback-only by default; set `BIND_HOST=0.0.0.0` on each to reach the portal from another device on your network (the dev stack uses a permissive demo identity, so only do this on a network you trust). |
+| `BIND_HOST` | middleware, portal | `127.0.0.1` in dev | Interface to listen on. Both servers are loopback-only by default; set `BIND_HOST=0.0.0.0` on each to reach the portal from another device on your network; the middleware also needs `INSECURE_DEV_MODE_ALLOW_NETWORK_BIND=true` under the dev flag (the dev stack uses a permissive demo identity, so only do this on a network you trust). |
 
 ## Former names
 
