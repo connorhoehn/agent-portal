@@ -277,6 +277,7 @@ Ownership between same-role peers holds almost everywhere: saved searches, voice
 - Why: requeue copies the dead job's payload, machine id included (`requeueJob`, `middleware/src/providers/agent-jobs.ts:406`). For a job with no initiative it asks only for org-leader or ManageDevbox. Both enqueue routes do check that the caller owns the machine (`ownedNode`, `middleware/src/routes/local-compute.ts:1437-1443`); requeue never does. The prompt is the owner's own, unchanged, but it runs on their computer after they stopped it.
 - Fix: for a job addressed to a machine, let only the machine's owner requeue it, or drop the machine address when anyone else does. Add the case to the local-compute targeting tests. Size S. Repo: middleware
 - Ledger: new
+- Fixed: 1 December, `6200e7aa8`. Only a machine's owner can put a job back on it; a machine job's prompt and output are read by its owner, its requester and the trace roles; each job runs in its own fresh folder.
 
 #### AU-22: Every Work member reads another person's machine-job prompt, and an SME peer can cancel it
 - Severity: minor
@@ -286,6 +287,7 @@ Ownership between same-role peers holds almost everywhere: saved searches, voice
 - Why: the queue's list and read have no owner or machine filter, and cancel checks the action plus initiative scope only when the job serves an initiative.
 - Fix: decide whether a personal machine job belongs on the shared queue. If it stays, hide its prompt from everyone but its owner and stewards, and apply the owner rule to cancel. Size S. Repo: middleware
 - Ledger: new
+- Fixed: 1 December, `6200e7aa8`. Only a machine's owner can put a job back on it; a machine job's prompt and output are read by its owner, its requester and the trace roles; each job runs in its own fresh folder.
 
 #### AU-23: The mock devbox workspace path is built from a session id that is only length-checked
 - Severity: minor
@@ -308,6 +310,7 @@ Ownership between same-role peers holds almost everywhere: saved searches, voice
   - The run honours the cloned repository's own project settings, and the default tool list includes that repository's test commands, which run as the machine's user.
 - Fix: run repository-less jobs in a fresh empty folder; name checkouts by host, owner and name and verify the origin before reuse; decide whether project settings from a cloned repository should load at all. Size M. Repo: other (the worker in `tools/`)
 - Ledger: new
+- Fixed: 1 December, `6200e7aa8`. Only a machine's owner can put a job back on it; a machine job's prompt and output are read by its owner, its requester and the trace roles; each job runs in its own fresh folder.
 
 #### AU-25: The knowledge-base registry's per-id and per-slug routes cross tenants
 - Severity: major

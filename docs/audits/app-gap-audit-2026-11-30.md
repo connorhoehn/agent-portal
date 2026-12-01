@@ -30,6 +30,7 @@ The counts in this document are as found on 30 November. Each fix is also marked
 - 1 December, `a081c47f2`: AU-4, AU-5, AU-11, AU-23, AU-26, AU-27, AU-28, AU-29, AU-30 (ledger P-24). Authority is checked before lookups and parameters; the interactive browser and crawls refuse non-public targets with a 400; repository names and devbox session ids are validated; a development server refuses a network bind unless acknowledged; the drop link is not cached; deck text drops control characters.
 - 1 December, `210d686d7`: WB-6, AU-9, AU-10, AU-14, AG-15, AG-31 (ledger P-15). A run shows its booked cost and who dispatched it; each total says what it counts; Cost page dollars follow the budget tier and are labelled estimates; the mock's agent chat settles its hold; the voice hold is released on any failure; an answer shows its charge.
 - 1 December, `1b9499157`: CA-3 (ledger C-35, C-31). The candidate's call bar collapses into More at phone width with Leave always on the row; a room on a site with no video calls says so and the lead can start and end the round without a call.
+- 1 December, `6200e7aa8`: AU-21, AU-22, AU-24 (ledger P-19). Only a machine's owner can put a job back on it; a machine job's prompt and output are read by its owner, its requester and the trace roles; each job runs in its own fresh folder.
 
 ## Summary
 
