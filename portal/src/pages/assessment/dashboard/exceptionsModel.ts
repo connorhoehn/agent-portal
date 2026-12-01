@@ -9,3 +9,27 @@
  * is the cell's tooltip.
  */
 export const EXCEPTION_REASON_LAYOUT = { truncate: true, wrap: 'two-lines' } as const;
+
+export type ExceptionDecision = 'approved' | 'denied';
+
+export type SendJson = (url: string, method: 'PATCH', body: { status: ExceptionDecision }) => Promise<unknown>;
+
+/**
+ * Records a lead's decision, then refreshes the dialog's list AND whatever
+ * shows the team behind it. Refreshing only the list left the scorecard
+ * without its "Not applicable" group until a reload (AS-34).
+ */
+export async function decideException(
+  send: SendJson,
+  teamId: string,
+  dimensionId: string,
+  status: ExceptionDecision,
+  refreshes: ReadonlyArray<(() => void) | undefined>,
+): Promise<void> {
+  await send(
+    `/api/assessment/teams/${encodeURIComponent(teamId)}/exceptions/${encodeURIComponent(dimensionId)}`,
+    'PATCH',
+    { status },
+  );
+  for (const refresh of refreshes) refresh?.();
+}

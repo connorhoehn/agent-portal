@@ -357,6 +357,7 @@ export function TeamScorecard({ teamId, tab, onTabChange, revealDiscussion = fal
         onClose={() => setExceptionsOpen(false)}
         teamId={team.id}
         dimensionTitle={dimensionTitle}
+        onDecided={refresh}
       />
       <ScoringLogsDrawer
         open={scoringLogsOpen}

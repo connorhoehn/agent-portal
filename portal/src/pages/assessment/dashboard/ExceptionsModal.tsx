@@ -26,7 +26,7 @@ import { useCapabilities } from '../../../lib/capabilities';
 import { toastError, toastSuccess } from '../../../lib/toastStore';
 import { sendJson } from '../../../lib/writeJson';
 import { fmtDate, type ExceptionStatus, type TeamException, type TeamExceptionsResponse } from '../types';
-import { EXCEPTION_REASON_LAYOUT } from './exceptionsModel';
+import { EXCEPTION_REASON_LAYOUT, decideException } from './exceptionsModel';
 
 // Named apart from RunsPage.tsx's run-status table — both used to be called
 // `STATUS_STATE` locally, which read as the same concept from the name alone
@@ -44,9 +44,12 @@ interface ExceptionsModalProps {
   /** Resolves a dimension id to its title — TeamScorecard already has the
    *  team's dimension list loaded, so this reads it rather than refetching. */
   dimensionTitle: (dimensionId: string) => string;
+  /** Refreshes the team behind the dialog after a decision, so the scorecard
+   *  shows an approved N/A without a reload (AS-34). */
+  onDecided?: () => void;
 }
 
-export function ExceptionsModal({ open, onClose, teamId, dimensionTitle }: ExceptionsModalProps) {
+export function ExceptionsModal({ open, onClose, teamId, dimensionTitle, onDecided }: ExceptionsModalProps) {
   const { can } = useCapabilities();
   const canDecide = can('ApproveException');
   const { data, isLoading, error, refresh } = useFetch<TeamExceptionsResponse>(
@@ -58,13 +61,8 @@ export function ExceptionsModal({ open, onClose, teamId, dimensionTitle }: Excep
   async function decide(dimensionId: string, status: 'approved' | 'denied') {
     setBusyDimension(dimensionId);
     try {
-      await sendJson(
-        `/api/assessment/teams/${encodeURIComponent(teamId)}/exceptions/${encodeURIComponent(dimensionId)}`,
-        'PATCH',
-        { status },
-      );
+      await decideException(sendJson, teamId, dimensionId, status, [refresh, onDecided]);
       toastSuccess(null, status === 'approved' ? 'Exception approved' : 'Exception denied');
-      refresh();
     } catch (err) {
       toastError(null, 'Could not update exception', (err as Error).message);
     } finally {
