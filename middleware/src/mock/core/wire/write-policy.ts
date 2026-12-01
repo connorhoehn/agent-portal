@@ -1050,7 +1050,7 @@ export const WRITE_SPECS: readonly WriteSpec[] = [
     route: 'PATCH /api/assessment/submissions/:team/:envelope/links',
     persona: 'assessment/admin',
     safe: 'Mutates the registered `assessment-submissions` fixture; reset restores the envelope. No AWS, no fetch.',
-    bodyFrom: "routes/assessment.ts: `status` ∈ {'fetched','skipped'} plus one of `url`/`dimension_id`, read off the envelope itself.",
+    bodyFrom: "routes/assessment.ts: `status` ∈ {'pending','fetched','skipped'} (pending is the undo) plus one of `url`/`dimension_id`, read off the envelope itself.",
     build: async (ctx) => {
       const envelope = await ctx.get(ctx.path.replace(/\/links$/, ''));
       const url = str(objectsWith(envelope, 'url')[0]?.['url']);

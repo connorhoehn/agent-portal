@@ -68,10 +68,9 @@ function AddWizard({ onDone }: { onDone: () => void }) {
   const [step, setStep] = useState<WizardStepKey>('drop');
   const [parse, setParse] = useState<ParseResponse | null>(null);
   const [commit, setCommit] = useState<CommitResponse | null>(null);
-  // Mirrors FetchLinksStep's own "every link fetched or skipped" check (both
-  // read `linksStepComplete`) so the wizard shell's bottom Next button can
-  // never advance past an unresolved link set that the step's own Continue
-  // button would still block. Defaults true so a commit with no links at all
+  // FetchLinksStep reports its "every link fetched or skipped" check (read
+  // from `linksStepComplete`) so the wizard shell's Next button, the step's
+  // only way forward, never advances past an unresolved link. Defaults true so a commit with no links at all
   // never starts the step artificially disabled.
   const [fetchStepComplete, setFetchStepComplete] = useState(true);
 
@@ -103,8 +102,6 @@ function AddWizard({ onDone }: { onDone: () => void }) {
       content: commit ? (
         <FetchLinksStep
           commit={commit}
-          onContinue={() => setStep('run')}
-          onBack={() => setStep('preview')}
           onCompletionChange={setFetchStepComplete}
         />
       ) : (

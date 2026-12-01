@@ -5,10 +5,10 @@
 
 import { useEffect, useState } from 'react';
 import {
-  Button, Card, CardHeader, CheckIcon, Chip, CloseIcon, DataTable, ExternalLinkIcon, IconButton, Inline, InlineAlert, Stack, T,
+  Card, CardHeader, CheckIcon, Chip, CloseIcon, DataTable, ExternalLinkIcon, IconButton, InlineAlert, Stack, T,
 } from '@connorhoehn/ui-components/shared';
 import type { CommitResponse, LinkStatus } from '../secondaryTypes';
-import { linksStepComplete, pendingLinksBanner } from '../secondaryFormat';
+import { linkAddress, linksStepComplete, pendingLinksBanner } from '../secondaryFormat';
 import { useCapabilities } from '../../../lib/capabilities';
 
 type CommitResult = CommitResponse['results'][number];
@@ -16,14 +16,13 @@ type CommitLink = CommitResult['links'][number];
 
 interface FetchLinksStepProps {
   commit: CommitResponse;
-  onContinue: () => void;
-  onBack: () => void;
-  /** Fires whenever "every link fetched or skipped" flips, so the wizard shell's
-   * bottom Next button can be gated by the same rule as this step's own Continue. */
+  /** Fires whenever "every link fetched or skipped" flips. The wizard shell's
+   * Back and Next are the step's only navigation (AS-32: the step used to draw
+   * a second row of its own), and Next is gated by this. */
   onCompletionChange?: (complete: boolean) => void;
 }
 
-export default function FetchLinksStep({ commit, onContinue, onBack, onCompletionChange }: FetchLinksStepProps) {
+export default function FetchLinksStep({ commit, onCompletionChange }: FetchLinksStepProps) {
   const { can, ready } = useCapabilities();
   const canManage = ready && can('ManageSubmissions');
 
@@ -38,7 +37,7 @@ export default function FetchLinksStep({ commit, onContinue, onBack, onCompletio
 
   // Effective per-result link statuses (server-committed status overridden by
   // any optimistic local edit) — the single source both the InlineAlert banner
-  // and the Continue/Next gating read from.
+  // and the wizard's Next gating read from.
   const effectiveResults = commit.results.map((r) => ({
     links: r.links.map((l) => ({ status: statuses.get(`${r.envelope_id}::${l.url}`) ?? l.status })),
   }));
@@ -107,7 +106,9 @@ export default function FetchLinksStep({ commit, onContinue, onBack, onCompletio
               {
                 key: 'link',
                 header: 'Link',
-                render: (link) => <T size="sm" title={link.url}>{link.label}</T>,
+                // By address: two links from one answer share a label.
+                truncate: true,
+                render: (link) => <T size="sm" title={`${link.label}: ${link.url}`}>{linkAddress(link.url)}</T>,
               },
               {
                 key: 'dimension',
@@ -139,7 +140,7 @@ export default function FetchLinksStep({ commit, onContinue, onBack, onCompletio
                   <IconButton
                     size="sm"
                     icon={<ExternalLinkIcon />}
-                    aria-label={`Open ${link.label}`}
+                    aria-label={`Open ${linkAddress(link.url)}`}
                     title="Open the link in a new tab"
                     onClick={() => window.open(link.url, '_blank', 'noopener,noreferrer')}
                   />
@@ -148,7 +149,7 @@ export default function FetchLinksStep({ commit, onContinue, onBack, onCompletio
                       <IconButton
                         size="sm"
                         icon={<CheckIcon />}
-                        aria-label={status === 'fetched' ? `Mark ${link.label} not fetched` : `Mark ${link.label} fetched`}
+                        aria-label={status === 'fetched' ? `Mark ${linkAddress(link.url)} not fetched` : `Mark ${linkAddress(link.url)} fetched`}
                         title={status === 'fetched' ? 'Fetched — click to undo' : 'Mark fetched'}
                         disabled={busy}
                         onClick={() => void setStatus(result.team_id, result.envelope_id, link.url, link.dimension_id, status === 'fetched' ? 'pending' : 'fetched')}
@@ -156,7 +157,7 @@ export default function FetchLinksStep({ commit, onContinue, onBack, onCompletio
                       <IconButton
                         size="sm"
                         icon={<CloseIcon />}
-                        aria-label={status === 'skipped' ? `Unskip ${link.label}` : `Skip ${link.label}`}
+                        aria-label={status === 'skipped' ? `Unskip ${linkAddress(link.url)}` : `Skip ${linkAddress(link.url)}`}
                         title={status === 'skipped' ? 'Skipped — click to undo' : 'Skip'}
                         disabled={busy || status === 'fetched'}
                         onClick={() => void setStatus(result.team_id, result.envelope_id, link.url, link.dimension_id, status === 'skipped' ? 'pending' : 'skipped')}
@@ -176,10 +177,6 @@ export default function FetchLinksStep({ commit, onContinue, onBack, onCompletio
         </InlineAlert>
       )}
 
-      <Inline align="center" justify="end" gap="sm">
-        <Button variant="secondary" onClick={onBack}>← Back</Button>
-        <Button onClick={onContinue} disabled={!complete}>Continue</Button>
-      </Inline>
     </Stack>
   );
 }

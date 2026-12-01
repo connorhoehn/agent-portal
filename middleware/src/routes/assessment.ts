@@ -629,9 +629,11 @@ assessmentRouter.post('/submissions/clear', submissionsGate, asyncHandler(async 
 assessmentRouter.patch('/submissions/:team/:envelope/links', submissionsGate, asyncHandler(async (req, res) => {
   const teamId = requireTeamId(req.params['team']);
   const envelopeId = String(req.params['envelope'] ?? '');
-  const body = req.body as { url?: string; dimension_id?: string | null; status?: 'fetched' | 'skipped' };
-  if (body.status !== 'fetched' && body.status !== 'skipped') {
-    throw new ValidationError('status ("fetched"|"skipped") is required');
+  const body = req.body as { url?: string; dimension_id?: string | null; status?: 'pending' | 'fetched' | 'skipped' };
+  // `pending` is the undo: a link marked fetched or skipped by mistake goes
+  // back to waiting (AS-32; the wizard's undo and unskip always sent it).
+  if (body.status !== 'pending' && body.status !== 'fetched' && body.status !== 'skipped') {
+    throw new ValidationError('status ("pending"|"fetched"|"skipped") is required');
   }
   const url = typeof body.url === 'string' && body.url ? body.url : undefined;
   const dimensionId = typeof body.dimension_id === 'string' && body.dimension_id ? body.dimension_id : undefined;

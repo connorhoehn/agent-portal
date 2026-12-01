@@ -298,9 +298,9 @@ export function groupSubmissions(
 }
 
 // ─── Fetch-links wizard step ───────────────────────────────────────────────
-// Shared by the step's own "Continue" button and the wizard shell's bottom
-// "Next" button (SubmissionsPage.tsx) so the two controls can never disagree
-// about whether every evidence link has been marked fetched or skipped.
+// Gates the wizard shell's "Next" button (SubmissionsPage.tsx) and the step's
+// banner, so both agree about whether every evidence link has been marked
+// fetched or skipped.
 
 /** Structurally just enough of a commit result row (or an equivalent live-status
  * projection of one) to check link completeness — accepts `CommitResultRow[]` as-is. */
@@ -312,6 +312,22 @@ export interface LinksStepResultLike {
  * an envelope with no links at all never blocks. */
 export function linksStepComplete(results: LinksStepResultLike[]): boolean {
   return results.every((r) => r.links.every((l) => l.status !== 'pending'));
+}
+
+/**
+ * A link's address as the step names it: host and path, no scheme, no
+ * trailing slash. Two links from one answer carry the same form label
+ * ("Evidence / Additional Context for Dimension 1"), so the label alone could
+ * not tell them apart (AS-32). An address that does not parse is shown as given.
+ */
+export function linkAddress(url: string): string {
+  try {
+    const u = new URL(url);
+    const path = `${u.pathname}${u.search}`.replace(/\/$/, '');
+    return `${u.host}${path}`;
+  } catch {
+    return url;
+  }
 }
 
 /** Count of links still `pending` across every result. */

@@ -587,6 +587,26 @@ describe('PATCH /submissions/:team/:envelope/links — url/dimension_id matching
     expect(link?.status).toBe('skipped');
   });
 
+  // AT-1 / AS-32: the wizard's undo and unskip send `pending`.
+  it('returns a fetched link to pending (undo)', async () => {
+    const app = buildApp();
+    await request(app).patch(`/api/assessment/submissions/${teamId}/${envelopeId}/links`)
+      .send({ url: 'https://example.com/evidence-a', dimension_id: '3', status: 'fetched' });
+    const res = await request(app)
+      .patch(`/api/assessment/submissions/${teamId}/${envelopeId}/links`)
+      .send({ url: 'https://example.com/evidence-a', dimension_id: '3', status: 'pending' });
+    expect(res.status).toBe(200);
+    const link = (res.body.links as Array<{ url: string; status: string }>).find((l) => l.url === 'https://example.com/evidence-a');
+    expect(link?.status).toBe('pending');
+  });
+
+  it('400s a status that is none of pending, fetched or skipped', async () => {
+    const res = await request(buildApp())
+      .patch(`/api/assessment/submissions/${teamId}/${envelopeId}/links`)
+      .send({ url: 'https://example.com/evidence-a', status: 'done' });
+    expect(res.status).toBe(400);
+  });
+
   it('matches and updates a link by dimension_id when no url is given', async () => {
     const res = await request(buildApp())
       .patch(`/api/assessment/submissions/${teamId}/${envelopeId}/links`)

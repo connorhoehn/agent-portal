@@ -2557,7 +2557,7 @@ async function deleteSubmissionImpl(teamId: string, envelopeId: string): Promise
 
 export async function updateSubmissionLink(
   teamId: string, envelopeId: string,
-  patch: { url?: string; dimension_id?: string; status: 'fetched' | 'skipped' },
+  patch: { url?: string; dimension_id?: string; status: M.LinkStatus },
 ): Promise<M.SubmissionEnvelope | null> {
   if (!config.mock.aurora) {
     const env = await A.fetchSubmission(teamId, envelopeId);

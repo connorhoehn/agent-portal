@@ -12,6 +12,7 @@ import {
   groupSubmissions,
   launchResponseMessage,
   linksStepComplete,
+  linkAddress,
   parseFormsCsv,
   pendingLinksBanner,
   resolveRowStatusDisplay,
@@ -505,4 +506,12 @@ test('teamsWithOpenQuestions counts teams with QUESTIONS, not teams with any ope
 
 test('a manually assigned team already holding this form reads Seen', () => {
   assert.deepEqual(resolveRowStatusDisplay('unknown_team', true, true), { label: 'Seen', tone: 'neutral' });
+});
+
+// AT-1 / AS-32: links are named by address, since two can share a form label.
+test('linkAddress names a link by host and path', () => {
+  assert.equal(linkAddress('https://wiki.example.com/team/runbook/'), 'wiki.example.com/team/runbook');
+  assert.equal(linkAddress('https://wiki.example.com/'), 'wiki.example.com');
+  assert.equal(linkAddress('https://docs.example.com/a?page=2'), 'docs.example.com/a?page=2');
+  assert.equal(linkAddress('not a url'), 'not a url');
 });
