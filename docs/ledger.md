@@ -14,7 +14,7 @@ Keeping it: when a row is done, delete it and name the row id in the commit mess
 - **`main` was green** at `db9474c39`, the commit the audit ran against.
 - **The deck builder is built** (K-1): designed layouts, editing in place, the composer's proposal card and five sample decks are on `main`.
 - **Carried over from 27 November and not re-checked:** the two side worktrees (B-3, B-4), Actions on the private repositories (CI-1), and Milo's rebuild, half landed (M-1 to M-3).
-- **141 rows are open:** Candidates 22, platform and money 19, dependency repositories 14, Milo 13, CI 10, Work 9, Social and the shell 9, meeting assistant 9, Assessment 6, the agent composer 6, Access 5, branches 4, voice 4, UI library 4, Pipelines 3, documents 3, planned 1.
+- **140 rows are open:** Candidates 21, platform and money 19, dependency repositories 14, Milo 13, CI 10, Work 9, Social and the shell 9, meeting assistant 9, Assessment 6, the agent composer 6, Access 5, branches 4, voice 4, UI library 4, Pipelines 3, documents 3, planned 1.
 
 ## Closed since the first sweep
 
@@ -151,6 +151,7 @@ From the [app gap audit of 30 November](audits/app-gap-audit-2026-11-30.md). Ids
 | Id | Item | Evidence | Status | Next action | Size |
 |---|---|---|---|---|---|
 | C-34 | The smaller Candidates gaps: a panel member belled with no way to admit, a room that does not notice the round ended, an interviewer taken off a round and not told, no export of a candidate's file, a second kit save that must be retyped, PDF-only résumés, phone-width profile pages. | Audit: the minor and polish findings in the Candidates document | Open | Work through them | M |
+| C-36 | After the lead admits a candidate, the lead's own page keeps showing "Waiting to be let in" and a stale knock prompt until it is reloaded. | `scripts/journeys/interviews/C31-callsoff.mjs` reloads to get past it | Open | Refresh the room's door state on the admit answer and on the room event | S |
 
 ## Work tenant
 
@@ -326,7 +327,7 @@ From the [app gap audit of 30 November](audits/app-gap-audit-2026-11-30.md). Ids
 
 | Id | Item | Evidence | Status | Next action | Size |
 |---|---|---|---|---|---|
-| U-4 | Library gaps the audit traced to ui-components: the list-rail frame has no phone-width behaviour (S-8); the palette's keyboard list leaves out record rows (S-5); `KeyValue` never wraps a value (C-30); the reply action leaves focus on its popover; `ChangeReviewCard` labels a required reason optional. | Audit SW-22, CM-2, CA-6, CM-30, WB-38 Since 1 December the portal also carries workarounds the library should absorb: the conversation composer has no accept, size or refusal props; a Documents row has no open or download action of its own; the image viewer for an attachment is portal code; the composer's status line does not wrap; `ActiveCallBanner` and the call log got their props in 2.552.0. | Open | One library batch | M |
+| U-4 | Library gaps the audit traced to ui-components: the list-rail frame has no phone-width behaviour (S-8); the palette's keyboard list leaves out record rows (S-5); `KeyValue` never wraps a value (C-30); the reply action leaves focus on its popover; `ChangeReviewCard` labels a required reason optional. | Audit SW-22, CM-2, CA-6, CM-30, WB-38 Since 1 December the portal also carries workarounds the library should absorb: the conversation composer has no accept, size or refusal props; a Documents row has no open or download action of its own; the image viewer for an attachment is portal code; the composer's status line does not wrap; `ActiveCallBanner` and the call log got their props in 2.552.0. Also: a calls-off flag on the call host and a calls-off notice on the bar, and guest-safe wording for the bar's disabled reason. | Open | One library batch | M |
 
 ## Dependency repositories and pins
 
