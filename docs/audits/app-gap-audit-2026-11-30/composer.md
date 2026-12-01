@@ -86,6 +86,7 @@ The composer is present on most pages, but only in the deck editor can it change
 - Why: the mock has no memory store, and the pane keeps its transcript in component state (`portal/src/pages/projects/InitiativeAgentPanel.tsx:34-39`).
 - Fix: an in-memory transcript store in the mock keyed by session, and the pane reloading its last session per initiative. Size M. Repo: middleware, portal
 - Ledger: new
+- Fixed: 1 December, `0ef4c1d2b`. An agent's answers survive a reload with their charge and only the asker reads them; a table composer's chip says Filter or Commands, with 'or ask' only where the tenant answers, and a phrase it cannot handle says where to ask.
 
 #### AG-5: The "Agent" chip means three different things
 - Severity: major
@@ -95,6 +96,7 @@ The composer is present on most pages, but only in the deck editor can it change
 - Why: the table host pins `mode="agent"` (`portal/src/components/collections/CollectionCommandHost.tsx:84-92`) while its own header says it never invokes an agent (`:1-3`).
 - Fix: label the table input as what it is ("Filter" or "Table"), or pass unrecognised text to the tenant's assistant. Size M. Repo: portal, ui-components
 - Ledger: new
+- Fixed: 1 December, `0ef4c1d2b`. An agent's answers survive a reload with their charge and only the asker reads them; a table composer's chip says Filter or Commands, with 'or ask' only where the tenant answers, and a phrase it cannot handle says where to ask.
 
 #### AG-6: In four tenants the list-page composer cannot answer any question
 - Severity: major
@@ -104,6 +106,7 @@ The composer is present on most pages, but only in the deck editor can it change
 - Why: only two tenants are wired to the answer route (`portal/src/lib/tenantAnswer.ts:7`).
 - Fix: route unrecognised text in Work to the Work assistant with the page as scope; add answer routes for the other tenants or remove the invitation to ask. Size M. Repo: portal, middleware
 - Ledger: new
+- Fixed: 1 December, `0ef4c1d2b`. An agent's answers survive a reload with their charge and only the asker reads them; a table composer's chip says Filter or Commands, with 'or ask' only where the tenant answers, and a phrase it cannot handle says where to ask.
 
 #### AG-7: In Assessment and Access the help text promises answers that are rejected
 - Severity: major
@@ -113,6 +116,7 @@ The composer is present on most pages, but only in the deck editor can it change
 - Why: a handful of narrow patterns (`middleware/src/lib/tenant-answers/assessment.ts:22`, `:56`, `:73`, `:87`).
 - Fix: cover the questions the help names for each role, or narrow the help to what is answered. Size M. Repo: middleware
 - Ledger: new
+- Fixed: 1 December, `0ef4c1d2b`. An agent's answers survive a reload with their charge and only the asker reads them; a table composer's chip says Filter or Commands, with 'or ask' only where the tenant answers, and a phrase it cannot handle says where to ask.
 
 #### AG-8: Voice, the palette and the composer each do things the others can't
 - Severity: minor
@@ -140,6 +144,7 @@ The composer is present on most pages, but only in the deck editor can it change
 - Why: `portal/src/pages/ProjectDetailPage.tsx:781` picks Agent only when seeded on the Work tab.
 - Fix: default to Agent, or remember the last mode per person across initiatives. Size S. Repo: portal
 - Ledger: new
+- Fixed: 1 December, `0ef4c1d2b`. An agent's answers survive a reload with their charge and only the asker reads them; a table composer's chip says Filter or Commands, with 'or ask' only where the tenant answers, and a phrase it cannot handle says where to ask.
 
 #### AG-11: Table refusals don't say why or where to go
 - Severity: minor
@@ -149,6 +154,7 @@ The composer is present on most pages, but only in the deck editor can it change
 - Why: one rejection string (`portal/src/components/collections/collectionCommands.ts:53`).
 - Fix: put the page's scope note in the rejection. Size S. Repo: portal
 - Ledger: new
+- Fixed: 1 December, `0ef4c1d2b`. An agent's answers survive a reload with their charge and only the asker reads them; a table composer's chip says Filter or Commands, with 'or ask' only where the tenant answers, and a phrase it cannot handle says where to ask.
 
 #### AG-12: The assistant has three names
 - Severity: minor
