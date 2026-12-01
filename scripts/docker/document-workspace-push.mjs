@@ -22,7 +22,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defaultImages } from './document-workspace-build.mjs';
-import { FORBIDDEN_ACCOUNTS, LAB_ACCOUNT } from './social-images-build.mjs';
+import { PLACEHOLDER_ACCOUNT, loadForbiddenAccounts, warnIfNotLab } from './accounts.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 
@@ -118,7 +118,7 @@ function main() {
     return;
   }
   if (opts.dryRun) {
-    const plan = planDocumentPush({ ...opts, account: LAB_ACCOUNT });
+    const plan = planDocumentPush({ ...opts, account: PLACEHOLDER_ACCOUNT });
     console.log('# dry run: nothing is created, tagged or pushed');
     console.log(plan.login);
     for (const image of plan.images) console.log(`docker tag ${image.local} ${image.remote} && docker push ${image.remote}   # ${image.key}`);
@@ -126,8 +126,8 @@ function main() {
     return;
   }
   const account = aws(['sts', 'get-caller-identity', '--query', 'Account', '--output', 'text']);
-  if (FORBIDDEN_ACCOUNTS.includes(account)) throw new Error(`Refusing to publish to ${account}`);
-  if (account !== LAB_ACCOUNT) console.warn(`⚠️  Credentials are for ${account}, not the innovation-lab account ${LAB_ACCOUNT}.`);
+  if (loadForbiddenAccounts().includes(account)) throw new Error(`Refusing to publish to ${account} (the configured deny-list)`);
+  warnIfNotLab(account);
   const publicBaseUrl = opts.publicBaseUrl
     ?? tryAws(['ssm', 'get-parameter', '--name', `/${opts.prefix}/portal/url`, '--region', opts.region, '--query', 'Parameter.Value', '--output', 'text']);
   if (!publicBaseUrl?.startsWith('https://')) throw new Error('No HTTPS public base URL: deploy OrgIQ-Portal first, or pass --public-base-url');

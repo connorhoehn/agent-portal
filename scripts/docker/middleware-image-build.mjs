@@ -20,7 +20,7 @@
 //
 // Tags `:<HEAD commit12>` and `:latest` (the stack pulls `:latest`), prints the
 // pushed digest and the next commands (the ECS rollout). Options: --account
-// <id> (default: `aws sts get-caller-identity`; dry run: 647757222309),
+// <id> (default: `aws sts get-caller-identity`; dry run: the documentation placeholder 123456789012),
 // --region <r> (AWS_DEFAULT_REGION or us-east-1), --prefix <p> (orgiq),
 // --working-tree. Refuses the personal account CLAUDE.md forbids.
 //
@@ -30,7 +30,8 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { FORBIDDEN_ACCOUNTS, LAB_ACCOUNT, commandLine, digestFromMetadata } from './social-images-build.mjs';
+import { commandLine, digestFromMetadata } from './social-images-build.mjs';
+import { PLACEHOLDER_ACCOUNT, forbiddenAccounts, loadForbiddenAccounts, warnIfNotLab } from './accounts.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 
@@ -54,8 +55,8 @@ export function parseArgs(argv) {
 }
 
 /** The exact commands. Pure: no git, Docker or AWS. */
-export function planMiddlewareImage({ account, region, prefix = 'orgiq', commit, context, librariesDir, metadataFile }) {
-  if (FORBIDDEN_ACCOUNTS.includes(account)) throw new Error(`Account ${account} must never be used for this project (CLAUDE.md)`);
+export function planMiddlewareImage({ account, region, prefix = 'orgiq', commit, context, librariesDir, metadataFile, forbidden = forbiddenAccounts().accounts }) {
+  if (forbidden.includes(account)) throw new Error(`Account ${account} must never be used for this project (the configured deny-list)`);
   if (!/^\d{12}$/.test(account)) throw new Error(`Not an AWS account id: ${account}`);
   if (!/^[a-f0-9]{40}$/.test(commit)) throw new Error(`Not a full commit: ${commit}`);
   const registry = `${account}.dkr.ecr.${region}.amazonaws.com`;
@@ -114,7 +115,7 @@ function main() {
   const dirty = git(['status', '--porcelain', '--', 'middleware']).length > 0;
 
   if (opts.dryRun) {
-    const plan = planMiddlewareImage({ ...opts, account: opts.account ?? LAB_ACCOUNT, commit, context, librariesDir, metadataFile });
+    const plan = planMiddlewareImage({ ...opts, account: opts.account ?? PLACEHOLDER_ACCOUNT, commit, context, librariesDir, metadataFile });
     console.log('# dry run: nothing is archived, built or pushed');
     console.log(`# source: ${opts.workingTree ? 'the middleware/ working tree' : `git archive ${commit} middleware/ -> ${archived}`}`);
     if (dirty && !opts.workingTree) console.log('# note: middleware/ has uncommitted changes; they are NOT in this build (use --working-tree to include them)');
@@ -130,8 +131,8 @@ function main() {
 
   const account = callerAccount();
   if (opts.account && opts.account !== account) throw new Error(`--account ${opts.account} but the credentials are for ${account}`);
-  if (account !== LAB_ACCOUNT) console.warn(`⚠️  Credentials are for ${account}, not the innovation-lab account ${LAB_ACCOUNT}.`);
-  const plan = planMiddlewareImage({ ...opts, account, commit, context, librariesDir, metadataFile });
+  warnIfNotLab(account);
+  const plan = planMiddlewareImage({ ...opts, account, commit, context, librariesDir, metadataFile, forbidden: loadForbiddenAccounts() });
 
   mkdirSync(stateDir, { recursive: true, mode: 0o700 });
   if (opts.workingTree) {

@@ -265,7 +265,7 @@ The runner was built in three lanes. Nothing has run against AWS: every lane is 
   - The run-token and envelope path from the broker through `lab.<prefix>.internal` to `/api/runs/:ref/skills` and `/brief`.
   - The new SQL statements against a real PostgreSQL. They have only been checked with stubbed `exec`, including the `to_jsonb(agent_jobs)` runner guard, which works on clusters without the column.
 
-### First deploy (2026-11-17, 647757222309)
+### First deploy (2026-11-17, the lab account)
 
 OrgIQ-MicrovmNetwork, OrgIQ-Devbox and OrgIQ-MicrovmRuntime were deployed from `infra-interviews-milo-cloud`. A `boot` was invoked directly on the runtime's `DEFAULT` endpoint, with `octocat/Hello-World` and a lab API pointed at `example.com`. It cloned through Network Firewall, started the broker, and refused `skills-unavailable` (HTTP 502). The VPC's query log showed `github.com` allowed and `example.com` answered NXDOMAIN by DNS Firewall. That is the egress allowlist working from inside a session. A cold session took about 9.6 s to the response.
 

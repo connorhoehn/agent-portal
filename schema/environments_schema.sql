@@ -110,44 +110,44 @@ CREATE INDEX IF NOT EXISTS idx_environments_status  ON environments (status);
 -- site, one has a prod that doesn't exist yet, one keeps a retired region.
 
 INSERT INTO environments (id, org_project_id, name, kind, aws_account_id, aws_region, cluster_name, cluster_arn, namespace, access_role_arn, rank, status) VALUES
-  ('b1f0a1e1-0001-4a00-8000-000000000001', 'p-observability', 'dev',     'eks', '647757222309', 'us-east-1', 'orgiq-dev',     'arn:aws:eks:us-east-1:647757222309:cluster/orgiq-dev',     'observability', 'arn:aws:iam::647757222309:role/orgiq-env-dev-access',     0,  'active'),
-  ('b1f0a1e1-0001-4a00-8000-000000000002', 'p-observability', 'staging', 'eks', '647757222309', 'us-east-1', 'orgiq-staging', 'arn:aws:eks:us-east-1:647757222309:cluster/orgiq-staging', 'observability', 'arn:aws:iam::647757222309:role/orgiq-env-staging-access', 10, 'active'),
-  ('b1f0a1e1-0001-4a00-8000-000000000003', 'p-observability', 'prod',    'eks', '647757222309', 'us-east-1', 'orgiq-prod',    'arn:aws:eks:us-east-1:647757222309:cluster/orgiq-prod',    'observability', 'arn:aws:iam::647757222309:role/orgiq-env-prod-access',    30, 'active'),
+  ('b1f0a1e1-0001-4a00-8000-000000000001', 'p-observability', 'dev',     'eks', '123456789012', 'us-east-1', 'orgiq-dev',     'arn:aws:eks:us-east-1:123456789012:cluster/orgiq-dev',     'observability', 'arn:aws:iam::123456789012:role/orgiq-env-dev-access',     0,  'active'),
+  ('b1f0a1e1-0001-4a00-8000-000000000002', 'p-observability', 'staging', 'eks', '123456789012', 'us-east-1', 'orgiq-staging', 'arn:aws:eks:us-east-1:123456789012:cluster/orgiq-staging', 'observability', 'arn:aws:iam::123456789012:role/orgiq-env-staging-access', 10, 'active'),
+  ('b1f0a1e1-0001-4a00-8000-000000000003', 'p-observability', 'prod',    'eks', '123456789012', 'us-east-1', 'orgiq-prod',    'arn:aws:eks:us-east-1:123456789012:cluster/orgiq-prod',    'observability', 'arn:aws:iam::123456789012:role/orgiq-env-prod-access',    30, 'active'),
 
-  ('b1f0a1e1-0002-4a00-8000-000000000001', 'p-auth-migration', 'dev',     'eks', '647757222309', 'us-east-1', 'orgiq-dev',     'arn:aws:eks:us-east-1:647757222309:cluster/orgiq-dev',     'auth', 'arn:aws:iam::647757222309:role/orgiq-env-dev-access',     0,  'active'),
-  ('b1f0a1e1-0002-4a00-8000-000000000002', 'p-auth-migration', 'staging', 'eks', '647757222309', 'us-east-1', 'orgiq-staging', 'arn:aws:eks:us-east-1:647757222309:cluster/orgiq-staging', 'auth', 'arn:aws:iam::647757222309:role/orgiq-env-staging-access', 10, 'active'),
-  ('b1f0a1e1-0002-4a00-8000-000000000003', 'p-auth-migration', 'prod',    'eks', '647757222309', 'us-east-1', 'orgiq-prod',    'arn:aws:eks:us-east-1:647757222309:cluster/orgiq-prod',    'auth', 'arn:aws:iam::647757222309:role/orgiq-env-prod-access',    30, 'active'),
+  ('b1f0a1e1-0002-4a00-8000-000000000001', 'p-auth-migration', 'dev',     'eks', '123456789012', 'us-east-1', 'orgiq-dev',     'arn:aws:eks:us-east-1:123456789012:cluster/orgiq-dev',     'auth', 'arn:aws:iam::123456789012:role/orgiq-env-dev-access',     0,  'active'),
+  ('b1f0a1e1-0002-4a00-8000-000000000002', 'p-auth-migration', 'staging', 'eks', '123456789012', 'us-east-1', 'orgiq-staging', 'arn:aws:eks:us-east-1:123456789012:cluster/orgiq-staging', 'auth', 'arn:aws:iam::123456789012:role/orgiq-env-staging-access', 10, 'active'),
+  ('b1f0a1e1-0002-4a00-8000-000000000003', 'p-auth-migration', 'prod',    'eks', '123456789012', 'us-east-1', 'orgiq-prod',    'arn:aws:eks:us-east-1:123456789012:cluster/orgiq-prod',    'auth', 'arn:aws:iam::123456789012:role/orgiq-env-prod-access',    30, 'active'),
 
   -- The LLM platform runs inference in its own account: a GPU fleet with a very
   -- different cost profile and blast radius does not belong beside general
   -- workloads, and the account id is the honest way to say so.
-  ('b1f0a1e1-0003-4a00-8000-000000000001', 'p-llm-platform', 'dev',  'eks', '647757222309', 'us-east-1', 'orgiq-dev',      'arn:aws:eks:us-east-1:647757222309:cluster/orgiq-dev',      'llm', 'arn:aws:iam::647757222309:role/orgiq-env-dev-access',  0,  'active'),
-  ('b1f0a1e1-0003-4a00-8000-000000000002', 'p-llm-platform', 'prod', 'eks', '210987654321', 'us-east-1', 'orgiq-gpu-prod', 'arn:aws:eks:us-east-1:210987654321:cluster/orgiq-gpu-prod', 'llm', 'arn:aws:iam::210987654321:role/orgiq-env-prod-access', 30, 'active'),
+  ('b1f0a1e1-0003-4a00-8000-000000000001', 'p-llm-platform', 'dev',  'eks', '123456789012', 'us-east-1', 'orgiq-dev',      'arn:aws:eks:us-east-1:123456789012:cluster/orgiq-dev',      'llm', 'arn:aws:iam::123456789012:role/orgiq-env-dev-access',  0,  'active'),
+  ('b1f0a1e1-0003-4a00-8000-000000000002', 'p-llm-platform', 'prod', 'eks', '444455556666', 'us-east-1', 'orgiq-gpu-prod', 'arn:aws:eks:us-east-1:444455556666:cluster/orgiq-gpu-prod', 'llm', 'arn:aws:iam::444455556666:role/orgiq-env-prod-access', 30, 'active'),
 
   -- Not everything is a cluster. Cost-opt ships scheduled Lambdas; the cluster
   -- columns stay null and `kind` says why.
-  ('b1f0a1e1-0004-4a00-8000-000000000001', 'p-cost-opt', 'dev',  'lambda', '647757222309', 'us-east-1', NULL, NULL, NULL, 'arn:aws:iam::647757222309:role/orgiq-env-dev-access',  0,  'active'),
-  ('b1f0a1e1-0004-4a00-8000-000000000002', 'p-cost-opt', 'prod', 'lambda', '647757222309', 'us-east-1', NULL, NULL, NULL, 'arn:aws:iam::647757222309:role/orgiq-env-prod-access', 30, 'active'),
+  ('b1f0a1e1-0004-4a00-8000-000000000001', 'p-cost-opt', 'dev',  'lambda', '123456789012', 'us-east-1', NULL, NULL, NULL, 'arn:aws:iam::123456789012:role/orgiq-env-dev-access',  0,  'active'),
+  ('b1f0a1e1-0004-4a00-8000-000000000002', 'p-cost-opt', 'prod', 'lambda', '123456789012', 'us-east-1', NULL, NULL, NULL, 'arn:aws:iam::123456789012:role/orgiq-env-prod-access', 30, 'active'),
 
-  ('b1f0a1e1-0005-4a00-8000-000000000001', 'p-rag-search', 'dev',     'eks', '647757222309', 'us-east-1', 'orgiq-dev',     'arn:aws:eks:us-east-1:647757222309:cluster/orgiq-dev',     'rag', 'arn:aws:iam::647757222309:role/orgiq-env-dev-access',     0,  'active'),
-  ('b1f0a1e1-0005-4a00-8000-000000000002', 'p-rag-search', 'staging', 'eks', '647757222309', 'us-east-1', 'orgiq-staging', 'arn:aws:eks:us-east-1:647757222309:cluster/orgiq-staging', 'rag', 'arn:aws:iam::647757222309:role/orgiq-env-staging-access', 10, 'active'),
+  ('b1f0a1e1-0005-4a00-8000-000000000001', 'p-rag-search', 'dev',     'eks', '123456789012', 'us-east-1', 'orgiq-dev',     'arn:aws:eks:us-east-1:123456789012:cluster/orgiq-dev',     'rag', 'arn:aws:iam::123456789012:role/orgiq-env-dev-access',     0,  'active'),
+  ('b1f0a1e1-0005-4a00-8000-000000000002', 'p-rag-search', 'staging', 'eks', '123456789012', 'us-east-1', 'orgiq-staging', 'arn:aws:eks:us-east-1:123456789012:cluster/orgiq-staging', 'rag', 'arn:aws:iam::123456789012:role/orgiq-env-staging-access', 10, 'active'),
   -- Described before it exists — the honest state for work still in flight.
-  ('b1f0a1e1-0005-4a00-8000-000000000003', 'p-rag-search', 'prod',    'eks', '647757222309', 'us-east-1', 'orgiq-prod',    'arn:aws:eks:us-east-1:647757222309:cluster/orgiq-prod',    'rag', NULL,                                                      30, 'provisioning'),
+  ('b1f0a1e1-0005-4a00-8000-000000000003', 'p-rag-search', 'prod',    'eks', '123456789012', 'us-east-1', 'orgiq-prod',    'arn:aws:eks:us-east-1:123456789012:cluster/orgiq-prod',    'rag', NULL,                                                      30, 'provisioning'),
 
   -- A static site has no cluster and no namespace, and pretending otherwise is
   -- exactly the modelling mistake the nullable columns exist to avoid.
-  ('b1f0a1e1-0006-4a00-8000-000000000001', 'p-design-v3', 'preview', 'static', '647757222309', 'us-east-1', NULL, NULL, NULL, 'arn:aws:iam::647757222309:role/orgiq-env-dev-access',  5,  'active'),
-  ('b1f0a1e1-0006-4a00-8000-000000000002', 'p-design-v3', 'prod',    'static', '647757222309', 'us-east-1', NULL, NULL, NULL, 'arn:aws:iam::647757222309:role/orgiq-env-prod-access', 30, 'active'),
+  ('b1f0a1e1-0006-4a00-8000-000000000001', 'p-design-v3', 'preview', 'static', '123456789012', 'us-east-1', NULL, NULL, NULL, 'arn:aws:iam::123456789012:role/orgiq-env-dev-access',  5,  'active'),
+  ('b1f0a1e1-0006-4a00-8000-000000000002', 'p-design-v3', 'prod',    'static', '123456789012', 'us-east-1', NULL, NULL, NULL, 'arn:aws:iam::123456789012:role/orgiq-env-prod-access', 30, 'active'),
 
   -- SOC2 evidence collection runs in the audit account, which nothing else
   -- touches. One tier, no lower ones: there is nothing here to rehearse.
-  ('b1f0a1e1-0007-4a00-8000-000000000001', 'p-soc2', 'prod', 'ecs', '512345678901', 'us-east-2', NULL, NULL, NULL, 'arn:aws:iam::512345678901:role/orgiq-env-audit-access', 30, 'active'),
+  ('b1f0a1e1-0007-4a00-8000-000000000001', 'p-soc2', 'prod', 'ecs', '777788889999', 'us-east-2', NULL, NULL, NULL, 'arn:aws:iam::777788889999:role/orgiq-env-audit-access', 30, 'active'),
 
-  ('b1f0a1e1-0008-4a00-8000-000000000001', 'p-zero-trust', 'staging', 'eks', '647757222309', 'us-east-1', 'orgiq-staging', 'arn:aws:eks:us-east-1:647757222309:cluster/orgiq-staging', 'zero-trust', 'arn:aws:iam::647757222309:role/orgiq-env-staging-access', 10, 'active'),
-  ('b1f0a1e1-0008-4a00-8000-000000000002', 'p-zero-trust', 'prod',    'eks', '647757222309', 'us-east-1', 'orgiq-prod',    'arn:aws:eks:us-east-1:647757222309:cluster/orgiq-prod',    'zero-trust', 'arn:aws:iam::647757222309:role/orgiq-env-prod-access',    30, 'active'),
+  ('b1f0a1e1-0008-4a00-8000-000000000001', 'p-zero-trust', 'staging', 'eks', '123456789012', 'us-east-1', 'orgiq-staging', 'arn:aws:eks:us-east-1:123456789012:cluster/orgiq-staging', 'zero-trust', 'arn:aws:iam::123456789012:role/orgiq-env-staging-access', 10, 'active'),
+  ('b1f0a1e1-0008-4a00-8000-000000000002', 'p-zero-trust', 'prod',    'eks', '123456789012', 'us-east-1', 'orgiq-prod',    'arn:aws:eks:us-east-1:123456789012:cluster/orgiq-prod',    'zero-trust', 'arn:aws:iam::123456789012:role/orgiq-env-prod-access',    30, 'active'),
 
   -- Retired rows are kept, not deleted: "where did this used to run" is a real
   -- question during a postmortem, and a deleted row answers it with silence.
-  ('b1f0a1e1-0009-4a00-8000-000000000001', 'p-data-lake', 'legacy-prod', 'ecs', '647757222309', 'us-west-2', NULL,         NULL,                                                    NULL,        NULL,                                                   40, 'retired'),
-  ('b1f0a1e1-0009-4a00-8000-000000000002', 'p-data-lake', 'prod',        'eks', '647757222309', 'us-east-1', 'orgiq-prod', 'arn:aws:eks:us-east-1:647757222309:cluster/orgiq-prod', 'data-lake', 'arn:aws:iam::647757222309:role/orgiq-env-prod-access', 30, 'active')
+  ('b1f0a1e1-0009-4a00-8000-000000000001', 'p-data-lake', 'legacy-prod', 'ecs', '123456789012', 'us-west-2', NULL,         NULL,                                                    NULL,        NULL,                                                   40, 'retired'),
+  ('b1f0a1e1-0009-4a00-8000-000000000002', 'p-data-lake', 'prod',        'eks', '123456789012', 'us-east-1', 'orgiq-prod', 'arn:aws:eks:us-east-1:123456789012:cluster/orgiq-prod', 'data-lake', 'arn:aws:iam::123456789012:role/orgiq-env-prod-access', 30, 'active')
 ON CONFLICT DO NOTHING;

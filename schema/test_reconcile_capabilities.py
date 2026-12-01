@@ -266,10 +266,10 @@ class RewriteEnvText(unittest.TestCase):
 
 class AccountNote(unittest.TestCase):
     def test_mismatch_is_called_out_before_the_table(self):
-        note = account_note(parse_env(SAMPLE_ENV), "999988887777")
+        note = account_note(parse_env(SAMPLE_ENV), "444455556666")
         self.assertIn("ACCOUNT MISMATCH", note)
         self.assertIn("111122223333", note)
-        self.assertIn("999988887777", note)
+        self.assertIn("444455556666", note)
 
     def test_matching_account_says_nothing(self):
         self.assertIsNone(account_note(parse_env(SAMPLE_ENV), "111122223333"))

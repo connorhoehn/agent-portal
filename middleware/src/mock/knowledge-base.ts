@@ -38,7 +38,7 @@ import type {
  * bucket name renders as a nameless card — this is the name the Foundation
  * stack gives it in the innovation-lab account (`orgiq-documents-{account}-{region}`).
  */
-export const MOCK_DOCUMENTS_BUCKET = 'orgiq-documents-647757222309-us-east-1';
+export const MOCK_DOCUMENTS_BUCKET = 'orgiq-documents-123456789012-us-east-1';
 
 /** One object in the documents bucket, as ListObjectsV2 reports it. */
 export interface KbObjectRow {
@@ -289,8 +289,8 @@ export const kbIngestionJobRows = defineFixture<KbIngestionJobRow>({
         startedAt: daysAgoPlus(3), finishedAt: daysAgoPlus(3, 2),
         description: 'Scheduled sync (daily 06:00 UTC)',
         failureReasons: [
-          'Encountered an error while parsing s3://orgiq-documents-647757222309-us-east-1/uploads/scan-0142.pdf: unsupported encoding',
-          'Access denied reading s3://orgiq-documents-647757222309-us-east-1/uploads/private/notes.md',
+          'Encountered an error while parsing s3://orgiq-documents-123456789012-us-east-1/uploads/scan-0142.pdf: unsupported encoding',
+          'Access denied reading s3://orgiq-documents-123456789012-us-east-1/uploads/private/notes.md',
         ],
       },
       {
@@ -315,7 +315,7 @@ export const kbIngestionJobRows = defineFixture<KbIngestionJobRow>({
         startedAt: hoursAgoPlus(0.6), finishedAt: hoursAgoPlus(0.6, 4),
         description: 'Manual sync triggered from portal',
         failureReasons: [
-          'Access denied reading s3://orgiq-documents-647757222309-us-east-1/synth/internal/: '
+          'Access denied reading s3://orgiq-documents-123456789012-us-east-1/synth/internal/: '
           + 'the knowledge base service role cannot list the prefix',
         ],
       },

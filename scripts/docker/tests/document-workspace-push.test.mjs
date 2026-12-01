@@ -10,9 +10,9 @@ const images = { GATEWAY_IMAGE: 'realtime-examples:document-907991255b14', PLATF
 test('one repository per image key the CDK config requires', () => {
   const lib = infra('lib/document-workspace.ts');
   for (const key of Object.keys(DOCUMENT_IMAGE_KEYS)) assert.match(lib, new RegExp(`'${key}'`), `${key} is not a document image key`);
-  const plan = planDocumentPush({ account: '647757222309', region: 'us-east-1', prefix: 'orgiq', images });
+  const plan = planDocumentPush({ account: '123456789012', region: 'us-east-1', prefix: 'orgiq', images });
   assert.deepEqual(plan.images.map(i => i.repository), ['orgiq-documents-gateway', 'orgiq-documents-platform', 'orgiq-documents-catalog', 'orgiq-documents-mq', 'orgiq-documents-redis']);
-  assert.equal(plan.images.find(i => i.key === 'gateway').remote, '647757222309.dkr.ecr.us-east-1.amazonaws.com/orgiq-documents-gateway:document-907991255b14');
+  assert.equal(plan.images.find(i => i.key === 'gateway').remote, '123456789012.dkr.ecr.us-east-1.amazonaws.com/orgiq-documents-gateway:document-907991255b14');
   assert.equal(plan.images.find(i => i.key === 'redis').tag, 'pinned', 'a digest-pinned image gets a plain tag');
 });
 

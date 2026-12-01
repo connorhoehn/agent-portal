@@ -77,18 +77,18 @@ function seedResponses(): MockResponse[] {
             {
               content: 'Auth token cache invalidation race during the JWT + refresh-token migration — root cause and remediation.',
               score: 0.91,
-              source: 's3://orgiq-documents-647757222309-us-east-1/synth/internal/postmortem/postmortem-p-auth-migration.md',
+              source: 's3://orgiq-documents-123456789012-us-east-1/synth/internal/postmortem/postmortem-p-auth-migration.md',
             },
             {
               content: 'Thread weighing two competing auth library choices for the migration off session-based auth.',
               score: 0.84,
-              source: 's3://orgiq-documents-647757222309-us-east-1/synth/internal/slack/slack-p-auth-migration-00.md',
+              source: 's3://orgiq-documents-123456789012-us-east-1/synth/internal/slack/slack-p-auth-migration-00.md',
             },
           ]),
         },
         { name: 'query_graph', args: '{"sql": "SELECT p.name, d.topic, d.summary FROM people p JOIN decision_participants dp ON dp.person_id = p.id JOIN decisions d ON d.id = dp.decision_id WHERE d.topic ILIKE \'%auth%\'"}', result: '2 decisions found with 5 participants' },
       ],
-      response: `I found relevant information about auth across documents and the knowledge graph.\n\n**Key Decisions:**\n\n1. **Auth Middleware Rewrite** (decided last quarter)\n   - Decision: Migrate from session-based to JWT + refresh tokens\n   - Participants: Theo Chang, Sarah Thompson, Sienna Garcia\n   - Status: In progress (Phase 2 of 3)\n\n2. **SSO Provider Selection** (decided two quarters ago)\n   - Decision: Adopt AWS Cognito with SAML federation\n   - Participants: Sarah Thompson, Sienna Garcia, Kenji Chen\n   - Status: Completed\n\n**Subject Matter Experts:**\n- **Sarah Thompson** (Security Engineer) — Led the security assessment\n- **Theo Chang** — Implementing the middleware changes\n- **Sienna Garcia** — Executive sponsor\n\n*Sources: s3://orgiq-documents-647757222309-us-east-1/synth/internal/postmortem/postmortem-p-auth-migration.md, s3://orgiq-documents-647757222309-us-east-1/synth/internal/slack/slack-p-auth-migration-00.md*`,
+      response: `I found relevant information about auth across documents and the knowledge graph.\n\n**Key Decisions:**\n\n1. **Auth Middleware Rewrite** (decided last quarter)\n   - Decision: Migrate from session-based to JWT + refresh tokens\n   - Participants: Theo Chang, Sarah Thompson, Sienna Garcia\n   - Status: In progress (Phase 2 of 3)\n\n2. **SSO Provider Selection** (decided two quarters ago)\n   - Decision: Adopt AWS Cognito with SAML federation\n   - Participants: Sarah Thompson, Sienna Garcia, Kenji Chen\n   - Status: Completed\n\n**Subject Matter Experts:**\n- **Sarah Thompson** (Security Engineer) — Led the security assessment\n- **Theo Chang** — Implementing the middleware changes\n- **Sienna Garcia** — Executive sponsor\n\n*Sources: s3://orgiq-documents-123456789012-us-east-1/synth/internal/postmortem/postmortem-p-auth-migration.md, s3://orgiq-documents-123456789012-us-east-1/synth/internal/slack/slack-p-auth-migration-00.md*`,
     },
     {
       keywords: ['team', 'expert'],

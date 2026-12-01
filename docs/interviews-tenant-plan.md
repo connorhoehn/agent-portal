@@ -574,7 +574,7 @@ Built 17 November 2026 on the owner's decision ("locally you can use anything (D
 
 `middleware/src/lib/interviews/runs/agentcore-executor.ts` runs Python 3.12, JavaScript (Node.js 24) and TypeScript (tsx on Node.js 24) on AgentCore Code Interpreter, one session per run, and answers the compiled languages with `internal_error` and a plain message. `select.ts` picks it when `INTERVIEWS_CODE_INTERPRETER_ID` is set. A cluster without one answers "Running code is not set up in this deployment." and never falls back to the mock. With `-c interviews=true` the middleware gets `INTERVIEWS_CODE_INTERPRETER_ID=aws.codeinterpreter.v1`, AWS's built-in interpreter, and may start, invoke and stop sessions on it only. `interviewsSettings` cannot set the backend or the id.
 
-Run against the real service in 647757222309 (us-east-1), on the built-in `aws.codeinterpreter.v1` (`INTERVIEWS_CI_LIVE=1 npx jest src/lib/interviews/runs/`): the whole contract passes for all three languages, with every status, truncation, a repeated `runId`, the queue, cancel and the 61st run. These hostile cases also pass:
+Run against the real service in the lab account (us-east-1), on the built-in `aws.codeinterpreter.v1` (`INTERVIEWS_CI_LIVE=1 npx jest src/lib/interviews/runs/`): the whole contract passes for all three languages, with every status, truncation, a repeated `runId`, the queue, cancel and the 61st run. These hostile cases also pass:
 
 - A fork bomb ends within the wall time, and the next run is unaffected. `ulimit -u` is 256: tsx's esbuild cannot start under 64.
 - DNS, a socket to 1.1.1.1 and metadata credentials are all closed.

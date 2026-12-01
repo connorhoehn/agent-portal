@@ -5,7 +5,7 @@ import { resolve } from 'node:path';
 import { digestFromMetadata, parseArgs, planSocialImages, socialImageDefinitions, socialSources } from '../social-images-build.mjs';
 
 const infra = (file) => readFileSync(new URL(`../../../infra/lib/${file}`, import.meta.url), 'utf8');
-const plan = (extra = {}) => planSocialImages({ account: '647757222309', region: 'us-east-1', contextRoot: '/ctx', stateDir: '/state', ...extra });
+const plan = (extra = {}) => planSocialImages({ account: '123456789012', region: 'us-east-1', contextRoot: '/ctx', stateDir: '/state', ...extra });
 
 test('repo names and digest contexts match the CDK stacks', () => {
   const repos = infra('social-images-stack.ts');
@@ -22,7 +22,7 @@ test('every social source is pinned to a full commit, live-video-streaming inclu
 
 test('builds are ARM64 single-manifest pushes to the account registry, tagged by commit', () => {
   const p = plan();
-  assert.equal(p.registry, '647757222309.dkr.ecr.us-east-1.amazonaws.com');
+  assert.equal(p.registry, '123456789012.dkr.ecr.us-east-1.amazonaws.com');
   for (const image of p.images) {
     const a = image.args;
     assert.deepEqual(a.slice(0, 4), ['buildx', 'build', '--platform', 'linux/arm64']);
@@ -41,7 +41,7 @@ test('builds are ARM64 single-manifest pushes to the account registry, tagged by
 });
 
 test('the forbidden personal account and malformed ids are refused; --only filters', () => {
-  assert.throws(() => plan({ account: '264161986065' }), /must never be used/);
+  assert.throws(() => plan({ account: '111122223333', forbidden: ['111122223333'] }), /must never be used/);
   assert.throws(() => plan({ account: 'abc' }), /Not an AWS account/);
   assert.deepEqual(plan({ only: ['sfu'] }).images.map(i => i.key), ['sfu']);
   assert.throws(() => parseArgs(['--only', 'nope']), /--only takes/);

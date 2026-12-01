@@ -15,7 +15,8 @@ import { PHASES, PHASE_IDS, FLEET_STACKS, AGENTS, commandLine } from '../phases.
 import { readState, validateState, writeState, newState, stateFile, lockParameter, lastRunParameter } from '../state.mjs';
 
 const ROOT = resolve(new URL('../../..', import.meta.url).pathname);
-const ACCOUNT = '647757222309';
+// The lab environment's account, read from its config (no account id is written here; ledger P-25).
+const ACCOUNT = loadEnvironment('lab').account;
 const COMMIT = 'c'.repeat(40);
 // The planner's fixtures: lab's identity with every optional feature off (the
 // core fleet), and Social on top. Pinned here, not read from lab.json's
@@ -192,7 +193,7 @@ describe('the state file is a record', () => {
   const dir = mkdtempSync(join(tmpdir(), 'orch-state-'));
   const file = join(dir, 'state.json');
   test('a torn or foreign file is rejected and the probes decide', () => {
-    writeFileSync(file, '{"schemaVersion":1,"env":"lab","account":"647757222309","commit":"' + COMMIT + '","phases":{"fleet":{"status":"do');
+    writeFileSync(file, '{"schemaVersion":1,"env":"lab","account":"' + ACCOUNT + '","commit":"' + COMMIT + '","phases":{"fleet":{"status":"do');
     const torn = readState(file, 'lab');
     assert.equal(torn.state, null);
     assert.match(torn.reason, /unreadable.*probes decide/);
@@ -402,9 +403,9 @@ describe('the runner', () => {
 describe('preflight and verify', () => {
   test('the wrong account, expiring credentials, a dirty built path and missing buildx are each named', () => {
     const plan = planDeploy(lab, fresh(), null, base);
-    const problems = preflightChecks(lab, { ...fresh(), account: '264161986065', credentialExpiration: new Date(Date.now() + 5 * 60000).toISOString() }, plan,
+    const problems = preflightChecks(lab, { ...fresh(), account: '111122223333', credentialExpiration: new Date(Date.now() + 5 * 60000).toISOString() }, plan,
       { ...base, dirty: () => ['middleware/src/index.ts'], toolVersion: (p) => (p === 'docker' ? null : 'ok') });
-    assert.ok(problems.some((p) => /credentials are for 264161986065/.test(p)), problems.join('\n'));
+    assert.ok(problems.some((p) => /credentials are for 111122223333/.test(p)), problems.join('\n'));
     assert.ok(problems.some((p) => /expire in 5 min/.test(p)));
     assert.ok(problems.some((p) => /uncommitted changes.*middleware\/src\/index\.ts/.test(p)));
     assert.ok(problems.some((p) => /buildx/.test(p)));
@@ -463,7 +464,7 @@ esac
   test('plan --env lab --dry-run prints every command with inferred context and makes no write call', () => {
     const r = runCli(['plan', '--env', 'lab', '--dry-run']);
     assert.equal(r.status, 0, r.stdout + r.stderr);
-    assert.match(r.stdout, /# deploy plan: env=lab account=647757222309/);
+    assert.match(r.stdout, new RegExp(`# deploy plan: env=lab account=${ACCOUNT}`));
     assert.match(r.stdout, /preflight: run/);
     assert.match(r.stdout, /verify: run/);
     assert.match(r.stdout, /read-only aws calls, no write call/);
@@ -473,10 +474,10 @@ esac
     assert.ok(!r.calls.some((c) => /^docker (buildx build|push)/.test(c)));
   });
 
-  test('plan with the forbidden account would be refused at preflight (exit 2) and still writes nothing', () => {
-    const r = runCli(['plan', '--env', 'lab'], { account: '264161986065' });
+  test('plan with credentials for another account would be refused at preflight (exit 2) and still writes nothing', () => {
+    const r = runCli(['plan', '--env', 'lab'], { account: '111122223333' });
     assert.equal(r.status, 2, r.stdout + r.stderr);
-    assert.match(r.stdout, /preflight would refuse: credentials are for 264161986065/);
+    assert.match(r.stdout, /preflight would refuse: credentials are for 111122223333/);
     assert.ok(!r.calls.some((c) => MUTATING.test(c)));
   });
 

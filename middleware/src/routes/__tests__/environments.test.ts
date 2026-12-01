@@ -216,7 +216,7 @@ describe('mutation is narrow', () => {
   test('a create is refused before the provider is touched when Cedar says no', async () => {
     manageAllow.value = false;
     const res = await request(app('member')).post('/api/environments').send({
-      orgProjectId: 'p-soc2', name: 'prod', awsAccountId: '512345678901',
+      orgProjectId: 'p-soc2', name: 'prod', awsAccountId: '777788889999',
     });
     expect(res.status).toBe(403);
     expect(createMock).not.toHaveBeenCalled();

@@ -68,3 +68,6 @@ docs/demos/work-huddles/evidence/
 docs/demos/work-huddles/speaking-media/
 docs/demos/work-huddles/media-handoff/
 docs/demos/work-huddles/*.zip
+
+# Untracked deny-list for the image scripts (scripts/docker/accounts.mjs, ledger P-25).
+.forbidden-accounts.json

@@ -200,7 +200,7 @@ export const config = {
     userPoolId: env('COGNITO_USER_POOL_ID'),
     clientId: env('COGNITO_CLIENT_ID'),
     clientSecret: env('COGNITO_CLIENT_SECRET'),
-    // Hosted-UI domain host, e.g. orgiq-auth-647757222309.auth.us-east-1.amazoncognito.com
+    // Hosted-UI domain host, e.g. orgiq-auth-123456789012.auth.us-east-1.amazoncognito.com
     domain: env('COGNITO_DOMAIN'),
     // Where Cognito redirects after login. MUST be registered as a callback URL
     // on the app client and match exactly. Defaults to this middleware's own

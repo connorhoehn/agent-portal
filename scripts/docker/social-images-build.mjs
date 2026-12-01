@@ -10,7 +10,7 @@
 //   node scripts/docker/social-images-build.mjs --only sfu,platformApi
 //
 // Options: --account <id> (default: `aws sts get-caller-identity`; dry run:
-// 647757222309), --region <r> (AWS_DEFAULT_REGION or us-east-1), --prefix
+// the documentation placeholder 123456789012), --region <r> (AWS_DEFAULT_REGION or us-east-1), --prefix
 // <p> (orgiq), --only <keys>. Real runs need SSH_AUTH_SOCK (the gateway and
 // platform-api builds clone private github: pins with --ssh default) and
 // GH_TOKEN (the SFU's Dockerfile reads it as the `gh-token` BuildKit secret).
@@ -29,11 +29,10 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { archiveCommittedSource, resolveCommittedRepository, sourceManifest } from './document-workspace-build.mjs';
+import { PLACEHOLDER_ACCOUNT, forbiddenAccounts, loadForbiddenAccounts, warnIfNotLab } from './accounts.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
-export const LAB_ACCOUNT = '647757222309';
-/** CLAUDE.md: a personal account that must never receive this project. */
-export const FORBIDDEN_ACCOUNTS = ['264161986065'];
+export { PLACEHOLDER_ACCOUNT } from './accounts.mjs';
 
 /** Keys and repo suffixes match SOCIAL_IMAGE_REPOS in infra/lib/social-images-stack.ts.
  * `context` and `dockerfile` are relative to that image's own build root,
@@ -85,8 +84,8 @@ export function parseArgs(argv) {
 }
 
 /** The exact commands for each image. Pure: no git, Docker or AWS. */
-export function planSocialImages({ account, region, prefix = 'orgiq', only = null, contextRoot, stateDir, sources = socialSources() }) {
-  if (FORBIDDEN_ACCOUNTS.includes(account)) throw new Error(`Account ${account} must never be used for this project (CLAUDE.md)`);
+export function planSocialImages({ account, region, prefix = 'orgiq', only = null, contextRoot, stateDir, sources = socialSources(), forbidden = forbiddenAccounts().accounts }) {
+  if (forbidden.includes(account)) throw new Error(`Account ${account} must never be used for this project (the configured deny-list)`);
   if (!/^\d{12}$/.test(account)) throw new Error(`Not an AWS account id: ${account}`);
   const registry = `${account}.dkr.ecr.${region}.amazonaws.com`;
   const images = socialImageDefinitions.filter(d => !only || only.includes(d.key)).map((definition) => {
@@ -149,7 +148,7 @@ function main() {
   const sources = socialSources();
 
   if (opts.dryRun) {
-    const plan = planSocialImages({ ...opts, account: opts.account ?? LAB_ACCOUNT, contextRoot, stateDir, sources });
+    const plan = planSocialImages({ ...opts, account: opts.account ?? PLACEHOLDER_ACCOUNT, contextRoot, stateDir, sources });
     console.log('# dry run: nothing is archived, built or pushed');
     console.log('# sources (git archive <commit> of the sibling checkout, or a fetched bare cache):');
     for (const image of plan.images) console.log(`#   ${image.source}@${image.commit} (${image.sourceUrl}) -> ${image.buildRoot}/${image.source}`);
@@ -162,8 +161,8 @@ function main() {
 
   const account = callerAccount();
   if (opts.account && opts.account !== account) throw new Error(`--account ${opts.account} but the credentials are for ${account}`);
-  if (account !== LAB_ACCOUNT) console.warn(`⚠️  Credentials are for ${account}, not the innovation-lab account ${LAB_ACCOUNT}.`);
-  const plan = planSocialImages({ ...opts, account, contextRoot, stateDir, sources });
+  warnIfNotLab(account);
+  const plan = planSocialImages({ ...opts, account, contextRoot, stateDir, sources, forbidden: loadForbiddenAccounts() });
   if (plan.images.some(i => i.ssh) && !process.env.SSH_AUTH_SOCK) throw new Error('SSH_AUTH_SOCK is unset: the builds clone private github: pins with --ssh default');
   if (plan.images.some(i => i.ghToken) && !process.env.GH_TOKEN) throw new Error('GH_TOKEN is unset: the SFU build reads it as the gh-token BuildKit secret');
 

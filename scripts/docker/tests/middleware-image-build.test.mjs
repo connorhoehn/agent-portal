@@ -5,7 +5,7 @@ import { parseArgs, planMiddlewareImage } from '../middleware-image-build.mjs';
 
 const COMMIT = 'a'.repeat(40);
 const plan = (extra = {}) => planMiddlewareImage({
-  account: '647757222309', region: 'us-east-1', commit: COMMIT, context: '/ctx/middleware',
+  account: '123456789012', region: 'us-east-1', commit: COMMIT, context: '/ctx/middleware',
   librariesDir: '/repo/.docker-libraries', metadataFile: '/state/metadata.json', ...extra,
 });
 
@@ -15,8 +15,8 @@ test('an ARM64 single-manifest push of the production stage, to the repo the sta
   assert.ok(p.args.includes('--provenance=false') && p.args.includes('--sbom=false') && p.args.includes('--push'));
   assert.equal(p.args[p.args.indexOf('--target') + 1], 'production');
   // The stack pulls `:latest` (middleware-service-stack.ts fromEcrRepository(repo, 'latest')).
-  assert.ok(p.args.includes('647757222309.dkr.ecr.us-east-1.amazonaws.com/orgiq-middleware:latest'));
-  assert.ok(p.args.includes(`647757222309.dkr.ecr.us-east-1.amazonaws.com/orgiq-middleware:${COMMIT.slice(0, 12)}`));
+  assert.ok(p.args.includes('123456789012.dkr.ecr.us-east-1.amazonaws.com/orgiq-middleware:latest'));
+  assert.ok(p.args.includes(`123456789012.dkr.ecr.us-east-1.amazonaws.com/orgiq-middleware:${COMMIT.slice(0, 12)}`));
   assert.equal(p.args.at(-1), '/ctx/middleware');
   const stack = readFileSync(new URL('../../../infra/lib/middleware-service-stack.ts', import.meta.url), 'utf8');
   assert.match(stack, /repositoryName: `\$\{prefix\}-middleware`/);
@@ -32,7 +32,7 @@ test('libraries come from the locked commits prepare-libraries exports, as the D
 });
 
 test('refuses the forbidden personal account and anything that is not a full commit', () => {
-  assert.throws(() => plan({ account: '264161986065' }), /never be used/);
+  assert.throws(() => plan({ account: '111122223333', forbidden: ['111122223333'] }), /never be used/);
   assert.throws(() => plan({ commit: 'abc123' }), /full commit/);
   assert.throws(() => plan({ account: 'nope' }), /Not an AWS account/);
 });
