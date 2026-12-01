@@ -117,6 +117,23 @@ export function socialCallHref(channel: string | null | undefined): string | nul
   return null;
 }
 
+/**
+ * Where Join on a live call's row takes you: the conversation whose page shows
+ * the call's strip and Join (ledger S-4, CM-52). `route` is the plane's base
+ * (`/social`, or the embedded Communication plane's). Null when the lobby has
+ * no page to go to.
+ */
+export function liveCallHref(lobby: string, route: string): string | null {
+  const room = roomSlugFromLobby(lobby);
+  if (room) return `${route}/rooms?room=${encodeURIComponent(room)}`;
+  if (dmIds(lobby)) return `${route}/dms/${encodeURIComponent(lobby)}`;
+  const channel = /^social:ch:(.+)$/.exec(lobby);
+  if (channel) return `${route}/channels/${encodeURIComponent(channel[1]!)}`;
+  const initiative = /^orgiq:initiative:(.+)$/.exec(lobby);
+  if (initiative) return `/iq/projects/${encodeURIComponent(initiative[1]!)}`;
+  return null;
+}
+
 // ── Rooms → WrappedHangoutRoomsList ─────────────────────────────────────────
 
 /**

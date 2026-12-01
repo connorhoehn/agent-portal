@@ -18,7 +18,8 @@ import {
   Button, Chip, EmptyState, ErrorState, InlineAlert, LoadingState, PageHeader, Stack,
 } from '@connorhoehn/ui-components/shared';
 import { CallLogList } from '@connorhoehn/ui-components/social';
-import { callBackTargets, callRows, roomSlugFromLobby, type CallRow, type NameOf, type SocialCall as SocialCallEntry, type SocialRoom, type SocialSource } from './socialPlatform';
+import { useLiveCalls } from '../../components/calls/LiveCallStrip';
+import { callBackTargets, callRows, liveCallHref, roomSlugFromLobby, type CallRow, type NameOf, type SocialCall as SocialCallEntry, type SocialRoom, type SocialSource } from './socialPlatform';
 import type { SocialCall } from './useSocialCall';
 import { useSocialPlane } from './socialPlane';
 
@@ -36,9 +37,17 @@ export default function CallLogPane({ calls, me, nameOf, rooms, call }: { calls:
   const callSomeone = embedded ? `${route}/dms` : `${route}/contacts`;
   const { data, isLoading, error, refresh } = calls;
 
-  const allRows = useMemo(() => callRows(data?.calls ?? [], me, nameOf, rooms), [data, me, nameOf, rooms]);
+  // A call still running reads "Live" with Join, not "Call back" (ledger S-4, CM-52): Join opens the
+  // conversation, whose strip joins that same call.
+  const liveCalls = useLiveCalls('tenant');
+  const liveIds = useMemo(() => new Set([...liveCalls.byLobby.values()].map((c) => c.callId)), [liveCalls.byLobby]);
+  const allRows = useMemo(() => callRows(data?.calls ?? [], me, nameOf, rooms)
+    .map((r) => (liveIds.has(r.id) ? { ...r, outcome: 'Live', missed: false, duration: '' } : r)), [data, me, nameOf, rooms, liveIds]);
+  const liveHref = (row: CallRow) => (liveIds.has(row.id) ? liveCallHref(row.lobbyName, route) : null);
 
   const callBack = (row: CallRow) => {
+    const href = liveHref(row);
+    if (href) { navigate(href); return; }
     const room = roomSlugFromLobby(row.lobbyName);
     if (room) { navigate(`${route}/rooms?room=${encodeURIComponent(room)}`); return; }
     const ids = callBackTargets(row.lobbyName, me);
@@ -66,7 +75,7 @@ export default function CallLogPane({ calls, me, nameOf, rooms, call }: { calls:
         <CallLogList
           rows={allRows}
           callBackDisabled={!!call.unavailable}
-          callBackLabel={(r) => (roomSlugFromLobby((r as CallRow).lobbyName) ? 'Open room' : 'Call back')}
+          callBackLabel={(r) => (liveHref(r as CallRow) ? 'Join' : roomSlugFromLobby((r as CallRow).lobbyName) ? 'Open room' : 'Call back')}
           onCallBack={(r) => callBack(r as CallRow)}
           formatWhen={when}
           data-testid="social-call-log"

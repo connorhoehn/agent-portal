@@ -35,6 +35,8 @@ import {
   usd,
 } from './projects/projectFormat';
 import type { ProjectSummary, SessionPerson } from './projects/types';
+import { useLiveCalls } from '../components/calls/LiveCallStrip';
+import { initiativeHuddleLobby } from './projects/initiativeCallModel';
 import type { BudgetSummary } from './budgets/types';
 import type { PersonDetail } from './project-detail/types';
 
@@ -70,6 +72,8 @@ function ProjectsPage() {
 
   const wantsSprints = searchParams.get('lens') === 'sprints';
   const sprints = useSprintsLens(wantsSprints);
+  // Rows whose page has a running call read "Live" (ledger S-4, CM-51).
+  const liveCalls = useLiveCalls('tenant');
   const list = useInitiativeListRail({
     sprints: {
       data: sprints.data,
@@ -156,7 +160,8 @@ function ProjectsPage() {
   );
 
   const table = visible.length > 0 ? (
-    <ProjectTable projects={visible} onOpen={openProject} hrefOf={(p) => initiativeHref(p.id, searchParams, scope)} />
+    <ProjectTable projects={visible} onOpen={openProject} hrefOf={(p) => initiativeHref(p.id, searchParams, scope)}
+      liveOf={(p) => liveCalls.byLobby.get(initiativeHuddleLobby(p.id))} />
   ) : (
     <EmptyState
       title="No matching initiatives"

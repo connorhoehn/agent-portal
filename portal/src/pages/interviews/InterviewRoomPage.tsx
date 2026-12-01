@@ -36,6 +36,7 @@ import { interviewsRoundHome } from '../../components/shell/breadcrumbResolve';
 import { useSession } from '../../lib/auth';
 import { CallBlock, callCounts, callDrawn, useCallBlock, useCallHost, useCallMediaPanel } from '../../lib/conversationCall';
 import { hasJoinedCall } from '../../components/shell/callShellModel';
+import { LiveCallStrip } from '../../components/calls/LiveCallStrip';
 import { HuddleChatBody, useHuddleChat, useHuddleChatUnread } from '../../components/shell/HuddleChat';
 import { withUnreadBadges } from '../../components/calls/UnreadTabBadge';
 import { RoomCallDockedPane, RoomCallGallery, useRoomCallMode } from '../../components/calls/RoomCallGallery';
@@ -342,6 +343,8 @@ function RoomWorkspace({ room, here, joined, live, admission, off, onBack, lost,
     {/* The page's one h1 (the shell's trail is only a breadcrumb): the essentials, the candidate's status, what the call is doing. */}
     <PageHeader density="compact" title={roomHeadline(room)} description={`${roomStateTitle(room, live, lost)}. ${hint}${miloLine ? ` ${miloLine}` : ''}`}
       badge={badge} actions={actions ?? undefined} className={inset || undefined} data-testid={lost ? 'interview-room-call-lost' : 'interview-room-idle'} />
+    {/* A seat that is not in the running interview call sees it, who is in it, and Join (ledger S-4); the same strip as a page call's. */}
+    {room.state === 'live' && <Stack gap="none" className={`empty:hidden ${inset}`}><LiveCallStrip lobbyName={room.lobbyName} /></Stack>}
     <Tabs idPrefix="interview-room" aria-label="The interview room" variant="underline" items={tabs} value={tab}
       onValueChange={(next) => setTab((t) => roomTabOf(type, next, t, design))} className={`shrink-0 ${inset}`} />
     {/* A board round's board stays mounted under the other tabs: its canvas, its follow and its live document survive a

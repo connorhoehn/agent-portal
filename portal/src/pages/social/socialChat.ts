@@ -65,6 +65,8 @@ export interface SocialRailItem {
   lastMessagePreview?: string;
   lastMessageAt?: string;
   unreadCount?: number;
+  /** A call is running in this conversation (the library draws "Live" on the row). */
+  live?: boolean;
 }
 
 export const CHANNEL_PREFIX = 'social:ch:';

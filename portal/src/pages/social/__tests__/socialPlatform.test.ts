@@ -8,6 +8,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
+  liveCallHref,
   callBackTargets, callRows, contactRows, dmIds, dmLobby, findTeamChannel, formatDuration, hangoutRoomsFrom, lobbyLabel,
   mayDeleteRecording, namesFrom, parseTeamChannel, recordingItems, roomLobby, roomSlugFromLobby, socialCallHref,
   teamCandidates, teamChannelName, teamTreeItems, type SocialCall, type SocialRecording, type SocialRoom, type SocialTeam,
@@ -155,4 +156,12 @@ test('reportCallLogEvents posts in order with the bearer, and swallows a failure
   await reportCallLogEvents(events, { baseUrl: 'http://pa', getToken: async () => { throw new Error('no token'); }, fetchImpl });
   await reportCallLogEvents(events, { baseUrl: null, getToken: async () => 'tok', fetchImpl });
   assert.equal(seen.length, 2);
+});
+
+test('Join on a live call row opens the conversation that shows its strip (S-4, CM-52)', () => {
+  assert.equal(liveCallHref('social:ch:general', '/social'), '/social/channels/general');
+  assert.equal(liveCallHref('social:dm:u-a:u-b', '/iq/communication'), '/iq/communication/dms/social%3Adm%3Au-a%3Au-b');
+  assert.equal(liveCallHref('social:room:standup', '/social'), '/social/rooms?room=standup');
+  assert.equal(liveCallHref('orgiq:initiative:p-observability', '/social'), '/iq/projects/p-observability');
+  assert.equal(liveCallHref('assessment:team:TEAM-001', '/social'), null);
 });

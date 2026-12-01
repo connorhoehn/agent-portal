@@ -85,6 +85,7 @@ import { SectionContent } from '../../components/shell/SectionContent';
 import { SectionLabel, useHeaderDensity } from '@connorhoehn/ui-components/shared';
 import { SocialReadStatus } from './SocialReadStatus';
 import { conversationRailEmptyLabel } from './socialReadState';
+import { useLiveCalls } from '../../components/calls/LiveCallStrip';
 
 export type SocialChatRoute = 'channels' | 'dms' | 'teams' | 'rooms' | 'calls' | 'recordings';
 
@@ -316,10 +317,14 @@ export default function SocialChatWorkspace({ route, embedding }: { route: Socia
   const allSections = !!embedding?.overview;
   const showDms = allSections || route === 'dms';
   const showChannels = allSections || route === 'channels';
+  // A conversation with a running call reads "Live" on its row (ledger S-4, CM-52): the library's own marker.
+  const liveCalls = useLiveCalls('tenant');
   const rows = useMemo(() => withPresence([
     ...(showDms ? dmRailItems(conversations, lobby, me, roster) : []),
     ...(showChannels ? channelRailItems(channels) : []),
-  ], online).filter((item) => matchesRailFilter(item, query)), [conversations, lobby, me, roster, channels, online, query, showDms, showChannels]);
+  ], online).filter((item) => matchesRailFilter(item, query))
+    .map((item) => (liveCalls.byLobby.has(item.channel) ? { ...item, live: true } : item)),
+  [conversations, lobby, me, roster, channels, online, query, showDms, showChannels, liveCalls.byLobby]);
   // The find field also searches what was said (docs/user-search-intents.md, s-message-community-call and its
   // siblings): message and pin hits from the tenant's search, debounced, as the rail's own rows. The embedded
   // Communication plane has no search route, so only the Social tenant's chat searches messages.

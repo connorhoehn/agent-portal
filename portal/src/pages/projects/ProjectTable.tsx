@@ -21,6 +21,7 @@ import {
   usd,
 } from './projectFormat';
 import type { ProjectSummary } from './types';
+import { LiveCallMarker, type LiveCallView } from '../../components/calls/LiveCallStrip';
 
 // The scan view of the program wall, on the library's standard DataTable —
 // column sorting, paging and row plumbing come from the system instead of a
@@ -30,10 +31,13 @@ export function ProjectTable({
   projects,
   onOpen,
   hrefOf = (project) => `/iq/projects/${encodeURIComponent(project.id)}`,
+  liveOf,
 }: {
   projects: ProjectSummary[];
   onOpen: (project: ProjectSummary) => void;
   hrefOf?: (project: ProjectSummary) => string;
+  /** The call running on an initiative's page, for a "Live" marker beside its name (ledger S-4, CM-51). */
+  liveOf?: (project: ProjectSummary) => LiveCallView | null | undefined;
 }) {
   // One thing per cell (docs/layout-cascade.md "Tables"): the key, priority and
   // freshness that used to stack under the name and status are columns of
@@ -48,14 +52,17 @@ export function ProjectTable({
       // focusable, Enter-activatable control in the row — same pattern as
       // `work/QueuePage.tsx`.
       render: (p) => (
-        <Link
-          to={hrefOf(p)}
-          onClick={(e) => e.stopPropagation()}
-          className="block max-w-[360px] truncate text-sm font-semibold text-text-primary no-underline hover:underline"
-          title={p.name}
-        >
-          {p.name}
-        </Link>
+        <Inline gap="xs" align="center" wrap={false}>
+          <Link
+            to={hrefOf(p)}
+            onClick={(e) => e.stopPropagation()}
+            className="block max-w-[360px] truncate text-sm font-semibold text-text-primary no-underline hover:underline"
+            title={p.name}
+          >
+            {p.name}
+          </Link>
+          <LiveCallMarker call={liveOf?.(p)} />
+        </Inline>
       ),
     },
     {
