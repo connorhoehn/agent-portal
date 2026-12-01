@@ -664,6 +664,7 @@ Milo's mock walk held up: invite, the consent notice, nothing kept before the ac
 - Why: Knocking depends only on the steps before it.
 - Fix: Before a window ahead of the time, show "Your interview is tomorrow at 9:00" and do not knock. Size S to M. Repo: middleware, portal
 - Ledger: new; related to C-4
+- Fixed: 1 December, `32453ece7`. The candidate's pages read in full on a phone, an early link does not knock, a second device has its own state; the record labels simulated runs; a deletion rewrites scorecard text and says what it leaves; a closed opening shows its state.
 
 #### CM-64: Opening the link on a second device tells the first it no longer works
 - Severity: minor
@@ -673,6 +674,7 @@ Milo's mock walk held up: invite, the consent notice, nothing kept before the ac
 - Why: One session per link, by design; the dead page has one message for every cause.
 - Fix: A separate "You opened this interview somewhere else" state. Size S to M. Repo: portal, middleware
 - Ledger: new
+- Fixed: 1 December, `32453ece7`. The candidate's pages read in full on a phone, an early link does not knock, a second device has its own state; the record labels simulated runs; a deletion rewrites scorecard text and says what it leaves; a closed opening shows its state.
 
 #### CM-65: Guest page details
 - Severity: minor
@@ -685,6 +687,7 @@ Milo's mock walk held up: invite, the consent notice, nothing kept before the ac
 - Why: The path is matched as exactly `/join`; the title is static.
 - Fix: Match the trailing slash, set a neutral title, check the seed's length. Size S. Repo: portal, middleware
 - Ledger: new
+- Fixed: 1 December, `32453ece7`. The candidate's pages read in full on a phone, an early link does not knock, a second device has its own state; the record labels simulated runs; a deletion rewrites scorecard text and says what it leaves; a closed opening shows its state.
 
 #### CM-66: A raw id and an article in Communication › Calls
 - Severity: polish

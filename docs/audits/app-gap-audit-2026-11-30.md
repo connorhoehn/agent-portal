@@ -26,6 +26,7 @@ The counts in this document are as found on 30 November. Each fix is also marked
 - 1 December, `76cf44f23`: CA-2, CA-4, CA-5, CA-9, CA-7, CA-14 (ledger C-29, C-32). A recruiter can end an application before a first round; hold and reject need no scorecard; an owed scorecard can be waived; a move to another day asks seats to accept again; the reminder's mark is stored.
 - 1 December, `7b0545d03`: WP-5, AU-3, AS-4, AS-27 (ledger W-12, AT-3). Owner, role, grant and user writes work on the mock; archive, restore and reset are for leads, archive replaces delete, and a reset keeps history, records itself and saves the previous result.
 - 1 December, `5b3546fa9`: CM-22, CM-23, CM-28, AU-12 (ledger S-3). A shared file opens or downloads; a deleted message's file is gone for everyone; a refused file is refused when picked; the recording Share control is removed until a guest page exists.
+- 1 December, `32453ece7`: CA-6, CA-11, CM-63, CM-64, CM-65, CA-22, CA-23, CA-24 (ledger C-30, C-33). The candidate's pages read in full on a phone, an early link does not knock, a second device has its own state; the record labels simulated runs; a deletion rewrites scorecard text and says what it leaves; a closed opening shows its state.
 
 ## Summary
 

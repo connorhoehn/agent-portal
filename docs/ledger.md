@@ -14,7 +14,7 @@ Keeping it: when a row is done, delete it and name the row id in the commit mess
 - **`main` was green** at `db9474c39`, the commit the audit ran against.
 - **The deck builder is built** (K-1): designed layouts, editing in place, the composer's proposal card and five sample decks are on `main`.
 - **Carried over from 27 November and not re-checked:** the two side worktrees (B-3, B-4), Actions on the private repositories (CI-1), and Milo's rebuild, half landed (M-1 to M-3).
-- **141 rows are open:** Candidates 23, platform and money 19, dependency repositories 14, Milo 13, CI 10, Work 9, meeting assistant 9, Social and the shell 8, Assessment 6, the agent composer 6, Access 5, branches 4, voice 4, UI library 4, Pipelines 3, documents 3, planned 1.
+- **140 rows are open:** Candidates 21, platform and money 19, dependency repositories 14, Milo 13, CI 10, Work 9, Social and the shell 9, meeting assistant 9, Assessment 6, the agent composer 6, Access 5, branches 4, voice 4, UI library 4, Pipelines 3, documents 3, planned 1.
 
 ## Closed since the first sweep
 
@@ -150,10 +150,9 @@ From the [app gap audit of 30 November](audits/app-gap-audit-2026-11-30.md). Ids
 
 | Id | Item | Evidence | Status | Next action | Size |
 |---|---|---|---|---|---|
-| C-30 | The candidate's own pages: the interview time is cut off on a phone; a candidate who opens the link a day early knocks and is told the interviewer knows they are there; opening the link on a second device tells the first it no longer works; the tab is titled "Work Portal". | Audit CA-6, CA-11, CM-63 to CM-65; `middleware/src/routes/interview-invite.ts:194` | Open | Let the value wrap; before a window ahead of the time, say when the interview is and do not knock; a separate "opened somewhere else" state; a neutral title | M |
 | C-31 | Without the media stack a round cannot be started or ended from any page, and both seats see a disabled button explained in environment-variable names. | Audit CA-3; `portal/src/lib/conversationCallModel.ts:84` | Open | A plain sentence for both seats, and a stand-in call or a "start without a call" control in the mock world | M |
-| C-33 | What a round says afterwards: the record page shows simulated code runs as real passes and failures; "Delete personal data" reports itself complete while the name and email stay in scorecard text and transcripts; closing an opening changes nothing for its candidates, rounds and links, and no list shows the state. | Audit CA-22, CA-23, CA-24; `portal/src/pages/interviews/InterviewRecordPage.tsx:174` | Open | Show the runner line on the record and say "simulated"; rewrite or list what a deletion leaves; on close, say what is affected and show the state everywhere | M |
 | C-34 | The smaller Candidates gaps: a panel member belled with no way to admit, a room that does not notice the round ended, an interviewer taken off a round and not told, no export of a candidate's file, a second kit save that must be retyped, PDF-only résumés, phone-width profile pages. | Audit: the minor and polish findings in the Candidates document | Open | Work through them | M |
+| C-35 | At phone width the candidate's call bar is pushed past the right edge of the screen, so "How much time is left?", More and Leave cannot be reached. The two Milo request buttons sit in the bar's extras and never collapse. Five steps of the guest door walk fail on it. | `portal/src/pages/join/GuestMiloVoice.tsx:149`, `portal/src/pages/join/JoinRoom.tsx:322`; walk piece E3-door | Open | Make the two buttons bar actions with a priority and a More-menu form | S |
 
 ## Work tenant
 

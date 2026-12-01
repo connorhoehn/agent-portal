@@ -93,6 +93,7 @@ The happy path works when driven through the pages: a recruiter can create an op
 - Why: `portal/src/pages/JoinPage.tsx:163-168` uses the library's `KeyValue`, which never wraps a value. `portal/src/pages/join/WaitingStep.tsx:102` uses the same row, so the waiting room is probably cut the same way (not measured).
 - Fix: let the value wrap, or stack label over value at narrow widths, and add a truncation check to the door walk. Size S. Repo: ui-components, portal
 - Ledger: new (C-11 says the door walk measures 390; it measures sideways scroll, not truncation)
+- Fixed: 1 December, `32453ece7`. The candidate's pages read in full on a phone, an early link does not knock, a second device has its own state; the record labels simulated runs; a deletion rewrites scorecard text and says what it leaves; a closed opening shows its state.
 
 #### CA-7: Walk step G3c is red on re-run
 - Severity: minor
@@ -143,6 +144,7 @@ The happy path works when driven through the pages: a recruiter can create an op
 - Why: the static title in `portal/index.html:9`; nothing sets a per-page or per-tenant title. "Work" is another tenant's name.
 - Fix: set the title per tenant and page; the candidate's page should name the interview. Size S. Repo: portal
 - Ledger: new (app-wide; the shell lane may also report it)
+- Fixed: 1 December, `32453ece7`. The candidate's pages read in full on a phone, an early link does not knock, a second device has its own state; the record labels simulated runs; a deletion rewrites scorecard text and says what it leaves; a closed opening shows its state.
 
 #### CA-12: Editing a candidate's details is a four-field form in a modal
 - Severity: minor
@@ -312,6 +314,7 @@ The surfaces of a round work on the mock: the pad syncs between lead, panel and 
 - Why: `portal/src/pages/interviews/InterviewRecordPage.tsx:174` draws the run output without the runner line that the pad draws (`portal/src/pages/interviews/pad/PadRunControl.tsx:17-21`). Each run's result carries `backend: "mock"`, so the page can tell. `mock` is also the default runner.
 - Fix: show the runner line on the record for any mock run, and say "simulated" in the marker label instead of passed or failed. Size S. Repo: portal
 - Ledger: new (C-3 covers the room only)
+- Fixed: 1 December, `32453ece7`. The candidate's pages read in full on a phone, an early link does not knock, a second device has its own state; the record labels simulated runs; a deletion rewrites scorecard text and says what it leaves; a closed opening shows its state.
 
 #### CA-23: "Delete personal data" leaves the name and email in scorecard text and reports nothing left
 - Severity: major
@@ -327,6 +330,7 @@ The surfaces of a round work on the mock: the pad syncs between lead, panel and 
 - Why: not traced to a line. The personal scope removes the kinds its row lists; nothing rewrites submitted scorecard text.
 - Fix: replace the candidate's name and email in scorecard text at deletion, or list "scorecard text" and "recordings and transcripts" under Not removed in the log and the prompt. Size M. Repo: middleware, portal
 - Ledger: new
+- Fixed: 1 December, `32453ece7`. The candidate's pages read in full on a phone, an early link does not knock, a second device has its own state; the record labels simulated runs; a deletion rewrites scorecard text and says what it leaves; a closed opening shows its state.
 
 #### CA-24: Closing or pausing an opening changes nothing for its candidates and rounds, and no list shows it
 - Severity: major
@@ -344,6 +348,7 @@ The surfaces of a round work on the mock: the pad syncs between lead, panel and 
 - Why: the state is enforced in two places only, `middleware/src/routes/interviews/candidates.ts:136` and `middleware/src/lib/interviews/assign.ts:112`. The list filters on it and never draws it (`portal/src/pages/interviews/OpeningsPage.tsx:54-78`).
 - Fix: on close, say how many candidates and rounds are affected and ask what happens to them; bell the seats and the hiring manager; show the state in the Openings table, the profile and Upcoming; hide Assign. Size M. Repo: middleware, portal
 - Ledger: new
+- Fixed: 1 December, `32453ece7`. The candidate's pages read in full on a phone, an early link does not knock, a second device has its own state; the record labels simulated runs; a deletion rewrites scorecard text and says what it leaves; a closed opening shows its state.
 
 #### CA-25: A panel member is belled to let the candidate in but has no way to
 - Severity: minor
