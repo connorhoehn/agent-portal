@@ -1,3 +1,5 @@
+// The route's read-grant check (P-24, AU-5): everyone reads except the session the test names as revoked.
+jest.mock('../../lib/authz.js', () => ({ isAllowed: jest.fn(async (session: { sub: string }) => session.sub !== 'revoked') }));
 jest.mock('../../providers/document-proposals.js', () => ({ listDocumentProposals: jest.fn(), getDocumentProposal: jest.fn(), createDocumentProposal: jest.fn(), decideDocumentProposal: jest.fn(), reviseDocumentProposal: jest.fn() }));
 import express, { type Request, type Response } from 'express';
 import request from '../../test-support/http.js';
@@ -37,10 +39,10 @@ it('resolves an exact notification target with the current session, source id an
   expect(listDocumentProposals).not.toHaveBeenCalled(); expect(createDocumentProposal).not.toHaveBeenCalled(); expect(decideDocumentProposal).not.toHaveBeenCalled();
 });
 it('refuses another tenant and a role without the read grant before naming a missing parameter (P-24, AU-5)', async () => {
-  const social: Session = { sub: 'outsider', role: 'community-member', tenant: 'social', grants: { social: ['community-member'] }, iat: 1 } as unknown as Session;
+  const social: Session = { sub: 'outsider', role: 'participant', tenant: 'social', grants: { social: ['participant'] }, iat: 1 } as unknown as Session;
   expect((await request(app(social)).get('/api/assessment/knowledge/doc/proposals')).status).toBe(403);
   expect((await request(app(social)).post('/api/assessment/knowledge/doc/proposals').send({})).status).toBe(403);
-  const noRole: Session = { sub: 'nobody', role: 'no-such-role', tenant: 'assessment', grants: { assessment: ['no-such-role'] }, iat: 1 } as unknown as Session;
+  const noRole: Session = { ...session, sub: 'revoked' };
   expect((await request(app(noRole)).get('/api/assessment/knowledge/doc/proposals/edit-1')).status).toBe(403);
 });
 it('rejects malformed proposal ids and document queries before provider access', async () => {

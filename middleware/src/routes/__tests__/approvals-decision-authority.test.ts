@@ -18,7 +18,7 @@ jest.mock('../../lib/role-registry.js', () => ({
       capabilities: ['ViewObservability', 'ApproveTransaction'] },
     { id: 'sme', tenant: 'orgiq', label: 'SME', summary: '',
       capabilities: ['ViewObservability'] },
-    { id: 'community-member', tenant: 'social', label: 'Member', summary: '',
+    { id: 'participant', tenant: 'social', label: 'Member', summary: '',
       capabilities: [] },
   ],
 }));
@@ -53,7 +53,7 @@ afterEach(() => { approvalRequests.reset(); });
 
 describe('POST /api/observability/approvals/:id/decision authority', () => {
   it('refuses another tenant the same way for a missing id and a real one', async () => {
-    const app = buildApp('community-member', 'social');
+    const app = buildApp('participant', 'social');
     const pending = approvalRequests.rows().find((r) => r.status === 'PENDING');
     const missing = await request(app).post('/api/observability/approvals/no-such-id/decision').send({ decision: 'APPROVED' });
     const real = await request(app).post(`/api/observability/approvals/${pending?.approval_id}/decision`).send({ decision: 'APPROVED' });
