@@ -19,6 +19,7 @@ The counts in this document are as found on 30 November. Each fix is also marked
 - 1 December, `d65991603`: PA-1, PA-2, AU-1, WB-43, WB-49, WB-18 (ledger P-17, P-18). Revocation and new grants take effect at the next request; hr-admin, the knowledge-base listing, graph scores and the agent fleet are scoped to what their pages show.
 - 1 December, `99f61aa95`: AU-6, AU-7, WP-2, WP-3 (ledger P-13). Budgets and their brake read the spend ledger; the summary leaves out other tenants' spend; headers show one month total with an unattributed line; the Budgets table shows the reserve.
 - 1 December, `99f61aa95`: AS-1, AS-6, AS-24, AS-30, AS-32, AS-34, AS-41 (ledger AT-1). Clear works; dates read as calendar days; Approve and Deny stay in view; the mention, the wizard's undo, the stale scorecard and the stuck run are fixed.
+- 1 December, `b32ab244a`: CA-1, AG-20, AG-29 (ledger C-28, CO-5). An untouched scorecard draft is never stored or uploaded; the Prepare job card takes no focus on load and a decision-blocked item is blocked; every deck edit goes through the Apply card.
 
 ## Summary
 

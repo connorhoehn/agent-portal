@@ -37,6 +37,7 @@ The happy path works when driven through the pages: a recruiter can create an op
 - Why: `portal/src/pages/interviews/ScorecardPage.tsx:77` saves the empty starting draft to local storage on mount, stamped now. Lines 101-105 read it back as "this browser's draft". `chooseDraft` in `portal/src/lib/interviewsPrivateNotes.ts:65-66` prefers it because it is newer than the server's copy, and uploads it.
 - Fix: do not store or compare an untouched draft (take the local copy before the mount save, or ignore a local draft equal to the empty one), and add a two-context case to walk G2. Size S. Repo: portal
 - Ledger: new. Row C-5 records server-side drafts as built and seen by walk G2, which only uses one browser.
+- Fixed: 1 December, `b32ab244a`. An untouched scorecard draft is never stored or uploaded; the Prepare job card takes no focus on load and a decision-blocked item is blocked; every deck edit goes through the Apply card.
 
 #### CA-2: Nobody can reject a candidate before a first scored round
 - Severity: major

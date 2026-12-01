@@ -278,6 +278,7 @@ The chat commands work on the mock: `/agent` plans, waits for approval, runs its
 - Why: the deck opens by itself when `canDispatch && !blocked && !running` (`portal/src/pages/project-detail/usePrepareJobDeck.ts:284`) and takes focus. `dispatchBlockedReason` checks only points and status (`portal/src/pages/project-detail/prepareJobModel.ts:121-126`).
 - Fix: do not take focus on load; treat an item waiting on a decision as blocked. Size S. Repo: portal
 - Ledger: new
+- Fixed: 1 December, `b32ab244a`. An untouched scorecard draft is never stored or uploaded; the Prepare job card takes no focus on load and a decision-blocked item is blocked; every deck edit goes through the Apply card.
 
 #### AG-21: Approving a paused `/agent` loop after a reload makes the card vanish
 - Severity: major
@@ -359,6 +360,7 @@ The chat commands work on the mock: `/agent` plans, waits for approval, runs its
 - Why: only instructions classed as operations go to the card; the rest call `instruct` at once (`portal/src/components/decks/DeckComposer.tsx:91-98`). The offline drafter writes the instruction into the notes.
 - Fix: send every edit through the card; have the offline drafter say it changed nothing. Size M. Repo: portal, middleware
 - Ledger: new (K-1 does not list it)
+- Fixed: 1 December, `b32ab244a`. An untouched scorecard draft is never stored or uploaded; the Prepare job card takes no focus on load and a decision-blocked item is blocked; every deck edit goes through the Apply card.
 
 #### AG-30: The mock's outputs are not demoable
 - Severity: major

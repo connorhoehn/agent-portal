@@ -1,6 +1,6 @@
 {
-  "capturedAt": "2026-12-01T04:08:35.235Z",
-  "serverHandlerSha": "e551b88fdabfb53456bbdc84db818d9c1c629e5530744a949c71eb7a24dbe318",
+  "capturedAt": "2026-12-01T04:31:53.197Z",
+  "serverHandlerSha": "f98b6e3ba09e0ebecab02078fc1fc9b0f5a11fc50d6fa4d0278f14662a7fee19",
   "baseUrl": "http://127.0.0.1:3011",
   "personas": [
     "orgiq/admin",
