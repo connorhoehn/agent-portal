@@ -486,6 +486,17 @@ export async function isAllowed(principal: PrincipalRef, action: string, resourc
 }
 
 /**
+ * Whether the caller's role is granted `action` at all, read from the role
+ * seeds with attribute conditions ignored. For a route whose real check needs
+ * a resource attribute it can only learn by a lookup (ApproveTransaction needs
+ * the approval's amount): refuse a role that can never hold the action before
+ * the lookup, then run the attribute-bearing `isAllowed` after it.
+ */
+export async function roleMayHoldAction(role: string, action: string): Promise<boolean> {
+  return seedPolicyDecision(role, action);
+}
+
+/**
  * Read-wide, write-narrow gating for a router.
  *
  * A GET is treated as operational visibility and allowed for any of `readRoles`

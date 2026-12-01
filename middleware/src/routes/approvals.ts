@@ -34,7 +34,7 @@ import {
   type ApprovalCreatedEvent,
   type ApprovalDecisionEvent,
 } from '../lib/approval-broker.js';
-import { isAllowed, resolveSession, requireSession, requireTenant, requireAction } from '../lib/authz.js';
+import { isAllowed, roleMayHoldAction, resolveSession, requireSession, requireTenant, requireAction } from '../lib/authz.js';
 import { ssoAvailable } from '../lib/session.js';
 import { logAuthz } from '../lib/audit.js';
 import { rateLimit } from '../lib/rate-limit.js';
@@ -467,8 +467,21 @@ approvalsRouter.get('/:id', serviceAuthOr(
 // Submit a decision on an approval. Cedar-gated by ApproveTransaction with
 // `resource.amount` populated from the approval's payload so the policy can
 // enforce threshold-based authority (e.g. `when { resource.amount > 10000 }`).
-approvalsRouter.post('/:id/decision', asyncHandler(async (req, res) => {
+approvalsRouter.post('/:id/decision', requireTenant('orgiq'), asyncHandler(async (req, res) => {
   const id = req.params['id'] as string;
+  // Authority first: the session, then whether the role can hold the action at
+  // all, before the body is read or the approval is looked up. The amount-aware
+  // Cedar check below still decides the specific approval.
+  const session = resolveSession(req);
+  if (!session) {
+    res.status(401).json({ error: 'Unauthenticated', ssoRequired: ssoAvailable() });
+    return;
+  }
+  if (!(await roleMayHoldAction(session.role, 'ApproveTransaction'))) {
+    logAuthz({ decision: 'DENY', action: 'ApproveTransaction', sub: session.sub, role: session.role, path: req.path, reason: 'role does not hold the action' });
+    res.status(403).json({ error: 'Forbidden', action: 'ApproveTransaction', role: session.role });
+    return;
+  }
   const body = (req.body ?? {}) as { decision?: unknown; note?: unknown };
   const decision = typeof body.decision === 'string' ? body.decision.toUpperCase() : '';
   if (decision !== 'APPROVED' && decision !== 'REJECTED') {
@@ -489,11 +502,6 @@ approvalsRouter.post('/:id/decision', asyncHandler(async (req, res) => {
   // Cedar PEP — pass `resource.amount` from the captured payload so threshold
   // policies on org-leader can fire correctly. Same fallback rule as the authz
   // guards: with a real IdP configured, anonymous never demotes to demo-user.
-  const session = resolveSession(req);
-  if (!session) {
-    res.status(401).json({ error: 'Unauthenticated', ssoRequired: ssoAvailable() });
-    return;
-  }
   const amountRaw = existing.payload['amount'];
   const amount = typeof amountRaw === 'number'
     ? amountRaw
