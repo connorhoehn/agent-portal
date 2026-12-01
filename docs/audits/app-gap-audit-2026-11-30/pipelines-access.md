@@ -93,6 +93,7 @@ Both tenants are on by default: `VITE_ENABLE_PIPELINES` and `VITE_ENABLE_ACCESS`
 - Why: the "already holds" refusal is unconditional (`middleware/src/routes/access.ts:636`); the warning copy is at `middleware/src/lib/social-notify.ts:439`. Access must lapse before it can be requested again, and then runs the full chain.
 - Fix: allow a renewal request inside the warning window that extends the same grant on approval. Size M. Repo: middleware, portal
 - Ledger: new
+- Fixed: 1 December, `d049660cd`. Catalog saves, campaign openings and closings and review keeps write trail rows, loosening a sensitive item waits for a second admin, and the trail filters and exports; a grant renews by request inside its warning window and a revoked record never says it expires; an information request can be answered, a campaign has a deadline and an early close, and removing a last role warns.
 
 #### PA-8: "Ask for access to Work" has no control, and most people cannot request entry at all
 - Severity: major
@@ -154,6 +155,7 @@ Both tenants are on by default: `VITE_ENABLE_PIPELINES` and `VITE_ENABLE_ACCESS`
 - Why: the Expires row renders whenever `expiresAt` is set, whatever the status (`portal/src/pages/access/RequestRecordPage.tsx:245`).
 - Fix: show "Revoked <when>" for ended grants, and carry the reason to the sign-in card or the first page after it. Size S. Repo: portal
 - Ledger: new
+- Fixed: 1 December, `d049660cd`. Catalog saves, campaign openings and closings and review keeps write trail rows, loosening a sensitive item waits for a second admin, and the trail filters and exports; a grant renews by request inside its warning window and a revoked record never says it expires; an information request can be answered, a campaign has a deadline and an early close, and removing a last role warns.
 
 #### PA-14: Approving opens a confirmation modal for a non-destructive act
 - Severity: minor
@@ -300,6 +302,7 @@ My first re-check run invalidated itself, and the cause is by design: any worksp
 - Why: the configuration save calls `updateCatalogItem` with no event (`middleware/src/routes/access.ts:1014-1041`), while `updatePolicy` takes the actor and writes `policy-updated` (`:1054`). Campaign insert and the keep path write nothing (`:467-490`, `:519-556`).
 - Fix: write events for catalog changes, campaign opened and closed, and each keep, with actor and before/after. Size S to M. Repo: middleware, portal
 - Ledger: new
+- Fixed: 1 December, `d049660cd`. Catalog saves, campaign openings and closings and review keeps write trail rows, loosening a sensitive item waits for a second admin, and the trail filters and exports; a grant renews by request inside its warning window and a revoked record never says it expires; an information request can be answered, a campaign has a deadline and an early close, and removing a last role warns.
 
 #### PA-21: The audit trail has no export and filters by event kind only
 - Severity: minor
@@ -309,6 +312,7 @@ My first re-check run invalidated itself, and the cause is by design: any worksp
 - Why: the route reads only `requestId` and `q` (`middleware/src/routes/access.ts:353-354`); `portal/src/pages/access/AuditPage.tsx` has no export.
 - Fix: add person, actor and date filters and a CSV export of the filtered set. Size M. Repo: middleware, portal
 - Ledger: new
+- Fixed: 1 December, `d049660cd`. Catalog saves, campaign openings and closings and review keeps write trail rows, loosening a sensitive item waits for a second admin, and the trail filters and exports; a grant renews by request inside its warning window and a revoked record never says it expires; an information request can be answered, a campaign has a deadline and an early close, and removing a last role warns.
 
 #### PA-22: A blocking policy refuses the request at submit, so the override cannot be reached
 - Severity: major
@@ -348,6 +352,7 @@ My first re-check run invalidated itself, and the cause is by design: any worksp
 - Why: `POST /reviews` accepts only `tenant` and `title` and builds items from role grants (`middleware/src/routes/access.ts:467-490`); close is automatic (`:550`).
 - Fix: move the form into the page; add a deadline, a close action and non-role grants; warn on a last role. Size M. Repo: portal, middleware
 - Ledger: new
+- Fixed: 1 December, `d049660cd`. Catalog saves, campaign openings and closings and review keeps write trail rows, loosening a sensitive item waits for a second admin, and the trail filters and exports; a grant renews by request inside its warning window and a revoked record never says it expires; an information request can be answered, a campaign has a deadline and an early close, and removing a last role warns.
 
 #### PA-25: A request for information has no answer state
 - Severity: minor
@@ -357,6 +362,7 @@ My first re-check run invalidated itself, and the cause is by design: any worksp
 - Why: `info` is a step decision with no return transition (`middleware/src/routes/access.ts:785-831`); the answer lives only in the thread.
 - Fix: an "answered" transition that returns the step to current and marks the inbox row, and show "waiting on you" to the requester. Size S to M. Repo: middleware, portal
 - Ledger: new
+- Fixed: 1 December, `d049660cd`. Catalog saves, campaign openings and closings and review keeps write trail rows, loosening a sensitive item waits for a second admin, and the trail filters and exports; a grant renews by request inside its warning window and a revoked record never says it expires; an information request can be answered, a campaign has a deadline and an early close, and removing a last role warns.
 
 #### PA-26: Cancelling a run records it as failed
 - Severity: minor
@@ -410,6 +416,7 @@ My first re-check run invalidated itself, and the cause is by design: any worksp
 - Why: `dueRows` warns whenever the end is within 24 h (`middleware/src/lib/access-expiry.ts:63`); the reason string uses the raw duration (`:75`); `middleware/src/routes/mock-control.ts:564` is the only clock route.
 - Fix: an Access clock or "run the sweep now" control on the mock plane; scale the warning to the grant's length; word the reason. Size S to M. Repo: middleware
 - Ledger: new
+- Fixed: 1 December, `d049660cd`. Catalog saves, campaign openings and closings and review keeps write trail rows, loosening a sensitive item waits for a second admin, and the trail filters and exports; a grant renews by request inside its warning window and a revoked record never says it expires; an information request can be answered, a campaign has a deadline and an early close, and removing a last role warns.
 
 #### PA-31: The only access admin's own requests fall to "Platform Operator"
 - Severity: polish

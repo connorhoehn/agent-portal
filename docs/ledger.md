@@ -14,7 +14,7 @@ Keeping it: when a row is done, delete it and name the row id in the commit mess
 - **`main` was green** at `db9474c39`, the commit the audit ran against.
 - **The deck builder is built** (K-1): designed layouts, editing in place, the composer's proposal card and five sample decks are on `main`.
 - **Carried over from 27 November and not re-checked:** the two side worktrees (B-3, B-4), Actions on the private repositories (CI-1), and Milo's rebuild, half landed (M-1 to M-3).
-- **123 rows are open:** platform and money 19, Candidates 14, dependency repositories 14, Milo 12, Work 9, Social and the shell 8, meeting assistant 8, CI 6, the agent composer 6, Assessment 5, branches 4, Access 4, UI library 4, Pipelines 3, voice 3, documents 2, planned 1.
+- **121 rows are open:** platform and money 19, Candidates 15, dependency repositories 14, Milo 12, Work 9, Social and the shell 8, meeting assistant 8, CI 6, the agent composer 6, Assessment 5, branches 4, UI library 4, Pipelines 3, voice 3, documents 2, Access 1, planned 1.
 
 ## Closed since the first sweep
 
@@ -187,10 +187,8 @@ From the [app gap audit of 30 November](audits/app-gap-audit-2026-11-30.md). Ids
 
 | Id | Item | Evidence | Status | Next action | Size |
 |---|---|---|---|---|---|
-| AC-1 | Acts that leave no audit row: a configuration save (a sensitive role was made standing, with no admin step, silently), a review "keep" and a campaign opening. The trail has one filter and no export. | Audit PA-20, PA-21; `middleware/src/routes/access.ts:1014-1041` | Open | Write events for catalog changes, campaigns and keeps, with actor and before and after; add person, actor and date filters and an export | M |
 | AC-2 | Dead ends: a blocking policy refuses the request at submit, so its override can never be reached; a membership can be granted to someone who cannot enter the workspace; the "ask for access" pages have no control and most people cannot request entry at all; the catalog is fixed at nine items. | Audit PA-8, PA-9, PA-22, PA-23 | Open | File a blocked request in a blocked state for an access admin; check the beneficiary can enter the item's workspace; add entry roles to the catalog and a request control to the refusal pages | L |
-| AC-3 | Time-bound grants: one cannot be renewed and its warning advises an action the API refuses; a revoked record still says "Expires in"; expiry cannot be shown on the running mock, and short grants are warned at once. | Audit PA-7, PA-13, PA-30 | Open | A renewal request inside the warning window; a clock or sweep control for Access on the mock plane; scale the warning to the grant's length | M |
-| AC-4 | A request for information has no answer state; review campaigns have no deadline and cannot be closed early; removing a last role locks a person out unannounced. | Audit PA-24, PA-25 | Open | An "answered" transition that returns the step to its approver; a campaign deadline and close; warn on a last role | M |
+| AC-6 | Left from the Access work of 1 December: the trail has no filter by the person whose access an event is about; the New campaign form is a drawer and the keep/revoke confirmation a dialog, where the rule is the page; reviews cover workspace roles only (no initiative memberships or sprint envelopes). | Audit PA-21, PA-24 (the remaining parts) | Open | A subject filter; move both into the page; decide whether reviews cover memberships | S |
 
 ## Social and the shared shell
 
