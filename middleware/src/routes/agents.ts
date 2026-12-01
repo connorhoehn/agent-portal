@@ -503,8 +503,10 @@ agentsRouter.post('/:agentId/invoke', invokeLimit, requireAction('Search'), requ
     }
 
     try {
-      invoked = true;
       for await (const event of agentcore.invokeAgentStreaming(agentId, invokePayload)) {
+        // The invoke started once the runtime answered with an event; a refusal before any event (no
+        // runtime for the id, nothing to answer) billed nothing, so its hold is given back (P-15, AU-9).
+        invoked = true;
         if (signal.aborted || stream.closed) break;
         const ev = event as { type?: string; [k: string]: unknown };
         if (!ev.type) continue;

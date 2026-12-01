@@ -151,6 +151,11 @@ initiative is the calendar month, so that one row differs by the window.
   the budget read tier: below it every `/api/observability/cost` answer drops
   its dollar fields and carries `budgetAccess`, so members and SMEs see
   invocation and token counts only.
+- A chat (`POST /api/agents/:id/invoke`) books its ledger row only once the
+  runtime answered with an event; a refusal before any event gives the hold
+  back. The mock's final event carries a usage block, so a mock chat books an
+  estimated figure and settles its hold, and the mock refuses an unknown agent
+  id or an empty turn as the runtime does.
 
 ## 2. The minimum change: a real figure on every path
 

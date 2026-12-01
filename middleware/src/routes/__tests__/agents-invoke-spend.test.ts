@@ -114,6 +114,16 @@ describe('the chat invoke reserves and records spend', () => {
     expect(mockHolds()).toEqual([expect.objectContaining({ source: 'agent_invoke', status: 'held' })]);
   });
 
+  it('a runtime that refuses before any event (no such agent) books nothing and gives the hold back (P-15)', async () => {
+    userBudgets.rows().push({ userId: USER, allocatedUsd: 1_000, hardCapUsd: null, note: null, setBy: 'u-release' });
+    (agentcore.invokeAgentStreaming as jest.Mock).mockImplementation(async function* () {
+      throw new Error('Agent runtime not found for "orgiq-supervisor"');
+    });
+    await invoke();
+    expect(invokeRows()).toEqual([]);
+    expect(mockHolds().filter((h) => h.status === 'held')).toEqual([]);
+  });
+
   it('unattributed spend is refused when SPEND_HOLDS_UNATTRIBUTED=refuse', async () => {
     process.env['SPEND_HOLDS_UNATTRIBUTED'] = 'refuse';
     try {

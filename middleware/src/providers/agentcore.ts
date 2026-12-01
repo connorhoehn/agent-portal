@@ -1209,6 +1209,14 @@ const _mockCode = (): CodeSession[] => codeSessions.rows();
 const _mockBrowser = (): BrowserSession[] => browserSessions.rows();
 
 
+/**
+ * The mock turn's token usage: about four characters a token, plus the system prompt and context a real
+ * supervisor turn sends (a fixed 1,200 tokens), so a mock chat books a small, plausible figure.
+ */
+export function mockTurnUsage(message: string | undefined, response: string): { inputTokens: number; outputTokens: number } {
+  return { inputTokens: 1_200 + Math.ceil((message ?? '').length / 4), outputTokens: Math.max(1, Math.ceil(response.length / 4)) };
+}
+
 /** Milliseconds between mock stream chunks. `MOCK_STREAM_PACE_MS` overrides;
  *  default 12ms in development (a ~100-chunk answer streams for ~1.5s, the
  *  shape of a real one) and 0 under jest so the suites stay instant. */
@@ -1345,6 +1353,11 @@ export const mockAgentCore: AgentCoreProvider = {
   },
 
   async *invokeAgentStreaming(agentId, payload): AsyncGenerator<unknown> {
+    // Refused before any event, as the real runtime refuses (P-15, AU-9): an agent id the fleet does not
+    // have resolves no runtime ARN, and a turn with nothing to answer is not a turn.
+    if (!mockAgents.some((a) => a.id === agentId)) throw new Error(`Agent runtime not found for "${agentId}"`);
+    const hasInput = !!payload.structuredInput && Object.keys(payload.structuredInput).length > 0;
+    if (!(typeof payload.message === 'string' && payload.message.trim()) && !hasInput) throw new Error('The agent was sent no message');
     const m = selectMockResponse(payload.message, payload.structuredInput);
     const msgId = `mock-${Date.now()}`;
     // The run id the middleware minted rides the payload, exactly as it rides
@@ -1389,7 +1402,11 @@ export const mockAgentCore: AgentCoreProvider = {
       yield { type: 'TEXT_MESSAGE_CONTENT', messageId: msgId, delta: words.slice(i, i + 3).join('') };
     }
     yield { type: 'TEXT_MESSAGE_END', messageId: msgId };
-    yield { type: 'RUN_FINISHED' };
+    // The final event carries the turn's usage, as the real agent's does (agents/_shared/instrumentation.py),
+    // so a scoped chat books a priced ledger row and settles its hold instead of leaving an unknown-cost row
+    // and a 20-minute hold (P-15, AU-9). Tokens are a rough count of what went in and came out; with no model
+    // named the ledger prices them at the default agent model (lib/agent-invoke-spend.ts).
+    yield { type: 'RUN_FINISHED', usage: mockTurnUsage(payload.message, m.response) };
     // What the real agent does next: post its trace bundle — the one that
     // closes the run and becomes its `trace` artifact (agents/_shared/
     // instrumentation.py `post_trace`; offline the sink writes the
