@@ -409,7 +409,8 @@ export async function requeueJob(...a: Parameters<typeof requeueJobRow>): Promis
   return out;
 }
 
-async function requeueJobRow(id: string, requeuedBy?: string): Promise<AgentJob | null> {
+/** `reroute.nodeId` sends a machine job's copy to another machine (the requeuer's own); see the requeue route. */
+async function requeueJobRow(id: string, requeuedBy?: string, reroute?: { nodeId: string }): Promise<AgentJob | null> {
   const dead = await getJob(id);
   if (!dead) return null;
   if (dead.status !== 'failed' && dead.status !== 'cancelled') return null;
@@ -419,7 +420,7 @@ async function requeueJobRow(id: string, requeuedBy?: string): Promise<AgentJob 
   return enqueueJob({
     kind: dead.kind,
     title: dead.title,
-    payload,
+    payload: reroute ? { ...payload, nodeId: reroute.nodeId } : payload,
     priority: dead.priority,
     createdBy: requeuedBy ? `${requeuedBy} (requeue of ${dead.id})` : `requeue of ${dead.id}`,
     ...(dead.botId ? { botId: dead.botId } : {}),

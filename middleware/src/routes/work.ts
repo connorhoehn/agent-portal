@@ -37,7 +37,10 @@ import { dispatcherEvents, dispatchOnce, busyBoxes } from '../lib/job-dispatcher
 import { analyzeDocumentLinks, analyzeDocumentFindings } from '../providers/doc-linker.js';
 import { listConsults } from '../providers/lab.js';
 import { LOCAL_JOB_KINDS } from '../lib/local-work.js';
-import { getNode } from '../providers/local-compute.js';
+import { getNode, listNodesByOwner } from '../providers/local-compute.js';
+import { machineOfJob, requestedJob } from '../lib/machine-jobs.js';
+
+export { requestedJob };
 
 export const workRouter = Router();
 
@@ -346,11 +349,6 @@ workRouter.post('/jobs/:id/review', requireAction('ManageDevbox'), asyncHandler(
   res.json(job);
 }));
 
-/** Whether `sub` asked for this job: its creator, or the person whose requeue made it (`<sub> (requeue of <id>)`). */
-export function requestedJob(createdBy: string | null | undefined, sub: string): boolean {
-  return !!createdBy && !!sub && (createdBy === sub || createdBy.startsWith(`${sub} (requeue of `));
-}
-
 // Requeue a dead-lettered job — the DLQ's one verb, and the run page's Retry.
 // The server clones the original (kind/title/payload) so the caller never has
 // to re-supply a prompt; 409 when the job is not in a terminal failed/cancelled
@@ -362,6 +360,13 @@ export function requestedJob(createdBy: string | null | undefined, sub: string):
 // retry with an initiative meets the same spend verdict a first dispatch does
 // (grantScopedDispatchVerdict, DE-44 row 7); the requester skips only the
 // steward check, never the money.
+//
+// A job addressed to a paired machine goes back on that machine only for the
+// machine's owner (ledger P-19): a job its owner cancelled stays cancelled.
+// Anyone else's retry goes to a machine of their own that takes work, the
+// default route for a `local:*` kind, and is refused when they have none. It
+// does not turn into a cloud job: choosing local was the requester's explicit
+// act (lib/local-work.ts), and a cloud run spends where the machine run did not.
 workRouter.post('/jobs/:id/requeue', asyncHandler(async (req, res) => {
   const id = String(req.params['id'] ?? '');
   const session = resolveSession(req);
@@ -383,13 +388,39 @@ workRouter.post('/jobs/:id/requeue', asyncHandler(async (req, res) => {
   } else if (session.role !== 'org-leader' && !await isAllowed(session, 'ManageDevbox')) {
     res.status(403).json({ error: 'Forbidden', action: 'ManageDevbox', role: session.role, tenant: session.tenant }); return;
   }
-  const job = await requeueJob(id, session.sub);
+  let reroute: { nodeId: string } | undefined;
+  const nodeId = machineOfJob(dead);
+  if (nodeId) {
+    const node = await getNode(nodeId);
+    const ownsMachine = !!node && !node.revokedAt && node.ownerId === session.sub;
+    if (!ownsMachine) {
+      const own = await ownMachineTakingWork(session);
+      if (!own) {
+        res.status(409).json({
+          error: 'This job was addressed to a paired machine, and only its owner can put it back there. '
+            + 'You have no paired machine taking work, so queue the task again from Work to choose where it runs.',
+          code: 'MACHINE_NOT_YOURS',
+        });
+        return;
+      }
+      reroute = { nodeId: own };
+    }
+  }
+  const job = await requeueJob(id, session.sub, reroute);
   if (!job) {
     res.status(409).json({ error: `only failed or cancelled jobs can be requeued (this one is ${dead.status})` });
     return;
   }
   res.status(201).json(job);
 }));
+
+/** The caller's own machine a retried machine job goes to: live, taking work, the one that last asked for work. */
+async function ownMachineTakingWork(session: Session): Promise<string | null> {
+  if (!await isAllowed(session, 'ConnectLocalCompute')) return null;
+  const live = (await listNodesByOwner(session.sub)).filter((n) => !n.revokedAt && n.acceptJobs);
+  live.sort((a, b) => (b.lastClaimAt ?? b.lastSeenAt ?? '').localeCompare(a.lastClaimAt ?? a.lastSeenAt ?? ''));
+  return live[0]?.id ?? null;
+}
 
 workRouter.delete('/jobs/:id', requireAction('ManageDevbox'), asyncHandler(async (req, res) => {
   const id = String(req.params['id'] ?? '');
