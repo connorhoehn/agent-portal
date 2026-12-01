@@ -7,6 +7,7 @@
 //
 // Mounted at /api/work in index.ts.
 
+import { initiativeOfJob, jobActionAllowed, jobVerbs } from '../lib/job-authority.js';
 import { Router, type Request, type Response, type NextFunction, type RequestHandler } from 'express';
 import { asyncHandler, ValidationError } from '../lib/async-handler.js';
 import { resolveSession, requireAction, requireSession, readForRolesElseAction, isAllowed } from '../lib/authz.js';
@@ -224,8 +225,10 @@ function machineOwners(): (nodeId: string) => Promise<string | null> {
 
 /** The row as this viewer may read it: a machine job's text only for its owner, requester and stewards (lib/machine-jobs.ts). */
 async function jobForViewer(viewer: Session | null, job: AgentJob, ownerOf: (nodeId: string) => Promise<string | null>) {
-  if (await readsJobText(viewer, job, ownerOf)) return withToolCallList(job);
-  return withoutJobText(job);
+  // What this viewer may do to the row (ledger W-6), from the rule the requeue and cancel routes ask.
+  const verbs = await jobVerbs(viewer, job, ownerOf);
+  if (await readsJobText(viewer, job, ownerOf)) return { ...withToolCallList(job), ...verbs };
+  return { ...withoutJobText(job), ...verbs };
 }
 
 /**
@@ -350,10 +353,6 @@ async function jobInitiative(id: string): Promise<{ found: boolean; initiativeId
   return { found: true, initiativeId: initiativeOfJob(job) };
 }
 
-function initiativeOfJob(job: { payload?: unknown }): string | null {
-  const raw = (job.payload as { initiativeId?: unknown } | null | undefined)?.initiativeId;
-  return typeof raw === 'string' && raw ? raw : null;
-}
 
 workRouter.post('/jobs/:id/review', requireAction('ManageDevbox'), asyncHandler(async (req, res) => {
   const { decision, note } = (req.body ?? {}) as { decision?: string; note?: string };
@@ -394,20 +393,14 @@ workRouter.post('/jobs/:id/requeue', asyncHandler(async (req, res) => {
   if (!session) { res.status(401).json({ error: 'Unauthenticated', code: 'SESSION_INVALID' }); return; }
   const dead = await getJob(id);
   if (!dead) { res.status(404).json({ error: 'job not found' }); return; }
-  const initiativeId = initiativeOfJob(dead);
-  if (requestedJob(dead.createdBy, session.sub)) {
-    if (initiativeId) {
-      const verdict = await grantScopedDispatchVerdict(initiativeId, session);
-      if (verdict.kind === 'deny') { res.status(403).json({ error: verdict.reason, initiativeId }); return; }
-      if (verdict.kind === 'unavailable') { res.status(503).json({ error: verdict.reason, gate: 'grant-authorization' }); return; }
-    }
-  } else if (initiativeId) {
-    if (!await isAllowed(session, 'DispatchAgentRun')) {
-      res.status(403).json({ error: 'Forbidden', action: 'DispatchAgentRun', role: session.role, tenant: session.tenant }); return;
-    }
-    if (!await requireInitiativeScope(req, res, initiativeId, { spend: true, action: 'requeue jobs' })) return;
-  } else if (session.role !== 'org-leader' && !await isAllowed(session, 'ManageDevbox')) {
-    res.status(403).json({ error: 'Forbidden', action: 'ManageDevbox', role: session.role, tenant: session.tenant }); return;
+  // Who may retry is lib/job-authority.ts (the list's `mayRequeue` asks the same); the money is asked here.
+  const allowed = await jobActionAllowed(session, dead);
+  if (!allowed.ok) { res.status(403).json({ error: allowed.error, code: allowed.code, role: session.role }); return; }
+  const initiativeId = allowed.initiativeId;
+  if (initiativeId) {
+    const verdict = await grantScopedDispatchVerdict(initiativeId, session);
+    if (verdict.kind === 'deny') { res.status(403).json({ error: verdict.reason, initiativeId }); return; }
+    if (verdict.kind === 'unavailable') { res.status(503).json({ error: verdict.reason, gate: 'grant-authorization' }); return; }
   }
   let reroute: { nodeId: string } | undefined;
   const nodeId = machineOfJob(dead);
@@ -443,19 +436,30 @@ async function ownMachineTakingWork(session: Session): Promise<string | null> {
   return live[0]?.id ?? null;
 }
 
-workRouter.delete('/jobs/:id', requireAction('ManageDevbox'), asyncHandler(async (req, res) => {
+// Cancel a queued or running job (ledger W-6): the person who asked for it and
+// whoever may requeue it (lib/job-authority.ts), and on a paired machine only
+// the people who read its text (its owner, its requester, the fleet-wide roles;
+// P-19). The row records who cancelled and when; every spend hold the job
+// carries is released; a run still going cannot complete it afterwards.
+workRouter.delete('/jobs/:id', asyncHandler(async (req, res) => {
   const id = String(req.params['id'] ?? '');
+  const session = resolveSession(req);
+  if (!session) { res.status(401).json({ error: 'Unauthenticated', code: 'SESSION_INVALID' }); return; }
   const target = await getJob(id);
-  if (target && !await readsJobText(resolveSession(req), target, machineOwners())) {
+  if (!target) { res.status(404).json({ error: 'job not found' }); return; }
+  if (!await readsJobText(session, target, machineOwners())) {
     res.status(403).json({ error: 'This job runs on another person\'s machine. Only its owner, the person who asked for it, or an org leader can cancel it.' });
     return;
   }
-  const served = target ? { found: true, initiativeId: initiativeOfJob(target) } : { found: false, initiativeId: null };
-  if (served.found && !await requireInitiativeScope(req, res, served.initiativeId, { action: 'cancel jobs' })) return;
-  const ok = await cancelJob(id);
-  if (!ok) { res.status(409).json({ error: 'job is not cancellable (already running or finished)' }); return; }
+  const allowed = await jobActionAllowed(session, target);
+  if (!allowed.ok) { res.status(403).json({ error: allowed.error, code: allowed.code, role: session.role }); return; }
+  const ok = await cancelJob(id, { by: session.sub, running: true });
+  if (!ok) { res.status(409).json({ error: `only a queued or running job can be cancelled (this one is ${target.status})` }); return; }
+  // Loaded here, not at module scope: spend-holds pulls config.ts (import.meta) into every suite that imports this router.
+  const releasedHolds = await (await import('../providers/spend-holds.js')).releaseHoldsForJob(id);
   const reopened = await reopenFindingForJob(id);
-  res.json({ cancelled: true, reopenedFindings: reopened });
+  const job = await getJob(id);
+  res.json({ cancelled: true, job, releasedHolds, reopenedFindings: reopened });
 }));
 
 /** Kick a dispatch pass now instead of waiting for the next tick. */

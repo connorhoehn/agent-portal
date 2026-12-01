@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ANSWER_NOT_WAITING, ANSWER_ROLE_REASON, attentionCount, attentionPrompts, consultAnswerReason } from '../workAttentionPrompts.ts';
+import { ANSWER_NOT_WAITING, ANSWER_ROLE_REASON, attentionCount, attentionPrompts, attentionSplit, consultAnswerReason } from '../workAttentionPrompts.ts';
 import type { Job, LabConsult, Proposal } from '../workShared';
 
 const now = '2026-10-14T09:00:00Z';
@@ -18,7 +18,10 @@ const build = (canReview: boolean, canAnswerConsults = canReview) => attentionPr
 test('one prompt per item that waits on a person, questions first', () => {
   const prompts = build(true);
   assert.deepEqual(prompts.map((p) => p.id), ['consult:c1', 'review:j-awaiting_review', 'proposal:p1']);
-  assert.equal(attentionCount([consult], [job('awaiting_review'), job('completed')], [proposal]), 3);
+  assert.equal(attentionCount([consult], [job('awaiting_review'), job('completed')], [proposal], { answerConsults: true, review: true }), 3);
+  // Ledger W-6: what the reader can only read is listed apart, never in the badge.
+  assert.deepEqual(attentionSplit([consult], [job('awaiting_review')], [proposal], { answerConsults: true, review: false }), { act: 1, watch: 2 });
+  assert.equal(attentionCount([], [job('awaiting_review')], [proposal], { answerConsults: true, review: false }), 0);
   assert.equal(prompts[0]!.kind, 'text');
   assert.deepEqual(prompts[1]!.options?.map((o) => o.id), ['accept', 'reject']);
 });

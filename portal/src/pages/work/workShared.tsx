@@ -20,7 +20,12 @@ export interface Job {
   result: {
     summary?: string; turns?: number; costUsd?: number; toolCalls?: number; durationMs?: number;
     toolCallList?: JobToolCall[];
+    /** Ledger W-6: who cancelled the job and when (the cancel route records it). */
+    cancelledBy?: string; cancelledAt?: string;
   } | null;
+  /** Ledger W-6: what this viewer may do to the row, from the server's rule (lib/job-authority.ts). */
+  mayRequeue?: boolean; mayCancel?: boolean;
+  createdBy?: string | null;
   error: string | null; createdAt: string; finishedAt: string | null;
   /** The standing mission that enqueued this, when one did. */
   botId: string | null; botName: string | null; botTrigger: string | null;
@@ -80,6 +85,9 @@ export interface LabConsult {
   answer: string | null;
   answeredBy: string | null;
   createdAt: string;
+  /** When it was answered (ledger W-6: the Inbox keeps who, when and what). */
+  answeredAt?: string | null;
+  initiativeId?: string | null;
 }
 
 // ─── Tone tables ─────────────────────────────────────────────────────────────

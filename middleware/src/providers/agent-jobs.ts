@@ -1158,21 +1158,33 @@ export async function cancelJob(...a: Parameters<typeof cancelJobRow>): Promise<
   return out;
 }
 
-async function cancelJobRow(id: string): Promise<boolean> {
+/**
+ * Cancel a queued, claimed or (with `opts.running`) running job (ledger W-6).
+ * The claim token is cleared, so a run still going cannot complete the row
+ * afterwards (completeJob asks the token). `opts.by` records who cancelled and
+ * when, in the row's result (`cancelledBy`, `cancelledAt`), so the queue and the
+ * job page show it. The caller releases the job's spend holds.
+ */
+async function cancelJobRow(id: string, opts: { by?: string; running?: boolean } = {}): Promise<boolean> {
+  const states = opts.running ? ['queued', 'claimed', 'running'] : ['queued', 'claimed'];
   if (config.mock.aurora) {
-    const job = mockJobs.find((j) => j.id === id && (j.status === 'queued' || j.status === 'claimed'));
+    const job = mockJobs.find((j) => j.id === id && states.includes(j.status));
     if (!job) return false;
     MOCK_CLAIM_TOKENS.delete(id);
     job.status = 'cancelled';
     job.finishedAt = clock.nowIso();
+    if (opts.by) job.result = { ...(job.result ?? {}), cancelledBy: opts.by, cancelledAt: job.finishedAt };
     emitJobChange(job);
     return true;
   }
   const clearToken = await hasPullSideColumns() ? ', claim_token=NULL' : '';
+  const record = opts.by
+    ? `, result = COALESCE(result, '{}'::jsonb) || jsonb_build_object('cancelledBy', :by::text, 'cancelledAt', to_char(NOW() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'))`
+    : '';
   const rows = await exec(
-    `UPDATE agent_jobs SET status='cancelled', finished_at=NOW(), updated_at=NOW()${clearToken}
-      WHERE id=:id AND status IN ('queued','claimed') RETURNING id, box_id, title, payload::text AS payload`,
-    [strParam('id', id)],
+    `UPDATE agent_jobs SET status='cancelled', finished_at=NOW(), updated_at=NOW()${clearToken}${record}
+      WHERE id=:id AND status IN (${states.map((st) => `'${st}'`).join(',')}) RETURNING id, box_id, title, payload::text AS payload`,
+    [strParam('id', id), ...(opts.by ? [strParam('by', opts.by)] : [])],
   );
   if (rows[0]) {
     emitJobChange({

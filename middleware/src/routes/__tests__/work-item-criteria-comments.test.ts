@@ -15,6 +15,7 @@ const viewAllow = { value: true };
 // config.ts or an RDS client — same as routes/__tests__/work-items.test.ts.
 const scopeDeny = new Set<string>();
 jest.mock('../../lib/initiative-scope.js', () => ({
+  stewardsInitiative: jest.fn(async (_s: unknown, initiativeId: string) => !scopeDeny.has(initiativeId)),
   requireInitiativeScope: jest.fn(async (_req: unknown, res: { status(n: number): { json(b: unknown): void } }, initiativeId: string | null) => {
     if (initiativeId && scopeDeny.has(initiativeId)) { res.status(403).json({ error: 'not your initiative' }); return false; }
     return true;
@@ -33,6 +34,8 @@ jest.mock('../../lib/authz.js', () => ({
       }
       next();
     },
+  // The item patch asks the board's write authority in its handler (ledger W-5, lib/work-item-edit.ts).
+  isAllowed: async (_session: unknown, action: string) => action === 'DispatchAgentRun' && manageAllow.value,
 }));
 
 jest.mock('../../providers/identity.js', () => ({ getUser: jest.fn() }));

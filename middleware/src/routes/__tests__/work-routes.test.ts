@@ -50,6 +50,8 @@ jest.mock('../../lib/authz.js', () => ({
 }));
 
 jest.mock('../../providers/identity.js', () => ({ getUser: jest.fn() }));
+// A cancel releases the job's holds (ledger W-6); the release itself is tested in providers.
+jest.mock('../../providers/spend-holds.js', () => ({ releaseHoldsForJob: jest.fn(async () => 0) }));
 jest.mock('../../providers/sweep-runs.js', () => ({ listSweepRuns: jest.fn() }));
 // The background mode's job table reads config; its own tests are lib/__tests__/sweep-jobs.test.ts and work-sweep-jobs.test.ts.
 jest.mock('../../lib/sweep-jobs.js', () => ({ startSweepJob: jest.fn(), getSweepJob: jest.fn(), activeSweepJob: jest.fn(() => null) }));
@@ -57,7 +59,7 @@ jest.mock('../../providers/work-items.js', () => ({ searchWorkItems: jest.fn(), 
 const scopeDeny = new Set<string>();
 const scopeCalls: Array<{ initiativeId: unknown; opts: unknown }> = [];
 jest.mock('../../lib/initiative-scope.js', () => ({
-  stewardsInitiative: jest.fn(),
+  stewardsInitiative: jest.fn(async (_s: unknown, initiativeId: string) => !scopeDeny.has(initiativeId)),
   requireInitiativeScope: jest.fn(async (_req: unknown, res: { status(n: number): { json(b: unknown): void } }, initiativeId: string | null, opts: unknown) => {
     scopeCalls.push({ initiativeId, opts });
     if (initiativeId && scopeDeny.has(initiativeId)) { res.status(403).json({ error: 'not your initiative' }); return false; }
@@ -435,7 +437,8 @@ describe('GET /jobs and GET /jobs/:id project the wire through withToolCallList'
     m(listJobs).mockResolvedValue(jobs);
     const res = await request(buildApp()).get('/api/work/jobs');
     expect(res.status).toBe(200);
-    expect(res.body.jobs).toEqual(jobs);
+    // Each row also says what this viewer may do to it (ledger W-6, lib/job-authority.ts).
+    expect(res.body.jobs).toEqual([{ ...jobs[0], mayRequeue: false, mayCancel: false }, { ...jobs[1], mayRequeue: false, mayCancel: true }]);
     expect(withToolCallList).toHaveBeenCalledTimes(2);
     expect(withToolCallList).toHaveBeenNthCalledWith(1, jobs[0]);
     expect(withToolCallList).toHaveBeenNthCalledWith(2, jobs[1]);
@@ -446,7 +449,7 @@ describe('GET /jobs and GET /jobs/:id project the wire through withToolCallList'
     m(getJob).mockResolvedValue(job);
     const res = await request(buildApp()).get('/api/work/jobs/job-1');
     expect(res.status).toBe(200);
-    expect(res.body).toEqual(job);
+    expect(res.body).toEqual({ ...job, mayRequeue: false, mayCancel: false });
     expect(withToolCallList).toHaveBeenCalledWith(job);
 
     m(getJob).mockResolvedValue(null);
@@ -511,18 +514,20 @@ describe('job lifecycle verbs', () => {
     expect(alive.body.error).toMatch(/this one is running/);
   });
 
-  it('DELETE /jobs/:id cancels, reopens what it was pinned to, and 409s a live job', async () => {
+  it('DELETE /jobs/:id cancels, reopens what it was pinned to, and 409s a finished job', async () => {
+    m(getJob).mockResolvedValue({ id: 'job-1', status: 'queued', payload: {} });
     m(cancelJob).mockResolvedValue(true);
     m(reopenFindingForJob).mockResolvedValue(2);
     const ok = await request(buildApp()).delete('/api/work/jobs/job-1');
     expect(ok.status).toBe(200);
-    expect(ok.body).toEqual({ cancelled: true, reopenedFindings: 2 });
+    expect(ok.body).toMatchObject({ cancelled: true, reopenedFindings: 2 });
 
     jest.clearAllMocks();
+    m(getJob).mockResolvedValue({ id: 'job-1', status: 'done', payload: {} });
     m(cancelJob).mockResolvedValue(false);
     const live = await request(buildApp()).delete('/api/work/jobs/job-1');
     expect(live.status).toBe(409);
-    expect(live.body.error).toMatch(/not cancellable/);
+    expect(live.body.error).toMatch(/only a queued or running job/);
     // Nothing was cancelled, so nothing is put back on the board.
     expect(reopenFindingForJob).not.toHaveBeenCalled();
   });
@@ -743,7 +748,8 @@ describe('initiative scope on job lifecycle (DE-44 rows 7–8)', () => {
     expect(reviewJob).not.toHaveBeenCalled();
     expect(requeueJob).not.toHaveBeenCalled();
     expect(cancelJob).not.toHaveBeenCalled();
-    expect((scopeCalls[1]!.opts as { spend?: boolean }).spend).toBe(true);
+    // Requeue and cancel ask lib/job-authority.ts (stewardsInitiative); the review still asks requireInitiativeScope.
+    expect(scopeCalls.map((c) => c.initiativeId)).toEqual(['p-billing']);
   });
 
   it('refuses to dismiss a finding on someone else\'s initiative (DE-44 row 9)', async () => {

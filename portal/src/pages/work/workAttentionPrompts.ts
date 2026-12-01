@@ -23,8 +23,30 @@ export const ANSWER_NOT_WAITING: Record<Exclude<LabConsult['status'], 'pending'>
 const REVIEW_READ_ONLY = 'Your access allows you to read this review, but not decide it.';
 
 /** How many items wait on a person. */
-export function attentionCount(consults: readonly LabConsult[], jobs: readonly Job[], proposals: readonly Proposal[]): number {
-  return consults.length + jobs.filter((j) => j.status === 'awaiting_review').length + proposals.length;
+/**
+ * What waits on a person, split by whether THIS reader can decide it (ledger
+ * W-6): `act` is the badge (questions they may answer, reviews and graph
+ * changes they may decide); `watch` is what they can only read, listed apart
+ * and never counted in the badge.
+ */
+export function attentionSplit(
+  consults: readonly LabConsult[], jobs: readonly Job[], proposals: readonly Proposal[],
+  can: { answerConsults: boolean; review: boolean },
+): { act: number; watch: number } {
+  const questions = consults.filter((c) => c.status === 'pending').length;
+  const decisions = jobs.filter((j) => j.status === 'awaiting_review').length + proposals.length;
+  return {
+    act: (can.answerConsults ? questions : 0) + (can.review ? decisions : 0),
+    watch: (can.answerConsults ? 0 : questions) + (can.review ? 0 : decisions),
+  };
+}
+
+/** The badge: only what this reader can decide. */
+export function attentionCount(
+  consults: readonly LabConsult[], jobs: readonly Job[], proposals: readonly Proposal[],
+  can: { answerConsults: boolean; review: boolean },
+): number {
+  return attentionSplit(consults, jobs, proposals, can).act;
 }
 
 const done = async (run: () => Promise<void>): Promise<ComposerPromptResult> => {

@@ -19,12 +19,19 @@ jest.mock('../../providers/agent-jobs.js', () => ({
   ...jest.requireActual('../../providers/agent-jobs.js'),
   requeueJob: jest.fn(),
   getJob: jest.fn(),
+  cancelJob: jest.fn(),
+  listJobs: jest.fn(),
+}));
+const releasedHolds: string[] = [];
+jest.mock('../../providers/spend-holds.js', () => ({
+  ...jest.requireActual('../../providers/spend-holds.js'),
+  releaseHoldsForJob: jest.fn(async (id: string) => { releasedHolds.push(id); return 1; }),
 }));
 import express from 'express';
 import request from '../../test-support/http.js';
 import { workRouter } from '../work.js';
 import { errorHandler } from '../../lib/async-handler.js';
-import { requeueJob, getJob } from '../../providers/agent-jobs.js';
+import { requeueJob, getJob, cancelJob, listJobs } from '../../providers/agent-jobs.js';
 import type { Session } from '../../lib/session.js';
 
 let app: express.Express;
@@ -54,6 +61,8 @@ jest.mock('../../lib/initiative-scope.js', () => ({
     if (verdict.kind === 'deny') { res.status(403).json({ error: 'over budget' }); return false; }
     return true;
   }),
+  // lib/job-authority.ts asks the steward question directly (ledger W-6).
+  stewardsInitiative: jest.fn(async (session: { role?: string } | null) => ['org-leader', 'hr-admin', 'admin'].includes(session?.role ?? '') || onInitiative.value),
 }));
 
 function job(createdBy: string, initiativeId: string | null = 'p-1') {
@@ -85,7 +94,7 @@ it('someone else\'s run is refused to a role without DispatchAgentRun, even on t
   job('u-other');
   const res = await request(app).post('/api/work/jobs/job-old/requeue').set('x-role', 'member');
   expect(res.status).toBe(403);
-  expect(res.body).toMatchObject({ action: 'DispatchAgentRun' });
+  expect(res.body).toMatchObject({ code: 'NOT_DISPATCHER' });
   expect(requeueJob).not.toHaveBeenCalled();
 });
 
@@ -113,4 +122,55 @@ it('a job with no initiative keeps its ManageDevbox holders and adds org-leader'
   expect((await request(app).post('/api/work/jobs/job-old/requeue').set('x-role', 'operator')).status).toBe(201);
   expect((await request(app).post('/api/work/jobs/job-old/requeue').set('x-role', 'org-leader')).status).toBe(201);
   expect((await request(app).post('/api/work/jobs/job-old/requeue').set('x-role', 'dispatcher')).status).toBe(403);
+});
+
+// ── Ledger W-6: cancel follows requeue's rule; the list says what the viewer may do ──
+function live(createdBy: string, status = 'running', initiativeId: string | null = 'p-1') {
+  const row = { id: 'job-live', status, createdBy, payload: initiativeId ? { initiativeId } : {} };
+  jest.mocked(getJob).mockResolvedValue(row as unknown as Awaited<ReturnType<typeof getJob>>);
+  return row;
+}
+
+describe('W-6 cancel', () => {
+  beforeEach(() => { releasedHolds.length = 0; jest.mocked(cancelJob).mockResolvedValue(true); });
+
+  it('the person who dispatched it cancels a running job, recorded as them, and its holds are released', async () => {
+    live('u1');
+    const res = await request(app).delete('/api/work/jobs/job-live').set('x-role', 'member');
+    expect(res.status).toBe(200);
+    expect(cancelJob).toHaveBeenCalledWith('job-live', { by: 'u1', running: true });
+    expect(releasedHolds).toEqual(['job-live']);
+    expect(res.body).toMatchObject({ cancelled: true, releasedHolds: 1 });
+  });
+
+  it('the org leader cancels anyone\'s job; a member cannot cancel someone else\'s', async () => {
+    live('u-other');
+    expect((await request(app).delete('/api/work/jobs/job-live').set('x-role', 'org-leader')).status).toBe(200);
+    jest.mocked(cancelJob).mockClear(); releasedHolds.length = 0;
+    const refused = await request(app).delete('/api/work/jobs/job-live').set('x-role', 'member');
+    expect(refused.status).toBe(403);
+    expect(cancelJob).not.toHaveBeenCalled();
+    expect(releasedHolds).toEqual([]);
+  });
+
+  it('a dispatcher off the initiative is refused; a finished job answers 409 and keeps its holds', async () => {
+    live('u-other'); onInitiative.value = false;
+    expect((await request(app).delete('/api/work/jobs/job-live').set('x-role', 'dispatcher')).status).toBe(403);
+    onInitiative.value = true;
+    live('u1', 'done'); jest.mocked(cancelJob).mockResolvedValue(false);
+    expect((await request(app).delete('/api/work/jobs/job-live').set('x-role', 'member')).status).toBe(409);
+    expect(releasedHolds).toEqual([]);
+  });
+
+  it('GET /jobs carries mayRequeue and mayCancel from the same rule', async () => {
+    jest.mocked(listJobs).mockResolvedValue([
+      { id: 'a', status: 'failed', createdBy: 'u-other', payload: { initiativeId: 'p-1' } },
+      { id: 'b', status: 'running', createdBy: 'u-other', payload: { initiativeId: 'p-1' } },
+      { id: 'c', status: 'done', createdBy: 'u-other', payload: { initiativeId: 'p-1' } },
+    ] as unknown as Awaited<ReturnType<typeof listJobs>>);
+    const leader = await request(app).get('/api/work/jobs').set('x-role', 'org-leader');
+    expect(leader.body.jobs.map((j: { mayRequeue: boolean; mayCancel: boolean }) => [j.mayRequeue, j.mayCancel])).toEqual([[true, false], [false, true], [false, false]]);
+    const member = await request(app).get('/api/work/jobs').set('x-role', 'member');
+    expect(member.body.jobs.every((j: { mayRequeue: boolean; mayCancel: boolean }) => !j.mayRequeue && !j.mayCancel)).toBe(true);
+  });
 });

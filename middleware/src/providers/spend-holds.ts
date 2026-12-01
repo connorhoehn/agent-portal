@@ -398,6 +398,32 @@ export async function releaseHold(holdId: string | null | undefined): Promise<vo
   }
 }
 
+/**
+ * Release every open hold a cancelled job carries (ledger W-6): its own attempt
+ * holds (`job` source, `<jobId>:<attempt>` and their top-ups) and the hold of the
+ * bot run that owns it. Answers how many it released.
+ */
+export async function releaseHoldsForJob(jobId: string): Promise<number> {
+  const ids: string[] = [];
+  try {
+    if (config.mock.aurora) {
+      ids.push(...openMockHolds((h) => h.source === 'job' && !!h.sourceId && h.sourceId.startsWith(`${jobId}:`)).map((h) => h.id));
+    } else {
+      const rows = await exec(
+        `SELECT id::text AS id FROM spend_holds WHERE source = 'job' AND starts_with(source_id, :prefix) AND status = 'held'`,
+        [s('prefix', `${jobId}:`)],
+      );
+      ids.push(...rows.map((r) => toStr(r['id'])));
+    }
+    const owning = await openHoldOwningJob(jobId);
+    if (owning) ids.push(owning.id);
+  } catch (err) {
+    console.warn(`[spend-holds] could not read the holds of job ${jobId}: ${(err as Error).message}`);
+  }
+  for (const id of ids) await releaseHold(id);
+  return ids.length;
+}
+
 /** The statement `settleHold` runs: settle the hold whose ledger entry has a KNOWN cost,
  *  with every mid-run top-up taken for the same attempt (`<sid>#topup-<n>`, DE-35). */
 export const SETTLE_HOLD_SQL = `

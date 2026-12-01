@@ -18,6 +18,7 @@ import { useDebouncedSearch } from '../../hooks/useDebouncedSearch';
 import { showingLabel } from '../../lib/format';
 import { DEBRIEF_FILTERS, EXECUTOR_FILTERS, OUTCOME_FILTERS } from './runsModel';
 import { useRunbookNames } from '../runbooks/useRunbookNames';
+import { InFlightRuns } from './InFlightRuns';
 import { runColumns, runHref, useRunRows } from './runRows';
 import { RUN_REPORT_FILTER_KEYS, RUN_REPORT_GRAMMAR, runReportCommandFilter } from './runReportCommands';
 
@@ -78,6 +79,8 @@ export default function IqRunsPage() {
       gutter="page"
       {...(reports.error ? { error: reports.error, onRetry: reports.refresh } : {})}
     >
+      {/* Ledger W-6: what runs now, above the finished reports, with its live state and a cancel. */}
+      <InFlightRuns />
       {moreError && <Banner variant="error">Could not load older runs: {moreError}</Banner>}
       <DataTable
         narrow

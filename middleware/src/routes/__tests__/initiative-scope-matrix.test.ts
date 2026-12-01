@@ -19,7 +19,7 @@ const FILES = ['bots', 'work', 'agent-projects', 'sdlc', 'internal-devbox', 'wor
 // `sprintMoveAllowed` is deliberately NOT a scope check here (sweep 11, M1): it
 // runs only when a write moves an item into a sprint, so a route that named it
 // passed this matrix while every other field was open to anyone with the action.
-const SCOPE_CHECK = /requireInitiativeScope|requireBoxAccess|userReachesBox|requireInitiativeSteward|userStewardsInitiative|stewardsInitiative|grantScopedDispatchVerdict|canSee\(|runAttribution\(|itemInScope\(|designInScope\(|requireBudgetScope\(|mayReviewRunbook\(|decidable\(|mayDecideDecision\(|fencedJob\(|localBoxId\(node\.id\)|ownedNode\(|itemEditAllowed\(/;
+const SCOPE_CHECK = /requireInitiativeScope|requireBoxAccess|userReachesBox|requireInitiativeSteward|userStewardsInitiative|stewardsInitiative|grantScopedDispatchVerdict|canSee\(|runAttribution\(|itemInScope\(|designInScope\(|requireBudgetScope\(|mayReviewRunbook\(|decidable\(|mayDecideDecision\(|fencedJob\(|localBoxId\(node\.id\)|ownedNode\(|itemEditAllowed\(|jobActionAllowed\(/;
 // The direct checks a handler can make itself, for the top-level test below.
 // itemEditAllowed (lib/work-item-edit.ts, ledger W-5) is the work-item PATCH's check: a dispatcher
 // on the initiative, or the item's own assignee for the fields of their own work.

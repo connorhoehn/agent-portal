@@ -18,7 +18,6 @@ import {
   Modal,
   PageSection,
   PlayCircleIcon,
-  RedoIcon,
   SearchInput,
   Stack,
   TaskComposer,
@@ -35,6 +34,7 @@ import { UnavailableNotice } from '../../components/UnavailableNotice';
 import { toastError, toastPending, toastSuccess } from '../../lib/toastStore';
 import { sendJson, writeJson } from '../../lib/writeJson';
 import { AssignJobModal } from './AssignJobModal';
+import { JobRowActions } from './JobRowActions';
 import { CollectionCommandHost } from '../../components/collections/CollectionCommandHost';
 import { collectionCommandAdapter, resolveCollectionTarget } from '../../components/collections/collectionCommands';
 import { QUEUE_GRAMMAR, matchesJob, queueFilterValue } from './workCollectionCommands';
@@ -420,15 +420,9 @@ export default function QueuePage() {
             columns={jobColumns}
             keyField={(j) => j.id}
             onRowClick={(j) => navigate(`/iq/work/${j.id}`)}
-            rowActions={(j) => ((j.status === 'failed' || j.status === 'cancelled') && canManage ? (
-              <IconButton
-                size="sm"
-                icon={<RedoIcon />}
-                aria-label={`Requeue ${j.title}`}
-                title="Requeue"
-                onClick={() => void requeue(j)}
-              />
-            ) : null)}
+            // Requeue and Cancel where the server says this viewer may (ledger W-6): the org leader
+            // retries a failed job on any initiative, not only a computer manager.
+            rowActions={(j) => <JobRowActions job={j} onRequeue={(row) => void requeue(row)} onCancelled={() => refreshJobs()} />}
             pageSize={25}
             emptyMessage="No jobs"
             loading={jobsLoadingFirst}

@@ -30,8 +30,9 @@ export interface DispatchedRun {
 
 export const ACTIVE_RUNS_URL = '/api/bots/active-runs';
 
-/** Where the dispatched runs are listed in full, for every orgiq role. */
-export const DISPATCHED_RUNS_PATH = '/iq/work/queue';
+/** Where the dispatched runs are listed in full, for every orgiq role: Runs, whose In flight
+ *  section lists them beside the queue's live jobs (ledger W-6). */
+export const DISPATCHED_RUNS_PATH = '/iq/runs';
 
 /** What the operator recognises a run by: the work item they dispatched, else
  *  "Marketplace work" for an item whose name was not found (its id goes behind a

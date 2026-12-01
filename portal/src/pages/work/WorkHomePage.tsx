@@ -22,7 +22,8 @@ import { durationLabel, relativeTime } from '../../lib/relativeTime';
 import { toastSuccess } from '../../lib/toastStore';
 import { sendJson } from '../../lib/writeJson';
 import { QueuePulse } from './QueuePulse';
-import { attentionCount, attentionPrompts } from './workAttentionPrompts';
+import { attentionPrompts, attentionSplit } from './workAttentionPrompts';
+import { RecentlyAnswered } from './RecentlyAnswered';
 import { ACTIVE_RUNS_URL, dispatchedRunsNoun, type DispatchedRun } from './dispatchedRuns';
 import {
   JobStatusPill, PROPOSAL_LABELS, T, money,
@@ -108,7 +109,8 @@ export default function WorkHomePage() {
       if (body.status === 'failed') throw new Error(body.applyError ?? 'The change could not be applied.');
     },
   };
-  const waiting = attentionCount(consultsForPrompts, jobs, proposals);
+  // The badge counts only what this reader can decide; what they can only read is listed apart (ledger W-6).
+  const { act: waiting, watch: watchOnly } = attentionSplit(consultsForPrompts, jobs, proposals, { answerConsults: canAnswerConsults, review: canManage });
   const prompts = attentionPrompts({ consults: consultsForPrompts, jobs, proposals, canAnswerConsults, canReview: canManage, money, label: (kind) => PROPOSAL_LABELS[kind] ?? kind }, deckHandlers);
   const selectedPromptId = requestedConsult ? `consult:${requestedConsult}` : null;
   const selectedPrompt = prompts.find(prompt => prompt.id === selectedPromptId);
@@ -128,7 +130,12 @@ export default function WorkHomePage() {
           plainly — "0 needs you" would read like a healthy, idle system. */}
       <PageSection size="sm" title="Needs your attention" data-testid="inbox-attention"
         {...(waiting > 0 ? { count: waiting, actions: <T size="xs" className="text-text-secondary">Answer in the composer below</T> } : {})}
-        {...(!summaryFailure && waiting === 0 ? { empty: 'Nothing right now — questions and reviews appear in the composer.' } : {})}>
+        {...(!summaryFailure && waiting === 0 && watchOnly === 0 ? { empty: 'Nothing right now — questions and reviews appear in the composer.' } : {})}>
+        {watchOnly > 0 && (
+          <T size="xs" wrap className="text-text-secondary" data-testid="inbox-watch-only">
+            {waiting === 0 ? 'Nothing for you to decide. ' : ''}For information: {watchOnly} {watchOnly === 1 ? 'item waits' : 'items wait'} on someone else's decision; you can read {watchOnly === 1 ? 'it' : 'them'} in the composer.
+          </T>
+        )}
         {summaryFailure && (
           <Card padding="md" className="border-danger/40">
             <Stack gap="xs">
@@ -143,9 +150,9 @@ export default function WorkHomePage() {
       <Divider spacing="none" />
       <PageSection size="sm" title="Current queue"
         description={dispatchedCount > 0
-          ? `Queue jobs only — ${dispatchedRunsNoun(dispatchedCount)} from initiative work items ${dispatchedCount === 1 ? 'is' : 'are'} running outside the queue; Runs lists them.`
-          : 'Queue jobs only — runs dispatched from initiative work items are listed on Runs when they are live.'}
-        actions={<Link to="/iq/work/queue" className="text-sm text-primary hover:underline">View runs →</Link>}>
+          ? `Queue jobs only — ${dispatchedRunsNoun(dispatchedCount)} from initiative work items ${dispatchedCount === 1 ? 'is' : 'are'} running outside the queue; Runs lists them under In flight.`
+          : 'Queue jobs only — runs dispatched from initiative work items are listed on Runs under In flight while they run.'}
+        actions={<Link to="/iq/runs" className="text-sm text-primary hover:underline">View runs in flight →</Link>}>
         <StatStrip variant="line" aria-label="Current queue" items={[
           { label: 'Queued', value: summaryFailure || !s ? '—' : s.jobs.queued ?? 0 },
           { label: 'Running', value: summaryFailure || !s ? '—' : active },
@@ -154,7 +161,7 @@ export default function WorkHomePage() {
         ]} />
       </PageSection>
       <Divider spacing="none" />
-      <PageSection size="sm" title="Recent runs" actions={<Link to="/iq/work/queue" className="text-sm text-primary hover:underline">All runs →</Link>}>
+      <PageSection size="sm" title="Recent runs" actions={<Link to="/iq/work/queue" className="text-sm text-primary hover:underline">All queue jobs →</Link>}>
         {/* The section that owns the table owns its command input; the input
             docks at the bottom of the content column, spanning it, with the
             rest of the page above it (CollectionCommandHost → ColumnDock). */}
@@ -166,6 +173,8 @@ export default function WorkHomePage() {
           <CollectionCommandHost key={requestedConsult ?? 'inbox'} adapter={runsAdapter} prompts={orderedPrompts} />
         </Stack>
       </PageSection>
+      <Divider spacing="none" />
+      <RecentlyAnswered />
       <Link to="/iq/work/findings" className="text-sm text-primary hover:underline">{s && !summaryFailure ? `${s.findings.open} open findings` : 'View findings'} →</Link>
       <Disclosure summary="Queue operations" variant="plain" density="compact">
         <QueuePulse summary={s ? { jobs: s.jobs, busyBoxes: s.busyBoxes } : null} jobs={jobs} degraded={!!summaryFailure} />
