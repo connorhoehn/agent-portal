@@ -1113,7 +1113,7 @@
     {
       "method": "GET",
       "path": "/api/calls",
-      "source": "src/routes/page-calls.ts:40"
+      "source": "src/routes/page-calls.ts:42"
     },
     {
       "method": "POST",
@@ -1267,8 +1267,13 @@
     },
     {
       "method": "GET",
+      "path": "/api/calls/live",
+      "source": "src/routes/page-calls.ts:97"
+    },
+    {
+      "method": "GET",
       "path": "/api/calls/tenant",
-      "source": "src/routes/page-calls.ts:56"
+      "source": "src/routes/page-calls.ts:58"
     },
     {
       "method": "GET",

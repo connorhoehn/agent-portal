@@ -1,6 +1,6 @@
 {
-  "capturedAt": "2026-12-01T05:16:24.495Z",
-  "serverHandlerSha": "96f5ade707d2fd22758c6ca5623cd2fc3d93975e7525be70bb4d8e0e75294727",
+  "capturedAt": "2026-12-01T05:35:32.488Z",
+  "serverHandlerSha": "134af4caf45c4c1b1f641d63568903e210f3caa87b447e1ac1f7859b17963834",
   "baseUrl": "http://127.0.0.1:3011",
   "personas": [
     "orgiq/admin",
@@ -2998,6 +2998,9 @@
     },
     "GET /api/calls/:callId/page": {
       "skipped": "no value found for :callId under /api/calls (orgiq/admin); no value found for :callId under /api/calls (assessment/admin); no value found for :callId under /api/calls (anonymous)"
+    },
+    "GET /api/calls/live": {
+      "skipped": "HTTP 400 (orgiq/admin); HTTP 400 (assessment/admin); HTTP 400 (anonymous)"
     },
     "GET /api/calls/tenant": {
       "persona": "orgiq/admin",

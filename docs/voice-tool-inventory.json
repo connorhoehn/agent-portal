@@ -11,19 +11,19 @@
   "pages": "portal/src/components/shell/portalCommands.ts",
   "catalogue": "middleware/src/lib/voice/catalogue.ts",
   "out": "docs/voice-tool-inventory.json",
-  "capturedAt": "2026-12-01T05:16:34.505Z",
-  "serverHandlerSha": "96f5ade707d2fd22758c6ca5623cd2fc3d93975e7525be70bb4d8e0e75294727"
+  "capturedAt": "2026-12-01T05:35:41.549Z",
+  "serverHandlerSha": "134af4caf45c4c1b1f641d63568903e210f3caa87b447e1ac1f7859b17963834"
  },
  "summary": {
-  "routes": 1018,
-  "routesInSnapshot": 1008,
+  "routes": 1019,
+  "routesInSnapshot": 1009,
   "snapshotDuplicates": 0,
   "routesDeclaredNotInSnapshot": 10,
   "pages": 118,
   "byKind": {
    "dev": 14,
    "write": 444,
-   "read": 521,
+   "read": 522,
    "internal": 39,
    "navigate": 118
   },
@@ -188,15 +188,15 @@
     }
    },
    "social.calls": {
-    "total": 66,
-    "read": 26,
+    "total": 67,
+    "read": 27,
     "write": 29,
     "navigate": 0,
     "internal": 11,
     "dev": 0,
     "covered": 13,
     "v2": {
-     "not-yet": 8,
+     "not-yet": 9,
      "never": 34,
      "n/a": 11,
      "read": 12,
@@ -376,7 +376,7 @@
    }
   },
   "byTenant": {
-   "any": 209,
+   "any": 210,
    "access": 27,
    "orgiq": 428,
    "assessment": 118,
@@ -385,8 +385,8 @@
    "social": 32,
    "orgiq+assessment+pipelines": 33
   },
-  "peopleRoutes": 965,
-  "peopleReads": 521,
+  "peopleRoutes": 966,
+  "peopleReads": 522,
   "peopleWrites": 444,
   "coveredRoutes": 245,
   "coveredReads": 166,
@@ -397,7 +397,7 @@
   "serverTools": 10,
   "v2Tools": 15,
   "v2Decisions": {
-   "not-yet": 227,
+   "not-yet": 228,
    "read": 166,
    "never": 448,
    "confirm": 78,
@@ -421,7 +421,7 @@
   },
   "v2Backlog": {
    "create": 11,
-   "list": 85,
+   "list": 86,
    "decide": 14,
    "get": 69,
    "search": 4,
@@ -5072,7 +5072,7 @@
   {"method":"GET","path":"/api/budgets/grants","source":"src/routes/budgets.ts:132","declaredAt":"src/routes/budgets.ts:132","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"read","family":"budgets","cedarAction":"ManageBudgets","actions":[],"readRoles":["org-leader","hr-admin","program-owner"],"readElseAction":"ManageBudgets","holders":["orgiq/hr-admin","orgiq/org-leader","orgiq/program-owner"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"budget","note":"the budgets read tier"}},
   {"method":"PUT","path":"/api/budgets/learning","source":"src/routes/budgets.ts:103","declaredAt":"src/routes/budgets.ts:103","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"write","family":"budgets","cedarAction":"ManageBudgets","actions":["ManageBudgets"],"holders":["orgiq/hr-admin","orgiq/org-leader","orgiq/program-owner"],"writePolicy":"skipped","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"allocations, caps, grants, kill switches, policy profiles"}},
   {"method":"GET","path":"/api/budgets/lines","source":"src/routes/budgets.ts:78","declaredAt":"src/routes/budgets.ts:78","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"read","family":"budgets","cedarAction":"ManageBudgets","actions":[],"readRoles":["org-leader","hr-admin","program-owner"],"readElseAction":"ManageBudgets","holders":["orgiq/hr-admin","orgiq/org-leader","orgiq/program-owner"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"budget","note":"the budgets read tier"}},
-  {"method":"GET","path":"/api/calls","source":"src/routes/page-calls.ts:40","declaredAt":"src/routes/page-calls.ts:40","stale":false,"snapshot":true,"tenants":["any"],"kind":"read","family":"social.calls","cedarAction":null,"actions":[],"floor":["ReadPageCalls"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"list","note":"a collection"}},
+  {"method":"GET","path":"/api/calls","source":"src/routes/page-calls.ts:42","declaredAt":"src/routes/page-calls.ts:42","stale":false,"snapshot":true,"tenants":["any"],"kind":"read","family":"social.calls","cedarAction":null,"actions":[],"floor":["ReadPageCalls"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"list","note":"a collection"}},
   {"method":"POST","path":"/api/calls/:callId/assistant/ack","source":"src/routes/meeting-assistant.ts:607","declaredAt":"src/routes/meeting-assistant.ts:607","stale":false,"snapshot":true,"tenants":["any"],"kind":"write","family":"social.calls","cedarAction":null,"actions":[],"unresolvedGates":["flagGate","staffTenantGate","callTenantAgrees","refuseMasquerade"],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"the meeting assistant is run from the call bar and its own words; a voice session is one person, and invite, extend (it holds money against the inviter), pause, dismiss, the voice switch (Milo speaking aloud to the whole call, a notice is posted) and the transcription acknowledgement are consent acts a person makes with a click (InviteMeetingAssistant)"}},
   {"method":"POST","path":"/api/calls/:callId/assistant/actions/:actionId/decision","source":"src/routes/meeting-assistant.ts:677","declaredAt":"src/routes/meeting-assistant.ts:677","stale":false,"snapshot":true,"tenants":["any"],"kind":"write","family":"social.calls","cedarAction":null,"actions":[],"unresolvedGates":["flagGate","staffTenantGate","callTenantAgrees","refuseMasquerade"],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"a confirmation is the asking person clicking Confirm or Decline on the card in the call chat; the server accepts it only from the person the action was offered to, and a spoken yes confirms nothing (design decision 5)"}},
   {"method":"POST","path":"/api/calls/:callId/assistant/dismiss","source":"src/routes/meeting-assistant.ts:605","declaredAt":"src/routes/meeting-assistant.ts:605","stale":false,"snapshot":true,"tenants":["any"],"kind":"write","family":"social.calls","cedarAction":null,"actions":[],"unresolvedGates":["move","flagGate","staffTenantGate","callTenantAgrees","refuseMasquerade"],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"the meeting assistant is run from the call bar and its own words; a voice session is one person, and invite, extend (it holds money against the inviter), pause, dismiss, the voice switch (Milo speaking aloud to the whole call, a notice is posted) and the transcription acknowledgement are consent acts a person makes with a click (InviteMeetingAssistant)"}},
@@ -5103,7 +5103,8 @@
   {"method":"DELETE","path":"/api/calls/:callId/page","source":"src/routes/call-pages.ts:52","declaredAt":"src/routes/call-pages.ts:52","stale":false,"snapshot":true,"tenants":["any"],"kind":"write","family":"social.calls","cedarAction":null,"actions":[],"writePolicy":"refused:destructive","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"page sharing is the live call's own control"}},
   {"method":"GET","path":"/api/calls/:callId/page","source":"src/routes/call-pages.ts:34","declaredAt":"src/routes/call-pages.ts:34","stale":false,"snapshot":true,"tenants":["any"],"kind":"read","family":"social.calls","cedarAction":null,"actions":[],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"get","note":"one record"}},
   {"method":"PUT","path":"/api/calls/:callId/page","source":"src/routes/call-pages.ts:51","declaredAt":"src/routes/call-pages.ts:51","stale":false,"snapshot":true,"tenants":["any"],"kind":"write","family":"social.calls","cedarAction":null,"actions":[],"writePolicy":"refused:active-call-state","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"page sharing is the live call's own control"}},
-  {"method":"GET","path":"/api/calls/tenant","source":"src/routes/page-calls.ts:56","declaredAt":"src/routes/page-calls.ts:56","stale":false,"snapshot":true,"tenants":["any"],"kind":"read","family":"social.calls","cedarAction":null,"actions":[],"floor":["ReadPageCalls"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"list","note":"a collection"}},
+  {"method":"GET","path":"/api/calls/live","source":"src/routes/page-calls.ts:97","declaredAt":"src/routes/page-calls.ts:97","stale":false,"snapshot":true,"tenants":["any"],"kind":"read","family":"social.calls","cedarAction":null,"actions":[],"floor":["ReadLiveCalls"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"list","note":"a collection"}},
+  {"method":"GET","path":"/api/calls/tenant","source":"src/routes/page-calls.ts:58","declaredAt":"src/routes/page-calls.ts:58","stale":false,"snapshot":true,"tenants":["any"],"kind":"read","family":"social.calls","cedarAction":null,"actions":[],"floor":["ReadPageCalls"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"list","note":"a collection"}},
   {"method":"GET","path":"/api/capabilities/browser-sessions","source":"src/routes/capabilities.ts:161","declaredAt":"src/routes/capabilities.ts:161","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"read","family":"observability","cedarAction":null,"actions":[],"floor":["ViewCapabilities"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"operator consoles, agent-facing reads and leadership data: the page, not the voice"}},
   {"method":"POST","path":"/api/capabilities/browser-sessions","source":"src/routes/capabilities.ts:166","declaredAt":"src/routes/capabilities.ts:166","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"write","family":"observability","cedarAction":null,"actions":[],"floor":["ViewCapabilities"],"writePolicy":"skipped","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"canary, judges, pointers, guardrails, browser and interpreter sessions, agent invoke"}},
   {"method":"DELETE","path":"/api/capabilities/browser-sessions/:sessionId","source":"src/routes/capabilities.ts:202","declaredAt":"src/routes/capabilities.ts:202","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"write","family":"observability","cedarAction":null,"actions":[],"floor":["ViewCapabilities"],"writePolicy":"refused:destructive","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"canary, judges, pointers, guardrails, browser and interpreter sessions, agent invoke"}},
