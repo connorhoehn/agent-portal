@@ -297,13 +297,20 @@ assessmentRouter.get('/teams/:id/scoring-logs/:stamp', viewGate, asyncHandler(as
   res.json(log);
 }));
 
+/** AT-9: a note's attendees, as a list or one comma-separated line; at most 20 names of 80 characters. */
+function parseAttendees(raw: unknown): string[] {
+  const list = Array.isArray(raw) ? raw : typeof raw === 'string' ? raw.split(',') : [];
+  const names = list.filter((n): n is string => typeof n === 'string').map((n) => n.trim().slice(0, 80)).filter(Boolean);
+  return [...new Set(names)].slice(0, 20);
+}
+
 const INTAKE_TEXT_SOURCE_TYPES = new Set(['survey', 'transcript', 'document', 'artifact', 'touchpoint']);
 
 assessmentRouter.post('/teams/:id/intake/text', scoreGate, asyncHandler(async (req, res) => {
   const id = requireTeamId(req.params['id']);
   const body = req.body as {
     dimension_id?: string | null; text?: string;
-    source_type?: string; title?: string; captured_by?: string; captured_at?: string;
+    source_type?: string; title?: string; captured_by?: string; captured_at?: string; attendees?: unknown;
   };
   if (!body.text || typeof body.text !== 'string') throw new ValidationError('text is required');
   const sourceType = INTAKE_TEXT_SOURCE_TYPES.has(body.source_type ?? '')
@@ -311,7 +318,7 @@ assessmentRouter.post('/teams/:id/intake/text', scoreGate, asyncHandler(async (r
     : undefined;
   const item = await provider.intakeText(id, {
     dimension_id: body.dimension_id ?? null, text: body.text, source_type: sourceType,
-    title: body.title, captured_at: body.captured_at,
+    title: body.title, captured_at: body.captured_at, attendees: parseAttendees(body.attendees),
   }, teamActor(req)); // the author is the session; a body `captured_by` is ignored (AT-4, audit AS-40)
   if (!item) throw new NotFoundError(`team ${id} not found`);
   res.status(201).json(item);
@@ -497,7 +504,7 @@ assessmentRouter.get('/agent/commands', viewGate, asyncHandler(async (_req, res)
 }));
 
 assessmentRouter.post('/runs/:runId/stop', runGate, asyncHandler(async (req, res) => {
-  const result = await provider.stopRun(String(req.params['runId']));
+  const result = await provider.stopRun(String(req.params['runId']), teamActor(req));
   if (!result.ok) { res.status(result.status).json({ error: result.reason }); return; }
   res.json(result.run);
 }));

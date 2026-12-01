@@ -496,3 +496,16 @@ ALTER TABLE assessment_team_exceptions ADD COLUMN IF NOT EXISTS requested_by_nam
 ALTER TABLE assessment_team_exceptions ADD COLUMN IF NOT EXISTS requested_at      TIMESTAMPTZ;
 ALTER TABLE assessment_team_exceptions ADD COLUMN IF NOT EXISTS approved_by_name  TEXT;
 ALTER TABLE assessment_team_exceptions ADD COLUMN IF NOT EXISTS decision_reason   TEXT;
+
+-- AT-9: a stopped run names who stopped it (the session, never the body).
+ALTER TABLE assessment_runs ADD COLUMN IF NOT EXISTS stopped_by      TEXT;
+ALTER TABLE assessment_runs ADD COLUMN IF NOT EXISTS stopped_by_name TEXT;
+
+-- AT-9: the submission (envelope id) whose N/A claim opened the request. A
+-- claim a lead denied is not requested again from the same submission; a new
+-- submission (a new envelope or revision) may ask again.
+ALTER TABLE assessment_team_exceptions ADD COLUMN IF NOT EXISTS submission_id TEXT;
+
+-- AT-9: who else was in the conversation a note records. The author stays
+-- captured_by (the session); attendees are optional and typed by the author.
+ALTER TABLE assessment_evidence ADD COLUMN IF NOT EXISTS attendees TEXT[] NOT NULL DEFAULT '{}';

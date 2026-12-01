@@ -6,6 +6,7 @@ import { Chip, DotMeter, Inline, T } from '@connorhoehn/ui-components/shared';
 import { confidenceValue, railTracks } from '../assessmentFormat';
 import type { Dimension } from '../types';
 import { LevelBadge } from './LevelBadge';
+import type { RailNaMark } from './dimensionStewardshipModel';
 
 const confidenceLabel = (confidence: string) => {
   const label = confidence.replace(/_/g, ' ').trim();
@@ -28,11 +29,12 @@ export function DimensionRailBadges({ dimension }: { dimension: Dimension }) {
   </>;
 }
 
-export function DimensionRailSubline({ dimension }: { dimension: Dimension }) {
+export function DimensionRailSubline({ dimension, naMark }: { dimension: Dimension; naMark?: RailNaMark | null }) {
   const tracks = railTracks(dimension);
   const assessed = tracks.verified !== '' && tracks.verified !== 'na';
   return <Inline gap="xs" align="center" wrap className="dimension-rail-metadata"
     data-claimed={tracks.claimed} data-verified={tracks.verified}>
+    {naMark && <Chip tone={naMark.tone} size="md" title={naMark.title} data-testid="dimension-rail-na-mark">{naMark.label}</Chip>}
     {dimension.is_na ? <T as="span" size="xs" tone="secondary">Not applicable</T>
       : !assessed && !tracks.claimed ? <T as="span" size="xs" tone="secondary">Not yet assessed</T>
         : <>

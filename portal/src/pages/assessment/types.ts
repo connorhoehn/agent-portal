@@ -447,6 +447,8 @@ export interface TeamException {
   /** The decider's name and reason (AT-4). */
   approved_by_name?: string | null;
   decision_reason?: string | null;
+  /** The submission whose N/A claim opened this request (AT-9). */
+  submission_id?: string | null;
 }
 
 export interface ArchetypeOption {
@@ -483,6 +485,8 @@ export interface IntakeItem {
   content_hash: string;
   evidence_count: number;
   dimensions_touched: string[];
+  /** Who else was in the conversation a note records (AT-9). */
+  attendees?: string[];
 }
 
 export interface ProvenanceLedgerResponse {

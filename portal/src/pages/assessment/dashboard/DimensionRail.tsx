@@ -1,6 +1,7 @@
 // GroupedList still owns focus, keyboard navigation, disclosure and activation.
 import { GroupedList, SegmentedControl, T, type GroupedListRow } from '@connorhoehn/ui-components/shared';
-import type { Dimension } from '../types';
+import type { Dimension, TeamException } from '../types';
+import { railNaMark } from './dimensionStewardshipModel';
 import { DimensionRailSubline } from './DimensionRow';
 import { dimensionRailGroup, dimensionRailGroups, dimensionRailTitle } from './scorecardHeaderModel';
 import './DimensionRail.css';
@@ -15,8 +16,10 @@ export function DimensionRailControls({ dimensions, onlyClaims, onChange }: {
     data-testid="dimension-rail-filter" />;
 }
 
-export function DimensionRailList({ dimensions, allDimensions, selectedId, onSelect }: {
+export function DimensionRailList({ dimensions, allDimensions, selectedId, onSelect, exceptions = [] }: {
   dimensions: Dimension[]; allDimensions: Dimension[]; selectedId: string | null; onSelect: (id: string) => void;
+  /** The team's N/A requests, for the pending or denied mark on a row (AT-9). */
+  exceptions?: TeamException[];
 }) {
   const rows: GroupedListRow[] = dimensions.map(dimension => {
     const index = allDimensions.findIndex(value => value.id === dimension.id);
@@ -24,7 +27,7 @@ export function DimensionRailList({ dimensions, allDimensions, selectedId, onSel
       id: dimension.id, groupId: dimensionRailGroup(dimension), title: dimension.title,
       ariaLabel: dimensionRailTitle(index, dimension.title),
       icon: <T as="span" size="xs" tone="secondary" className="dimension-rail-number">{String(index + 1).padStart(2, '0')}</T>,
-      subline: <DimensionRailSubline dimension={dimension} />,
+      subline: <DimensionRailSubline dimension={dimension} naMark={railNaMark(exceptions, dimension.id)} />,
     };
   });
   return <GroupedList groups={dimensionRailGroups(dimensions)} rows={rows} currentId={selectedId}

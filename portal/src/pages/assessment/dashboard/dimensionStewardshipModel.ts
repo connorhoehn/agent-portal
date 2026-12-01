@@ -17,6 +17,17 @@ export function currentException(exceptions: TeamException[], dimensionId: strin
   return forDim.find((e) => e.status === 'requested') ?? forDim.at(-1) ?? null;
 }
 
+/** AT-9: the mark a dimension carries in the dimension list while its N/A
+ *  request is pending or after it was denied; none once approved (the
+ *  dimension is then N/A and its row says so). */
+export type RailNaMark = { label: string; tone: 'info' | 'warning'; title: string };
+export function railNaMark(exceptions: TeamException[], dimensionId: string): RailNaMark | null {
+  const ex = currentException(exceptions, dimensionId);
+  if (ex?.status === 'requested') return { label: 'N/A asked', tone: 'info', title: 'An N/A request is waiting for a lead' };
+  if (ex?.status === 'denied') return { label: 'N/A denied', tone: 'warning', title: 'A lead denied the N/A request' };
+  return null;
+}
+
 /** Text as a sentence: one closing full stop, never two. */
 function asSentence(text: string): string {
   const t = text.trim();

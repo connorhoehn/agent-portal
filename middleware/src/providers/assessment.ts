@@ -1287,8 +1287,17 @@ export type PatchExceptionResult =
   | { ok: false; status: 400 | 404 | 409; reason: string };
 
 /** The refusal a lead reads when the request is their own (AT-4, audit AS-35). */
+/** AT-9: the plain sentence a repeat N/A claim from a denied submission gets. */
+export const DENIED_CLAIM_SENTENCE = 'A lead already denied N/A for this dimension from this submission,'
+  + ' so it was not asked again; a new submission may ask.';
+
 export const SELF_APPROVAL_REASON = 'You asked for this exception yourself, directly or through a run you started,'
   + ' so another lead or the program lead must decide it.';
+
+/** The submission a denied N/A claim on this dimension came from (AT-9). */
+export function deniedSubmissionFor(exceptions: M.TeamException[], dimensionId: string): string | null {
+  return exceptions.find((e) => e.dimension_id === dimensionId && e.status === 'denied')?.submission_id ?? null;
+}
 
 /** The exception a decision acts on: the pending one, else the latest decided one. */
 function currentException(exceptions: M.TeamException[], dimensionId: string): M.TeamException | null {
@@ -1442,6 +1451,8 @@ export interface ProvenanceLedgerItem {
   content_hash: string;
   evidence_count: number;
   dimensions_touched: string[];
+  /** Who else was in the conversation a note records (AT-9). */
+  attendees?: string[];
 }
 
 export interface ProvenanceLedgerResponse {
@@ -1491,6 +1502,7 @@ function buildProvenanceLedger(
     content_hash: e.evidence_id.replace(/^EV-/, ''),
     evidence_count: 1,
     dimensions_touched: e.dimension_id ? [e.dimension_id] : [],
+    ...(e.attendees?.length ? { attendees: e.attendees } : {}),
   }));
 
   const items = [...historical, ...pending].sort((a, b) => b.captured_at.localeCompare(a.captured_at));
@@ -1533,6 +1545,8 @@ export async function intakeText(
   payload: {
     dimension_id?: string | null; text: string;
     source_type?: M.EvidenceSourceType; title?: string; captured_at?: string;
+    /** Who else was in the conversation (AT-9). Optional; the author is the session. */
+    attendees?: string[];
   },
   /** Who recorded it: the session, never a name from the body (AT-4, audit AS-40). */
   author?: TeamActor,
@@ -1542,6 +1556,7 @@ export async function intakeText(
     excerpt: payload.text.slice(0, 500), supports_level: null, captured_at: payload.captured_at ?? clock.nowIso(),
     source_ref: `PROV-${hex()}`, scored: false, status: 'PENDING',
     title: payload.title, ...authorFields(author),
+    ...(payload.attendees?.length ? { attendees: payload.attendees } : {}),
   };
   if (!config.mock.aurora) {
     if (!(await A.teamExists(teamId))) return null;
@@ -1592,6 +1607,8 @@ export interface ApplyScoreInput {
   evidence_class?: string | null;
   source_meeting?: string;
   changed_by?: string;
+  /** The submission (envelope id) an N/A claim came from (AT-9). */
+  submission_id?: string | null;
 }
 
 export interface ApplyScoresPayload {
@@ -1610,6 +1627,8 @@ export interface AppliedScore {
    * `false` when no claim was made, so existing exact-shape assertions on a
    * plain score entry are unaffected. */
   na_claimed?: boolean;
+  /** Why an N/A claim opened no request (AT-9): a lead already denied it from this submission. */
+  na_refused?: string;
 }
 
 export interface RejectedScore {
@@ -1663,7 +1682,9 @@ type ScoreEntryComputation = {
   newEvidence: M.Evidence[];
   newFollowups: M.FollowUpQuestion[];
   applied: AppliedScore;
-  exceptionToRequest: { dimension_id: string; reason: string; requested_by?: string; requested_by_name?: string | null } | null;
+  exceptionToRequest: {
+    dimension_id: string; reason: string; requested_by?: string; requested_by_name?: string | null; submission_id?: string | null;
+  } | null;
 };
 
 function computeScoreEntry(
@@ -1680,6 +1701,8 @@ function computeScoreEntry(
   // freshly-opened exception's `requested_by` so patchException can refuse
   // self-approval later — never set on an exception that already exists.
   requestedBy?: string,
+  // The submission whose N/A claim a lead denied on this dimension, if any (AT-9).
+  deniedSubmissionId?: string | null,
 ): { ok: false; reason: string } | { ok: true; result: ScoreEntryComputation } {
   if (!M.DIMENSION_IDS.includes(entry.dimension_id)) {
     return { ok: false, reason: `unknown dimension id "${entry.dimension_id}" — must be "1".."17"` };
@@ -1756,12 +1779,16 @@ function computeScoreEntry(
   // still scored from suggested_level like any other entry.
   const naClaimed = !!entry.is_na;
   const naApproved = naClaimed && hasApprovedException;
-  const exceptionToRequest = naClaimed && !naApproved && !hasRequestedException
+  // AT-9 (audit AS-33): a claim a lead already denied is not asked again from
+  // the same submission. The claim is still recorded; a new submission may ask.
+  const deniedBefore = naClaimed && !!entry.submission_id && entry.submission_id === deniedSubmissionId;
+  const exceptionToRequest = naClaimed && !naApproved && !hasRequestedException && !deniedBefore
     ? {
       dimension_id: entry.dimension_id,
       reason: entry.rationale || `N/A claimed by ${entry.changed_by ?? 'agent scoring run'} — pending lead approval.`,
       requested_by: requestedBy,
       requested_by_name: requesterName(requestedBy),
+      submission_id: entry.submission_id ?? null,
     }
     : null;
 
@@ -1796,7 +1823,8 @@ function computeScoreEntry(
   }
   const historyEntry: M.DimensionHistoryEntry = {
     from_level: current.current_level, to_level: level ?? null, is_na: naApproved,
-    rationale: entry.rationale, evidence_ids: newEvidence.map((e) => e.evidence_id),
+    rationale: deniedBefore ? `${asSentence(entry.rationale)} ${DENIED_CLAIM_SENTENCE}` : entry.rationale,
+    evidence_ids: newEvidence.map((e) => e.evidence_id),
     source_meeting: entry.source_meeting ?? `teams/${teamId} (agent scoring run)`,
     changed_at: now, changed_by: entry.changed_by ?? 'orgiq-assessment-scorer',
     na_claimed: naClaimed,
@@ -1818,6 +1846,7 @@ function computeScoreEntry(
   const applied: AppliedScore = {
     dimension_id: entry.dimension_id, current_level: newScore.current_level,
     cap_applied: capApplied, ...(naClaimed && { na_claimed: true }),
+    ...(deniedBefore && { na_refused: DENIED_CLAIM_SENTENCE }),
   };
 
   return { ok: true, result: { newScore, historyEntry, newEvidence, newFollowups, applied, exceptionToRequest } };
@@ -1852,17 +1881,20 @@ async function applyScoresImpl(
     const current = dims[entry.dimension_id] ?? emptyScore(entry.dimension_id);
     const hasApprovedException = team.exceptions.some((e) => e.dimension_id === entry.dimension_id && e.status === 'approved');
     const hasRequestedException = team.exceptions.some((e) => e.dimension_id === entry.dimension_id && e.status === 'requested');
-    const computed = computeScoreEntry(entry, relevant, current, hasApprovedException, hasRequestedException, now, teamId, requestedBy);
+    const deniedSubmission = deniedSubmissionFor(team.exceptions, entry.dimension_id);
+    const computed = computeScoreEntry(entry, relevant, current, hasApprovedException, hasRequestedException, now, teamId, requestedBy, deniedSubmission);
     if (!computed.ok) { rejected.push({ dimension_id: entry.dimension_id, reason: computed.reason }); continue; }
 
     const { newScore, exceptionToRequest } = computed.result;
     if (exceptionToRequest) {
-      team.exceptions.push({
+      // One row per dimension, as the table keeps it: a new request replaces a denial.
+      team.exceptions = [...team.exceptions.filter((e) => e.dimension_id !== exceptionToRequest.dimension_id), {
         dimension_id: exceptionToRequest.dimension_id, status: 'requested', source: 'manual',
         reason: exceptionToRequest.reason, approved_by: '', approved_at: '',
         requested_by: exceptionToRequest.requested_by,
         requested_by_name: exceptionToRequest.requested_by_name ?? null, requested_at: now,
-      });
+        submission_id: exceptionToRequest.submission_id ?? null,
+      }];
     }
     dims[entry.dimension_id] = newScore;
     applied.push(computed.result.applied);
@@ -2186,9 +2218,10 @@ export function buildScoringLogForTeam(
     const pendingEvidence = evidenceLog.filter((e) => e.dimension_id === dimId && isStandingEvidence(e));
     const evidenceItems = [...scoredEvidence, ...pendingEvidence];
     let hint: M.DimensionHint | undefined;
+    let hintEnvelope: string | null = null;
     for (const env of committed) {
       hint = env.dimension_hints.find((h) => h.dimension_id === dimId);
-      if (hint) break;
+      if (hint) { hintEnvelope = env.envelope_id; break; }
     }
 
     if (hint?.claimed_na) {
@@ -2199,6 +2232,8 @@ export function buildScoringLogForTeam(
           + ' the claim and opening an exception request for lead review.',
         evidence_excerpts: hint.evidence_context ? [hint.evidence_context] : [],
         follow_up_questions: [], na_claimed: true, self_claimed_level: null,
+        // AT-9: the submission the claim came from, so a denied claim is not asked again from it.
+        ...(hintEnvelope ? { submission_id: hintEnvelope } : {}),
         evidence_class: 'attested', cap_applied: false,
       };
     }
@@ -2306,6 +2341,8 @@ function scoringLogToApplyPayload(log: M.ScoringLog, runId: string): ApplyScores
       confidence: s.confidence, rationale: s.rationale, evidence_excerpts: s.evidence_excerpts,
       follow_up_questions: s.follow_up_questions, self_claimed_level: s.self_claimed_level,
       evidence_class: s.evidence_class,
+      // The submission the claim came from: the entry's own, else the one the run scored (AT-9).
+      ...((s.submission_id ?? log.envelope_id) ? { submission_id: s.submission_id ?? log.envelope_id } : {}),
       source_meeting: runId, changed_by: 'agent:score-dimensions',
     })),
   };
@@ -2558,17 +2595,20 @@ export async function stopRun(...a: Parameters<typeof stopRunImpl>): ReturnType<
   return result;
 }
 
-async function stopRunImpl(runId: string): Promise<StopRunResult> {
+async function stopRunImpl(runId: string, actor?: TeamActor): Promise<StopRunResult> {
+  // AT-9 (audit AS-35): the record names who stopped it, from the session.
+  const stopper = actor?.name ?? 'operator';
+  const reason = `stopped by ${stopper}`;
+  const stoppedBy = actor ? { stopped_by: actor.sub, stopped_by_name: actor.name } : {};
   if (!config.mock.aurora) {
     const result = await A.withRunTransaction<StopRunResult>(runId, async () => {
     const run = await A.fetchRun(runId);
     if (!run) return { ok: false, status: 404, reason: 'run not found' };
     if (run.status !== 'running') return { ok: false, status: 409, reason: `run is already ${run.status}` };
     const finishedAt = clock.nowIso();
-    const reason = 'stopped by operator';
-    const summary = `Stopped by operator before ${run.command} finished.`;
-    await A.updateRunStatus(runId, { status: 'failed', finished_at: finishedAt, summary, error: reason });
-    return { ok: true, run: { ...run, status: 'failed', finished_at: finishedAt, error: reason, summary } };
+    const summary = `Stopped by ${stopper} before ${run.command} finished.`;
+    await A.updateRunStatus(runId, { status: 'failed', finished_at: finishedAt, summary, error: reason, ...stoppedBy });
+    return { ok: true, run: { ...run, status: 'failed', finished_at: finishedAt, error: reason, summary, ...stoppedBy } };
     });
     if (result.ok) assessmentBroker.publish({ type: 'run.failed', run_id: runId, command: result.run.command,
       team_id: result.run.team_id, reason: result.run.error!, ts: result.run.finished_at! });
@@ -2579,8 +2619,9 @@ async function stopRunImpl(runId: string): Promise<StopRunResult> {
   if (run.status !== 'running') return { ok: false, status: 409, reason: `run is already ${run.status}` };
   run.status = 'failed';
   run.finished_at = clock.nowIso();
-  run.error = 'stopped by operator';
-  run.summary = `Stopped by operator before ${run.command} finished.`;
+  run.error = reason;
+  run.summary = `Stopped by ${stopper} before ${run.command} finished.`;
+  Object.assign(run, stoppedBy);
   assessmentBroker.publish({
     type: 'run.failed', run_id: run.id, command: run.command, team_id: run.team_id, reason: run.error, ts: run.finished_at,
   });

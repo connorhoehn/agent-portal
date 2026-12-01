@@ -3018,6 +3018,8 @@ export interface EvidenceLogItem {
   withdrawn_by?: string | null;
   withdrawn_reason?: string | null;
   corrections?: EvidenceCorrection[];
+  /** Who else was in the conversation a note records (AT-9); the author is captured_by. */
+  attendees?: string[];
 }
 
 // ─── Teams ──────────────────────────────────────────────────────────────────
@@ -3050,6 +3052,8 @@ export interface TeamException {
    * `approved_at` hold the decider's subject and time for either outcome. */
   approved_by_name?: string | null;
   decision_reason?: string | null;
+  /** The submission (envelope id) whose N/A claim opened this request (AT-9). */
+  submission_id?: string | null;
 }
 
 export interface ArchetypeOption {
@@ -3484,6 +3488,9 @@ export interface MockRun {
   files_written: string[];
   /** Who launched it: the session subject, never the body (AT-4). */
   launched_by?: string | null;
+  /** Who stopped it, when someone did: the session subject and name (AT-9). */
+  stopped_by?: string | null;
+  stopped_by_name?: string | null;
 }
 
 // Mutated in place: launchRun() pushes new records and a mock timer advances
@@ -3719,6 +3726,8 @@ export interface ScoringLogEntry {
   self_claimed_level: number | null;
   evidence_class: EvidenceClass | null;
   cap_applied: boolean;
+  /** The submission an N/A claim came from (AT-9). */
+  submission_id?: string | null;
 }
 
 export interface ScoringLog {

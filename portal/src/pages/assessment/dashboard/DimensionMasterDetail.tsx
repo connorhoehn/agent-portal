@@ -45,6 +45,7 @@ import {
   fmtDate,
   hasOpenClaim,
   type Dimension,
+  type TeamException,
 } from '../types';
 import { DimensionRailControls, DimensionRailList } from './DimensionRail';
 import { DimensionDetailHeader } from './DimensionDetailHeader';
@@ -472,6 +473,11 @@ export function DimensionMasterDetail({ dimensions, selectedId, onSelect, teamId
   const effectiveId = filtered.some((dimension) => dimension.id === selectedId) ? selectedId : fallbackId;
   // The rail folds to a strip (the library rail fold, remembered per device and band).
   const fold = useRailFold({ storageKey: 'assessment.dimension-rail' });
+  // AT-9: the team's N/A requests mark their rows in the list; refetched
+  // whenever the pane reports a change (a request or a decision).
+  const { data: exceptionData, refresh: refreshExceptions } = useFetch<{ exceptions: TeamException[] }>(
+    `/api/assessment/teams/${encodeURIComponent(teamId)}/exceptions`);
+  const changed = () => { refreshExceptions(); onChanged(); };
   // The tab and drafter command live here, not in the pane, because the docked
   // composer (the pane's footer) needs both; a new dimension starts on Progress.
   const [tab, setTab] = useState<DetailTabKey>('progress');
@@ -495,7 +501,8 @@ export function DimensionMasterDetail({ dimensions, selectedId, onSelect, teamId
       rail={filtered.length === 0 ? (
         <InlinePlaceholder size="sm" align="center" className="p-5">No dimension has an open claim.</InlinePlaceholder>
       ) : (
-        <DimensionRailList dimensions={filtered} allDimensions={dimensions} selectedId={effectiveId} onSelect={onSelect} />
+        <DimensionRailList dimensions={filtered} allDimensions={dimensions} selectedId={effectiveId} onSelect={onSelect}
+          exceptions={exceptionData?.exceptions ?? []} />
       )}
       panePadding="none"
       paneHeader={header}
@@ -507,7 +514,7 @@ export function DimensionMasterDetail({ dimensions, selectedId, onSelect, teamId
       data-testid="assessment-dimension-master-detail"
     >
       {effective ? (
-        <DetailPane key={effective.id} dimension={effective} index={indexOf(effective.id)} teamId={teamId} tab={tab} onTabChange={setTab} command={command} onChanged={onChanged} />
+        <DetailPane key={effective.id} dimension={effective} index={indexOf(effective.id)} teamId={teamId} tab={tab} onTabChange={setTab} command={command} onChanged={changed} />
       ) : (
         <InlinePlaceholder size="sm" align="center" className="p-5">No dimensions match these filters.</InlinePlaceholder>
       )}

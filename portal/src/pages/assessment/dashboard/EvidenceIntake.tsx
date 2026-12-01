@@ -60,6 +60,7 @@ function TouchpointForm({ teamId, onSaved }: { teamId: string; onSaved: () => vo
   const recorder = useOptionalSession()?.name ?? 'you';
   const [meetingDate, setMeetingDate] = useState(todayIso());
   const [title, setTitle] = useState('');
+  const [attendees, setAttendees] = useState('');
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -75,9 +76,12 @@ function TouchpointForm({ teamId, onSaved }: { teamId: string; onSaved: () => vo
         text,
         title: title || undefined,
         captured_at: meetingDate || undefined,
+        // AT-9: who else was there; the server splits the line on commas.
+        attendees: attendees.trim() || undefined,
       });
       toastSuccess(null, 'Touchpoint note saved.');
       setTitle('');
+      setAttendees('');
       setText('');
       setMeetingDate(todayIso());
       onSaved();
@@ -104,6 +108,12 @@ function TouchpointForm({ teamId, onSaved }: { teamId: string; onSaved: () => vo
         <FormField label="Title" hint="Optional">
           {(wiring) => (
             <Input {...wiring} type="text" value={title} onChange={(e) => setTitle(e.target.value)} />
+          )}
+        </FormField>
+        <FormField label="Attendees" hint="Optional. Who else was there, separated by commas">
+          {(wiring) => (
+            <Input {...wiring} type="text" value={attendees} onChange={(e) => setAttendees(e.target.value)}
+              data-testid="touchpoint-attendees" />
           )}
         </FormField>
         <FormField label="Note">
@@ -266,7 +276,9 @@ const LEDGER_COLUMNS: DataTableColumn<LedgerItem>[] = [
   {
     key: 'captured_by',
     header: 'Via',
-    render: (item) => item.captured_by || '—',
+    render: (item) => item.attendees?.length
+      ? `${item.captured_by || '—'}, with ${item.attendees.join(', ')}`
+      : item.captured_by || '—',
   },
   {
     key: 'coverage',

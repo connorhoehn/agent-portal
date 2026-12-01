@@ -180,6 +180,8 @@ export const SHAPE_ENTITIES: Array<ShapeEntity<any>> = [
         'AT-4: the decider as the scorecard prints them, written by a decision. The seeded approved row names its decider in approved_by.',
       decision_reason:
         'AT-4: the reason a lead gave for a decision, required when a decision is changed. No seeded decision carries one.',
+      submission_id:
+        'AT-9: the submission whose N/A claim opened the request, so a denied claim is not asked again from it. The seeded exceptions were not opened by a submission run.',
     },
     knownDrift: {
       approved_at:
@@ -227,6 +229,8 @@ export const SHAPE_ENTITIES: Array<ShapeEntity<any>> = [
         'AT-4: set with withdrawn_at; absent while the item stands.',
       corrections:
         'AT-4: earlier texts, appended by a correction. No seeded item was ever corrected; the reader treats an absent list as the column default `[]`.',
+      attendees:
+        'AT-9: who else was in a note\'s conversation, typed by its author on the intake form. No seeded item is a note with attendees; the reader treats an absent list as the column default `{}`.',
     },
   },
   {
@@ -253,6 +257,8 @@ export const SHAPE_ENTITIES: Array<ShapeEntity<any>> = [
         'AT-4: set with withdrawn_at; absent while the item stands.',
       corrections:
         'AT-4: earlier texts, appended by a correction. No seeded item was ever corrected; the reader treats an absent list as the column default `[]`.',
+      attendees:
+        'AT-9: who else was in a note\'s conversation, typed by its author on the intake form. No seeded item is a note with attendees; the reader treats an absent list as the column default `{}`.',
     },
   },
   {
@@ -341,6 +347,10 @@ export const SHAPE_ENTITIES: Array<ShapeEntity<any>> = [
       dispatch_claimed_at: 'Database worker lease acquisition timestamp. Mock timers have no worker claim, and the public run ledger does not expose execution leases.',
       launched_by:
         'The session sub, and the DDL comment says "never the body" — it is attribution the server stamps from the cookie at launch. A seeded run has no session behind it, so a fixture value here would be a fabricated actor on an audit column.',
+      stopped_by:
+        'AT-9: the session subject that stopped the run, stamped by the stop route. No seeded run was stopped by a person, so a value here would invent one.',
+      stopped_by_name:
+        'AT-9: the stopper\'s name as the run ledger prints it; set with stopped_by.',
     },
   },
   {

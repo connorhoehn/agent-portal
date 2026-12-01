@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  currentException, decisionAccess, exceptionSentence, mayCorrect, mayRequest, mayWithdraw, withdrawnSentence,
+  currentException, decisionAccess, exceptionSentence, mayCorrect, mayRequest, mayWithdraw, railNaMark, withdrawnSentence,
 } from '../dimensionStewardshipModel.ts';
 import type { TeamEvidenceItem, TeamException } from '../../types.ts';
 
@@ -54,4 +54,12 @@ test('only the author corrects, and only while undecided; the author or a lead w
   const gone = { ...note, withdrawn_at: '2026-12-01T12:00:00Z', withdrawn_by: 'Jonas Lindqvist', withdrawn_reason: 'Wrong team.' };
   assert.equal(mayWithdraw(gone, lead), false);
   assert.match(withdrawnSentence(gone)!, /Withdrawn by Jonas Lindqvist.*Wrong team\..*no longer counts/);
+});
+
+test('AT-9: the dimension list marks a pending or denied N/A request, and nothing once approved', () => {
+  assert.equal(railNaMark([asked], '7')?.label, 'N/A asked');
+  assert.equal(railNaMark([{ ...asked, status: 'denied' }], '7')?.label, 'N/A denied');
+  assert.equal(railNaMark([{ ...asked, status: 'denied' }], '7')?.tone, 'warning');
+  assert.equal(railNaMark([{ ...asked, status: 'approved' }], '7'), null);
+  assert.equal(railNaMark([asked], '8'), null);
 });

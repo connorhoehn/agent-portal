@@ -109,12 +109,13 @@ function rowToException(r: Record<string, unknown>): M.TeamException {
     ...(r['requested_at'] == null ? {} : { requested_at: toStr(r['requested_at']) }),
     ...(r['approved_by_name'] == null ? {} : { approved_by_name: toStr(r['approved_by_name']) }),
     ...(r['decision_reason'] == null ? {} : { decision_reason: toStr(r['decision_reason']) }),
+    ...(r['submission_id'] == null ? {} : { submission_id: toStr(r['submission_id']) }),
   };
 }
 
 /** The exception columns every read returns (AT-4 added the names, the ask time and the decision reason). */
 const EXCEPTION_COLS = `dimension_id, status, source, reason, approved_by, approved_at::text AS approved_at, requested_by,
-            requested_by_name, requested_at::text AS requested_at, approved_by_name, decision_reason`;
+            requested_by_name, requested_at::text AS requested_at, approved_by_name, decision_reason, submission_id`;
 
 function rowToTeam(r: Record<string, unknown>, exceptions: M.TeamException[]): M.MockTeam {
   return {
@@ -378,6 +379,7 @@ function rowToEvidenceLogItem(r: Record<string, unknown>): M.EvidenceLogItem {
     scored: toBool(r['scored']), status: toStr(r['status']) as M.EvidenceStatus,
     title: r['title'] == null ? undefined : toStr(r['title']),
     ...evidenceStewardship(r),
+    ...(toStrArr(r['attendees']).length ? { attendees: toStrArr(r['attendees']) } : {}),
   };
 }
 
@@ -467,7 +469,7 @@ export async function fetchAllDimensionScores(): Promise<Map<string, Record<stri
 export async function fetchEvidenceLog(teamId: string): Promise<M.EvidenceLogItem[]> {
   const rows = await exec(
     `SELECT evidence_id, dimension_id, source_type, excerpt, supports_level, captured_at::text AS captured_at,
-            source_ref, scored, status, title, ${STEWARDSHIP_COLS}
+            source_ref, scored, status, title, attendees, ${STEWARDSHIP_COLS}
        FROM assessment_evidence WHERE team_id = :tid AND scored = FALSE ORDER BY captured_at ASC`,
     [s('tid', teamId)],
   );
@@ -505,13 +507,13 @@ export async function insertEvidenceRow(teamId: string, ev: M.Evidence): Promise
 
 export async function insertEvidenceLogItem(teamId: string, item: M.EvidenceLogItem): Promise<void> {
   await exec(
-    `INSERT INTO assessment_evidence (evidence_id, team_id, dimension_id, source_type, excerpt, supports_level, captured_at, source_ref, scored, status, title, captured_by, captured_by_sub)
-     VALUES (:id, :tid, :did, :stype, :excerpt, :level, :captured::timestamptz, :ref, FALSE, :status, :title, :by, :by_sub)`,
+    `INSERT INTO assessment_evidence (evidence_id, team_id, dimension_id, source_type, excerpt, supports_level, captured_at, source_ref, scored, status, title, captured_by, captured_by_sub, attendees)
+     VALUES (:id, :tid, :did, :stype, :excerpt, :level, :captured::timestamptz, :ref, FALSE, :status, :title, :by, :by_sub, :attendees)`,
     [
       s('id', item.evidence_id), s('tid', teamId), maybe('did', item.dimension_id), s('stype', item.source_type),
       s('excerpt', item.excerpt), maybeInt('level', item.supports_level), s('captured', item.captured_at),
       s('ref', item.source_ref), s('status', item.status), maybe('title', item.title ?? null), maybe('by', item.captured_by ?? null),
-      maybe('by_sub', item.captured_by_sub ?? null),
+      maybe('by_sub', item.captured_by_sub ?? null), arrp('attendees', item.attendees ?? []),
     ],
   );
 }
@@ -520,7 +522,7 @@ export async function insertEvidenceLogItem(teamId: string, item: M.EvidenceLogI
 export async function fetchEvidenceItem(teamId: string, evidenceId: string): Promise<M.EvidenceLogItem | null> {
   const rows = await exec(
     `SELECT evidence_id, dimension_id, source_type, excerpt, supports_level, captured_at::text AS captured_at,
-            source_ref, scored, status, title, ${STEWARDSHIP_COLS}
+            source_ref, scored, status, title, attendees, ${STEWARDSHIP_COLS}
        FROM assessment_evidence WHERE team_id = :tid AND evidence_id = :id`,
     [s('tid', teamId), s('id', evidenceId)],
   );
@@ -574,17 +576,19 @@ export async function insertHistoryRow(teamId: string, dimensionId: string, entr
 
 export async function requestExceptionRow(
   teamId: string, dimensionId: string, reason: string, requestedBy?: string | null, requestedByName?: string | null,
+  submissionId?: string | null,
 ): Promise<void> {
   await exec(
     `INSERT INTO assessment_team_exceptions (team_id, dimension_id, status, source, reason, approved_by, approved_at, requested_by,
-                                            requested_by_name, requested_at)
-     VALUES (:tid, :did, 'requested', 'manual', :reason, '', NULL, :requested_by, :requested_by_name, NOW())
+                                            requested_by_name, requested_at, submission_id)
+     VALUES (:tid, :did, 'requested', 'manual', :reason, '', NULL, :requested_by, :requested_by_name, NOW(), :submission_id)
      ON CONFLICT (team_id, dimension_id) DO UPDATE SET
        status = 'requested', source = 'manual', reason = EXCLUDED.reason, approved_by = '', approved_at = NULL,
        requested_by = EXCLUDED.requested_by, requested_by_name = EXCLUDED.requested_by_name,
-       requested_at = EXCLUDED.requested_at, approved_by_name = NULL, decision_reason = NULL`,
+       requested_at = EXCLUDED.requested_at, approved_by_name = NULL, decision_reason = NULL,
+       submission_id = EXCLUDED.submission_id`,
     [s('tid', teamId), s('did', dimensionId), s('reason', reason), maybe('requested_by', requestedBy ?? null),
-      maybe('requested_by_name', requestedByName ?? null)],
+      maybe('requested_by_name', requestedByName ?? null), maybe('submission_id', submissionId ?? null)],
   );
 }
 
@@ -612,7 +616,9 @@ type ScoreComputationResult = {
   newEvidence: M.Evidence[];
   newFollowups: M.FollowUpQuestion[];
   applied: AppliedScore;
-  exceptionToRequest: { dimension_id: string; reason: string; requested_by?: string; requested_by_name?: string | null } | null;
+  exceptionToRequest: {
+    dimension_id: string; reason: string; requested_by?: string; requested_by_name?: string | null; submission_id?: string | null;
+  } | null;
 };
 
 export type ComputeScoreEntryFn = (
@@ -624,6 +630,7 @@ export type ComputeScoreEntryFn = (
   now: string,
   teamId: string,
   requestedBy?: string,
+  deniedSubmissionId?: string | null,
 ) => { ok: false; reason: string } | { ok: true; result: ScoreComputationResult };
 
 export async function auroraApplyScores(
@@ -645,7 +652,8 @@ export async function auroraApplyScores(
     const current = dims[entry.dimension_id] ?? emptyDimensionScore(entry.dimension_id);
     const hasApproved = team.exceptions.some((e) => e.dimension_id === entry.dimension_id && e.status === 'approved');
     const hasRequested = team.exceptions.some((e) => e.dimension_id === entry.dimension_id && e.status === 'requested');
-    const computed = computeEntry(entry, relevant, current, hasApproved, hasRequested, now, teamId, requestedBy);
+    const deniedSubmission = team.exceptions.find((e) => e.dimension_id === entry.dimension_id && e.status === 'denied')?.submission_id ?? null;
+    const computed = computeEntry(entry, relevant, current, hasApproved, hasRequested, now, teamId, requestedBy, deniedSubmission);
     if (!computed.ok) { rejected.push({ dimension_id: entry.dimension_id, reason: computed.reason }); continue; }
     const { newScore, historyEntry, newEvidence, newFollowups, applied: appliedEntry, exceptionToRequest } = computed.result;
 
@@ -655,10 +663,12 @@ export async function auroraApplyScores(
     await insertHistoryRow(teamId, entry.dimension_id, historyEntry);
     if (exceptionToRequest) {
       await requestExceptionRow(teamId, exceptionToRequest.dimension_id, exceptionToRequest.reason,
-        exceptionToRequest.requested_by ?? null, exceptionToRequest.requested_by_name ?? null);
+        exceptionToRequest.requested_by ?? null, exceptionToRequest.requested_by_name ?? null, exceptionToRequest.submission_id ?? null);
       // Keep the in-memory copy in sync in case the same dimension appears
       // twice in one payload and both entries claim N/A.
+      team.exceptions = team.exceptions.filter((e) => e.dimension_id !== exceptionToRequest.dimension_id);
       team.exceptions.push({
+        submission_id: exceptionToRequest.submission_id ?? null,
         dimension_id: exceptionToRequest.dimension_id, status: 'requested', source: 'manual',
         reason: exceptionToRequest.reason, approved_by: '', approved_at: '',
         requested_by: exceptionToRequest.requested_by,
@@ -761,11 +771,12 @@ function rowToRun(r: Record<string, unknown>): M.MockRun {
     source: toStr(r['source']), started_at: toStr(r['started_at']), finished_at: toStrOrNull(r['finished_at']),
     summary: toStr(r['summary']), error: toStrOrNull(r['error']), files_written: toStrArr(r['files_written']),
     ...(r['launched_by'] == null ? {} : { launched_by: toStr(r['launched_by']) }),
+    ...(r['stopped_by'] == null ? {} : { stopped_by: toStr(r['stopped_by']), stopped_by_name: toStrOrNull(r['stopped_by_name']) }),
   };
 }
 
 const RUN_COLS = `id, command, team_id, args, status, source, started_at::text AS started_at,
-                   finished_at::text AS finished_at, summary, error, files_written, launched_by`;
+                   finished_at::text AS finished_at, summary, error, files_written, launched_by, stopped_by, stopped_by_name`;
 
 export async function fetchRuns(filters: { command?: string; team?: string; status?: string; limit?: number }): Promise<M.MockRun[]> {
   const clauses: string[] = [];
@@ -851,14 +862,19 @@ export async function countRunningTotal(): Promise<number> {
 
 export async function updateRunStatus(
   runId: string,
-  patch: { status: M.RunStatus; finished_at: string; summary?: string; error?: string | null; files_written?: string[] },
+  patch: {
+    status: M.RunStatus; finished_at: string; summary?: string; error?: string | null; files_written?: string[];
+    stopped_by?: string | null; stopped_by_name?: string | null;
+  },
 ): Promise<void> {
   await exec(
     `UPDATE assessment_runs SET status = :status, finished_at = :fin::timestamptz,
             summary = COALESCE(:summary, summary), error = :error,
-            files_written = COALESCE(:files, files_written)
+            files_written = COALESCE(:files, files_written),
+            stopped_by = COALESCE(:stopped_by, stopped_by), stopped_by_name = COALESCE(:stopped_by_name, stopped_by_name)
       WHERE id = :id`,
     [
+      maybe('stopped_by', patch.stopped_by ?? null), maybe('stopped_by_name', patch.stopped_by_name ?? null),
       s('status', patch.status), s('fin', patch.finished_at),
       patch.summary == null ? nul('summary') : s('summary', patch.summary),
       patch.error == null ? nul('error') : s('error', patch.error),

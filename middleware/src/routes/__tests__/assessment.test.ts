@@ -328,7 +328,7 @@ describe('agent commands + stop', () => {
     const stop = await request(app).post(`/api/assessment/runs/${target!.id}/stop`);
     expect(stop.status).toBe(200);
     expect(stop.body.status).toBe('failed');
-    expect(stop.body.error).toBe('stopped by operator');
+    expect(stop.body.error).toBe('stopped by u-test'); // AT-9: the stopper is named (the session has no name here)
     expect(stop.body.finished_at).toEqual(expect.any(String));
     // The record is the truth of what happened: "stopped" never overwrites a terminal status.
     const again = await request(app).post(`/api/assessment/runs/${target!.id}/stop`);
