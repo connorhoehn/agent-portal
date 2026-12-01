@@ -33,4 +33,6 @@ test('the Expires line: an ended grant says how it ended, never "Expires in"; a 
   // Live: the server says 3 hours are left, whatever the browser's clock reads against expiresAt.
   assert.equal(expiryLine({ ...base, status: 'active', revokedAt: null, expiresInMs: 3 * 3_600_000 }, fmt, Date.parse('2026-12-01T00:00:00.000Z')), 'at 2026-12-01T03');
   assert.equal(expiryLine({ ...base, status: 'pending', expiresAt: null, revokedAt: null }, fmt), 'When provisioned');
+  // Revoked an hour ago by a server clock 18 hours ahead of the browser: still an hour ago here.
+  assert.equal(expiryLine({ ...base, status: 'revoked', revokedAt: '2026-12-01T17:00:00.000Z', asOf: '2026-12-01T18:00:00.000Z' }, fmt, Date.parse('2026-12-01T00:00:00.000Z')), 'Revoked at 2026-11-30T23');
 });

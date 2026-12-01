@@ -143,6 +143,8 @@ export interface AccessRequest {
    * open or done, if any.
    */
   expiresInMs?: number | null;
+  /** The server's clock when this was read, so a page can say how long ago something happened by the same clock. */
+  asOf?: string;
   renewsRequestId?: string | null;
   renewal?: { opensAt: string; requestId: string | null } | null;
   sod: { verdict: SodVerdict; conflicts: SodConflict[]; overriddenBy?: Person | null; overrideReason?: string | null };

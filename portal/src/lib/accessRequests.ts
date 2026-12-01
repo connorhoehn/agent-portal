@@ -84,6 +84,8 @@ export interface AccessRequest {
   revokedAt?: string | null;
   /** Ledger AC-3: time left by the server's clock on a live time-bound grant, else null. */
   expiresInMs?: number | null;
+  /** The server's clock when the record was read (the mock's Access clock may run ahead of the browser's). */
+  asOf?: string;
   /** The grant this request renews, and (on a live time-bound grant) when renewal opens and the renewal filed, if any. */
   renewsRequestId?: string | null;
   renewal?: { opensAt: string; requestId: string | null } | null;
@@ -199,9 +201,11 @@ export const ACCESS_API = '/api/access';
  * when and how it ended, never "Expires in"; a live one counts down by the
  * server's clock (`expiresInMs`), which the mock's Access clock may move.
  */
-export function expiryLine(r: Pick<AccessRequest, 'status' | 'duration' | 'expiresAt' | 'revokedAt' | 'expiresInMs'>, fmt: (iso: string) => string, nowMs: number = Date.now()): string {
-  if (r.status === 'revoked') return r.revokedAt ? `Revoked ${fmt(r.revokedAt)}` : 'Revoked';
-  if (r.status === 'expired') return r.revokedAt ? `Ended ${fmt(r.revokedAt)}` : 'Ended';
+export function expiryLine(r: Pick<AccessRequest, 'status' | 'duration' | 'expiresAt' | 'revokedAt' | 'expiresInMs' | 'asOf'>, fmt: (iso: string) => string, nowMs: number = Date.now()): string {
+  // An instant the server stamped, moved onto the browser's clock by the server's own reading of "now".
+  const onOurClock = (iso: string) => (r.asOf ? new Date(nowMs + Date.parse(iso) - Date.parse(r.asOf)).toISOString() : iso);
+  if (r.status === 'revoked') return r.revokedAt ? `Revoked ${fmt(onOurClock(r.revokedAt))}` : 'Revoked';
+  if (r.status === 'expired') return r.revokedAt ? `Ended ${fmt(onOurClock(r.revokedAt))}` : 'Ended';
   if (r.status === 'renewed') return 'Renewed; the renewal carries the access on';
   if (r.status === 'rejected' || r.status === 'withdrawn') return 'Never granted';
   if (r.duration === 'standing') return 'Standing';

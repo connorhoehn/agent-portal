@@ -217,7 +217,9 @@ function present(r: AccessRequestRow, ctx: Ctx, w: World): AccessRequest {
     decidedAt: r.decidedAt, provisionedAt: r.provisionedAt, expiresAt: r.expiresAt, revokedAt: r.revokedAt,
     expiresInMs: liveTimeBound(r) ? Date.parse(r.expiresAt!) - Date.parse(w.now) : null,
     renewsRequestId: r.renewsRequestId ?? null,
-    renewal: liveTimeBound(r) ? { opensAt: renewalOpensAt(r)!, requestId: renewalOf(r, w)?.id ?? null } : null,
+    asOf: w.now,
+    // A renewed record keeps the link to the renewal that carries its access on.
+    renewal: liveTimeBound(r) || (r.status === 'renewed' && r.expiresAt) ? { opensAt: renewalOpensAt(r)!, requestId: renewalOf(r, w)?.id ?? null } : null,
     sod: {
       verdict: r.sodOverriddenBy ? r.sodVerdict : sodVerdict(conflicts), conflicts,
       overriddenBy: personFor(ctx.dir, r.sodOverriddenBy), overrideReason: r.sodOverrideReason,
@@ -517,7 +519,7 @@ function presentReviewItem(i: AccessReviewItemRow, v: AccessReviewRow, ctx: Ctx)
     decision: i.decision, decidedBy: personFor(ctx.dir, i.decidedBy), decidedAt: i.decidedAt, comment: i.comment,
     revocationRequestId: i.revocationRequestId,
     // Ledger AC-4: revoking this would leave the person with no role anywhere, so they could no longer sign in.
-    lastRole: i.decision === null && rolesHeld(ctx, i.userId) === 1,
+    lastRole: v.status === 'open' && i.decision === null && rolesHeld(ctx, i.userId) === 1,
     can: { decide: v.status === 'open' && i.decision === null && i.userId !== ctx.actor.id && reviewsFor(ctx, v) },
   };
 }
