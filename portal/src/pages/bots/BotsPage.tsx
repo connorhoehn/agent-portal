@@ -27,7 +27,7 @@ import { BotCreateWizard } from './BotCreateWizard';
 import { CollectionCommandPage } from '../../components/collections/CollectionCommandPage';
 import { CollectionCommandHost } from '../../components/collections/CollectionCommandHost';
 import { botsCommandAdapter } from './botsCommands';
-import { botInitiatives, botIsPaused, botListLastRanText, botScheduleText, botsRollup, botsSummaryLine, cronInWords, filterBots, rowRunQuestion, type BotStatusFilter } from './botsFormat';
+import { botInitiatives, botIsPaused, botListLastRanText, botScheduleText, botsRollup, botsSummaryLine, filterBots, rowRunQuestion, type BotStatusFilter } from './botsFormat';
 import { botRunRefusalMessage, type BotRunRefusal } from '../../lib/dispatchGates';
 
 // ─── Types (the /api/bots contract) ──────────────────────────────────────────
@@ -112,9 +112,7 @@ export const TEMPLATE_TONE: Record<Bot['template'], 'purple' | 'info' | 'danger'
 };
 
 export function triggerSummary(bot: Pick<Bot, 'trigger' | 'cronExpr'>): string {
-  if (bot.trigger === 'cron') return bot.cronExpr ? cronInWords(bot.cronExpr) : 'Scheduled';
-  if (bot.trigger === 'pr_watch') return 'on new PRs';
-  return 'manual';
+  return botScheduleText(bot);
 }
 
 const STATUS_OPTIONS: Array<{ value: BotStatusFilter; label: string }> = [

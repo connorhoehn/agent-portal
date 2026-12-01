@@ -735,11 +735,16 @@ async function updateBotRow(id: string, patch: BotPatch): Promise<Bot | null> {
     // process instead of silently discarding the caller's patch (defect #10:
     // resume's `updateBot(id, { enabled: true })` used to no-op here, so the
     // route answered 200 with a bot that was never actually re-enabled).
-    // Only `enabled` is wired up — the only field either mock caller sets —
-    // other BotPatch keys remain unsupported in mock mode, same as before.
+    //
+    // Every BotPatch key is applied, as the UPDATE below writes it (W-8): only
+    // `enabled` used to be, so editing a bot's schedule, mission or guardrails
+    // on the mock answered 200 with the bot unchanged.
     const bot = MOCK_BOTS.find((b) => b.id === id && !b.deletedAt);
     if (!bot) return null;
-    if (patch.enabled !== undefined) bot.enabled = patch.enabled;
+    for (const [key, value] of Object.entries(patch) as Array<[keyof BotPatch, unknown]>) {
+      if (value !== undefined) (bot as unknown as Record<string, unknown>)[key] = value;
+    }
+    if (patch.orgProjectId !== undefined) bot.orgProjectName = patch.orgProjectId ? mockProjectName(patch.orgProjectId) : null;
     return withMockStats(bot);
   }
   if (!isUuid(id)) return null;

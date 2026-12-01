@@ -49,7 +49,7 @@ import { parsePgTimestampAsUtc } from '../../lib/pgTimestamp';
 import { relativeTime } from '../../lib/relativeTime';
 import { botStatusChip, runStateChip } from '../../lib/statusTone';
 import { usd, showingLabel } from '../../lib/format';
-import { inputWiring, lastRanText } from './botsFormat';
+import { cronInWords, inputWiring, lastRanText } from './botsFormat';
 import { TEMPLATE_TONE, triggerSummary, type Bot, type BotRun } from './BotsPage';
 import { RecordLink } from '../decisions/RecordLink';
 import { useSession } from '../../lib/auth';
@@ -108,7 +108,7 @@ function botEnforceAllocation(b: Bot): boolean {
  *  guardrails that shaped those runs follow. "Live activity" only exists as a
  *  tab while a run is actually in flight (see `liveBoxId` below) — same
  *  pattern as local-compute's conditional "Assign work" tab. */
-type BotTab = 'runs' | 'mission' | 'guardrails' | 'activity';
+type BotTab = 'runs' | 'mission' | 'schedule' | 'guardrails' | 'activity';
 
 // ─── Page ────────────────────────────────────────────────────────────────────
 
@@ -282,6 +282,11 @@ export default function BotDetailPage() {
   const [gReview, setGReview] = useState(true);
   const [gEnforceAlloc, setGEnforceAlloc] = useState(false);
 
+  // Schedule edit (W-8, WB-30): when the bot runs, said in words.
+  const [editSchedule, setEditSchedule] = useState(false);
+  const [sTrigger, setSTrigger] = useState<Bot['trigger']>('manual');
+  const [sCron, setSCron] = useState('');
+
   // Mission edit
   const [editMission, setEditMission] = useState(false);
   const [missionText, setMissionText] = useState('');
@@ -387,6 +392,23 @@ export default function BotDetailPage() {
     }, 'Guardrails updated');
     setBusy(null);
     if (ok) setEditGuards(false);
+  }
+
+  function beginEditSchedule() {
+    if (!bot) return;
+    setSTrigger(bot.trigger);
+    setSCron(bot.cronExpr ?? '0 6 * * 1-5');
+    setEditSchedule(true);
+  }
+
+  async function saveSchedule() {
+    setBusy('schedule');
+    const ok = await patchBot(
+      sTrigger === 'cron' ? { trigger: 'cron', cronExpr: sCron.trim() } : { trigger: sTrigger, cronExpr: null },
+      'Schedule updated',
+    );
+    setBusy(null);
+    if (ok) setEditSchedule(false);
   }
 
   async function saveMission() {
@@ -507,6 +529,7 @@ export default function BotDetailPage() {
           items={[
             { id: 'runs', label: runs.length > 0 ? `Runs · ${runs.length}` : 'Runs' },
             { id: 'mission', label: 'Mission' },
+            { id: 'schedule', label: 'Schedule' },
             { id: 'guardrails', label: 'Guardrails' },
             ...(liveBoxId ? [{ id: 'activity', label: 'Live activity' }] : []),
           ]}
@@ -639,6 +662,71 @@ export default function BotDetailPage() {
             <Stack gap="none" className="text-xs text-text-primary leading-relaxed whitespace-pre-wrap">
               {bot.prompt}
             </Stack>
+          )}
+        </Stack>
+
+        {/* ── SCHEDULE (W-8, WB-30) — when the bot runs, in words; the cron
+            string is kept as detail beside it. ── */}
+        <Stack hidden={tab !== 'schedule'} gap="sm" data-testid="bot-schedule">
+          {canManage && (
+            <Inline justify="end">
+              <Button variant="ghost" size="sm" onClick={() => (editSchedule ? setEditSchedule(false) : beginEditSchedule())}>
+                {editSchedule ? 'cancel' : 'edit'}
+              </Button>
+            </Inline>
+          )}
+          {editSchedule ? (
+            <Stack gap="sm">
+              <FormField label="Runs" layout="inline">
+                {(wiring) => (
+                  <Select
+                    {...inputWiring(wiring)}
+                    value={sTrigger}
+                    onChange={(e) => setSTrigger(e.target.value as Bot['trigger'])}
+                    options={[
+                      { value: 'manual', label: 'Only when someone presses Run' },
+                      { value: 'cron', label: 'On a schedule' },
+                      ...(bot.trigger === 'pr_watch' ? [{ value: 'pr_watch', label: 'On new pull requests' }] : []),
+                    ]}
+                  />
+                )}
+              </FormField>
+              {sTrigger === 'cron' && (
+                <FormField
+                  label="Schedule (cron, UTC)"
+                  layout="inline"
+                  hint={`Reads as: ${cronInWords(sCron)}. Five fields: minute, hour, day of month, month, day of week.`}
+                >
+                  {(wiring) => (
+                    <Input {...inputWiring(wiring)} value={sCron} placeholder="0 6 * * 1-5" onChange={(e) => setSCron(e.target.value)} />
+                  )}
+                </FormField>
+              )}
+              <Inline justify="end">
+                <Button
+                  variant="primary" size="sm"
+                  disabled={busy === 'schedule' || (sTrigger === 'cron' && !sCron.trim())}
+                  onClick={() => void saveSchedule()}
+                >
+                  {busy === 'schedule' ? 'saving…' : 'Save schedule'}
+                </Button>
+              </Inline>
+            </Stack>
+          ) : (
+            <Table>
+              <TableBody>
+                <TableRow>
+                  <TableTd className="text-text-tertiary w-32">Runs</TableTd>
+                  <TableTd>{triggerSummary(bot)}</TableTd>
+                </TableRow>
+                {bot.trigger === 'cron' && bot.cronExpr && (
+                  <TableRow>
+                    <TableTd className="text-text-tertiary">Cron (UTC)</TableTd>
+                    <TableTd className="font-mono">{bot.cronExpr}</TableTd>
+                  </TableRow>
+                )}
+              </TableBody>
+            </Table>
           )}
         </Stack>
 

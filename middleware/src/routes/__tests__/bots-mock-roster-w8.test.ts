@@ -111,3 +111,16 @@ describe('W-8 — the run cap and the daily budget on the mock (WB-27)', () => {
     expect((await getBot(BOT_ID))?.pausedReason).toBe('daily budget reached');
   });
 });
+
+describe('W-8 — editing a bot on the mock (WB-30)', () => {
+  it('applies a schedule change, and the bot reads back with it', async () => {
+    const app = buildApp();
+    const res = await request(app).patch(`/api/bots/${BOT_ID}`).send({ trigger: 'cron', cronExpr: '30 6 * * 2,4' });
+    expect(res.status).toBe(200);
+    expect(res.body.bot.cronExpr).toBe('30 6 * * 2,4');
+    expect((await request(app).get(`/api/bots/${BOT_ID}`)).body.bot.cronExpr).toBe('30 6 * * 2,4');
+    const manual = await request(app).patch(`/api/bots/${BOT_ID}`).send({ trigger: 'manual', cronExpr: null });
+    expect(manual.body.bot.trigger).toBe('manual');
+    expect(manual.body.bot.cronExpr).toBeNull();
+  });
+});
