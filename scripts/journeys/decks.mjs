@@ -857,7 +857,8 @@ async function otherTenant(name, who, tenantId, newPath, prefix, editorPrefix, l
   });
 }
 await otherTenant('Assessment', 'u-asha', 'assessment', '/assessment/decks/new', 'assessment-deck', 'deck', async () => '?teamId=TEAM-001');
-await otherTenant('Pipelines', 'u-kofi', 'pipelines', '/pipelines/decks/new', 'run-deck', 'run-deck', async (ctx) => {
+// Pipelines shows only the tenants the viewer holds a grant in (ledger PL-1): Noor (operator + Work member) has runs.
+await otherTenant('Pipelines', 'u-noor', 'pipelines', '/pipelines/decks/new', 'run-deck', 'run-deck', async (ctx) => {
   const list = await jget(ctx, '/api/pipelines/runs?limit=200');
   for (const r of list.body?.runs ?? []) { const s = await jget(ctx, `/api/pipelines/runs/${encodeURIComponent(r.id)}/steps`); if ((s.body?.steps ?? []).length) return `?runId=${encodeURIComponent(r.id)}`; }
   throw new Error('no pipeline run with steps in the mock world');
@@ -874,7 +875,7 @@ await otherTenant('Social (the picker slug)', 'u-sana', 'social', '/social/decks
 await otherTenant('Social', 'u-sana', 'social', '/social/decks/new', 'social-deck', 'social-deck', async (ctx) => `?channel=${encodeURIComponent(`social:ch:${await socialChannel(ctx)}`)}`);
 
 await step('D10 pipelines deck list', async () => {
-  const ctx = await signIn('u-kofi', { tenant: 'pipelines' });
+  const ctx = await signIn('u-noor', { tenant: 'pipelines' });
   const p = await ctx.newPage(); watch(p);
   try {
     await go(p, '/pipelines/decks'); await sleep(2500);

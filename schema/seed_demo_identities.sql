@@ -78,6 +78,8 @@ INSERT INTO app_users (id, display_name, email, person_id) VALUES
   -- holds Social, so that tenant's plane has a granted user while u-ines/u-kofi/
   -- u-dara keep their pipelines-only outbound isolation walks.
   ('u-tomas',    'Tomás Ferreira',    'tomas.ferreira@orgiq.example', NULL),
+  -- A Pipelines operator who also holds a Work role (ledger PL-1). No linked person.
+  ('u-noor',     'Noor Haddad',       'noor.haddad@orgiq.example', NULL),
   -- Access tenant cast (docs/access-tenant-goal.md §Cast): one per role,
   -- holding a grant only in access. Their people rows (and Omar as Rhea's
   -- manager through people.manager_id) are seeded by access_schema.sql, which
@@ -192,6 +194,10 @@ INSERT INTO user_tenant_roles (user_id, tenant_id, role) VALUES
   ('u-dara',     'pipelines', 'pipeline-admin'),
   -- Communication-plane walker: pipelines author + social participant (above).
   ('u-tomas',    'pipelines', 'author'),
+  -- Pipelines operator + Work member: Pipelines shows the tenants a viewer
+  -- holds a grant in (ledger PL-1), so this one sees Work's runs.
+  ('u-noor',     'pipelines', 'operator'),
+  ('u-noor',     'orgiq',    'member'),
 
   -- Access tenant: requester / approver / access-admin. Nobody decides a
   -- request they submitted or benefit from (a route rule, docs/access-tenant-goal.md).

@@ -9,6 +9,13 @@
 //   PL3.b the work graph opens a run
 //   PL3.c no Communication entry in the Pipelines rail, and its old address does not land on a dead end
 //   PL3.d a run-report deck (built by the walk) names its run; PL3.e Queues puts the table first; PL3.f the Observability rail keeps help on the title row
+//   Ledger PL-1: Pipelines shows only the tenants the viewer holds a grant in. PL3.a, b, d and e walk as Noor Haddad
+//   (Pipelines operator + Work member), since the pure Pipelines cast now sees no runs.
+//   PL1.a a Pipelines-only operator (Kofi) sees the line naming no workspace and the empty state that says why
+//   PL1.b Noor sees Work's runs and no Assessment run, and the line names Work
+//   PL1.c the seeded question that names Sienna Garcia reads "Waiting on Sienna Garcia" to Noor, with no Approve;
+//         the platform operator, who stands in for any decider, gets Approve (Sienna holds no Pipelines role, so she
+//         answers it from Work's Lab card)
 //
 //   cd portal && JOURNEY_MIDDLEWARE_PORT=4438 JOURNEY_PORTAL_PORT=5438 node ../scripts/journeys/run-demo-moments.mjs --journey operate-pipelines-w11-pl3
 import assert from 'node:assert/strict';
@@ -182,10 +189,10 @@ const RAW = /\b(agent-run:|job:job-|runbook:|agent:orgiq|[0-9a-f]{8}-[0-9a-f]{4}
 if (!only || only.startsWith('PL3')) {
   for (const width of [1440, 1280]) {
     await step(`PL3.a Pipelines list pages at ${width}: no column clipped, no raw ids or cron strings`, async () => {
-      const kofi = await signIn('u-kofi', 'pipelines', null, width);
+      const noor = await signIn('u-noor', 'pipelines', null, width);
       const rows = [];
       for (const p of LISTS) {
-        const page = await open(kofi, `/pipelines/${p}`);
+        const page = await open(noor, `/pipelines/${p}`);
         await page.locator('main table, main [role="table"]').first().waitFor({ timeout: 8_000 }).catch(() => undefined);
         await page.waitForTimeout(300);
         const cut = await clipped(page);
@@ -194,21 +201,21 @@ if (!only || only.startsWith('PL3')) {
         if (cut.length || raw || p === 'runs' || p === 'definitions') await shot(page, `pl3-${width}-${p}`);
         await page.close();
       }
-      await kofi.close();
+      await noor.close();
       const bad = rows.filter((r) => r.cut.length || r.raw);
       return { ok: bad.length === 0, detail: `${rows.length - bad.length}/${rows.length} clean${bad.length ? `; ${bad.map((r) => `${r.p}: ${[...r.cut, r.raw ? `raw "${r.raw}"` : ''].filter(Boolean).join(', ')}`).join(' | ')}` : ''}` };
     });
   }
 
   await step('PL3.b the work graph opens a run', async () => {
-    const kofi = await signIn('u-kofi', 'pipelines', null);
-    const page = await open(kofi, '/pipelines/activity');
+    const noor = await signIn('u-noor', 'pipelines', null);
+    const page = await open(noor, '/pipelines/activity');
     // A run card, once chosen, offers View run in its pane (the activity canvas draws cards as [data-work-node]).
     const cardSel = '[data-work-node^="prun:"], [data-testid^="work-node-prun:"]';
     await page.locator('[data-work-node], [data-testid^="work-node-"]').first().waitFor({ timeout: 20_000 }).catch(() => undefined);
     const ids = await page.locator('[data-work-node]').evaluateAll((els) => els.map((e) => e.getAttribute('data-work-node')));
     const card = page.locator(cardSel).first();
-    if (!(await card.count())) { const d = `no run card; cards=[${ids.slice(0, 8).join(' ')}] ${await shot(page, 'pl3-graph')}`; await kofi.close(); return { ok: false, detail: d }; }
+    if (!(await card.count())) { const d = `no run card; cards=[${ids.slice(0, 8).join(' ')}] ${await shot(page, 'pl3-graph')}`; await noor.close(); return { ok: false, detail: d }; }
     const cards = ids.length;
     await card.click();
     await page.getByTestId('activity-inspector').getByRole('button', { name: 'View run' }).waitFor({ timeout: 10_000 });
@@ -217,7 +224,7 @@ if (!only || only.startsWith('PL3')) {
     await page.waitForURL(/\/pipelines\/runs\/[^/]+/, { timeout: 20_000 });
     await settle(page);
     const detail = `cards=${cards} landed=${new URL(page.url()).pathname} ${await shot(page, 'pl3-graph-run')}`;
-    await kofi.close();
+    await noor.close();
     return { ok: true, detail };
   });
 
@@ -235,36 +242,36 @@ if (!only || only.startsWith('PL3')) {
   });
 
   await step('PL3.d a run-report deck prints names, not raw ids', async () => {
-    const kofi = await signIn('u-kofi', 'pipelines', null);
+    const noor = await signIn('u-noor', 'pipelines', null);
     // The mock starts with no deck: build one from an agent run first.
-    const runsBody = await (await kofi.request.get(`${portal}/api/pipelines/runs`)).json();
+    const runsBody = await (await noor.request.get(`${portal}/api/pipelines/runs`)).json();
     const runs = runsBody.runs ?? runsBody.items ?? runsBody;
     const run = runs.find((r) => String(r.definitionId ?? '').startsWith('agent:')) ?? runs[0];
-    const built = await kofi.request.post(`${portal}/api/pipelines/runs/${encodeURIComponent(run.id)}/decks`, { data: {} });
-    if (built.status() !== 201) { await kofi.close(); return { ok: false, detail: `building a deck for ${run.id} answered ${built.status()}` }; }
+    const built = await noor.request.post(`${portal}/api/pipelines/runs/${encodeURIComponent(run.id)}/decks`, { data: {} });
+    if (built.status() !== 201) { await noor.close(); return { ok: false, detail: `building a deck for ${run.id} answered ${built.status()}` }; }
     const { deckId } = await built.json();
-    const page = await open(kofi, '/pipelines/decks');
+    const page = await open(noor, '/pipelines/decks');
     await page.getByTestId('pipelines-run-reports-table').waitFor({ timeout: 10_000 }).catch(() => undefined);
     const listText = await mainText(page);
-    const deck = await open(kofi, `/pipelines/decks/${encodeURIComponent(deckId)}`);
+    const deck = await open(noor, `/pipelines/decks/${encodeURIComponent(deckId)}`);
     await deck.waitForTimeout(2500);
     const deckText = await deck.locator('body').innerText();
     const raw = (listText + '\n' + deckText).match(/agent-run:[0-9a-f-]+|job:job-[0-9a-f]+|Definition: agent:|agent:orgiq-[a-z-]+|\b20\d\d-\d\d-\d\d\b/)?.[0];
     const named = listText.includes(run.context?.title ?? '§');
     const detail = `run="${run.context?.title}" listNamesRun=${named} raw=${raw ?? 'none'} ${await shot(page, 'pl3-decks')} ${await shot(deck, 'pl3-deck')}`;
-    await kofi.close();
+    await noor.close();
     return { ok: !raw && named, detail };
   });
 
   await step('PL3.e Queues: the table comes first, the in-process warning and counts below it', async () => {
-    const kofi = await signIn('u-kofi', 'pipelines', null);
-    const page = await open(kofi, '/pipelines/queues');
+    const noor = await signIn('u-noor', 'pipelines', null);
+    const page = await open(noor, '/pipelines/queues');
     await page.getByTestId('pipeline-queues-table').waitFor({ timeout: 10_000 });
     const tableTop = (await page.getByTestId('pipeline-queues-table').boundingBox())?.y ?? Infinity;
     const banner = page.getByText('These queues run inside the app process');
     const bannerTop = (await banner.count()) ? (await banner.first().boundingBox())?.y ?? -1 : Infinity;
     const detail = `table y=${Math.round(tableTop)} banner y=${Math.round(bannerTop)} ${await shot(page, 'pl3-queues')}`;
-    await kofi.close();
+    await noor.close();
     return { ok: tableTop < bannerTop, detail };
   });
 
@@ -281,6 +288,60 @@ if (!only || only.startsWith('PL3')) {
     const detail = `help y=${Math.round(h?.y ?? -1)} mark y=${Math.round(m?.y ?? -1)} mark=${mark} ${await shot(page, 'pl3-observability-rail')}`;
     await vera.close();
     return { ok: sameRow && mark, detail };
+  });
+}
+
+
+if (!only || only.startsWith('PL1')) {
+  await step('PL1.a a Pipelines-only operator: the line names no workspace and the empty state says why', async () => {
+    const kofi = await signIn('u-kofi', 'pipelines', null);
+    const body = await (await kofi.request.get(`${portal}/api/pipelines/runs?limit=200`)).json();
+    const page = await open(kofi, '/pipelines/runs');
+    const empty = page.getByTestId('pipelines-runs-no-tenant');
+    await empty.waitFor({ timeout: 15_000 }).catch(() => undefined);
+    const line = (await page.getByTestId('pipelines-in-view').innerText().catch(() => '')).trim();
+    const said = (await empty.innerText().catch(() => '')).replace(/\s+/g, ' ');
+    const table = await page.getByTestId('pipelines-runs-table').count();
+    const button = await page.getByTestId('pipelines-runs-request-access').count();
+    const detail = `api runs=${(body.runs ?? []).length} line="${line}" empty="${said.slice(0, 140)}" table=${table} requestButton=${button} ${await shot(page, 'pl1-kofi-runs')}`;
+    await kofi.close();
+    const ok = (body.runs ?? []).length === 0 && /^Showing no workspace/.test(line)
+      && said.includes('You hold a Pipelines role only. Runs appear here for the tenants where you also hold a role; ask an access admin.')
+      && table === 0 && button === 0; // Kofi holds no Access role, so no form to send him to
+    return { ok, detail };
+  });
+
+  await step("PL1.b a Pipelines operator with a Work role sees Work's runs and no Assessment run", async () => {
+    const noor = await signIn('u-noor', 'pipelines', null);
+    const body = await (await noor.request.get(`${portal}/api/pipelines/runs?limit=200`)).json();
+    const tenants = [...new Set((body.runs ?? []).map((r) => r.context?.tenant))];
+    const page = await open(noor, '/pipelines/runs');
+    await page.getByTestId('pipelines-runs-table').waitFor({ timeout: 15_000 });
+    await page.waitForTimeout(500);
+    const line = (await page.getByTestId('pipelines-in-view').innerText().catch(() => '')).trim();
+    const text = await page.getByTestId('pipelines-runs-table').innerText();
+    const detail = `api runs=${(body.runs ?? []).length} tenants=[${tenants}] line="${line}" tableNamesAssessment=${/\bAssessment\b/.test(text)} ${await shot(page, 'pl1-noor-runs')}`;
+    await noor.close();
+    return { ok: (body.runs ?? []).length > 0 && tenants.length === 1 && tenants[0] === 'orgiq' && line === 'Showing Work, where you hold a role' && !/\bAssessment\b/.test(text), detail };
+  });
+
+  await step('PL1.c a question that names its decider: "Waiting on Sienna Garcia" to Noor, Approve to a stand-in decider', async () => {
+    const q = '/pipelines/approvals/' + encodeURIComponent('consult:con-mock-1');
+    const noor = await signIn('u-noor', 'pipelines', null);
+    const page = await open(noor, q);
+    await page.getByTestId('pipelines-approval-record').waitFor({ timeout: 15_000 });
+    const waiting = (await page.getByTestId('pipelines-approval-waiting-on').innerText().catch(() => '')).trim();
+    const noorButtons = await page.getByTestId('pipelines-approval-approve').count() + await page.getByTestId('pipelines-approval-reject').count();
+    const noorShot = await shot(page, 'pl1-noor-question');
+    await noor.close();
+    const op = await signIn('u-operator', 'pipelines', 'admin');
+    const opPage = await open(op, q);
+    await opPage.getByTestId('pipelines-approval-record').waitFor({ timeout: 15_000 });
+    const approve = await opPage.getByTestId('pipelines-approval-approve').count();
+    const opWaiting = await opPage.getByTestId('pipelines-approval-waiting-on').count();
+    const detail = `noor: "${waiting}" buttons=${noorButtons} ${noorShot}; operator: approve=${approve} waitingLine=${opWaiting} ${await shot(opPage, 'pl1-operator-question')}`;
+    await op.close();
+    return { ok: /^Waiting on Sienna Garcia/.test(waiting) && noorButtons === 0 && approve === 1 && opWaiting === 0, detail };
   });
 }
 

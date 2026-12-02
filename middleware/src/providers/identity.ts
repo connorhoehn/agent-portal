@@ -143,6 +143,12 @@ const FALLBACK_USERS: UserInfo[] = [
   // three-person cast above, whose outbound isolation walks need no Social grant.
   { id: 'u-tomas', displayName: 'Tomás Ferreira', email: 'tomas.ferreira@orgiq.example', personId: null,
     grants: { pipelines: ['author'], social: ['participant'] }, epoch: 0 },
+  // A Pipelines operator who also holds a Work role (ledger PL-1): Pipelines
+  // shows a viewer only the tenants they hold a grant in, so the pure cast
+  // above sees no runs, and this is the one who sees Work's and decides Work's
+  // gates. Not the decider any seeded question names. No linked person.
+  { id: 'u-noor', displayName: 'Noor Haddad', email: 'noor.haddad@orgiq.example', personId: null,
+    grants: { pipelines: ['operator'], orgiq: ['member'] }, epoch: 0 },
   // Access tenant cast — see docs/access-tenant-goal.md §Cast. A grant only in
   // access; the linked people rows (and u-omar as u-rhea's manager) come from
   // schema/access_schema.sql, mirrored offline by mock/access-people.ts.
