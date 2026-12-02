@@ -1,6 +1,6 @@
 {
-  "capturedAt": "2026-12-02T21:50:20.808Z",
-  "serverHandlerSha": "efdcd1d4f9556b067b7b49ad49770cb10a09a7090e74484e8e6911cae7e89b68",
+  "capturedAt": "2026-12-02T22:58:05.969Z",
+  "serverHandlerSha": "412cbd1a4480dce02c11e9dc7fdb6885ed53ce348606371e8be12b41b625c5b8",
   "baseUrl": "http://127.0.0.1:3011",
   "personas": [
     "orgiq/admin",
@@ -148,6 +148,9 @@
         ]
       }
     },
+    "GET /api/access-requests/entry": {
+      "skipped": "HTTP 400 (orgiq/admin); HTTP 400 (assessment/admin); HTTP 400 (anonymous)"
+    },
     "GET /api/access-requests/mine": {
       "persona": "orgiq/admin",
       "status": 200,
@@ -249,11 +252,14 @@
         ],
         "items[].role": [
           "assessor",
+          "author",
           "budgets-reader",
           "lead-assessor",
+          "member",
           "moderator",
           "operator",
           "org-leader",
+          "participant",
           "sme"
         ],
         "items[].tenant": [
@@ -450,6 +456,7 @@
         "can.withdraw": "boolean",
         "decidedAt": "null",
         "duration": "string",
+        "entryRole": "null",
         "expiresAt": "null",
         "expiresInMs": "null",
         "forecast": "null",
@@ -4171,12 +4178,12 @@
         "boxes[].status": "string",
         "boxes[].stopsInMs": "number",
         "boxes[].taskMsLeft": "number",
+        "boxes[].taskStartedAt": "string",
         "boxes[].tokensUsed": "number"
       },
       "values": {
         "boxes[].status": [
           "idle",
-          "provisioning",
           "running",
           "waiting"
         ]
@@ -14731,6 +14738,7 @@
         "operator",
         "org-leader",
         "owner",
+        "participant",
         "pipeline-admin",
         "primary",
         "program-lead",

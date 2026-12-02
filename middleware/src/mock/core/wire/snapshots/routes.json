@@ -66,164 +66,174 @@
       "source": "src/routes/mock-control.ts:624"
     },
     {
+      "method": "GET",
+      "path": "/api/access-requests/entry",
+      "source": "src/routes/access-requests-quick.ts:194"
+    },
+    {
+      "method": "POST",
+      "path": "/api/access-requests/entry",
+      "source": "src/routes/access-requests-quick.ts:169"
+    },
+    {
       "method": "POST",
       "path": "/api/access-requests/envelope",
-      "source": "src/routes/access-requests-quick.ts:88"
+      "source": "src/routes/access-requests-quick.ts:89"
     },
     {
       "method": "GET",
       "path": "/api/access-requests/mine",
-      "source": "src/routes/access-requests-quick.ts:107"
+      "source": "src/routes/access-requests-quick.ts:108"
     },
     {
       "method": "POST",
       "path": "/api/access-requests/quick",
-      "source": "src/routes/access-requests-quick.ts:68"
+      "source": "src/routes/access-requests-quick.ts:69"
     },
     {
       "method": "GET",
       "path": "/api/access/approvals",
-      "source": "src/routes/access.ts:372"
+      "source": "src/routes/access.ts:384"
     },
     {
       "method": "GET",
       "path": "/api/access/audit",
-      "source": "src/routes/access.ts:410"
+      "source": "src/routes/access.ts:422"
     },
     {
       "method": "GET",
       "path": "/api/access/beneficiaries",
-      "source": "src/routes/access.ts:882"
+      "source": "src/routes/access.ts:927"
     },
     {
       "method": "GET",
       "path": "/api/access/catalog",
-      "source": "src/routes/access.ts:315"
+      "source": "src/routes/access.ts:327"
     },
     {
       "method": "GET",
       "path": "/api/access/configuration",
-      "source": "src/routes/access.ts:1229"
+      "source": "src/routes/access.ts:1296"
     },
     {
       "method": "PUT",
       "path": "/api/access/configuration",
-      "source": "src/routes/access.ts:1235"
+      "source": "src/routes/access.ts:1302"
     },
     {
       "method": "POST",
       "path": "/api/access/configuration/items/:id/decide",
-      "source": "src/routes/access.ts:1291"
+      "source": "src/routes/access.ts:1358"
     },
     {
       "method": "GET",
       "path": "/api/access/delegates",
-      "source": "src/routes/access.ts:1119"
+      "source": "src/routes/access.ts:1186"
     },
     {
       "method": "GET",
       "path": "/api/access/delegations",
-      "source": "src/routes/access.ts:1106"
+      "source": "src/routes/access.ts:1173"
     },
     {
       "method": "POST",
       "path": "/api/access/delegations",
-      "source": "src/routes/access.ts:1129"
+      "source": "src/routes/access.ts:1196"
     },
     {
       "method": "POST",
       "path": "/api/access/delegations/:id/end",
-      "source": "src/routes/access.ts:1160"
+      "source": "src/routes/access.ts:1227"
     },
     {
       "method": "GET",
       "path": "/api/access/policies",
-      "source": "src/routes/access.ts:380"
+      "source": "src/routes/access.ts:392"
     },
     {
       "method": "PUT",
       "path": "/api/access/policies/:id",
-      "source": "src/routes/access.ts:1312"
+      "source": "src/routes/access.ts:1379"
     },
     {
       "method": "GET",
       "path": "/api/access/requests",
-      "source": "src/routes/access.ts:338"
+      "source": "src/routes/access.ts:350"
     },
     {
       "method": "POST",
       "path": "/api/access/requests",
-      "source": "src/routes/access.ts:897"
+      "source": "src/routes/access.ts:942"
     },
     {
       "method": "GET",
       "path": "/api/access/requests/:id",
-      "source": "src/routes/access.ts:362"
+      "source": "src/routes/access.ts:374"
     },
     {
       "method": "POST",
       "path": "/api/access/requests/:id/renew",
-      "source": "src/routes/access.ts:909"
+      "source": "src/routes/access.ts:954"
     },
     {
       "method": "POST",
       "path": "/api/access/requests/:id/revoke",
-      "source": "src/routes/access.ts:1069"
+      "source": "src/routes/access.ts:1136"
     },
     {
       "method": "POST",
       "path": "/api/access/requests/:id/sod-override",
-      "source": "src/routes/access.ts:1043"
+      "source": "src/routes/access.ts:1088"
     },
     {
       "method": "POST",
       "path": "/api/access/requests/:id/steps/:step/answer",
-      "source": "src/routes/access.ts:1000"
+      "source": "src/routes/access.ts:1045"
     },
     {
       "method": "POST",
       "path": "/api/access/requests/:id/steps/:step/decide",
-      "source": "src/routes/access.ts:946"
+      "source": "src/routes/access.ts:991"
     },
     {
       "method": "POST",
       "path": "/api/access/requests/:id/withdraw",
-      "source": "src/routes/access.ts:923"
+      "source": "src/routes/access.ts:968"
     },
     {
       "method": "POST",
       "path": "/api/access/requests/preview",
-      "source": "src/routes/access.ts:839"
+      "source": "src/routes/access.ts:882"
     },
     {
       "method": "GET",
       "path": "/api/access/reviews",
-      "source": "src/routes/access.ts:542"
+      "source": "src/routes/access.ts:554"
     },
     {
       "method": "POST",
       "path": "/api/access/reviews",
-      "source": "src/routes/access.ts:563"
+      "source": "src/routes/access.ts:575"
     },
     {
       "method": "GET",
       "path": "/api/access/reviews/:id",
-      "source": "src/routes/access.ts:552"
+      "source": "src/routes/access.ts:564"
     },
     {
       "method": "POST",
       "path": "/api/access/reviews/:id/close",
-      "source": "src/routes/access.ts:680"
+      "source": "src/routes/access.ts:692"
     },
     {
       "method": "POST",
       "path": "/api/access/reviews/:id/items/:itemId/decide",
-      "source": "src/routes/access.ts:626"
+      "source": "src/routes/access.ts:638"
     },
     {
       "method": "GET",
       "path": "/api/access/summary",
-      "source": "src/routes/access.ts:299"
+      "source": "src/routes/access.ts:311"
     },
     {
       "method": "GET",

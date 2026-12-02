@@ -1,6 +1,6 @@
 {
-  "capturedAt": "2026-12-02T21:50:29.512Z",
-  "serverHandlerSha": "efdcd1d4f9556b067b7b49ad49770cb10a09a7090e74484e8e6911cae7e89b68",
+  "capturedAt": "2026-12-02T22:58:15.550Z",
+  "serverHandlerSha": "412cbd1a4480dce02c11e9dc7fdb6885ed53ce348606371e8be12b41b625c5b8",
   "baseUrl": "http://127.0.0.1:3011",
   "policy": "middleware/src/mock/core/wire/write-policy.ts",
   "intercepted": [
@@ -661,6 +661,12 @@
       "refused": {
         "rule": "control-plane",
         "reason": "The capture's own tool. `POST /api/__mock/scenario` switches the world every later shape would be captured in, so the harness may not replay it. (`POST /api/__mock/reset` IS replayed — the sweep calls it between every write anyway, so its shape comes for free and costs nothing.) `POST /api/__mock/scope` sets a scope cookie on the caller, which would move every later request of the sweep into that scope; `POST /api/__mock/identity/clone` mints a user the sweep would then have to sign in as to learn anything. Both shapes are pinned by routes/__tests__/mock-scope.test.ts instead."
+      }
+    },
+    "POST /api/access-requests/entry": {
+      "refused": {
+        "rule": "unclassified",
+        "reason": "No allowlist entry. A write is replayed only once someone has read its handler and written down why the six safety rules hold and where its body comes from. Until then this is a visible gap, which is the point."
       }
     },
     "POST /api/access-requests/envelope": {
