@@ -19,10 +19,33 @@ import { requireAction } from '../lib/authz.js';
 import { applyDeckOperations, deckWriteAuthority, makeDeckHandlers, makeTemplateHandlers, proposeDeckOperations, sendFail, type ApplyOperationsInput } from '../lib/deck-shared/index.js';
 import * as decks from '../providers/pipeline-decks.js';
 import { notifyPipelinesWorkGraphChanged } from '../lib/work-graph/live.js';
+import { inPipelinesScope, pipelinesScope } from '../lib/pipelines-scope.js';
+import { loadProjection } from '../providers/pipeline-runs.js';
 
 export const pipelineDecksRouter: Router = Router();
 
 const viewGate = requireAction('ViewPipelines');
+
+/**
+ * A deck is its run's: a viewer sees it only when the run's tenant is one they
+ * hold a grant in (ledger PL-1). Out of view answers as an unknown id does.
+ */
+async function runInView(req: Request, runId: string): Promise<boolean> {
+  const scope = await pipelinesScope(req);
+  if (scope.all) return true;
+  const run = (await loadProjection()).runs.find((r) => r.id === runId);
+  return !!run && inPipelinesScope(scope, run.context.tenant);
+}
+
+pipelineDecksRouter.use('/decks/:id', asyncHandler(async (req, _res, next) => {
+  const deck = await decks.pipelineDeckStore.getDeck(String(req.params['id'] ?? ''));
+  if (deck && !(await runInView(req, deck.runId))) throw new NotFoundError('deck not found');
+  next();
+}));
+pipelineDecksRouter.use('/runs/:id/decks', asyncHandler(async (req, _res, next) => {
+  if (!(await runInView(req, String(req.params['id'] ?? '')))) throw new NotFoundError('No run ' + String(req.params['id'] ?? ''));
+  next();
+}));
 
 /** Every write below asks the ONE deck rule (lib/deck-shared/authority.ts), fresh, for the deck's own run. */
 async function writeDeck(req: Request, deckId: string, op: 'save' | 'revise'): Promise<string> {
@@ -68,7 +91,11 @@ pipelineDecksRouter.get('/deck-layouts', viewGate, t.layouts);
 
 pipelineDecksRouter.get('/decks', viewGate, asyncHandler(async (req, res) => {
   const runId = typeof req.query['runId'] === 'string' && req.query['runId'] ? req.query['runId'] : undefined;
-  res.json(await decks.listDecks(runId));
+  const scope = await pipelinesScope(req);
+  const listed = await decks.listDecks(runId);
+  if (scope.all) { res.json(listed); return; }
+  const tenantOf = new Map((await loadProjection()).runs.map((r) => [r.id, r.context.tenant]));
+  res.json(listed.filter((d) => inPipelinesScope(scope, tenantOf.get(d.runId))));
 }));
 
 pipelineDecksRouter.get('/decks/:id', viewGate, h.detail);

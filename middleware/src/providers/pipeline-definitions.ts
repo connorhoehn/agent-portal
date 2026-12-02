@@ -35,6 +35,8 @@ import {
   type ApprovalRequest,
 } from '../lib/pipeline-definitions.js';
 import type { ContextTenant, PipelineRunStatus } from '../lib/pipeline-runs.js';
+import { inPipelinesScope, type PipelinesScope } from '../lib/pipelines-scope.js';
+import type { Session } from '../lib/session.js';
 import { clock } from '../mock/core/index.js';
 import { pipelineConfigRows, pipelineDefinitionRows, pipelineRunRecords } from '../mock/pipeline-definitions.js';
 import { jobEvents, type JobChangeEvent } from './agent-jobs.js';
@@ -542,7 +544,12 @@ async function startDryRunRow(input: {
 
 // ─── Approvals ───────────────────────────────────────────────────────────────
 
-export async function listApprovals(): Promise<{ approvals: ApprovalRequest[]; unavailable: Unavailable }> {
+/**
+ * The approvals waiting, for the tenants in `scope` (ledger PL-1): a gate of a
+ * tenant the viewer holds no grant in is not listed. Callers that index every
+ * tenant on purpose pass ALL_PIPELINES_SCOPE and filter at their own read.
+ */
+export async function listApprovals(opts: { scope: PipelinesScope; viewer?: Session | null }): Promise<{ approvals: ApprovalRequest[]; unavailable: Unavailable }> {
   const unavailable: Unavailable = [];
   const [{ loadProjection }, jobsP, sdlcP, labP] = await Promise.all([
     import('./pipeline-runs.js'), import('./agent-jobs.js'), import('./sdlc.js'), import('./lab.js'),
@@ -558,7 +565,7 @@ export async function listApprovals(): Promise<{ approvals: ApprovalRequest[]; u
   return {
     approvals: projectApprovals({
       jobs, changes, consults, runs: projection.runs, definitions, defaultRole: cfg.defaultApproverRole,
-    }),
+    }).filter((a) => inPipelinesScope(opts.scope, a.contextTenant)),
     unavailable,
   };
 }
@@ -570,6 +577,8 @@ export type DecideResult =
 /** Route a decision to the gate's own provider call. */
 export async function decideApproval(id: string, decision: 'approve' | 'reject', opts: {
   role: string | undefined; sub: string | undefined; note?: string | null;
+  /** The tenants the decider holds a grant in: a gate of another tenant answers as an unknown id (PL-1). */
+  scope: PipelinesScope; viewer?: Session | null;
 }): Promise<DecideResult> {
   const out = await decideApprovalRow(id, decision, opts);
   // The decision moves the approval out of the inbox and its source's run/change with it.
@@ -579,8 +588,9 @@ export async function decideApproval(id: string, decision: 'approve' | 'reject',
 
 async function decideApprovalRow(id: string, decision: 'approve' | 'reject', opts: {
   role: string | undefined; sub: string | undefined; note?: string | null;
+  scope: PipelinesScope; viewer?: Session | null;
 }): Promise<DecideResult> {
-  const { approvals } = await listApprovals();
+  const { approvals } = await listApprovals({ scope: opts.scope, viewer: opts.viewer ?? null });
   const approval = approvals.find((a) => a.id === id);
   if (!approval) return { ok: false, status: 404, error: `No approval ${id} is waiting — it may already be decided.` };
   if (!canDecide(opts.role, approval.requiredRoles)) {
@@ -622,15 +632,16 @@ async function decideApprovalRow(id: string, decision: 'approve' | 'reject', opt
  * cancelled where it runs — the tenant records runs, it does not own their
  * executors.
  */
-export async function cancelRun(runId: string, actorId?: string | null): Promise<{ ok: true; status: string } | { ok: false; status: number; error: string }> {
-  const out = await cancelRunRow(runId, actorId);
+export async function cancelRun(runId: string, actorId: string | null | undefined, scope: PipelinesScope): Promise<{ ok: true; status: string } | { ok: false; status: number; error: string }> {
+  const out = await cancelRunRow(runId, actorId, scope);
   if (out.ok) await noteSearchWrite({ tenant: 'pipelines', type: 'run', id: runId });
   return out;
 }
 
-async function cancelRunRow(runId: string, actorId?: string | null): Promise<{ ok: true; status: string } | { ok: false; status: number; error: string }> {
+async function cancelRunRow(runId: string, actorId: string | null | undefined, scope: PipelinesScope): Promise<{ ok: true; status: string } | { ok: false; status: number; error: string }> {
   const { loadProjection } = await import('./pipeline-runs.js');
-  const run = (await loadProjection()).runs.find((r) => r.id === runId);
+  // A run of a tenant outside the canceller's grants answers as an unknown id (PL-1).
+  const run = (await loadProjection()).runs.find((r) => r.id === runId && inPipelinesScope(scope, r.context.tenant));
   if (!run) return { ok: false, status: 404, error: `No run ${runId}` };
   if (run.context.table === 'agent_jobs') {
     const { cancelJob } = await import('./agent-jobs.js');

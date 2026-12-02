@@ -8,6 +8,7 @@ import { loadDefinitions, listApprovals } from '../../providers/pipeline-definit
 import { listDecks } from '../../providers/pipeline-decks.js';
 import { flowRunStore, PIPELINE_DECK_REVISE_KIND, type FlowRunRow } from '../flow-runs/index.js';
 import type { Session } from '../session.js';
+import { inPipelinesScope, pipelinesScopeFor } from '../pipelines-scope.js';
 import { userNameFor } from '../user-names.js';
 import { firstLine } from '../upstream.js';
 import type { SourceHealth } from './sources.js';
@@ -67,17 +68,21 @@ export async function loadPipelinesWorkGraphRows(
   let complete = true;
   const problems: string[] = [];
 
+  // The tenants the viewer holds a grant in (ledger PL-1): `session` is the reloaded one.
+  const scope = pipelinesScopeFor(session);
   const projection = await loadProjection();
   for (const u of projection.unavailable) problems.push(`${u.table}: ${firstLine(u.error)}`);
-  if (subject.kind === 'run' && !projection.runs.some(r => r.id === subject.id)) return null;
-  const runs: PRunRow[] = projection.runs.map(r => ({
+  const visibleRuns = projection.runs.filter(r => inPipelinesScope(scope, r.context.tenant));
+  const visibleRunIds = new Set(visibleRuns.map(r => r.id));
+  if (subject.kind === 'run' && !visibleRunIds.has(subject.id)) return null;
+  const runs: PRunRow[] = visibleRuns.map(r => ({
     id: r.id, definitionId: r.definitionId, status: r.status, triggeredBy: r.triggeredBy, triggeredByName: userNameFor(r.triggeredBy), triggerType: r.triggerType,
     startedAt: r.startedAt, finishedAt: r.finishedAt, costUsd: r.costUsd, contextTenant: r.context.tenant,
   }));
   const wanted = (runId: string) => subject.kind !== 'run' || runId === subject.id;
   const steps: PStepRow[] = [];
   for (const [runId, list] of projection.steps) {
-    if (!wanted(runId)) continue;
+    if (!wanted(runId) || !visibleRunIds.has(runId)) continue;
     for (const s of list) steps.push({ runId, stepId: s.stepId, label: s.label, status: s.status, startedAt: s.startedAt, finishedAt: s.finishedAt, detail: s.detail ?? null });
   }
 
@@ -85,14 +90,14 @@ export async function loadPipelinesWorkGraphRows(
   try {
     const loaded = await loadDefinitions();
     for (const u of loaded.unavailable) problems.push(`${u.source}: ${firstLine(u.error)}`);
-    definitions = loaded.definitions.map(d => ({ id: d.id, title: d.title, kind: d.kind, enabled: d.enabled, owner: d.owner, ownerName: d.ownerName ?? userNameFor(d.owner) }));
+    definitions = loaded.definitions.filter(d => inPipelinesScope(scope, d.contextTenant)).map(d => ({ id: d.id, title: d.title, kind: d.kind, enabled: d.enabled, owner: d.owner, ownerName: d.ownerName ?? userNameFor(d.owner) }));
   } catch (err) { problems.push(`definitions: ${firstLine(err)}`); }
 
   // Approvals: read only for a viewer who may decide them.
   let approvals: PApprovalRow[] = [];
   if (reads.approvals) {
     try {
-      const listed = await listApprovals();
+      const listed = await listApprovals({ scope, viewer: session });
       for (const u of listed.unavailable) problems.push(`${u.source}: ${firstLine(u.error)}`);
       approvals = listed.approvals.filter(a => subject.kind !== 'run' || a.runId === subject.id).map(a => ({
         id: a.id, source: a.source, runId: a.runId, definitionId: a.definitionId, stepId: a.stepId, title: a.title, question: a.question, requestedAt: a.requestedAt, requiredRoles: a.requiredRoles,
@@ -102,7 +107,7 @@ export async function loadPipelinesWorkGraphRows(
 
   let decks: PDeckRow[] = [];
   try {
-    decks = (await listDecks(subject.kind === 'run' ? subject.id : undefined)).map(d => ({
+    decks = (await listDecks(subject.kind === 'run' ? subject.id : undefined)).filter(d => visibleRunIds.has(d.runId)).map(d => ({
       id: d.id, runId: d.runId, title: d.title, updatedAt: d.updatedAt,
       revisionLabel: d.latestRevision?.label ?? null, producedBy: d.latestRevision?.producedBy ?? null, producedByName: userNameFor(d.latestRevision?.producedBy),
     }));

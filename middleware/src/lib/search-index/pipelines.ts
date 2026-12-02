@@ -29,6 +29,8 @@ import type { Definition } from '../pipeline-definitions.js';
 import type { Artifact, Run } from '../pipeline-runs.js';
 import { docKey, type SearchDoc } from './types.js';
 import type { PhraseRule, TenantBuild, TenantIndexSpec } from './tenants.js';
+import type { TenantSearchContext } from './tenants.js';
+import { ALL_PIPELINES_SCOPE, NO_PIPELINES_SCOPE, inPipelinesScope } from '../pipelines-scope.js';
 
 export const PIPELINES_DOC_TYPES = ['run', 'definition', 'runbook', 'bot', 'approval', 'queue', 'artifact'] as const;
 export type PipelinesDocType = typeof PIPELINES_DOC_TYPES[number];
@@ -149,6 +151,25 @@ export function artifactDoc(tenant: string, a: Artifact): SearchDoc {
 
 // ── the rebuild ──────────────────────────────────────────────────────────────
 
+/**
+ * The tenant a Pipelines record belongs to, as the `inTenant` facet the reader's
+ * scope is checked against (ledger PL-1). Queues carry none: they are the
+ * transport's own, with names and depths only, and every Pipelines reader sees them.
+ */
+const IN_TENANT = 'inTenant';
+function inTenant(d: SearchDoc, tenant: string | null): SearchDoc {
+  return { ...d, facets: { ...d.facets, [IN_TENANT]: tenant ? [tenant] : [] } };
+}
+
+/** May this reader see this doc? The cross-tenant admin sees all; others the tenants they hold a grant in. */
+export function pipelinesDocVisible(d: SearchDoc, ctx: TenantSearchContext): boolean {
+  if (d.type === 'queue') return true;
+  const scope = ctx.pipelinesScope ?? NO_PIPELINES_SCOPE;
+  if (scope.all) return true;
+  const tenants = d.facets[IN_TENANT] ?? [];
+  return tenants.length > 0 && tenants.every(t => inPipelinesScope(scope, t));
+}
+
 export async function buildPipelinesDocs(tenant: string): Promise<TenantBuild> {
   const partial: string[] = [];
   let failed = false;
@@ -158,7 +179,8 @@ export async function buildPipelinesDocs(tenant: string): Promise<TenantBuild> {
   const [projection, defs, approvals, changes, queues, bots] = await Promise.all([
     read('Runs', loadProjection(), null),
     read('Definitions', loadDefinitions(), null),
-    read('Approvals', listApprovals(), null),
+    // Every tenant's, on purpose: the index is one partition, and `visible` below scopes each reader (PL-1).
+    read('Approvals', listApprovals({ scope: ALL_PIPELINES_SCOPE }), null),
     read('Changes', listChangeRequests(), []),
     read('Queues', readPipelineQueues(), null),
     read('Bots', listBots(), []),
@@ -168,21 +190,24 @@ export async function buildPipelinesDocs(tenant: string): Promise<TenantBuild> {
   for (const u of defs?.unavailable ?? []) partial.push(`${u.source} unavailable`);
   const docs: SearchDoc[] = [];
   const titles = new Map((defs?.definitions ?? []).map(d => [d.id, d.title]));
-  projection?.runs.forEach(r => docs.push(runDoc(tenant, r, titles.get(r.definitionId) ?? null)));
-  projection?.artifacts.forEach(a => docs.push(artifactDoc(tenant, a)));
+  const runTenant = new Map((projection?.runs ?? []).map(r => [r.id, r.context.tenant as string]));
+  projection?.runs.forEach(r => docs.push(inTenant(runDoc(tenant, r, titles.get(r.definitionId) ?? null), r.context.tenant)));
+  // An artifact no run owns has no tenant: only the cross-tenant admin finds it.
+  projection?.artifacts.forEach(a => docs.push(inTenant(artifactDoc(tenant, a), a.runId ? runTenant.get(a.runId) ?? null : null)));
   const dryRunsOf = (id: string) => records.filter(r => r.definitionId === id).length;
   for (const d of defs?.definitions ?? []) {
     if (d.kind === 'bot') continue;
-    docs.push(d.kind === 'runbook' ? runbookDoc(tenant, d, dryRunsOf(d.id)) : definitionDoc(tenant, d));
+    docs.push(inTenant(d.kind === 'runbook' ? runbookDoc(tenant, d, dryRunsOf(d.id)) : definitionDoc(tenant, d), d.contextTenant));
   }
-  bots.forEach(b => docs.push(botDoc(tenant, b)));
+  // Bots and change requests are Work's.
+  bots.forEach(b => docs.push(inTenant(botDoc(tenant, b), 'orgiq')));
   // Pending approvals first; a change already decided stays searchable with who decided it.
   const pending = new Set((approvals?.approvals ?? []).map(a => a.id));
-  for (const a of approvals?.approvals ?? []) docs.push(approvalDoc(tenant, { id: a.id, title: a.title, question: a.question, detail: a.detail, state: 'pending', requestedAt: a.requestedAt, source: a.source }));
+  for (const a of approvals?.approvals ?? []) docs.push(inTenant(approvalDoc(tenant, { id: a.id, title: a.title, question: a.question, detail: a.detail, state: 'pending', requestedAt: a.requestedAt, source: a.source }), a.contextTenant));
   for (const c of changes) {
     const id = `change:${c.id}`;
     if (pending.has(id)) continue;
-    docs.push(approvalDoc(tenant, { id, title: c.title, detail: [c.repoFullName, c.orgProjectName, c.decisionNote].filter(Boolean).join(' · '), state: c.status || 'captured', decidedBy: c.decidedBy, decidedAt: c.decidedAt, requestedAt: c.createdAt, source: 'agent_change_requests' }));
+    docs.push(inTenant(approvalDoc(tenant, { id, title: c.title, detail: [c.repoFullName, c.orgProjectName, c.decisionNote].filter(Boolean).join(' · '), state: c.status || 'captured', decidedBy: c.decidedBy, decidedAt: c.decidedAt, requestedAt: c.createdAt, source: 'agent_change_requests' }), 'orgiq'));
   }
   for (const q of queues?.queues ?? []) docs.push(queueDoc(tenant, { name: q.name, purpose: q.purpose, deadLetter: q.deadLetter, redriveTo: q.redriveTo, ready: q.snapshot?.ready ?? null, inFlight: q.snapshot?.inFlight ?? null, state: q.state }));
   return { docs, partial: [...new Set(partial)], failed };
@@ -228,5 +253,6 @@ export const pipelinesSpec: TenantIndexSpec = {
   build: buildPipelinesDocs,
   project: projectPipelinesRecord,
   rules: RULES,
+  visible: pipelinesDocVisible,
 };
 void docKey;

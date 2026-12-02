@@ -58,7 +58,7 @@ beforeEach(() => { pipelineDecksFixture.reset(); pipelineDeckRevisionsFixture.re
 function appAs(session: Partial<Session>) {
   const app = express();
   app.use(express.json({ limit: '2mb' }));
-  app.use((req, _res, next) => { req.session = { sub: 'u-test', iat: 0, grants: {}, ...session } as Session; next(); });
+  app.use((req, _res, next) => { req.session = { sub: 'u-test', iat: 0, grants: { orgiq: ['member'], assessment: ['assessor'] }, ...session } as Session; next(); });
   app.use('/api/pipelines', requireTenant('pipelines'), pipelinesRouter);
   app.use(mockControlRouter);
   app.use(errorHandler);

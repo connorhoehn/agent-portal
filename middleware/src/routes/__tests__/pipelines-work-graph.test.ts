@@ -25,6 +25,7 @@ import { clock, freezeClock, unfreezeClock } from '../../mock/core/index.js';
 import { stopWorkGraphLiveHints } from '../../lib/work-graph/live.js';
 import { loadProjection } from '../../providers/pipeline-runs.js';
 import { listApprovals } from '../../providers/pipeline-definitions.js';
+import { ALL_PIPELINES_SCOPE } from '../../lib/pipelines-scope.js';
 import { claimJob, enqueueJob, completeJob } from '../../providers/agent-jobs.js';
 import { agentJobs } from '../../mock/agent-jobs.js';
 import { intervalOverlapsWorkDay } from '../../lib/work-graph/day-overlap.js';
@@ -53,7 +54,7 @@ beforeEach(() => {
   unfreezeClock(); freezeClock('2026-10-06T00:00:00.000Z');
   jest.clearAllMocks(); cedarDown = false; agentJobs.reset();
   users = new Map(Object.entries(ROLE).map(([id, role]): [string, UserInfo] => [id, {
-    id, displayName: id, email: null, personId: null, epoch: 1, grants: { [role === 'member' ? 'orgiq' : 'pipelines']: [role] },
+    id, displayName: id, email: null, personId: null, epoch: 1, grants: role === 'member' ? { orgiq: [role] } : { pipelines: [role], orgiq: ['member'], assessment: ['assessor'] }, // PL-1: an operator here holds Work and Assessment too
   }]));
   sessions = new Map(Object.entries(ROLE).map(([id, role]) => [id, {
     sub: id, tenant: role === 'member' ? 'orgiq' : 'pipelines', role, epoch: 1, iat: 1, grants: structuredClone(users.get(id)!.grants),
@@ -86,7 +87,7 @@ describe('honesty against the pipelines REST sources', () => {
     expect(ids(res.body, 'prun:')).toEqual(dayRuns.map(r => `prun:${r.id}`).sort());
     const liveSteps = dayRuns.filter(r => !TERMINAL.has(r.status)).flatMap(r => projection.steps.get(r.id) ?? []);
     expect(ids(res.body, 'step:')).toEqual(liveSteps.map(s => `step:${s.runId}:${s.stepId}`).sort());
-    const approvals = (await listApprovals()).approvals;
+    const approvals = (await listApprovals({ scope: ALL_PIPELINES_SCOPE })).approvals;
     expect(ids(res.body, 'approval:')).toEqual(approvals.map(a => `approval:${a.id}`).sort());
     // Every drawn definition has a drawn run (or approval) of its own; the subject-kind is `project`.
     const defs = res.body.nodes.filter((n: { id: string }) => n.id.startsWith('definition:'));
@@ -151,7 +152,7 @@ describe('authz matrix (fresh per request)', () => {
     const job = (await enqueueJob({ kind: 'work', title: 'Review the plan', payload: { requiresReview: true }, createdBy: 'ines' }))!;
     const claim = await claimJob(job.id, 'test-box', 'test-session');
     await completeJob(job.id, { claimToken: claim!.claimToken, status: 'awaiting_review' });
-    const approvals = (await listApprovals()).approvals;
+    const approvals = (await listApprovals({ scope: ALL_PIPELINES_SCOPE })).approvals;
     const mine = approvals.find(a => a.runId === `job:${job.id}`)!;
     expect(mine).toBeDefined();
     const path = `/api/pipelines/work-graph/runs/${encodeURIComponent(`job:${job.id}`)}/graph`;

@@ -37,6 +37,7 @@ import { pipelineDecksRouter } from './pipeline-decks.js';
 import { pipelinesWorkGraphRouter } from './pipelines-work-graph.js';
 import { notifyPipelinesWorkGraphChanged } from '../lib/work-graph/live.js';
 import { requireAction } from '../lib/authz.js';
+import { inPipelinesScope, livePipelinesSession, pipelinesScope, pipelinesScopeFor, pipelinesScopeNames, type PipelinesScope } from '../lib/pipelines-scope.js';
 import { ROLES_BY_TENANT } from '../lib/session.js';
 import { tenantMembers, type TenantSummary } from '../lib/tenant-summary.js';
 import { pipelinesSurfaceCounts, pipelinesSurfaces } from '../mock/pipelines.js';
@@ -55,22 +56,26 @@ import { agentWorkQueueRow } from '../lib/pipeline-queue-defs.js';
 
 export const pipelinesRouter = Router();
 
-pipelinesRouter.get('/queues', requireAction('ViewPipelines'), asyncHandler(async (_req, res) => {
+pipelinesRouter.get('/queues', requireAction('ViewPipelines'), asyncHandler(async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
+  const inView = await pipelinesScope(req);
   const read = await readPipelineQueues();
   // The agent work queue is the job rows, counted: it sits beside the transport queues.
+  // Agent jobs are Work's, so they are counted only for a viewer with Work in view (PL-1).
   let jobs: Array<{ status: string }> = [];
-  try { jobs = await (await import('../providers/agent-jobs.js')).listJobs({ limit: 200 }); } catch { /* the transport queues still answer */ }
+  if (inPipelinesScope(inView, 'orgiq')) {
+    try { jobs = await (await import('../providers/agent-jobs.js')).listJobs({ limit: 200 }); } catch { /* the transport queues still answer */ }
+  }
   res.json({ ...read, queues: [agentWorkQueueRow(jobs), ...read.queues] });
 }));
 
-pipelinesRouter.get('/summary', requireAction('ViewPipelines'), asyncHandler(async (_req, res) => {
+pipelinesRouter.get('/summary', requireAction('ViewPipelines'), asyncHandler(async (req, res) => {
   const body: TenantSummary = {
     tenant: 'pipelines',
     members: await tenantMembers('pipelines', ROLES_BY_TENANT.pipelines),
     surfaces: pipelinesSurfaceCounts(pipelinesSurfaces.rows()),
   };
-  res.json(body);
+  res.json({ ...body, inView: inViewBody(await pipelinesScope(req)) });
 }));
 
 // ─── Runs (the projection) ──────────────────────────────────────────────────
@@ -94,6 +99,11 @@ const intParam = (v: unknown, fallback: number, max: number): number => {
 };
 const strParam = (v: unknown): string | undefined => (typeof v === 'string' && v ? v : undefined);
 
+/** What the page names as in view: "Showing Work and Assessment, where you hold a role". */
+export function inViewBody(scope: PipelinesScope): { all: boolean; tenants: string[]; names: string[] } {
+  return { all: scope.all, tenants: [...scope.tenants], names: pipelinesScopeNames(scope) };
+}
+
 /**
  * The read handlers, scoped. `contextTenant` set = a façade: only runs whose
  * `context.tenant` matches exist for it (a foreign id is a 404, not a 403 —
@@ -113,11 +123,22 @@ function byBareRef(runs: readonly Run[], ref: string): Run | undefined {
   return hits.sort((a, b) => rank(a) - rank(b))[0];
 }
 
-export function runReadHandlers(scope: { contextTenant?: ContextTenant } = {}) {
-  const visible = (r: Run): boolean => !scope.contextTenant || r.context.tenant === scope.contextTenant;
+export function runReadHandlers(scope: { contextTenant?: ContextTenant; viewer?: boolean } = {}) {
+  /**
+   * `viewer`: the Pipelines tenant's own view, narrowed to the tenants the
+   * viewer holds a grant in (lib/pipelines-scope.ts, ledger PL-1). A run
+   * outside it answers 404 like an unknown id.
+   */
+  async function visibility(req: Request): Promise<{ visible: (r: Run) => boolean; inView: PipelinesScope | null }> {
+    const inView = scope.viewer ? await pipelinesScope(req) : null;
+    const visible = (r: Run): boolean => (!scope.contextTenant || r.context.tenant === scope.contextTenant)
+      && (!inView || inPipelinesScope(inView, r.context.tenant));
+    return { visible, inView };
+  }
 
   async function findRun(req: Request) {
     const id = String(req.params['id'] ?? '');
+    const { visible } = await visibility(req);
     const p = await loadProjection();
     const run = p.runs.find((r) => r.id === id && visible(r)) ?? (id.includes(':') ? undefined : byBareRef(p.runs.filter(visible), id));
     if (!run) throw new NotFoundError('No run ' + id);
@@ -126,6 +147,7 @@ export function runReadHandlers(scope: { contextTenant?: ContextTenant } = {}) {
 
   return {
     list: asyncHandler(async (req: Request, res: Response) => {
+      const { visible, inView } = await visibility(req);
       const p = await loadProjection();
       const filtered = filterRuns(p.runs.filter(visible), {
         status: strParam(req.query['status']),
@@ -139,8 +161,13 @@ export function runReadHandlers(scope: { contextTenant?: ContextTenant } = {}) {
       // total is the filtered set before paging — a count, not a page length.
       // `unlinked`: agent traces with no AG-UI run id (P1) — counted, not dropped.
       // A tenant façade counts only its own tenant's unlinked traces (lane E).
-      const unlinked = scope.contextTenant ? { invocation_traces: p.unlinkedByTenant?.[scope.contextTenant] ?? 0 } : p.unlinked;
-      res.json({ runs: filtered.slice(offset, offset + limit), total: filtered.length, limit, offset, unavailable: p.unavailable, unlinked });
+      const unlinked = scope.contextTenant ? { invocation_traces: p.unlinkedByTenant?.[scope.contextTenant] ?? 0 }
+        : inView && !inView.all ? { invocation_traces: inView.tenants.reduce((n, t) => n + (p.unlinkedByTenant?.[t] ?? 0), 0) }
+          : p.unlinked;
+      res.json({
+        runs: filtered.slice(offset, offset + limit), total: filtered.length, limit, offset, unavailable: p.unavailable, unlinked,
+        ...(inView ? { inView: inViewBody(inView) } : {}),
+      });
     }),
     one: asyncHandler(async (req: Request, res: Response) => {
       const { p, run } = await findRun(req);
@@ -151,12 +178,13 @@ export function runReadHandlers(scope: { contextTenant?: ContextTenant } = {}) {
       res.json({ runId: run.id, steps: p.steps.get(run.id) ?? [] });
     }),
     artifacts: asyncHandler(async (req: Request, res: Response) => {
+      const { visible, inView } = await visibility(req);
       const p = await loadProjection();
       const runsById = new Map(p.runs.filter(visible).map((r) => [r.id, r]));
       const kind = strParam(req.query['kind']);
       const rows = p.artifacts
-        // An artifact no run owns has no tenant context; only the unscoped view shows it.
-        .filter((a) => (a.runId ? runsById.has(a.runId) : !scope.contextTenant))
+        // An artifact no run owns has no tenant context; only an unscoped view (the cross-tenant admin's) shows it.
+        .filter((a) => (a.runId ? runsById.has(a.runId) : !scope.contextTenant && (!inView || inView.all)))
         .filter((a) => !kind || a.kind === kind)
         .map((a) => ({ ...a, runTitle: a.runId ? runsById.get(a.runId)?.context.title ?? null : null, runStatus: a.runId ? runsById.get(a.runId)?.status ?? null : null, contextTenant: a.runId ? runsById.get(a.runId)?.context.tenant ?? null : null }));
       const limit = intParam(req.query['limit'], 100, 500) || 100;
@@ -199,7 +227,7 @@ export function runReadHandlers(scope: { contextTenant?: ContextTenant } = {}) {
 }
 
 const view = requireAction('ViewPipelines');
-const runs = runReadHandlers();
+const runs = runReadHandlers({ viewer: true });
 
 pipelinesRouter.get('/runs', view, runs.list);
 pipelinesRouter.get('/runs/:id', view, runs.one);
@@ -257,20 +285,39 @@ function runbookState(d: Definition, records: readonly PipelineRunRecord[]) {
 }
 
 // The definitions the signed-in author owns or last edited are GET /api/me/groups?kind=pipeline (lib/mine.ts), not a ?scope here.
-pipelinesRouter.get('/definitions', view, asyncHandler(async (req, res) => {
+/** The definitions and runs of the tenants in the viewer's view (PL-1). */
+async function scopedCatalog(req: Request) {
+  const inView = await pipelinesScope(req);
   const [{ definitions, unavailable }, projection, cfg] = await Promise.all([loadDefinitions(), loadProjection(), getPipelinesConfig()]);
+  return {
+    inView, unavailable, cfg,
+    definitions: definitions.filter((d) => inPipelinesScope(inView, d.contextTenant)),
+    runs: projection.runs.filter((r) => inPipelinesScope(inView, r.context.tenant)),
+  };
+}
+
+/** A definition the viewer may see, or the 404 an unknown id gets. */
+async function scopedDefinition(req: Request, id: string): Promise<Definition> {
+  const inView = await pipelinesScope(req);
+  const def = (await loadDefinitions()).definitions.find((d) => d.id === id);
+  if (!def || !inPipelinesScope(inView, def.contextTenant)) throw new NotFoundError('No definition ' + id);
+  return def;
+}
+
+pipelinesRouter.get('/definitions', view, asyncHandler(async (req, res) => {
+  const { definitions, unavailable, cfg, runs: visibleRuns } = await scopedCatalog(req);
   const kind = strParam(req.query['kind']);
-  const facts = runFacts(projection.runs);
+  const facts = runFacts(visibleRuns);
   const rows = definitions.filter((d) => !kind || d.kind === kind).map((d) => withFacts(d, facts, cfg.defaultApproverRole));
   res.json({ definitions: rows, total: rows.length, unavailable, defaultApproverRole: cfg.defaultApproverRole });
 }));
 
 pipelinesRouter.get('/definitions/:id', view, asyncHandler(async (req, res) => {
   const id = String(req.params['id'] ?? '');
-  const [{ definitions }, projection, cfg] = await Promise.all([loadDefinitions(), loadProjection(), getPipelinesConfig()]);
+  const { definitions, cfg, runs: visibleRuns } = await scopedCatalog(req);
   const def = definitions.find((d) => d.id === id);
   if (!def) throw new NotFoundError('No definition ' + id);
-  const runs = filterRuns(projection.runs, { definitionId: id })
+  const runs = filterRuns(visibleRuns, { definitionId: id })
     .sort((a, b) => (b.startedAt ?? '').localeCompare(a.startedAt ?? ''));
   const unavailable: Array<{ source: string; error: string }> = [];
   const records = def.kind === 'runbook' ? await readRecords(unavailable, id) : [];
@@ -289,8 +336,7 @@ pipelinesRouter.put('/definitions/:id/approvers', requireAction('AuthorDefinitio
   const id = String(req.params['id'] ?? '');
   const roles = validApproverRoles((req.body ?? {})['roles']);
   if (!roles) throw new ValidationError(`roles must be a list of ${APPROVER_ROLE_OPTIONS.join(' | ')} (empty = the tenant default)`);
-  const def = (await loadDefinitions()).definitions.find((d) => d.id === id);
-  if (!def) throw new NotFoundError('No definition ' + id);
+  const def = await scopedDefinition(req, id);
   const stored = await recordApproverRoles(def, roles, req.session?.sub ?? null);
   res.json({ definition: { ...def, version: stored.version, approverRoles: stored.approverRoles, recorded: true } });
 }));
@@ -310,6 +356,8 @@ pipelinesRouter.post('/definitions/:id/dry-run', requireAction('RunPipeline'), a
     }
     budgetPerRunUsd = body.budgetPerRunUsd;
   }
+  // A definition outside the viewer's tenants is not there for them (PL-1).
+  await scopedDefinition(req, String(req.params['id'] ?? ''));
   const out = await startDryRun({
     definitionId: String(req.params['id'] ?? ''),
     sub: req.session?.sub,
@@ -335,12 +383,10 @@ async function readRecords(unavailable: Array<{ source: string; error: string }>
   }
 }
 
-pipelinesRouter.get('/runbooks', view, asyncHandler(async (_req, res) => {
-  const [{ definitions, unavailable }, projection, cfg] = await Promise.all([
-    loadDefinitions(), loadProjection(), getPipelinesConfig(),
-  ]);
+pipelinesRouter.get('/runbooks', view, asyncHandler(async (req, res) => {
+  const { definitions, unavailable, cfg, runs: visibleRuns } = await scopedCatalog(req);
   const records = await readRecords(unavailable);
-  const facts = runFacts(projection.runs);
+  const facts = runFacts(visibleRuns);
   const runbooks = definitions.filter((d) => d.kind === 'runbook')
     .map((d) => ({ ...withFacts(d, facts, cfg.defaultApproverRole), runbook: runbookState(d, records) }));
   res.json({ runbooks, total: runbooks.length, unavailable });
@@ -348,8 +394,9 @@ pipelinesRouter.get('/runbooks', view, asyncHandler(async (_req, res) => {
 
 // ─── Approvals (P2) ─────────────────────────────────────────────────────────
 
-pipelinesRouter.get('/approvals', view, asyncHandler(async (_req, res) => {
-  const { approvals, unavailable } = await listApprovals();
+pipelinesRouter.get('/approvals', view, asyncHandler(async (req, res) => {
+  const session = await livePipelinesSession(req);
+  const { approvals, unavailable } = await listApprovals({ scope: pipelinesScopeFor(session), viewer: session });
   res.json({ approvals, total: approvals.length, unavailable });
 }));
 
@@ -357,8 +404,10 @@ pipelinesRouter.post('/approvals/:id/decide', requireAction('ApproveStep'), asyn
   const body = (req.body ?? {}) as { decision?: unknown; note?: unknown };
   if (body.decision !== 'approve' && body.decision !== 'reject') throw new ValidationError("decision must be 'approve' or 'reject'");
   if (body.note !== undefined && body.note !== null && typeof body.note !== 'string') throw new ValidationError('note must be a string');
+  const session = await livePipelinesSession(req);
   const out = await decideApproval(String(req.params['id'] ?? ''), body.decision, {
-    role: req.session?.role, sub: req.session?.sub, note: typeof body.note === 'string' ? body.note : null,
+    role: session.role, sub: session.sub, note: typeof body.note === 'string' ? body.note : null,
+    scope: pipelinesScopeFor(session), viewer: session,
   });
   if (!out.ok) { res.status(out.status).json({ error: out.error }); return; }
   void notifyPipelinesWorkGraphChanged(out.approval.runId, 'approval');
@@ -368,7 +417,7 @@ pipelinesRouter.post('/approvals/:id/decide', requireAction('ApproveStep'), asyn
 // ─── Cancel (P2) ─────────────────────────────────────────────────────────────
 
 pipelinesRouter.post('/runs/:id/cancel', requireAction('CancelRun'), asyncHandler(async (req, res) => {
-  const out = await cancelRun(String(req.params['id'] ?? ''), req.session?.sub ?? null);
+  const out = await cancelRun(String(req.params['id'] ?? ''), req.session?.sub ?? null, await pipelinesScope(req));
   if (!out.ok) { res.status(out.status).json({ error: out.error }); return; }
   void notifyPipelinesWorkGraphChanged(String(req.params['id'] ?? ''), 'run');
   res.json({ id: req.params['id'], status: out.status });

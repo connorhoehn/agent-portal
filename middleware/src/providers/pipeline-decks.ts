@@ -20,6 +20,7 @@ import {
 import { createArtifactRevisionStore } from '../lib/flow-artifacts/index.js';
 import { loadProjection } from './pipeline-runs.js';
 import { listApprovals } from './pipeline-definitions.js';
+import { ALL_PIPELINES_SCOPE } from '../lib/pipelines-scope.js';
 import { validateDeckSpec, type DeckSpec } from '@connorhoehn/realtime-modules/deck';
 import * as shared from '../lib/deck-shared/index.js';
 import { createDeckStore } from '../lib/deck-shared/index.js';
@@ -87,7 +88,7 @@ export async function loadRunDeckSource(runId: string): Promise<RunDeckSource | 
   const projection = await loadProjection();
   const run = projection.runs.find((r) => r.id === runId);
   if (!run) return null;
-  const { approvals } = await listApprovals();
+  const { approvals } = await listApprovals({ scope: ALL_PIPELINES_SCOPE });
   return {
     run,
     steps: projection.steps.get(run.id) ?? [],

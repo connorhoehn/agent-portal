@@ -4,6 +4,10 @@
 // 403 naming the tenant it would have needed. Every pipelines role reads the
 // summary; the cross-tenant admin passes from any tenant.
 
+jest.mock('../../lib/live-principal.js', () => ({
+  ...jest.requireActual('../../lib/live-principal.js'),
+  currentLiveSession: async (session: unknown) => session,
+}));
 jest.mock('../../config.js', () => ({
   config: { auth: { policyStoreId: undefined, cognito: null }, mock: { aurora: true } },
 }));
@@ -31,11 +35,14 @@ import { errorHandler } from '../../lib/async-handler.js';
 import { type Role, type Session, type Tenant } from '../../lib/session.js';
 import { pipelinesSurfaces } from '../../mock/pipelines.js';
 
+// PL-1: Pipelines shows the tenants a viewer holds a grant in; these personas hold Work and Assessment.
+const ALL_CONTEXT_GRANTS = { orgiq: ['member'], assessment: ['assessor'] };
+
 function appAs(session: Partial<Session>) {
   const app = express();
   app.use(express.json());
   app.use((req, _res, next) => {
-    req.session = { sub: 'u-test', iat: 0, grants: {}, ...session } as Session;
+    req.session = { sub: 'u-test', iat: 0, grants: ALL_CONTEXT_GRANTS, ...session } as Session;
     next();
   });
   // The same mount index.ts uses.

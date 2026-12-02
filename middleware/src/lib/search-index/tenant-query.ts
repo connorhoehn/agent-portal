@@ -11,6 +11,7 @@ import { recordUserId } from '../record-owner.js';
 import { mineViewer } from '../mine.js';
 import { isAllowed, type PrincipalRef } from '../authz.js';
 import type { Session } from '../session.js';
+import { NO_PIPELINES_SCOPE, pipelinesScopeFor, type PipelinesScope } from '../pipelines-scope.js';
 import { ensureIndexed } from './registry.js';
 import { STOPWORDS } from './question.js';
 import { tenantSpec, type IndexedTenant, type TenantIndexSpec, type TenantSearchContext } from './tenants.js';
@@ -116,8 +117,16 @@ export async function tenantContext(tenant: IndexedTenant, principal: PrincipalR
   const acls = spec?.acls ?? [];
   const allowedAcls: string[] = [];
   for (const a of acls) if (await isAllowed(principal, a)) allowedAcls.push(a);
-  void tenant;
-  return { principal, userId: recordUserId(principal.sub), personId, allowedAcls };
+  // Pipelines records belong to other tenants: the reader sees those they hold a grant in,
+  // read from the reloaded session; an unreadable identity store sees none (PL-1).
+  let pipelinesScope: PipelinesScope | undefined;
+  if (tenant === 'pipelines') {
+    try {
+      const { currentLiveSession } = await import('../live-principal.js');
+      pipelinesScope = pipelinesScopeFor(await currentLiveSession(principal as Session));
+    } catch { pipelinesScope = NO_PIPELINES_SCOPE; }
+  }
+  return { principal, userId: recordUserId(principal.sub), personId, allowedAcls, ...(pipelinesScope ? { pipelinesScope } : {}) };
 }
 
 export async function searchTenant(tenant: Exclude<IndexedTenant, 'orgiq'>, principal: PrincipalRef, input: { q: string; limit?: number; type?: string }): Promise<TenantSearchResponse> {

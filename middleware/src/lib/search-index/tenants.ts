@@ -7,6 +7,7 @@
 
 import type { PrincipalRef } from '../authz.js';
 import type { SearchDoc } from './types.js';
+import type { PipelinesScope } from '../pipelines-scope.js';
 import { TENANTS_SEARCH_INDEXED } from '../tenants.generated.js';
 
 /** The manifest's `searchIndexed` tenants (tenants/manifest.json, DE-29). */
@@ -30,6 +31,8 @@ export interface TenantSearchContext {
   personId: string | null;
   /** The doc `acl` actions the reader holds. */
   allowedAcls: string[];
+  /** Pipelines only: the tenants the reader holds a grant in, from the live session (ledger PL-1). */
+  pipelinesScope?: PipelinesScope;
 }
 
 /**

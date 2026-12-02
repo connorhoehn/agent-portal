@@ -3,6 +3,10 @@
 // without a rebuild (docs/user-search-goal.md S2).
 jest.mock('../../../config.js', () => ({ config: { region: 'us-east-1', mock: { aurora: true, agentcore: true, guardrails: true, cloudwatch: true } } }));
 jest.mock('../../authz.js', () => ({ isAllowed: jest.fn(async () => true) }));
+// PL-1: a Pipelines reader finds the tenants they hold a grant in; this one holds Work and Assessment.
+jest.mock('../../live-principal.js', () => ({
+  currentLiveSession: async (s: object) => ({ ...s, grants: { pipelines: ['operator'], orgiq: ['member'], assessment: ['assessor'] } }),
+}));
 import { fixtureRegistry } from '../../../mock/core/index.js';
 import { __resetSearchIndex, ensureIndexed } from '../registry.js';
 import { searchTenant } from '../tenant-query.js';

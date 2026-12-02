@@ -5,6 +5,10 @@
 // EXISTING queue, closed by the queue's own completion path, and then the
 // promotion to SKILL it unlocks.
 
+jest.mock('../../lib/live-principal.js', () => ({
+  ...jest.requireActual('../../lib/live-principal.js'),
+  currentLiveSession: async (session: unknown) => session,
+}));
 jest.mock('../../config.js', () => ({
   config: { region: 'us-east-1', auth: { policyStoreId: undefined, cognito: null }, mock: { aurora: true, agentcore: true } },
 }));
@@ -33,11 +37,14 @@ import { claimJob, completeJob } from '../../providers/agent-jobs.js';
 import { pipelineRunRecords } from '../../mock/pipeline-definitions.js';
 import { setNotificationSink, type NotificationInputLike } from '../../lib/social-notify.js';
 
+// PL-1: Pipelines shows the tenants a viewer holds a grant in; these personas hold Work and Assessment.
+const ALL_CONTEXT_GRANTS = { orgiq: ['member'], assessment: ['assessor'] };
+
 function appAs(session: Partial<Session>) {
   const app = express();
   app.use(express.json());
   app.use((req, _res, next) => {
-    req.session = { sub: 'u-test', iat: 0, grants: {}, ...session } as Session;
+    req.session = { sub: 'u-test', iat: 0, grants: ALL_CONTEXT_GRANTS, ...session } as Session;
     next();
   });
   app.use('/api/pipelines', requireTenant('pipelines'), pipelinesRouter);
