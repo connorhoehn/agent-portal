@@ -68,7 +68,8 @@ const OLDER_QUEUE_RUNS = 230;
  * Older queue runs (ledger A-9): the work people queued on their own stories and tasks over the five months before
  * this one, so the Runs list has more than one page and "Load older runs" has something to load. Each names its work
  * item and the item's assignee from the seeded cast; none hit a wall (no obstacles), so the Recurring obstacles view
- * and the Auth Migration and Observability stories are untouched (neither initiative gets one). All are a month or
+ * and the Auth Migration and Observability stories are untouched (neither initiative gets one). Only finished work
+ * carries a failed or cancelled one, so no open item's brief opens with a months-old attempt. All are a month or
  * more old, so this month's and the last 30 days' spend are unchanged, and they are demo data (`simulated`).
  * Deterministic: the n-th run's item, day and outcome follow from n.
  */
@@ -91,7 +92,14 @@ export function olderQueueReports(): RunReport[] {
     const item = items[n % items.length]!;
     const round = Math.floor(n / items.length);
     const first = item.assigneeName!.split(' ')[0]!;
-    const { outcome, summary } = said[(n * 3 + round) % said.length]!(item.title, first);
+    // A run that failed or was cancelled is an earlier attempt every later brief on that item shows
+    // (lib/run-brief.ts previousAttempts), so those land only on work that has since been finished. On open work
+    // the turn moves to the next phrasing that finished, which keeps a demo's "first attempt" (the cold-start bug,
+    // the walks' dispatches) a first attempt.
+    let pick = (n * 3 + round) % said.length;
+    let said1 = said[pick]!(item.title, first);
+    while (item.status !== 'done' && said1.outcome !== 'done') { pick = (pick + 1) % said.length; said1 = said[pick]!(item.title, first); }
+    const { outcome, summary } = said1;
     // From 35 days back to about 180, newest first by n, at a working hour.
     const endedAt = new Date(now - (35 + Math.floor(n * 145 / OLDER_QUEUE_RUNS)) * 86_400_000 - (2 + (n % 7)) * 3_600_000).toISOString();
     return {
