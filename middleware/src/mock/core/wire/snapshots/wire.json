@@ -1,6 +1,6 @@
 {
-  "capturedAt": "2026-12-02T01:36:54.483Z",
-  "serverHandlerSha": "8df929896dd049e89f5321bb136547ea0225f0c2ef1c663d96ae1d9ce2e92968",
+  "capturedAt": "2026-12-02T01:57:57.839Z",
+  "serverHandlerSha": "de2eb32e3c3b6e6353b91a2911d40144d0f0c01663f20d2a40c87bb99c03a20a",
   "baseUrl": "http://127.0.0.1:3011",
   "personas": [
     "orgiq/admin",
@@ -726,9 +726,13 @@
       "status": 200,
       "shape": {
         "$": "object",
-        "degraded": "boolean",
         "documents": "array",
-        "error": "string",
+        "documents[]": "object",
+        "documents[].id": "string",
+        "documents[].ingestedAt": "string",
+        "documents[].source": "string",
+        "documents[].sourceUri": "string",
+        "documents[].title": "string",
         "total": "number"
       },
       "values": {}
@@ -4125,12 +4129,12 @@
         "boxes[].status": "string",
         "boxes[].stopsInMs": "number",
         "boxes[].taskMsLeft": "number",
-        "boxes[].taskStartedAt": "string",
         "boxes[].tokensUsed": "number"
       },
       "values": {
         "boxes[].status": [
           "idle",
+          "provisioning",
           "running",
           "waiting"
         ]
@@ -8893,7 +8897,7 @@
         "points[].bucketStart": "string",
         "points[].count": "number",
         "points[].driftP95": "number",
-        "points[].judgeP50": "number",
+        "points[].judgeP50": "null|number",
         "windowHours": "number"
       },
       "values": {}
@@ -12353,7 +12357,6 @@
           "done",
           "escalated",
           "in_progress",
-          "in_review",
           "open",
           "published",
           "resolved"
@@ -12364,7 +12367,6 @@
           "knowledge",
           "person",
           "run",
-          "team",
           "work"
         ]
       }

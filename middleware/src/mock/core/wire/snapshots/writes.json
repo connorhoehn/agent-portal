@@ -1,6 +1,6 @@
 {
-  "capturedAt": "2026-12-02T01:37:03.235Z",
-  "serverHandlerSha": "8df929896dd049e89f5321bb136547ea0225f0c2ef1c663d96ae1d9ce2e92968",
+  "capturedAt": "2026-12-02T01:58:07.068Z",
+  "serverHandlerSha": "de2eb32e3c3b6e6353b91a2911d40144d0f0c01663f20d2a40c87bb99c03a20a",
   "baseUrl": "http://127.0.0.1:3011",
   "policy": "middleware/src/mock/core/wire/write-policy.ts",
   "intercepted": [
@@ -23,6 +23,12 @@
       }
     },
     "DELETE /api/admin/kb-registry/:id": {
+      "refused": {
+        "rule": "destructive",
+        "reason": "DELETE removes a row. `POST /api/__mock/reset` restores REGISTERED fixtures only, and a good deal of mock state is a module-level array that registers nothing — so a delete is not reliably undoable, and an un-undone one silently shrinks every shape captured after it. The only exceptions are deletes somebody has read and proved restorable, named in RESTORABLE_DELETES with the reason; that only lets it reach the allowlist, where it still needs a full entry like anything else."
+      }
+    },
+    "DELETE /api/admin/kb-registry/:id/landing-zone/files": {
       "refused": {
         "rule": "destructive",
         "reason": "DELETE removes a row. `POST /api/__mock/reset` restores REGISTERED fixtures only, and a good deal of mock state is a module-level array that registers nothing — so a delete is not reliably undoable, and an un-undone one silently shrinks every shape captured after it. The only exceptions are deletes somebody has read and proved restorable, named in RESTORABLE_DELETES with the reason; that only lets it reach the allowlist, where it still needs a full entry like anything else."

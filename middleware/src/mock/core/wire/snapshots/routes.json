@@ -228,102 +228,107 @@
     {
       "method": "GET",
       "path": "/api/admin/kb-registry",
-      "source": "src/routes/kb-admin.ts:250"
+      "source": "src/routes/kb-admin.ts:251"
     },
     {
       "method": "POST",
       "path": "/api/admin/kb-registry",
-      "source": "src/routes/kb-admin.ts:262"
+      "source": "src/routes/kb-admin.ts:263"
     },
     {
       "method": "DELETE",
       "path": "/api/admin/kb-registry/:id",
-      "source": "src/routes/kb-admin.ts:537"
+      "source": "src/routes/kb-admin.ts:557"
     },
     {
       "method": "GET",
       "path": "/api/admin/kb-registry/:id",
-      "source": "src/routes/kb-admin.ts:485"
+      "source": "src/routes/kb-admin.ts:505"
     },
     {
       "method": "PATCH",
       "path": "/api/admin/kb-registry/:id",
-      "source": "src/routes/kb-admin.ts:512"
+      "source": "src/routes/kb-admin.ts:532"
     },
     {
       "method": "GET",
       "path": "/api/admin/kb-registry/:id/docs",
-      "source": "src/routes/kb-admin.ts:795"
+      "source": "src/routes/kb-admin.ts:816"
     },
     {
       "method": "GET",
       "path": "/api/admin/kb-registry/:id/jobs",
-      "source": "src/routes/kb-admin.ts:711"
+      "source": "src/routes/kb-admin.ts:732"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/admin/kb-registry/:id/landing-zone/files",
+      "source": "src/routes/kb-admin.ts:490"
     },
     {
       "method": "GET",
       "path": "/api/admin/kb-registry/:id/landing-zone/files",
-      "source": "src/routes/kb-admin.ts:455"
+      "source": "src/routes/kb-admin.ts:456"
     },
     {
       "method": "POST",
       "path": "/api/admin/kb-registry/:id/landing-zone/upload",
-      "source": "src/routes/kb-admin.ts:464"
+      "source": "src/routes/kb-admin.ts:465"
     },
     {
       "method": "POST",
       "path": "/api/admin/kb-registry/:id/provision",
-      "source": "src/routes/kb-admin.ts:554"
+      "source": "src/routes/kb-admin.ts:574"
     },
     {
       "method": "GET",
       "path": "/api/admin/kb-registry/:id/status",
-      "source": "src/routes/kb-admin.ts:574"
+      "source": "src/routes/kb-admin.ts:594"
     },
     {
       "method": "POST",
       "path": "/api/admin/kb-registry/:id/sync",
-      "source": "src/routes/kb-admin.ts:656"
+      "source": "src/routes/kb-admin.ts:676"
     },
     {
       "method": "GET",
       "path": "/api/admin/kb-registry/check",
-      "source": "src/routes/kb-admin.ts:91"
+      "source": "src/routes/kb-admin.ts:92"
     },
     {
       "method": "GET",
       "path": "/api/admin/kb-registry/health",
-      "source": "src/routes/kb-admin.ts:118"
+      "source": "src/routes/kb-admin.ts:119"
     },
     {
       "method": "GET",
       "path": "/api/admin/kb-registry/reconcile",
-      "source": "src/routes/kb-admin.ts:368"
+      "source": "src/routes/kb-admin.ts:369"
     },
     {
       "method": "POST",
       "path": "/api/admin/kb-registry/reconcile/adopt",
-      "source": "src/routes/kb-admin.ts:376"
+      "source": "src/routes/kb-admin.ts:377"
     },
     {
       "method": "GET",
       "path": "/api/admin/kb-registry/upload-links",
-      "source": "src/routes/kb-admin.ts:389"
+      "source": "src/routes/kb-admin.ts:390"
     },
     {
       "method": "POST",
       "path": "/api/admin/kb-registry/upload-links",
-      "source": "src/routes/kb-admin.ts:408"
+      "source": "src/routes/kb-admin.ts:409"
     },
     {
       "method": "DELETE",
       "path": "/api/admin/kb-registry/upload-links/:linkId",
-      "source": "src/routes/kb-admin.ts:442"
+      "source": "src/routes/kb-admin.ts:443"
     },
     {
       "method": "GET",
       "path": "/api/admin/kb-registry/upload-links/:linkId/files",
-      "source": "src/routes/kb-admin.ts:436"
+      "source": "src/routes/kb-admin.ts:437"
     },
     {
       "method": "GET",
