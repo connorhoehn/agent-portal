@@ -394,6 +394,7 @@ My first re-check run invalidated itself, and the cause is by design: any worksp
 - Why: not read; the build starts at `middleware/src/routes/pipeline-decks.ts:53`.
 - Fix: use the run's title and a formatted date; remove the second breadcrumb. Size S. Repo: middleware, portal
 - Ledger: new
+- Fixed: 2 December, `3b46d6ea5`. A bot's name and target are edited in place and its table fits; an Access review's keep and revoke open under the row and a keep takes a comment; the Pipelines work graph opens a run and decks name their runs; Did not take place is on My interviews.
 
 #### PA-29: The work graph cannot open a run
 - Severity: minor
@@ -403,6 +404,7 @@ My first re-check run invalidated itself, and the cause is by design: any worksp
 - Why: not read.
 - Fix: link the card to its run page. Size S. Repo: portal
 - Ledger: new
+- Fixed: 2 December, `3b46d6ea5`. A bot's name and target are edited in place and its table fits; an Access review's keep and revoke open under the row and a keep takes a comment; the Pipelines work graph opens a run and decks name their runs; Did not take place is on My interviews.
 
 #### PA-30: Expiry cannot be shown on the running mock, and short grants are warned at once
 - Severity: minor
