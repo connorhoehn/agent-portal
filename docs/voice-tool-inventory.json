@@ -15,15 +15,15 @@
   "serverHandlerSha": "2012032360d17b1e9a920ccbac7a72d2b591b19a896d33cc5ef71eca8c635c22"
  },
  "summary": {
-  "routes": 1067,
+  "routes": 1069,
   "routesInSnapshot": 1057,
   "snapshotDuplicates": 0,
-  "routesDeclaredNotInSnapshot": 10,
+  "routesDeclaredNotInSnapshot": 12,
   "pages": 118,
   "byKind": {
    "dev": 15,
-   "write": 479,
-   "read": 534,
+   "write": 480,
+   "read": 535,
    "internal": 39,
    "navigate": 118
   },
@@ -249,17 +249,17 @@
     }
    },
    "other": {
-    "total": 108,
-    "read": 50,
-    "write": 58,
+    "total": 110,
+    "read": 51,
+    "write": 59,
     "navigate": 0,
     "internal": 0,
     "dev": 0,
     "covered": 0,
     "v2": {
-     "not-yet": 52,
+     "not-yet": 53,
      "n/a": 14,
-     "never": 42
+     "never": 43
     }
    },
    "health": {
@@ -378,16 +378,16 @@
   "byTenant": {
    "any": 212,
    "access": 31,
-   "orgiq": 440,
+   "orgiq": 442,
    "assessment": 128,
    "interviews": 84,
    "pipelines": 36,
    "social": 41,
    "orgiq+assessment+pipelines": 41
   },
-  "peopleRoutes": 1013,
-  "peopleReads": 534,
-  "peopleWrites": 479,
+  "peopleRoutes": 1015,
+  "peopleReads": 535,
+  "peopleWrites": 480,
   "coveredRoutes": 246,
   "coveredReads": 167,
   "coveredWrites": 79,
@@ -397,9 +397,9 @@
   "serverTools": 10,
   "v2Tools": 15,
   "v2Decisions": {
-   "not-yet": 251,
+   "not-yet": 252,
    "read": 167,
-   "never": 470,
+   "never": 471,
    "confirm": 78,
    "n/a": 46,
    "open": 1
@@ -424,7 +424,7 @@
    "list": 88,
    "update": 29,
    "decide": 15,
-   "get": 75,
+   "get": 76,
    "search": 4,
    "read": 1,
    "budget": 16,
@@ -827,6 +827,8 @@
    }
   ],
   "missingFromSnapshot": [
+   "GET /api/graph/projects/:id/actions/proposals (src/routes/record-actions.ts:90)",
+   "POST /api/graph/projects/:id/actions/proposals/:proposalId/discard (src/routes/record-actions.ts:99)",
    "GET /api/social/plane/search (src/routes/tenant-search.ts:155)",
    "GET /api/social/plane/search/answer (src/routes/tenant-search.ts:155)",
    "GET /api/assessment/search (src/index.ts:364)",
@@ -4200,6 +4202,12 @@
    "note": "the record-action registry (CO-2): the agent pane proposes and applies; the voice moves onto the same list next"
   },
   {
+   "pattern": "^POST \\/api\\/graph\\/projects\\/:[^/]+\\/actions\\/proposals\\/:[^/]+\\/discard$",
+   "decision": "never",
+   "tool": null,
+   "note": "discarding a kept proposal is the person clicking Discard on its card (or saying cancel to the voice card, which only closes it)"
+  },
+  {
    "pattern": "^PATCH \\/api\\/graph\\/projects\\/:[^/]+(\\/contributors\\/:[^/]+)?$",
    "decision": "never",
    "tool": null,
@@ -5424,9 +5432,9 @@
   {"method":"GET","path":"/api/graph/projects-graph","source":"src/routes/graph.ts:35","declaredAt":"src/routes/graph.ts:35","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"read","family":"org","cedarAction":"ViewOrgChart","actions":["ViewOrgChart"],"holders":["orgiq/hr-admin","orgiq/member","orgiq/org-leader","orgiq/program-owner","orgiq/sme"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"operator consoles, agent-facing reads and leadership data: the page, not the voice"}},
   {"method":"GET","path":"/api/graph/projects/:id","source":"src/routes/projects.ts:127","declaredAt":"src/routes/projects.ts:127","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"read","family":"work","cedarAction":null,"actions":[],"writePolicy":null,"pageId":null,"coveredBy":["get","update"],"v2":{"decision":"read","tool":"get","note":"mapsTo"}},
   {"method":"PATCH","path":"/api/graph/projects/:id","source":"src/routes/projects.ts:218","declaredAt":"src/routes/projects.ts:218","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"write","family":"work","cedarAction":"DispatchAgentRun","actions":["DispatchAgentRun"],"holders":["orgiq/hr-admin","orgiq/org-leader","orgiq/program-owner","orgiq/sme"],"writePolicy":"skipped","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"initiative governance edits"}},
-  {"method":"GET","path":"/api/graph/projects/:id/actions","source":"src/routes/record-actions.ts:21","declaredAt":"src/routes/record-actions.ts:21","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"read","family":"other","cedarAction":"ViewWorkItems","actions":["ViewWorkItems"],"holders":["orgiq/hr-admin","orgiq/member","orgiq/org-leader","orgiq/program-owner","orgiq/sme"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"get","note":"one record"}},
-  {"method":"POST","path":"/api/graph/projects/:id/actions/apply","source":"src/routes/record-actions.ts:37","declaredAt":"src/routes/record-actions.ts:37","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"write","family":"other","cedarAction":"ViewWorkItems","actions":["ViewWorkItems"],"holders":["orgiq/hr-admin","orgiq/member","orgiq/org-leader","orgiq/program-owner","orgiq/sme"],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"update","note":"the record-action registry (CO-2): the agent pane proposes and applies; the voice moves onto the same list next"}},
-  {"method":"POST","path":"/api/graph/projects/:id/actions/proposal","source":"src/routes/record-actions.ts:25","declaredAt":"src/routes/record-actions.ts:25","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"write","family":"other","cedarAction":"ViewWorkItems","actions":["ViewWorkItems"],"holders":["orgiq/hr-admin","orgiq/member","orgiq/org-leader","orgiq/program-owner","orgiq/sme"],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"update","note":"the record-action registry (CO-2): the agent pane proposes and applies; the voice moves onto the same list next"}},
+  {"method":"GET","path":"/api/graph/projects/:id/actions","source":"src/routes/record-actions.ts:21","declaredAt":"src/routes/record-actions.ts:32","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"read","family":"other","cedarAction":"ViewWorkItems","actions":["ViewWorkItems"],"holders":["orgiq/hr-admin","orgiq/member","orgiq/org-leader","orgiq/program-owner","orgiq/sme"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"get","note":"one record"}},
+  {"method":"POST","path":"/api/graph/projects/:id/actions/apply","source":"src/routes/record-actions.ts:37","declaredAt":"src/routes/record-actions.ts:57","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"write","family":"other","cedarAction":"ViewWorkItems","actions":["ViewWorkItems"],"holders":["orgiq/hr-admin","orgiq/member","orgiq/org-leader","orgiq/program-owner","orgiq/sme"],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"update","note":"the record-action registry (CO-2): the agent pane proposes and applies; the voice moves onto the same list next"}},
+  {"method":"POST","path":"/api/graph/projects/:id/actions/proposal","source":"src/routes/record-actions.ts:25","declaredAt":"src/routes/record-actions.ts:36","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"write","family":"other","cedarAction":"ViewWorkItems","actions":["ViewWorkItems"],"holders":["orgiq/hr-admin","orgiq/member","orgiq/org-leader","orgiq/program-owner","orgiq/sme"],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"update","note":"the record-action registry (CO-2): the agent pane proposes and applies; the voice moves onto the same list next"}},
   {"method":"GET","path":"/api/graph/projects/:id/activity","source":"src/routes/work-items.ts:384","declaredAt":"src/routes/work-items.ts:384","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"read","family":"work","cedarAction":null,"actions":[],"writePolicy":null,"pageId":null,"coveredBy":["get"],"v2":{"decision":"read","tool":"get","note":"mapsTo"}},
   {"method":"GET","path":"/api/graph/projects/:id/activity/series","source":"src/routes/work-items.ts:408","declaredAt":"src/routes/work-items.ts:408","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"read","family":"work","cedarAction":null,"actions":[],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"get","note":"one record"}},
   {"method":"GET","path":"/api/graph/projects/:id/add-contributor","source":"src/routes/projects.ts:161","declaredAt":"src/routes/projects.ts:161","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"read","family":"work","cedarAction":null,"actions":[],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"get","note":"whom the caller may request an initiative membership for, each with the Access form prefilled (Access decides the request; ledger W-4)"}},
@@ -6062,6 +6070,8 @@
   {"method":"POST","path":"/internal/work-graph/compute-capabilities/revalidate","source":"src/routes/internal-work-graph-compute.ts:165","declaredAt":"src/routes/internal-work-graph-compute.ts:165","stale":false,"snapshot":true,"tenants":["any"],"kind":"internal","family":"compute","cedarAction":null,"actions":[],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":[],"v2":{"decision":"n/a","tool":null,"note":"internal"}},
   {"method":"POST","path":"/internal/work-graph/compute-capabilities/use","source":"src/routes/internal-work-graph-compute.ts:173","declaredAt":"src/routes/internal-work-graph-compute.ts:173","stale":false,"snapshot":true,"tenants":["any"],"kind":"internal","family":"compute","cedarAction":null,"actions":[],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":[],"v2":{"decision":"n/a","tool":null,"note":"internal"}},
   {"method":"GET","path":"/livez","source":"src/index.ts:270","declaredAt":"src/index.ts:270","stale":false,"snapshot":true,"tenants":["any"],"kind":"internal","family":"health","cedarAction":null,"actions":[],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"n/a","tool":null,"note":"internal"}},
+  {"method":"GET","path":"/api/graph/projects/:id/actions/proposals","source":"src/routes/record-actions.ts:90","declaredAt":"src/routes/record-actions.ts:90","stale":false,"snapshot":false,"tenants":["orgiq"],"kind":"read","family":"other","cedarAction":"ViewWorkItems","actions":["ViewWorkItems"],"holders":["orgiq/hr-admin","orgiq/member","orgiq/org-leader","orgiq/program-owner","orgiq/sme"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"get","note":"one record"}},
+  {"method":"POST","path":"/api/graph/projects/:id/actions/proposals/:proposalId/discard","source":"src/routes/record-actions.ts:99","declaredAt":"src/routes/record-actions.ts:99","stale":false,"snapshot":false,"tenants":["orgiq"],"kind":"write","family":"other","cedarAction":"ViewWorkItems","actions":["ViewWorkItems"],"holders":["orgiq/hr-admin","orgiq/member","orgiq/org-leader","orgiq/program-owner","orgiq/sme"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"discarding a kept proposal is the person clicking Discard on its card (or saying cancel to the voice card, which only closes it)"}},
   {"method":"GET","path":"/api/social/plane/search","source":"src/routes/tenant-search.ts:155","declaredAt":"src/routes/tenant-search.ts:155","stale":false,"snapshot":false,"tenants":["orgiq","assessment","pipelines"],"kind":"read","family":"search","cedarAction":"ViewSocial","actions":["ViewSocial"],"socialGate":true,"holders":["social/community-admin","social/moderator","social/participant"],"writePolicy":null,"pageId":null,"coveredBy":["activity","call"],"v2":{"decision":"read","tool":"activity","note":"mapsTo"}},
   {"method":"GET","path":"/api/social/plane/search/answer","source":"src/routes/tenant-search.ts:155","declaredAt":"src/routes/tenant-search.ts:155","stale":false,"snapshot":false,"tenants":["orgiq","assessment","pipelines"],"kind":"read","family":"search","cedarAction":"ViewSocial","actions":["ViewSocial"],"socialGate":true,"holders":["social/community-admin","social/moderator","social/participant"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"search","note":"the tenant index"}},
   {"method":"GET","path":"/api/assessment/search","source":"src/index.ts:364","declaredAt":"src/index.ts:364","stale":false,"snapshot":false,"tenants":["assessment"],"kind":"read","family":"search","cedarAction":"ViewAssessment","actions":["ViewAssessment"],"holders":["assessment/assessor","assessment/lead-assessor","assessment/program-lead"],"writePolicy":null,"pageId":null,"coveredBy":["search"],"v2":{"decision":"read","tool":"search","note":"mapsTo"}},

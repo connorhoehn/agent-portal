@@ -9,7 +9,7 @@
 jest.mock('../../lib/role-registry.js', () => ({ roleRegistry: () => jest.requireActual('../../test-support/seed-roles').seedRoleRegistry() }));
 jest.mock('../../providers/aurora.js', () => ({ exec: jest.fn(), withTransaction: jest.fn(), fetchAvatarsById: jest.fn(async () => new Map()) }));
 jest.mock('../../config.js', () => ({
-  config: { region: 'us-east-1', auth: { sessionSigningSecretArn: '', policyStoreId: undefined, cognito: null }, cognito: { portalOrigin: '' }, mock: { aurora: true, agentcore: true } },
+  config: { region: 'us-east-1', auth: { sessionSigningSecretArn: '', policyStoreId: undefined, cognito: null }, cognito: { portalOrigin: '' }, agentcore: { memoryId: '' }, mock: { aurora: true, agentcore: true } },
 }));
 const PEOPLE: Record<string, [string | null, string]> = {
   'u-vera': ['p-002', 'Vera Green'],
@@ -258,5 +258,53 @@ describe('a cancel, a close and a decision reopen can be asked (CO-2 slice 2)', 
     const res = await propose(vera(), 'Close the initiative');
     expect(res.body.kind).toBe('proposal');
     expect(res.body.operations[0]).toMatchObject({ action: 'initiative.close', needsReason: { field: 'reason' } });
+  });
+});
+
+describe('a proposal survives a reload (CO-2 slice 2)', () => {
+  const SID = 'sess-co2-reload';
+  const list = (app: express.Express, sid = SID) => request(app).get(`/api/graph/projects/${INIT}/actions/proposals?sessionId=${sid}`);
+  const proposeIn = (app: express.Express, instruction: string, sid = SID) =>
+    request(app).post(`/api/graph/projects/${INIT}/actions/proposal`).send({ instruction, sessionId: sid, contextLabel: 'Auth Migration' });
+  const applyIt = (app: express.Express, body: Record<string, unknown>) => request(app).post(`/api/graph/projects/${INIT}/actions/apply`).send(body);
+  const opsOf = (b: { operations: Array<{ action: string; args: unknown }> }) => b.operations.map((o) => ({ action: o.action, args: o.args }));
+
+  it('a pending proposal comes back pending with its operations, for the asker only, and is not a chat message', async () => {
+    const res = await proposeIn(vera(), MOVE);
+    expect(res.body).toMatchObject({ kind: 'proposal', sessionId: SID, proposalId: expect.any(String) });
+    const back = await list(vera());
+    expect(back.status).toBe(200);
+    expect(back.body.proposals).toEqual([expect.objectContaining({
+      proposalId: res.body.proposalId, state: 'pending', question: MOVE, contextLabel: 'Auth Migration',
+      proposal: expect.objectContaining({ kind: 'proposal', operations: expect.arrayContaining([expect.objectContaining({ action: 'work_item.set_status' })]) }),
+    })]);
+    expect((await list(theo())).body.proposals).toEqual([]);
+    const { listEvents } = await import('../../providers/memory.js');
+    expect(await listEvents(SID, 'orgiq_u-vera')).toEqual([]);
+    const { listSessions } = await import('../../providers/memory.js');
+    expect((await listSessions('orgiq_u-vera', { subject: `initiative:${INIT}` })).map((s) => s.sessionId)).toContain(SID);
+  });
+
+  it('an applied proposal comes back as a record of what was applied, by whom and when, and cannot be applied twice', async () => {
+    const res = await proposeIn(vera(), MOVE);
+    const applied = await applyIt(vera(), { operations: opsOf(res.body), proposalId: res.body.proposalId, sessionId: SID });
+    expect(applied.status).toBe(200);
+    const [back] = (await list(vera())).body.proposals;
+    expect(back).toMatchObject({ state: 'applied', by: 'Vera Green', at: expect.any(String) });
+    expect(back.results.map((r: { ok: boolean }) => r.ok)).toEqual([true, true]);
+    const again = await applyIt(vera(), { operations: opsOf(res.body), proposalId: res.body.proposalId, sessionId: SID });
+    expect(again.status).toBe(409);
+    expect(again.body.error).toMatch(/already applied/);
+    // Someone else cannot apply (or even find) the asker's proposal.
+    expect((await applyIt(theo(), { operations: opsOf(res.body), proposalId: res.body.proposalId, sessionId: SID })).status).toBe(404);
+  });
+
+  it('a discarded proposal comes back discarded and cannot then be applied', async () => {
+    const res = await proposeIn(vera(), MOVE);
+    const discarded = await request(vera()).post(`/api/graph/projects/${INIT}/actions/proposals/${res.body.proposalId}/discard`).send({ sessionId: SID });
+    expect(discarded.status).toBe(200);
+    expect((await list(vera())).body.proposals[0]).toMatchObject({ state: 'discarded', by: 'Vera Green' });
+    expect((await applyIt(vera(), { operations: opsOf(res.body), proposalId: res.body.proposalId, sessionId: SID })).status).toBe(409);
+    expect(await getWorkItem(BUG)).toMatchObject({ status: 'open' });
   });
 });

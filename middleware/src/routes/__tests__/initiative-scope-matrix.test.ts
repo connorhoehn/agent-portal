@@ -114,6 +114,7 @@ const CREATES: Record<string, RegExp> = {
 const OPEN: Record<string, string> = {
   // Ledger CO-2: the initiative's typed record actions add no authority of their own.
   'record-actions POST /:id/actions/proposal': 'writes nothing: it checks a proposed list and asks each action\'s own check (lib/record-actions/check.ts mayApply: itemEditAllowed, requireInitiativeScope, mayDecideDecision, initiativeManageFor) only to say on the card what this person cannot do',
+  'record-actions POST /:id/actions/proposals/:proposalId/discard': 'writes only to the asker\'s own transcript (the memory actor from the session): it marks their own pending proposal discarded and changes no record',
   'record-actions POST /:id/actions/apply': 'every operation is sent, as the person, into the route that already does it (lib/record-actions/dispatch.ts), whose own gate and scope check (PATCH /work-items/:id, POST /work-items, the decision routes, PATCH /projects/:id, all SCOPED here) decide; operations on another initiative\'s records are dropped before that',
   'runbooks POST /proposals': 'anyone signed in may suggest a runbook edit (SuggestRunbook), and a proposal changes nothing until a person with review rights decides it; a person\'s is attributed to their own session, a machine\'s only to the run its run token names (lib/run-token.ts) and its frozen brief',
   'runbooks POST /proposals/:pid/withdraw': 'identity-bound, not scope-bound: only the proposer may withdraw their own open proposal (NOT_PROPOSER otherwise), and a run cannot',

@@ -177,6 +177,39 @@ try {
       detail: `needsReason ${JSON.stringify(body.operations?.[0]?.needsReason)}; Apply before the reason ${applyBefore}, after 1; "${asked.slice(0, 200)}"; item still ${before.status}; ${file}` };
   });
 
+  // CO-2 slice 2: a proposal survives a reload. Pending comes back pending; applied comes back as a record.
+  await step('CO2.j', async () => {
+    const reloadPane = async () => {
+      await vPage.reload({ waitUntil: 'domcontentloaded' });
+      await pane(vPage).waitFor({ timeout: 40_000 });
+      const turns = pane(vPage).getByTestId('agent-action-turn');
+      await turns.first().waitFor({ timeout: 30_000 });
+      return turns;
+    };
+    let turns = await reloadPane();
+    const count = await turns.count();
+    const pending = turns.last();
+    await pending.getByTestId('agent-action-reason').waitFor({ timeout: 20_000 });
+    const pendingSaid = await text(pending);
+    const file1 = await shot(vPage, 'CO2-j1-reload-pending');
+    await pending.getByTestId('agent-action-reason').fill('Fixed by the session rewrite');
+    await Promise.all([
+      vPage.waitForResponse((r) => r.url().includes('/actions/apply'), { timeout: 30_000 }),
+      pending.getByRole('button', { name: 'Apply' }).click(),
+    ]);
+    await pending.getByTestId('agent-action-applied').waitFor({ timeout: 20_000 });
+    const cancelled = (await item(vera, REFRESH)).status;
+    turns = await reloadPane();
+    const last = turns.last();
+    await last.getByTestId('agent-action-applied').waitFor({ timeout: 20_000 });
+    const record = await text(last);
+    const by = await text(last.getByTestId('agent-action-applied-by'));
+    const applyLeft = await last.getByRole('button', { name: 'Apply' }).count();
+    const file2 = await shot(vPage, 'CO2-j2-reload-applied');
+    return { ok: count >= 4 && /Cancel the refresh loop bug/.test(pendingSaid) && cancelled === 'cancelled' && /Done: Cancel bug/.test(record) && /Applied by Vera Green/.test(by) && applyLeft === 0,
+      detail: `${count} turns after reload; pending "${pendingSaid.slice(0, 120)}"; item ${cancelled}; after the second reload "${record.slice(0, 140)}" / "${by}"; Apply buttons ${applyLeft}; ${file1}, ${file2}` };
+  });
+
   const theo = await signIn('u-theo', 'member');
   const tPage = await openInitiative(theo);
   await step('CO2.d', async () => {

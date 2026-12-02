@@ -401,6 +401,10 @@ describe('capability boundaries that must not regress', () => {
     expect(has('orgiq/member', 'DispatchAgentRun')).toBe(false);
     expect(has('orgiq/org-leader', 'DispatchAgentRun')).toBe(true);
     expect(has('orgiq/org-leader', 'RaiseDecision')).toBe(true);
+    // CO-2 slice 2: listing and discarding the asker's own kept proposals (GET .../actions/proposals,
+    // POST .../actions/proposals/:proposalId/discard) sit behind the same ViewWorkItems gate and read
+    // or write only the asker's own transcript; a proposal's Apply goes through apply above.
+    for (const role of ['orgiq/member', 'orgiq/org-leader']) expect(has(role, 'ViewWorkItems')).toBe(true);
   });
 
   test('program-owner allocates budgets and runs the program, never approval or the admin surface', () => {

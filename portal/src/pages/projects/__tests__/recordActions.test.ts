@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { appliedSummary, proposalCard, type RecordActionProposal } from '../recordActions.ts';
+import { appliedSummary, proposalCard, restoredTurn, type RecordActionProposal } from '../recordActions.ts';
 
 const proposal = (over: Partial<RecordActionProposal> = {}): RecordActionProposal => ({
   kind: 'proposal', reply: 'Here is the change.', engine: 'offline', chargeRunId: null, dropped: [],
@@ -84,5 +84,19 @@ describe('a change whose route needs a reason (CO-2 slice 2)', () => {
     const card = proposalCard(proposal({ operations: cancel.operations.map(o => ({ ...o, refusal: 'No.' })) }), {});
     assert.deepEqual(card.askReasons, []);
     assert.equal(card.reasonsMissing, false);
+  });
+});
+
+describe('a kept proposal after a reload (CO-2 slice 2)', () => {
+  it('comes back pending with its operations, or as a record of what was applied, by whom and when', () => {
+    const pending = restoredTurn({ proposalId: 'prop-1', question: 'Move it', contextLabel: 'Auth Migration', proposal: proposal(), state: 'pending', createdAt: '2026-12-02T10:00:00Z' }, 'sess-1');
+    assert.deepEqual([pending.id, pending.state, pending.proposalId, pending.sessionId, pending.proposal.operations.length], ['prop-1', 'waiting', 'prop-1', 'sess-1', 2]);
+    const applied = restoredTurn({ proposalId: 'prop-2', question: 'Move it', contextLabel: null, proposal: proposal(), state: 'applied', createdAt: '2026-12-02T10:00:00Z',
+      by: 'Vera Green', at: '2026-12-02T10:05:00Z', results: [{ n: 1, action: 'work_item.set_status', line: 'Move', ok: true, said: 'Done.' }, { n: 2, action: 'work_item.set_priority', line: 'Raise', ok: false, said: 'No.' }] }, 'sess-1');
+    assert.equal(applied.state, 'applied');
+    assert.equal(applied.applied?.length, 2);
+    assert.equal(applied.by, 'Vera Green');
+    const discarded = restoredTurn({ proposalId: 'prop-3', question: 'Move it', contextLabel: null, proposal: proposal(), state: 'discarded', createdAt: '2026-12-02T10:00:00Z', by: 'Vera Green', at: '2026-12-02T10:05:00Z' }, 'sess-1');
+    assert.equal(discarded.state, 'discarded');
   });
 });

@@ -14,20 +14,10 @@ import { createTurnGate } from '../search/turnGate';
 import { initiativeAgentBody, initiativeTranscriptSubject, presentationReadReceipt, type InitiativeAgentRequest } from './initiativeAgentRequest';
 import { fetchSessionTurns, latestSessionFor, SessionHistoryError } from '../../lib/chatSessions';
 import { VoiceConfirmCard } from '@connorhoehn/ui-components/voice';
-import { appliedSummary, applyRecordActions, proposalCard, proposeRecordActions, type AppliedRecordOperation, type RecordActionProposal } from './recordActions';
+import { appliedSummary, applyRecordActions, discardRecordProposal, listKeptProposals, proposalCard, proposeRecordActions, restoredTurn, type RecordActionTurn } from './recordActions';
 
-/** A request to act, answered with a proposal card (CO-2). Kept beside the streamed transcript, in this pane only. */
-interface ActionTurn {
-  id: string;
-  question: string;
-  contextLabel: string | null;
-  proposal: RecordActionProposal;
-  state: 'waiting' | 'applying' | 'applied' | 'discarded';
-  applied?: AppliedRecordOperation[];
-  error?: string;
-  /** Reasons the person typed for operations whose route needs one, by operation number. */
-  reasons?: Record<number, string>;
-}
+/** A request to act, answered with a proposal card (CO-2), kept with the conversation so a reload brings it back. */
+type ActionTurn = RecordActionTurn;
 
 export interface InitiativeAgentHandle {
   submit(request: InitiativeAgentRequest): boolean | string;
@@ -73,6 +63,8 @@ export function InitiativeAgentPanel({ ref, projectId, onOpenWorkItem, onRecords
   const [actionTurns, setActionTurns] = useState<ActionTurn[]>([]);
   const [lastWasAction, setLastWasAction] = useState(false);
   const [adviseNote, setAdviseNote] = useState<string | null>(null);
+  // The conversation a proposal is kept with when no answer has started one yet (CO-2 slice 2).
+  const proposalSession = useRef<string | null>(null);
   const followOutput = useRef(true);
   const stream = useAgentStream({
     url: '/api/agents/orgiq-supervisor/invoke',
@@ -87,14 +79,14 @@ export function InitiativeAgentPanel({ ref, projectId, onOpenWorkItem, onRecords
       setLatestRunId(res.headers.get('X-AGUI-Run-Id'));
       return res;
     },
-    buildBody: (message, { sessionId }) => initiativeAgentBody(message, currentRequest.current, sessionId ?? undefined, subject),
+    buildBody: (message, { sessionId }) => initiativeAgentBody(message, currentRequest.current, sessionId ?? proposalSession.current ?? undefined, subject),
     historyFetch: async (sessionId) => {
       const turns = await fetchSessionTurns(sessionId);
       setRunIdByMessage(previous => ({ ...previous, ...turns.runIds }));
       return turns.messages;
     },
   });
-  const { messages, steps, activeToolCalls, streamingText, isStreaming, error, sendMessage, loadHistory, reset } = stream;
+  const { messages, steps, activeToolCalls, streamingText, isStreaming, error, sendMessage, loadHistory, reset, sessionId: streamSession } = stream;
 
   // A reload reopens this person's last conversation about this initiative (CO-4, AG-4).
   // The pane is keyed by initiative and identity, so this runs once per person per page.
@@ -103,7 +95,15 @@ export function InitiativeAgentPanel({ ref, projectId, onOpenWorkItem, onRecords
     void (async () => {
       try {
         const sessionId = await latestSessionFor(subject);
-        if (live && sessionId) await loadHistory(sessionId);
+        if (live && sessionId) {
+          proposalSession.current = sessionId;
+          // Proposal cards come back with the conversation: pending ones as pending, the rest as a record (CO-2 slice 2).
+          const [, kept] = await Promise.all([loadHistory(sessionId), recordActions ? listKeptProposals(projectId, sessionId) : Promise.resolve([])]);
+          if (live && kept.length) {
+            setActionTurns(kept.map(k => restoredTurn(k, sessionId)));
+            setLastWasAction(true);
+          }
+        }
       } catch (err) {
         if (live) setRestoreError(err instanceof SessionHistoryError ? err.message : 'Could not load your last conversation.');
       } finally {
@@ -137,6 +137,7 @@ export function InitiativeAgentPanel({ ref, projectId, onOpenWorkItem, onRecords
     setActionTurns([]);
     setLastWasAction(false);
     setAdviseNote(null);
+    proposalSession.current = null;
   };
 
   const updateTurn = (id: string, patch: Partial<ActionTurn>) => setActionTurns(turns => turns.map(t => (t.id === id ? { ...t, ...patch } : t)));
@@ -145,8 +146,9 @@ export function InitiativeAgentPanel({ ref, projectId, onOpenWorkItem, onRecords
     if (reasonsMissing) return;
     updateTurn(turn.id, { state: 'applying', error: undefined });
     try {
-      const { results } = await applyRecordActions(projectId, applicable);
-      updateTurn(turn.id, { state: 'applied', applied: results });
+      const kept = turn.proposalId && turn.sessionId ? { proposalId: turn.proposalId, sessionId: turn.sessionId } : undefined;
+      const { results } = await applyRecordActions(projectId, applicable, kept);
+      updateTurn(turn.id, { state: 'applied', applied: results, at: new Date().toISOString() });
       if (results.some(r => r.ok)) onRecordsChanged?.();
     } catch (err) {
       updateTurn(turn.id, { state: 'waiting', error: err instanceof Error ? err.message : 'The changes could not be applied.' });
@@ -175,11 +177,14 @@ export function InitiativeAgentPanel({ ref, projectId, onOpenWorkItem, onRecords
     void (async () => {
       let answer: Awaited<ReturnType<typeof proposeRecordActions>> = { kind: 'question' };
       if (recordActions) {
-        try { answer = await proposeRecordActions(projectId, captured.question); } catch { answer = { kind: 'question' }; }
+        const sessionId = streamSession ?? proposalSession.current ?? crypto.randomUUID();
+        proposalSession.current = sessionId;
+        try { answer = await proposeRecordActions(projectId, captured.question, { sessionId, contextLabel: captured.contextLabel }); } catch { answer = { kind: 'question' }; }
       }
       if (answer.kind === 'proposal') {
         setLastWasAction(true);
-        setActionTurns(turns => [...turns, { id: crypto.randomUUID(), question: captured.question, contextLabel: captured.contextLabel, proposal: answer, state: 'waiting' }]);
+        const kept = answer.proposalId && answer.sessionId ? { proposalId: answer.proposalId, sessionId: answer.sessionId } : {};
+        setActionTurns(turns => [...turns, { id: answer.proposalId ?? crypto.randomUUID(), question: captured.question, contextLabel: captured.contextLabel, proposal: answer, state: 'waiting', ...kept }]);
         return;
       }
       setLastWasAction(false);
@@ -279,7 +284,10 @@ export function InitiativeAgentPanel({ ref, projectId, onOpenWorkItem, onRecords
       }); })()}
       {adviseNote && <T size="xs" tone="secondary" wrap data-testid="agent-advise-only">{adviseNote}</T>}
       {actionTurns.map(turn => <ActionTurnView key={turn.id} turn={turn} onApply={() => { void applyTurn(turn); }}
-        onDiscard={() => updateTurn(turn.id, { state: 'discarded' })}
+        onDiscard={() => {
+          updateTurn(turn.id, { state: 'discarded', at: new Date().toISOString() });
+          if (turn.proposalId && turn.sessionId) void discardRecordProposal(projectId, turn.proposalId, turn.sessionId).catch(() => undefined);
+        }}
         onReason={(n, reason) => setActionTurns(turns => turns.map(t => (t.id === turn.id ? { ...t, reasons: { ...t.reasons, [n]: reason } } : t)))} />)}
       {isStreaming && <MessageBubble role="assistant" agentName={assistantTitle} streaming
         content={extractSources(streamingText).cleaned.replace(/<thinking>[\s\S]*?(<\/thinking>|$)/g, '')}
@@ -296,6 +304,11 @@ export function InitiativeAgentPanel({ ref, projectId, onOpenWorkItem, onRecords
     </Stack>
   </Stack>;
 }
+
+const whenWords = (iso: string): string => {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? '' : `on ${d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} at ${d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`;
+};
 
 /** One request to act: the question, then the proposal card with Apply and Discard, or what Apply did (CO-2). */
 function ActionTurnView({ turn, onApply, onDiscard, onReason }: { turn: ActionTurn; onApply: () => void; onDiscard: () => void; onReason: (n: number, reason: string) => void }) {
@@ -322,7 +335,8 @@ function ActionTurnView({ turn, onApply, onDiscard, onReason }: { turn: ActionTu
     {done && <InlineAlert tone={done.tone} data-testid="agent-action-applied">
       <Stack gap="xs">{done.lines.map(line => <T key={line} size="sm" wrap>{line}</T>)}</Stack>
     </InlineAlert>}
-    {turn.state === 'discarded' && <T size="sm" tone="secondary">Discarded; nothing was changed.</T>}
+    {turn.state === 'discarded' && <T size="sm" tone="secondary" data-testid="agent-action-discarded">Discarded{turn.by ? ` by ${turn.by}` : ''}{turn.at ? ` ${whenWords(turn.at)}` : ''}; nothing was changed.</T>}
+    {turn.state === 'applied' && (turn.by || turn.at) && <T size="xs" tone="secondary" data-testid="agent-action-applied-by">Applied{turn.by ? ` by ${turn.by}` : ''}{turn.at ? ` ${whenWords(turn.at)}` : ''}.</T>}
     {turn.error && <InlineAlert tone="error">{turn.error}</InlineAlert>}
     {turn.proposal.chargeRunId && <AnswerCharge runId={turn.proposal.chargeRunId} />}
   </Stack>;

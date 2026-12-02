@@ -19,6 +19,8 @@ export interface MockTranscriptTurn {
   userText: string;
   assistantText: string;
   toolCalls?: StoredToolCall[];
+  /** A record-action proposal or its outcome (CO-2): kept with the transcript, never shown as a chat message. */
+  proposal?: Record<string, unknown>;
 }
 
 export const agentTranscriptsFixture = defineFixture<MockTranscriptTurn>({

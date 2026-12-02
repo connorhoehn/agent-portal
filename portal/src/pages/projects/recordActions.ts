@@ -29,6 +29,9 @@ export interface RecordActionProposal {
   /** The ledger row a model-drafted proposal was booked under; the card's charge line reads it. */
   chargeRunId: string | null;
   reason?: string;
+  /** Set when the proposal was kept with a conversation (CO-2 slice 2): a reload brings it back. */
+  proposalId?: string;
+  sessionId?: string;
 }
 
 export type RecordActionAnswer = { kind: 'question' } | { kind: 'advise'; note: string } | RecordActionProposal;
@@ -46,11 +49,64 @@ async function post<T>(url: string, body: unknown): Promise<T> {
   return result as T;
 }
 
-export const proposeRecordActions = (projectId: string, instruction: string): Promise<RecordActionAnswer> =>
-  post<RecordActionAnswer>(`${base(projectId)}/proposal`, { instruction });
+/** With a conversation, the proposal is kept with its transcript and comes back after a reload. */
+export const proposeRecordActions = (projectId: string, instruction: string, keep?: { sessionId: string; contextLabel?: string | null }): Promise<RecordActionAnswer> =>
+  post<RecordActionAnswer>(`${base(projectId)}/proposal`, { instruction, ...(keep ? { sessionId: keep.sessionId, contextLabel: keep.contextLabel ?? null } : {}) });
 
-export const applyRecordActions = (projectId: string, operations: ProposedRecordOperation[]): Promise<{ results: AppliedRecordOperation[] }> =>
-  post(`${base(projectId)}/apply`, { operations: operations.map(({ action, args }) => ({ action, args })) });
+/** With the kept proposal's id, the server records the outcome and refuses a second Apply. */
+export const applyRecordActions = (projectId: string, operations: ProposedRecordOperation[], kept?: { proposalId: string; sessionId: string }): Promise<{ results: AppliedRecordOperation[] }> =>
+  post(`${base(projectId)}/apply`, { operations: operations.map(({ action, args }) => ({ action, args })), ...(kept ?? {}) });
+
+export const discardRecordProposal = (projectId: string, proposalId: string, sessionId: string): Promise<unknown> =>
+  post(`${base(projectId)}/proposals/${encodeURIComponent(proposalId)}/discard`, { sessionId });
+
+/** A proposal as the server keeps it with the conversation. */
+export interface KeptRecordProposal {
+  proposalId: string;
+  question: string;
+  contextLabel: string | null;
+  proposal: RecordActionProposal;
+  state: 'pending' | 'applied' | 'discarded';
+  createdAt: string;
+  results?: AppliedRecordOperation[];
+  by?: string;
+  at?: string;
+}
+
+/** The asker's kept proposals in one conversation about this initiative. */
+export async function listKeptProposals(projectId: string, sessionId: string): Promise<KeptRecordProposal[]> {
+  const response = await fetch(`${base(projectId)}/proposals?sessionId=${encodeURIComponent(sessionId)}`, { credentials: 'include' });
+  if (!response.ok) return [];
+  const body = await response.json().catch(() => null) as { proposals?: KeptRecordProposal[] } | null;
+  return Array.isArray(body?.proposals) ? body.proposals : [];
+}
+
+/** A request to act, as the Agent pane shows it: the proposal card, or what became of it. */
+export interface RecordActionTurn {
+  id: string;
+  question: string;
+  contextLabel: string | null;
+  proposal: RecordActionProposal;
+  state: 'waiting' | 'applying' | 'applied' | 'discarded';
+  applied?: AppliedRecordOperation[];
+  error?: string;
+  /** Reasons the person typed for operations whose route needs one, by operation number. */
+  reasons?: Record<number, string>;
+  proposalId?: string;
+  sessionId?: string;
+  /** Who applied or discarded it, and when (a kept proposal after a reload). */
+  by?: string;
+  at?: string;
+}
+
+/** A kept proposal back in the pane after a reload. */
+export function restoredTurn(kept: KeptRecordProposal, sessionId: string): RecordActionTurn {
+  return {
+    id: kept.proposalId, question: kept.question, contextLabel: kept.contextLabel, proposal: kept.proposal,
+    state: kept.state === 'pending' ? 'waiting' : kept.state, proposalId: kept.proposalId, sessionId,
+    ...(kept.results ? { applied: kept.results } : {}), ...(kept.by ? { by: kept.by } : {}), ...(kept.at ? { at: kept.at } : {}),
+  };
+}
 
 /** The registry's actions, for the palette (and next, the voice). */
 export async function listRecordActions(projectId: string): Promise<RecordActionInfo[]> {

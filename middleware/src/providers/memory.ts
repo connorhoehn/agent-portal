@@ -140,7 +140,7 @@ async function listMemorySessions(actorId: string): Promise<MemorySession[]> {
 
 export async function listEvents(sessionId: string, actorId: string): Promise<MemoryEvent[]> {
   if (mockStore()) {
-    return mockTurns(sessionId, actorId).flatMap(t => {
+    return mockTurns(sessionId, actorId).filter(t => !t.proposal).flatMap(t => {
       const base = { eventId: t.eventId, sessionId, timestamp: t.timestamp, ...(t.subject ? { subject: t.subject } : {}) };
       return [
         { ...base, role: 'USER' as const, text: t.userText },
@@ -201,6 +201,8 @@ export async function listEvents(sessionId: string, actorId: string): Promise<Me
         }
         // The run id and subject ride on the event's metadata (CO-4).
         const meta = (ev as { metadata?: Record<string, { stringValue?: string }> }).metadata;
+        // A record-action proposal or its outcome is kept with the transcript but is not a message (CO-2).
+        if (meta?.['kind']?.stringValue === PROPOSAL_KIND) continue;
         const runId = meta?.['runId']?.stringValue;
         const subject = parseTranscriptSubject(meta?.['subject']?.stringValue);
         for (const m of turn) {
@@ -292,4 +294,71 @@ export async function recordTurn(opts: {
     // Don't fail the invocation if memory write fails — log and continue.
     console.warn('[memory] recordTurn failed:', (err as Error).message);
   }
+}
+
+// ── Record-action proposals (CO-2) ──────────────────────────────────────────
+// A proposal card and its outcome are kept with the conversation's transcript,
+// as events of the same session, so a reload brings them back. Only the asker
+// (the actor) reads them. Mock: rows of the mock transcript store carrying
+// `proposal`. Real: an event whose metadata says `kind: record-proposal`, the
+// question and reply as its conversation and the proposal as a TOOL-role JSON
+// payload item (metadata values are short). listEvents skips these events.
+
+const PROPOSAL_KIND = 'record-proposal';
+const PROPOSAL_PREFIX = 'record-proposal:';
+
+export interface ProposalEvent { timestamp: string; data: Record<string, unknown> }
+
+export async function recordProposalEvent(opts: {
+  sessionId: string; actorId: string; subject?: string | null; userText: string; assistantText: string; data: Record<string, unknown>;
+}): Promise<void> {
+  const subject = parseTranscriptSubject(opts.subject);
+  if (mockStore()) {
+    appendMockTurn({ actorId: opts.actorId, sessionId: opts.sessionId, subject, runId: null, userText: opts.userText, assistantText: opts.assistantText, proposal: opts.data });
+    return;
+  }
+  const memoryId = config.agentcore.memoryId;
+  if (!memoryId) return;
+  try {
+    await _client().send(new CreateEventCommand({
+      memoryId, actorId: opts.actorId, sessionId: opts.sessionId, eventTimestamp: new Date(),
+      payload: [
+        { conversational: { role: 'USER', content: { text: opts.userText || '(record action)' } } as any },
+        { conversational: { role: 'ASSISTANT', content: { text: opts.assistantText || '(record action)' } } as any },
+        { conversational: { role: 'TOOL', content: { text: PROPOSAL_PREFIX + JSON.stringify(opts.data) } } as any },
+      ],
+      metadata: { kind: { stringValue: PROPOSAL_KIND }, ...(subject ? { subject: { stringValue: subject } } : {}) },
+    }));
+  } catch (err) {
+    console.warn('[memory] recordProposalEvent failed:', (err as Error).message);
+  }
+}
+
+/** The asker's proposal events in one session, oldest first. */
+export async function listProposalEvents(sessionId: string, actorId: string): Promise<ProposalEvent[]> {
+  if (mockStore()) return mockTurns(sessionId, actorId).flatMap(t => (t.proposal ? [{ timestamp: t.timestamp, data: t.proposal }] : []));
+  const memoryId = config.agentcore.memoryId;
+  if (!memoryId) return [];
+  const out: ProposalEvent[] = [];
+  try {
+    let nextToken: string | undefined = undefined;
+    do {
+      const resp: ListEventsCommandOutput = await _client().send(new ListEventsCommand({ memoryId, sessionId, actorId, includePayloads: true, maxResults: 100, nextToken }));
+      for (const ev of resp.events ?? []) {
+        const meta = (ev as { metadata?: Record<string, { stringValue?: string }> }).metadata;
+        if (meta?.['kind']?.stringValue !== PROPOSAL_KIND) continue;
+        for (const p of ev.payload ?? []) {
+          const text = (p as any).conversational?.content?.text;
+          if (typeof text !== 'string' || !text.startsWith(PROPOSAL_PREFIX)) continue;
+          try {
+            out.push({ timestamp: (ev.eventTimestamp instanceof Date ? ev.eventTimestamp : new Date()).toISOString(), data: JSON.parse(text.slice(PROPOSAL_PREFIX.length)) });
+          } catch { /* a damaged item is skipped */ }
+        }
+      }
+      nextToken = resp.nextToken;
+    } while (nextToken);
+  } catch (err) {
+    console.warn('[memory] listProposalEvents failed:', (err as Error).message);
+  }
+  return out.sort((a, b) => a.timestamp.localeCompare(b.timestamp));
 }
