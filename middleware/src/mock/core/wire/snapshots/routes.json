@@ -4073,87 +4073,97 @@
     {
       "method": "GET",
       "path": "/api/runbooks",
-      "source": "src/routes/runbooks.ts:479"
+      "source": "src/routes/runbooks.ts:482"
     },
     {
       "method": "GET",
       "path": "/api/runbooks/:id",
-      "source": "src/routes/runbooks.ts:634"
+      "source": "src/routes/runbooks.ts:640"
     },
     {
       "method": "GET",
       "path": "/api/runbooks/:id/applications",
-      "source": "src/routes/runbooks.ts:670"
+      "source": "src/routes/runbooks.ts:676"
     },
     {
       "method": "POST",
       "path": "/api/runbooks/:id/applications",
-      "source": "src/routes/runbooks.ts:1064"
+      "source": "src/routes/runbooks.ts:1120"
     },
     {
       "method": "GET",
       "path": "/api/runbooks/:id/diff",
-      "source": "src/routes/runbooks.ts:657"
+      "source": "src/routes/runbooks.ts:663"
     },
     {
       "method": "GET",
       "path": "/api/runbooks/:id/evidence",
-      "source": "src/routes/runbooks.ts:618"
+      "source": "src/routes/runbooks.ts:624"
     },
     {
       "method": "POST",
       "path": "/api/runbooks/:id/retire",
-      "source": "src/routes/runbooks.ts:1037"
+      "source": "src/routes/runbooks.ts:1093"
     },
     {
       "method": "GET",
       "path": "/api/runbooks/:id/versions",
-      "source": "src/routes/runbooks.ts:649"
+      "source": "src/routes/runbooks.ts:655"
     },
     {
       "method": "GET",
       "path": "/api/runbooks/evidence",
-      "source": "src/routes/runbooks.ts:604"
+      "source": "src/routes/runbooks.ts:610"
     },
     {
       "method": "GET",
       "path": "/api/runbooks/proposals",
-      "source": "src/routes/runbooks.ts:501"
+      "source": "src/routes/runbooks.ts:504"
     },
     {
       "method": "POST",
       "path": "/api/runbooks/proposals",
-      "source": "src/routes/runbooks.ts:680"
+      "source": "src/routes/runbooks.ts:686"
     },
     {
       "method": "GET",
       "path": "/api/runbooks/proposals/:pid",
-      "source": "src/routes/runbooks.ts:543"
+      "source": "src/routes/runbooks.ts:546"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/runbooks/proposals/:pid",
+      "source": "src/routes/runbooks.ts:740"
     },
     {
       "method": "POST",
       "path": "/api/runbooks/proposals/:pid/accept",
-      "source": "src/routes/runbooks.ts:783"
+      "source": "src/routes/runbooks.ts:837"
     },
     {
       "method": "POST",
       "path": "/api/runbooks/proposals/:pid/merge",
-      "source": "src/routes/runbooks.ts:995"
+      "source": "src/routes/runbooks.ts:1051"
     },
     {
       "method": "POST",
       "path": "/api/runbooks/proposals/:pid/reject",
-      "source": "src/routes/runbooks.ts:954"
+      "source": "src/routes/runbooks.ts:1008"
     },
     {
       "method": "POST",
       "path": "/api/runbooks/proposals/:pid/withdraw",
-      "source": "src/routes/runbooks.ts:973"
+      "source": "src/routes/runbooks.ts:1027"
+    },
+    {
+      "method": "POST",
+      "path": "/api/runbooks/proposals/check",
+      "source": "src/routes/runbooks.ts:729"
     },
     {
       "method": "GET",
       "path": "/api/runbooks/proposals/review-count",
-      "source": "src/routes/runbooks.ts:537"
+      "source": "src/routes/runbooks.ts:540"
     },
     {
       "method": "GET",

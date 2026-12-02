@@ -11,18 +11,18 @@
   "pages": "portal/src/components/shell/portalCommands.ts",
   "catalogue": "middleware/src/lib/voice/catalogue.ts",
   "out": "docs/voice-tool-inventory.json",
-  "capturedAt": "2026-12-02T01:58:07.068Z",
-  "serverHandlerSha": "de2eb32e3c3b6e6353b91a2911d40144d0f0c01663f20d2a40c87bb99c03a20a"
+  "capturedAt": "2026-12-02T02:37:18.949Z",
+  "serverHandlerSha": "8f3ed523bbcc75d3ecad49bddeda2ca563e5d4bd0ffae06336f180faca9d76be"
  },
  "summary": {
-  "routes": 1034,
-  "routesInSnapshot": 1024,
+  "routes": 1036,
+  "routesInSnapshot": 1026,
   "snapshotDuplicates": 0,
   "routesDeclaredNotInSnapshot": 10,
   "pages": 119,
   "byKind": {
    "dev": 15,
-   "write": 455,
+   "write": 457,
    "read": 525,
    "internal": 39,
    "navigate": 119
@@ -261,9 +261,9 @@
     }
    },
    "runbooks": {
-    "total": 26,
+    "total": 28,
     "read": 19,
-    "write": 6,
+    "write": 8,
     "navigate": 0,
     "internal": 1,
     "dev": 0,
@@ -272,7 +272,7 @@
      "not-yet": 14,
      "read": 7,
      "n/a": 1,
-     "never": 2,
+     "never": 4,
      "confirm": 2
     }
    },
@@ -378,16 +378,16 @@
   "byTenant": {
    "any": 211,
    "access": 31,
-   "orgiq": 432,
+   "orgiq": 434,
    "assessment": 123,
    "interviews": 84,
    "pipelines": 36,
    "social": 31,
    "orgiq+assessment+pipelines": 32
   },
-  "peopleRoutes": 980,
+  "peopleRoutes": 982,
   "peopleReads": 525,
-  "peopleWrites": 455,
+  "peopleWrites": 457,
   "coveredRoutes": 245,
   "coveredReads": 166,
   "coveredWrites": 79,
@@ -399,7 +399,7 @@
   "v2Decisions": {
    "not-yet": 231,
    "read": 166,
-   "never": 458,
+   "never": 460,
    "confirm": 78,
    "n/a": 46,
    "open": 1
@@ -860,7 +860,7 @@
    "ViewPerformance"
   ],
   "writePolicy": {
-   "refused:unclassified": 170,
+   "refused:unclassified": 172,
    "refused:control-plane": 3,
    "refused:destructive": 47,
    "refused:interviews-clock": 1,
@@ -4316,6 +4316,18 @@
    "note": "a proposal is a diff, authored on the page or by a box"
   },
   {
+   "pattern": "^POST \\/api\\/runbooks\\/proposals\\/check$",
+   "decision": "never",
+   "tool": null,
+   "note": "lints a draft typed on the page; stores nothing"
+  },
+  {
+   "pattern": "^PUT \\/api\\/runbooks\\/proposals\\/:[^/]+$",
+   "decision": "never",
+   "tool": null,
+   "note": "the author corrects a diff on the page"
+  },
+  {
    "pattern": "^POST \\/api\\/runbooks\\/:[^/]+\\/retire$",
    "decision": "never",
    "tool": null,
@@ -5725,23 +5737,25 @@
   {"method":"GET","path":"/api/roster/users","source":"src/routes/roster.ts:77","declaredAt":"src/routes/roster.ts:77","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"read","family":"org","cedarAction":null,"actions":[],"floor":["Roster"],"writePolicy":null,"pageId":null,"coveredBy":["message"],"v2":{"decision":"read","tool":"message","note":"mapsTo"}},
   {"method":"GET","path":"/api/run-reports","source":"src/routes/run-reports.ts:101","declaredAt":"src/routes/run-reports.ts:101","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"read","family":"other","cedarAction":null,"actions":[],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"list","note":"a collection"}},
   {"method":"GET","path":"/api/run-reports/recurring-obstacles","source":"src/routes/run-reports.ts:107","declaredAt":"src/routes/run-reports.ts:107","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"read","family":"other","cedarAction":null,"actions":[],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"list","note":"a collection"}},
-  {"method":"GET","path":"/api/runbooks","source":"src/routes/runbooks.ts:479","declaredAt":"src/routes/runbooks.ts:479","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"read","family":"runbooks","cedarAction":null,"actions":[],"floor":["ViewRunbooks"],"writePolicy":null,"pageId":null,"coveredBy":["list"],"v2":{"decision":"read","tool":"list","note":"mapsTo"}},
-  {"method":"GET","path":"/api/runbooks/:id","source":"src/routes/runbooks.ts:634","declaredAt":"src/routes/runbooks.ts:634","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"read","family":"runbooks","cedarAction":null,"actions":[],"floor":["ViewRunbooks"],"bodyActions":["ReviewRunbook"],"writePolicy":null,"pageId":null,"coveredBy":["get"],"v2":{"decision":"read","tool":"get","note":"mapsTo"}},
-  {"method":"GET","path":"/api/runbooks/:id/applications","source":"src/routes/runbooks.ts:670","declaredAt":"src/routes/runbooks.ts:670","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"read","family":"runbooks","cedarAction":null,"actions":[],"floor":["ViewRunbooks"],"writePolicy":null,"pageId":null,"coveredBy":["get"],"v2":{"decision":"read","tool":"get","note":"mapsTo"}},
-  {"method":"POST","path":"/api/runbooks/:id/applications","source":"src/routes/runbooks.ts:1064","declaredAt":"src/routes/runbooks.ts:1064","stale":false,"snapshot":true,"tenants":["any"],"kind":"internal","family":"runbooks","cedarAction":null,"actions":[],"machineAuth":true,"writePolicy":"skipped","pageId":null,"coveredBy":[],"v2":{"decision":"n/a","tool":null,"note":"internal"}},
-  {"method":"GET","path":"/api/runbooks/:id/diff","source":"src/routes/runbooks.ts:657","declaredAt":"src/routes/runbooks.ts:657","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"read","family":"runbooks","cedarAction":null,"actions":[],"floor":["ViewRunbooks"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"get","note":"one record"}},
-  {"method":"GET","path":"/api/runbooks/:id/evidence","source":"src/routes/runbooks.ts:618","declaredAt":"src/routes/runbooks.ts:618","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"read","family":"runbooks","cedarAction":null,"actions":[],"floor":["ViewRunbooks"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"get","note":"one record"}},
-  {"method":"POST","path":"/api/runbooks/:id/retire","source":"src/routes/runbooks.ts:1037","declaredAt":"src/routes/runbooks.ts:1037","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"write","family":"runbooks","cedarAction":"ReviewRunbook","actions":["ReviewRunbook"],"holders":["orgiq/org-leader","orgiq/program-owner","orgiq/sme"],"writePolicy":"skipped","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"destructive for the fleet"}},
-  {"method":"GET","path":"/api/runbooks/:id/versions","source":"src/routes/runbooks.ts:649","declaredAt":"src/routes/runbooks.ts:649","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"read","family":"runbooks","cedarAction":null,"actions":[],"floor":["ViewRunbooks"],"writePolicy":null,"pageId":null,"coveredBy":["get"],"v2":{"decision":"read","tool":"get","note":"mapsTo"}},
-  {"method":"GET","path":"/api/runbooks/evidence","source":"src/routes/runbooks.ts:604","declaredAt":"src/routes/runbooks.ts:604","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"read","family":"runbooks","cedarAction":null,"actions":[],"floor":["ViewRunbooks"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"list","note":"a collection"}},
-  {"method":"GET","path":"/api/runbooks/proposals","source":"src/routes/runbooks.ts:501","declaredAt":"src/routes/runbooks.ts:501","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"read","family":"runbooks","cedarAction":null,"actions":[],"floor":["ViewRunbooks"],"writePolicy":null,"pageId":null,"coveredBy":["list"],"v2":{"decision":"read","tool":"list","note":"mapsTo"}},
-  {"method":"POST","path":"/api/runbooks/proposals","source":"src/routes/runbooks.ts:680","declaredAt":"src/routes/runbooks.ts:680","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"write","family":"runbooks","cedarAction":null,"actions":[],"floor":["SuggestRunbook"],"serviceAlt":true,"writePolicy":"skipped","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"a proposal is a diff, authored on the page or by a box"}},
-  {"method":"GET","path":"/api/runbooks/proposals/:pid","source":"src/routes/runbooks.ts:543","declaredAt":"src/routes/runbooks.ts:543","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"read","family":"runbooks","cedarAction":null,"actions":[],"floor":["ViewRunbooks"],"bodyActions":["ReviewRunbook"],"writePolicy":null,"pageId":null,"coveredBy":["get","decide"],"v2":{"decision":"read","tool":"get","note":"mapsTo"}},
-  {"method":"POST","path":"/api/runbooks/proposals/:pid/accept","source":"src/routes/runbooks.ts:783","declaredAt":"src/routes/runbooks.ts:783","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"write","family":"runbooks","cedarAction":"ReviewRunbook","actions":["ReviewRunbook"],"holders":["orgiq/org-leader","orgiq/program-owner","orgiq/sme"],"writePolicy":"skipped","pageId":null,"coveredBy":["decide"],"v2":{"decision":"confirm","tool":"decide","note":"mapsTo"}},
-  {"method":"POST","path":"/api/runbooks/proposals/:pid/merge","source":"src/routes/runbooks.ts:995","declaredAt":"src/routes/runbooks.ts:995","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"write","family":"runbooks","cedarAction":"ReviewRunbook","actions":["ReviewRunbook"],"holders":["orgiq/org-leader","orgiq/program-owner","orgiq/sme"],"writePolicy":"skipped","pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"decide","note":"ReviewRunbook"}},
-  {"method":"POST","path":"/api/runbooks/proposals/:pid/reject","source":"src/routes/runbooks.ts:954","declaredAt":"src/routes/runbooks.ts:954","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"write","family":"runbooks","cedarAction":"ReviewRunbook","actions":["ReviewRunbook"],"holders":["orgiq/org-leader","orgiq/program-owner","orgiq/sme"],"writePolicy":"skipped","pageId":null,"coveredBy":["decide"],"v2":{"decision":"confirm","tool":"decide","note":"mapsTo"}},
-  {"method":"POST","path":"/api/runbooks/proposals/:pid/withdraw","source":"src/routes/runbooks.ts:973","declaredAt":"src/routes/runbooks.ts:973","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"write","family":"runbooks","cedarAction":null,"actions":[],"floor":["SuggestRunbook"],"writePolicy":"skipped","pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"update","note":"own proposal"}},
-  {"method":"GET","path":"/api/runbooks/proposals/review-count","source":"src/routes/runbooks.ts:537","declaredAt":"src/routes/runbooks.ts:537","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"read","family":"runbooks","cedarAction":null,"actions":[],"floor":["ViewRunbooks"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"list","note":"a collection"}},
+  {"method":"GET","path":"/api/runbooks","source":"src/routes/runbooks.ts:482","declaredAt":"src/routes/runbooks.ts:482","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"read","family":"runbooks","cedarAction":null,"actions":[],"floor":["ViewRunbooks"],"writePolicy":null,"pageId":null,"coveredBy":["list"],"v2":{"decision":"read","tool":"list","note":"mapsTo"}},
+  {"method":"GET","path":"/api/runbooks/:id","source":"src/routes/runbooks.ts:640","declaredAt":"src/routes/runbooks.ts:640","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"read","family":"runbooks","cedarAction":null,"actions":[],"floor":["ViewRunbooks"],"bodyActions":["ReviewRunbook"],"writePolicy":null,"pageId":null,"coveredBy":["get"],"v2":{"decision":"read","tool":"get","note":"mapsTo"}},
+  {"method":"GET","path":"/api/runbooks/:id/applications","source":"src/routes/runbooks.ts:676","declaredAt":"src/routes/runbooks.ts:676","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"read","family":"runbooks","cedarAction":null,"actions":[],"floor":["ViewRunbooks"],"writePolicy":null,"pageId":null,"coveredBy":["get"],"v2":{"decision":"read","tool":"get","note":"mapsTo"}},
+  {"method":"POST","path":"/api/runbooks/:id/applications","source":"src/routes/runbooks.ts:1120","declaredAt":"src/routes/runbooks.ts:1120","stale":false,"snapshot":true,"tenants":["any"],"kind":"internal","family":"runbooks","cedarAction":null,"actions":[],"machineAuth":true,"writePolicy":"skipped","pageId":null,"coveredBy":[],"v2":{"decision":"n/a","tool":null,"note":"internal"}},
+  {"method":"GET","path":"/api/runbooks/:id/diff","source":"src/routes/runbooks.ts:663","declaredAt":"src/routes/runbooks.ts:663","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"read","family":"runbooks","cedarAction":null,"actions":[],"floor":["ViewRunbooks"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"get","note":"one record"}},
+  {"method":"GET","path":"/api/runbooks/:id/evidence","source":"src/routes/runbooks.ts:624","declaredAt":"src/routes/runbooks.ts:624","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"read","family":"runbooks","cedarAction":null,"actions":[],"floor":["ViewRunbooks"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"get","note":"one record"}},
+  {"method":"POST","path":"/api/runbooks/:id/retire","source":"src/routes/runbooks.ts:1093","declaredAt":"src/routes/runbooks.ts:1093","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"write","family":"runbooks","cedarAction":"ReviewRunbook","actions":["ReviewRunbook"],"holders":["orgiq/org-leader","orgiq/program-owner","orgiq/sme"],"writePolicy":"skipped","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"destructive for the fleet"}},
+  {"method":"GET","path":"/api/runbooks/:id/versions","source":"src/routes/runbooks.ts:655","declaredAt":"src/routes/runbooks.ts:655","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"read","family":"runbooks","cedarAction":null,"actions":[],"floor":["ViewRunbooks"],"writePolicy":null,"pageId":null,"coveredBy":["get"],"v2":{"decision":"read","tool":"get","note":"mapsTo"}},
+  {"method":"GET","path":"/api/runbooks/evidence","source":"src/routes/runbooks.ts:610","declaredAt":"src/routes/runbooks.ts:610","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"read","family":"runbooks","cedarAction":null,"actions":[],"floor":["ViewRunbooks"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"list","note":"a collection"}},
+  {"method":"GET","path":"/api/runbooks/proposals","source":"src/routes/runbooks.ts:504","declaredAt":"src/routes/runbooks.ts:504","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"read","family":"runbooks","cedarAction":null,"actions":[],"floor":["ViewRunbooks"],"writePolicy":null,"pageId":null,"coveredBy":["list"],"v2":{"decision":"read","tool":"list","note":"mapsTo"}},
+  {"method":"POST","path":"/api/runbooks/proposals","source":"src/routes/runbooks.ts:686","declaredAt":"src/routes/runbooks.ts:686","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"write","family":"runbooks","cedarAction":null,"actions":[],"floor":["SuggestRunbook"],"serviceAlt":true,"writePolicy":"skipped","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"a proposal is a diff, authored on the page or by a box"}},
+  {"method":"GET","path":"/api/runbooks/proposals/:pid","source":"src/routes/runbooks.ts:546","declaredAt":"src/routes/runbooks.ts:546","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"read","family":"runbooks","cedarAction":null,"actions":[],"floor":["ViewRunbooks"],"bodyActions":["ReviewRunbook"],"writePolicy":null,"pageId":null,"coveredBy":["get","decide"],"v2":{"decision":"read","tool":"get","note":"mapsTo"}},
+  {"method":"PUT","path":"/api/runbooks/proposals/:pid","source":"src/routes/runbooks.ts:740","declaredAt":"src/routes/runbooks.ts:740","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"write","family":"runbooks","cedarAction":null,"actions":[],"floor":["SuggestRunbook"],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"the author corrects a diff on the page"}},
+  {"method":"POST","path":"/api/runbooks/proposals/:pid/accept","source":"src/routes/runbooks.ts:837","declaredAt":"src/routes/runbooks.ts:837","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"write","family":"runbooks","cedarAction":"ReviewRunbook","actions":["ReviewRunbook"],"holders":["orgiq/org-leader","orgiq/program-owner","orgiq/sme"],"writePolicy":"skipped","pageId":null,"coveredBy":["decide"],"v2":{"decision":"confirm","tool":"decide","note":"mapsTo"}},
+  {"method":"POST","path":"/api/runbooks/proposals/:pid/merge","source":"src/routes/runbooks.ts:1051","declaredAt":"src/routes/runbooks.ts:1051","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"write","family":"runbooks","cedarAction":"ReviewRunbook","actions":["ReviewRunbook"],"holders":["orgiq/org-leader","orgiq/program-owner","orgiq/sme"],"writePolicy":"skipped","pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"decide","note":"ReviewRunbook"}},
+  {"method":"POST","path":"/api/runbooks/proposals/:pid/reject","source":"src/routes/runbooks.ts:1008","declaredAt":"src/routes/runbooks.ts:1008","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"write","family":"runbooks","cedarAction":"ReviewRunbook","actions":["ReviewRunbook"],"holders":["orgiq/org-leader","orgiq/program-owner","orgiq/sme"],"writePolicy":"skipped","pageId":null,"coveredBy":["decide"],"v2":{"decision":"confirm","tool":"decide","note":"mapsTo"}},
+  {"method":"POST","path":"/api/runbooks/proposals/:pid/withdraw","source":"src/routes/runbooks.ts:1027","declaredAt":"src/routes/runbooks.ts:1027","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"write","family":"runbooks","cedarAction":null,"actions":[],"floor":["SuggestRunbook"],"writePolicy":"skipped","pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"update","note":"own proposal"}},
+  {"method":"POST","path":"/api/runbooks/proposals/check","source":"src/routes/runbooks.ts:729","declaredAt":"src/routes/runbooks.ts:729","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"write","family":"runbooks","cedarAction":null,"actions":[],"floor":["SuggestRunbook"],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"lints a draft typed on the page; stores nothing"}},
+  {"method":"GET","path":"/api/runbooks/proposals/review-count","source":"src/routes/runbooks.ts:540","declaredAt":"src/routes/runbooks.ts:540","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"read","family":"runbooks","cedarAction":null,"actions":[],"floor":["ViewRunbooks"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"list","note":"a collection"}},
   {"method":"GET","path":"/api/runs","source":"src/routes/runs.ts:26","declaredAt":"src/routes/runs.ts:26","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"read","family":"work","cedarAction":"ManageBots","actions":[],"readRoles":["org-leader","hr-admin","program-owner"],"readElseAction":"ManageBots","holders":["orgiq/hr-admin","orgiq/org-leader","orgiq/program-owner","orgiq/sme"],"writePolicy":null,"pageId":null,"coveredBy":["list"],"v2":{"decision":"read","tool":"list","note":"mapsTo"}},
   {"method":"GET","path":"/api/runs/:id","source":"src/routes/runs.ts:27","declaredAt":"src/routes/runs.ts:27","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"read","family":"work","cedarAction":"ManageBots","actions":[],"readRoles":["org-leader","hr-admin","program-owner"],"readElseAction":"ManageBots","holders":["orgiq/hr-admin","orgiq/org-leader","orgiq/program-owner","orgiq/sme"],"writePolicy":null,"pageId":null,"coveredBy":["get"],"v2":{"decision":"read","tool":"get","note":"mapsTo"}},
   {"method":"GET","path":"/api/runs/:id/events","source":"src/routes/runs.ts:29","declaredAt":"src/routes/runs.ts:29","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"read","family":"work","cedarAction":"ManageBots","actions":[],"readRoles":["org-leader","hr-admin","program-owner"],"readElseAction":"ManageBots","holders":["orgiq/hr-admin","orgiq/org-leader","orgiq/program-owner","orgiq/sme"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"get","note":"one record"}},
