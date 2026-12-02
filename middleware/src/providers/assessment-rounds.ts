@@ -192,3 +192,46 @@ export async function startNextRound(id: string, actor: TeamActor, reasonRaw: un
   if (!outcome) return { ok: false, status: 404, reason: `team ${id} not found` };
   return { ok: true, round: next, outcome, closed };
 }
+
+/** AT-2: each live team's newest publication, by team id (the Reports page's "last published"). */
+export async function latestPublicationsByTeam(): Promise<Record<string, M.TeamPublication>> {
+  const all = config.mock.aurora ? M.publications() : await A.fetchLatestPublications();
+  const out: Record<string, M.TeamPublication> = {};
+  for (const p of all) {
+    const seen = out[p.team_id];
+    if (!seen || p.published_at > seen.published_at) out[p.team_id] = p;
+  }
+  return out;
+}
+
+/**
+ * AT-2: the Reports page's "Publish report", stored. A portfolio publication
+ * is a snapshot of every live team's latest published result at that moment
+ * (a team that never published says so), with who and when. Teams publish
+ * their own results; this records which results the portfolio stood on.
+ */
+export async function publishPortfolio(actor: TeamActor, noteRaw: unknown): Promise<M.PortfolioPublication> {
+  const teams = config.mock.aurora ? M.activeTeams() : await A.fetchAllTeams();
+  const latest = await latestPublicationsByTeam();
+  const note = typeof noteRaw === 'string' && noteRaw.trim() ? noteRaw.trim().slice(0, 2000) : null;
+  const publication: M.PortfolioPublication = {
+    id: `PPUB-${randomUUID().slice(0, 8)}`, published_at: clock.nowIso(), published_by: actor.sub, published_by_name: actor.name,
+    note, target_level: await targetLevel(),
+    teams: [...teams].sort((a, b) => a.name.localeCompare(b.name)).map((t): M.PortfolioTeamEntry => {
+      const p = latest[t.id];
+      return {
+        team_id: t.id, team_name: t.name, publication_id: p?.id ?? null, round_number: p?.round_number ?? null,
+        kind: p?.kind ?? null, published_at: p?.published_at ?? null, published_by_name: p?.published_by_name ?? null,
+      };
+    }),
+  };
+  if (config.mock.aurora) M.portfolioPublicationsFixture.rows().push(publication);
+  else await A.insertPortfolioPublication(publication);
+  return publication;
+}
+
+/** AT-2: stored portfolio publications, newest first, and each team's latest publication now. */
+export async function listPortfolioPublications(): Promise<{ publications: M.PortfolioPublication[]; latest_by_team: Record<string, M.TeamPublication> }> {
+  const all = config.mock.aurora ? [...M.portfolioPublications()] : await A.fetchPortfolioPublications();
+  return { publications: all.sort((a, b) => b.published_at.localeCompare(a.published_at)), latest_by_team: await latestPublicationsByTeam() };
+}

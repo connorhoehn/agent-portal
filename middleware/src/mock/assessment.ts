@@ -3191,6 +3191,28 @@ export interface TeamPublication {
   exceptions: PublicationException[];
 }
 
+/** One team as a portfolio publication froze it: its latest team publication then, or none. */
+export interface PortfolioTeamEntry {
+  team_id: string;
+  team_name: string;
+  publication_id: string | null;
+  round_number: number | null;
+  kind: TeamPublication['kind'] | null;
+  published_at: string | null;
+  published_by_name: string | null;
+}
+
+/** AT-2: the portfolio-wide report, stored: every team's latest published result at that moment, who, when. Never changed after. */
+export interface PortfolioPublication {
+  id: string;
+  published_at: string;
+  published_by: string;
+  published_by_name: string;
+  note: string | null;
+  target_level: number;
+  teams: PortfolioTeamEntry[];
+}
+
 /** One reset's snapshot of the scorecard it cleared. */
 export interface PreviousResult {
   reset_at: string;
@@ -4957,6 +4979,17 @@ export const publicationsFixture = defineFixture<TeamPublication>({
 });
 
 export const publications = (): TeamPublication[] => publicationsFixture.rows();
+
+// AT-2: portfolio publications (the Reports page's "Publish report"). A seeded tenant has published nothing.
+export const portfolioPublicationsFixture = defineFixture<PortfolioPublication>({
+  key: 'assessment-portfolio-publications',
+  scenarios: {
+    default: () => [],
+    empty: () => [],
+  },
+});
+
+export const portfolioPublications = (): PortfolioPublication[] => portfolioPublicationsFixture.rows();
 
 // ─── Knowledge ──────────────────────────────────────────────────────────────
 

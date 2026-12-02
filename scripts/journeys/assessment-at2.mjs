@@ -222,6 +222,23 @@ try {
     return { ok: res.status() === 201 && landed.includes(`publication=${pub.id}`),
       detail: `"${said.split('\n')[0]}", opened ${landed.replace(portal, '')}; ${file}, ${file2}` };
   });
+
+  // AT-2 leftovers: the portfolio "Publish report" is stored, with a history, and each team's last publication shows.
+  await step('AT2.j', async () => {
+    const page = await open(farah, '/assessment/reports', (p) => p.getByTestId('reports-last-published'));
+    await page.getByRole('button', { name: 'Publish report' }).click();
+    const history = page.getByTestId('reports-portfolio-history');
+    await history.waitFor({ timeout: 20_000 });
+    await history.scrollIntoViewIfNeeded();
+    const historyText = await history.innerText();
+    const lastText = await page.getByTestId('reports-last-published').innerText();
+    const file = await shot(page, 'AT2j-reports-publications');
+    await page.close();
+    const stored = await (await farah.request.get(`${portal}/api/assessment/reports/publications`)).json();
+    const ok = stored.publications.length === 1 && /Farah Osei/.test(historyText) && /Not published yet/.test(lastText)
+      && Boolean(stored.latest_by_team['TEAM-007']);
+    return { ok, detail: `${stored.publications.length} stored portfolio report(s), ${stored.publications[0]?.teams.filter((t) => t.publication_id).length} teams published in it; ${file}` };
+  });
 } finally {
   await browser.close();
   await fetch(`${middleware}/api/__mock/reset`, { method: 'POST' }).catch(() => {});

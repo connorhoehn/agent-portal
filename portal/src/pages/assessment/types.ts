@@ -302,6 +302,34 @@ export interface TeamPublication {
   exceptions: Array<{ dimension_id: string; status: string; reason: string; requested_by_name: string | null; decision_reason: string | null }>;
 }
 
+/** AT-2: one team as a stored portfolio report froze it (its latest team publication then, or none). */
+export interface PortfolioTeamEntry {
+  team_id: string;
+  team_name: string;
+  publication_id: string | null;
+  round_number: number | null;
+  kind: TeamPublication['kind'] | null;
+  published_at: string | null;
+  published_by_name: string | null;
+}
+
+/** AT-2: a stored portfolio report (the Reports page's "Publish report"). */
+export interface PortfolioPublication {
+  id: string;
+  published_at: string;
+  published_by: string;
+  published_by_name: string;
+  note: string | null;
+  target_level: number;
+  teams: PortfolioTeamEntry[];
+}
+
+/** GET /api/assessment/reports/publications */
+export interface PortfolioPublicationsResponse {
+  publications: PortfolioPublication[];
+  latest_by_team: Record<string, TeamPublication>;
+}
+
 /** The scorecard as it stood before the last reset (AT-3): kept on the team. */
 export interface PreviousResult {
   reset_at: string;

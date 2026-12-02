@@ -645,6 +645,7 @@ export const V2_RULES = [
   [/^POST \/api\/assessment\/feedback\/:[^/]+\/(resolve|dismiss)$/, 'not-yet', 'update', 'ScoreAssessment'],
   [/^POST \/api\/assessment\/feedback$/, 'not-yet', 'create', 'a follow-up (ScoreAssessment)'],
   [/^POST \/api\/assessment\/reports\/publish$/, 'not-yet', 'update', 'PublishReport reaches readers'],
+  [/^GET \/api\/assessment\/reports\/publications$/, 'not-yet', 'read', 'the stored portfolio reports and each team\'s last publication (AT-2) are read on the Reports page; a voice read can come with the report tools'],
   [/^POST \/api\/assessment\/knowledge\/doc\/(proposals|workflows\/review-requests)$/, 'not-yet', 'create', 'a document proposal or review request'],
   [/^POST \/api\/assessment\/knowledge\/doc\/proposals\/:[^/]+\/decision$/, 'not-yet', 'decide', 'a document proposal'],
   [/^(POST|PATCH|DELETE) \/api\/assessment\/knowledge\/doc\/workflows\/(sections|comments|review-requests|transitions|ownership|versions)/, 'never', null, 'document workflow edits stay in the editor'],

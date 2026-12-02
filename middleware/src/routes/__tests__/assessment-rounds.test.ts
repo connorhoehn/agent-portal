@@ -308,3 +308,31 @@ describe('publishing tells the team', () => {
     expect(sent).toEqual([]);
   });
 });
+
+// AT-2 leftovers: the portfolio-wide "Publish report" stores a portfolio
+// publication: every team's latest published result as it stands, who, when.
+describe('the portfolio report is stored', () => {
+  it('stores each team\'s latest publication with who and when, and lists the history newest first', async () => {
+    const teamPub = (await request(buildApp(LEAD)).post(PUB('TEAM-002')).send({ note: 'Q4' })).body.publication;
+    const res = await request(buildApp(PROGRAM_LEAD)).post('/api/assessment/reports/publish').send({ note: 'Board pack' });
+    expect(res.status).toBe(201);
+    expect(res.body).toMatchObject({ published_by_name: 'Farah Osei', note: 'Board pack' });
+    const row = res.body.teams.find((t: { team_id: string }) => t.team_id === 'TEAM-002');
+    expect(row).toMatchObject({ publication_id: teamPub.id, round_number: 1, kind: 'report', published_by_name: 'Jonas Lindqvist' });
+    const never = res.body.teams.find((t: { team_id: string }) => t.team_id === 'TEAM-003');
+    expect(never).toMatchObject({ publication_id: null, published_at: null });
+    // A later team publication does not change the stored portfolio publication.
+    await request(buildApp(LEAD)).post(PUB('TEAM-002')).send({});
+    const list = await request(buildApp(ASSESSOR)).get('/api/assessment/reports/publications');
+    expect(list.status).toBe(200);
+    expect(list.body.publications).toHaveLength(1);
+    expect(list.body.publications[0].teams.find((t: { team_id: string }) => t.team_id === 'TEAM-002').publication_id).toBe(teamPub.id);
+    // What the Reports page shows per team: the latest publication now.
+    expect(list.body.latest_by_team['TEAM-002']).toMatchObject({ published_by_name: 'Jonas Lindqvist' });
+    expect(list.body.latest_by_team['TEAM-002'].publication_id).not.toBe(teamPub.id);
+  });
+
+  it('refuses an assessor', async () => {
+    expect((await request(buildApp(ASSESSOR)).post('/api/assessment/reports/publish').send({})).status).toBe(403);
+  });
+});

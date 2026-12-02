@@ -684,20 +684,17 @@ assessmentRouter.post('/runs/:runId/complete', requireRunCompleteAuth, asyncHand
 
 // ─── Reports ────────────────────────────────────────────────────────────────
 
-// Publishing a report is a lead's call (PublishReport). Under mock this
-// records the act — who, when, what the rollup said at that moment — rather
-// than pushing to Confluence; the page's button pointed here and got a 404.
-assessmentRouter.post('/reports/publish', requireAction('PublishReport'), asyncHandler(async (req, res) => {
-  const rollup = await provider.getRollup();
-  const record = {
-    published_at: new Date().toISOString(),
-    published_by: req.session?.sub ?? 'unknown',
-    target_level: rollup.target_level,
-    teams_total: rollup.teams_total,
-    at_or_above_target: rollup.at_or_above_target,
-    claims_open: rollup.claims_open,
-  };
-  res.status(201).json(record);
+// AT-2: the portfolio-wide "Publish report" (PublishReport) stores a portfolio
+// publication: every team's latest published result at that moment, who and
+// when. GET lists them, newest first, with each team's latest publication now
+// (the Reports page's "last published" column).
+assessmentRouter.post('/reports/publish', publishGate, asyncHandler(async (req, res) => {
+  const note = (req.body as { note?: unknown } | undefined)?.note;
+  res.status(201).json(await rounds.publishPortfolio(teamActor(req), note));
+}));
+
+assessmentRouter.get('/reports/publications', viewGate, asyncHandler(async (_req, res) => {
+  res.json(await rounds.listPortfolioPublications());
 }));
 
 // ─── Configuration ──────────────────────────────────────────────────────────

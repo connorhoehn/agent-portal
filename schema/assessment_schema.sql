@@ -73,6 +73,21 @@ CREATE TABLE IF NOT EXISTS assessment_team_publications (
 );
 CREATE INDEX IF NOT EXISTS idx_assessment_team_publications_team ON assessment_team_publications(team_id, published_at DESC);
 
+-- AT-2: the Reports page's portfolio-wide "Publish report", stored: every
+-- team's latest publication at that moment ({team_id, team_name,
+-- publication_id, round_number, kind, published_at, published_by_name}),
+-- who and when. Only ever inserted.
+CREATE TABLE IF NOT EXISTS assessment_portfolio_publications (
+  id                TEXT PRIMARY KEY,
+  published_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  published_by      TEXT NOT NULL,
+  published_by_name TEXT NOT NULL,
+  note              TEXT,
+  target_level      INTEGER NOT NULL,
+  teams             JSONB NOT NULL DEFAULT '[]'::jsonb
+);
+CREATE INDEX IF NOT EXISTS idx_assessment_portfolio_publications_at ON assessment_portfolio_publications(published_at DESC);
+
 -- N/A is never self-granting: a requested exception sits here until a
 -- lead-assessor approves or denies it (ApproveException). One row per
 -- (team, dimension) — a re-request overwrites the denied row.

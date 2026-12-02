@@ -381,6 +381,18 @@ export const SHAPE_ENTITIES: Array<ShapeEntity<any>> = [
     mockId: (p: { id: string }) => p.id,
   },
   {
+    name: 'assessment_portfolio_publications',
+    fixture: 'assessment-portfolio-publications',
+    describes: 'AT-2: every stored portfolio report (each team\'s latest publication at that moment, who, when), only ever inserted.',
+    sqlFile: 'assessment_schema.sql',
+    table: 'assessment_portfolio_publications',
+    mockRows: async () => [{
+      id: 'PPUB-shape', published_at: '2026-12-02T00:00:00.000Z', published_by: 'u-farah', published_by_name: 'Farah Osei',
+      note: null, target_level: 3, teams: [],
+    } as unknown as Row],
+    mockId: (p: { id: string }) => p.id,
+  },
+  {
     name: 'assessment_feedback_tasks',
     fixture: 'assessment-feedback',
     describes: 'The stored half of the HITL queue — the provider still synthesizes a virtual task per OPEN follow-up at read time.',

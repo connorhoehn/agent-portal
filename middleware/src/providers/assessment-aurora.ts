@@ -244,6 +244,38 @@ export async function fetchPublication(teamId: string, id: string): Promise<M.Te
   return rows.length ? rowToPublication(rows[0]!) : null;
 }
 
+/** AT-2: every team's newest publication (the Reports page's "last published"). */
+export async function fetchLatestPublications(): Promise<M.TeamPublication[]> {
+  const rows = await exec(
+    `SELECT DISTINCT ON (team_id) ${PUBLICATION_COLS} FROM assessment_team_publications ORDER BY team_id, published_at DESC`,
+    [],
+  );
+  return rows.map(rowToPublication);
+}
+
+/** AT-2: store a portfolio publication. Rows are only ever inserted. */
+export async function insertPortfolioPublication(p: M.PortfolioPublication): Promise<void> {
+  await exec(
+    `INSERT INTO assessment_portfolio_publications (id, published_at, published_by, published_by_name, note, target_level, teams)
+     VALUES (:id, :at::timestamptz, :by, :byName, :note, :target, :teams::jsonb)`,
+    [s('id', p.id), s('at', p.published_at), s('by', p.published_by), s('byName', p.published_by_name),
+      maybe('note', p.note), int('target', p.target_level), jsonp('teams', p.teams)],
+  );
+}
+
+export async function fetchPortfolioPublications(): Promise<M.PortfolioPublication[]> {
+  const rows = await exec(
+    `SELECT id, published_at::text AS published_at, published_by, published_by_name, note, target_level, teams
+       FROM assessment_portfolio_publications ORDER BY published_at DESC`,
+    [],
+  );
+  return rows.map((r) => ({
+    id: toStr(r['id']), published_at: toStr(r['published_at']), published_by: toStr(r['published_by']),
+    published_by_name: toStr(r['published_by_name']), note: toStrOrNull(r['note']), target_level: toNum(r['target_level'], 0),
+    teams: parseJson<M.PortfolioTeamEntry[]>(r['teams'], []),
+  }));
+}
+
 export async function fetchTeam(id: string): Promise<M.MockTeam | null> {
   const rows = await exec(`SELECT ${TEAM_COLUMNS} FROM assessment_teams WHERE id = :id AND ${LIVE}`, [s('id', id)]);
   if (rows.length === 0) return null;

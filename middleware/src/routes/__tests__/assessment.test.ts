@@ -561,7 +561,7 @@ describe('POST /reports/publish', () => {
     expect(asAssessor.status).toBe(403);
     const asLead = await request(buildApp({ role: 'lead-assessor' })).post('/api/assessment/reports/publish');
     expect(asLead.status).toBe(201);
-    expect(asLead.body).toMatchObject({ published_by: 'u-test', target_level: expect.any(Number), teams_total: expect.any(Number) });
+    expect(asLead.body).toMatchObject({ published_by: 'u-test', target_level: expect.any(Number), teams: expect.any(Array) });
   });
 });
 

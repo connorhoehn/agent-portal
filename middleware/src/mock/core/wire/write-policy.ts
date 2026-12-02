@@ -1037,8 +1037,8 @@ export const WRITE_SPECS: readonly WriteSpec[] = [
   {
     route: 'POST /api/assessment/reports/publish',
     persona: 'assessment/admin',
-    safe: 'Persists nothing at all — it is a read of the rollup returned under a POST.',
-    bodyFrom: 'routes/assessment.ts: body ignored entirely.',
+    safe: 'AT-2: appends one row to the registered `assessment-portfolio-publications` fixture; reset clears it.',
+    bodyFrom: 'routes/assessment.ts: `{ note? }`.',
   },
   {
     route: 'PUT /api/assessment/configuration',

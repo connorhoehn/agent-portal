@@ -46,6 +46,7 @@ import { MOTIONS, highestVerifiedLevel, motionFor, type Cohort, type TeamSummary
 import { filterRows } from '../../hooks/useRowSearch';
 import { CollectionCommandHost } from '../../components/collections/CollectionCommandHost';
 import { reportsCommandAdapter } from './assessmentCollectionCommands';
+import { PortfolioPublications } from './PortfolioPublications';
 
 const KIND_TONE: Record<SecondaryRecommendationKind, ChipTone> = {
   close_claim: 'warning',
@@ -202,6 +203,7 @@ export default function ReportsPage() {
   const { teams, refresh: refreshTeams } = useTeams();
   const { data: rollup, isLoading: loading, error, degraded, refresh: refreshRollup } = useFetch<RollupResponse>('/api/assessment/rollup');
   const [publishing, setPublishing] = useState(false);
+  const [published, setPublished] = useState(0);
   const openTeam = (id: string) => navigate(`/assessment/teams/${encodeURIComponent(id)}`);
 
   // TeamScorecard's "Report" button (dashboard/TeamScorecard.tsx) opens
@@ -240,7 +242,8 @@ export default function ReportsPage() {
         const body = (await res.json().catch(() => ({}))) as { error?: string };
         throw new Error(body.error ?? `HTTP ${res.status}`);
       }
-      toastSuccess(null, 'Report published');
+      toastSuccess(null, 'Report published', 'Kept under Portfolio reports, with each team\'s latest publication.');
+      setPublished((n) => n + 1);
     } catch (err) {
       toastError(null, 'Could not publish', (err as Error).message);
     } finally {
@@ -322,6 +325,7 @@ export default function ReportsPage() {
           <PageSection size="sm" title="Where to start" description="Each team's top-ranked entry, ranked by the server — never re-ordered here. Closing a claim asks for an artifact, advancing a practice is real work, answering a question unblocks assessment.">
             <WhereToStart onSelectTeam={openTeam} teamId={isScoped ? scopedTeam!.id : undefined} />
           </PageSection>
+          {!isScoped && <PortfolioPublications teams={teams} reloadKey={published} />}
           {!isScoped && (
             <PageSection size="sm" title="By cohort">
               <DataTable<[string, RollupResponse['by_cohort'][string]]>
