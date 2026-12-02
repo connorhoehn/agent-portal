@@ -327,3 +327,30 @@ export const kbIngestionJobRows = defineFixture<KbIngestionJobRow>({
     ],
   },
 });
+
+// ─── What a document carries beyond the `documents` row (W-9) ───────────────
+
+/**
+ * Offline only: which knowledge base a document belongs to, the landing-zone
+ * key it came from, and the text an uploaded file carried. The real
+ * `documents` row has `kb_registry_slug` and no text (Bedrock holds the
+ * chunks); a seeded row with no entry here belongs to the default knowledge
+ * base and has no text of its own, so search finds it by title.
+ */
+export interface KbDocumentExtraRow {
+  docId: string;
+  kbSlug: string;
+  key: string;
+  text: string;
+}
+
+export const kbDocumentExtraRows = defineFixture<KbDocumentExtraRow>({
+  key: 'kb-document-extras',
+  scenarios: {
+    default: () => [],
+    empty: () => [],
+  },
+});
+
+/** The knowledge base a seeded document belongs to when it has no extra row. */
+export const SEEDED_DOCUMENTS_KB_SLUG = 'orgiq-default';

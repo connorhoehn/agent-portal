@@ -8,10 +8,12 @@ jest.mock('../design-reviews.js', () => ({ listDesignReviews: jest.fn(), getDesi
 jest.mock('../decisions.js', () => ({ listDecisions: jest.fn(), getDecision: jest.fn() }));
 jest.mock('../../lib/runbooks/search-entries.js', () => ({ listRunbookSearchEntries: jest.fn(), getRunbookSearchEntry: jest.fn() }));
 jest.mock('../prompt-library.js', () => ({ listAssets: jest.fn(), getAsset: jest.fn() }));
+jest.mock('../kb-documents.js', () => ({ listKbDocumentSearchEntries: jest.fn(async () => []), getKbDocumentSearchEntry: jest.fn(async () => null), kbDocSearchId: (id: string) => `kbdoc-${id}`, KB_DOC_SEARCH_PREFIX: 'kbdoc-' }));
 jest.mock('../org-teams.js', () => ({ listOrgTeams: jest.fn(async () => []) }));
 jest.mock('../recording-search.js', () => ({ listRecordingSearchRecords: jest.fn(async () => ({ records: [], partial: [] })), resolveRecordingSearchRecord: jest.fn(), recordingsAreASource: jest.fn(() => true) }));
 // Bots are a Work search source since W-8; these tests read none.
 jest.mock('../bots.js', () => ({ ...jest.requireActual('../bots.js'), listBots: jest.fn(async () => []), getBot: jest.fn(async () => null) }));
+import { listKbDocumentSearchEntries } from '../kb-documents.js';
 import { isAllowed } from '../../lib/authz.js';
 import { aurora } from '../index.js';
 import { listProjects, listProjectSummaries, getProject } from '../projects.js';
@@ -32,6 +34,7 @@ beforeEach(() => {
   __resetSearchIndex();
   (listOrgTeams as jest.Mock).mockResolvedValue([]);
   mock(listBots).mockResolvedValue([]);
+  mock(listKbDocumentSearchEntries).mockResolvedValue([]);
   mock(getBot).mockResolvedValue(null);
   mock(isAllowed).mockResolvedValue(true);
   mock(listRecordingSearchRecords).mockResolvedValue({ records: [], partial: [] });

@@ -25,6 +25,7 @@ import { ownerOfKey, reservedUploadName, safeUploadName } from '../lib/kb-prefix
 import { ValidationError } from '../lib/async-handler.js';
 import { putDocumentWithSidecar } from '../lib/kb-document-put.js';
 import { listKbs } from './kb-registry.js';
+import { settleMockIngestionJobs } from './kb-documents.js';
 import { exec } from './aurora.js';
 import { clock, groupBy, sumBy } from '../mock/core/index.js';
 import {
@@ -312,6 +313,8 @@ function mockJobSummary(job: {
 }
 
 function mockListIngestionJobs(dataSourceId: string | undefined, limit: number): IngestionJobSummary[] {
+  // A mock job finishes a few seconds after it starts (W-9): whichever read sees it first settles it.
+  settleMockIngestionJobs();
   return kbIngestionJobRows
     .rows()
     .filter((j) => !dataSourceId || j.dataSourceId === dataSourceId)
@@ -644,6 +647,7 @@ export async function startIngestionJob(
     // one job at a time. Without this the 409 branch is unreachable under
     // `dev:mock` — and an unreachable state is how the read-side version of
     // this gap survived long enough to ship (see mock/knowledge-base.ts).
+    settleMockIngestionJobs();
     const running = kbIngestionJobRows.rows().find(
       (j) => j.dataSourceId === dataSourceId
         && ['STARTING', 'IN_PROGRESS', 'STOPPING'].includes(j.status),
@@ -696,6 +700,7 @@ export async function startIngestionJob(
 export async function getIngestionJob(jobId: string, dataSourceId: string): Promise<IngestionJobSummary | null> {
   const kbId = config.knowledgeBase.id;
   if (mockAws()) {
+    settleMockIngestionJobs();
     const row = kbIngestionJobRows.rows().find((j) => j.jobId === jobId && j.dataSourceId === dataSourceId);
     return row ? mockJobSummary(row) : null;
   }

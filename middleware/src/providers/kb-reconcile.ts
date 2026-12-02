@@ -26,6 +26,7 @@ import { config } from '../config.js';
 import { type SqlParameter } from '@aws-sdk/client-rds-data';
 import { mockKbRegistry } from '../mock/kb-registry.js';
 import { kbDataSourceRows, kbDocumentRows, kbIngestionJobRows } from '../mock/knowledge-base.js';
+import { settleMockIngestionJobs } from './kb-documents.js';
 import { clock } from '../mock/core/index.js';
 import { attempt, problemFrom, reached, unreachable, type Upstream } from '../lib/upstream.js';
 
@@ -166,6 +167,7 @@ export async function syncState(kbId: string): Promise<Upstream<SyncState>> {
     const owned = kbDataSourceRows.rows().filter((d) => d.id === dsId);
     const dataSourceCount = owned.length || (dsId ? 1 : 0);
     if (!dsId) return reached({ ...NO_SYNC_STATE, dataSourceCount: 0 });
+    settleMockIngestionJobs(); // a finished mock sync reads as finished here too (W-9)
     const jobs = kbIngestionJobRows.rows()
       .filter((j) => j.dataSourceId === dsId)
       .sort((a, b) => Date.parse(b.startedAt) - Date.parse(a.startedAt));

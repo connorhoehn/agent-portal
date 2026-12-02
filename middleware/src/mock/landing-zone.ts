@@ -34,6 +34,9 @@ export interface LandingZoneObject {
   size: number;
   lastModified: string;
   contentType: string;
+  /** The text a text upload carried. S3 keeps the bytes; offline only a text
+   *  file's words are kept, so the mock sync can index them for search (W-9). */
+  text?: string;
 }
 
 /**

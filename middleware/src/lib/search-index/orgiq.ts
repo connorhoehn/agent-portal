@@ -31,6 +31,7 @@ import { getJob } from '../../providers/agent-jobs.js';
 import { listAssets, getAsset, type LibraryAsset } from '../../providers/prompt-library.js';
 import { listOrgTeams, type OrgTeamRoster } from '../../providers/org-teams.js';
 import { listBots, getBot, type Bot } from '../../providers/bots.js';
+import { listKbDocumentSearchEntries, getKbDocumentSearchEntry, kbDocSearchId, KB_DOC_SEARCH_PREFIX, type KbDocumentSearchEntry } from '../../providers/kb-documents.js';
 import type { Person, Relationship } from '../../providers/types.js';
 import { docKey, type SearchDoc, type SearchDocEdge } from './types.js';
 
@@ -47,6 +48,11 @@ export const RUN_REPORT_ACL = 'ReadRunReports';
 export const PROPOSAL_ACL = 'ViewRunbooks';
 /** A bot answers to the bots list's gate (routes/bots.ts readGate: a read role, or ManageBots); a label, as RUN_REPORT_ACL is. */
 export const BOT_ACL = 'ListBots';
+/**
+ * A knowledge-base document is read by the Knowledge page's audience (routes/knowledge-base.ts readKnowledge:
+ * org-leader, hr-admin, or ManageKB); a label, as RUN_REPORT_ACL is (W-9).
+ */
+export const KB_DOCUMENT_ACL = 'ReadKnowledge';
 /** Most run reports and proposals one rebuild reads: the newest. */
 const RUN_WINDOW = 500;
 const enc = encodeURIComponent;
@@ -184,6 +190,22 @@ export function knowledgeDoc(tenant: string, rb: RunbookSearchEntry): SearchDoc 
   });
 }
 
+export function kbDocumentDoc(tenant: string, d: KbDocumentSearchEntry): SearchDoc {
+  const title = d.title ?? d.source ?? d.id;
+  const subtitle = `Document · ${d.kbName ?? d.kbSlug}`;
+  return doc(tenant, 'knowledge', kbDocSearchId(d.id), {
+    title, text: `${title} ${subtitle} ${d.text}`.slice(0, 20_000),
+    facets: { level: ['document'] },
+    acl: KB_DOCUMENT_ACL,
+    updatedAt: isoOrNull(d.ingestedAt),
+    record: {
+      description: d.text ? d.text.replace(/\s+/g, ' ').trim().slice(0, 200) : undefined, subtitle,
+      href: d.kbId ? `/admin/knowledge/registry/${enc(d.kbId)}?tab=documents` : '/admin/knowledge',
+      sourceRefs: [],
+    },
+  });
+}
+
 export function assetDoc(tenant: string, a: Pick<LibraryAsset, 'id' | 'name' | 'description' | 'lifecycleStatus' | 'kind' | 'usedBy' | 'updatedAt' | 'designReviewId'>): SearchDoc {
   const subtitle = `${a.kind} · ${a.usedBy.length ? a.usedBy.join(', ') : 'Not used yet'}`;
   return doc(tenant, 'asset', a.id, {
@@ -282,7 +304,7 @@ export async function buildOrgiqDocs(tenant: string): Promise<OrgiqBuild> {
     if (cursor) partial.push('Runbook proposals source window is limited');
     return out;
   };
-  const [graph, teams, projects, work, decisions, designs, knowledge, assets, runs, proposals, bots] = await Promise.all([
+  const [graph, teams, projects, work, decisions, designs, knowledge, assets, runs, proposals, bots, kbDocuments] = await Promise.all([
     read('People', aurora.fetchGraph(), null),
     read('Teams', listOrgTeams(), []),
     read('Initiatives', listProjects({ limit: 200 }), []),
@@ -294,6 +316,7 @@ export async function buildOrgiqDocs(tenant: string): Promise<OrgiqBuild> {
     read('Run reports', readRuns(), [] as RunReport[]),
     read('Runbook proposals', readProposals(), [] as RunbookProposal[]),
     read('Bots', listBots(), [] as Bot[]),
+    read('Knowledge documents', listKbDocumentSearchEntries(), [] as KbDocumentSearchEntry[]),
   ]);
   if (graph && graph.peopleTotal > graph.nodes.length) partial.push('People source window is limited');
   if (projects.length >= 200) partial.push('Initiatives source window is limited');
@@ -319,6 +342,7 @@ export async function buildOrgiqDocs(tenant: string): Promise<OrgiqBuild> {
     docs.push(designDoc(tenant, d));
   });
   knowledge.forEach(k => docs.push(knowledgeDoc(tenant, k)));
+  kbDocuments.forEach(d => docs.push(kbDocumentDoc(tenant, d)));
   assets.assets.forEach(a => docs.push(assetDoc(tenant, a)));
   const workTitles = new Map(work.map(w => [w.id, w.title]));
   const workTitle = async (id: string) => workTitles.get(id) ?? (await getWorkItem(id))?.title ?? null;
@@ -361,6 +385,10 @@ export async function projectOrgiqRecord(tenant: string, type: OrgiqDocType, id:
       return design?.status === 'approved' ? designDoc(tenant, design) : null;
     }
     case 'knowledge': {
+      if (id.startsWith(KB_DOC_SEARCH_PREFIX)) {
+        const d = await getKbDocumentSearchEntry(id.slice(KB_DOC_SEARCH_PREFIX.length));
+        return d ? kbDocumentDoc(tenant, d) : null;
+      }
       const k = await getRunbookSearchEntry(id);
       return k ? knowledgeDoc(tenant, k) : null;
     }

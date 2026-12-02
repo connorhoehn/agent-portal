@@ -24,6 +24,7 @@ const MODULES = [
   'middleware/src/providers/graph-proposals.ts', // person (skills, title, collaborations)
   'middleware/src/providers/org-teams.ts',       // team
   'middleware/src/providers/aurora.ts',          // person
+  'middleware/src/providers/kb-documents.ts',     // knowledge (knowledge-base documents, W-9)
   // S2 lanes: one block per tenant, each lane edits only its own block.
   'middleware/src/providers/assessment.ts',      // assessment: team, dimension, exception, feedback, run, submission, story, document
   // [assessment modules]

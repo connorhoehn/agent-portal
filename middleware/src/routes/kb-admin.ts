@@ -46,7 +46,8 @@ import express from 'express';
 import {
   createUploadLink, listUploadLinks, revokeUploadLink, listLinkFiles,
 } from '../providers/upload-links.js';
-import { listLandingZoneFiles, uploadToLandingZone } from '../providers/landing-zones.js';
+import { listLandingZoneFiles, uploadToLandingZone, deleteFromLandingZone } from '../providers/landing-zones.js';
+import { listKbDocuments, deleteKbDocumentForKey, landingBucket, plainCloudFailure } from '../providers/kb-documents.js';
 
 import { reasonLine } from '../lib/upstream.js';
 import { kbForCaller, findKbForCaller, kbInCallerScope } from '../lib/kb-scope.js';
@@ -482,6 +483,25 @@ kbAdminRouter.post(
   }),
 );
 
+// Delete one landed file and the document it became (W-9, audit WB-44). Under
+// the mount's gate a write needs ManageKB — the same people who may upload. The
+// key must sit under this knowledge base's prefix; a key that is not there is a
+// 404 rather than a silent success, so the page never claims a delete it did not do.
+kbAdminRouter.delete('/:id/landing-zone/files', asyncHandler(async (req, res) => {
+  const entry = await kbForCaller(req, { id: String(req.params['id'] ?? '') });
+  const key = String(req.query['key'] ?? '').trim();
+  if (!key) throw new ValidationError('key query parameter is required');
+  const prefix = entry.s3Prefix.endsWith('/') ? entry.s3Prefix : `${entry.s3Prefix}/`;
+  if (!key.startsWith(prefix) || key.includes('..')) {
+    throw new ValidationError(`That file is not in this knowledge base's landing zone (${prefix}).`);
+  }
+  const listed = await listLandingZoneFiles(prefix, { limit: 200 });
+  if (!listed.files.some((f) => f.key === key)) throw new NotFoundError('No file with that key in this landing zone');
+  await deleteFromLandingZone(prefix, key);
+  const documents = await deleteKbDocumentForKey(entry, landingBucket(), key);
+  res.json({ ok: true, key, documentsRemoved: documents.length });
+}));
+
 kbAdminRouter.get('/:id', asyncHandler(async (req, res) => {
   const entry = await kbForCaller(req, { id: String(req.params['id'] ?? '') });
 
@@ -664,7 +684,8 @@ kbAdminRouter.post('/:id/sync', asyncHandler(async (req, res) => {
     return;
   }
 
-  const body = req.body as { description?: unknown };
+  // The page's Sync now posts no body, so `req.body` is undefined (W-9).
+  const body = (req.body ?? {}) as { description?: unknown };
   const description = typeof body.description === 'string'
     ? body.description
     : `Manual sync from portal at ${new Date().toISOString()}`;
@@ -799,41 +820,16 @@ kbAdminRouter.get('/:id/docs', asyncHandler(async (req, res) => {
   const lim = limitRaw ? Math.min(Math.max(1, parseInt(String(limitRaw), 10) || 50), 500) : 50;
 
   try {
-    // The page AND the true count behind it, in parallel: `total` used to be
-    // `documents.length`, which is just the LIMIT the moment a KB holds more
-    // documents than the page size — silently, with no error to notice it by.
-    const [rows, countRows] = await Promise.all([
-      exec(
-        `SELECT id::text, source, source_uri, title, ingested_at::text
-           FROM documents
-          WHERE kb_registry_slug = :slug
-          ORDER BY ingested_at DESC NULLS LAST
-          LIMIT :lim`,
-        [
-          strParam('slug', entry.slug),
-          intParam('lim', lim),
-        ],
-      ),
-      exec(
-        `SELECT count(*)::int AS n FROM documents WHERE kb_registry_slug = :slug`,
-        [strParam('slug', entry.slug)],
-      ),
-    ]);
-
-    const documents = rows.map((r) => ({
-      id: String(r['id'] ?? ''),
-      source: r['source'] == null ? null : String(r['source']),
-      sourceUri: r['source_uri'] == null ? null : String(r['source_uri']),
-      title: r['title'] == null ? null : String(r['title']),
-      ingestedAt: r['ingested_at'] == null ? null : String(r['ingested_at']),
-    }));
-
-    const total = countRows[0]?.['n'] != null ? Number(countRows[0]['n']) : documents.length;
-    res.json({ documents, total });
+    // The page AND the true count behind it (`total` used to be the LIMIT the
+    // moment a KB outgrew the page). Offline it is answered from the mock
+    // corpus — this read used to reach the real Data API under dev:mock and
+    // print the cloud's "security token is invalid" (W-9, audit WB-42).
+    res.json(await listKbDocuments(entry.slug, lim));
   } catch (err) {
     console.warn(`[kb-admin] GET /:id/docs failed:`, (err as Error).message);
     // Same, with a number attached: `total: 0` over a failed query is an
-    // empty knowledge base, which is the symptom being investigated.
-    res.json(degraded({ documents: [], total: 0 }, err));
+    // empty knowledge base, which is the symptom being investigated. The
+    // reason is said in plain words with what to do, never the SDK's text.
+    res.json({ documents: [], total: 0, degraded: true, error: plainCloudFailure(err, 'the document list') });
   }
 }));

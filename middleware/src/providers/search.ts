@@ -11,7 +11,7 @@ import { getRunbookSearchEntry, type RunbookSearchEntry } from '../lib/runbooks/
 import { getAsset } from './prompt-library.js';
 import { listRecordingSearchRecords, recordingsAreASource, resolveRecordingSearchRecord, type RecordingSearchRecord } from './recording-search.js';
 import { ensureIndexed } from '../lib/search-index/registry.js';
-import { BOT_ACL, PEOPLE_ACL, PROPOSAL_ACL, RUN_REPORT_ACL, projectOrgiqRecord } from '../lib/search-index/orgiq.js';
+import { BOT_ACL, KB_DOCUMENT_ACL, PEOPLE_ACL, PROPOSAL_ACL, RUN_REPORT_ACL, projectOrgiqRecord } from '../lib/search-index/orgiq.js';
 import { RUN_REPORT_READ_ACTION, RUN_REPORT_READ_ROLES } from '../lib/run-reports/types.js';
 import { parseQuestion, STOPWORDS, type ParsedQuestion } from '../lib/search-index/question.js';
 import { resolveQuestion, vocabulary, type AnswerReason, type ResolveContext } from '../lib/search-index/resolve.js';
@@ -148,7 +148,7 @@ function isoOrUndefined(raw: unknown): string | undefined {
   const d = new Date(hasZone ? isoish : `${isoish}Z`);
   return Number.isFinite(d.getTime()) ? d.toISOString() : undefined;
 }
-async function permissions(principal: PrincipalRef): Promise<{ people: boolean; runs: boolean; proposals: boolean; bots: boolean }> {
+async function permissions(principal: PrincipalRef): Promise<{ people: boolean; runs: boolean; proposals: boolean; bots: boolean; documents: boolean }> {
   if ((principal.tenant !== 'orgiq' && principal.role !== 'admin') || !(await isAllowed(principal, 'Search'))) {
     throw new AppError(403, 'Search is not permitted');
   }
@@ -158,11 +158,13 @@ async function permissions(principal: PrincipalRef): Promise<{ people: boolean; 
   // label, not a Cedar action, so asking the policy engine for it would deny every reader and hide every proposal.
   // Bots answer to the bots list's gate (routes/bots.ts readGate): the same read roles, or ManageBots (W-8).
   const bots = principal.role === 'admin' || (RUN_REPORT_READ_ROLES as readonly string[]).includes(principal.role) || await isAllowed(principal, 'ManageBots');
-  return { people: await isAllowed(principal, 'ViewOrgChart'), runs, proposals: principal.tenant === 'orgiq', bots };
+  // Knowledge-base documents answer to the Knowledge page's read gate (routes/knowledge-base.ts readKnowledge, W-9).
+  const documents = principal.role === 'admin' || principal.role === 'org-leader' || principal.role === 'hr-admin' || await isAllowed(principal, 'ManageKB');
+  return { people: await isAllowed(principal, 'ViewOrgChart'), runs, proposals: principal.tenant === 'orgiq', bots, documents };
 }
 /** The doc `acl` values a reader holds. */
-function aclsOf(allowed: { people: boolean; runs: boolean; proposals: boolean; bots: boolean }): string[] {
-  return [...(allowed.people ? [PEOPLE_ACL] : []), ...(allowed.runs ? [RUN_REPORT_ACL] : []), ...(allowed.proposals ? [PROPOSAL_ACL] : []), ...(allowed.bots ? [BOT_ACL] : [])];
+function aclsOf(allowed: { people: boolean; runs: boolean; proposals: boolean; bots: boolean; documents: boolean }): string[] {
+  return [...(allowed.people ? [PEOPLE_ACL] : []), ...(allowed.runs ? [RUN_REPORT_ACL] : []), ...(allowed.proposals ? [PROPOSAL_ACL] : []), ...(allowed.bots ? [BOT_ACL] : []), ...(allowed.documents ? [KB_DOCUMENT_ACL] : [])];
 }
 function knowledgeRecord(rb: RunbookSearchEntry): SearchRecord {
   return { id: rb.id, type: 'knowledge', title: rb.title, description: rb.summary,

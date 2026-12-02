@@ -173,7 +173,7 @@ export function KBDetailPage() {
           onChange={(v) => setActiveTab(v as KbTabId)}
           options={TABS.map((t) => ({ value: t.value, label: t.label }))}
         />
-        {activeTab === 'landing-zone' && <LandingZoneTab kb={kb} showSyncHint={canManage && canSync(kb)} />}
+        {activeTab === 'landing-zone' && <LandingZoneTab kb={kb} showSyncHint={canManage && canSync(kb)} onChange={refresh} />}
         {activeTab === 'documents' && <DocumentsTab kb={kb} />}
         {activeTab === 'ingestion-jobs' && <IngestionJobsTab kb={kb} />}
         {activeTab === 'configuration' && <ConfigurationTab kb={kb} />}

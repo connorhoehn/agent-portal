@@ -853,7 +853,8 @@ describe('GET /:id/docs', () => {
     expect(degraded.status).toBe(200);
     expect(degraded.body).toEqual({
       documents: [], total: 0, degraded: true,
-      error: 'column "kb_registry_slug" does not exist',
+      // Said as a sentence that names what could not be read (W-9).
+      error: 'Could not read the document list: column "kb_registry_slug" does not exist',
     });
   });
 

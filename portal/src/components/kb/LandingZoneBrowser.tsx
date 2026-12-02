@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   T,
-  Button, Chip, CodeBlock, DataTable, Inline, InlineAlert, MetaLine, Spinner, Stack,
+  Button, Chip, CodeBlock, ConfirmButton, DataTable, Inline, InlineAlert, MetaLine, Spinner, Stack,
 } from '@connorhoehn/ui-components/shared';
 import type { DataTableColumn } from '@connorhoehn/ui-components/shared';
 import { useCapabilities } from '../../lib/capabilities';
 import { relativeTime } from '../../lib/relativeTime';
+import { writeJson } from '../../lib/writeJson';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -26,6 +27,8 @@ interface FilesResponse {
 export interface LandingZoneBrowserProps {
   kbId: string;
   s3Prefix: string;
+  /** Called after an upload or a delete, so a page can refresh what depends on the files. */
+  onChange?: () => void;
 }
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -36,6 +39,10 @@ function humanSize(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
+function fileName(key: string): string {
+  return key.slice(key.lastIndexOf('/') + 1);
+}
+
 function truncateKey(key: string, max = 60): string {
   if (key.length <= max) return key;
   return '…' + key.slice(-(max - 1));
@@ -43,7 +50,7 @@ function truncateKey(key: string, max = 60): string {
 
 // ─── Component ────────────────────────────────────────────────────────────────
 
-export function LandingZoneBrowser({ kbId, s3Prefix }: LandingZoneBrowserProps) {
+export function LandingZoneBrowser({ kbId, s3Prefix, onChange }: LandingZoneBrowserProps) {
   // Uploads POST /api/admin/kb-registry landing-zone (ManageKB); listing stays.
   const { can, ready } = useCapabilities();
   const canManage = ready && can('ManageKB');
@@ -52,6 +59,7 @@ export function LandingZoneBrowser({ kbId, s3Prefix }: LandingZoneBrowserProps) 
   const [loading, setLoading] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -97,23 +105,42 @@ export function LandingZoneBrowser({ kbId, s3Prefix }: LandingZoneBrowserProps) 
     setError(null);
 
     try {
-      const form = new FormData();
-      form.append('file', file);
-
+      // The route takes the file's bytes as the body and its name as a query
+      // parameter (routes/kb-admin.ts); a multipart form was stored as one
+      // opaque blob under no name.
       const res = await fetch(
-        `/api/admin/kb-registry/${kbId}/landing-zone/upload`,
-        { method: 'POST', credentials: 'include', body: form },
+        `/api/admin/kb-registry/${kbId}/landing-zone/upload?filename=${encodeURIComponent(file.name)}`,
+        {
+          method: 'POST', credentials: 'include', body: file,
+          headers: { 'Content-Type': file.type || 'application/octet-stream' },
+        },
       );
 
-      if (!res.ok) throw new Error(`Upload failed: HTTP ${res.status}`);
-
-      const data: { file: LandingZoneFile } = await res.json();
-      setFiles(prev => [data.file, ...prev]);
+      const data = (await res.json().catch(() => ({}))) as { file?: { key: string; size: number }; error?: string };
+      if (!res.ok || !data.file) throw new Error(data.error ?? `Upload failed: HTTP ${res.status}`);
+      setNotice(`${file.name} is in. Run Sync now to index it.`);
+      await fetchFiles();
+      onChange?.();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Upload failed');
     } finally {
       setUploading(false);
     }
+  }
+
+  // ─── Delete ─────────────────────────────────────────────────────────────────
+
+  async function deleteFile(f: LandingZoneFile) {
+    setError(null);
+    setNotice(null);
+    const res = await writeJson<{ documentsRemoved: number }>(
+      `/api/admin/kb-registry/${kbId}/landing-zone/files?key=${encodeURIComponent(f.key)}`,
+      'DELETE',
+    );
+    if (!res.ok) { setError(res.error); return; }
+    setFiles(prev => prev.filter(x => x.key !== f.key));
+    setNotice(`${fileName(f.key)} is deleted, and is gone from the documents list and search.`);
+    onChange?.();
   }
 
   // ─── Table columns ──────────────────────────────────────────────────────────
@@ -145,6 +172,22 @@ export function LandingZoneBrowser({ kbId, s3Prefix }: LandingZoneBrowserProps) 
       header: 'Modified',
       render: (f) => <MetaLine className="text-right whitespace-nowrap" items={[relativeTime(f.lastModified)]} />,
     },
+    ...(canManage ? [{
+      key: 'actions',
+      header: '',
+      render: (f: LandingZoneFile) => (
+        <ConfirmButton
+          label="Delete"
+          question={`Delete ${fileName(f.key)}? It leaves the documents list and search.`}
+          confirmLabel="Delete file"
+          tone="destructive"
+          variant="ghost"
+          size="sm"
+          onConfirm={() => deleteFile(f)}
+          data-testid="landing-zone-delete"
+        />
+      ),
+    }] : []),
   ];
 
   // ─── Render ─────────────────────────────────────────────────────────────────
@@ -188,6 +231,7 @@ export function LandingZoneBrowser({ kbId, s3Prefix }: LandingZoneBrowserProps) 
 
       {/* Error banner */}
       {error && <InlineAlert tone="error">{error}</InlineAlert>}
+      {notice && !error && <InlineAlert tone="success">{notice}</InlineAlert>}
 
       {/* Table */}
       <DataTable

@@ -184,6 +184,11 @@ export async function getLandingZoneStats(prefix: string): Promise<LandingZoneSt
   };
 }
 
+/** A file whose words the mock keeps for its search index: text, markdown, json, csv. */
+function isTextUpload(contentType: string, filename: string): boolean {
+  return /^text\/|json|markdown|csv/i.test(contentType) || /\.(md|markdown|txt|csv|json)$/i.test(filename);
+}
+
 // ─── listLandingZoneFiles ─────────────────────────────────────────────────────
 
 /**
@@ -198,7 +203,8 @@ export async function listLandingZoneFiles(
     // `.keep` is filtered here exactly as it is on the real path — the marker
     // is provisioning bookkeeping, not a document someone dropped.
     const files: LandingZoneFile[] = objectsUnder(prefix)
-      .filter((o) => !o.key.slice(prefix.length).endsWith('.keep'))
+      // A tenant sidecar (`<file>.metadata.json`) is the file's label, not a file anyone dropped (W-9).
+      .filter((o) => { const rel = o.key.slice(prefix.length); return !rel.endsWith('.keep') && !rel.endsWith('.metadata.json'); })
       .slice(0, opts.limit ?? 50)
       .map((o) => ({
         key: o.key,
@@ -231,7 +237,7 @@ export async function listLandingZoneFiles(
       if (!obj.Key) return false;
       // Strip the prefix to get the relative key segment and exclude .keep markers.
       const rel = obj.Key.slice(prefix.length);
-      return !rel.endsWith('.keep');
+      return !rel.endsWith('.keep') && !rel.endsWith('.metadata.json');
     })
     .map((obj) => ({
       key: obj.Key!,
@@ -299,7 +305,7 @@ export async function uploadToLandingZone(
       const sidecar = tenantMetadataSidecar(key, owner);
       putObject({ key: sidecar.key, size: Buffer.byteLength(sidecar.body), lastModified: now, contentType: 'application/json' });
     }
-    putObject({ key, size: body.length, lastModified: now, contentType });
+    putObject({ key, size: body.length, lastModified: now, contentType, ...(isTextUpload(contentType, safeFilename) ? { text: body.toString('utf8').slice(0, 200_000) } : {}) });
     return { key, bucket, size: body.length, contentType, s3Uri: `s3://${bucket}/${key}` };
   }
 
