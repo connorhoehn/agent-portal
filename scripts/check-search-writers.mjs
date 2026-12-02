@@ -54,6 +54,7 @@ const EXEMPT = {
   'social-chat.ts:createSocialChatBackend': 'builds the store; every write goes through the store the watcher patches (watchChatForWorkGraph), which indexes it',
   'social-chat.ts:setSocialChatBackend': 'wires the backend and patches its stores with the indexing watcher (watchChatForWorkGraph)',
   'social-chat.ts:setThreadLiveAppend': 'wires the live broadcast; the thread message itself is written by the patched store',
+  'projects.ts:recordInitiativeEvent': 'the history of changes (ledger W-4) is not an indexed field; the writers that change the initiative itself hook it',
   // [pipelines exempt]
   'pipeline-definitions.ts:setDefaultApproverRole': 'the default approver role is tenant configuration; no indexed pipelines doc carries it',
   'assessment.ts:createKnowledgeComment': 'knowledge-doc comments are not part of the document doc (title and body only)',

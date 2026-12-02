@@ -32,6 +32,8 @@ export interface Sprint {
   isGrantee: boolean;
   myItemCount: number;
   myOpenItemCount: number;
+  /** Ledger W-4: whether this person may edit, start and complete it. */
+  manage?: { edit: boolean };
 }
 
 export interface SprintsResponse {

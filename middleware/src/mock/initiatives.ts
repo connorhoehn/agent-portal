@@ -61,7 +61,7 @@ export interface MockInitiative {
   /** Ledger W-4: who closed it, when, why, and the status it had (projects.closed_*). */
   closure?: { at: string; byId: string | null; byName: string; reason: string; fromStatus: string } | null;
   /** Ledger W-4: project_events, newest first. */
-  history?: Array<{ kind: 'edited' | 'closed' | 'reopened'; at: string; byName: string; detail: string | null }>;
+  history?: Array<{ kind: 'edited' | 'closed' | 'reopened' | 'sprint_edited' | 'sprint_started' | 'sprint_completed'; at: string; byName: string; detail: string | null }>;
 }
 
 /**

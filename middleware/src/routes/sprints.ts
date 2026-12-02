@@ -28,8 +28,8 @@ import { asyncHandler, ValidationError, NotFoundError } from '../lib/async-handl
 import { resolveSession, isAllowed, requireAction } from '../lib/authz.js';
 import { type Session } from '../lib/session.js';
 import {
-  listSprints, SPRINT_STATUSES, createSprint, getSprint, personExists,
-  type SprintStatus,
+  listSprints, SPRINT_STATUSES, createSprint, getSprint, personExists, updateSprint,
+  type SprintStatus, type SprintPatch,
 } from '../providers/sprints.js';
 import { initiativeExists } from '../providers/budgets.js';
 import { getWorkItem, updateWorkItem } from '../providers/work-items.js';
@@ -37,6 +37,7 @@ import { getUser } from '../providers/identity.js';
 import { mineViewer } from '../lib/mine.js';
 import { stewardsInitiative } from '../lib/initiative-scope.js';
 import { spendLedgerMode } from '../providers/spend-ledger.js';
+import { callerPersonId } from '../lib/work-item-edit.js';
 
 /**
  * The SAME resolution the envelope brake uses (decideEnvelope's input), so what
@@ -133,7 +134,19 @@ sprintsRouter.get('/', asyncHandler(async (req, res) => {
     limit,
   });
 
-  res.json({ scope, personId, canSeeAll: wide, sprints });
+  // manage (ledger W-4, WP-7): whether this caller may edit, start and complete
+  // each sprint — the same two gates PATCH /:id applies, so the page shows
+  // exactly the controls the server will take. One steward check per initiative.
+  const mayManage = await isAllowed(session, 'ManageSprints');
+  const stewardOf = new Map<string, boolean>();
+  for (const row of sprints) {
+    if (!mayManage || stewardOf.has(row.orgProjectId)) continue;
+    stewardOf.set(row.orgProjectId, await stewardsInitiative(session, row.orgProjectId));
+  }
+  res.json({
+    scope, personId, canSeeAll: wide,
+    sprints: sprints.map((row) => ({ ...row, manage: { edit: mayManage && stewardOf.get(row.orgProjectId) === true } })),
+  });
 }));
 
 // ─── My sprint envelopes ─────────────────────────────────────────────────────
@@ -367,4 +380,68 @@ sprintsRouter.delete('/:sprintId/items/:itemId', manageSprints, asyncHandler(asy
   // Content-free live hint for the activity graph (lib/work-graph/live.ts); lazy so this router's tests do not load the bots provider.
   void import('../lib/work-graph/live.js').then(m => m.notifyWorkGraphChanged(sprint.orgProjectId, 'sprint')).catch(() => undefined);
   res.json({ workItem: updated });
+}));
+
+// ─── Manage a sprint (ledger W-4, audit WP-7) ─────────────────────────────────
+//
+//   PATCH /api/sprints/:id
+//     { name?, goal?, startsOn?, endsOn?, status?: 'active' | 'completed' }
+//   → 200 { sprint, movedToBacklog?, message }
+//
+// The create route's gate: ManageSprints plus the initiative's own people.
+// Starting needs the initiative open and no other active sprint on it;
+// completing moves the unfinished items back to the backlog and says how many.
+// The provider records each change in the initiative's history.
+
+const SPRINT_NAME_MAX = 200;
+const SPRINT_GOAL_MAX = 2000;
+
+sprintsRouter.patch('/:id', manageSprints, asyncHandler(async (req, res) => {
+  const id = String(req.params['id'] ?? '').trim();
+  const body = (req.body ?? {}) as Record<string, unknown>;
+  const patch: SprintPatch = {};
+  if ('name' in body) {
+    if (typeof body['name'] !== 'string' || !body['name'].trim()) throw new ValidationError('name must be a non-empty string');
+    if (body['name'].trim().length > SPRINT_NAME_MAX) throw new ValidationError(`name is at most ${SPRINT_NAME_MAX} characters`);
+    patch.name = body['name'].trim();
+  }
+  if ('goal' in body) {
+    const goal = body['goal'];
+    if (goal !== null && typeof goal !== 'string') throw new ValidationError('goal must be a string, or null to clear');
+    const g = goal === null ? null : goal.trim() || null;
+    if (g && g.length > SPRINT_GOAL_MAX) throw new ValidationError(`goal is at most ${SPRINT_GOAL_MAX} characters`);
+    patch.goal = g;
+  }
+  for (const key of ['startsOn', 'endsOn'] as const) {
+    if (!(key in body)) continue;
+    if (!isIsoDate(body[key])) throw new ValidationError(`${key} must be a calendar date (YYYY-MM-DD)`);
+    patch[key] = body[key] as string;
+  }
+  if ('status' in body) {
+    const raw = body['status'];
+    if (raw === 'active') patch.status = 'active';
+    else if (raw === 'completed' || raw === 'done') patch.status = 'done';
+    else throw new ValidationError("status must be 'active' (start it) or 'completed'");
+  }
+  if (Object.keys(patch).length === 0) throw new ValidationError('nothing to change: send name, goal, startsOn, endsOn or status');
+
+  const sprint = await getSprint(id);
+  if (!sprint) throw new NotFoundError('No such sprint');
+  const session = resolveSession(req);
+  if (!await requireInitiativeSteward(session, sprint.orgProjectId, res)) return;
+  if (patch.status === 'active' && !await refuseIfClosed(res, sprint.orgProjectId)) return;
+
+  const personId = await callerPersonId(session);
+  const actor = { id: personId ?? session?.sub ?? null, name: session?.name?.trim() || session?.sub || 'someone' };
+  const result = await updateSprint(id, patch, actor);
+  if (!result.ok) {
+    res.status(result.status).json({ error: result.error, ...(result.code ? { code: result.code } : {}) });
+    return;
+  }
+  void import('../lib/work-graph/live.js').then(m => m.notifyWorkGraphChanged(sprint.orgProjectId, 'sprint')).catch(() => undefined);
+  const moved = result.movedToBacklog;
+  const message = patch.status === 'done'
+    ? `Sprint completed. ${moved === 0 ? 'Every item was finished.' : `${moved === 1 ? '1 unfinished item' : `${moved} unfinished items`} moved to the backlog.`}`
+    : patch.status === 'active' ? 'Sprint started.' : 'Sprint saved.';
+  res.json({ sprint: result.sprint, ...(moved !== undefined ? { movedToBacklog: moved } : {}), message });
 }));

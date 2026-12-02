@@ -147,7 +147,10 @@ export interface ProjectDetail {
 }
 
 export interface InitiativeClosure { at: string; byName: string; reason: string }
-export interface InitiativeEvent { kind: 'edited' | 'closed' | 'reopened'; at: string; byName: string; detail: string | null }
+/** The recorded changes to an initiative: its own (edited, closed, reopened)
+    and its sprints' (ledger W-4, WP-7: edited, started, completed). */
+export type InitiativeEventKind = 'edited' | 'closed' | 'reopened' | 'sprint_edited' | 'sprint_started' | 'sprint_completed';
+export interface InitiativeEvent { kind: InitiativeEventKind; at: string; byName: string; detail: string | null }
 
 // ─── RDS Data API helpers (local to this module) ────────────────────────────
 
@@ -916,7 +919,7 @@ export type ManageWriteResult =
 const nullable = (name: string, v: string | null): SqlParameter =>
   v == null ? { name, value: { isNull: true } } : strParam(name, v);
 
-async function recordInitiativeEvent(id: string, kind: InitiativeEvent['kind'], actor: InitiativeActor, detail: string | null): Promise<void> {
+export async function recordInitiativeEvent(id: string, kind: InitiativeEventKind, actor: InitiativeActor, detail: string | null): Promise<void> {
   if (config.mock.aurora) {
     const p = findInitiative(id);
     if (p) p.history = [{ kind, at: clock.now().toISOString(), byName: actor.name, detail }, ...(p.history ?? [])];

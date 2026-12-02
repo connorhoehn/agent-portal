@@ -452,3 +452,117 @@ export async function createSprint(input: CreateSprintInput): Promise<SprintRow>
   if (created) return created;
   throw new Error('sprint was inserted but could not be read back');
 }
+
+// ─── Manage (ledger W-4, audit WP-7) ─────────────────────────────────────────
+// Edit a sprint's name, goal and dates; start a planned one; complete an active
+// one. Completing moves its unfinished items back to the initiative's backlog
+// (no sprint) and says how many. Starts, completions and edits are recorded in
+// the initiative's history (project_events, or the fixture's history). No
+// delete: a sprint that was never started can be edited into shape or left.
+
+export interface SprintPatch {
+  name?: string;
+  goal?: string | null;
+  startsOn?: string;
+  endsOn?: string;
+  /** 'active' starts a planned sprint; 'done' completes an active one. */
+  status?: 'active' | 'done';
+}
+export interface SprintActor { id: string | null; name: string }
+export type SprintManageResult =
+  | { ok: true; sprint: SprintRow; movedToBacklog?: number }
+  | { ok: false; status: 400 | 404 | 409; error: string; code?: string };
+
+async function activeSprintOn(orgProjectId: string, exceptId: string): Promise<string | null> {
+  if (config.mock.aurora) {
+    return sprintsFixture.rows().find((r) => r.orgProjectId === orgProjectId && r.status === 'active' && r.id !== exceptId)?.name ?? null;
+  }
+  const rows = await exec(
+    `SELECT name FROM sprints WHERE org_project_id = :pid AND status = 'active' AND id <> :id LIMIT 1`,
+    [s('pid', orgProjectId), s('id', exceptId)],
+  );
+  return rows[0] ? toStr(rows[0]['name']) : null;
+}
+
+const alreadyActive = (name: string): SprintManageResult => ({
+  ok: false, status: 409, code: 'SPRINT_ALREADY_ACTIVE',
+  error: `This initiative already has an active sprint, "${name}". Complete it before starting another.`,
+});
+
+export async function updateSprint(id: string, patch: SprintPatch, actor: SprintActor): Promise<SprintManageResult> {
+  const current = await getSprint(id);
+  if (!current) return { ok: false, status: 404, error: 'No such sprint' };
+  const startsOn = patch.startsOn ?? current.startsOn;
+  const endsOn = patch.endsOn ?? current.endsOn;
+  if ((patch.startsOn || patch.endsOn) && startsOn && endsOn && Date.parse(endsOn) <= Date.parse(startsOn)) {
+    return { ok: false, status: 400, error: 'The end date must be after the start date.' };
+  }
+  if (patch.status === 'active') {
+    if (current.status === 'active') return { ok: false, status: 409, code: 'SPRINT_ALREADY_STARTED', error: 'This sprint is already active.' };
+    if (current.status === 'done') return { ok: false, status: 409, code: 'SPRINT_COMPLETED', error: 'This sprint is completed; start a new sprint instead.' };
+    const other = await activeSprintOn(current.orgProjectId, id);
+    if (other) return alreadyActive(other);
+  }
+  if (patch.status === 'done' && current.status !== 'active') {
+    return {
+      ok: false, status: 409, code: 'SPRINT_NOT_ACTIVE',
+      error: current.status === 'done' ? 'This sprint is already completed.' : 'Only an active sprint can be completed; start it first.',
+    };
+  }
+
+  if (config.mock.aurora) {
+    const row = sprintsFixture.rows().find((r) => r.id === id);
+    if (!row) return { ok: false, status: 404, error: 'No such sprint' };
+    if (patch.name !== undefined) row.name = patch.name;
+    if (patch.goal !== undefined) row.goal = patch.goal;
+    if (patch.startsOn) row.startsOn = patch.startsOn;
+    if (patch.endsOn) row.endsOn = patch.endsOn;
+    if (patch.status) row.status = patch.status;
+  } else {
+    const sets: string[] = [];
+    const params: SqlParameter[] = [s('id', id)];
+    if (patch.name !== undefined) { sets.push('name = :name'); params.push(s('name', patch.name)); }
+    if (patch.goal !== undefined) { sets.push('goal = :goal'); params.push(maybe('goal', patch.goal)); }
+    if (patch.startsOn) { sets.push('starts_on = :starts::date'); params.push(s('starts', patch.startsOn)); }
+    if (patch.endsOn) { sets.push('ends_on = :ends::date'); params.push(s('ends', patch.endsOn)); }
+    if (patch.status) { sets.push('status = :status'); params.push(s('status', patch.status)); }
+    if (sets.length > 0) {
+      try {
+        await exec(`UPDATE sprints SET ${sets.join(', ')} WHERE id = :id`, params);
+      } catch (err) {
+        // Two starts racing past the check: the partial unique index decides.
+        if (/sprints_one_active_per_initiative/.test((err as Error).message ?? '')) {
+          return alreadyActive((await activeSprintOn(current.orgProjectId, id)) ?? 'another sprint');
+        }
+        throw err;
+      }
+    }
+  }
+
+  let movedToBacklog: number | undefined;
+  if (patch.status === 'done') {
+    const { updateWorkItem } = await import('./work-items.js');
+    const open = (await searchWorkItems({ sprintId: id, limit: 500 }))
+      .filter((i) => i.status !== 'done' && i.status !== 'cancelled');
+    for (const item of open) await updateWorkItem(item.id, { sprintId: null });
+    movedToBacklog = open.length;
+  }
+
+  const name = patch.name ?? current.name;
+  const { recordInitiativeEvent } = await import('./projects.js');
+  const kind = patch.status === 'active' ? 'sprint_started' : patch.status === 'done' ? 'sprint_completed' : 'sprint_edited';
+  const detail = patch.status === 'done'
+    ? `Completed "${name}"; ${movedToBacklog === 1 ? '1 unfinished item' : `${movedToBacklog} unfinished items`} moved to the backlog`
+    : patch.status === 'active'
+      ? `Started "${name}"`
+      : patch.name !== undefined && patch.name !== current.name ? `Renamed sprint "${current.name}" to "${name}"` : `Changed "${name}"`;
+  try {
+    await recordInitiativeEvent(current.orgProjectId, kind, actor, detail);
+  } catch (err) {
+    // A cluster that predates project_events still takes the change; the
+    // record is what is missing, and the log says so.
+    console.warn('[sprints] could not record the sprint change:', (err as Error).message);
+  }
+  const sprint = (await getSprint(id)) ?? current;
+  return { ok: true, sprint, ...(movedToBacklog !== undefined ? { movedToBacklog } : {}) };
+}

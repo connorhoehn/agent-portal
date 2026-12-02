@@ -28,6 +28,7 @@ jest.mock('../../providers/sprints.js', () => ({
   listSprints: jest.fn(),
   createSprint: jest.fn(),
   getSprint: jest.fn(),
+  updateSprint: jest.fn(),
   personExists: jest.fn(),
   SPRINT_STATUSES: ['planned', 'active', 'done'],
 }));
@@ -44,7 +45,7 @@ import express, { type Request, type Response, type NextFunction } from 'express
 import request from '../../test-support/http.js';
 import { sprintsRouter } from '../sprints.js';
 import { errorHandler } from '../../lib/async-handler.js';
-import { listSprints, createSprint, getSprint, personExists } from '../../providers/sprints.js';
+import { listSprints, createSprint, getSprint, personExists, updateSprint } from '../../providers/sprints.js';
 import { initiativeExists } from '../../providers/budgets.js';
 import { getWorkItem, updateWorkItem } from '../../providers/work-items.js';
 import { getUser } from '../../providers/identity.js';
@@ -54,6 +55,7 @@ import { listActiveEnvelopes } from '../../lib/bot-runner.js';
 const listMock = listSprints as unknown as jest.Mock;
 const createSprintMock = createSprint as unknown as jest.Mock;
 const getSprintMock = getSprint as unknown as jest.Mock;
+const updateSprintMock = updateSprint as unknown as jest.Mock;
 const personExistsMock = personExists as unknown as jest.Mock;
 const initiativeExistsMock = initiativeExists as unknown as jest.Mock;
 const getWorkItemMock = getWorkItem as unknown as jest.Mock;
@@ -227,7 +229,7 @@ describe('response', () => {
   it('returns the rows with the scope that produced them', async () => {
     const res = await request(buildApp(leader)).get('/api/sprints');
     expect(res.body).toEqual({
-      scope: 'all', personId: 'p-004', canSeeAll: true, sprints: [SPRINT],
+      scope: 'all', personId: 'p-004', canSeeAll: true, sprints: [{ ...SPRINT, manage: { edit: false } }],
     });
   });
 
@@ -554,5 +556,78 @@ describe('GET /api/sprints/envelopes', () => {
     const failed = await request(buildApp(sme)).get('/api/sprints/envelopes');
     expect(failed.body).toMatchObject({ personId: 'p-004', resolved: false, envelopes: [] });
     expect(failed.body.reason).toMatch(/could not be read/);
+  });
+});
+
+// ─── Manage a sprint (ledger W-4, audit WP-7) ─────────────────────────────────
+
+describe('PATCH /api/sprints/:id', () => {
+  beforeEach(() => {
+    updateSprintMock.mockReset();
+    updateSprintMock.mockResolvedValue({ ok: true, sprint: SPRINT });
+  });
+
+  it('edits the name, goal and dates for a steward of the initiative', async () => {
+    const res = await request(buildApp(sme)).patch('/api/sprints/spr-obs-s3')
+      .send({ name: ' Sprint 98 ', goal: 'Dashboards.', startsOn: '2026-08-10', endsOn: '2026-08-25' });
+    expect(res.status).toBe(200);
+    expect(updateSprintMock).toHaveBeenCalledWith('spr-obs-s3',
+      { name: 'Sprint 98', goal: 'Dashboards.', startsOn: '2026-08-10', endsOn: '2026-08-25' },
+      { id: 'p-004', name: 'u-nora' });
+  });
+
+  it('takes completed as done and relays how many items went back to the backlog', async () => {
+    updateSprintMock.mockResolvedValue({ ok: true, sprint: { ...SPRINT, status: 'done' }, movedToBacklog: 3 });
+    const res = await request(buildApp(sme)).patch('/api/sprints/spr-obs-s3').send({ status: 'completed' });
+    expect(res.status).toBe(200);
+    expect(updateSprintMock.mock.calls[0][1]).toEqual({ status: 'done' });
+    expect(res.body).toMatchObject({ movedToBacklog: 3, message: 'Sprint completed. 3 unfinished items moved to the backlog.' });
+  });
+
+  it('relays the provider\'s plain refusal when another sprint is active', async () => {
+    updateSprintMock.mockResolvedValue({ ok: false, status: 409, code: 'SPRINT_ALREADY_ACTIVE', error: 'This initiative already has an active sprint, "S1". Complete it before starting another.' });
+    const res = await request(buildApp(sme)).patch('/api/sprints/spr-obs-s3').send({ status: 'active' });
+    expect(res.status).toBe(409);
+    expect(res.body).toEqual({ error: expect.stringMatching(/already has an active sprint/), code: 'SPRINT_ALREADY_ACTIVE' });
+  });
+
+  it('refuses starting a sprint on a closed initiative', async () => {
+    getSprintMock.mockResolvedValue({ ...SPRINT, orgProjectId: 'p-closed' });
+    const res = await request(buildApp(leader)).patch('/api/sprints/spr-x').send({ status: 'active' });
+    expect(res.status).toBe(409);
+    expect(res.body.code).toBe('INITIATIVE_CLOSED');
+    expect(updateSprintMock).not.toHaveBeenCalled();
+  });
+
+  it('validates the body', async () => {
+    for (const body of [{}, { status: 'planned' }, { name: '' }, { startsOn: '2026/08/10' }, { goal: 7 }]) {
+      const res = await request(buildApp(sme)).patch('/api/sprints/spr-obs-s3').send(body);
+      expect(res.status).toBe(400);
+    }
+    expect(updateSprintMock).not.toHaveBeenCalled();
+  });
+
+  it('404s an unknown sprint', async () => {
+    getSprintMock.mockResolvedValue(null);
+    const res = await request(buildApp(sme)).patch('/api/sprints/spr-ghost').send({ name: 'x' });
+    expect(res.status).toBe(404);
+  });
+
+  it('is gated on ManageSprints and on the initiative\'s own people', async () => {
+    manageAllow.value = false;
+    expect((await request(buildApp(sme)).patch('/api/sprints/spr-obs-s3').send({ name: 'x' })).status).toBe(403);
+    manageAllow.value = true;
+    getProjectMock.mockResolvedValue(projectOwnedBy('p-999'));
+    expect((await request(buildApp(sme)).patch('/api/sprints/spr-obs-s3').send({ name: 'x' })).status).toBe(403);
+    expect(updateSprintMock).not.toHaveBeenCalled();
+  });
+
+  it('the list says what this person may do with each sprint', async () => {
+    cedarAllow.value = true;
+    const res = await request(buildApp(sme)).get('/api/sprints');
+    expect(res.body.sprints[0].manage).toEqual({ edit: true });
+    getProjectMock.mockResolvedValue(projectOwnedBy('p-999'));
+    const other = await request(buildApp(sme)).get('/api/sprints');
+    expect(other.body.sprints[0].manage).toEqual({ edit: false });
   });
 });

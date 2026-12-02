@@ -576,6 +576,7 @@ export const V2_RULES = [
   [/^PUT \/api\/calls\/:[^/]+\/chat\/reads$/, 'never', null, 'a call chat read position moves when its tab is on screen (the unread bubble), never by voice'],
   [/^POST \/api\/calls\/:[^/]+\/assistant\/actions\/:[^/]+\/decision$/, 'never', null, 'a confirmation is the asking person clicking Confirm or Decline on the card in the call chat; the server accepts it only from the person the action was offered to, and a spoken yes confirms nothing (design decision 5)'],
   [/^POST \/api\/sprints$/, 'not-yet', 'create', 'sprint (ManageSprints)'],
+  [/^PATCH \/api\/sprints\/:id$/, 'not-yet', 'update', 'edit, start or complete a sprint (ManageSprints, ledger W-4)'],
   [/^(PATCH|DELETE) \/api\/sprints\/:[^/]+\/items/, 'not-yet', 'update', 'move work between sprints (ManageSprints)'],
   [/^POST \/api\/designs\/:[^/]+\/(answer|signoff)$/, 'not-yet', 'decide', 'a design question or sign-off (DispatchAgentRun)'],
   [/^POST \/api\/lab\/consults\/:[^/]+\/answer$/, 'not-yet', 'decide', 'answer a computer-lab consult'],

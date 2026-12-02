@@ -25,6 +25,8 @@ import {
 } from '@connorhoehn/ui-components/shared';
 import { SprintBoard } from './SprintBoard';
 import { GrantsPanel } from './GrantsPanel';
+import { SprintControls, SprintGoal, SprintTitle } from './SprintManage';
+import { sprintManageView } from './sprintManageModel';
 import { dateRange, isOverEnvelope, sprintWindow, STATUS_TONE, timeLeftLabel, usd } from './sprintFormat';
 import type { Sprint } from './types';
 
@@ -94,10 +96,11 @@ export function SprintDetail({ s, personId, canManageSprints, canManageBudgets, 
   const body = (
       <Stack gap="md">
         <DetailHeader
-          title={s.name}
+          title={<SprintTitle s={s} onChanged={onChanged} />}
           badge={<Chip tone={STATUS_TONE[s.status] ?? 'neutral'} size="sm">{s.status}</Chip>}
-          description={s.goal ?? undefined}
+          description={s.goal || sprintManageView(s).edit ? <SprintGoal s={s} onChanged={onChanged} /> : undefined}
           meta={
+            <Stack gap="xs">
             <MetaLine
               size="sm"
               items={[
@@ -111,6 +114,9 @@ export function SprintDetail({ s, personId, canManageSprints, canManageBudgets, 
                 s.status !== 'done' ? timeLeftLabel(s.endsOn) : null,
               ]}
             />
+            {/* Ledger W-4: change dates, start, complete — for those the read allows. */}
+            <SprintControls s={s} onChanged={onChanged} />
+            </Stack>
           }
           // One compact readout in the header row, drawn with the same
           // line-stat primitive as the page rollup and the initiative

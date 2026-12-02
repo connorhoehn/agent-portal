@@ -160,11 +160,12 @@ ALTER TABLE projects
   ADD COLUMN IF NOT EXISTS closed_reason      TEXT,
   ADD COLUMN IF NOT EXISTS closed_from_status TEXT;
 
--- The recorded renames, closes and reopens of an initiative.
+-- The recorded renames, closes and reopens of an initiative, and the edits,
+-- starts and completions of its sprints.
 CREATE TABLE IF NOT EXISTS project_events (
   id          BIGSERIAL PRIMARY KEY,
   project_id  TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
-  kind        TEXT NOT NULL CHECK (kind IN ('edited','closed','reopened')),
+  kind        TEXT NOT NULL CHECK (kind IN ('edited','closed','reopened','sprint_edited','sprint_started','sprint_completed')),
   actor_id    TEXT,
   actor_name  TEXT NOT NULL,
   detail      TEXT,

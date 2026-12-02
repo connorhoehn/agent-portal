@@ -4,6 +4,9 @@
 //   W4.b  she closes it with a reason, confirmed in place; the page and the list say it is closed, and new work is refused
 //   W4.c  she reopens it; it goes back to the status it had
 //   W4.m  Theo (member) sees none of those controls, and the server refuses each write
+//   W4.d  Vera renames the active sprint in its header and completes it, confirmed in place; its unfinished items go to the backlog and the initiative's history says who
+//   W4.e  she changes a planned sprint's dates in place and starts it; a second start is refused while one is active, and none starts on a closed initiative
+//   W4.n  Theo sees no sprint controls, the sprint read says he may not, and the server refuses each sprint write
 //
 //   node scripts/journeys/w4-plan-records.mjs --out <dir>      (PORTAL_URL, MIDDLEWARE_URL: a mock stack of your own)
 //   or: cd portal && JOURNEY_MIDDLEWARE_PORT=4445 JOURNEY_PORTAL_PORT=5445 node ../scripts/journeys/run-demo-moments.mjs --journey w4-plan-records
@@ -60,6 +63,13 @@ async function details(context) {
   await page.getByTestId('initiative-facts').waitFor({ timeout: 20_000 });
   return page;
 }
+
+/** The Sprints lens with one sprint open. */
+async function sprintPage(context, id) {
+  return open(context, `/iq/projects?lens=sprints&sprintWindow=any&sprint=${encodeURIComponent(id)}`, (p) => p.getByRole('tablist', { name: 'Sprint detail sections' }));
+}
+const sprintRow = async (context, id) => (await json(await context.request.get(`${portal}/api/sprints?scope=all&initiative=p-observability`)))?.sprints?.find((r) => r.id === id);
+const newSprint = async (context, name, startsOn, endsOn) => (await json(await context.request.post(`${portal}/api/sprints`, { data: { initiativeId: 'p-observability', name, startsOn, endsOn } })))?.sprint;
 
 try {
   const vera = await signIn('u-vera', 'org-leader');
@@ -126,6 +136,66 @@ try {
     }
     return { ok: controls === 0 && p?.manage?.edit === false && p?.manage?.close === false && statuses.every((s) => s === 403),
       detail: `controls ${controls}; manage ${JSON.stringify(p?.manage)}; writes ${statuses.join(', ')}; ${f}` };
+  });
+  await step('W4.d', async () => {
+    const before = await sprintRow(vera, 'spr-obs-s3');
+    const open = before.itemCount - before.doneItemCount;
+    const page = await sprintPage(vera, 'spr-obs-s3');
+    await page.getByTestId('sprint-name-edit').click();
+    const box = page.getByRole('textbox', { name: 'Sprint name' });
+    await box.fill('Sprint 11 — Span metrics');
+    await box.press('Enter');
+    await page.getByTestId('sprint-name-edit').getByText('Sprint 11 — Span metrics').waitFor({ timeout: 20_000 });
+    await page.getByTestId('sprint-complete').click();
+    const f1 = await shot(page, 'W4d-complete-asking');
+    await page.getByRole('button', { name: 'Complete', exact: true }).click();
+    await page.getByTestId('sprint-complete').waitFor({ state: 'detached', timeout: 20_000 });
+    const f2 = await shot(page, 'W4d-completed');
+    await page.close();
+    const after = await sprintRow(vera, 'spr-obs-s3');
+    const h = (await json(await vera.request.get(`${portal}/api/graph/projects/p-observability`)))?.history?.[0];
+    return { ok: after?.status === 'done' && after?.name === 'Sprint 11 — Span metrics' && h?.kind === 'sprint_completed' && new RegExp(`${open} unfinished`).test(h?.detail ?? '') && after.itemCount === after.doneItemCount,
+      detail: `status ${before.status} -> ${after?.status}; ${open} open before, ${after?.itemCount - after?.doneItemCount} left in it; recorded ${h?.kind} "${h?.detail}" by ${h?.byName}; ${f1}, ${f2}` };
+  });
+
+  await step('W4.e', async () => {
+    const planned = await newSprint(vera, 'Sprint 12 — Trace sampling', '2026-12-07', '2026-12-18');
+    const page = await sprintPage(vera, planned.id);
+    await page.getByTestId('sprint-dates-edit').click();
+    await page.getByTestId('sprint-ends-edit').fill('2026-12-21');
+    await page.getByTestId('sprint-dates-save').click();
+    await page.getByTestId('sprint-dates-edit').waitFor({ timeout: 20_000 });
+    await page.getByTestId('sprint-start').click();
+    await page.getByRole('button', { name: 'Start', exact: true }).click();
+    await page.getByTestId('sprint-complete').waitFor({ timeout: 20_000 });
+    const f = await shot(page, 'W4e-started');
+    await page.close();
+    const row = await sprintRow(vera, planned.id);
+    const second = await newSprint(vera, 'Sprint 13', '2026-12-22', '2027-01-05');
+    const refused = await vera.request.patch(`${portal}/api/sprints/${second.id}`, { data: { status: 'active' } });
+    const refusedBody = await json(refused);
+    await vera.request.patch(`${portal}/api/graph/projects/p-observability`, { data: { status: 'closed', reason: 'walk' } });
+    await vera.request.patch(`${portal}/api/sprints/${planned.id}`, { data: { status: 'completed' } });
+    const onClosed = await vera.request.patch(`${portal}/api/sprints/${second.id}`, { data: { status: 'active' } });
+    const onClosedBody = await json(onClosed);
+    await vera.request.patch(`${portal}/api/graph/projects/p-observability`, { data: { status: 'open' } });
+    return { ok: row?.status === 'active' && row?.endsOn === '2026-12-21' && refused.status() === 409 && /already has an active sprint/.test(refusedBody?.error ?? '') && onClosed.status() === 409 && onClosedBody?.code === 'INITIATIVE_CLOSED',
+      detail: `status ${row?.status}, ends ${row?.endsOn}; second start ${refused.status()} "${refusedBody?.error}"; on a closed initiative ${onClosed.status()} ${onClosedBody?.code}; ${f}` };
+  });
+
+  await step('W4.n', async () => {
+    const page = await open(theo, '/iq/projects?lens=sprints', (p) => p.locator('main').first());
+    await page.waitForTimeout(1500);
+    const controls = await page.getByTestId('sprint-manage').count() + await page.getByTestId('sprint-name-edit').count();
+    const f = await shot(page, 'W4n-member-sprints');
+    await page.close();
+    const mine = (await json(await theo.request.get(`${portal}/api/sprints?scope=mine`)))?.sprints ?? [];
+    const statuses = [];
+    for (const body of [{ name: 'Theo was here' }, { status: 'completed' }, { startsOn: '2026-12-01', endsOn: '2026-12-02' }]) {
+      statuses.push((await theo.request.patch(`${portal}/api/sprints/spr-auth-s2`, { data: body })).status());
+    }
+    return { ok: controls === 0 && mine.every((r) => r.manage?.edit === false) && statuses.every((s) => s === 403),
+      detail: `controls ${controls}; ${mine.length} sprints read, manage.edit ${[...new Set(mine.map((r) => r.manage?.edit))].join('/') || 'none'}; writes ${statuses.join(', ')}; ${f}` };
   });
 } finally {
   await browser.close();
