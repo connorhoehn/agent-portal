@@ -6,6 +6,7 @@
 //   CO2.d  Theo (member) asks for the same move: the card says plainly he cannot, offers no Apply, and nothing changed
 //   CO2.e  Theo asks it to raise a decision: refused in plain words, no decision added
 //   CO2.f  a question is still answered as a question (the agent's answer, no card)
+//   CO2.g  the ⌘K palette lists the registry's actions on the initiative; a row puts a sentence to finish in the composer
 //
 //   node scripts/journeys/co2-record-actions.mjs --out <dir>      (PORTAL_URL, MIDDLEWARE_URL: a mock stack of your own)
 //   or: cd portal && JOURNEY_MIDDLEWARE_PORT=4448 JOURNEY_PORTAL_PORT=5448 node ../scripts/journeys/run-demo-moments.mjs --journey co2-record-actions
@@ -180,6 +181,23 @@ try {
     const turnsAfter = await pane(vPage).getByTestId('agent-action-turn').count();
     const file = await shot(vPage, 'CO2-f-vera-question');
     return { ok: res.status() === 200 && turnsAfter === turnsBefore, detail: `invoke ${res.status()}; action cards ${turnsBefore} → ${turnsAfter}; ${file}` };
+  });
+
+  await step('CO2.g', async () => {
+    await vPage.keyboard.press('Escape');
+    await vPage.keyboard.press(process.platform === 'darwin' ? 'Meta+k' : 'Control+k');
+    const dialog = vPage.getByRole('dialog').last();
+    await dialog.waitFor({ timeout: 10_000 });
+    await vPage.keyboard.type('Ask the agent');
+    const row = dialog.getByText('Ask the agent: Raise a decision').first();
+    await row.waitFor({ timeout: 10_000 });
+    const listed = (await text(dialog)).match(/Ask the agent: [A-Z][^A-Z]*/g) ?? [];
+    const file = await shot(vPage, 'CO2-g-palette');
+    await row.click();
+    const input = vPage.locator('[data-testid="initiative-composer"] [contenteditable="true"]').first();
+    await vPage.waitForFunction(() => /Raise a decision on/.test(document.querySelector('[data-testid="initiative-composer"] [contenteditable="true"]')?.textContent ?? ''), null, { timeout: 10_000 });
+    const draft = await text(input);
+    return { ok: listed.length >= 4 && /^Raise a decision on/.test(draft), detail: `${listed.length} rows (${listed.slice(0, 3).join('; ')}); composer "${draft}"; ${file}` };
   });
 } finally {
   await browser.close();

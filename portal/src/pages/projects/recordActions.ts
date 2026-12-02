@@ -80,3 +80,21 @@ export function appliedSummary(results: AppliedRecordOperation[]): { tone: 'succ
     lines: results.map(r => (r.ok ? `Done: ${sentence(r.line)}` : `Refused: ${sentence(r.line)} ${sentence(r.said)}`)),
   };
 }
+
+/** What the palette puts in the composer for each action: a sentence to finish, never a form (CO-2, AG-8). */
+const STARTERS: Record<string, string> = {
+  'work_item.set_status': 'Move the … story to in review',
+  'work_item.set_priority': 'Raise the priority of the … story to high',
+  'work_item.set_title': 'Rename the … story to ',
+  'work_item.create_story': 'Add a story called … under the … epic',
+  'decision.raise': 'Raise a decision on … with options … or …',
+  'initiative.rename': 'Rename the initiative to ',
+  'initiative.close': 'Close the initiative because ',
+  'initiative.reopen': 'Reopen the initiative',
+};
+export const actionStarter = (name: string): string | null => STARTERS[name] ?? null;
+
+/** The palette's rows: the registry's actions that have a starter sentence. */
+export function paletteActions(actions: readonly RecordActionInfo[]): Array<RecordActionInfo & { starter: string }> {
+  return actions.flatMap(a => { const starter = actionStarter(a.name); return starter ? [{ ...a, starter }] : []; });
+}

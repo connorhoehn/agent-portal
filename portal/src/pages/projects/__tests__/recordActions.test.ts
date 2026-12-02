@@ -38,3 +38,18 @@ describe('the record-action proposal card (CO-2)', () => {
     ]), { tone: 'warning', lines: ['Done: Move to In progress on bug "Logout".', 'Refused: Set priority to high on bug "Logout". Only its assignee can change it.'] });
   });
 });
+
+describe('the palette lists the registry (CO-2, AG-8)', () => {
+  it('offers each registry action that has a sentence to finish, and nothing the registry does not list', async () => {
+    const { paletteActions } = await import('../recordActions.ts');
+    const rows = paletteActions([
+      { name: 'work_item.set_status', record: 'work_item', label: 'Set a work item\'s status' },
+      { name: 'decision.decide', record: 'decision', label: 'Decide a decision' },
+      { name: 'decision.raise', record: 'decision', label: 'Raise a decision' },
+    ]);
+    assert.deepEqual(rows.map(r => [r.label, r.starter]), [
+      ['Set a work item\'s status', 'Move the … story to in review'],
+      ['Raise a decision', 'Raise a decision on … with options … or …'],
+    ]);
+  });
+});

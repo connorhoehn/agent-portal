@@ -60,6 +60,7 @@ import { RecentWorkActivity } from '../components/work-graph/RecentWorkActivity'
 import { WorkGraphActivity } from '../components/work-graph/WorkGraphActivity';
 import { useDebouncedSearch } from '../hooks/useDebouncedSearch';
 import { useFetch } from '../hooks/useFetch';
+import { RecordActionCommands } from './projects/RecordActionCommands';
 import { useSession } from '../lib/auth';
 import { useCapabilities } from '../lib/capabilities';
 import { DEVBOX_MODELS } from '../lib/devboxModels';
@@ -300,6 +301,8 @@ function ProjectDetailPage() {
   // Browsing views use initiative rows; a selected Work item uses work rows.
   const listRail = useInitiativeListRail({ currentId: id ?? null, defaultScope: 'all' });
 
+  const [actionDraft, setActionDraft] = useState<{ text: string; n: number } | null>(null);
+  const pickAction = useCallback((text: string) => { setActionDraft(previous => ({ text, n: (previous?.n ?? 0) + 1 })); }, []);
   const { data: project, isLoading: projLoading, error: projError, refresh: refreshProject } =
     useFetch<ProjectDetail>(id ? `/api/graph/projects/${encodeURIComponent(id)}` : '');
 
@@ -798,7 +801,11 @@ function ProjectDetailPage() {
     subject = { kind: 'initiative', project: projectRef, rows: treeRead && !workFailure ? allRows : null };
     // On the Activity canvas the composer opens empty: its one row stays one row, so the graph keeps the column.
   }
+  // CO-2 (AG-8): a palette row from the record-action registry puts a sentence to finish in the composer.
+  const actionSetup = actionDraft && !composerSetup ? { draft: actionDraft.text, draftKey: `initiative:${project.id}:action:${actionDraft.n}` } : undefined;
   const composer = (
+    <>
+    <RecordActionCommands projectId={project.id} onPick={pickAction} />
     <InitiativeComposer
       subject={subject}
       prompts={onWork && current ? jobPrompts : undefined}
@@ -812,7 +819,7 @@ function ProjectDetailPage() {
       defaultMode="agent"
       expanded={!narrowWindow}
       dock={<Stack gap="none" className="max-h-64 overflow-y-auto">{initiativeCall.dock}</Stack>}
-      setup={{ draft: '', draftKey: `initiative:${project.id}:discussion`, ...composerSetup }}
+      setup={{ draft: '', draftKey: `initiative:${project.id}:discussion`, ...(composerSetup ?? actionSetup) }}
       // Chat → the Discussion posts to the same conversation the pane shows: the bound channel, else the thread.
       conversation={initiativeThread}
       discussionLabel={discussion.kind === 'loading' ? 'Initiative discussion' : discussion.label}
@@ -820,6 +827,7 @@ function ProjectDetailPage() {
       chatUnavailableReason={discussionNow.reason ?? (!initiativeThread ? 'The initiative discussion is still loading.' : undefined)}
       chatPending={!capsReady || discussionPending || (discussionNow.maySend && !initiativeThread)}
     />
+    </>
   );
 
   // The full backlog and selected item's rail share query, filters, sort and
