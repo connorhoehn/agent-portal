@@ -6,6 +6,7 @@ import {
   Chip,
   CollectionToolbar,
   DataTable,
+  EmptyState,
   Stack,
   T,
   type CollectionAction,
@@ -27,6 +28,7 @@ import {
   sourceStatusNote,
   unlinkedNote,
   inViewNote,
+  noTenantInView,
   type PipelineRun,
   type RunListResponse,
 } from '../../lib/pipelineRuns';
@@ -90,7 +92,7 @@ export interface RunsLedgerProps {
 export function RunsLedger({ actions, endpoint, detailBase, showWorkspace = false, pageSize = 25, onStatusChange, fill = false, 'data-testid': testId }: RunsLedgerProps) {
   const navigate = useNavigate();
   const { can } = useCapabilities();
-  const { session } = useSession();
+  const { session, enterContext } = useSession();
   const [filters, setFilters] = useState<RunFilters>({ ...EMPTY_RUN_FILTERS });
   const { status, kind, contextTenant, title } = filters;
   useEffect(() => { onStatusChange?.(status); }, [status]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -145,6 +147,7 @@ export function RunsLedger({ actions, endpoint, detailBase, showWorkspace = fals
     },
   };
 
+  const noTenant = data ? noTenantInView(data.inView, (session?.grants?.['access'] ?? []).length > 0) : null;
   return (
     <Stack gap="none" className={fill ? 'min-w-0 min-h-0 flex-1' : 'min-w-0'}>
       <Stack gap="none" className={`min-w-0 gap-[var(--ui-section-gap)] ${fill ? 'min-h-0 flex-1 overflow-auto px-[var(--ui-page-gutter)]' : ''}`}>
@@ -166,6 +169,12 @@ export function RunsLedger({ actions, endpoint, detailBase, showWorkspace = fals
       )}
       {error ? (
         <UnavailableNotice error={error} what="the run ledger" source="Runs are projected from the jobs, bot runs and commands tables" onRetry={refresh} />
+      ) : noTenant ? (
+        <EmptyState align="start" testId="pipelines-runs-no-tenant" title={noTenant.title} description={noTenant.description}
+          {...(noTenant.action ? {
+            actionLabel: noTenant.action.label, actionTestId: 'pipelines-runs-request-access',
+            onAction: () => void enterContext('access', undefined, noTenant.action!.href),
+          } : {})} />
       ) : (
         <DataTable narrow
           data-testid={testId}

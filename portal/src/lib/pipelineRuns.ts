@@ -114,6 +114,23 @@ function joinNames(names: readonly string[]): string {
  * The one line that says which tenants a Pipelines page shows, so a narrowed
  * list is not mistaken for an empty system (ledger PL-1).
  */
+/**
+ * The empty state for a viewer with no Work or Assessment role (ledger PL-1):
+ * the list is empty because of their grants, not because nothing ran. A viewer
+ * who holds an Access role gets the request form as the next step (entered as
+ * that role, the way Add contributor does); one who holds none is told whom to
+ * ask, since Access would refuse them. Null when some tenant is in view.
+ */
+export function noTenantInView(inView: PipelinesInView | undefined, holdsAccess: boolean):
+  { title: string; description: string; action: { label: string; href: string } | null } | null {
+  if (!inView || inView.all || inView.tenants.length > 0) return null;
+  return {
+    title: 'No runs in view',
+    description: 'You hold a Pipelines role only. Runs appear here for the tenants where you also hold a role; ask an access admin.',
+    action: holdsAccess ? { label: 'Request access', href: '/access/requests/new' } : null,
+  };
+}
+
 export function inViewNote(inView: PipelinesInView | undefined): string | null {
   if (!inView) return null;
   if (inView.all) return 'Showing every workspace: you hold the cross-workspace admin role';
