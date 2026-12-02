@@ -11,7 +11,7 @@
   "pages": "portal/src/components/shell/portalCommands.ts",
   "catalogue": "middleware/src/lib/voice/catalogue.ts",
   "out": "docs/voice-tool-inventory.json",
-  "capturedAt": "2026-12-02T19:34:04.825Z",
+  "capturedAt": "2026-12-02T20:40:13.684Z",
   "serverHandlerSha": "2012032360d17b1e9a920ccbac7a72d2b591b19a896d33cc5ef71eca8c635c22"
  },
  "summary": {

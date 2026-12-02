@@ -1,5 +1,5 @@
 {
-  "capturedAt": "2026-12-02T19:33:56.207Z",
+  "capturedAt": "2026-12-02T20:40:04.240Z",
   "serverHandlerSha": "2012032360d17b1e9a920ccbac7a72d2b591b19a896d33cc5ef71eca8c635c22",
   "baseUrl": "http://127.0.0.1:3011",
   "personas": [
@@ -4171,12 +4171,12 @@
         "boxes[].status": "string",
         "boxes[].stopsInMs": "number",
         "boxes[].taskMsLeft": "number",
-        "boxes[].taskStartedAt": "string",
         "boxes[].tokensUsed": "number"
       },
       "values": {
         "boxes[].status": [
           "idle",
+          "provisioning",
           "running",
           "waiting"
         ]

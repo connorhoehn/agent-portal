@@ -1,5 +1,5 @@
 {
-  "capturedAt": "2026-12-02T19:34:04.825Z",
+  "capturedAt": "2026-12-02T20:40:13.684Z",
   "serverHandlerSha": "2012032360d17b1e9a920ccbac7a72d2b591b19a896d33cc5ef71eca8c635c22",
   "baseUrl": "http://127.0.0.1:3011",
   "policy": "middleware/src/mock/core/wire/write-policy.ts",
