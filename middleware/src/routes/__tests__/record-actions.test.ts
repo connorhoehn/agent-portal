@@ -139,6 +139,28 @@ describe('propose, then apply', () => {
   });
 });
 
+describe('the initiative and a decision through the same registry', () => {
+  it('renames the initiative for its owner, and refuses a member in plain words', async () => {
+    const res = await propose(vera(), 'Rename the initiative to Auth Cutover');
+    expect(res.body.operations[0]).toMatchObject({ action: 'initiative.rename', line: 'Rename the initiative "Auth Migration" to "Auth Cutover"' });
+    const applied = await apply(vera(), [{ action: 'initiative.rename', args: { name: 'Auth Cutover' } }]);
+    expect(applied.body.results[0]).toMatchObject({ ok: true });
+    const { getProject } = await import('../../providers/projects.js');
+    expect((await getProject(INIT))?.name).toBe('Auth Cutover');
+    const refused = await propose(theo(), 'Rename the initiative to Something Else');
+    expect(refused.body.operations[0].refusal).toBe('Only the initiative\'s people who can dispatch work can rename it.');
+  });
+
+  it('decides a raised decision with one of its options for its owner', async () => {
+    const raised = await apply(vera(), [{ action: 'decision.raise', args: { statement: 'Cache TTL', options: ['5 minutes', '1 hour'] } }]);
+    const id = raised.body.results[0].recordId as string;
+    const option = decisionRows.rows().find((d) => d.id === id)!.options![1]!;
+    const decided = await apply(vera(), [{ action: 'decision.decide', args: { decisionId: id, outcome: 'resolved', optionId: option.id } }]);
+    expect(decided.body.results[0]).toMatchObject({ ok: true, line: 'Decide "Cache TTL": "1 hour"' });
+    expect(decisionRows.rows().find((d) => d.id === id)!.status).toBe('resolved');
+  });
+});
+
 describe('what the model invents is dropped or refused, never applied', () => {
   it('drops an unknown action, bad arguments and another initiative\'s record; refuses a field the person may not edit', async () => {
     const before = await getWorkItem('wi-auth-e1-s3');
