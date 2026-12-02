@@ -81,6 +81,7 @@ Reading and navigating Plan and Design is solid: every page loads for all five r
 - Why: only the create route and the owner route were built.
 - Fix: extend the PATCH to name, summary, status, sponsor and repository, with in-place editing in the Details pane. Size M. Repo: middleware and portal
 - Ledger: new
+- Fixed: 2 December, `afa84997e`. An initiative can be renamed, closed with a reason and reopened; a sprint can be edited, started and completed; a decision can be raised from an initiative or a work item.
 
 #### WP-7: A sprint cannot be started, completed, edited or deleted
 - Severity: major
@@ -90,6 +91,7 @@ Reading and navigating Plan and Design is solid: every page loads for all five r
 - Why: no update or delete route exists.
 - Fix: add `PATCH /api/sprints/:id` (name, dates, steward, status, goal) and controls in the sprint header. Size M. Repo: middleware and portal
 - Ledger: new
+- Fixed: 2 December, `afa84997e`. An initiative can be renamed, closed with a reason and reopened; a sprint can be edited, started and completed; a decision can be raised from an initiative or a work item.
 
 #### WP-8: Nothing in the portal records or raises a decision
 - Severity: major
@@ -99,6 +101,7 @@ Reading and navigating Plan and Design is solid: every page loads for all five r
 - Why: the create route (`middleware/src/routes/decisions.ts:127`) has no page control.
 - Fix: a "Raise a decision" action on the initiative's Decisions tab and the Decisions page, in the layout. Size M. Repo: portal
 - Ledger: new (V-2 covers only how voice finds decision records)
+- Fixed: 2 December, `afa84997e`. An initiative can be renamed, closed with a reason and reopened; a sprint can be edited, started and completed; a decision can be raised from an initiative or a work item.
 
 #### WP-9: Designs cannot be created or edited
 - Severity: major

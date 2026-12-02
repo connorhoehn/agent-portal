@@ -50,6 +50,7 @@ The counts in this document are as found on 30 November. Each fix is also marked
 - 1 December, `58ca4e82d`: WB-7, WB-12, WB-13, WB-14, WB-15, WB-48, WB-52, WB-53, SW-23, SW-15 (ledger W-11). The Operate pages count the fleet from one answer, mark fixture numbers as demo data instead of live, say what Sessions and Memory each count, give Compare a real radar, and no longer share names; Pipelines drops its dead-end Communication section, its tables fit at 1440 and 1280, and schedules and models read by name.
 - 2 December, `b00f4f57b` (ledger C-39, A-9, V-2). Both learning-loop walks pass 18 of 18 again: New runbook is back on the Runbooks page, Retry is offered only to people the server lets requeue, and the Runs list keeps its eight columns. The voice catalogue finds a decision's record by id, reads the bell, and calls runbooks runbooks. The mock holds an unknown-cost run and a second page of older runs that no longer crowd search or briefs. The two interview walk failures were the walk.
 - 2 December, `2016efbea` (ledger C-18). A new opening's kit can start as a copy of another opening's, picked in the page, and says where it came from; no seeded run predates its work item.
+- 2 December, `afa84997e`: WP-6, WP-7, WP-8. An initiative can be renamed, closed with a reason and reopened; a sprint can be edited, started and completed; a decision can be raised from an initiative or a work item.
 
 ## Summary
 
