@@ -111,7 +111,7 @@ describe('a moderator removes someone else\'s message', () => {
     expect(sent.map((s) => s.userId)).toEqual(['u-theo']);
     const item = sent[0]!.input;
     expect(item.title).toMatch(/removed your message in #general/);
-    expect(item.title).not.toMatch(/u-mira/);
+    expect(item.title).toMatch(/^Mira Okafor removed/);
     expect(item.body).toContain('Off-topic: the call agenda lives in #events');
     expect(item.payload).toMatchObject({ tenant: 'social', kind: 'message-removed', channel: 'social:ch:general', moderatorId: 'u-mira' });
     expect(item.action?.href).toBe('/social/channels/general');
@@ -125,6 +125,17 @@ describe('a moderator removes someone else\'s message', () => {
     const res = await request(mira()).post('/api/social/channels/general/messages/membership-line-1/remove').send({ reason: 'x' });
     expect(res.status).toBe(404);
     expect(socialModerationLogFixture.rows()).toHaveLength(0);
+  });
+
+  it('the bell item names a renamed channel by its current name', async () => {
+    expect((await request(mira()).patch('/api/social/channels/general').send({ name: 'Town square' })).status).toBe(200);
+    const sent: Array<{ userId: string; input: NotificationInputLike }> = [];
+    setNotificationSink({ notifyUser: async (userId, input) => { sent.push({ userId, input }); return {}; } });
+    try {
+      expect((await remove(mira(), 'general', 'seed-general-3', 'Off-topic')).status).toBe(200);
+    } finally { setNotificationSink(null); }
+    expect(sent[0]?.input.title).toMatch(/in #town-square$/);
+    expect(sent[0]?.input.action?.href).toBe('/social/channels/general');
   });
 
   it('refuses on an archived channel until it is restored', async () => {

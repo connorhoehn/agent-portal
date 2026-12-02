@@ -970,6 +970,8 @@ export interface SocialMessageRemovedEvent {
   /** The channel's library name, `social:ch:<slug>`. */
   channel: string;
   slug: string;
+  /** What the channel is called now (`#<handle>`); the slug until it is renamed. */
+  handle?: string;
   messageId: string;
   authorId: string;
   moderatorId: string;
@@ -984,11 +986,12 @@ export interface SocialMessageRemovedEvent {
 export async function notifySocialMessageRemoved(ev: SocialMessageRemovedEvent): Promise<string[]> {
   try {
     if (!sink || !ev.authorId || ev.authorId === ev.moderatorId) return [];
-    const by = await displayName(ev.moderatorId, 'A moderator');
+    const named = await displayName(ev.moderatorId);
+    const by = named && named !== ev.moderatorId ? named : 'A moderator';
     return await notify([ev.authorId], {
       id: `social-removed:${ev.channel}|${ev.messageId}`,
       type: 'system',
-      title: `${by} removed your message in #${ev.slug}`,
+      title: `${by} removed your message in #${ev.handle || ev.slug}`,
       body: `Reason: ${snippet(ev.reason, 200)}`,
       payload: { tenant: 'social', kind: 'message-removed', channel: ev.channel, slug: ev.slug, messageId: ev.messageId, moderatorId: ev.moderatorId },
       action: { label: 'Open the channel', href: `/social/channels/${encodeURIComponent(ev.slug)}` },

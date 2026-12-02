@@ -21,7 +21,7 @@ import { recordModeration, type SocialModerationRow } from '../providers/social-
 import { getLivePrincipal, socialActionRole } from './live-principal.js';
 import type { Session } from './session.js';
 import { notifySocialMessageRemoved } from './social-notify.js';
-import { removeThreadMessageAsModerator, slugForChannel, socialChat, SOCIAL_CHANNEL_PREFIX } from './social-chat.js';
+import { removeThreadMessageAsModerator, slugForChannel, slugify, socialChat, SOCIAL_CHANNEL_PREFIX } from './social-chat.js';
 
 export const MODERATION_REASON_MAX = 500;
 
@@ -88,6 +88,8 @@ export async function removeAsModerator(session: Session, channel: string, messa
   const entry = await recordModeration({ channel, messageId, authorId: message.userId ?? 'unknown', moderatorId: session.sub, reason,
     ...(typeof at === 'string' ? { removedAt: at } : {}) });
   // The author hears who removed it and why; the moderator gets nothing (S-2).
-  await notifySocialMessageRemoved({ channel, slug: slugForChannel(channel)!, messageId, authorId: message.userId ?? '', moderatorId: session.sub, reason });
+  const slug = slugForChannel(channel)!;
+  const handle = slugify((await getChannel(slug))?.name ?? '') || slug;
+  await notifySocialMessageRemoved({ channel, slug, handle, messageId, authorId: message.userId ?? '', moderatorId: session.sub, reason });
   return { ok: true, entry, message: removed };
 }
