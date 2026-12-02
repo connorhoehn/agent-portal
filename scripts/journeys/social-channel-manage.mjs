@@ -15,7 +15,11 @@
 // Mira" in its place, Theo (the author) and Lena (the owner) see the reason and
 // Farah (a member) does not, Theo reads the reason at /removals and has a bell item, the file answers not-found, and the
 // Configuration table lists the removal without the message's text. On
-// #moderators the last owner still cannot leave. Exit 0 when every check holds,
+// #moderators the last owner still cannot leave. Then (S-2, CM-9, CM-31): the
+// composer and the moderation log name #design-crit by its new name; Lena
+// removes Theo from a team with a reason, confirmed in the row, and his bell,
+// the team's channel and the log all say so; Mira sets channel creation to
+// community admins only and Lena is refused a new channel. Exit 0 when every check holds,
 // 1 otherwise.
 import fs from 'node:fs';
 import os from 'node:os';
@@ -367,6 +371,72 @@ try {
   const listed = after.channels.find((c) => c.slug === PRIV);
   check('the last member leaving archives it with the reason "last member left"', miraLeft === 200 && (!listed || listed.archiveReason === 'last member left'),
     listed ? `listed: archived ${!!listed.archivedAt}, ${listed.archiveReason}` : 'no longer listed to her (private, no members)');
+
+  // ── A renamed channel is named by its current name everywhere (S-2). ──
+  await lena.goto(`${PORTAL}/social/channels/${SLUG}`, { waitUntil: 'domcontentloaded' });
+  await composer(lena).first().waitFor({ timeout: 30_000 });
+  const dockHtml = await lena.locator('[data-testid="social-chat-composer-dock"]').first().innerHTML().catch(() => '');
+  check('the composer invites a message to #design-crit, not the old slug', dockHtml.includes(`Message ${NEW_HANDLE}`) && !dockHtml.includes(`Message #${SLUG}`),
+    (dockHtml.match(/Message #[a-z-]+/) ?? ['no placeholder'])[0]);
+  const miraPage2 = await miraCtx.newPage();
+  await miraPage2.goto(`${PORTAL}/social/configuration`, { waitUntil: 'domcontentloaded' });
+  const logTable = miraPage2.getByTestId('social-moderation-log');
+  const named = await until(async () => (await logTable.getByText(NEW_HANDLE).count()) > 0, 20_000);
+  const logText = await logTable.innerText().catch(() => '');
+  check('the moderation log names the channel #design-crit, not its slug', !!named && !logText.includes(`#${SLUG}`));
+
+  // ── Removing someone from a team is confirmed and announced (CM-31). ──
+  const team = (await (await lenaCtx.request.post(`${PORTAL}/api/social/teams`, { data: { name: 'Crit crew', visibility: 'org' } })).json()).team;
+  for (const userId of ['u-theo', 'u-sana']) await lenaCtx.request.post(`${PORTAL}/api/social/teams/${team.teamId}/members`, { data: { userId } });
+  const theoRefused = (await theoCtx.request.delete(`${PORTAL}/api/social/teams/${team.teamId}/members/u-sana`)).status();
+  check('Theo, a member who does not own the team, is refused removing Sana (403)', theoRefused === 403, String(theoRefused));
+  const lastOwner = (await lenaCtx.request.delete(`${PORTAL}/api/social/teams/${team.teamId}/members/u-lena`)).status();
+  check('Lena, the team\'s only owner, cannot remove herself (409)', lastOwner === 409, String(lastOwner));
+  await lena.goto(`${PORTAL}/social/teams?team=${encodeURIComponent(team.teamId)}`, { waitUntil: 'domcontentloaded' });
+  const teamPane = lena.getByTestId('social-team-members');
+  await teamPane.waitFor({ timeout: 20_000 });
+  check('the team\'s only owner has no Remove on her own row', (await teamPane.getByTestId('social-team-member-remove-u-lena').count()) === 0);
+  await teamPane.getByTestId('social-team-member-remove-u-theo').click();
+  const ask = teamPane.getByTestId('social-team-member-confirm-u-theo');
+  await ask.waitFor({ timeout: 10_000 });
+  check('Remove asks in the row, with no dialog', (await lena.locator('[role="dialog"], [aria-modal="true"]').count()) === 0 && (await ask.getByText(/Remove Theo Chang from Crit crew\?/).count()) > 0);
+  await teamPane.getByTestId('social-team-member-reason-u-theo').fill('Moving to the platform team');
+  await shot(lena, '8-lena-team-remove-confirm');
+  await teamPane.getByTestId('social-team-member-confirm-remove-u-theo').click();
+  const teamGone = await until(async () => (await teamPane.locator('tbody tr', { hasText: 'Theo Chang' }).count()) === 0);
+  check('Theo leaves the table after Lena confirms', !!teamGone);
+  const teamBell = await until(async () => {
+    const items = (await (await theoCtx.request.get(`${PORTAL}/api/notifications/unread`)).json()).notifications ?? [];
+    return items.find((n) => n.payload?.kind === 'team-member-removed') ?? null;
+  }, 15_000);
+  check('Theo\'s bell names the team and who removed him, with the reason', !!teamBell && /Lena/.test(teamBell.title) && teamBell.title.includes('Crit crew') && (teamBell.body ?? '').includes('Moving to the platform team'),
+    teamBell ? `${teamBell.title} / ${teamBell.body}` : 'no item');
+  await lena.goto(`${PORTAL}/social/teams?channel=${encodeURIComponent(`social:team:${team.slug}:general`)}`, { waitUntil: 'domcontentloaded' });
+  const teamNotice = await until(async () => (await lena.getByText(/removed Theo Chang from the team/).count()) > 0, 20_000);
+  check('the team\'s channel says Lena removed Theo from the team', !!teamNotice);
+  await shot(lena, '9-lena-team-channel-notice');
+  await miraPage2.reload({ waitUntil: 'domcontentloaded' });
+  const teamLogged = await until(async () => (await miraPage2.getByTestId('social-moderation-log').getByText('Removed from the team').count()) > 0, 20_000);
+  check('the moderation log lists the team removal', !!teamLogged);
+
+  // ── Configuration's first setting: who creates channels (CM-9). ──
+  const lenaSets = (await lenaCtx.request.patch(`${PORTAL}/api/social/settings`, { data: { channelCreation: 'admins' } })).status();
+  check('a moderator cannot change the setting (403)', lenaSets === 403, String(lenaSets));
+  const setting = miraPage2.getByTestId('social-setting-channel-creation');
+  await setting.waitFor({ timeout: 20_000 });
+  await setting.getByText('Community admins only').click();
+  const flipped = await until(async () => (await setting.getAttribute('data-value')) === 'admins', 10_000);
+  check('Mira switches channel creation to community admins only, in place', !!flipped);
+  const loggedSetting = await until(async () => (await miraPage2.getByTestId('social-moderation-log').getByText('Changed a setting').count()) > 0, 10_000);
+  check('the change is in the moderation log below the setting', !!loggedSetting);
+  await miraPage2.getByTestId('social-configuration-settings').scrollIntoViewIfNeeded().catch(() => undefined);
+  await shot(miraPage2, '10-mira-configuration-setting');
+  const lenaCreates = (await lenaCtx.request.post(`${PORTAL}/api/social/channels`, { data: { name: 'Night crit' } })).status();
+  check('Lena, a moderator, is refused a new channel while it is admins only (403)', lenaCreates === 403, String(lenaCreates));
+  await lena.goto(`${PORTAL}/social/channels`, { waitUntil: 'domcontentloaded' });
+  await sleep(3_000);
+  check('and her channel list offers no Create', (await lena.getByTestId('social-create-channel').count()) === 0);
+  await miraCtx.request.patch(`${PORTAL}/api/social/settings`, { data: { channelCreation: 'moderators' } });
   await miraCtx.close();
 } catch (err) {
   check('the walk ran to the end', false, err.message);
