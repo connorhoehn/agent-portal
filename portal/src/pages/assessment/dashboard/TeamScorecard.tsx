@@ -73,6 +73,7 @@ import { ImprovementPlan } from './ImprovementPlan';
 import { ScoringLogsDrawer } from './ScoringLogsDrawer';
 import { StoriesPanel } from './StoriesPanel';
 import { TeamActionsMenu } from './TeamActionsMenu';
+import { ChangeLeadSection } from './ChangeLeadSection';
 import { previousLevels, previousResultCounts, previousResultLine } from './teamLifecycleModel';
 import { TeamFiles } from './TeamFiles';
 import { useScorecardLive, useTeamDetail } from './useTeamDetail';
@@ -105,6 +106,8 @@ export function TeamScorecard({ teamId, tab, onTabChange, revealDiscussion = fal
   const linkedDimension = searchParams.get('dimension');
   const [selectedDimId, setSelectedDimId] = useState<string | null>(linkedDimension);
   const [detailsOpen, setDetailsOpen] = useState(false);
+  // AT-10: Change lead opens a section under the header.
+  const [leadEditing, setLeadEditing] = useState(false);
   const [exceptionsOpen, setExceptionsOpen] = useState(false);
   const [scoringLogsOpen, setScoringLogsOpen] = useState(false);
   // Certification ('scorecard') is always mounted; the other panes mount on
@@ -257,7 +260,7 @@ export function TeamScorecard({ teamId, tab, onTabChange, revealDiscussion = fal
               teamId={team.id}
               teamName={team.name}
               currentLead={team.assessment_lead}
-              version={team.updated_at}
+              onChangeLead={() => setLeadEditing(true)}
               openQuestions={team.followups_open}
               onChanged={refresh}
               onDeleted={() => navigate('/assessment/teams')}
@@ -270,6 +273,11 @@ export function TeamScorecard({ teamId, tab, onTabChange, revealDiscussion = fal
         activeTab={tab}
         onTabChange={(id) => onTabChange(id as ScorecardTab)}
       />
+      {/* AT-10: Change lead is edited here, under the header, not in a dialog. */}
+      {leadEditing && (
+        <ChangeLeadSection teamId={team.id} currentLead={team.assessment_lead} version={team.updated_at}
+          onClose={() => setLeadEditing(false)} onChanged={refresh} />
+      )}
       {/* AT-5 (audit AS-36): said under the header, not in its info popover, so the other person sees it. */}
       {live.notice && (
         <Stack gap="none" className="px-[var(--ui-page-gutter)] py-2">

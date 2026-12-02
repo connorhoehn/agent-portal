@@ -15,6 +15,8 @@ jest.mock('../../lib/role-registry.js', () => ({
       'ViewAssessment', 'ScoreAssessment', 'ManageSubmissions', 'RunAssessmentAgent', 'Search', 'LabelFeedback',
       'ApproveException', 'PublishReport', 'ManageKnowledge', 'ViewObservability',
     ] },
+    // AT-10: the platform operator's role holds every permission in every tenant.
+    { id: 'admin', tenant: null, label: 'Admin', summary: '', capabilities: ['*'] },
   ],
 }));
 
@@ -69,6 +71,9 @@ describe('AT-5 task owners', () => {
     expect(jonas).toMatchObject({ kind: 'exception_review', status: 'OPEN', team_id: 'TEAM-003', dimension_id: dim, virtual: true, mine: true });
     expect(jonas.owner_name).toContain('Jonas Lindqvist');
     expect(jonas.owner_name).not.toContain('Asha Nair');
+    // AT-10: the owners are the tenant's leads, not the platform operator whose role holds every permission.
+    expect(jonas.owner_name).not.toContain('Platform Operator');
+    expect(jonas.owner_name?.startsWith('Platform')).toBe(false);
     expect((await tasksFor(FARAH)).find((t) => t.task_id === id)!.mine).toBe(true);
     expect((await tasksFor(ASHA)).find((t) => t.task_id === id)!.mine).toBe(false);
 

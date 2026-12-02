@@ -2000,7 +2000,7 @@ export interface FeedbackTaskOut extends M.FeedbackTask {
 async function assessmentPeople(): Promise<{ deciders: string[]; nameOf: (id: string) => string | null; idOf: (name: string) => string | null }> {
   try {
     const [{ usersHoldingAction }, { listUsers }] = await Promise.all([import('../lib/social-notify.js'), import('./identity.js')]);
-    const [deciders, users] = await Promise.all([usersHoldingAction('assessment', 'ApproveException'), listUsers()]);
+    const [deciders, users] = await Promise.all([usersHoldingAction('assessment', 'ApproveException', { tenantRolesOnly: true }), listUsers()]);
     const people = users.filter((u) => (u.grants['assessment']?.length ?? 0) > 0);
     return {
       deciders,

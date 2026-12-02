@@ -441,14 +441,16 @@ export async function notifyDocumentComment(ev: DocumentCommentEvent): Promise<v
 }
 
 /** Every user whose role in `tenant` (or the cross-tenant admin role) permits `action`. */
-export async function usersHoldingAction(tenant: string, action: string): Promise<string[]> {
+export async function usersHoldingAction(tenant: string, action: string, opts: { tenantRolesOnly?: boolean } = {}): Promise<string[]> {
   try {
     // Lazy, like authz.ts's seed matrix: role-registry reads import.meta.url at
     // module scope, which the CommonJS ts-jest transform cannot compile, and a
     // static import here would break every test that imports a producer route.
     const { roleRegistry } = await import('./role-registry.js');
     const roles = new Set(roleRegistry()
-      .filter((r) => (r.tenant === tenant || r.tenant === null) && (r.capabilities.includes(action) || r.capabilities.includes('*')))
+      // `tenantRolesOnly` leaves out the cross-tenant roles (the platform
+      // operator's holds every permission): who a task waits on is the tenant's own people (AT-10).
+      .filter((r) => (r.tenant === tenant || (r.tenant === null && !opts.tenantRolesOnly)) && (r.capabilities.includes(action) || r.capabilities.includes('*')))
       .map((r) => r.id));
     return (await listUsers()).filter((u) => (u.grants[tenant] ?? []).some((r) => roles.has(r))).map((u) => u.id);
   } catch {

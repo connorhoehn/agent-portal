@@ -5,11 +5,13 @@
 //   AT5.a  the assessor (Asha) requests N/A on a dimension; the lead's (Jonas's) bell shows it
 //   AT5.b  Jonas decides it; Asha's bell shows the decision
 //   AT5.c  Jonas and Farah open one scorecard; Jonas opens Change lead, Farah saves a new lead, Jonas's page says Farah
-//          changed it, and Jonas's save from the dialog he opened before is refused naming her
+//          changed it, and Jonas's save from the Change lead section he opened before is refused naming her (AT-10: the
+//          section sits under the team header in the page, not in a dialog)
 //   AT5.d  the program lead (Farah) changes the target level, reads how many teams change headline, confirms, and the
 //          page says she changed it; a team that changed shows the change in its history
 //   AT5.e  the dimension list shows the "N/A asked" mark on a pending request
 //   AT5.f  the Feedback page's "waiting on you" differs between Jonas and Farah
+//   AT5.g  (AT-10) a pending N/A request's review task names the tenant's leads, not the platform operator
 //
 //   node scripts/journeys/assessment-at5.mjs --out <dir>      (PORTAL_URL, MIDDLEWARE_URL: a mock stack of your own)
 //   or: cd portal && JOURNEY_MIDDLEWARE_PORT=4425 JOURNEY_PORTAL_PORT=5425 node ../scripts/journeys/run-demo-moments.mjs --journey assessment-at5
@@ -119,14 +121,16 @@ try {
     // Jonas starts an edit first.
     await scorecard(jp).click();
     await jp.getByRole('menuitem', { name: 'Change lead' }).click();
-    const jDialog = jp.getByRole('dialog');
+    const jDialog = jp.getByTestId('team-change-lead-section');
+    assert.equal(await jp.getByRole('dialog').count(), 0, 'Change lead opened a dialog');
     await jDialog.getByRole('textbox').fill('Lucas Kim');
     // Farah saves hers.
     await scorecard(fp).click();
     await fp.getByRole('menuitem', { name: 'Change lead' }).click();
-    await fp.getByRole('dialog').getByRole('textbox').fill('Mira Okafor');
-    await fp.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
-    await fp.getByRole('dialog').waitFor({ state: 'hidden', timeout: 15_000 });
+    const fSection = fp.getByTestId('team-change-lead-section');
+    await fSection.getByRole('textbox').fill('Mira Okafor');
+    await fSection.getByRole('button', { name: 'Save' }).click();
+    await fSection.waitFor({ state: 'hidden', timeout: 15_000 });
     const notice = jp.getByTestId('scorecard-live-notice');
     await notice.waitFor({ timeout: 20_000 });
     const noticed = await notice.innerText();
@@ -199,6 +203,16 @@ try {
     const j = await waiting(jonas, 'jonas');
     const f = await waiting(farah, 'farah');
     return { ok: j.n !== f.n && j.n > 0 && f.n > 0, detail: `Jonas ${j.n}, Farah ${f.n}; ${j.file}, ${f.file}` };
+  });
+  await step('AT5.g', async () => {
+    const tasks = (await (await jonas.request.get(`${portal}/api/assessment/feedback`)).json()).tasks;
+    const review = tasks.find((t) => t.task_id === `review-na-${TEAM}-${dimB.id}`);
+    assert.ok(review, 'no review task for the pending N/A request');
+    const page = await open(jonas, '/assessment/feedback', (p) => p.getByLabel('Queue summary'));
+    const file = await shot(page, 'AT5g-review-task-owners');
+    await page.close();
+    return { ok: !/Platform Operator/.test(review.owner_name) && /Jonas Lindqvist/.test(review.owner_name),
+      detail: `owners "${review.owner_name}"; ${file}` };
   });
 } finally {
   await browser.close();
