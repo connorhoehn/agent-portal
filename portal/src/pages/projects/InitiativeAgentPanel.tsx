@@ -301,15 +301,14 @@ function ActionTurnView({ turn, onApply, onDiscard }: { turn: ActionTurn; onAppl
     <T size="sm" weight="semibold" wrap>{turn.question}</T>
     {turn.contextLabel && <Chip size="sm" className="max-w-full truncate self-start" title={turn.contextLabel}>{turn.contextLabel}</Chip>}
     {turn.proposal.reply && card.applicable.length > 0 && <T size="sm" wrap>{turn.proposal.reply}</T>}
-    {turn.state === 'waiting' && card.applicable.length > 0 && <VoiceConfirmCard
+    {turn.state === 'waiting' && <VoiceConfirmCard
       pending={{
-        title: card.applicable.length === 1 ? 'Apply this change' : `Apply these ${card.applicable.length} changes`, requestId: turn.id, detail: card.lines,
-        confirmLabel: 'Apply', cancelLabel: 'Discard', clickOnly: true, onConfirm: onApply, onCancel: onDiscard,
+        title: card.nothingToConfirm ? 'Nothing to apply' : card.applicable.length === 1 ? 'Apply this change' : `Apply these ${card.applicable.length} changes`,
+        requestId: turn.id, detail: card.lines, refusals: card.refusals, nothingToConfirm: card.nothingToConfirm,
+        confirmLabel: 'Apply', cancelLabel: card.nothingToConfirm ? 'Dismiss' : 'Discard', clickOnly: true, onConfirm: onApply, onCancel: onDiscard,
       }}
-      hint="Each change runs as you, with your own permissions." autoFocus={false} data-testid="agent-action-proposal" />}
-    {turn.state === 'waiting' && !card.applicable.length && <InlineAlert tone="warning" data-testid="agent-action-refused">
-      <Stack gap="xs">{card.lines.map(line => <T key={line} size="sm" wrap>{line}</T>)}</Stack>
-    </InlineAlert>}
+      hint={card.nothingToConfirm ? 'The agent proposed only changes you are not allowed to make.' : 'Each change runs as you, with your own permissions.'}
+      autoFocus={false} data-testid="agent-action-proposal" />}
     {turn.state === 'applying' && <T size="sm" tone="secondary">Applying…</T>}
     {done && <InlineAlert tone={done.tone} data-testid="agent-action-applied">
       <Stack gap="xs">{done.lines.map(line => <T key={line} size="sm" wrap>{line}</T>)}</Stack>

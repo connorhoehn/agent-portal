@@ -15,15 +15,27 @@ describe('the record-action proposal card (CO-2)', () => {
   it('lists each change as a sentence and offers Apply when the person may make them', () => {
     const card = proposalCard(proposal());
     assert.deepEqual(card.lines, ['Move to In progress on bug "Logout".', 'Set priority to high on bug "Logout".', 'Nothing changes until you click Apply.']);
+    assert.deepEqual(card.refusals, []);
+    assert.equal(card.nothingToConfirm, false);
     assert.equal(card.applicable.length, 2);
   });
 
-  it('says plainly what the person cannot do, and offers no Apply when nothing is left', () => {
+  it('puts what the person cannot do in the card\'s refusals, and says there is nothing to confirm when nothing is left', () => {
     const refusal = 'Only this item\'s assignee, or one of its initiative\'s people who can dispatch work, can change it.';
     const card = proposalCard(proposal({ operations: proposal().operations.map(o => ({ ...o, refusal })) }));
-    assert.equal(card.lines[0], `Move to In progress on bug "Logout": you can't. ${refusal}`);
+    assert.equal(card.refusals[0], `Move to In progress on bug "Logout": you can't. ${refusal}`);
+    assert.equal(card.refusals.length, 2);
     assert.deepEqual(card.applicable, []);
-    assert.equal(card.lines.at(-1), 'Nothing here can be applied by you.');
+    assert.equal(card.nothingToConfirm, true);
+    assert.deepEqual(card.lines, ['Nothing here can be applied by you.']);
+  });
+
+  it('a mixed proposal: the applicable change in the detail, the refused one in refusals', () => {
+    const ops = proposal().operations;
+    const card = proposalCard(proposal({ operations: [ops[0]!, { ...ops[1]!, refusal: 'Only its assignee can change it.' }] }));
+    assert.deepEqual(card.lines, ['Move to In progress on bug "Logout".', 'Nothing changes until you click Apply.']);
+    assert.deepEqual(card.refusals, ['Set priority to high on bug "Logout": you can\'t. Only its assignee can change it.']);
+    assert.equal(card.nothingToConfirm, false);
   });
 
   it('names what the agent proposed but could not do', () => {

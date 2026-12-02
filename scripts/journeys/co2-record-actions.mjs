@@ -146,13 +146,15 @@ try {
   await step('CO2.d', async () => {
     const before = await item(theo);
     const { turn } = await act(tPage, MOVE);
-    const refused = turn.getByTestId('agent-action-refused');
+    // The proposal card itself says nothing can be applied (VoiceConfirmCard refusals + nothingToConfirm, ui-components 2.554.0).
+    const refused = turn.locator('[data-testid="agent-action-proposal"][data-nothing-to-confirm]');
     await refused.waitFor({ timeout: 20_000 });
+    const listed = await turn.getByTestId('agent-action-proposal-refusals').count();
     const said = await text(refused);
     const applyButtons = await turn.getByRole('button', { name: 'Apply' }).count();
     const after = await item(theo);
     const file = await shot(tPage, 'CO2-d-theo-refused');
-    return { ok: /you can't\./.test(said) && /Nothing here can be applied by you/.test(said) && applyButtons === 0
+    return { ok: /you can't\./.test(said) && /Nothing here can be applied by you/.test(said) && applyButtons === 0 && listed > 0
       && after.status === before.status && after.priority === before.priority,
     detail: `"${said.slice(0, 240)}"; Apply buttons ${applyButtons}; item ${after.status}/${after.priority}; ${file}` };
   });
@@ -160,12 +162,14 @@ try {
   await step('CO2.e', async () => {
     const before = (await decisions(theo)).length;
     const { turn } = await act(tPage, THEO_RAISE);
-    const refused = turn.getByTestId('agent-action-refused');
+    // The proposal card itself says nothing can be applied (VoiceConfirmCard refusals + nothingToConfirm, ui-components 2.554.0).
+    const refused = turn.locator('[data-testid="agent-action-proposal"][data-nothing-to-confirm]');
     await refused.waitFor({ timeout: 20_000 });
+    const listed = await turn.getByTestId('agent-action-proposal-refusals').count();
     const said = await text(refused);
     const after = (await decisions(theo)).length;
     const file = await shot(tPage, 'CO2-e-theo-decision-refused');
-    return { ok: /you can't\./.test(said) && after === before, detail: `"${said.slice(0, 220)}"; decisions ${before} → ${after}; ${file}` };
+    return { ok: /you can't\./.test(said) && listed > 0 && after === before, detail: `"${said.slice(0, 220)}"; decisions ${before} → ${after}; ${file}` };
   });
 
   await step('CO2.f', async () => {

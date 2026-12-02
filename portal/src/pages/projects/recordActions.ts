@@ -61,15 +61,22 @@ export async function listRecordActions(projectId: string): Promise<RecordAction
 const sentence = (s: string): string => (/[.!?]$/.test(s) ? s : `${s}.`);
 
 /** The card's lines: each change, or why this person cannot make it; what was left out; and the Apply note. */
-export function proposalCard(p: RecordActionProposal): { lines: string[]; applicable: ProposedRecordOperation[] } {
+/**
+ * The proposal card's content (VoiceConfirmCard, ui-components 2.554.0): what Apply would do in
+ * `lines`, what the person may not do in `refusals` (the card's "Not possible" list), and
+ * `nothingToConfirm` when every change was refused (the card then offers only Dismiss).
+ */
+export function proposalCard(p: RecordActionProposal): { lines: string[]; refusals: string[]; nothingToConfirm: boolean; applicable: ProposedRecordOperation[] } {
   const applicable = p.operations.filter(o => !o.refusal);
   return {
     applicable,
     lines: [
-      ...p.operations.map(o => (o.refusal ? `${o.line}: you can't. ${sentence(o.refusal)}` : sentence(o.line))),
+      ...applicable.map(o => sentence(o.line)),
       ...p.dropped.map(d => `Left out: ${sentence(d.reason)}`),
       applicable.length ? 'Nothing changes until you click Apply.' : 'Nothing here can be applied by you.',
     ],
+    refusals: p.operations.filter(o => o.refusal).map(o => `${o.line}: you can't. ${sentence(o.refusal!)}`),
+    nothingToConfirm: !applicable.length,
   };
 }
 
