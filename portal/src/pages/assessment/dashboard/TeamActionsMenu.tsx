@@ -1,5 +1,5 @@
 // Team actions — the scorecard header's Change lead (opens the in-page
-// section, ChangeLeadSection: AT-10) / Reset assessment /
+// section, ChangeLeadSection: AT-10) / Start a new round (AT-2) /
 // Archive team controls (plus Create review deck, gated on RunAssessmentAgent),
 // mirroring the source app's TeamActionsMenu. Change lead is gated on
 // `ScoreAssessment`; Reset and Archive on `ManageTeamLifecycle` (AT-3: the
@@ -13,10 +13,8 @@ import { useState } from 'react';
 import {
   ConfirmDialog,
   DropdownMenu,
-  Stack,
-  T,
 } from '@connorhoehn/ui-components/shared';
-import { resetConfirmLines, teamActionKeys, type TeamActionKey } from './teamLifecycleModel';
+import { teamActionKeys, type TeamActionKey } from './teamLifecycleModel';
 import { useCapabilities } from '../../../lib/capabilities';
 import { toastError, toastSuccess } from '../../../lib/toastStore';
 import { sendJson } from '../../../lib/writeJson';
@@ -31,15 +29,15 @@ interface TeamActionsMenuProps {
   onChangeLead: () => void;
   /** The scorecard's open follow-up count, named in the reset confirmation. */
   openQuestions?: number;
-  /** POST reset-assessment succeeded — refetch the team detail. */
-  onChanged: () => void;
+  /** Start a new round chosen: the scorecard opens its Rounds & reports tab (AT-2). */
+  onStartRound: () => void;
+  onChanged?: () => void;
   /** Archive succeeded — the team has left the desk, navigate away from its scorecard. */
   onDeleted: () => void;
 }
 
-export function TeamActionsMenu({ teamId, teamName, currentLead, onChangeLead, openQuestions = 0, onChanged, onDeleted }: TeamActionsMenuProps) {
+export function TeamActionsMenu({ teamId, teamName, currentLead, onChangeLead, onStartRound, onDeleted }: TeamActionsMenuProps) {
   const { can, ready } = useCapabilities();
-  const [resetOpen, setResetOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
@@ -48,20 +46,6 @@ export function TeamActionsMenu({ teamId, teamName, currentLead, onChangeLead, o
   const canDeck = ready && can('RunAssessmentAgent');
   const canLifecycle = ready && can('ManageTeamLifecycle');
   if (!canScore && !canDeck && !canLifecycle) return null;
-
-  async function resetAssessment() {
-    setBusy(true);
-    try {
-      const res = await sendJson<{ note?: string }>(`/api/assessment/teams/${encodeURIComponent(teamId)}/reset-assessment`, 'POST');
-      toastSuccess(null, 'Assessment reset', res?.note ?? `${teamName}'s scoring is back to a clean slate; the previous result is kept.`);
-      setResetOpen(false);
-      onChanged();
-    } catch (err) {
-      toastError(null, 'Could not reset', (err as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  }
 
   async function archiveTeam() {
     setBusy(true);
@@ -80,7 +64,8 @@ export function TeamActionsMenu({ teamId, teamName, currentLead, onChangeLead, o
   const ITEMS: Record<TeamActionKey, { label: string; danger?: boolean; onSelect: () => void }> = {
     deck: { label: 'Create review deck', onSelect: () => navigate(deckPaths.newPage(teamId)) },
     lead: { label: 'Change lead', onSelect: onChangeLead },
-    reset: { label: 'Reset assessment', onSelect: () => setResetOpen(true) },
+    // AT-2: a reset starts the next round, with a reason, on the Rounds & reports tab (in place, no dialog).
+    reset: { label: 'Start a new round', onSelect: onStartRound },
     archive: { label: 'Archive team', danger: true, onSelect: () => setDeleteOpen(true) },
   };
 
@@ -94,23 +79,6 @@ export function TeamActionsMenu({ teamId, teamName, currentLead, onChangeLead, o
           items: teamActionKeys({ canDeck, canScore, canLifecycle }).map((key) => ITEMS[key]),
         }]}
       />
-
-      <ConfirmDialog
-        open={resetOpen}
-        onConfirm={() => void resetAssessment()}
-        onCancel={() => setResetOpen(false)}
-        title="Reset assessment?"
-        tone="caution"
-        confirmLabel={busy ? 'Resetting…' : 'Reset assessment'}
-        confirmDisabled={busy}
-        body={`Resetting ${teamName} changes this:`}
-      >
-        <Stack as="ul" gap="xs" className="list-disc pl-5" data-testid="reset-confirm-lines">
-          {resetConfirmLines({ openQuestions, lead: currentLead }).map((line) => (
-            <li key={line}><T size="sm" tone="secondary" wrap>{line}</T></li>
-          ))}
-        </Stack>
-      </ConfirmDialog>
 
       <ConfirmDialog
         open={deleteOpen}

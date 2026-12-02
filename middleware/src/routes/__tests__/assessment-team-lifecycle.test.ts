@@ -116,9 +116,13 @@ describe('reset', () => {
     expect(historyBefore).toBeGreaterThan(0);
     expect(approvedBefore).toBeGreaterThan(0);
 
-    const res = await request(buildApp(LEAD)).post('/api/assessment/teams/TEAM-001/reset-assessment');
+    const res = await request(buildApp(LEAD)).post('/api/assessment/teams/TEAM-001/reset-assessment').send({ reason: 'Re-assess after the re-org' });
     expect(res.status).toBe(200);
-    expect(res.body.note).toMatch(/^Reset by Jonas Lindqvist, \d{1,2} \w{3} \d{4}\./);
+    // AT-2: a reset starts the next round; the history says so, with the reason.
+    expect(res.body.note).toMatch(/^Round 2 started by Jonas Lindqvist, \d{1,2} \w{3} \d{4}: Re-assess after the re-org\./);
+    expect(res.body.round).toMatchObject({ number: 2, reason: 'Re-assess after the re-org' });
+    // The unsigned round 1 is kept as a publication, so re-assessing never loses it.
+    expect(M.publications().filter((p) => p.team_id === 'TEAM-001').map((p) => [p.kind, p.round_number])).toEqual([['round_closed', 1]]);
     expect(res.body.note).toContain(`${approvedBefore} approved exception`);
     expect(res.body.approved_exceptions_cleared).toBe(approvedBefore);
 
@@ -127,7 +131,7 @@ describe('reset', () => {
     expect(all.every((d) => d.current_level === null && !d.is_na)).toBe(true);
     const history = all.flatMap((d) => d.history);
     expect(history.length).toBeGreaterThan(historyBefore);
-    expect(history.filter((h) => h.rationale.startsWith('Reset by Jonas Lindqvist'))).not.toHaveLength(0);
+    expect(history.filter((h) => h.rationale.startsWith('Round 2 started by Jonas Lindqvist'))).not.toHaveLength(0);
     expect(all.reduce((n, d) => n + d.evidence.length, 0)).toBe(evidenceBefore);
     expect(all.flatMap((d) => d.follow_up_questions).filter((q) => q.status === 'OPEN')).toHaveLength(0);
     if (openQuestionsBefore) expect(res.body.questions_closed).toBe(openQuestionsBefore);

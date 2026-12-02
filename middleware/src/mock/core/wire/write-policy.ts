@@ -970,7 +970,7 @@ export const WRITE_SPECS: readonly WriteSpec[] = [
   {
     route: 'POST /api/assessment/teams/:id/reset-assessment',
     persona: 'assessment/admin',
-    safe: 'Blanks scores and appends history on registered score/team/feedback fixtures only (AT-3: history, evidence and the previous result are kept), all of which reset restores. The lead\'s bell item goes to the notification sink, which the harness does not attach. No AWS, no model, no timer.',
+    safe: 'Starts the next round (AT-2): blanks scores and appends history on registered score/team/feedback fixtures, adds one `round_closed` row to `assessment-publications` (AT-3: history, evidence and the previous result are kept), all of which reset restores. The lead\'s bell item goes to the notification sink, which the harness does not attach. No AWS, no model, no timer.',
     bodyFrom: 'routes/assessment.ts: no body.',
   },
   {

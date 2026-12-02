@@ -390,22 +390,14 @@ assessmentRouter.post('/teams/:id/scores/apply', scoreGate, lockGate, asyncHandl
   res.json(result);
 }));
 
+// AT-2 (audit AS-3): Reset now starts the team's next round (startRound
+// below): the previous round is kept, signed off or as a 'round_closed'
+// publication. Lead-only, records itself and rings the lead's bell as before;
+// the reason is the body's, or "Assessment reset" from an older caller.
 assessmentRouter.post('/teams/:id/reset-assessment', lifecycleGate, asyncHandler(async (req, res) => {
   const id = requireTeamId(req.params['id']);
-  const actor = teamActor(req);
-  const outcome = await provider.resetAssessment(id, actor);
-  if (!outcome) throw new NotFoundError(`team ${id} not found`);
-  void notifyAssessmentTeamLifecycle({
-    teamId: id, teamName: outcome.team.name, leadName: outcome.team.assessment_lead,
-    kind: 'reset', byUserId: actor.sub, byName: actor.name, detail: outcome.note,
-  });
-  await teamChanged(req, id, 'reset');
-  res.json({
-    ok: true, note: outcome.note, previous_result: outcome.previous_result,
-    approved_exceptions_cleared: outcome.approved_exceptions_cleared,
-    other_exceptions_cleared: outcome.other_exceptions_cleared,
-    questions_closed: outcome.questions_closed,
-  });
+  const given = (req.body as { reason?: unknown } | undefined)?.reason;
+  await startRound(req, res, id, typeof given === 'string' && given.trim() ? given : 'Assessment reset', 200);
 }));
 
 // AT-2 (audit AS-2): publishing stores the team's result as it stands, with
@@ -444,7 +436,7 @@ assessmentRouter.get('/teams/:id/publications/:publicationId', viewGate, asyncHa
 // reason; an unsigned round is kept as a 'round_closed' publication first, the
 // previous levels stay as the previous result, and the lead's bell rings as a
 // reset's did. POST /teams/:id/reset-assessment is the same act.
-async function startRound(req: express.Request, res: express.Response, id: string, reason: unknown): Promise<void> {
+async function startRound(req: express.Request, res: express.Response, id: string, reason: unknown, okStatus = 201): Promise<void> {
   const actor = teamActor(req);
   const result = await rounds.startNextRound(id, actor, reason);
   if (!result.ok) { refuse(res, result); return; }
@@ -454,7 +446,7 @@ async function startRound(req: express.Request, res: express.Response, id: strin
     kind: 'reset', byUserId: actor.sub, byName: actor.name, detail: outcome.note,
   });
   await teamChanged(req, id, 'round');
-  res.status(201).json({
+  res.status(okStatus).json({
     ok: true, round: result.round, closed: result.closed, note: outcome.note, previous_result: outcome.previous_result,
     approved_exceptions_cleared: outcome.approved_exceptions_cleared,
     other_exceptions_cleared: outcome.other_exceptions_cleared,

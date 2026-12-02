@@ -8,6 +8,7 @@
 //   AT2.e  an assessor's (Asha's) write to the locked round is refused in words, and her controls are gone
 //   AT2.f  Jonas starts the next round with a reason, in place; the previous round's result is still readable
 //   AT2.g  the Dashboard's team table shows each team's round
+//   AT2.h  the team menu's Reset is now "Start a new round" and lands on the in-place reason form, no dialog
 //
 //   node scripts/journeys/assessment-at2.mjs --out <dir>      (PORTAL_URL, MIDDLEWARE_URL: a mock stack of your own)
 //   or: cd portal && JOURNEY_MIDDLEWARE_PORT=4449 JOURNEY_PORTAL_PORT=5449 node ../scripts/journeys/run-demo-moments.mjs --journey assessment-at2
@@ -157,6 +158,17 @@ try {
     const file = await shot(page, 'AT2g-dashboard-rounds');
     await page.close();
     return { ok: chips.some((c) => /Round 2 · Open/.test(c)) && chips.some((c) => /Round 1 · Open/.test(c)), detail: `${chips.length} round chips; ${file}` };
+  });
+
+  await step('AT2.h', async () => {
+    const page = await open(jonas, '/assessment/teams/TEAM-004', (p) => p.getByRole('button', { name: /Actions for/ }));
+    await page.getByRole('button', { name: /Actions for/ }).click();
+    await page.getByRole('menuitem', { name: 'Start a new round' }).click();
+    await page.getByTestId('team-next-round-reason').waitFor({ timeout: 20_000 });
+    const dialogs = await page.getByRole('dialog').count();
+    const file = await shot(page, 'AT2h-menu-start-round');
+    await page.close();
+    return { ok: dialogs === 0, detail: `reason form shown, ${dialogs} dialogs; ${file}` };
   });
 } finally {
   await browser.close();

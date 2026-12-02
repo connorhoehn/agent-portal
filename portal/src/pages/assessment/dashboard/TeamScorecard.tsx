@@ -272,6 +272,7 @@ export function TeamScorecard({ teamId, tab, onTabChange, revealDiscussion = fal
               currentLead={team.assessment_lead}
               onChangeLead={() => setLeadEditing(true)}
               openQuestions={team.followups_open}
+              onStartRound={() => onTabChange('rounds')}
               onChanged={refresh}
               onDeleted={() => navigate('/assessment/teams')}
             />
