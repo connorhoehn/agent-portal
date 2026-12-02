@@ -216,6 +216,8 @@ async function main() {
   const runUrl = (ref) => `/iq/runs/${encodeURIComponent(ref)}`;
   let firstProposalId = null;
   let after80 = null;
+  // Auth Migration's allocation as seeded, so the walk can hand it back once the 80 percent story is told.
+  let seededAllocation = null;
 
   try {
     await signIn(VERA);
@@ -231,6 +233,7 @@ async function main() {
         return (await getJson('/api/budgets')).budgets.find((b) => b.orgProjectId === PROJECT);
       };
       // The run's own cost and hold add under a percent, so the allocation is set from what is spent to read 79.4%.
+      seededAllocation = (await getJson('/api/budgets')).budgets.find((b) => b.orgProjectId === PROJECT)?.allocatedUsd ?? null;
       const first = await narrow(ALLOCATION);
       check(first?.threshold?.percent != null, `no threshold on ${NAME}'s budget`);
       const before = await narrow(Math.round((ALLOCATION * first.threshold.percent / 79.4) * 100) / 100);
@@ -527,6 +530,13 @@ async function main() {
 
     // ── R1. A run that sent no report block says it did not report ──
     await step('R1: a run that sent no report block says it did not report', async () => {
+      // L1 narrowed Auth Migration's allocation to tell the 80 percent story and the dispatches since spent past it.
+      // Vera, who owns that budget, puts it back to what it was, as she would before starting new work on it.
+      if (seededAllocation != null) {
+        await signIn(VERA);
+        const put = await api.put(`${PORTAL}/api/budgets/${PROJECT}`, { data: { allocatedUsd: seededAllocation } });
+        check(put.status() === 200, `restoring ${NAME}'s allocation answered ${put.status()}`);
+      }
       // Starting a run with no work item is a codebase administrator's action.
       await signIn({ userId: 'u-hr', role: 'hr-admin' });
       const list = (await getJson('/api/agent-projects')).projects ?? [];
