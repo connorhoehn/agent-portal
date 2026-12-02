@@ -111,6 +111,7 @@ Reading and navigating Plan and Design is solid: every page loads for all five r
 - Why: design threads are written by agents only, and no page says so.
 - Fix: decide whether people can start a design; if yes add create and a comment box, if no say on the page where designs come from. Size M. Repo: middleware and portal
 - Ledger: new
+- Fixed: 2 December, `66d7cfe66`. The Designs page says where designs come from and each design has a discussion thread; Add contributor opens a prefilled Access request for the people the viewer may request for; a decided decision can be reopened with a reason and its header names who decided.
 
 #### WP-10: No way to add a contributor from Work
 - Severity: major
@@ -120,6 +121,7 @@ Reading and navigating Plan and Design is solid: every page loads for all five r
 - Why: by design membership is governed by Access, but Work shows no path to it.
 - Fix: an "Add contributor" or "Request membership" action on the tab that opens the Access request. Size M. Repo: portal
 - Ledger: new
+- Fixed: 2 December, `66d7cfe66`. The Designs page says where designs come from and each design has a discussion thread; Add contributor opens a prefilled Access request for the people the viewer may request for; a decided decision can be reopened with a reason and its header names who decided.
 
 #### WP-11: Initiatives list, Sprints and Designs are unusable at 390px
 - Severity: minor
@@ -147,6 +149,7 @@ Reading and navigating Plan and Design is solid: every page loads for all five r
 - Why: the header and activity read the named decider, not the actor.
 - Fix: add reopen for the decider, show the actual decider, and use one word for the state. Size S to M. Repo: portal and middleware
 - Ledger: new
+- Fixed: 2 December, `66d7cfe66`. The Designs page says where designs come from and each design has a discussion thread; Add contributor opens a prefilled Access request for the people the viewer may request for; a decided decision can be reopened with a reason and its header names who decided.
 
 #### WP-14: "Cancelled" is offered on a done item and always refused
 - Severity: minor
