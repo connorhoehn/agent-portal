@@ -219,6 +219,7 @@ Reading and navigating Plan and Design is solid: every page loads for all five r
 - Evidence: READ (the route comment says "there is no DELETE") and OBSERVED: no delete control on the item I created by mistake-proofing the flow.
 - Fix: decide whether Cancelled is the only removal, and say so on the item. Size S. Repo: middleware and portal
 - Ledger: new
+- Fixed: 2 December, `608360a00`. Cancelled is how a mistaken work item is removed: it takes a reason, says who and why on the item, leaves the board, the list and every count, and can be reopened; a cancel is refused while a run on the item is in flight.
 
 #### WP-22: Breadcrumbs and headings drift between pages
 - Severity: polish
