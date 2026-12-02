@@ -12,7 +12,7 @@ Keeping it: when a row is done, delete it and name the row id in the commit mess
 - **What is left is mostly large:** the agent cannot act outside decks (CO-2), records cannot be managed after they are made (W-4, S-2), an assessment never closes (AT-2), Pipelines is read-only (PL-2), several features cannot leave the mock (P-23), and Milo's rebuild is half landed (M-1 to M-3).
 - **Dependencies are level:** every repository released and pinned forward on 1 December, and the portal pins the current release of each.
 - **Not re-checked since 27 November:** the two side worktrees (B-3, B-4) and Actions on the private repositories (CI-1).
-- **95 rows are open:** platform and money 15, Candidates 11, Milo 10, Social and the shell 8, dependency repositories 8, Work 6, meeting assistant 6, CI 5, the agent composer 5, branches 4, Assessment 3, Pipelines 3, voice 3, UI library 3, Access 2, documents 2, planned 1.
+- **94 rows are open:** platform and money 15, Candidates 11, Milo 10, Social and the shell 8, dependency repositories 8, meeting assistant 6, CI 5, Work 5, the agent composer 5, branches 4, Assessment 3, Pipelines 3, voice 3, UI library 3, Access 2, documents 2, planned 1.
 
 ## Closed since the first sweep
 
@@ -41,7 +41,7 @@ The owner asked for these to be decided rather than held for review. Each is rec
 
 ## Next, in order
 
-1. **The rows in flight** (1 December): Knowledge and Runbooks on the mock (W-9, W-10), the Operate pages and Pipelines' smaller gaps (W-11, PL-3).
+1. **The rows in flight** (1 December): the Operate pages and Pipelines' smaller gaps (W-11, PL-3).
 2. **The larger packages,** in the order the owner's way of working needs them: typed actions for the composer (CO-2), managing records after they are made (W-4, S-2), closing an assessment (AT-2), then the no-modals sweep (S-7) and phone width (S-8, with the library batch U-4).
 3. **Money.** Milo's unmetered spend (M-5) and the assessment dispatcher (P-12).
 4. **Milo (M-1 to M-3).** The audio gate, then the turn owner as the default, then the phase-1 deletion, which also stops paying for the unused speech-to-speech session.
@@ -113,9 +113,8 @@ The owner asked for these to be decided rather than held for review. Each is rec
 |---|---|---|---|---|---|
 | W-4 | Plan records can be created and then not managed: an initiative cannot be renamed, closed or deleted; a sprint cannot be started, completed or edited; nothing in the portal raises a decision; designs cannot be started or commented on; a contributor cannot be added from Work; a decision cannot be reopened. | Audit WP-6 to WP-10, WP-13, WP-21 | Open | Extend the initiative and sprint update routes and edit in place; add "Raise a decision"; say on the Designs page where designs come from, or add create; link "Add contributor" to an Access request | L |
 | W-7 | The Agent library has no write path: "New asset" makes a prompt that the library and Search never show, and a prompt cannot be deleted or renamed. | Audit WB-5, WB-10 | Open | List Prompt Studio prompts in the library, or give library assets create, edit and retire; index prompts in Search | L |
-| W-10 | Runbooks: on the mock a runbook cannot be seen to change what a run does; a person cannot retire one, withdraw a proposal or correct one filed with errors; runbooks are matched to a run by single shared words. | Audit WB-35 to WB-40 | Open | Have the mock runner report against the runbooks it was given; add Retire and Withdraw and lint before filing; raise the matching threshold | M |
 | W-11 | Operate pages contradict each other and call fixtures live: three pages disagree on what is deployed, Sessions and Memory disagree, Observability says "Live" over numbers that do not move with traffic, Compare is empty for any selection, and "Runs" and "Changes" each name several different things. | Audit WB-7, WB-12 to WB-15, WB-19, WB-48, WB-52, WB-53 | Open | Feed the mock's own traffic into the observability reads, or mark those pages as demo data; one source for what is deployed; rename the duplicates | M |
-| W-13 | The smaller gaps in the Work tenant: raw ids and model ids on screen, empty states with no next step, lock pages reached from links, the Computers page. | Audit: the minor and polish findings in the two Work documents | Open | Work through them page by page | M |
+| W-13 | The smaller gaps in the Work tenant: raw ids and model ids on screen, empty states with no next step, lock pages reached from links, the Computers page. | Audit: the minor and polish findings in the two Work documents Also open from the Knowledge and Runbooks work of 1 December: runbook findings WB-38 to WB-40; the ingest pages open only to the HR admin while the API also serves the org leader; a withdrawn proposal's card says "Rejected" (the library's wording). | Open | Work through them page by page | M |
 | W-15 | Left from the bots work of 1 December: the Bots table still scrolls sideways at 1280 and 1440 with the first column pinned; a bot's name and target cannot be edited. (Bots in Work search landed the same day with ui-components 2.553.0.) | `portal/src/pages/admin` bots list | Open | Fit the table; name and target edits | S |
 
 ## Assessment tenant

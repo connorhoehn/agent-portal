@@ -46,6 +46,7 @@ The counts in this document are as found on 30 November. Each fix is also marked
 - 1 December, `59ae85b93`:  (ledger AT-10, AC-6, C-40, W-14). Change lead, New campaign, the review keep and revoke, the candidate's Edit details and the job page's Cancel are in the page, not dialogs; the Access trail filters by whose access; a review task names the tenant's leads; an answered question shows on its session with a link from the run.
 - 1 December, `048a7d643`: SW-1, SW-25, SW-27, SW-38, AS-10, AS-12, AS-14 (ledger S-9, AT-7). Every tab is titled with its page and its tenant's own name and the chooser carries the tenant's brand; Social's landing pages open on the latest item; settings is called Configuration everywhere; Assessment has Runs and Work graph in place of two Activities, no unused cohort motions, a read-only Rubric page, and a Communication section without Work's channels.
 - 1 December, `ee985fa23`: WB-41, WB-42, WB-44, WB-35 (ledger W-9). On the mock an uploaded document syncs, is listed, is found in search by its text and can be deleted; the Documents tab reads the mock and says a refused credential in plain words; the Landing zone tab lists files; a runbook is no longer matched to a run on common words.
+- 1 December, `79e4ad1c2`: WB-36, WB-37 (ledger W-10). A run reports what it did with each runbook it was given; a runbook can be retired and a proposal withdrawn or corrected, each with a reason and a record; a draft is linted before filing; the Runbooks pages open on the latest item.
 
 ## Summary
 

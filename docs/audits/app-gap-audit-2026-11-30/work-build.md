@@ -423,6 +423,7 @@ The flows the first pass did not reach mostly work at the surface and break one 
 - Why: READ by a sub-agent: the mock's outcome is fixed by work-item labels (`middleware/src/mock/run-report-fixtures.ts:40`), with one hand-wired exception (`:87`).
 - Fix: let the mock runner report "followed" for a runbook it was given and vary the outcome for at least one seeded obstacle. Size M. Repo: middleware (mock)
 - Ledger: new
+- Fixed: 1 December, `79e4ad1c2`. A run reports what it did with each runbook it was given; a runbook can be retired and a proposal withdrawn or corrected, each with a reason and a record; a draft is linted before filing; the Runbooks pages open on the latest item.
 
 #### WB-37: A person cannot retire a runbook, withdraw a proposal, or correct one filed with errors
 - Severity: minor
@@ -432,6 +433,7 @@ The flows the first pass did not reach mostly work at the surface and break one 
 - Why: nothing in the portal calls `POST /api/runbooks/:id/retire` (`middleware/src/routes/runbooks.ts:1037`) or the withdraw route (`:973`); `portal/src/pages/runbooks/ProposalsTab.tsx:2` wrongly says no withdraw route exists.
 - Fix: add Retire (with a reason) and Withdraw, and run the lint before filing. Size M. Repo: portal
 - Ledger: new
+- Fixed: 1 December, `79e4ad1c2`. A run reports what it did with each runbook it was given; a runbook can be retired and a proposal withdrawn or corrected, each with a reason and a record; a draft is linted before filing; the Runbooks pages open on the latest item.
 
 #### WB-38: Rejecting a proposal with the "optional" reason left blank is refused
 - Severity: minor
