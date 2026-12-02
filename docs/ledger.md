@@ -12,7 +12,7 @@ Keeping it: when a row is done, delete it and name the row id in the commit mess
 - **What is left is mostly large:** the agent cannot act outside decks (CO-2), records cannot be managed after they are made (W-4, S-2), an assessment never closes (AT-2), Pipelines is read-only (PL-2), several features cannot leave the mock (P-23), and Milo's rebuild is half landed (M-1 to M-3).
 - **Dependencies are level:** every repository released and pinned forward on 1 December, and the portal pins the current release of each.
 - **Not re-checked since 27 November:** the two side worktrees (B-3, B-4) and Actions on the private repositories (CI-1).
-- **93 rows are open:** platform and money 15, Candidates 11, Milo 10, Social and the shell 8, dependency repositories 8, meeting assistant 6, CI 5, the agent composer 5, branches 4, Work 4, Assessment 3, Pipelines 3, voice 3, UI library 3, Access 2, documents 2, planned 1.
+- **90 rows are open:** platform and money 15, Candidates 11, Milo 10, Social and the shell 8, dependency repositories 8, meeting assistant 6, CI 5, the agent composer 5, branches 4, Work 4, Assessment 3, Pipelines 3, voice 3, UI library 3, Access 2, documents 2, planned 1.
 
 ## Closed since the first sweep
 
@@ -96,7 +96,6 @@ The owner asked for these to be decided rather than held for review. Each is rec
 | Id | Item | Evidence | Status | Next action | Size |
 |---|---|---|---|---|---|
 | C-18 | A new opening's kit starts empty with no way to copy another's. Needs a body field or route, a snapshot recapture and a picker on the new-opening page. | `middleware/src/routes/interviews/openings.ts:103` | Open | Copy a kit from another opening | M |
-| C-39 | Two walk failures seen on 1 December and not yet looked at: the starting-soon sweep rings no bell (harness check H0.h), and one of two open interview windows stays in after a reload (I2.1g). | `npm run journey:interviews`; walk piece I2.1 | Open | Reproduce each, decide product or walk, fix | S |
 
 ### Delivery and coverage
 
@@ -208,7 +207,6 @@ Built and hardened through 10 November; nothing has changed since the interviews
 | Id | Item | Evidence | Status | Next action | Size |
 |---|---|---|---|---|---|
 | V-1 | The capability catalogue is 652 characters under the context-window limit, so the next capability has to trim first. | `docs/voice-navigator-gaps.md` "Coverage (10 November)"; `portal/src/lib/voice/__tests__/contextWindow.test.ts:129` | Open | Trim or split the catalogue per tenant before adding Candidates or access capabilities | M |
-| V-2 | Three catalogue gaps: decision records are found only by a naming convention, the bell's entries have no read route of their own, and a runbook is still called a "document" in one knowledge search line. | `docs/voice-navigator-gaps.md` "Coverage (10 November)", Open | Open | Three small fixes | S |
 | V-3 | No real session has run in a deployed environment, and the four and a half silent minutes of 9 November have no proven cause. | `docs/next-steps.md:460`, `:767` | Open | Cloud-side; diagnostics are in place for the next occurrence | S |
 
 ## Meeting assistant and learning loop
@@ -222,7 +220,6 @@ The learning loop is done. The meeting assistant outside interviews is merged wi
 | A-6 | Package 8: joining scheduled rooms on its own, a real media participant, minutes from the recorded transcript. | `docs/next-steps.md:1093` | Open | Not before M-6 | L |
 | A-7 | Small leftovers: unit-test-only paths with no walk step, "Create work item" pressed twice across two servers, the meeting page missing from the DOM audit's route list, the proposal bell wording. | `docs/meeting-assistant-audit.md` "Still open" (third sweep) | Open | Batch into one cleanup lane | M |
 | A-8 | Films that were asked for and not made: document collaboration, the whiteboard, and the access tenant with live cursors. | `docs/next-steps.md:1081` | Open | The film tooling is on `main` now; schedule when wanted | M |
-| A-9 | The mock world has no ledger entry with an unknown cost and fewer runs than one page, so two walk assertions only run "when present". | `docs/next-steps.md:1041` The Runs page asks for 100 rows at a time, so the mock needs more than 100 runs (`middleware/src/mock/run-reports.ts`); the two checks are in `scripts/journeys/learning-loop-value-sweep.mjs`. | Open | Add one unknown-cost row and enough runs to the mock world | S |
 
 ## UI library
 
