@@ -118,6 +118,12 @@ describe('getProjectActivitySeries — mock mode', () => {
     const wantRuns = new Map<string, number>();
     const wantSpend = new Map<string, number>();
     for (const run of [...(MOCK_BOT_RUNS[bot.id] ?? []), ...marketplace]) {
+      // A run with no posted cost is not counted, on either path (the Aurora
+      // predicate requires cost_usd IS NOT NULL, like the ledger's run count).
+      // Since ledger A-9 one of auth-dep-watch's seeded runs has an unknown
+      // cost (its box went before it reported usage), so the expectation skips
+      // it the same way rather than pinning every run in the history.
+      if (run.costUsd == null) continue;
       const key = run.startedAt.slice(0, 10);
       wantRuns.set(key, (wantRuns.get(key) ?? 0) + 1);
       wantSpend.set(key, Math.round(((wantSpend.get(key) ?? 0) + (run.costUsd ?? 0)) * 100) / 100);
