@@ -43,6 +43,7 @@ The tenant opens cleanly for all three roles: 16 routes, no page errors apart fr
 - Why: the route builds the record and returns it (`middleware/src/routes/assessment.ts:493-504`); the page only toasts (`portal/src/pages/assessment/ReportsPage.tsx:235-249`).
 - Fix: store each publication with its snapshot, show "last published by, when" and a history, confirm first, and notify the team's assessors. Size M. Repo: middleware, portal
 - Ledger: new
+- Fixed: 2 December, `9681f4e09`. Publishing stores a snapshot of the team's result with a history; a lead signs a round off and it locks; Reset starts a new round and the previous result stays readable.
 
 #### AS-3: No round, lock or sign-off
 - Severity: major
@@ -52,6 +53,7 @@ The tenant opens cleanly for all three roles: 16 routes, no page errors apart fr
 - Why: re-assessing a team means "Reset assessment", which returns every score to unassessed and keeps no copy of the previous result (`portal/src/pages/assessment/dashboard/TeamActionsMenu.tsx:129-138`).
 - Fix: add a round per team (opened, scored, signed off by a lead, locked) with past rounds readable, and make Reset start a new round. Size L. Repo: middleware, portal
 - Ledger: new
+- Fixed: 2 December, `9681f4e09`. Publishing stores a snapshot of the team's result with a history; a lead signs a round off and it locks; Reset starts a new round and the previous result stays readable.
 
 #### AS-4: An assessor can delete a team for good
 - Severity: major
