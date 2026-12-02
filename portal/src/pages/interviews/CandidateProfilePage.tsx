@@ -572,7 +572,8 @@ function DeletionsSection({ rows, asks, onAsk }: { rows: DeletionView[] | null; 
 
 /**
  * The recruiter's notes on the candidate (ledger C-37), for those who may edit the candidate: the text reads as text,
- * a click edits it in place, and Enter or leaving the field saves it under the editor's name. No form under the page.
+ * a click edits it in place over several lines (Enter starts a new line), and Cmd/Ctrl+Enter or leaving the field saves it
+ * under the editor's name. No form under the page.
  */
 function NotesSection({ candidateId, notes, notesVersion, changed, onSaved }: {
   candidateId: string; notes: string; notesVersion: string | null; changed: NotesChanged | null; onSaved: () => void;
@@ -590,7 +591,7 @@ function NotesSection({ candidateId, notes, notesVersion, changed, onSaved }: {
   return (
     <DetailSection variant="heading" as="h2" title="Notes" hint={notesChangedLine(changed)} data-testid="interviews-profile-notes">
       <Stack gap="xs">
-        <InlineEditableText label="Notes" value={notes} placeholder="Add notes for the hiring team" maxLength={4000} disabled={saving}
+        <InlineEditableText label="Notes" multiline value={notes} placeholder="Add notes for the hiring team" maxLength={4000} disabled={saving}
           onCommit={(v) => void commit(v)} data-testid="interviews-profile-notes-text" />
         {error && <InlineAlert tone="error" onDismiss={() => setError(null)}>{error}</InlineAlert>}
       </Stack>

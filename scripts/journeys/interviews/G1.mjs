@@ -503,7 +503,8 @@ export default async function run(ctx) {
     const NOTE = 'Ask about the ledger migration he led; he prefers a January start.';
     await input.fill(NOTE);
     const editing = await snap(page, 'G1k-notes-editing', [1440], 'interviews-profile-notes');
-    await input.press('Enter');
+    // Notes edit over several lines: Enter is a new line, Cmd/Ctrl+Enter saves.
+    await input.press('ControlOrMeta+Enter');
     const saved = await until(async () => /Changed by Greta Lindqvist/.test(await page.getByTestId('interviews-profile-notes').innerText()));
     await page.reload({ waitUntil: 'domcontentloaded' });
     await seen(page, 'interviews-profile-notes');
