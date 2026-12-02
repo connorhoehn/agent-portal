@@ -40,7 +40,7 @@ import { requireInitiativeScope } from '../lib/initiative-scope.js';
 import { noteSearchWriteSoon } from '../lib/search-index/writes.js';
 import { decisionRecordDocumentId } from '../providers/work-documents.js';
 import {
-  CREATE_STATES, DECISION_OUTCOMES, DECISION_SOURCES, WAITING_STATUSES, createDecision, decideDecision, getDecision, listDecisions,
+  CREATE_STATES, DECISION_OUTCOMES, DECISION_SOURCES, WAITING_STATUSES, createDecision, decideDecision, getDecision, listDecisions, reopenDecision,
   type CreateDecisionInput, type CreateState, type DecisionOutcome, type DecisionSource,
 } from '../providers/decisions.js';
 
@@ -91,7 +91,16 @@ async function people() {
   return { getUser: identity.getUser, getProject: projects.getProject };
 }
 
-interface CreateBody { initiativeId: string; statement: string; state: CreateState; participants: string[]; source: DecisionSource; callId: string | null }
+interface CreateBody {
+  initiativeId: string; statement: string; state: CreateState; participants: string[]; source: DecisionSource; callId: string | null;
+  /** Ledger W-4 (WP-8), raising in the page: its context, its options, who decides, the work it holds up. */
+  context: string | null; options: string[]; deciderId: string | null; workItemId: string | null;
+}
+
+/** The longest context a raised decision keeps, and the limits on its options. */
+export const CONTEXT_MAX = 1000;
+export const OPTIONS_MAX = 6;
+export const OPTION_MAX = 120;
 
 function createBody(raw: unknown): CreateBody {
   const b = (raw ?? {}) as Record<string, unknown>;
@@ -111,7 +120,20 @@ function createBody(raw: unknown): CreateBody {
   if (!Array.isArray(list) || list.some((p) => typeof p !== 'string' || !p.trim())) throw new ValidationError('participants must be a list of user ids');
   const participants = [...new Set((list as string[]).map((p) => p.trim()))];
   if (participants.length > PARTICIPANTS_MAX) throw new ValidationError(`participants must name at most ${PARTICIPANTS_MAX} people`);
-  return { initiativeId, statement, state: b['state'] as CreateState, participants, source, callId };
+  const context = typeof b['context'] === 'string' && b['context'].trim() ? b['context'].trim() : null;
+  if (b['context'] != null && typeof b['context'] !== 'string') throw new ValidationError('context must be a string');
+  if (context && context.length > CONTEXT_MAX) throw new ValidationError(`context must be at most ${CONTEXT_MAX} characters`);
+  const rawOptions = b['options'] ?? [];
+  if (!Array.isArray(rawOptions) || rawOptions.some((o) => typeof o !== 'string')) throw new ValidationError('options must be a list of answers');
+  const options = (rawOptions as string[]).map((o) => o.replace(/\s+/g, ' ').trim()).filter(Boolean);
+  if (options.length === 1) throw new ValidationError('give at least two options, or none');
+  if (options.length > OPTIONS_MAX) throw new ValidationError(`give at most ${OPTIONS_MAX} options`);
+  if (options.some((o) => o.length > OPTION_MAX)) throw new ValidationError(`each option is at most ${OPTION_MAX} characters`);
+  const deciderId = typeof b['deciderId'] === 'string' && b['deciderId'].trim() ? b['deciderId'].trim() : null;
+  const workItemId = typeof b['workItemId'] === 'string' && b['workItemId'].trim() ? b['workItemId'].trim() : null;
+  const state = b['state'] as CreateState;
+  if (state === 'resolved' && (options.length > 0 || deciderId)) throw new ValidationError('options and a decider are for a decision raised to be decided, not one recorded as decided');
+  return { initiativeId, statement, state, participants, source, callId, context, options, deciderId, workItemId };
 }
 
 // POST /api/graph/decisions { initiativeId, statement, state: 'resolved' | 'waiting', participants?: userId[], source: 'call' | 'manual', callId? }
@@ -137,6 +159,16 @@ decisionsRouter.post(
     if (!project) throw new NotFoundError('Initiative not found');
     // Raising a decision on an initiative is its own people's (owner, contributor, org-wide role).
     if (!await requireInitiativeScope(req, res, body.initiativeId, { action: 'raise decisions' })) return;
+    // The decider a raiser names is one of the initiative's own people (else its owner decides).
+    if (body.deciderId) {
+      const onIt = body.deciderId === project.ownerId || (project.contributors ?? []).some((c: { personId: string }) => c.personId === body.deciderId);
+      if (!onIt) throw new ValidationError('the decider must be the initiative\'s owner or one of its contributors');
+    }
+    // The work item it holds up is on the same initiative.
+    if (body.workItemId) {
+      const item = await (await import('../providers/work-items.js')).getWorkItem(body.workItemId);
+      if (!item || item.projectId !== body.initiativeId) throw new ValidationError('the work item must be on the same initiative');
+    }
 
     let decidesThis = false;
     if (body.state === 'resolved') {
@@ -166,7 +198,7 @@ decisionsRouter.post(
       agreed.push({ id: user.personId ?? sub, personId: user.personId ?? null, name: user.displayName?.trim() || sub });
     }
     const actor = await decisionActor(session);
-    const decider = body.state === 'resolved' ? actor.personId : project.ownerId ?? null;
+    const decider = body.state === 'resolved' ? actor.personId : body.deciderId ?? project.ownerId ?? null;
     const rows: CreateDecisionInput['participants'] = [];
     const seen = new Set<string>();
     const add = (personId: string | null, role: 'decider' | 'contributor') => {
@@ -186,6 +218,7 @@ decisionsRouter.post(
     const created = await createDecision({
       id, projectId: body.initiativeId, statement: body.statement, state: body.state, participants: rows,
       actorId: actor.id, actorName: actor.name, source: body.source, callId: body.callId, people: named,
+      summary: body.context, options: body.options, workItemId: body.workItemId,
     });
     if (!created) throw new NotFoundError('Decision not found');
     logAuthz(eventFromSession(session, body.state === 'resolved' ? 'DecideDecision' : 'RaiseDecision', 'ALLOW', {
@@ -294,6 +327,52 @@ decisionsRouter.post(
     noteSearchWriteSoon({ type: 'decision', id });
     // The work it held up changed with it (providers/work-items.ts settleWorkBlockedOn).
     for (const w of out.settled) noteSearchWriteSoon({ type: 'work', id: w.id });
+    res.json({ ...await nameDeciders(session, out.decision), viewerMayDecide: true });
+  }),
+);
+
+// POST /api/graph/decisions/:id/reopen { reason }
+//
+// Ledger W-4 (audit WP-13): a decided decision (resolved or rejected) goes back
+// to waiting, recorded with the reason as a 'reopened' event in its history.
+// Who may: the people who may decide it (its decider, the initiative's owner,
+// an org-leader or admin; lib/decision-authority.ts), behind DecideDecision.
+// 400 no reason; 403 NOT_DECIDER; 404 no such decision; 409 it is still waiting.
+decisionsRouter.post(
+  '/:id/reopen',
+  requireAction('DecideDecision'),
+  asyncHandler(async (req, res) => {
+    const session = resolveSession(req);
+    if (!session) { res.status(401).json({ error: 'Unauthenticated', code: 'SESSION_INVALID' }); return; }
+    const id = String(req.params['id'] ?? '');
+    const raw = (req.body ?? {}) as { reason?: unknown };
+    if (raw.reason != null && typeof raw.reason !== 'string') throw new ValidationError('reason must be a string');
+    const reason = typeof raw.reason === 'string' ? raw.reason.trim() : '';
+    if (!reason) throw new ValidationError('say why it is being reopened (reason)');
+    if (reason.length > RATIONALE_MAX) throw new ValidationError(`reason must be at most ${RATIONALE_MAX} characters`);
+
+    const decision = await getDecision(id);
+    if (!decision) throw new NotFoundError('Decision not found');
+    const verdict = await mayDecideDecision(session, decision);
+    if (!verdict.ok) {
+      logAuthz(eventFromSession(session, 'DecideDecision', 'DENY', { path: req.path, reason: 'reopen: not the decider or a lead' }));
+      res.status(403).json({ error: 'only its decider, the initiative\'s owner or an org-leader can reopen this decision', code: 'NOT_DECIDER', action: 'DecideDecision', role: session.role });
+      return;
+    }
+    if (WAITING_STATUSES.includes(decision.status)) {
+      res.status(409).json({ error: 'this decision is still waiting; there is nothing to reopen', status: decision.status });
+      return;
+    }
+    if (!await isAllowed(session, 'DecideDecision', { decidesThis: verdict.decidesThis })) {
+      res.status(403).json({ error: 'Forbidden', action: 'DecideDecision', role: session.role, tenant: session.tenant });
+      return;
+    }
+    const actor = await decisionActor(session);
+    const out = await reopenDecision(id, { reason, actorId: actor.id, actorName: actor.name });
+    if (out.kind === 'not-found') throw new NotFoundError('Decision not found');
+    if (out.kind === 'waiting') { res.status(409).json({ error: 'this decision is still waiting; there is nothing to reopen' }); return; }
+    logAuthz(eventFromSession(session, 'DecideDecision', 'ALLOW', { path: req.path, reason: `reopened via ${verdict.via}` }));
+    noteSearchWriteSoon({ type: 'decision', id });
     res.json({ ...await nameDeciders(session, out.decision), viewerMayDecide: true });
   }),
 );

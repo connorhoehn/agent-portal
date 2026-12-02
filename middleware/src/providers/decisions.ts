@@ -96,7 +96,7 @@ function creationFields(source: unknown, callId: unknown, people: unknown): Pick
 /** A stored event kind as the history reads it; anything unknown reads as the decide it most likely was. */
 function eventKind(raw: unknown): DecisionEventKind {
   const k = String(raw);
-  return k === 'rejected' || k === 'recorded' || k === 'raised' ? k : 'resolved';
+  return k === 'rejected' || k === 'recorded' || k === 'raised' || k === 'reopened' ? k : 'resolved';
 }
 
 export interface DecisionDetail {
@@ -538,17 +538,27 @@ export interface CreateDecisionInput {
   callId: string | null;
   /** Who agreed, by name (unlinked accounts too), for the history line. */
   people: NamedBy[];
+  /** Ledger W-4 (WP-8): the context a raised decision carries (its summary). */
+  summary?: string | null;
+  /** The answers it offers, two or more (else the statement is its one option). */
+  options?: string[];
+  /** The work item it holds up, on the same initiative (decisions.work_item_id). */
+  workItemId?: string | null;
 }
 
 export async function createDecision(input: CreateDecisionInput): Promise<DecisionDetail | null> {
   const resolved = input.state === 'resolved';
-  const options: DecisionOption[] = [{ id: AGREED_OPTION_ID, label: input.statement }];
+  const options: DecisionOption[] = input.options && input.options.length > 1
+    ? input.options.map((label, i) => ({ id: `opt-${i + 1}`, label }))
+    : [{ id: AGREED_OPTION_ID, label: input.statement }];
   const kind: DecisionEventKind = resolved ? 'recorded' : 'raised';
+  const summary = input.summary ?? null;
+  const workItemId = input.workItemId ?? null;
   if (config.mock.aurora) {
     const at = clock.nowIso();
     decisionRows.rows().push({
-      id: input.id, topic: input.statement, summary: null, status: resolved ? 'resolved' : 'open',
-      projectId: input.projectId, requiredRole: null, decidedAt: resolved ? at : null, escalatedAt: null, workItemId: null,
+      id: input.id, topic: input.statement, summary, status: resolved ? 'resolved' : 'open',
+      projectId: input.projectId, requiredRole: null, decidedAt: resolved ? at : null, escalatedAt: null, workItemId,
       decidedBy: resolved ? input.actorId : null, resolution: resolved ? input.statement : null, resolvedAt: resolved ? at : null,
       options,
     });
@@ -563,11 +573,12 @@ export async function createDecision(input: CreateDecisionInput): Promise<Decisi
 
   await withTransaction(async (tx) => {
     await tx(
-      `INSERT INTO decisions (id, topic, summary, status, project_id, options, decided_at, resolved_at, decided_by, resolution)
-       VALUES (:id, :topic, NULL, :status, :project, :options::jsonb,
+      `INSERT INTO decisions (id, topic, summary, status, project_id, work_item_id, options, decided_at, resolved_at, decided_by, resolution)
+       VALUES (:id, :topic, ${summary ? ':summary' : 'NULL'}, :status, :project, ${workItemId ? ':workItem' : 'NULL'}, :options::jsonb,
                ${resolved ? 'CURRENT_DATE, NOW(), :actor, :topic' : 'NULL, NULL, NULL, NULL'})`,
       [strParam('id', input.id), strParam('topic', input.statement), strParam('status', resolved ? 'resolved' : 'open'),
-        strParam('project', input.projectId), strParam('options', JSON.stringify(options)), ...(resolved ? [strParam('actor', input.actorId)] : [])],
+        strParam('project', input.projectId), strParam('options', JSON.stringify(options)), ...(resolved ? [strParam('actor', input.actorId)] : []),
+        ...(summary ? [strParam('summary', summary)] : []), ...(workItemId ? [strParam('workItem', workItemId)] : [])],
     );
     for (const p of input.participants) {
       await tx(
@@ -584,6 +595,50 @@ export async function createDecision(input: CreateDecisionInput): Promise<Decisi
     return null;
   });
   return getDecision(input.id);
+}
+
+// ─── Reopen (ledger W-4, audit WP-13) ────────────────────────────────────────
+// A decided (resolved or rejected) decision goes back to waiting, with the
+// reason recorded as a 'reopened' event; the outcome it had stays in that
+// history. The work it once settled is not re-blocked: the decider says so
+// when they decide again.
+
+export type ReopenResult = { kind: 'ok'; decision: DecisionDetail } | { kind: 'not-found' } | { kind: 'waiting' };
+
+export async function reopenDecision(id: string, input: { reason: string; actorId: string; actorName: string }): Promise<ReopenResult> {
+  if (config.mock.aurora) {
+    const row = decisionRows.rows().find((d) => d.id === id);
+    if (!row) return { kind: 'not-found' };
+    if (WAITING_STATUSES.includes(row.status)) return { kind: 'waiting' };
+    row.status = 'open';
+    row.decidedAt = null;
+    row.resolvedAt = null;
+    row.decidedBy = null;
+    row.resolution = null;
+    const events = decisionEventRows.rows();
+    events.push({ id: `de-${events.length + 1}`, decisionId: id, kind: 'reopened', at: clock.nowIso(), actorId: input.actorId, actorName: input.actorName, rationale: input.reason });
+    const decision = await getDecision(id);
+    return decision ? { kind: 'ok', decision } : { kind: 'not-found' };
+  }
+  const reopened = await withTransaction(async (tx) => {
+    const rows = await tx(
+      `UPDATE decisions SET status = 'open', decided_at = NULL, resolved_at = NULL, decided_by = NULL, resolution = NULL
+        WHERE id = :id AND status IN ('resolved', 'rejected') RETURNING id`,
+      [strParam('id', id)],
+    );
+    if (rows.length === 0) return false;
+    await tx(
+      `INSERT INTO decision_events (decision_id, kind, actor_id, actor_name, rationale) VALUES (:id, 'reopened', :actor, :name, :reason)`,
+      [strParam('id', id), strParam('actor', input.actorId), strParam('name', input.actorName), strParam('reason', input.reason)],
+    );
+    return true;
+  });
+  if (!reopened) {
+    const now = await exec(`SELECT status FROM decisions WHERE id = :id LIMIT 1`, [strParam('id', id)]);
+    return now.length === 0 ? { kind: 'not-found' } : { kind: 'waiting' };
+  }
+  const decision = await getDecision(id);
+  return decision ? { kind: 'ok', decision } : { kind: 'not-found' };
 }
 
 // ─── Work-graph read (lib/work-graph/sources.ts) ─────────────────────────────

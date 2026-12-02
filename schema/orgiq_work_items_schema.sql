@@ -134,9 +134,11 @@ CREATE INDEX IF NOT EXISTS decision_events_decision_idx ON decision_events (deci
 -- ('call' with its `call_id`, or 'manual'), and `people` names who agreed as
 -- [{ "id", "name" }], so the history reads "Agreed in a call by ..." without
 -- keeping any words that were said.
+-- Ledger W-4 (WP-13): 'reopened' is a decided decision sent back to waiting by
+-- its decider or the initiative's leads, with the reason as its rationale.
 ALTER TABLE decision_events DROP CONSTRAINT IF EXISTS decision_events_kind_check;
 ALTER TABLE decision_events ADD CONSTRAINT decision_events_kind_check
-  CHECK (kind IN ('resolved','rejected','recorded','raised'));
+  CHECK (kind IN ('resolved','rejected','recorded','raised','reopened'));
 ALTER TABLE decision_events
   ADD COLUMN IF NOT EXISTS source  TEXT CHECK (source IN ('call','manual')),
   ADD COLUMN IF NOT EXISTS call_id TEXT,

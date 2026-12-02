@@ -579,6 +579,7 @@ export const V2_RULES = [
   [/^PATCH \/api\/sprints\/:id$/, 'not-yet', 'update', 'edit, start or complete a sprint (ManageSprints, ledger W-4)'],
   [/^(PATCH|DELETE) \/api\/sprints\/:[^/]+\/items/, 'not-yet', 'update', 'move work between sprints (ManageSprints)'],
   [/^POST \/api\/designs\/:[^/]+\/(answer|signoff)$/, 'not-yet', 'decide', 'a design question or sign-off (DispatchAgentRun)'],
+  [/^POST \/api\/graph\/decisions\/:[^/]+\/reopen$/, 'not-yet', 'decide', 'reopen a decided decision with a reason (DecideDecision, its decider or the initiative\'s leads; ledger W-4)'],
   [/^POST \/api\/lab\/consults\/:[^/]+\/answer$/, 'not-yet', 'decide', 'answer a computer-lab consult'],
   [/^POST \/api\/lab\//, 'n/a', null, 'lab envelope machine routes'],
   // Runbooks

@@ -139,6 +139,8 @@ export interface WorkItemDetailProps {
   onPatch: (fields: WorkItemPatch) => void;
   onOpenEpic: () => void;
   onOpenDecisions: () => void;
+  /** Ledger W-4 (WP-8): "Raise a decision" linked to this item, for those who may raise one. */
+  raiseDecision?: ReactNode;
   /** "Draft with agent": put the criteria workflow in the composer. */
   onDraftCriteria: () => void;
   /** "Add context": link a decision to this item. */
@@ -177,6 +179,7 @@ export function WorkItemDetail({
   onPatch,
   onOpenEpic,
   onOpenDecisions,
+  raiseDecision,
   onDraftCriteria,
   onAddContext,
   onAddNote,
@@ -386,6 +389,7 @@ export function WorkItemDetail({
                 emptyLabel="No decisions or pull requests linked yet"
               />
             )}
+            {raiseDecision}
             {brief.showTable && (
               <DetailSection as="h2" variant="heading" title={BRIEF_TITLE} description={BRIEF_BODY} data-testid="brief-table">
                 <KeyValue layout="row" divided responsive labelWidth="w-52" items={briefItems} aria-label={BRIEF_TITLE} />

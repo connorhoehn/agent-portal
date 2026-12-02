@@ -7,6 +7,10 @@
 //   W4.d  Vera renames the active sprint in its header and completes it, confirmed in place; its unfinished items go to the backlog and the initiative's history says who
 //   W4.e  she changes a planned sprint's dates in place and starts it; a second start is refused while one is active, and none starts on a closed initiative
 //   W4.n  Theo sees no sprint controls, the sprint read says he may not, and the server refuses each sprint write
+//   W4.f  Vera raises a decision on an initiative's Decisions tab (title, context, two options, a decider); it lists there
+//   W4.g  she raises one from a work item's Brief; it is linked to that item
+//   W4.h  she reopens a decided decision with a reason, confirmed in place; it waits again and its history says why
+//   W4.o  Theo sees neither Raise nor Reopen, and the server refuses both
 //
 //   node scripts/journeys/w4-plan-records.mjs --out <dir>      (PORTAL_URL, MIDDLEWARE_URL: a mock stack of your own)
 //   or: cd portal && JOURNEY_MIDDLEWARE_PORT=4445 JOURNEY_PORTAL_PORT=5445 node ../scripts/journeys/run-demo-moments.mjs --journey w4-plan-records
@@ -196,6 +200,78 @@ try {
     }
     return { ok: controls === 0 && mine.every((r) => r.manage?.edit === false) && statuses.every((s) => s === 403),
       detail: `controls ${controls}; ${mine.length} sprints read, manage.edit ${[...new Set(mine.map((r) => r.manage?.edit))].join('/') || 'none'}; writes ${statuses.join(', ')}; ${f}` };
+  });
+  const LLM = 'p-llm-platform';
+  const decisionsOf = async (context) => (await json(await context.request.get(`${portal}/api/graph/projects/${LLM}/decisions`))) ?? [];
+  const decisionRead = async (context, id) => json(await context.request.get(`${portal}/api/graph/decisions/${id}`));
+  let decidedId = null;
+
+  await step('W4.f', async () => {
+    const page = await open(vera, `/iq/projects/${LLM}?tab=decisions`, (p) => p.getByTestId('raise-decision-open'));
+    await page.getByTestId('raise-decision-open').click();
+    await page.getByTestId('raise-decision-title').fill('Which judge model scores the canary');
+    await page.getByTestId('raise-decision-context').fill('The rubric is ready; the judge is not chosen.');
+    await page.getByTestId('raise-decision-option-1').fill('Keep the current judge');
+    await page.getByTestId('raise-decision-option-2').fill('Switch to the larger judge');
+    const picker = page.getByTestId('raise-decision-decider');
+    if ((await picker.evaluate((e) => e.tagName)) === 'SELECT') await picker.selectOption({ label: 'Caleb Turner' });
+    else { await picker.click(); await page.getByRole('option', { name: 'Caleb Turner' }).first().click(); }
+    const f1 = await shot(page, 'W4f-raise-form');
+    await page.getByTestId('raise-decision-submit').click();
+    await page.getByTestId('raise-decision-open').waitFor({ timeout: 20_000 });
+    await page.getByText('Which judge model scores the canary').first().waitFor({ timeout: 20_000 });
+    const f2 = await shot(page, 'W4f-raised');
+    await page.close();
+    const row = (await decisionsOf(vera)).find((d) => d.topic === 'Which judge model scores the canary');
+    const d = row ? await decisionRead(vera, row.id) : null;
+    const decider = d?.participants?.find((p) => p.role === 'decider')?.name;
+    return { ok: !!d && d.status === 'open' && d.options?.length === 2 && decider === 'Caleb Turner' && /rubric is ready/.test(d.summary ?? ''),
+      detail: `listed ${!!row}; status ${d?.status}; options ${d?.options?.map((o) => o.label).join(' | ')}; decider ${decider}; ${f1}, ${f2}` };
+  });
+
+  await step('W4.g', async () => {
+    const page = await open(vera, `/iq/projects/${LLM}?tab=work&item=wi-llm-e1-s2`, (p) => p.getByTestId('item-raise-decision-open'));
+    await page.getByTestId('item-raise-decision-open').click();
+    await page.getByTestId('item-raise-decision-title').fill('Do we gate the rubric on human review');
+    await page.getByTestId('item-raise-decision-submit').click();
+    await page.getByTestId('item-raise-decision-open').waitFor({ timeout: 20_000 });
+    const f = await shot(page, 'W4g-raised-from-item');
+    await page.close();
+    const row = (await decisionsOf(vera)).find((d) => d.topic === 'Do we gate the rubric on human review');
+    return { ok: row?.workItemId === 'wi-llm-e1-s2', detail: `linked to ${row?.workItemId}; ${f}` };
+  });
+
+  await step('W4.h', async () => {
+    const created = await json(await vera.request.post(`${portal}/api/graph/decisions`, { data: { initiativeId: LLM, statement: 'Ship the canary on Fridays', state: 'resolved', source: 'manual' } }));
+    decidedId = created?.id;
+    const page = await open(vera, `/iq/decisions/${decidedId}`, (p) => p.getByTestId('decision-reopen-open'));
+    await page.getByTestId('decision-reopen-open').click();
+    await page.getByTestId('decision-reopen-reason').fill('Fridays clash with the release freeze');
+    await page.getByTestId('decision-reopen-form').getByRole('button', { name: 'Reopen decision' }).click();
+    await page.getByRole('button', { name: 'Reopen it' }).click();
+    await page.getByTestId('decision-history').getByText('Reopened').waitFor({ timeout: 20_000 });
+    const f = await shot(page, 'W4h-reopened');
+    await page.close();
+    const d = await decisionRead(vera, decidedId);
+    const e = d?.history?.find((h) => h.kind === 'reopened');
+    return { ok: d?.status === 'open' && e?.rationale === 'Fridays clash with the release freeze',
+      detail: `status ${d?.status}; recorded ${e?.kind} by ${e?.by?.name}: "${e?.rationale}"; ${f}` };
+  });
+
+  await step('W4.o', async () => {
+    await vera.request.post(`${portal}/api/graph/decisions/${decidedId}/decide`, { data: { outcome: 'resolved', rationale: 'Thursdays then' } });
+    const tab = await open(theo, `/iq/projects/${LLM}?tab=decisions`, (p) => p.getByText('Ship the canary on Fridays').first());
+    const raise = await tab.getByTestId('raise-decision-open').count();
+    const f1 = await shot(tab, 'W4o-member-decisions');
+    await tab.close();
+    const rec = await open(theo, `/iq/decisions/${decidedId}`, (p) => p.getByTestId('decision-history'));
+    const reopen = await rec.getByTestId('decision-reopen-open').count();
+    const f2 = await shot(rec, 'W4o-member-decision');
+    await rec.close();
+    const raised = await theo.request.post(`${portal}/api/graph/decisions`, { data: { initiativeId: LLM, statement: 'Theo was here', state: 'waiting', source: 'manual' } });
+    const reopened = await theo.request.post(`${portal}/api/graph/decisions/${decidedId}/reopen`, { data: { reason: 'no' } });
+    return { ok: raise === 0 && reopen === 0 && raised.status() === 403 && reopened.status() === 403,
+      detail: `Raise ${raise}, Reopen ${reopen}; raise ${raised.status()}, reopen ${reopened.status()}; ${f1}, ${f2}` };
   });
 } finally {
   await browser.close();

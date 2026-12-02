@@ -15,14 +15,14 @@
   "serverHandlerSha": "7cffb1b104951da3d2d10e6340f036d39b545adb7d80c69e3f1f14b0c37ebfad"
  },
  "summary": {
-  "routes": 1038,
+  "routes": 1039,
   "routesInSnapshot": 1027,
   "snapshotDuplicates": 0,
-  "routesDeclaredNotInSnapshot": 11,
+  "routesDeclaredNotInSnapshot": 12,
   "pages": 118,
   "byKind": {
    "dev": 15,
-   "write": 458,
+   "write": 459,
    "read": 526,
    "internal": 39,
    "navigate": 118
@@ -85,9 +85,9 @@
     }
    },
    "work": {
-    "total": 88,
+    "total": 89,
     "read": 43,
-    "write": 42,
+    "write": 43,
     "navigate": 0,
     "internal": 3,
     "dev": 0,
@@ -95,7 +95,7 @@
     "v2": {
      "read": 30,
      "never": 22,
-     "not-yet": 16,
+     "not-yet": 17,
      "confirm": 17,
      "n/a": 3
     }
@@ -378,16 +378,16 @@
   "byTenant": {
    "any": 212,
    "access": 31,
-   "orgiq": 435,
+   "orgiq": 436,
    "assessment": 123,
    "interviews": 84,
    "pipelines": 36,
    "social": 31,
    "orgiq+assessment+pipelines": 32
   },
-  "peopleRoutes": 984,
+  "peopleRoutes": 985,
   "peopleReads": 526,
-  "peopleWrites": 458,
+  "peopleWrites": 459,
   "coveredRoutes": 246,
   "coveredReads": 167,
   "coveredWrites": 79,
@@ -397,7 +397,7 @@
   "serverTools": 10,
   "v2Tools": 15,
   "v2Decisions": {
-   "not-yet": 232,
+   "not-yet": 233,
    "read": 167,
    "never": 460,
    "confirm": 78,
@@ -423,7 +423,7 @@
    "create": 12,
    "list": 86,
    "update": 19,
-   "decide": 14,
+   "decide": 15,
    "get": 70,
    "search": 4,
    "budget": 16,
@@ -826,6 +826,7 @@
    }
   ],
   "missingFromSnapshot": [
+   "POST /api/graph/decisions/:id/reopen (src/routes/decisions.ts:341)",
    "GET /api/social/plane/search (src/routes/tenant-search.ts:145)",
    "GET /api/social/plane/search/answer (src/routes/tenant-search.ts:145)",
    "PATCH /api/sprints/:id (src/routes/sprints.ts:399)",
@@ -4290,6 +4291,12 @@
    "note": "a design question or sign-off (DispatchAgentRun)"
   },
   {
+   "pattern": "^POST \\/api\\/graph\\/decisions\\/:[^/]+\\/reopen$",
+   "decision": "not-yet",
+   "tool": "decide",
+   "note": "reopen a decided decision with a reason (DecideDecision, its decider or the initiative's leads; ledger W-4)"
+  },
+  {
    "pattern": "^POST \\/api\\/lab\\/consults\\/:[^/]+\\/answer$",
    "decision": "not-yet",
    "tool": "decide",
@@ -5325,9 +5332,9 @@
   {"method":"DELETE","path":"/api/grants/:id","source":"src/routes/grants.ts:148","declaredAt":"src/routes/grants.ts:148","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"write","family":"budgets","cedarAction":"ManageBudgets","actions":["ManageBudgets"],"holders":["orgiq/hr-admin","orgiq/org-leader","orgiq/program-owner"],"writePolicy":"refused:destructive","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"allocations, caps, grants, kill switches, policy profiles"}},
   {"method":"PATCH","path":"/api/grants/:id","source":"src/routes/grants.ts:114","declaredAt":"src/routes/grants.ts:114","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"write","family":"budgets","cedarAction":"ManageBudgets","actions":["ManageBudgets"],"holders":["orgiq/hr-admin","orgiq/org-leader","orgiq/program-owner"],"writePolicy":"skipped","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"allocations, caps, grants, kill switches, policy profiles"}},
   {"method":"GET","path":"/api/graph/decisions","source":"src/routes/decisions.ts:67","declaredAt":"src/routes/decisions.ts:67","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"read","family":"work","cedarAction":null,"actions":[],"writePolicy":null,"pageId":null,"coveredBy":["list"],"v2":{"decision":"read","tool":"list","note":"mapsTo"}},
-  {"method":"POST","path":"/api/graph/decisions","source":"src/routes/decisions.ts:128","declaredAt":"src/routes/decisions.ts:128","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"write","family":"work","cedarAction":"RaiseDecision","actions":["RaiseDecision"],"bodyActions":["DecideDecision"],"holders":["orgiq/hr-admin","orgiq/member","orgiq/org-leader","orgiq/program-owner","orgiq/sme"],"writePolicy":"skipped","pageId":null,"coveredBy":["create"],"v2":{"decision":"confirm","tool":"create","note":"mapsTo"}},
-  {"method":"GET","path":"/api/graph/decisions/:id","source":"src/routes/decisions.ts:200","declaredAt":"src/routes/decisions.ts:200","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"read","family":"work","cedarAction":null,"actions":[],"writePolicy":null,"pageId":null,"coveredBy":["get","decide"],"v2":{"decision":"read","tool":"get","note":"mapsTo"}},
-  {"method":"POST","path":"/api/graph/decisions/:id/decide","source":"src/routes/decisions.ts:233","declaredAt":"src/routes/decisions.ts:233","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"write","family":"work","cedarAction":"DecideDecision","actions":["DecideDecision"],"bodyActions":["DecideDecision"],"holders":["orgiq/hr-admin","orgiq/member","orgiq/org-leader","orgiq/program-owner","orgiq/sme"],"writePolicy":"skipped","pageId":null,"coveredBy":["decide"],"v2":{"decision":"confirm","tool":"decide","note":"mapsTo"}},
+  {"method":"POST","path":"/api/graph/decisions","source":"src/routes/decisions.ts:128","declaredAt":"src/routes/decisions.ts:150","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"write","family":"work","cedarAction":"RaiseDecision","actions":["RaiseDecision"],"bodyActions":["DecideDecision"],"holders":["orgiq/hr-admin","orgiq/member","orgiq/org-leader","orgiq/program-owner","orgiq/sme"],"writePolicy":"skipped","pageId":null,"coveredBy":["create"],"v2":{"decision":"confirm","tool":"create","note":"mapsTo"}},
+  {"method":"GET","path":"/api/graph/decisions/:id","source":"src/routes/decisions.ts:200","declaredAt":"src/routes/decisions.ts:233","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"read","family":"work","cedarAction":null,"actions":[],"writePolicy":null,"pageId":null,"coveredBy":["get","decide"],"v2":{"decision":"read","tool":"get","note":"mapsTo"}},
+  {"method":"POST","path":"/api/graph/decisions/:id/decide","source":"src/routes/decisions.ts:233","declaredAt":"src/routes/decisions.ts:266","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"write","family":"work","cedarAction":"DecideDecision","actions":["DecideDecision"],"bodyActions":["DecideDecision"],"holders":["orgiq/hr-admin","orgiq/member","orgiq/org-leader","orgiq/program-owner","orgiq/sme"],"writePolicy":"skipped","pageId":null,"coveredBy":["decide"],"v2":{"decision":"confirm","tool":"decide","note":"mapsTo"}},
   {"method":"GET","path":"/api/graph/documents/:documentId","source":"src/routes/work-documents.ts:75","declaredAt":"src/routes/work-documents.ts:75","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"read","family":"documents","cedarAction":null,"actions":[],"writePolicy":null,"pageId":null,"coveredBy":["get"],"v2":{"decision":"read","tool":"get","note":"mapsTo"}},
   {"method":"PUT","path":"/api/graph/documents/:documentId","source":"src/routes/work-documents.ts:88","declaredAt":"src/routes/work-documents.ts:88","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"write","family":"documents","cedarAction":null,"actions":[],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"document content"}},
   {"method":"GET","path":"/api/graph/entities","source":"src/routes/graph.ts:25","declaredAt":"src/routes/graph.ts:25","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"read","family":"org","cedarAction":"ViewOrgChart","actions":["ViewOrgChart"],"holders":["orgiq/hr-admin","orgiq/member","orgiq/org-leader","orgiq/program-owner","orgiq/sme"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"operator consoles, agent-facing reads and leadership data: the page, not the voice"}},
@@ -5954,6 +5961,7 @@
   {"method":"POST","path":"/internal/work-graph/compute-capabilities/revalidate","source":"src/routes/internal-work-graph-compute.ts:165","declaredAt":"src/routes/internal-work-graph-compute.ts:165","stale":false,"snapshot":true,"tenants":["any"],"kind":"internal","family":"compute","cedarAction":null,"actions":[],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":[],"v2":{"decision":"n/a","tool":null,"note":"internal"}},
   {"method":"POST","path":"/internal/work-graph/compute-capabilities/use","source":"src/routes/internal-work-graph-compute.ts:173","declaredAt":"src/routes/internal-work-graph-compute.ts:173","stale":false,"snapshot":true,"tenants":["any"],"kind":"internal","family":"compute","cedarAction":null,"actions":[],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":[],"v2":{"decision":"n/a","tool":null,"note":"internal"}},
   {"method":"GET","path":"/livez","source":"src/index.ts:269","declaredAt":"src/index.ts:269","stale":false,"snapshot":true,"tenants":["any"],"kind":"internal","family":"health","cedarAction":null,"actions":[],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"n/a","tool":null,"note":"internal"}},
+  {"method":"POST","path":"/api/graph/decisions/:id/reopen","source":"src/routes/decisions.ts:341","declaredAt":"src/routes/decisions.ts:341","stale":false,"snapshot":false,"tenants":["orgiq"],"kind":"write","family":"work","cedarAction":"DecideDecision","actions":["DecideDecision"],"bodyActions":["DecideDecision"],"holders":["orgiq/hr-admin","orgiq/member","orgiq/org-leader","orgiq/program-owner","orgiq/sme"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"decide","note":"reopen a decided decision with a reason (DecideDecision, its decider or the initiative's leads; ledger W-4)"}},
   {"method":"GET","path":"/api/social/plane/search","source":"src/routes/tenant-search.ts:145","declaredAt":"src/routes/tenant-search.ts:145","stale":false,"snapshot":false,"tenants":["orgiq","assessment","pipelines"],"kind":"read","family":"search","cedarAction":"ViewSocial","actions":["ViewSocial"],"socialGate":true,"holders":["social/community-admin","social/moderator","social/participant"],"writePolicy":null,"pageId":null,"coveredBy":["activity","call"],"v2":{"decision":"read","tool":"activity","note":"mapsTo"}},
   {"method":"GET","path":"/api/social/plane/search/answer","source":"src/routes/tenant-search.ts:145","declaredAt":"src/routes/tenant-search.ts:145","stale":false,"snapshot":false,"tenants":["orgiq","assessment","pipelines"],"kind":"read","family":"search","cedarAction":"ViewSocial","actions":["ViewSocial"],"socialGate":true,"holders":["social/community-admin","social/moderator","social/participant"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"search","note":"the tenant index"}},
   {"method":"PATCH","path":"/api/sprints/:id","source":"src/routes/sprints.ts:399","declaredAt":"src/routes/sprints.ts:399","stale":false,"snapshot":false,"tenants":["orgiq"],"kind":"write","family":"work","cedarAction":"ManageSprints","actions":["ManageSprints"],"floor":["ViewSprints"],"holders":["orgiq/org-leader","orgiq/program-owner","orgiq/sme"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"update","note":"edit, start or complete a sprint (ManageSprints, ledger W-4)"}},

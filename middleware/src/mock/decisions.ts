@@ -282,7 +282,7 @@ export interface DecisionEventRow {
   people?: Array<{ id: string; name: string }> | null;
 }
 
-export type DecisionEventKind = 'resolved' | 'rejected' | 'recorded' | 'raised';
+export type DecisionEventKind = 'resolved' | 'rejected' | 'recorded' | 'raised' | 'reopened';
 export type DecisionSource = 'call' | 'manual';
 
 export const decisionEventRows = defineFixture<DecisionEventRow>({

@@ -45,7 +45,8 @@ export interface DecisionParticipant {
  */
 export interface DecisionEvent {
   id: string;
-  kind: 'resolved' | 'rejected' | 'recorded' | 'raised';
+  /** 'reopened' (ledger W-4): a decided one sent back to waiting, the reason as its rationale. */
+  kind: 'resolved' | 'rejected' | 'recorded' | 'raised' | 'reopened';
   /** ISO timestamp. */
   at: string;
   by: { id: string; name: string };

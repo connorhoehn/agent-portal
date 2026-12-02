@@ -30,11 +30,12 @@ import { usePublishPageContext } from '../../lib/voice/pageContext';
 import { writeJson } from '../../lib/writeJson';
 import {
   DECISIONS_SOURCE, STATUS_TONE, asInstant, contributors, decidedLine, decidedWhen, decider, decisionPageContext,
-  heldWorkRows, historyOf, isWaiting, outcomeLine, showDecideControl, standingLine, statusLabel, waitingNotice,
+  heldWorkRows, historyOf, isWaiting, outcomeLine, showDecideControl, showReopenControl, standingLine, statusLabel, waitingNotice,
 } from './decisionFormat';
 import { decisionDialogue } from './decisionDialogue';
 import { createKeyCarry } from './keyCarry';
 import { useKeyCarry } from './useKeyCarry';
+import { ReasonedAction } from '../runbooks/ReasonedAction';
 import { RecordLink } from './RecordLink';
 import type { DecideBody, DecisionDetail, DecisionInitiativeRow, InitiativeName } from './types';
 
@@ -175,6 +176,19 @@ export default function DecisionRecordPage({ onDecided, onPrompt }: {
                 ...(settled && decided ? [{ label: decision.status === 'rejected' ? 'Rejected' : 'Decided', value: decided }] : []),
               ]} />
             </Card>
+            {/* Ledger W-4 (WP-13): its decider or the initiative's leads send a decided one back to waiting, with a reason. */}
+            {ready && showReopenControl(decision, can) && (
+              <ReasonedAction label="Reopen decision" fieldLabel="Why reopen it?" testId="decision-reopen"
+                hint="Recorded in its history with your name. It waits for a decision again."
+                placeholder="New information, the outcome no longer holds…"
+                question="Reopen this decision?" confirmLabel="Reopen it"
+                onConfirm={async (reason) => {
+                  const res = await writeJson<DecisionDetail>(`/api/graph/decisions/${encodeURIComponent(decision.id)}/reopen`, 'POST', { reason });
+                  if (!res.ok) return res.error ?? 'The decision could not be reopened. Try again.';
+                  refresh(); onDecided?.();
+                  return null;
+                }} />
+            )}
             {outcome && (
               <DetailSection first variant="heading" title="The decision">
                 <T size="sm" weight="semibold" wrap as="p" data-testid="decision-outcome">{outcome}</T>

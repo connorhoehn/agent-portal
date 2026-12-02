@@ -148,7 +148,9 @@ export function historyOf(
   const who = decider(d.participants)?.name ?? null;
   // Who made a recorded call is on the record's Decided line; the history keeps what was said.
   // A decision created in the product says how it began instead, naming people, never quoting a call.
-  const events: HistoryEvent[] = (d.history ?? []).map((e) => (isCreation(e) ? creationEvent(e) : {
+  const events: HistoryEvent[] = (d.history ?? []).map((e) => (isCreation(e) ? creationEvent(e) : e.kind === 'reopened' ? {
+    id: `event-${e.id}`, at: e.at, label: 'Reopened', detail: `${e.by.name}: ${e.rationale}`,
+  } : {
     id: `event-${e.id}`, at: e.at,
     label: e.kind === 'resolved' ? 'Decided' : 'Rejected',
     detail: e.rationale,
@@ -223,6 +225,17 @@ export function showDecideControl(
   d: Pick<DecisionDetail, 'status' | 'viewerMayDecide'>, can: (action: 'DecideDecision') => boolean,
 ): boolean {
   return can('DecideDecision') && isWaiting(d.status) && d.viewerMayDecide !== false;
+}
+
+/**
+ * Ledger W-4 (WP-13): whether the record draws Reopen: the decision is settled
+ * and the server said this viewer may decide it (its decider, the initiative's
+ * owner, an org-leader). POST /:id/reopen asks the same question.
+ */
+export function showReopenControl(
+  d: Pick<DecisionDetail, 'status' | 'viewerMayDecide'>, can: (action: 'DecideDecision') => boolean,
+): boolean {
+  return can('DecideDecision') && (d.status === 'resolved' || d.status === 'rejected') && d.viewerMayDecide === true;
 }
 
 /** The first word of a display name, for "Only Nina, the initiative's owner…". */

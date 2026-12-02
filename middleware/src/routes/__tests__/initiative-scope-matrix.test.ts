@@ -96,6 +96,8 @@ const SCOPED = [
   // someone lib/decision-authority.ts mayDecideDecision lets decide there (decider, owner; org-leader
   // and admin override).
   'decisions POST /', 'decisions POST /:id/decide',
+  // Ledger W-4 (WP-13): reopening a decided one is the same mayDecideDecision call as deciding it.
+  'decisions POST /:id/reopen',
 ];
 
 /** Not scoped yet, each with why. Fixing one moves it to SCOPED. */

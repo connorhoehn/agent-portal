@@ -388,6 +388,12 @@ describe('capability boundaries that must not regress', () => {
     expect(has('orgiq/member', 'ManageSprints')).toBe(false);
   });
 
+  test('reopening a decided decision (POST /api/graph/decisions/:id/reopen, ledger W-4) is DecideDecision, then its decider or the initiative\'s leads', () => {
+    // routes/decisions.ts asks requireAction('DecideDecision'), then lib/decision-authority.ts mayDecideDecision.
+    expect(has('orgiq/org-leader', 'DecideDecision')).toBe(true);
+    for (const [key, spec] of Object.entries(MATRIX)) if (spec.tenant && spec.tenant !== 'orgiq') expect(has(key, 'DecideDecision')).toBe(false);
+  });
+
   test('program-owner allocates budgets and runs the program, never approval or the admin surface', () => {
     for (const cap of ['DispatchAgentRun', 'ManageSprints', 'ManageBots', 'ManageBudgets']) {
       expect(has('orgiq/program-owner', cap)).toBe(true);

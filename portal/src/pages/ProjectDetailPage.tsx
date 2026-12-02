@@ -95,6 +95,7 @@ WorkItemTree,
 } from './project-detail/types';
 import { useWorkItemThread } from './project-detail/useWorkItemThread';
 import { WorkItemDetail, type DetailTab, type WorkItemPatch } from './project-detail/WorkItemDetail';
+import { RaiseDecision } from './decisions/RaiseDecision';
 import {
   activeFilterCount,
   NO_FILTERS,
@@ -313,6 +314,8 @@ function ProjectDetailPage() {
   const offInitiative = canDispatch && project?.canWriteWork === false;
   // A closed initiative takes no new work (ledger W-4); the server refuses it too.
   const canEditWork = canDispatch && !offInitiative && project?.status !== 'closed';
+  // Ledger W-4 (WP-8): raising a decision is RaiseDecision and the initiative's own people (POST /api/graph/decisions).
+  const canRaiseDecision = capsReady && canDo('RaiseDecision') && project?.canWriteWork === true && project?.status !== 'closed';
   // A link from a meeting's action item (`?newItem=<title>`, tab=work) opens the new-work form with that title; the link's
   // parameter is consumed so a reload does not ask again. Someone who cannot edit work here just lands on the Work tab.
   const newItemTitle = newItemTitleParam(searchParams);
@@ -634,6 +637,11 @@ function ProjectDetailPage() {
   // Faces ride on the contributor rows (people.avatar_url); none → initials.
   const avatarOf = (personId: string) => contributors.find((c) => c.personId === personId)?.avatarUrl ?? undefined;
   const ownerAvatar = ownerId ? avatarOf(ownerId) : undefined;
+  // Who a raised decision may name as its decider: the initiative's own people (the route checks the same).
+  const raisePeople = [...new Map([
+    ...(ownerId && ownerName ? [[ownerId, { personId: ownerId, name: ownerName }] as const] : []),
+    ...contributors.map((c) => [c.personId, { personId: c.personId, name: c.name }] as const),
+  ]).values()];
   const people: HeaderPeopleGroup[] = [
     {
       label: 'Owner', people: ownerId && ownerName ? [{ id: ownerId, name: ownerName, ...(ownerAvatar ? { avatarUrl: ownerAvatar } : {}) }] : [],
@@ -942,6 +950,10 @@ function ProjectDetailPage() {
       }}
       onOpenEpic={() => setQuery(current.epicTitle)}
       onOpenDecisions={() => setTab('decisions')}
+      raiseDecision={canRaiseDecision ? (
+        <RaiseDecision initiativeId={project.id} people={raisePeople} ownerName={project.ownerName ?? null} workItemId={current.id}
+          testId="item-raise-decision" onRaised={(decisionId) => { refreshDecisions(); paneControl.open('decision', decisionId); }} />
+      ) : undefined}
       onDraftCriteria={() => {
         const text = workflowPrompt('criteria', subject);
         if (text) { conversationPane.reveal(); setComposerSeed((prev) => ({ itemId: current.id, text, n: (prev?.n ?? 0) + 1 })); }
@@ -1022,6 +1034,10 @@ function ProjectDetailPage() {
         {onWork && (wantedItem ? workPane : workTree.length === 0 && canEditWork && treeRead && !workFailure ? noWorkYet : workTable)}
         {!onWork && tab !== 'overview' && tab !== 'activity' && (
           <Stack gap="md" className="px-6 pb-6 pt-4">
+            {tab === 'decisions' && canRaiseDecision && (
+              <RaiseDecision initiativeId={project.id} people={raisePeople} ownerName={project.ownerName ?? null}
+                onRaised={(decisionId) => { refreshDecisions(); paneControl.open('decision', decisionId); }} />
+            )}
             {tab === 'decisions' && <DecisionQueue decisions={decisions ?? []} workItemKeys={workItemKeys} onOpen={(decisionId) => paneControl.open('decision', decisionId)} />}
             {tab === 'docs' && <>
               {searchParams.has('recording') ? <InitiativeRecordings projectId={project.id} projectName={project.name} onOpen={openRecording} />
