@@ -3,6 +3,7 @@
 //   an N/A request        -> every lead who may decide it, never its requester
 //   a decision on one     -> its requester (a run's launcher when a run asked), never the decider
 //   a reset or an archive -> the team's assessors (routes/assessment.ts calls notifyAssessmentTeamLifecycle)
+//   a publication, a sign-off -> the team's assessors, linking to it (notifyAssessmentTeamPublished)
 //   a finished/failed run -> the person who launched it, unless they stopped it themselves
 //
 // The producers live in social-notify.ts beside the Social and Candidates ones;

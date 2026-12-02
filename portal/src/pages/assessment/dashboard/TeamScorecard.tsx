@@ -340,7 +340,8 @@ export function TeamScorecard({ teamId, tab, onTabChange, revealDiscussion = fal
 
       {visited.has('rounds') && (
         <Stack hidden={tab !== 'rounds'} className="min-h-0 flex-1 overflow-y-auto px-6 pt-4 pb-6">
-          <RoundsPanel teamId={team.id} teamName={team.name} dimensionTitle={dimensionTitle} onChanged={refresh} />
+          <RoundsPanel teamId={team.id} teamName={team.name} dimensionTitle={dimensionTitle} onChanged={refresh}
+            linkedPublicationId={searchParams.get('publication')} />
         </Stack>
       )}
 

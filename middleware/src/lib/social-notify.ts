@@ -515,6 +515,51 @@ export async function notifyAssessmentTeamLifecycle(ev: AssessmentTeamLifecycleE
   }
 }
 
+export interface AssessmentPublishedEvent {
+  teamId: string;
+  teamName: string;
+  /** `assessment_teams.assessment_lead` — a display name, resolved to a user here. */
+  leadName: string;
+  publicationId: string;
+  roundNumber: number;
+  signOff: boolean;
+  byUserId: string;
+  byName: string;
+  note: string | null;
+}
+
+/**
+ * AT-2: a team's result was published, or its round signed off and locked.
+ * The team's assessors are told (as a reset or an archive tells them), never
+ * the person who did it; the link opens the publication on the Rounds tab.
+ */
+export async function notifyAssessmentTeamPublished(ev: AssessmentPublishedEvent): Promise<string[]> {
+  try {
+    if (!sink) return [];
+    const named = ev.leadName.trim()
+      ? (await listUsers()).find((u) => u.displayName === ev.leadName.trim() && (u.grants['assessment'] ?? []).length > 0)?.id
+      : undefined;
+    const to = [...new Set([...(await teamAssessors(ev.teamId)), ...(named ? [named] : [])])].filter((u) => u !== ev.byUserId);
+    if (!to.length) return [];
+    const note = ev.note ? ` Note: ${ev.note}` : '';
+    return await notify(to, {
+      type: ev.signOff ? 'assessment-team-signed-off' : 'assessment-team-published',
+      title: ev.signOff ? `${ev.byName} signed off round ${ev.roundNumber} of ${ev.teamName}` : `${ev.byName} published ${ev.teamName}'s result`,
+      body: ev.signOff
+        ? `Round ${ev.roundNumber} is locked: its scores, evidence and exceptions cannot change. A lead can start the next round.${note}`
+        : `The result as it stands now is kept as a publication; scoring can go on.${note}`,
+      payload: { tenant: 'assessment', kind: ev.signOff ? 'signed-off' : 'published', teamId: ev.teamId, publicationId: ev.publicationId, actorId: ev.byUserId },
+      action: {
+        label: 'Open the publication',
+        href: `/assessment/teams/${encodeURIComponent(ev.teamId)}?tab=rounds&publication=${encodeURIComponent(ev.publicationId)}`,
+      },
+    });
+  } catch (err) {
+    console.warn(`[social-notify] team publication producer failed: ${(err as Error).message}`);
+    return [];
+  }
+}
+
 export interface AssessmentNaRequestedEvent {
   teamId: string;
   teamName: string;

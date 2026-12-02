@@ -31,6 +31,7 @@ import { errorHandler } from '../../lib/async-handler.js';
 import { type Session } from '../../lib/session.js';
 import * as M from '../../mock/assessment.js';
 import { fixtureRegistry } from '../../mock/core/index.js';
+import { setNotificationSink } from '../../lib/social-notify.js';
 
 const ASSESSOR: Partial<Session> = { role: 'assessor', sub: 'u-asha', name: 'Asha Nair' };
 const LEAD: Partial<Session> = { role: 'lead-assessor', sub: 'u-jonas', name: 'Jonas Lindqvist' };
@@ -274,5 +275,36 @@ describe('every writer of a locked round is refused', () => {
       expect(run.error).toMatch(/not applied/);
       expect(JSON.stringify(M.scoresFor('TEAM-002'))).toBe(before);
     } finally { jest.useRealTimers(); }
+  });
+});
+
+// AT-2 leftovers: a publication and a sign-off tell the team's assessors (its
+// roster's lead and contributors, and its named lead), never the actor, with a
+// link that opens the publication.
+describe('publishing tells the team', () => {
+  afterEach(() => setNotificationSink(null));
+  const settle = async () => { await new Promise((r) => setImmediate(r)); await new Promise((r) => setTimeout(r, 20)); };
+
+  it('rings the assessors on a publication and on a sign-off, linking to it, and never the actor', async () => {
+    const sent: Array<{ userId: string; title: string; type: string; href?: string }> = [];
+    setNotificationSink({ notifyUser: async (userId, input) => { sent.push({ userId, title: input.title, type: input.type, href: input.action?.href }); } });
+    const pub = (await request(buildApp(PROGRAM_LEAD)).post(PUB('TEAM-002')).send({ note: 'Q4' })).body.publication;
+    await settle();
+    const name = M.findTeam('TEAM-002')!.name;
+    expect(sent).toEqual([{ userId: 'u-jonas', type: 'assessment-team-published', title: `Farah Osei published ${name}'s result`,
+      href: `/assessment/teams/TEAM-002?tab=rounds&publication=${pub.id}` }]);
+    sent.length = 0;
+    const signed = (await request(buildApp(PROGRAM_LEAD)).post(PUB('TEAM-002')).send({ sign_off: true })).body.publication;
+    await settle();
+    expect(sent).toEqual([{ userId: 'u-jonas', type: 'assessment-team-signed-off', title: `Farah Osei signed off round 1 of ${name}`,
+      href: `/assessment/teams/TEAM-002?tab=rounds&publication=${signed.id}` }]);
+  });
+
+  it('rings nobody when the only assessor is the one who published', async () => {
+    const sent: string[] = [];
+    setNotificationSink({ notifyUser: async (userId) => { sent.push(userId); } });
+    expect((await signOff('TEAM-002')).status).toBe(201);
+    await settle();
+    expect(sent).toEqual([]);
   });
 });

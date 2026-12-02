@@ -49,6 +49,7 @@ async function signIn(userId, role) {
 }
 const asha = await signIn('u-asha', 'assessor');
 const jonas = await signIn('u-jonas', 'lead-assessor');
+const farah = await signIn('u-farah', 'program-lead');
 
 const open = async (context, url, ready) => {
   const page = await context.newPage();
@@ -59,6 +60,21 @@ const open = async (context, url, ready) => {
 const openRounds = (context, team) => open(context, `/assessment/teams/${team}?tab=rounds`, (p) => p.getByTestId('team-publications'));
 const shot = async (page, name) => { const file = path.join(out, `${name}.png`); await page.screenshot({ path: file, fullPage: false }); return path.basename(file); };
 const pubs = async (context, team) => (await (await context.request.get(`${portal}/api/assessment/teams/${team}/publications`)).json());
+
+/** Open the header bell and wait for an item matching `re`; returns the item. */
+async function bellItem(page, re) {
+  const bell = page.getByTestId('activity-bell');
+  await bell.waitFor({ timeout: 40_000 });
+  const deadline = Date.now() + 20_000;
+  while (Date.now() < deadline) {
+    await bell.locator('button').first().click();
+    const item = page.getByText(re).first();
+    if (await item.isVisible().catch(() => false)) return item;
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(1500);
+  }
+  throw new Error(`the bell never showed ${re}`);
+}
 
 let firstPub = null;
 try {
@@ -188,6 +204,23 @@ try {
     const file = await shot(page, 'AT2h-menu-start-round');
     await page.close();
     return { ok: dialogs === 0, detail: `reason form shown, ${dialogs} dialogs; ${file}` };
+  });
+
+  // AT-2 leftovers: a publication rings the team's assessors (not the actor), and the item opens it.
+  await step('AT2.i', async () => {
+    const res = await farah.request.post(`${portal}/api/assessment/teams/TEAM-007/publications`, { data: { note: 'Mid-quarter check' } });
+    const pub = (await res.json()).publication;
+    const page = await open(jonas, '/assessment/teams');
+    const item = await bellItem(page, /Farah Osei published .+'s result/);
+    const said = await item.innerText();
+    const file = await shot(page, 'AT2i-lead-bell-published');
+    await item.click();
+    await page.getByTestId('team-publication-detail').waitFor({ timeout: 20_000 });
+    const landed = page.url();
+    const file2 = await shot(page, 'AT2i-publication-opened');
+    await page.close();
+    return { ok: res.status() === 201 && landed.includes(`publication=${pub.id}`),
+      detail: `"${said.split('\n')[0]}", opened ${landed.replace(portal, '')}; ${file}, ${file2}` };
   });
 } finally {
   await browser.close();

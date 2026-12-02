@@ -22,11 +22,13 @@ interface RoundsPanelProps {
   dimensionTitle: (dimensionId: string) => string;
   /** A publish or sign-off changed the team: refetch the scorecard. */
   onChanged: () => void;
+  /** AT-2: the publication a bell item linked to (`?publication=`), opened on arrival. */
+  linkedPublicationId?: string | null;
 }
 
 type Pending = null | 'publish' | 'sign_off' | 'next_round';
 
-export function RoundsPanel({ teamId, teamName, dimensionTitle, onChanged }: RoundsPanelProps) {
+export function RoundsPanel({ teamId, teamName, dimensionTitle, onChanged, linkedPublicationId = null }: RoundsPanelProps) {
   const url = `/api/assessment/teams/${encodeURIComponent(teamId)}/publications`;
   const { data, isLoading, error, refresh } = useFetch<{ round: AssessmentRound; publications: TeamPublication[] }>(url);
   const { can, ready } = useCapabilities();
@@ -36,7 +38,7 @@ export function RoundsPanel({ teamId, teamName, dimensionTitle, onChanged }: Rou
   const [pending, setPending] = useState<Pending>(null);
   const [busy, setBusy] = useState(false);
   const [refusal, setRefusal] = useState<string | null>(null);
-  const [openId, setOpenId] = useState<string | null>(null);
+  const [openId, setOpenId] = useState<string | null>(linkedPublicationId);
   const [reason, setReason] = useState('');
   const mayStartRound = ready && can('ManageTeamLifecycle');
 

@@ -32,7 +32,7 @@ import * as provider from '../providers/assessment.js';
 import { isValidTeamId } from '../providers/assessment.js';
 import * as rounds from '../providers/assessment-rounds.js';
 import { documentCommentTargetIds } from '../providers/document-comments.js';
-import { assessmentDocumentHref, notificationSinkActive, notifyAssessmentTeamLifecycle, notifyDocumentComment } from '../lib/social-notify.js';
+import { assessmentDocumentHref, notificationSinkActive, notifyAssessmentTeamLifecycle, notifyAssessmentTeamPublished, notifyDocumentComment } from '../lib/social-notify.js';
 import { runReadHandlers } from './pipelines.js';
 import { assessmentDecksRouter } from './assessment-decks.js';
 import { assessmentDraftsRouter } from './assessment-drafts.js';
@@ -405,6 +405,12 @@ assessmentRouter.post('/teams/:id/publications', publishGate, asyncHandler(async
   }
   const result = await rounds.publishTeamReport(id, teamActor(req), { note: body.note, signOff });
   if (!result.ok) { refuse(res, result); return; }
+  const team = await provider.getTeamDetail(id);
+  void notifyAssessmentTeamPublished({
+    teamId: id, teamName: team?.team.name ?? id, leadName: team?.team.assessment_lead ?? '',
+    publicationId: result.publication.id, roundNumber: result.publication.round_number, signOff,
+    byUserId: req.session?.sub ?? '', byName: result.publication.published_by_name, note: result.publication.note,
+  });
   await teamChanged(req, id, signOff ? 'signed-off' : 'published');
   res.status(201).json(result);
 }));
