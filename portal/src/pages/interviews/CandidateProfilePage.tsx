@@ -59,7 +59,7 @@ import { openingTakesWork } from '../../lib/interviewsKit';
 import { CLEAR_CANT_MAKE_LABEL, clearCantMake } from '../../lib/interviewsUpcoming';
 import ResumeViewer from './ResumeViewer';
 import ProfileConsents from './ProfileConsents';
-import { CandidateDetailsDialog } from './CandidateDetailsDialog';
+import { CandidateDetailsSection } from './CandidateDetailsSection';
 import { InlineEditableText } from '@connorhoehn/ui-components';
 import { notesChangedLine, saveCandidateNotes, type NotesChanged } from '../../lib/interviewsCandidates';
 import { readsConsents } from '../../lib/interviewsRecords';
@@ -235,12 +235,14 @@ function CandidateProfile({ id }: { id: string }) {
               ...(candidate.email !== undefined ? [{ label: 'Email', value: <T size="sm" data-testid="interviews-profile-email">{redacted ? 'Removed' : candidate.email || '—'}</T> }] : []),
             ]} />
           </Inline>
-          {manages && !redacted && candidate.version && (
+          {manages && !redacted && candidate.version && !editing && (
             <Inline gap="xs">
-              <Button size="sm" variant="secondary" data-testid="interviews-profile-edit" onClick={() => setEditing(true)}>Edit details…</Button>
+              <Button size="sm" variant="secondary" data-testid="interviews-profile-edit" onClick={() => setEditing(true)}>Edit details</Button>
             </Inline>
           )}
         </ProfileHead>
+        {/* Ledger C-40: the details are edited here, under the profile's head, not in a dialog. */}
+        {manages && !redacted && editing && <CandidateDetailsSection candidate={candidate} onClose={() => setEditing(false)} onSaved={refresh} />}
         {redacted && (
           <T size="sm" tone="secondary" data-testid="interviews-profile-redacted">
             This candidate's contact details were removed. Their interview records stay for their period without them.
@@ -273,7 +275,6 @@ function CandidateProfile({ id }: { id: string }) {
           </Stack>
         )}
       </Stack>
-      {manages && !redacted && <CandidateDetailsDialog candidate={candidate} open={editing} onClose={() => setEditing(false)} onSaved={refresh} />}
     </ProfileFrame>
   );
 }

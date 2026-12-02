@@ -12,6 +12,8 @@
 //   G1i  ledger C-6: the candidate says "I can't make this time"; the recruiter sees it on Upcoming and clears it there
 //   G1j  ledger C-2: a second candidate (Jonah) reaches Offer and the recruiter records "Offer declined"; the reason is on his profile
 //   G1k  ledger C-37: the recruiter edits a candidate's notes in place; the profile says who changed them; an interviewer never sees them
+//   G1l  ledger C-40: the recruiter edits a candidate's details in place on the profile (no dialog); a save against a
+//        version someone else changed is refused in the section, and the next save goes through
 // Every screenshot carries: sideways scroll of the page, and whether the element under test clips its text.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -519,6 +521,35 @@ export default async function run(ctx) {
     await hp.close();
     return { ok: saved && text.includes(NOTE) && /Changed by Greta Lindqvist/.test(text) && fields === 0 && hugoSees === 0,
       detail: `before "${before.slice(0, 90)}"; editing ${fmt(editing)}; after reload "${text.slice(0, 160)}"; fields left open ${fields}; interviewer sees the notes ${hugoSees > 0} ${fmt(shot)}` };
+  });
+
+  // ── G1l: ledger C-40, the candidate's details edited in place ─────────────────────────────────────────
+  await step('G1l', async () => {
+    const page = await profileOf(gretaJ, SEED.candidates.mateo);
+    const at = (what) => (e) => page.screenshot({ path: path.join(out, 'G1l-fail.png') }).catch(() => undefined).then(() => { throw new Error(`${what}: ${why(e)}`); });
+    await seen(page, 'interviews-profile-edit');
+    await page.getByTestId('interviews-profile-edit').click({ timeout: 10_000 }).catch(at('Edit details'));
+    const opened = await seen(page, 'interviews-profile-details-section', 10_000);
+    const dialogs = await page.getByRole('dialog').count();
+    // Someone else changes the headline after the section opened.
+    const cur = (await api(gretaJ, 'GET', `/api/interviews/candidates/${SEED.candidates.mateo}`)).body;
+    const c = cur.candidate?.candidate ?? cur.candidate;
+    const other = await api(gretaJ, 'PATCH', `/api/interviews/candidates/${SEED.candidates.mateo}`,
+      { version: c.version, name: c.name, email: c.email, headline: 'Staff engineer, payments', location: c.location });
+    if (other.status !== 200) throw new Error(`the other edit answered ${other.status}: ${JSON.stringify(other.body).slice(0, 200)}; version ${c.version}`);
+    await page.getByTestId('interviews-profile-edit-location').fill('Lisbon, Portugal', { timeout: 10_000 }).catch(at('Based in'));
+    await page.getByTestId('interviews-profile-edit-save').click({ timeout: 10_000 }).catch(at('first Save'));
+    const refusedSeen = await seen(page, 'interviews-profile-edit-error', 15_000);
+    const refused = refusedSeen ? await page.getByTestId('interviews-profile-edit-error').innerText() : '';
+    const editing = await snap(page, 'G1l-details-in-place', [1440, 1280], 'interviews-profile-details-section');
+    await page.getByTestId('interviews-profile-edit-save').click({ timeout: 10_000 }).catch(at('second Save'));
+    const closed = await page.getByTestId('interviews-profile-details-section').waitFor({ state: 'hidden', timeout: 15_000 }).then(() => true, () => false);
+    const where = closed ? await page.getByTestId('interviews-profile-location').innerText() : '';
+    await page.close();
+    // The other person's headline survives the second save: an untouched field follows the newer value.
+    const after = (await api(gretaJ, 'GET', `/api/interviews/candidates/${SEED.candidates.mateo}`)).body.candidate?.candidate ?? {};
+    return { ok: opened && dialogs === 0 && other.status === 200 && refusedSeen && closed && /Lisbon/.test(where) && after.headline === 'Staff engineer, payments',
+      detail: `section ${opened}, dialogs ${dialogs}; other edit ${other.status}; refused "${refused.slice(0, 120)}"; then saved, Based in "${where}", headline kept "${after.headline}" ${fmt(editing)}` };
   });
 
   for (const c of opened.splice(0)) await c.close().catch(() => undefined);
