@@ -30,9 +30,19 @@ export interface AccessCatalogRow {
    * access_catalog_items.pending_change on the cluster.
    */
   pendingChange?: PendingCatalogChange | null;
+  /**
+   * Ledger AC-2 (PA-9): an access admin retired the item. It takes no new requests;
+   * grants made from it stay until they expire or are revoked; it can be restored.
+   * access_catalog_items.retired on the cluster. Null or absent while live.
+   */
+  retired?: RetiredMark | null;
 }
 
+export interface RetiredMark { by: string; at: string; reason: string }
+
 export interface PendingCatalogChange {
+  /** Ledger AC-2 (PA-9): the whole item is new (a sensitive or standing add); it takes no requests until approved, and a rejection removes it. */
+  added?: true;
   defaultDuration?: AccessDuration;
   sensitive?: boolean;
   proposedBy: string;

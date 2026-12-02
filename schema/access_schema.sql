@@ -73,6 +73,10 @@ ALTER TABLE access_catalog_items ADD CONSTRAINT access_catalog_items_shape_check
 -- standing default) waits here for a second access admin:
 -- { defaultDuration?, sensitive?, proposedBy, proposedAt, reason }, else NULL.
 ALTER TABLE access_catalog_items ADD COLUMN IF NOT EXISTS pending_change JSONB;
+-- Ledger AC-2 (PA-9): an access admin adds items (a sensitive or standing add
+-- waits in pending_change with "added": true) and retires them. A retired item
+-- takes no new requests; its grants stay. { by, at, reason }, else NULL (live).
+ALTER TABLE access_catalog_items ADD COLUMN IF NOT EXISTS retired JSONB;
 
 -- ── access_requests ──────────────────────────────────────────────────────────
 -- `kind` (lane A2): a `grant` asks for access and names a catalog item; a
@@ -200,6 +204,9 @@ CREATE TABLE IF NOT EXISTS access_policies (
   updated_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_by   TEXT
 );
+-- Ledger AC-2: FALSE when a request the policy blocks is refused outright (no
+-- access admin may override it).
+ALTER TABLE access_policies ADD COLUMN IF NOT EXISTS overridable BOOLEAN NOT NULL DEFAULT TRUE;
 
 -- Ledger AC-4: an answered request for information keeps the question, who
 -- asked, the answer and who gave it on the step, which went back to current.
@@ -226,7 +233,8 @@ CREATE TABLE IF NOT EXISTS access_events (
                   'approved', 'provisioned', 'expired', 'revoked', 'sod-override', 'sod-blocked', 'policy-updated',
                   'escalated', 'delegated', 'delegation-ended',
                   'catalog-updated', 'catalog-change-proposed', 'catalog-change-approved', 'catalog-change-rejected',
-                  'review-opened', 'review-kept', 'review-closed', 'renewed', 'info-answered')),
+                  'review-opened', 'review-kept', 'review-closed', 'renewed', 'info-answered',
+                  'catalog-added', 'catalog-retired', 'catalog-restored')),
   before_status TEXT,
   after_status  TEXT,
   reason        TEXT,
@@ -249,7 +257,8 @@ ALTER TABLE access_events ADD CONSTRAINT access_events_kind_check CHECK (kind IN
   'approved', 'provisioned', 'expired', 'revoked', 'sod-override', 'sod-blocked', 'policy-updated',
   'escalated', 'delegated', 'delegation-ended',
                   'catalog-updated', 'catalog-change-proposed', 'catalog-change-approved', 'catalog-change-rejected',
-                  'review-opened', 'review-kept', 'review-closed', 'renewed', 'info-answered'));
+                  'review-opened', 'review-kept', 'review-closed', 'renewed', 'info-answered',
+                  'catalog-added', 'catalog-retired', 'catalog-restored'));
 CREATE INDEX IF NOT EXISTS access_events_request_idx ON access_events (request_id, at);
 
 -- ── access_delegations (2026-10-14) ──────────────────────────────────────────
@@ -347,9 +356,11 @@ INSERT INTO access_policies (id, title, left_tenant, left_role, right_tenant, ri
      'An author writes a definition; an operator approves its steps. Holding both approves your own definition.', NOW() - INTERVAL '92 days', 'u-priya'),
   ('sod-003', 'Score and approve exceptions', 'assessment', 'assessor', 'assessment', 'lead-assessor', 'warn',
      'A lead assessor approves not-applicable exceptions on scores that assessors entered. Holding both means approving exceptions to your own scores.', NOW() - INTERVAL '47 days', 'u-priya'),
-  ('sod-004', 'Retain recordings and approve runs', 'social', 'moderator', 'pipelines', 'operator', 'warn',
+  ('sod-004', 'Retain recordings and approve runs', 'social', 'moderator', 'pipelines', 'operator', 'block',
      'Moderators decide which call recordings are kept; operators approve pipeline runs that can read them. One person holding both keeps the evidence and approves its use.', NOW() - INTERVAL '21 days', 'u-priya')
 ON CONFLICT (id) DO NOTHING;
+-- Ledger AC-2: sod-004 allows no exception (one person keeping the evidence and approving its use).
+UPDATE access_policies SET severity = 'block', overridable = FALSE WHERE id = 'sod-004' AND overridable = TRUE;
 
 -- ── Seed: requests (7, in seven statuses), their steps and events ──────────────
 -- req-0001 submitted: Rhea asks for SME in Work; Omar (her manager) is current.

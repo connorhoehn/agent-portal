@@ -45,7 +45,9 @@ export type AccessEventKind = 'submitted' | 'step-approved' | 'step-rejected' | 
   // Ledger AC-3: the grant's term was handed to an approved renewal.
   | 'renewed'
   // Ledger AC-4: the requester answered a request for information; the step went back to its approver.
-  | 'info-answered';
+  | 'info-answered'
+  // Ledger AC-2 (PA-9): an access admin added an item to the catalog, retired one or restored it.
+  | 'catalog-added' | 'catalog-retired' | 'catalog-restored';
 /** A request asks for access (`grant`) or, from an access review, takes it away (`revocation`, lane A2). */
 export type RequestKind = 'grant' | 'revocation';
 export type ReviewStatus = 'open' | 'closed';
@@ -202,6 +204,8 @@ export interface AccessReviewItem {
 export interface AccessPolicy {
   id: string; title: string; reason: string; severity: AccessSeverity;
   left: { tenant: string; role: string }; right: { tenant: string; role: string };
+  /** Ledger AC-2: false when a request this policy blocks is refused outright and no admin can override it. */
+  overridable: boolean;
   updatedAt: string; updatedBy?: Person | null;
 }
 

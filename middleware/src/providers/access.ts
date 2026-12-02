@@ -393,6 +393,19 @@ export function decideCatalogChange(id: string, approve: boolean, actorId: strin
   const row = accessCatalogFixture.rows().find((i) => i.id === id);
   const pending = row?.pendingChange;
   if (!row || !pending) return null;
+  if (pending.added) {
+    // Ledger AC-2 (PA-9): a held add. Approved, the item goes live; rejected, it leaves the catalog.
+    const rows = accessCatalogFixture.rows();
+    if (approve) row.pendingChange = null;
+    else rows.splice(rows.indexOf(row), 1);
+    invalidateAll('access-catalog');
+    noteSearchWriteSoon(sref('catalog', row.id));
+    appendAuditEvent({
+      catalogItemId: id, actorId, kind: approve ? 'catalog-change-approved' : 'catalog-change-rejected', before: 'proposed', after: approve ? catalogSettingsLabel(row) : 'not added',
+      reason: `${row.title}: ${reason ?? (approve ? 'approved' : 'rejected')}`, at,
+    });
+    return structuredClone(row);
+  }
   const before = catalogSettingsLabel(row);
   row.pendingChange = null;
   if (approve) applyCatalogPatch(row, { ...(pending.defaultDuration ? { defaultDuration: pending.defaultDuration } : {}), ...(pending.sensitive !== undefined ? { sensitive: pending.sensitive } : {}) });
@@ -404,14 +417,58 @@ export function decideCatalogChange(id: string, approve: boolean, actorId: strin
   return structuredClone(row);
 }
 
+/**
+ * Ledger AC-2 (PA-9): add an item to the catalog. `pendingReason` holds it for a
+ * second access admin (a sensitive or standing add): it is stored with
+ * `pendingChange.added` and takes no requests until decided. Recorded
+ * `catalog-added` or `catalog-change-proposed`. Null when the id exists.
+ */
+export function insertCatalogItem(item: AccessCatalogRow, actorId: string, at: string, pendingReason: string | null): AccessCatalogRow | null {
+  store();
+  const rows = accessCatalogFixture.rows();
+  if (rows.some((i) => i.id === item.id)) return null;
+  const stored: AccessCatalogRow = { ...structuredClone(item), retired: null, pendingChange: pendingReason ? { added: true, proposedBy: actorId, proposedAt: at, reason: pendingReason } : null };
+  rows.push(stored);
+  // A new requestable item changes what the catalog and the request form offer.
+  invalidateAll('access-catalog');
+  noteSearchWriteSoon(sref('catalog', stored.id));
+  appendAuditEvent({
+    catalogItemId: stored.id, actorId, kind: pendingReason ? 'catalog-change-proposed' : 'catalog-added', before: null, after: catalogSettingsLabel(stored),
+    reason: pendingReason ? `${stored.title}: added, waiting for a second access admin (${pendingReason})` : `${stored.title}: added`, at,
+  });
+  return structuredClone(stored);
+}
+
+/**
+ * Ledger AC-2 (PA-9): retire an item (it takes no new requests; its grants stay)
+ * or restore it. Recorded `catalog-retired` / `catalog-restored`. Null when the
+ * item is unknown or already in that state.
+ */
+export function setCatalogRetired(id: string, retire: { reason: string } | null, actorId: string, at: string): AccessCatalogRow | null {
+  store();
+  const row = accessCatalogFixture.rows().find((i) => i.id === id);
+  if (!row || !!row.retired === !!retire) return null;
+  const was = row.retired ?? null;
+  row.retired = retire ? { by: actorId, at, reason: retire.reason } : null;
+  // Whether an item takes requests shapes the catalog, the form and the entry ask.
+  invalidateAll('access-catalog');
+  noteSearchWriteSoon(sref('catalog', row.id));
+  appendAuditEvent({
+    catalogItemId: id, actorId, kind: retire ? 'catalog-retired' : 'catalog-restored', before: retire ? 'live' : 'retired', after: retire ? 'retired' : 'live',
+    reason: retire ? `${row.title}: ${retire.reason}` : `${row.title}: restored (retired because ${was?.reason ?? 'no reason given'})`, at,
+  });
+  return structuredClone(row);
+}
+
 /** Update a policy's severity / reason; returns the stored row or null when unknown. */
-export function updatePolicy(id: string, patch: { severity?: AccessPolicyRow['severity']; reason?: string }, actorId: string): AccessPolicyRow | null {
+export function updatePolicy(id: string, patch: { severity?: AccessPolicyRow['severity']; reason?: string; overridable?: boolean }, actorId: string): AccessPolicyRow | null {
   store();
   const row = accessPoliciesFixture.rows().find((p) => p.id === id);
   if (!row) return null;
-  const before = { severity: row.severity, reason: row.reason };
+  const before = { severity: row.severity, reason: row.reason, overridable: row.overridable !== false };
   if (patch.severity) row.severity = patch.severity;
   if (patch.reason !== undefined) row.reason = patch.reason;
+  if (patch.overridable !== undefined) row.overridable = patch.overridable;
   row.updatedAt = clock.nowIso();
   row.updatedBy = actorId;
   // The audit trail (lane A2): one `policy-updated` event per save, with the
@@ -421,8 +478,14 @@ export function updatePolicy(id: string, patch: { severity?: AccessPolicyRow['se
   events.push({
     id: nextId('evt', events.map((e) => e.id)), requestId: null, policyId: row.id, delegationId: null, at: row.updatedAt, actorId, kind: 'policy-updated',
     beforeStatus: before.severity, afterStatus: row.severity,
-    reason: reasonChanged ? `${row.title}: reason now “${row.reason}” (was “${before.reason}”)` : `${row.title}: reason unchanged`,
+    reason: [
+      reasonChanged ? `${row.title}: reason now “${row.reason}” (was “${before.reason}”)` : `${row.title}: reason unchanged`,
+      // Ledger AC-2: whether an access admin may override a block it causes.
+      ...(before.overridable !== (row.overridable !== false) ? [row.overridable === false ? 'now no override: a request it stops is refused outright' : 'an access admin may override it again'] : []),
+    ].join('; '),
   });
+  // A policy's verdict shapes every open request's SoD check and its decider's view.
+  invalidateAll('access-policy');
   noteSearchWriteSoon(sref('policy', row.id), ...events.filter((e) => e.policyId === row.id).map((e) => sref('event', e.id)));
   return structuredClone(row);
 }

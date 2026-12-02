@@ -510,6 +510,8 @@ export const V2_RULES = [
   [/^GET \/api\/social\/plane\/capabilities$/, 'n/a', null, 'the plane\'s can()'],
   // Identity and policy: never
   [/^\w+ \/api\/identity\//, 'never', null, 'users, grants, Cedar policies and schema'],
+  [/^POST \/api\/access\/configuration\/items$/, 'never', null, 'adding a catalog item is an access-admin configuration act; a sensitive or standing add waits for a second admin (ledger AC-2, PA-9)'],
+  [/^POST \/api\/access\/configuration\/items\/:[^/]+\/(retire|restore)$/, 'never', null, 'retiring or restoring a catalog item is an access-admin configuration act (ledger AC-2, PA-9)'],
   [/^(PUT|PATCH|POST|DELETE) \/api\/(access\/(configuration|policies)|pipelines\/configuration|assessment\/configuration|social\/plane\/bindings|social\/bindings)/, 'never', null, 'tenant configuration and policy'],
   [/^POST \/api\/access\/requests\/:[^/]+\/(sod-override|revoke)$/, 'never', null, 'ProvisionAccess / ManageAccessPolicy overrides'],
   [/^POST \/api\/access\/reviews$/, 'never', null, 'an access review campaign is a policy act'],

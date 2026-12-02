@@ -148,7 +148,11 @@ export interface ReviewRecord { review: AccessReview; items: AccessReviewItem[] 
 export interface AccessConfiguration {
   durations: { offered: AccessDuration[]; standingReasonMin: number };
   stewards: Array<{ scope: 'tenant-role' | 'initiative-membership' | 'capability' | 'sensitive'; tenant: string | null; rule: string; role: string | null }>;
-  items: Array<{ id: string; title: string; kind: AccessKind; tenant: AccessTenant; defaultDuration: AccessDuration; stewardRule: CatalogItem['stewardRule']; sensitive: boolean; pendingChange?: PendingCatalogChange | null }>;
+  items: Array<{ id: string; title: string; kind: AccessKind; tenant: AccessTenant; defaultDuration: AccessDuration; stewardRule: CatalogItem['stewardRule']; sensitive: boolean; pendingChange?: PendingCatalogChange | null;
+    /** Ledger AC-2 (PA-9): who retired the item, when and why; null while it takes requests. */
+    retired?: { by: AccessPerson | null; at: string; reason: string } | null }>;
+  /** Ledger AC-2 (PA-9): per workspace, the roles its manifest lists that the catalog does not hold yet. */
+  addable?: Partial<Record<AccessTenant, string[]>>;
   /** Fixed by the deployment (2026-10-14): how long a step waits before it escalates, and to whom. */
   escalation?: { stepSlaHours: number; tiers: ReadonlyArray<'access-admins' | 'platform-admins'> };
   delegation?: { maxDays: number };
@@ -156,6 +160,8 @@ export interface AccessConfiguration {
 
 /** A change that loosens a sensitive item, waiting for a second access admin (ledger AC-1). */
 export interface PendingCatalogChange {
+  /** Ledger AC-2 (PA-9): the whole item is new (a sensitive or standing add). */
+  added?: true;
   defaultDuration?: AccessDuration; sensitive?: boolean;
   proposedBy: AccessPerson | null; proposedAt: string; reason: string;
   can: { decide: boolean };
@@ -179,6 +185,8 @@ export interface AccessDelegation {
 export interface AccessPolicy {
   id: string; title: string; reason: string; severity: SodSeverity;
   left: { tenant: string; role: string }; right: { tenant: string; role: string };
+  /** Ledger AC-2: false when a request this policy stops is refused outright; no admin can override it. */
+  overridable?: boolean;
   updatedAt: string; updatedBy?: AccessPerson | null;
 }
 
@@ -186,7 +194,8 @@ export type AccessEventKind = 'submitted' | 'step-approved' | 'step-rejected' | 
   | 'approved' | 'provisioned' | 'expired' | 'revoked' | 'sod-override' | 'sod-blocked' | 'policy-updated'
   | 'escalated' | 'delegated' | 'delegation-ended'
   | 'catalog-updated' | 'catalog-change-proposed' | 'catalog-change-approved' | 'catalog-change-rejected'
-  | 'review-opened' | 'review-kept' | 'review-closed' | 'renewed';
+  | 'review-opened' | 'review-kept' | 'review-closed' | 'renewed'
+  | 'catalog-added' | 'catalog-retired' | 'catalog-restored';
 
 export interface AccessEvent {
   /** requestId is null for a policy change (`policy-updated`), which names `policyId`. */
@@ -252,6 +261,7 @@ export const EVENT_LABELS: Readonly<Record<AccessEventKind, string>> = {
   'catalog-change-approved': 'Catalog change approved', 'catalog-change-rejected': 'Catalog change rejected',
   'review-opened': 'Review opened', 'review-kept': 'Access kept', 'review-closed': 'Review closed',
   renewed: 'Renewed',
+  'catalog-added': 'Catalog item added', 'catalog-retired': 'Catalog item retired', 'catalog-restored': 'Catalog item restored',
 };
 
 /** A role id in words: "sme" is "SME", "org-leader" is "Org leader" (the audit, the policies, the review items). */

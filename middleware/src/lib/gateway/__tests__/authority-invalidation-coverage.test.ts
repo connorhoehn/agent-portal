@@ -77,12 +77,14 @@ const SURFACES: Surface[] = [
   },
   {
     file: 'src/providers/access.ts',
-    sites: /accessRequestsFixture\.rows\(\)\.push\(|requests\[i\] = |accessStepsFixture\.rows\(\)\.push\(|all\[j\] = |Object\.assign\(row, |rows\.push\(stored\)|row\.endedAt = |row\.(sensitive|defaultDuration) = /,
+    sites: /accessRequestsFixture\.rows\(\)\.push\(|requests\[i\] = |accessStepsFixture\.rows\(\)\.push\(|all\[j\] = |Object\.assign\(row, |rows\.push\(stored\)|row\.endedAt = |row\.(sensitive|defaultDuration) = |row\.(retired|overridable) = |rows\.splice\(/,
     calls: SEAM,
     exempt: {
       casReviewItem: 'access reviews are not an input of the thread read rule (lib/access/rules.ts mayRead)',
     },
-    known: ['insertRequest', 'saveTransition', 'casRequest', 'casStep', 'insertDelegation', 'endDelegation', 'applyCatalogPatch'],
+    known: ['insertRequest', 'saveTransition', 'casRequest', 'casStep', 'insertDelegation', 'endDelegation', 'applyCatalogPatch',
+      // Ledger AC-2 (PA-9): adding, retiring, restoring and a held add's rejection change what the catalog offers; a policy's override flag changes a verdict.
+      'insertCatalogItem', 'setCatalogRetired', 'decideCatalogChange', 'updatePolicy'],
   },
   {
     file: 'src/providers/assessment.ts',

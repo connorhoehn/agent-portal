@@ -372,6 +372,14 @@ describe('capability boundaries that must not regress', () => {
     }
   });
 
+  test('changing the catalog and a policy\'s override (ledger AC-2, PA-9) is ManageAccessPolicy, held by the access admin alone', () => {
+    // POST /api/access/configuration/items (add), /items/:id/retire and /items/:id/restore, and PUT /api/access/policies/:id
+    // with `overridable`, all sit behind ManageAccessPolicy; the routes also check the access-admin role itself.
+    for (const [key, spec] of Object.entries(MATRIX)) {
+      expect([key, spec.granted.includes('*') || has(key, 'ManageAccessPolicy')]).toEqual([key, key === 'access/access-admin' || spec.tenant === null]);
+    }
+  });
+
   test('raising a decision (meeting consent): every orgiq role may raise one for the owner; no other tenant\'s role may', () => {
     for (const r of ['orgiq/member', 'orgiq/sme', 'orgiq/program-owner', 'orgiq/org-leader', 'orgiq/hr-admin']) expect(has(r, 'RaiseDecision')).toBe(true);
     for (const [key, spec] of Object.entries(MATRIX)) if (spec.tenant && spec.tenant !== 'orgiq') expect(has(key, 'RaiseDecision')).toBe(false);

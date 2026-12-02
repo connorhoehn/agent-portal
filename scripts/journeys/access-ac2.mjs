@@ -7,6 +7,9 @@
 //   AC2.e  Ines, a Pipelines author with no Work role, opens a Work page: the refusal page offers "Ask for access"; she
 //          presses it and the page says it was sent and who decides; reloaded, it shows that state, not a second button (PA-8)
 //   AC2.f  Rachel (Work's steward, an approver in Access) approves it on the record page, and Ines, signed in again, gets into Work
+//   AC2.g  Priya adds Community admin in Social to the catalog from Configuration ("Add item", in the page), and Rhea requests it (PA-9)
+//   AC2.h  Priya adds Pipeline admin in Pipelines as sensitive: it waits, she cannot decide her own, Malik approves it in place
+//   AC2.i  Priya retires Moderator in Social with a reason in its row; Rhea's request for it is refused in words; Priya restores it
 //
 //   cd portal && JOURNEY_MIDDLEWARE_PORT=4471 JOURNEY_PORTAL_PORT=5471 node ../scripts/journeys/run-demo-moments.mjs --journey access-ac2
 import assert from 'node:assert/strict';
@@ -67,6 +70,8 @@ const api = async (context, method, url, data) => {
   let body; try { body = JSON.parse(text); } catch { body = text; }
   return { status: res.status(), body };
 };
+// The library's Select is a listbox: open it, then pick the option by its label.
+const pick = async (page, testid, label) => { await page.getByTestId(testid).click(); await page.getByRole('option', { name: label, exact: true }).first().click(); };
 const confirmIn = async (page, testid) => { await page.getByTestId(testid).click(); await page.getByTestId(`${testid}-confirm`).click(); };
 
 let blockedId = null;
@@ -172,6 +177,70 @@ try {
     await work.close();
     await ines.close();
     return { ok: into.status() === 200 && refused === 0, detail: `switch into Work ${into.status()}; refusal page shown: ${refused}; ${file}` };
+  });
+
+  // ── PA-9: the catalog can change ──────────────────────────────────────────
+  const rhea = await signIn('u-rhea');
+  const RJUST = 'Rhea runs the security-announcements community through the rollout quarter.';
+  const configPage = (who) => open(who, '/access/configuration', (p) => p.getByTestId('access-config-items'));
+  await step('AC2.g', async () => {
+    const page = await configPage(priya);
+    await page.getByTestId('access-config-add-open').click();
+    await pick(page, 'access-config-add-tenant', 'Social');
+    await pick(page, 'access-config-add-role', 'Community admin');
+    await pick(page, 'access-config-add-duration', '7 days');
+    const form = await shot(page, 'AC2g-add-section');
+    await page.getByTestId('access-config-add-submit').click();
+    await page.getByTestId('access-config-retire-role:social:community-admin').waitFor({ timeout: 20_000 });
+    const file = await shot(page, 'AC2g-added');
+    await page.close();
+    const filed = await api(rhea, 'POST', '/api/access/requests', { itemId: 'role:social:community-admin', justification: RJUST, duration: '7d' });
+    return { ok: filed.status === 201, detail: `Rhea's request ${filed.status} ${filed.body.id ?? JSON.stringify(filed.body).slice(0, 120)}; ${form}, ${file}` };
+  });
+
+  await step('AC2.h', async () => {
+    const id = 'role:pipelines:pipeline-admin';
+    const page = await configPage(priya);
+    await page.getByTestId('access-config-add-open').click();
+    await pick(page, 'access-config-add-tenant', 'Pipelines');
+    await pick(page, 'access-config-add-role', 'Pipeline admin');
+    await pick(page, 'access-config-add-duration', '7 days');
+    await page.getByTestId('access-config-add-sensitive').click();
+    await page.getByTestId('access-config-add-reason').fill('Pipeline admins are granted through Access from now on, not by hand.');
+    await page.getByTestId('access-config-add-submit').click();
+    await page.getByTestId('access-config-pending-table').waitFor({ timeout: 20_000 });
+    const own = await page.getByTestId(`access-config-pending-approve-${id}`).count();
+    const ownText = await page.getByTestId('access-config-pending-table').innerText();
+    await page.close();
+    const early = await api(rhea, 'POST', '/api/access/requests', { itemId: id, justification: RJUST, duration: '7d' });
+    const mp = await open(malik, '/access/configuration', (p) => p.getByTestId(`access-config-pending-approve-${id}`));
+    const pend = await shot(mp, 'AC2h-waiting-for-malik');
+    await confirmIn(mp, `access-config-pending-approve-${id}`);
+    await mp.getByText('Change approved').first().waitFor({ timeout: 20_000 });
+    await mp.close();
+    const cfg = (await api(priya, 'GET', '/api/access/configuration')).body;
+    const live = cfg.items.find((i) => i.id === id);
+    return { ok: own === 0 && /Another access admin decides it/.test(ownText) && early.status === 409 && live && !live.pendingChange && live.sensitive,
+      detail: `Priya's own approve control: ${own}; early request ${early.status} "${String(early.body.error).slice(0, 90)}"; after Malik: pending ${!!live?.pendingChange}, sensitive ${live?.sensitive}; ${pend}` };
+  });
+
+  await step('AC2.i', async () => {
+    const id = 'role:social:moderator';
+    const page = await configPage(priya);
+    await page.getByTestId(`access-config-retire-${id}`).click();
+    await page.getByTestId(`access-config-retire-reason-${id}`).fill('Moderators are appointed by the community admins now.');
+    await confirmIn(page, `access-config-retire-confirm-${id}`);
+    await page.getByTestId(`access-config-retired-${id}`).waitFor({ timeout: 20_000 });
+    await page.getByTestId(`access-config-retired-${id}`).scrollIntoViewIfNeeded();
+    const shown = await page.getByTestId(`access-config-retired-${id}`).innerText();
+    const file = await shot(page, 'AC2i-retired');
+    const refused = await api(rhea, 'POST', '/api/access/requests', { itemId: id, justification: RJUST, duration: '7d' });
+    await confirmIn(page, `access-config-restore-${id}`);
+    await page.getByTestId(`access-config-retire-${id}`).waitFor({ timeout: 20_000 });
+    await page.close();
+    const again = await api(rhea, 'POST', '/api/access/requests', { itemId: id, justification: RJUST, duration: '7d' });
+    return { ok: /Priya/.test(shown) && /appointed by the community admins/.test(shown) && refused.status === 409 && /is retired/.test(refused.body.error) && again.status === 201,
+      detail: `row: "${shown.replace(/\s+/g, ' ')}"; retired request ${refused.status} "${String(refused.body.error).slice(0, 110)}"; after restore ${again.status}; ${file}` };
   });
 } finally {
   await browser.close();

@@ -45,7 +45,8 @@ import { renewalOpensAt } from '../lib/access-expiry.js';
 import { sodConflicts, sodVerdict } from '../lib/access/sod.js';
 import { answerInfo, decide, isOpen, ELEVATED_STATUSES, submitRows, TransitionError, withdraw, currentStep, blockRows, releaseBlocked, rejectBlocked } from '../lib/access/status.js';
 import { canFlags, decideRefusal, isParty, managesBeneficiary, mayRead, type AccessActor } from '../lib/access/rules.js';
-import { grantItemId, missingEntry, requestItem, TENANT_TITLES } from '../lib/access/items.js';
+import { grantItemId, missingEntry, requestItem, roleItem, TENANT_TITLES } from '../lib/access/items.js';
+import { TENANT_MANIFEST } from '../lib/tenants.generated.js';
 import {
   ACCESS_KINDS, ACCESS_TENANTS, DURATIONS, REQUEST_STATUSES, requestThread,
   type AccessDelegation, type AccessDirectory, type AccessDuration, type AccessEvent, type AccessRequestPreview, type EnvelopeForecast, type Person, type AccessPolicy, type AccessRequest,
@@ -56,7 +57,7 @@ import { getWorkItem } from '../providers/work-items.js';
 import { expiresAtFor, expiryLabel, provisionAccess, revokeAccess, SodBlockedError } from '../lib/access-provision.js';
 import { notifyAccessDelegation, notifyAccessRequest, type AccessNotifyKind } from '../lib/social-notify.js';
 import {
-  accessNow, appendAuditEvent, casRequest, casReviewItem, closeReviewEarly, closeReviewIfDecided, decideCatalogChange, proposeCatalogChange, endDelegation, insertDelegation, insertRequest, insertReview, isDerivedCatalogItem, listCatalog, listDelegations, listEvents,
+  accessNow, appendAuditEvent, casRequest, casReviewItem, closeReviewEarly, closeReviewIfDecided, decideCatalogChange, insertCatalogItem, proposeCatalogChange, setCatalogRetired, endDelegation, insertDelegation, insertRequest, insertReview, isDerivedCatalogItem, listCatalog, listDelegations, listEvents,
   listPolicies, listRequests, listReviewItems, listReviews, listSteps, loadDirectory, nextRequestId, saveTransition, updateCatalogItem, updatePolicy, withDirectoryUser,
   type AccessCatalogRow, type AccessDelegationRow, type AccessPolicyRow, type AccessRequestRow, type AccessReviewItemRow, type AccessReviewRow, type AccessStepRow,
 } from '../providers/access.js';
@@ -269,7 +270,7 @@ function matchesQuery(r: AccessRequest, q: string | undefined): boolean {
 }
 
 function presentPolicy(p: AccessPolicyRow, dir: AccessDirectory): AccessPolicy {
-  return { id: p.id, title: p.title, reason: p.reason, severity: p.severity, left: p.left, right: p.right, updatedAt: p.updatedAt, updatedBy: personFor(dir, p.updatedBy) };
+  return { id: p.id, title: p.title, reason: p.reason, severity: p.severity, left: p.left, right: p.right, overridable: p.overridable !== false, updatedAt: p.updatedAt, updatedBy: personFor(dir, p.updatedBy) };
 }
 
 function loadRequest(id: string): AccessRequestRow {
@@ -340,6 +341,8 @@ accessRouter.get('/catalog', requireAction('ViewAccess'), asyncHandler(async (re
   // listing them there offered fourteen rows the form would refuse to file.
   const items = listCatalog()
     .filter((i) => kind === 'sprint-envelope' || !isDerivedCatalogItem(i.id))
+    // Ledger AC-2 (PA-9): a retired item, or an added one still waiting for a second access admin, takes no requests.
+    .filter((i) => !closedToRequests(i))
     .filter((i) => (!kind || i.kind === kind) && (!tenant || i.tenant === tenant)
       && (!q || i.title.toLowerCase().includes(q) || i.description.toLowerCase().includes(q) || i.id.includes(q)))
     .map((i) => catalogItem(i, ctx, policies));
@@ -778,6 +781,8 @@ export type Assessment =
 export function assessSubmission(ctx: Ctx, sub: Pick<Submission, 'itemId' | 'beneficiaryId' | 'withEntry'>, renews: AccessRequestRow | null = null): Assessment {
   const item = listCatalog().find((i) => i.id === sub.itemId);
   if (!item) return { refusal: { status: 400, body: { error: `Unknown catalog item: ${sub.itemId}` } } };
+  const closed = closedToRequests(item);
+  if (closed) return { refusal: { status: 409, body: { error: closed } } };
   const beneficiaryId = sub.beneficiaryId ?? ctx.actor.id;
   const beneficiary = ctx.dir.users.find((u) => u.id === beneficiaryId) ?? null;
   if (!beneficiary) return { refusal: { status: 400, body: { error: `Unknown beneficiary: ${beneficiaryId}` } }, item };
@@ -1263,16 +1268,34 @@ export function loosensSensitive(row: Pick<AccessCatalogRow, 'sensitive' | 'defa
   return patch.defaultDuration === 'standing' && row.defaultDuration !== 'standing';
 }
 
+/**
+ * Ledger AC-2 (PA-9): why an item takes no new requests, in a sentence, or null when it does. A retired
+ * item's grants stay until they expire or are revoked; an added item waits for its second access admin.
+ */
+export function closedToRequests(item: Pick<AccessCatalogRow, 'title' | 'retired' | 'pendingChange'>): string | null {
+  if (item.retired) return `${item.title} is retired and takes no new requests (${item.retired.reason}). Grants already made stay until they expire or are revoked.`;
+  if (item.pendingChange?.added) return `${item.title} was just added and waits for a second access admin before it can be requested.`;
+  return null;
+}
+
 function presentPending(row: AccessCatalogRow, ctx: Ctx | null) {
   const p = row.pendingChange;
   if (!p) return null;
   return {
+    ...(p.added ? { added: true as const } : {}),
     ...(p.defaultDuration ? { defaultDuration: p.defaultDuration } : {}), ...(p.sensitive !== undefined ? { sensitive: p.sensitive } : {}),
     proposedBy: ctx ? personFor(ctx.dir, p.proposedBy) : null, proposedAt: p.proposedAt, reason: p.reason,
     // A second access admin decides it: never the one who proposed it.
     can: { decide: !!ctx && isAdminRole(ctx) && p.proposedBy !== ctx.actor.id },
   };
 }
+
+/** Each governed workspace's roles (tenants/manifest.json) that have no catalog item yet. */
+function addableRoles(): Record<string, string[]> {
+  const ids = new Set(listCatalog().map((i) => i.id));
+  return Object.fromEntries(ACCESS_TENANTS.map((t) => [t, manifestRoles(t).filter((r) => !ids.has(`role:${t}:${r}`))]));
+}
+const manifestRoles = (tenant: string): readonly string[] => (TENANT_MANIFEST as Record<string, { roles: readonly string[] }>)[tenant]?.roles ?? [];
 
 function configurationBody(ctx: Ctx | null = null) {
   return {
@@ -1286,7 +1309,13 @@ function configurationBody(ctx: Ctx | null = null) {
       { scope: 'sensitive' as const, tenant: 'access', rule: 'access-admin' as const, role: 'access-admin' },
     ],
     // Derived envelope items are a projection of the initiatives, not settings: they are not listed here and PUT refuses them.
-    items: listCatalog().filter((i) => !isDerivedCatalogItem(i.id)).map((i) => ({ id: i.id, title: i.title, kind: i.kind, tenant: i.tenant, defaultDuration: i.defaultDuration, stewardRule: i.stewardRule, sensitive: i.sensitive, pendingChange: presentPending(i, ctx) })),
+    items: listCatalog().filter((i) => !isDerivedCatalogItem(i.id)).map((i) => ({
+      id: i.id, title: i.title, kind: i.kind, tenant: i.tenant, defaultDuration: i.defaultDuration, stewardRule: i.stewardRule, sensitive: i.sensitive, pendingChange: presentPending(i, ctx),
+      // Ledger AC-2 (PA-9): who retired it, when and why; null while live.
+      retired: i.retired ? { by: ctx ? personFor(ctx.dir, i.retired.by) : null, at: i.retired.at, reason: i.retired.reason } : null,
+    })),
+    // Ledger AC-2 (PA-9): per governed workspace, the manifest's roles the catalog does not hold yet (what "Add item" offers).
+    addable: addableRoles(),
     // Fixed by deployment (ACCESS_ESCALATION_SLA_MS) and the design, shown read-only (2026-10-14).
     escalation: { stepSlaHours: Math.round((escalationSlaMs() / 3_600_000) * 100) / 100, tiers: ['access-admins', 'platform-admins'] as const },
     delegation: { maxDays: MAX_DELEGATION_DAYS },
@@ -1376,9 +1405,81 @@ accessRouter.post('/configuration/items/:id/decide', requireAction('ManageAccess
   res.json(configurationBody(ctx));
 }));
 
+// Ledger AC-2 (audit PA-9): an access admin adds a catalog item for a role its workspace's manifest lists.
+// An ordinary item is live at once (201); a sensitive or standing one waits for a second access admin (202),
+// decided through POST /configuration/items/:id/decide like any held change.
+accessRouter.post('/configuration/items', requireAction('ManageAccessPolicy'), asyncHandler(async (req, res) => {
+  const b = bodyOf(req, ['tenant', 'role', 'id', 'title', 'description', 'defaultDuration', 'sensitive', 'reason']);
+  const tenant = str(b['tenant']) ?? '';
+  const role = str(b['role']) ?? '';
+  if (!(ACCESS_TENANTS as readonly string[]).includes(tenant)) throw new ValidationError(`Access does not govern a workspace called ${tenant || '(none)'}; it governs ${ACCESS_TENANTS.map((t) => TENANT_TITLES[t]).join(', ')}`);
+  const tenantTitle = TENANT_TITLES[tenant as AccessTenant];
+  const roles = manifestRoles(tenant);
+  if (!roles.includes(role)) throw new ValidationError(`${tenantTitle} has no role called "${role}"; its roles are ${roles.join(', ')}`);
+  const id = `role:${tenant}:${role}`;
+  if (b['id'] !== undefined && b['id'] !== id) {
+    throw new ValidationError(`${String(b['id'])} names another workspace or role; an item for ${role} in ${tenantTitle} is ${id}`);
+  }
+  if (!(DURATIONS as readonly unknown[]).includes(b['defaultDuration'])) throw new ValidationError(`defaultDuration must be one of ${DURATIONS.join(', ')}`);
+  if (typeof b['sensitive'] !== 'boolean') throw new ValidationError('sensitive must be true or false');
+  for (const k of ['title', 'description'] as const) {
+    if (b[k] !== undefined && (typeof b[k] !== 'string' || !(b[k] as string).trim() || (b[k] as string).length > (k === 'title' ? MAX_TITLE : MAX_TEXT))) throw new ValidationError(`${k} must be a non-empty string`);
+  }
+  const defaultDuration = b['defaultDuration'] as AccessDuration;
+  const sensitive = b['sensitive'] as boolean;
+  const ctx = await context(req);
+  if (!isAdminRole(ctx)) { res.status(403).json({ error: 'Only an access admin adds an item to the catalog' }); return; }
+  const existing = listCatalog().find((i) => i.id === id);
+  if (existing) {
+    res.status(409).json({ error: existing.retired ? `${existing.title} is in the catalog but retired; restore it instead` : `${existing.title} is already in the catalog` });
+    return;
+  }
+  const held = sensitive || defaultDuration === 'standing';
+  const reason = typeof b['reason'] === 'string' ? b['reason'].trim() : '';
+  if (held && reason.length < MIN_OVERRIDE_REASON) {
+    throw new ValidationError(`Adding a sensitive or standing item waits for a second access admin and needs a reason of at least ${MIN_OVERRIDE_REASON} characters`);
+  }
+  if (reason.length > MAX_TEXT) throw new ValidationError(`reason must be at most ${MAX_TEXT} characters`);
+  const base = roleItem(id)!;
+  const row: AccessCatalogRow = {
+    ...base, defaultDuration, sensitive,
+    title: str(b['title']) ?? base.title,
+    description: str(b['description']) ?? `The ${role.replaceAll('-', ' ')} role in ${tenantTitle}, added to the catalog by an access admin.`,
+  };
+  insertCatalogItem(row, ctx.actor.id, accessNow(), held ? reason : null);
+  res.status(held ? 202 : 201).json({ ...configurationBody(ctx), ...(held ? { proposed: id } : { added: id }) });
+}));
+
+// Ledger AC-2 (audit PA-9): retire an item (reason required) or restore it. A retired item takes no new
+// requests; grants already made from it stay until they expire or are revoked.
+accessRouter.post('/configuration/items/:id/retire', requireAction('ManageAccessPolicy'), asyncHandler(async (req, res) => {
+  const b = bodyOf(req, ['reason']);
+  const reason = typeof b['reason'] === 'string' ? b['reason'].trim() : '';
+  if (!reason) throw new ValidationError('Retiring an item needs a reason: requesters and the trail read it');
+  if (reason.length > MAX_TEXT) throw new ValidationError(`reason must be at most ${MAX_TEXT} characters`);
+  await setRetired(req, res, { reason });
+}));
+accessRouter.post('/configuration/items/:id/restore', requireAction('ManageAccessPolicy'), asyncHandler(async (req, res) => {
+  bodyOf(req, []);
+  await setRetired(req, res, null);
+}));
+
+async function setRetired(req: Request, res: import('express').Response, retire: { reason: string } | null): Promise<void> {
+  const ctx = await context(req);
+  if (!isAdminRole(ctx)) { res.status(403).json({ error: `Only an access admin ${retire ? 'retires' : 'restores'} a catalog item` }); return; }
+  const id = String(req.params['id']);
+  const row = listCatalog().find((i) => i.id === id);
+  if (!row || isDerivedCatalogItem(id)) throw new NotFoundError(`No catalog item ${id}`);
+  if (row.pendingChange?.added) { res.status(409).json({ error: `${row.title} waits for a second access admin; reject the addition instead` }); return; }
+  if (!!row.retired === !!retire) { res.status(409).json({ error: `${row.title} is ${retire ? 'already retired' : 'not retired'}` }); return; }
+  setCatalogRetired(id, retire, ctx.actor.id, accessNow());
+  res.json(configurationBody(ctx));
+}
+
 accessRouter.put('/policies/:id', requireAction('ManageAccessPolicy'), asyncHandler(async (req, res) => {
-  const b = bodyOf(req, ['severity', 'reason']);
-  if (b['severity'] === undefined && b['reason'] === undefined) throw new ValidationError('Send severity and/or reason');
+  const b = bodyOf(req, ['severity', 'reason', 'overridable']);
+  if (b['severity'] === undefined && b['reason'] === undefined && b['overridable'] === undefined) throw new ValidationError('Send severity, reason and/or overridable');
+  if (b['overridable'] !== undefined && typeof b['overridable'] !== 'boolean') throw new ValidationError('overridable must be true or false');
   if (b['severity'] !== undefined && b['severity'] !== 'warn' && b['severity'] !== 'block') throw new ValidationError('severity must be warn or block');
   let reason: string | undefined;
   if (b['reason'] !== undefined) {
@@ -1387,7 +1488,9 @@ accessRouter.put('/policies/:id', requireAction('ManageAccessPolicy'), asyncHand
     if (reason.length > MAX_TEXT) throw new ValidationError(`reason must be at most ${MAX_TEXT} characters`);
   }
   const ctx = await context(req);
-  const row = updatePolicy(String(req.params['id']), { severity: b['severity'] as AccessPolicyRow['severity'] | undefined, reason }, ctx.actor.id);
+  // Ledger AC-2: whether a block may be overridden is an access admin's call.
+  if (b['overridable'] !== undefined && !isAdminRole(ctx)) { res.status(403).json({ error: 'Only an access admin decides whether a policy allows an override' }); return; }
+  const row = updatePolicy(String(req.params['id']), { severity: b['severity'] as AccessPolicyRow['severity'] | undefined, reason, ...(b['overridable'] !== undefined ? { overridable: b['overridable'] as boolean } : {}) }, ctx.actor.id);
   if (!row) throw new NotFoundError(`No policy ${String(req.params['id'])}`);
   res.json(presentPolicy(row, ctx.dir));
 }));

@@ -102,7 +102,8 @@ export function missingEntry(item: Pick<AccessCatalogRow, 'kind' | 'tenant'>, gr
 
 /**
  * Ledger AC-2 (PA-8): the catalog item that lets a person into `tenant` — the role item for its entry role — or
- * null when the catalog offers none (Access does not govern the tenant, or the item was retired).
+ * null when the catalog offers none (Access does not govern the tenant). A retired one is still returned, so
+ * the caller can refuse in words (`closedToRequests`, routes/access.ts).
  */
 export function entryItemOf(tenant: string, catalog: readonly AccessCatalogRow[]): AccessCatalogRow | null {
   const role = entryRoleOf(tenant);

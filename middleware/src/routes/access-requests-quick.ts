@@ -31,7 +31,7 @@ import { requireSession, resolveSession } from '../lib/authz.js';
 import { entryItemOf, envelopeItemId, isEntryItem, TENANT_TITLES } from '../lib/access/items.js';
 import { ACCESS_TENANTS, DURATIONS, type AccessTenant } from '../lib/access/types.js';
 import { listCatalog } from '../providers/access.js';
-import { bodyOf, context, fileRequest, ownRequestsFor, parseSubmission, type Ctx } from './access.js';
+import { bodyOf, closedToRequests, context, fileRequest, ownRequestsFor, parseSubmission, type Ctx } from './access.js';
 import { socialPostRequestItemId } from './social-plane.js';
 import type { Request, Response } from 'express';
 
@@ -160,6 +160,9 @@ export function entryAsk(ctx: Ctx, b: Record<string, unknown>): EntryAsk {
     item = entryItemOf(tenant, catalog);
     if (!item) return { status: 409, error: `${TENANT_TITLES[tenant as AccessTenant]} offers no entry role to ask for; ask an access admin` };
   }
+  // Ledger AC-2 (PA-9): a retired entry role (or one still waiting for its second admin) takes no requests; say so.
+  const closed = closedToRequests(item);
+  if (closed) return { status: 409, error: closed };
   const t = item.tenant as AccessTenant;
   if ((ctx.self?.grants[t] ?? []).length > 0) return { status: 409, error: `You can already enter ${TENANT_TITLES[t]}` };
   return { item, tenant: t };
