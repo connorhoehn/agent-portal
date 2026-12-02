@@ -1,6 +1,6 @@
 {
-  "capturedAt": "2026-12-02T01:02:35.553Z",
-  "serverHandlerSha": "096ac1881c19cd3241ead5712dbd8b831027cd7e122dba58d02a0e939cde2f3e",
+  "capturedAt": "2026-12-02T01:19:16.099Z",
+  "serverHandlerSha": "ebb73271b3c667967086f480acd7dad75bfaece387173ab252b2c4dbceda5f99",
   "baseUrl": "http://127.0.0.1:3011",
   "policy": "middleware/src/mock/core/wire/write-policy.ts",
   "intercepted": [

@@ -1,6 +1,6 @@
 {
-  "capturedAt": "2026-12-02T01:02:26.330Z",
-  "serverHandlerSha": "096ac1881c19cd3241ead5712dbd8b831027cd7e122dba58d02a0e939cde2f3e",
+  "capturedAt": "2026-12-02T01:19:06.862Z",
+  "serverHandlerSha": "ebb73271b3c667967086f480acd7dad75bfaece387173ab252b2c4dbceda5f99",
   "baseUrl": "http://127.0.0.1:3011",
   "personas": [
     "orgiq/admin",
@@ -184,6 +184,10 @@
         "items[].delegationId": "null|string",
         "items[].id": "string",
         "items[].kind": "string",
+        "items[].person": "null|object",
+        "items[].person.displayName": "string",
+        "items[].person.id": "string",
+        "items[].person.personId": "string",
         "items[].policyId": "null|string",
         "items[].reason": "null|string",
         "items[].requestId": "null|string",
@@ -4121,12 +4125,12 @@
         "boxes[].status": "string",
         "boxes[].stopsInMs": "number",
         "boxes[].taskMsLeft": "number",
-        "boxes[].taskStartedAt": "string",
         "boxes[].tokensUsed": "number"
       },
       "values": {
         "boxes[].status": [
           "idle",
+          "provisioning",
           "running",
           "waiting"
         ]
@@ -8889,7 +8893,7 @@
         "points[].bucketStart": "string",
         "points[].count": "number",
         "points[].driftP95": "number",
-        "points[].judgeP50": "null|number",
+        "points[].judgeP50": "number",
         "windowHours": "number"
       },
       "values": {}
@@ -13876,7 +13880,7 @@
         "jobs[].botId": "null|string",
         "jobs[].botName": "null|string",
         "jobs[].botTrigger": "null|string",
-        "jobs[].boxId": "null",
+        "jobs[].boxId": "null|string",
         "jobs[].claimedAt": "string",
         "jobs[].createdAt": "string",
         "jobs[].createdBy": "string",
@@ -13905,7 +13909,7 @@
         "jobs[].result.toolCallList[].name": "string",
         "jobs[].result.toolCalls": "number",
         "jobs[].result.turns": "number",
-        "jobs[].sessionId": "null",
+        "jobs[].sessionId": "null|string",
         "jobs[].startedAt": "string",
         "jobs[].status": "string",
         "jobs[].title": "string"
