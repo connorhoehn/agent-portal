@@ -22,7 +22,7 @@
 // has "Open the room". Scoring (I5.3) is a later row.
 
 import type { ComposerPrompt } from '@connorhoehn/ui-components/social/rich-composer';
-import { Button, Chip, CollectionToolbar, DataTable, Disclosure, Inline, Stack, T, Tabs, type DataTableColumn } from '@connorhoehn/ui-components/shared';
+import { Button, Chip, CollectionToolbar, DataTable, Disclosure, Inline, InlineAlert, Stack, T, Tabs, type DataTableColumn } from '@connorhoehn/ui-components/shared';
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { CollectionCommandHost } from '../../components/collections/CollectionCommandHost';
@@ -45,10 +45,15 @@ import {
   shouldReaskNotice, type PanelNotice, type PanelNoticeStatus,
 } from '../../lib/interviewsAssign';
 import { PersonCell } from './interviewsCells';
+import { RoundNotHeldInline } from './RoundCloseDialog';
+import { canRecordNotHeld } from '../../lib/interviewsCancel';
 import { interviewsCollectionAdapter } from './interviewsCollectionCommands';
 
 /** The server's line is written for the panel; a lead is interviewing too, so the line says what is true for both. */
 const interviewingLine = (line: string): string => line.replace(/^You are on the panel/, 'You are interviewing');
+
+/** The key suffix of the line under a row that asks "Did not take place". */
+const NOT_HELD_LINE = ':not-held';
 
 const COLUMNS: DataTableColumn<InterviewRow>[] = [
   {
@@ -90,6 +95,12 @@ function MyInterviewsWorkspace() {
   const [busy, setBusy] = useState<string | null>(null);
   const [rowError, setRowError] = useState<{ id: string; text: string } | null>(null);
   const [declining, setDeclining] = useState<InterviewRow | null>(null);
+  /** The round whose "Did not take place" is open: asked on a line under its row (ledger C-1). */
+  const [notHeld, setNotHeld] = useState<InterviewRow | null>(null);
+  /** Said above the table once recorded: the round leaves its tab when the desk reloads. */
+  const [notHeldDone, setNotHeldDone] = useState<string | null>(null);
+  const { session: me } = useSession();
+  const recruits = ['recruiter', 'admin'].includes(String(me?.role));
   const [asked, setAsked] = useState(0);
   /** The Accept waiting for the panel's notice, with the notice the server sent. */
   const [noticeFor, setNoticeFor] = useState<{ row: InterviewRow; notice: PanelNotice; n: number } | null>(null);
@@ -210,12 +221,14 @@ function MyInterviewsWorkspace() {
   const deck = useMemo(() => [...noticePrompts, ...reaskPrompts, ...prompts], [noticePrompts, reaskPrompts, prompts]);
 
   const answerCell = (r: InterviewRow) => {
+    if (r.id.endsWith(NOT_HELD_LINE)) return null;
     const done = answered.get(r.id);
     if (done) return <T size="xs" tone="secondary" data-testid="interviews-desk-answered">{done}</T>;
     if (r.myAnswer !== 'to-answer') {
       const prepare = (!isLive(r) && (r.bucket === 'to-prepare' || r.bucket === 'upcoming')) || (isLive(r) && r.seat === null);
       const card = hasScorecard(r);
-      if (!prepare && !canOpenRoom(r) && !card) return null;
+      const notHeldOffered = canRecordNotHeld(r, recruits);
+      if (!prepare && !canOpenRoom(r) && !card && !notHeldOffered) return null;
       return (
         <Inline gap="xs" wrap={false}>
           {card && <Button size="sm" variant={r.bucket === 'scorecard-due' ? 'primary' : 'secondary'} data-testid="interviews-desk-scorecard"
@@ -225,6 +238,8 @@ function MyInterviewsWorkspace() {
           {isLive(r) && r.seat !== null
             ? <Button size="sm" variant="primary" data-testid="interviews-desk-join" onClick={() => void navigate(roomHref(r.id))}>{roomEntryLabel(r.id, joinedId)}</Button>
             : canOpenRoom(r) && <Button size="sm" variant="secondary" data-testid="interviews-desk-room" onClick={() => void navigate(roomPath(r.id))}>Open the room</Button>}
+          {notHeldOffered && <Button size="sm" variant="ghost" aria-expanded={notHeld?.id === r.id} data-testid="interviews-desk-not-held"
+            onClick={() => setNotHeld(notHeld?.id === r.id ? null : r)}>Did not take place…</Button>}
         </Inline>
       );
     }
@@ -265,6 +280,7 @@ function MyInterviewsWorkspace() {
             <Tabs aria-label="Your interviews" size="sm" value={tab} onValueChange={(v) => setPicked(v as DeskTab)} getItemTestId={(i) => `interviews-desk-tab-${i.id}`}
               items={DESK_TABS.map((d) => ({ id: d.value, label: d.label, badge: data ? counts[d.value] : undefined }))} />
           </CollectionToolbar>
+          {notHeldDone && <InlineAlert tone="success" onDismiss={() => setNotHeldDone(null)} data-testid="interviews-desk-not-held-done">{notHeldDone}</InlineAlert>}
           {error ? (
             <UnavailableNotice error={error} what="your interviews" source="Interviews are read from the rounds assigned to you" onRetry={refresh} />
           ) : (
@@ -276,6 +292,17 @@ function MyInterviewsWorkspace() {
               keyField={(r) => r.id}
               rowActions={answerCell}
               rowActionsHeader="Actions"
+              rowChildren={(r) => (notHeld?.id === r.id ? [{ ...r, id: `${r.id}${NOT_HELD_LINE}` }] : undefined)}
+              expandedKeys={notHeld ? [notHeld.id] : []}
+              onExpandedChange={(keys) => { if (notHeld && !keys.includes(notHeld.id)) setNotHeld(null); }}
+              childColumns={{ when: { colSpan: COLUMNS.length, render: (_child, parent) => (
+                <RoundNotHeldInline round={parent} onCancel={() => setNotHeld(null)}
+                  onDone={() => {
+                    setNotHeld(null);
+                    setNotHeldDone(`${parent.round.name} with ${parent.candidate.name} is recorded as not having taken place. Nobody owes a scorecard, and the recruiter can assign the round again.`);
+                    refresh();
+                  }} />
+              ) } }}
               loading={isLoading && !data}
               pageSize={25}
               emptyMessage={query.trim() ? 'No interview matches this search.' : 'Nothing here right now.'}

@@ -33,6 +33,11 @@ export function canMarkNotHeld(r: Pick<InterviewRow, 'state' | 'scheduledAt'>, n
   return NOT_YET_LIVE.has(r.state) && r.scheduledAt !== null && Date.parse(r.scheduledAt) <= nowMs;
 }
 
+/** Who may record that a round did not take place: its lead, or a recruiter (the server's rule), once it is due or live. */
+export function canRecordNotHeld(r: Pick<InterviewRow, 'state' | 'scheduledAt' | 'seat'>, asRecruiter: boolean, nowMs: number = Date.now()): boolean {
+  return (asRecruiter || r.seat === 'lead') && canMarkNotHeld(r, nowMs);
+}
+
 /** The recruiter's End: a live round the lead left. */
 export const canEndAsRecruiter = (state: InterviewState): boolean => state === 'live';
 

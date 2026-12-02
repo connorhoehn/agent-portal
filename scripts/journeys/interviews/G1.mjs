@@ -4,6 +4,7 @@
 //   G1f  the pad's "Simulated runner" label on the lead's pad (1440, 1280, 900) and the candidate's (1280, 390)
 //   G1a  Cancel a round, the row's reason, "Assign again"
 //   G1b  "Did not take place" on a round whose start has passed
+//   G1b2 ledger C-1: the round's lead records "Did not take place" from My interviews, in place under the row, with its reason
 //   G1c  Mark withdrawn
 //   G1d  Move stage: Start screening, Mark hired, Reopen
 //   G1h  ledger C-29: Not moving forward from Screening; hold with no scorecard in; waive a scorecard on the debrief
@@ -230,6 +231,41 @@ export default async function run(ctx) {
     const rowText = (await page.getByTestId('interviews-profile-rounds').innerText()).replace(/\s+/g, ' ');
     await page.close();
     return { ok: !!apiRound && apiRound.state !== 'ready', detail: `clock offset ${moved.offsetMs ?? moved.status}; ${radios} reason radios; dialog ${fmt(dlg)}; api state ${apiRound?.state}; table "${rowText.slice(0, 200)}"; ${fmt(after)}` };
+  });
+
+  // ── G1b2: the lead records it from My interviews (ledger C-1) ─────────────────────────────────────────
+  await step('G1b2', async () => {
+    // The clocks are still eight days on from G1b, so Hugo's coding round with Mateo (tomorrow in the seed) has passed its start.
+    const hugoB = await signIn(SEED.cast.interviewer);
+    const page = await hugoB.newPage();
+    await page.clock.install({ time: Date.now() + 8 * 86_400_000 });
+    await page.goto(`${portal}/interviews/my-interviews`, { waitUntil: 'domcontentloaded' });
+    await seen(page, 'interviews-my-interviews-table');
+    const before = (await allRounds(gretaA)).find((r) => r.id === I.mateoDesign);
+    const mateoRow = page.getByRole('row').filter({ hasText: 'Mateo' }).filter({ hasText: 'Coding' });
+    for (const tab of ['upcoming', 'to-prepare', 'all']) {
+      if (await mateoRow.getByTestId('interviews-desk-not-held').count()) break;
+      await page.getByTestId(`interviews-desk-tab-${tab}`).click().catch(() => {});
+      await page.waitForTimeout(500);
+    }
+    const offered = await mateoRow.getByTestId('interviews-desk-not-held').count();
+    if (!offered) return { ok: false, detail: `no "Did not take place…" on Mateo's row in My interviews (round state ${before?.state}) ${fmt(await snap(page, 'G1b2-no-action', [1440], null))}` };
+    await mateoRow.getByTestId('interviews-desk-not-held').first().click();
+    const line = page.getByTestId('interviews-round-not-held-line');
+    await line.waitFor({ timeout: 10_000 });
+    const radios = await line.getByRole('radio').count();
+    await line.getByRole('radio', { name: 'The candidate did not show up' }).check().catch(() => {});
+    await line.getByTestId('interviews-round-close-note').fill('Mateo never joined; we waited fifteen minutes.');
+    await line.getByTestId('interviews-round-not-held-confirm').click();
+    await page.getByTestId('interviews-round-not-held-confirm-confirm').waitFor({ timeout: 10_000 });
+    const dialogs = await page.getByRole('dialog').count();
+    const asked = await snap(page, 'G1b2-not-held-in-place', [1440, 1280], 'interviews-my-interviews-table');
+    await page.getByTestId('interviews-round-not-held-confirm-confirm').click();
+    const said = await page.getByTestId('interviews-desk-not-held-done').filter({ hasText: 'not having taken place' }).first().waitFor({ timeout: 15_000 }).then(() => true, () => false);
+    const after = await snap(page, 'G1b2-not-held-recorded', [1440], 'interviews-my-interviews-table');
+    const apiRound = (await allRounds(gretaA)).find((r) => r.id === I.mateoDesign);
+    await page.close();
+    return { ok: radios >= 2 && dialogs === 0 && said && !!apiRound && apiRound.state !== before?.state, detail: `${radios} reason radios; dialogs ${dialogs}; row says it ${said}; api state ${before?.state} -> ${apiRound?.state}; ${fmt(asked)}; ${fmt(after)}` };
   });
 
   await ctx.clock.reset();
