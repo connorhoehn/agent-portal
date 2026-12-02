@@ -1,6 +1,6 @@
 {
-  "capturedAt": "2026-12-02T22:58:05.969Z",
-  "serverHandlerSha": "412cbd1a4480dce02c11e9dc7fdb6885ed53ce348606371e8be12b41b625c5b8",
+  "capturedAt": "2026-12-02T23:18:24.407Z",
+  "serverHandlerSha": "e1b66194d4f0dd067ad34cff47ba590409cb528751e9d1645eade0bcdff7c2d0",
   "baseUrl": "http://127.0.0.1:3011",
   "personas": [
     "orgiq/admin",
@@ -1994,10 +1994,16 @@
         "teams[].top.existing_stories": "array",
         "teams[].top.existing_stories[]": "object",
         "teams[].top.existing_stories[].created_at": "string",
+        "teams[].top.existing_stories[].decided_at": "null",
+        "teams[].top.existing_stories[].decided_by": "null",
+        "teams[].top.existing_stories[].decided_by_name": "null",
         "teams[].top.existing_stories[].dimension_id": "string",
+        "teams[].top.existing_stories[].discard_reason": "null",
         "teams[].top.existing_stories[].filename": "string",
         "teams[].top.existing_stories[].jira_key": "null",
         "teams[].top.existing_stories[].markdown": "string",
+        "teams[].top.existing_stories[].review_state": "string",
+        "teams[].top.existing_stories[].revisions": "array",
         "teams[].top.existing_stories[].status": "string",
         "teams[].top.existing_stories[].team_id": "string",
         "teams[].top.existing_stories[].title": "string",
@@ -2166,6 +2172,12 @@
         "envelopes[].dimension_hints[].self_rating_aspect": "string",
         "envelopes[].envelope_id": "string",
         "envelopes[].ingested_at": "string",
+        "envelopes[].links": "array",
+        "envelopes[].links[]": "object",
+        "envelopes[].links[].dimension_id": "string",
+        "envelopes[].links[].label": "string",
+        "envelopes[].links[].status": "string",
+        "envelopes[].links[].url": "string",
         "envelopes[].revision": "number",
         "envelopes[].schema_version": "string",
         "envelopes[].self_certified": "boolean",
@@ -2193,6 +2205,9 @@
         "groups[].team_id": "string"
       },
       "values": {
+        "envelopes[].links[].status": [
+          "pending"
+        ],
         "envelopes[].source.kind": [
           "ms_forms_export"
         ],
@@ -2551,6 +2566,7 @@
       "status": 200,
       "shape": {
         "$": "object",
+        "notes": "array",
         "publications": "array",
         "round": "object",
         "round.number": "number",
@@ -2593,10 +2609,16 @@
         "recommendations[].existing_stories": "array",
         "recommendations[].existing_stories[]": "object",
         "recommendations[].existing_stories[].created_at": "string",
+        "recommendations[].existing_stories[].decided_at": "null",
+        "recommendations[].existing_stories[].decided_by": "null",
+        "recommendations[].existing_stories[].decided_by_name": "null",
         "recommendations[].existing_stories[].dimension_id": "string",
+        "recommendations[].existing_stories[].discard_reason": "null",
         "recommendations[].existing_stories[].filename": "string",
         "recommendations[].existing_stories[].jira_key": "null",
         "recommendations[].existing_stories[].markdown": "string",
+        "recommendations[].existing_stories[].review_state": "string",
+        "recommendations[].existing_stories[].revisions": "array",
         "recommendations[].existing_stories[].status": "string",
         "recommendations[].existing_stories[].team_id": "string",
         "recommendations[].existing_stories[].title": "string",
@@ -2675,10 +2697,16 @@
         "stories": "array",
         "stories[]": "object",
         "stories[].created_at": "string",
+        "stories[].decided_at": "null",
+        "stories[].decided_by": "null",
+        "stories[].decided_by_name": "null",
         "stories[].dimension_id": "string",
+        "stories[].discard_reason": "null",
         "stories[].filename": "string",
         "stories[].jira_key": "null",
         "stories[].markdown": "string",
+        "stories[].review_state": "string",
+        "stories[].revisions": "array",
         "stories[].status": "string",
         "stories[].team_id": "string",
         "stories[].title": "string"
@@ -4178,12 +4206,12 @@
         "boxes[].status": "string",
         "boxes[].stopsInMs": "number",
         "boxes[].taskMsLeft": "number",
-        "boxes[].taskStartedAt": "string",
         "boxes[].tokensUsed": "number"
       },
       "values": {
         "boxes[].status": [
           "idle",
+          "provisioning",
           "running",
           "waiting"
         ]
@@ -9056,7 +9084,7 @@
         "points[].bucketStart": "string",
         "points[].count": "number",
         "points[].driftP95": "number",
-        "points[].judgeP50": "null|number",
+        "points[].judgeP50": "number",
         "windowHours": "number"
       },
       "values": {}
