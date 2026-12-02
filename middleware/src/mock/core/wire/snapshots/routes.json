@@ -1988,22 +1988,22 @@
     {
       "method": "GET",
       "path": "/api/graph/decisions",
-      "source": "src/routes/decisions.ts:66"
+      "source": "src/routes/decisions.ts:67"
     },
     {
       "method": "POST",
       "path": "/api/graph/decisions",
-      "source": "src/routes/decisions.ts:127"
+      "source": "src/routes/decisions.ts:128"
     },
     {
       "method": "GET",
       "path": "/api/graph/decisions/:id",
-      "source": "src/routes/decisions.ts:199"
+      "source": "src/routes/decisions.ts:200"
     },
     {
       "method": "POST",
       "path": "/api/graph/decisions/:id/decide",
-      "source": "src/routes/decisions.ts:230"
+      "source": "src/routes/decisions.ts:233"
     },
     {
       "method": "GET",
@@ -2208,7 +2208,7 @@
     {
       "method": "GET",
       "path": "/api/health",
-      "source": "src/index.ts:267"
+      "source": "src/index.ts:268"
     },
     {
       "method": "GET",
@@ -3334,6 +3334,11 @@
       "method": "GET",
       "path": "/api/meetings",
       "source": "src/routes/meeting-assistant.ts:1246"
+    },
+    {
+      "method": "GET",
+      "path": "/api/notifications/unread",
+      "source": "src/routes/notifications.ts:16"
     },
     {
       "method": "GET",
@@ -5043,7 +5048,7 @@
     {
       "method": "GET",
       "path": "/health",
-      "source": "src/index.ts:266"
+      "source": "src/index.ts:267"
     },
     {
       "method": "DELETE",
@@ -5128,7 +5133,7 @@
     {
       "method": "GET",
       "path": "/livez",
-      "source": "src/index.ts:268"
+      "source": "src/index.ts:269"
     }
   ],
   "unresolved": []

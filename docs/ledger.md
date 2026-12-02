@@ -4,7 +4,7 @@ First written 25 November 2026 after a read-only sweep of the portal and every r
 
 Keeping it: when a row is done, delete it and name the row id in the commit message. When something new turns up, add a row with its evidence. Sizes are S (an hour or two), M (a day), L (several days).
 
-## Where things stand (1 December)
+## Where things stand (2 December)
 
 - **The whole app was audited on 30 November** ([the audit](audits/app-gap-audit-2026-11-30.md)): six tenants walked as their users, authority and money tested at the API, the code read for what cannot leave the mock, and the public repositories scanned. It found 436 gaps, 4 of them blockers and 131 majors. The audit's top document lists what has been fixed since.
 - **All four blockers are fixed,** and so are the trust and money findings: budgets and their brake read the spend ledger, a revoked grant is refused at the next request, the registry and the wide reads are scoped, local compute keeps a machine's jobs to their people, and the smaller authority gaps are tightened. One finding stays withheld until the owner supplies a CI token (P-21).
@@ -41,7 +41,7 @@ The owner asked for these to be decided rather than held for review. Each is rec
 
 ## Next, in order
 
-1. **The rows in flight** (1 December): the learning-loop and value-sweep walks after the runbook changes, the voice catalogue gaps (V-2) and copying a kit (C-18).
+1. **The rows in flight** (2 December): copying a kit (C-18). Run both learning-loop walks (`journey:learning-loop`, `journey:value-sweep`) before pushing any change to runbooks, runs or the mock's run seed: the merge check does not run them, and four regressions reached `main` on 1 December that way.
 2. **The larger packages,** in the order the owner's way of working needs them: typed actions for the composer (CO-2), managing records after they are made (W-4, S-2), closing an assessment (AT-2), then the no-modals sweep (S-7) and phone width (S-8, with the library batch U-4).
 3. **Money.** Milo's unmetered spend (M-5) and the assessment dispatcher (P-12).
 4. **Milo (M-1 to M-3).** The audio gate, then the turn owner as the default, then the phase-1 deletion, which also stops paying for the unused speech-to-speech session.
@@ -130,7 +130,7 @@ The owner asked for these to be decided rather than held for review. Each is rec
 |---|---|---|---|---|---|
 | PL-1 | What Pipelines is has not been decided in the product. Today a person who holds only a Pipelines role reads Work and Assessment runs, with their titles, people and costs, and decides Work's gates; an agent question that names its decider can be answered by any operator. | Audit PA-3, PA-12; `middleware/src/providers/pipeline-definitions.ts:542-612` | Open | Decision to implement: Pipelines stays the operations view, but reads and decisions are scoped to tenants the viewer holds a grant in, the operator catalog item is marked sensitive, and a question goes to its named decider | M |
 | PL-2 | Pipelines is read-only: the author role cannot author, nothing can be run or re-run, a failed run has no next step, a passed dry-run leads nowhere, a cancelled run is recorded as failed, and a rejection needs no reason. | Audit PA-4 to PA-6, PA-26, PA-27; `middleware/src/routes/pipelines.ts:247-287` | Open | Decision to implement now: say on each page where a definition is authored and where a run is restarted or promoted, and fix the role's description; authoring in Pipelines itself is planned work | L |
-| PL-3 | What is left of the smaller Pipelines gaps after 1 December (Communication is gone, tables fit, schedules and models read by name): the work graph cannot open a run (the run cards have no View action; walk step PL3.b fails); run-report decks print raw ids, unchecked because the mock has no deck; a dry-run toast shows a job id, "started from Runbooks", raw failure text, "1 events at"; the Queues banner sits above the table. Also from the Operate work: the empty feeds are marked demo data but not seeded (audit WB-19); the demo-data chip pushes the help button to a second line in the Observability rail header; the learning-loop walk fails four steps (L6, L9, R1, R2) after the runbook and Runs changes, in hand on 1 December. | Audit PA-11, PA-16, PA-28, PA-29, WB-19; `scripts/journeys/operate-pipelines-w11-pl3.mjs` | Open | A View action on the graph's run cards; build a deck in the walk and name its people; the wording items | S |
+| PL-3 | What is left of the smaller Pipelines gaps after 1 December (Communication is gone, tables fit, schedules and models read by name): the work graph cannot open a run (the run cards have no View action; walk step PL3.b fails); run-report decks print raw ids, unchecked because the mock has no deck; a dry-run toast shows a job id, "started from Runbooks", raw failure text, "1 events at"; the Queues banner sits above the table. Also from the Operate work: the empty feeds are marked demo data but not seeded (audit WB-19); the demo-data chip pushes the help button to a second line in the Observability rail header. | Audit PA-11, PA-16, PA-28, PA-29, WB-19; `scripts/journeys/operate-pipelines-w11-pl3.mjs` | Open | A View action on the graph's run cards; build a deck in the walk and name its people; the wording items | S |
 
 ## Access tenant
 

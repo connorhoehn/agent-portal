@@ -1,6 +1,6 @@
 {
-  "capturedAt": "2026-12-02T03:08:15.599Z",
-  "serverHandlerSha": "84982910a2c18edb1cddfc5dbd27303f0d66594774280a526201b1ae1237becd",
+  "capturedAt": "2026-12-02T13:06:18.796Z",
+  "serverHandlerSha": "abe02abb70d05f9a2c1455b29efb9cb871cb6dbb207299d3b081c3f93f08a33a",
   "baseUrl": "http://127.0.0.1:3011",
   "personas": [
     "orgiq/admin",
@@ -4467,6 +4467,7 @@
         "participants[].title": "string",
         "participants[].weight": "number",
         "projectId": "string",
+        "recordDocumentId": "null",
         "status": "string",
         "summary": "string",
         "topic": "string",
@@ -5083,8 +5084,8 @@
           "ORG-DSAPI-4",
           "ORG-FS-1",
           "ORG-FS-3",
+          "ORG-FS-4",
           "ORG-INF-1",
-          "ORG-INF-3",
           "ORG-LAKE-2",
           "ORG-LAKE-3",
           "ORG-LAKE-4",
@@ -8344,6 +8345,20 @@
     "GET /api/meetings": {
       "skipped": "HTTP 404 (orgiq/admin); HTTP 404 (assessment/admin); HTTP 404 (anonymous)"
     },
+    "GET /api/notifications/unread": {
+      "persona": "orgiq/admin",
+      "status": 200,
+      "shape": {
+        "$": "object",
+        "notifications": "array",
+        "tenant": "string"
+      },
+      "values": {
+        "tenant": [
+          "orgiq"
+        ]
+      }
+    },
     "GET /api/observability/approvals": {
       "persona": "orgiq/admin",
       "status": 200,
@@ -8896,7 +8911,7 @@
         "points[].bucketStart": "string",
         "points[].count": "number",
         "points[].driftP95": "number",
-        "points[].judgeP50": "number",
+        "points[].judgeP50": "null|number",
         "windowHours": "number"
       },
       "values": {}
@@ -11099,7 +11114,7 @@
       "status": 200,
       "shape": {
         "$": "object",
-        "next": "null",
+        "next": "string",
         "reports": "array",
         "reports[]": "object",
         "reports[].booked": "object",
@@ -11152,6 +11167,7 @@
       },
       "values": {
         "reports[].outcome": [
+          "cancelled",
           "done",
           "failed"
         ]
@@ -12387,7 +12403,6 @@
           "decision",
           "knowledge",
           "person",
-          "run",
           "work"
         ]
       }
@@ -14471,6 +14486,7 @@
     "outcome": {
       "open": false,
       "values": [
+        "cancelled",
         "chosen",
         "done",
         "failed",
@@ -14706,7 +14722,6 @@
         "pipeline.approval.requested",
         "rectangle",
         "reports_to",
-        "run",
         "schedule",
         "sql",
         "story",
