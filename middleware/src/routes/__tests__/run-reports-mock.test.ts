@@ -137,7 +137,10 @@ describe('the simulated run ends with a stored report', () => {
     expect(byItem.body.reports.map((r: RunReport) => r.runRef)).toContain(jobId);
     const byInit = await request(app()).get('/api/initiatives/p-observability/run-reports');
     expect(byInit.body.reports.map((r: RunReport) => r.runRef)).toContain(jobId);
-    expect((await request(app()).get('/api/initiatives/p-zero-trust/run-reports')).body.reports).toEqual([]);
+    // Another initiative lists only its own runs (its older queue runs, ledger A-9), never this one.
+    const other = (await request(app()).get('/api/initiatives/p-zero-trust/run-reports')).body.reports as RunReport[];
+    expect(other.map((r) => r.runRef)).not.toContain(jobId);
+    expect(other.every((r) => r.initiativeId === 'p-zero-trust')).toBe(true);
     const none = await request(app()).get('/api/runs/job-nope/report');
     expect(none.status).toBe(404);
     expect(none.body.code).toBe('NO_REPORT');

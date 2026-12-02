@@ -1345,9 +1345,13 @@ def main() -> None:
                         "ON CONFLICT (id) DO NOTHING"
                     )
                     continue
+                # A run whose box was reclaimed before it reported usage has no known cost (ledger A-9):
+                # the draw above still happens, so the rest of the seed keeps its numbers.
+                if note.get('costUnknown'):
+                    cost = 'NULL'
                 job_status = 'failed' if status == 'failed' else 'done'
                 result = ('NULL' if status == 'failed'
-                          else f"'{{\"summary\": \"{q(reason[0].upper() + reason[1:])}.\", \"costUsd\": {cost}}}'::jsonb")
+                          else f"'{{\"summary\": \"{q(reason[0].upper() + reason[1:])}.\", \"costUsd\": {'null' if cost == 'NULL' else cost}}}'::jsonb")
                 job_error = f"'{q(reason)}'" if status == 'failed' else 'NULL'
                 emit(
                     "INSERT INTO agent_jobs (id, kind, title, payload, status, priority, attempts, max_attempts, result, error, created_by, created_at, finished_at, bot_id) "

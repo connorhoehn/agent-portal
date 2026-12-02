@@ -66,7 +66,8 @@
       "seconds": 356
     },
     {
-      "reason": "no advisories this week",
+      "reason": "no advisories this week; the box was reclaimed before it reported its model usage, so the run's cost is unknown",
+      "costUnknown": true,
       "seconds": 79
     },
     {

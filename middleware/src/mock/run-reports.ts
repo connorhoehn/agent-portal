@@ -8,6 +8,7 @@ import type { RunReport } from '../lib/run-reports/types.js';
 import type { RunReportRowSources } from '../lib/run-reports/store-rows.js';
 import { clock, defineFixture } from './core/index.js';
 import { FROZEN_RUN, seedBriefs } from './runbooks.seed.js';
+import { seededWorkItems } from './work-items.js';
 
 /**
  * auth-dep-watch's firing of today (mock/bots.ts job-auth-maint-1, Auth Migration): done, 238 s. Its
@@ -60,9 +61,54 @@ export function demoAuthReports(): RunReport[] {
   ];
 }
 
+/** How many older queue runs the default world holds: more than the Runs page's first page (200) with the reports above. */
+const OLDER_QUEUE_RUNS = 230;
+
+/**
+ * Older queue runs (ledger A-9): the work people queued on their own stories and tasks over the five months before
+ * this one, so the Runs list has more than one page and "Load older runs" has something to load. Each names its work
+ * item and the item's assignee from the seeded cast; none hit a wall (no obstacles), so the Recurring obstacles view
+ * and the Auth Migration and Observability stories are untouched (neither initiative gets one). All are a month or
+ * more old, so this month's and the last 30 days' spend are unchanged, and they are demo data (`simulated`).
+ * Deterministic: the n-th run's item, day and outcome follow from n.
+ */
+export function olderQueueReports(): RunReport[] {
+  const items = seededWorkItems()
+    .filter((w) => w.type !== 'epic' && w.assigneeName && !['p-auth-migration', 'p-observability'].includes(w.projectId))
+    .sort((a, b) => a.id.localeCompare(b.id));
+  if (items.length === 0) return [];
+  const said: Array<(title: string, first: string) => { outcome: 'done' | 'failed' | 'cancelled'; summary: string }> = [
+    (t, f) => ({ outcome: 'done', summary: `Drafted a first pass at "${t}" and left it for ${f} to review.` }),
+    (t, f) => ({ outcome: 'done', summary: `Tightened the tests around "${t}"; the suite is green and ${f} merged the change.` }),
+    (t, f) => ({ outcome: 'done', summary: `Wrote up the open questions on "${t}" as comments for ${f}.` }),
+    (t, f) => ({ outcome: 'failed', summary: `Stopped partway through "${t}": the build failed on a flaky integration test, so ${f} re-queued it.` }),
+    (t, f) => ({ outcome: 'done', summary: `Updated the docs for "${t}" after ${f}'s review notes.` }),
+    (t, f) => ({ outcome: 'cancelled', summary: `${f} cancelled the run on "${t}" to change the brief before it finished.` }),
+    (t, f) => ({ outcome: 'done', summary: `Refactored the module behind "${t}" with no change in behaviour; ${f} approved it.` }),
+  ];
+  const now = Date.parse(clock.nowIso());
+  return Array.from({ length: OLDER_QUEUE_RUNS }, (_, n) => {
+    const item = items[n % items.length]!;
+    const round = Math.floor(n / items.length);
+    const first = item.assigneeName!.split(' ')[0]!;
+    const { outcome, summary } = said[(n * 3 + round) % said.length]!(item.title, first);
+    // From 35 days back to about 180, newest first by n, at a working hour.
+    const endedAt = new Date(now - (35 + Math.floor(n * 145 / OLDER_QUEUE_RUNS)) * 86_400_000 - (2 + (n % 7)) * 3_600_000).toISOString();
+    return {
+      runRef: `job-q-${item.id.replace(/^wi-/, '')}-${round + 1}`, workItemId: item.id, initiativeId: item.projectId,
+      executor: 'fleet', model: null,
+      startedAt: new Date(Date.parse(endedAt) - (12 + (n % 5) * 6) * 60_000).toISOString(), endedAt, outcome,
+      failureCode: outcome === 'failed' ? 'exit_1' : null, summary,
+      changes: { files: [], changeRequestId: null }, verification: [], obstacles: [],
+      runbooksOffered: [], runbooksUsed: [], cost: { billedUsd: 0, reportedUsd: null, basis: 'simulated' }, kept: [],
+      selfReport: 'ok', briefId: null, createdAt: endedAt,
+    } satisfies RunReport;
+  });
+}
+
 export const runReportsFixture = defineFixture<RunReport>({
   key: 'run-reports',
-  scenarios: { default: () => [...seededReports(), ...demoAuthReports()], empty: () => [] },
+  scenarios: { default: () => [...seededReports(), ...demoAuthReports(), ...olderQueueReports()], empty: () => [] },
 });
 
 export const fixtureRunReportSources: RunReportRowSources = {

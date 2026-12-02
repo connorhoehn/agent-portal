@@ -87,6 +87,8 @@ interface RunNote {
   status?: 'failed' | 'skipped';
   /** Wall-clock duration; absent means a bot-specific spread. */
   seconds?: number;
+  /** The box went before it reported usage: the run's cost is unknown (null), never $0 (ledger A-9). */
+  costUnknown?: boolean;
 }
 
 let runNotesCache: Record<string, RunNote[]> | null = null;
@@ -126,7 +128,7 @@ function genRun(botId: string, seq: number, startedAtIso: string, costUsd: numbe
     jobId: skipped ? null : `job-${jobPrefix}-${seq}`,
     workItemId: null,
     status: skipped ? 'skipped' : failed ? 'failed' : 'done',
-    costUsd: skipped ? 0 : costUsd,
+    costUsd: skipped ? 0 : note?.costUnknown ? null : costUsd,
     // Null, not 'bedrock', because schema/seed_program.sql does not write the
     // column and this fixture mirrors that seed. These rows are exactly the
     // history the migration deliberately leaves un-backfilled, so offline they

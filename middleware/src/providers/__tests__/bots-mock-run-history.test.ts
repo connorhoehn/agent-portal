@@ -14,6 +14,7 @@ jest.mock('../aurora.js', () => ({ exec: jest.fn() }));
 jest.mock('../../config.js', () => ({ config: { region: 'us-east-1', mock: { aurora: true } } }));
 
 import { listBots, listBotRuns } from '../bots.js';
+import { MOCK_BOT_RUNS } from '../../mock/bots.js';
 
 describe('mock bot run history backs both the roster and the detail page (dev:mock)', () => {
   it('gives every bot a run list whose stats match its own roster row', async () => {
@@ -68,5 +69,16 @@ describe('mock bot run history backs both the roster and the detail page (dev:mo
     // unknown bot id has no entry in MOCK_BOT_RUNS at all.
     const runs = await listBotRuns('00000000-0000-0000-0000-000000000000', 50);
     expect(runs).toEqual([]);
+  });
+});
+
+// Ledger A-9: one of auth-dep-watch's firings has no known cost, so the bot's spend entries show an "unknown" row.
+describe('the unknown-cost bot run (A-9)', () => {
+  it('is an auth-dep-watch firing inside the last 30 days whose cost is null, not $0', () => {
+    const runs = MOCK_BOT_RUNS['697c6a52-72e2-57f7-8e44-062ab9935336'] ?? [];
+    const unknown = runs.filter((r) => r.costUsd == null);
+    expect(unknown).toHaveLength(1);
+    expect(unknown[0]!.status).toBe('done');
+    expect(Date.now() - Date.parse(unknown[0]!.startedAt)).toBeLessThan(30 * 86_400_000);
   });
 });

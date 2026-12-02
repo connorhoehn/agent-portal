@@ -508,6 +508,17 @@ async function main() {
       await go(page, '/iq/runs');
       await page.getByTestId('run-row-link').first().waitFor({ timeout: 15000 });
       const before = await page.getByTestId('run-row-link').count();
+      // The mock world holds more runs than the first page asks for (ledger A-9): "Load older runs" is there, reads
+      // the next page by cursor, and goes once there is nothing older.
+      const more = page.getByTestId('iq-runs-load-more');
+      await more.waitFor({ timeout: 15000 });
+      const older = page.waitForResponse((x) => /\/api\/run-reports\?.*cursor=/.test(x.url()), { timeout: 15000 });
+      await more.click();
+      const olderRes = await older;
+      const olderRuns = olderRes.ok() ? ((await olderRes.json()).reports ?? []).length : 0;
+      check(olderRes.ok() && olderRuns > 0, `Load older runs answered ${olderRes.status()} with ${olderRuns} runs`);
+      await more.waitFor({ state: 'detached', timeout: 15000 });
+      const paged = `Load older runs read ${olderRuns} older runs and then left, nothing older`;
       const asked = page.waitForResponse((x) => /\/api\/run-reports\?.*q=CSRF/.test(x.url()), { timeout: 15000 });
       asked.catch(() => undefined);
       const box = page.getByPlaceholder(/Search run summaries/).first();
@@ -522,9 +533,6 @@ async function main() {
       check(await page.getByTestId('run-row-link').count() === expected, `the list should hold ${expected} run(s)`);
       await noGarbage(page, 'the Runs search');
       await shotPair(page, '10-runs-search');
-      const more = page.getByTestId('iq-runs-load-more');
-      let paged = 'one page only';
-      if (await more.count()) { await more.click(); paged = 'older runs loaded'; }
       // Global search.
       await go(page, '/iq/search?q=CSRF');
       await waitText(page, /CSRF/);
@@ -691,7 +699,9 @@ async function main() {
       const listed = await getJson(`/api/spend/entries?groupBy=bot&period=30d&key=${BOT}&limit=200`);
       const unknown = listed.entries.filter((e) => e.costUsd == null);
       const eText = await entries.innerText();
-      if (unknown.length > 0) check(/unknown/.test(eText) && !/\$0\.0+(\s|$)/.test(eText), 'an unknown cost does not read "unknown"');
+      // The mock world holds one auth-dep-watch firing whose cost is unknown (ledger A-9).
+      check(unknown.length > 0, 'the bot lists no entry with an unknown cost');
+      check(/unknown/.test(eText) && !/\$0\.0+(\s|$)/.test(eText), 'an unknown cost does not read "unknown"');
       // A readable model name, never a raw id.
       const modelCells = await entries.locator('tbody tr').evaluateAll((trs) => trs.map((tr) => tr.innerText));
       check(modelCells.every((t) => !/:\d\b|\b(us|eu|apac|global)\.[a-z]|\bamazon\.|\banthropic\./i.test(t)), `an entry shows a raw model id: ${modelCells.find((t) => /:\d\b|\b(us|eu|apac|global)\./i.test(t))?.slice(0, 120)}`);
@@ -726,7 +736,7 @@ async function main() {
         await entries.getByTestId('spend-entry-run').first().click();
       });
       await landed(page, /^\/iq\/runs\/(job%3A|job:)?job-/);
-      return `total ${bot.knownUsd.toFixed(2)} over ${bot.entries} entries; ${unknown.length ? `${unknown.length} unknown cost(s) read unknown` : 'the default world holds no unknown-cost entry to read'}`;
+      return `total ${bot.knownUsd.toFixed(2)} over ${bot.entries} entries; ${unknown.length} unknown cost(s) read unknown`;
     });
 
     // ── 14. Create an initiative ──

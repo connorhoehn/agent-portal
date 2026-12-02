@@ -752,10 +752,13 @@ function demoWorkItems(): WorkItem[] {
  * resolved after providers/projects.ts has finished evaluating (see the import
  * note above) and re-resolved on every reset.
  */
+/** The default world's work items as the seed builds them, read without the live fixture (mock/run-reports.ts names them). */
+export const seededWorkItems = onOneClock(() => deriveChildCounts(MOCK_WORK_ITEM_SEEDS.map((seed) => normalizeSeed(seed))));
+
 export const workItems = defineFixture<WorkItem>({
   key: 'work-items',
   scenarios: {
-    default: onOneClock(() => deriveChildCounts(MOCK_WORK_ITEM_SEEDS.map((seed) => normalizeSeed(seed)))),
+    default: seededWorkItems,
     empty: () => [],
     large: onOneClock(() => deriveChildCounts(largeWorkItems())),
     demo: onOneClock(() => deriveChildCounts(demoWorkItems())),

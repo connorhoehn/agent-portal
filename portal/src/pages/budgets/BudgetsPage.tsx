@@ -244,7 +244,7 @@ export default function BudgetsPage() {
         variant="line"
         items={[
           { label: PERIOD_OPTIONS.find((o) => o.value === period)?.label.toLowerCase() ?? 'spent', value: totalsFigure?.text ?? 'locked' },
-          ...(spend.totals.unknownCount > 0 ? [{ label: 'unknown cost', value: `${spend.totals.unknownCount} entries`, tone: 'danger' as const, title: 'Entries whose cost was never recorded — counted, never summed as $0' }] : []),
+          ...(spend.totals.unknownCount > 0 ? [{ label: 'unknown cost', value: `${spend.totals.unknownCount} ${spend.totals.unknownCount === 1 ? 'entry' : 'entries'}`, tone: 'danger' as const, title: 'Entries whose cost was never recorded — counted, never summed as $0' }] : []),
           ...(spend.totals.burnPerDay7d !== undefined ? [{ label: 'burn / day', value: usd(spend.totals.burnPerDay7d), title: 'Known spend over the last seven days, per day' }] : []),
           ...(spend.totals.projectedPeriodEndUsd !== undefined ? [{ label: 'projected month-end', value: usd(spend.totals.projectedPeriodEndUsd), title: 'Month-to-date spend plus the 7-day burn over the days left in the month' }] : []),
           ...(spend.totals.heldUsd != null ? [{ label: 'held', value: usd(spend.totals.heldUsd), title: 'Forecast p75 reserved by dispatches still in flight' }] : []),
