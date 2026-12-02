@@ -85,7 +85,8 @@ function SessionsPage() {
   return (
     <PageSection
       title="Chat Sessions"
-      description="From AgentCore Memory · 15s refresh"
+      // Says what it counts, beside Memory (ledger W-11, WB-14).
+      description="Your conversations with agents, stored as transcripts in AgentCore Memory · 15s refresh"
       actions={
         <Inline gap="sm" align="center">
           <Input
@@ -128,7 +129,7 @@ function SessionsPage() {
                   gives its own in-memory feed. */}
               {sessions.length === 0
                 ? (data?.memoryUnavailable
-                  ? `${data.memoryUnavailable}. This is not a claim that no one has ever chatted with an agent — nothing can be read here until Memory is configured.`
+                  ? `${data.memoryUnavailable}. This is not a claim that no one has ever chatted with an agent — nothing can be read here until Memory is configured. The Memory page counts something else: the memory reads and writes agents record with each invocation.`
                   : 'No chat sessions yet. Start a conversation on the Agent Tools page.')
                 : 'No sessions match the current filter.'}
             </InlinePlaceholder>

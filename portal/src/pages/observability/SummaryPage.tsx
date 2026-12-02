@@ -9,6 +9,8 @@ import { useFetch } from '../../hooks/useFetch';
 import { UnavailableNotice } from '../../components/UnavailableNotice';
 import { formatTokenCount } from '../../lib/format';
 import { healthFailed, healthPending, type DependencyHealth } from '../../lib/healthStatus';
+import { useDemoData } from '../../components/DemoDataMark';
+import { deployedFleet } from '../../lib/deployedFleet';
 
 interface ObsSummary {
   totalInvocations24h: number;
@@ -210,7 +212,9 @@ function SummaryPage() {
 
   const runtimes = agents ?? [];
   const alarms = alarmData?.alarms ?? [];
-  const healthy = runtimes.filter((a) => a.status === 'healthy').length;
+  // One count of what is deployed, shared with Architecture and Prompts (ledger W-11, WB-7).
+  const { healthy } = deployedFleet(runtimes);
+  const demo = useDemoData();
   const firing = alarms.filter((a) => a.severity !== 'ok');
   // The fleet read has not resolved (no data yet) and has not errored either —
   // distinct from "resolved and empty". Only this state may not answer with a
@@ -258,7 +262,9 @@ function SummaryPage() {
               <T size="xs" className="text-text-tertiary" wrap>
                 {blind
                   ? 'Cannot list runtimes while the backend is unreachable.'
-                  : 'Live from AgentCore Runtime, not a static list.'}
+                  : demo
+                    ? 'The demo fleet: the same list Architecture and Prompts show.'
+                    : 'Live from AgentCore Runtime, not a static list.'}
               </T>
             </Stack>
           )}
@@ -287,10 +293,10 @@ function SummaryPage() {
           danger={!blind && (summary?.totalErrors24h ?? 0) > 0}
           hint={(
             <Stack gap="none">
-              <T size="sm">{blind ? 'no data' : `of ${plural(summary?.totalInvocations24h ?? 0, 'run')}`}</T>
+              <T size="sm">{blind ? 'no data' : `of ${plural(summary?.totalInvocations24h ?? 0, 'invocation')}`}</T>
               <T size="xs" className="text-text-tertiary">System failures, not answer quality.</T>
               <Link to="/admin/observability/invocations?status=error" className="text-xs text-primary hover:underline">
-                Open Runs →
+                Open Invocations →
               </Link>
             </Stack>
           )}

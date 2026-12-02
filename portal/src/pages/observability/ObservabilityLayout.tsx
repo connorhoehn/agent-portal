@@ -3,7 +3,9 @@ import { NavLink, Outlet, useLocation } from 'react-router';
 import { type SubNavItem, activeNavItemClassName, inactiveNavItemClassName } from '@connorhoehn/ui-components/shared';
 import { BuildSectionLayout } from '../../components/shell/BuildSectionLayout';
 import { useFetch } from '../../hooks/useFetch';
+import { Inline } from '@connorhoehn/ui-components/shared';
 import { ObservabilityHelpButton } from './ObservabilityHelp';
+import { DemoDataMark } from '../../components/DemoDataMark';
 
 /** Every detail view's path segment — the list `showAll` opens for on arrival. */
 const DRILL_IN_PATHS = [
@@ -61,7 +63,8 @@ function ObservabilityLayout() {
     // once as the parent nav item, once as the group heading, once as the row.
     { group: 'Health', path: 'summary',     label: 'Overview' },
     { group: 'Health', path: 'oncall',      label: 'On-Call' },
-    { group: 'Runs',   path: 'invocations', label: 'Runs',
+    // "Invocations", not "Runs": Operate's Runs is the run-report list (ledger W-11, WB-12).
+    { group: 'Invocations', path: 'invocations', label: 'Invocations',
       ...(invocationCount ? { count: invocationCount } : {}) },
     { group: 'Cost',   path: 'cost',        label: 'Cost' },
   ];
@@ -81,14 +84,14 @@ function ObservabilityLayout() {
     { group: 'Safety', path: 'approvals',       label: 'Approvals' },
     { group: 'Safety', path: 'authz',           label: 'Access log' },
 
-    { group: 'Runs', path: 'invocations/search', label: 'Search' },
-    { group: 'Runs', path: 'tools',              label: 'Tool Calls' },
-    { group: 'Runs', path: 'sessions',           label: 'Sessions' },
-    { group: 'Runs', path: 'capability-events',  label: 'Capability Events' },
-    { group: 'Runs', path: 'memory',             label: 'Memory' },
-    { group: 'Runs', path: 'harness',            label: 'Harness' },
-    { group: 'Runs', path: 'calibration',        label: 'Calibration' },
-    { group: 'Runs', path: 'model-compare',      label: 'Model Compare' },
+    { group: 'Invocations', path: 'invocations/search', label: 'Search' },
+    { group: 'Invocations', path: 'tools',              label: 'Tool Calls' },
+    { group: 'Invocations', path: 'sessions',           label: 'Sessions' },
+    { group: 'Invocations', path: 'capability-events',  label: 'Capability Events' },
+    { group: 'Invocations', path: 'memory',             label: 'Memory' },
+    { group: 'Invocations', path: 'harness',            label: 'Harness' },
+    { group: 'Invocations', path: 'calibration',        label: 'Calibration' },
+    { group: 'Invocations', path: 'model-compare',      label: 'Model Compare' },
 
     { group: 'Cost', path: 'traffic', label: 'Traffic' },
     { group: 'Cost', path: 'agents',  label: 'Agent Metrics' },
@@ -100,7 +103,7 @@ function ObservabilityLayout() {
   // · COST / Cost" was three headings over three identically named rows.
   // The headings earn their place only once the drill-ins sit under them.
   const items: SubNavItem[] = showAll
-    ? (['Health', 'Safety', 'Runs', 'Cost'] as const).flatMap((g) => [
+    ? (['Health', 'Safety', 'Invocations', 'Cost'] as const).flatMap((g) => [
         ...primary.filter((i) => i.group === g),
         ...drillIns.filter((i) => i.group === g),
       ])
@@ -128,7 +131,8 @@ function ObservabilityLayout() {
       // the breadcrumb for every page in this rail already reads Operate › Health.
       title="Observability"
       items={items}
-      titleAction={<ObservabilityHelpButton />}
+      // Every page here reads fixtures on the mock except the Access log, which records real requests (ledger W-11, WB-52).
+      titleAction={<Inline gap="xs" align="center">{!pathname.startsWith('/admin/observability/authz') && <DemoDataMark />}<ObservabilityHelpButton /></Inline>}
       storageKey="obs"
       contentLabel="Health"
       renderNavItem={(item, children) => (

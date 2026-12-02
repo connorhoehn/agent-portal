@@ -273,7 +273,7 @@ function GuardrailsPage() {
             yet (middleware/src/providers/guardrails.ts only ships getGuardrail
             here). When a mutation is added, replace this chip strip with a
             Switch column mirroring the PII filter table. */}
-        <PageSection size="md" title="Content Policy" description="View-only. Mutation API not yet available.">
+        <PageSection size="md" title="Content Policy" description="Read only here: a guardrail's content policy is set where the guardrail is deployed.">
           <Card padding="md" data-testid="content-policy-card">
             <Inline gap="sm" wrap>
               {Object.entries(guardrail.contentPolicy).map(([key, enabled]) => (

@@ -82,7 +82,7 @@ export default function WorkHomePage() {
   const recent = recentFinishedRuns(jobs, runQuery);
   const openRun = (id: string) => navigate(`/iq/work/${encodeURIComponent(id)}`);
   const runsAdapter = collectionCommandAdapter(INBOX_RUNS_GRAMMAR, {
-    setQuery: setRunQuery, refresh: refreshJobs, label: 'Recent runs', id: 'inbox-recent-runs-commands',
+    setQuery: setRunQuery, refresh: refreshJobs, label: 'Recent jobs', id: 'inbox-recent-runs-commands',
     scopeNote: 'Commands search the finished runs on the loaded queue page and open one run; they never accept, reject, requeue or start work.',
     open: (target) => {
       const run = resolveCollectionTarget(target, recent);
@@ -161,7 +161,7 @@ export default function WorkHomePage() {
         ]} />
       </PageSection>
       <Divider spacing="none" />
-      <PageSection size="sm" title="Recent runs" actions={<Link to="/iq/work/queue" className="text-sm text-primary hover:underline">All queue jobs →</Link>}>
+      <PageSection size="sm" title="Recent jobs" actions={<Link to="/iq/work/queue" className="text-sm text-primary hover:underline">All queue jobs →</Link>}>
         {/* The section that owns the table owns its command input; the input
             docks at the bottom of the content column, spanning it, with the
             rest of the page above it (CollectionCommandHost → ColumnDock). */}

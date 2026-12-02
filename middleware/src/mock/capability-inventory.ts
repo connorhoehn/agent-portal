@@ -40,15 +40,16 @@ export interface CapabilityConfigRow {
   configuredId: string;
 }
 
-/** What `.env.aws` would say. The browser profile id is the stale one. */
+/** What `.env.aws` would say. */
 export const capabilityConfigRows = defineFixture<CapabilityConfigRow>({
   key: 'capability-config',
   scenarios: {
     default: () => [
       { key: 'browser', configuredId: 'orgiq_browser-MOCK00BRWS' },
-      // Minted by the PREVIOUS capabilities stack; the live profile below has
-      // a different id. This is the row that should read `missing`.
-      { key: 'browserProfile', configuredId: 'orgiq_browser_profile-STALE0PRF' },
+      // The live profile's id (ledger W-11, audit WB-15): a stale id here opened the Browser page on a red
+      // banner telling the reader to edit an environment file the mock never reads. The stale-id case is
+      // tested by rewriting this row (providers/__tests__/connections-capabilities-mock.test.ts).
+      { key: 'browserProfile', configuredId: 'orgiq_browser_profile-MOCK00PRF' },
       { key: 'codeInterpreter', configuredId: 'orgiq_code_interpreter-MOCK00CI' },
       { key: 'memory', configuredId: 'orgiq_memory-MOCK00MEM' },
       { key: 'guardrailMember', configuredId: 'gr0mockmember' },

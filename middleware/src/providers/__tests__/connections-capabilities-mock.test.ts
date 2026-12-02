@@ -23,7 +23,7 @@ jest.mock('../../config.js', () => ({
 }));
 
 import { fixtureRegistry } from '../../mock/core/index.js';
-import { capabilityInventoryRows } from '../../mock/capability-inventory.js';
+import { capabilityConfigRows, capabilityInventoryRows } from '../../mock/capability-inventory.js';
 import { reconcileCapabilities } from '../capability-reconcile.js';
 import {
   borrowApiKey, connectApiKeySource, disconnectSource, listConnectedSources, providerNameFor,
@@ -73,8 +73,18 @@ describe('connected credential sources in dev:mock', () => {
 });
 
 describe('capability reconciliation in dev:mock', () => {
-  it('shows a healthy fleet with exactly one stale id, and names the live one', async () => {
+  // Ledger W-11, audit WB-15: the default mock is configured with the live ids, so the Browser page does not
+  // open on a banner about an environment file.
+  it('shows every configured capability present by default', async () => {
     const { capabilities } = await reconcileCapabilities();
+    expect(capabilities).toHaveLength(7);
+    expect(capabilities.filter((c) => c.state !== 'ok')).toEqual([]);
+  });
+
+  it('shows a healthy fleet with exactly one stale id, and names the live one', async () => {
+    capabilityConfigRows.rows().find((r) => r.key === 'browserProfile')!.configuredId = 'orgiq_browser_profile-STALE0PRF';
+    const { capabilities } = await reconcileCapabilities();
+    capabilityConfigRows.reset();
     expect(capabilities).toHaveLength(7);
 
     const stale = capabilities.filter((c) => c.state === 'missing');

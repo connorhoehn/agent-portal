@@ -38,6 +38,7 @@ import {
 import { collectionCommandAdapter, resolveCollectionTarget } from '../../components/collections/collectionCommands';
 import { ObservabilityCommandSection } from './ObservabilityCommandSection';
 import { OBSERVABILITY_GRAMMARS, invocationTarget, matchesAny } from './observabilityCommands';
+import { useDemoData } from '../../components/DemoDataMark';
 
 interface SandboxExecution {
   code: string;
@@ -237,14 +238,14 @@ function InvocationsPage() {
 
   const intervenedCount = filtered.filter((i) => i.guardrailIntervened).length;
   const errorCount = filtered.filter((i) => i.error).length;
+  const demo = useDemoData();
 
   return (
     <PageSection
-      title="Runs"
+      title="Invocations"
       description={
-        errorCount > 0
-          ? `Live · last ${plural(filtered.length, 'invocation')}, ${errorCount} of them errored · 5s refresh`
-          : `Live · last ${plural(filtered.length, 'invocation')} · 5s refresh`
+        // Not "Live" over fixtures (ledger W-11, WB-52): the layout carries the Demo data mark.
+        `${demo ? 'Last' : 'Live · last'} ${plural(filtered.length, 'invocation')}${errorCount > 0 ? `, ${errorCount} of them errored` : ''} · 5s refresh`
       }
       actions={
         <Inline gap="sm" align="center">

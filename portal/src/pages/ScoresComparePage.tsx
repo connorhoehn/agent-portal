@@ -79,9 +79,13 @@ function ScoresComparePage() {
       )}
 
       {data && data.length === 0 && (
+        // Says why and what to do next (ledger W-11, WB-48).
         <EmptyState
-          title="No radar data"
-          body="No radar data found for the selected people. Scores may not have been computed yet."
+          title="None of these people has a score yet"
+          body="A radar is drawn from a person's scores, and the scoring run has not scored anyone you picked. Choose people who show a score on the leaderboard."
+          actionLabel="Choose people on the leaderboard"
+          onAction={() => navigate(backUrl)}
+          testId="scores-compare-unscored"
         />
       )}
     </Stack>

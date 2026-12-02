@@ -18,6 +18,8 @@ import { UnavailableNotice } from '../components/UnavailableNotice';
 import { KeyValue } from '../components/KeyValue';
 import { AgentFlowFrame, NODE_HEIGHT, NODE_WIDTH, STATUS_COLORS, fmtCount, fmtMs } from './AgentFlowFrame';
 import { canonicalKey, fleetRows, filterFleet, offDiagramCount, onlineLabel, STATUS_TONE, type FleetRow } from './agentFleetRows';
+import { DemoDataMark } from '../components/DemoDataMark';
+import { deployedFleet } from '../lib/deployedFleet';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -294,7 +296,10 @@ function AgentFlowPage() {
   const rows = useMemo(() => fleetRows(summaries, displayNames), [summaries, displayNames]);
   const visibleRows = useMemo(() => filterFleet(rows, fleetQuery), [rows, fleetQuery]);
   const offDiagram = offDiagramCount(rows);
-  const online = onlineLabel(rows, Boolean(fleetFailure));
+  // Healthy of deployed, counted from /api/agents as Overview and Prompts count it (ledger W-11, WB-7).
+  // The rows also hold agents only the topology saw, which no other page counts as deployed.
+  const fleetCount = deployedFleet(agents ?? []);
+  const online = fleetFailure || agents === undefined ? onlineLabel(rows, Boolean(fleetFailure)) : `${fleetCount.healthy}/${fleetCount.deployed}`;
   // Summed over the canonicalized summaries, not the raw node array: the same
   // agent can arrive under both id shapes (and the provider can repeat a row),
   // so the raw sum double-counts and the header disagrees with the chips below
@@ -343,12 +348,13 @@ function AgentFlowPage() {
             variant="line"
             aria-label="Fleet summary"
             items={[
-              { label: 'Online', value: online ?? '—', ...(online === null ? { hint: 'unknown' } : {}) },
+              { label: 'Healthy', value: online ?? '—', ...(online === null ? { hint: 'unknown' } : {}) },
               { label: `Calls (${windowHours < 24 ? windowHours + 'h' : windowHours === 24 ? '24h' : '7d'})`, value: topologyError ? '—' : fmtCount(totalCalls) },
               { label: 'Errors', value: topologyError ? '—' : fmtCount(totalErrors), tone: !topologyError && totalErrors > 0 ? 'danger' : 'default' },
               { label: 'Err rate', value: topologyError ? '—' : errRate, tone: !topologyError && totalErrors > 0 ? 'danger' : 'default' },
             ]}
           />
+          <DemoDataMark />
           {topology?.generatedAt && (
             <T size="xs" className="text-text-tertiary">
               Refreshed {relativeTime(topology.generatedAt)}

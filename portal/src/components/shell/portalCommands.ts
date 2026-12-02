@@ -146,7 +146,7 @@ export const PAGES: readonly PageEntry[] = [
     keywords: ['bot', 'cron', 'mission', 'agent', 'schedule'] },
   { label: 'Codebases',          hint: 'Repos agents work on + runs',         path: '/admin/projects',                             tenant: 'admin',  group: 'Build', pageId: 'codebases',   roles: BUILD,
     keywords: ['codebase', 'repository', 'repo', 'git', 'run'] },
-  { label: 'Changes',            hint: 'Code review queue + policies',        path: '/admin/changes',                              tenant: 'admin',  group: 'Build', pageId: 'changes',   roles: CHANGES,
+  { label: 'Code review',        hint: 'Code review queue + policies',        path: '/admin/changes',                              tenant: 'admin',  group: 'Build', pageId: 'changes',   roles: CHANGES,
     keywords: ['change', 'review', 'pr', 'pull request', 'diff', 'policy'] },
   // pageId: the voice navigator's `open` (page 'computers') opens this page, where computer start's machines appear.
   { label: 'Computers',          hint: 'Your machines and the lab\'s — hand them work', path: '/iq/computers',                      tenant: 'orgiq',  group: 'Build', pageId: 'computers',
@@ -187,7 +187,7 @@ export const PAGES: readonly PageEntry[] = [
     keywords: ['observability', 'health', 'deployed', 'status', 'summary', 'monitoring'] },
   { label: 'On-Call',            hint: 'Live alarms + incident timeline',     path: '/admin/observability/oncall',                 tenant: 'admin',  group: 'Operate', pageId: 'observability-on-call', roles: PLATFORM,
     keywords: ['oncall', 'alarm', 'incident', 'timeline'] },
-  { label: 'Runs',               hint: 'Last 50 agent runs',                  path: '/admin/observability/invocations',            tenant: 'admin',  group: 'Operate', pageId: 'observability-runs', roles: PLATFORM,
+  { label: 'Invocations',        hint: 'Last 50 agent calls',                 path: '/admin/observability/invocations',            tenant: 'admin',  group: 'Operate', pageId: 'observability-runs', roles: PLATFORM,
     keywords: ['run', 'invocation', 'dispatch', 'job'] },
   { label: 'Architecture',       hint: 'The agent fleet and how it connects', path: '/iq/agents',                                  tenant: 'admin',  group: 'Operate', pageId: 'agent-architecture', roles: PLATFORM,
     keywords: ['architecture', 'agent', 'fleet', 'topology'] },

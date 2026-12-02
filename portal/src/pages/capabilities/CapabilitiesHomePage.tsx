@@ -327,8 +327,8 @@ export default function CapabilitiesHomePage() {
       )}
 
       <T size="xs" className="mt-4 leading-snug text-text-tertiary" wrap>
-        Prompts moved to <Link to="/iq/prompts" className="text-primary no-underline hover:underline">Prompts</Link>,
-        which is the same page this section used to render a second copy of. Crawling moved to{' '}
+        Agent prompts are edited under <Link to="/iq/prompts" className="text-primary no-underline hover:underline">Prompts</Link>.
+        Crawling is under{' '}
         {canOpenIngest ? (
           <Link to="/admin/ingest/crawl" className="text-primary no-underline hover:underline">Knowledge → Sources</Link>
         ) : (

@@ -515,7 +515,9 @@ export const approvalRequests = defineFixture<MockApprovalRow>({
         payload: { document: 'postmortem/auth-tenant-cutover-rehearsal-2.md', action: 'index', references: 'customer-token-claims' },
         reason: 'The post-mortem for the failed cutover rehearsal quotes a customer tenant\u2019s token claims — needs sign-off before indexing.',
         status: 'PENDING',
-        requested_at: clock.hoursAgo(3 / 60, { keepWithinToday: true }),
+        // Always three minutes old, read at the moment it is asked (ledger W-11, audit WB-53): a fixed
+        // timestamp aged with the process and fired the 10-minute HITL alarm on an idle mock.
+        get requested_at(): string { return clock.hoursAgo(3 / 60, { keepWithinToday: true }); },
         decided_at: null,
         decided_by: null,
         decided_note: null,

@@ -23,6 +23,8 @@ import { useFetch } from '../../hooks/useFetch';
 import { UnavailableNotice } from '../../components/UnavailableNotice';
 import { useSession } from '../../lib/auth';
 import { parseArn, runtimeForSystemPrompt, subjectLabel, systemPromptForRuntime } from './promptOpsFormat';
+import { DemoDataMark } from '../../components/DemoDataMark';
+import { deployedFleet, readsPromptLibrary, runtimeName } from '../../lib/deployedFleet';
 
 interface LibraryPrompt { id: string; name: string; updatedAt?: string; description?: string }
 interface LibraryResponse { prompts?: LibraryPrompt[] }
@@ -74,11 +76,11 @@ export default function PromptOpsHomePage() {
   // Prompt-driven agents only. orgiq_devbox runs Claude Code in a microVM and
   // has no managed system prompt, so counting it here would overstate what this
   // library controls.
-  const deployedRuntimes = (runtimes ?? []).filter(
-    (r) => r.name.startsWith('orgiq') && r.name !== 'orgiq_devbox',
-  );
+  // Counted with the Overview and Architecture (ledger W-11, WB-7): the whole fleet first, then the
+  // subset that reads this library. The old name filter matched no mock agent and said "0 runtimes".
+  const fleet = deployedFleet(runtimes ?? []);
+  const deployedRuntimes = (runtimes ?? []).filter(readsPromptLibrary);
   const libraryNames = new Set(allPrompts.map((p) => p.name));
-  const healthy = deployedRuntimes.filter((r) => r.status === 'healthy').length;
 
   const aArn = prompts?.subject_a?.arn;
   const bArn = prompts?.subject_b?.arn;
@@ -148,12 +150,12 @@ export default function PromptOpsHomePage() {
       <CatalogGrid columns={2} className="mb-5">
         <Card padding="md">
           <Stack gap="sm">
-            <CardHeader title="Deployed agents" meta={<Chip tone="success" size="xs">prompt resolved from library</Chip>} />
-            <StatStrip variant="line" aria-label="Deployed runtimes" items={[{ label: 'runtimes', value: deployedRuntimes.length }, { label: 'healthy', value: healthy }]} />
+            <CardHeader title="Deployed agents" meta={<Inline gap="xs" align="center"><DemoDataMark /><Chip tone="success" size="xs">prompt resolved from library</Chip></Inline>} />
+            <StatStrip variant="line" aria-label="Deployed runtimes" items={[{ label: 'deployed', value: fleet.deployed }, { label: 'healthy', value: fleet.healthy }, { label: 'read this library', value: deployedRuntimes.length }]} />
             <Inline gap="xs" wrap>
               {deployedRuntimes.map((r) => {
-                const shortName = r.name.replace(/^orgiq_/, '');
-                const promptName = systemPromptForRuntime(r.name);
+                const shortName = r.name;
+                const promptName = systemPromptForRuntime(runtimeName(r));
                 const hasEntry = libraryNames.has(promptName);
                 const detail = hasEntry
                   ? `${r.name} · ${r.status} · resolves ${promptName} from the library`
@@ -167,7 +169,7 @@ export default function PromptOpsHomePage() {
                 );
               })}
               {deployedRuntimes.length === 0 && (
-                <T size="xs" className="text-text-tertiary">no runtimes deployed</T>
+                <T size="xs" className="text-text-tertiary">{fleet.deployed === 0 ? 'no runtimes deployed' : 'no deployed agent reads this library'}</T>
               )}
             </Inline>
             <T size="xs" className="leading-snug text-text-tertiary" wrap>

@@ -73,13 +73,15 @@ test('the online denominator is the fleet, never the catalog', () => {
   assert.equal(onlineLabel(rows, false), '2/3');
 });
 
-test('deploying counts as online; offline and degraded do not', () => {
+// Healthy, as Overview and Prompts count it (ledger W-11, WB-7): a deploying runtime is not yet serving.
+test('only healthy counts; deploying, offline and degraded do not', () => {
   const summaries = new Map<string, FleetSummaryLike>([
     ['a', summary('a', { status: 'deploying' })],
     ['b', summary('b', { status: 'degraded' })],
     ['c', summary('c', { status: 'offline' })],
+    ['d', summary('d', { status: 'healthy' })],
   ]);
-  assert.equal(onlineLabel(fleetRows(summaries, new Map()), false), '1/3');
+  assert.equal(onlineLabel(fleetRows(summaries, new Map()), false), '1/4');
 });
 
 test('a failed fleet read has no number at all, not a zero', () => {

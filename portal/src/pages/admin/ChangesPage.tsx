@@ -171,7 +171,7 @@ export default function ChangesPage() {
   return (
     <CollectionCommandPage
       data-testid="changes-page"
-      title="Changes"
+      title="Code review"
       description="Code agents wrote, and the decision each one is waiting on. Every agent change is reviewed and gated before it can ship."
     >
       <Stack gap="none" className="min-h-0 min-w-0 flex-1">

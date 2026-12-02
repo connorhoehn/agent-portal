@@ -41,6 +41,7 @@ import {
   departments as mockDepartments,
 } from '../mock/people.js';
 import { mockScores } from '../mock/scores.js';
+import { decisionParticipantRows } from '../mock/decisions.js';
 import { mockAvatarUrl } from '../mock/avatars.js';
 import {
   mockSkills, mockPersonSkills, mockProjects, mockProjectContributions,
@@ -1376,12 +1377,72 @@ async function mockGetCohorts(): Promise<CohortStats[]> {
   return results.sort((a, b) => a.department.localeCompare(b.department));
 }
 
-async function mockGetPersonRadar(_personId: string): Promise<RadarResponse | null> {
-  return null;
+/**
+ * The radar over the seeded cast, mirroring realGetRadarBatch's axes (ledger W-11, audit WB-48: Compare
+ * read "No radar data" for any selection because these returned nothing). Influence and expertise are the
+ * leaderboard's own scores (influence as pagerank × 100, as the query has it); collaboration breadth and cross-team reach count the person's collaborators
+ * and their departments in the relationship fixture; decision impact counts their decision_participants
+ * rows; recency has no last-seen dates in the fixture, so it counts the collaborators too. Peer max is
+ * taken over every scored person, as the query's pop_max is.
+ */
+function mockRadarAxes(): Map<string, { name: string; axes: RadarAxes }> {
+  const people = new Map((mockPeople as Person[]).map((p) => [p.id, p]));
+  const collaborators = new Map<string, Set<string>>();
+  for (const r of mockRelationships as Relationship[]) {
+    if (r.type !== 'collaborates') continue;
+    for (const [a, b] of [[r.source, r.target], [r.target, r.source]] as const) {
+      const set = collaborators.get(a) ?? new Set<string>();
+      set.add(b);
+      collaborators.set(a, set);
+    }
+  }
+  const decisions = new Map<string, Set<string>>();
+  for (const d of decisionParticipantRows.rows()) {
+    const set = decisions.get(d.personId) ?? new Set<string>();
+    set.add(d.decisionId);
+    decisions.set(d.personId, set);
+  }
+  const out = new Map<string, { name: string; axes: RadarAxes }>();
+  for (const s of mockScores) {
+    const peers = [...(collaborators.get(s.personId) ?? [])];
+    const teams = new Set(peers.map((id) => people.get(id)?.department).filter((d): d is string => Boolean(d)));
+    out.set(s.personId, {
+      name: s.name,
+      axes: {
+        influence: Math.round(s.influence * 10000) / 100, // pagerank_score * 100, as the query reads it
+        expertise: s.expertise,
+        collaborationBreadth: peers.length,
+        decisionImpact: decisions.get(s.personId)?.size ?? 0,
+        crossTeamReach: teams.size,
+        recency: peers.length,
+      },
+    });
+  }
+  return out;
 }
 
-async function mockGetRadarBatch(_personIds: string[]): Promise<RadarBatchEntry[]> {
-  return [];
+function peerMaxOf(all: Iterable<{ axes: RadarAxes }>): RadarAxes {
+  const max: RadarAxes = { influence: 0, expertise: 0, collaborationBreadth: 0, decisionImpact: 0, crossTeamReach: 0, recency: 0 };
+  for (const { axes } of all) {
+    for (const k of Object.keys(max) as (keyof RadarAxes)[]) max[k] = Math.max(max[k], axes[k]);
+  }
+  return max;
+}
+
+async function mockGetPersonRadar(personId: string): Promise<RadarResponse | null> {
+  const all = mockRadarAxes();
+  const row = all.get(personId);
+  if (!row) return null;
+  return { personId, person: row.axes, peerMax: peerMaxOf(all.values()) };
+}
+
+async function mockGetRadarBatch(personIds: string[]): Promise<RadarBatchEntry[]> {
+  const all = mockRadarAxes();
+  const peerMax = peerMaxOf(all.values());
+  return personIds.flatMap((id) => {
+    const row = all.get(id);
+    return row ? [{ personId: id, name: row.name, person: row.axes, peerMax }] : [];
+  });
 }
 
 export const mockAurora: AuroraProvider = {

@@ -164,7 +164,7 @@ export function resolveBreadcrumbs(pathname: string, role?: string | null): Crum
       case 'search': return [{ label: 'Engage' }, { label: 'Search' }];
       case 'work':
         if (!b) return [{ label: 'Build' }, { label: 'Automate', path: '/iq/work' }, { label: 'Inbox' }];
-        if (b === 'changes') return [{ label: 'Build' }, { label: 'Automate', path: '/iq/work' }, { label: 'Changes' }];
+        if (b === 'changes') return [{ label: 'Build' }, { label: 'Automate', path: '/iq/work' }, { label: 'Graph updates' }];
         if (b === 'queue') return [{ label: 'Build' }, { label: 'Automate', path: '/iq/work' }, { label: 'Queue' }];
         if (b === 'findings') return [{ label: 'Build' }, { label: 'Automate', path: '/iq/work' }, { label: 'Findings' }];
         return [{ label: 'Build' }, { label: 'Automate', path: '/iq/work' }, { label: 'Queue', path: '/iq/work/queue' }, { label: `Run ${shortId(b)}`, id: b }];
@@ -241,7 +241,7 @@ export function resolveBreadcrumbs(pathname: string, role?: string | null): Crum
       case 'bots':
         if (!b) return [{ label: 'Build' }, { label: 'Automate' }, { label: 'Bots' }];
         return [{ label: 'Build' }, { label: 'Automate' }, { label: 'Bots', path: '/admin/bots' }, { label: 'Bot', id: b }];
-      case 'changes': return [{ label: 'Build' }, { label: 'Automate' }, { label: 'Changes' }];
+      case 'changes': return [{ label: 'Build' }, { label: 'Automate' }, { label: 'Code review' }];
       case 'devbox': return [{ label: 'Build' }, { label: 'Computer Lab' }];
       case 'knowledge':
         if (!b) return [{ label: 'Operate' }, { label: 'Knowledge' }];
@@ -264,9 +264,9 @@ export function resolveBreadcrumbs(pathname: string, role?: string | null): Crum
         if (b === 'summary') return [{ label: 'Operate' }, { label: 'Observability', path: '/admin/observability/summary' }, { label: 'Overview' }];
         const base: Crumb[] = [{ label: 'Operate' }, { label: 'Observability', path: '/admin/observability/summary' }];
         if (b === 'invocations') {
-          if (!c) return [...base, { label: 'Runs' }];
-          if (c === 'search') return [...base, { label: 'Runs', path: '/admin/observability/invocations' }, { label: 'Search' }];
-          return [...base, { label: 'Runs', path: '/admin/observability/invocations' }, { label: `Invocation ${shortId(c)}`, id: c }];
+          if (!c) return [...base, { label: 'Invocations' }];
+          if (c === 'search') return [...base, { label: 'Invocations', path: '/admin/observability/invocations' }, { label: 'Search' }];
+          return [...base, { label: 'Invocations', path: '/admin/observability/invocations' }, { label: `Invocation ${shortId(c)}`, id: c }];
         }
         if (b === 'harness') {
           if (!c) return [...base, { label: 'Harness' }];

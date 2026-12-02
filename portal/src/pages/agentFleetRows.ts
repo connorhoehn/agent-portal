@@ -167,7 +167,8 @@ export function offDiagramCount(rows: FleetRow[]): number {
  */
 export function onlineLabel(rows: FleetRow[], failed: boolean): string | null {
   if (failed) return null;
-  const online = rows.filter((r) => r.status === 'healthy' || r.status === 'deploying').length;
+  // Healthy only, the count Overview and Prompts use (ledger W-11, WB-7).
+  const online = rows.filter((r) => r.status === 'healthy').length;
   return `${online}/${rows.length}`;
 }
 

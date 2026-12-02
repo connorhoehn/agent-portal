@@ -211,7 +211,8 @@ function MemoryPage() {
       description={
         statsBlind
           ? `Memory activity in last ${win.label} could not be read`
-          : `${totalEvents} event${totalEvents === 1 ? '' : 's'} in last ${win.label} · ${totalColdSessions} cold session${totalColdSessions === 1 ? '' : 's'}`
+          // Says what it counts, beside Sessions (ledger W-11, WB-14): agents' memory reads and writes, not chat transcripts.
+          : `${totalEvents} memory event${totalEvents === 1 ? '' : 's'} (agents reading and writing memory) in last ${win.label} · ${totalColdSessions} cold session${totalColdSessions === 1 ? '' : 's'} · your own chat transcripts are under Sessions`
       }
       actions={<WindowPicker options={WINDOW_OPTIONS} value={windowIdx} onChange={setWindowIdx} />}
     >
