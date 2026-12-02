@@ -143,7 +143,7 @@ export default function PoliciesPage() {
                 // Ledger AC-2: whether a block this policy causes can be overridden.
                 { label: 'Override', value: <T size="sm" data-testid="access-policy-override-state">{open.overridable === false ? NO_OVERRIDE_LINE : 'An access admin who is not part of a request may override a block, with a written reason'}</T> },
                 ...(mayEdit ? [] : [
-                  { label: 'Severity', value: <T size="sm">{open.severity === 'block' ? 'Blocking: stops the request unless an access admin overrides it' : 'Warning: shown to the requester and approvers; does not stop it'}</T> },
+                  { label: 'Severity', value: <T size="sm">{open.severity === 'block' ? (open.overridable === false ? 'Blocking: stops the request' : 'Blocking: stops the request unless an access admin overrides it') : 'Warning: shown to the requester and approvers; does not stop it'}</T> },
                   // Prose: it wraps rather than clipping at the column edge.
                   { label: 'Why', value: <T as="p" size="sm" wrap className="m-0 whitespace-normal break-words">{open.reason}</T> },
                 ]),
@@ -158,7 +158,7 @@ export default function PoliciesPage() {
                       <RadioGroup<SodSeverity> name="access-policy-severity" value={draft.severity} onChange={(v) => setDraft({ ...draft, severity: v })}
                         orientation="horizontal"
                         options={[
-                          { value: 'block', label: 'Blocking', description: 'Stops the request unless an access admin overrides it' },
+                          { value: 'block', label: 'Blocking', description: draft.overridable ? 'Stops the request unless an access admin overrides it' : 'Stops the request; it cannot be overridden' },
                           { value: 'warn', label: 'Warning', description: 'Shown to the requester and approvers; does not stop it' },
                         ]} />
                     )}
