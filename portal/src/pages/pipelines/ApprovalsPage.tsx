@@ -43,8 +43,8 @@ import { useSession } from '../../lib/auth';
 import { useCapabilities } from '../../lib/capabilities';
 import {
   approvalSourceLabel,
+  approvalDecision,
   approverSummary,
-  canDecide,
   definitionHref,
   type ApprovalRequest,
 } from '../../lib/pipelineDefinitions';
@@ -67,7 +67,7 @@ const COLUMNS: DataTableColumn<ApprovalRequest>[] = [
   { key: 'title', header: 'Waiting step', render: (a) => <T size="sm" title={a.title} className="block max-w-[18rem] truncate">{a.title}</T> },
   { key: 'source', header: 'Asked by', width: '128px', render: (a) => <Chip tone="neutral" size="xs">{approvalSourceLabel(a.source)}</Chip> },
   { key: 'step', header: 'Step', render: (a) => stepLabel(a.stepId) },
-  { key: 'approvers', header: 'Approver', render: (a) => { const t = approverSummary(a.requiredRoles, a.rolesDefaulted); return <T size="sm" title={t} className="block max-w-[8rem] truncate">{t}</T>; } },
+  { key: 'approvers', header: 'Approver', render: (a) => { const t = a.waitingOn ? a.waitingOn.name : approverSummary(a.requiredRoles, a.rolesDefaulted); return <T size="sm" title={t} className="block max-w-[8rem] truncate">{t}</T>; } },
   {
     key: 'requestedAt', header: 'Waiting since', numeric: true, sortable: true,
     compare: (x, y) => (x.requestedAt ?? '').localeCompare(y.requestedAt ?? ''),
@@ -97,7 +97,8 @@ function ApprovalsWorkspace() {
     .some(value => value.toLowerCase().includes(query.trim().toLowerCase())));
   const open = all.find((a) => a.id === openId) ?? null;
   const holdsApprove = ready && can('ApproveStep');
-  const mayDecide = open ? holdsApprove && canDecide(session?.role, open.requiredRoles) : false;
+  const decision = open ? approvalDecision(open, session?.role, holdsApprove) : null;
+  const mayDecide = decision?.mayDecide ?? false;
 
   const adapter = pipelineCollectionAdapter('approvals', {
     setQuery, refresh,
@@ -154,7 +155,7 @@ function ApprovalsWorkspace() {
                 { label: 'Step', value: stepLabel(open.stepId) },
                 { label: 'Run', value: open.runId ?? 'No run is linked', mono: Boolean(open.runId), muted: !open.runId },
                 { label: 'Definition', value: open.definitionId ?? 'None known', mono: Boolean(open.definitionId), muted: !open.definitionId },
-                { label: 'Approved by', value: approverSummary(open.requiredRoles, open.rolesDefaulted) },
+                { label: 'Approved by', value: open.waitingOn ? open.waitingOn.name : approverSummary(open.requiredRoles, open.rolesDefaulted) },
                 { label: 'Decided through', value: open.decidedThrough },
                 { label: 'Waiting since', value: open.requestedAt ? relativeTime(open.requestedAt) : '—' },
               ]}
@@ -173,6 +174,10 @@ function ApprovalsWorkspace() {
                   <Button size="sm" variant="primary" disabled={busy} onClick={() => void decide('approve')} data-testid="pipelines-approval-approve"><CheckIcon />Approve</Button>
                 </Inline>
               </>
+            ) : decision?.waitingOn ? (
+              <InlineAlert tone="info" data-testid="pipelines-approval-waiting-on">
+                {`${decision.waitingOn}, who decides this question.`}
+              </InlineAlert>
             ) : (
               <InlineAlert tone="info">
                 {holdsApprove

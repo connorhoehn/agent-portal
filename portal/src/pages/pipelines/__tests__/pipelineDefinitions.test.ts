@@ -9,7 +9,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
-  approverSummary, canDecide, canDryRun, definitionHref, promotionVerdict, rungLabel, triggerSummary,
+  approvalDecision, approverSummary, canDecide, canDryRun, definitionHref, promotionVerdict, rungLabel, triggerSummary,
   SOURCE_KINDS, DEFINITION_KIND_OPTIONS, approvalSourceLabel, brakesNote, dryRunQueuedNote, matchesDefinition,
 } from '../../../lib/pipelineDefinitions.ts';
 
@@ -68,4 +68,14 @@ test('the catalog search reads title, id, owner and description', () => {
   assert.equal(matchesDefinition(d, 'u-nora'), true);
   assert.equal(matchesDefinition(d, 'audit dep'), true);
   assert.equal(matchesDefinition(d, 'zzzz'), false);
+});
+
+test('PL-1: a question that names its decider shows who it waits on to anyone else, and the controls to the decider', () => {
+  const q = { requiredRoles: ['operator'], waitingOn: { personId: 'p-005', name: 'Sienna Garcia' } };
+  assert.deepEqual(approvalDecision({ ...q, mayDecide: false }, 'operator', true), { mayDecide: false, waitingOn: 'Waiting on Sienna Garcia' });
+  assert.deepEqual(approvalDecision({ ...q, mayDecide: true }, 'operator', true), { mayDecide: true, waitingOn: null });
+  // A step that names nobody is decided by role, as before.
+  assert.deepEqual(approvalDecision({ requiredRoles: ['operator'], waitingOn: null }, 'operator', true), { mayDecide: true, waitingOn: null });
+  assert.deepEqual(approvalDecision({ requiredRoles: ['pipeline-admin'], waitingOn: null, mayDecide: false }, 'operator', true), { mayDecide: false, waitingOn: null });
+  assert.equal(approvalDecision({ requiredRoles: ['operator'], waitingOn: null }, 'author', false).mayDecide, false);
 });

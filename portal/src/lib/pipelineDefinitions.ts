@@ -86,6 +86,10 @@ export interface ApprovalRequest {
   rolesDefaulted: boolean;
   contextTenant: string;
   decidedThrough: string;
+  /** A question that names its decider waits on that person (PL-1); null otherwise. */
+  waitingOn?: { personId: string; name: string } | null;
+  /** Whether this viewer may decide it, as the server answers it. */
+  mayDecide?: boolean;
 }
 
 /** Which definition kinds each Sources page lists (design §5.3: the three producers). */
@@ -123,6 +127,22 @@ export function canDecide(role: string | null | undefined, requiredRoles: readon
   if (!role) return false;
   if (role === 'admin' || role === 'pipeline-admin') return true;
   return requiredRoles.includes(role);
+}
+
+/**
+ * Who decides this step for this viewer (PL-1). A question that names its
+ * decider is decided by that person (or a role standing in for any decider):
+ * the server says so in `mayDecide`, and anyone else is told who it waits on.
+ * Otherwise the step's roles decide, as before.
+ */
+export function approvalDecision(
+  a: Pick<ApprovalRequest, 'requiredRoles' | 'waitingOn' | 'mayDecide'>,
+  role: string | null | undefined,
+  holdsApprove: boolean,
+): { mayDecide: boolean; waitingOn: string | null } {
+  const byRole = holdsApprove && canDecide(role, a.requiredRoles);
+  if (a.waitingOn && a.mayDecide === false) return { mayDecide: false, waitingOn: `Waiting on ${a.waitingOn.name}` };
+  return { mayDecide: byRole && a.mayDecide !== false, waitingOn: null };
 }
 
 const APPROVAL_SOURCE_LABEL: Record<ApprovalRequest['source'], string> = {
