@@ -1,6 +1,6 @@
 {
-  "capturedAt": "2026-12-02T18:41:32.263Z",
-  "serverHandlerSha": "6de0e6f7ff1c04ee68abfe12f89d6b954aa2852ce966d0966ea477241926d8f0",
+  "capturedAt": "2026-12-02T19:07:20.387Z",
+  "serverHandlerSha": "898e861125aa1729b400d279072d3d950e663ceec70e4613a5c0c1e15a927390",
   "baseUrl": "http://127.0.0.1:3011",
   "personas": [
     "orgiq/admin",
@@ -9037,7 +9037,7 @@
         "points[].bucketStart": "string",
         "points[].count": "number",
         "points[].driftP95": "number",
-        "points[].judgeP50": "number",
+        "points[].judgeP50": "null|number",
         "windowHours": "number"
       },
       "values": {}
@@ -12905,6 +12905,15 @@
         ]
       }
     },
+    "GET /api/social/channels/:slug/removals": {
+      "persona": "orgiq/admin",
+      "status": 200,
+      "shape": {
+        "$": "object",
+        "removals": "array"
+      },
+      "values": {}
+    },
     "GET /api/social/conversations/:id/shared-work": {
       "skipped": "no value found for :id under /api/social/conversations (orgiq/admin); no value found for :id under /api/social/conversations (assessment/admin); no value found for :id under /api/social/conversations (anonymous)"
     },
@@ -12963,6 +12972,15 @@
           "orgiq"
         ]
       }
+    },
+    "GET /api/social/moderation": {
+      "persona": "orgiq/admin",
+      "status": 200,
+      "shape": {
+        "$": "object",
+        "removals": "array"
+      },
+      "values": {}
     },
     "GET /api/social/people": {
       "persona": "orgiq/admin",
@@ -13071,6 +13089,15 @@
         "channels[].privacy": "string",
         "channels[].role": "null",
         "channels[].slug": "string"
+      },
+      "values": {}
+    },
+    "GET /api/social/plane/channels/:slug/removals": {
+      "persona": "orgiq/admin",
+      "status": 200,
+      "shape": {
+        "$": "object",
+        "removals": "array"
       },
       "values": {}
     },
