@@ -264,9 +264,11 @@ export async function searchRecords(principal: PrincipalRef, opts: SearchOptions
   const textFor = (r: SearchRecord) => text.get(searchKey(r)) ?? textOf(r);
   const scoreOf = (r: SearchRecord): number => {
     if (!tokens.length) return parsed.intents.length ? 0 : 1;
-    const title = r.title.toLowerCase(), body = textFor(r);
+    // A run's title is its work item's (search-index/orgiq.ts runDoc), not words of its own, so it earns no title
+    // bonus: otherwise every run on an item ties the item and buries the next real answer under copies of it.
+    const title = r.type === 'run' ? '' : r.title.toLowerCase(), body = textFor(r);
     const hits = tokens.filter(t => body.includes(t));
-    return hits.length ? hits.length * 2 + tokens.filter(t => title.includes(t)).length * 4 + (tokens.every(t => title.includes(t)) ? 12 : 0) : 0;
+    return hits.length ? hits.length * 2 + (title ? tokens.filter(t => title.includes(t)).length * 4 + (tokens.every(t => title.includes(t)) ? 12 : 0) : 0) : 0;
   };
   const reasonOf = (r: SearchRecord): MatchReason | undefined => {
     if (!tokens.length) return undefined;
@@ -296,7 +298,10 @@ export async function searchRecords(principal: PrincipalRef, opts: SearchOptions
   // The records that answer the question outrank the words that merely appear in it.
   resolutions.forEach(r => r.hits.forEach(h => lift(searchKey(h.doc as unknown as SearchRef), 100 + h.score, h.reason)));
 
-  const byRelevance = (a: SearchRecord, b: SearchRecord) => (scores.get(searchKey(b)) ?? 0) - (scores.get(searchKey(a)) ?? 0) || a.title.localeCompare(b.title) || searchKey(a).localeCompare(searchKey(b));
+  // A run is titled after its work item (search-index/orgiq.ts runDoc), so on a tie the item itself comes first and
+  // its runs follow; ordering by key alone put every `run:` ahead of the `work:` it was about.
+  const runLast = (r: SearchRecord) => (r.type === 'run' ? 1 : 0);
+  const byRelevance = (a: SearchRecord, b: SearchRecord) => (scores.get(searchKey(b)) ?? 0) - (scores.get(searchKey(a)) ?? 0) || runLast(a) - runLast(b) || a.title.localeCompare(b.title) || searchKey(a).localeCompare(searchKey(b));
   // Recent: newest recorded change first; rows whose source records no time
   // follow all dated rows; relevance breaks ties. Nothing is backfilled.
   const byRecent = (a: SearchRecord, b: SearchRecord) => (a.updatedAt && b.updatedAt ? b.updatedAt.localeCompare(a.updatedAt) : a.updatedAt ? -1 : b.updatedAt ? 1 : 0) || byRelevance(a, b);
