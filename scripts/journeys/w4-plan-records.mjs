@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Ledger W-4 (audit WP-6, WP-7, WP-8, WP-13): plan records can be managed after they are made.
-//   W4.a  Vera (org leader) renames an initiative by clicking its title in the page header (type, Enter); the Details pane has no second name editor
+//   W4.a  Vera (org leader) renames an initiative in place in its Details pane (click the name, type, Enter)
 //   W4.b  she closes it with a reason, confirmed in place; the page and the list say it is closed, and new work is refused
 //   W4.c  she reopens it; it goes back to the status it had
 //   W4.m  Theo (member) sees none of those controls, and the server refuses each write
@@ -106,9 +106,7 @@ try {
   await step('W4.a', async () => {
     statusBefore = (await project(vera))?.status;
     const page = await details(vera);
-    // One place to rename: the page header's title (ui-components 2.554.0 onTitleChange), not the Details pane.
-    const paneEditors = await page.getByTestId('initiative-name-edit').count();
-    await page.getByRole('button', { name: /^Initiative name: .*Click to edit/ }).first().click();
+    await page.getByTestId('initiative-name-edit').click();
     const box = page.getByRole('textbox', { name: 'Initiative name' });
     await box.fill(NEW_NAME);
     await box.press('Enter');
@@ -117,7 +115,7 @@ try {
     await page.close();
     const p = await project(vera);
     const recorded = p?.history?.[0];
-    return { ok: p?.name === NEW_NAME && recorded?.kind === 'edited' && paneEditors === 0, detail: `name "${p?.name}", ${paneEditors} Details-pane name editors, recorded ${recorded?.kind} "${recorded?.detail}" by ${recorded?.byName}; ${f}` };
+    return { ok: p?.name === NEW_NAME && recorded?.kind === 'edited', detail: `name "${p?.name}", recorded ${recorded?.kind} "${recorded?.detail}" by ${recorded?.byName}; ${f}` };
   });
 
   await step('W4.b', async () => {
@@ -203,7 +201,7 @@ try {
 
   await step('W4.m', async () => {
     const page = await details(theo);
-    const controls = await page.getByTestId('initiative-name-edit').count() + await page.getByRole('button', { name: /^Initiative name: .*Click to edit/ }).count() + await page.getByTestId('initiative-close-open').count() + await page.getByTestId('initiative-reopen').count();
+    const controls = await page.getByTestId('initiative-name-edit').count() + await page.getByTestId('initiative-close-open').count() + await page.getByTestId('initiative-reopen').count();
     const f = await shot(page, 'W4m-member-details');
     await page.close();
     const p = await project(theo);
