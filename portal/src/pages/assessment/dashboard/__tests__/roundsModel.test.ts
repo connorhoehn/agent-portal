@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { frozenLevel, isLocked, publishConfirmLine, roundChipLabel, roundLine } from '../roundsModel.ts';
+import { evidenceRound, frozenLevel, isLocked, publishConfirmLine, roundChipLabel, roundLine } from '../roundsModel.ts';
 
 const open = { number: 2, opened_at: '2026-12-02T10:00:00Z', opened_by: 'Jonas Lindqvist', reason: 'Quarterly re-assessment', signed_off_at: null, signed_off_by: null };
 const locked = { ...open, number: 1, reason: null, signed_off_at: '2026-12-01T10:00:00Z', signed_off_by: 'Jonas Lindqvist' };
@@ -33,5 +33,20 @@ describe('nextRoundConfirmLine (AT-2)', () => {
     const { nextRoundConfirmLine } = await import('../roundsModel.ts');
     assert.match(nextRoundConfirmLine('Payments', locked), /^Start round 2 for Payments\? Round 1 stays as signed off\./);
     assert.match(nextRoundConfirmLine('Payments', open), /Round 2 was not signed off, so its result is kept in the history/);
+  });
+});
+
+describe('evidenceRound (AT-2): which round a piece of evidence is from', () => {
+  it('counts evidence captured since the round opened as this round\'s', () => {
+    assert.deepEqual(evidenceRound('2026-12-02T11:00:00Z', open), { label: 'Round 2', counts: true, note: null });
+  });
+  it('says evidence from before the round opened does not count this round', () => {
+    assert.deepEqual(evidenceRound('2026-11-20T09:00:00Z', open), {
+      label: 'Before round 2', counts: false, note: 'Not counted in round 2 until it is recorded again.',
+    });
+  });
+  it('counts everything in round 1, and with no round known', () => {
+    assert.equal(evidenceRound('2020-01-01T00:00:00Z', locked).label, 'Round 1');
+    assert.equal(evidenceRound('2020-01-01T00:00:00Z', undefined).label, 'Round 1');
   });
 });

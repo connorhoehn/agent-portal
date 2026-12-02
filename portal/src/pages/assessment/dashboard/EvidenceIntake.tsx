@@ -27,11 +27,14 @@ import { toastError, toastSuccess } from '../../../lib/toastStore';
 import { sendJson } from '../../../lib/writeJson';
 import { useCapabilities } from '../../../lib/capabilities';
 import { useOptionalSession } from '../../../lib/auth';
-import { fmtDate, type ProvenanceLedgerResponse, type SourceType } from '../types';
+import { fmtDate, type AssessmentRound, type ProvenanceLedgerResponse, type SourceType } from '../types';
+import { evidenceRound } from './roundsModel';
 import { useTeamDetail } from './useTeamDetail';
 
 interface EvidenceIntakeProps {
   teamId: string;
+  /** AT-2: the team's current round, to say which round each entry is from. */
+  round?: AssessmentRound;
 }
 
 type LedgerItem = ProvenanceLedgerResponse['items'][number];
@@ -256,6 +259,21 @@ function CodebaseIntakeForm({ teamId, onSaved }: { teamId: string; onSaved: () =
   );
 }
 
+/** AT-2: the round each entry is from; evidence from an earlier round says it does not count in this one. */
+const roundColumn = (round: AssessmentRound | undefined): DataTableColumn<LedgerItem> => ({
+  key: 'round',
+  header: 'Round',
+  render: (item) => {
+    const r = evidenceRound(item.captured_at, round);
+    return (
+      <Stack gap="none" align="start" data-testid="evidence-round" data-counts={r.counts ? 'yes' : 'no'}>
+        <Chip size="xs" tone={r.counts ? 'neutral' : 'warning'}>{r.label}</Chip>
+        {r.note && <T size="xs" tone="tertiary">{r.note}</T>}
+      </Stack>
+    );
+  },
+});
+
 const LEDGER_COLUMNS: DataTableColumn<LedgerItem>[] = [
   {
     key: 'source_type',
@@ -297,7 +315,7 @@ const LEDGER_COLUMNS: DataTableColumn<LedgerItem>[] = [
   },
 ];
 
-export function EvidenceIntake({ teamId }: EvidenceIntakeProps) {
+export function EvidenceIntake({ teamId, round }: EvidenceIntakeProps) {
   const { data, isLoading, error, refresh } = useFetch<ProvenanceLedgerResponse>(
     `/api/assessment/teams/${encodeURIComponent(teamId)}/provenance`,
   );
@@ -344,7 +362,7 @@ export function EvidenceIntake({ teamId }: EvidenceIntakeProps) {
           <DataTable<LedgerItem>
             data={items}
             staticRows="Provenance entries summarize captured evidence; they have no separate record page."
-            columns={LEDGER_COLUMNS}
+            columns={[...LEDGER_COLUMNS.slice(0, 3), roundColumn(round), ...LEDGER_COLUMNS.slice(3)]}
             keyField={(item) => item.provenance_id}
             loading={isLoading}
             emptyMessage="No evidence ingested yet. Add evidence above to start this team’s lineage ledger."

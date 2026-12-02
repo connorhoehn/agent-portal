@@ -24,6 +24,17 @@ export function isLocked(round: AssessmentRound | undefined): boolean {
   return !!round?.signed_off_at;
 }
 
+/**
+ * Which round a piece of evidence is from, on the Evidence tab. A round counts
+ * evidence captured since it opened (round 1 counts everything); evidence from
+ * before does not count in this round's publications until it is recorded
+ * again (the server's snapshot uses the same rule).
+ */
+export function evidenceRound(capturedAt: string, round: AssessmentRound | undefined): { label: string; counts: boolean; note: string | null } {
+  if (!round || round.number === 1 || capturedAt >= round.opened_at) return { label: `Round ${round?.number ?? 1}`, counts: true, note: null };
+  return { label: `Before round ${round.number}`, counts: false, note: `Not counted in round ${round.number} until it is recorded again.` };
+}
+
 export const PUBLICATION_KIND_LABELS: Record<TeamPublication['kind'], string> = {
   report: 'Report',
   sign_off: 'Signed off',

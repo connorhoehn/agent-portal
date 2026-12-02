@@ -239,6 +239,19 @@ try {
       && Boolean(stored.latest_by_team['TEAM-007']);
     return { ok, detail: `${stored.publications.length} stored portfolio report(s), ${stored.publications[0]?.teams.filter((t) => t.publication_id).length} teams published in it; ${file}` };
   });
+
+  // AT-2 leftovers: the Evidence tab says which round each entry is from (TEAM-002 is in round 2 since AT2.f).
+  await step('AT2.k', async () => {
+    await asha.request.post(`${portal}/api/assessment/teams/${TEAM}/intake/text`, { data: { dimension_id: '1', text: 'Round 2 walkthrough notes: the deploy pipeline now gates on tests.' } });
+    const page = await open(asha, `/assessment/teams/${TEAM}?tab=evidence`, (p) => p.getByTestId('evidence-round').first());
+    const cells = await page.getByTestId('evidence-round').allInnerTexts();
+    const before = cells.filter((c) => /Before round 2/.test(c) && /Not counted in round 2/.test(c)).length;
+    const current = cells.filter((c) => /^Round 2/.test(c)).length;
+    await page.getByTestId('evidence-round').first().scrollIntoViewIfNeeded();
+    const file = await shot(page, 'AT2k-evidence-rounds');
+    await page.close();
+    return { ok: before > 0 && current > 0, detail: `${current} entries from round 2, ${before} from before it marked not counted; ${file}` };
+  });
 } finally {
   await browser.close();
   await fetch(`${middleware}/api/__mock/reset`, { method: 'POST' }).catch(() => {});
