@@ -23,6 +23,7 @@
 // board, everyone else on their own sprints.
 
 import { Router } from 'express';
+import { refuseIfClosed } from '../lib/initiative-manage.js';
 import { asyncHandler, ValidationError, NotFoundError } from '../lib/async-handler.js';
 import { resolveSession, isAllowed, requireAction } from '../lib/authz.js';
 import { type Session } from '../lib/session.js';
@@ -292,6 +293,7 @@ sprintsRouter.post('/', manageSprints, asyncHandler(async (req, res) => {
   // contribute to. Org-wide roles bypass. After existence (so a bad id is a 404,
   // not a 403), before the steward lookup and the write.
   if (!await requireInitiativeSteward(resolveSession(req), initiativeId, res)) return;
+  if (!await refuseIfClosed(res, initiativeId)) return;
 
   if (stewardPersonId && !await personExists(stewardPersonId)) {
     throw new NotFoundError('No such steward');

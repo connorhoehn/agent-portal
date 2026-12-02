@@ -23,6 +23,8 @@ jest.mock('../../lib/authz.js', () => ({
     return (_req: unknown, _res: unknown, next: () => void) => next();
   },
   resolveSession: () => sessionValue,
+  // Ledger W-4: the detail's `manage` asks whether the caller may dispatch work.
+  isAllowed: jest.fn(async (s: { role?: string } | null) => !!s && s.role !== 'member'),
 }));
 
 jest.mock('../../providers/projects.js', () => ({
@@ -30,6 +32,9 @@ jest.mock('../../providers/projects.js', () => ({
   getProject: jest.fn(),
   updateProjectOwner: jest.fn(),
   setContributionRole: jest.fn(),
+  editInitiative: jest.fn(),
+  closeInitiative: jest.fn(),
+  reopenInitiative: jest.fn(),
 }));
 jest.mock('../../providers/identity.js', () => ({ getUser: jest.fn() }));
 // Who is on which initiative (sweep 11): `onInitiative` holds the initiatives
@@ -60,6 +65,7 @@ import { projectsRouter } from '../projects.js';
 import { errorHandler } from '../../lib/async-handler.js';
 import {
   listProjects, getProject, updateProjectOwner, setContributionRole,
+  editInitiative, closeInitiative, reopenInitiative,
 } from '../../providers/projects.js';
 import { getUser } from '../../providers/identity.js';
 
@@ -160,7 +166,7 @@ describe('the budgets read tier (lib/budget-read-tier.ts)', () => {
     listMock.mockResolvedValue([row]);
     getMock.mockResolvedValue({ ...row, contributors: [] });
     expect((await request(buildApp()).get('/api/graph/projects')).body).toEqual([row]);
-    expect((await request(buildApp()).get('/api/graph/projects/p-observability')).body).toEqual({ ...row, contributors: [], canWriteWork: true, workEdit: expect.objectContaining({ assigneeFields: expect.arrayContaining(['status']) }) });
+    expect((await request(buildApp()).get('/api/graph/projects/p-observability')).body).toEqual({ ...row, contributors: [], canWriteWork: true, workEdit: expect.objectContaining({ assigneeFields: expect.arrayContaining(['status']) }), manage: expect.any(Object) });
   });
 
   it('below the tier the dollar fields are withheld and budgetAccess says why and what to request', async () => {
@@ -171,7 +177,7 @@ describe('the budgets read tier (lib/budget-read-tier.ts)', () => {
     const list = await request(buildApp()).get('/api/graph/projects');
     expect(list.body).toEqual([{ id: 'p-observability', name: 'Observability', status: 'active', budgetAccess: locked }]);
     const detail = await request(buildApp()).get('/api/graph/projects/p-observability');
-    expect(detail.body).toEqual({ id: 'p-observability', name: 'Observability', status: 'active', contributors: [], budgetAccess: locked, canWriteWork: true, workEdit: expect.objectContaining({ assigneeFields: expect.arrayContaining(['status']) }) });
+    expect(detail.body).toEqual({ id: 'p-observability', name: 'Observability', status: 'active', contributors: [], budgetAccess: locked, canWriteWork: true, workEdit: expect.objectContaining({ assigneeFields: expect.arrayContaining(['status']) }), manage: expect.any(Object) });
   });
 });
 
@@ -291,5 +297,74 @@ describe('PATCH /api/graph/projects/:id/contributors/:personId', () => {
       .patch('/api/graph/projects/p-o/contributors/p-999').send({ role: 'sme' });
     expect(res.status).toBe(404);
     expect(res.body.error).toBe('contribution not found');
+  });
+});
+
+// Ledger W-4 (audit WP-6): rename, edit the summary, close and reopen. The
+// server decides; the detail's `manage` says what this caller may do.
+describe('managing an initiative (W-4)', () => {
+  const editMock = editInitiative as unknown as jest.Mock;
+  const closeMock = closeInitiative as unknown as jest.Mock;
+  const reopenMock = reopenInitiative as unknown as jest.Mock;
+  beforeEach(() => { editMock.mockReset(); closeMock.mockReset(); reopenMock.mockReset(); });
+  function appAs(session: Record<string, unknown>) {
+    const app = express();
+    app.use(express.json());
+    app.use((req, _res, next) => { (req as unknown as { session: unknown }).session = session; next(); });
+    app.use('/api/graph/projects', projectsRouter);
+    app.use(errorHandler);
+    return app;
+  }
+
+  it('the detail says who may edit and who may close', async () => {
+    getMock.mockResolvedValue({ id: 'p-observability', name: 'Observability', contributors: [] });
+    expect((await request(buildApp()).get('/api/graph/projects/p-observability')).body.manage).toEqual({ edit: true, close: true });
+    ownerOf.delete('p-observability');
+    expect((await request(buildApp()).get('/api/graph/projects/p-observability')).body.manage).toEqual({ edit: true, close: false });
+    sessionValue = { sub: 'u-2', role: 'member' };
+    expect((await request(buildApp()).get('/api/graph/projects/p-observability')).body.manage).toEqual({ edit: false, close: false });
+    getMock.mockResolvedValue({ id: 'p-elsewhere', name: 'Elsewhere', contributors: [] });
+    sessionValue = { sub: 'u-1', name: 'RM' };
+    expect((await request(buildApp()).get('/api/graph/projects/p-elsewhere')).body.manage).toEqual({ edit: false, close: false });
+  });
+
+  it('renames and edits the summary, trimmed, and refuses a blank name', async () => {
+    editMock.mockResolvedValue({ ok: true });
+    const res = await request(appAs({ sub: 'u-1', name: 'RM' })).patch('/api/graph/projects/p-observability').send({ name: '  Observability 2  ', summary: 'Why.' });
+    expect(res.status).toBe(200);
+    expect(editMock).toHaveBeenCalledWith('p-observability', { name: 'Observability 2', summary: 'Why.' }, expect.objectContaining({ name: 'RM' }));
+    expect((await request(appAs({ sub: 'u-1' })).patch('/api/graph/projects/p-observability').send({ name: '   ' })).status).toBe(400);
+  });
+
+  it('refuses mixing an owner change with a rename', async () => {
+    const res = await request(appAs({ sub: 'u-1' })).patch('/api/graph/projects/p-observability').send({ ownerId: 'p-004', name: 'X' });
+    expect(res.status).toBe(400);
+  });
+
+  it('closes with a reason, and only the owner or an org-wide role may', async () => {
+    closeMock.mockResolvedValue({ ok: true }); reopenMock.mockResolvedValue({ ok: true });
+    expect((await request(appAs({ sub: 'u-1' })).patch('/api/graph/projects/p-observability').send({ status: 'closed' })).status).toBe(400);
+    const ok = await request(appAs({ sub: 'u-1', name: 'RM' })).patch('/api/graph/projects/p-observability').send({ status: 'closed', reason: 'Folded into Platform' });
+    expect(ok.status).toBe(200);
+    expect(closeMock).toHaveBeenCalledWith('p-observability', 'Folded into Platform', expect.objectContaining({ name: 'RM' }));
+    ownerOf.delete('p-observability');
+    const refused = await request(appAs({ sub: 'u-1' })).patch('/api/graph/projects/p-observability').send({ status: 'closed', reason: 'x' });
+    expect(refused.status).toBe(403);
+    expect(refused.body.code).toBe('NOT_INITIATIVE_OWNER');
+    expect((await request(appAs({ sub: 'u-9', role: 'org-leader' })).patch('/api/graph/projects/p-observability').send({ status: 'open' })).status).toBe(200);
+    expect(reopenMock).toHaveBeenCalled();
+  });
+
+  it('refuses every manage write off the initiative', async () => {
+    for (const body of [{ name: 'X' }, { status: 'closed', reason: 'r' }, { status: 'open' }]) {
+      expect((await request(appAs({ sub: 'u-1' })).patch('/api/graph/projects/p-elsewhere').send(body)).status).toBe(403);
+    }
+    expect(editMock).not.toHaveBeenCalled();
+    expect(closeMock).not.toHaveBeenCalled();
+  });
+
+  it('relays a taken name as 409', async () => {
+    editMock.mockResolvedValue({ ok: false, status: 409, error: 'An initiative named "Y" already exists' });
+    expect((await request(appAs({ sub: 'u-1' })).patch('/api/graph/projects/p-observability').send({ name: 'Y' })).status).toBe(409);
   });
 });

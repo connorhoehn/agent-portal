@@ -18,8 +18,10 @@ import { ASSIGNEE_FIELDS, callerPersonId } from '../lib/work-item-edit.js';
 import { Router, type Response } from 'express';
 import {
   listProjects, getProject, updateProjectOwner, setContributionRole, createProject,
-  type GovernanceWriteResult,
+  editInitiative, closeInitiative, reopenInitiative,
+  type GovernanceWriteResult, type ManageWriteResult, type InitiativeActor,
 } from '../providers/projects.js';
+import { initiativeManageFor, ownsOrOrgWide } from '../lib/initiative-manage.js';
 import { asyncHandler, ValidationError } from '../lib/async-handler.js';
 import { requireAction, resolveSession } from '../lib/authz.js';
 import { mineViewer } from '../lib/mine.js';
@@ -142,7 +144,11 @@ projectsRouter.get('/:id', asyncHandler(async (req, res) => {
   // assignee may change whatever their role (lib/work-item-edit.ts), so the page
   // enables an assignee's controls on their own items exactly as the server does.
   const workEdit = { personId: await callerPersonId(session), assigneeFields: [...ASSIGNEE_FIELDS] };
-  res.json({ ...(await canReadBudgets(session) ? project : withholdBudget(project)), canWriteWork, workEdit });
+  // manage (ledger W-4): whether this caller may rename it and edit its summary
+  // (edit) and close or reopen it (close) — lib/initiative-manage.ts, the same
+  // rule the PATCH below enforces.
+  const manage = await initiativeManageFor(session, id);
+  res.json({ ...(await canReadBudgets(session) ? project : withholdBudget(project)), canWriteWork, workEdit, manage });
 }));
 
 /**
@@ -166,13 +172,79 @@ function relayFailure(res: Response, result: GovernanceWriteResult): boolean {
   return true;
 }
 
-// PATCH /api/graph/projects/:id  body {ownerId: string|null}
-// Sets (or clears) the one person running the initiative.
+/** Relays a manage write's refusal with its code. */
+function relayManage(res: Response, result: ManageWriteResult): boolean {
+  if (result.ok) return false;
+  res.status(result.status).json({ error: result.error, ...(result.code ? { code: result.code } : {}) });
+  return true;
+}
+
+async function actorFor(req: { session?: import('../lib/session.js').Session | null }): Promise<InitiativeActor> {
+  const session = req.session ?? null;
+  const id = await callerPersonId(session);
+  return { id: id ?? session?.sub ?? null, name: session?.name?.trim() || session?.sub || 'someone' };
+}
+
+const NAME_MAX = 200;
+const SUMMARY_MAX = 2000;
+const REASON_MAX = 1000;
+
+// PATCH /api/graph/projects/:id
+//   {ownerId: string|null}                  sets (or clears) the one person running it
+//   {name?: string, summary?: string|null}  renames it / rewrites its summary (ledger W-4)
+//   {status: 'closed', reason: string}      closes it, recorded with the reason (W-4)
+//   {status: 'open', reason?: string}       reopens it to the status it had (W-4)
+// One kind of change per call. All need DispatchAgentRun and the initiative's
+// own people; naming the owner, closing and reopening also need its owner or
+// an org-wide role (lib/initiative-manage.ts).
 projectsRouter.patch('/:id', governGate, asyncHandler(async (req, res) => {
   const id = String(req.params['id'] ?? '');
   if (!id) throw new ValidationError('Invalid project id');
 
-  const body = (req.body ?? {}) as { ownerId?: unknown };
+  const body = (req.body ?? {}) as { ownerId?: unknown; name?: unknown; summary?: unknown; status?: unknown; reason?: unknown };
+  const kinds = [
+    'ownerId' in body ? 'owner' : null,
+    'name' in body || 'summary' in body ? 'edit' : null,
+    'status' in body ? 'status' : null,
+  ].filter(Boolean);
+  if (kinds.length > 1) throw new ValidationError('one kind of change per call: ownerId, name/summary, or status');
+  if (kinds[0] === 'edit' || kinds[0] === 'status') {
+    if (!await requireInitiativeScope(req, res, id, { action: 'manage' })) return;
+    if (kinds[0] === 'edit') {
+      const edit: { name?: string; summary?: string | null } = {};
+      if ('name' in body) {
+        if (typeof body.name !== 'string' || !body.name.trim()) throw new ValidationError('name must be a non-empty string');
+        if (body.name.trim().length > NAME_MAX) throw new ValidationError(`name is at most ${NAME_MAX} characters`);
+        edit.name = body.name.trim();
+      }
+      if ('summary' in body) {
+        if (body.summary !== null && typeof body.summary !== 'string') throw new ValidationError('summary must be a string, or null to clear');
+        const summary = body.summary === null ? null : body.summary.trim() || null;
+        if (summary && summary.length > SUMMARY_MAX) throw new ValidationError(`summary is at most ${SUMMARY_MAX} characters`);
+        edit.summary = summary;
+      }
+      const result = await editInitiative(id, edit, await actorFor(req));
+      if (relayManage(res, result)) return;
+      res.json({ ok: true });
+      return;
+    }
+    if (body.status !== 'closed' && body.status !== 'open') throw new ValidationError("status must be 'closed' or 'open'");
+    if (body.reason != null && typeof body.reason !== 'string') throw new ValidationError('reason must be a string');
+    const reason = typeof body.reason === 'string' ? body.reason.trim() : '';
+    if (reason.length > REASON_MAX) throw new ValidationError(`reason is at most ${REASON_MAX} characters`);
+    if (body.status === 'closed' && !reason) throw new ValidationError('say why it is closing (reason)');
+    if (!await ownsOrOrgWide(req.session ?? null, id)) {
+      res.status(403).json({ error: 'only the initiative\'s owner or an org-wide role can close or reopen it', code: 'NOT_INITIATIVE_OWNER', initiativeId: id });
+      return;
+    }
+    const actor = await actorFor(req);
+    const result = body.status === 'closed'
+      ? await closeInitiative(id, reason, actor)
+      : await reopenInitiative(id, reason || null, actor);
+    if (relayManage(res, result)) return;
+    res.json({ ok: true, status: body.status });
+    return;
+  }
   if (!('ownerId' in body)) throw new ValidationError('ownerId is required (a person id, or null to clear)');
   if (body.ownerId !== null && typeof body.ownerId !== 'string') {
     throw new ValidationError('ownerId must be a person id string, or null to clear');

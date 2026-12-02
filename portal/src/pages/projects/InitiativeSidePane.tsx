@@ -42,6 +42,7 @@ import type { OverviewModel } from '../project-detail/overviewModel';
 import type { ProjectDecision } from '../project-detail/types';
 import { RecordLink } from '../decisions/RecordLink';
 import { InitiativeFacts, type InitiativeFactsInput } from './InitiativeDetailsCard';
+import { InitiativeIdentity, InitiativeLifecycle } from './InitiativeManage';
 import { jobIsLive, logLines, type LogJob } from './initiativePaneModel';
 import { WorkItemBriefPane } from '../runbooks/WorkItemBriefPreview';
 import { isDetailsShortcut } from './detailsShortcut';
@@ -129,6 +130,8 @@ export interface InitiativeSidePaneProps {
   workspaceHref: string;
   onOpenWorkItem: (id: string) => void;
   onOpenDecisions: () => void;
+  /** Ledger W-4: re-read the initiative after a rename, close or reopen. */
+  onInitiativeChanged?: () => void;
 }
 
 export function InitiativeSidePane(props: InitiativeSidePaneProps) {
@@ -181,7 +184,7 @@ export function InitiativeSidePane(props: InitiativeSidePaneProps) {
 // summary, the facts the header does not already show, and ONE work action
 // whose title is the link. Docs and Activity are the page's own tabs, so the
 // pane no longer repeats them as buttons.
-export function InitiativeDetailsSummary({ facts, overview, onOpenWorkItem }: Pick<InitiativeSidePaneProps, 'facts' | 'overview' | 'onOpenWorkItem'>) {
+export function InitiativeDetailsSummary({ facts, overview, onOpenWorkItem, onInitiativeChanged }: Pick<InitiativeSidePaneProps, 'facts' | 'overview' | 'onOpenWorkItem' | 'onInitiativeChanged'>) {
   const navigate = useNavigate();
   const ready = overview.state === 'ready' ? overview : null;
   const next = ready?.upNext[0] ?? null;
@@ -193,8 +196,9 @@ export function InitiativeDetailsSummary({ facts, overview, onOpenWorkItem }: Pi
   };
   return (
     <Stack gap="md">
-      {facts.project.summary && <T size="sm" tone="secondary" wrap as="p" className="line-clamp-3" title={facts.project.summary} data-testid="initiative-details-summary">{facts.project.summary}</T>}
+      <InitiativeIdentity project={facts.project} onChanged={onInitiativeChanged ?? (() => undefined)} />
       <InitiativeFacts input={facts} />
+      <InitiativeLifecycle project={facts.project} onChanged={onInitiativeChanged ?? (() => undefined)} />
       {action && <DetailSection as="h2" variant="heading" title={risks.length ? 'Needs attention' : 'Next work item'} className="border-t border-border pt-3" data-testid="initiative-details-action">
         <Stack gap="xs">
           <Button variant="link" size="sm" onClick={() => openItem(action.href)} aria-label={`Open work item ${action.key ?? action.title}`}

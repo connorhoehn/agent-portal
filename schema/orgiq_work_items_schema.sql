@@ -151,6 +151,27 @@ ALTER TABLE projects
   ADD COLUMN IF NOT EXISTS github_url  TEXT,
   ADD COLUMN IF NOT EXISTS owner_id    TEXT REFERENCES people(id) ON DELETE SET NULL;
 
+-- Ledger W-4: an initiative is closed (not deleted) with a reason, and reopens
+-- to the status it had. `closed_by` is a person id or an account subject (no FK).
+ALTER TABLE projects
+  ADD COLUMN IF NOT EXISTS closed_at          TIMESTAMPTZ,
+  ADD COLUMN IF NOT EXISTS closed_by          TEXT,
+  ADD COLUMN IF NOT EXISTS closed_by_name     TEXT,
+  ADD COLUMN IF NOT EXISTS closed_reason      TEXT,
+  ADD COLUMN IF NOT EXISTS closed_from_status TEXT;
+
+-- The recorded renames, closes and reopens of an initiative.
+CREATE TABLE IF NOT EXISTS project_events (
+  id          BIGSERIAL PRIMARY KEY,
+  project_id  TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  kind        TEXT NOT NULL CHECK (kind IN ('edited','closed','reopened')),
+  actor_id    TEXT,
+  actor_name  TEXT NOT NULL,
+  detail      TEXT,
+  at          TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS project_events_project_idx ON project_events (project_id, at DESC);
+
 -- ─────────────────────────────────────────────────────────────────────────────
 -- work_item_comments  (must be created before v_work_item_summary)
 -- ─────────────────────────────────────────────────────────────────────────────

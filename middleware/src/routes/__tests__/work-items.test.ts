@@ -25,6 +25,8 @@ jest.mock('../../lib/authz.js', () => ({
 }));
 
 jest.mock('../../providers/identity.js', () => ({ getUser: jest.fn() }));
+// Ledger W-4: a closed initiative takes no new work.
+jest.mock('../../providers/projects.js', () => ({ initiativeClosed: jest.fn(async (id: string) => id === 'p-closed') }));
 jest.mock('../../providers/sprints.js', () => ({
   getSprint: jest.fn(async (id: string) => (
     id === 'spr-obs-s2' || id === 'spr-obs-s3' ? { id, orgProjectId: 'p-observability' }
@@ -337,6 +339,13 @@ describe('GET /api/graph/projects/:id/activity/series', () => {
 
 describe('POST /api/graph/work-items', () => {
   const BASE = { projectId: 'p-observability', type: 'story', title: 'New item' };
+
+  it('refuses new work on a closed initiative (W-4)', async () => {
+    const res = await request(buildApp()).post('/api/graph/work-items').send({ ...BASE, projectId: 'p-closed' });
+    expect(res.status).toBe(409);
+    expect(res.body.code).toBe('INITIATIVE_CLOSED');
+    expect(createMock).not.toHaveBeenCalled();
+  });
 
   it('forwards sprintId and estimatedCostUsd', async () => {
     createMock.mockResolvedValue(ITEM);

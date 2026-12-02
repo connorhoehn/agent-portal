@@ -143,6 +143,10 @@ export interface ProjectDetail {
   canWriteWork?: boolean;
   /** Ledger W-5: the viewer's person and the fields an item's assignee may change in any role. */
   workEdit?: import('./workEditModel').WorkEditGrant;
+  /** Ledger W-4: whether this viewer may rename it / edit its summary (edit) and close or reopen it (close). */
+  manage?: import('../projects/initiativeManageModel').InitiativeManageGrant;
+  /** Ledger W-4: set while closed — who closed it, when and why. */
+  closure?: import('../projects/initiativeManageModel').InitiativeClosure | null;
 }
 
 /** One row of the ManageDevbox-gated codebase list, filtered to this initiative. */

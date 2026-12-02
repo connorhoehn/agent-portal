@@ -36,7 +36,7 @@ jest.mock('../../providers/budgets.js', () => ({ initiativeExists: jest.fn() }))
 jest.mock('../../providers/work-items.js', () => ({ getWorkItem: jest.fn(), updateWorkItem: jest.fn() }));
 
 jest.mock('../../providers/identity.js', () => ({ getUser: jest.fn() }));
-jest.mock('../../providers/projects.js', () => ({ getProject: jest.fn() }));
+jest.mock('../../providers/projects.js', () => ({ getProject: jest.fn(), initiativeClosed: jest.fn(async (id: string) => id === 'p-closed') }));
 // The envelope read is a lazy import of bot-runner (see envelopeReader in the router).
 jest.mock('../../lib/bot-runner.js', () => ({ listActiveEnvelopes: jest.fn() }));
 
@@ -255,6 +255,13 @@ const validCreate = {
 };
 
 describe('POST /api/sprints', () => {
+  it('refuses a new sprint on a closed initiative (W-4)', async () => {
+    const res = await request(buildApp(leader)).post('/api/sprints').send({ ...validCreate, initiativeId: 'p-closed' });
+    expect(res.status).toBe(409);
+    expect(res.body.code).toBe('INITIATIVE_CLOSED');
+    expect(createSprintMock).not.toHaveBeenCalled();
+  });
+
   it('creates a sprint and returns 201 with the board row', async () => {
     const res = await request(buildApp(leader)).post('/api/sprints').send(validCreate);
     expect(res.status).toBe(201);

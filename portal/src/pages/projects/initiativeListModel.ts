@@ -27,6 +27,8 @@ export const INITIATIVE_GROUPS: readonly InitiativeGroupSpec[] = [
   { id: 'paused', title: 'Paused', statuses: ['paused'], defaultOpen: false },
   { id: 'completed', title: 'Completed', statuses: ['completed'], defaultOpen: false },
   { id: 'archived', title: 'Archived', statuses: ['archived'], defaultOpen: false },
+  // Ledger W-4: a closed initiative stays readable, in its own folded group.
+  { id: 'closed', title: 'Closed', statuses: ['closed'], defaultOpen: false },
 ];
 
 const OTHER: InitiativeGroupSpec = { id: 'other', title: 'Other', statuses: [], defaultOpen: false };

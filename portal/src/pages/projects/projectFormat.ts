@@ -7,11 +7,11 @@ import type { ProjectSummary } from './types';
 
 // ─── Status ───────────────────────────────────────────────────────────────────
 
-export const STATUS_OPTIONS = ['all', 'active', 'in_progress', 'planning', 'completed', 'archived'];
+export const STATUS_OPTIONS = ['all', 'active', 'in_progress', 'planning', 'completed', 'archived', 'closed'];
 
 export const STATUS_LABELS: Record<string, string> = {
   all: 'All', active: 'Active', in_progress: 'In Progress',
-  planning: 'Planning', completed: 'Completed', archived: 'Archived',
+  planning: 'Planning', completed: 'Completed', archived: 'Archived', closed: 'Closed',
 };
 
 /** Design-system tone, not a hex. The page used to carry a six-entry table of
@@ -25,6 +25,7 @@ const STATUS_TONES: Record<string, ProjectTone> = {
   planning: 'warning',
   paused: 'caution',
   archived: 'neutral',
+  closed: 'neutral',
 };
 
 /** Statuses arrive as free text ("In Progress", "in_progress"). Normalise once,

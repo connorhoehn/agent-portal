@@ -31,6 +31,7 @@ import { getUser } from '../providers/identity.js';
 import { getSprint } from '../providers/sprints.js';
 import { initiativePeople, requireInitiativeScope } from '../lib/initiative-scope.js';
 import { itemEditAllowed } from '../lib/work-item-edit.js';
+import { refuseIfClosed } from '../lib/initiative-manage.js';
 import { notifyWorkItemAssigned } from '../lib/social-notify.js';
 import { publishChannelActivity } from '../lib/gateway-run-feed.js';
 import { notifyWorkGraphChanged } from '../lib/work-graph/live.js';
@@ -494,6 +495,7 @@ workItemsRouter.post(
 
     // Creating work on an initiative is its own people's call, whatever the body holds.
     if (!await requireInitiativeScope(req, res, projectId, { action: 'create work' })) return;
+    if (!await refuseIfClosed(res, projectId)) return;
     if (!await parentAllowed(res, projectId, body['parentId'])) return;
     if (!await assigneeAllowed(res, projectId, body['assigneeId'], null)) return;
     if (!await sprintMoveAllowed(req, res, projectId, body['sprintId'])) return;

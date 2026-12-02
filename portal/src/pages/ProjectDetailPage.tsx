@@ -125,6 +125,7 @@ import { postInitiativeComment } from './projects/initiativeComment';
 import { InitiativeComposer } from './projects/InitiativeComposer';
 import { CHANNEL_FILTERS, channelConversationMessages, initiativeConversationMessages, parseChannelFilter, type ChannelConversationFilter, type InitiativeConversationFilter } from './projects/initiativeConversationModel';
 import { InitiativeDetailsTrigger, type InitiativeFactsInput } from './projects/InitiativeDetailsCard';
+import { InitiativeClosedNotice } from './projects/InitiativeManage';
 import { useInitiativeSocialChannel } from './projects/InitiativeDiscussion';
 import { NOT_A_MEMBER_REASON, discussionAccess, initiativeDiscussionTarget } from './projects/initiativeDiscussionTarget';
 import { DiscussionElsewhereNotice } from './projects/DiscussionElsewhereNotice';
@@ -298,7 +299,7 @@ function ProjectDetailPage() {
   // Browsing views use initiative rows; a selected Work item uses work rows.
   const listRail = useInitiativeListRail({ currentId: id ?? null, defaultScope: 'all' });
 
-  const { data: project, isLoading: projLoading, error: projError } =
+  const { data: project, isLoading: projLoading, error: projError, refresh: refreshProject } =
     useFetch<ProjectDetail>(id ? `/api/graph/projects/${encodeURIComponent(id)}` : '');
 
   // `error`/`degraded` are kept: with the work_items read failing, an empty
@@ -310,7 +311,8 @@ function ProjectDetailPage() {
   // a role that could edit work, viewing an initiative it is not on, sees the
   // controls read-only with that reason rather than a 403 after the click.
   const offInitiative = canDispatch && project?.canWriteWork === false;
-  const canEditWork = canDispatch && !offInitiative;
+  // A closed initiative takes no new work (ledger W-4); the server refuses it too.
+  const canEditWork = canDispatch && !offInitiative && project?.status !== 'closed';
   // A link from a meeting's action item (`?newItem=<title>`, tab=work) opens the new-work form with that title; the link's
   // parameter is consumed so a reload does not ask again. Someone who cannot edit work here just lands on the Work tab.
   const newItemTitle = newItemTitleParam(searchParams);
@@ -721,7 +723,7 @@ function ProjectDetailPage() {
     </Inline>
   );
   const headerStatus = statusLabel
-    ? <StatusPill label={statusLabel} tone={project.status === 'archived' ? 'neutral' : 'info'} variant="text" className="shrink-0 whitespace-nowrap" data-testid="initiative-header-status" />
+    ? <StatusPill label={statusLabel} tone={project.status === 'archived' || project.status === 'closed' ? 'neutral' : 'info'} variant="text" className="shrink-0 whitespace-nowrap" data-testid="initiative-header-status" />
     : undefined;
   // A focused work item's header is only the action cluster, for the item's
   // own title row (EditorShell `headActions`): the initiative's title band
@@ -763,6 +765,8 @@ function ProjectDetailPage() {
         className="px-6"
         data-testid="initiative-header"
       />
+      {/* Ledger W-4: a closed initiative says so, with who closed it and why. */}
+      <Stack gap="none" className="px-6 empty:hidden"><InitiativeClosedNotice project={project} /></Stack>
       {/* A call running on this initiative, for everyone who may read it (ledger S-4). */}
       <Stack gap="none" className="px-6 empty:hidden"><LiveCallStrip lobbyName={initiativeHuddleLobby(project.id)} /></Stack>
     </Stack>
@@ -1066,6 +1070,7 @@ function ProjectDetailPage() {
         workspaceHref={workspaceHref}
         onOpenWorkItem={openItemFromPane}
         onOpenDecisions={() => setTab('decisions')}
+        onInitiativeChanged={refreshProject}
         discussion={(
           <Stack gap="none" className="h-full min-h-0" data-testid="initiative-live-discussion">
             <Inline gap="sm" justify="between" align="center" className="border-b border-border px-4 py-2">

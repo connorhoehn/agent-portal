@@ -139,7 +139,15 @@ export interface ProjectDetail {
     /** people.avatar_url — null renders initials. */
     avatarUrl: string | null;
   }>;
+  /** Ledger W-4: set while the initiative is closed — who closed it, when and
+      why. Null when open, and on a cluster that predates the columns. */
+  closure: InitiativeClosure | null;
+  /** Ledger W-4: the recorded renames, closes and reopens, newest first. */
+  history: InitiativeEvent[];
 }
+
+export interface InitiativeClosure { at: string; byName: string; reason: string }
+export interface InitiativeEvent { kind: 'edited' | 'closed' | 'reopened'; at: string; byName: string; detail: string | null }
 
 // ─── RDS Data API helpers (local to this module) ────────────────────────────
 
@@ -698,6 +706,8 @@ export async function getProject(id: string): Promise<ProjectDetail | null> {
         ...(cast.owner ? [{ ...castMember(cast.owner)!, role: mockContributionRole(cast, cast.owner), weight: 1.0, avatarUrl: mockAvatarUrl(cast.owner) }] : []),
         ...cast.smes.map((pid) => ({ ...castMember(pid)!, role: mockContributionRole(cast, pid), weight: 0.8, avatarUrl: mockAvatarUrl(pid) })),
       ],
+      closure: cast.closure ? { at: cast.closure.at, byName: cast.closure.byName, reason: cast.closure.reason } : null,
+      history: [...(cast.history ?? [])],
     };
   }
 
@@ -862,7 +872,166 @@ export async function getProject(id: string): Promise<ProjectDetail | null> {
       weight: Number(r['weight'] ?? 0),
       avatarUrl: avatarByPerson.get(String(r['person_id'] ?? '')) ?? null,
     })),
+    ...(await readLifecycle(id)),
   };
+}
+
+/** Ledger W-4: the closure columns and the event history, each guarded so a
+    cluster that predates them reads as open with no history. */
+async function readLifecycle(id: string): Promise<{ closure: InitiativeClosure | null; history: InitiativeEvent[] }> {
+  let closure: InitiativeClosure | null = null;
+  let history: InitiativeEvent[] = [];
+  try {
+    const r = (await exec(
+      `SELECT closed_at, closed_by_name, closed_reason FROM projects WHERE id = :id AND status = 'closed' LIMIT 1`,
+      [strParam('id', id)],
+    ))[0];
+    if (r && r['closed_at'] != null) {
+      closure = { at: String(r['closed_at']), byName: String(r['closed_by_name'] ?? ''), reason: String(r['closed_reason'] ?? '') };
+    }
+  } catch { /* columns absent */ }
+  try {
+    history = (await exec(
+      `SELECT kind, at, actor_name, detail FROM project_events WHERE project_id = :id ORDER BY at DESC, id DESC LIMIT 20`,
+      [strParam('id', id)],
+    )).map((r) => ({
+      kind: String(r['kind']) as InitiativeEvent['kind'],
+      at: String(r['at'] ?? ''),
+      byName: String(r['actor_name'] ?? ''),
+      detail: r['detail'] != null ? String(r['detail']) : null,
+    }));
+  } catch { /* table absent */ }
+  return { closure, history };
+}
+
+// ─── Managing an initiative (ledger W-4, audit WP-6) ─────────────────────────
+// Rename, edit the summary, close with a reason, reopen. No delete: an
+// initiative comes from the seed or ingestion, and closing is the way out.
+
+export interface InitiativeActor { id: string | null; name: string }
+export type ManageWriteResult =
+  | { ok: true }
+  | { ok: false; status: 400 | 404 | 409 | 503; error: string; code?: string };
+
+const nullable = (name: string, v: string | null): SqlParameter =>
+  v == null ? { name, value: { isNull: true } } : strParam(name, v);
+
+async function recordInitiativeEvent(id: string, kind: InitiativeEvent['kind'], actor: InitiativeActor, detail: string | null): Promise<void> {
+  if (config.mock.aurora) {
+    const p = findInitiative(id);
+    if (p) p.history = [{ kind, at: clock.now().toISOString(), byName: actor.name, detail }, ...(p.history ?? [])];
+    return;
+  }
+  await exec(
+    `INSERT INTO project_events (project_id, kind, actor_id, actor_name, detail) VALUES (:id, :kind, :actor, :actorName, :detail)`,
+    [strParam('id', id), strParam('kind', kind), nullable('actor', actor.id), strParam('actorName', actor.name), nullable('detail', detail)],
+  );
+}
+
+const MISSING_LIFECYCLE = 'projects.closed_* or project_events is missing — apply schema/orgiq_work_items_schema.sql first';
+function lifecycleFailure(err: unknown): ManageWriteResult {
+  const msg = (err as Error).message ?? '';
+  if (/does not exist/i.test(msg)) return { ok: false, status: 503, error: MISSING_LIFECYCLE };
+  throw err;
+}
+
+/** Rename and/or rewrite the summary. A name another initiative has (any case) is a 409. */
+export async function editInitiative(
+  id: string, edit: { name?: string; summary?: string | null }, actor: InitiativeActor,
+): Promise<ManageWriteResult> {
+  const name = edit.name;
+  if (name !== undefined) {
+    const taken = config.mock.aurora
+      ? initiatives.rows().find((p) => p.id !== id && p.name.toLowerCase() === name.toLowerCase())?.id
+      : (await exec('SELECT id FROM projects WHERE lower(name) = lower(:n) AND id <> :id LIMIT 1', [strParam('n', name), strParam('id', id)]))[0]?.['id'];
+    if (taken != null) return { ok: false, status: 409, code: 'NAME_TAKEN', error: `An initiative named "${name}" already exists` };
+  }
+  const changed = [name !== undefined ? 'name' : null, edit.summary !== undefined ? 'summary' : null].filter(Boolean).join(' and ');
+  if (config.mock.aurora) {
+    const p = findInitiative(id);
+    if (!p) return { ok: false, status: 404, error: 'Project not found' };
+    const from = p.name;
+    if (name !== undefined) p.name = name;
+    if (edit.summary !== undefined) p.summary = edit.summary ?? '';
+    await recordInitiativeEvent(id, 'edited', actor, name !== undefined && name !== from ? `Renamed from "${from}"` : `Changed the ${changed}`);
+  } else {
+    const sets: string[] = [];
+    const params: SqlParameter[] = [strParam('id', id)];
+    if (name !== undefined) { sets.push('name = :name'); params.push(strParam('name', name)); }
+    if (edit.summary !== undefined) { sets.push('summary = :summary'); params.push(nullable('summary', edit.summary)); }
+    const before = await exec('SELECT name FROM projects WHERE id = :id LIMIT 1', [strParam('id', id)]);
+    if (before.length === 0) return { ok: false, status: 404, error: 'Project not found' };
+    await exec(`UPDATE projects SET ${sets.join(', ')} WHERE id = :id`, params);
+    const from = String(before[0]!['name'] ?? '');
+    try {
+      await recordInitiativeEvent(id, 'edited', actor, name !== undefined && name !== from ? `Renamed from "${from}"` : `Changed the ${changed}`);
+    } catch (err) { return lifecycleFailure(err); }
+  }
+  await noteSearchWrite({ type: 'initiative', id });
+  return { ok: true };
+}
+
+/** Close: the initiative says so, takes no new work, and stays readable. */
+export async function closeInitiative(id: string, reason: string, actor: InitiativeActor): Promise<ManageWriteResult> {
+  if (config.mock.aurora) {
+    const p = findInitiative(id);
+    if (!p) return { ok: false, status: 404, error: 'Project not found' };
+    if (p.status === 'closed') return { ok: false, status: 409, code: 'ALREADY_CLOSED', error: 'This initiative is already closed' };
+    p.closure = { at: clock.now().toISOString(), byId: actor.id, byName: actor.name, reason, fromStatus: p.status };
+    p.status = 'closed';
+  } else {
+    try {
+      const rows = await exec(
+        `UPDATE projects SET closed_from_status = status, status = 'closed', closed_at = NOW(), closed_by = :by, closed_by_name = :byName, closed_reason = :reason
+          WHERE id = :id AND status IS DISTINCT FROM 'closed' RETURNING id`,
+        [strParam('id', id), nullable('by', actor.id), strParam('byName', actor.name), strParam('reason', reason)],
+      );
+      if (rows.length === 0) {
+        const exists = await exec('SELECT id FROM projects WHERE id = :id LIMIT 1', [strParam('id', id)]);
+        return exists.length === 0
+          ? { ok: false, status: 404, error: 'Project not found' }
+          : { ok: false, status: 409, code: 'ALREADY_CLOSED', error: 'This initiative is already closed' };
+      }
+    } catch (err) { return lifecycleFailure(err); }
+  }
+  await recordInitiativeEvent(id, 'closed', actor, reason);
+  await noteSearchWrite({ type: 'initiative', id });
+  return { ok: true };
+}
+
+/** Reopen: back to the status it had before it was closed. */
+export async function reopenInitiative(id: string, reason: string | null, actor: InitiativeActor): Promise<ManageWriteResult> {
+  if (config.mock.aurora) {
+    const p = findInitiative(id);
+    if (!p) return { ok: false, status: 404, error: 'Project not found' };
+    if (p.status !== 'closed') return { ok: false, status: 409, code: 'NOT_CLOSED', error: 'This initiative is not closed' };
+    p.status = p.closure?.fromStatus ?? 'in_progress';
+    p.closure = null;
+  } else {
+    try {
+      const rows = await exec(
+        `UPDATE projects SET status = COALESCE(closed_from_status, 'in_progress'), closed_from_status = NULL, closed_at = NULL, closed_by = NULL, closed_by_name = NULL, closed_reason = NULL
+          WHERE id = :id AND status = 'closed' RETURNING id`,
+        [strParam('id', id)],
+      );
+      if (rows.length === 0) {
+        const exists = await exec('SELECT id FROM projects WHERE id = :id LIMIT 1', [strParam('id', id)]);
+        return exists.length === 0
+          ? { ok: false, status: 404, error: 'Project not found' }
+          : { ok: false, status: 409, code: 'NOT_CLOSED', error: 'This initiative is not closed' };
+      }
+    } catch (err) { return lifecycleFailure(err); }
+  }
+  await recordInitiativeEvent(id, 'reopened', actor, reason);
+  await noteSearchWrite({ type: 'initiative', id });
+  return { ok: true };
+}
+
+/** Whether an initiative is closed — the work routes refuse new work on one. */
+export async function initiativeClosed(id: string): Promise<boolean> {
+  if (config.mock.aurora) return findInitiative(id)?.status === 'closed';
+  const rows = await exec('SELECT status FROM projects WHERE id = :id LIMIT 1', [strParam('id', id)]);
+  return rows[0]?.['status'] === 'closed';
 }
 
 // ─── Governance writes (owner + contribution roles) ─────────────────────────
