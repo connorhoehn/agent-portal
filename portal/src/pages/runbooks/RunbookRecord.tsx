@@ -246,7 +246,7 @@ function RunsTab({ runbook, version, names, applications, evidence, error, onOpe
   const steps = version.doc?.steps ?? [];
   const markers = stepMarkers(steps, applications, runbook.current_version);
   const note = new Map(applications.map((a) => [a.run_ref, a.note ?? '']));
-  const SAID: Record<string, string> = { yes: 'Followed it', partly: 'Followed it in part', no: 'Did not follow it', unsaid: 'Did not say' };
+  const SAID: Record<string, string> = { yes: 'Followed it', partly: 'Departed from it', no: 'Not applicable', unsaid: 'Did not say' };
   const OUT: Record<string, string> = { done: 'Finished', failed: 'Failed', cancelled: 'Cancelled', 'needs-review': 'Waiting for review' };
   type Row = { id: string; runRef: string; version: number | null; said: string; outcome: string; note: string; at: string };
   const rows: Row[] = evidence.runs.map((r) => ({ id: r.runRef, runRef: r.runRef, version: r.version, said: SAID[r.followed] ?? r.followed, outcome: OUT[r.outcome] ?? r.outcome, note: note.get(r.runRef) ?? '', at: r.endedAt }));

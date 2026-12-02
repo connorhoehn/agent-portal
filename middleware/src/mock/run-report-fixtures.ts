@@ -76,35 +76,96 @@ const FIXTURES: Array<{ when: (w: ItemLike) => boolean; build: (w: ItemLike) => 
   },
 ];
 
+/** A runbook the run's brief gave it: the id, and (from a v3 brief's offer) its title and why it was given. */
+export type GivenRunbook = string | { id: string; title?: string; reason?: string };
+
+const givenId = (g: GivenRunbook): string => (typeof g === 'string' ? g : g.id);
+const givenTitle = (g: GivenRunbook): string => (typeof g === 'string' ? g : g.title || g.id);
+
 /**
- * The fixture a simulated run of this work item ends with. `given` is the runbooks its brief
- * offered: a run that needed nothing says, of each, that it did not follow it (how a runbook given
- * to runs that never use it comes up for retirement).
+ * Ledger W-10 (audit WB-36): would this run have followed the runbook? Pinned on the work item, or given for
+ * one of its labels and words it shares; a runbook given for a label alone, its words alone or its scope does
+ * not apply to the change. A bare id (an older brief) says nothing of why, so it does not apply either.
  */
-export function simulatedRunFixture(item: ItemLike, given: readonly string[] = []): SimulatedRunFixture {
+function applies(g: GivenRunbook): boolean {
+  if (typeof g === 'string' || !g.reason) return false;
+  return /pinned on the work item/.test(g.reason) || (/(^|; )labels /.test(g.reason) && /(^|; )shares /.test(g.reason));
+}
+
+const NOT_APPLICABLE = 'Not applicable: the change did not touch what this runbook covers.';
+
+/**
+ * What the run did with each runbook it was given, and how a followed runbook changed the run: the summary
+ * names it and its checks carry the runbook's verify step. `depart` is the seeded obstacle that makes a run
+ * leave a runbook it would have followed, at a step, with the reason.
+ */
+function againstGiven(fx: SimulatedRunFixture, given: readonly GivenRunbook[], depart?: { step: number; note: string }): SimulatedRunFixture {
+  // A run that hit something no runbook covers, or that used the one runbook its fixture names, found the
+  // rest did not apply; only a plain run follows what it was given.
+  const follows = fx.key === 'nothing' || fx.key === 'failed';
+  const said = new Set(fx.runbooks.map((r) => r.id));
+  const extra = given.filter((g) => !said.has(givenId(g)));
+  if (extra.length === 0) return fx;
+  const followed = follows ? extra.filter(applies) : [];
+  const runbooks = [...fx.runbooks, ...extra.map((g) => {
+    if (!follows || !applies(g)) return { id: givenId(g), followed: 'no' as const, note: NOT_APPLICABLE };
+    if (depart) return { id: givenId(g), followed: 'partly' as const, wrongStep: depart.step, note: depart.note };
+    return { id: givenId(g), followed: 'yes' as const };
+  })];
+  if (followed.length === 0 || depart) return { ...fx, runbooks };
+  const titles = followed.map(givenTitle);
+  return {
+    ...fx, runbooks,
+    skillsLoaded: [...fx.skillsLoaded, ...followed.map(givenId)],
+    summary: `${fx.summary} It followed ${titles.map((t) => `the "${t}" runbook`).join(' and ')}, step by step, and ran its verify step before finishing.`,
+    verification: [...fx.verification, ...titles.map((t) => ({ command: `verify step of "${t}"`, passed: true }))],
+  };
+}
+
+/**
+ * The fixture a simulated run of this work item ends with. `given` is the runbooks its brief offered; the run
+ * says of each whether it followed it, found it not applicable, or departed from it (W-10), so none is unsaid.
+ */
+export function simulatedRunFixture(item: ItemLike, given: readonly GivenRunbook[] = []): SimulatedRunFixture {
+  const ids = given.map(givenId);
   // Lane E4: a session-cookie item whose brief gave the runbook the logout run wrote follows it, and
   // learns nothing new (so it earns no second debrief). Another runbook it was given is not followed.
-  if (item.labels.includes('session') && given.includes(LOGOUT_RUNBOOK)) {
-    return {
+  if (item.labels.includes('session') && ids.includes(LOGOUT_RUNBOOK)) {
+    return againstGiven({
       key: 'used', outcome: 'done', failureCode: null, skillsLoaded: [LOGOUT_RUNBOOK],
       summary: 'Revoking a grant now clears the session cookie on the app domain and on the legacy shim domain, using the logout runbook: the shim cookie is deleted with the same Domain and Path it was set with.',
       verification: [{ command: 'npm test', passed: true }, { command: 'npx playwright test refresh', passed: true }],
       obstacles: [],
       learned: '',
-      runbooks: given.map((id) => (id === LOGOUT_RUNBOOK
-        ? { id, followed: 'yes' as const }
-        : { id, followed: 'no' as const, note: 'The change did not need it.' })),
-    };
+      runbooks: [{ id: LOGOUT_RUNBOOK, followed: 'yes' as const }],
+    }, given.map((g) => (givenId(g) === LOGOUT_RUNBOOK ? g : givenId(g))));
   }
-  for (const f of FIXTURES) if (f.when(item)) return f.build(item);
-  return {
+  for (const f of FIXTURES) {
+    if (!f.when(item)) continue;
+    const fx = f.build(item);
+    // The seeded cold-start obstacle: the run stops at a runbook's reproduce step for want of a GPU pool.
+    const depart = fx.key === 'failed'
+      ? { step: 2, note: 'Departed at the reproduce step: it needs a GPU node pool that scales to zero, and the test account has none, so the run stopped there.' }
+      : undefined;
+    return againstGiven(fx, given, depart);
+  }
+  return againstGiven({
     key: 'nothing', outcome: 'done', failureCode: null, skillsLoaded: [],
     summary: `Worked "${item.title}" end to end. The change was small and followed patterns already in the repository.`,
     verification: [{ command: 'npm test', passed: true }],
     obstacles: [],
     learned: '',
-    runbooks: given.map((id) => ({ id, followed: 'no' as const, note: 'The change did not need it.' })),
-  };
+    runbooks: [],
+  }, given);
+}
+
+/** What a frozen brief gave the run, with titles and reasons when the brief carries its offer (v3). */
+export function givenFromBrief(brief: { offer?: { runbooks?: Array<{ id: string; title?: string; reason?: string }> } | null } | null, ids: readonly string[]): GivenRunbook[] {
+  const offer = brief?.offer?.runbooks ?? [];
+  return ids.map((id) => {
+    const o = offer.find((r) => r.id === id);
+    return o ? { id, title: o.title, reason: o.reason } : id;
+  });
 }
 
 /** The final message a worker would have written: a line of prose, then the lab-report block. */

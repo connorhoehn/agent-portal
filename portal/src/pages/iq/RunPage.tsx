@@ -28,6 +28,7 @@ import { relativeTime } from '../../lib/relativeTime';
 import { RecordLink } from '../decisions/RecordLink';
 import { workItemHref } from '../project-detail/overviewModel';
 import { briefReadingMarkdown } from '../runbooks/runbookTitles';
+import { runbookSaid } from '../runbooks/runbooksModel';
 import type { Brief, BriefOffer } from '../runbooks/types';
 import { useRunbookNames } from '../runbooks/useRunbookNames';
 import type { Names } from '../runbooks/runbookNames';
@@ -253,8 +254,7 @@ export function runbookRows(report: RunReportRow, offer: BriefOffer | null, name
   return report.runbooksOffered.map((o) => {
     const given = offer?.runbooks.find((r) => r.id === o.id);
     const acct = accounts.get(o.id);
-    const said = acct ? { yes: 'Followed it', partly: 'Followed it in part', no: 'Did not follow it' }[acct.followed] : loaded.has(o.id) ? 'Loaded, not reported' : 'Not said';
-    const tone = acct ? { yes: 'success', partly: 'warning', no: 'danger' }[acct.followed] as RunbookRow['tone'] : 'neutral';
+    const { label: said, tone } = runbookSaid(acct?.followed ?? null, loaded.has(o.id));
     return {
       id: o.id, title: given?.title ?? names.runbook(o.id), reason: given?.reason ?? null,
       said, tone, wrongStep: acct?.wrongStep != null ? `Step ${acct.wrongStep}` : '—', note: acct?.note ?? '—',
@@ -274,8 +274,8 @@ function RunbooksSection({ report, offer, names }: { report: RunReportRow | null
   const columns: DataTableColumn<RunbookRow>[] = [
     { key: 'title', header: 'Runbook', render: (r) => <RecordLink to={`/iq/runbooks/${encodeURIComponent(r.id)}`}><T size="sm">{r.title}</T></RecordLink> },
     { key: 'reason', header: 'Why it was given', render: (r) => <T size="sm" tone={r.reason ? 'primary' : 'tertiary'} className="block max-w-[26rem] whitespace-normal">{r.reason ?? '—'}</T> },
-    { key: 'said', header: 'What the run said', width: '176px', render: (r) => <Chip tone={r.tone} size="xs">{r.said}</Chip> },
-    { key: 'note', header: 'Step it had wrong, and a note', render: (r) => <T size="sm" className="block max-w-[22rem] whitespace-normal">{[r.wrongStep, r.note].filter((x) => x !== '—').join(' · ') || '—'}</T> },
+    { key: 'said', header: 'What the run did with it', width: '176px', render: (r) => <Chip tone={r.tone} size="xs">{r.said}</Chip> },
+    { key: 'note', header: 'Where it departed, and why', render: (r) => <T size="sm" className="block max-w-[22rem] whitespace-normal">{[r.wrongStep, r.note].filter((x) => x !== '—').join(' · ') || '—'}</T> },
   ];
   return (
     <Stack gap="sm" data-testid="run-runbooks">

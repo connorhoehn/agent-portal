@@ -24,7 +24,7 @@
 import type { BedrockAgentCoreClient } from '@aws-sdk/client-bedrock-agentcore';
 import { clock } from './core/index.js';
 import { demoActive, demoBeatMs } from './demo-pace.js';
-import { simulatedFinalMessage, simulatedRunFixture, type SimulatedRunFixture } from './run-report-fixtures.js';
+import { givenFromBrief, simulatedFinalMessage, simulatedRunFixture, type GivenRunbook, type SimulatedRunFixture } from './run-report-fixtures.js';
 import { LOGOUT_SHIM_COOKIE_ANSWER, logoutShimCookieFolder } from './debrief-fixtures.js';
 import type { ProductStep } from './demo-auth-products.js';
 import {
@@ -195,11 +195,12 @@ async function fixtureForLab(lab: unknown): Promise<SimulatedRunFixture | null> 
     const item = await getWorkItem(itemId);
     if (!item) return null;
     // The runbooks this run's frozen brief offered, so the fixture can say what it did with each.
-    let given: string[] = [];
+    let given: GivenRunbook[] = [];
     try {
       const { runbookStore } = await import('../lib/runbooks/store-select.js');
       const { offeredFromBrief } = await import('../lib/run-reports/record.js');
-      given = offeredFromBrief(await runbookStore().getBrief(String(l['run_ref'] ?? ''))).map((r) => r.id);
+      const brief = await runbookStore().getBrief(String(l['run_ref'] ?? ''));
+    given = givenFromBrief(brief as Parameters<typeof givenFromBrief>[0], offeredFromBrief(brief).map((r) => r.id));
     } catch { given = []; }
     return simulatedRunFixture(item, given);
   } catch { return null; }

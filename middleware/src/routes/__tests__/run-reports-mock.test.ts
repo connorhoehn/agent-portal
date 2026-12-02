@@ -120,7 +120,9 @@ describe('the simulated run ends with a stored report', () => {
 
   it('lane C: the cutover run followed its runbook and learned nothing; the dashboard run says why there was no debrief; the cold start failed', async () => {
     const used = (await dispatch('wi-auth-e2-s2')).report;
-    expect(used.runbookAccounts).toEqual([{ id: 'rb-tenant-cutover', followed: 'yes', wrongStep: null, note: null }]);
+    expect(used.runbookAccounts?.[0]).toEqual({ id: 'rb-tenant-cutover', followed: 'yes', wrongStep: null, note: null });
+    // W-10: every other runbook it was given is said to be not applicable, so none is left unsaid.
+    for (const a of used.runbookAccounts?.slice(1) ?? []) expect(a).toEqual(expect.objectContaining({ followed: 'no', note: expect.stringMatching(/^Not applicable/) }));
     expect(used.debrief).toMatchObject({ state: 'skipped', reason: 'nothing-learned' });
     const dash = (await dispatch('wi-obs-e2-s3')).report;
     expect(dash.debrief).toMatchObject({ state: 'skipped', reason: 'nothing-learned' });

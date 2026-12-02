@@ -378,3 +378,14 @@ export function newRunbookRequest(d: NewRunbookDraft): { ok: true; body: Record<
     },
   };
 }
+
+/**
+ * Ledger W-10 (audit WB-36): what a run said of a runbook it was given. `no` is what a run says of a runbook
+ * that did not apply to its change; `partly` is a departure, with the step and the reason beside it.
+ */
+export function runbookSaid(followed: 'yes' | 'partly' | 'no' | null, loaded = false): { label: string; tone: 'success' | 'warning' | 'neutral' } {
+  if (followed === 'yes') return { label: 'Followed it', tone: 'success' };
+  if (followed === 'partly') return { label: 'Departed from it', tone: 'warning' };
+  if (followed === 'no') return { label: 'Not applicable', tone: 'neutral' };
+  return { label: loaded ? 'Loaded, not reported' : 'Not said', tone: 'neutral' };
+}

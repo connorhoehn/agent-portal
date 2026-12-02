@@ -1828,13 +1828,14 @@ async function settleSimulatedRun(input: {
     'checked out and no diff was captured.';
   // What the run hands back (docs/learning-loop-design.md §1): a fixture keyed by the work
   // item's labels (mock/run-report-fixtures.ts) — one of them a run that stops failed.
-  const { simulatedRunFixture, simulatedFinalMessage } = await import('../mock/run-report-fixtures.js');
+  const { simulatedRunFixture, simulatedFinalMessage, givenFromBrief } = await import('../mock/run-report-fixtures.js');
   // The runbooks this run's frozen brief offered (lane D stores the offer), so the fixture can say what it did with each.
-  let given: string[] = [];
+  let given: import('../mock/run-report-fixtures.js').GivenRunbook[] = [];
   try {
     const { runbookStore } = await import('./runbooks/store-select.js');
     const { offeredFromBrief } = await import('./run-reports/record.js');
-    given = offeredFromBrief(await runbookStore().getBrief(input.jobId)).map((r) => r.id);
+    const brief = await runbookStore().getBrief(input.jobId);
+    given = givenFromBrief(brief as Parameters<typeof givenFromBrief>[0], offeredFromBrief(brief).map((r) => r.id));
   } catch { given = []; }
   const fx = simulatedRunFixture(input.item, given);
   const failed = fx.outcome === 'failed';

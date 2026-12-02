@@ -86,7 +86,8 @@ describe('a dispatch on the fake microVM ends with the work item\'s fixture', ()
     const { report } = await dispatch('wi-auth-e2-s2');
     const fx = simulatedRunFixture({ title: 'Tenant-by-tenant cutover runbook with rollback', labels: ['decom', 'runbook', 'blocked'], projectId: 'p-auth-migration' });
     expect(report).toMatchObject({ summary: fx.summary, obstacles: fx.obstacles, cost: { basis: 'simulated' }, selfReport: 'ok' });
-    expect(report.runbookAccounts).toEqual([expect.objectContaining({ id: 'rb-tenant-cutover', followed: 'yes' })]);
+    expect(report.runbookAccounts?.[0]).toEqual(expect.objectContaining({ id: 'rb-tenant-cutover', followed: 'yes' }));
+    for (const a of report.runbookAccounts?.slice(1) ?? []) expect(a).toEqual(expect.objectContaining({ followed: 'no', note: expect.stringMatching(/^Not applicable/) }));
     expect(report.runbooksUsed.find((u) => u.id === 'rb-tenant-cutover')).toMatchObject({ source: 'observed' });
     expect(report.debrief).toMatchObject({ state: 'skipped', reason: 'nothing-learned' });
   });
