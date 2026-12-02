@@ -346,6 +346,20 @@ export function pendingLinksBanner(count: number): string {
   return `${count} ${noun} still ${verb} to be marked fetched or skipped before processing.`;
 }
 
+/**
+ * AT-6 (AS-31): what "Fetch links" collected, for the step's copy. The server
+ * reads each page and keeps its title, a short extract and the time.
+ */
+export function collectedLine(links: Array<{ status: LinkStatus; fetched?: { title: string } | null; fetch_error?: string | null }>): string {
+  const got = links.filter((l) => l.fetched).length;
+  const failed = links.filter((l) => !l.fetched && l.fetch_error).length;
+  if (got === 0 && failed === 0) return 'Nothing fetched yet. Fetch asks the server to read each page and keep its title and a short extract with the submission.';
+  const head = got === 0
+    ? `Collected none of ${links.length} linked page${links.length === 1 ? '' : 's'} yet.`
+    : `Collected ${got} of ${links.length} linked page${links.length === 1 ? '' : 's'}: each keeps its title, a short extract and when it was read.`;
+  return failed ? `${head} ${failed} could not be fetched; ${failed === 1 ? 'it says' : 'each says'} why.` : head;
+}
+
 // ─── Agent-run launch response → operator message ────────────────────────────
 // docs/agent-runs.md §1 "Response codes on launch" — every one of these must be
 // explained in the UI, never left as a bare HTTP status.

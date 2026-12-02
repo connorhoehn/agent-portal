@@ -157,6 +157,29 @@ try {
     return { ok, detail: `"${said}"; revise ${revise}; ${listed.notes?.length} note; ${file}, ${file2}` };
   });
 
+  // AT-6 (AS-31): "Fetch links" collects something. On Notifications
+  // Service's submission page an assessor fetches both seeded links; the mock
+  // serves canned pages, and the page shows each title and extract. A private
+  // address is refused with 400 and the reason.
+  await step('AT6.f', async () => {
+    const page = await open(asha, '/assessment/submissions', (p) => p.getByText('Notifications Service').first());
+    await page.getByText('Notifications Service').first().click();
+    const links = page.getByTestId('assessment-submission-links');
+    await links.waitFor({ timeout: 20_000 });
+    await links.getByTestId('fetch-links-all').click();
+    await links.getByTestId('fetch-links-captures').getByText('Pipeline #4821').first().waitFor({ timeout: 20_000 });
+    await links.getByTestId('fetch-links-captures').getByText('release runbook').first().waitFor({ timeout: 20_000 });
+    const said = await links.getByTestId('fetch-links-collected').innerText();
+    const file = await shot(page, 'AT6f-links-collected', links);
+    await page.close();
+    const { envelopes } = await (await asha.request.get(`${portal}/api/assessment/submissions`)).json();
+    const env = envelopes.find((r) => r.team_id === 'TEAM-005' && r.links?.length);
+    const refused = await asha.request.post(`${portal}/api/assessment/submissions/TEAM-005/${env?.envelope_id}/links/fetch`, { data: { url: 'http://169.254.169.254/latest/meta-data/' } });
+    const body = await refused.json();
+    const kept = env?.links?.filter((l) => l.fetched).length;
+    return { ok: /Collected 2 of 2/.test(said) && refused.status() === 400 && kept === 2, detail: `"${said}"; ${kept} kept on the envelope; private address answered ${refused.status()} "${body.error}"; ${file}` };
+  });
+
   await step('AT6.z', async () => {
     // A second draft for another entry; once it is written the team's round is signed off, and Accept is refused in words.
     const plan = await (await jonas.request.get(`${portal}/api/assessment/teams/${TEAM}/recommendations`)).json();

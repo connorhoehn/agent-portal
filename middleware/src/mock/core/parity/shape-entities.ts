@@ -331,6 +331,7 @@ export const SHAPE_ENTITIES: Array<ShapeEntity<any>> = [
     },
     extraKeys: {
       schema_version: 'Inside the stored `envelope` blob, not a lifted column: nothing filters or joins on it.',
+      links: 'Inside the stored `envelope` blob: the evidence links and, since AT-6 (AS-31), what the server collected from each page (title, extract, time, or why it failed). Nothing filters or joins on them.',
       source: 'The envelope\'s origin block. Only its `form_submission_id` is lifted to a column (for the one-committed-envelope-per-form unique index); the rest stays in the blob.',
       team_name_raw: 'The team name exactly as the Forms submitter typed it, kept in the envelope for provenance. The joinable id is `team_id`, which IS a column.',
       dimension_hints: 'The self-assessment answers, read as a unit and never queried by field — which is the stated reason the envelope is stored whole.',

@@ -15,6 +15,7 @@ import {
   linkAddress,
   parseFormsCsv,
   pendingLinksBanner,
+  collectedLine,
   resolveRowStatusDisplay,
   resolveTeamName,
   revisionLabel,
@@ -526,4 +527,15 @@ test('splitOpenFeedback: waiting on you counts only the open tasks marked as the
     task({ task_id: 'e' }),
   ]);
   assert.deepEqual(waitingOnYou.map((t) => t.task_id), ['a', 'b']);
+});
+
+// ─── AT-6 (AS-31): what "Fetch links" collected ─────────────────────────────
+
+test('collectedLine says what the server collected, and what failed', () => {
+  const ok = { status: 'fetched' as const, fetched: { title: 'Runbook', extract: 'x', fetched_at: '2026-12-02T10:00:00Z' }, fetch_error: null };
+  const bad = { status: 'pending' as const, fetched: null, fetch_error: 'The page answered 404 (Not Found), so there was nothing to collect.' };
+  const waiting = { status: 'pending' as const };
+  assert.equal(collectedLine([waiting, waiting]), 'Nothing fetched yet. Fetch asks the server to read each page and keep its title and a short extract with the submission.');
+  assert.equal(collectedLine([ok, waiting]), 'Collected 1 of 2 linked pages: each keeps its title, a short extract and when it was read.');
+  assert.equal(collectedLine([ok, bad]), 'Collected 1 of 2 linked pages: each keeps its title, a short extract and when it was read. 1 could not be fetched; it says why.');
 });

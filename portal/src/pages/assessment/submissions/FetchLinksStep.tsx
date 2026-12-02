@@ -1,14 +1,17 @@
-// Step 3 of the Submissions wizard: hand-off checklist for each linked evidence URL —
-// mark it fetched once the file has been collected, or skip it. Trimmed from the source
+// Step 3 of the Submissions wizard: each linked evidence URL. AT-6 (AS-31):
+// Fetch asks the server to read the page (never the browser) and keep its
+// title, a short extract and the time on the link; a refused or failed fetch
+// says why. A link can still be marked fetched by hand, or skipped. Trimmed from the source
 // app's FetchLinksStep.tsx: no upload dropzone or reject-reason menu here, just the
 // fetched/skipped PATCH the contract calls for (docs/assessment-tenant.md).
 
 import { useEffect, useState } from 'react';
 import {
-  Card, CardHeader, CheckIcon, Chip, CloseIcon, DataTable, ExternalLinkIcon, IconButton, InlineAlert, Stack, T,
+  Button, Card, CardHeader, CheckIcon, Chip, CloseIcon, DataTable, DownloadIcon, ExternalLinkIcon, IconButton, InlineAlert, Inline, Stack, T,
 } from '@connorhoehn/ui-components/shared';
-import type { CommitResponse, LinkStatus } from '../secondaryTypes';
-import { linkAddress, linksStepComplete, pendingLinksBanner } from '../secondaryFormat';
+import type { CommitLinkRow, CommitResponse, LinkStatus } from '../secondaryTypes';
+import { collectedLine, linkAddress, linksStepComplete, pendingLinksBanner } from '../secondaryFormat';
+import { lifecycleDate } from '../dashboard/teamLifecycleModel';
 import { useCapabilities } from '../../../lib/capabilities';
 
 type CommitResult = CommitResponse['results'][number];
@@ -20,9 +23,11 @@ interface FetchLinksStepProps {
    * Back and Next are the step's only navigation (AS-32: the step used to draw
    * a second row of its own), and Next is gated by this. */
   onCompletionChange?: (complete: boolean) => void;
+  /** On a submission's own page the team and envelope are already its header. */
+  hideSubmissionHeader?: boolean;
 }
 
-export default function FetchLinksStep({ commit, onCompletionChange }: FetchLinksStepProps) {
+export default function FetchLinksStep({ commit, onCompletionChange, hideSubmissionHeader = false }: FetchLinksStepProps) {
   const { can, ready } = useCapabilities();
   const canManage = ready && can('ManageSubmissions');
 
@@ -33,6 +38,9 @@ export default function FetchLinksStep({ commit, onCompletionChange }: FetchLink
   commit.results.forEach((r) => r.links.forEach((l) => initial.set(`${r.envelope_id}::${l.url}`, l.status)));
   const [statuses, setStatuses] = useState<Map<string, LinkStatus>>(initial);
   const [errors, setErrors] = useState<Map<string, string>>(new Map());
+  // AT-6 (AS-31): what the server collected per link, as each fetch answers.
+  const [captured, setCaptured] = useState<Map<string, CommitLinkRow>>(new Map());
+  const linkOf = (envelopeId: string, link: CommitLinkRow): CommitLinkRow => captured.get(`${envelopeId}::${link.url}`) ?? link;
   const [pending, setPending] = useState<Set<string>>(new Set());
 
   // Effective per-result link statuses (server-committed status overridden by
@@ -86,15 +94,54 @@ export default function FetchLinksStep({ commit, onCompletionChange }: FetchLink
     }
   }
 
+  async function fetchLink(teamId: string, envelopeId: string, url: string) {
+    const key = `${envelopeId}::${url}`;
+    setPending((prev) => new Set(prev).add(key));
+    try {
+      const res = await fetch(
+        `/api/assessment/submissions/${encodeURIComponent(teamId)}/${encodeURIComponent(envelopeId)}/links/fetch`,
+        { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url }) },
+      );
+      const body = (await res.json().catch(() => ({}))) as { link?: CommitLinkRow; error?: string };
+      if (body.link) {
+        const link = body.link;
+        setCaptured((prev) => new Map(prev).set(key, link));
+        setStatuses((prev) => new Map(prev).set(key, link.status));
+      }
+      if (!res.ok) throw new Error(body.error ?? `Couldn't fetch this link (HTTP ${res.status}).`);
+      setErrors((prev) => { if (!prev.has(key)) return prev; const next = new Map(prev); next.delete(key); return next; });
+    } catch (err) {
+      setErrors((prev) => new Map(prev).set(key, (err as Error).message));
+    } finally {
+      setPending((prev) => { const next = new Set(prev); next.delete(key); return next; });
+    }
+  }
+
+  async function fetchAll() {
+    for (const r of commit.results) {
+      for (const l of r.links) {
+        const status = statuses.get(`${r.envelope_id}::${l.url}`) ?? l.status;
+        if (status === 'pending') await fetchLink(r.team_id, r.envelope_id, l.url);
+      }
+    }
+  }
+
+  const allLinks = commit.results.flatMap((r) => r.links.map((l) => ({ ...linkOf(r.envelope_id, l), status: statuses.get(`${r.envelope_id}::${l.url}`) ?? l.status })));
+
   return (
     <Stack gap="md">
-      <Stack gap="none" className="text-sm text-text-secondary">
-        Download each linked evidence page, then mark it fetched — or skip it if there is nothing to add.
-      </Stack>
+      <Inline gap="sm" align="center" wrap>
+        <T size="sm" tone="secondary" wrap data-testid="fetch-links-collected">{collectedLine(allLinks)}</T>
+        {canManage && unresolved > 0 && (
+          <Button size="sm" variant="secondary" disabled={pending.size > 0} onClick={() => void fetchAll()} data-testid="fetch-links-all">
+            {pending.size > 0 ? 'Fetching…' : 'Fetch all links'}
+          </Button>
+        )}
+      </Inline>
 
       {commit.results.map((result) => (
         <Card key={result.envelope_id} padding="md">
-          <CardHeader title={result.team_id} subtitle={result.envelope_id} />
+          {!hideSubmissionHeader && <CardHeader title={result.team_id} subtitle={result.envelope_id} />}
           <DataTable<CommitLink>
             data={result.links}
             keyField={(link) => `${result.envelope_id}::${link.url}`}
@@ -137,6 +184,16 @@ export default function FetchLinksStep({ commit, onCompletionChange }: FetchLink
               const busy = pending.has(key);
               return (
                 <>
+                  {canManage && status === 'pending' && (
+                    <IconButton
+                      size="sm"
+                      icon={<DownloadIcon />}
+                      aria-label={`Fetch ${linkAddress(link.url)}`}
+                      title="Fetch the page on the server and keep what it says"
+                      disabled={busy}
+                      onClick={() => void fetchLink(result.team_id, result.envelope_id, link.url)}
+                    />
+                  )}
                   <IconButton
                     size="sm"
                     icon={<ExternalLinkIcon />}
@@ -168,6 +225,7 @@ export default function FetchLinksStep({ commit, onCompletionChange }: FetchLink
               );
             }}
           />
+          <CollectedPages links={result.links.map((l) => linkOf(result.envelope_id, l))} />
         </Card>
       ))}
 
@@ -178,5 +236,38 @@ export default function FetchLinksStep({ commit, onCompletionChange }: FetchLink
       )}
 
     </Stack>
+  );
+}
+
+/** AT-6 (AS-31): each page the server read, with its title, a short extract and when; or why it failed. */
+function CollectedPages({ links }: { links: CommitLinkRow[] }) {
+  const read = links.filter((l) => l.fetched || l.fetch_error);
+  if (read.length === 0) return null;
+  return (
+    <DataTable<CommitLinkRow>
+      narrow
+      data-testid="fetch-links-captures"
+      data={read}
+      keyField={(l) => l.url}
+      columns={[
+        {
+          key: 'page',
+          header: 'Page',
+          render: (l) => (
+            <Stack gap="none">
+              <T size="sm" tone="primary" weight="medium" wrap>{l.fetched?.title ?? linkAddress(l.url)}</T>
+              <T size="xs" tone="secondary">{l.fetched ? `Read ${lifecycleDate(l.fetched.fetched_at)}` : 'Not collected'}</T>
+            </Stack>
+          ),
+        },
+        {
+          key: 'extract',
+          header: 'What it says',
+          render: (l) => (l.fetched
+            ? <T size="sm" tone="secondary" wrap className="whitespace-normal">{l.fetched.extract}</T>
+            : <T size="sm" tone="danger" wrap className="whitespace-normal">{l.fetch_error}</T>),
+        },
+      ]}
+    />
   );
 }

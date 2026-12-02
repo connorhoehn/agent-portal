@@ -475,6 +475,15 @@ describe('capability boundaries that must not regress', () => {
     expect(has('assessment/assessor', 'ManageTeamLifecycle')).toBe(false);
   });
 
+  // AT-6 (AS-31): fetching a submission's linked page on the server
+  // (POST /api/assessment/submissions/:team/:envelope/links/fetch) is ManageSubmissions, the
+  // same gate as marking a link fetched or skipped; no new capability was needed.
+  test('fetching a submission link is the submission managers\' (all three assessment roles)', () => {
+    for (const key of ['assessment/assessor', 'assessment/lead-assessor', 'assessment/program-lead']) {
+      expect([key, has(key, 'ManageSubmissions')]).toEqual([key, true]);
+    }
+  });
+
   // AT-6: a drafted story (POST /api/assessment/teams/:id/stories/:file/accept|discard) is accepted
   // or discarded on PublishReport, so the assessor who may draft and revise it (ScoreAssessment,
   // .../revise) cannot accept it; no new capability was needed.

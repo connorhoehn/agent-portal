@@ -58,7 +58,7 @@ export interface CommitResultRow {
   row_index: number;
   team_id: string;
   envelope_id: string;
-  links: { url: string; label: string; dimension_id: string | null; status: LinkStatus }[];
+  links: CommitLinkRow[];
   skipped?: boolean;
   reason?: string;
 }
@@ -72,6 +72,20 @@ export interface CommitResponse {
 }
 
 export type LinkStatus = 'pending' | 'fetched' | 'skipped';
+
+/** AT-6 (AS-31): a linked page as the server read it. */
+export interface LinkCapture { title: string; extract: string; fetched_at: string }
+
+export interface CommitLinkRow {
+  url: string;
+  label: string;
+  dimension_id: string | null;
+  status: LinkStatus;
+  /** AT-6 (AS-31): what the server collected from the page, or null. */
+  fetched?: LinkCapture | null;
+  /** AT-6 (AS-31): why the last fetch was refused or failed, in plain words. */
+  fetch_error?: string | null;
+}
 
 export interface SubmissionListItem {
   envelope_id: string;

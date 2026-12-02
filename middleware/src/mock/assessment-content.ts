@@ -672,6 +672,12 @@ const baseEnvelope = (
   self_certified: true, supersedes, dimension_hints: hints, status, revision: rev,
 });
 
+/** AT-6 (AS-31): the evidence links on Notifications Service's form (invented, example domains). */
+export const T5_LINKS: Array<{ url: string; label: string; dimension_id: string }> = [
+  { url: 'https://wiki.example.com/notifications/release-runbook', label: 'Release process: link to your runbook', dimension_id: '2' },
+  { url: 'https://ci.example.com/notifications-service/pipelines/4821', label: 'Continuous integration: link to a recent pipeline run', dimension_id: '1' },
+];
+
 export function buildSubmissions(ctx: ContentContext): Record<string, Record<string, SubmissionEnvelope>> {
   const jordan = { name: 'Jordan Lee', email: 'jordan.lee@example.com' };
   const ctxFor = (team: TeamSeed, dim: string): string => {
@@ -707,8 +713,13 @@ export function buildSubmissions(ctx: ContentContext): Record<string, Record<str
         ENVELOPE.t3(), HB.t3Form, 1, null, t3Hints, 'staged', HB.t3Form),
     },
     'TEAM-005': {
-      [ENVELOPE.t5()]: baseEnvelope('TEAM-005', 'Notifications Service', HB.t5Form, 9, { name: 'Martina Kovacs', email: 'martina.kovacs@example.com' },
-        ENVELOPE.t5(), HB.t5Form, 1, null, t5Hints, 'committed', HB.t5Form),
+      // AT-6 (AS-31): the form linked two evidence pages; the mock serves canned copies of them
+      // (mock/assessment-link-pages.ts), so "Fetch links" collects believable content offline.
+      [ENVELOPE.t5()]: {
+        ...baseEnvelope('TEAM-005', 'Notifications Service', HB.t5Form, 9, { name: 'Martina Kovacs', email: 'martina.kovacs@example.com' },
+          ENVELOPE.t5(), HB.t5Form, 1, null, t5Hints, 'committed', HB.t5Form),
+        links: T5_LINKS.map((l) => ({ ...l, status: 'pending' as const })),
+      },
     },
   };
 }

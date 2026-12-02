@@ -3525,6 +3525,17 @@ export interface EnvelopeLink {
   label: string;
   dimension_id: string | null;
   status: LinkStatus;
+  /** AT-6 (AS-31): what the server collected from the page, when it fetched it. */
+  fetched?: LinkCapture | null;
+  /** AT-6 (AS-31): why the last fetch was refused or failed, in plain words; null after a success. */
+  fetch_error?: string | null;
+}
+
+/** AT-6 (AS-31): a linked page as the server read it: its title, a short text extract, and when. */
+export interface LinkCapture {
+  title: string;
+  extract: string;
+  fetched_at: string;
 }
 
 export interface SubmissionEnvelope {

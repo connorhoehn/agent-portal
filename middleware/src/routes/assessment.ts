@@ -32,6 +32,7 @@ import * as provider from '../providers/assessment.js';
 import { isValidTeamId } from '../providers/assessment.js';
 import * as rounds from '../providers/assessment-rounds.js';
 import * as stories from '../providers/assessment-stories.js';
+import { fetchSubmissionLink } from '../providers/assessment-links.js';
 import { documentCommentTargetIds } from '../providers/document-comments.js';
 import { assessmentDocumentHref, notificationSinkActive, notifyAssessmentTeamLifecycle, notifyAssessmentTeamPublished, notifyDocumentComment } from '../lib/social-notify.js';
 import { runReadHandlers } from './pipelines.js';
@@ -881,6 +882,17 @@ assessmentRouter.patch('/submissions/:team/:envelope/links', submissionsGate, as
   const env = await provider.updateSubmissionLink(teamId, envelopeId, { url, dimension_id: dimensionId, status: body.status });
   if (!env) throw new NotFoundError('submission not found');
   res.json(env);
+}));
+
+// AT-6 (AS-31): "Fetch links" fetches a linked page on the server (never the
+// browser) through the public-web guard and keeps a title, a short extract and
+// the time on the link. A refused address answers 400 with the reason.
+assessmentRouter.post('/submissions/:team/:envelope/links/fetch', submissionsGate, asyncHandler(async (req, res) => {
+  const teamId = requireTeamId(req.params['team']);
+  const envelopeId = String(req.params['envelope'] ?? '');
+  const out = await fetchSubmissionLink(teamId, envelopeId, (req.body as { url?: unknown } | undefined)?.url);
+  if (!out.ok) { res.status(out.status).json({ error: out.reason, ...(out.link ? { link: out.link } : {}) }); return; }
+  res.json({ link: out.link });
 }));
 
 assessmentRouter.get('/submissions/:team/:envelope', viewGate, asyncHandler(async (req, res) => {

@@ -55,7 +55,7 @@ import { toastError, toastSuccess } from '../../lib/toastStore';
 import { sendJson } from '../../lib/writeJson';
 import { useTeams } from './dashboard/useTeams';
 import { envelopesToListItems, formatRelativeTime, groupSubmissions, revisionLabel } from './secondaryFormat';
-import type { CommitResponse, ParseResponse, SubmissionRevisionGroup, SubmissionsListResponse } from './secondaryTypes';
+import type { CommitLinkRow, CommitResponse, ParseResponse, SubmissionRevisionGroup, SubmissionsListResponse } from './secondaryTypes';
 import DropStep from './submissions/DropStep';
 import PreviewStep from './submissions/PreviewStep';
 import FetchLinksStep from './submissions/FetchLinksStep';
@@ -176,6 +176,7 @@ function SubmissionRecord({ group, canManage, onDelete }: {
           ]}
         />
       </DetailSection>
+      <RecordLinks teamId={group.current.team_id} envelopeId={group.current.envelope_id} />
       <DetailSection
         title="Revision history"
         hint={group.revisionCount === 1 ? 'The original submission — no revisions' : `${group.revisionCount} revisions`}
@@ -201,6 +202,23 @@ function SubmissionRecord({ group, canManage, onDelete }: {
         />
       </DetailSection>
     </Stack>
+  );
+}
+
+/**
+ * AT-6 (AS-7, AS-31): the submission's evidence links on its own page, with the
+ * same Fetch, mark and skip the wizard's step 3 offers. The server reads each
+ * page and keeps a title, a short extract and the time.
+ */
+function RecordLinks({ teamId, envelopeId }: { teamId: string; envelopeId: string }) {
+  const url = `/api/assessment/submissions/${encodeURIComponent(teamId)}/${encodeURIComponent(envelopeId)}`;
+  const { data } = useFetch<{ links?: CommitLinkRow[] }>(url);
+  const links = data?.links ?? [];
+  if (links.length === 0) return null;
+  return (
+    <DetailSection title="Evidence links" hint={`${links.length} linked on the form`} variant="heading" data-testid="assessment-submission-links">
+      <FetchLinksStep key={envelopeId} hideSubmissionHeader commit={{ results: [{ row_index: 0, team_id: teamId, envelope_id: envelopeId, links }] }} />
+    </DetailSection>
   );
 }
 
