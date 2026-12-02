@@ -6,7 +6,7 @@
 import { useState } from 'react';
 import { writeJson } from '../../lib/writeJson';
 import { toastError, toastPending, toastSuccess } from '../../lib/toastStore';
-import { brakesNote, type DryRunRecord } from '../../lib/pipelineDefinitions';
+import { dryRunQueuedNote, type DryRunRecord } from '../../lib/pipelineDefinitions';
 
 interface DryRunResponse { run: DryRunRecord; jobId: string; brakes: string[] }
 
@@ -22,7 +22,7 @@ export function useDryRun(onStarted: (run: DryRunRecord) => void) {
     const res = await writeJson<DryRunResponse>(`/api/pipelines/definitions/${encodeURIComponent(definitionId)}/dry-run`, 'POST', flags);
     setBusy(null);
     if (res.ok && res.data) {
-      toastSuccess(tid, 'Dry-run queued', `${res.data.run.id} — ${brakesNote(res.data.brakes)}`);
+      toastSuccess(tid, 'Dry-run queued', dryRunQueuedNote(title, res.data.brakes));
       onStarted(res.data.run);
       return;
     }

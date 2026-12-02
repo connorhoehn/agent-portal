@@ -232,7 +232,7 @@ export function runbookDefinition(c: RunbookCandidateSource): Definition {
     title: c.title, description: c.rationale, owner: null, version: 1,
     source: { table: 'promotion_candidates', id: c.id },
     steps: runbookSteps(c),
-    triggers: [{ type: 'manual', detail: 'a dry-run started from Runbooks' }],
+    triggers: [{ type: 'manual', detail: 'a dry-run started from Workflows' }],
     approverRoles: [], enabled: c.status !== 'dismissed', recorded: false, orphaned: false,
     meta: {
       candidateId: c.id, proposedKind: c.proposedKind, candidateStatus: c.status,

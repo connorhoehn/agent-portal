@@ -36,6 +36,7 @@ import { traceRows } from '../../mock/observability.js';
 import {
   projectRuns, runEvents, normalizeAgentSteps, PIPELINE_RUN_STATUSES,
   type InvocationSource, type RunSources,
+  traceFailureReason,
 } from '../pipeline-runs.js';
 import { invocationSourceFromRow } from '../../providers/pipeline-runs.js';
 import {
@@ -281,5 +282,15 @@ describe('the live relay and mock scopes', () => {
     expect(live.liveAgentRuns().map((r) => r.runId)).toEqual(['r-shared']);
     expect(scopeMod.runInMockScope(scope, () => live.liveAgentRuns().map((r) => r.runId))).toEqual(['r-scoped']);
     live._resetLiveAgentRunsForTest();
+  });
+});
+
+describe('traceFailureReason — a failed run says why in words (PL-3, PA-11)', () => {
+  it('never prints a column name or a raw action', () => {
+    const base = { guardrailAction: null, schemaValid: null, steps: null } as unknown as Parameters<typeof traceFailureReason>[0];
+    expect(traceFailureReason({ ...base, schemaValid: false })).toBe('The answer did not match the format the agent was asked for');
+    expect(traceFailureReason({ ...base, guardrailAction: 'BLOCKED' })).toBe('A guardrail blocked the answer');
+    expect(traceFailureReason({ ...base, steps: [{ name: 'search', status: 'failed' }] } as never)).toBe('The search step failed');
+    expect(traceFailureReason(base)).toBeNull();
   });
 });

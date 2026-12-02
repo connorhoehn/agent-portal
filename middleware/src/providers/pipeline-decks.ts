@@ -31,7 +31,8 @@ import {
   flowRunStore, kickFlowRun, registerFlowExecutor, PIPELINE_DECK_REVISE_KIND,
   type FlowExecutionContext, type FlowRunRow, type FlowRunStep,
 } from '../lib/flow-runs/index.js';
-import { buildRunDeckFacts, buildRunDraftInput, type RunDeckSource } from '../lib/pipeline-deck/facts.js';
+import { buildRunDeckFacts, buildRunDraftInput, runName, type RunDeckSource } from '../lib/pipeline-deck/facts.js';
+import type { Run } from '../lib/pipeline-runs.js';
 
 /** The agent that drafts this tenant's narrative slides. */
 const DRAFTER_AGENT_ID = 'orgiq-assessment-drafter';
@@ -40,7 +41,7 @@ export type { PipelineDeckRow, PipelineDeckRevisionRow, DeckRevisionSummary, Dec
 
 // ─── Wire shapes ─────────────────────────────────────────────────────────────
 
-export interface DeckListItem { id: string; runId: string; title: string; latestRevision: DeckRevisionSummary | null; updatedAt: string }
+export interface DeckListItem { id: string; runId: string; title: string; /** The run by name (PA-28); null when it is no longer projected. */ runTitle: string | null; latestRevision: DeckRevisionSummary | null; updatedAt: string }
 export interface DeckDetail {
   id: string; runId: string; title: string;
   /** Newest first. */
@@ -99,9 +100,11 @@ export async function loadRunDeckSource(runId: string): Promise<RunDeckSource | 
 
 export async function listDecks(runId?: string): Promise<DeckListItem[]> {
   const decks = await pipelineDeckStore.listDecks(runId);
+  const runs = decks.length ? new Map((await loadProjection()).runs.map((r) => [r.id, r])) : new Map<string, Run>();
   return Promise.all(decks.map(async (d) => {
     const latest = (await pipelineDeckStore.listRevisions(d.id))[0];
-    return { id: d.id, runId: d.runId, title: d.title, latestRevision: latest ? summaryOf(latest) : null, updatedAt: d.updatedAt };
+    const run = runs.get(d.runId);
+    return { id: d.id, runId: d.runId, title: d.title, runTitle: run ? runName(run) : null, latestRevision: latest ? summaryOf(latest) : null, updatedAt: d.updatedAt };
   }));
 }
 

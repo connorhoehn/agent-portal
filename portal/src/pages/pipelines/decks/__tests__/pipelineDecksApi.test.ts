@@ -76,3 +76,11 @@ test('getReviseRun reads the caller\'s run of this deck', async () => {
   stubFetch(404, { error: 'run not found' });
   await assert.rejects(getReviseRun('d1', 'pdr-2'), (e: unknown) => e instanceof DeckApiError && e.status === 404);
 });
+
+test('the run reports list names each deck\'s run, never its raw id (PL-3, PA-28)', async () => {
+  const { runColumnLabel, filterRunDecks } = await import('../pipelineDecksApi.ts');
+  const deck = { id: 'd1', runId: 'agent-run:79eed77e', title: 'Supervisor run — run report', runTitle: 'Supervisor run', latestRevision: null, updatedAt: '' };
+  assert.equal(runColumnLabel(deck), 'Supervisor run');
+  assert.equal(runColumnLabel({ ...deck, runTitle: null }), 'No longer listed');
+  assert.equal(filterRunDecks([deck], 'supervisor').length, 1);
+});

@@ -62,7 +62,7 @@ function PipelineDeckPage() {
         const runHref = `/pipelines/runs/${encodeURIComponent(deck.runId)}`;
         return [
           { label: 'Runs', onClick: () => navigate('/pipelines/runs'), href: '/pipelines/runs' },
-          { label: deckSubject(deck.title, deck.runId), onClick: () => navigate(runHref), href: runHref },
+          { label: deckSubject(deck.title, 'Run'), onClick: () => navigate(runHref), href: runHref },
         ];
       }}
     />

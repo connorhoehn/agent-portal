@@ -53,14 +53,33 @@ export function formatDuration(durationMs: number): string {
 
 const seconds = (durationMs: number): number => Math.round(durationMs / 100) / 10;
 const dollars = (v: number): string => `$${v.toFixed(4)}`;
-const day = (iso: string | null): string => (iso ? iso.slice(0, 10) : 'not recorded');
+/** "30 Nov 2026", in UTC so the same run always reads the same. */
+const day = (iso: string | null): string => {
+  const t = iso ? Date.parse(iso) : NaN;
+  return Number.isFinite(t) ? new Date(t).toLocaleDateString('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric' }) : 'not recorded';
+};
+
+/** The run by its name ("Supervisor run"); its id stays in the source's documentId (PA-28). */
+export const runName = (run: Run): string => run.context.title?.trim() || 'Untitled run';
+
+/**
+ * What ran, in words, as the portal's definitionLabel reads it: an agent by its role ("Supervisor agent"), the coding
+ * agent for a marketplace dispatch, anything else by its kind ("A bot").
+ */
+export function definitionName(definitionId: string): string {
+  if (definitionId === 'marketplace') return 'Coding agent';
+  const agent = /^agent:(?:orgiq-|assessment-)?(.+)$/.exec(definitionId);
+  if (agent) { const role = agent[1]!.replace(/[-_]/g, ' '); return `${role.charAt(0).toUpperCase()}${role.slice(1)} agent`; }
+  const kind = definitionId.slice(0, definitionId.indexOf(':')).replace(/[-_]/g, ' ');
+  return kind ? `A ${kind}` : 'Not recorded';
+}
 
 function lines(all: string[], noun: string): string[] {
   if (all.length <= MAX_BULLETS_PER_SLIDE) return all.map((l) => clip(l));
   return [...all.slice(0, MAX_LISTED).map((l) => clip(l)), `…and ${all.length - MAX_LISTED} more ${noun}`];
 }
 
-const runSource = (run: Run): DeckSource => ({ documentId: `pipeline-run:${run.id}`, title: clip(`Run ${run.id} — ${run.context.title}`, 160) });
+const runSource = (run: Run): DeckSource => ({ documentId: `pipeline-run:${run.id}`, title: clip(`Run — ${runName(run)}`, 160) });
 const stepSource = (run: Run, step: Step): DeckSource => ({ documentId: `pipeline-run:${run.id}:step:${step.stepId}`, title: clip(`Step ${step.label}`, 160) });
 
 export function buildRunDeckFacts(src: RunDeckSource, options: { title?: string } = {}): DeckFacts {
@@ -84,13 +103,13 @@ export function buildRunDeckFacts(src: RunDeckSource, options: { title?: string 
   // 1. Title
   {
     const facts: Record<string, FactValue> = {
-      run: run.id, definition: run.definitionId, status: run.status, context: run.context.tenant, started: day(run.startedAt),
+      run: runName(run), definition: definitionName(run.definitionId), status: run.status, context: run.context.tenant, started: day(run.startedAt),
     };
     slides.push(makePlan({
       slideId: 'title', kind: 'run-title', facts, evidence: [], prose: 'none', maxProse: 0,
-      factBullets: [`Run: ${run.id}`, `Definition: ${run.definitionId}`, `Status: ${run.status}`, `Started: ${day(run.startedAt)}`, `Finished: ${day(run.finishedAt)}`],
-      templateProse: [], templateNotes: `Run report for ${run.id}, prepared from the run projection.`,
-    }, { id: 'title', layout: 'title', title: clip(run.context.title || run.id, MAX_TITLE_CHARS), eyebrow: 'Pipeline run report', sources: [runSrc] }));
+      factBullets: [`Run: ${runName(run)}`, `What ran: ${definitionName(run.definitionId)}`, `Status: ${run.status}`, `Started: ${day(run.startedAt)}`, `Finished: ${day(run.finishedAt)}`],
+      templateProse: [], templateNotes: `Run report for ${runName(run)}, prepared from the run projection.`,
+    }, { id: 'title', layout: 'title', title: clip(runName(run), MAX_TITLE_CHARS), eyebrow: 'Pipeline run report', sources: [runSrc] }));
   }
 
   // 2. Summary
@@ -184,8 +203,8 @@ export function buildRunDeckFacts(src: RunDeckSource, options: { title?: string 
     }));
   }
 
-  const title = clip(options.title?.trim() || `${run.context.title || run.id} — run report`, MAX_TITLE_CHARS);
-  const subtitle = clip(`${run.definitionId} · ${run.status} · ${day(run.startedAt)}`, 200);
+  const title = clip(options.title?.trim() || `${runName(run)} — run report`, MAX_TITLE_CHARS);
+  const subtitle = clip(`${definitionName(run.definitionId)} · ${run.status} · ${day(run.startedAt)}`, 200);
   return { teamId: run.id, slides, spec: { title, subtitle, theme: { ref: 'pipelines' }, slides: slides.map((s) => s.base) } };
 }
 

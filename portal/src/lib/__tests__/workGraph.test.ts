@@ -181,6 +181,21 @@ test('presentation: efforts, details, leases and buckets come from the snapshot 
   assert.equal(workGraphPresentation({ graph: { ...graph, activity: { ...graph.activity!, efforts: [] } }, day: DAY, timezone: TZ, now, mode: 'split', onWindowChange() {}, onViewChange() {} }), null);
 });
 
+test('presentation: a pipelines run card offers View run in its pane, which opens the run page (PL-3, PA-29)', () => {
+  const graph = loaded();
+  const base = graph.nodes['run:r-1']!;
+  const nodes = { ...graph.nodes, 'prun:agent-run:abc': { ...base, id: 'prun:agent-run:abc', kind: 'run' as const } };
+  const activity = { ...graph.activity!, efforts: graph.activity!.efforts.map((e, i) => (i === 0 ? { ...e, nodeIds: [...e.nodeIds, 'prun:agent-run:abc'] } : e)) };
+  const opened: string[] = [];
+  const p = workGraphPresentation({ graph: { ...graph, nodes, activity }, day: DAY, timezone: TZ, now: Date.parse(at(15)), mode: 'split', onWindowChange() {}, onViewChange() {}, onOpenHref: (href) => opened.push(href) })!;
+  const action = p.details!['prun:agent-run:abc']!.actions?.[0];
+  assert.equal(action?.label, 'View run');
+  action!.onSelect!();
+  assert.deepEqual(opened, ['/pipelines/runs/agent-run%3Aabc']);
+  // A node with nowhere to go carries no action.
+  assert.equal(p.details!['work:wi-old']!.actions, undefined);
+});
+
 test('view state and open destinations', () => {
   assert.equal(workGraphViewState('loading', null, 0), 'loading');
   assert.equal(workGraphViewState('ready', null, 0), 'empty');

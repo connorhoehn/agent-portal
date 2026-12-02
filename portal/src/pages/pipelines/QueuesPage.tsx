@@ -50,8 +50,10 @@ export default function QueuesPage() {
         onRefresh: refresh, refreshing: isLoading,
       }} />
 
-    {data?.backend === 'memory' && <Banner variant="warning">These queues run inside the app process. Their messages do not survive a restart.</Banner>}
     {error && <UnavailableNotice error={error} what="queue metadata" source="Queue transport" onRetry={refresh} />}
+    {/* The table first (PA-16); the counts and the in-process warning sit under it. */}
+    {!error && <DataTable narrow data-testid="pipeline-queues-table" columns={columns} data={filtered}
+      keyField={row => row.name} loading={isLoading && !data} pageSize={25} onRowClick={row => setSelected(row.name)} emptyMessage={query || filter ? 'No queues match these filters.' : 'No queues registered.'} />}
     {data && !error && <>
       <StatStrip variant="line" items={[
         { label: 'registered queues', value: rows.length }, { label: 'ready', value: count(queueTotal(work, 'ready')) },
@@ -60,8 +62,7 @@ export default function QueuesPage() {
       ]} />
       {incomplete.length > 0 && <T size="xs" tone="secondary" wrap>Some attributes are unavailable. A dash means unknown, not zero. Select a queue for its read status.</T>}
     </>}
-    {!error && <DataTable narrow data-testid="pipeline-queues-table" columns={columns} data={filtered}
-      keyField={row => row.name} loading={isLoading && !data} pageSize={25} onRowClick={row => setSelected(row.name)} emptyMessage={query || filter ? 'No queues match these filters.' : 'No queues registered.'} />}
+    {data?.backend === 'memory' && <Banner variant="warning">These queues run inside the app process. Their messages do not survive a restart.</Banner>}
     {row && !error && <PageSection title={row.name} description={row.purpose}>
       <Stack gap="sm" data-testid="pipeline-queue-details">
         {row.reason && <T size="sm" tone="secondary" wrap>{row.reason}</T>}

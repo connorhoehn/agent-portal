@@ -152,8 +152,8 @@ export function WorkGraphActivity({
     ...(visible ? { window: visible } : {}), ...(view ? { view } : {}),
     title: heading.title, subtitle: heading.subtitle, kindLegend: true,
     ...(onPopOut ? { onPopOut } : {}),
-    onWindowChange: setVisible, onViewChange: setView,
-  }), [result.graph, day, timezone, now, mode, visible, view, heading, onPopOut]);
+    onWindowChange: setVisible, onViewChange: setView, onOpenHref: navigate,
+  }), [result.graph, day, timezone, now, mode, visible, view, heading, onPopOut, navigate]);
 
   // Reported once per node set (a host's inline callback does not re-fire it).
   const nodesRef = useRef(onNodes);

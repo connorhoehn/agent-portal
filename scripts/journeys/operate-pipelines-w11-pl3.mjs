@@ -8,6 +8,7 @@
 //   PL3.a each Pipelines list page at 1440 and 1280: no column clipped (every header cell inside the table's box)
 //   PL3.b the work graph opens a run
 //   PL3.c no Communication entry in the Pipelines rail, and its old address does not land on a dead end
+//   PL3.d a run-report deck (built by the walk) names its run; PL3.e Queues puts the table first; PL3.f the Observability rail keeps help on the title row
 //
 //   cd portal && JOURNEY_MIDDLEWARE_PORT=4438 JOURNEY_PORTAL_PORT=5438 node ../scripts/journeys/run-demo-moments.mjs --journey operate-pipelines-w11-pl3
 import assert from 'node:assert/strict';
@@ -202,15 +203,17 @@ if (!only || only.startsWith('PL3')) {
   await step('PL3.b the work graph opens a run', async () => {
     const kofi = await signIn('u-kofi', 'pipelines', null);
     const page = await open(kofi, '/pipelines/activity');
-    // A run card carries its own View action; a step or flow-run card opens the run it belongs to.
-    await page.locator('[data-testid^="work-node-"]').first().waitFor({ timeout: 20_000 }).catch(() => undefined);
-    const ids = await page.locator('[data-testid^="work-node-"]').evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')));
-    const card = page.locator('[data-testid^="work-node-prun:"]').first();
+    // A run card, once chosen, offers View run in its pane (the activity canvas draws cards as [data-work-node]).
+    const cardSel = '[data-work-node^="prun:"], [data-testid^="work-node-prun:"]';
+    await page.locator('[data-work-node], [data-testid^="work-node-"]').first().waitFor({ timeout: 20_000 }).catch(() => undefined);
+    const ids = await page.locator('[data-work-node]').evaluateAll((els) => els.map((e) => e.getAttribute('data-work-node')));
+    const card = page.locator(cardSel).first();
     if (!(await card.count())) { const d = `no run card; cards=[${ids.slice(0, 8).join(' ')}] ${await shot(page, 'pl3-graph')}`; await kofi.close(); return { ok: false, detail: d }; }
-    const cards = await page.locator('[data-testid^="work-node-"]').count();
+    const cards = ids.length;
     await card.click();
+    await page.getByTestId('activity-inspector').getByRole('button', { name: 'View run' }).waitFor({ timeout: 10_000 });
     await shot(page, 'pl3-graph-selected');
-    await card.getByRole('button', { name: /View|Open/ }).first().click({ timeout: 10_000 });
+    await page.getByTestId('activity-inspector').getByRole('button', { name: 'View run' }).click();
     await page.waitForURL(/\/pipelines\/runs\/[^/]+/, { timeout: 20_000 });
     await settle(page);
     const detail = `cards=${cards} landed=${new URL(page.url()).pathname} ${await shot(page, 'pl3-graph-run')}`;
@@ -233,21 +236,51 @@ if (!only || only.startsWith('PL3')) {
 
   await step('PL3.d a run-report deck prints names, not raw ids', async () => {
     const kofi = await signIn('u-kofi', 'pipelines', null);
-    const list = await (await kofi.request.get(`${portal}/api/pipelines/decks`)).json();
-    const decks = list.decks ?? list.items ?? [];
+    // The mock starts with no deck: build one from an agent run first.
+    const runsBody = await (await kofi.request.get(`${portal}/api/pipelines/runs`)).json();
+    const runs = runsBody.runs ?? runsBody.items ?? runsBody;
+    const run = runs.find((r) => String(r.definitionId ?? '').startsWith('agent:')) ?? runs[0];
+    const built = await kofi.request.post(`${portal}/api/pipelines/runs/${encodeURIComponent(run.id)}/decks`, { data: {} });
+    if (built.status() !== 201) { await kofi.close(); return { ok: false, detail: `building a deck for ${run.id} answered ${built.status()}` }; }
+    const { deckId } = await built.json();
     const page = await open(kofi, '/pipelines/decks');
+    await page.getByTestId('pipelines-run-reports-table').waitFor({ timeout: 10_000 }).catch(() => undefined);
     const listText = await mainText(page);
-    let deckText = '';
-    if (decks[0]?.id) {
-      const deck = await open(kofi, `/pipelines/decks/${encodeURIComponent(decks[0].id)}`);
-      await deck.waitForTimeout(1500);
-      deckText = await mainText(deck);
-      await shot(deck, 'pl3-deck');
-    }
-    const raw = (listText + '\n' + deckText).match(/agent-run:[0-9a-f-]+|Definition: agent:|agent:orgiq-[a-z-]+ ·/)?.[0];
-    const detail = `decks=${decks.length} raw=${raw ?? 'none'} ${await shot(page, 'pl3-decks')}`;
+    const deck = await open(kofi, `/pipelines/decks/${encodeURIComponent(deckId)}`);
+    await deck.waitForTimeout(2500);
+    const deckText = await deck.locator('body').innerText();
+    const raw = (listText + '\n' + deckText).match(/agent-run:[0-9a-f-]+|job:job-[0-9a-f]+|Definition: agent:|agent:orgiq-[a-z-]+|\b20\d\d-\d\d-\d\d\b/)?.[0];
+    const named = listText.includes(run.context?.title ?? '§');
+    const detail = `run="${run.context?.title}" listNamesRun=${named} raw=${raw ?? 'none'} ${await shot(page, 'pl3-decks')} ${await shot(deck, 'pl3-deck')}`;
     await kofi.close();
-    return { ok: !raw, detail };
+    return { ok: !raw && named, detail };
+  });
+
+  await step('PL3.e Queues: the table comes first, the in-process warning and counts below it', async () => {
+    const kofi = await signIn('u-kofi', 'pipelines', null);
+    const page = await open(kofi, '/pipelines/queues');
+    await page.getByTestId('pipeline-queues-table').waitFor({ timeout: 10_000 });
+    const tableTop = (await page.getByTestId('pipeline-queues-table').boundingBox())?.y ?? Infinity;
+    const banner = page.getByText('These queues run inside the app process');
+    const bannerTop = (await banner.count()) ? (await banner.first().boundingBox())?.y ?? -1 : Infinity;
+    const detail = `table y=${Math.round(tableTop)} banner y=${Math.round(bannerTop)} ${await shot(page, 'pl3-queues')}`;
+    await kofi.close();
+    return { ok: tableTop < bannerTop, detail };
+  });
+
+  await step('PL3.f Observability rail: the help button stays on the title row beside the demo-data mark', async () => {
+    const vera = await signIn('u-vera', 'orgiq', 'org-leader');
+    const page = await open(vera, '/admin/observability/summary');
+    const help = page.getByRole('button', { name: 'What are these tabs?' }).first();
+    await help.waitFor({ timeout: 10_000 });
+    // The rail's title row is the top row of the section rail; the mark, when shown, sits on its own line under it.
+    const h = await help.boundingBox();
+    const m = await page.getByTestId('demo-data-mark').first().boundingBox();
+    const mark = await demoMarked(page);
+    const sameRow = !!h && !!m && h.y + h.height <= m.y + 1 && h.y < 100;
+    const detail = `help y=${Math.round(h?.y ?? -1)} mark y=${Math.round(m?.y ?? -1)} mark=${mark} ${await shot(page, 'pl3-observability-rail')}`;
+    await vera.close();
+    return { ok: sameRow && mark, detail };
   });
 }
 

@@ -3,9 +3,8 @@ import { NavLink, Outlet, useLocation } from 'react-router';
 import { type SubNavItem, activeNavItemClassName, inactiveNavItemClassName } from '@connorhoehn/ui-components/shared';
 import { BuildSectionLayout } from '../../components/shell/BuildSectionLayout';
 import { useFetch } from '../../hooks/useFetch';
-import { Inline } from '@connorhoehn/ui-components/shared';
 import { ObservabilityHelpButton } from './ObservabilityHelp';
-import { DemoDataMark } from '../../components/DemoDataMark';
+import { DemoDataMark, useDemoData } from '../../components/DemoDataMark';
 
 /** Every detail view's path segment — the list `showAll` opens for on arrival. */
 const DRILL_IN_PATHS = [
@@ -38,6 +37,7 @@ function ObservabilityLayout() {
   // Open the detail views when the page IS one — a deep link from ⌘K, a
   // breadcrumb or a bookmark used to land on a rail with nothing lit.
   const { pathname } = useLocation();
+  const demo = useDemoData();
   const [showAll, setShowAll] = useState(
     () => DRILL_IN_PATHS.some((p) => pathname === `/admin/observability/${p}` || pathname.startsWith(`/admin/observability/${p}/`)),
   );
@@ -132,7 +132,9 @@ function ObservabilityLayout() {
       title="Observability"
       items={items}
       // Every page here reads fixtures on the mock except the Access log, which records real requests (ledger W-11, WB-52).
-      titleAction={<Inline gap="xs" align="center">{!pathname.startsWith('/admin/observability/authz') && <DemoDataMark />}<ObservabilityHelpButton /></Inline>}
+      // The mark sits on its own line under the title, so the help button stays on the title row (PL-3).
+      titleAction={<ObservabilityHelpButton />}
+      {...(demo && !pathname.startsWith('/admin/observability/authz') ? { railHeader: <DemoDataMark /> } : {})}
       storageKey="obs"
       contentLabel="Health"
       renderNavItem={(item, children) => (

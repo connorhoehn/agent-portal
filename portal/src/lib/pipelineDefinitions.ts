@@ -154,8 +154,14 @@ export function canDryRun(def: Pick<PipelineDefinition, 'kind' | 'enabled'>): bo
 }
 
 /** Say which brakes a dry-run passed, for the toast. */
+/** The money checks a dry-run passed, as the sentences the server words them in (PA-11). */
 export function brakesNote(brakes: readonly string[]): string {
-  return brakes.length ? `Brakes: ${brakes.join('; ')}.` : '';
+  return brakes.length ? `${brakes.map((b) => b.replace(/[.\s]+$/, '')).join('. ')}.` : '';
+}
+
+/** The "Dry-run queued" toast: what was started and the checks it passed; the run's id stays on the run page. */
+export function dryRunQueuedNote(title: string, brakes: readonly string[]): string {
+  return [`${title.trim().replace(/\.$/, '')}.`, brakesNote(brakes)].filter(Boolean).join(' ');
 }
 
 /** The catalog search: title, id, owner and description, case-insensitive. Empty matches all. */

@@ -462,12 +462,15 @@ async function startDryRunRow(input: {
   if (input.budgetPerRunUsd != null) {
     const gate = bots.decideRunBudget(input.budgetPerRunUsd, f.costUsdP75, input.confirm.runBudget);
     if (gate.kind === 'confirm') return { ok: false, status: 409, body: { error: gate.reason, gate: 'run-budget', confirmFlag: 'confirmOverRunBudget', estimate } };
-    brakes.push('run budget: within');
-  } else brakes.push('run budget: none requested');
+    brakes.push('Within the per-run budget');
+  } else brakes.push('No per-run budget was asked for');
 
   const initiativeId = typeof def.meta['initiativeId'] === 'string' ? String(def.meta['initiativeId']) : null;
   if (initiativeId) {
     const { getBudget } = await import('./budgets.js');
+    const { getProject } = await import('./projects.js');
+    // The initiative by name; its id only when no project row answers (PA-11).
+    const initiative = (await getProject(initiativeId).catch(() => null))?.name ?? 'its initiative';
     const { budgetedAllocation } = await import('../lib/budget-periods.js');
     const budget = await getBudget(initiativeId);
     // DE-38: the effective allocation (allocation + carry in; null between sprints).
@@ -480,8 +483,8 @@ async function startDryRunRow(input: {
           allocation: { orgProjectId: initiativeId, allocatedUsd, spentUsd: budget.spentThisPeriodUsd },
         } };
       }
-      brakes.push(`allocation: within ${initiativeId}`);
-    } else brakes.push(`allocation: ${initiativeId} has none set (unbudgeted)`);
+      brakes.push(`Within ${initiative}'s allocation`);
+    } else brakes.push(`${initiative} has no allocation set`);
     const envelope = await bots.loadEnvelope(initiativeId, input.sub);
     if (envelope) {
       const gate = bots.decideEnvelope(envelope, f, input.confirm.envelope);
@@ -491,9 +494,9 @@ async function startDryRunRow(input: {
           envelope: { orgProjectId: initiativeId, grantId: envelope.grantId, allocatedUsd: envelope.allocatedUsd, attributedSpentUsd: envelope.attributedSpentUsd },
         } };
       }
-      brakes.push('envelope: within');
-    } else brakes.push('envelope: none held');
-  } else brakes.push('allocation and envelope: the runbook names no initiative');
+      brakes.push('Within your spending envelope');
+    } else brakes.push('You hold no spending envelope here');
+  } else brakes.push('The runbook names no initiative, so no allocation or envelope applies');
 
   const { enqueueJob } = await import('./agent-jobs.js');
   const job = await enqueueJob({

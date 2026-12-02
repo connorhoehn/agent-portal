@@ -19,6 +19,8 @@ export interface RunDeckDetail extends DeckDetailCore {
 
 export interface RunDeckSummary {
   id: string; runId: string; title: string; latestRevision: DeckRevisionInfo | null; updatedAt: string;
+  /** The run by name; null when the run is no longer projected (PA-28). */
+  runTitle?: string | null;
 }
 
 export interface CreatedRunDeck { deckId: string; revisionId: string; narrative: NarrativeOutcome }
@@ -56,3 +58,11 @@ export const getReviseRun = (deckId: string, runId: string, signal?: AbortSignal
   deckCall(runDeckPaths.run(deckId, runId), signal ? { signal } : {});
 
 export const narrativeNotice = makeNarrativeNotice('run record');
+
+export const filterRunDecks = (rows: readonly RunDeckSummary[], q: string): RunDeckSummary[] => {
+  const words = q.trim().toLowerCase();
+  return words ? rows.filter((d) => `${d.title} ${d.runTitle ?? ''} ${d.runId} ${d.id}`.toLowerCase().includes(words)) : [...rows];
+};
+
+/** The run reports list's Run column: the run by name; its id stays behind the row's link (PA-28). */
+export const runColumnLabel = (d: RunDeckSummary): string => d.runTitle?.trim() || 'No longer listed';

@@ -140,7 +140,8 @@ describe('POST /api/pipelines/definitions/:id/dry-run — RunPipeline, the exist
     expect(job.payload).toMatchObject({ definitionId: RUNBOOK, definitionKind: 'runbook', requiresReview: false, pipelineRunId: `job:${job.id}` });
     expect(String(job.payload['prompt'])).toMatch(/DRY RUN/);
     expect(res.body.run).toMatchObject({ id: `job:${job.id}`, definitionId: RUNBOOK, status: 'pending', jobId: job.id });
-    expect(res.body.brakes).toContain('allocation and envelope: the runbook names no initiative');
+    // The checks read as sentences a person can act on, not "run budget: none requested" (PL-3, PA-11).
+    expect(res.body.brakes).toEqual(['No per-run budget was asked for', 'The runbook names no initiative, so no allocation or envelope applies']);
 
     // The projection files the job under the runbook's definition.
     const runs = await request(kofi()).get(`/api/pipelines/runs?definitionId=${enc(RUNBOOK)}`);

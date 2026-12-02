@@ -38,7 +38,7 @@ export interface SectionListRail {
  *  it. */
 export function BuildSectionLayout({
   title, items, storageKey, children, contentPadding = 'md', breadcrumbs: suppliedBreadcrumbs,
-  titleAction, renderNavItem, railWidth, secondaryTitle, secondaryItems, secondaryStorageKey, secondaryRailWidth,
+  titleAction, railHeader, renderNavItem, railWidth, secondaryTitle, secondaryItems, secondaryStorageKey, secondaryRailWidth,
   contentLabel, list,
 }: {
   title: string;
@@ -49,6 +49,8 @@ export function BuildSectionLayout({
   contentPadding?: 'md' | 'none';
   breadcrumbs?: ComponentProps<typeof ScopeHeader>['breadcrumbs'];
   titleAction?: ReactNode;
+  /** A line under the rail's title (a status mark that would crowd the title row). */
+  railHeader?: ReactNode;
   /** A router-relative rail (`path: 'summary'`) brings its own `NavLink`;
    *  the default matches absolute paths with `isBuildNavActive`. */
   renderNavItem?: SubNavProps['renderNavItem'];
@@ -72,6 +74,7 @@ export function BuildSectionLayout({
   return <SectionLayout
     title={title} items={items} storageKey={storageKey}
     {...(titleAction ? { titleAction } : {})}
+    {...(railHeader ? { railHeader } : {})}
     {...(railWidth ? { railWidth } : {})}
     {...(secondaryItems?.length ? { secondary: { items: secondaryItems, ...(secondaryTitle ? { title: secondaryTitle } : {}), ...(secondaryStorageKey ? { storageKey: secondaryStorageKey } : {}), ...(secondaryRailWidth ? { railWidth: secondaryRailWidth } : {}) } } : {})}
     contentLabel={contentLabel ?? `${title} workspace`}

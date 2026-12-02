@@ -727,12 +727,15 @@ export function traceSourceStatus(t: Pick<InvocationSource, 'guardrailAction' | 
   return 'completed';
 }
 
-/** Why `traceSourceStatus` said what it said — the same three facts, in words. */
-function traceFailureReason(t: InvocationSource): string | null {
-  if (t.guardrailAction && t.guardrailAction !== 'NONE') return `guardrail ${t.guardrailAction.toLowerCase()} the answer`;
-  if (t.schemaValid === false) return 'the output did not conform (schema_valid false)';
+/** Why `traceSourceStatus` said what it said — the same three facts, in words a reader can act on (PA-11). */
+export function traceFailureReason(t: Pick<InvocationSource, 'guardrailAction' | 'schemaValid' | 'steps'>): string | null {
+  if (t.guardrailAction && t.guardrailAction !== 'NONE') {
+    const action = t.guardrailAction.toLowerCase();
+    return `A guardrail ${action === 'blocked' || action === 'guardrail_intervened' || action === 'intervened' ? 'blocked' : action} the answer`;
+  }
+  if (t.schemaValid === false) return 'The answer did not match the format the agent was asked for';
   const failed = t.steps?.filter((s) => s.status === 'failed') ?? [];
-  if (failed.length) return `step ${failed.map((s) => s.name).join(', ')} failed`;
+  if (failed.length) return `The ${failed.map((s) => s.name).join(', ')} step${failed.length > 1 ? 's' : ''} failed`;
   return null;
 }
 

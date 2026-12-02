@@ -8,12 +8,7 @@ import { useFlushTrailItems } from '../../../components/shell/FlushPage';
 import { useFetch } from '../../../hooks/useFetch';
 import { useCapabilities } from '../../../lib/capabilities';
 import { relativeTime } from '../../../lib/relativeTime';
-import { runDeckPaths, type RunDeckSummary } from './pipelineDecksApi';
-
-export const filterRunDecks = (rows: readonly RunDeckSummary[], q: string): RunDeckSummary[] => {
-  const words = q.trim().toLowerCase();
-  return words ? rows.filter((d) => `${d.title} ${d.runId} ${d.id}`.toLowerCase().includes(words)) : [...rows];
-};
+import { filterRunDecks, runColumnLabel, runDeckPaths, type RunDeckSummary } from './pipelineDecksApi';
 
 export default function RunReportsListPage() {
   const navigate = useNavigate();
@@ -34,7 +29,7 @@ export default function RunReportsListPage() {
         emptyMessage: query ? 'No run reports match.' : 'No run reports yet. Open a run and build one, or choose New run report.',
         columns: [
           { key: 'title', header: 'Deck', render: (d) => d.title },
-          { key: 'run', header: 'Run', render: (d) => d.runId },
+          { key: 'run', header: 'Run', render: runColumnLabel },
           { key: 'version', header: 'Latest', render: (d) => d.latestRevision?.label ?? '—' },
           { key: 'updated', header: 'Updated', numeric: true, render: (d) => (d.updatedAt ? relativeTime(d.updatedAt) : '—') },
         ],

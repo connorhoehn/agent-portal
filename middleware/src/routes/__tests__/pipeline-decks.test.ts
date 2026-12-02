@@ -113,6 +113,21 @@ describe('run report deck — facts equal the run projection', () => {
     }
   });
 
+  it('names the run and what ran, never their raw ids, and the list carries the run by name (PL-3, PA-28)', async () => {
+    const p = await loadProjection();
+    const run = p.runs.find((r) => r.definitionId.startsWith('agent:') && (p.steps.get(r.id) ?? []).length > 0) ?? p.runs.find((r) => (p.steps.get(r.id) ?? []).length > 0)!;
+    const app = as('operator');
+    const created = await request(app).post(`/api/pipelines/runs/${encodeURIComponent(run.id)}/decks`).send({});
+    expect(created.status).toBe(201);
+    const spec: DeckSpec = (await request(app).get(`/api/pipelines/decks/${created.body.deckId}/revisions/${created.body.revisionId}/spec`)).body;
+    const shown = [spec.title, spec.subtitle ?? '', ...spec.slides.flatMap((s) => [s.title ?? '', s.eyebrow ?? '', ...(s.bullets ?? []), ...(s.sources ?? []).map((x) => x.title)])].join('\n');
+    expect(shown).not.toContain(run.id);
+    expect(shown).not.toContain(run.definitionId);
+    expect(shown).not.toMatch(/\b\d{4}-\d{2}-\d{2}\b/);
+    const list = (await request(app).get(`/api/pipelines/decks?runId=${encodeURIComponent(run.id)}`)).body as Array<{ runTitle?: string }>;
+    expect(list[0]?.runTitle).toBe(run.context.title || 'Untitled run');
+  });
+
   it('is deterministic: the same projection yields the same deck', async () => {
     const source = (await loadRunDeckSource(await pickRun()))!;
     expect(buildRunDeckFacts(source).spec).toEqual(buildRunDeckFacts(source).spec);

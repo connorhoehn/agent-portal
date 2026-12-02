@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 
 import {
   approverSummary, canDecide, canDryRun, definitionHref, promotionVerdict, rungLabel, triggerSummary,
-  SOURCE_KINDS, DEFINITION_KIND_OPTIONS, approvalSourceLabel, brakesNote, matchesDefinition,
+  SOURCE_KINDS, DEFINITION_KIND_OPTIONS, approvalSourceLabel, brakesNote, dryRunQueuedNote, matchesDefinition,
 } from '../../../lib/pipelineDefinitions.ts';
 
 test('an approver nobody named reads as the default', () => {
@@ -55,7 +55,9 @@ test('triggers, links and sources read as words', () => {
   assert.equal(definitionHref('runbook:promo-a'), '/pipelines/definitions/runbook%3Apromo-a');
   assert.equal(approvalSourceLabel('lab_consults'), 'Agent question');
   assert.equal(brakesNote([]), '');
-  assert.match(brakesNote(['run budget: none requested']), /^Brakes: run budget/);
+  // Sentences, joined; no "Brakes:" label and no job id (PL-3, PA-11).
+  assert.equal(brakesNote(['No per-run budget was asked for', 'No spending envelope is held']), 'No per-run budget was asked for. No spending envelope is held.');
+  assert.equal(dryRunQueuedNote('Backfill a month of events', ['No per-run budget was asked for']), 'Backfill a month of events. No per-run budget was asked for.');
 });
 
 test('the catalog search reads title, id, owner and description', () => {

@@ -244,6 +244,8 @@ export interface PresentationInput {
   onPopOut?: () => void;
   onWindowChange: (window: WorkActivityWindow) => void;
   onViewChange: (view: WorkActivityView) => void;
+  /** Opens a page; given, a card whose node opens a pipelines run carries "View run" in its pane (PA-29). */
+  onOpenHref?: (href: string) => void;
 }
 
 /** The controlled activity presentation, or null when the snapshot carried no
@@ -282,6 +284,11 @@ export function workGraphPresentation(input: PresentationInput): WorkActivityPre
   // ("Run · Completed"), so a selected card is never just a title.
   for (const node of Object.values(nodes)) {
     details[node.id] = { ...details[node.id], subtitle: workNodeKindStatus(node) };
+    const href = input.onOpenHref ? workGraphNodeHref(node.id, edges, nodes) : null;
+    if (href?.startsWith('/pipelines/runs/')) {
+      const open = input.onOpenHref!;
+      details[node.id] = { ...details[node.id], actions: [{ id: 'view-run', label: 'View run', onSelect: () => open(href) }] };
+    }
   }
   const activeEdgeIds = [...new Set(activity.operations
     .filter(op => op.edgeId in edges && Date.parse(op.expiresAt) > input.now)
