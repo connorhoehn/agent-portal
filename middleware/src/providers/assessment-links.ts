@@ -93,7 +93,22 @@ async function readPage(url: string): Promise<{ title: string; extract: string }
   if (!response.ok) throw new Error(`The page answered ${response.status}${response.statusText ? ` (${response.statusText})` : ''}, so there was nothing to collect.`);
   const type = response.headers.get('content-type');
   if (type && !/text\/|html|xml|json/i.test(type)) throw new Error(`The link is a ${type.split(';')[0]} file, not a page; download it and add it to the team's documents instead.`);
-  const bytes = new Uint8Array(await response.arrayBuffer());
+  // Read at most MAX_PAGE_BYTES, then stop: a large page is never held in memory whole.
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  const reader = response.body?.getReader();
+  if (reader) {
+    while (size < MAX_PAGE_BYTES) {
+      const { done, value } = await reader.read();
+      if (done || !value) break;
+      chunks.push(value);
+      size += value.byteLength;
+    }
+    await reader.cancel().catch(() => undefined);
+  }
+  const bytes = new Uint8Array(size);
+  let at = 0;
+  for (const c of chunks) { bytes.set(c, at); at += c.byteLength; }
   const text = new TextDecoder('utf-8', { fatal: false }).decode(bytes.slice(0, MAX_PAGE_BYTES));
   return extractPage(text, type, url);
 }
