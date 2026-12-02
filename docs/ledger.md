@@ -12,7 +12,7 @@ Keeping it: when a row is done, delete it and name the row id in the commit mess
 - **What is left is mostly large:** the agent cannot act outside decks (CO-2), records cannot be managed after they are made (W-4, S-2), an assessment never closes (AT-2), Pipelines is read-only (PL-2), several features cannot leave the mock (P-23), and Milo's rebuild is half landed (M-1 to M-3).
 - **Dependencies are level:** every repository released and pinned forward on 1 December, and the portal pins the current release of each.
 - **Not re-checked since 27 November:** the two side worktrees (B-3, B-4) and Actions on the private repositories (CI-1).
-- **90 rows are open:** platform and money 15, Candidates 11, Milo 10, Social and the shell 8, dependency repositories 8, meeting assistant 6, CI 5, the agent composer 5, branches 4, Work 4, Assessment 3, Pipelines 3, voice 3, UI library 3, Access 2, documents 2, planned 1.
+- **89 rows are open:** platform and money 15, Candidates 11, Milo 10, Social and the shell 8, dependency repositories 8, meeting assistant 6, CI 5, the agent composer 5, branches 4, Work 4, Assessment 3, Pipelines 3, voice 3, UI library 3, Access 2, documents 2, planned 1.
 
 ## Closed since the first sweep
 
@@ -41,7 +41,7 @@ The owner asked for these to be decided rather than held for review. Each is rec
 
 ## Next, in order
 
-1. **The rows in flight** (2 December): copying a kit (C-18). Run both learning-loop walks (`journey:learning-loop`, `journey:value-sweep`) before pushing any change to runbooks, runs or the mock's run seed: the merge check does not run them, and four regressions reached `main` on 1 December that way.
+1. **The rows in flight** (2 December): managing plan records in Work (W-4) and four small rows (PL-3, W-15, AC-7, C-1). Run both learning-loop walks (`journey:learning-loop`, `journey:value-sweep`) before pushing any change to runbooks, runs or the mock's run seed: the merge check does not run them, and four regressions reached `main` on 1 December that way.
 2. **The larger packages,** in the order the owner's way of working needs them: typed actions for the composer (CO-2), managing records after they are made (W-4, S-2), closing an assessment (AT-2), then the no-modals sweep (S-7) and phone width (S-8, with the library batch U-4).
 3. **Money.** Milo's unmetered spend (M-5) and the assessment dispatcher (P-12).
 4. **Milo (M-1 to M-3).** The audio gate, then the turn owner as the default, then the phase-1 deletion, which also stops paying for the unused speech-to-speech session.
@@ -95,7 +95,6 @@ The owner asked for these to be decided rather than held for review. Each is rec
 
 | Id | Item | Evidence | Status | Next action | Size |
 |---|---|---|---|---|---|
-| C-18 | A new opening's kit starts empty with no way to copy another's. Needs a body field or route, a snapshot recapture and a picker on the new-opening page. | `middleware/src/routes/interviews/openings.ts:103` | Open | Copy a kit from another opening | M |
 
 ### Delivery and coverage
 
