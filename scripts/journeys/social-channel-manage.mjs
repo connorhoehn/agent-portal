@@ -233,14 +233,23 @@ try {
   const reasonField = miraPage.getByTestId('message-remove-reason').first();
   await reasonField.waitFor({ timeout: 10_000 }).catch(() => undefined);
   await shot(miraPage, '4c-mira-remove-reason');
+  // ui-components 2.554.1: while the reason field is open the row's hover toolbar is hidden and the confirmation
+  // takes the row's full width, so the field ends inside the panel with no toolbar column at its edge.
+  const fit = await (async () => {
+    const toolbar = await modRow.locator('[data-testid="message-row-actions-toggle"]:visible, [data-testid="message-actions"]:visible').count();
+    const f = await reasonField.boundingBox(); const r = await modRow.boundingBox(); const pn = await panel(miraPage).boundingBox();
+    const inside = !!(f && r && pn && f.x + f.width <= pn.x + pn.width + 1 && f.x + f.width <= r.x + r.width + 1);
+    const share = f && r ? Math.round((f.width / r.width) * 100) : 0;
+    return { toolbar, inside, share };
+  })();
+  check('the reason field fits its row, with no toolbar column beside it', fit.toolbar === 0 && fit.inside,
+    `toolbar ${fit.toolbar}, inside ${fit.inside}, field ${fit.share}% of the row`);
   const confirmBefore = await miraPage.getByTestId('message-remove-confirm').first().isDisabled().catch(() => null);
   check('the reason is required: Remove is off until she writes one', confirmBefore === true, `disabled ${confirmBefore}`);
   await reasonField.fill(MOD_REASON).catch(() => undefined);
   await miraPage.getByTestId('message-remove-confirm').first().click().catch(() => undefined);
   await panel(miraPage).locator('[data-testid="message-removed-label"]').first().waitFor({ timeout: 20_000 }).catch(() => undefined);
-  // In the conversation's rows (the rail's preview line is the list's, refetched on its own schedule). The
-  // ChatPanel's screen-reader announcer (ui-components, span#chat-panel-announcer) keeps the last line it
-  // announced after the row is removed: a library gap, printed as a NOTE below rather than checked here.
+  // In the conversation's rows (the rail's preview line is the list's, refetched on its own schedule).
   const shownText = (page) => panel(page).getByText(MOD_TEXT).filter({ hasNot: page.locator('[aria-live]') }).evaluateAll((els) => els.filter((e) => !e.closest('[aria-live]')).length);
   const removedLine = async (page) => (await panel(page).locator('[data-testid="message-removed-label"]').filter({ hasText: /Removed by Mira/ }).count()) > 0 && (await shownText(page)) === 0;
   const reasonShown = async (page) => (await panel(page).locator('[data-testid="message-removed-reason"]').filter({ hasText: MOD_REASON }).count()) > 0;
@@ -261,9 +270,15 @@ try {
     return { menu, n };
   })();
   check('and Farah is offered no "Remove message" on Lena\'s line (her menu opens)', farahControl.menu > 0 && farahControl.n === 0, `menu ${farahControl.menu}, remove ${farahControl.n}`);
+  // The removed row's date is the short form (ui-components 2.554.1 removedByLabel), not the long weekday one.
+  const removedLabel = ((await panel(theo).locator('[data-testid="message-removed-label"]').filter({ hasText: /Removed by Mira/ }).first().innerText().catch(() => '')) ?? '').replace(/\s+/g, ' ').trim();
+  check('the removed row\'s date is short', !!removedLabel && !/(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)/.test(removedLabel) && removedLabel.length <= 60, `"${removedLabel}"`);
+  // The chat panel's screen-reader announcer no longer keeps the removed text (ui-components 2.554.1).
   for (const [who, page] of [['Lena', lena], ['Theo', theo]]) {
-    const announced = await page.locator('#chat-panel-announcer, [data-testid="chat-panel-announcer"]').getByText(MOD_TEXT).count();
-    if (announced) console.log(`NOTE  ${who}'s ChatPanel announcer still holds the removed text (ui-components gap)`);
+    const announcer = page.locator('#chat-panel-announcer, [data-testid="chat-panel-announcer"]');
+    const held = await announcer.getByText(MOD_TEXT).count();
+    const said = ((await announcer.allInnerTexts().catch(() => [])).join(' ').replace(/\s+/g, ' ').trim()).slice(0, 80);
+    check(`${who}'s chat announcer does not hold the removed text`, held === 0, `announcer "${said}"`);
   }
   await shot(farah, '4c-farah-message-removed');
   await shot(lena, '4c-lena-message-removed');
