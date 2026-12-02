@@ -24,7 +24,7 @@ import { useSession } from '../../lib/auth';
 import { useCapabilities } from '../../lib/capabilities';
 import { INTERVIEWS_API, ROUND_TYPE_LABELS, byStageLine, candidateHref, type ItemsResponse, nextInterviewLine, type PipelineEntry, type RoundType } from '../../lib/interviews';
 import {
-  OPENING_STATE_LABELS, PAD_LANGUAGES, openingStateQuestion, PAD_LANGUAGE_LABELS, changesLine, detailsChanged, detailsOf, kitChanges, kitOf, padLine, problemsByPath,
+  OPENING_STATE_LABELS, PAD_LANGUAGES, kitCopiedLine, openingStateQuestion, PAD_LANGUAGE_LABELS, changesLine, detailsChanged, detailsOf, kitChanges, kitOf, padLine, problemsByPath,
   moneyLine, openingMoneyPath, readsOpeningMoney, saveDetails, saveKit, starterLine, type OpeningMoney, type KitCompetency, type KitQuestion, type KitRound, type OpeningDetails, type OpeningKit, type OpeningRecord, type OpeningListRow,
 } from '../../lib/interviewsKit';
 import { Dash, NoHiringManagerAlert, PersonCell, ResultChip, StageChip } from './interviewsCells';
@@ -183,6 +183,12 @@ function OpeningView({ opening: o, money, trail }: { opening: OpeningRecord; mon
   );
 }
 
+/** Ledger C-18: where a copied kit came from. Kept for good (a stored field), so it reads the same after the kit is edited. */
+function KitCopiedFrom({ o }: { o: Pick<OpeningRecord, 'kitCopiedFrom'> }) {
+  const line = kitCopiedLine(o.kitCopiedFrom);
+  return line ? <T size="sm" tone="secondary" data-testid="interviews-kit-copied-from">{line}</T> : null;
+}
+
 function KitView({ o }: { o: OpeningRecord }) {
   const [openQuestion, setOpenQuestion] = useState<string | null>(null);
   const names = new Map(o.competencies.map((c) => [c.id, c.name]));
@@ -214,6 +220,7 @@ function KitView({ o }: { o: OpeningRecord }) {
   }
   return (
     <Stack gap="lg" className="pb-6" data-testid="interviews-kit-view">
+      <KitCopiedFrom o={o} />
       <DetailSection title="Rounds" as="h2" hint={String(o.rounds.length)} first>
         <DataTable narrow aria-label="Rounds" data={o.rounds} columns={roundColumns} keyField={(r) => r.id} data-testid="interviews-kit-rounds" staticRows="Each round of the kit, read in place" />
       </DetailSection>
@@ -410,7 +417,7 @@ function OpeningEditor({ opening, money, trail, onSaved }: { opening: OpeningRec
         activeTab={tab} onTabChange={setTab}
         tabs={[
           { id: 'kit', label: 'Kit', testId: 'interviews-opening-tab-kit', badge: kitDiff.length ? '•' : undefined,
-            content: <KitEditor kit={kit} onChange={setKit} problems={problems} open={open} onOpen={setOpen} /> },
+            content: <Stack gap="sm"><KitCopiedFrom o={base} /><KitEditor kit={kit} onChange={setKit} problems={problems} open={open} onOpen={setOpen} /></Stack> },
           { id: 'details', label: 'Details', testId: 'interviews-opening-tab-details', badge: detailsDiff ? '•' : undefined,
             content: <OpeningDetailsForm details={details} onChange={setDetails} problems={problems} defaultInterviewCapUsd={money?.defaultInterviewCapUsd} /> },
         ]} />

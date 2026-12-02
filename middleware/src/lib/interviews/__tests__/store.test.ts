@@ -148,7 +148,7 @@ function openingsTableExec(): { exec: SqlExec; seen: string[] } {
       const row = {
         id: b.get('id'), title: b.get('title'), level: b.get('level'), team: b.get('team'), location: b.get('location'), hiring_manager_id: b.get('hiring_manager_id'),
         recruiter_id: b.get('recruiter_id'), state: b.get('state'), opened_at: ts(String(b.get('opened_at'))), kit: b.get('kit'), budget_cap_usd: b.get('budget_cap_usd'), revision: 1,
-        interview_cap_usd: b.get('interview_cap_usd'),
+        interview_cap_usd: b.get('interview_cap_usd'), kit_copied_from: b.get('kit_copied_from'),
       };
       table.push(row);
       return [row];
@@ -187,6 +187,16 @@ describe.each([
     const listed = await store.listOpenings();
     expect(listed.map((o) => o.id)).toEqual(['op-data', 'op-em', 'op-ios', 'op-backend']);
     expect(listed[0]).toEqual(created);
+  });
+
+  it('C-18: keeps where a copied kit came from, through a later edit of the kit; an empty start has no such line', async () => {
+    const from = { openingId: 'op-backend', title: 'Senior Backend Engineer', at: NEW.openedAt };
+    const created = await store.createOpening({ ...NEW, kitCopiedFrom: from });
+    expect(created).toEqual({ ...NEW, kitCopiedFrom: from, revision: 1 });
+    const edited = await store.replaceOpeningKit('op-data', { ...KIT, questions: [] }, 1);
+    expect(edited).toMatchObject({ ok: true, row: { kitCopiedFrom: from, revision: 2 } });
+    expect((await store.listOpenings()).find((o) => o.id === 'op-data')!.kitCopiedFrom).toEqual(from);
+    expect('kitCopiedFrom' in (await store.createOpening({ ...NEW, id: 'op-data-2' }))!).toBe(false);
   });
 
   it('a taken id creates nothing', async () => {

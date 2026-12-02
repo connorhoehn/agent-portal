@@ -161,7 +161,14 @@ export interface Opening {
   interviewCapUsd: number | null;
   /** Bumped by every write; a write names the revision it was made against, so two editors never overwrite each other unseen. */
   revision: number;
+  /**
+   * Where the kit came from (ledger C-18): the opening it was copied from on creation, that opening's title then, and
+   * when. Absent on an opening started with an empty kit. Kept for good: later edits do not clear it.
+   */
+  kitCopiedFrom?: KitCopiedFrom;
 }
+
+export interface KitCopiedFrom { openingId: string; title: string; at: string }
 
 /** What "edit its details" changes on an opening (row I1.3); the kit is replaced on its own. */
 export type OpeningDetails = Pick<Opening, 'title' | 'level' | 'team' | 'location' | 'hiringManagerId' | 'state' | 'budgetCapUsd' | 'interviewCapUsd'>;

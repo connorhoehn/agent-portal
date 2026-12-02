@@ -9,7 +9,7 @@ import type {
 import { mayReadCandidateContact, mayReadOpeningMoney, mayReadStageHistory, reachOf, type Viewer } from './scope.js';
 import { hasAccepted, isAnswerable, seatOf } from './assign.js';
 import { isPreparable, mayChoose, MAX_QUESTIONS, missingLine, readyState } from './prepare.js';
-import type { CancelReason, Seat } from './types.js';
+import type { CancelReason, KitCopiedFrom, Seat } from './types.js';
 import { candidateVersion } from './types.js';
 import { CANCEL_REASON_LABEL } from './cancel.js';
 import { latestByAuthor } from './scorecard.js';
@@ -82,6 +82,8 @@ export interface OpeningRecord extends OpeningRow {
   budgetCapUsd?: number | null;
   /** The revision a write must name (row I1.3: compare-and-set). */
   revision: number;
+  /** Ledger C-18: the opening this one's kit was copied from, its title then, and when; absent when the kit started empty. */
+  kitCopiedFrom?: KitCopiedFrom;
 }
 
 export interface InterviewRow {
@@ -366,7 +368,8 @@ export class WorldIndex {
   openingRecord(o: Opening): OpeningRecord {
     // The cap is money: only the people who may read the opening's spend (scope.ts mayReadOpeningMoney) are sent it.
     const money = mayReadOpeningMoney(this.viewer.role) ? { budgetCapUsd: o.budgetCapUsd } : {};
-    return { ...this.openingRow(o), competencies: o.kit.competencies, questions: o.kit.questions, ...money, revision: o.revision };
+    return { ...this.openingRow(o), competencies: o.kit.competencies, questions: o.kit.questions, ...money, revision: o.revision,
+      ...(o.kitCopiedFrom ? { kitCopiedFrom: o.kitCopiedFrom } : {}) };
   }
 
   interviewRow(i: Interview): InterviewRow | null {

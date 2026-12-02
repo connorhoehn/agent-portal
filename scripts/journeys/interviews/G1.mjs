@@ -14,6 +14,8 @@
 //   G1k  ledger C-37: the recruiter edits a candidate's notes in place; the profile says who changed them; an interviewer never sees them
 //   G1l  ledger C-40: the recruiter edits a candidate's details in place on the profile (no dialog); a save against a
 //        version someone else changed is refused in the section, and the next save goes through
+//   G1m  ledger C-18: the recruiter creates an opening from another opening's kit; its kit page shows those questions
+//        and says where the kit came from
 // Every screenshot carries: sideways scroll of the page, and whether the element under test clips its text.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -550,6 +552,42 @@ export default async function run(ctx) {
     const after = (await api(gretaJ, 'GET', `/api/interviews/candidates/${SEED.candidates.mateo}`)).body.candidate?.candidate ?? {};
     return { ok: opened && dialogs === 0 && other.status === 200 && refusedSeen && closed && /Lisbon/.test(where) && after.headline === 'Staff engineer, payments',
       detail: `section ${opened}, dialogs ${dialogs}; other edit ${other.status}; refused "${refused.slice(0, 120)}"; then saved, Based in "${where}", headline kept "${after.headline}" ${fmt(editing)}` };
+  });
+
+  // ── G1m: ledger C-18, a new opening's kit copied from another opening ─────────────────────────────────────
+  await step('G1m', async () => {
+    const gretaM = await signIn(SEED.cast.recruiter);
+    const page = await gretaM.newPage();
+    await page.goto(`${portal}/interviews/openings/new`, { waitUntil: 'domcontentloaded' });
+    await seen(page, 'interviews-new-opening-kit-from');
+    const source = (await api(gretaM, 'GET', '/api/interviews/openings/op-backend')).body.opening;
+    await page.getByTestId('interviews-opening-title').fill('Platform Engineer');
+    await page.getByTestId('interviews-opening-level').fill('Senior');
+    await page.getByTestId('interviews-opening-team').fill('Platform');
+    await page.getByTestId('interviews-opening-location').fill('Lisbon or remote in Europe');
+    const picker = page.getByTestId('interviews-new-opening-kit-from');
+    const startsEmpty = /Start empty/.test(await picker.innerText());
+    await picker.click();
+    const options = (await page.getByRole('option').allInnerTexts()).map((t) => t.trim());
+    await page.getByRole('option', { name: new RegExp(`^${source.title}`) }).first().click();
+    const hint = (await page.getByTestId('interviews-new-opening-kit-from-field').innerText()).replace(/\s+/g, ' ');
+    const dialogs = await page.getByRole('dialog').count();
+    const picked = await snap(page, 'G1m-new-opening-kit-from', [1440, 1280], 'interviews-new-opening-kit-from-field');
+    await page.getByTestId('interviews-new-opening-create').click();
+    const deck = page.getByTestId('collection-command-composer-prompts');
+    await deck.getByRole('button', { name: 'Create opening' }).click({ timeout: 15_000 });
+    await page.waitForURL(/\/interviews\/openings\/op-platform-engineer\/edit/, { timeout: 20_000 });
+    await page.goto(`${portal}/interviews/openings/op-platform-engineer`, { waitUntil: 'domcontentloaded' });
+    await seen(page, 'interviews-kit-view');
+    const line = await page.getByTestId('interviews-kit-copied-from').innerText().catch(() => '');
+    const prompts = (await page.getByTestId('interviews-question-prompt').allInnerTexts()).map((t) => t.trim());
+    const kitShot = await snap(page, 'G1m-copied-kit', [1440, 1280], 'interviews-kit-view');
+    await page.close();
+    const want = source.questions.map((q) => q.prompt.trim());
+    const copied = want.length > 0 && want.every((q) => prompts.includes(q));
+    const n = source.questions.length;
+    return { ok: startsEmpty && dialogs === 0 && hint.includes(`${n} questions`) && copied && line.startsWith(`Copied from ${source.title}, `),
+      detail: `starts empty ${startsEmpty}; options ${JSON.stringify(options)}; dialogs ${dialogs}; hint "${hint.slice(0, 200)}" ${fmt(picked)}; kit line "${line}"; ${prompts.length} questions shown, all ${n} of the source's ${copied} ${fmt(kitShot)}` };
   });
 
   for (const c of opened.splice(0)) await c.close().catch(() => undefined);

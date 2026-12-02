@@ -4,7 +4,7 @@
 // (`questions.2.prompt`); the editor shows it on that field. Ids are made here so a new question can
 // probe a new competency before either is saved, and are never shown.
 
-import { INTERVIEWS_API, type OpeningRow, type RoundType } from './interviews.ts';
+import { INTERVIEWS_API, dateLabel, type OpeningRow, type RoundType } from './interviews.ts';
 import { writeJson } from './writeJson.ts';
 import type { KitDesignQuestion, KitRedFlag } from './interviewsAnswerKey.ts';
 
@@ -82,7 +82,10 @@ export interface OpeningRecord extends OpeningListRow {
   /** Sent only to the people who may read the opening's money (recruiter, its hiring manager, admin). */
   budgetCapUsd?: number | null;
   revision: number;
+  /** Ledger C-18: the opening this kit was copied from (its title then) and when; absent when the kit started empty. */
+  kitCopiedFrom?: KitCopiedFrom;
 }
+export interface KitCopiedFrom { openingId: string; title: string; at: string }
 
 export interface OpeningDetails {
   title: string;
@@ -148,6 +151,32 @@ export const detailsOf = (o: OpeningRecord, interviewCapUsd: number | null = nul
 });
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+// ── a new opening's kit copied from another (ledger C-18) ───────────────────
+
+/** The picker's value for "Start empty", its default. */
+export const START_EMPTY = '';
+type KitSource = Pick<OpeningListRow, 'id' | 'title' | 'rounds' | 'kitSize'>;
+const questionsIn = (o: KitSource) => o.kitSize.questions.technical + o.kitSize.questions.behavioural;
+
+/** "Start empty", then every opening the person may read (GET /openings is already their scope), by title, with its question count. */
+export function kitSourceOptions(openings: readonly KitSource[]): Array<{ value: string; label: string }> {
+  return [{ value: START_EMPTY, label: 'Start empty' }, ...[...openings].sort((a, b) => a.title.localeCompare(b.title)).map((o) => ({
+    value: o.id, label: `${o.title} (${o.rounds.length || questionsIn(o) ? plural(questionsIn(o), 'question') : 'no kit yet'})`,
+  }))];
+}
+
+/** The picker's hint: how big the chosen kit is and what is copied, or that the kit starts empty. */
+export function kitSourceHint(openings: readonly KitSource[], chosen: string): string {
+  const o = chosen ? openings.find((x) => x.id === chosen) : undefined;
+  if (!o) return 'The kit starts empty: you add its rounds, competencies and questions next.';
+  return `Its kit has ${plural(questionsIn(o), 'question')} across ${plural(o.rounds.length, 'round')} and ${plural(o.kitSize.competencies, 'competency', 'competencies')}. They are copied in; its candidates and people are not.`;
+}
+
+/** The kit page's line for a copied kit, "Copied from Senior Backend Engineer, 28 Nov"; null for a kit started empty. */
+export function kitCopiedLine(from: KitCopiedFrom | undefined, nowMs: number = Date.now()): string | null {
+  return from ? `Copied from ${from.title}, ${dateLabel(from.at, nowMs)}` : null;
+}
 
 /** "3 rounds · 6 questions" — the Openings table's kit cell; kitTitle says the rest. */
 export function kitLine(row: Pick<OpeningListRow, 'rounds' | 'kitSize'>): string {
@@ -273,8 +302,9 @@ export const saveKit = (openingId: string, revision: number, kit: OpeningKit): P
 export const saveDetails = (openingId: string, revision: number, details: OpeningDetails): Promise<SaveOutcome> =>
   put(`/openings/${encodeURIComponent(openingId)}/details`, { revision, ...details });
 
-export async function createOpening(details: OpeningDetails): Promise<SaveOutcome> {
-  const r = await writeJson<{ opening?: OpeningRecord; fields?: FieldProblem[] }>(`${INTERVIEWS_API}/openings`, 'POST', details);
+export async function createOpening(details: OpeningDetails, kitFromOpeningId: string = START_EMPTY): Promise<SaveOutcome> {
+  const body = kitFromOpeningId ? { ...details, kitFromOpeningId } : details;
+  const r = await writeJson<{ opening?: OpeningRecord; fields?: FieldProblem[] }>(`${INTERVIEWS_API}/openings`, 'POST', body);
   if (r.ok && r.data?.opening) return { ok: true, opening: r.data.opening };
   return { ok: false, error: r.error ?? 'The opening could not be created. Try again.', fields: r.data?.fields ?? [], stale: false };
 }

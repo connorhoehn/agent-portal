@@ -93,15 +93,28 @@ openingsRouter.get('/board-templates', manage, asyncHandler(async (req, res) => 
   res.json({ items: [blueprintBoard(), promptBoard(title), architectureBoard(title), masterTemplateFor(title)] });
 }));
 
-/** Create an opening with an empty kit; the recruiter fills the kit next. */
+/**
+ * Create an opening. Its kit starts empty, or (ledger C-18) as a copy of another opening's: body `kitFromOpeningId`.
+ * The source is looked up in the viewer's scope as the openings read is (indexFor), so an unknown or unreadable source
+ * answers the read's not-found and nothing is created. The copy is the kit alone (rounds, competencies, questions, with
+ * their answer keys and boards): the source's candidates, interviews, people and details stay where they are.
+ */
 openingsRouter.post('/openings', manage, asyncHandler(async (req, res) => {
   const session = resolveSession(req)!;
+  const from = (req.body as Record<string, unknown> | undefined)?.['kitFromOpeningId'];
+  let source: Opening | undefined;
+  if (from !== undefined && from !== null && from !== '') {
+    source = typeof from === 'string' ? (await indexFor(req)).openings.get(from) : undefined;
+    if (!source) throw new NotFoundError(NO_OPENING);
+  }
   const checked = checkOpeningDetails(req.body, new Set((await hiringManagers()).map((p) => p.id)));
   if (!checked.ok) { refuse(res, 'opening', checked.problems); return; }
   const store = interviewsStore();
   const taken = new Set((await store.listOpenings()).map((o) => o.id));
   const id = openingIdFor(checked.value.title, taken);
-  const created = await store.createOpening({ ...checked.value, id, recruiterId: session.sub, openedAt: interviewsNow().toISOString(), kit: EMPTY_KIT });
+  const openedAt = interviewsNow().toISOString();
+  const copy = source ? { kit: structuredClone(source.kit), kitCopiedFrom: { openingId: source.id, title: source.title, at: openedAt } } : { kit: EMPTY_KIT };
+  const created = await store.createOpening({ ...checked.value, id, recruiterId: session.sub, openedAt, ...copy });
   if (!created) { res.status(409).json({ error: 'Another opening with this title was created at the same moment. Try again.' }); return; }
   const ix = await indexFor(req);
   const o = ix.openings.get(created.id);

@@ -36,7 +36,7 @@ export class DuplicateCandidateError extends Error {
 export type WriteResult<T> = { ok: true; row: T } | { ok: false; reason: 'not-found' } | { ok: false; reason: 'stale'; row: T };
 
 /** A new opening, checked (kit.ts) and given its id, recruiter and time by the route. */
-export type NewOpening = OpeningDetails & Pick<Opening, 'id' | 'recruiterId' | 'openedAt' | 'kit'>;
+export type NewOpening = OpeningDetails & Pick<Opening, 'id' | 'recruiterId' | 'openedAt' | 'kit' | 'kitCopiedFrom'>;
 
 /** The recruiter's writes on openings (row I1.3; decision 2). */
 export interface OpeningWrites {
@@ -187,7 +187,8 @@ export class MemoryInterviewsStore implements InterviewsStore {
   async createOpening(input: NewOpening): Promise<Opening | null> {
     const rows = interviewOpeningsFixture.rows();
     if (rows.some((o) => o.id === input.id)) return null;
-    const row: Opening = { ...structuredClone(input), revision: 1 };
+    const { kitCopiedFrom, ...rest } = structuredClone(input);
+    const row: Opening = { ...rest, revision: 1, ...(kitCopiedFrom ? { kitCopiedFrom } : {}) };
     rows.push(row);
     return structuredClone(row);
   }

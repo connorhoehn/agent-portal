@@ -49,12 +49,16 @@ CREATE TABLE IF NOT EXISTS interview_openings (
   budget_cap_usd     NUMERIC(10, 2),
   revision           INTEGER NOT NULL DEFAULT 1 CHECK (revision >= 1),
   -- The cap per interview, in US dollars (row I0.6). NULL: the deployment's default.
-  interview_cap_usd  NUMERIC(10, 2)
+  interview_cap_usd  NUMERIC(10, 2),
+  -- Where the kit came from (ledger C-18): { openingId, title, at } when the opening was created from another
+  -- opening's kit; NULL when it started empty. Written once, on creation, and kept through later edits of the kit.
+  kit_copied_from    JSONB
 );
 CREATE INDEX IF NOT EXISTS interview_openings_hiring_manager_idx ON interview_openings (hiring_manager_id);
 -- A table created by the first copy of this file has no revision: added here so a re-apply brings it level with a fresh load.
 ALTER TABLE interview_openings ADD COLUMN IF NOT EXISTS revision INTEGER NOT NULL DEFAULT 1 CHECK (revision >= 1);
 ALTER TABLE interview_openings ADD COLUMN IF NOT EXISTS interview_cap_usd NUMERIC(10, 2);
+ALTER TABLE interview_openings ADD COLUMN IF NOT EXISTS kit_copied_from JSONB;
 
 -- ── candidates ──────────────────────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS interview_candidates (

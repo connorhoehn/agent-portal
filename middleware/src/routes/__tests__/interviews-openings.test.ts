@@ -165,6 +165,43 @@ describe('the recruiter writes', () => {
     expect((await GRETA.post('/openings', DETAILS)).body.opening.id).toBe('op-data-engineer-2');
   });
 
+  it('C-18: creates an opening from another opening\'s kit: its rounds, competencies and questions, and nothing of its candidates', async () => {
+    const source = (await GRETA.get('/openings/op-backend')).body.opening;
+    expect(source.candidates).toBeGreaterThan(0);
+    const res = await GRETA.post('/openings', { ...DETAILS, kitFromOpeningId: 'op-backend' });
+    expect(res.status).toBe(201);
+    const o = res.body.opening;
+    expect(o).toMatchObject({ id: 'op-data-engineer', title: 'Data Engineer', revision: 1, candidates: 0, upcoming: 0, scorecardsIn: 0, pipeline: [] });
+    expect(o.rounds).toEqual(source.rounds);
+    expect(o.competencies).toEqual(source.competencies);
+    expect(o.questions).toEqual(source.questions);
+    expect(o.kitSize).toEqual(source.kitSize);
+    // The details are the new opening's own, never the source's.
+    expect(o.hiringManager).toEqual({ id: 'u-amara', name: 'Amara Okafor' });
+    expect(o.kitCopiedFrom).toEqual({ openingId: 'op-backend', title: source.title, at: expect.any(String) });
+    // A copy, not a reference: editing the new kit leaves the source's alone, and the line stays.
+    const kit = { rounds: o.rounds, competencies: o.competencies, questions: o.questions.slice(1) };
+    const saved = await GRETA.put('/openings/op-data-engineer/kit', { revision: 1, kit });
+    expect(saved.status).toBe(200);
+    expect(saved.body.opening.kitCopiedFrom).toMatchObject({ openingId: 'op-backend' });
+    expect((await GRETA.get('/openings/op-backend')).body.opening.questions).toEqual(source.questions);
+    // An opening started empty says nothing about a copy.
+    expect((await GRETA.post('/openings', { ...DETAILS, title: 'Data Analyst' })).body.opening.kitCopiedFrom).toBeUndefined();
+    expect((await GRETA.post('/openings', { ...DETAILS, title: 'Data Lead', kitFromOpeningId: '' })).body.opening.kitCopiedFrom).toBeUndefined();
+  });
+
+  it('C-18: an unknown source answers as an unreadable opening does, and creates nothing', async () => {
+    const before = (await GRETA.get('/openings')).body.items.length;
+    const res = await GRETA.post('/openings', { ...DETAILS, kitFromOpeningId: 'op-nowhere' });
+    expect(res.status).toBe(404);
+    expect(res.body.error).toBe((await GRETA.get('/openings/op-nowhere')).body.error);
+    const odd = await GRETA.post('/openings', { ...DETAILS, kitFromOpeningId: 42 });
+    expect(odd.status).toBe(404);
+    expect((await GRETA.get('/openings')).body.items.length).toBe(before);
+    // Only the openings' writers create; a hiring manager naming her own opening as the source is refused first.
+    expect((await AMARA.post('/openings', { ...DETAILS, kitFromOpeningId: 'op-backend' })).status).toBe(403);
+  });
+
   it('creates an opening with both caps, and the money route reads them back (row I0.6)', async () => {
     const res = await GRETA.post('/openings', { ...DETAILS, budgetCapUsd: 120, interviewCapUsd: 9.5 });
     expect(res.status).toBe(201);

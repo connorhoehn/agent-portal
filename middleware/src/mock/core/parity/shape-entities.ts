@@ -510,6 +510,9 @@ export const SHAPE_ENTITIES: Array<ShapeEntity<any>> = [
     table: 'interview_openings',
     mockRows: async () => (await import('../../interviews.js')).interviewOpeningsFixture.rows('default'),
     mockId: (o: { id: string }) => o.id,
+    unmodelledColumns: {
+      kit_copied_from: 'Written only when the recruiter creates an opening from another opening\'s kit (routes/interviews/openings.ts POST, ledger C-18), and absent from the row otherwise, in both stores. The seeded openings each wrote their own kit, so none was copied.',
+    },
   },
   {
     name: 'interview_candidates',

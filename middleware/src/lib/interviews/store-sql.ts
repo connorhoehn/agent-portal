@@ -10,7 +10,7 @@
 // text and JSONB as JSON text, each CAST in the statement; an absent value is NULL.
 import type { SqlParameter } from '@aws-sdk/client-rds-data';
 import type {
-  Application, ApplicationStage, Cancellation, Candidate, CandidateEdit, CantMakeNotice, CompetencyRating, ScorecardWaiver, Interview, InterviewState, Opening, OpeningKit, OpeningState,
+  Application, ApplicationStage, Cancellation, Candidate, CandidateEdit, CantMakeNotice, CompetencyRating, ScorecardWaiver, Interview, InterviewState, KitCopiedFrom, Opening, OpeningKit, OpeningState,
   OpeningDetails, Recommendation, RoundType, Scorecard, SeatAcceptance, SeatDecline, StageChange,
 } from './types.js';
 import { DuplicateCandidateError, type InterviewsStore, type NewOpening, type WriteResult } from './store.js';
@@ -19,7 +19,7 @@ import type { PrivateNote, ScorecardDraft } from './private-notes.js';
 
 export type SqlExec = (sql: string, params?: SqlParameter[]) => Promise<Record<string, unknown>[]>;
 
-const OPENING_COLUMNS = 'id, title, level, team, location, hiring_manager_id, recruiter_id, state, opened_at, kit, budget_cap_usd, revision, interview_cap_usd';
+const OPENING_COLUMNS = 'id, title, level, team, location, hiring_manager_id, recruiter_id, state, opened_at, kit, budget_cap_usd, revision, interview_cap_usd, kit_copied_from';
 
 export const LIST_OPENINGS_SQL = `SELECT ${OPENING_COLUMNS}
   FROM interview_openings ORDER BY opened_at DESC, id`;
@@ -42,7 +42,7 @@ export const GET_OPENING_SQL = `SELECT ${OPENING_COLUMNS}
 /** A taken id inserts nothing and returns no row. */
 export const INSERT_OPENING_SQL = `INSERT INTO interview_openings (${OPENING_COLUMNS})
   VALUES (:id, :title, :level, :team, :location, :hiring_manager_id, :recruiter_id, :state, CAST(:opened_at AS TIMESTAMPTZ), CAST(:kit AS JSONB),
-    CAST(:budget_cap_usd AS NUMERIC), 1, CAST(:interview_cap_usd AS NUMERIC))
+    CAST(:budget_cap_usd AS NUMERIC), 1, CAST(:interview_cap_usd AS NUMERIC), CAST(:kit_copied_from AS JSONB))
   ON CONFLICT (id) DO NOTHING
   RETURNING ${OPENING_COLUMNS}`;
 export const UPDATE_OPENING_DETAILS_SQL = `UPDATE interview_openings
@@ -153,6 +153,7 @@ export function openingFromRow(r: Record<string, unknown>): Opening {
     hiringManagerId: strOrNull(r['hiring_manager_id']), recruiterId: str(r['recruiter_id']), state: str(r['state']) as OpeningState,
     openedAt: isoOf(r['opened_at']), kit: json<OpeningKit>(r['kit'], { rounds: [], competencies: [], questions: [] }),
     budgetCapUsd: numOrNull(r['budget_cap_usd']), interviewCapUsd: numOrNull(r['interview_cap_usd']), revision: num(r['revision']),
+    ...(r['kit_copied_from'] ? { kitCopiedFrom: json<KitCopiedFrom>(r['kit_copied_from'], { openingId: '', title: '', at: '' }) } : {}),
   };
 }
 
@@ -265,6 +266,7 @@ export class SqlInterviewsStore implements InterviewsStore {
     const rows = await this.exec(INSERT_OPENING_SQL, [
       textParam('id', input.id), ...detailParams(input), textParam('recruiter_id', input.recruiterId),
       textParam('opened_at', input.openedAt), textParam('kit', JSON.stringify(input.kit)),
+      textParam('kit_copied_from', input.kitCopiedFrom ? JSON.stringify(input.kitCopiedFrom) : null),
     ]);
     return rows[0] ? openingFromRow(rows[0]) : null;
   }
