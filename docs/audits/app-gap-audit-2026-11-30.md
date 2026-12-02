@@ -60,6 +60,7 @@ The counts in this document are as found on 30 November. Each fix is also marked
 - 2 December, `608360a00`: WP-21 (ledger W-4). Cancelled is how a mistaken work item is removed: it takes a reason, says who and why on the item, leaves the board, the list and every count, and can be reopened; a cancel is refused while a run on the item is in flight.
 - 2 December, `bc20dcf33`: CM-6, CM-8, CM-25 (ledger P-29). A Social admin or a channel's owner removes another person's message with a reason, kept in a moderation log and told to the author; channel rows show unread counts; the last-owner rule is the library's; the deck engine strips control characters itself (realtime-modules 0.158.0).
 - 2 December, `2d88a76e9`: AS-9 (ledger C-41). ui-components 2.554.1 adopted: an initiative is renamed by clicking its title; Assessment's work graph says Team; a withdrawn proposal says Withdrawn; the call walk switches the composer to the huddle and passes.
+- 2 December, `b799de376`: PA-3, PA-12, AG-8 (ledger PL-1, S-14). Pipelines reads, decisions and its live stream are scoped to the tenants the viewer holds a role in, a question goes to its named decider, and the operator role is a sensitive item. Voice proposes record changes through the same registry as the agent; a cancel can be asked and asks for its reason; a proposal survives a reload. On joining a call an empty composer moves to the huddle.
 
 ## Summary
 

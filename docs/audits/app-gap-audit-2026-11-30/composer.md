@@ -127,6 +127,7 @@ The composer is present on most pages, but only in the deck editor can it change
 - Why: three separate capability lists.
 - Fix: one registry of typed actions that all three surfaces read. Size L. Repo: portal
 - Ledger: new (V-1, V-2 and V-4 cover the voice catalogue's own gaps)
+- Fixed: 2 December, `b799de376`. Pipelines reads, decisions and its live stream are scoped to the tenants the viewer holds a role in, a question goes to its named decider, and the operator role is a sensitive item. Voice proposes record changes through the same registry as the agent; a cancel can be asked and asks for its reason; a proposal survives a reload. On joining a call an empty composer moves to the huddle.
 
 #### AG-9: Asking from the Initiatives list moves you to Search
 - Severity: minor

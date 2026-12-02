@@ -57,6 +57,7 @@ Both tenants are on by default: `VITE_ENABLE_PIPELINES` and `VITE_ENABLE_ACCESS`
 - Why: Pipelines approvals are projected from Work's job reviews, change requests and consults, and decided through each source's own call (`middleware/src/providers/pipeline-definitions.ts:542-612`). The dry-run brakes read the workflow's Work initiative (`:468-483`). The registry says so by design ("Agent invocations from every workspace, read as runs", `portal/src/pages/pipelines/pipelinesSurfaces.ts:80`).
 - Fix: decide the position. If Pipelines is the cross-tenant operations ledger, state the exception to the rule, mark the operator item sensitive and scope decisions by a grant in the gate's own tenant; otherwise scope reads and decisions to tenants the viewer holds. Size M to L. Repo: middleware, portal
 - Ledger: new
+- Fixed: 2 December, `b799de376`. Pipelines reads, decisions and its live stream are scoped to the tenants the viewer holds a role in, a question goes to its named decider, and the operator role is a sensitive item. Voice proposes record changes through the same registry as the agent; a cancel can be asked and asks for its reason; a proposal survives a reload. On joining a call an empty composer moves to the huddle.
 
 #### PA-4: The author role cannot author anything
 - Severity: major
@@ -146,6 +147,7 @@ Both tenants are on by default: `VITE_ENABLE_PIPELINES` and `VITE_ENABLE_ACCESS`
 - Why: consults are projected as approvals and answered with a string built from approve or reject plus the note (`middleware/src/providers/pipeline-definitions.ts:605-611`).
 - Fix: give questions an answer field instead of approve/reject, and limit them to the named decider or leave them out of this inbox. Size S to M. Repo: middleware, portal
 - Ledger: new
+- Fixed: 2 December, `b799de376`. Pipelines reads, decisions and its live stream are scoped to the tenants the viewer holds a role in, a question goes to its named decider, and the operator role is a sensitive item. Voice proposes record changes through the same registry as the agent; a cancel can be asked and asks for its reason; a proposal survives a reload. On joining a call an empty composer moves to the huddle.
 
 #### PA-13: A revoked request still says "Expires in 7h", and the revoked person is not told why
 - Severity: minor
