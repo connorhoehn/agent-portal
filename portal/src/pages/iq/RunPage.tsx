@@ -275,7 +275,7 @@ function RunbooksSection({ report, offer, names }: { report: RunReportRow | null
     { key: 'title', header: 'Runbook', render: (r) => <RecordLink to={`/iq/runbooks/${encodeURIComponent(r.id)}`}><T size="sm">{r.title}</T></RecordLink> },
     { key: 'reason', header: 'Why it was given', render: (r) => <T size="sm" tone={r.reason ? 'primary' : 'tertiary'} className="block max-w-[26rem] whitespace-normal">{r.reason ?? '—'}</T> },
     { key: 'said', header: 'What the run did with it', width: '176px', render: (r) => <Chip tone={r.tone} size="xs">{r.said}</Chip> },
-    { key: 'note', header: 'Where it departed, and why', render: (r) => <T size="sm" className="block max-w-[22rem] whitespace-normal">{[r.wrongStep, r.note].filter((x) => x !== '—').join(' · ') || '—'}</T> },
+    { key: 'note', header: 'Why, or where it departed', render: (r) => <T size="sm" className="block max-w-[22rem] whitespace-normal">{[r.wrongStep, r.note].filter((x) => x !== '—').join(' · ') || '—'}</T> },
   ];
   return (
     <Stack gap="sm" data-testid="run-runbooks">

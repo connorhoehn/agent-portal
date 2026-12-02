@@ -174,7 +174,7 @@ export function LandingZoneBrowser({ kbId, s3Prefix, onChange }: LandingZoneBrow
     },
     ...(canManage ? [{
       key: 'actions',
-      header: '',
+      header: 'Actions',
       render: (f: LandingZoneFile) => (
         <ConfirmButton
           label="Delete"
