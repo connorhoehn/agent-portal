@@ -13,7 +13,7 @@ Keeping it: when a row is done, delete it and name the row id in the commit mess
 - **What is left is mostly large:** the agent acts on an initiative but nowhere else (CO-2), records cannot be managed after they are made (W-4, S-2), Pipelines is read-only (PL-2), several features cannot leave the mock (P-23), and Milo's rebuild is half landed (M-1 to M-3).
 - **Dependencies are level:** every repository released and pinned forward on 1 December, and the portal pins the current release of each.
 - **Not re-checked since 27 November:** the two side worktrees (B-3, B-4) and Actions on the private repositories (CI-1).
-- **83 rows are open:** platform and money 15, Candidates 11, Milo 10, Social and the shell 8, dependency repositories 8, meeting assistant 6, CI 5, the agent composer 5, branches 4, Work 4, Assessment 3, Pipelines 3, voice 3, UI library 3, Access 2, documents 2, planned 1.
+- **82 rows are open:** platform and money 15, Candidates 11, Milo 10, Social and the shell 8, dependency repositories 8, meeting assistant 6, CI 5, the agent composer 5, branches 4, Work 4, Assessment 3, Pipelines 3, voice 3, UI library 3, Access 2, documents 2, planned 1.
 
 ## Closed since the first sweep
 
@@ -117,7 +117,6 @@ The owner asked for these to be decided rather than held for review. Each is rec
 
 | Id | Item | Evidence | Status | Next action | Size |
 |---|---|---|---|---|---|
-| AT-6 | Agent-drafted work stops short of usable: "Draft story" produces nothing on the mock; a drafted story cannot be read or acted on in the page; a summary has nowhere to go; "Fetch links" collects nothing; an unprocessed submission's page has no way to process it. | Audit AS-7, AS-28, AS-29, AS-31, AS-37, AS-43 | Open | Show the story in the page with accept, revise and discard; have the mock write one; fetch links on the server or rename the step; put Process on the record page | L |
 | AT-8 | The smaller gaps in Assessment: raw ids and mixed date formats, the phone-width scorecard, a free-text lead, clipped columns. | Audit: the minor and polish findings in the Assessment document Also from the rounds work of 2 December: a new round has no way to confirm an earlier round's evidence, so it counts again only when recorded again; the Evidence ledger table scrolls sideways. | Open | Work through them page by page; its dialogs are counted in S-7 | M |
 
 ## Pipelines tenant

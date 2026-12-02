@@ -93,6 +93,7 @@ The tenant opens cleanly for all three roles: 16 routes, no page errors apart fr
 - Why: the record view renders details and Delete only (`portal/src/pages/assessment/SubmissionsPage.tsx:150-190`).
 - Fix: put "Fetch links" and "Process" on the record page. Size M. Repo: portal
 - Ledger: new
+- Fixed: 2 Dec 2026, `6c650fc23`. Drafted stories, summaries saved to round notes, server-side link fetching, and processing from a submission's own page.
 
 #### AS-8: Every document page opens with a failure banner on the default mock
 - Severity: minor
@@ -344,6 +345,7 @@ The exception flow works at the API and half-works in the UI. A lead can approve
 - Why: the mock completion writes no story for this command (`middleware/src/providers/assessment.ts:2129`); the page sends only `command` and `args` (`portal/src/pages/assessment/dashboard/ImprovementPlan.tsx:85-87`).
 - Fix: have the mock write a story from the plan entry, send `team_id`, and show the run's state on the entry. Size M. Repo: middleware, portal
 - Ledger: new
+- Fixed: 2 Dec 2026, `6c650fc23`. Drafted stories, summaries saved to round notes, server-side link fetching, and processing from a submission's own page.
 
 #### AS-29: A drafted story can't be read or acted on; the tab ends at a shell command
 - Severity: major
@@ -353,6 +355,7 @@ The exception flow works at the API and half-works in the UI. A lead can approve
 - Why: the panel is read-only and never fetches the body, though `GET /teams/:id/stories/:file` exists (`portal/src/pages/assessment/dashboard/StoriesPanel.tsx:44`; `middleware/src/routes/assessment.ts:147`).
 - Fix: show the body in the page, add accept, revise and discard as drafts have, and a push or export action. Size M. Repo: portal, middleware
 - Ledger: new
+- Fixed: 2 Dec 2026, `6c650fc23`. Drafted stories, summaries saved to round notes, server-side link fetching, and processing from a submission's own page.
 
 #### AS-30: A mention on a Rules document lands on an empty Workspace page
 - Severity: major
@@ -372,6 +375,7 @@ The exception flow works at the API and half-works in the UI. A lead can approve
 - Why: marking a link only flips its status (`middleware/src/providers/assessment.ts:2558-2590`); copy at `portal/src/pages/assessment/submissions/FetchLinksStep.tsx:93`.
 - Fix: fetch the page server-side into the team's evidence, or rename the step "Review links" and send downloads to the team's document drop. Size M. Repo: middleware, portal
 - Ledger: new
+- Fixed: 2 Dec 2026, `6c650fc23`. Drafted stories, summaries saved to round notes, server-side link fetching, and processing from a submission's own page.
 
 #### AS-32: Undo and unskip in step 3 always fail
 - Severity: minor
@@ -436,6 +440,7 @@ The exception flow works at the API and half-works in the UI. A lead can approve
 - Why: only follow-up drafts can be accepted (`middleware/src/routes/assessment-drafts.ts:92`); `portal/src/pages/assessment/dashboard/EvidenceDraftsPanel.tsx:123`, `:149`.
 - Fix: let a summary be saved to the dimension, hide Revise after a decision, mark drafted questions with their source, flag offline text. Size M. Repo: portal, middleware
 - Ledger: new (cost is row P-12)
+- Fixed: 2 Dec 2026, `6c650fc23`. Drafted stories, summaries saved to round notes, server-side link fetching, and processing from a submission's own page.
 
 #### AS-38: "Waiting on you" is the same number for everyone
 - Severity: minor
@@ -497,6 +502,7 @@ The exception flow works at the API and half-works in the UI. A lead can approve
 - Why: the summary counts log entries, not levels set (`middleware/src/providers/assessment.ts`, about line 2148).
 - Fix: report levels set, claims recorded and requests opened, with a link to the scorecard. Size S. Repo: middleware, portal
 - Ledger: new
+- Fixed: 2 Dec 2026, `6c650fc23`. Drafted stories, summaries saved to round notes, server-side link fetching, and processing from a submission's own page.
 
 ### Re-checked
 - AS-1: confirmed through the UI. Tick a row, "Clear selected", confirm "Clear": `POST /api/assessment/submissions/clear` with `{"items":[…],"reset_assessments":true}` answered `400 {"error":"targets must be an array"}`; toast "Could not clear. targets must be an array"; all three rows remained (r1-02-clear-result.png).
