@@ -43,7 +43,7 @@ import { delegationRefusal, delegationState, MAX_DELEGATION_DAYS } from '../lib/
 import { escalatesAt, escalationSlaMs } from '../lib/access-escalation.js';
 import { renewalOpensAt } from '../lib/access-expiry.js';
 import { sodConflicts, sodVerdict } from '../lib/access/sod.js';
-import { answerInfo, decide, isOpen, ELEVATED_STATUSES, submitRows, TransitionError, withdraw, currentStep } from '../lib/access/status.js';
+import { answerInfo, decide, isOpen, ELEVATED_STATUSES, submitRows, TransitionError, withdraw, currentStep, blockRows, releaseBlocked, rejectBlocked } from '../lib/access/status.js';
 import { canFlags, decideRefusal, isParty, managesBeneficiary, mayRead, type AccessActor } from '../lib/access/rules.js';
 import { grantItemId, requestItem } from '../lib/access/items.js';
 import {
@@ -151,9 +151,14 @@ function liveSod(r: AccessRequestRow, item: AccessCatalogRow, ctx: Ctx, w: World
 }
 
 /** May the actor record an SoD override on this request now? */
-const mayOverride = (r: AccessRequestRow, live: { verdict: string }, ctx: Ctx): boolean =>
+const mayOverride = (r: AccessRequestRow, live: { verdict: string; conflicts?: ReadonlyArray<{ severity: string; noOverride?: true }> }, ctx: Ctx): boolean =>
   !!ctx.actor.mayManagePolicy && r.kind === 'grant' && !r.sodOverriddenBy && live.verdict === 'block'
-  && !isParty(ctx.actor.id, r) && (isOpen(r.status) || r.status === 'approved');
+  && !(live.conflicts ?? []).some((c) => c.severity === 'block' && c.noOverride)
+  && !isParty(ctx.actor.id, r) && (isOpen(r.status) || r.status === 'approved' || r.status === 'blocked');
+
+/** Ledger AC-2: the access admins who may override or reject a blocked request — never one of its parties. */
+const overriders = (r: AccessRequestRow, ctx: Ctx): string[] =>
+  ctx.dir.users.filter((u) => (u.grants['access'] ?? []).includes('access-admin') && !isParty(u.id, r)).map((u) => u.id);
 
 /** A grant that is in force now and has an end (ledger AC-3). */
 const liveTimeBound = (r: AccessRequestRow): boolean => r.kind === 'grant' && r.status === 'active' && !!r.expiresAt;
@@ -774,11 +779,16 @@ export function assessSubmission(ctx: Ctx, sub: Pick<Submission, 'itemId' | 'ben
   }
   // A renewal (ledger AC-3) is for an item the beneficiary holds: that is the point of it.
   if (!renews && holdsItem(item, beneficiary, ctx.dir)) return { refusal: { status: 409, body: { error: `${beneficiary.displayName} already holds ${item.title}` } }, item, beneficiary };
-  const duplicate = listRequests().find((r) => r.beneficiaryId === beneficiaryId && r.itemId === item.id && isOpen(r.status));
+  const duplicate = listRequests().find((r) => r.beneficiaryId === beneficiaryId && r.itemId === item.id && (isOpen(r.status) || r.status === 'blocked'));
   if (duplicate) return { refusal: { status: 409, body: { error: `${duplicate.id} already asks for ${item.title} and is still open`, requestId: duplicate.id } }, item, beneficiary };
   const conflicts = sodConflicts(item, beneficiary.grants, listPolicies());
   const verdict = sodVerdict(conflicts);
-  if (verdict === 'block') return { refusal: { status: 409, body: { error: `Separation of duties blocks ${item.title} for ${beneficiary.displayName}`, sod: { verdict, conflicts } } }, item, beneficiary };
+  // Ledger AC-2 (PA-22): a block an access admin may override is filed as `blocked` (fileRequest); only a
+  // policy that allows no exception refuses here, and says so.
+  const final = conflicts.filter((c) => c.severity === 'block' && c.noOverride);
+  if (final.length) {
+    return { refusal: { status: 409, body: { error: `Separation of duties blocks ${item.title} for ${beneficiary.displayName}: ${final.map((c) => `"${c.title}" allows no exception`).join('; ')}`, sod: { verdict, conflicts } } }, item, beneficiary };
+  }
   return { refusal: null, item, beneficiary, conflicts, verdict, kinds: planChain(item, beneficiary, ctx.dir) };
 }
 
@@ -816,6 +826,18 @@ export async function fileRequest(ctx: Ctx, sub: Submission, renews: AccessReque
     ...(renews ? { renewsRequestId: renews.id } : {}),
   }, a.kinds);
   if (renews) t.events[0] = { ...t.events[0]!, reason: `Renews ${renews.id}, which ends ${expiryLabel(renews.expiresAt!)}` };
+  if (verdict === 'block') {
+    // Ledger AC-2 (PA-22): filed, but nobody decides it until an access admin overrides or rejects it.
+    const why = a.conflicts.filter((c) => c.severity === 'block').map((c) => `${c.title}: ${c.reason}`).join(' ');
+    const b = blockRows(t, why);
+    insertRequest(b.request, b.steps, b.events, ctx.actor.id);
+    await notifyAccessRequest({
+      kind: 'sod-blocked', requestId: b.request.id, itemTitle: item.title, requesterId: b.request.requesterId, beneficiaryId,
+      beneficiaryName: beneficiary.displayName, actorId: ctx.actor.id, actorName: ctx.self?.displayName ?? null,
+      approverIds: overriders(b.request, ctx), comment: why, atSubmit: true,
+    });
+    return { status: 201, body: present(b.request, ctx, world()) };
+  }
   insertRequest(t.request, t.steps, t.events, ctx.actor.id);
   await bellApprovers('submitted', t.request, ctx);
   return { status: 201, body: present(t.request, ctx, world()) };
@@ -1041,7 +1063,10 @@ async function provisionAfterDecision(r: AccessRequestRow, ctx: Ctx, stepNo: num
 }
 
 accessRouter.post('/requests/:id/sod-override', requireAction('ManageAccessPolicy'), asyncHandler(async (req, res) => {
-  const b = bodyOf(req, ['reason']);
+  const b = bodyOf(req, ['reason', 'decision']);
+  // Ledger AC-2 (PA-22): on a blocked request the access admin either overrides (the default) or rejects.
+  const decision = b['decision'] ?? 'override';
+  if (decision !== 'override' && decision !== 'reject') throw new ValidationError('decision must be override or reject');
   if (b['reason'] !== undefined && typeof b['reason'] !== 'string') throw new ValidationError('reason must be a string');
   const reason = str(b['reason']) ?? '';
   if (reason.length < MIN_OVERRIDE_REASON) throw new ValidationError(`reason must be at least ${MIN_OVERRIDE_REASON} characters`);
@@ -1054,10 +1079,29 @@ accessRouter.post('/requests/:id/sod-override', requireAction('ManageAccessPolic
   const item = itemOf(r, w);
   if (r.kind !== 'grant' || !item) { res.status(409).json({ error: `${r.id} grants nothing; there is no policy to override` }); return; }
   if (r.sodOverriddenBy) { res.status(409).json({ error: `${r.id} already carries an override` }); return; }
-  if (!isOpen(r.status) && r.status !== 'approved') { res.status(409).json({ error: `${r.id} is ${r.status}; only an open or approved request takes an override` }); return; }
+  if (decision === 'reject' && r.status !== 'blocked') { res.status(409).json({ error: `${r.id} is ${r.status}; only a blocked request is rejected here` }); return; }
+  if (!isOpen(r.status) && r.status !== 'approved' && r.status !== 'blocked') { res.status(409).json({ error: `${r.id} is ${r.status}; only an open, approved or blocked request takes an override` }); return; }
   const live = liveSod(r, item, ctx, w);
-  if (live.verdict !== 'block') { res.status(409).json({ error: `No blocking separation-of-duties conflict applies to ${r.id} now`, sod: live }); return; }
+  if (live.verdict !== 'block' && r.status !== 'blocked') { res.status(409).json({ error: `No blocking separation-of-duties conflict applies to ${r.id} now`, sod: live }); return; }
+  if (decision === 'override' && live.conflicts.some((c) => c.severity === 'block' && c.noOverride)) {
+    res.status(409).json({ error: `The policy blocking ${r.id} allows no exception; it can only be rejected`, sod: live }); return;
+  }
   const now = accessNow();
+  if (r.status === 'blocked') {
+    const steps = w.steps.get(r.id) ?? [];
+    let t;
+    try {
+      t = decision === 'reject' ? rejectBlocked(r, steps, reason, now) : releaseBlocked(r, steps, ctx.actor.id, reason, now);
+    } catch (err) {
+      if (err instanceof TransitionError) { res.status(409).json({ error: err.message }); return; }
+      throw err;
+    }
+    saveTransition(t.request, t.steps, t.events, ctx.actor.id, now);
+    if (decision === 'reject') await bell('rejected', t.request, ctx, { comment: reason });
+    else await bellApprovers('submitted', t.request, ctx);
+    res.json(present(loadRequest(r.id), ctx, world()));
+    return;
+  }
   const stored = casRequest(r.id, { from: [r.status] }, { sodVerdict: 'block', sodOverriddenBy: ctx.actor.id, sodOverrideReason: reason },
     [{ kind: 'sod-override', before: r.status, after: r.status, reason }], ctx.actor.id, now);
   if (!stored) { res.status(409).json({ error: `${r.id} changed while the override was recorded; reload it` }); return; }

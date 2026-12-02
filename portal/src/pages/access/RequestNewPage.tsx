@@ -116,7 +116,10 @@ export default function RequestNewPage() {
   const effective: RequestDraft = { ...draft, beneficiaryId, duration };
   const problems = sectionProblems(effective, item);
   const { preview, error: previewError, loading: previewLoading } = usePreview(item?.id ?? '', beneficiaryId, selfId, duration, mayRequest);
-  const blocked = !!preview?.refusal || preview?.sod.verdict === 'block';
+  // Ledger AC-2 (PA-22): a block an access admin may override files the request as blocked; only a policy that
+  // allows no exception (the server's refusal) stops the submit.
+  const blocked = !!preview?.refusal;
+  const overridable = preview?.sod.verdict === 'block' && !preview.refusal;
 
   async function submit() {
     setSubmitting(true);
@@ -221,9 +224,17 @@ export default function RequestNewPage() {
               <InlineAlert tone="success">No separation-of-duties conflict with the access {beneficiaryId === selfId ? 'you hold' : 'they hold'} now.</InlineAlert>
             ) : preview.sod.conflicts.map((c) => (
               <InlineAlert key={c.policyId} tone={c.severity === 'block' ? 'error' : 'warning'}>
-                {`${c.severity === 'block' ? 'Blocked' : 'Warning'} (${c.title ?? 'separation of duties'}): ${c.reason}`}
+                {`${c.severity === 'block' ? 'Blocked' : 'Warning'} (${c.title ?? 'separation of duties'}): ${c.reason}${c.noOverride ? ' This policy allows no exception.' : ''}`}
               </InlineAlert>
             ))}
+            {overridable && (
+              <InlineAlert tone="info" data-testid="access-new-blocked-route">
+                You can still submit: the request is filed as blocked and goes to an access admin, who may override the policy with a written reason or reject it.
+              </InlineAlert>
+            )}
+            {preview.refusal && preview.sod.verdict === 'block' && (
+              <InlineAlert tone="error" data-testid="access-new-refusal">{preview.refusal.error}</InlineAlert>
+            )}
             {preview.refusal && preview.sod.verdict !== 'block' && (
               <InlineAlert tone={preview.refusal.requestId ? 'info' : 'error'} data-testid="access-new-refusal">
                 <Stack gap="xs">

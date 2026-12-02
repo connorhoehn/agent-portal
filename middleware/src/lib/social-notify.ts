@@ -787,6 +787,8 @@ export interface AccessRequestEvent {
   /** `submitted` / `awaiting`: who may decide the current step NOW (lib/access/chain.ts, resolved live).
    * `sod-blocked`: the access admins, who alone may override — heard alongside the parties. */
   approverIds?: readonly string[];
+  /** Ledger AC-2: a `sod-blocked` raised when the request was filed (not after approval): it waits on an access admin. */
+  atSubmit?: boolean;
   /** The step a decision was taken on. */
   step?: number | null;
   comment?: string | null;
@@ -844,7 +846,7 @@ export async function notifyAccessRequest(ev: AccessRequestEvent): Promise<strin
       'info-requested': { type: 'system', title: `${by} asked for more information on ${ev.itemTitle}`, body: ev.comment ? snippet(ev.comment) : `Answer on the request so ${by} can decide it.` },
       withdrawn: { type: 'system', title: `${ev.itemTitle} was withdrawn`, body: `The request for ${who} stopped; nothing was provisioned.` },
       provisioned: { type: 'system', title: `${ev.itemTitle} is active for ${who}`, body: `Your access is active${when ? ` until ${when}` : ' (standing)'}; open pages pick it up at their next request.` },
-      'sod-blocked': { type: 'approval-requested', title: `${ev.itemTitle} for ${who} is blocked by a separation-of-duties policy`, body: ev.comment ? `Approved, not provisioned: ${snippet(ev.comment)} An access admin may record an override.` : `${ev.itemTitle} for ${who} is approved but blocked; an access admin may record an override.` },
+      'sod-blocked': { type: 'approval-requested', title: `${ev.itemTitle} for ${who} is blocked by a separation-of-duties policy`, body: ev.atSubmit ? `Filed and waiting on an access admin, who may override it with a written reason or reject it.${ev.comment ? ` ${snippet(ev.comment)}` : ''}` : ev.comment ? `Approved, not provisioned: ${snippet(ev.comment)} An access admin may record an override.` : `${ev.itemTitle} for ${who} is approved but blocked; an access admin may record an override.` },
       'provision-failed': { type: 'system', title: `${ev.itemTitle} was approved but not provisioned`, body: `${ev.itemTitle} for ${who} is approved; the grant write failed and an access admin must look at it.` },
       expiring: { type: 'system', title: `${ev.itemTitle} expires soon`, body: when ? `${ev.itemTitle} for ${who} lapses at ${when}. If the work continues, renew it from the request before then; the renewal goes through the same approval.` : `${ev.itemTitle} for ${who} lapses soon. Renew it from the request if the work continues.` },
       expired: { type: 'system', title: `${ev.itemTitle} expired for ${who}`, body: `${ev.itemTitle} reached its end; the access was removed.` },

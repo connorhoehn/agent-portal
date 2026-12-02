@@ -226,10 +226,10 @@ describe('submit', () => {
     // Omar is Rhea's manager but the requester: the manager step escalates past him.
     expect(asReq(res).steps[0]).toMatchObject({ kind: 'manager', eligible: [{ id: 'u-priya' }] });
   });
-  it('SoD block is a 409 carrying the conflicts; already-held and duplicate-open are 409s', async () => {
+  it('an SoD block files the request as blocked carrying the conflicts (AC-2); already-held and duplicate-open are 409s', async () => {
     const sod = await post('/api/access/requests', 'u-priya', { itemId: 'role:orgiq:org-leader', justification: JUST, duration: '7d', beneficiaryId: 'u-nora' });
-    expect(sod.status).toBe(409);
-    expect(sod.body).toMatchObject({ sod: { verdict: 'block', conflicts: [{ policyId: 'sod-001', severity: 'block' }] } });
+    expect(sod.status).toBe(201);
+    expect(sod.body).toMatchObject({ status: 'blocked', sod: { verdict: 'block', conflicts: [{ policyId: 'sod-001', severity: 'block' }] } });
     expect((await post('/api/access/requests', 'u-priya', { itemId: 'role:orgiq:sme', justification: JUST, duration: '7d', beneficiaryId: 'u-nora' })).status).toBe(409);
     expect((await post('/api/access/requests', 'u-rhea', { itemId: 'role:orgiq:sme', justification: JUST, duration: '7d' })).body).toMatchObject({ requestId: 'req-0001' });
   });

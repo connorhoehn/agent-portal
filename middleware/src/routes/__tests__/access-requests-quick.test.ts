@@ -222,8 +222,9 @@ describe('quick request refusals', () => {
     const theo = await signIn('u-theo');
     const sme = await quick(vera, { itemId: 'role:orgiq:sme', justification: JUST, duration: '7d' });
     // org-leader + sme is a blocking SoD pair (sod-001): the same pre-check the Access form runs.
-    expect(sme.status).toBe(409);
-    expect(sme.body.sod).toMatchObject({ verdict: 'block' });
+    // Ledger AC-2: filed as blocked, for an access admin to override or reject.
+    expect(sme.status).toBe(201);
+    expect(sme.body).toMatchObject({ status: 'blocked', sod: { verdict: 'block' } });
     expect((await quick(theo, { itemId: 'role:orgiq:sme', justification: JUST, duration: '7d' })).status).toBe(201);
   });
 

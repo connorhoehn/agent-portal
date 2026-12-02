@@ -20,7 +20,9 @@ export type AccessDuration = typeof DURATIONS[number];
 export const REQUEST_STATUSES = ['draft', 'submitted', 'pending', 'approved', 'provisioned', 'active',
   'expired', 'revoked', 'rejected', 'withdrawn',
   // Ledger AC-3: an active grant whose term a renewal took over; the access stays, the renewal carries the new end.
-  'renewed'] as const;
+  'renewed',
+  // Ledger AC-2 (PA-22): a blocking policy stopped it at submit; an access admin overrides (it goes on to its approvers) or rejects it.
+  'blocked'] as const;
 export type RequestStatus = typeof REQUEST_STATUSES[number];
 export type StepKind = 'manager' | 'steward' | 'access-admin';
 export type StepStatus = 'waiting' | 'current' | 'approved' | 'rejected' | 'info-requested' | 'skipped';
@@ -50,7 +52,8 @@ export type ReviewStatus = 'open' | 'closed';
 export type ReviewDecision = 'keep' | 'revoke';
 
 /** `title` is the policy's own name, so a page prints "Write and approve a pipeline", never `sod-002`. */
-export interface SodConflict { policyId: string; title: string; reason: string; severity: AccessSeverity }
+/** `noOverride` (ledger AC-2): the policy allows no exception, so a request it blocks is refused at submit, never filed as blocked. */
+export interface SodConflict { policyId: string; title: string; reason: string; severity: AccessSeverity; noOverride?: true }
 
 export interface CatalogItem {
   id: string;

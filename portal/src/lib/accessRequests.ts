@@ -9,7 +9,9 @@ export type AccessDuration = '8h' | '24h' | '7d' | '30d' | 'standing';
 export type RequestStatus = 'draft' | 'submitted' | 'pending' | 'approved' | 'provisioned' | 'active'
   | 'expired' | 'revoked' | 'rejected' | 'withdrawn'
   /** Ledger AC-3: the grant's term passed to an approved renewal; the access continues there. */
-  | 'renewed';
+  | 'renewed'
+  /** Ledger AC-2: a blocking policy stopped it at submit; an access admin overrides or rejects it. */
+  | 'blocked';
 export type StepKind = 'manager' | 'steward' | 'access-admin';
 export type StepStatus = 'waiting' | 'current' | 'approved' | 'rejected' | 'info-requested' | 'skipped';
 export type AccessTenant = 'orgiq' | 'assessment' | 'social' | 'pipelines';
@@ -21,7 +23,7 @@ export type ReviewStatus = 'open' | 'closed';
 export type ReviewDecision = 'keep' | 'revoke';
 export type Tone = 'neutral' | 'success' | 'warning' | 'danger' | 'info' | 'caution' | 'accent';
 
-export interface SodConflict { policyId: string; /** The policy's own name. */ title?: string; reason: string; severity: SodSeverity }
+export interface SodConflict { policyId: string; /** The policy's own name. */ title?: string; reason: string; severity: SodSeverity; /** Ledger AC-2: the policy allows no exception. */ noOverride?: true }
 
 export interface CatalogItem {
   id: string;
@@ -271,7 +273,7 @@ export function statusWord(status: string): string {
 
 const STATUS_TONE: Readonly<Record<RequestStatus, Tone>> = {
   draft: 'neutral', submitted: 'info', pending: 'info', approved: 'success', provisioned: 'success',
-  active: 'success', expired: 'neutral', revoked: 'warning', rejected: 'danger', withdrawn: 'neutral', renewed: 'neutral',
+  active: 'success', expired: 'neutral', revoked: 'warning', rejected: 'danger', withdrawn: 'neutral', renewed: 'neutral', blocked: 'warning',
 };
 export function statusTone(status: RequestStatus): Tone { return STATUS_TONE[status] ?? 'neutral'; }
 export function statusLabel(status: string): string { return status.replaceAll('-', ' '); }

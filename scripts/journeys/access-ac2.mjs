@@ -1,0 +1,115 @@
+#!/usr/bin/env node
+// Piece AC2 (ledger AC-2; audit PA-22, PA-23, PA-8, PA-9), beside access-ac134.mjs.
+//   AC2.a  Priya asks for Operator in Pipelines for Ines, an author: the policy blocks it, and it is filed as blocked with the reason in plain words
+//   AC2.b  Priya filed it, so she cannot override it; Malik overrides it with a written reason, and the request goes to its approvers
+//   AC2.c  the request's trail shows the block and the override, with Malik's reason
+//
+//   cd portal && JOURNEY_MIDDLEWARE_PORT=4471 JOURNEY_PORTAL_PORT=5471 node ../scripts/journeys/run-demo-moments.mjs --journey access-ac2
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const root = fileURLToPath(new URL('../../', import.meta.url));
+const require = createRequire(path.join(root, 'portal/package.json'));
+const playwright = await import(pathToFileURL(require.resolve('playwright')).href);
+const chromium = playwright.chromium ?? playwright.default.chromium;
+
+const portal = process.env.PORTAL_URL ?? 'http://localhost:5471';
+const middleware = process.env.MIDDLEWARE_URL ?? 'http://127.0.0.1:4471';
+const outAt = process.argv.indexOf('--out');
+const out = outAt >= 0 ? process.argv[outAt + 1] : fs.mkdtempSync(path.join(fs.realpathSync(process.env.TMPDIR ?? '/tmp'), 'ac2-'));
+fs.mkdirSync(out, { recursive: true });
+
+const HOUR = 3_600_000;
+const results = [];
+const record = (name, ok, detail) => { results.push({ name, ok, detail }); console.log(`${ok ? 'PASS' : 'FAIL'} ${name}  ${detail}`); };
+const why = (e) => (e instanceof Error ? e.message.split('\n')[0] : String(e));
+const step = async (name, fn) => { try { const r = await fn(); record(name, r.ok, r.detail); } catch (e) { record(name, false, why(e)); } };
+
+const reset = await fetch(`${middleware}/api/__mock/reset`, { method: 'POST' });
+assert.equal(reset.status, 200, `POST /api/__mock/reset answered ${reset.status}`);
+const browser = await chromium.launch();
+const ROLES = { 'u-priya': 'access-admin', 'u-malik': 'access-admin', 'u-rhea': 'requester' };
+const JUST = 'Ines covers the release approvals while the operator team is short this month.';
+const REASON = 'Two-person review of every definition she approves is in place until the hire.';
+const contexts = new Map();
+async function signIn(userId) {
+  if (contexts.has(userId)) return contexts.get(userId);
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true });
+  const res = await context.request.post(`${portal}/api/session/login`, { data: { userId } });
+  assert.equal(res.status(), 200, `sign in as ${userId}: ${res.status()}`);
+  const switched = await context.request.post(`${portal}/api/session/role`, { data: { role: ROLES[userId] ?? 'approver' } });
+  assert.equal(switched.status(), 200, `${userId} in access: ${switched.status()}`);
+  contexts.set(userId, context);
+  return context;
+}
+const open = async (context, url, ready) => {
+  const page = await context.newPage();
+  await page.goto(`${portal}${url}`, { waitUntil: 'domcontentloaded' });
+  if (ready) {
+    try { await ready(page).waitFor({ timeout: 40_000 }); } catch (e) {
+      await page.screenshot({ path: path.join(out, `fail-${url.replace(/[^a-z0-9]+/gi, '-')}.png`) }).catch(() => {});
+      throw e;
+    }
+  }
+  return page;
+};
+const shot = async (page, name) => { const file = path.join(out, `${name}.png`); await page.screenshot({ path: file, fullPage: false }); return path.basename(file); };
+const api = async (context, method, url, data) => {
+  const res = await context.request.fetch(`${portal}${url}`, { method, ...(data ? { data } : {}) });
+  const text = await res.text();
+  let body; try { body = JSON.parse(text); } catch { body = text; }
+  return { status: res.status(), body };
+};
+const confirmIn = async (page, testid) => { await page.getByTestId(testid).click(); await page.getByTestId(`${testid}-confirm`).click(); };
+
+let blockedId = null;
+try {
+  const priya = await signIn('u-priya');
+  const malik = await signIn('u-malik');
+
+  await step('AC2.a', async () => {
+    const filed = await api(priya, 'POST', '/api/access/requests', { itemId: 'role:pipelines:operator', beneficiaryId: 'u-ines', justification: JUST, duration: '7d' });
+    assert.equal(filed.status, 201, JSON.stringify(filed.body).slice(0, 200));
+    blockedId = filed.body.id;
+    const page = await open(priya, `/access/requests/${encodeURIComponent(blockedId)}`, (p) => p.getByTestId('access-request-blocked'));
+    const text = await page.getByTestId('access-request-blocked').innerText();
+    const sod = await page.getByTestId('access-request-sod').innerText();
+    const overrideShown = await page.getByTestId('access-request-override').count();
+    const file = await shot(page, 'AC2a-blocked');
+    await page.close();
+    return { ok: filed.body.status === 'blocked' && /access admin who is not part of this request/.test(text) && /Write and approve a pipeline/.test(sod) && overrideShown === 0,
+      detail: `status ${filed.body.status}; "${text.slice(0, 90)}"; override control for the filer: ${overrideShown}; ${file}` };
+  });
+
+  await step('AC2.b', async () => {
+    const page = await open(malik, `/access/requests/${encodeURIComponent(blockedId)}`, (p) => p.getByTestId('access-request-override-reason'));
+    await page.getByTestId('access-request-override-reason').fill(REASON);
+    await confirmIn(page, 'access-request-override-submit');
+    await page.getByText('Override recorded; the request goes to its approvers.').waitFor({ timeout: 20_000 });
+    const file = await shot(page, 'AC2b-overridden');
+    await page.close();
+    const r = (await api(malik, 'GET', `/api/access/requests/${blockedId}`)).body;
+    return { ok: r.status === 'submitted' && r.sod.overriddenBy?.id === 'u-malik' && r.steps[0].status === 'current',
+      detail: `status ${r.status}; overridden by ${r.sod.overriddenBy?.displayName}; step 1 ${r.steps[0].status}; ${file}` };
+  });
+
+  await step('AC2.c', async () => {
+    const page = await open(malik, `/access/requests/${encodeURIComponent(blockedId)}`, (p) => p.getByTestId('access-request-events'));
+    const events = await page.getByTestId('access-request-events').innerText();
+    await page.getByTestId('access-request-events').scrollIntoViewIfNeeded();
+    const file = await shot(page, 'AC2c-trail');
+    await page.close();
+    return { ok: /Blocked by policy/.test(events) && /Policy override/.test(events) && events.includes(REASON.slice(0, 30)),
+      detail: `trail: "${events.replace(/\s+/g, ' ').slice(0, 220)}"; ${file}` };
+  });
+} finally {
+  await browser.close();
+  await fetch(`${middleware}/api/__mock/reset`, { method: 'POST' }).catch(() => {});
+}
+const failed = results.filter((r) => !r.ok).length;
+fs.writeFileSync(path.join(out, 'results.json'), JSON.stringify(results, null, 2));
+console.log(`AC2: ${results.length - failed}/${results.length} passed; screenshots in ${out}`);
+process.exit(failed ? 1 : 0);

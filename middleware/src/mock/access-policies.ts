@@ -15,6 +15,8 @@ export interface AccessPolicyRow {
   right: { tenant: string; role: string };
   severity: AccessSeverity;
   reason: string;
+  /** Ledger AC-2: false when the policy allows no exception (a request it blocks is refused at submit). Absent means an override is possible. */
+  overridable?: boolean;
   updatedAt: string;
   updatedBy: string | null;
 }

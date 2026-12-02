@@ -195,6 +195,61 @@ describe('SoD at provisioning (A7)', () => {
   });
 });
 
+describe('a request a blocking policy stops at submit (ledger AC-2, PA-22)', () => {
+  const OP = { itemId: 'role:pipelines:operator', justification: JUST, duration: '7d', beneficiaryId: 'u-ines' };
+  it('is filed blocked with the policy in plain words; nobody decides it; the access admins hear', async () => {
+    const priya = await signIn('u-priya');
+    bell = [];
+    const res = await request(app).post('/api/access/requests').set('Cookie', priya).send(OP);
+    expect(res.status).toBe(201);
+    const r = res.body as AccessRequest;
+    expect(r).toMatchObject({ status: 'blocked', sod: { verdict: 'block', overriddenBy: null }, can: { overrideSod: false } });
+    expect(r.sod.conflicts).toEqual([expect.objectContaining({ policyId: 'sod-002', title: 'Write and approve a pipeline' })]);
+    expect(r.steps.every((s) => s.status === 'waiting')).toBe(true);
+    // The other access admin is rung; the filer is not (Ines holds no Access role, so the bell drops her).
+    expect(bell.filter((b) => b.kind === 'access-sod-blocked').map((b) => b.userId)).toEqual(['u-malik']);
+    const reason = accessEventsFixture.rows().find((e) => e.requestId === r.id && e.kind === 'sod-blocked')?.reason;
+    expect(reason).toMatch(/^Write and approve a pipeline: An author writes a definition/);
+    // A blocked request takes no step decisions and counts as the open one for a second filing.
+    const malik = await signIn('u-malik');
+    expect([403, 409]).toContain((await request(app).post(`/api/access/requests/${r.id}/steps/1/decide`).set('Cookie', malik).send({ decision: 'approve' })).status);
+    expect((await request(app).post('/api/access/requests').set('Cookie', priya).send(OP)).status).toBe(409);
+  });
+
+  it('the filer cannot override it; the other access admin overrides with a reason and it goes to its approvers', async () => {
+    const priya = await signIn('u-priya');
+    const id = ((await request(app).post('/api/access/requests').set('Cookie', priya).send(OP)).body as AccessRequest).id;
+    const self = await request(app).post(`/api/access/requests/${id}/sod-override`).set('Cookie', priya).send({ reason: REASON });
+    expect(self.status).toBe(403);
+    const malik = await signIn('u-malik');
+    expect(((await request(app).get(`/api/access/requests/${id}`).set('Cookie', malik)).body as AccessRequest).can.overrideSod).toBe(true);
+    expect((await request(app).post(`/api/access/requests/${id}/sod-override`).set('Cookie', malik).send({ reason: 'short' })).status).toBe(400);
+    const out = await request(app).post(`/api/access/requests/${id}/sod-override`).set('Cookie', malik).send({ reason: REASON });
+    expect(out.status).toBe(200);
+    expect(out.body as AccessRequest).toMatchObject({ status: 'submitted', sod: { overriddenBy: { id: 'u-malik' }, overrideReason: REASON } });
+    expect((out.body as AccessRequest).steps[0]!.status).toBe('current');
+    expect((await events(id, malik)).map(([k]) => k)).toEqual(['submitted', 'sod-blocked', 'sod-override']);
+  });
+
+  it('an access admin may reject it instead; a reject on a request that is not blocked is the 409', async () => {
+    const priya = await signIn('u-priya');
+    const id = ((await request(app).post('/api/access/requests').set('Cookie', priya).send(OP)).body as AccessRequest).id;
+    const malik = await signIn('u-malik');
+    const out = await request(app).post(`/api/access/requests/${id}/sod-override`).set('Cookie', malik).send({ reason: REASON, decision: 'reject' });
+    expect(out.status).toBe(200);
+    expect((out.body as AccessRequest).status).toBe('rejected');
+    expect((await request(app).post('/api/access/requests/req-0003/sod-override').set('Cookie', malik).send({ reason: REASON, decision: 'reject' })).status).toBe(409);
+  });
+
+  it('a policy that allows no exception still refuses at submit, and says so', async () => {
+    accessPoliciesFixture.rows().find((p) => p.id === 'sod-002')!.overridable = false;
+    const priya = await signIn('u-priya');
+    const res = await request(app).post('/api/access/requests').set('Cookie', priya).send(OP);
+    expect(res.status).toBe(409);
+    expect(res.body.error).toMatch(/"Write and approve a pipeline" allows no exception/);
+  });
+});
+
 describe('manual revoke', () => {
   it('an access admin revokes an active grant: the role is removed, the epoch bumps, the old cookie is retired; 409 unless active', async () => {
     const nora = cookieOf(await request(app).post('/api/session/login').send({ userId: 'u-nora' }));

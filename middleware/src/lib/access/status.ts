@@ -131,11 +131,45 @@ export function answerInfo(request: AccessRequestRow, steps: readonly AccessStep
 
 /** Withdraw an open request; every undecided step is skipped. 409 once it left the open states. */
 export function withdraw(request: AccessRequestRow, steps: readonly AccessStepRow[], reason: string | null): Transition {
-  if (!isOpen(request.status)) throw new TransitionError(409, `Request ${request.id} is ${request.status}; only an open request can be withdrawn`);
+  if (!isOpen(request.status) && request.status !== 'blocked') throw new TransitionError(409, `Request ${request.id} is ${request.status}; only an open request can be withdrawn`);
   const ordered = [...steps].sort((a, b) => a.step - b.step).map((s) => (stepDecided(s) ? { ...s } : { ...s, status: 'skipped' as const }));
   return {
     request: { ...request, status: 'withdrawn' },
     steps: ordered,
     events: [{ kind: 'withdrawn', before: request.status, after: 'withdrawn', reason }],
+  };
+}
+
+/**
+ * Ledger AC-2 (PA-22): the rows a request a blocking policy stopped at submit
+ * writes: status `blocked`, every step waiting (nobody decides it until an
+ * access admin overrides), a `submitted` and a `sod-blocked` event.
+ */
+export function blockRows(t: Transition, why: string): Transition {
+  return {
+    request: { ...t.request, status: 'blocked', sodVerdict: 'block' },
+    steps: t.steps.map((s) => ({ ...s, status: 'waiting' as const, currentSince: null })),
+    events: [...t.events, { kind: 'sod-blocked', before: 'submitted', after: 'blocked', reason: why }],
+  };
+}
+
+/** An access admin's override of a blocked request: it goes to its first approver with the block waived. */
+export function releaseBlocked(request: AccessRequestRow, steps: readonly AccessStepRow[], actorId: string, reason: string, now: string): Transition {
+  if (request.status !== 'blocked') throw new TransitionError(409, `Request ${request.id} is ${request.status}, not blocked`);
+  const ordered = [...steps].sort((a, b) => a.step - b.step).map((s, i) => (i === 0 ? { ...s, status: 'current' as const, currentSince: now } : { ...s }));
+  return {
+    request: { ...request, status: 'submitted', sodOverriddenBy: actorId, sodOverrideReason: reason },
+    steps: ordered,
+    events: [{ kind: 'sod-override', before: 'blocked', after: 'submitted', reason }],
+  };
+}
+
+/** An access admin's rejection of a blocked request: it ends, nothing is granted. */
+export function rejectBlocked(request: AccessRequestRow, steps: readonly AccessStepRow[], reason: string, now: string): Transition {
+  if (request.status !== 'blocked') throw new TransitionError(409, `Request ${request.id} is ${request.status}, not blocked`);
+  return {
+    request: { ...request, status: 'rejected', decidedAt: now },
+    steps: steps.map((s) => ({ ...s, status: 'skipped' as const })),
+    events: [{ kind: 'step-rejected', before: 'blocked', after: 'rejected', reason: `Kept blocked by policy: ${reason}` }],
   };
 }

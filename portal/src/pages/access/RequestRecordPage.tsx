@@ -220,18 +220,21 @@ function RequestRecord({ id }: { id: string }) {
     navigate(requestHref(res.data.id));
   }
 
-  async function act(kind: Decision | 'withdraw' | 'override' | 'revoke') {
+  async function act(kind: Decision | 'withdraw' | 'override' | 'keep-blocked' | 'revoke') {
     setBusy(true); setWriteError(null); setNotice(null);
     const base = `${ACCESS_API}/requests/${encodeURIComponent(request!.id)}`;
     const res = kind === 'withdraw' ? await writeJson<AccessRequest>(`${base}/withdraw`, 'POST')
       : kind === 'override' ? await writeJson<AccessRequest>(`${base}/sod-override`, 'POST', { reason: overrideReason.trim() })
+      : kind === 'keep-blocked' ? await writeJson<AccessRequest>(`${base}/sod-override`, 'POST', { reason: overrideReason.trim(), decision: 'reject' })
       : kind === 'revoke' ? await writeJson<AccessRequest>(`${base}/revoke`, 'POST', { reason: revokeReason.trim() })
       : await writeJson<AccessRequest>(`${base}/steps/${step!.step}/decide`, 'POST', { decision: kind, comment: comment.trim() });
     setBusy(false);
     if (!res.ok) { setWriteError(res.error ?? `The server refused (HTTP ${res.status}). Nothing changed.`); refresh(); return; }
-    if (kind === 'override') {
+    if (kind === 'override' || kind === 'keep-blocked') {
       setOverrideReason('');
-      setNotice(res.data?.status === 'active' ? 'Override recorded; the request is provisioned.' : 'Override recorded.');
+      setNotice(kind === 'keep-blocked' ? 'Rejected; the policy stands and nothing was granted.'
+        : res.data?.status === 'active' ? 'Override recorded; the request is provisioned.'
+        : res.data?.status === 'submitted' ? 'Override recorded; the request goes to its approvers.' : 'Override recorded.');
     } else if (kind === 'revoke') {
       setRevokeReason('');
       setNotice('Access revoked. Every session the beneficiary holds is signed out at its next request.');
@@ -343,19 +346,30 @@ function RequestRecord({ id }: { id: string }) {
               {request.sod.overriddenBy && (
                 <T size="sm" tone="secondary">{`Overridden by ${request.sod.overriddenBy.displayName}: ${request.sod.overrideReason ?? 'no reason recorded'}`}</T>
               )}
-              {!request.sod.overriddenBy && request.sod.verdict === 'block' && !request.can.overrideSod && (
+              {request.status === 'blocked' && !request.can.overrideSod && (
+                <InlineAlert tone="warning" data-testid="access-request-blocked">
+                  {request.sod.conflicts.some((c) => c.noOverride)
+                    ? 'Blocked by a policy that allows no exception. Nothing will be granted.'
+                    : `Blocked by policy: ${request.beneficiary.displayName} holds a role this policy keeps apart from ${request.item.title}. An access admin who is not part of this request decides: they may override the policy with a written reason, or reject it. Nobody approves it until then.`}
+                </InlineAlert>
+              )}
+              {request.status !== 'blocked' && !request.sod.overriddenBy && request.sod.verdict === 'block' && !request.can.overrideSod && (
                 <T size="sm" tone="secondary">{request.status === 'approved'
                   ? 'Approved, but not provisioned: an access admin must record an override before the grant is written.'
                   : 'An access admin must record an override before this can be provisioned.'}</T>
               )}
               {request.can.overrideSod && (
                 <Stack gap="sm" data-testid="access-request-override">
-                  <FormField label="Override reason" hint={`Recorded on the request and in the audit trail. At least 20 characters.${request.status === 'approved' ? ' The request is provisioned once the override is recorded.' : ''}`}>
+                  <FormField label={request.status === 'blocked' ? 'Reason for your decision' : 'Override reason'} hint={`Recorded on the request and in the audit trail. At least 20 characters.${request.status === 'approved' ? ' The request is provisioned once the override is recorded.' : request.status === 'blocked' ? ' An override sends the request to its approvers with the policy waived; a rejection ends it.' : ''}`}>
                     {(wiring) => <Textarea {...wiring} rows={2} value={overrideReason} onChange={(e) => setOverrideReason(e.target.value)} data-testid="access-request-override-reason" />}
                   </FormField>
                   <Inline gap="sm" align="center">
                     <ConfirmButton label="Record override" question={`Let ${request.beneficiary.displayName} hold ${request.item.title} despite the policy?`} confirmLabel="Record override"
                       cancelLabel="Keep it blocked" busy={busy} disabled={!!overrideBlocked} onConfirm={() => act('override')} data-testid="access-request-override-submit" />
+                    {request.status === 'blocked' && (
+                      <ConfirmButton label="Reject" question="Reject this request and keep the policy?" confirmLabel="Reject" cancelLabel="Keep it open"
+                        tone="destructive" actionKind="reject" busy={busy} disabled={!!overrideBlocked} onConfirm={() => act('keep-blocked')} data-testid="access-request-override-reject" />
+                    )}
                     {overrideBlocked && overrideReason.trim() && <T size="xs" tone="secondary">{overrideBlocked}</T>}
                   </Inline>
                 </Stack>

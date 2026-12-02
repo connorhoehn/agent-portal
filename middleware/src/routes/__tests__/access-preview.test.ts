@@ -118,7 +118,8 @@ describe('POST /requests/preview', () => {
     const res = await preview('u-priya', { itemId: 'role:orgiq:org-leader', beneficiaryId: 'u-nora' });
     expect(res.status).toBe(200);
     expect(pv(res).sod).toMatchObject({ verdict: 'block', conflicts: [{ policyId: 'sod-001', severity: 'block' }] });
-    expect(pv(res).refusal).toMatchObject({ status: 409, error: expect.stringMatching(/^Separation of duties blocks/) });
+    // Ledger AC-2: a block an access admin may override is filed as blocked, not refused.
+    expect(pv(res).refusal).toBeNull();
     // Priya holds no orgiq grant herself: the catalog view (the actor's) has no conflict.
     expect(pv(res).item.sodConflicts).toEqual([]);
   });

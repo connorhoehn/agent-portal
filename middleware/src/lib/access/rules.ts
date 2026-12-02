@@ -71,5 +71,5 @@ export function canFlags(actor: AccessActor, r: AccessRequestRow, steps: readonl
   const cur = currentStep(steps);
   const decide = !party && actor.mayDecide && isOpen(r.status) && !!cur && !!item
     && eligibleDeciders(cur.kind, item, r, dir, cur.escalationLevel).some((p) => p.id === actor.id);
-  return { decide, withdraw: party && isOpen(r.status), viewAudit: party || actor.mayDecide };
+  return { decide, withdraw: party && (isOpen(r.status) || r.status === 'blocked'), viewAudit: party || actor.mayDecide };
 }
