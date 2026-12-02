@@ -122,6 +122,15 @@ export default async function run(ctx) {
     await page.getByTestId('activity-bell').first().waitFor({ timeout: 30_000 });
     const moved = await setTime(greta, iv, await clock.minutesFromNow(13));
     check(moved.status === 200, `the time write answered ${moved.status} ${moved.body?.error ?? ''}`);
+    // The seeded round is tomorrow; a time on another day asks every seat again (ledger C-29), and a round back at
+    // `assigned` rings nothing until its lead accepts. Hugo, its only seat, accepts the new time first.
+    const moved1 = await readInterview(hugo, iv);
+    if (moved1?.state === 'assigned') {
+      const notice = (await api(hugo, 'GET', '/api/interviews/interviews/panel-notice')).body ?? {};
+      if (notice.acknowledged === false && notice.notice?.version) await api(hugo, 'POST', `/api/interviews/interviews/${iv}/panel-notice`, { version: notice.notice.version });
+      const accepted = await api(hugo, 'POST', `/api/interviews/interviews/${iv}/answer`, { revision: moved1.revision, answer: 'accept' });
+      check(accepted.status === 200, `the lead's accept answered ${accepted.status} ${accepted.body?.error ?? ''}`);
+    }
     const swept = await clock.sweep('soon');
     const got = await bells(page, /start/i);
     await page.close();

@@ -7,7 +7,8 @@
 //   I2.1d  the recruiter takes the link back: a reload reads the dead page, and the dead page names no interview
 //   I2.1e  expiry: the interviews clock past the link's ceiling, a reload and a fresh opening both read the dead page
 //   I2.1f  reuse: the same link opened again, in a new window, still lands on the interview
-//   I2.1g  a second opening ends the first session: the first window's reload reads the dead page, the second stays in
+//   I2.1g  a second opening ends the first session: the first window's reload reads "opened elsewhere" (ledger C-30: a
+//          replaced session is told so, apart from a dead link), the second stays in
 //   I2.1h  the page's own lines: a 429 from the exchange says to wait a minute, a network failure says to check the
 //          connection; neither is the dead page (O-051, walked here because the page's load is not a module of its own)
 //   I2.1i  the lead makes the candidate's link from the room: in Kwame's live round's call bar, "Make candidate link" turns
@@ -24,6 +25,7 @@ export default async function run(ctx) {
     try { const r = await fn(); record(name, r.ok, r.detail); } catch (e) { record(name, false, e instanceof Error ? e.message.split('\n')[0] : String(e)); }
   };
   const dead = (page) => page.getByTestId('join-dead').first().waitFor({ timeout: 30_000 }).then(() => true, () => false);
+  const elsewhere = (page) => page.getByTestId('join-elsewhere').first().waitFor({ timeout: 30_000 }).then(() => true, () => false);
   const onInterview = (page) => page.getByTestId('join-interview').first().waitFor({ timeout: 30_000 }).then(() => true, () => false);
   const opened = [];
   const open = async (linkPath) => { const g = await openGuest(linkPath); opened.push(g.context); return g; };
@@ -101,10 +103,11 @@ export default async function run(ctx) {
     const a = await open(invite.linkPath);
     const b = await open(invite.linkPath);
     await a.page.reload({ waitUntil: 'domcontentloaded' });
-    const aDead = await dead(a.page);
+    const aOut = await elsewhere(a.page);
+    const aStill = aOut ? false : await a.page.getByTestId('join-interview').count() > 0;
     await b.page.reload({ waitUntil: 'domcontentloaded' });
     const bIn = await onInterview(b.page);
-    return { ok: a.landed === 'interview' && b.landed === 'interview' && aDead && bIn, detail: `A ${a.landed}, B ${b.landed}; A's reload ${aDead ? 'reads the dead page' : 'STAYS IN'}, B's reload ${bIn ? 'stays in' : 'lost the interview'}` };
+    return { ok: a.landed === 'interview' && b.landed === 'interview' && aOut && bIn, detail: `A ${a.landed}, B ${b.landed}; A's reload ${aOut ? 'reads "opened elsewhere"' : aStill ? 'STAYS IN' : 'reads neither the interview nor "opened elsewhere"'}, B's reload ${bIn ? 'stays in' : 'lost the interview'}` };
   });
 
   await step('I2.1h', async () => {
