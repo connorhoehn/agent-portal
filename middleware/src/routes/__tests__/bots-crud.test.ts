@@ -44,6 +44,8 @@ jest.mock('../../lib/authz.js', () => ({
     return (_req: unknown, _res: unknown, next: () => void) => next();
   },
 }));
+// bots.ts records a rename or a move in the access log (W-15); the log's own module reads config.
+jest.mock('../../lib/audit.js', () => ({ logAuthz: jest.fn(), eventFromSession: jest.fn(() => ({})) }));
 jest.mock('../../providers/bots.js', () => ({
   listActiveRuns: jest.fn(),
   listBots: jest.fn(), listBotsResult: jest.fn(), listBotRunsResult: jest.fn(),
