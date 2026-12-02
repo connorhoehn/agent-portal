@@ -2048,12 +2048,12 @@
     {
       "method": "GET",
       "path": "/api/graph/projects",
-      "source": "src/routes/projects.ts:49"
+      "source": "src/routes/projects.ts:50"
     },
     {
       "method": "POST",
       "path": "/api/graph/projects",
-      "source": "src/routes/projects.ts:82"
+      "source": "src/routes/projects.ts:83"
     },
     {
       "method": "GET",
@@ -2063,12 +2063,12 @@
     {
       "method": "GET",
       "path": "/api/graph/projects/:id",
-      "source": "src/routes/projects.ts:125"
+      "source": "src/routes/projects.ts:126"
     },
     {
       "method": "PATCH",
       "path": "/api/graph/projects/:id",
-      "source": "src/routes/projects.ts:200"
+      "source": "src/routes/projects.ts:217"
     },
     {
       "method": "GET",
@@ -2081,9 +2081,14 @@
       "source": "src/routes/work-items.ts:403"
     },
     {
+      "method": "GET",
+      "path": "/api/graph/projects/:id/add-contributor",
+      "source": "src/routes/projects.ts:160"
+    },
+    {
       "method": "PATCH",
       "path": "/api/graph/projects/:id/contributors/:personId",
-      "source": "src/routes/projects.ts:265"
+      "source": "src/routes/projects.ts:282"
     },
     {
       "method": "GET",
@@ -2093,7 +2098,7 @@
     {
       "method": "PATCH",
       "path": "/api/graph/projects/:id/devbox-profile",
-      "source": "src/routes/projects.ts:295"
+      "source": "src/routes/projects.ts:312"
     },
     {
       "method": "GET",

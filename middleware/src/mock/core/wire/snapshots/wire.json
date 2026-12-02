@@ -1,6 +1,6 @@
 {
-  "capturedAt": "2026-12-02T14:18:09.674Z",
-  "serverHandlerSha": "51a538de78591ee0d8e524198a628936298289f76f3328a4acb262d2267d6e51",
+  "capturedAt": "2026-12-02T14:43:17.833Z",
+  "serverHandlerSha": "a4f9e67010768d0e2ca8748dd22d7e4fa9077625bb270469aeb21ec5ba8beb8d",
   "baseUrl": "http://127.0.0.1:3011",
   "personas": [
     "orgiq/admin",
@@ -4128,12 +4128,12 @@
         "boxes[].status": "string",
         "boxes[].stopsInMs": "number",
         "boxes[].taskMsLeft": "number",
-        "boxes[].taskStartedAt": "string",
         "boxes[].tokensUsed": "number"
       },
       "values": {
         "boxes[].status": [
           "idle",
+          "provisioning",
           "running",
           "waiting"
         ]
@@ -4817,6 +4817,29 @@
         "totals.spendUsd": "number"
       },
       "values": {}
+    },
+    "GET /api/graph/projects/:id/add-contributor": {
+      "persona": "orgiq/admin",
+      "status": 200,
+      "shape": {
+        "$": "object",
+        "accessRole": "string",
+        "href": "string",
+        "note": "null",
+        "people": "array",
+        "people[]": "object",
+        "people[].href": "string",
+        "people[].name": "string",
+        "people[].personId": "null|string",
+        "people[].userId": "string",
+        "role": "string",
+        "scope": "string"
+      },
+      "values": {
+        "role": [
+          "contributor"
+        ]
+      }
     },
     "GET /api/graph/projects/:id/decisions": {
       "persona": "orgiq/admin",
