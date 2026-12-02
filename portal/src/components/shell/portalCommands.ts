@@ -273,12 +273,14 @@ export const PAGES: readonly PageEntry[] = [
     keywords: ['prompt', 'slash command'] },
   { label: 'Rules',              hint: 'Scoring stance + archetypes',         path: '/assessment/rules',                           tenant: 'assessment', group: 'Informatics', pageId: 'rules',
     keywords: ['rules', 'scoring', 'archetype'] },
-  { label: 'Activity',           hint: 'Agent run ledger',                    path: '/assessment/runs',                            tenant: 'assessment', group: 'System', pageId: 'runs',
+  { label: 'Rubric',             hint: 'Dimensions, levels and criteria',     path: '/assessment/rubric',                          tenant: 'assessment', group: 'Informatics', pageId: 'rubric',
+    keywords: ['rubric', 'dimension', 'level', 'criteria', 'standard', 'maturity'] },
+  { label: 'Runs',               hint: 'Agent run ledger',                    path: '/assessment/runs',                            tenant: 'assessment', group: 'System', pageId: 'runs',
     keywords: ['activity', 'run', 'agent', 'ledger'] },
   // Widened from ['program-lead'] — see ASSESSMENT_ROLES above. The page is
   // legitimately readable by every assessment role; only writes are gated.
-  { label: 'Configuration',      hint: 'Motions, cohorts, target level',      path: '/assessment/configuration',                   tenant: 'assessment', group: 'System', pageId: 'assessment-configuration', roles: ASSESSMENT_ROLES,
-    keywords: ['configuration', 'motion', 'cohort', 'target level', 'certification', 'maturity'] },
+  { label: 'Configuration',      hint: 'Certification target level',      path: '/assessment/configuration',                   tenant: 'assessment', group: 'System', pageId: 'assessment-configuration', roles: ASSESSMENT_ROLES,
+    keywords: ['configuration', 'target level', 'certification'] },
   // Social tenant — its own map (Talk / Meet / People / Library / System),
   // mirroring NAV_ITEMS in Layout.tsx. Every route is readable by every
   // social role (ViewSocial); writes are gated inside the pages.

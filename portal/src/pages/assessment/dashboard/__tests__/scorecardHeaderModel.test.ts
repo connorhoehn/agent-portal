@@ -63,3 +63,12 @@ test('the level track: levels up to the verified one done, the next active, the 
   assert.deepEqual(levelTrackSteps(null), []);
   assert.deepEqual(levelTrackSteps({ value: 1, max: 0 }), []);
 });
+
+test('AT-7 (AS-10): nothing in Assessment is called just "Activity": the team tab is its Work graph, the run ledger is Runs', async () => {
+  assert.equal(SCORECARD_TABS.find((t) => t.id === 'activity')?.label, 'Work graph');
+  const { resolveBreadcrumbs } = await import('../../../../components/shell/breadcrumbResolve.ts');
+  assert.equal(resolveBreadcrumbs('/assessment/runs', 'program-lead').at(-1)?.label, 'Runs');
+  const { readFileSync } = await import('node:fs');
+  const layout = readFileSync(new URL('../../../../components/shell/Layout.tsx', import.meta.url), 'utf8');
+  assert.match(layout, /path: '\/assessment\/runs',\s+label: 'Runs'/);
+});

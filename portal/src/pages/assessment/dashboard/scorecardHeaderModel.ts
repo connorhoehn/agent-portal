@@ -22,7 +22,7 @@ export const SCORECARD_TABS: readonly { id: ScorecardTab; label: string }[] = [
   { id: 'stories', label: 'Stories' },
   { id: 'evidence', label: 'Evidence & Intake' },
   { id: 'documents', label: 'Documents' },
-  { id: 'activity', label: 'Activity' },
+  { id: 'activity', label: 'Work graph' },
 ];
 
 /**

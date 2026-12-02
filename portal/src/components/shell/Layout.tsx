@@ -183,7 +183,8 @@ const NAV_ITEMS: NavItem[] = [
   { path: '/assessment/workspace',     label: 'Workspace',     tenant: 'assessment', group: 'Informatics' },
   { path: '/assessment/prompts',       label: 'Prompts',       tenant: 'assessment', group: 'Informatics' },
   { path: '/assessment/rules',         label: 'Rules',         tenant: 'assessment', group: 'Informatics' },
-  { path: '/assessment/runs',          label: 'Activity',      tenant: 'assessment', group: 'System' },
+  { path: '/assessment/rubric',        label: 'Rubric',        tenant: 'assessment', group: 'Informatics' },
+  { path: '/assessment/runs',          label: 'Runs',          tenant: 'assessment', group: 'System' },
   // Every assessment role may READ this — `GET /configuration` is gated
   // `ViewAssessment`, which all three hold, and the page disables every input
   // and hides Save behind `canManage` (program-lead only). The palette was

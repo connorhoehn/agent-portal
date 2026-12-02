@@ -1,8 +1,5 @@
-// Configuration — cohort motions (title/tag/accent) and the certification target level.
-//
-// `isHexColour` guards the swatch: the field is free text (it round-trips to
-// the server as a string), so a half-typed "#14" must not paint a wrong colour
-// confidently — it paints nothing until the value is a complete hex.
+// Configuration — the certification target level. The cohort motions are not edited here (AT-7, audit AS-12):
+// the cohort chips, filters and the New team form read the MOTIONS constant, so the stored motions fed nothing.
 // Read-only for everyone except program-lead, who holds ManageAssessmentConfig
 // (docs/assessment-tenant.md "Roles (Cedar)" — changing the rubric target level is
 // program-lead only; separation of duties from the assessor/lead-assessor roles that can
@@ -15,13 +12,11 @@ import {
   FormRow,
   Inline,
   InlineAlert,
-  Input,
   LoadingState,
   PageHeader,
   Stack,
   PageSection,
   Select,
-  StatusDot,
   T,
 } from '@connorhoehn/ui-components/shared';
 import { useFetch } from '../../hooks/useFetch';
@@ -29,14 +24,10 @@ import { useCapabilities } from '../../lib/capabilities';
 import { toastError, toastSuccess } from '../../lib/toastStore';
 import { sendJson } from '../../lib/writeJson';
 import { configurationChangedLine, targetChangePrompt } from './configurationGate';
-import type { AssessmentConfiguration, SecondaryMotionConfig } from './secondaryTypes';
+import type { AssessmentConfiguration } from './secondaryTypes';
 
 const LEVEL_OPTIONS = [1, 2, 3, 4, 5].map((n) => ({ value: String(n), label: `Level ${n}` }));
 
-/** A complete 3- or 6-digit hex colour — anything else paints no swatch. */
-function isHexColour(v: string): boolean {
-  return /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(v.trim());
-}
 
 export default function ConfigurationPage() {
   const { can, ready } = useCapabilities();
@@ -49,17 +40,9 @@ export default function ConfigurationPage() {
   // change teams' headlines; shown in place until confirmed or cancelled.
   const [targetPrompt, setTargetPrompt] = useState<string | null>(null);
 
-  // Editable local copy, seeded once the read lands — motion edits below
-  // mutate this copy, never `fetched` directly.
+  // Editable local copy, seeded once the read lands; edits mutate this copy, never `fetched` directly.
+  // The cohort motions are no longer edited here (AT-7, audit AS-12): no other page read them.
   useEffect(() => { if (fetched) setConfig(fetched); }, [fetched]);
-
-  function updateMotion(index: number, patch: Partial<SecondaryMotionConfig>) {
-    setConfig((prev) => {
-      if (!prev) return prev;
-      const motions = prev.motions.map((m, i) => (i === index ? { ...m, ...patch } : m));
-      return { ...prev, motions };
-    });
-  }
 
   async function save(confirmTargetChange = false) {
     if (!config || !canManage) return;
@@ -81,7 +64,7 @@ export default function ConfigurationPage() {
 
   return (
     <Stack gap="lg">
-      <PageHeader title="Configuration" description="Cohort motions and the certification target level used across every team's assessment." />
+      <PageHeader title="Configuration" description="The certification target level used across every team's assessment." />
       {config && configurationChangedLine(config) && (
         <T size="xs" tone="secondary" data-testid="configuration-last-changed">{configurationChangedLine(config)}</T>
       )}
@@ -131,64 +114,6 @@ export default function ConfigurationPage() {
                 </Stack>
               </InlineAlert>
             )}
-          </PageSection>
-
-          <PageSection size="sm" title="Cohort motions" description="The cohort tiles teams are grouped into.">
-            <Stack gap="sm">
-              {config.motions.map((motion, i) => (
-                // Keyed by cohort: MotionConfig has no `key` field, and the
-                // undefined key was the "missing key" console error on every
-                // load of this page.
-                <FormRow key={motion.cohort}>
-                  <FormField label="Title">
-                    {(wiring) => (
-                      <Input {...wiring} value={motion.title} onChange={(e) => updateMotion(i, { title: e.target.value })} disabled={!canManage} />
-                    )}
-                  </FormField>
-                  <FormField label="Tag">
-                    {(wiring) => (
-                      <Input {...wiring} value={motion.tag} onChange={(e) => updateMotion(i, { tag: e.target.value })} disabled={!canManage} />
-                    )}
-                  </FormField>
-                  <FormField label="Accent">
-                    {(wiring) => (
-                      // A swatch in the input's prefix, the way the source
-                      // project's own Configuration renders this field
-                      // (ui/src/components/configuration/Configuration.tsx
-                      // paints `backgroundColor: cohort.accent`). Without it
-                      // the field was the bare hex string, which nobody
-                      // can decode into a colour — and this is the one field
-                      // on the page whose entire content IS a colour.
-                      //
-                      // The value is carried for the source system: this app's
-                      // cohort chips take their colour from the tenant's
-                      // semantic tones (see MOTIONS' `accent: ChipTone`), which
-                      // are theme-aware in a way a stored hex cannot be. So the
-                      // swatch shows what is stored, not a preview of the chip.
-                      <Input
-                        {...wiring}
-                        value={motion.accent}
-                        onChange={(e) => updateMotion(i, { accent: e.target.value })}
-                        disabled={!canManage}
-                        prefix={
-                          // `StatusDot` takes a `color`, so the swatch is a
-                          // library component rather than a hand-rolled span
-                          // with an inline style — which the component gate
-                          // bans in pages outright, and rightly: a rule you can
-                          // evade by hoisting the object to a const is not a
-                          // rule (scripts/validate-component-discipline.sh).
-                          <StatusDot
-                            color={isHexColour(motion.accent) ? motion.accent : 'var(--color-text-tertiary)'}
-                            size="sm"
-                            aria-label={isHexColour(motion.accent) ? `Accent ${motion.accent}` : 'No colour set'}
-                          />
-                        }
-                      />
-                    )}
-                  </FormField>
-                </FormRow>
-              ))}
-            </Stack>
           </PageSection>
 
           {canManage && (

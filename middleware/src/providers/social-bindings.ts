@@ -52,6 +52,13 @@ export async function getBinding(c: BindingContext): Promise<SocialBindingRow | 
   return rows[0] ? fromRow(rows[0]) : null;
 }
 
+/** Every binding: which tenant's contexts each channel is the discussion for (the plane's channel list, AT-7). */
+export async function listBindings(): Promise<SocialBindingRow[]> {
+  if (config.mock.aurora) return structuredClone(socialBindingsFixture.rows());
+  const rows = await exec(`SELECT ${COLUMNS} FROM social_bindings`, []);
+  return rows.map(fromRow);
+}
+
 /** Bind (or re-bind) the context to `channel`. */
 export async function putBinding(c: BindingContext, channel: string, createdBy: string): Promise<SocialBindingRow> {
   if (config.mock.aurora) {

@@ -141,6 +141,7 @@ export const NAVIGATE_PAGE_IDS: ReadonlyArray<{ id: string; tenants: readonly st
   { id: 'deck-templates', tenants: ['assessment'] },
   { id: 'prompts', tenants: ['assessment'] },
   { id: 'rules', tenants: ['assessment'] },
+  { id: 'rubric', tenants: ['assessment'] },
   { id: 'runs', tenants: ['assessment'] },
   { id: 'assessment-configuration', tenants: ['assessment'], roles: ['assessor', 'lead-assessor', 'program-lead'] },
   { id: 'channels', tenants: ['social'] },

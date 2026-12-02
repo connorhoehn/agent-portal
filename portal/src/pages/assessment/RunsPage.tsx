@@ -244,7 +244,7 @@ export default function RunsPage() {
     const statuses = [...new Set(runs.map((r) => r.status))];
     return (
       <CollectionRecordFrame
-        title="Activity"
+        title="Runs"
         listTitle="Runs"
         listLabel="runs"
         {...(runsResp ? { count: runs.length } : {})}
@@ -287,7 +287,7 @@ export default function RunsPage() {
           <EmptyState title="Loading run…" />
         ) : (
           <RecordNotFound heading="Run" title="Run not found" body="This run is no longer in the ledger."
-            backLabel="Activity" onBack={() => navigate('/assessment/runs')} />
+            backLabel="Runs" onBack={() => navigate('/assessment/runs')} />
         )}
       </CollectionRecordFrame>
     );
@@ -296,7 +296,7 @@ export default function RunsPage() {
   return (
     <Stack gap="lg">
       <PageHeader
-        title="Activity"
+        title="Runs"
         description="Every command run recorded in the assessment ledger, across every team and cohort."
         badge={<ConnectionPill state={connected ? 'connected' : 'connecting'} compact />}
       />

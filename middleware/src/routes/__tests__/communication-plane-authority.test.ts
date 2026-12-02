@@ -204,6 +204,17 @@ describe('reads', () => {
   });
 });
 
+describe('the channel list is the host tenant\'s (AT-7; audit SW-26)', () => {
+  it('Assessment\'s Communication never lists a channel bound to a Work initiative; Work\'s lists it first', async () => {
+    const slugs = async (user: string) => ((await get(`${P}/channels`, user)).body.channels as { slug: string }[]).map((c) => c.slug);
+    const inAssessment = await slugs('u-mira');
+    expect(inAssessment).not.toContain('auth-migration');
+    expect(inAssessment).toContain('general');
+    const inWork = await slugs('u-sana');
+    expect(inWork[0]).toBe('auth-migration');
+  });
+});
+
 describe('writes — the same actions the Social tenant allows the same actor', () => {
   it('a participant joins and leaves a public channel, pins and leaves a team; every manage action is refused at the gate', async () => {
     for (const w of WRITES) {

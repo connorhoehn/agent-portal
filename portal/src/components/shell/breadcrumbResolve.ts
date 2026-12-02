@@ -111,13 +111,13 @@ const INTERVIEWS_LABELS: Record<string, string> = {
 const ASSESSMENT_GROUPS: Record<string, string> = {
   teams: 'Assess', submissions: 'Assess', communication: 'Assess',
   reports: 'Analyze', decks: 'Analyze', activity: 'Analyze', feedback: 'Analyze',
-  enterprise: 'Informatics', workspace: 'Informatics', prompts: 'Informatics', rules: 'Informatics',
+  enterprise: 'Informatics', workspace: 'Informatics', prompts: 'Informatics', rules: 'Informatics', rubric: 'Informatics',
   runs: 'System', configuration: 'System',
 };
 const ASSESSMENT_LABELS: Record<string, string> = {
   teams: 'Dashboard', submissions: 'Submissions', communication: 'Communication', feedback: 'Feedback', reports: 'Reports',
-  enterprise: 'Enterprise', workspace: 'Workspace', prompts: 'Prompts', rules: 'Rules',
-  runs: 'Activity', activity: 'Work graph', decks: 'Review decks', configuration: 'Configuration',
+  enterprise: 'Enterprise', workspace: 'Workspace', prompts: 'Prompts', rules: 'Rules', rubric: 'Rubric',
+  runs: 'Runs', activity: 'Work graph', decks: 'Review decks', configuration: 'Configuration',
 };
 // The rail's own words (iqSubNavFormat.ts PROMPT_MGMT_ITEMS) — the name a
 // person clicked is the name the trail should repeat.

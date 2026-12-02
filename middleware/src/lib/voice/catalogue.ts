@@ -206,6 +206,7 @@ export const NAVIGATE_PAGES: ReadonlyArray<{ id: string; path: string; tenants: 
   { id: 'deck-templates', path: '/assessment/decks/new', tenants: ['assessment'] },
   { id: 'prompts', path: '/assessment/prompts', tenants: ['assessment'] },
   { id: 'rules', path: '/assessment/rules', tenants: ['assessment'] },
+  { id: 'rubric', path: '/assessment/rubric', tenants: ['assessment'] },
   { id: 'runs', path: '/assessment/runs', tenants: ['assessment'] },
   { id: 'assessment-configuration', path: '/assessment/configuration', tenants: ['assessment'], roles: ['assessor', 'lead-assessor', 'program-lead'] },
   { id: 'channels', path: '/social/channels', tenants: ['social'] },

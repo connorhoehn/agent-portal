@@ -56,6 +56,8 @@ import { buildSocialViewerWorkGraph } from '../lib/work-graph/build.js';
 import { respondWithWorkGraph, WORK_GRAPH_UNAVAILABLE } from '../lib/work-graph/respond.js';
 import { SOCIAL_CONVERSATION_ID } from '../lib/tenant-channels.js';
 import { listTeams } from '../providers/social-platform.js';
+import { listBindings } from '../providers/social-bindings.js';
+import { channelsForHost } from '../lib/plane-channels.js';
 import { tenantSearchRouter } from './tenant-search.js';
 
 export const socialPlaneRouter = Router();
@@ -97,7 +99,24 @@ socialPlaneRouter.get('/capabilities', asyncHandler(async (req, res) => {
   res.json({ tenant: session.tenant, actions, ...(requestItemId ? { requestItemId } : {}) });
 }));
 
-socialPlaneRouter.get('/channels', socialGate('ViewSocial'), handler('get /channels'));
+/**
+ * The channel list is the host tenant's (AT-7; audit SW-26, AS-11): the shared handler answers, then channels
+ * bound to another tenant's contexts are left out and the host's own come first (lib/plane-channels.ts).
+ */
+const hostScopedChannels: import('express').RequestHandler = (req, res, next) => {
+  const host = (req.session as Session | undefined)?.tenant ?? '';
+  const send = res.json.bind(res);
+  res.json = ((body: unknown) => {
+    const channels = (body as { channels?: { channel: string }[] } | null)?.channels;
+    if (res.statusCode >= 300 || !Array.isArray(channels)) return send(body);
+    void listBindings()
+      .then((bindings) => send({ ...(body as object), channels: channelsForHost(channels, bindings, host) }))
+      .catch(next);
+    return res;
+  }) as typeof res.json;
+  next();
+};
+socialPlaneRouter.get('/channels', socialGate('ViewSocial'), hostScopedChannels, handler('get /channels'));
 socialPlaneRouter.post('/channels', socialGate('ManageChannels'), handler('post /channels'));
 socialPlaneRouter.post('/channels/:slug/join', socialGate('PostMessage'), handler('post /channels/:slug/join'));
 socialPlaneRouter.post('/channels/:slug/leave', socialGate('ViewSocial'), handler('post /channels/:slug/leave'));

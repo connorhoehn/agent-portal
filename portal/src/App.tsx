@@ -43,6 +43,7 @@ const AssessmentEnterprisePage = lazy(() => import('./pages/assessment/Enterpris
 const AssessmentWorkspacePage = lazy(() => import('./pages/assessment/WorkspacePage'));
 const AssessmentPromptsPage = lazy(() => import('./pages/assessment/PromptsPage'));
 const AssessmentRulesPage = lazy(() => import('./pages/assessment/RulesPage'));
+const AssessmentRubricPage = lazy(() => import('./pages/assessment/RubricPage'));
 const AssessmentRunsPage = lazy(() => import('./pages/assessment/RunsPage'));
 const AssessmentActivityPage = lazy(() => import('./pages/assessment/ActivityPage'));
 const AssessmentDecksPage = lazy(() => import('./pages/assessment/decks/DecksListPage'));
@@ -395,6 +396,8 @@ export function App() {
             <Route path="workspace" element={<Page element={<AssessmentWorkspacePage />} />} />
             <Route path="prompts" element={<Page element={<AssessmentPromptsPage />} />} />
             <Route path="rules" element={<Page element={<AssessmentRulesPage />} />} />
+            {/* The rubric every team is graded against, read-only (AT-7). */}
+            <Route path="rubric" element={<Page element={<AssessmentRubricPage />} />} />
             <Route path="runs" element={<Page element={<AssessmentRunsPage />} />} />
             <Route path="runs/:runId" element={<Page element={<AssessmentRunsPage />} />} />
             <Route path="activity" element={<Page element={<AssessmentActivityPage />} />} />
