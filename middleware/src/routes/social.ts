@@ -59,7 +59,7 @@ import { resolveConversationItems } from '../lib/social-notify.js';
 import { clock } from '../mock/core/index.js';
 import { unreadFor } from '../mock/social-channels.js';
 import { listModeration, type SocialModerationRow } from '../providers/social-moderation.js';
-import { moderatesChannel, removeAsModerator } from '../lib/social-moderation.js';
+import { moderatesChannel, moderatorOf, removeAsModerator } from '../lib/social-moderation.js';
 import { createChannel, DuplicateChannelError, getChannel, listChannels, setChannelArchived, updateChannel, type SocialChannelPrivacy, type SocialChannelRow } from '../providers/social-channels.js';
 import { postThreadMessage, transferChannelOwnership } from '../lib/social-chat.js';
 import { liveMessageId } from '../lib/work-thread.js';
@@ -165,6 +165,8 @@ export interface SocialChannelView {
   archiveReason: string | null;
   /** The caller may rename, re-describe, archive and restore it: its owner, or a tenant admin. */
   mayManage: boolean;
+  /** The caller may remove other people's messages here (a Social admin or the owner; not while archived; ledger S-2). */
+  mayRemoveMessages: boolean;
   /** Messages from others since your read cursor (CM-6), counted as a DM's are; only on a live channel you are in. */
   unreadCount?: number;
 }
@@ -228,6 +230,8 @@ async function channelView(row: SocialChannelRow, userId: string, admin = false)
     archivedBy: row.archivedBy ?? null,
     archiveReason: row.archiveReason ?? null,
     mayManage: admin || mine?.role === 'owner',
+    // The moderation rule's channel half (lib/social-moderation.ts); your own message is the panel's to leave out.
+    mayRemoveMessages: moderatorOf(admin, mine) && !row.archivedAt,
     ...(unreadCount !== undefined ? { unreadCount } : {}),
   };
 }

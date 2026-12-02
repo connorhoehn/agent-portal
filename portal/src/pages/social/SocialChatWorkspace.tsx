@@ -764,7 +764,7 @@ export default function SocialChatWorkspace({ route, embedding }: { route: Socia
       if (!openChannel) return <EmptyState align="start" testId="social-channel-missing" title={`#${slug} is not available`} description="This channel does not exist, or it is private and you are not a member." />;
       if (openChannel.joined) {
         const archived = !!openChannel.archivedAt;
-        return <SocialConversation focusTarget focusMessageId={landingMessage} key={openChannel.channel} channel={openChannel.channel} name={channelLabel(openChannel)} maySend={mayPost && !archived}
+        return <SocialConversation focusTarget focusMessageId={landingMessage} key={openChannel.channel} socialApi={api} channel={openChannel.channel} name={channelLabel(openChannel)} maySend={mayPost && !archived}
           {...(archived ? {} : { onMessages: markChannelRead })}
           belowHeader={<><ChannelManageStrip channel={openChannel} api={api} nameOf={nameOf} editing={editingChannel === openChannel.slug}
             onDone={() => setEditingChannel(null)} onChanged={channelsFetch.refresh} />

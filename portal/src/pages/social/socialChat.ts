@@ -32,6 +32,8 @@ export interface SocialChannel {
   archiveReason?: string | null;
   /** The caller may rename, re-describe, archive and restore it (its owner, or a Social admin). */
   mayManage?: boolean;
+  /** The caller may remove other people's messages (a Social admin or the owner; not while archived; ledger S-2). */
+  mayRemoveMessages?: boolean;
   /** Messages from others since your read cursor (CM-6); only on a live channel you are in. `POST .../read` clears it. */
   unreadCount?: number;
 }

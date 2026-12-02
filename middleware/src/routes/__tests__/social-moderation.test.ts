@@ -145,6 +145,16 @@ describe('a moderator removes someone else\'s message', () => {
     expect(socialModerationLogFixture.rows()).toHaveLength(0);
   });
 
+  it('the channel read says who may remove messages: a Social admin and the owner, not a member, and nobody once it is archived', async () => {
+    const may = async (app: express.Express, slug: string) => (await request(app).get(`/api/social/channels/${slug}`)).body.channel?.mayRemoveMessages;
+    expect(await may(mira(), 'general')).toBe(true);
+    expect(await may(lena(), 'design-reviews')).toBe(true);
+    expect(await may(lena(), 'general')).toBe(false);
+    expect(await may(theo(), 'design-reviews')).toBe(false);
+    expect((await request(mira()).post('/api/social/channels/general/archive').send({ reason: 'Moved to #announcements' })).status).toBe(200);
+    expect(await may(mira(), 'general')).toBe(false);
+  });
+
   it('the reason is read by the author and the channel\'s moderators, not by other members; the log is for Social admins', async () => {
     await remove(mira(), 'general', 'seed-general-3', 'Off-topic');
     const reasons = async (app: express.Express) => ((await request(app).get('/api/social/channels/general/removals')).body.removals as Array<{ reason: string }>).map((r) => r.reason);

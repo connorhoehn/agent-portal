@@ -27,6 +27,11 @@ export const MODERATION_REASON_MAX = 500;
 
 export type ModerationRefusal = { ok: false; status: 400 | 403 | 404 | 409; error: string };
 
+/** Who moderates a channel: a Social admin, or its active owner (the channel read's `mayRemoveMessages` asks this too). */
+export function moderatorOf(admin: boolean, member: { role?: string | null; removedAt?: string | null } | null | undefined): boolean {
+  return admin || (!!member && !member.removedAt && member.role === 'owner');
+}
+
 /** May `session` moderate channel `channel` at all (admin or active owner, and able to read it)? */
 export async function moderatesChannel(session: Session, channel: string): Promise<{ ok: true; admin: boolean } | ModerationRefusal> {
   const slug = channel.startsWith(SOCIAL_CHANNEL_PREFIX) ? slugForChannel(channel) : null;
@@ -39,7 +44,7 @@ export async function moderatesChannel(session: Session, channel: string): Promi
   const member = !!mine && !mine.removedAt;
   if (row.privacy === 'private' && !member) return { ok: false, status: 404, error: `no channel #${slug}` };
   const admin = await socialActionRole(session, 'ManageSocialConfig') !== null;
-  if (!admin && !(member && mine!.role === 'owner')) {
+  if (!moderatorOf(admin, mine)) {
     return { ok: false, status: 403, error: `Only #${slug}'s owner or a Social admin can remove someone else's message` };
   }
   return { ok: true, admin };

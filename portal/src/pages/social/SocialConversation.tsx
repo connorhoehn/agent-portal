@@ -61,6 +61,7 @@ import { socialChatCommands } from '../../components/chat/chatCommandRegistry';
 import { conversationCommands } from './socialConversationModel';
 import { socialAgentApi } from '../../components/chat/conversationAgent';
 import { useCallBlock } from '../../lib/conversationCall';
+import { useChannelModeration } from './useChannelModeration';
 import { conversationSubmitReason } from '../../lib/composerSubmitReason';
 
 const OFFLINE_REASON = offlineReason('this conversation');
@@ -107,6 +108,8 @@ export interface SocialConversationProps {
   onMessages?: (count: number) => void;
   /** The newest message, summarised ("Mira: shipping Friday"), or null — the shell's binding strip shows it. */
   onLatestMessage?: (summary: string | null) => void;
+  /** `/api/social` or the plane's base (moderator removal, S-2); by default the session's tenant decides. */
+  socialApi?: string;
   /** Shell embedding keeps hook state alive even while the panel is closed. */
   renderSurface?: (surface: ReactNode) => ReactNode;
   /** Optional host-owned draft persists across panel close and route changes. */
@@ -188,7 +191,7 @@ export default function SocialConversation(props: SocialConversationProps) {
 function SocialConversationInner({
   channel, name, description, online, avatarUrl, menu, headerActions, belowHeader, onStartCall, callInProgress, recordings, onOpenRecording,
   view, onViewChange, userId, displayName, nameOf, placeholder, onMessages, onLatestMessage,
-  renderSurface, draft, onDraftChange, maySend = false, onRuntimeChange, onSendText, declaredViews, autoRun, onAutoRunDone, focusTarget = false, focusMessageId = null, onToggleGraph, graphOpen = false, graphLabel = 'Work graph', headingLevel, renderGraph, compactCallDock = false,
+  renderSurface, socialApi, draft, onDraftChange, maySend = false, onRuntimeChange, onSendText, declaredViews, autoRun, onAutoRunDone, focusTarget = false, focusMessageId = null, onToggleGraph, graphOpen = false, graphLabel = 'Work graph', headingLevel, renderGraph, compactCallDock = false,
 }: SocialConversationProps) {
   const chat = useChat(channel);
   // While this conversation holds the shell's call: the call bar and tiles above the input.
@@ -267,6 +270,8 @@ function SocialConversationInner({
     .find(m => [...(m.attachments ?? []), ...(Array.isArray(m.metadata?.attachments) ? m.metadata.attachments as ReadonlyArray<{ id?: string; url?: string }> : [])]
       .some(x => x.id === a.id || (!!a.url && x.url === a.url)))?.id ?? null, [threadChat.messages]);
   const portraitChat = { ...threadChat, messages };
+  // A moderator removes someone else's message with a reason (S-2); the server's channel list says who may.
+  const moderation = useChannelModeration({ channel, userId, messages: threadChat.messages as readonly ChatMessage[], nameOf, api: socialApi });
   const listen = gateway?.onMessage;
   useEffect(() => listen?.((frame) => {
     const failure = socialChatError(frame, channel);
@@ -413,7 +418,7 @@ function SocialConversationInner({
       >
         {graphOpen && renderGraph ? renderGraph(messages as readonly ChatMessage[]) : graphOpen ? (
           <WorkGraphActivity subject={{ kind: 'conversation', id: channel }} cursorChannel={channel} mode="split" title={`${name} activity`} className="h-full min-h-[360px]" />
-        ) : <WrappedChatPanel key={channel} chat={portraitChat} highlightedMessageId={landedOn} {...(summarize.localMessages.length ? { localMessages: summarize.localMessages } : {})} reactions={reactions} attachmentSrc={a => attachments.srcFor(a)} onOpenAttachment={a => opener.open(a, messageOfAttachment(a))} pins={pinState.messagePins} currentUserId={userId} displayName={displayName} editable={ready} {...(forward.onForwardMessage ? { onForwardMessage: forward.onForwardMessage } : {})}
+        ) : <WrappedChatPanel key={channel} chat={portraitChat} highlightedMessageId={landedOn} {...(summarize.localMessages.length ? { localMessages: summarize.localMessages } : {})} reactions={reactions} attachmentSrc={a => attachments.srcFor(a)} onOpenAttachment={a => opener.open(a, messageOfAttachment(a))} pins={pinState.messagePins} currentUserId={userId} displayName={displayName} editable={ready} {...(forward.onForwardMessage ? { onForwardMessage: forward.onForwardMessage } : {})} {...moderation}
           renderMessageReferences={message => {
             const page = readDmPageDescriptor(message.metadata?.pageReference);
             return page && typeof message.id === 'string' && channel.startsWith('social:dm:')

@@ -10,9 +10,10 @@
 // group, and Theo reads who archived it and why. Lena restores it and Theo's
 // composer comes back. Theo, now on #general, sees #design-reviews' unread count
 // after Lena posts, and it clears when he opens the channel (CM-6). Theo sends a
-// line with a file; Mira, a Social admin, removes it through the route with a
-// reason (CM-8, CM-25): both Lena and Theo see the row as deleted, Theo reads the
-// reason at /removals and has a bell item, the file answers not-found, and the
+// line with a file; Mira, a Social admin, removes it from the message's menu with
+// a required reason (CM-8, CM-25): Mira, Lena, Theo and Farah all see "Removed by
+// Mira" in its place, Theo (the author) and Lena (the owner) see the reason and
+// Farah (a member) does not, Theo reads the reason at /removals and has a bell item, the file answers not-found, and the
 // Configuration table lists the removal without the message's text. On
 // #moderators the last owner still cannot leave. Exit 0 when every check holds,
 // 1 otherwise.
@@ -212,20 +213,59 @@ try {
   }, 10_000);
   check('the message and its file are found', !!messageId && !!fileUrl, `id ${messageId ?? 'none'}; file ${fileUrl ? 'listed' : 'not listed'}`);
   const miraCtxMod = await signIn(browser, 'u-mira', 'social', 'community-admin');
-  const removed = await miraCtxMod.request.post(`${PORTAL}/api/social/channels/${SLUG}/messages/${encodeURIComponent(messageId ?? 'none')}/remove`, { data: { reason: MOD_REASON } });
-  check('Mira, a Social admin, removes it through the route with a reason', removed.status() === 200, String(removed.status()));
+  const farahCtx = await signIn(browser, 'u-farah', 'social', 'participant');
+  const farah = await farahCtx.newPage();
+  await farah.goto(`${PORTAL}/social/channels/${SLUG}`, { waitUntil: 'domcontentloaded' });
+  const miraPage = await miraCtxMod.newPage();
+  await miraPage.goto(`${PORTAL}/social/channels/${SLUG}`, { waitUntil: 'domcontentloaded' });
+  await composer(miraPage).first().waitFor({ timeout: 30_000 });
+  // Mira removes it from the message's menu (ui-components 2.554.0): the reason field opens in the row.
+  const panel = (page) => page.getByTestId('social-chat-panel').first();
+  const offered = await until(async () => (await panel(miraPage).getByText(MOD_TEXT).count()) > 0, 20_000);
+  check('Mira, a Social admin, sees Theo\'s line', !!offered);
+  const modRow = panel(miraPage).getByTestId('message-row').filter({ hasText: MOD_TEXT }).first();
+  await modRow.hover();
+  await modRow.getByTestId('message-row-actions-toggle').click().catch(() => undefined);
+  const removeButton = miraPage.locator('[data-testid="message-actions-remove"]:visible').first();
+  const hasControl = await until(async () => (await removeButton.count()) > 0, 10_000);
+  check('her message menu offers "Remove message"', !!hasControl);
+  await removeButton.click().catch(() => undefined);
+  const reasonField = miraPage.getByTestId('message-remove-reason').first();
+  await reasonField.waitFor({ timeout: 10_000 }).catch(() => undefined);
+  await shot(miraPage, '4c-mira-remove-reason');
+  const confirmBefore = await miraPage.getByTestId('message-remove-confirm').first().isDisabled().catch(() => null);
+  check('the reason is required: Remove is off until she writes one', confirmBefore === true, `disabled ${confirmBefore}`);
+  await reasonField.fill(MOD_REASON).catch(() => undefined);
+  await miraPage.getByTestId('message-remove-confirm').first().click().catch(() => undefined);
+  await panel(miraPage).locator('[data-testid="message-removed-label"]').first().waitFor({ timeout: 20_000 }).catch(() => undefined);
   // In the conversation's rows (the rail's preview line is the list's, refetched on its own schedule). The
   // ChatPanel's screen-reader announcer (ui-components, span#chat-panel-announcer) keeps the last line it
   // announced after the row is removed: a library gap, printed as a NOTE below rather than checked here.
-  const panel = (page) => page.getByTestId('social-chat-panel').first();
   const shownText = (page) => panel(page).getByText(MOD_TEXT).filter({ hasNot: page.locator('[aria-live]') }).evaluateAll((els) => els.filter((e) => !e.closest('[aria-live]')).length);
-  const deletedFor = async (page) => (await panel(page).getByText('This message was deleted.').count()) > 0 && (await shownText(page)) === 0;
-  check('Lena sees the row as deleted, without its text', !!(await until(() => deletedFor(lena), 20_000)));
-  check('Theo sees the row as deleted, without its text', !!(await until(() => deletedFor(theo), 20_000)));
+  const removedLine = async (page) => (await panel(page).locator('[data-testid="message-removed-label"]').filter({ hasText: /Removed by Mira/ }).count()) > 0 && (await shownText(page)) === 0;
+  const reasonShown = async (page) => (await panel(page).locator('[data-testid="message-removed-reason"]').filter({ hasText: MOD_REASON }).count()) > 0;
+  for (const [who, page] of [['Mira', miraPage], ['Lena', lena], ['Theo', theo], ['Farah', farah]]) {
+    check(`${who} sees "Removed by Mira…" in place of the line, without its text`, !!(await until(() => removedLine(page), 20_000)));
+  }
+  check('Theo, its author, sees the reason under it', !!(await until(() => reasonShown(theo), 15_000)));
+  check('Lena, the channel\'s owner, sees the reason', !!(await until(() => reasonShown(lena), 15_000)));
+  await sleep(1_500);
+  check('Farah, a member who does not moderate, does not see the reason', !(await reasonShown(farah)));
+  const farahControl = await (async () => {
+    const row = panel(farah).getByTestId('message-row').filter({ hasText: /Crit moves to Thursday/ }).first();
+    await row.hover().catch(() => undefined);
+    await row.getByTestId('message-row-actions-toggle').click().catch(() => undefined);
+    const menu = await farah.locator('[data-testid="message-actions"]:visible').count();
+    const n = await farah.locator('[data-testid="message-actions-remove"]:visible').count();
+    await farah.keyboard.press('Escape');
+    return { menu, n };
+  })();
+  check('and Farah is offered no "Remove message" on Lena\'s line (her menu opens)', farahControl.menu > 0 && farahControl.n === 0, `menu ${farahControl.menu}, remove ${farahControl.n}`);
   for (const [who, page] of [['Lena', lena], ['Theo', theo]]) {
     const announced = await page.locator('#chat-panel-announcer, [data-testid="chat-panel-announcer"]').getByText(MOD_TEXT).count();
     if (announced) console.log(`NOTE  ${who}'s ChatPanel announcer still holds the removed text (ui-components gap)`);
   }
+  await shot(farah, '4c-farah-message-removed');
   await shot(lena, '4c-lena-message-removed');
   await shot(theo, '4c-theo-message-removed');
   const reasons = (await (await theoCtx.request.get(`${PORTAL}/api/social/channels/${SLUG}/removals`)).json()).removals ?? [];
@@ -240,7 +280,6 @@ try {
   check('Mira, who removed it, has no such item', !miraItems.some((n) => n.payload?.kind === 'message-removed'));
   const fileStatus = fileUrl ? (await theoCtx.request.get(fileUrl.startsWith('http') ? fileUrl : `${PORTAL}${fileUrl}`)).status() : 0;
   check('the message\'s file answers not-found', fileStatus === 404, `GET → ${fileStatus}`);
-  const miraPage = await miraCtxMod.newPage();
   await miraPage.goto(`${PORTAL}/social/configuration`, { waitUntil: 'domcontentloaded' });
   const table = miraPage.getByTestId('social-moderation-log');
   const listedRemoval = await until(async () => (await table.getByText(MOD_REASON).count()) > 0, 20_000);
@@ -249,6 +288,7 @@ try {
   await table.scrollIntoViewIfNeeded().catch(() => undefined);
   await shot(miraPage, '4d-mira-configuration-moderation');
   await miraCtxMod.close();
+  await farahCtx.close();
 
   // ── Members (CM-24, CM-36) on #moderators: private, Lena's, with Mira. ──
   const PRIV = 'moderators';
