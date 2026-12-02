@@ -124,7 +124,7 @@ const FAMILY_SAMPLES: Record<string, string[]> = {
   'assessment:workgraph': ['assessment:workgraph'], 'social:workgraph': ['social:workgraph'], 'orgiq:deck': ['presence:orgiq:deck:d1'],
   'assessment:doc': ['assessment:doc:1'], 'assessment:team': ['assessment:team:TEAM-1'], 'assessment:knowledge': ['presence:assessment:knowledge:k'],
   'assessment:deck': ['presence:assessment:deck:d1'], 'pipelines:deck': ['presence:pipelines:deck:d1'], 'pipelines:run': ['pipelines:run:r1'],
-  'pipelines:def': ['pipelines:def:d1'], 'access:req': ['access:req:req-0001'],
+  'pipelines:def': ['pipelines:def:d1'], 'orgiq:design': ['orgiq:design:des-1'], 'access:req': ['access:req:req-0001'],
   'interviews:interview': [`presence:interviews:interview:${OTHER}`, `typing:interviews:interview:${OWN}`, `cursor:interviews:interview:${OWN}`],
   'orgiq:lobby': ['presence:orgiq:lobby'], 'assessment:lobby': ['presence:assessment:lobby'], 'pipelines:lobby': ['presence:pipelines:lobby'],
 };

@@ -21,6 +21,7 @@
 // |                               |   (every orgiq role); as a call lobby also the initiative      |                            |
 // |                               |   existing now (lib/page-resources.ts, 2026-10-06)             |                            |
 // | orgiq:work:<id>               | /api/graph/work-items/:id/comments: requireTenant('orgiq')     | DispatchAgentRun (comments)|
+// | orgiq:design:<id>             | /api/designs/:id: requireTenant('orgiq') (every orgiq role)   | DispatchAgentRun (comments)|
 // | orgiq:workgraph[:<subject>]   | /api/work-graph/*: requireTenant('orgiq') + signed-in          | none (server hint/stream)  |
 // |                               |   (a content-free refetch hint; the snapshot route re-decides  |                            |
 // |                               |   every part per request, lib/work-graph/authority.ts)         |                            |
@@ -153,6 +154,11 @@ export const TENANT_CHANNEL_FAMILIES: readonly TenantChannelFamily[] = [
     lobbyResource: 'orgiq-initiative', cursors: true,
     read: tenantOnly('orgiq'), write: tenantOnly('orgiq', 'DispatchAgentRun') },
   { id: 'orgiq:work', tenant: 'orgiq', pattern: new RegExp(`^orgiq:work:${RID}$`), services: DISCUSSION, lobby: false, cursors: true,
+    read: tenantOnly('orgiq'), write: tenantOnly('orgiq', 'DispatchAgentRun') },
+  // A design review's discussion (/iq/designs/:id, ledger W-4 / WP-9): people comment on a
+  // design beside the agents' review thread. Read like the design itself; posting is the
+  // same authority as answering it.
+  { id: 'orgiq:design', tenant: 'orgiq', pattern: new RegExp(`^orgiq:design:${RID}$`), services: DISCUSSION, lobby: false,
     read: tenantOnly('orgiq'), write: tenantOnly('orgiq', 'DispatchAgentRun') },
   // The work graph: the refetch hint on the exact name (lib/work-graph/live.ts),
   // and the workGraph() stream's per-subject router channels

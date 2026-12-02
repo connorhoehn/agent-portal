@@ -8,14 +8,21 @@
 // or a dependency is unapproved (enforced server-side — the gate is
 // structural, not prompt-deep), and an APPROVED review is immutable — a
 // change of direction is a new design that supersedes this one.
+//
+// Ledger W-4 (audit WP-9): people comment on a design in its own page thread,
+// `orgiq:design:<id>` (middleware lib/tenant-channels.ts), drawn in the pane's
+// Discussion tab with its own composer — the column's dock already belongs to
+// the collection's command input. Details is the pane's other tab. Posting is
+// DispatchAgentRun, the same authority as answering the agents.
 
 import { plural } from '../../lib/plural';
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import {
   Avatar,
   Button,
   Chip,
+  EmptyState,
   Inline,
   InlineAlert,
   LoadingState,
@@ -28,13 +35,14 @@ import {
 } from '@connorhoehn/ui-components/shared';
 import { SidePane, useSidePaneHost } from '@connorhoehn/ui-components';
 import { useFetch } from '../../hooks/useFetch';
+import { ConversationOwner, ConversationThread, type ConversationRuntime } from '../../components/chat/ConversationThread';
 import { RecordNotFound, UnavailableNotice, isNotFoundError } from '../../components/UnavailableNotice';
 import { useCrumbLabel } from '../../lib/crumbLabels';
 import { useCapabilities } from '../../lib/capabilities';
 import { relativeTime } from '../../lib/relativeTime';
 import { toastError, toastPending, toastSuccess } from '../../lib/toastStore';
 import { writeJson } from '../../lib/writeJson';
-import { DESIGNS_SOURCE, STATUS_LABEL, STATUS_TONE, designParticipantPortrait, designParticipants, latestSignoffs, nextStep } from './designFormat';
+import { DESIGNS_SOURCE, STATUS_LABEL, designChannel, STATUS_TONE, designParticipantPortrait, designParticipants, latestSignoffs, nextStep } from './designFormat';
 import type { DesignThread } from './types';
 
 interface InitiativeLite {
@@ -43,6 +51,9 @@ interface InitiativeLite {
   contributors: Array<{ personId: string; name: string; role: string | null; avatarUrl?: string | null }>;
 }
 
+/** Why a reader cannot comment: DispatchAgentRun is the design thread's write authority. */
+export const DESIGN_THREAD_READ_ONLY = 'Your role can read this discussion but not comment on designs.';
+
 export default function DesignThreadPage() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -50,6 +61,9 @@ export default function DesignThreadPage() {
   const canSteer = ready && can('DispatchAgentRun');
   const [busy, setBusy] = useState(false);
   const infoPane = useSidePaneHost();
+  const [paneTab, setPaneTab] = useState<'discussion' | 'details'>('discussion');
+  const [conversation, setConversationState] = useState<ConversationRuntime | null>(null);
+  const setConversation = useCallback((next: ConversationRuntime | null) => setConversationState(next), []);
 
   const { data: thread, isLoading, error, refresh } =
     useFetch<DesignThread>(id ? `/api/designs/${encodeURIComponent(id)}` : null, 20_000);
@@ -99,6 +113,7 @@ export default function DesignThreadPage() {
   if (error) return <UnavailableNotice error={error} what="this design" source={DESIGNS_SOURCE} onRetry={refresh} />;
   if (isLoading || !thread) return <LoadingState label="Loading design review…" />;
 
+  const channel = designChannel(thread.id);
   const signoffs = latestSignoffs(thread.signoffs);
   const isTerminal = thread.status === 'approved' || thread.status === 'rejected' || thread.status === 'superseded';
 
@@ -210,8 +225,12 @@ export default function DesignThreadPage() {
               thread.openQuestions > 0 ? `${thread.openQuestions} open question${thread.openQuestions === 1 ? '' : 's'}` : null,
             ]}
           />
-          <Button size="sm" variant="secondary" className="ml-auto" aria-expanded={infoPane.shown && !infoPane.folded}
-            onClick={() => infoPane.shown && !infoPane.folded ? infoPane.collapse() : infoPane.reveal()}>Design details</Button>
+          <Inline gap="xs" className="ml-auto">
+            <Button size="sm" variant="secondary" aria-expanded={infoPane.shown && !infoPane.folded && paneTab === 'discussion'}
+              onClick={() => { if (infoPane.shown && !infoPane.folded && paneTab === 'discussion') infoPane.collapse(); else { setPaneTab('discussion'); infoPane.reveal(); } }}>Discussion</Button>
+            <Button size="sm" variant="secondary" aria-expanded={infoPane.shown && !infoPane.folded && paneTab === 'details'}
+              onClick={() => { if (infoPane.shown && !infoPane.folded && paneTab === 'details') infoPane.collapse(); else { setPaneTab('details'); infoPane.reveal(); } }}>Design details</Button>
+          </Inline>
         </Inline>
 
         <Stack gap="sm" className="border-y border-border py-4">
@@ -227,8 +246,22 @@ export default function DesignThreadPage() {
           </InlineAlert>
         )}
 
-        <SidePane title="Design details" subtitle={thread.title} paneId="design-details" explores widthPx={{ min: 360, max: 440 }} data-testid="design-details-pane">
-          <Stack gap="none" className="min-h-0 flex-1 overflow-y-auto p-4">{rail}</Stack>
+        {/* The thread's ONE runtime; the pane's Discussion tab draws it and owns its composer. */}
+        <ConversationOwner key={channel} channel={channel} maySend={canSteer} onChange={setConversation} />
+        <SidePane title={paneTab === 'discussion' ? 'Discussion' : 'Design details'} subtitle={thread.title} paneId="design-details" explores widthPx={{ min: 360, max: 480 }}
+          tabs={[{ id: 'discussion', label: 'Discussion' }, { id: 'details', label: 'Details' }]} value={paneTab}
+          onValueChange={(next) => setPaneTab(next === 'details' ? 'details' : 'discussion')} data-testid="design-details-pane">
+          {/* The thread stays subscribed while Details is the tab. */}
+          <Stack gap="none" className="min-h-0 flex-1" hidden={paneTab !== 'discussion'} data-testid="design-thread-discussion">
+            {conversation ? (
+              <ConversationThread key={conversation.channel} conversation={conversation} title={`${thread.title} discussion`} notices
+                readOnlyReason={canSteer ? null : DESIGN_THREAD_READ_ONLY} reactions={canSteer}
+                emptyState={<EmptyState testId="design-thread-discussion-empty" align="start" title="No comments yet"
+                  description="Comment on this design here: objections, context, a question for the owner. The agents’ review thread stays in the page." />}
+                data-testid="design-thread-discussion-panel" />
+            ) : <LoadingState label="Loading discussion…" />}
+          </Stack>
+          <Stack gap="none" className="min-h-0 flex-1 overflow-y-auto p-4" hidden={paneTab !== 'details'}>{rail}</Stack>
         </SidePane>
         <Stack gap="md">
           <ReviewThread

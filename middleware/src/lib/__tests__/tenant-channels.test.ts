@@ -50,6 +50,8 @@ const READERS: Array<[string, () => ReturnType<typeof ctx>]> = [
   ['orgiq:session:abc-123', () => ctx('mia', 'orgiq', 'member')],
   ['orgiq:initiative:p-soc2', () => ctx('mia', 'orgiq', 'member')],
   ['orgiq:work:wi-zt-e1', () => ctx('mia', 'orgiq', 'member')],
+  // W-4 (WP-9): a design review's discussion.
+  ['orgiq:design:des-auth-rotation', () => ctx('mia', 'orgiq', 'member')],
   ['assessment:doc:page:100002', () => ctx('ana', 'assessment', 'assessor')],
   ['assessment:doc:h:3k2j1', () => ctx('ana', 'assessment', 'assessor')],
   ['presence:orgiq:deck:idk-0b1c2d3e-0000-4000-8000-000000000001', () => ctx('mia', 'orgiq', 'member')],

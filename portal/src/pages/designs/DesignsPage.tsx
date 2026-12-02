@@ -14,7 +14,7 @@ import { useFetch } from '../../hooks/useFetch';
 import { UnavailableNotice } from '../../components/UnavailableNotice';
 import { useUrlState } from '../../lib/useUrlState';
 import { relativeTime } from '../../lib/relativeTime';
-import { DESIGNS_SOURCE, STATUS_LABEL, STATUS_TONE, filterDesigns, reviewStateLine } from './designFormat';
+import { DESIGNS_ORIGIN, DESIGNS_SOURCE, STATUS_LABEL, STATUS_TONE, filterDesigns, reviewStateLine } from './designFormat';
 import type { DesignReview, DesignStatus } from './types';
 import { CollectionCommandHost } from '../../components/collections/CollectionCommandHost';
 import { collectionCommandAdapter, resolveCollectionTarget } from '../../components/collections/collectionCommands';
@@ -134,6 +134,8 @@ export default function DesignsPage() {
           search={{ value: query, onChange: setQuery, placeholder: 'Search designs', 'aria-label': 'Search designs' }}
           summary={data ? `${reviews.length} design${reviews.length === 1 ? '' : 's'}` : undefined}
           onRefresh={refresh} refreshing={isLoading} />
+        {/* Ledger W-4 (WP-9): the store has no create, so the page says where designs come from. */}
+        <T size="xs" tone="tertiary" wrap data-testid="designs-origin">{DESIGNS_ORIGIN}</T>
         {designsFailure ? (
         <UnavailableNotice
           error={designsFailure}

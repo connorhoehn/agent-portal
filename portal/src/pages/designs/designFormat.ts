@@ -139,3 +139,13 @@ export function nextStep(
 /** Where design reviews are read from, as the clause UnavailableNotice joins
  *  to "…, so this is unknown rather than empty." — not a bare noun. */
 export const DESIGNS_SOURCE = 'The design review service is unavailable';
+
+/**
+ * Where designs come from (ledger W-4, audit WP-9). The design store has no
+ * create: an initiative's agents open a design review when its work reaches a
+ * design question, so the page says that instead of offering a dead button.
+ */
+export const DESIGNS_ORIGIN = 'Agents open a design when an initiative’s work reaches a design question, so a design cannot be started here. Ask the initiative’s agent from its page to raise one; here people answer questions, comment and sign off.';
+
+/** A design's discussion: the page thread `orgiq:design:<id>` (middleware lib/tenant-channels.ts). */
+export const designChannel = (id: string): string => `orgiq:design:${id}`;

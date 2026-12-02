@@ -954,7 +954,7 @@ export async function notifyBudgetGranted(ev: BudgetGrantEvent): Promise<void> {
 
 /** Where each discussion family's thread opens in the portal, or null when it cannot be named. */
 export async function tenantDiscussionLink(bare: string): Promise<{ tenant: 'orgiq' | 'assessment' | 'pipelines' | 'access'; href: string; label: string; place: string } | null> {
-  const m = /^(orgiq:initiative|orgiq:work|pipelines:run|pipelines:def|assessment:doc|assessment:team|access:req):(\S+)$/.exec(bare);
+  const m = /^(orgiq:initiative|orgiq:work|orgiq:design|pipelines:run|pipelines:def|assessment:doc|assessment:team|access:req):(\S+)$/.exec(bare);
   if (!m) return null;
   const id = m[2]!;
   switch (m[1]) {
@@ -968,6 +968,8 @@ export async function tenantDiscussionLink(bare: string): Promise<{ tenant: 'org
       if (!item?.projectId) return null;
       return { tenant: 'orgiq', href: `/iq/projects/${encodeURIComponent(item.projectId)}?tab=work&item=${encodeURIComponent(id)}&view=comments`, label: 'Open the discussion', place: 'a work item discussion' };
     }
+    case 'orgiq:design':
+      return { tenant: 'orgiq', href: `/iq/designs/${encodeURIComponent(id)}`, label: 'Open the design', place: 'a design discussion' };
     case 'pipelines:run':
       return { tenant: 'pipelines', href: `/pipelines/runs/${encodeURIComponent(id)}`, label: 'Open the run', place: 'a run discussion' };
     case 'pipelines:def':

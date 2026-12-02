@@ -11,6 +11,8 @@
 //   W4.g  she raises one from a work item's Brief; it is linked to that item
 //   W4.h  she reopens a decided decision with a reason, confirmed in place; it waits again and its history says why
 //   W4.o  Theo sees neither Raise nor Reopen, and the server refuses both
+//   W4.p  the Designs page says designs are opened by agents and cannot be started here (WP-9)
+//   W4.q  Vera comments on a design in its Discussion tab; the comment shows in the thread; Theo reads it with no composer (WP-9)
 //
 //   node scripts/journeys/w4-plan-records.mjs --out <dir>      (PORTAL_URL, MIDDLEWARE_URL: a mock stack of your own)
 //   or: cd portal && JOURNEY_MIDDLEWARE_PORT=4445 JOURNEY_PORTAL_PORT=5445 node ../scripts/journeys/run-demo-moments.mjs --journey w4-plan-records
@@ -272,6 +274,37 @@ try {
     const reopened = await theo.request.post(`${portal}/api/graph/decisions/${decidedId}/reopen`, { data: { reason: 'no' } });
     return { ok: raise === 0 && reopen === 0 && raised.status() === 403 && reopened.status() === 403,
       detail: `Raise ${raise}, Reopen ${reopen}; raise ${raised.status()}, reopen ${reopened.status()}; ${f1}, ${f2}` };
+  });
+
+  await step('W4.p', async () => {
+    const page = await open(vera, '/iq/designs', (p) => p.getByTestId('designs-origin'));
+    const said = await page.getByTestId('designs-origin').innerText();
+    const f = await shot(page, 'W4p-designs-origin');
+    const create = await page.getByRole('button', { name: /new design|start a design/i }).count();
+    await page.close();
+    return { ok: create === 0 && /cannot be started here/.test(said), detail: `"${said.slice(0, 60)}…", create controls ${create}; ${f}` };
+  });
+
+  await step('W4.q', async () => {
+    const DESIGN = 'des-auth-rotation';
+    const COMMENT = 'Rotation every 90 days clashes with the audit window';
+    const page = await open(vera, `/iq/designs/${DESIGN}`, (p) => p.getByTestId('design-thread-discussion'));
+    const pane = page.getByTestId('design-thread-discussion');
+    const box = pane.getByRole('textbox').first();
+    await box.waitFor({ timeout: 20_000 });
+    await box.click();
+    await box.fill(COMMENT);
+    await box.press('Enter');
+    await pane.getByText(COMMENT).first().waitFor({ timeout: 20_000 });
+    const f1 = await shot(page, 'W4q-design-comment');
+    await page.close();
+    const member = await open(theo, `/iq/designs/${DESIGN}`, (p) => p.getByTestId('design-thread-discussion'));
+    const mpane = member.getByTestId('design-thread-discussion');
+    await mpane.getByText(COMMENT).first().waitFor({ timeout: 20_000 });
+    const readOnly = await mpane.getByText(/cannot comment on designs|can read this discussion/i).count();
+    const f2 = await shot(member, 'W4q-member-design-comment');
+    await member.close();
+    return { ok: readOnly > 0, detail: `comment posted and read by Theo; read-only notice ${readOnly}; ${f1}, ${f2}` };
   });
 } finally {
   await browser.close();
