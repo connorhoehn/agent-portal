@@ -1,6 +1,6 @@
 {
-  "capturedAt": "2026-12-02T19:07:20.387Z",
-  "serverHandlerSha": "898e861125aa1729b400d279072d3d950e663ceec70e4613a5c0c1e15a927390",
+  "capturedAt": "2026-12-02T19:33:56.207Z",
+  "serverHandlerSha": "2012032360d17b1e9a920ccbac7a72d2b591b19a896d33cc5ef71eca8c635c22",
   "baseUrl": "http://127.0.0.1:3011",
   "personas": [
     "orgiq/admin",
@@ -4171,12 +4171,12 @@
         "boxes[].status": "string",
         "boxes[].stopsInMs": "number",
         "boxes[].taskMsLeft": "number",
+        "boxes[].taskStartedAt": "string",
         "boxes[].tokensUsed": "number"
       },
       "values": {
         "boxes[].status": [
           "idle",
-          "provisioning",
           "running",
           "waiting"
         ]
@@ -9037,7 +9037,7 @@
         "points[].bucketStart": "string",
         "points[].count": "number",
         "points[].driftP95": "number",
-        "points[].judgeP50": "null|number",
+        "points[].judgeP50": "number",
         "windowHours": "number"
       },
       "values": {}
@@ -12853,6 +12853,7 @@
         "channels[].lastMessageAt": "string",
         "channels[].lastMessagePreview": "string",
         "channels[].mayManage": "boolean",
+        "channels[].mayRemoveMessages": "boolean",
         "channels[].memberCount": "number",
         "channels[].name": "string",
         "channels[].privacy": "string",
@@ -12879,6 +12880,7 @@
         "channel.lastMessageAt": "string",
         "channel.lastMessagePreview": "string",
         "channel.mayManage": "boolean",
+        "channel.mayRemoveMessages": "boolean",
         "channel.memberCount": "number",
         "channel.name": "string",
         "channel.privacy": "string",
@@ -13084,6 +13086,7 @@
         "channels[].lastMessageAt": "string",
         "channels[].lastMessagePreview": "string",
         "channels[].mayManage": "boolean",
+        "channels[].mayRemoveMessages": "boolean",
         "channels[].memberCount": "number",
         "channels[].name": "string",
         "channels[].privacy": "string",
