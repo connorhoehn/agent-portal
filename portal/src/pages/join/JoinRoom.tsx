@@ -162,7 +162,8 @@ function GuestRoomCall({ room, role, panel, over, onEnded, transcriptAccepted }:
   const lobbyName = room.lobbyName;
   const title = room.round.name;
   // The interview's lobby, bound as the panel's page binds it: the bar's Join walks into the call that is on.
-  const call = useCallBlock(lobbyName, { enabled: false, bind: { title, lobbyName, channel: lobbyName } });
+  // A guest reads the call's disabled reasons in guest-safe words (never the environment or a setting).
+  const call = useCallBlock(lobbyName, { enabled: false, audience: 'guest', bind: { title, lobbyName, channel: lobbyName } });
   const host = useCallHost();
   const phase = host?.call.phase ?? 'idle';
   const joined = call.here && hasJoinedCall(host?.call.call, phase);
@@ -218,7 +219,7 @@ function GuestRoomCall({ room, role, panel, over, onEnded, transcriptAccepted }:
   useEffect(() => { if (!joined) setMiloAnswer(null); }, [joined]);
 
   // Ledger C-31: no video calls on this site. The candidate reads a plain sentence on the page, never the setting's name.
-  const callsOff = !!host?.unavailableDetail;
+  const callsOff = !!host?.callsOff;
   const idle = {
     title: view === 'lost' ? lostWords.title : view === 'rejoin' ? 'You left the call' : 'Your interviewer has let you in',
     body: view === 'lost' ? lostWords.body : view === 'rejoin' ? 'You can join again from the bar at the bottom of the window while the interview is on.'
@@ -304,9 +305,10 @@ function GuestCallBar({ room, panel, chatOpen, onToggleChat, onMiloLine }: { roo
       participantCount={inLive.length} onJoin={() => { void call.rejoin(); }} joinLabel="Join the call"
       className={className} data-testid="join-room-bar" />;
     return <HuddleBar name={title} showContext={false} phase="idle" onStart={host.startBound ?? noop} startLabel="Join the call"
-      // The candidate's reason never names a setting (ledger C-31); the host's own words are for staff.
-      {...(host.unavailableDetail ? { startDisabledReason: callsOffWords('candidate', false).joinReason }
-        : host.unavailableReason ? { startDisabledReason: host.unavailableReason } : !host.startBound ? { startDisabledReason: 'The call is still opening.' } : {})}
+      // The candidate's reasons never name a setting (ledger C-31): the host's guest-safe words, never its staff ones. With calls
+      // off the bar says so in its own notice, and that notice is Join's reason.
+      {...(host.callsOff ? { callsOff: host.guestUnavailableReason ?? true }
+        : host.unavailableReason ? { startDisabledReason: host.guestUnavailableReason ?? 'The call cannot open right now.' } : !host.startBound ? { startDisabledReason: 'The call is still opening.' } : {})}
       className={className} data-testid="join-room-bar" />;
   }
 

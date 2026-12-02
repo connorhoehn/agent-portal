@@ -819,21 +819,19 @@ export function miloLostLine(milo: { phase: string; leftReason: string | null } 
 export type CallLossSeat = 'lead' | 'panel' | 'candidate';
 /** What the room says about the lost call, per seat; `action` is the lead's restart (the others join the call once it is back). */
 /**
- * Ledger C-31 (audit CA-3): what each seat reads when this site has no video calls (the call host's `unavailableDetail`:
- * a setting is missing). Without it nobody could start or end a round. The lead starts and ends the round from the room
- * without a call; the panel waits on the lead; the candidate stays on the page. No seat's words name a setting (those go
- * to the browser console). `joinReason` is the disabled Join button's reason, in the same words.
+ * Ledger C-31 (audit CA-3): what each seat reads when this site has no video calls (the call host's `callsOff`: a setting
+ * is missing). Without it nobody could start or end a round. The lead starts and ends the round from the room without a
+ * call; the panel waits on the lead; the candidate stays on the page. No seat's words name a setting (those go to the
+ * browser console). The disabled Start or Join says why in the bar's own calls-off notice (ui-components 2.553.0).
  */
-export function callsOffWords(seat: CallLossSeat, roomLive: boolean): { hint: string; joinReason: string; action: 'start' | 'end' | null } {
-  const joinReason = 'Video calls are not available here right now';
+export function callsOffWords(seat: CallLossSeat, roomLive: boolean): { hint: string; action: 'start' | 'end' | null } {
   if (seat === 'lead') return roomLive
-    ? { joinReason, action: 'end', hint: 'Video calls are not available here, so this interview runs without a call. Use End interview when you are done.' }
-    : { joinReason, action: 'start', hint: 'Video calls are not available here. Use Start without a call to begin the interview; you end it from this page too.' };
-  if (seat === 'panel') return { joinReason, action: null, hint: roomLive
+    ? { action: 'end', hint: 'Video calls are not available here, so this interview runs without a call. Use End interview when you are done.' }
+    : { action: 'start', hint: 'Video calls are not available here. Use Start without a call to begin the interview; you end it from this page too.' };
+  if (seat === 'panel') return { action: null, hint: roomLive
     ? 'Video calls are not available here, so this interview runs without a call. The lead ends it.'
     : 'Video calls are not available here, so this interview runs without a call. The lead starts it.' };
-  return { joinReason: 'The video call cannot open right now', action: null,
-    hint: 'The video call cannot open right now. Stay on this page: your interviewer will carry on with you here.' };
+  return { action: null, hint: 'The video call cannot open right now. Stay on this page: your interviewer will carry on with you here.' };
 }
 
 export function callLossWords(seat: CallLossSeat): { title: string; body: string; action: string | null } {

@@ -195,6 +195,8 @@ function FooterIdle() {
   // A huddle already live on this page (the host watches the lobby, realtime-modules 0.136): who is in it, and Join.
   const live = lobby && host?.call.phase === 'idle' ? host.call.call : null;
   const joinOff = host?.unavailableReason ?? undefined;
+  // Calls are off here altogether (the host's callsOff): a page that binds a call says so on the bar, in its own notice.
+  const callsOff = !!host?.callsOff && !!lobby;
   const inLive = (live?.participants ?? []).filter(p => !p.isLocal && (p.state === 'in-call' || p.state === 'reconnecting'));
   if (live && inLive.length > 0) return <HuddleBar
     name={lobby!.title}
@@ -205,6 +207,7 @@ function FooterIdle() {
     // No call backend here: Join is off for the same plain reason as Start (ledger S-4, audit CM-53),
     // never a failed join that reads "This call has ended" and is counted in.
     {...(joinOff ? { joinDisabledReason: joinOff } : {})}
+    {...(callsOff ? { callsOff: true } : {})}
     onJoin={() => { if (!joinOff) void host!.call.rejoin(); }}
     onToggleChat={() => { pane.reveal(); focus.request({ mode: 'chat', target: { kind: 'discussion' } }); }}
     chatLabel="Message"
@@ -221,6 +224,7 @@ function FooterIdle() {
     showContext={false}
     phase="idle"
     {...(startReason ? { startDisabledReason: startReason } : {})}
+    {...(callsOff ? { callsOff: true } : {})}
     {...(host?.startBound ? { onStart: host.startBound } : { onStart: noop })}
     startLabel={items.startLabel}
     compact={compact}

@@ -226,9 +226,9 @@ function InterviewRoom({ id }: { id: string }) {
     if (room) hostRef.current?.unbind(room.lobbyName);
     navigate(MY_INTERVIEWS_HREF);
   }, [room, call.here, leave, navigate]);
-  // Ledger C-31: no video calls on this site (a setting is missing; the host logs which). The lead starts the round from the
-  // room's header instead, as the lead's join would (and ends it there too; see RoomWorkspace).
-  const callsOff = !!host?.unavailableDetail;
+  // Ledger C-31: no video calls on this site (the call host's callsOff: a setting is missing, and the host logs which). The
+  // lead starts the round from the room's header instead, as the lead's join would (and ends it there too; see RoomWorkspace).
+  const callsOff = !!host?.callsOff;
   const [startError, setStartError] = useState<string | null>(null);
   const startWithoutCall = useCallback(async () => {
     if (!room || started.current) return;

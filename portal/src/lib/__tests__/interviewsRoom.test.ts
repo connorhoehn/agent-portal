@@ -400,7 +400,7 @@ test('C-31: with calls off, each seat reads a plain sentence and the lead gets a
   assert.match(callsOffWords('panel', true).hint, /lead/);
   const guest = callsOffWords('candidate', false);
   assert.equal(guest.action, null);
-  for (const w of [before, during, callsOffWords('panel', false), guest]) assert.doesNotMatch(`${w.hint} ${w.joinReason}`, settingish);
+  for (const w of [before, during, callsOffWords('panel', false), guest]) assert.doesNotMatch(w.hint, settingish);
   // The header's hint says it, in place of "Join the call from the bar"; a lost call's words still come first.
   const base = { open: true, over: false, lostBody: null, here: false, live: false, roomLive: false, lead: true };
   assert.equal(roomHeaderHint({ ...base, callsOff: true }), before.hint);
