@@ -190,3 +190,12 @@ describe('the render time budget', () => {
     await expect(renderDeckFile(deck('plain'), builtinTheme('plain'), 'png', 1_500)).rejects.toThrow(/longer than 2 seconds/);
   });
 });
+
+describe('control characters after P-29', () => {
+  it('the engine\'s validation strips them, so the save path needs no copy of its own', () => {
+    const valid = validateDeckSpec({ title: 'Quarter\u0007 review', slides: [{ id: 'title', layout: 'title', title: 'Quarter\u0001 review\u001b', sources: src }] });
+    if (!valid.ok) throw new Error(valid.errors.join('; '));
+    expect(valid.spec.title).toBe('Quarter review');
+    expect(valid.spec.slides[0]!.title).toBe('Quarter review');
+  });
+});

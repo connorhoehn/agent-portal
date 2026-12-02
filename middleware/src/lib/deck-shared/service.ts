@@ -4,7 +4,7 @@
 // everything else — validation, CAS append, the SVG preview, the .pptx and its
 // filename — is here once.
 
-import { stripControlChars, stripDeckControlChars } from './control-chars.js';
+import { stripControlChars } from './control-chars.js';
 import { config } from '../../config.js';
 import { agentcore } from '../../providers/index.js';
 import { validateDeckSpec, type DeckSpec } from '@connorhoehn/realtime-modules/deck';
@@ -48,7 +48,7 @@ export async function savePersonRevision<D extends DeckHead>(
 ): Promise<Result<DeckRevisionSummary>> {
   if (!revisions.isRevisionId(body.baseRevisionId)) return { ok: false, status: 400, reason: 'baseRevisionId must name a revision' };
   // Control characters other than tab and line breaks are dropped before validation (control-chars.ts).
-  const valid = validateDeckSpec(stripDeckControlChars(body.spec));
+  const valid = validateDeckSpec(body.spec);
   if (!valid.ok) return { ok: false, status: 400, reason: 'invalid DeckSpec', details: { errors: valid.errors } };
   const hostErrors = hostSpecErrors(valid.spec);
   if (hostErrors.length) return { ok: false, status: 400, reason: 'invalid DeckSpec', details: { errors: hostErrors } };
