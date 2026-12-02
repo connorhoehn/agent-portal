@@ -131,7 +131,7 @@ The owner asked for these to be decided rather than held for review. Each is rec
 
 | Id | Item | Evidence | Status | Next action | Size |
 |---|---|---|---|---|---|
-| AC-2 | Dead ends: a blocking policy refuses the request at submit, so its override can never be reached; a membership can be granted to someone who cannot enter the workspace; the "ask for access" pages have no control and most people cannot request entry at all; the catalog is fixed at nine items. | Audit PA-8, PA-9, PA-22, PA-23 | Open | File a blocked request in a blocked state for an access admin; check the beneficiary can enter the item's workspace; add entry roles to the catalog and a request control to the refusal pages | L |
+| AC-2 | Dead ends, left: the catalog is fixed (PA-9: no add or retire), and nothing can mark a policy "no override". Blocked requests, entry checks on memberships and "Ask for access" shipped 2 December. | Audit PA-9 | In flight | Add and retire catalog items (a sensitive add waits on a second admin); an `overridable` toggle on the Policies page with one seeded no-override policy; extend walk access-ac2. |
 
 ## Social and the shared shell
 

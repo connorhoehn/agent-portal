@@ -104,6 +104,7 @@ Both tenants are on by default: `VITE_ENABLE_PIPELINES` and `VITE_ENABLE_ACCESS`
 - Why: the full form needs an Access grant, which six mock people hold. The quick request covers only items in the caller's current tenant (`middleware/src/routes/access-requests-quick.ts:17-19`). The catalog has no entry role for Work, Social or Pipelines (see PA-9). The fallback is `OtherWorkspace` (`portal/src/App.tsx:466`, `:530`).
 - Fix: let any signed-in person file a request for an entry role from that page, and add the entry roles to the catalog. Size M. Repo: portal, middleware
 - Ledger: new
+- Fixed: 2 Dec 2026, `6c45b4dd0`. A blocked request is filed as blocked and can be overridden; memberships are refused to people who cannot enter; anyone signed in can ask for a workspace's entry role from its refusal page.
 
 #### PA-9: The catalog is fixed at nine seeded items and misses most roles
 - Severity: minor
@@ -330,6 +331,7 @@ My first re-check run invalidated itself, and the cause is by design: any worksp
 - Why: `assessSubmission` returns the 409 before anything is written (`middleware/src/routes/access.ts:639-641`); the override needs an existing open or approved request with a live block (`:846-862`).
 - Fix: file a blocked request in a "blocked by policy" state that goes to an access admin other than the approver, or say plainly that no exception exists. Size M. Repo: middleware, portal
 - Ledger: new
+- Fixed: 2 Dec 2026, `6c45b4dd0`. A blocked request is filed as blocked and can be overridden; memberships are refused to people who cannot enter; anyone signed in can ask for a workspace's entry role from its refusal page.
 
 #### PA-23: A membership granted to someone with no Work role is active but unusable
 - Severity: major
@@ -339,6 +341,7 @@ My first re-check run invalidated itself, and the cause is by design: any worksp
 - Why: provisioning writes only a contribution row (`middleware/src/lib/access-provision.ts:15-17`); nothing checks that the beneficiary can enter the item's workspace, and the catalog has no Work entry role (PA-9).
 - Fix: warn or refuse at preview when the beneficiary holds no role in the item's workspace, or bundle the entry role. Size S to M. Repo: middleware, portal
 - Ledger: new
+- Fixed: 2 Dec 2026, `6c45b4dd0`. A blocked request is filed as blocked and can be overridden; memberships are refused to people who cannot enter; anyone signed in can ask for a workspace's entry role from its refusal page.
 
 #### PA-24: Review campaigns are thin, and removing a last role locks the person out unannounced
 - Severity: minor
