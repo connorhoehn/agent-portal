@@ -22,6 +22,7 @@ import {
   type GovernanceWriteResult, type ManageWriteResult, type InitiativeActor,
 } from '../providers/projects.js';
 import { initiativeManageFor, ownsOrOrgWide } from '../lib/initiative-manage.js';
+import { addContributorFor } from '../lib/initiative-add-contributor.js';
 import { asyncHandler, ValidationError } from '../lib/async-handler.js';
 import { requireAction, resolveSession } from '../lib/authz.js';
 import { mineViewer } from '../lib/mine.js';
@@ -149,6 +150,22 @@ projectsRouter.get('/:id', asyncHandler(async (req, res) => {
   // rule the PATCH below enforces.
   const manage = await initiativeManageFor(session, id);
   res.json({ ...(await canReadBudgets(session) ? project : withholdBudget(project)), canWriteWork, workEdit, manage });
+}));
+
+// GET /api/graph/projects/:id/add-contributor — ledger W-4 (audit WP-10).
+// Membership is an Access request (lib/initiative-add-contributor.ts): this
+// answers whom the caller may request it for on this initiative, each with the
+// request form prefilled, and who can when the caller cannot. A read like the
+// initiative's own; the request itself is decided in Access.
+projectsRouter.get('/:id/add-contributor', asyncHandler(async (req, res) => {
+  const id = String(req.params['id'] ?? '');
+  const project = id ? await getProject(id) : null;
+  if (!project) {
+    res.status(404).json({ error: 'Project not found' });
+    return;
+  }
+  res.setHeader('Cache-Control', 'no-store');
+  res.json(await addContributorFor(resolveSession(req), id, project));
 }));
 
 /**

@@ -1,6 +1,6 @@
 // /access/requests/new — the request form (docs/access-tenant-design.md §4.1),
 // one page on the library's FormWizard: what (a searchable catalog picker,
-// preselected from `?item=`), why (≥20 characters), how long (the item's
+// preselected from `?item=`, and the person from `?for=`), why (≥20 characters), how long (the item's
 // default selected; standing asks for its own reason, A6) and — only when the
 // actor may file for someone else — who, chosen with the library's PersonPicker
 // (an approver's direct reports; for an access admin every person in the
@@ -41,7 +41,7 @@ import {
   ACCESS_API,
   DURATIONS,
   DURATION_LABELS,
-  EMPTY_DRAFT,
+  draftFromQuery,
   JUSTIFICATION_MIN,
   KIND_LABELS,
   STEP_KIND_LABELS,
@@ -103,7 +103,7 @@ export default function RequestNewPage() {
   const people = useFetch<ItemsResponse<AccessPerson>>(mayRequest ? `${ACCESS_API}/beneficiaries` : null);
   const beneficiaries = people.data?.items ?? [];
 
-  const [draft, setDraft] = useState<RequestDraft>(() => ({ ...EMPTY_DRAFT, itemId: params.get('item') ?? '' }));
+  const [draft, setDraft] = useState<RequestDraft>(() => draftFromQuery(params));
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<ReactNode>(null);
   const set = (patch: Partial<RequestDraft>) => { setDraft((d) => ({ ...d, ...patch })); setSubmitError(null); };

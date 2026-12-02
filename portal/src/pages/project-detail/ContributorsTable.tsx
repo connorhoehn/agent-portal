@@ -8,9 +8,10 @@
 // PersonRef — the same link-plus-people-card every other person on this page
 // renders as.
 
-import { DataTable, InlinePlaceholder, T } from '@connorhoehn/ui-components/shared';
+import { DataTable, InlinePlaceholder, Stack, T } from '@connorhoehn/ui-components/shared';
 import type { DataTableColumn } from '@connorhoehn/ui-components/shared';
 import { PersonRef } from './PersonRef';
+import { AddContributor } from './AddContributor';
 import { RoleCycleChip } from '../../components/marketplace/GovernanceEditor';
 import type { ProjectContributor } from './types';
 
@@ -30,8 +31,9 @@ export function ContributorsTable({
   /** Open the shared, page-level person card (keeps the breadcrumb). */
   onOpenPerson: (personId: string, role: string | null) => void;
 }) {
+  // Ledger W-4 (WP-10): the way to add someone sits under the list, empty or not.
   if (contributors.length === 0) {
-    return <InlinePlaceholder>No contributors recorded.</InlinePlaceholder>;
+    return <Stack gap="sm"><InlinePlaceholder>No contributors recorded.</InlinePlaceholder><AddContributor projectId={projectId} /></Stack>;
   }
 
   const columns: DataTableColumn<ProjectContributor>[] = [
@@ -82,12 +84,15 @@ export function ContributorsTable({
   ];
 
   return (
-    <DataTable
-      striped
-      data={contributors}
-      columns={columns}
-      keyField={(c) => c.personId}
-      onRowClick={(c) => onOpenPerson(c.personId, c.role)}
-    />
+    <Stack gap="sm">
+      <DataTable
+        striped
+        data={contributors}
+        columns={columns}
+        keyField={(c) => c.personId}
+        onRowClick={(c) => onOpenPerson(c.personId, c.role)}
+      />
+      <AddContributor projectId={projectId} />
+    </Stack>
   );
 }

@@ -12,6 +12,8 @@
 //   W4.h  she reopens a decided decision with a reason, confirmed in place; it waits again and its history says why
 //   W4.o  Theo sees neither Raise nor Reopen, and the server refuses both
 //   W4.p  the Designs page says designs are opened by agents and cannot be started here (WP-9)
+//   W4.r  Vera (an Access approver) adds a contributor: Add contributor lists herself and her reports, says who files for anyone else, and opens the Access request with the initiative and the person chosen (WP-10)
+//   W4.s  Theo (no Access role) is told who can add a contributor; the server offers him nobody (WP-10)
 //   W4.q  Vera comments on a design in its Discussion tab; the comment shows in the thread; Theo reads it with no composer (WP-9)
 //
 //   node scripts/journeys/w4-plan-records.mjs --out <dir>      (PORTAL_URL, MIDDLEWARE_URL: a mock stack of your own)
@@ -305,6 +307,49 @@ try {
     const f2 = await shot(member, 'W4q-member-design-comment');
     await member.close();
     return { ok: readOnly > 0, detail: `comment posted and read by Theo; read-only notice ${readOnly}; ${f1}, ${f2}` };
+  });
+
+  await step('W4.r', async () => {
+    const AUTH = 'p-observability';
+    const offer = await json(await vera.request.get(`${portal}/api/graph/projects/${AUTH}/add-contributor`));
+    if (!offer?.people?.length) return { ok: false, detail: `server offers nobody: ${JSON.stringify(offer)}` };
+    const page = await open(vera, `/iq/projects/${AUTH}?tab=contributors`, (p) => p.getByTestId('add-contributor-open'));
+    await page.getByTestId('add-contributor-open').click();
+    const picker = page.getByTestId('add-contributor-person');
+    await picker.waitFor({ timeout: 20_000 });
+    const note = await page.getByTestId('add-contributor-note').innerText();
+    await picker.click();
+    const options = page.getByRole('option');
+    await options.first().waitFor({ timeout: 10_000 });
+    const names = await options.allInnerTexts();
+    const pick = names.find((n) => !/Vera Green/.test(n)) ?? names[0];
+    await page.getByRole('option', { name: pick }).click();
+    const f1 = await shot(page, 'W4r-add-contributor');
+    await page.getByTestId('add-contributor-request').click();
+    await page.waitForURL(/\/access\/requests\/new\?/, { timeout: 40_000 });
+    const url = new URL(page.url());
+    await page.getByText('Member of Observability Platform').first().waitFor({ timeout: 40_000 });
+    await page.getByText(pick.trim()).first().waitFor({ timeout: 20_000 });
+    const f2 = await shot(page, 'W4r-access-request-prefilled');
+    await page.close();
+    await vera.request.post(`${portal}/api/session/tenant`, { data: { tenant: 'orgiq' } });
+    await vera.request.post(`${portal}/api/session/role`, { data: { role: 'org-leader' } });
+    return { ok: url.searchParams.get('item') === `initiative:${AUTH}` && !!url.searchParams.get('for') && /manager or an access admin/.test(note),
+      detail: `offered ${names.length} (${names.join(', ')}); chose ${pick}; opened ${url.pathname}${url.search}; note "${note.slice(0, 50)}…"; ${f1}, ${f2}` };
+  });
+
+  await step('W4.s', async () => {
+    const page = await open(theo, '/iq/projects/p-auth-migration?tab=contributors', (p) => p.getByTestId('add-contributor-open'));
+    await page.getByTestId('add-contributor-open').click();
+    const note = page.getByTestId('add-contributor-note');
+    await note.waitFor({ timeout: 20_000 });
+    const said = await note.innerText();
+    const pickers = await page.getByTestId('add-contributor-person').count();
+    const f = await shot(page, 'W4s-member-add-contributor');
+    await page.close();
+    const read = await json(await theo.request.get(`${portal}/api/graph/projects/p-auth-migration/add-contributor`));
+    return { ok: pickers === 0 && read?.scope === 'none' && read?.people?.length === 0 && /access admin/.test(said),
+      detail: `"${said}"; picker ${pickers}; server scope ${read?.scope}; ${f}` };
   });
 } finally {
   await browser.close();

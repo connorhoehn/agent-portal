@@ -416,6 +416,11 @@ export interface RequestDraft {
 
 export const EMPTY_DRAFT: RequestDraft = { beneficiaryId: '', itemId: '', justification: '', duration: '', standingReason: '' };
 
+/** The form's first draft from its link: `?item=` the catalog item, `?for=` the person (ledger W-4, Work's Add contributor). The submit still decides whom the actor may file for. */
+export function draftFromQuery(q: URLSearchParams): RequestDraft {
+  return { ...EMPTY_DRAFT, itemId: q.get('item') ?? '', beneficiaryId: q.get('for') ?? '' };
+}
+
 export type RequestSection = 'who' | 'what' | 'why' | 'howLong';
 
 /** What blocks each section of the request form, or null when it is complete. The SoD verdict is the server's (the preview), not this. */
