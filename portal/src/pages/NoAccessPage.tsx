@@ -11,6 +11,8 @@ import { PAGES } from '../components/shell/portalCommands';
 import { QuickAccessForm } from './projects/BudgetAccess';
 import { mineUrl, openStatusText, quickRequestState, requestHref } from './projects/budgetAccessModel';
 import type { AccessRequest } from '../lib/accessRequests';
+import { writeJson } from '../lib/writeJson';
+import { ENTRY_API, entryAskView, entryUrl, type EntryAskData } from '../lib/entryAsk';
 
 // A route this role may not open (App.tsx `Gate`, UX walk 9 November 2026,
 // defect 1). It used to redirect to the tenant's front door — for a member or
@@ -86,6 +88,9 @@ export default function NoAccessPage({ roles }: { roles: readonly string[] }) {
  * workspace (never the page or its data), and "Switch workspace" appears only when the session holds a
  * grant there; switching lands back on this same URL (lib/pageAccess.ts `otherWorkspaceRefusal`).
  */
+/** The workspaces Access governs: only these have an entry role to ask for (middleware lib/access/types.ts). */
+const GOVERNED: ReadonlySet<string> = new Set(['orgiq', 'assessment', 'social', 'pipelines']);
+
 export function OtherWorkspacePage({ tenant }: { tenant: Tenant }) {
   const { pathname, search, hash } = useLocation();
   const navigate = useNavigate();
@@ -93,7 +98,30 @@ export function OtherWorkspacePage({ tenant }: { tenant: Tenant }) {
   const [switching, setSwitching] = useState(false);
   const refusal = otherWorkspaceRefusal(session, tenant);
   const here = `${pathname}${search}${hash}`;
+  // Ledger AC-2 (PA-8): a workspace the person cannot enter offers "Ask for access" (its entry role, for
+  // themselves; the server decides who may), or the state of the request they already filed.
+  const asks = !!session && refusal.next === 'choose' && GOVERNED.has(tenant);
+  const entry = useFetch<EntryAskData>(asks ? entryUrl(tenant) : null);
+  const [filing, setFiling] = useState(false);
+  const [fileError, setFileError] = useState<string | null>(null);
+  const view = asks ? entryAskView(entry.data) : { action: null, status: null };
   const actions: EmptyStateAction[] = [];
+  if (view.action === 'file') {
+    actions.push({
+      label: filing ? 'Sending…' : view.label,
+      onClick: () => {
+        setFiling(true);
+        setFileError(null);
+        void writeJson<AccessRequest>(ENTRY_API, 'POST', { tenant }).then((res) => {
+          if (!res.ok) setFileError(res.error ?? 'The request could not be sent');
+          entry.refresh();
+        }).finally(() => setFiling(false));
+      },
+    });
+  } else if (view.action === 'form') {
+    const href = view.href;
+    actions.push({ label: view.label, onClick: () => { void enterContext('access', undefined, href); } });
+  }
   if (refusal.next === 'switch') {
     actions.push({
       label: switching ? 'Switching…' : 'Switch workspace',
@@ -107,7 +135,12 @@ export function OtherWorkspacePage({ tenant }: { tenant: Tenant }) {
   if (session) actions.push({ label: 'Back to home', variant: 'link', onClick: () => navigate('/') });
   return (
     <PageSection title={`${workspaceName(tenant)} workspace`}>
-      <CapabilityDeniedFallback title={refusal.title} description={refusal.description} actions={actions} testId="other-workspace" />
+      <CapabilityDeniedFallback
+        title={refusal.title}
+        description={[view.status ? refusal.description.replace(/ Choose another account, or ask for access to [^.]+\./, '') : refusal.description, view.status, fileError].filter(Boolean).join(' ')}
+        actions={actions}
+        testId="other-workspace"
+      />
     </PageSection>
   );
 }

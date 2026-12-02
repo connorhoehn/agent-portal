@@ -49,6 +49,11 @@ export const accessCatalogFixture = defineFixture<AccessCatalogRow>({
   key: 'access.catalog',
   scenarios: {
     default: () => [
+      // Entry roles (ledger AC-2, audit PA-8): the role that lets a person into each workspace, which anyone
+      // signed in may ask for from the workspace's refusal page (Assessment's, assessor, is listed below).
+      role('orgiq', 'member', 'Member in Work', 'Enter Work: read the initiatives, decisions and people you work with.', false, 'standing'),
+      role('social', 'participant', 'Participant in Social', 'Enter Social: post in channels, message people and join calls.', false, 'standing'),
+      role('pipelines', 'author', 'Author in Pipelines', 'Enter Pipelines: read runs and write pipeline definitions.', false, 'standing'),
       role('orgiq', 'sme', 'SME in Work', 'Dispatch agent work against a granted sprint envelope on the initiatives you contribute to.', false, '30d'),
       role('orgiq', 'org-leader', 'Org leader in Work', 'Full org visibility, leaderboards, budget allocation and transaction approval over $10k.', true, '7d'),
       role('assessment', 'assessor', 'Assessor in Assessment', 'Score dimensions and manage submission intake.', false, '30d'),

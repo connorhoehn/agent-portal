@@ -32,13 +32,14 @@ export const ROLE_ORDER = [
 /**
  * The tenant roles the Access catalog offers as requestable items (`role:<tenant>:<role>`), mirroring
  * middleware/src/mock/access-catalog.ts (a test reads that file and fails on drift). orgiq `hr-admin` and
- * `program-owner` are standing grants an org-leader assigns, never requested.
+ * `program-owner` are standing grants an org-leader assigns, never requested. Each workspace's first role is its
+ * entry role (ledger AC-2), which anyone signed in may ask for from the workspace's refusal page.
  */
 export const REQUESTABLE_ROLES: Readonly<Record<string, readonly string[]>> = {
-  orgiq: ['sme', 'org-leader'],
+  orgiq: ['member', 'sme', 'org-leader'],
   assessment: ['assessor', 'lead-assessor'],
-  social: ['moderator'],
-  pipelines: ['operator'],
+  social: ['participant', 'moderator'],
+  pipelines: ['author', 'operator'],
 };
 
 /** The catalog item a (tenant, role) grant is requested as (middleware lib/access/items.ts roleItemId). */

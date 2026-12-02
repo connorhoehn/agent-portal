@@ -207,13 +207,14 @@ describe('quick request refusals', () => {
 
   it('files the Social plane\'s own request item from another workspace (G27), and only that one', async () => {
     const helen = await signIn('u-hr');
-    const plane = await request(app).get('/api/access-requests/mine?itemId=role:social:moderator').set('Cookie', helen);
+    const plane = await request(app).get('/api/access-requests/mine?itemId=role:social:participant').set('Cookie', helen);
     expect(plane.status).toBe(200);
-    const filed = await quick(helen, { itemId: 'role:social:moderator', justification: 'Requested by voice from the orgiq workspace: I need to message the team.', duration: '7d' });
+    const filed = await quick(helen, { itemId: 'role:social:participant', justification: 'Requested by voice from the orgiq workspace: I need to message the team.', duration: '7d' });
     expect(filed.status).toBe(201);
-    expect(filed.body).toMatchObject({ item: expect.objectContaining({ id: 'role:social:moderator' }), status: expect.any(String) });
-    // Any other Social item stays another workspace's.
-    const other = await quick(helen, { itemId: 'role:social:community-admin', justification: JUST, duration: '7d' });
+    expect(filed.body).toMatchObject({ item: expect.objectContaining({ id: 'role:social:participant' }), status: expect.any(String) });
+    // Ledger AC-2: Social's entry role, participant, is now in the catalog and is the plane's item (the least role that
+    // posts). Any other Social item stays another workspace's.
+    const other = await quick(helen, { itemId: 'role:social:moderator', justification: JUST, duration: '7d' });
     expect([400, 403]).toContain(other.status);
   });
 

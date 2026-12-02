@@ -363,6 +363,15 @@ describe('capability boundaries that must not regress', () => {
     for (const [key, spec] of Object.entries(MATRIX)) if (spec.tenant && spec.tenant !== 'orgiq') expect(has(key, 'DecideDecision')).toBe(false);
   });
 
+  test('asking to enter a workspace (ledger AC-2, PA-8) widens no Cedar set: RequestAccess stays with the Access roles', () => {
+    // POST /api/access-requests/entry is the session floor (routes/access-requests-quick.ts `entryAsk`): anyone signed
+    // in may ask for a workspace's entry role for themselves. No seed role gains an action for it, and asking for
+    // anything else, or for someone else, still needs RequestAccess, which only the three Access roles hold.
+    for (const [key, spec] of Object.entries(MATRIX)) {
+      expect([key, spec.granted.includes('*') || has(key, 'RequestAccess')]).toEqual([key, spec.tenant === 'access' || spec.tenant === null]);
+    }
+  });
+
   test('raising a decision (meeting consent): every orgiq role may raise one for the owner; no other tenant\'s role may', () => {
     for (const r of ['orgiq/member', 'orgiq/sme', 'orgiq/program-owner', 'orgiq/org-leader', 'orgiq/hr-admin']) expect(has(r, 'RaiseDecision')).toBe(true);
     for (const [key, spec] of Object.entries(MATRIX)) if (spec.tenant && spec.tenant !== 'orgiq') expect(has(key, 'RaiseDecision')).toBe(false);

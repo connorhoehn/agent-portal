@@ -134,11 +134,11 @@ describe('reads', () => {
     users.find((x) => x.id === 'u-rhea')!.grants = { access: ['requester'], orgiq: ['sme'] };
     const res = await get('/api/access/catalog', 'u-rhea');
     const items = (res.body as { items: CatalogItem[] }).items;
-    // The nine seeded items. The DERIVED sprint envelopes (one per initiative, 2026-10-28,
+    // The twelve seeded items (three of them workspace entry roles, ledger AC-2). The DERIVED sprint envelopes (one per initiative, 2026-10-28,
     // lib/access/items.ts) are listed only when asked for by kind: the Access form cannot file one.
-    expect(items).toHaveLength(9);
+    expect(items).toHaveLength(12);
     expect(items.some((i) => i.kind === 'sprint-envelope')).toBe(false);
-    expect(ids(await get('/api/access/catalog?q=pipeline', 'u-rhea'))).toEqual(['role:pipelines:operator']);
+    expect(ids(await get('/api/access/catalog?q=pipeline', 'u-rhea'))).toEqual(['role:pipelines:author', 'role:pipelines:operator']);
     const envelopes = (await get('/api/access/catalog?kind=sprint-envelope', 'u-rhea')).body as { items: CatalogItem[] };
     expect(envelopes.items.map((i) => i.id).sort()).toEqual(initiatives.rows().map((p) => `envelope:${p.id}`).sort());
     expect(items.find((i) => i.id === 'role:orgiq:sme')).toMatchObject({ heldByActor: true, sodConflicts: [] });

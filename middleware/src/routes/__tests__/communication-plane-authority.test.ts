@@ -196,7 +196,7 @@ describe('reads', () => {
     // The plane's can() has an answer without a grant (voice G10): nothing, and the catalog item that grants posting.
     const caps = await get(`${P}/capabilities`, 'u-eli');
     expect(caps.status).toBe(200);
-    expect(caps.body).toEqual({ tenant: 'orgiq', actions: { ViewSocial: false, PostMessage: false, StartCall: false, ManageChannels: false, ManageTeams: false, ManageRecordings: false }, requestItemId: 'role:social:moderator' });
+    expect(caps.body).toEqual({ tenant: 'orgiq', actions: { ViewSocial: false, PostMessage: false, StartCall: false, ManageChannels: false, ManageTeams: false, ManageRecordings: false }, requestItemId: 'role:social:participant' });
   });
 
   it('the cross-tenant admin reads the plane under its Social admin grant', async () => {

@@ -28,7 +28,8 @@
 import { Router } from 'express';
 import { asyncHandler, ValidationError } from '../lib/async-handler.js';
 import { requireSession, resolveSession } from '../lib/authz.js';
-import { envelopeItemId } from '../lib/access/items.js';
+import { entryItemOf, envelopeItemId, isEntryItem, TENANT_TITLES } from '../lib/access/items.js';
+import { ACCESS_TENANTS, DURATIONS, type AccessTenant } from '../lib/access/types.js';
 import { listCatalog } from '../providers/access.js';
 import { bodyOf, context, fileRequest, ownRequestsFor, parseSubmission, type Ctx } from './access.js';
 import { socialPostRequestItemId } from './social-plane.js';
@@ -119,6 +120,93 @@ accessQuickRouter.get('/mine', asyncHandler(async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   if (!ctx.self) { res.json({ items: [], requestable: false, reason: NO_ACCOUNT_REASON }); return; }
   res.json({ items: ownRequestsFor(ctx, itemId) });
+}));
+
+// ── Asking to enter a workspace (ledger AC-2, audit PA-8) ───────────────────
+//
+// The refusal page of a workspace a person cannot enter offers "Ask for access".
+// The one rule, enforced here and nowhere else: anyone signed in may ask for the
+// ENTRY role of a workspace Access governs (lib/access/items.ts `entryItemOf`, the
+// first role its manifest lists), for THEMSELVES. Anything else, or for anyone
+// else, stays with RequestAccess on POST /api/access/requests. The request is
+// filed through `fileRequest`, so it meets the same chain (manager, then the
+// workspace's steward), the same separation-of-duties rules (a blocking policy
+// files it as blocked; one allowing no exception refuses it), the sensitive-item
+// step and the duplicate refusal, which keeps one open entry request per person
+// and workspace.
+
+const ENTRY_FIELDS = ['tenant', 'itemId', 'beneficiaryId', 'justification', 'duration'] as const;
+
+type EntryAsk = { item: ReturnType<typeof listCatalog>[number]; tenant: AccessTenant } | { status: 400 | 403 | 409; error: string };
+
+/** The entry item a body asks for, or the refusal. Writes nothing. */
+export function entryAsk(ctx: Ctx, b: Record<string, unknown>): EntryAsk {
+  const beneficiaryId = typeof b['beneficiaryId'] === 'string' ? b['beneficiaryId'].trim() : '';
+  if (beneficiaryId && beneficiaryId !== ctx.actor.id) {
+    return { status: 403, error: 'You may ask to enter a workspace only for yourself; requesting for someone else is done in Access' };
+  }
+  const tenant = typeof b['tenant'] === 'string' ? b['tenant'].trim() : '';
+  const itemId = typeof b['itemId'] === 'string' ? b['itemId'].trim() : '';
+  if (!tenant && !itemId) return { status: 400, error: 'tenant or itemId is required' };
+  const catalog = listCatalog();
+  let item: ReturnType<typeof listCatalog>[number] | null = null;
+  if (itemId) {
+    item = catalog.find((i) => i.id === itemId) ?? null;
+    if (!item) return { status: 400, error: `Unknown catalog item: ${itemId}` };
+    if (!isEntryItem(item)) return { status: 403, error: `You may ask here for only the role that lets you into a workspace; ask for ${item.title} in Access` };
+    if (tenant && tenant !== item.tenant) return { status: 400, error: `${item.title} is not an entry role of ${tenant}` };
+  } else {
+    if (!(ACCESS_TENANTS as readonly string[]).includes(tenant)) return { status: 400, error: `Access does not govern a workspace called ${tenant}` };
+    item = entryItemOf(tenant, catalog);
+    if (!item) return { status: 409, error: `${TENANT_TITLES[tenant as AccessTenant]} offers no entry role to ask for; ask an access admin` };
+  }
+  const t = item.tenant as AccessTenant;
+  if ((ctx.self?.grants[t] ?? []).length > 0) return { status: 409, error: `You can already enter ${TENANT_TITLES[t]}` };
+  return { item, tenant: t };
+}
+
+// POST /api/access-requests/entry  { tenant | itemId, justification?, duration? }  → 201 AccessRequest
+accessQuickRouter.post('/entry', asyncHandler(async (req, res) => {
+  const b = bodyOf(req, ENTRY_FIELDS);
+  if (b['duration'] !== undefined && (typeof b['duration'] !== 'string' || !(DURATIONS as readonly string[]).includes(b['duration']))) {
+    throw new ValidationError(`duration must be one of ${DURATIONS.join(', ')}`);
+  }
+  const ctx = await requesterContext(res, req);
+  if (!ctx) return;
+  const ask = entryAsk(ctx, b);
+  if ('error' in ask) {
+    if (ask.status === 400) throw new ValidationError(ask.error);
+    res.status(ask.status).json({ error: ask.error });
+    return;
+  }
+  const sub = parseSubmission({
+    itemId: ask.item.id,
+    justification: typeof b['justification'] === 'string' && b['justification'].trim() ? b['justification'] : `Asked to enter ${TENANT_TITLES[ask.tenant]} from its sign-in page.`,
+    duration: b['duration'] ?? ask.item.defaultDuration,
+  });
+  const out = await fileRequest(ctx, sub);
+  if (out.status === 400) throw new ValidationError(String(out.body['error']));
+  res.status(out.status).json(out.body);
+}));
+
+// GET /api/access-requests/entry?tenant=  → what the refusal page shows: the entry item, whether the person can
+// already enter, whether they use the Access form (they hold an Access role), and their newest request for it.
+accessQuickRouter.get('/entry', asyncHandler(async (req, res) => {
+  const unknown = Object.keys(req.query).filter((k) => k !== 'tenant');
+  if (unknown.length) { res.status(400).json({ error: `Unknown parameter${unknown.length > 1 ? 's' : ''}: ${unknown.join(', ')}` }); return; }
+  const tenant = typeof req.query['tenant'] === 'string' ? req.query['tenant'].trim() : '';
+  if (!(ACCESS_TENANTS as readonly string[]).includes(tenant)) { res.status(400).json({ error: `Access does not govern a workspace called ${tenant || '(none)'}` }); return; }
+  const ctx = await context(req);
+  res.setHeader('Cache-Control', 'no-store');
+  const item = entryItemOf(tenant, listCatalog());
+  const base = { tenant, tenantTitle: TENANT_TITLES[tenant as AccessTenant], item: item ? { id: item.id, title: item.title } : null };
+  if (!ctx.self) { res.json({ ...base, canEnter: false, usesForm: false, request: null, requestable: false, reason: NO_ACCOUNT_REASON }); return; }
+  res.json({
+    ...base,
+    canEnter: (ctx.self.grants[tenant] ?? []).length > 0,
+    usesForm: (ctx.self.grants['access'] ?? []).length > 0,
+    request: item ? ownRequestsFor(ctx, item.id)[0] ?? null : null,
+  });
 }));
 
 /** Why a session with no directory row cannot file a request (POST refuses it; GET /mine says so). */

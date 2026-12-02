@@ -305,8 +305,14 @@ CREATE TABLE IF NOT EXISTS access_review_items (
   PRIMARY KEY (review_id, user_id, tenant, role)
 );
 
--- ── Seed: catalog (9 items) ──────────────────────────────────────────────────
+-- ── Seed: catalog (12 items; the first three are entry roles, ledger AC-2) ──────────────────────────────────────────────────
 INSERT INTO access_catalog_items (id, kind, tenant, role, project_id, title, description, sensitive, default_duration, steward_rule) VALUES
+  ('role:orgiq:member', 'tenant-role', 'orgiq', 'member', NULL, 'Member in Work',
+     'Enter Work: read the initiatives, decisions and people you work with.', FALSE, 'standing', 'tenant-steward'),
+  ('role:social:participant', 'tenant-role', 'social', 'participant', NULL, 'Participant in Social',
+     'Enter Social: post in channels, message people and join calls.', FALSE, 'standing', 'tenant-steward'),
+  ('role:pipelines:author', 'tenant-role', 'pipelines', 'author', NULL, 'Author in Pipelines',
+     'Enter Pipelines: read runs and write pipeline definitions.', FALSE, 'standing', 'tenant-steward'),
   ('role:orgiq:sme', 'tenant-role', 'orgiq', 'sme', NULL, 'SME in Work',
      'Dispatch agent work against a granted sprint envelope on the initiatives you contribute to.', FALSE, '30d', 'tenant-steward'),
   ('role:orgiq:org-leader', 'tenant-role', 'orgiq', 'org-leader', NULL, 'Org leader in Work',

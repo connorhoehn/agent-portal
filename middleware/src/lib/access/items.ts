@@ -99,3 +99,17 @@ export function missingEntry(item: Pick<AccessCatalogRow, 'kind' | 'tenant'>, gr
   if ((grants[item.tenant] ?? []).length > 0) return null;
   return entryRoleOf(item.tenant);
 }
+
+/**
+ * Ledger AC-2 (PA-8): the catalog item that lets a person into `tenant` — the role item for its entry role — or
+ * null when the catalog offers none (Access does not govern the tenant, or the item was retired).
+ */
+export function entryItemOf(tenant: string, catalog: readonly AccessCatalogRow[]): AccessCatalogRow | null {
+  const role = entryRoleOf(tenant);
+  if (!role || !(ACCESS_TENANTS as readonly string[]).includes(tenant)) return null;
+  return catalog.find((i) => i.kind === 'tenant-role' && i.tenant === tenant && i.role === role) ?? null;
+}
+
+/** Is `item` the entry role of its workspace (what anyone signed in may ask for, for themselves)? */
+export const isEntryItem = (item: Pick<AccessCatalogRow, 'kind' | 'tenant' | 'role'>): boolean =>
+  item.kind === 'tenant-role' && (ACCESS_TENANTS as readonly string[]).includes(item.tenant) && item.role === entryRoleOf(item.tenant);

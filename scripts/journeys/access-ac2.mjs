@@ -4,6 +4,9 @@
 //   AC2.b  Priya filed it, so she cannot override it; Malik overrides it with a written reason, and the request goes to its approvers
 //   AC2.c  the request's trail shows the block and the override, with Malik's reason
 //   AC2.d  Priya asks for Member of Observability Platform for Rhea, who holds no Work role: the form says so, she adds Work's entry role to the same request, and the record shows it
+//   AC2.e  Ines, a Pipelines author with no Work role, opens a Work page: the refusal page offers "Ask for access"; she
+//          presses it and the page says it was sent and who decides; reloaded, it shows that state, not a second button (PA-8)
+//   AC2.f  Rachel (Work's steward, an approver in Access) approves it on the record page, and Ines, signed in again, gets into Work
 //
 //   cd portal && JOURNEY_MIDDLEWARE_PORT=4471 JOURNEY_PORTAL_PORT=5471 node ../scripts/journeys/run-demo-moments.mjs --journey access-ac2
 import assert from 'node:assert/strict';
@@ -120,6 +123,55 @@ try {
     await rec.close();
     return { ok: /holds no role in Work/.test(said) && filed.status === 201 && /Member in Work/i.test(shown),
       detail: `form: "${said.slice(0, 100)}"; filed ${filed.status}; record: "${shown}"; ${file}, ${file2}` };
+  });
+
+  // A person with no Access role, in her own workspace (no role switch).
+  async function plainSignIn(userId, tenant) {
+    const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const res = await context.request.post(`${portal}/api/session/login`, { data: { userId } });
+    assert.equal(res.status(), 200, `sign in as ${userId}: ${res.status()}`);
+    if (tenant) {
+      const sw = await context.request.post(`${portal}/api/session/tenant`, { data: { tenant } });
+      assert.equal(sw.status(), 200, `${userId} into ${tenant}: ${sw.status()}`);
+    }
+    return context;
+  }
+  let entryId = null;
+  await step('AC2.e', async () => {
+    const ines = await plainSignIn('u-ines');
+    const page = await open(ines, '/iq/projects', (p) => p.getByRole('button', { name: 'Ask for access' }));
+    const before = await shot(page, 'AC2e-refusal-offers-ask');
+    await page.getByRole('button', { name: 'Ask for access' }).click();
+    const sent = page.getByText(/You asked for access to Work\. .+ decides it/);
+    await sent.waitFor({ timeout: 20_000 });
+    const said = await page.getByTestId('other-workspace').innerText();
+    const after = await shot(page, 'AC2e-asked');
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await sent.waitFor({ timeout: 40_000 });
+    const second = await page.getByRole('button', { name: 'Ask for access' }).count();
+    await page.close();
+    const state = (await api(ines, 'GET', '/api/access-requests/entry?tenant=orgiq')).body;
+    entryId = state.request?.id ?? null;
+    await ines.close();
+    return { ok: /Rachel Kowalski decides it/.test(said) && second === 0 && state.request?.item?.id === 'role:orgiq:member',
+      detail: `"${said.replace(/\s+/g, ' ').slice(0, 200)}"; ask buttons after reload: ${second}; ${state.request?.id} ${state.request?.status}; ${before}, ${after}` };
+  });
+
+  await step('AC2.f', async () => {
+    const rachel = await plainSignIn('u-rachel', 'access');
+    const page = await open(rachel, `/access/requests/${encodeURIComponent(entryId)}`, (p) => p.getByTestId('access-request-approve'));
+    await confirmIn(page, 'access-request-approve');
+    await page.getByText(/Recorded: approve on step/).waitFor({ timeout: 15_000 });
+    await page.close();
+    await rachel.close();
+    const ines = await plainSignIn('u-ines');
+    const into = await ines.request.post(`${portal}/api/session/tenant`, { data: { tenant: 'orgiq' } });
+    const work = await open(ines, '/iq/projects', (p) => p.locator('main h1').first());
+    const refused = await work.getByTestId('other-workspace').count();
+    const file = await shot(work, 'AC2f-ines-in-work');
+    await work.close();
+    await ines.close();
+    return { ok: into.status() === 200 && refused === 0, detail: `switch into Work ${into.status()}; refusal page shown: ${refused}; ${file}` };
   });
 } finally {
   await browser.close();

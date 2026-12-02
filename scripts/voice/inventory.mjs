@@ -637,6 +637,7 @@ export const V2_RULES = [
   [/^POST \/api\/access\/requests\/preview$/, 'not-yet', 'create', 'the preview the card shows before filing'],
   [/^POST \/api\/access\/requests$/, 'not-yet', 'create', 'access request (RequestAccess)'],
   [/^POST \/api\/access-requests\/(quick|envelope)$/, 'not-yet', 'create', 'the in-tenant quick request'],
+  [/^POST \/api\/access-requests\/entry$/, 'not-yet', 'create', "ask to enter a workspace for yourself from its refusal page (session floor, ledger AC-2)"],
   [/^POST \/api\/access\/requests\/:[^/]+\/withdraw$/, 'not-yet', 'update', 'own request'],
   [/^POST \/api\/access\/requests\/:[^/]+\/renew$/, 'not-yet', 'create', 'renew a grant in its warning window (RequestAccess, ledger AC-3)'],
   [/^POST \/api\/access\/requests\/:[^/]+\/steps\/:[^/]+\/decide$/, 'not-yet', 'decide', 'DecideAccess'],
