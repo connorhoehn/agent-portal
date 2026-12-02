@@ -4,7 +4,8 @@
 // viewer may see (everything with DecideAccess, otherwise only their own). The
 // campaign's owner or an access admin decides an item (`item.can.decide`,
 // computed by the server: never their own grant, never twice, never on a
-// closed campaign) through ConfirmDialog; a revoke states its reason and
+// closed campaign) in the item's own row (ledger AC-6): Keep confirms in place,
+// Revoke opens its reason field in the row and confirms in place; a revoke states its reason and
 // becomes a pre-approved revocation request revoked at once, which the row
 // links to. The campaign closes when every item is decided.
 //
@@ -19,12 +20,12 @@ import {
   Chip,
   CloseIcon,
   CollectionToolbar,
-  ConfirmDialog,
   DataTable,
   EmptyState,
   FormField,
   Inline,
   InlineAlert,
+  Input,
   LoadingState,
   PageHeader,
   ProgressBar,
@@ -48,6 +49,7 @@ import { relativeTime } from '../../lib/relativeTime';
 import { writeJson } from '../../lib/writeJson';
 import {
   ACCESS_API,
+  REVIEW_SCOPE,
   TENANT_LABELS,
   filterReviewItems,
   ownReviewStanding,
@@ -88,7 +90,8 @@ function ReviewRecord({ id }: { id: string }) {
   const { data, error, isLoading, refresh } = useFetch<ReviewRecord>(id ? `${ACCESS_API}/reviews/${encodeURIComponent(id)}` : null);
   const [query, setQuery] = useState('');
   const [decision, setDecision] = useState('');
-  const [pending, setPending] = useState<{ item: AccessReviewItem; decision: ReviewDecision } | null>(null);
+  // The row whose Revoke is open: its reason field and confirmation sit in that row.
+  const [revoking, setRevoking] = useState<AccessReviewItem | null>(null);
   const [comment, setComment] = useState('');
   const [closeReason, setCloseReason] = useState('');
   const [busy, setBusy] = useState(false);
@@ -124,14 +127,12 @@ function ReviewRecord({ id }: { id: string }) {
   if (!data) return <LoadingState label={isLoading ? 'Loading campaign…' : 'Loading…'} />;
   const review: AccessReview = data.review;
 
-  async function decide() {
-    if (!pending) return;
-    const { item, decision: d } = pending;
-    setPending(null); setBusy(true); setNotice(null);
+  async function decide(item: AccessReviewItem, d: ReviewDecision) {
+    setRevoking(null); setBusy(true); setNotice(null);
     const res = await writeJson<{ review: AccessReview; item: AccessReviewItem }>(
       `${ACCESS_API}/reviews/${encodeURIComponent(review.id)}/items/${encodeURIComponent(item.id)}/decide`, 'POST',
       // A last role was named in the confirmation (ledger AC-4); the server refuses it otherwise.
-      { decision: d, ...(comment.trim() ? { comment: comment.trim() } : {}), ...(d === 'revoke' && item.lastRole ? { lastRole: 'confirmed' } : {}) });
+      { decision: d, ...(d === 'revoke' && comment.trim() ? { comment: comment.trim() } : {}), ...(d === 'revoke' && item.lastRole ? { lastRole: 'confirmed' } : {}) });
     setBusy(false);
     if (!res.ok) { setNotice({ tone: 'error', text: res.error ?? `The server refused (HTTP ${res.status}). Nothing changed.` }); refresh(); return; }
     setComment('');
@@ -172,7 +173,7 @@ function ReviewRecord({ id }: { id: string }) {
     { key: 'decidedAt', header: 'Decided', numeric: true, render: (i) => (i.decidedAt ? relativeTime(i.decidedAt) : '—') },
   ];
   const anyDecidable = all.some((i) => i.can.decide);
-  const commentProblem = pending ? reviewDecisionProblem(pending.decision, comment) : null;
+  const commentProblem = revoking ? reviewDecisionProblem('revoke', comment) : null;
 
   const page = ACCESS_SURFACES.review;
   return (
@@ -191,8 +192,8 @@ function ReviewRecord({ id }: { id: string }) {
             filters: [{ id: 'decision', label: 'Decision', value: decision, onChange: setDecision, options: DECISION_OPTIONS }],
             summary: `${ofTotal(rows.length, all.length, 'item')}`,
             notices: [review.can.decide
-              ? 'Keep or revoke each grant. A revoke removes it at once through a pre-approved revocation request; nobody decides their own grant.'
-              : `${page.description} Only the campaign’s owner or an access admin decides; you see ${all.length ? 'the items you may see' : 'no item of yours here'}.`],
+              ? `Keep or revoke each grant in its row. A revoke removes it at once through a pre-approved revocation request; nobody decides their own grant. ${REVIEW_SCOPE}`
+              : `${page.description} Only the campaign’s owner or an access admin decides; you see ${all.length ? 'the items you may see' : 'no item of yours here'}. ${REVIEW_SCOPE}`],
             onRefresh: refresh, refreshing: isLoading,
           }} />}
           {review.status === 'open' && review.can.decide && (
@@ -215,10 +216,26 @@ function ReviewRecord({ id }: { id: string }) {
 
             {...(anyDecidable ? {
               rowActions: (i: AccessReviewItem) => (i.can.decide ? (
-                <Inline gap="xs" wrap={false}>
-                  <Button size="sm" variant="secondary" disabled={busy} onClick={() => { setComment(''); setPending({ item: i, decision: 'keep' }); }} data-testid={`access-review-keep-${i.id}`}><CheckIcon />Keep</Button>
-                  <Button size="sm" variant="danger" disabled={busy} onClick={() => { setComment(''); setPending({ item: i, decision: 'revoke' }); }} data-testid={`access-review-revoke-${i.id}`}><CloseIcon />Revoke</Button>
-                </Inline>
+                revoking?.id === i.id ? (
+                  <Inline gap="xs" align="center" wrap={false} data-testid={`access-review-revoke-row-${i.id}`}>
+                    <Input size="sm" className="w-44 shrink-0" value={comment} placeholder="Why (sent to them)" aria-label={`Reason to revoke ${reviewItemTitle(i)}`}
+                      onChange={(e) => setComment(e.target.value)} data-testid="access-review-comment" />
+                    <ConfirmButton size="sm" label={<><CloseIcon />{i.lastRole ? 'Revoke their only role' : 'Revoke'}</>}
+                      question={i.lastRole
+                        ? `Revoke ${i.user.displayName}’s only role? They cannot sign in anywhere until granted one again.`
+                        : `Revoke ${roleLabel(i.role)} in ${TENANT_LABELS[i.tenant]} from ${i.user.displayName} now?`}
+                      confirmLabel="Revoke" cancelLabel="Not now" tone="destructive" actionKind="reject" busy={busy} disabled={!!commentProblem}
+                      onConfirm={() => decide(i, 'revoke')} data-testid={`access-review-revoke-confirm-${i.id}`} />
+                    <Button size="sm" variant="ghost" disabled={busy} onClick={() => setRevoking(null)}>Cancel</Button>
+                  </Inline>
+                ) : (
+                  <Inline gap="xs" wrap={false}>
+                    <ConfirmButton size="sm" variant="secondary" label={<><CheckIcon />Keep</>}
+                      question={`Keep ${roleLabel(i.role)} for ${i.user.displayName}?`} confirmLabel="Keep" cancelLabel="Not now"
+                      actionKind="approve" busy={busy} onConfirm={() => decide(i, 'keep')} data-testid={`access-review-keep-${i.id}`} />
+                    <Button size="sm" variant="danger" disabled={busy} onClick={() => { setComment(''); setRevoking(i); }} data-testid={`access-review-revoke-${i.id}`}><CloseIcon />Revoke</Button>
+                  </Inline>
+                )
               ) : null),
             } : {})}
             emptyMessage={query.trim() || decision ? 'No item matches this search and decision.' : 'No standing grant is in this campaign.'}
@@ -226,23 +243,6 @@ function ReviewRecord({ id }: { id: string }) {
         </Stack>
         <CollectionCommandHost adapter={adapter} disabled={busy} />
       </Stack>
-      <ConfirmDialog
-        open={!!pending}
-        title={pending?.decision === 'revoke' ? `Revoke ${pending ? reviewItemTitle(pending.item) : ''}?` : `Keep ${pending ? reviewItemTitle(pending.item) : ''}?`}
-        body={pending?.decision === 'revoke'
-          ? `${pending.item.lastRole ? `This is ${pending.item.user.displayName}’s only role: after it they cannot sign in to any workspace until someone grants them a role again. ` : ''}${pending.item.user.displayName} loses ${roleLabel(pending.item.role)} in ${TENANT_LABELS[pending.item.tenant]} at once, and every session they hold is signed out at its next request. A pre-approved revocation request records it.`
-          : pending ? `${pending.item.user.displayName} keeps ${roleLabel(pending.item.role)} in ${TENANT_LABELS[pending.item.tenant]}. The decision is recorded on the campaign.` : ''}
-        confirmLabel={pending?.decision === 'revoke' ? (pending.item.lastRole ? 'Revoke their only role' : 'Revoke') : 'Keep'}
-        confirmDisabled={!!commentProblem}
-        cancelLabel="Not now"
-        tone={pending?.decision === 'revoke' ? 'destructive' : 'info'}
-        onConfirm={() => void decide()}
-        onCancel={() => setPending(null)}
-      >
-        <FormField label="Comment" hint={pending?.decision === 'revoke' ? 'Required: it becomes the revocation’s reason, sent to the person.' : 'Optional; recorded on the item.'} required={pending?.decision === 'revoke'}>
-          {(wiring) => <Textarea {...wiring} rows={2} value={comment} onChange={(e) => setComment(e.target.value)} data-testid="access-review-comment" />}
-        </FormField>
-      </ConfirmDialog>
     </CollectionCommandPage>
   );
 }

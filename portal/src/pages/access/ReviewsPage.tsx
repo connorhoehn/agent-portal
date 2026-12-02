@@ -1,8 +1,10 @@
 // /access/reviews — access review campaigns (docs/access-tenant-design.md A10,
-// lane A2): each certifies the standing grants of one workspace. Read from
+// lane A2): each certifies the standing grants of one workspace — its roles;
+// initiative memberships and sprint envelopes are not covered (REVIEW_SCOPE). Read from
 // GET /api/access/reviews by every access role; the progress is counted by the
 // server over the items the viewer may see. An access admin
-// (ManageAccessPolicy) opens a campaign with "New campaign": the server builds
+// (ManageAccessPolicy) opens a campaign with "New campaign" — a section of
+// this page above the table (ledger AC-6), not a drawer: the server builds
 // one item per (user, role) the directory holds in that workspace now. A row
 // opens the campaign's record, where its owner or an access admin decides
 // each item. The command composer only searches, filters, refreshes and opens.
@@ -13,7 +15,6 @@ import {
   Chip,
   CollectionToolbar,
   DataTable,
-  Drawer,
   FormField,
   FormWizard,
   Input,
@@ -36,6 +37,7 @@ import { toastError, toastSuccess } from '../../lib/toastStore';
 import { writeJson } from '../../lib/writeJson';
 import {
   ACCESS_API,
+  REVIEW_SCOPE,
   TENANT_LABELS,
   campaignTitleProblem,
   filterReviews,
@@ -88,7 +90,7 @@ export default function ReviewsPage() {
   const mayOpen = ready && can('ManageAccessPolicy');
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState(() => (params.get('status') === 'open' || params.get('status') === 'closed' ? params.get('status')! : ''));
-  const [drawer, setDrawer] = useState(false);
+  const [creating, setCreating] = useState(false);
   // Ledger AC-4: every campaign has a deadline; two weeks out unless the opener picks another day.
   const twoWeeks = () => new Date(Date.now() + 14 * 86_400_000).toISOString().slice(0, 10);
   const [draft, setDraft] = useState(() => ({ tenant: '', title: '', closesAt: twoWeeks() }));
@@ -113,7 +115,7 @@ export default function ReviewsPage() {
     setBusy(false);
     if (res.ok && res.data) {
       toastSuccess(null, 'Campaign opened', `${res.data.items.length} standing grants in ${TENANT_LABELS[res.data.review.tenant]} to review.`);
-      setDrawer(false); setDraft({ tenant: '', title: '', closesAt: twoWeeks() });
+      setCreating(false); setDraft({ tenant: '', title: '', closesAt: twoWeeks() });
       navigate(reviewHref(res.data.review.id));
       return;
     }
@@ -124,7 +126,7 @@ export default function ReviewsPage() {
   return (
     <CollectionCommandPage data-testid="access-reviews" title={page.title} description={page.description}
       headerActions={mayOpen ? (
-        <Button size="sm" variant="primary" onClick={() => setDrawer(true)} data-testid="access-new-review"><PlusIcon />New campaign</Button>
+        <Button size="sm" variant="primary" onClick={() => setCreating(true)} disabled={creating} data-testid="access-new-review"><PlusIcon />New campaign</Button>
       ) : undefined}>
       <Stack gap="none" className="min-h-0 min-w-0 flex-1">
         <Stack gap="md" className="min-h-0 flex-1 overflow-auto px-[var(--ui-page-gutter)]">
@@ -136,6 +138,51 @@ export default function ReviewsPage() {
             notices: ['A campaign’s owner or an access admin keeps or revokes each standing grant; a revoke becomes a pre-approved revocation request. You see the items you may decide, or your own.'],
             onRefresh: refresh, refreshing: isLoading,
           }} />
+          {creating && (
+            <Stack gap="sm" className="rounded-md border border-border p-4" data-testid="access-review-new-section">
+              <T size="sm" weight="semibold">New review campaign</T>
+              <T size="xs" tone="secondary" wrap>One item per standing grant the workspace holds now.</T>
+            <FormWizard
+              aria-label="New review campaign"
+              data-testid="access-review"
+              onSubmit={create}
+              submitLabel="Open campaign"
+              submittingLabel="Opening…"
+              submitting={busy}
+              secondaryActions={<Button type="button" size="sm" variant="ghost" onClick={() => setCreating(false)}>Cancel</Button>}
+              sections={[
+                {
+                  key: 'workspace', title: 'Which workspace?', error: draft.tenant ? null : 'Choose the workspace whose standing grants to review.',
+                  description: `Every (person, role) grant held there now becomes an item. ${REVIEW_SCOPE}`,
+                  content: (
+                    <FormField label="Workspace" required>
+                      {(wiring) => <Select {...wiring} value={draft.tenant} placeholder="Choose a workspace"
+                        onChange={(e) => setDraft({ ...draft, tenant: e.target.value })} options={TENANT_OPTIONS} data-testid="access-review-tenant" />}
+                    </FormField>
+                  ),
+                },
+                {
+                  key: 'title', title: 'What is it called?', error: campaignTitleProblem(draft.title),
+                  description: 'Shown to reviewers and in every revocation it creates.',
+                  content: (
+                    <FormField label="Title" required>
+                      {(wiring) => <Input {...wiring} value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} data-testid="access-review-title" />}
+                    </FormField>
+                  ),
+                },
+                {
+                  key: 'deadline', title: 'By when?', error: draft.closesAt ? null : 'Choose the day the campaign should be decided by.',
+                  description: 'The deadline reviewers see. The owner or an access admin can close the campaign earlier with a reason.',
+                  content: (
+                    <FormField label="Deadline" required>
+                      {(wiring) => <Input {...wiring} type="date" value={draft.closesAt} onChange={(e) => setDraft({ ...draft, closesAt: e.target.value })} data-testid="access-review-deadline" />}
+                    </FormField>
+                  ),
+                },
+              ]}
+            />
+            </Stack>
+          )}
           {error ? (
             <UnavailableNotice error={error} what="access reviews" source="Review campaigns are read from access_reviews and their items" onRetry={refresh} />
           ) : (
@@ -153,54 +200,6 @@ export default function ReviewsPage() {
         </Stack>
         <CollectionCommandHost adapter={adapter} disabled={busy} />
       </Stack>
-      <Drawer
-        open={drawer}
-        onClose={() => setDrawer(false)}
-        title="New review campaign"
-        subtitle="One item per standing grant the workspace holds now"
-        width={480}
-        data-testid="access-review-drawer"
-      >
-        <FormWizard
-          aria-label="New review campaign"
-          data-testid="access-review"
-          onSubmit={create}
-          submitLabel="Open campaign"
-          submittingLabel="Opening…"
-          submitting={busy}
-          secondaryActions={<Button type="button" size="sm" variant="ghost" onClick={() => setDrawer(false)}>Cancel</Button>}
-          sections={[
-            {
-              key: 'workspace', title: 'Which workspace?', error: draft.tenant ? null : 'Choose the workspace whose standing grants to review.',
-              description: 'Every (person, role) grant held there now becomes an item. Cross-tenant admin grants are not reviewed here.',
-              content: (
-                <FormField label="Workspace" required>
-                  {(wiring) => <Select {...wiring} value={draft.tenant} placeholder="Choose a workspace"
-                    onChange={(e) => setDraft({ ...draft, tenant: e.target.value })} options={TENANT_OPTIONS} data-testid="access-review-tenant" />}
-                </FormField>
-              ),
-            },
-            {
-              key: 'title', title: 'What is it called?', error: campaignTitleProblem(draft.title),
-              description: 'Shown to reviewers and in every revocation it creates.',
-              content: (
-                <FormField label="Title" required>
-                  {(wiring) => <Input {...wiring} value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} data-testid="access-review-title" />}
-                </FormField>
-              ),
-            },
-            {
-              key: 'deadline', title: 'By when?', error: draft.closesAt ? null : 'Choose the day the campaign should be decided by.',
-              description: 'The deadline reviewers see. The owner or an access admin can close the campaign earlier with a reason.',
-              content: (
-                <FormField label="Deadline" required>
-                  {(wiring) => <Input {...wiring} type="date" value={draft.closesAt} onChange={(e) => setDraft({ ...draft, closesAt: e.target.value })} data-testid="access-review-deadline" />}
-                </FormField>
-              ),
-            },
-          ]}
-        />
-      </Drawer>
     </CollectionCommandPage>
   );
 }

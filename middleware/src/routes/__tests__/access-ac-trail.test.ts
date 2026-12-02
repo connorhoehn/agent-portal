@@ -203,6 +203,18 @@ describe('AC-1: every act that changes what someone may do leaves a row', () => 
     const hers = String((await request(app).get('/api/access/audit?format=csv').set('Cookie', rhea)).text);
     expect(hers).not.toMatch(/catalog-updated/);
   });
+
+  it('AC-6: the trail filters by the person whose access an event is about, and so does its export', async () => {
+    const priya = await signIn('u-priya');
+    const omar = await audit(priya, '?person=u-omar');
+    expect(omar.length).toBeGreaterThan(0);
+    expect(omar.every((e) => (e as AccessEvent & { person?: { id: string } | null }).person?.id === 'u-omar')).toBe(true);
+    expect(omar.length).toBeLessThan((await audit(priya)).length);
+    const csv = String((await request(app).get('/api/access/audit?person=u-omar&format=csv').set('Cookie', priya)).text);
+    const lines = csv.trim().split('\r\n');
+    expect(lines.length).toBe(omar.length + 1);
+    expect(lines.slice(1).every((l) => /Omar/.test(l))).toBe(true);
+  });
 });
 
 const HOUR = 3_600_000;

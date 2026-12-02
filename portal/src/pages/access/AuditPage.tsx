@@ -33,16 +33,19 @@ export default function AuditPage() {
   const { session } = useSession();
   const [kind, setKind] = useState('');
   const [actor, setActor] = useState('');
+  const [person, setPerson] = useState('');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [query, setQuery] = useState('');
-  const filters = { kind, actor, from, to };
+  const filters = { kind, actor, person, from, to };
   const { data, error, isLoading, refresh } = useFetch<ItemsResponse<AccessEvent>>(auditUrl(filters), 60_000);
   const all = data?.items ?? [];
-  // The server filters kind, actor and dates; the search narrows what came back.
+  // The server filters kind, actor, person and dates; the search narrows what came back.
   const rows = filterEvents(all, query, '');
   // Everyone who has acted in what this reader has seen, so the actor filter keeps its options while it is set.
   const [actors, setActors] = useState<ReadonlyMap<string, string>>(new Map());
+  // Ledger AC-6: everyone whose access an event was about, kept the same way.
+  const [people, setPeople] = useState<ReadonlyMap<string, string>>(new Map());
   useEffect(() => {
     if (!data) return;
     setActors((prev) => {
@@ -50,8 +53,14 @@ export default function AuditPage() {
       for (const e of data.items) next.set(e.actor?.id ?? 'system', e.actor?.displayName ?? 'The system');
       return next.size === prev.size ? prev : next;
     });
+    setPeople((prev) => {
+      const next = new Map(prev);
+      for (const e of data.items) if (e.person) next.set(e.person.id, e.person.displayName);
+      return next.size === prev.size ? prev : next;
+    });
   }, [data]);
   const actorOptions = [{ value: '', label: 'Anyone' }, ...[...actors].sort((a, b) => a[1].localeCompare(b[1])).map(([value, label]) => ({ value, label }))];
+  const personOptions = [{ value: '', label: 'Anyone' }, ...[...people].sort((a, b) => a[1].localeCompare(b[1])).map(([value, label]) => ({ value, label }))];
   const datesSet = (from ? 1 : 0) + (to ? 1 : 0);
   const scope = auditScopeNotice(session?.role);
 
@@ -76,6 +85,7 @@ export default function AuditPage() {
             filters: [
               { id: 'kind', label: 'Event', value: kind, onChange: setKind, options: KIND_OPTIONS },
               { id: 'actor', label: 'Who acted', value: actor, onChange: setActor, options: actorOptions },
+              { id: 'person', label: 'Whose access', value: person, onChange: setPerson, options: personOptions },
             ],
             filterPanel: {
               activeCount: datesSet,
@@ -103,7 +113,7 @@ export default function AuditPage() {
               loading={isLoading && !data}
               pageSize={25}
               onRowClick={(e) => navigate(eventHref(e))}
-              emptyMessage={query.trim() || kind || actor || datesSet ? 'No event matches these filters.' : 'No access events have been recorded yet.'}
+              emptyMessage={query.trim() || kind || actor || person || datesSet ? 'No event matches these filters.' : 'No access events have been recorded yet.'}
             />
           )}
         </Stack>

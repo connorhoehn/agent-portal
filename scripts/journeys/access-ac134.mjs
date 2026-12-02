@@ -7,7 +7,10 @@
 //   AC3.c  the renewal is revoked; its record says "Revoked", never "Expires in"
 //   AC4.a  Omar asks Rhea a question; she answers on the record and the step returns to Omar with the answer shown
 //   AC4.b  Priya closes a review campaign early with a reason
-//   AC4.c  revoking Kofi's only role says so before it is confirmed
+//   AC4.c  revoking Kofi's only role says so before it is confirmed (AC-6: in his row, not a dialog)
+//   AC6.a  (ledger AC-6) New campaign opens as a section of the Reviews page, not a drawer, and says what it does not cover
+//   AC6.b  keeping a grant confirms in its row; revoking Kofi's only role goes through in his row with its reason
+//   AC6.c  the trail filters by whose access an event is about, and Export downloads that same set
 //
 //   cd portal && JOURNEY_MIDDLEWARE_PORT=4430 JOURNEY_PORTAL_PORT=5430 node ../scripts/journeys/run-demo-moments.mjs --journey access-ac134
 import assert from 'node:assert/strict';
@@ -218,17 +221,75 @@ try {
     return { ok: !!made.body.review.closesAt && /closed early/.test(ev?.reason ?? ''), detail: `deadline ${made.body.review.closesAt}; trail "${ev?.reason}"; ${file}` };
   });
 
+  let spot = null;
   await step('AC4.c', async () => {
     const made = await api(priya, 'POST', '/api/access/reviews', { tenant: 'pipelines', title: 'Pipelines spot check' });
+    spot = made.body;
     const kofi = made.body.items.find((i) => i.user.id === 'u-kofi');
     const page = await open(priya, `/access/reviews/${made.body.review.id}`, (p) => p.getByTestId(`access-review-revoke-${kofi.id}`));
     await page.getByTestId(`access-review-revoke-${kofi.id}`).click();
-    const dialog = page.getByRole('dialog');
-    await dialog.waitFor({ timeout: 10_000 });
-    const said = await dialog.innerText();
+    const row = page.getByTestId(`access-review-revoke-row-${kofi.id}`);
+    await row.waitFor({ timeout: 10_000 });
+    await row.getByTestId('access-review-comment').fill('Left the pipelines rota this quarter.');
+    await page.getByTestId(`access-review-revoke-confirm-${kofi.id}`).click();
+    const ask = page.getByTestId(`access-review-revoke-confirm-${kofi.id}`);
+    await page.getByTestId(`access-review-revoke-confirm-${kofi.id}-confirm`).waitFor({ timeout: 10_000 });
+    const said = await ask.innerText();
+    const dialogs = await page.getByRole('dialog').count();
     const file = await shot(page, 'AC4c-last-role-warning');
     await page.close();
-    return { ok: kofi.lastRole === true && /only role/.test(said), detail: `"${said.replace(/\s+/g, ' ').slice(0, 170)}"; ${file}` };
+    return { ok: kofi.lastRole === true && /only role/.test(said) && dialogs === 0, detail: `"${said.replace(/\s+/g, ' ').slice(0, 170)}"; dialogs ${dialogs}; ${file}` };
+  });
+
+  await step('AC6.a', async () => {
+    const page = await open(priya, '/access/reviews', (p) => p.getByTestId('access-new-review'));
+    await page.getByTestId('access-new-review').click();
+    const section = page.getByTestId('access-review-new-section');
+    await section.waitFor({ timeout: 10_000 });
+    const text = await section.innerText();
+    const dialogs = await page.getByRole('dialog').count();
+    const file = await shot(page, 'AC6a-new-campaign-in-page');
+    await page.close();
+    return { ok: dialogs === 0 && /initiative memberships and sprint envelopes are not covered/.test(text), detail: `dialogs ${dialogs}; "${text.replace(/\s+/g, ' ').slice(0, 160)}"; ${file}` };
+  });
+
+  await step('AC6.b', async () => {
+    assert.ok(spot, 'AC4.c made no campaign');
+    const kofi = spot.items.find((i) => i.user.id === 'u-kofi');
+    const other = spot.items.find((i) => i.user.id !== 'u-kofi' && i.can?.decide !== false && i.user.id !== 'u-priya');
+    assert.ok(other, 'no second item to keep');
+    const page = await open(priya, `/access/reviews/${spot.review.id}`, (p) => p.getByTestId(`access-review-keep-${other.id}`));
+    await confirmIn(page, `access-review-keep-${other.id}`);
+    await page.getByTestId('access-review-notice').filter({ hasText: 'Kept' }).waitFor({ timeout: 15_000 });
+    await page.getByTestId(`access-review-revoke-${kofi.id}`).click();
+    await page.getByTestId(`access-review-revoke-row-${kofi.id}`).getByTestId('access-review-comment').fill('Left the pipelines rota this quarter.');
+    await confirmIn(page, `access-review-revoke-confirm-${kofi.id}`);
+    const done = page.getByTestId('access-review-notice').filter({ hasText: 'Revoked' });
+    await done.waitFor({ timeout: 15_000 });
+    const said = await done.innerText();
+    const file = await shot(page, 'AC6b-decided-in-rows');
+    await page.close();
+    const items = (await api(priya, 'GET', `/api/access/reviews/${spot.review.id}`)).body.items;
+    const k = items.find((i) => i.id === kofi.id); const o = items.find((i) => i.id === other.id);
+    return { ok: k?.decision === 'revoke' && o?.decision === 'keep', detail: `kept ${o?.user?.displayName}, revoked ${k?.user?.displayName}: "${said}"; ${file}` };
+  });
+
+  await step('AC6.c', async () => {
+    const page = await open(priya, '/access/audit', (p) => p.getByTestId('access-audit-table').getByRole('row').nth(1));
+    // The toolbar's filters live in its Filters panel.
+    await page.getByRole('button', { name: /^Filters/ }).first().click();
+    const filter = page.getByLabel('Whose access').first();
+    await filter.waitFor({ timeout: 10_000 });
+    if ((await filter.evaluate((e) => e.tagName)) === 'SELECT') await filter.selectOption({ label: 'Kofi Mensah' });
+    else { await filter.click(); await page.getByRole('option', { name: /Kofi/ }).first().click(); }
+    await page.waitForResponse((r) => r.url().includes('/api/access/audit?') && r.url().includes('person='), { timeout: 15_000 }).catch(() => null);
+    await page.getByTestId('access-audit-table').getByText(/Kofi/).first().waitFor({ timeout: 15_000 });
+    const file = await shot(page, 'AC6c-trail-by-person');
+    const [download] = await Promise.all([page.waitForEvent('download', { timeout: 20_000 }), page.getByTestId('access-audit-export').click()]);
+    const csv = fs.readFileSync(await download.path(), 'utf8').trim().split('\r\n');
+    await page.close();
+    const rows = csv.slice(1);
+    return { ok: rows.length > 0 && rows.every((l) => /Kofi/.test(l)), detail: `${rows.length} exported rows, all about Kofi; first "${(rows[0] ?? '').slice(0, 110)}"; ${file}` };
   });
 } finally {
   await browser.close();

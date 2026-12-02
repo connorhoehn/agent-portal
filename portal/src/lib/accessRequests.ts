@@ -190,6 +190,8 @@ export interface AccessEvent {
   before?: string | null; after?: string | null; reason?: string | null;
   /** What the event is about, in words (the item and its beneficiary, the policy, the delegation). */
   subject?: string | null;
+  /** Whose access the event is about (ledger AC-6): a request's beneficiary, a delegation's delegate. */
+  person?: AccessPerson | null;
 }
 
 export interface ItemsResponse<T> { items: T[]; limits?: unknown }
@@ -582,13 +584,23 @@ export function loosensSensitive(row: { sensitive: boolean; defaultDuration: Acc
 }
 
 /** The audit trail's server filters (ledger AC-1): kind, actor (a user id or "system") and a date range. */
-export interface AuditFilters { kind: string; actor: string; from: string; to: string }
+/**
+ * What a review campaign covers (ledger AC-6, decided 1 December): the
+ * workspace roles people hold. Initiative memberships and sprint envelopes are
+ * requestable access too, but a campaign does not certify them yet, so a
+ * reviewer is told what is not covered.
+ */
+export const REVIEW_SCOPE = 'A campaign reviews workspace roles only: initiative memberships and sprint envelopes are not covered, nor cross-tenant admin grants.';
+
+/** `person` (ledger AC-6): whose access the event is about, a user id. */
+export interface AuditFilters { kind: string; actor: string; person?: string; from: string; to: string }
 
 /** GET /api/access/audit with the filters; `csv` asks for the export of the same set. */
 export function auditUrl(f: AuditFilters, csv = false): string {
   const q = new URLSearchParams();
   if (f.kind) q.set('kind', f.kind);
   if (f.actor) q.set('actor', f.actor);
+  if (f.person) q.set('person', f.person);
   if (f.from) q.set('from', f.from);
   if (f.to) q.set('to', f.to);
   if (csv) q.set('format', 'csv');

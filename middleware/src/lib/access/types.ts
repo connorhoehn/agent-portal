@@ -209,6 +209,8 @@ export interface AccessEvent {
   before?: string | null; after?: string | null; reason?: string | null;
   /** What the event is about, in words: the item and its beneficiary, the policy's title, or the delegation's parties. */
   subject?: string | null;
+  /** Whose access the event is about (ledger AC-6): a request's beneficiary, a delegation's delegate; null for a policy, catalog or campaign event. */
+  person?: Person | null;
 }
 
 /** A directory user as the resolver needs it: current grants and the org-graph link. */

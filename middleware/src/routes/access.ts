@@ -414,6 +414,8 @@ accessRouter.get('/audit', requireAction('ViewAccess'), asyncHandler(async (req,
   // Filters (ledger AC-1): the kind of event, who acted (a user id, or "system"), and a date range (inclusive days or instants).
   const kinds = new Set((str(req.query['kind']) ?? '').split(',').map((k) => k.trim()).filter(Boolean));
   const actor = str(req.query['actor']);
+  // Ledger AC-6: the person whose access an event is about (a user id).
+  const person = str(req.query['person']);
   const from = auditBound(req.query['from'], 'from');
   const to = auditBound(req.query['to'], 'to');
   const format = str(req.query['format']);
@@ -453,15 +455,19 @@ accessRouter.get('/audit', requireAction('ViewAccess'), asyncHandler(async (req,
     const d = e.delegationId ? delegations.get(e.delegationId) : null;
     return d ? `Delegation · ${personFor(ctx.dir, d.delegatorId)?.displayName ?? d.delegatorId} to ${personFor(ctx.dir, d.delegateId)?.displayName ?? d.delegateId}` : null;
   };
+  /** Whose access an event is about: a request's beneficiary, a delegation's delegate (who gains the decisions); else nobody. */
+  const personOf = (e: { requestId: string | null; delegationId: string | null }): string | null =>
+    (e.requestId ? requestRows.get(e.requestId)?.beneficiaryId : e.delegationId ? delegations.get(e.delegationId)?.delegateId : null) ?? null;
   const all = listEvents().filter((e) => seen(e) && (!requestId || e.requestId === requestId)
     && (kinds.size === 0 || kinds.has(e.kind))
+    && (!person || personOf(e) === person)
     && (!actor || (actor === 'system' ? e.actorId === null : e.actorId === actor))
     && (!from || e.at >= from) && (!to || e.at <= to));
   // The decision that completes a chain writes `step-approved` and `approved` at one instant; the trail shows the pair as one line.
   const collapsed = all.filter((e) => !(e.kind === 'approved' && all.some((o) => o !== e && o.kind === 'step-approved' && o.requestId === e.requestId && o.at === e.at && o.afterStatus === e.afterStatus)));
   const items: AccessEvent[] = collapsed
     .sort((a, b) => b.at.localeCompare(a.at) || b.id.localeCompare(a.id))
-    .map((e) => ({ id: e.id, at: e.at, requestId: e.requestId, policyId: e.policyId, delegationId: e.delegationId, catalogItemId: e.catalogItemId ?? null, reviewId: e.reviewId ?? null, actor: personFor(ctx.dir, e.actorId), kind: e.kind, before: e.beforeStatus, after: e.afterStatus, reason: e.reason, subject: subjectOf(e) }))
+    .map((e) => ({ id: e.id, at: e.at, requestId: e.requestId, policyId: e.policyId, delegationId: e.delegationId, catalogItemId: e.catalogItemId ?? null, reviewId: e.reviewId ?? null, actor: personFor(ctx.dir, e.actorId), kind: e.kind, before: e.beforeStatus, after: e.afterStatus, reason: e.reason, subject: subjectOf(e), person: personFor(ctx.dir, personOf(e)) }))
     .filter((e) => !q || [e.requestId ?? '', e.policyId ?? '', e.delegationId ?? '', e.subject ?? '', e.kind, e.reason ?? '', e.actor?.displayName ?? ''].some((s) => s.toLowerCase().includes(q)));
   res.setHeader('Cache-Control', 'no-store');
   if (format === 'csv') {
