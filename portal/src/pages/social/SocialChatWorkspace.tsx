@@ -60,6 +60,7 @@ import { writeJson } from '../../lib/writeJson';
 import { useEmbeddedSocial } from '../../components/shell/EmbeddedSocial';
 import SocialConversation, { conversationView } from './SocialConversation';
 import { ChannelManageStrip } from './ChannelManageStrip';
+import { ChannelMembersPane } from './ChannelMembersPane';
 import CallLogPane, { type CallsResponse } from './CallLogPane';
 import RecordingsPane from './RecordingsPane';
 import { roomSummaryTargets } from './socialRoomSummary';
@@ -211,6 +212,8 @@ export default function SocialChatWorkspace({ route, embedding }: { route: Socia
   const channelsFetch = useFetch<{ channels: SocialChannel[] }>(`${api}/channels`);
   /** The channel whose name, description and archive fields are open under its header (ledger S-2). */
   const [editingChannel, setEditingChannel] = useState<string | null>(null);
+  /** The channel whose Members pane is open under its header (ledger S-2, CM-24). */
+  const [membersOf, setMembersOf] = useState<string | null>(null);
   const dmsFetch = useFetch<{ conversations: SocialDm[] }>(`${api}/dms`, 30_000);
   const peopleFetch = useFetch<{ people: SocialPerson[]; selfId?: string }>(`${api}/people`);
   const teamScope = JSON.stringify([me, session?.tenant, session?.role, session?.grants, session?.masquerading]);
@@ -755,14 +758,18 @@ export default function SocialChatWorkspace({ route, embedding }: { route: Socia
       if (openChannel.joined) {
         const archived = !!openChannel.archivedAt;
         return <SocialConversation focusTarget focusMessageId={landingMessage} key={openChannel.channel} channel={openChannel.channel} name={channelLabel(openChannel)} maySend={mayPost && !archived}
-          belowHeader={<ChannelManageStrip channel={openChannel} api={api} nameOf={nameOf} editing={editingChannel === openChannel.slug}
-            onDone={() => setEditingChannel(null)} onChanged={channelsFetch.refresh} />}
+          belowHeader={<><ChannelManageStrip channel={openChannel} api={api} nameOf={nameOf} editing={editingChannel === openChannel.slug}
+            onDone={() => setEditingChannel(null)} onChanged={channelsFetch.refresh} />
+            {membersOf === openChannel.slug && <ChannelMembersPane key={openChannel.slug} channel={openChannel} api={api} me={me} people={roster}
+              onClose={() => setMembersOf(null)} onChanged={channelsFetch.refresh} onLeft={() => { setMembersOf(null); channelsFetch.refresh(); }} />}</>}
           description={`${openChannel.memberCount} ${openChannel.memberCount === 1 ? 'member' : 'members'}${openChannel.description ? ` · ${openChannel.description}` : ''}`}
           view={graph ? 'chat' : view} onViewChange={setView} {...graphPropsFor(openChannel.channel, `#${openChannel.slug}`)}
           {...conversationCall(openChannel.channel, `#${openChannel.slug}`)} callInProgress={call.activeLobby === openChannel.channel}
           recordings={recordingsFor(openChannel.channel)} onOpenRecording={openRecording}
           menu={[...(openChannel.mayManage && !archived ? [{ label: 'Edit channel', onSelect: () => setEditingChannel(openChannel.slug), 'data-testid': 'social-edit-channel' }] : []),
-            { label: `Leave #${openChannel.slug}`, danger: true, disabled: busy, onSelect: () => void channelMembership('leave', openChannel), 'data-testid': 'social-leave-channel' }]}
+            { label: 'Members', onSelect: () => setMembersOf(openChannel.slug), 'data-testid': 'social-channel-open-members' },
+            // Leave is confirmed in place, in the Members pane (ledger S-2, CM-24).
+            { label: `Leave ${channelLabel(openChannel)}`, danger: true, disabled: busy, onSelect: () => setMembersOf(openChannel.slug), 'data-testid': 'social-leave-channel' }]}
           userId={me} displayName={displayName} nameOf={nameOf} placeholder={`Message #${openChannel.slug}`}
           onLatestMessage={(summary) => openRowChanged(openChannel.channel, summary)} />;
       }

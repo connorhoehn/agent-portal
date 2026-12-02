@@ -49,7 +49,7 @@ import { errorHandler } from '../../lib/async-handler.js';
 import { getUser, listUsers, type UserInfo } from '../../providers/identity.js';
 import { isAllowed, requireTenant } from '../../lib/authz.js';
 import { createMemorySocialChatBackend, setSocialChatBackend, type SocialChatBackend } from '../../lib/social-chat.js';
-import { createChannel } from '../../providers/social-channels.js';
+import { createChannel, setChannelArchived } from '../../providers/social-channels.js';
 import {
   socialCallLogFixture, socialRecordingsFixture, socialRecordingTranscriptsFixture, socialRoomMembersFixture, socialRoomsFixture,
   socialTeamMembersFixture, socialTeamsFixture,
@@ -98,6 +98,8 @@ beforeEach(async () => {
   chat = createMemorySocialChatBackend({ fixtures: false }); setSocialChatBackend(chat);
   for (const [slug, privacy] of [['plane-open', 'public'], ['plane-private', 'private'], ['plane-general', 'public']] as const) {
     await createChannel({ slug, name: slug, description: null, privacy, createdBy: 'u-mira' }).catch(() => undefined);
+    // The directory outlives a test: one a previous test emptied was archived (ledger S-2, CM-36); each test starts it open.
+    await setChannelArchived(slug, null);
   }
   for (const userId of ['u-theo', 'u-operator', 'u-sana']) {
     await chat.membershipStore.putMember({ channel: 'social:ch:plane-general', userId, role: 'member', addedBy: userId,

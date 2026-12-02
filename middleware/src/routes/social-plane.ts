@@ -123,6 +123,9 @@ socialPlaneRouter.post('/channels/:slug/leave', socialGate('ViewSocial'), handle
 socialPlaneRouter.patch('/channels/:slug', socialGate('ViewSocial'), handler('patch /channels/:slug'));
 socialPlaneRouter.post('/channels/:slug/archive', socialGate('ViewSocial'), handler('post /channels/:slug/archive'));
 socialPlaneRouter.post('/channels/:slug/restore', socialGate('ViewSocial'), handler('post /channels/:slug/restore'));
+socialPlaneRouter.post('/channels/:slug/members', socialGate('ViewSocial'), handler('post /channels/:slug/members'));
+socialPlaneRouter.delete('/channels/:slug/members/:userId', socialGate('ViewSocial'), handler('delete /channels/:slug/members/:userId'));
+socialPlaneRouter.post('/channels/:slug/owner', socialGate('ViewSocial'), handler('post /channels/:slug/owner'));
 socialPlaneRouter.get('/dms', socialGate('ViewSocial'), handler('get /dms'));
 socialPlaneRouter.get('/people', socialGate('ViewSocial'), handler('get /people'));
 socialPlaneRouter.get('/resolve', socialGate('ViewSocial'), handler('get /resolve'));

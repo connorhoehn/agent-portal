@@ -8,7 +8,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
-  archivedChannelRailItems, channelLabel,
+  archivedChannelRailItems, channelLabel, channelMemberRules,
   activeNow, channelHref, channelRailItems, conversationRecordings, dmCandidates, dmHref, dmMembers, dmPeers, dmRailItems, dmTitle,
   matchesRailFilter, mentionItems, privacyForApi, slugFromChannel, socialInbox, withPresence, type SocialChannel, type SocialDm,
 } from '../socialChat.ts';
@@ -182,4 +182,20 @@ test('an archived channel leaves the channel rows for the folded Archived group;
   assert.deepEqual(archivedChannelRailItems([open, closed]).map((r) => r.channel), ['social:ch:old']);
   assert.equal(channelLabel(open), '#front-door');
   assert.equal(channelLabel({ slug: 'old' }), '#old');
+});
+
+const member = (userId: string, role: 'owner' | 'member') => ({ userId, displayName: userId, role, addedAt: '' });
+test('channelMemberRules (S-2, CM-24): a manager removes and hands ownership to others; the only owner cannot be removed or leave while others remain', () => {
+    const rules = channelMemberRules([member('lena', 'owner'), member('mira', 'member')], 'lena', true);
+    assert.deepEqual(rules.rows, [
+      { userId: 'lena', mayRemove: false, mayMakeOwner: false },
+      { userId: 'mira', mayRemove: true, mayMakeOwner: true },
+    ]);
+    assert.match(rules.leaveBlocked ?? '', /hand ownership/i);
+});
+test('channelMemberRules (S-2, CM-24): a member who does not manage it may only leave; the last member may leave', () => {
+    const rules = channelMemberRules([member('lena', 'owner'), member('mira', 'member')], 'mira', false);
+    assert.equal(rules.rows.every((r) => !r.mayRemove && !r.mayMakeOwner), true);
+    assert.equal(rules.leaveBlocked, null);
+    assert.equal(channelMemberRules([member('lena', 'owner')], 'lena', true).leaveBlocked, null);
 });

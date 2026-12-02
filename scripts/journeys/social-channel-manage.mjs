@@ -150,6 +150,68 @@ try {
   const lenaOpen = await until(async () => (await composer(lena).count()) > 0);
   check('restored: Lena\'s composer is back', !!lenaOpen);
   await shot(lena, '4-lena-restored');
+
+  // ── Members (CM-24, CM-36) on #moderators: private, Lena's, with Mira. ──
+  const PRIV = 'moderators';
+  const theoReads = async () => (await theoCtx.request.get(`${PORTAL}/api/social/channels/${PRIV}`)).status();
+  check('Theo cannot read the private #moderators before he is added (404)', (await theoReads()) === 404);
+  await lena.goto(`${PORTAL}/social/channels/${PRIV}`, { waitUntil: 'domcontentloaded' });
+  await composer(lena).first().waitFor({ timeout: 30_000 });
+  await openMenuItem(lena, 'social-channel-open-members');
+  const pane = lena.getByTestId('social-channel-members');
+  await pane.waitFor({ timeout: 10_000 });
+  const rowsBefore = await pane.locator('tbody tr').count();
+  check('the Members pane lists the channel\'s two members, with no dialog', rowsBefore === 2 && (await lena.locator('[role="dialog"], [aria-modal="true"]').count()) === 0, `${rowsBefore} rows`);
+  // The only owner cannot leave while Mira remains.
+  const leaveDisabled = await pane.getByRole('button', { name: /^Leave/ }).isDisabled();
+  const leaveHint = await pane.getByText(/hand ownership/i).count();
+  check('Lena, its only owner, cannot leave yet and is told to hand ownership first', leaveDisabled && leaveHint > 0);
+  // Lena adds Theo.
+  const picker = pane.getByLabel('Add a person');
+  await picker.click();
+  await picker.fill('Theo');
+  await lena.getByRole('option', { name: /Theo Chang/ }).first().click();
+  const added = await until(async () => (await pane.locator('tbody tr', { hasText: 'Theo Chang' }).count()) > 0);
+  check('Lena adds Theo: he is listed', !!added);
+  check('and Theo can now read #moderators', (await until(async () => (await theoReads()) === 200)) === true);
+  await theo.goto(`${PORTAL}/social/channels/${PRIV}`, { waitUntil: 'domcontentloaded' });
+  const theoIn = await until(async () => (await composer(theo).count()) > 0, 30_000);
+  check('Theo opens #moderators and can post in it', !!theoIn);
+  const addedNotice = await until(async () => (await theo.getByText(/added Theo Chang/).count()) > 0);
+  check('the channel says who added him', !!addedNotice);
+  await shot(lena, '5-lena-members-pane');
+  // Lena removes Theo, confirmed in place.
+  const row = pane.locator('tbody tr', { hasText: 'Theo Chang' });
+  await row.getByRole('button', { name: 'Remove' }).click();
+  await row.getByRole('group').getByRole('button', { name: /^Remove$/ }).click();
+  const gone = await until(async () => (await pane.locator('tbody tr', { hasText: 'Theo Chang' }).count()) === 0);
+  check('Lena removes Theo after an in-place question', !!gone);
+  check('Theo can no longer read #moderators (404)', (await until(async () => (await theoReads()) === 404)) === true);
+  await theo.reload({ waitUntil: 'domcontentloaded' });
+  const unavailable = await until(async () => (await theo.getByTestId('social-channel-missing').count()) > 0, 20_000);
+  check('Theo\'s page now says #moderators is not available', !!unavailable);
+  await shot(theo, '6-theo-removed');
+  // Lena hands ownership to Mira, confirmed and recorded; then she may leave.
+  const miraRow = pane.locator('tbody tr', { hasText: 'Mira' });
+  await miraRow.getByRole('button', { name: 'Make owner' }).click();
+  await miraRow.getByRole('group').getByRole('button', { name: /Hand over/ }).click();
+  const handed = await until(async () => (await lena.getByText(/handed ownership of the channel to Mira/).count()) > 0);
+  check('Lena hands ownership to Mira; the channel records it', !!handed);
+  const leave = pane.getByRole('button', { name: /^Leave/ });
+  await until(async () => !(await leave.isDisabled()));
+  await leave.click();
+  await pane.getByRole('group').getByRole('button', { name: /^Leave$/ }).click();
+  const left = await until(async () => (await lena.evaluate(async (s) => (await fetch(`/api/social/channels/${s}`, { credentials: 'include' })).status, PRIV)) === 404);
+  check('Lena leaves after an in-place question, and the private channel closes to her', !!left);
+  await shot(lena, '7-lena-left');
+  // Mira, its last member, leaves: it is archived, not left listed with nobody in it.
+  const miraCtx = await signIn(browser, 'u-mira', 'social', 'community-admin');
+  const miraLeft = (await miraCtx.request.post(`${PORTAL}/api/social/channels/${PRIV}/leave`)).status();
+  const after = await (await miraCtx.request.get(`${PORTAL}/api/social/channels`)).json();
+  const listed = after.channels.find((c) => c.slug === PRIV);
+  check('the last member leaving archives it with the reason "last member left"', miraLeft === 200 && (!listed || listed.archiveReason === 'last member left'),
+    listed ? `listed: archived ${!!listed.archivedAt}, ${listed.archiveReason}` : 'no longer listed to her (private, no members)');
+  await miraCtx.close();
 } catch (err) {
   check('the walk ran to the end', false, err.message);
 } finally {

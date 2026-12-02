@@ -22,6 +22,8 @@ jest.mock('../../config.js', () => ({ config: { region: 'us-east-1', aurora: {},
 jest.mock('../../providers/identity.js', () => ({ getUser: jest.fn(), listUsers: jest.fn() }));
 jest.mock('../authz.js', () => ({ isAllowed: jest.fn() }));
 jest.mock('../page-resources.js', () => ({ pageResourceVisible: jest.fn() }));
+// The channel directory (Postgres here, mock.aurora false): no channel is archived (ledger S-2's publish check reads it).
+jest.mock('../../providers/social-channels.js', () => ({ ...jest.requireActual('../../providers/social-channels.js'), getChannel: async () => null }));
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import WebSocket from 'ws';

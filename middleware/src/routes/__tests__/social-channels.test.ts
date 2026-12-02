@@ -326,3 +326,66 @@ describe('managing a channel (S-2)', () => {
     expect((await request(sana()).post('/api/social/channels/general/join')).status).toBe(200);
   });
 });
+
+// Ledger S-2 (audit CM-24, CM-36): a channel's members are added and removed by
+// its owner or a Social admin; the last owner hands ownership over before they
+// can leave or be removed; the channel's last member leaving archives it.
+describe('a channel\'s members (S-2)', () => {
+  const active = (slug: string) => socialChannelMembersFixture.rows().filter((m) => m.channel === `social:ch:${slug}` && !m.removedAt);
+  const lastNotice = (slug: string) => socialChannelMessagesFixture.rows().filter((m) => m.channel === `social:ch:${slug}`).pop()!;
+
+  it('the owner adds a person to a private channel: she can read it and it is in her list; the channel says so', async () => {
+    expect((await request(sana()).get('/api/social/channels/moderators')).status).toBe(404);
+    const res = await request(lena()).post('/api/social/channels/moderators/members').send({ userIds: ['u-sana'] });
+    expect(res.status).toBe(200);
+    expect(res.body.members.map((m: { userId: string }) => m.userId)).toContain('u-sana');
+    expect((await request(sana()).get('/api/social/channels/moderators')).status).toBe(200);
+    expect((await request(sana()).get('/api/social/channels')).body.channels.map((c: { slug: string }) => c.slug)).toContain('moderators');
+    expect(lastNotice('moderators').metadata?.['channelNotice']).toMatchObject({ kind: 'members-added', userIds: ['u-sana'] });
+  });
+
+  it('refuses adds and removals by a member who does not manage it, and unknown people', async () => {
+    expect((await request(sana()).post('/api/social/channels/general/members').send({ userIds: ['u-vera'] })).status).toBe(403);
+    expect((await request(sana()).delete('/api/social/channels/general/members/u-theo')).status).toBe(403);
+    expect((await request(mira()).post('/api/social/channels/general/members').send({ userIds: ['u-nobody'] })).status).toBe(400);
+    expect((await request(mira()).post('/api/social/channels/general/members').send({})).status).toBe(400);
+  });
+
+  it('the owner removes a member: she can no longer read the private channel', async () => {
+    await request(lena()).post('/api/social/channels/moderators/members').send({ userIds: ['u-sana'] });
+    const res = await request(lena()).delete('/api/social/channels/moderators/members/u-sana');
+    expect(res.status).toBe(200);
+    expect(socialChat().membershipStore.isActiveMember('social:ch:moderators', 'u-sana')).toBe(false);
+    expect((await request(sana()).get('/api/social/channels/moderators')).status).toBe(404);
+    expect(lastNotice('moderators').metadata?.['channelNotice']).toMatchObject({ kind: 'member-removed', userId: 'u-sana' });
+  });
+
+  it('the last owner can neither leave nor be removed while others remain', async () => {
+    const leave = await request(lena()).post('/api/social/channels/moderators/leave');
+    expect(leave.status).toBe(409);
+    expect(leave.body.error).toMatch(/owner/);
+    expect((await request(mira()).delete('/api/social/channels/general/members/u-mira')).status).toBe(409);
+    expect(socialChat().membershipStore.isActiveMember('social:ch:moderators', 'u-lena')).toBe(true);
+  });
+
+  it('hands ownership to another member, recorded in the channel; then the old owner may leave', async () => {
+    expect((await request(sana()).post('/api/social/channels/general/owner').send({ userId: 'u-sana' })).status).toBe(403);
+    expect((await request(lena()).post('/api/social/channels/moderators/owner').send({ userId: 'u-sana' })).status).toBe(400);
+    const res = await request(lena()).post('/api/social/channels/moderators/owner').send({ userId: 'u-mira' });
+    expect(res.status).toBe(200);
+    const roles = Object.fromEntries(active('moderators').map((m) => [m.userId, m.role]));
+    expect(roles).toEqual({ 'u-lena': 'member', 'u-mira': 'owner' });
+    expect(lastNotice('moderators').metadata?.['channelNotice']).toMatchObject({ kind: 'owner-handed', from: 'u-lena', to: 'u-mira' });
+    expect((await request(lena()).post('/api/social/channels/moderators/leave')).status).toBe(200);
+  });
+
+  it('the channel\'s last member leaving archives it with the reason "last member left"', async () => {
+    await request(lena()).post('/api/social/channels/moderators/owner').send({ userId: 'u-mira' });
+    await request(lena()).post('/api/social/channels/moderators/leave');
+    const res = await request(mira()).post('/api/social/channels/moderators/leave');
+    expect(res.status).toBe(200);
+    const row = socialChannelsFixture.rows().find((r) => r.slug === 'moderators')!;
+    expect(row.archivedAt).toBeTruthy();
+    expect(row.archiveReason).toBe('last member left');
+  });
+});

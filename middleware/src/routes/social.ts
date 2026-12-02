@@ -282,9 +282,7 @@ socialRouter.get('/channels/:slug', socialGate('ViewSocial'), asyncHandler(async
   const row = await visibleChannel(String(req.params['slug']), userId);
   const channel = channelForSlug(row.slug);
   const names = await displayNames();
-  const members = chat.membershipStore.activeMembers(channel)
-    .map((m) => ({ userId: m.userId, displayName: names.get(m.userId) ?? m.userId, role: m.role, addedAt: m.addedAt }))
-    .sort((a, b) => Number(b.role === 'owner') - Number(a.role === 'owner') || a.displayName.localeCompare(b.displayName));
+  const members = await channelMembers(row.slug);
   const recent = (await chat.chatStore.listMessages(channel, RECENT_LIMIT))
     .filter((m) => !m.deletedAt)
     .map((m) => ({
@@ -326,8 +324,11 @@ socialRouter.post('/channels/:slug/leave', socialGate('ViewSocial'), socialHandl
   const channel = channelForSlug(row.slug);
   const existing = await chat.membershipStore.getMember(channel, userId);
   if (existing && !existing.removedAt) {
+    refuseLastOwner(row.slug, userId, true);
     await chat.membershipStore.putMember({ ...existing, removedAt: clock.nowIso() });
   }
+  // The last one out archives it (ledger S-2, CM-36).
+  await archiveIfEmpty(row, userId);
   res.json({ channel: await channelView(row, userId) });
 })));
 
@@ -415,6 +416,101 @@ socialRouter.post('/channels/:slug/restore', socialGate('ViewSocial'), socialHan
   invalidateChannel(channelForSlug(row.slug), 'social-channel-restored');
   await channelNotice(row.slug, userId, 'restored the channel', { kind: 'restored' });
   res.json({ channel: await channelView(updated, userId, admin) });
+})));
+
+// ── A channel's members (ledger S-2, audit CM-24, CM-36) ────────────────────
+//   POST   /channels/:slug/members {userIds}   add people (its owner, or a Social admin)
+//   DELETE /channels/:slug/members/:userId     remove one (the same)
+//   POST   /channels/:slug/owner {userId}      hand ownership to a member (the same)
+// The membership store's writes reach the gateway's invalidation seam, so a
+// removed member's cached verdicts go at once. The library's own addMembers and
+// removeMember frames are refused on these channels (lib/social-channel-membership.ts):
+// it would let the last owner go, which these routes do not.
+
+/** The channel's current members, owners first, by name. */
+async function channelMembers(slug: string) {
+  const names = await displayNames();
+  return socialChat().membershipStore.activeMembers(channelForSlug(slug))
+    .map((m) => ({ userId: m.userId, displayName: names.get(m.userId) ?? m.userId, role: m.role, addedAt: m.addedAt }))
+    .sort((a, b) => Number(b.role === 'owner') - Number(a.role === 'owner') || a.displayName.localeCompare(b.displayName));
+}
+
+/** Refuses to let `userId` go when they are the channel's only owner and anyone else remains. */
+function refuseLastOwner(slug: string, userId: string, leaving: boolean): void {
+  const members = socialChat().membershipStore.activeMembers(channelForSlug(slug));
+  const owners = members.filter((m) => m.role === 'owner');
+  if (owners.length === 1 && owners[0]!.userId === userId && members.length > 1) {
+    throw new AppError(409, leaving
+      ? `You are #${slug}'s only owner: hand ownership to another member before you leave`
+      : `That is #${slug}'s only owner: they hand ownership to another member first`);
+  }
+}
+
+/** A channel whose last member has gone is archived rather than left listed with nobody in it (CM-36). */
+async function archiveIfEmpty(row: SocialChannelRow, userId: string): Promise<void> {
+  if (row.archivedAt || socialChat().membershipStore.activeMembers(channelForSlug(row.slug)).length > 0) return;
+  await setChannelArchived(row.slug, { by: userId, reason: 'last member left' });
+  invalidateChannel(channelForSlug(row.slug), 'social-channel-archived');
+}
+
+socialRouter.post('/channels/:slug/members', socialGate('ViewSocial'), socialHandler('post /channels/:slug/members', asyncHandler(async (req, res) => {
+  const { row, userId } = await managedChannel(req);
+  const raw = (req.body as { userIds?: unknown } | undefined)?.userIds;
+  const ids = Array.isArray(raw) ? [...new Set(raw.filter((u): u is string => typeof u === 'string' && u.length > 0))] : [];
+  if (ids.length === 0 || ids.length > 50) throw new ValidationError('name between 1 and 50 people to add (userIds)');
+  if (row.archivedAt) throw new AppError(409, `#${row.slug} is archived; restore it first`);
+  const names = await displayNames();
+  const unknown = ids.filter((id) => !names.has(id));
+  if (unknown.length) throw new ValidationError(`no such person: ${unknown.join(', ')}`);
+  const chat = socialChat();
+  const channel = channelForSlug(row.slug);
+  const added: string[] = [];
+  for (const id of ids) {
+    const existing = await chat.membershipStore.getMember(channel, id);
+    if (existing && !existing.removedAt) continue;
+    await chat.membershipStore.putMember({ channel, userId: id, role: 'member', addedBy: userId, addedAt: clock.nowIso(), historyFrom: null, removedAt: null });
+    await chat.conversations.recordJoin(channel, id).catch(() => undefined);
+    added.push(id);
+  }
+  if (added.length) {
+    await channelNotice(row.slug, userId, `added ${added.map((id) => names.get(id) ?? id).join(', ')}`, { kind: 'members-added', userIds: added });
+  }
+  res.json({ members: await channelMembers(row.slug) });
+})));
+
+socialRouter.delete('/channels/:slug/members/:userId', socialGate('ViewSocial'), socialHandler('delete /channels/:slug/members/:userId', asyncHandler(async (req, res) => {
+  const { row, userId } = await managedChannel(req);
+  const target = String(req.params['userId']);
+  const chat = socialChat();
+  const channel = channelForSlug(row.slug);
+  const existing = await chat.membershipStore.getMember(channel, target);
+  if (!existing || existing.removedAt) throw new NotFoundError(`that person is not in #${row.slug}`);
+  refuseLastOwner(row.slug, target, target === userId);
+  const names = await displayNames();
+  // The notice goes first, while the person is still a member (their client hears it before the channel closes to them).
+  await channelNotice(row.slug, userId, target === userId ? 'left the channel' : `removed ${names.get(target) ?? target}`, { kind: 'member-removed', userId: target });
+  await chat.membershipStore.putMember({ ...existing, removedAt: clock.nowIso() });
+  await archiveIfEmpty(row, userId);
+  res.json({ members: await channelMembers(row.slug) });
+})));
+
+socialRouter.post('/channels/:slug/owner', socialGate('ViewSocial'), socialHandler('post /channels/:slug/owner', asyncHandler(async (req, res) => {
+  const { row, userId } = await managedChannel(req);
+  const to = (req.body as { userId?: unknown } | undefined)?.userId;
+  const chat = socialChat();
+  const channel = channelForSlug(row.slug);
+  const target = typeof to === 'string' ? await chat.membershipStore.getMember(channel, to) : null;
+  if (!target || target.removedAt) throw new ValidationError(`ownership goes to a current member of #${row.slug}`);
+  if (target.role === 'owner') throw new ValidationError('they already own it');
+  if (row.archivedAt) throw new AppError(409, `#${row.slug} is archived; restore it first`);
+  await chat.membershipStore.putMember({ ...target, role: 'owner' });
+  // An owner hands it over (they stay as a member); a Social admin who does not own it only adds an owner.
+  const mine = await chat.membershipStore.getMember(channel, userId);
+  if (mine && !mine.removedAt && mine.role === 'owner') await chat.membershipStore.putMember({ ...mine, role: 'member' });
+  const names = await displayNames();
+  await channelNotice(row.slug, userId, `handed ownership of the channel to ${names.get(target.userId) ?? target.userId}`,
+    { kind: 'owner-handed', from: userId, to: target.userId });
+  res.json({ members: await channelMembers(row.slug) });
 })));
 
 export async function socialDirectMessages(userId: string, names: Map<string, string>, limit = Infinity,

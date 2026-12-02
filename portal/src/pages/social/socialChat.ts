@@ -397,3 +397,34 @@ export function railSectionsFor(route: SocialChatRouteId): string[] {
   const own = ROUTE_RAIL_SECTION[route];
   return [...ALWAYS_SHOWN_RAIL_SECTIONS, ...(own ? [own] : [])];
 }
+
+/** A member row as `GET /channels/:slug` lists it. */
+export interface SocialChannelMember {
+  userId: string;
+  displayName: string;
+  role: 'owner' | 'member';
+  addedAt: string;
+}
+
+/**
+ * What the Members pane offers (ledger S-2, CM-24), mirroring the server's
+ * rules: a manager (the owner or a Social admin) removes anyone but the only
+ * owner, and hands ownership to any member who is not an owner; the only owner
+ * cannot leave while anyone else remains (they hand ownership first).
+ */
+export function channelMemberRules(members: readonly SocialChannelMember[], me: string, mayManage: boolean): {
+  rows: { userId: string; mayRemove: boolean; mayMakeOwner: boolean }[];
+  leaveBlocked: string | null;
+} {
+  const owners = members.filter((m) => m.role === 'owner');
+  const soleOwner = (userId: string) => owners.length === 1 && owners[0]!.userId === userId;
+  return {
+    rows: members.map((m) => ({
+      userId: m.userId,
+      mayRemove: mayManage && m.userId !== me && !soleOwner(m.userId),
+      mayMakeOwner: mayManage && m.role !== 'owner',
+    })),
+    leaveBlocked: soleOwner(me) && members.length > 1
+      ? 'You are its only owner: hand ownership to another member before you leave.' : null,
+  };
+}

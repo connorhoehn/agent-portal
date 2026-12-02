@@ -65,6 +65,7 @@ import { CallChatRuntime, huddleMembershipStore, setCallChatRuntime } from './ca
 import { CallMediaProofRuntime, setCallMediaProofRuntime } from './call-media-proof.js';
 import { withHuddleChat } from './call-chat-send.js';
 import { withDmPageReferences } from './dm-page-references.js';
+import { withSocialChannelMembership } from './social-channel-membership.js';
 import { withAssessmentPageReferences } from './assessment-page-references.js';
 import { MemoryCallChatStateStore, RedisCallChatStateStore } from './call-chat-state.js';
 import { createRedisStore, type GatewayRedisStore } from './redis-store.js';
@@ -369,7 +370,7 @@ export function attachRealtimeGateway(server: Server, opts: AttachGatewayOptions
       // tenant and team prefixes exceed 50). Huddle chat (`orgiq:huddle:<callId>`) is this same service: its
       // membership rows come from the call-chat mirror and its sends carry the
       // huddle contract (lib/call-chat-send.ts withHuddleChat).
-      withHuddleChat(withAssessmentPageReferences(withDmPageReferences(chat({ ...chatOpts, chatStore: chatOpts.chatStore,
+      withHuddleChat(withSocialChannelMembership(withAssessmentPageReferences(withDmPageReferences(chat({ ...chatOpts, chatStore: chatOpts.chatStore,
         onMessageChanged: bothHooks(storeHooks.onMessageChanged, bell.onMessageChanged),
         onReadReceipt: bothHooks(storeHooks.onReadReceipt, bell.onReadReceipt),
         membershipStore: huddleMembershipStore(chatOpts.membershipStore, () => chatRuntime),
@@ -383,7 +384,7 @@ export function attachRealtimeGateway(server: Server, opts: AttachGatewayOptions
         // Page discussions keep a cursor per current reader, with no member
         // list, and the service makes their "new messages" items
         // (realtime-modules 0.115 / 0.118; lib/page-thread-unread.ts).
-        ...pageCursorChatOptions(router) }))),
+        ...pageCursorChatOptions(router) })))),
         () => chatRuntime),
       // The status line is bounded where it is written (lib/gateway-presence.ts).
       boundedPresence(presence(clusterRouter && redis ? { store: new RedisPresenceStore({ command: (...args) => redis.command(...args) },
