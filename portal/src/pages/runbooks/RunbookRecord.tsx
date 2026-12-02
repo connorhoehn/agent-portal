@@ -18,6 +18,7 @@ import { useCrumbLabel } from '../../lib/crumbLabels';
 import { relativeTime } from '../../lib/relativeTime';
 import { writeJson } from '../../lib/writeJson';
 import { runsListHref } from '../iq/runsModel';
+import { EvidenceLine } from './EvidenceLine';
 import { LintList, ProposalFields } from './RunbookProposalFields';
 import { runbookDisplayTitle, runbookReadingMarkdown } from './runbookTitles';
 import { ReadOnlyDocument } from '../../components/documents/ReadOnlyDocument';
@@ -291,6 +292,7 @@ function RunsTab({ runbook, version, names, applications, evidence, error, onOpe
           emptyLabel="This runbook has no steps."
         />
       </DetailSection>
+      <EvidenceLine first={false} title="Across every runbook" />
     </>
   );
 }

@@ -421,7 +421,10 @@ async function main() {
       await go(page, `/iq/runbooks/${LOGOUT_RUNBOOK}`);
       const health = (await page.locator('[data-testid="runbook-health"]').innerText()).replace(/\s+/g, ' ');
       check(/^Proven/.test(health) && /derived from what runs said/.test(health), `health reads "${health.slice(0, 200)}"`);
+      // The Library opens on a runbook (ledger W-10), so the loop-wide line sits at the foot of a runbook's Runs tab.
       await go(page, '/iq/runbooks');
+      await page.waitForURL(/\/iq\/runbooks\/[^/?]+/, { timeout: 20000 });
+      await go(page, `${new URL(page.url()).pathname}?tab=runs`);
       const line = page.locator('[data-testid="runbooks-evidence"]');
       await line.waitFor({ state: 'visible', timeout: 20000 });
       const lineText = (await line.innerText()).replace(/\s+/g, ' ');
