@@ -32,6 +32,8 @@ export interface SocialChannel {
   archiveReason?: string | null;
   /** The caller may rename, re-describe, archive and restore it (its owner, or a Social admin). */
   mayManage?: boolean;
+  /** Messages from others since your read cursor (CM-6); only on a live channel you are in. `POST .../read` clears it. */
+  unreadCount?: number;
 }
 
 /** `#<handle>`: the channel's current name as the rail and header show it. */
@@ -126,6 +128,7 @@ export function channelRailItem(c: SocialChannel): SocialRailItem {
     peers: [],
     ...(preview !== undefined ? { lastMessagePreview: preview } : {}),
     ...(at !== undefined ? { lastMessageAt: at } : {}),
+    ...(c.unreadCount ? { unreadCount: c.unreadCount } : {}),
   };
 }
 
@@ -134,10 +137,11 @@ export function channelRailItem(c: SocialChannel): SocialRailItem {
  * ones they could join, each alphabetical — the server's order, re-asserted
  * so the rail never depends on it.
  */
-export function channelRailItems(channels: readonly SocialChannel[]): SocialRailItem[] {
+export function channelRailItems(channels: readonly SocialChannel[], selected: string | null = null): SocialRailItem[] {
   return [...channels].filter((c) => !c.archivedAt)
     .sort((a, b) => Number(b.joined) - Number(a.joined) || a.slug.localeCompare(b.slug))
-    .map(channelRailItem);
+    // The open channel is being read: its count is about to clear, so it shows none (as a DM's).
+    .map((c) => channelRailItem(c.channel === selected ? { ...c, unreadCount: 0 } : c));
 }
 
 /** The archived channels the caller can still read (ledger S-2): the rail's folded "Archived" group. */

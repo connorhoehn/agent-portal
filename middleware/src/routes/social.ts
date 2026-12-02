@@ -165,6 +165,8 @@ export interface SocialChannelView {
   archiveReason: string | null;
   /** The caller may rename, re-describe, archive and restore it: its owner, or a tenant admin. */
   mayManage: boolean;
+  /** Messages from others since your read cursor (CM-6), counted as a DM's are; only on a live channel you are in. */
+  unreadCount?: number;
 }
 
 const DESCRIPTION_MAX = 280;
@@ -202,6 +204,12 @@ async function channelView(row: SocialChannelRow, userId: string, admin = false)
   const members = chat.membershipStore.activeMembers(channel);
   const mine = members.find((m) => m.userId === userId) ?? null;
   const last = await chat.lastMessage(channel);
+  // Counted the way a DM's is (socialDirectMessages): the recent window against your cursor.
+  let unreadCount: number | undefined;
+  if (mine && !row.archivedAt) {
+    const [recent, cursors] = await Promise.all([chat.recentMessages(channel, UNREAD_WINDOW), chat.readReceiptStore.listReceipts(channel)]);
+    unreadCount = unreadFor(recent, channel, userId, cursors.find((c) => c.userId === userId)?.readAt ?? null);
+  }
   return {
     slug: row.slug,
     channel,
@@ -220,6 +228,7 @@ async function channelView(row: SocialChannelRow, userId: string, admin = false)
     archivedBy: row.archivedBy ?? null,
     archiveReason: row.archiveReason ?? null,
     mayManage: admin || mine?.role === 'owner',
+    ...(unreadCount !== undefined ? { unreadCount } : {}),
   };
 }
 
@@ -250,6 +259,20 @@ socialRouter.get('/channels', socialGate('ViewSocial'), socialHandler('get /chan
   const channels = await Promise.all(rows.map((r) => channelView(r, userId, admin)));
   channels.sort((a, b) => Number(b.joined) - Number(a.joined) || a.name.localeCompare(b.name));
   res.json({ channels });
+})));
+
+// Opening a channel you are in moves your read cursor to now and clears its bell
+// items (CM-6), as POST /dms/read does for a direct message.
+socialRouter.post('/channels/:slug/read', socialGate('ViewSocial'), socialHandler('post /channels/:slug/read', asyncHandler(async (req, res) => {
+  const userId = me(req);
+  await socialChat().ready;
+  const row = await visibleChannel(String(req.params['slug']), userId);
+  const channel = channelForSlug(row.slug);
+  if (!socialChat().membershipStore.isActiveMember(channel, userId)) throw new NotFoundError(`you are not in #${row.slug}`);
+  const now = clock.nowIso();
+  await socialChat().readReceiptStore.advance({ channel, userId, readAt: now, updatedAt: now });
+  void resolveConversationItems(userId, channel, now);
+  res.json({ channel, readAt: now });
 })));
 
 socialRouter.post('/channels', socialGate('ManageChannels'), socialHandler('post /channels', asyncHandler(async (req, res) => {

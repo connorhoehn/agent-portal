@@ -599,6 +599,7 @@ export const V2_RULES = [
   // Social
   [/^POST \/api\/social\/(plane\/)?dms$/, 'not-yet', 'message', 'open the DM at confirm (G14)'],
   [/^POST \/api\/social\/(plane\/)?dms\/read$/, 'not-yet', 'update', 'mark read'],
+  [/^POST \/api\/social\/(plane\/)?channels\/:[^/]+\/read$/, 'not-yet', 'update', 'mark a channel read (CM-6)'],
   [/^POST \/api\/social\/(plane\/)?channels\/:[^/]+\/(join|leave)$/, 'not-yet', 'update', 'PostMessage / ViewSocial'],
   [/^POST \/api\/social\/(plane\/)?(channels|teams|rooms)$/, 'not-yet', 'create', 'ManageChannels / ManageTeams'],
   [/^PATCH \/api\/social\/(plane\/)?channels\/:[^/]+$/, 'not-yet', 'update', "rename / re-describe a channel (its owner or a Social admin)"],

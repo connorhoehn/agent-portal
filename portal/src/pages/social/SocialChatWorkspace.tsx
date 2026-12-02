@@ -331,10 +331,10 @@ export default function SocialChatWorkspace({ route, embedding }: { route: Socia
   const liveCalls = useLiveCalls('tenant');
   const rows = useMemo(() => withPresence([
     ...(showDms ? dmRailItems(conversations, lobby, me, roster) : []),
-    ...(showChannels ? channelRailItems(channels) : []),
+    ...(showChannels ? channelRailItems(channels, slug ? `${CHANNEL_PREFIX}${slug}` : null) : []),
   ], online).filter((item) => matchesRailFilter(item, query))
     .map((item) => (liveCalls.byLobby.has(item.channel) ? { ...item, live: true } : item)),
-  [conversations, lobby, me, roster, channels, online, query, showDms, showChannels, liveCalls.byLobby]);
+  [conversations, lobby, me, roster, channels, slug, online, query, showDms, showChannels, liveCalls.byLobby]);
   // The find field also searches what was said (docs/user-search-intents.md, s-message-community-call and its
   // siblings): message and pin hits from the tenant's search, debounced, as the rail's own rows. The embedded
   // Communication plane has no search route, so only the Social tenant's chat searches messages.
@@ -420,6 +420,13 @@ export default function SocialChatWorkspace({ route, embedding }: { route: Socia
     if (!lobby || !mine || count === 0) return;
     void writeJson('/api/social/dms/read', 'POST', { channel: lobby }).then((res) => { if (res.ok) refreshDms(); });
   }, [lobby, mine, refreshDms]);
+  // Reading an open channel you are in moves your cursor too (CM-6), and the channel list
+  // is refetched so the other rows' counts stay honest.
+  const refreshChannels = channelsFetch.refresh;
+  const markChannelRead = useCallback((count: number) => {
+    if (!slug || count === 0) return;
+    void writeJson(`${api}/channels/${encodeURIComponent(slug)}/read`, 'POST', {}).then((res) => { if (res.ok) refreshChannels(); });
+  }, [api, slug, refreshChannels]);
   // The OPEN conversation's rail row (its server-derived preview and time) moves with the
   // conversation: the inbox feed carries no item for a channel its reader is viewing, so the
   // live refetch above never fires for it (D3). The open panel reports its latest line; a
@@ -758,6 +765,7 @@ export default function SocialChatWorkspace({ route, embedding }: { route: Socia
       if (openChannel.joined) {
         const archived = !!openChannel.archivedAt;
         return <SocialConversation focusTarget focusMessageId={landingMessage} key={openChannel.channel} channel={openChannel.channel} name={channelLabel(openChannel)} maySend={mayPost && !archived}
+          {...(archived ? {} : { onMessages: markChannelRead })}
           belowHeader={<><ChannelManageStrip channel={openChannel} api={api} nameOf={nameOf} editing={editingChannel === openChannel.slug}
             onDone={() => setEditingChannel(null)} onChanged={channelsFetch.refresh} />
             {membersOf === openChannel.slug && <ChannelMembersPane key={openChannel.slug} channel={openChannel} api={api} me={me} people={roster}

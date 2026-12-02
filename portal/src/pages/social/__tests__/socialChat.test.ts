@@ -47,6 +47,15 @@ test('joined channels lead the rail, each group alphabetical, and carry the last
   assert.equal('lastMessagePreview' in rows[1]!, false);
 });
 
+test('a channel row carries its unread count as the badge (CM-6); the open channel shows none, nor does a zero', () => {
+  const rows = channelRailItems([
+    channel('beta', true, { unreadCount: 3 }), channel('alpha', true, { unreadCount: 2 }), channel('gamma', true, { unreadCount: 0 }),
+  ], 'social:ch:alpha');
+  assert.equal(rows.find((r) => r.name === 'beta')!.unreadCount, 3);
+  assert.equal('unreadCount' in rows.find((r) => r.name === 'alpha')!, false);
+  assert.equal('unreadCount' in rows.find((r) => r.name === 'gamma')!, false);
+});
+
 test('a DM opened by URL before its first message still gets a named row', () => {
   const people = [{ userId: 'u-mira', displayName: 'Mira Okafor' }, { userId: 'u-sana', displayName: 'Sana Iqbal' }];
   const rows = dmRailItems([], 'social:dm:u-mira:u-sana', 'u-sana', people);

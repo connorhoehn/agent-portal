@@ -84,6 +84,7 @@ const EXEMPT = {
   'social-chat.ts:setThreadLiveUpdate': 'wires the live update; the edit itself is written by the patched store',
   'social-chat.ts:updateThreadMessage': 'writes through the chat store\'s updateMessage, which the indexing watcher patches (watchChatForWorkGraph)',
   'social-chat.ts:setThreadLiveModeration': 'wires the live moderator removal; the delete itself is written by the patched store',
+  'social-chat.ts:setThreadLiveOwnership': 'wires the live ownership hand-over; it changes member roles, and its membership line is written by the patched store',
   'social-chat.ts:removeThreadMessageAsModerator': 'writes through the chat store\'s updateMessage, which the indexing watcher patches (watchChatForWorkGraph)',
   'bots.ts:setBotEssential': 'the essential flag is not part of the bot doc',
   'access.ts:setAccessClockOffset': 'the mock clock is not a record; the sweep it triggers notes its own writes',

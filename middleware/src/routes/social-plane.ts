@@ -25,6 +25,7 @@
 //   POST   /channels                        create; you become its owner                       (ManageChannels)
 //   POST   /channels/:slug/join             join a public channel                              (PostMessage)
 //   POST   /channels/:slug/leave            leave                                              (ViewSocial)
+//   POST   /channels/:slug/read             mark it read (CM-6)                                (ViewSocial)
 //   GET    /dms                             your DMs                                           (ViewSocial)
 //   GET    /people                          everyone holding a Social grant                    (ViewSocial)
 //   GET    /resolve?kind=&name=             the channel to post to, by spoken name             (ViewSocial)
@@ -120,6 +121,7 @@ socialPlaneRouter.get('/channels', socialGate('ViewSocial'), hostScopedChannels,
 socialPlaneRouter.post('/channels', socialGate('ManageChannels'), handler('post /channels'));
 socialPlaneRouter.post('/channels/:slug/join', socialGate('PostMessage'), handler('post /channels/:slug/join'));
 socialPlaneRouter.post('/channels/:slug/leave', socialGate('ViewSocial'), handler('post /channels/:slug/leave'));
+socialPlaneRouter.post('/channels/:slug/read', socialGate('ViewSocial'), handler('post /channels/:slug/read'));
 socialPlaneRouter.patch('/channels/:slug', socialGate('ViewSocial'), handler('patch /channels/:slug'));
 socialPlaneRouter.post('/channels/:slug/archive', socialGate('ViewSocial'), handler('post /channels/:slug/archive'));
 socialPlaneRouter.post('/channels/:slug/restore', socialGate('ViewSocial'), handler('post /channels/:slug/restore'));

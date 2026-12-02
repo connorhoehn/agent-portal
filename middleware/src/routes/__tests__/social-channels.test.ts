@@ -32,7 +32,7 @@ import request from '../../test-support/http.js';
 import { socialEmbedRouter, socialRouter } from '../social.js';
 import { requireTenant } from '../../lib/authz.js';
 import { errorHandler } from '../../lib/async-handler.js';
-import { socialChat } from '../../lib/social-chat.js';
+import { postThreadMessage, socialChat } from '../../lib/social-chat.js';
 import { type Role, type Session } from '../../lib/session.js';
 import { socialChannelMembersFixture, socialChannelMessagesFixture, socialChannelsFixture, socialReadCursorsFixture } from '../../mock/social-channels.js';
 import { identityClonesFixture } from '../../mock/identity-clones.js';
@@ -387,5 +387,37 @@ describe('a channel\'s members (S-2)', () => {
     const row = socialChannelsFixture.rows().find((r) => r.slug === 'moderators')!;
     expect(row.archivedAt).toBeTruthy();
     expect(row.archiveReason).toBe('last member left');
+  });
+});
+
+// Audit CM-6: a channel row carries its unread count, counted the way a DM's is
+// (messages from others after your read cursor), and opening it clears the count.
+describe('a channel\'s unread count (CM-6)', () => {
+  const unreadOf = async (app: express.Express, slug: string) =>
+    ((await request(app).get('/api/social/channels')).body.channels as Array<{ slug: string; unreadCount?: number }>).find((c) => c.slug === slug);
+  let tick = 0;
+  // Each line a second later than the last, all after the read cursor set "now".
+  const post = (userId: string, text: string, channel = 'social:ch:general') => postThreadMessage({
+    id: `unread-${userId}-${++tick}`, clientId: 'test', channel, userId, message: text, timestamp: new Date(Date.now() + 1000 * tick).toISOString() });
+
+  it('counts others\' messages after the cursor, not your own; reading the channel clears it', async () => {
+    expect((await request(sana()).post('/api/social/channels/general/read')).status).toBe(200);
+    expect((await unreadOf(sana(), 'general'))?.unreadCount).toBe(0);
+    await post('u-theo', 'a new line from Theo');
+    await post('u-sana', 'Sana\'s own');
+    // Sana's own later message moves her floor past Theo's, as in a DM.
+    expect((await unreadOf(sana(), 'general'))?.unreadCount).toBe(0);
+    await post('u-theo', 'and another line after hers');
+    expect((await unreadOf(sana(), 'general'))?.unreadCount).toBe(1);
+    const read = await request(sana()).post('/api/social/channels/general/read');
+    expect(read.status).toBe(200);
+    expect(read.body.readAt).toBeTruthy();
+  });
+
+  it('an archived channel carries no count; reading a channel you are not in is refused', async () => {
+    expect((await unreadOf(mira(), 'general'))?.unreadCount).toEqual(expect.any(Number));
+    expect((await request(mira()).post('/api/social/channels/general/archive').send({ reason: 'Moved' })).status).toBe(200);
+    expect((await unreadOf(mira(), 'general'))?.unreadCount).toBeUndefined();
+    expect((await request(sana()).post('/api/social/channels/moderators/read')).status).toBe(404);
   });
 });
