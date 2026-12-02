@@ -34,6 +34,7 @@ import { runsListHref } from '../iq/runsModel';
 import { computersCommandAdapter } from './computersCommands';
 import { computerRows, filterComputers, KIND_LABEL, LOCAL_KEY_PREFIX, type ComputerRow, type KindFilter } from './computersModel';
 import { READ_ONLY_REASON, refuseInstruction } from './devboxReadOnly';
+import { SessionAnswers } from './SessionAnswers';
 
 const KIND_OPTIONS = [
   { value: '', label: 'All computers' },
@@ -308,6 +309,8 @@ export default function ComputersPage() {
                     {...(labReadOnly ? { onInstruct: refuseInstruction } : {})}
                   />
                 </Card>
+                {/* Ledger W-14: what this session asked and who answered it. */}
+                {selectedRow.sessionId && <SessionAnswers sessionId={selectedRow.sessionId} />}
               </Stack>
             </DetailSection>
           )}

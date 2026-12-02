@@ -9,7 +9,10 @@
 //         answers the question that makes them differ)
 //   W6.c  she answers an agent question; the Inbox keeps it under Recently answered
 //   W6.d  she requeues a failed job from the Queue's Failed filter
-//   W6.f  a job she cancels says on its page who cancelled it and when
+//   W6.f  she cancels a job from its own page, confirmed in place (no dialog, W-14: the shared rule, the row's
+//         mayCancel); the page says who cancelled it and when
+//   W6.g  (W-14) the answered question shows on the computer session that asked it (who, when, what), and a run on
+//         that session links to it
 //
 //   node scripts/journeys/w5-w6.mjs --out <dir>      (PORTAL_URL, MIDDLEWARE_URL: a mock stack of your own)
 //   or: cd portal && JOURNEY_MIDDLEWARE_PORT=4429 JOURNEY_PORTAL_PORT=5429 node ../scripts/journeys/run-demo-moments.mjs --journey w5-w6
@@ -222,16 +225,48 @@ try {
 
 
   await step('W6.f', async () => {
-    // The job page names who cancelled a job and when.
+    // The job page cancels in place under the shared rule and names who cancelled it and when.
     const list = await json(await vera.request.get(`${portal}/api/work/jobs?limit=100`));
     const target = (list?.jobs ?? []).find((j) => j.mayCancel && j.status === 'queued') ?? (list?.jobs ?? []).find((j) => j.mayCancel);
     assert.ok(target, 'no job Vera may cancel');
-    const res = await vera.request.delete(`${portal}/api/work/jobs/${encodeURIComponent(target.id)}`);
-    const page = await open(vera, `/iq/work/${encodeURIComponent(target.id)}`, (p) => p.getByTestId('run-detail'));
+    const page = await open(vera, `/iq/work/${encodeURIComponent(target.id)}`, (p) => p.getByTestId('job-cancel'));
+    await page.getByTestId('job-cancel').click();
+    const asking = await shot(page, 'W6f-job-cancel-asks');
+    const dialogs = await page.getByRole('dialog').count();
+    const [res] = await Promise.all([
+      page.waitForResponse((r) => r.url().includes(`/api/work/jobs/${target.id}`) && r.request().method() === 'DELETE', { timeout: 15_000 }),
+      page.getByTestId('job-cancel-confirm').click(),
+    ]);
     const line = await page.getByText(/Cancelled by Vera Green/).first().waitFor({ timeout: 20_000 }).then(() => true, () => false);
     const file = await shot(page, 'W6f-job-page-cancelled');
     await page.close();
-    return { ok: res.status() === 200 && line, detail: `cancel ${res.status()} on a ${target.status} job; page names Vera ${line}; ${file}` };
+    return { ok: res.status() === 200 && dialogs === 0 && line, detail: `cancel ${res.status()} on a ${target.status} job, ${dialogs} dialogs; page names Vera ${line}; ${asking}, ${file}` };
+  });
+
+  await step('W6.g', async () => {
+    // The seeded question W6.c answered belongs to box 0002's session: its page lists the answer.
+    const box = await open(vera, '/iq/computers?computer=box-mock-0002', (p) => p.getByTestId('computer-session-answers-table'));
+    const seeded = box.getByTestId('computer-session-answers-table').locator('tr', { hasText: 'smallest tenant goes first' }).first();
+    await seeded.waitFor({ timeout: 20_000 });
+    const seededText = (await seeded.innerText()).replace(/\s+/g, ' ');
+    await seeded.scrollIntoViewIfNeeded();
+    const f1 = await shot(box, 'W6g-session-answers');
+    await box.close();
+    // The seeded run on that session (mock/agent-jobs.ts, the first failed auth-service run) links to the session's answers.
+    const jobs = (await json(await vera.request.get(`${portal}/api/work/jobs?limit=200`)))?.jobs ?? [];
+    const job = jobs.find((j) => j.sessionId === 'sess-mock-auth-migration-0002-0000-0000-000000000002');
+    assert.ok(job, 'no run on box 0002\'s session');
+    const page = await open(vera, `/iq/work/${encodeURIComponent(job.id)}`, (p) => p.getByTestId('job-session-answers-link'));
+    await page.getByTestId('job-session-answers-link').click();
+    const row = page.getByTestId('computer-session-answers-table').locator('tr', { hasText: 'smallest tenant goes first' }).first();
+    await row.waitFor({ timeout: 20_000 });
+    const text = (await row.innerText()).replace(/\s+/g, ' ');
+    await row.scrollIntoViewIfNeeded();
+    const f2 = await shot(page, 'W6g-run-to-session-answers');
+    const landed = page.url();
+    await page.close();
+    return { ok: /Vera/.test(seededText) && /Vera/.test(text) && /computer=box-mock-0002/.test(landed),
+      detail: `box 0002 row "${seededText.slice(0, 120)}"; run ${job.id} on ${job.boxId}: row "${text.slice(0, 120)}"; ${f1}, ${f2}` };
   });
 } finally {
   await browser.close();

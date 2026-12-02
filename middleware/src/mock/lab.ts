@@ -140,7 +140,8 @@ function seedConsults(): LabConsult[] {
   return [
     {
       id: 'con-mock-1',
-      sessionId: 'sess-mock-auth-cutover-order-000000000001', boxId: 'box-mock-0002',
+      // Box 0002's own session (devbox-fleet.ts), so the answer shows on that session's page (ledger W-14).
+      sessionId: 'sess-mock-auth-migration-0002-0000-0000-000000000002', boxId: 'box-mock-0002',
       repo: 'orgiq-auth-service', initiativeId: 'p-auth-migration',
       question: 'Which customer tenant goes first after the rehearsals, the smallest or the riskiest? The cutover sequence cannot be written until that is decided.',
       context: '"Tenant-by-tenant cutover runbook with rollback" is blocked on it. Vera Green escalated "Cutover order for legacy SSO tenants" to Sienna Garcia, the release manager, who decides it.',

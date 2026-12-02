@@ -16,7 +16,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useParams, useNavigate, useSearchParams } from 'react-router';
 import { usePublishPageTabs } from '../../lib/voice/pageContext';
 import {
-  Button, Chip, ConfirmDialog, EmptyState, ErrorState, Inline, LoadingState, PageSection,
+  Button, Chip, ConfirmButton, EmptyState, ErrorState, Inline, LoadingState, PageSection,
   Stack, PageHeader, StatStrip, Tabs, WorkflowStepper,
 } from '@connorhoehn/ui-components/shared';
 import { useCapabilities } from '../../lib/capabilities';
@@ -26,7 +26,8 @@ import { durationLabel, relativeTime } from '../../lib/relativeTime';
 import { usePeopleNames } from '../../hooks/usePageCalls';
 import { cancelledLine } from './jobVerbs';
 import { toastPending, toastSuccess, toastError } from '../../lib/toastStore';
-import { JobStatusPill, LIVE_STATUSES, T, type JobToolCall } from './workShared';
+import { JobStatusPill, LIVE_STATUSES, T, type JobToolCall, type LabConsult } from './workShared';
+import { sessionAnswersUrl } from '../computers/SessionAnswers';
 import { usd } from '../../lib/format';
 import { BOTS_ROLES, DEVBOX_ROLES } from './automateNav';
 import { useSession } from '../../lib/auth';
@@ -67,6 +68,8 @@ interface Job {
     /** Who cancelled the job and when (ledger W-6). */
     cancelledBy?: string; cancelledAt?: string;
   } | null;
+  /** Whether this viewer may cancel the job now (ledger W-6/W-14): the shared rule in middleware lib/job-authority.ts. */
+  mayCancel?: boolean;
   error: string | null;
   createdBy: string | null;
   createdAt: string;
@@ -157,7 +160,7 @@ function JobDetailContent() {
   // G49: the job's tabs for the voice ("open outputs" is this page's tab).
   const { pathname } = useLocation();
   usePublishPageTabs({ path: pathname, tabs: ['summary', 'activity', 'outputs', 'changes'], tab });
-  // Cancel/review ride /api/work (ManageDevbox).
+  // Review rides /api/work (ManageDevbox); Cancel follows the row's mayCancel (W-14).
   const { can, ready } = useCapabilities();
   const canManage = ready && can('ManageDevbox');
 
@@ -166,6 +169,10 @@ function JobDetailContent() {
   const { data: job, error, refresh } = useFetch<Job>(jobId ? `/api/work/jobs/${jobId}` : null, 5_000);
   // The trail reads the job's title once it loads, not "Job 3f9a…".
   useCrumbLabel(jobId, job?.title);
+  // Ledger W-14: a question is tied to the computer session that asked it; when this run has a session that asked
+  // something that was answered, the page links to that session's answers.
+  const { data: sessionAnswers } = useFetch<{ consults: LabConsult[] }>(job?.sessionId ? sessionAnswersUrl(job.sessionId) : null, 30_000);
+  const answered = sessionAnswers?.consults ?? [];
 
   // What this job produced downstream: graph proposals carry the jobId that
   // raised them, so the job page can point at its own output instead of
@@ -176,7 +183,6 @@ function JobDetailContent() {
 
   const [live, setLive] = useState<ActivityEntry[]>([]);
   const [tailState, setTailState] = useState<'idle' | 'open' | 'retrying' | 'unavailable'>('idle');
-  const [confirmCancel, setConfirmCancel] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const scrollRef = useRef<HTMLDivElement | null>(null);
 
@@ -306,7 +312,7 @@ function JobDetailContent() {
       toastSuccess(tid, 'Cancelled');
       void refresh();
     } catch (err) { toastError(tid, 'Cancel failed', (err as Error).message); }
-    finally { setCancelling(false); setConfirmCancel(false); }
+    finally { setCancelling(false); }
   }
 
   if (!job) {
@@ -378,7 +384,13 @@ function JobDetailContent() {
           {typeof job.payload.initiativeId === 'string' && <Button size="sm" variant="secondary" onClick={() => navigate(`/iq/projects/${encodeURIComponent(String(job.payload.initiativeId))}${typeof job.payload.workItemId === 'string' ? `?${new URLSearchParams({ tab: 'work', item: job.payload.workItemId })}` : ''}`)}>{typeof job.payload.workItemId === 'string' ? 'Open work item' : 'Open initiative'} ↗</Button>}
           {canOpenAutomation && !LIVE_STATUSES.has(job.status) && job.status !== 'queued' && <Button size="sm" variant="secondary" data-testid="job-run-report-link" onClick={() => navigate(`/iq/runs/${encodeURIComponent(job.id)}`)}>Open run report ↗</Button>}
           {job.botId && canOpenAutomation && <Button size="sm" variant="secondary" onClick={() => navigate(`/admin/bots/${encodeURIComponent(job.botId!)}`)}>Open bot ↗</Button>}
-          {canManage && (job.status === 'queued' || job.status === 'claimed') && <Button size="sm" variant="secondary" onClick={() => setConfirmCancel(true)}>Cancel</Button>}
+          {answered.length > 0 && (answered[0]!.boxId ?? job.boxId) && <Button size="sm" variant="secondary" data-testid="job-session-answers-link"
+            onClick={() => navigate(`/iq/computers?computer=${encodeURIComponent((answered[0]!.boxId ?? job.boxId)!)}`)}>
+            {answered.length === 1 ? '1 answered question' : `${answered.length} answered questions`} on its session ↗</Button>}
+          {/* Ledger W-14: who may cancel is the shared rule (the row's mayCancel); the page confirms in place. */}
+          {job.mayCancel && <ConfirmButton size="sm" variant="secondary" label="Cancel" question={`Cancel this ${job.status} run? It stops and cannot be undone.`}
+            confirmLabel="Cancel run" cancelLabel="Keep it" tone="destructive" actionKind="cancel" busy={cancelling}
+            onConfirm={() => cancel()} data-testid="job-cancel" />}
           {canManage && job.status === 'awaiting_review' && <>
             <Button size="sm" variant="primary" onClick={() => void review('accept')}>Accept</Button>
             <Button size="sm" variant="secondary" onClick={() => void review('reject')}>Reject</Button>
@@ -441,10 +453,6 @@ function JobDetailContent() {
       </Stack>}
       </Stack>
       <JobConversation key={`${callScopeKey(session)}:${job.id}`} job={job} />
-      <ConfirmDialog open={confirmCancel} tone="destructive" title="Cancel this run?"
-        body={`This run is currently ${job.status}. Cancelling stops it and cannot be undone.`}
-        confirmLabel={cancelling ? 'Cancelling…' : 'Cancel run'} confirmDisabled={cancelling}
-        onConfirm={() => void cancel()} onCancel={() => setConfirmCancel(false)} />
     </Stack>
   );
 }

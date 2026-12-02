@@ -175,6 +175,8 @@ labRouter.post('/consults', callbackLimit, requireLabAuth, asyncHandler(async (r
 labRouter.get('/consults', requireSession('LabConsults'), orgiqOnly, asyncHandler(async (req, res) => {
   const consults = await listConsults({
     ...(str(req.query['status']) !== undefined ? { status: str(req.query['status'])! } : {}),
+    // Ledger W-14: a computer session's page lists the questions it asked and their answers.
+    ...(str(req.query['sessionId']) !== undefined ? { sessionId: str(req.query['sessionId'])! } : {}),
   });
   res.json({ consults });
 }));

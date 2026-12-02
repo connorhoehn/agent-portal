@@ -225,13 +225,14 @@ export async function getConsult(id: string): Promise<LabConsult | null> {
   return rows[0] ? rowToConsult(rows[0]) : null;
 }
 
-export async function listConsults(opts: { status?: string; limit?: number } = {}): Promise<LabConsult[]> {
+/** `sessionId` (ledger W-14): one computer session's consults, for that session's page. */
+export async function listConsults(opts: { status?: string; sessionId?: string; limit?: number } = {}): Promise<LabConsult[]> {
   const limit = Math.min(Math.max(opts.limit ?? 50, 1), 200);
   if (config.mock.aurora) {
     const rows = labConsults.rows();
     rows.forEach(expireStale);
     return rows
-      .filter((c) => !opts.status || c.status === opts.status)
+      .filter((c) => (!opts.status || c.status === opts.status) && (!opts.sessionId || c.sessionId === opts.sessionId))
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
       .slice(0, limit);
   }
@@ -240,8 +241,10 @@ export async function listConsults(opts: { status?: string; limit?: number } = {
       WHERE status = 'pending' AND created_at < NOW() - INTERVAL '30 minutes'`,
   );
   const params: SqlParameter[] = [i('lim', limit)];
-  let where = '';
-  if (opts.status) { where = 'WHERE status = :status'; params.push(s('status', opts.status)); }
+  const clauses: string[] = [];
+  if (opts.status) { clauses.push('status = :status'); params.push(s('status', opts.status)); }
+  if (opts.sessionId) { clauses.push('session_id = :sid'); params.push(s('sid', opts.sessionId)); }
+  const where = clauses.length ? `WHERE ${clauses.join(' AND ')}` : '';
   const rows = await exec(
     `SELECT ${CONSULT_COLUMNS} FROM lab_consults ${where}
       ORDER BY created_at DESC LIMIT :lim`,

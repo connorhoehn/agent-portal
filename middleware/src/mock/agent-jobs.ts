@@ -155,15 +155,17 @@ function seedAgentJobs(): AgentJob[] {
  * the run's initiative, one attempt each, as a seeded job records them.
  */
 function failedDemoJobs(): AgentJob[] {
-  return demoAuthReports().filter((r) => r.outcome === 'failed').map((r) => ({
+  return demoAuthReports().filter((r) => r.outcome === 'failed').map((r, index) => ({
     id: r.runRef,
     kind: 'devbox:task',
     title: r.summary,
     payload: { prompt: r.summary, initiativeId: r.initiativeId, ...(r.workItemId ? { workItemId: r.workItemId } : {}) },
     status: 'failed' as JobStatus,
     priority: 100,
-    boxId: null,
-    sessionId: null,
+    // The first ran on box 0002's session (devbox-fleet.ts), the session whose question the seeded consult con-mock-1
+    // asks (mock/lab.ts): its page links that session's answered questions (ledger W-14).
+    boxId: index === 0 ? 'box-mock-0002' : null,
+    sessionId: index === 0 ? 'sess-mock-auth-migration-0002-0000-0000-000000000002' : null,
     attempts: 1,
     maxAttempts: 1,
     result: null,

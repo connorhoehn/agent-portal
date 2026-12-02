@@ -189,6 +189,22 @@ describe('lab consults', () => {
     expect(listed.status).toBe(200);
   });
 
+  it('W-14: the answered questions of one computer session, for its page', async () => {
+    const ask = async (sessionId: string, question: string) => {
+      const id = (await request(agent()).post('/api/lab/consults').send({ question, sessionId })).body.consult.id as string;
+      expect((await request(leader()).post(`/api/lab/consults/${id}/answer`).send({ answer: `Answer to ${question}` })).status).toBe(200);
+      return id;
+    };
+    const mine = await ask('sess-w14-a', 'Which branch do I rebase on?');
+    const other = await ask('sess-w14-b', 'Which test suite is flaky?');
+    const listed = await request(sme()).get('/api/lab/consults?status=answered&sessionId=sess-w14-a');
+    expect(listed.status).toBe(200);
+    const ids = (listed.body.consults as Array<{ id: string; sessionId: string }>).map((c) => c.id);
+    expect(ids).toContain(mine);
+    expect(ids).not.toContain(other);
+    expect((listed.body.consults as Array<{ sessionId: string }>).every((c) => c.sessionId === 'sess-w14-a')).toBe(true);
+  });
+
   it('answering requires DispatchAgentRun — an anonymous caller cannot', async () => {
     const opened = await request(agent()).post('/api/lab/consults').send({ question: 'q?' });
     const id = opened.body.consult.id as string;
