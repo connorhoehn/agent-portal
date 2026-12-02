@@ -33,6 +33,7 @@ Every static route renders for at least one role, and every role gate behaved as
 - Why: `portal/index.html:9` hard-codes the title. Only two files in `portal/src` assign `document.title` (`components/chat/answerSources.ts`, `pages/iq/DocumentRecordPage.tsx`).
 - Fix: set the title in the shell from the tenant's display name and the page heading. Size S. Repo: portal
 - Ledger: new
+- Fixed: 1 December, `048a7d643`. Every tab is titled with its page and its tenant's own name and the chooser carries the tenant's brand; Social's landing pages open on the latest item; settings is called Configuration everywhere; Assessment has Runs and Work graph in place of two Activities, no unused cohort motions, a read-only Rubric page, and a Communication section without Work's channels.
 
 #### SW-2: `/admin/changes` opens for program-owner and org-leader, then its data call is refused
 - Severity: major
@@ -350,6 +351,7 @@ At 1440 the six tenants hold up well. Each reads as its own product (name, accen
 - Why: `portal/src/pages/SelectContextPage.tsx:321` hard-codes "Work". Line 356 also reads "Choose an Work workspace role".
 - Fix: a neutral platform name, or the current tenant's brand. Size S. Repo: portal
 - Ledger: new
+- Fixed: 1 December, `048a7d643`. Every tab is titled with its page and its tenant's own name and the chooser carries the tenant's brand; Social's landing pages open on the latest item; settings is called Configuration everywhere; Assessment has Runs and Work graph in place of two Activities, no unused cohort motions, a read-only Rubric page, and a Communication section without Work's channels.
 
 #### SW-26: Assessment's Communication lists Work's channels
 - Severity: minor
@@ -368,6 +370,7 @@ At 1440 the six tenants hold up well. Each reads as its own product (name, accen
 - Why: the index route renders no selection.
 - Fix: open the most recent channel or the first item. Size S each. Repo: portal
 - Ledger: new
+- Fixed: 1 December, `048a7d643`. Every tab is titled with its page and its tenant's own name and the chooser carries the tenant's brand; Social's landing pages open on the latest item; settings is called Configuration everywhere; Assessment has Runs and Work graph in place of two Activities, no unused cohort motions, a read-only Rubric page, and a Communication section without Work's channels.
 
 #### SW-28: Environment-variable messages on product pages
 - Severity: minor
@@ -482,6 +485,7 @@ At 1440 the six tenants hold up well. Each reads as its own product (name, accen
 - Why: each tenant named its own.
 - Fix: "Configuration" for the tenant, "Settings" for the person, one layout. Size S. Repo: portal
 - Ledger: new
+- Fixed: 1 December, `048a7d643`. Every tab is titled with its page and its tenant's own name and the chooser carries the tenant's brand; Social's landing pages open on the latest item; settings is called Configuration everywhere; Assessment has Runs and Work graph in place of two Activities, no unused cohort motions, a read-only Rubric page, and a Communication section without Work's channels.
 
 #### SW-39: The Work rail is taller than a 900px screen for hr-admin and org-leader
 - Severity: polish

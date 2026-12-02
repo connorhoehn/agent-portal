@@ -118,6 +118,7 @@ The tenant opens cleanly for all three roles: 16 routes, no page errors apart fr
 - Why: `portal/src/components/shell/Layout.tsx:180`, `:185`.
 - Fix: call the ledger "Runs" and the tab "Work graph". Size S. Repo: portal
 - Ledger: new
+- Fixed: 1 December, `048a7d643`. Every tab is titled with its page and its tenant's own name and the chooser carries the tenant's brand; Social's landing pages open on the latest item; settings is called Configuration everywhere; Assessment has Runs and Work graph in place of two Activities, no unused cohort motions, a read-only Rubric page, and a Communication section without Work's channels.
 
 #### AS-11: Communication is mostly other products' chatter
 - Severity: minor
@@ -136,6 +137,7 @@ The tenant opens cleanly for all three roles: 16 routes, no page errors apart fr
 - Why: names, tags and colours come from a constant (`portal/src/pages/assessment/types.ts:44-69`); only `ConfigurationPage.tsx` reads `configuration.motions`.
 - Fix: read motions from the configuration everywhere, or remove the section. Size M. Repo: portal
 - Ledger: new
+- Fixed: 1 December, `048a7d643`. Every tab is titled with its page and its tenant's own name and the chooser carries the tenant's brand; Social's landing pages open on the latest item; settings is called Configuration everywhere; Assessment has Runs and Work graph in place of two Activities, no unused cohort motions, a read-only Rubric page, and a Communication section without Work's channels.
 
 #### AS-13: Modals and drawers for feature surfaces
 - Severity: minor
@@ -154,6 +156,7 @@ The tenant opens cleanly for all three roles: 16 routes, no page errors apart fr
 - Why: the role text promises the program lead "user management" and the lead a curated knowledge base (`middleware/src/lib/role-registry.ts:28-29`); no assessment route covers people or the rubric (`portal/src/App.tsx:374-417`).
 - Fix: a read-only rubric page first, then people and roles. Size L. Repo: portal, middleware
 - Ledger: new
+- Fixed: 1 December, `048a7d643`. Every tab is titled with its page and its tenant's own name and the chooser carries the tenant's brand; Social's landing pages open on the latest item; settings is called Configuration everywhere; Assessment has Runs and Work graph in place of two Activities, no unused cohort motions, a read-only Rubric page, and a Communication section without Work's channels.
 
 #### AS-15: An answered or dismissed question cannot be reopened
 - Severity: minor
