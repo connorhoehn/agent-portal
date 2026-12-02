@@ -50,6 +50,10 @@ export interface SocialChannelRow {
   privacy: SocialChannelPrivacy;
   createdBy: string;
   createdAt: string;
+  /** Closed with a reason, never deleted (ledger S-2, CM-7): read-only, out of the default list, still readable to members. */
+  archivedAt?: string | null;
+  archivedBy?: string | null;
+  archiveReason?: string | null;
 }
 
 const ch = (slug: string) => `social:ch:${slug}`;

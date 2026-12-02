@@ -24,6 +24,19 @@ export interface SocialChannel {
   role: 'owner' | 'member' | null;
   lastMessageAt: string | null;
   lastMessagePreview: string | null;
+  /** What it is called now (`#<handle>`, ledger S-2): the slug until it is renamed; the slug never changes. */
+  handle?: string;
+  /** Archived: read-only, listed under the folded "Archived" group, restorable. */
+  archivedAt?: string | null;
+  archivedBy?: string | null;
+  archiveReason?: string | null;
+  /** The caller may rename, re-describe, archive and restore it (its owner, or a Social admin). */
+  mayManage?: boolean;
+}
+
+/** `#<handle>`: the channel's current name as the rail and header show it. */
+export function channelLabel(c: Pick<SocialChannel, 'slug' | 'handle'>): string {
+  return `#${c.handle || c.slug}`;
 }
 
 export interface SocialPeer {
@@ -109,7 +122,7 @@ export function channelRailItem(c: SocialChannel): SocialRailItem {
   return {
     channel: c.channel,
     kind: 'channel',
-    name: c.slug,
+    name: c.handle || c.slug,
     peers: [],
     ...(preview !== undefined ? { lastMessagePreview: preview } : {}),
     ...(at !== undefined ? { lastMessageAt: at } : {}),
@@ -122,9 +135,14 @@ export function channelRailItem(c: SocialChannel): SocialRailItem {
  * so the rail never depends on it.
  */
 export function channelRailItems(channels: readonly SocialChannel[]): SocialRailItem[] {
-  return [...channels]
+  return [...channels].filter((c) => !c.archivedAt)
     .sort((a, b) => Number(b.joined) - Number(a.joined) || a.slug.localeCompare(b.slug))
     .map(channelRailItem);
+}
+
+/** The archived channels the caller can still read (ledger S-2): the rail's folded "Archived" group. */
+export function archivedChannelRailItems(channels: readonly SocialChannel[]): SocialRailItem[] {
+  return channels.filter((c) => !!c.archivedAt).sort((a, b) => a.slug.localeCompare(b.slug)).map(channelRailItem);
 }
 
 /** A DM's people, named from the roster where the list did not name them; the caller left out. */

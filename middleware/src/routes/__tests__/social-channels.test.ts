@@ -270,3 +270,59 @@ describe('an identity clone acts as its persona for membership and DMs', () => {
 function chatGuardMember(channel: string, userId: string): boolean {
   return socialChat().membershipStore.isActiveMember(channel, userId);
 }
+
+// Ledger S-2 (audit CM-7): a channel is renamed, re-described, archived with a
+// reason and restored by its owner or a tenant admin; never deleted.
+describe('managing a channel (S-2)', () => {
+  it('refuses a rename by a member who is not its owner, and by a moderator who does not own it', async () => {
+    const res = await request(sana()).patch('/api/social/channels/general').send({ name: 'Front door' });
+    expect(res.status).toBe(403);
+    const mod = await request(lena()).patch('/api/social/channels/general').send({ name: 'Front door' });
+    expect(mod.status).toBe(403);
+    expect(socialChannelsFixture.rows().find((r) => r.slug === 'general')!.name).toBe('General');
+  });
+
+  it('refuses a session parked in another tenant (the tenant gate), and an unknown channel with 404', async () => {
+    const res = await request(appAs('u-theo', 'member', 'orgiq')).patch('/api/social/channels/general').send({ name: 'Elsewhere' });
+    expect(res.status).toBe(403);
+    expect((await request(mira()).patch('/api/social/channels/no-such').send({ name: 'x' })).status).toBe(404);
+  });
+
+  it('lets the owner rename and re-describe it: the slug stays, the handle follows the name, the channel says so', async () => {
+    const res = await request(lena()).patch('/api/social/channels/design-reviews').send({ name: 'Design crit', description: 'Weekly crit.' });
+    expect(res.status).toBe(200);
+    expect(res.body.channel).toMatchObject({ slug: 'design-reviews', name: 'Design crit', handle: 'design-crit', description: 'Weekly crit.', mayManage: true });
+    const notice = socialChannelMessagesFixture.rows().filter((m) => m.channel === 'social:ch:design-reviews').pop()!;
+    expect(notice.message).toBe('renamed the channel to #design-crit');
+    expect(notice.metadata?.['channelNotice']).toMatchObject({ kind: 'renamed', to: 'Design crit' });
+    // A name whose handle another channel already uses is refused.
+    expect((await request(lena()).patch('/api/social/channels/design-reviews').send({ name: 'General' })).status).toBe(409);
+  });
+
+  it('lets a tenant admin manage a channel she does not own', async () => {
+    const res = await request(mira()).patch('/api/social/channels/design-reviews').send({ description: 'Reviews, async first.' });
+    expect(res.status).toBe(200);
+    expect(res.body.channel.description).toBe('Reviews, async first.');
+  });
+
+  it('archives with a reason: listed as archived, joins refused, renames refused; restore reopens it', async () => {
+    expect((await request(sana()).post('/api/social/channels/general/archive').send({ reason: 'Moved' })).status).toBe(403);
+    expect((await request(mira()).post('/api/social/channels/general/archive').send({})).status).toBe(400);
+    const res = await request(mira()).post('/api/social/channels/general/archive').send({ reason: 'Moved to #announcements' });
+    expect(res.status).toBe(200);
+    expect(res.body.channel).toMatchObject({ archivedBy: 'u-mira', archiveReason: 'Moved to #announcements' });
+    expect(res.body.channel.archivedAt).toBeTruthy();
+    // Still listed and readable to its members.
+    const list = await request(sana()).get('/api/social/channels');
+    expect(list.body.channels.find((c: { slug: string }) => c.slug === 'general').archivedAt).toBeTruthy();
+    expect((await request(sana()).get('/api/social/channels/general')).status).toBe(200);
+    // Nobody joins an archived channel; nobody renames it before it is restored.
+    socialChannelMembersFixture.rows().filter((m) => m.channel === 'social:ch:general' && m.userId === 'u-sana').forEach((m) => { m.removedAt = '2026-01-01T00:00:00.000Z'; });
+    expect((await request(sana()).post('/api/social/channels/general/join')).status).toBe(409);
+    expect((await request(mira()).patch('/api/social/channels/general').send({ name: 'Lobby' })).status).toBe(409);
+    const restored = await request(mira()).post('/api/social/channels/general/restore');
+    expect(restored.status).toBe(200);
+    expect(restored.body.channel).toMatchObject({ archivedAt: null, archivedBy: null, archiveReason: null });
+    expect((await request(sana()).post('/api/social/channels/general/join')).status).toBe(200);
+  });
+});

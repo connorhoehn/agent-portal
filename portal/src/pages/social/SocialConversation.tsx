@@ -85,6 +85,8 @@ export interface SocialConversationProps {
   menu?: DropdownMenuItem[];
   /** Controls beside the call actions. */
   headerActions?: ReactNode;
+  /** A line under the header, above the live-call strip (an archived channel's notice, ledger S-2). */
+  belowHeader?: ReactNode;
   /** Start (or join) this conversation's call; absent when calls are unavailable. */
   onStartCall?: (audioOnly: boolean) => void;
   callInProgress?: boolean;
@@ -184,7 +186,7 @@ export default function SocialConversation(props: SocialConversationProps) {
 }
 
 function SocialConversationInner({
-  channel, name, description, online, avatarUrl, menu, headerActions, onStartCall, callInProgress, recordings, onOpenRecording,
+  channel, name, description, online, avatarUrl, menu, headerActions, belowHeader, onStartCall, callInProgress, recordings, onOpenRecording,
   view, onViewChange, userId, displayName, nameOf, placeholder, onMessages, onLatestMessage,
   renderSurface, draft, onDraftChange, maySend = false, onRuntimeChange, onSendText, declaredViews, autoRun, onAutoRunDone, focusTarget = false, focusMessageId = null, onToggleGraph, graphOpen = false, graphLabel = 'Work graph', headingLevel, renderGraph, compactCallDock = false,
 }: SocialConversationProps) {
@@ -381,7 +383,7 @@ function SocialConversationInner({
         className="min-h-0 min-w-0 flex-1"
         headerClassName="px-[var(--ui-content-gutter,1rem)] py-2"
         // A call running in this conversation, for every member, under its header (ledger S-4).
-        belowHeader={<Stack gap="none" className="px-[var(--ui-content-gutter,1rem)] empty:hidden"><LiveCallStrip lobbyName={channel} />
+        belowHeader={<Stack gap="none" className="px-[var(--ui-content-gutter,1rem)] empty:hidden">{belowHeader}<LiveCallStrip lobbyName={channel} />
           <AttachmentViewer opener={opener} src={opener.viewing ? attachments.srcFor(opener.viewing.attachment as Parameters<typeof attachments.srcFor>[0]) : null}
             onGoToMessage={id => { void pinState.jump(id); }} /></Stack>}
         name={name}

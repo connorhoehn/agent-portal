@@ -22,6 +22,12 @@ CREATE TABLE IF NOT EXISTS social_channels (
   PRIMARY KEY (tenant, slug)
 );
 
+-- A channel is closed with a reason, never deleted (ledger S-2, audit CM-7):
+-- archived it is read-only and leaves the default list; restore clears all three.
+ALTER TABLE social_channels ADD COLUMN IF NOT EXISTS archived_at    TIMESTAMPTZ;
+ALTER TABLE social_channels ADD COLUMN IF NOT EXISTS archived_by    TEXT;
+ALTER TABLE social_channels ADD COLUMN IF NOT EXISTS archive_reason TEXT;
+
 -- Context bindings (docs/social-tenant-design.md §4.4, §4.6 — lane E): a
 -- `social:` channel attached to something in ANOTHER tenant — an orgiq
 -- initiative today (`initiative:p-auth-migration` → `social:ch:auth-migration`),

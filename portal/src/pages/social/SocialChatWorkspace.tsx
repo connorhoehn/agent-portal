@@ -59,6 +59,7 @@ import { useCapabilities } from '../../lib/capabilities';
 import { writeJson } from '../../lib/writeJson';
 import { useEmbeddedSocial } from '../../components/shell/EmbeddedSocial';
 import SocialConversation, { conversationView } from './SocialConversation';
+import { ChannelManageStrip } from './ChannelManageStrip';
 import CallLogPane, { type CallsResponse } from './CallLogPane';
 import RecordingsPane from './RecordingsPane';
 import { roomSummaryTargets } from './socialRoomSummary';
@@ -71,6 +72,7 @@ import {
   conversationRecordings, matchesRailFilter, mentionItems, messageHitRailItems, privacyForApi, slugFromChannel, socialInbox, withPresence,
   MESSAGE_HITS_SECTION, MESSAGE_SEARCH_MIN,
   type SocialActivePerson, type SocialChannel, type SocialDm, type SocialPeer, type SocialPerson, type SocialSearchHit,
+  archivedChannelRailItems, channelLabel,
 } from './socialChat';
 import { createDebouncer } from '../../hooks/debounce';
 import type { SharedWorkMessage } from './SharedWorkView';
@@ -116,7 +118,9 @@ const RAIL_MEMORY_KEY = 'social.chatRail';
 const NARROW_PX = 640;
 /** A conversation page's non-surface states share the conversation header's inset (see conversationPane). */
 const CONVERSATION_STATE_INSET = 'min-h-0 min-w-0 flex-1 px-[var(--ui-content-gutter,1rem)]';
-const DEFAULT_FOLDED: Readonly<Record<string, boolean>> = { Teams: true, Rooms: true };
+const DEFAULT_FOLDED: Readonly<Record<string, boolean>> = { Teams: true, Rooms: true, Archived: true };
+/** The rail's folded group of archived channels (ledger S-2, CM-7). */
+const ARCHIVED_SECTION = 'archived-channels';
 
 /**
  * Embedded as another tenant's Communication page (socialPlane.ts): the pane
@@ -205,6 +209,8 @@ export default function SocialChatWorkspace({ route, embedding }: { route: Socia
 
   // ── Data ──────────────────────────────────────────────────────────────
   const channelsFetch = useFetch<{ channels: SocialChannel[] }>(`${api}/channels`);
+  /** The channel whose name, description and archive fields are open under its header (ledger S-2). */
+  const [editingChannel, setEditingChannel] = useState<string | null>(null);
   const dmsFetch = useFetch<{ conversations: SocialDm[] }>(`${api}/dms`, 30_000);
   const peopleFetch = useFetch<{ people: SocialPerson[]; selfId?: string }>(`${api}/people`);
   const teamScope = JSON.stringify([me, session?.tenant, session?.role, session?.grants, session?.masquerading]);
@@ -507,7 +513,13 @@ export default function SocialChatWorkspace({ route, embedding }: { route: Socia
   const activeTiles = embedding?.activePeople ? embedding.activePeople(people) : people;
   const railContext: WorkspaceRailContext = { query, online, here };
   const teamsReadPending = !teamsFetch.data && (teamsFetch.isLoading || !!teamsFetch.error);
+  const archivedRows = showChannels ? archivedChannelRailItems(channels).filter((item) => matchesRailFilter(item, query)) : [];
   const sections: ConversationRailSection[] = [
+    ...(archivedRows.length ? [{
+      id: ARCHIVED_SECTION, label: 'Archived', count: archivedRows.length, rows: archivedRows,
+      onSelectRow: (key: string) => { const s = slugFromChannel(key); if (s) navigate(channelHref(s, base)); },
+      'data-testid': 'social-archived-channels',
+    } satisfies ConversationRailSection] : []),
     ...(searchMessages ? [{
       id: MESSAGE_HITS_SECTION, label: 'Messages', count: messageHits.items.length, rows: messageHits.items, maxVisible: 8,
       onSelectRow: (key: string) => { const href = messageHits.hrefs.get(key); if (href) navigate(href); },
@@ -588,7 +600,7 @@ export default function SocialChatWorkspace({ route, embedding }: { route: Socia
       // arranged order (social.chatRail.layout) applies where Arrange is offered — the plane's home.
       sectionLayout={(allSections ? rail.railProps.sectionLayout : null) ?? ['dms', ...sections.map(section => section.id), 'channels']}
       // The library hides every other section, caption and row, and offers no Arrange on a one-section view.
-      showSections={allSections ? null : [...(searchMessages ? [MESSAGE_HITS_SECTION] : []), ...railSectionsFor(route)]}
+      showSections={allSections ? null : [...(searchMessages ? [MESSAGE_HITS_SECTION] : []), ...railSectionsFor(route), ...(archivedRows.length ? [ARCHIVED_SECTION] : [])]}
       maxVisible={8}
       selected={embedding?.pane ? null : selected}
       onSelect={(selection) => {
@@ -741,12 +753,16 @@ export default function SocialChatWorkspace({ route, embedding }: { route: Socia
       }
       if (!openChannel) return <EmptyState align="start" testId="social-channel-missing" title={`#${slug} is not available`} description="This channel does not exist, or it is private and you are not a member." />;
       if (openChannel.joined) {
-        return <SocialConversation focusTarget focusMessageId={landingMessage} key={openChannel.channel} channel={openChannel.channel} name={`#${openChannel.slug}`} maySend={mayPost}
+        const archived = !!openChannel.archivedAt;
+        return <SocialConversation focusTarget focusMessageId={landingMessage} key={openChannel.channel} channel={openChannel.channel} name={channelLabel(openChannel)} maySend={mayPost && !archived}
+          belowHeader={<ChannelManageStrip channel={openChannel} api={api} nameOf={nameOf} editing={editingChannel === openChannel.slug}
+            onDone={() => setEditingChannel(null)} onChanged={channelsFetch.refresh} />}
           description={`${openChannel.memberCount} ${openChannel.memberCount === 1 ? 'member' : 'members'}${openChannel.description ? ` · ${openChannel.description}` : ''}`}
           view={graph ? 'chat' : view} onViewChange={setView} {...graphPropsFor(openChannel.channel, `#${openChannel.slug}`)}
           {...conversationCall(openChannel.channel, `#${openChannel.slug}`)} callInProgress={call.activeLobby === openChannel.channel}
           recordings={recordingsFor(openChannel.channel)} onOpenRecording={openRecording}
-          menu={[{ label: `Leave #${openChannel.slug}`, danger: true, disabled: busy, onSelect: () => void channelMembership('leave', openChannel), 'data-testid': 'social-leave-channel' }]}
+          menu={[...(openChannel.mayManage && !archived ? [{ label: 'Edit channel', onSelect: () => setEditingChannel(openChannel.slug), 'data-testid': 'social-edit-channel' }] : []),
+            { label: `Leave #${openChannel.slug}`, danger: true, disabled: busy, onSelect: () => void channelMembership('leave', openChannel), 'data-testid': 'social-leave-channel' }]}
           userId={me} displayName={displayName} nameOf={nameOf} placeholder={`Message #${openChannel.slug}`}
           onLatestMessage={(summary) => openRowChanged(openChannel.channel, summary)} />;
       }

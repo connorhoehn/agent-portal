@@ -8,6 +8,11 @@
 // realtime-modules engine replaced); those copies are deleted, and the verdict
 // column, unchanged, is the contract.
 jest.mock('../../../config.js', () => ({ config: { region: 'us-east-1', aurora: {}, auth: { sessionSigningSecretArn: '' }, cognito: { portalOrigin: '' }, mock: { aurora: false } } }));
+// The channel directory: `#archived` is closed (ledger S-2); every other channel is open.
+jest.mock('../../../providers/social-channels.js', () => ({
+  getChannel: async (slug: string) => ({ tenant: 'social', slug, name: slug, description: null, privacy: 'public', createdBy: 'u', createdAt: '', archivedAt: slug === 'archived' ? '2026-12-01T00:00:00.000Z' : null }),
+  listChannels: async () => [],
+}));
 jest.mock('../../../providers/identity.js', () => ({ getUser: jest.fn(), listUsers: jest.fn(async () => []) }));
 jest.mock('../../authz.js', () => ({ isAllowed: jest.fn() }));
 jest.mock('../../page-resources.js', () => ({ pageResourceVisible: jest.fn() }));
@@ -122,6 +127,9 @@ const CHANNEL_ROWS: ChannelRow[] = [
   { name: 'a social channel non-member is refused', ctx: () => ctx('carol', 'social'), kind: 'subscribe', channel: 'social:ch:general', before: () => member('social:ch:general', 'alice'), verdict: false },
   { name: 'a member whose Social grant was revoked is refused', ctx: () => ctx('alice', 'social'), kind: 'subscribe', channel: 'social:ch:general',
     before: async () => { await member('social:ch:general', 'alice'); users.get('alice')!.grants.social = []; }, verdict: false },
+  { name: 'a member posts on an open channel', ctx: () => ctx('alice', 'social'), kind: 'publish', channel: 'social:ch:general', before: () => member('social:ch:general', 'alice'), verdict: true },
+  { name: 'an archived channel is read-only: its member reads it', ctx: () => ctx('alice', 'social'), kind: 'subscribe', channel: 'social:ch:archived', before: () => member('social:ch:archived', 'alice'), verdict: true },
+  { name: 'an archived channel is read-only: its member cannot post', ctx: () => ctx('alice', 'social'), kind: 'publish', channel: 'social:ch:archived', before: () => member('social:ch:archived', 'alice'), verdict: false },
   { name: 'a member denied PostMessage reads but cannot post', ctx: () => ctx('alice', 'social'), kind: 'publish', channel: 'social:ch:general',
     before: async () => { await member('social:ch:general', 'alice'); deniedActions.add('alice:PostMessage'); }, verdict: false },
   { name: 'a DM admits one of its ids', ctx: () => ctx('alice', 'social'), kind: 'subscribe', channel: 'social:dm:alice:bob', verdict: true },

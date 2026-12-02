@@ -8,6 +8,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
+  archivedChannelRailItems, channelLabel,
   activeNow, channelHref, channelRailItems, conversationRecordings, dmCandidates, dmHref, dmMembers, dmPeers, dmRailItems, dmTitle,
   matchesRailFilter, mentionItems, privacyForApi, slugFromChannel, socialInbox, withPresence, type SocialChannel, type SocialDm,
 } from '../socialChat.ts';
@@ -171,4 +172,14 @@ test('the find field lists message and pin hits as rail rows, each opening its o
   assert.deepEqual(items[2]!.peers.map((p) => p.displayName), ['Lena Brandt', 'Sana Iqbal']);
   assert.equal(hrefs.get('search:pin:social:ch:events|e01'), '/social/channels/events');
   assert.equal(hrefs.size, 3);
+});
+
+test('an archived channel leaves the channel rows for the folded Archived group; a renamed one shows its new handle (S-2)', () => {
+  const base = { description: null, privacy: 'public' as const, createdBy: 'u', createdAt: '', memberCount: 2, joined: true, role: 'member' as const, lastMessageAt: null, lastMessagePreview: null };
+  const open = { ...base, slug: 'general', channel: 'social:ch:general', name: 'Front door', handle: 'front-door' };
+  const closed = { ...base, slug: 'old', channel: 'social:ch:old', name: 'Old', archivedAt: '2026-12-01T00:00:00.000Z' };
+  assert.deepEqual(channelRailItems([open, closed]).map((r) => r.name), ['front-door']);
+  assert.deepEqual(archivedChannelRailItems([open, closed]).map((r) => r.channel), ['social:ch:old']);
+  assert.equal(channelLabel(open), '#front-door');
+  assert.equal(channelLabel({ slug: 'old' }), '#old');
 });

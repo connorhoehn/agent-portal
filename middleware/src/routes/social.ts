@@ -58,7 +58,10 @@ import { recordUserId } from '../lib/record-owner.js';
 import { resolveConversationItems } from '../lib/social-notify.js';
 import { clock } from '../mock/core/index.js';
 import { unreadFor } from '../mock/social-channels.js';
-import { createChannel, DuplicateChannelError, getChannel, listChannels, type SocialChannelPrivacy, type SocialChannelRow } from '../providers/social-channels.js';
+import { createChannel, DuplicateChannelError, getChannel, listChannels, setChannelArchived, updateChannel, type SocialChannelPrivacy, type SocialChannelRow } from '../providers/social-channels.js';
+import { postThreadMessage } from '../lib/social-chat.js';
+import { liveMessageId } from '../lib/work-thread.js';
+import { invalidateChannel } from '../lib/gateway/authority-invalidation.js';
 import { listUsers } from '../providers/identity.js';
 import { userAvatars } from '../providers/user-avatars.js';
 import { resolveByName, type ResolveRow } from '../lib/social-resolve.js';
@@ -153,6 +156,13 @@ export interface SocialChannelView {
   role: 'owner' | 'member' | null;
   lastMessageAt: string | null;
   lastMessagePreview: string | null;
+  /** What the channel is called now, as `#<handle>` (ledger S-2): the slug until it is renamed; the slug never changes. */
+  handle: string;
+  archivedAt: string | null;
+  archivedBy: string | null;
+  archiveReason: string | null;
+  /** The caller may rename, re-describe, archive and restore it: its owner, or a tenant admin. */
+  mayManage: boolean;
 }
 
 const DESCRIPTION_MAX = 280;
@@ -183,7 +193,7 @@ function preview(text: string | undefined | null): string | null {
   return flat.length > 140 ? flat.slice(0, 140) : flat;
 }
 
-async function channelView(row: SocialChannelRow, userId: string): Promise<SocialChannelView> {
+async function channelView(row: SocialChannelRow, userId: string, admin = false): Promise<SocialChannelView> {
   const chat = socialChat();
   const channel = channelForSlug(row.slug);
   await chat.membershipStore.hydrate(channel);
@@ -203,7 +213,17 @@ async function channelView(row: SocialChannelRow, userId: string): Promise<Socia
     role: mine ? mine.role : null,
     lastMessageAt: last?.timestamp ?? null,
     lastMessagePreview: last ? (last.deletedAt ? 'Message deleted' : preview(last.message)) : null,
+    handle: slugify(row.name) || row.slug,
+    archivedAt: row.archivedAt ?? null,
+    archivedBy: row.archivedBy ?? null,
+    archiveReason: row.archiveReason ?? null,
+    mayManage: admin || mine?.role === 'owner',
   };
+}
+
+/** A tenant admin of Social (ManageSocialConfig: community-admin; the cross-tenant admin). */
+async function isSocialAdmin(req: Request): Promise<boolean> {
+  return !!req.session && (await socialActionRole(req.session, 'ManageSocialConfig')) !== null;
 }
 
 /** The channel, or 404 — a private channel does not exist for a non-member. */
@@ -224,7 +244,8 @@ socialRouter.get('/channels', socialGate('ViewSocial'), socialHandler('get /chan
   const directory = await listChannels();
   await Promise.all(directory.map(row => chat.membershipStore.hydrate(channelForSlug(row.slug))));
   const rows = directory.filter((r) => r.privacy === 'public' || chat.membershipStore.isActiveMember(channelForSlug(r.slug), userId));
-  const channels = await Promise.all(rows.map((r) => channelView(r, userId)));
+  const admin = await isSocialAdmin(req);
+  const channels = await Promise.all(rows.map((r) => channelView(r, userId, admin)));
   channels.sort((a, b) => Number(b.joined) - Number(a.joined) || a.name.localeCompare(b.name));
   res.json({ channels });
 })));
@@ -273,7 +294,7 @@ socialRouter.get('/channels/:slug', socialGate('ViewSocial'), asyncHandler(async
       message: m.message,
       timestamp: m.timestamp,
     }));
-  res.json({ channel: await channelView(row, userId), members, recent });
+  res.json({ channel: await channelView(row, userId, await isSocialAdmin(req)), members, recent });
 }));
 
 socialRouter.post('/channels/:slug/join', socialGate('PostMessage'), socialHandler('post /channels/:slug/join', asyncHandler(async (req, res) => {
@@ -288,6 +309,7 @@ socialRouter.post('/channels/:slug/join', socialGate('PostMessage'), socialHandl
   if (!existing?.removedAt && existing) { res.json({ channel: await channelView(row, userId) }); return; }
   // A private channel does not exist for a non-member (the same 404 the read gives).
   if (row.privacy === 'private') throw new NotFoundError(`no channel #${slug}`);
+  if (row.archivedAt) throw new AppError(409, `#${slug} is archived; nobody joins it until it is restored`);
   await chat.membershipStore.putMember({
     channel, userId, role: existing?.role ?? 'member', addedBy: userId,
     addedAt: existing?.addedAt ?? clock.nowIso(), historyFrom: existing?.historyFrom ?? null, removedAt: null,
@@ -307,6 +329,92 @@ socialRouter.post('/channels/:slug/leave', socialGate('ViewSocial'), socialHandl
     await chat.membershipStore.putMember({ ...existing, removedAt: clock.nowIso() });
   }
   res.json({ channel: await channelView(row, userId) });
+})));
+
+// ── Managing a channel (ledger S-2, audit CM-7) ─────────────────────────────
+//   PATCH /channels/:slug {name?, description?}   rename / re-describe (its owner, or a tenant admin)
+//   POST  /channels/:slug/archive {reason}         close it, read-only, with a reason (the same)
+//   POST  /channels/:slug/restore                  reopen it (the same)
+// A channel is never deleted: records are closed with a reason. Each change is
+// said in the channel itself (a notice from the server), which is also how a
+// reader with the channel open hears of it without a reload.
+
+/** The channel, when the caller may manage it: 404 as for a read, 403 when they may read but not manage. */
+async function managedChannel(req: Request): Promise<{ row: SocialChannelRow; userId: string; admin: boolean }> {
+  const userId = me(req);
+  await socialChat().ready;
+  const row = await visibleChannel(String(req.params['slug']), userId);
+  const admin = await isSocialAdmin(req);
+  const mine = await socialChat().membershipStore.getMember(channelForSlug(row.slug), userId);
+  if (!admin && !(mine && !mine.removedAt && mine.role === 'owner')) {
+    throw new AppError(403, `Only #${row.slug}'s owner or a Social admin can change it`);
+  }
+  return { row, userId, admin };
+}
+
+/** A line from the server in the channel: who changed what. Never fails the change it reports. */
+async function channelNotice(slug: string, userId: string, text: string, notice: Record<string, unknown>): Promise<void> {
+  const at = clock.nowIso();
+  const names = await displayNames();
+  await postThreadMessage({
+    id: liveMessageId(at), clientId: 'rest', channel: channelForSlug(slug), userId, message: text, timestamp: at,
+    metadata: { displayName: names.get(userId) ?? userId, channelNotice: notice },
+  }).catch((error: unknown) => { console.warn('[social] channel notice failed', error); });
+}
+
+socialRouter.patch('/channels/:slug', socialGate('ViewSocial'), socialHandler('patch /channels/:slug', asyncHandler(async (req, res) => {
+  const { row, userId, admin } = await managedChannel(req);
+  const body = (req.body ?? {}) as { name?: unknown; description?: unknown };
+  const patch: { name?: string; description?: string | null } = {};
+  if (body.name !== undefined) {
+    const name = typeof body.name === 'string' ? body.name.trim().replace(/^#/, '') : '';
+    if (!name || name.length > NAME_MAX) throw new ValidationError(`a channel needs a name of 1–${NAME_MAX} characters`);
+    const handle = slugify(name);
+    if (!isValidSlug(handle)) throw new ValidationError('a channel name needs at least one letter or digit');
+    const taken = (await listChannels()).find((c) => c.slug !== row.slug && (c.slug === handle || slugify(c.name) === handle));
+    if (taken) { res.status(409).json({ error: `a channel named #${handle} already exists`, slug: taken.slug }); return; }
+    patch.name = name;
+  }
+  if (body.description !== undefined) {
+    if (body.description !== null && typeof body.description !== 'string') throw new ValidationError('description must be text');
+    const text = typeof body.description === 'string' ? body.description.trim() : '';
+    if (text.length > DESCRIPTION_MAX) throw new ValidationError(`a description is at most ${DESCRIPTION_MAX} characters`);
+    patch.description = text || null;
+  }
+  if (patch.name === undefined && patch.description === undefined) throw new ValidationError('nothing to change: send a name or a description');
+  if (row.archivedAt) throw new AppError(409, `#${row.slug} is archived; restore it first`);
+  const updated = await updateChannel(row.slug, patch);
+  if (!updated) throw new NotFoundError(`no channel #${row.slug}`);
+  if (patch.name !== undefined && patch.name !== row.name) {
+    await channelNotice(row.slug, userId, `renamed the channel to #${slugify(patch.name)}`, { kind: 'renamed', from: row.name, to: patch.name });
+  } else if (patch.description !== undefined && patch.description !== row.description) {
+    await channelNotice(row.slug, userId, patch.description ? `changed the description to "${patch.description}"` : 'cleared the description', { kind: 'described' });
+  }
+  res.json({ channel: await channelView(updated, userId, admin) });
+})));
+
+socialRouter.post('/channels/:slug/archive', socialGate('ViewSocial'), socialHandler('post /channels/:slug/archive', asyncHandler(async (req, res) => {
+  const { row, userId, admin } = await managedChannel(req);
+  const reason = typeof (req.body as { reason?: unknown } | undefined)?.reason === 'string' ? String((req.body as { reason: string }).reason).trim() : '';
+  if (reason.length < 3 || reason.length > DESCRIPTION_MAX) throw new ValidationError(`say why it is being archived (3–${DESCRIPTION_MAX} characters)`);
+  if (row.archivedAt) { res.json({ channel: await channelView(row, userId, admin) }); return; }
+  // The notice goes first, while the channel still takes writes; then the channel closes.
+  await channelNotice(row.slug, userId, `archived the channel: ${reason}`, { kind: 'archived', reason });
+  const updated = await setChannelArchived(row.slug, { by: userId, reason });
+  if (!updated) throw new NotFoundError(`no channel #${row.slug}`);
+  // Nobody publishes on it now: drop every cached positive verdict for its frames.
+  invalidateChannel(channelForSlug(row.slug), 'social-channel-archived');
+  res.json({ channel: await channelView(updated, userId, admin) });
+})));
+
+socialRouter.post('/channels/:slug/restore', socialGate('ViewSocial'), socialHandler('post /channels/:slug/restore', asyncHandler(async (req, res) => {
+  const { row, userId, admin } = await managedChannel(req);
+  if (!row.archivedAt) { res.json({ channel: await channelView(row, userId, admin) }); return; }
+  const updated = await setChannelArchived(row.slug, null);
+  if (!updated) throw new NotFoundError(`no channel #${row.slug}`);
+  invalidateChannel(channelForSlug(row.slug), 'social-channel-restored');
+  await channelNotice(row.slug, userId, 'restored the channel', { kind: 'restored' });
+  res.json({ channel: await channelView(updated, userId, admin) });
 })));
 
 export async function socialDirectMessages(userId: string, names: Map<string, string>, limit = Infinity,

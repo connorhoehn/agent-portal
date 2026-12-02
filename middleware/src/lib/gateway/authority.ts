@@ -45,6 +45,7 @@ import { inCallChatNamespace } from '../call-chat.js';
 import { inFlowRunNamespace, parseFlowRunChannel } from '../flow-runs/channel.js';
 import { inSocialDeckNamespace, parseSocialDeckChannel, socialDeckPresenceChannel } from '../social-deck-channel.js';
 import { SOCIAL_CHANNEL_PREFIX, slugForChannel, socialChat } from '../social-chat.js';
+import { getChannel } from '../../providers/social-channels.js';
 import { isSocialTeamMember } from '../../providers/social-platform.js';
 import { pageResourceVisible, type PageResourceKind } from '../page-resources.js';
 import { inDocumentNamespace } from '../interviews/pad/channel.js';
@@ -258,10 +259,18 @@ type Step<Q> = Q extends 'channel' ? ChannelStep<LiveGatewayPrincipal> : CallSte
 /** A Social name: the action (ViewSocial to read, PostMessage to post) and the
  * conversation's membership proof (shared across one library operation's
  * checks through `scope`), both rechecked on the reloaded principal. */
+/** `social:ch:<slug>` whose directory row is archived now (read per decision; archive and restore invalidate the cache). */
+async function socialChannelArchived(base: string): Promise<boolean> {
+  const slug = base.startsWith(SOCIAL_CHANNEL_PREFIX) ? slugForChannel(base) : null;
+  if (!slug) return false;
+  return !!(await getChannel(slug))?.archivedAt;
+}
 const socialChannelStep: Step<'channel'> = async (principal, q) => {
   if (!q.base.startsWith('social:')) return undefined;
   const role = await socialActionRole(principal.session, q.kind === 'subscribe' ? 'ViewSocial' : 'PostMessage');
   if (role === null) return false;
+  // An archived channel is read-only (ledger S-2, CM-7): its members still read it; nobody publishes on it.
+  if (q.kind !== 'subscribe' && await socialChannelArchived(q.base)) return false;
   const membership = await currentSocialMembershipProof(q.base, principal.session.sub, q.scope);
   if (!membership.allows()) { membership.dispose(); return false; }
   return { recheck: latest => !!latest.session.grants.social?.includes(role) && membership.allows(), dispose: membership.dispose };
