@@ -111,6 +111,7 @@ The tenant opens cleanly for all three roles: 16 routes, no page errors apart fr
 - Why: not traced; the graph's kind labels probably live in `portal/src/lib/workGraph.ts`.
 - Fix: a title per tenant, "Team" for assessment nodes, and assessment examples. Size S. Repo: portal
 - Ledger: new
+- Fixed: 2 December, `2d88a76e9`. ui-components 2.554.1 adopted: an initiative is renamed by clicking its title; Assessment's work graph says Team; a withdrawn proposal says Withdrawn; the call walk switches the composer to the huddle and passes.
 
 #### AS-10: Three different things are called "Activity"
 - Severity: minor
