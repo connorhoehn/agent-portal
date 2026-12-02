@@ -1020,6 +1020,29 @@ export async function listActiveRuns(limit = 25): Promise<BotRun[]> {
 }
 
 /**
+ * W-4 (WP-21): is a run on this work item still in flight? The same 24-hour
+ * window deleteBot uses, so a run whose settle was lost does not hold the item
+ * forever. Cancelling an item under a running agent would leave the run working
+ * on a record that says it was a mistake.
+ */
+export async function workItemHasRunInFlight(workItemId: string): Promise<boolean> {
+  if (config.mock.aurora) {
+    const cutoff = clock.now().getTime() - 24 * HOUR_MS;
+    return allMockRuns().some(
+      (r) => r.workItemId === workItemId && r.status === 'running' && Date.parse(r.startedAt) > cutoff,
+    );
+  }
+  const rows = await safeExec(
+    `SELECT 1 FROM bot_runs
+      WHERE work_item_id = :wid AND status = 'running'
+        AND started_at > NOW() - INTERVAL '24 hours'
+      LIMIT 1`,
+    [s('wid', workItemId)],
+  );
+  return rows.length > 0;
+}
+
+/**
  * Every `bot_run` this process can see — the seeded cron history plus every
  * row `createBotRun` recorded. The mock analogue of a bare `FROM bot_runs`
  * with no attribution predicate at all, which is what the ORG-wide total sums

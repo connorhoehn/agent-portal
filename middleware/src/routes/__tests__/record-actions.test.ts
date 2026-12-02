@@ -70,6 +70,26 @@ describe('the registry', () => {
     }
     expect(actionCatalogue('decision').map((a) => a.label)).toEqual(['Raise a decision', 'Decide a decision', 'Reopen a decision']);
   });
+
+  it('W-4 (WP-21): a cancel carries its reason, and is refused without one', () => {
+    const setStatus = RECORD_ACTIONS.find((a) => a.name === 'work_item.set_status')!;
+    const bare = setStatus.parse({ workItemId: 'wi-1', status: 'cancelled' });
+    expect(bare.ok).toBe(false);
+    expect(bare.ok ? '' : bare.error).toMatch(/reason/i);
+    const blank = setStatus.parse({ workItemId: 'wi-1', status: 'cancelled', cancelReason: '  ' });
+    expect(blank.ok).toBe(false);
+    const stray = setStatus.parse({ workItemId: 'wi-1', status: 'in_progress', cancelReason: 'why' });
+    expect(stray.ok).toBe(false);
+    const good = setStatus.parse({ workItemId: 'wi-1', status: 'cancelled', cancelReason: 'Opened by mistake' });
+    expect(good.ok).toBe(true);
+    if (!good.ok) return;
+    expect(setStatus.call(good.value, 'p-1').body).toEqual({ status: 'cancelled', cancelReason: 'Opened by mistake' });
+    expect(setStatus.line(good.value, {})).toMatch(/Opened by mistake/);
+    expect(setStatus.schema['cancelReason']).toBeTruthy();
+    // Other moves are unchanged.
+    const move = setStatus.parse({ workItemId: 'wi-1', status: 'in_progress' });
+    expect(move.ok && setStatus.call(move.value, 'p-1').body).toEqual({ status: 'in_progress' });
+  });
 });
 
 describe('the mock mapper', () => {

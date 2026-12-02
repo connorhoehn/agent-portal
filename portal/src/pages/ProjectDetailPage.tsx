@@ -106,7 +106,7 @@ import {
   childlessEpics,
   epicsOf,
   toEmptyEpicListItem,
-  WORK_GROUPS,
+  workGroups,
   WORK_SORT_OPTIONS,
   workRows,
   type WorkFilterState,
@@ -359,7 +359,10 @@ function ProjectDetailPage() {
   // The list is sorted and searched; the open item is chosen from the whole
   // backlog, so typing a search never swaps the item you are reading.
   const allRows = useMemo(() => workRows(workTree, sort, ''), [workTree, sort]);
-  const workItemKeys = useMemo(() => new Map(allRows.flatMap((r): [string, string][] => (r.key ? [[r.id, r.key]] : []))), [allRows]);
+  // W-4 (WP-21): cancelled items are out of the list and its counts, but still
+  // open by link (`?item=`) and from search, and still carry their references.
+  const everyRow = useMemo(() => workRows(workTree, sort, '', { ...NO_FILTERS, showCancelled: true }), [workTree, sort]);
+  const workItemKeys = useMemo(() => new Map(everyRow.flatMap((r): [string, string][] => (r.key ? [[r.id, r.key]] : []))), [everyRow]);
   const visibleRows = useMemo(() => workRows(workTree, sort, query, filters), [workTree, sort, query, filters]);
   // Epics are not rows, but one with no stories yet is, so it can be given its first story (audit WP-1).
   const epics = useMemo(() => epicsOf(workTree), [workTree]);
@@ -408,7 +411,7 @@ function ProjectDetailPage() {
   } : null);
   // G49: the initiative's tabs, so "open decisions" is this page's tab, never a search.
   usePublishPageTabs(project && id ? { path: pathname, tabs: TABS, tab } : null);
-  const current = tab === 'work' && wantedItem ? allRows.find((row) => row.id === wantedItem) ?? null : null;
+  const current = tab === 'work' && wantedItem ? everyRow.find((row) => row.id === wantedItem) ?? null : null;
   const thread = useWorkItemThread(current?.id ?? null);
   // "Add a note" posts to the same thread.
   const postToThread = useCallback(async (text: string): Promise<boolean> => {
@@ -454,7 +457,12 @@ function ProjectDetailPage() {
     setPendingIds((prev) => new Set(prev).add(itemId));
     return (async () => {
       try {
-        await sendJson(`/api/graph/work-items/${encodeURIComponent(itemId)}`, 'PATCH', wire);
+        const saved = await sendJson<Partial<WorkItemTree> | null>(`/api/graph/work-items/${encodeURIComponent(itemId)}`, 'PATCH', wire);
+        // W-4: who cancelled and when come from the server; keep them on the row.
+        if (fields.status && saved && typeof saved === 'object') {
+          const { cancelReason, cancelledBy, cancelledByName, cancelledAt } = saved;
+          setLocalItems((prev) => apply({ cancelReason, cancelledBy, cancelledByName, cancelledAt } as WorkItemPatch)(prev ?? rawTree ?? []));
+        }
         return true;
       } catch (err) {
         revert();
@@ -834,7 +842,7 @@ function ProjectDetailPage() {
   // permission-gated writes; switching presentation cannot retarget the item.
   const workListProps: WorkListViewProps = {
     searchPlaceholder: 'Find work…',
-    groups: WORK_GROUPS.map((group) => group.id === 'in_progress' ? { ...group, defaultOpen: true } : group),
+    groups: workGroups(!!filters.showCancelled).map((group) => group.id === 'in_progress' ? { ...group, defaultOpen: true } : group),
     items: [
       ...visibleRows.map((r) => ({ ...toWorkListItem(r, marketRuns[r.id], pendingIds.has(r.id), { metaStyle: 'text', ownerAvatarUrl: r.assigneeId ? avatarOf(r.assigneeId) : undefined }), kindLabel: r.type === 'bug' ? 'Bug' : 'Story' })),
       // Opening an empty epic's row starts its first story, for those who may add work; others just see it listed.
@@ -874,6 +882,14 @@ function ProjectDetailPage() {
           selected: filters.priorities,
           onChange: (priorities) => setFilters((f) => ({ ...f, priorities })),
         },
+        {
+          // W-4 (WP-21): Cancelled is how a mistaken item is removed; this brings those items back, folded.
+          id: 'show',
+          label: 'Show',
+          options: [{ value: 'cancelled', label: 'Show cancelled' }],
+          selected: filters.showCancelled ? ['cancelled'] : [],
+          onChange: (picked) => setFilters((f) => ({ ...f, showCancelled: picked.includes('cancelled') })),
+        },
       ],
     activeFilterCount: activeFilterCount(filters),
     onClearFilters: () => setFilters(NO_FILTERS),
@@ -908,7 +924,7 @@ function ProjectDetailPage() {
   const workTable = <Stack gap="none" className="relative min-w-0 max-w-full overflow-x-auto">
     <WorkTableView {...workListProps} groupColors={{ done: 'var(--color-success)' }} data-testid="initiative-work-list" />
   </Stack>;
-  const workRail = <WorkListView {...workListProps} groups={WORK_GROUPS.map(group => ({ ...group, defaultOpen: true }))}
+  const workRail = <WorkListView {...workListProps} groups={workGroups(!!filters.showCancelled).map(group => ({ ...group, defaultOpen: group.id !== 'cancelled' }))}
     chrome="embedded" layout="rail" sortStyle="menu" onToggleDone={undefined} metaStyle="text" pointsLabel="points" data-testid="initiative-work-rail" />;
   const workRailHeader = <Stack gap="sm" data-testid="focused-work-navigation">
     <Select aria-label="Initiative" value={project.id} disabled={listRail.list.isLoading}
@@ -952,8 +968,9 @@ function ProjectDetailPage() {
       onPatch={(fields) => {
         // A status move writes an audit row server-side; re-read the thread
         // so Activity shows it.
-        void patchItem(current.id, fields).then((ok) => {
+        return patchItem(current.id, fields).then((ok) => {
           if (ok && fields.status) thread.refreshComments();
+          return ok;
         });
       }}
       onOpenEpic={() => setQuery(current.epicTitle)}

@@ -54,6 +54,13 @@ jest.mock('../../lib/social-authority.js', () => ({
   }),
 }));
 
+// W-4 (WP-21): cancelling waits for a run on the item to finish.
+const runsInFlight = new Set<string>();
+jest.mock('../../providers/bots.js', () => ({
+  ...jest.requireActual('../../providers/bots.js'),
+  workItemHasRunInFlight: jest.fn(async (id: string) => runsInFlight.has(id)),
+}));
+
 jest.mock('../../providers/activity.js', () => ({
   getProjectActivitySeries: jest.fn(),
 }));
@@ -122,6 +129,7 @@ const ITEM: WorkItem = {
   estimateReviewedBy: null, estimateReviewedByName: null, estimateReviewedAt: null,
   prUrl: null, prStatus: null,
   createdAt: '2026-06-01T00:00:00Z', updatedAt: '2026-08-01T00:00:00Z', completedAt: null,
+  cancelReason: null, cancelledBy: null, cancelledByName: null, cancelledAt: null,
   childCount: 0, childDoneCount: 0,
 };
 
@@ -799,5 +807,77 @@ describe('W-5: an assignee changes their own work, a member who is not one stays
     scopeDeny.add('p-observability');
     expect((await request(buildApp()).patch('/api/graph/work-items/wi-obs-e1-s1').send({ status: 'in_review' })).status).toBe(200);
     expect((await request(buildApp()).patch('/api/graph/work-items/wi-obs-e1-s1').send({ storyPoints: 2 })).status).toBe(403);
+  });
+});
+
+describe('W-4 (WP-21): Cancelled is how a mistaken item is removed', () => {
+  const MEMBER = { sub: 'u-theo', role: 'member', tenant: 'orgiq' };
+  beforeEach(() => {
+    scopeDeny.clear();
+    runsInFlight.clear();
+    resolveSessionMock.mockReturnValue({ sub: 'u-dana', role: 'sme', tenant: 'orgiq', name: 'Dana Okafor' });
+    getUserMock.mockResolvedValue({ personId: 'p-008', displayName: 'Dana Okafor' });
+    getMock.mockResolvedValue({ ...ITEM, status: 'open' });
+    updateMock.mockResolvedValue({ ...ITEM, status: 'cancelled' });
+  });
+
+  it('refuses a cancel without a reason, in a sentence', async () => {
+    const res = await request(buildApp()).patch('/api/graph/work-items/wi-obs-e1-s1').send({ status: 'cancelled' });
+    expect(res.status).toBe(400);
+    expect(res.body.error).toMatch(/reason/i);
+    expect(updateMock).not.toHaveBeenCalled();
+  });
+
+  it('refuses a blank reason', async () => {
+    const res = await request(buildApp()).patch('/api/graph/work-items/wi-obs-e1-s1').send({ status: 'cancelled', cancelReason: '   ' });
+    expect(res.status).toBe(400);
+    expect(updateMock).not.toHaveBeenCalled();
+  });
+
+  it('refuses a reason sent without the cancel', async () => {
+    const res = await request(buildApp()).patch('/api/graph/work-items/wi-obs-e1-s1').send({ status: 'in_progress', cancelReason: 'x' });
+    expect(res.status).toBe(400);
+    expect(updateMock).not.toHaveBeenCalled();
+  });
+
+  it('records the reason and who cancelled', async () => {
+    const res = await request(buildApp()).patch('/api/graph/work-items/wi-obs-e1-s1').send({ status: 'cancelled', cancelReason: ' Opened by mistake ' });
+    expect(res.status).toBe(200);
+    expect(updateMock).toHaveBeenCalledWith('wi-obs-e1-s1', expect.objectContaining({
+      status: 'cancelled',
+      cancellation: { reason: 'Opened by mistake', by: 'u-dana', byName: 'Dana Okafor' },
+    }));
+  });
+
+  it('refuses a cancel while a run on the item is in flight', async () => {
+    runsInFlight.add('wi-obs-e1-s1');
+    const res = await request(buildApp()).patch('/api/graph/work-items/wi-obs-e1-s1').send({ status: 'cancelled', cancelReason: 'Opened by mistake' });
+    expect(res.status).toBe(409);
+    expect(res.body.error).toMatch(/run .*in flight/i);
+    expect(updateMock).not.toHaveBeenCalled();
+  });
+
+  it('refuses a member who may not change the status', async () => {
+    resolveSessionMock.mockReturnValue(MEMBER);
+    getMock.mockResolvedValue({ ...ITEM, status: 'open', assigneeId: 'p-004' });
+    const res = await request(buildApp()).patch('/api/graph/work-items/wi-obs-e1-s1').send({ status: 'cancelled', cancelReason: 'Opened by mistake' });
+    expect(res.status).toBe(403);
+    expect(res.body.code).toBe('NOT_ASSIGNEE');
+    expect(updateMock).not.toHaveBeenCalled();
+  });
+
+  it("lets the assignee cancel their own item, as the status rule already allows", async () => {
+    resolveSessionMock.mockReturnValue(MEMBER);
+    const res = await request(buildApp()).patch('/api/graph/work-items/wi-obs-e1-s1').send({ status: 'cancelled', cancelReason: 'Duplicate of another item' });
+    expect(res.status).toBe(200);
+  });
+
+  it('reopens without a reason and clears nothing', async () => {
+    getMock.mockResolvedValue({ ...ITEM, status: 'cancelled', cancelReason: 'Opened by mistake' });
+    updateMock.mockResolvedValue({ ...ITEM, status: 'open', cancelReason: 'Opened by mistake' });
+    const res = await request(buildApp()).patch('/api/graph/work-items/wi-obs-e1-s1').send({ status: 'open' });
+    expect(res.status).toBe(200);
+    expect(updateMock.mock.calls[0]![1]).not.toHaveProperty('cancellation');
+    expect(res.body.cancelReason).toBe('Opened by mistake');
   });
 });

@@ -191,6 +191,8 @@ export function SprintBoard({ sprintId, orgProjectId, personId, canManageSprints
   );
   // "Only my issues" needs a linked person to mean anything.
   const offered = QUICK_FILTERS.filter((f) => f.id !== 'mine' || personId);
+  // W-4: the "of N" counts what the board holds; cancelled items count only while shown.
+  const boardTotal = (data ?? []).filter((i) => i.status !== 'cancelled' || quick.includes('cancelled')).length;
   const toggle = (id: QuickFilter) => setQuick(quick.includes(id) ? quick.filter((q) => q !== id) : [...quick, id]);
 
   const presentIds = useMemo(() => new Set((data ?? []).map((i) => i.id)), [data]);
@@ -257,7 +259,7 @@ export function SprintBoard({ sprintId, orgProjectId, personId, canManageSprints
         </ToolbarGroup>
         {quick.length > 0 ? (
           <ToolbarGroup divided>
-            <ToolbarLabel>{items.length} of {(data ?? []).length} items</ToolbarLabel>
+            <ToolbarLabel>{items.length} of {boardTotal} items</ToolbarLabel>
           </ToolbarGroup>
         ) : null}
       </Toolbar>

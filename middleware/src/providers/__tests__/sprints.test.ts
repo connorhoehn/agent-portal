@@ -12,7 +12,7 @@ jest.mock('../../config.js', () => ({ config: { mock: { aurora: false } } }));
 import { exec, fetchAvatarsById } from '../aurora.js';
 import { config } from '../../config.js';
 import { spendPredicateSql, MOCK_GRANTS, mockInitiativeWindowSpendUsd } from '../budgets.js';
-import { searchWorkItems } from '../work-items.js';
+import { searchWorkItems, updateWorkItem } from '../work-items.js';
 import {
   listSprints, isMine, SPRINT_STATUSES, createSprint, getSprint, personExists,
   _resetMockSprints, type SprintRow,
@@ -122,6 +122,10 @@ describe('rollups', () => {
     expect(s).toContain('SUM(w.estimated_cost_usd)');
   });
 
+  it("W-4 (WP-21): leaves cancelled items out of every sprint count", async () => {
+    expect(await sql()).toMatch(/WHERE w\.sprint_id IS NOT NULL\s+AND w\.status <> 'cancelled'/);
+  });
+
   it('sums the envelope from budget_grants scoped to the sprint', async () => {
     const s = await sql();
     expect(s).toContain('grant_rollup AS (');
@@ -218,12 +222,31 @@ describe('mock mode', () => {
     }
   });
 
+  it('W-4 (WP-21): a cancelled item leaves the counts, and reopening it puts it back', async () => {
+    const before = (await listSprints()).find((x) => x.id === 'spr-obs-s3')!;
+    const items = await searchWorkItems({ sprintId: 'spr-obs-s3', limit: 200 });
+    const victim = items.find((i) => i.status === 'open' && (i.storyPoints ?? 0) > 0)!;
+    expect(victim).toBeTruthy();
+    await updateWorkItem(victim.id, { status: 'cancelled', cancellation: { reason: 'Opened by mistake', by: 'u-test', byName: 'Test' } });
+    try {
+      const after = (await listSprints()).find((x) => x.id === 'spr-obs-s3')!;
+      expect(after.itemCount).toBe(before.itemCount - 1);
+      expect(after.pointsTotal).toBe(before.pointsTotal - (victim.storyPoints ?? 0));
+    } finally {
+      const reopened = await updateWorkItem(victim.id, { status: 'open' });
+      expect(reopened!.cancelReason).toBe('Opened by mistake');
+    }
+    const restored = (await listSprints()).find((x) => x.id === 'spr-obs-s3')!;
+    expect(restored.itemCount).toBe(before.itemCount);
+  });
+
   it('derives points and item counts from the mock work board', async () => {
     const row = (await listSprints()).find((s) => s.id === 'spr-obs-s3')!;
     const items = await searchWorkItems({ sprintId: 'spr-obs-s3', limit: 200 });
-    expect(row.itemCount).toBe(items.length);
+    const live = items.filter((i) => i.status !== 'cancelled');
+    expect(row.itemCount).toBe(live.length);
     expect(row.itemCount).toBeGreaterThan(0);
-    expect(row.pointsTotal).toBe(items.reduce((n, i) => n + (i.storyPoints ?? 0), 0));
+    expect(row.pointsTotal).toBe(live.reduce((n, i) => n + (i.storyPoints ?? 0), 0));
     expect(row.pointsDone).toBeLessThanOrEqual(row.pointsTotal);
   });
 

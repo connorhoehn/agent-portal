@@ -106,12 +106,44 @@ const labels = (v: unknown): Checked<string[]> =>
     ? { ok: true, value: [...new Set((v as string[]).map((l) => l.trim()))] } : { ok: false, error: 'labels must be a list of up to 20 short words' };
 const personOrNull = (v: unknown): Checked<string | null> => v === null ? { ok: true, value: null } : id(v, 'assigneeId');
 
+/**
+ * The status move, with W-4 (WP-21): Cancelled is how a mistaken item is
+ * removed, and a cancel says why — so a proposal to cancel carries the reason
+ * the route requires, and is refused here without one.
+ */
+function setStatus(): ActionDef<{ workItemId: string } & Rec> {
+  const base = itemField('work_item.set_status', 'status', 'Set a work item\'s status', `one of ${WORK_ITEM_STATUSES.join(', ')}`,
+    oneOf(WORK_ITEM_STATUSES, 'status'), (v) => `Move to ${statusWords(v)}`);
+  return {
+    ...base,
+    schema: { ...base.schema, cancelReason: 'required when status is cancelled, and only then: why the item is cancelled (a mistaken item is removed by cancelling it)' },
+    parse(args) {
+      const { cancelReason, ...rest } = args;
+      const parsed = base.parse(rest);
+      if (!parsed.ok) return parsed;
+      const cancelling = parsed.value['status'] === 'cancelled';
+      if (!cancelling) {
+        return cancelReason === undefined ? parsed : { ok: false, error: 'cancelReason goes only with status cancelled' };
+      }
+      const reason = text('cancelReason', 500)(cancelReason);
+      if (!reason.ok || !reason.value) return { ok: false, error: 'cancelling a work item needs a cancelReason saying why' };
+      return { ok: true, value: { ...parsed.value, cancelReason: reason.value } };
+    },
+    line: (a, n) => a['status'] === 'cancelled'
+      ? `Cancel ${itemName(n, a.workItemId)}: ${String(a['cancelReason'])}`
+      : base.line(a, n),
+    call: (a, initiativeId) => {
+      const c = base.call(a, initiativeId);
+      return a['status'] === 'cancelled' ? { ...c, body: { ...c.body, cancelReason: a['cancelReason'] } } : c;
+    },
+  };
+}
+
 const DECIDER = 'mayDecideDecision (lib/decision-authority.ts): its decider, the initiative\'s owner, or an org-leader, behind DecideDecision';
 const MANAGE = 'initiativeManageFor (lib/initiative-manage.ts)';
 
 export const RECORD_ACTIONS: readonly ActionDef[] = [
-  itemField('work_item.set_status', 'status', 'Set a work item\'s status', `one of ${WORK_ITEM_STATUSES.join(', ')}`,
-    oneOf(WORK_ITEM_STATUSES, 'status'), (v) => `Move to ${statusWords(v)}`),
+  setStatus(),
   itemField('work_item.set_priority', 'priority', 'Set a work item\'s priority', `one of ${WORK_ITEM_PRIORITIES.join(', ')}`,
     oneOf(WORK_ITEM_PRIORITIES, 'priority'), (v) => `Set priority to ${v}`),
   itemField('work_item.set_title', 'title', 'Rename a work item', 'the new title', text('title', TITLE_MAX) as (v: unknown) => Checked<string>,

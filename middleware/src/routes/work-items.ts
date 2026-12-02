@@ -211,7 +211,12 @@ const CREATE_KEYS = [
 const PATCH_KEYS = [
   'status', 'priority', 'title', 'description', 'labels', 'parentId',
   'storyPoints', 'sprintId', 'estimatedCostUsd', 'assigneeId', 'prUrl', 'prStatus',
+  // W-4 (WP-21): sent only with `status: 'cancelled'`, which requires it.
+  'cancelReason',
 ] as const;
+
+/** W-4: how long a cancel reason may be; it is a line, not a document. */
+const CANCEL_REASON_MAX = 500;
 
 /** Names every key the body carries that this route cannot act on. */
 function unknownKeys(body: Record<string, unknown>, allowed: readonly string[]): string[] {
@@ -532,6 +537,16 @@ workItemsRouter.post(
   }),
 );
 
+/** W-4: who is cancelling — the session subject and the name it carries now. */
+async function cancellationBy(req: Parameters<typeof resolveSession>[0], reason: string): Promise<{ reason: string; by: string | null; byName: string | null }> {
+  const session = resolveSession(req);
+  let byName: string | null = session?.name ?? null;
+  if (!byName && session?.sub) {
+    try { byName = (await getUser(session.sub))?.displayName ?? null; } catch { byName = null; }
+  }
+  return { reason, by: session?.sub ?? null, byName };
+}
+
 // ── Update work item ──────────────────────────────────────────────────────────
 // PATCH /api/graph/work-items/:id
 //
@@ -582,6 +597,23 @@ workItemsRouter.patch(
       res.status(400).json({ error: 'title must be a non-empty string' });
       return;
     }
+    // W-4 (WP-21): Cancelled is how a mistaken item is removed (there is no
+    // DELETE), so a cancel says why. The reason travels only with the cancel.
+    const cancelling = status === 'cancelled';
+    const rawReason = body['cancelReason'];
+    if (rawReason !== undefined && !cancelling) {
+      res.status(400).json({ error: 'a cancel reason goes with cancelling the item (status "cancelled"), not with other changes' });
+      return;
+    }
+    const cancelReason = typeof rawReason === 'string' ? rawReason.trim() : '';
+    if (cancelling && rawReason !== undefined && typeof rawReason !== 'string') {
+      res.status(400).json({ error: 'cancelReason must be a sentence saying why the item is cancelled' });
+      return;
+    }
+    if (cancelReason.length > CANCEL_REASON_MAX) {
+      res.status(400).json({ error: `keep the cancel reason under ${CANCEL_REASON_MAX} characters` });
+      return;
+    }
     const fieldError = checkStoryPoints(body['storyPoints'])
       ?? checkEstimatedCost(body['estimatedCostUsd'])
       ?? checkLabels(body['labels'])
@@ -600,7 +632,10 @@ workItemsRouter.patch(
     }
     // Every field of an item is its initiative's people's to change, not only its sprint;
     // its assignee may change the fields of their own work (ledger W-5).
-    if (!await itemEditAllowed({ session: resolveSession(req) }, res, current, Object.keys(body))) return;
+    // A cancel reason is part of the status change: whoever may set the status
+    // may give it, and nobody else (W-4 does not widen the W-5 rule).
+    const editedFields = [...new Set(Object.keys(body).map((k) => (k === 'cancelReason' ? 'status' : k)))];
+    if (!await itemEditAllowed({ session: resolveSession(req) }, res, current, editedFields)) return;
     if ('assigneeId' in body && !await assigneeAllowed(res, current.projectId, body['assigneeId'], current.assigneeId)) return;
     if ('parentId' in body && body['parentId'] !== current.parentId
       && !await parentAllowed(res, current.projectId, body['parentId'])) return;
@@ -617,6 +652,17 @@ workItemsRouter.patch(
       if (decision.kind === 'refuse') {
         res.status(decision.status).json({ error: decision.error });
         return;
+      }
+      if (nextStatus === 'cancelled') {
+        if (!cancelReason) {
+          res.status(400).json({ error: 'Say why this item is being cancelled: the reason stays on the item so others can see why it was removed.' });
+          return;
+        }
+        const { workItemHasRunInFlight } = await import('../providers/bots.js');
+        if (await workItemHasRunInFlight(id)) {
+          res.status(409).json({ error: 'An agent run on this item is still in flight. Stop the run or let it finish, then cancel the item.' });
+          return;
+        }
       }
     }
 
@@ -649,6 +695,7 @@ workItemsRouter.patch(
         // Compare-and-swap only when the status is moving: a title edit must
         // not fail because a dispatch claimed the item in the meantime.
         ...(movingStatus ? { expectStatus: current.status } : {}),
+        ...(movingStatus && nextStatus === 'cancelled' ? { cancellation: await cancellationBy(req, cancelReason) } : {}),
       };
       const updated = await updateWorkItem(id, patch);
 
@@ -670,7 +717,7 @@ workItemsRouter.patch(
           const actorPersonId = session ? (await getUser(session.sub))?.personId ?? null : null;
           await addWorkItemComment(
             id,
-            `Status changed from ${statusLabel(current.status)} to ${statusLabel(nextStatus!)}`,
+            `Status changed from ${statusLabel(current.status)} to ${statusLabel(nextStatus!)}${nextStatus === 'cancelled' ? `: ${cancelReason}` : ''}`,
             { authorId: actorPersonId, isSystem: true },
           );
         } catch {

@@ -202,3 +202,17 @@ test('quick filters combine with AND; "mine" without a linked person matches not
   assert.deepEqual(ids(applyQuickFilters(items, ['mine', 'recent'], { personId: 'p-1', now })), ['a']);
   assert.deepEqual(ids(applyQuickFilters(items, ['mine'], { personId: null, now })), []);
 });
+
+test('W-4 (WP-21): a cancelled item is off the board until "Show cancelled" brings it back', () => {
+  const items = [wi({ id: 'a' }), wi({ id: 'gone', status: 'cancelled' }), wi({ id: 'd', status: 'done' })];
+  const ids = (xs: WorkItem[]) => xs.map((x) => x.id);
+  const shown = applyQuickFilters(items, [], { personId: null });
+  assert.deepEqual(ids(shown), ['a', 'd']);
+  assert.ok(!bucketByColumn(shown).some((c) => c.status === 'cancelled'));
+  const back = applyQuickFilters(items, ['cancelled'], { personId: null });
+  assert.deepEqual(ids(back), ['a', 'gone', 'd']);
+  assert.deepEqual(bucketByColumn(back).find((c) => c.status === 'cancelled')?.items.map((i) => i.id), ['gone']);
+  assert.deepEqual(parseQuickFilters('cancelled'), ['cancelled']);
+  // Reopened, it is an ordinary open item again.
+  assert.deepEqual(ids(applyQuickFilters([wi({ id: 'gone', status: 'open' })], [], { personId: null })), ['gone']);
+});

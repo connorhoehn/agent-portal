@@ -127,7 +127,8 @@ export function progressColor(pct: number): string {
 export function countPoints(item: WorkItemTree): { done: number; total: number } {
   let done = 0, total = 0;
   function walk(node: WorkItemTree) {
-    if ((node.type === 'story' || node.type === 'bug') && node.storyPoints) {
+    // W-4 (WP-21): a cancelled item was removed from the plan; it counts nowhere.
+    if ((node.type === 'story' || node.type === 'bug') && node.storyPoints && node.status !== 'cancelled') {
       total += node.storyPoints;
       if (node.status === 'done') done += node.storyPoints;
     }
@@ -142,7 +143,7 @@ export function countPoints(item: WorkItemTree): { done: number; total: number }
 export function countStories(item: WorkItemTree): { done: number; total: number } {
   let done = 0, total = 0;
   function walk(node: WorkItemTree) {
-    if (node.type === 'story') {
+    if (node.type === 'story' && node.status !== 'cancelled') {
       total++;
       if (node.status === 'done') done++;
     }

@@ -33,7 +33,7 @@ import {
   type WorkMetaOption,
   type WorkPerson,
 } from '@connorhoehn/ui-components';
-import { ArrowRightIcon, Banner, Button, Chip, Inline, Select, Stack } from '@connorhoehn/ui-components/shared';
+import { ArrowRightIcon, Banner, Button, Chip, ConfirmButton, FormField, Inline, Select, Stack, Textarea } from '@connorhoehn/ui-components/shared';
 import { DEVBOX_MODELS } from '../../lib/devboxModels';
 import type { BotRun } from '../bots/BotsPage';
 import {
@@ -52,8 +52,17 @@ import type { ProjectContributor, ProjectDecision, WorkItem } from './types';
 import type { WorkItemThread } from './useWorkItemThread';
 import { WorkDocumentLinks } from './WorkDocumentLinks';
 
-export type WorkItemPatch = Partial<Pick<WorkItem, 'status' | 'priority' | 'storyPoints' | 'assigneeId' | 'description'>>
+export type WorkItemPatch = Partial<Pick<WorkItem, 'status' | 'priority' | 'storyPoints' | 'assigneeId' | 'description'
+  | 'cancelReason' | 'cancelledBy' | 'cancelledByName' | 'cancelledAt'>>
   & { assigneeName?: string | null };
+
+/** W-4: "Cancelled by Dana Okafor on 2 Dec 2026", as much of it as was recorded. */
+export function cancelledTitle(item: Pick<WorkItem, 'cancelledByName' | 'cancelledAt'>): string {
+  const by = item.cancelledByName ? ` by ${item.cancelledByName}` : '';
+  const at = item.cancelledAt && Number.isFinite(Date.parse(item.cancelledAt))
+    ? ` on ${new Date(item.cancelledAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}` : '';
+  return `Cancelled${by}${at}`;
+}
 
 const STATUS_OPTIONS: WorkMetaOption[] = [
   { value: 'open', label: 'Open', tone: 'neutral' },
@@ -136,7 +145,8 @@ export interface WorkItemDetailProps {
   workEdit?: WorkEditGrant | null;
   tab: DetailTab;
   onTabChange: (tab: DetailTab) => void;
-  onPatch: (fields: WorkItemPatch) => void;
+  /** Resolves true when the change was saved (W-4: the cancel ask closes only then). */
+  onPatch: (fields: WorkItemPatch) => void | Promise<boolean>;
   onOpenEpic: () => void;
   onOpenDecisions: () => void;
   /** Ledger W-4 (WP-8): "Raise a decision" linked to this item, for those who may raise one. */
@@ -192,6 +202,16 @@ export function WorkItemDetail({
 }: WorkItemDetailProps) {
   const readOnly = canEdit ? undefined : readOnlyReason ?? ROLE_READ_ONLY_REASON;
   const fieldReadOnly = itemFieldReadOnly({ canEdit, readOnlyReason, assigneeId: item.assigneeId, workEdit });
+  // W-4 (WP-21): cancelling asks for a reason in place (no modal), keyed by item so it never carries over.
+  const [cancelFor, setCancelFor] = useState<string | null>(null);
+  const [cancelReason, setCancelReason] = useState('');
+  const askCancel = () => { setCancelFor(item.id); setCancelReason(''); };
+  const confirmCancel = async () => {
+    const reason = cancelReason.trim();
+    if (!reason) return;
+    const ok = await onPatch({ status: 'cancelled', cancelReason: reason });
+    if (ok !== false) setCancelFor(null);
+  };
   // An editor with no criteria yet can also write them by hand; the list
   // opens under the table once asked for. Keyed by item so it never carries.
   const [writingCriteriaFor, setWritingCriteriaFor] = useState<string | null>(null);
@@ -302,7 +322,8 @@ export function WorkItemDetail({
         <WorkItemMetaBar
           layout="default"
           status={{ value: item.status, options: STATUS_OPTIONS, readOnlyReason: fieldReadOnly('status'),
-            onChange: value => onPatch({ status: value as WorkItem['status'] }) }}
+            // W-4 (WP-21): Cancelled is asked in place, with a reason, before anything is written.
+            onChange: value => (value === 'cancelled' ? askCancel() : onPatch({ status: value as WorkItem['status'] })) }}
           flags={itemFlags(item)}
           points={{ value: item.storyPoints, max: 21, readOnlyReason: fieldReadOnly('storyPoints'), onChange: (v) => onPatch({ storyPoints: v }) }}
           owner={{
@@ -331,6 +352,51 @@ export function WorkItemDetail({
       data-testid="work-item-header"
     />
       <Stack gap="lg" className="min-h-0 flex-1 overflow-y-auto px-6 pb-6 pt-4">
+        {cancelFor === item.id && item.status !== 'cancelled' && (
+          <Banner
+            layout="callout"
+            variant="warning"
+            accent="bar"
+            size="md"
+            title="Cancel this item"
+            meta="Cancelled is how a mistaken item is removed: it leaves the board, the backlog and the counts, and stays on record with your reason."
+            data-testid="work-item-cancel-ask"
+          >
+            <Stack gap="sm">
+              <FormField label="Why is it being cancelled?" required>
+                {({ labelId: _labelId, ...wiring }) => (
+                  <Textarea {...wiring} rows={2} maxLength={500} value={cancelReason}
+                    onChange={(event) => setCancelReason(event.target.value)}
+                    placeholder="Opened by mistake, a duplicate, no longer needed…" data-testid="work-item-cancel-reason" />
+                )}
+              </FormField>
+              <Inline gap="sm" align="center">
+                <ConfirmButton label="Cancel item" question="Cancel this item?" confirmLabel="Cancel it" cancelLabel="Not yet"
+                  tone="destructive" size="sm" disabled={!cancelReason.trim()} onConfirm={confirmCancel}
+                  data-testid="work-item-cancel-confirm" />
+                <Button variant="link" size="sm" onClick={() => setCancelFor(null)} data-testid="work-item-cancel-keep">Keep it</Button>
+              </Inline>
+            </Stack>
+          </Banner>
+        )}
+        {item.status === 'cancelled' && (
+          <Banner
+            layout="callout"
+            variant="info"
+            accent="bar"
+            size="md"
+            title={cancelledTitle(item)}
+            meta="Cancelled is how a mistaken item is removed: it is off the board, the backlog and the counts, and stays here on record."
+            {...(!fieldReadOnly('status') ? {
+              action: (
+                <Button variant="secondary" size="sm" onClick={() => onPatch({ status: 'open' })} data-testid="work-item-reopen">Reopen</Button>
+              ),
+            } : {})}
+            data-testid="work-item-cancelled"
+          >
+            {item.cancelReason ? `Why: ${item.cancelReason}` : 'No reason was recorded when it was cancelled.'}
+          </Banner>
+        )}
         {tab === 'brief' && (
           <>
             <OutcomeSection

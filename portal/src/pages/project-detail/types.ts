@@ -72,6 +72,11 @@ export interface WorkItem {
   createdAt: string;
   updatedAt: string;
   completedAt: string | null;
+  /** W-4 (WP-21): why, by whom and when the item was cancelled; kept after a reopen. Absent from older reads. */
+  cancelReason?: string | null;
+  cancelledBy?: string | null;
+  cancelledByName?: string | null;
+  cancelledAt?: string | null;
   childCount: number;
   childDoneCount: number;
 }

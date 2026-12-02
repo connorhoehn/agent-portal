@@ -125,6 +125,16 @@ export interface WorkItem {
   createdAt: string;
   updatedAt: string;
   completedAt: string | null;
+  /**
+   * W-4 (WP-21): Cancelled is how a mistaken item is removed — there is no
+   * delete. Cancelling records why, who (the session subject and the name it
+   * carried) and when; reopening clears none of it, so the record of the
+   * withdrawal stays. All null for an item never cancelled with a reason.
+   */
+  cancelReason: string | null;
+  cancelledBy: string | null;
+  cancelledByName: string | null;
+  cancelledAt: string | null;
   childCount: number;
   childDoneCount: number;
 }
@@ -187,6 +197,8 @@ export interface UpdateWorkItemPatch {
   prStatus?: PrStatus | null;
   /** Compare-and-swap: the write only lands if the row still holds this status. */
   expectStatus?: WorkItemStatus;
+  /** W-4: written with `status: 'cancelled'` only; the route requires the reason. */
+  cancellation?: { reason: string; by: string | null; byName: string | null };
 }
 
 // ─── Status transitions ───────────────────────────────────────────────────────
@@ -296,6 +308,10 @@ const ITEM_COLUMNS = `
       wi.pr_url, wi.pr_status,
       to_jsonb(wi)->>'blocked_by_decision_id' AS blocked_by_decision_id,
       to_jsonb(wi)->'runbook_pins' AS runbook_pins,
+      to_jsonb(wi)->>'cancel_reason' AS cancel_reason,
+      to_jsonb(wi)->>'cancelled_by' AS cancelled_by,
+      to_jsonb(wi)->>'cancelled_by_name' AS cancelled_by_name,
+      to_jsonb(wi)->>'cancelled_at' AS cancelled_at,
       wi.created_at, wi.updated_at, wi.completed_at,
       a.id AS assignee_id, a.name AS assignee_name, a.team AS assignee_dept,
       (SELECT COUNT(*)::int FROM work_items c WHERE c.parent_id = wi.id) AS child_count,
@@ -655,7 +671,7 @@ async function dbCreateWorkItem(data: CreateWorkItemInput): Promise<WorkItem> {
       estimateReviewedByName: null,
       estimateReviewedBy: null, estimateReviewedAt: null,
       prUrl: null, prStatus: null,
-      createdAt: now, updatedAt: now, completedAt: null, childCount: 0, childDoneCount: 0,
+      createdAt: now, updatedAt: now, completedAt: null, cancelReason: null, cancelledBy: null, cancelledByName: null, cancelledAt: null, childCount: 0, childDoneCount: 0,
     };
   }
   // Read the row back through the one projection every other read uses, so the
@@ -677,6 +693,14 @@ async function dbUpdateWorkItem(id: string, patch: UpdateWorkItemPatch): Promise
     // carried NULL completion timestamps forever. COALESCE keeps the original
     // completion time if the item is re-done after reopening.
     if (patch.status === 'done') sets.push('completed_at = COALESCE(completed_at, NOW())');
+  }
+  if (patch.cancellation) {
+    sets.push('cancel_reason = :cancel_reason', 'cancelled_at = NOW()');
+    params.push(strParam('cancel_reason', patch.cancellation.reason));
+    sets.push(patch.cancellation.by ? 'cancelled_by = :cancelled_by' : 'cancelled_by = NULL');
+    if (patch.cancellation.by) params.push(strParam('cancelled_by', patch.cancellation.by));
+    sets.push(patch.cancellation.byName ? 'cancelled_by_name = :cancelled_by_name' : 'cancelled_by_name = NULL');
+    if (patch.cancellation.byName) params.push(strParam('cancelled_by_name', patch.cancellation.byName));
   }
   if (patch.priority !== undefined) { sets.push('priority = :priority'); params.push(strParam('priority', patch.priority)); }
   if (patch.title !== undefined) { sets.push('title = :title'); params.push(strParam('title', patch.title)); }
@@ -829,6 +853,10 @@ function rowToWorkItem(r: Record<string, unknown>): WorkItem {
     createdAt: String(r['created_at'] ?? ''),
     updatedAt: String(r['updated_at'] ?? ''),
     completedAt: r['completed_at'] != null ? String(r['completed_at']) : null,
+    cancelReason: r['cancel_reason'] != null ? String(r['cancel_reason']) : null,
+    cancelledBy: r['cancelled_by'] != null ? String(r['cancelled_by']) : null,
+    cancelledByName: r['cancelled_by_name'] != null ? String(r['cancelled_by_name']) : null,
+    cancelledAt: r['cancelled_at'] != null ? utcIso(r['cancelled_at']) : null,
     childCount: Number(r['child_count'] ?? 0),
     childDoneCount: Number(r['child_done_count'] ?? 0),
   };
@@ -1493,6 +1521,10 @@ export async function createWorkItem(data: CreateWorkItemInput): Promise<WorkIte
     createdAt: now,
     updatedAt: now,
     completedAt: null,
+    cancelReason: null,
+    cancelledBy: null,
+    cancelledByName: null,
+    cancelledAt: null,
     childCount: 0,
     childDoneCount: 0,
   };
@@ -1540,6 +1572,12 @@ export async function updateWorkItem(id: string, patch: UpdateWorkItemPatch): Pr
   if (patch.prStatus !== undefined) item.prStatus = patch.prStatus;
   item.updatedAt = clock.nowIso();
   if (patch.status === 'done') item.completedAt = item.completedAt ?? item.updatedAt;
+  if (patch.cancellation) {
+    item.cancelReason = patch.cancellation.reason;
+    item.cancelledBy = patch.cancellation.by;
+    item.cancelledByName = patch.cancellation.byName;
+    item.cancelledAt = item.updatedAt;
+  }
   await noteSearchWrite({ type: 'work', id });
   return { ...item };
 }

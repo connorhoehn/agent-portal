@@ -152,7 +152,8 @@ type MockSprintBase = MockSprint;
 export function _resetMockSprints(): void { sprintsFixture.reset(); }
 
 async function buildMockSprintRow(m: MockSprintBase, personId: string | null): Promise<SprintRow> {
-  const items = await searchWorkItems({ sprintId: m.id, limit: 200 });
+  // W-4 (WP-21): a cancelled item was removed from the plan; it counts nowhere.
+  const items = (await searchWorkItems({ sprintId: m.id, limit: 200 })).filter((i) => i.status !== 'cancelled');
   const grants = mergedMockGrants().filter((g) => g.sprintId === m.id);
   const mine = personId ? items.filter((i) => i.assigneeId === personId) : [];
   return {
@@ -294,6 +295,7 @@ export async function listSprints(opts: ListSprintsOpts = {}): Promise<SprintRow
               COALESCE(SUM(w.estimated_cost_usd), 0)::float8 AS estimated_cost_usd
          FROM work_items w
         WHERE w.sprint_id IS NOT NULL
+          AND w.status <> 'cancelled'
         GROUP BY w.sprint_id
      ),
      grant_rollup AS (

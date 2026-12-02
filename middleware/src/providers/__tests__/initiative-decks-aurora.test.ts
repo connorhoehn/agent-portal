@@ -61,7 +61,7 @@ const item = (over: Partial<WorkItem>): WorkItem => ({
   summary: null, blockedReason: 'waiting on the key rotation window', nextStep: null, nextStepDetail: null, blockedByDecisionId: null, runbookPins: [], sprintId: null, estimatedCostUsd: 1.25,
   estimatedBy: null, estimatedByName: null, estimatedAt: null, estimateModel: null, estimateForecast: null,
   estimateReviewedBy: null, estimateReviewedByName: null, estimateReviewedAt: null, prUrl: null, prStatus: null,
-  createdAt: '2026-09-01T00:00:00Z', updatedAt: '2026-09-01T00:00:00Z', completedAt: null, childCount: 0, childDoneCount: 0, ...over,
+  createdAt: '2026-09-01T00:00:00Z', updatedAt: '2026-09-01T00:00:00Z', completedAt: null, cancelReason: null, cancelledBy: null, cancelledByName: null, cancelledAt: null, childCount: 0, childDoneCount: 0, ...over,
 });
 
 const SOURCE: InitiativeDeckSource = {

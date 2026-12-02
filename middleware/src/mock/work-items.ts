@@ -99,7 +99,10 @@ type EstimateFields =
 // rows would be noise, not parity.
 type BriefFields = 'summary' | 'blockedReason' | 'nextStep' | 'nextStepDetail' | 'blockedByDecisionId';
 
-type MockSeed = Omit<WorkItem, 'projectName' | 'sprintId' | 'estimatedCostUsd' | 'childCount' | 'childDoneCount' | 'runbookPins' | EstimateFields | BriefFields>
+// W-4 (WP-21): no seeded item was cancelled with a recorded reason.
+type CancelFields = 'cancelReason' | 'cancelledBy' | 'cancelledByName' | 'cancelledAt';
+
+type MockSeed = Omit<WorkItem, 'projectName' | 'sprintId' | 'estimatedCostUsd' | 'childCount' | 'childDoneCount' | 'runbookPins' | EstimateFields | BriefFields | CancelFields>
   & Partial<Pick<WorkItem, 'sprintId' | 'estimatedCostUsd' | 'runbookPins' | EstimateFields | BriefFields>>;
 
 const MOCK_WORK_ITEM_SEEDS: MockSeed[] = [
@@ -660,6 +663,10 @@ function buildSeed(seed: MockSeed, idOverride?: { id: string; parentId: string |
     blockedByDecisionId: SEEDED_BLOCKED_BY_DECISION[seed.id] ?? null,
     // No item is seeded with pins: a person sets them from the brief preview (PUT …/runbook-pins).
     runbookPins: [],
+    cancelReason: null,
+    cancelledBy: null,
+    cancelledByName: null,
+    cancelledAt: null,
     ...seed,
     ...SEEDED_BRIEFS[seed.id],
     ...MOCK_PROGRAM_FIELDS[seed.id],

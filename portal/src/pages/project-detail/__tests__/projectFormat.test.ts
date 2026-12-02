@@ -64,6 +64,15 @@ test('countPoints sums sized descendants at every depth, not just children', () 
   assert.deepEqual(countPoints(EPIC), { done: 18, total: 34 });
 });
 
+test('W-4 (WP-21): a cancelled item counts toward no rollup', () => {
+  const withCancelled = node({ id: 'e', type: 'epic', children: [
+    node({ id: 'a', status: 'open', storyPoints: 3 }),
+    node({ id: 'x', status: 'cancelled', storyPoints: 8 }),
+  ] });
+  assert.deepEqual(countPoints(withCancelled), { done: 0, total: 3 });
+  assert.deepEqual(countStories(withCancelled), { done: 0, total: 1 });
+});
+
 test('countPoints ignores unsized nodes and the epic itself', () => {
   const bare = node({ id: 'e', type: 'epic', storyPoints: 99, children: [] });
   assert.deepEqual(countPoints(bare), { done: 0, total: 0 });

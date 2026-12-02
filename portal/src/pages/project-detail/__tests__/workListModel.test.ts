@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
-  WORK_GROUPS, WORK_SORT_OPTIONS, activeFilterCount, childlessEpics, epicsOf, isBlocked, kindLabel, ownerOptions, pickCurrent, toEmptyEpicListItem, toWorkListItem, workRows,
+  WORK_GROUPS, WORK_SORT_OPTIONS, workGroups, activeFilterCount, childlessEpics, epicsOf, isBlocked, kindLabel, ownerOptions, pickCurrent, toEmptyEpicListItem, toWorkListItem, workRows,
 } from '../workListModel.ts';
 import type { BotRun } from '../../bots/BotsPage';
 import type { WorkItemTree } from '../types.ts';
@@ -34,14 +34,16 @@ const tree: WorkItemTree[] = [
   }),
 ];
 
+const SHOW_CANCELLED = { types: [], owners: [], priorities: [], showCancelled: true };
+
 test('rows are the stories and bugs, each remembering its epic, epics excluded', () => {
-  const rows = workRows(tree, 'priority', '');
+  const rows = workRows(tree, 'priority', '', SHOW_CANCELLED);
   assert.deepEqual(rows.map((r) => r.id), ['b-crit', 's-high', 's-low']);
   assert.ok(rows.every((r) => r.epicTitle === 'Epic one'));
 });
 
 test('sort by points puts the largest first; search narrows by title', () => {
-  assert.deepEqual(workRows(tree, 'points', '').map((r) => r.id), ['s-low', 's-high', 'b-crit']);
+  assert.deepEqual(workRows(tree, 'points', '', SHOW_CANCELLED).map((r) => r.id), ['s-low', 's-high', 'b-crit']);
   assert.deepEqual(workRows(tree, 'priority', 'high').map((r) => r.id), ['s-high']);
 });
 
@@ -57,11 +59,18 @@ test('public keys survive sorting, appear as secondary references and are search
   assert.equal(toWorkListItem({ ...rows[0]!, status: 'done' }, undefined, false).reference, 'ORG-AUTH-2');
 });
 
-test('a cancelled item sits under Done with a chip, never vanishing', () => {
-  const [crit] = workRows(tree, 'priority', '');
+test('W-4 (WP-21): a cancelled item is out of the list and its count by default, never filed under Done', () => {
+  assert.deepEqual(workRows(tree, 'priority', '').map((r) => r.id), ['s-high', 's-low']);
+  assert.ok(!workGroups(false).some((g) => g.id === 'cancelled'));
+  const [crit] = workRows(tree, 'priority', '', SHOW_CANCELLED);
   const row = toWorkListItem(crit!, undefined, false);
-  assert.equal(row.groupId, 'done');
-  assert.deepEqual(row.chips?.map((c) => c.label), ['Bug', 'Critical', 'Cancelled']);
+  assert.equal(row.groupId, 'cancelled');
+  const group = workGroups(true).find((g) => g.id === 'cancelled');
+  assert.equal(group?.defaultOpen, false);
+  assert.equal(activeFilterCount(SHOW_CANCELLED), 1);
+  // Reopened, it is back in Next up.
+  const reopened = [node({ id: 'e', type: 'epic', children: [node({ id: 'b-crit', status: 'open' })] })];
+  assert.deepEqual(workRows(reopened, 'priority', '').map((r) => r.id), ['b-crit']);
 });
 
 test('a running marketplace run reads "Agent running"; in review reads "Awaiting review"', () => {
@@ -113,7 +122,7 @@ test('sort labels read as the mockup menu', () => {
 });
 
 test('rows carry a kind label and a red Blocked tag; text meta drops the Bug chip', () => {
-  const bug = { ...workRows(tree, 'priority', '').find((r) => r.id === 'b-crit')!, status: 'open' as const, labels: ['blocked'] };
+  const bug = { ...workRows(tree, 'priority', '', SHOW_CANCELLED).find((r) => r.id === 'b-crit')!, status: 'open' as const, labels: ['blocked'] };
   assert.equal(kindLabel(bug), 'Bug');
   assert.equal(isBlocked(bug), true);
   const chipRow = toWorkListItem(bug, undefined, false);
@@ -124,7 +133,7 @@ test('rows carry a kind label and a red Blocked tag; text meta drops the Bug chi
   assert.equal(textRow.kindLabel, 'Bug');
   // A finished item's leftover label is history, not a live tag.
   assert.equal(toWorkListItem({ ...bug, status: 'done' }, undefined, false).tag, null);
-  assert.equal(toWorkListItem(workRows(tree, 'priority', '')[1]!, undefined, false).kindLabel, undefined); // a story names no kind
+  assert.equal(toWorkListItem(workRows(tree, 'priority', '', SHOW_CANCELLED)[1]!, undefined, false).kindLabel, undefined); // a story names no kind
 });
 
 test('an epic with no stories yet gets its own row whose action is "Add story" (WP-1)', () => {

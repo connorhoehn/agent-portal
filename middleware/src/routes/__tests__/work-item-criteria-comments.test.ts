@@ -103,7 +103,7 @@ const ITEM: WorkItem = {
   estimateModel: null, estimateForecast: null,
   estimateReviewedBy: null, estimateReviewedByName: null, estimateReviewedAt: null,
   prUrl: null, prStatus: null,
-  createdAt: '2026-06-01T00:00:00Z', updatedAt: '2026-08-01T00:00:00Z', completedAt: null,
+  createdAt: '2026-06-01T00:00:00Z', updatedAt: '2026-08-01T00:00:00Z', completedAt: null, cancelReason: null, cancelledBy: null, cancelledByName: null, cancelledAt: null,
   childCount: 0, childDoneCount: 0,
 };
 

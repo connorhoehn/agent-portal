@@ -81,6 +81,16 @@ ALTER TABLE work_items
 ALTER TABLE work_items
   ADD COLUMN IF NOT EXISTS runbook_pins TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[];
 
+-- W-4 (WP-21): Cancelled is how a mistaken item is removed; there is no delete.
+-- Cancelling records why, who (the session subject and the name it carried) and
+-- when. Reopening clears none of it. The middleware reads these through to_jsonb,
+-- so a cluster without the columns reads null.
+ALTER TABLE work_items
+  ADD COLUMN IF NOT EXISTS cancel_reason     TEXT,
+  ADD COLUMN IF NOT EXISTS cancelled_by      TEXT,
+  ADD COLUMN IF NOT EXISTS cancelled_by_name TEXT,
+  ADD COLUMN IF NOT EXISTS cancelled_at      TIMESTAMPTZ;
+
 -- ─────────────────────────────────────────────────────────────────────────────
 -- Upgrade decisions: add status, escalation, and project link
 -- ─────────────────────────────────────────────────────────────────────────────

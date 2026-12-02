@@ -15,6 +15,9 @@
 //   W4.p  the Designs page says designs are opened by agents and cannot be started here (WP-9)
 //   W4.r  Vera (an Access approver) adds a contributor: Add contributor lists herself and her reports, says who files for anyone else, and opens the Access request with the initiative and the person chosen (WP-10)
 //   W4.s  Theo (no Access role) is told who can add a contributor; the server offers him nobody (WP-10)
+//   W4.u  Vera cancels a mistaken item with a reason, asked in place; it leaves the sprint board and the
+//         sprint's count drops; its page says who cancelled it and why; a cancel with no reason is refused;
+//         Reopen puts it back (WP-21)
 //   W4.q  Vera comments on a design in its Discussion tab; the comment shows in the thread; Theo reads it with no composer (WP-9)
 //
 //   node scripts/journeys/w4-plan-records.mjs --out <dir>      (PORTAL_URL, MIDDLEWARE_URL: a mock stack of your own)
@@ -131,6 +134,54 @@ try {
     const p = await project(vera);
     return { ok: p?.status === statusBefore && p?.closure === null && p?.history?.[0]?.kind === 'reopened',
       detail: `status ${statusBefore} -> closed -> ${p?.status}; history ${p?.history?.map((h) => h.kind).join(', ')}; ${f}` };
+  });
+
+  await step('W4.u', async () => {
+    const SPRINT = 'spr-obs-s3';
+    const board = await json(await vera.request.get(`${portal}/api/graph/work?sprint=${SPRINT}&limit=200`));
+    const items = Array.isArray(board) ? board : (board?.items ?? []);
+    const victim = items.find((i) => i.status === 'open');
+    if (!victim) return { ok: false, detail: `no open item in ${SPRINT} (${items.length} read)` };
+    const before = await sprintRow(vera, SPRINT);
+    const bare = await vera.request.patch(`${portal}/api/graph/work-items/${victim.id}`, { data: { status: 'cancelled' } });
+    const bareBody = await json(bare);
+    const page = await open(vera, `/iq/projects/p-observability?tab=work&item=${encodeURIComponent(victim.id)}`, (p) => p.getByTestId('work-item-detail'));
+    const status = page.getByTestId('work-item-header').getByRole('combobox', { name: /status/i })
+      .or(page.getByTestId('work-item-header').getByRole('button', { name: /^status/i })).first();
+    if ((await status.evaluate((e) => e.tagName)) === 'SELECT') await status.selectOption('cancelled');
+    else { await status.click(); await page.getByRole('option', { name: 'Cancelled' }).or(page.getByRole('menuitemradio', { name: 'Cancelled' })).first().click(); }
+    await page.getByTestId('work-item-cancel-ask').waitFor({ timeout: 20_000 });
+    await page.getByTestId('work-item-cancel-reason').fill('Opened by mistake: a duplicate of the collector rollout');
+    const f1 = await shot(page, 'W4u-cancel-asking');
+    await page.getByTestId('work-item-cancel-confirm').click();
+    await page.getByRole('button', { name: 'Cancel it', exact: true }).click();
+    await page.getByTestId('work-item-cancelled').waitFor({ timeout: 20_000 });
+    const said = await page.getByTestId('work-item-cancelled').innerText();
+    const f2 = await shot(page, 'W4u-cancelled');
+    await page.close();
+    const after = await sprintRow(vera, SPRINT);
+    const sp = await sprintPage(vera, SPRINT);
+    await sp.getByTestId('sprint-board-quick-cancelled').waitFor({ timeout: 20_000 });
+    const onBoard = await sp.getByText(victim.title, { exact: true }).count();
+    const f3 = await shot(sp, 'W4u-board-without');
+    await sp.getByTestId('sprint-board-quick-cancelled').click();
+    await sp.getByText(victim.title, { exact: true }).first().waitFor({ timeout: 20_000 });
+    const f4 = await shot(sp, 'W4u-board-show-cancelled');
+    await sp.close();
+    const page2 = await open(vera, `/iq/projects/p-observability?tab=work&item=${encodeURIComponent(victim.id)}`, (p) => p.getByTestId('work-item-reopen'));
+    await page2.getByTestId('work-item-reopen').click();
+    await page2.getByTestId('work-item-cancelled').waitFor({ state: 'detached', timeout: 20_000 });
+    await page2.close();
+    const reread = await json(await vera.request.get(`${portal}/api/graph/work?sprint=${SPRINT}&limit=200`));
+    const reopened = (Array.isArray(reread) ? reread : (reread?.items ?? [])).find((i) => i.id === victim.id);
+    const restored = await sprintRow(vera, SPRINT);
+    return {
+      ok: bare.status() === 400 && /reason/i.test(bareBody?.error ?? '')
+        && /Cancelled by .+ on /.test(said) && /Opened by mistake/.test(said) && /mistaken item is removed/.test(said)
+        && after.itemCount === before.itemCount - 1 && onBoard === 0
+        && reopened?.status === 'open' && /Opened by mistake/.test(reopened?.cancelReason ?? '') && restored.itemCount === before.itemCount,
+      detail: `no reason ${bare.status()} "${bareBody?.error}"; page "${said.replace(/\s+/g, ' ').slice(0, 160)}"; count ${before.itemCount} -> ${after.itemCount} -> ${restored.itemCount}; on board ${onBoard}; reopened ${reopened?.status}, reason kept ${!!reopened?.cancelReason}; ${f1}, ${f2}, ${f3}, ${f4}`,
+    };
   });
 
   await step('W4.m', async () => {

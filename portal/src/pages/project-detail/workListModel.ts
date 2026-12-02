@@ -23,10 +23,18 @@ export const WORK_GROUPS: WorkListGroup[] = [
   { id: 'done', title: 'Done', defaultOpen: false, emptyLabel: 'Nothing done yet' },
 ];
 
-/** Cancelled work is finished work that did not ship — it sits under Done
- *  with a chip rather than vanishing from the list. */
+/** W-4 (WP-21): Cancelled is how a mistaken item is removed. It is out of the
+ *  list and its counts by default; "Show cancelled" brings it back in a folded
+ *  group of its own, never under Done (it did not ship). */
+export const CANCELLED_GROUP: WorkListGroup = { id: 'cancelled', title: 'Cancelled', defaultOpen: false, emptyLabel: 'Nothing cancelled' };
+
+/** The list's groups: the cancelled one only while it is asked for. */
+export function workGroups(showCancelled: boolean): WorkListGroup[] {
+  return showCancelled ? [...WORK_GROUPS, CANCELLED_GROUP] : WORK_GROUPS;
+}
+
 function groupOf(status: WorkItemStatus): string {
-  return status === 'cancelled' ? 'done' : status;
+  return status;
 }
 
 export type WorkSort = 'priority' | 'points' | 'updated' | 'title';
@@ -57,13 +65,15 @@ export interface WorkFilterState {
   types: readonly string[];
   owners: readonly string[];
   priorities: readonly string[];
+  /** W-4: bring cancelled items back into the list (folded, in their own group). */
+  showCancelled?: boolean;
 }
 
 export const NO_FILTERS: WorkFilterState = { types: [], owners: [], priorities: [] };
 
 /** How many facets are narrowing — the badge on the filter button. */
 export function activeFilterCount(f: WorkFilterState): number {
-  return [f.types, f.owners, f.priorities].filter((v) => v.length > 0).length;
+  return [f.types, f.owners, f.priorities].filter((v) => v.length > 0).length + (f.showCancelled ? 1 : 0);
 }
 
 /** Every story and bug under the initiative, sorted, then narrowed by the
@@ -71,6 +81,7 @@ export function activeFilterCount(f: WorkFilterState): number {
 export function workRows(tree: WorkItemTree[], sort: WorkSort, query: string, filters: WorkFilterState = NO_FILTERS): FlatWorkItem[] {
   const owns = (r: FlatWorkItem) => filters.owners.includes(r.assigneeId ?? 'none');
   return filterWorkItems(flattenWorkItems(tree), { q: query })
+    .filter((r) => filters.showCancelled || r.status !== 'cancelled')
     .filter((r) => filters.types.length === 0 || filters.types.includes(r.type))
     .filter((r) => filters.owners.length === 0 || owns(r))
     .filter((r) => filters.priorities.length === 0 || filters.priorities.includes(r.priority))

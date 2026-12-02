@@ -236,10 +236,13 @@ export function bucketByColumn(items: WorkItem[]): BoardColumn[] {
 
 /** The board's quick filters (Jira's "Only my issues", "Recently updated"):
  *  toggled independently, combined with AND, kept in the URL as `?quick=`. */
-export type QuickFilter = 'mine' | 'recent';
+export type QuickFilter = 'mine' | 'recent' | 'cancelled';
 export const QUICK_FILTERS: { id: QuickFilter; label: string; title: string }[] = [
   { id: 'mine', label: 'Only my issues', title: 'Only work assigned to you' },
   { id: 'recent', label: 'Recently updated', title: 'Changed in the last 7 days' },
+  // W-4 (WP-21): Cancelled is how a mistaken item is removed, so it is off the
+  // board by default; this brings the Cancelled column back.
+  { id: 'cancelled', label: 'Show cancelled', title: 'Bring back the items cancelled from this sprint' },
 ];
 const RECENT_MS = 7 * DAY_MS;
 
@@ -261,6 +264,7 @@ export function applyQuickFilters(
 ): WorkItem[] {
   const now = opts.now ?? Date.now();
   return items.filter((i) => {
+    if (i.status === 'cancelled' && !active.includes('cancelled')) return false;
     // "Mine" with no linked person matches nothing rather than everything:
     // the filter cannot be resolved, and showing the whole board would claim
     // it was.
