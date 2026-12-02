@@ -45,12 +45,12 @@ import { SEEDED_WORK_KEYS, WORK_KEY_PREFIXES } from '../lib/work-item-keys.js';
 // genuine cycle rather than a shared shape.
 import type { WorkItem } from '../providers/work-items.js';
 // The initiative name is NOT a seed field — it is read from the initiative
-// list at build time, which is what stops a row labelling its initiative with
-// a name that initiative does not have. This import closes a cycle
-// (projects -> work-items -> here -> projects), which is safe only because
-// `defineFixture` never runs its factory at import: by the time a row is
-// built, every module in the ring is fully evaluated.
-import { mockProjectName } from '../providers/projects.js';
+// fixture at build time, which is what stops a row labelling its initiative
+// with a name that initiative does not have. It is read from the mock
+// initiatives directly, not through providers/projects.ts: that import pulled
+// the whole provider layer (and config.ts) into every module that reads this
+// seed, including mock/run-reports.ts and so the run-report store.
+import { findInitiative } from './initiatives.js';
 
 /**
  * The fixed "today" every `D(n)` offset is written against. Real time keeps
@@ -669,7 +669,7 @@ function buildSeed(seed: MockSeed, idOverride?: { id: string; parentId: string |
     completedAt: onClock(seed.completedAt ?? null),
     // A missing name falls back to the id rather than to '': an id with no
     // initiative is a bug worth seeing on the page, not a blank label.
-    projectName: mockProjectName(seed.projectId) ?? seed.projectId,
+    projectName: findInitiative(seed.projectId)?.name ?? seed.projectId,
     // No seeded item has an authorized estimate — see the MockSeed note.
     estimatedBy: null,
     estimatedByName: null,
