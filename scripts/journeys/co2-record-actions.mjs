@@ -54,11 +54,15 @@ const shot = async (page, name) => { const file = path.join(out, `${name}.png`);
 const pane = (page) => page.getByTestId('initiative-agent-panel');
 const text = async (locator) => (await locator.innerText()).replace(/\s+/g, ' ');
 
-async function item(context) {
+async function item(context, id = ITEM) {
   const res = await context.request.get(`${portal}/api/graph/projects/${INITIATIVE}/work`);
   const walk = (nodes) => nodes.flatMap((n) => [n, ...walk(n.children ?? [])]);
-  return walk(await res.json()).find((n) => n.id === ITEM);
+  return walk(await res.json()).find((n) => n.id === id);
 }
+const RUNBOOK = 'wi-auth-e2-s2'; // "Tenant-by-tenant cutover runbook with rollback": open
+const REFRESH = 'wi-auth-e1-b4'; // "Refresh loop when a grant is revoked mid-session": in progress
+const CANCEL_WITH_REASON = 'Cancel the cutover runbook story, it duplicates the SSO one';
+const CANCEL_BARE = 'Cancel the refresh loop bug';
 async function history(context) {
   const res = await context.request.get(`${portal}/api/graph/work-items/${ITEM}/comments`);
   const body = await res.json();
@@ -139,6 +143,38 @@ try {
     const file = await shot(vPage, 'CO2-c-vera-decision');
     return { ok: /Raise a decision "the session cache TTL" with options "5 minutes" and "1 hour"/.test(line) && list.some((t) => /session cache TTL/.test(t)),
       detail: `line "${line}"; decisions now include it: ${list.some((t) => /session cache TTL/.test(t))}; ${file}` };
+  });
+
+  // CO-2 slice 2: a cancel can be asked. With a reason it is proposed and applies; without one the card asks for it.
+  await step('CO2.h', async () => {
+    const { body, turn } = await act(vPage, CANCEL_WITH_REASON);
+    await turn.getByTestId('agent-action-proposal').waitFor({ timeout: 20_000 });
+    const line = body.operations?.[0]?.line ?? '';
+    await Promise.all([
+      vPage.waitForResponse((r) => r.url().includes('/actions/apply'), { timeout: 30_000 }),
+      turn.getByRole('button', { name: 'Apply' }).click(),
+    ]);
+    await turn.getByTestId('agent-action-applied').waitFor({ timeout: 20_000 });
+    const after = await item(vera, RUNBOOK);
+    const file = await shot(vPage, 'CO2-h-vera-cancel-with-reason');
+    return { ok: /^Cancel story "Tenant-by-tenant cutover runbook with rollback": it duplicates the SSO one$/.test(line) && after.status === 'cancelled',
+      detail: `line "${line}"; item now ${after.status}; ${file}` };
+  });
+
+  await step('CO2.i', async () => {
+    const { body, turn } = await act(vPage, CANCEL_BARE);
+    const card = turn.getByTestId('agent-action-proposal');
+    await card.waitFor({ timeout: 20_000 });
+    const reason = turn.getByTestId('agent-action-reason');
+    await reason.waitFor({ timeout: 10_000 });
+    const applyBefore = await turn.getByRole('button', { name: 'Apply' }).count();
+    const asked = await text(turn);
+    const file = await shot(vPage, 'CO2-i-vera-cancel-asks-why');
+    await reason.fill('Fixed by the session rewrite');
+    await turn.getByRole('button', { name: 'Apply' }).waitFor({ timeout: 10_000 });
+    const before = await item(vera, REFRESH);
+    return { ok: body.operations?.[0]?.needsReason?.field === 'cancelReason' && applyBefore === 0 && /Why is it cancelled\?/.test(asked) && before.status !== 'cancelled',
+      detail: `needsReason ${JSON.stringify(body.operations?.[0]?.needsReason)}; Apply before the reason ${applyBefore}, after 1; "${asked.slice(0, 200)}"; item still ${before.status}; ${file}` };
   });
 
   const theo = await signIn('u-theo', 'member');

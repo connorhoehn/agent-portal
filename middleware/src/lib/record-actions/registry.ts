@@ -53,6 +53,12 @@ export interface ActionDef<A extends Rec = Rec> {
   authority: string;
   /** The existing route it applies through (documentation). */
   route: string;
+  /**
+   * The reason the route requires (a cancel, a close, a decision reopen), and
+   * when: a proposal without it is kept and the card asks for it in place;
+   * Apply refuses it until it is filled (CO-2 slice 2).
+   */
+  needsReason?: { field: string; ask: string; when?: (args: Rec) => boolean };
   parse(args: Rec): Checked<A>;
   /** The record id the action touches, when it touches an existing one. */
   target(args: A, initiativeId: string): { type: RecordType; id: string } | null;
@@ -117,6 +123,7 @@ function setStatus(): ActionDef<{ workItemId: string } & Rec> {
   return {
     ...base,
     schema: { ...base.schema, cancelReason: 'required when status is cancelled, and only then: why the item is cancelled (a mistaken item is removed by cancelling it)' },
+    needsReason: { field: 'cancelReason', ask: 'Why is it cancelled?', when: (a) => a['status'] === 'cancelled' },
     parse(args) {
       const { cancelReason, ...rest } = args;
       const parsed = base.parse(rest);
@@ -130,7 +137,7 @@ function setStatus(): ActionDef<{ workItemId: string } & Rec> {
       return { ok: true, value: { ...parsed.value, cancelReason: reason.value } };
     },
     line: (a, n) => a['status'] === 'cancelled'
-      ? `Cancel ${itemName(n, a.workItemId)}: ${String(a['cancelReason'])}`
+      ? `Cancel ${itemName(n, a.workItemId)}${a['cancelReason'] ? `: ${String(a['cancelReason'])}` : ''}`
       : base.line(a, n),
     call: (a, initiativeId) => {
       const c = base.call(a, initiativeId);
@@ -235,6 +242,7 @@ export const RECORD_ACTIONS: readonly ActionDef[] = [
     name: 'decision.reopen', record: 'decision', label: 'Reopen a decision',
     schema: { decisionId: 'the decision id', reason: 'why it is reopened' },
     authority: DECIDER, route: 'POST /api/graph/decisions/:id/reopen',
+    needsReason: { field: 'reason', ask: 'Why is it reopened?' },
     parse(args) {
       const stray = only(args, ['decisionId', 'reason']);
       if (stray) return { ok: false, error: stray };
@@ -265,6 +273,7 @@ export const RECORD_ACTIONS: readonly ActionDef[] = [
     name: 'initiative.close', record: 'initiative', label: 'Close the initiative',
     schema: { reason: 'why it is closing' }, authority: `${MANAGE} close: its owner or an org-wide role`,
     route: 'PATCH /api/graph/projects/:id',
+    needsReason: { field: 'reason', ask: 'Why is it closing?' },
     parse(args) {
       const stray = only(args, ['reason']);
       if (stray) return { ok: false, error: stray };
@@ -272,7 +281,7 @@ export const RECORD_ACTIONS: readonly ActionDef[] = [
       return reason.ok ? { ok: true, value: { reason: reason.value } } : reason;
     },
     target: (_a, initiativeId) => ({ type: 'initiative', id: initiativeId }),
-    line: (a, n) => `Close the initiative${n.initiative ? ` ${q(n.initiative.name)}` : ''}: ${String(a['reason'])}`,
+    line: (a, n) => `Close the initiative${n.initiative ? ` ${q(n.initiative.name)}` : ''}${a['reason'] ? `: ${String(a['reason'])}` : ''}`,
     call: (a, initiativeId) => ({ router: 'projects', method: 'PATCH', path: `/${encodeURIComponent(initiativeId)}`, body: { status: 'closed', reason: a['reason'] } }),
   },
   {
@@ -295,7 +304,18 @@ export const RECORD_ACTIONS: readonly ActionDef[] = [
 const BY_NAME = new Map(RECORD_ACTIONS.map((a) => [a.name, a]));
 export const recordAction = (name: unknown): ActionDef | null => (typeof name === 'string' ? BY_NAME.get(name) ?? null : null);
 
+/** Does this operation still need the reason its route requires? Its field and question, or null. */
+export function missingReason(def: ActionDef, args: Rec): { field: string; ask: string } | null {
+  const need = def.needsReason;
+  if (!need || (need.when && !need.when(args))) return null;
+  const v = args[need.field];
+  return typeof v === 'string' && v.trim() ? null : { field: need.field, ask: need.ask };
+}
+
+export interface CatalogueEntry { name: string; record: RecordType; label: string; schema: Record<string, string>; needsReason?: { field: string; ask: string } }
+
 /** The registry as the palette, the voice and the model read it: no functions. */
-export function actionCatalogue(record?: RecordType): Array<{ name: string; record: RecordType; label: string; schema: Record<string, string> }> {
-  return RECORD_ACTIONS.filter((a) => !record || a.record === record).map(({ name, record: r, label, schema }) => ({ name, record: r, label, schema }));
+export function actionCatalogue(record?: RecordType): CatalogueEntry[] {
+  return RECORD_ACTIONS.filter((a) => !record || a.record === record).map(({ name, record: r, label, schema, needsReason }) =>
+    ({ name, record: r, label, schema, ...(needsReason ? { needsReason: { field: needsReason.field, ask: needsReason.ask } } : {}) }));
 }

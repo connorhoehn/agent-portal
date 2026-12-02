@@ -207,3 +207,56 @@ describe('what the model invents is dropped or refused, never applied', () => {
     expect(await getWorkItem(BUG)).toMatchObject({ status: 'open' });
   });
 });
+
+describe('a cancel, a close and a decision reopen can be asked (CO-2 slice 2)', () => {
+  const RUNBOOK = 'wi-auth-e2-s2'; // "Tenant-by-tenant cutover runbook with rollback": open
+  it('the registry names every operation whose route needs a reason', () => {
+    const needs = actionCatalogue().filter((a) => a.needsReason).map((a) => [a.name, a.needsReason!.field]);
+    expect(needs).toEqual([['work_item.set_status', 'cancelReason'], ['decision.reopen', 'reason'], ['initiative.close', 'reason']]);
+    // Every schema field that is a required "why" is one of them.
+    for (const a of actionCatalogue()) {
+      for (const [field, words] of Object.entries(a.schema)) {
+        if (/\bwhy\b/i.test(words) && !/^optional/i.test(words) && !/without an option/.test(words)) expect(a.needsReason?.field).toBe(field);
+      }
+    }
+  });
+  it('the mapper takes the reason from the request', () => {
+    const records = { initiative: { id: INIT, name: 'Auth Migration' }, items: [{ id: RUNBOOK, title: 'Tenant-by-tenant cutover runbook with rollback', type: 'story' }] };
+    expect(looksLikeInstruction('Cancel the cutover runbook story, it duplicates the SSO one')).toBe(true);
+    expect(mapRequest('Cancel the cutover runbook story, it duplicates the SSO one', records).operations).toEqual([
+      { action: 'work_item.set_status', args: { workItemId: RUNBOOK, status: 'cancelled', cancelReason: 'it duplicates the SSO one' } },
+    ]);
+    expect(mapRequest('Move the cutover runbook to cancelled because the SSO epic covers it', records).operations).toEqual([
+      { action: 'work_item.set_status', args: { workItemId: RUNBOOK, status: 'cancelled', cancelReason: 'the SSO epic covers it' } },
+    ]);
+    expect(mapRequest('Cancel the cutover runbook story', records).operations).toEqual([
+      { action: 'work_item.set_status', args: { workItemId: RUNBOOK, status: 'cancelled' } },
+    ]);
+    expect(mapRequest('Close the initiative', records).operations).toEqual([{ action: 'initiative.close', args: {} }]);
+  });
+  it('a cancel with a reason is proposed and applies', async () => {
+    const res = await propose(vera(), 'Cancel the cutover runbook story, it duplicates the SSO one');
+    expect(res.body.kind).toBe('proposal');
+    expect(res.body.operations[0]).toMatchObject({ line: 'Cancel story "Tenant-by-tenant cutover runbook with rollback": it duplicates the SSO one' });
+    expect(res.body.operations[0].needsReason).toBeUndefined();
+    const applied = await apply(vera(), res.body.operations.map((o: { action: string; args: unknown }) => ({ action: o.action, args: o.args })));
+    expect(applied.body.results[0].ok).toBe(true);
+    expect(await getWorkItem(RUNBOOK)).toMatchObject({ status: 'cancelled' });
+  });
+  it('a cancel without a reason asks for it on that operation, and is not applied until it has one', async () => {
+    const res = await propose(vera(), 'Cancel the cutover runbook story');
+    expect(res.body.kind).toBe('proposal');
+    expect(res.body.dropped).toEqual([]);
+    expect(res.body.operations[0]).toMatchObject({ line: 'Cancel story "Tenant-by-tenant cutover runbook with rollback"', needsReason: { field: 'cancelReason' } });
+    const bare = await apply(vera(), [{ action: 'work_item.set_status', args: { workItemId: RUNBOOK, status: 'cancelled' } }]);
+    expect(bare.body.results[0]).toMatchObject({ ok: false, said: expect.stringMatching(/^Say why/) });
+    expect(await getWorkItem(RUNBOOK)).toMatchObject({ status: 'open' });
+    const filled = await apply(vera(), [{ action: 'work_item.set_status', args: { workItemId: RUNBOOK, status: 'cancelled', cancelReason: 'Opened twice' } }]);
+    expect(filled.body.results[0].ok).toBe(true);
+  });
+  it('closing the initiative without a reason asks for it too', async () => {
+    const res = await propose(vera(), 'Close the initiative');
+    expect(res.body.kind).toBe('proposal');
+    expect(res.body.operations[0]).toMatchObject({ action: 'initiative.close', needsReason: { field: 'reason' } });
+  });
+});

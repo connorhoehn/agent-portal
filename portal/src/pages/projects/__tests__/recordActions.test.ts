@@ -65,3 +65,24 @@ describe('the palette lists the registry (CO-2, AG-8)', () => {
     ]);
   });
 });
+
+describe('a change whose route needs a reason (CO-2 slice 2)', () => {
+  const cancel = proposal({ operations: [
+    { n: 1, action: 'work_item.set_status', args: { workItemId: 'wi-1', status: 'cancelled' }, line: 'Cancel story "Login"', record: { type: 'work_item', id: 'wi-1', title: 'Login' }, needsReason: { field: 'cancelReason', ask: 'Why is it cancelled?' } },
+  ] });
+  it('asks for the reason on that operation and holds Apply until it is given', () => {
+    const empty = proposalCard(cancel, {});
+    assert.deepEqual(empty.askReasons.map(a => [a.n, a.ask]), [[1, 'Why is it cancelled?']]);
+    assert.equal(empty.reasonsMissing, true);
+    assert.equal(empty.lines[0], 'Cancel story "Login". Say why below.');
+    const filled = proposalCard(cancel, { 1: 'It duplicates the SSO story' });
+    assert.equal(filled.reasonsMissing, false);
+    assert.deepEqual(filled.applicable[0]!.args, { workItemId: 'wi-1', status: 'cancelled', cancelReason: 'It duplicates the SSO story' });
+    assert.equal(filled.lines[0], 'Cancel story "Login": It duplicates the SSO story.');
+  });
+  it('does not ask for a reason on a change the person may not make', () => {
+    const card = proposalCard(proposal({ operations: cancel.operations.map(o => ({ ...o, refusal: 'No.' })) }), {});
+    assert.deepEqual(card.askReasons, []);
+    assert.equal(card.reasonsMissing, false);
+  });
+});

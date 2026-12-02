@@ -16,6 +16,8 @@ export interface ProposedRecordOperation {
   line: string;
   record: { type: RecordType; id: string | null; title: string };
   refusal?: string;
+  /** The reason its route requires is missing: the card asks for it on this operation (CO-2 slice 2). */
+  needsReason?: { field: string; ask: string };
 }
 
 export interface RecordActionProposal {
@@ -60,18 +62,29 @@ export async function listRecordActions(projectId: string): Promise<RecordAction
 
 const sentence = (s: string): string => (/[.!?]$/.test(s) ? s : `${s}.`);
 
-/** The card's lines: each change, or why this person cannot make it; what was left out; and the Apply note. */
 /**
  * The proposal card's content (VoiceConfirmCard, ui-components 2.554.0): what Apply would do in
  * `lines`, what the person may not do in `refusals` (the card's "Not possible" list), and
  * `nothingToConfirm` when every change was refused (the card then offers only Dismiss).
  */
-export function proposalCard(p: RecordActionProposal): { lines: string[]; refusals: string[]; nothingToConfirm: boolean; applicable: ProposedRecordOperation[] } {
-  const applicable = p.operations.filter(o => !o.refusal);
+export function proposalCard(p: RecordActionProposal, reasons: Record<number, string> = {}): {
+  lines: string[]; refusals: string[]; nothingToConfirm: boolean; applicable: ProposedRecordOperation[];
+  /** The operations that still need the reason their route requires: one field each, in place. */
+  askReasons: Array<{ n: number; ask: string; line: string }>;
+  /** Apply waits until every asked reason is given. */
+  reasonsMissing: boolean;
+} {
+  const askReasons = p.operations.filter(o => !o.refusal && o.needsReason).map(o => ({ n: o.n, ask: o.needsReason!.ask, line: o.line }));
+  const given = (n: number) => (reasons[n] ?? '').trim();
+  // With its reason given, an operation is the one its route takes; the card shows the reason on its line.
+  const applicable = p.operations.filter(o => !o.refusal).map(o => (o.needsReason && given(o.n)
+    ? { ...o, args: { ...o.args, [o.needsReason.field]: given(o.n) }, line: `${o.line}: ${given(o.n)}`, needsReason: undefined } : o));
   return {
     applicable,
+    askReasons,
+    reasonsMissing: askReasons.some(a => !given(a.n)),
     lines: [
-      ...applicable.map(o => sentence(o.line)),
+      ...applicable.map(o => (o.needsReason ? `${sentence(o.line)} Say why below.` : sentence(o.line))),
       ...p.dropped.map(d => `Left out: ${sentence(d.reason)}`),
       applicable.length ? 'Nothing changes until you click Apply.' : 'Nothing here can be applied by you.',
     ],

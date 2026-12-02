@@ -15,7 +15,7 @@
 
 import type { Request } from 'express';
 import type { Session } from '../session.js';
-import { MAX_RECORD_OPERATIONS, recordAction, statusWords, type ActionDef, type RecordNames } from './registry.js';
+import { MAX_RECORD_OPERATIONS, missingReason, recordAction, statusWords, type ActionDef, type RecordNames } from './registry.js';
 import { dispatchAs } from './dispatch.js';
 
 type Rec = Record<string, unknown>;
@@ -30,6 +30,8 @@ export interface CheckedOperation {
   record: { type: 'work_item' | 'decision' | 'initiative'; id: string | null; title: string };
   /** Set when this person may not do it: the plain reason. Apply skips it. */
   refusal?: string;
+  /** The reason the route requires is missing: the card asks for it in place, and Apply refuses until it is given. */
+  needsReason?: { field: string; ask: string };
 }
 
 export interface DroppedOperation { n: number; action: string; reason: string }
@@ -69,8 +71,12 @@ export async function checkOperations(raw: unknown, initiativeId: string): Promi
     if (n > MAX_RECORD_OPERATIONS) { dropped.push({ n, action: String(name ?? ''), reason: `at most ${MAX_RECORD_OPERATIONS} changes at once` }); continue; }
     const def = recordAction(name);
     if (!def || !isObj(op)) { dropped.push({ n, action: String(name ?? ''), reason: 'not something the agent can do here' }); continue; }
-    const parsed = def.parse(isObj(op['args']) ? op['args'] : {});
+    const args = isObj(op['args']) ? op['args'] : {};
+    // A missing reason is asked for, not dropped: parse with a stand-in to check the rest, then take it out again.
+    const missing = missingReason(def, args);
+    const parsed = def.parse(missing ? { ...args, [missing.field]: 'reason to come' } : args);
     if (!parsed.ok) { dropped.push({ n, action: def.name, reason: parsed.error }); continue; }
+    if (missing) delete parsed.value[missing.field];
     const names = await namesFor(def, parsed.value, initiativeId);
     if (typeof names === 'string') { dropped.push({ n, action: def.name, reason: names }); continue; }
     const target = def.target(parsed.value, initiativeId);
@@ -78,6 +84,7 @@ export async function checkOperations(raw: unknown, initiativeId: string): Promi
     operations.push({
       n, action: def.name, args: parsed.value, line: def.line(parsed.value, names),
       record: { type: def.record, id: def.name === 'work_item.create_story' ? null : target?.id ?? null, title },
+      ...(missing ? { needsReason: missing } : {}),
     });
   }
   return { operations, dropped };
@@ -170,6 +177,10 @@ export async function applyOperations(req: Request, ops: CheckedOperation[], ini
   const out: AppliedOperation[] = [];
   for (const op of ops) {
     const def = recordAction(op.action)!;
+    if (op.needsReason) {
+      out.push({ n: op.n, action: op.action, line: op.line, ok: false, recordId: op.record.id, said: `Say why first: ${op.needsReason.ask} Nothing was changed.` });
+      continue;
+    }
     const call = def.call(op.args, initiativeId);
     const answer = await dispatchAs(req, call);
     const ok = answer.status >= 200 && answer.status < 300;

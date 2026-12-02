@@ -12,7 +12,9 @@
 //   rename <item> to <title>;  rename the initiative to <name>
 //   raise a decision on|about <statement> [with options <a> and|or <b>]
 //   add a story <title> under <epic>
-//   close the initiative because <reason>;  reopen the initiative
+//   cancel <item>[, <reason> | because <reason>];  move <item> to cancelled [because <reason>]
+//   close the initiative [because <reason>];  reopen the initiative
+// A cancel or a close without a reason is still proposed: the card asks for it.
 
 import { WORK_ITEM_PRIORITIES } from './registry.js';
 
@@ -23,7 +25,7 @@ export interface MapperRecords {
 
 export type ProposedOperation = { action: string; args: Record<string, unknown> };
 
-const VERBS = 'move|mark|set|put|change|raise|bump|lower|rename|assign|unassign|close|reopen|create|add|decide|reject|label|make|update|retitle';
+const VERBS = 'cancel|move|mark|set|put|change|raise|bump|lower|rename|assign|unassign|close|reopen|create|add|decide|reject|label|make|update|retitle';
 const LEAD = new RegExp(`^(?:please\\s+|(?:can|could|would) you\\s+|i want (?:you )?to\\s+|let's\\s+)?(?:${VERBS})\\b`, 'i');
 
 /** True when the request reads as an instruction to change something, not a question. */
@@ -67,7 +69,7 @@ export function mapRequest(text: string, records: MapperRecords): { reply: strin
   const renameInitiative = /\brename (?:the |this )?initiative to (.+)$/i.exec(t);
   if (renameInitiative) return { reply: 'Here is the rename.', operations: [{ action: 'initiative.rename', args: { name: unquote(renameInitiative[1]!) } }] };
   const close = /\bclose (?:the |this )?initiative(?:,? because (.+))?$/i.exec(t);
-  if (close) return { reply: close[1] ? 'Here is the change.' : 'Say why it is closing, and I will propose it.', operations: close[1] ? [{ action: 'initiative.close', args: { reason: unquote(close[1]) } }] : [] };
+  if (close) return { reply: close[1] ? 'Here is the change.' : 'Here is the change. Say why it is closing before you apply it.', operations: [{ action: 'initiative.close', args: close[1] ? { reason: unquote(close[1]) } : {} }] };
   if (/\breopen (?:the |this )?initiative\b/i.test(t)) return { reply: 'Here is the change.', operations: [{ action: 'initiative.reopen', args: {} }] };
   const story = /\badd an? (?:new )?story (?:called |named )?(.+?) (?:under|to) (?:the )?(.+?)(?: epic)?$/i.exec(t);
   if (story) {
@@ -84,6 +86,15 @@ export function mapRequest(text: string, records: MapperRecords): { reply: strin
     if (rename) {
       current = itemNamed(rename[1]!, records.items) ?? current;
       if (current) ops.push({ action: 'work_item.set_title', args: { workItemId: current.id, title: unquote(rename[2]!) } });
+      continue;
+    }
+    const cancel = /\bcancel\s+(.+?)(?:\s*[,;:—]\s*|\s+-\s+|\s+(?:because|since|as)\s+)(.+)$/i.exec(clause) ?? /\bcancel\s+(.+)$/i.exec(clause);
+    const toCancelled = /\b(?:move|mark|set|put|change)\s+(.+?)\s+(?:to|as)\s+cancell?ed\b(?:\s*[,;:—]\s*|\s+(?:because|since|as)\s+)?(.*)$/i.exec(clause);
+    const cancelled = cancel ?? toCancelled;
+    if (cancelled) {
+      current = itemNamed(cancelled[1]!, records.items) ?? current;
+      const reason = cancelled[2] ? unquote(cancelled[2]) : '';
+      if (current) ops.push({ action: 'work_item.set_status', args: { workItemId: current.id, status: 'cancelled', ...(reason ? { cancelReason: reason } : {}) } });
       continue;
     }
     const move = /\b(?:move|mark|set|put|change)\s+(.+?)\s+(?:to|as|in(?:to)?)\s+(open|to do|todo|in progress|started|in review|review|done|complete|completed|cancell?ed)\b/i.exec(clause);
