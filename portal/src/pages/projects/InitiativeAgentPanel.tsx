@@ -13,6 +13,19 @@ import { linkSearchCitations, readSearchEvidence } from '../search/searchModel';
 import { createTurnGate } from '../search/turnGate';
 import { initiativeAgentBody, initiativeTranscriptSubject, presentationReadReceipt, type InitiativeAgentRequest } from './initiativeAgentRequest';
 import { fetchSessionTurns, latestSessionFor, SessionHistoryError } from '../../lib/chatSessions';
+import { VoiceConfirmCard } from '@connorhoehn/ui-components/voice';
+import { appliedSummary, applyRecordActions, proposalCard, proposeRecordActions, type AppliedRecordOperation, type RecordActionProposal } from './recordActions';
+
+/** A request to act, answered with a proposal card (CO-2). Kept beside the streamed transcript, in this pane only. */
+interface ActionTurn {
+  id: string;
+  question: string;
+  contextLabel: string | null;
+  proposal: RecordActionProposal;
+  state: 'waiting' | 'applying' | 'applied' | 'discarded';
+  applied?: AppliedRecordOperation[];
+  error?: string;
+}
 
 export interface InitiativeAgentHandle {
   submit(request: InitiativeAgentRequest): boolean | string;
@@ -24,10 +37,14 @@ function stepLabel(name: string): string {
 
 // The central composer owns input; this pane owns the run and its output.
 // Mounted even while hidden and keyed by initiative + identity, never by leaf.
-export function InitiativeAgentPanel({ ref, projectId, onOpenWorkItem, assistantTitle = 'Work Assistant', emptyTitle = 'Run an Agent task beside your work' }: {
+export function InitiativeAgentPanel({ ref, projectId, onOpenWorkItem, onRecordsChanged, recordActions = false, assistantTitle = 'Work Assistant', emptyTitle = 'Run an Agent task beside your work' }: {
   ref?: Ref<InitiativeAgentHandle>;
   projectId: string;
   onOpenWorkItem: (id: string) => void;
+  /** Offer requests to act as proposal cards (CO-2): the initiative page's own pane only. */
+  recordActions?: boolean;
+  /** Called after an Apply changed records, so the page can reload them. */
+  onRecordsChanged?: () => void;
   assistantTitle?: string;
   emptyTitle?: string;
 }) {
@@ -50,6 +67,10 @@ export function InitiativeAgentPanel({ ref, projectId, onOpenWorkItem, assistant
   const [restoring, setRestoring] = useState(true);
   const [restoreError, setRestoreError] = useState<string | null>(null);
   const subject = initiativeTranscriptSubject(projectId);
+  // CO-2: requests to act, answered as proposal cards; and the one-line advise-only note (AG-3).
+  const [actionTurns, setActionTurns] = useState<ActionTurn[]>([]);
+  const [lastWasAction, setLastWasAction] = useState(false);
+  const [adviseNote, setAdviseNote] = useState<string | null>(null);
   const followOutput = useRef(true);
   const stream = useAgentStream({
     url: '/api/agents/orgiq-supervisor/invoke',
@@ -111,6 +132,22 @@ export function InitiativeAgentPanel({ ref, projectId, onOpenWorkItem, assistant
     setLatestRunId(null);
     setRunIdByMessage({});
     setRestoreError(null);
+    setActionTurns([]);
+    setLastWasAction(false);
+    setAdviseNote(null);
+  };
+
+  const updateTurn = (id: string, patch: Partial<ActionTurn>) => setActionTurns(turns => turns.map(t => (t.id === id ? { ...t, ...patch } : t)));
+  const applyTurn = async (turn: ActionTurn) => {
+    const { applicable } = proposalCard(turn.proposal);
+    updateTurn(turn.id, { state: 'applying', error: undefined });
+    try {
+      const { results } = await applyRecordActions(projectId, applicable);
+      updateTurn(turn.id, { state: 'applied', applied: results });
+      if (results.some(r => r.ok)) onRecordsChanged?.();
+    } catch (err) {
+      updateTurn(turn.id, { state: 'waiting', error: err instanceof Error ? err.message : 'The changes could not be applied.' });
+    }
   };
 
   const submit = (request: InitiativeAgentRequest): boolean | string => {
@@ -128,7 +165,24 @@ export function InitiativeAgentPanel({ ref, projectId, onOpenWorkItem, assistant
     // Keep the captured prompt as the transcript key: repeating the same
     // question on another slide cannot relabel the earlier turn. buildBody
     // sends only the raw question plus typed IDs to the server.
-    void sendMessage(captured.prompt).finally(() => { gate.end(token); abort.current = null; });
+    // A request to act is first offered to the record actions (CO-2): a proposal
+    // card answers it, and nothing changes until Apply. A question, or a proposal
+    // service that cannot be reached, goes on to the agent's answer as before.
+    setAdviseNote(null);
+    void (async () => {
+      let answer: Awaited<ReturnType<typeof proposeRecordActions>> = { kind: 'question' };
+      if (recordActions) {
+        try { answer = await proposeRecordActions(projectId, captured.question); } catch { answer = { kind: 'question' }; }
+      }
+      if (answer.kind === 'proposal') {
+        setLastWasAction(true);
+        setActionTurns(turns => [...turns, { id: crypto.randomUUID(), question: captured.question, contextLabel: captured.contextLabel, proposal: answer, state: 'waiting' }]);
+        return;
+      }
+      setLastWasAction(false);
+      if (answer.kind === 'advise') setAdviseNote(answer.note);
+      await sendMessage(captured.prompt);
+    })().finally(() => { gate.end(token); abort.current = null; });
     return true;
   };
   useImperativeHandle(ref, () => ({ submit }));
@@ -159,7 +213,10 @@ export function InitiativeAgentPanel({ ref, projectId, onOpenWorkItem, assistant
     ...steps.map(step => ({ name: stepLabel(step.name), done: step.status === 'done' })),
   ];
   const restored = !latest && messages.length > 0;
-  const status = isStreaming ? stopped ? 'Stopping' : 'Running' : stopped ? 'Stopped' : error ? 'Failed' : latest ? hasAnswer ? 'Complete' : 'No result' : restored ? 'Earlier conversation' : 'Ready';
+  const lastAction = lastWasAction ? actionTurns.at(-1) : undefined;
+  const actionStatus = !lastAction ? null : lastAction.state === 'waiting' && !proposalCard(lastAction.proposal).applicable.length ? 'Not allowed'
+    : ({ waiting: 'Waiting for Apply', applying: 'Applying', applied: 'Applied', discarded: 'Discarded' } as const)[lastAction.state];
+  const status = isStreaming ? stopped ? 'Stopping' : 'Running' : actionStatus ?? (stopped ? 'Stopped' : error ? 'Failed' : latest ? hasAnswer ? 'Complete' : 'No result' : restored ? 'Earlier conversation' : 'Ready');
   const lastStep = [...steps].reverse().find(step => step.status === 'running');
   const progressLabel = lastStep ? stepLabel(lastStep.name) : streamingText ? 'Writing the result' : activeToolCalls.length ? 'Reading the results' : 'Starting the run';
 
@@ -167,8 +224,8 @@ export function InitiativeAgentPanel({ ref, projectId, onOpenWorkItem, assistant
     <Stack gap="xs" className="border-b border-border px-4 py-3 shrink-0 bg-surface-secondary/40">
       <Inline align="center" justify="between" gap="sm">
         <T size="sm" weight="semibold">{assistantTitle}</T>
-        {!!messages.length && !isStreaming && <Button size="sm" variant="ghost" className="ml-auto" onClick={startNew}>New conversation</Button>}
-        <StatusPill label={status} tone={error ? 'danger' : stopped ? 'warning' : isStreaming ? 'info' : latest && hasAnswer ? 'success' : 'neutral'} />
+        {(!!messages.length || !!actionTurns.length) && !isStreaming && <Button size="sm" variant="ghost" className="ml-auto" onClick={startNew}>New conversation</Button>}
+        <StatusPill label={status} tone={actionStatus ? actionStatus === 'Applied' ? 'success' : actionStatus === 'Not allowed' ? 'warning' : 'info' : error ? 'danger' : stopped ? 'warning' : isStreaming ? 'info' : latest && hasAnswer ? 'success' : 'neutral'} />
       </Inline>
       {latest?.contextLabel && <T size="xs" tone="secondary" className="truncate" title={latest.contextLabel}>{latest.contextLabel}</T>}
       {isStreaming && <Inline align="center" justify="between" gap="sm" role="status" aria-live="polite">
@@ -186,7 +243,7 @@ export function InitiativeAgentPanel({ ref, projectId, onOpenWorkItem, assistant
     <Stack ref={transcriptRef} gap="md" className="min-h-0 flex-1 overflow-y-auto px-4 py-4"
       onScroll={() => { const element = transcriptRef.current; if (element) followOutput.current = element.scrollHeight - element.scrollTop - element.clientHeight < 60; }}>
       {restoreError && <InlineAlert tone="warning">{restoreError}</InlineAlert>}
-      {!latest && !messages.length && !restoring && <Stack gap="xs">
+      {!latest && !messages.length && !actionTurns.length && !restoring && <Stack gap="xs">
         <T size="sm" weight="semibold">{emptyTitle}</T>
         <T size="sm" tone="secondary" wrap>Use Agent in the composer below. Progress, results, and sources appear here while you keep working.</T>
       </Stack>}
@@ -217,6 +274,9 @@ export function InitiativeAgentPanel({ ref, projectId, onOpenWorkItem, assistant
           {runIdByMessage[message.id] && <AnswerCharge runId={runIdByMessage[message.id]} />}
         </Stack>;
       }); })()}
+      {adviseNote && <T size="xs" tone="secondary" wrap data-testid="agent-advise-only">{adviseNote}</T>}
+      {actionTurns.map(turn => <ActionTurnView key={turn.id} turn={turn} onApply={() => { void applyTurn(turn); }}
+        onDiscard={() => updateTurn(turn.id, { state: 'discarded' })} />)}
       {isStreaming && <MessageBubble role="assistant" agentName={assistantTitle} streaming
         content={extractSources(streamingText).cleaned.replace(/<thinking>[\s\S]*?(<\/thinking>|$)/g, '')}
         toolCalls={activeToolCalls.map(tool => ({ id: tool.id, name: tool.name === 'presentation_context' ? 'Read selected presentation content' : tool.name === 'search_context' ? 'Read attached context' : tool.name === 'local_answer' ? 'Read program data' : friendlyToolName(tool.name), done: tool.done }))}
@@ -225,10 +285,37 @@ export function InitiativeAgentPanel({ ref, projectId, onOpenWorkItem, assistant
         <Stack gap="sm"><T size="sm" weight="semibold">Agent task failed</T><T size="sm" wrap>{error}</T><Button size="sm" variant="secondary" disabled={isStreaming} onClick={() => { if (latest) submit(latest); }}>Retry this task</Button></Stack>
       </InlineAlert>}
       {stopped && !isStreaming && <InlineAlert tone="info">Run stopped. The output above may be incomplete.</InlineAlert>}
-      {latest && !isStreaming && !error && !stopped && !hasAnswer && <InlineAlert tone="warning">
+      {latest && !lastWasAction && !isStreaming && !error && !stopped && !hasAnswer && <InlineAlert tone="warning">
         <Stack gap="sm"><T size="sm">No result received.</T><Button size="sm" variant="secondary" onClick={() => submit(latest)}>Retry this task</Button></Stack>
       </InlineAlert>}
       {(latest || restored) && !isStreaming && <T size="xs" tone="secondary" wrap>Ask a follow-up using Agent in the composer below.</T>}
     </Stack>
+  </Stack>;
+}
+
+/** One request to act: the question, then the proposal card with Apply and Discard, or what Apply did (CO-2). */
+function ActionTurnView({ turn, onApply, onDiscard }: { turn: ActionTurn; onApply: () => void; onDiscard: () => void }) {
+  const card = proposalCard(turn.proposal);
+  const done = turn.applied ? appliedSummary(turn.applied) : null;
+  return <Stack gap="sm" className="border-t border-border pt-3 first:border-t-0 first:pt-0" data-testid="agent-action-turn">
+    <T size="sm" weight="semibold" wrap>{turn.question}</T>
+    {turn.contextLabel && <Chip size="sm" className="max-w-full truncate self-start" title={turn.contextLabel}>{turn.contextLabel}</Chip>}
+    {turn.proposal.reply && card.applicable.length > 0 && <T size="sm" wrap>{turn.proposal.reply}</T>}
+    {turn.state === 'waiting' && card.applicable.length > 0 && <VoiceConfirmCard
+      pending={{
+        title: card.applicable.length === 1 ? 'Apply this change' : `Apply these ${card.applicable.length} changes`, requestId: turn.id, detail: card.lines,
+        confirmLabel: 'Apply', cancelLabel: 'Discard', clickOnly: true, onConfirm: onApply, onCancel: onDiscard,
+      }}
+      hint="Each change runs as you, with your own permissions." autoFocus={false} data-testid="agent-action-proposal" />}
+    {turn.state === 'waiting' && !card.applicable.length && <InlineAlert tone="warning" data-testid="agent-action-refused">
+      <Stack gap="xs">{card.lines.map(line => <T key={line} size="sm" wrap>{line}</T>)}</Stack>
+    </InlineAlert>}
+    {turn.state === 'applying' && <T size="sm" tone="secondary">Applying…</T>}
+    {done && <InlineAlert tone={done.tone} data-testid="agent-action-applied">
+      <Stack gap="xs">{done.lines.map(line => <T key={line} size="sm" wrap>{line}</T>)}</Stack>
+    </InlineAlert>}
+    {turn.state === 'discarded' && <T size="sm" tone="secondary">Discarded; nothing was changed.</T>}
+    {turn.error && <InlineAlert tone="error">{turn.error}</InlineAlert>}
+    {turn.proposal.chargeRunId && <AnswerCharge runId={turn.proposal.chargeRunId} />}
   </Stack>;
 }

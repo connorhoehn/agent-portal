@@ -1,0 +1,40 @@
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { appliedSummary, proposalCard, type RecordActionProposal } from '../recordActions.ts';
+
+const proposal = (over: Partial<RecordActionProposal> = {}): RecordActionProposal => ({
+  kind: 'proposal', reply: 'Here is the change.', engine: 'offline', chargeRunId: null, dropped: [],
+  operations: [
+    { n: 1, action: 'work_item.set_status', args: { workItemId: 'wi-1', status: 'in_progress' }, line: 'Move to In progress on bug "Logout"', record: { type: 'work_item', id: 'wi-1', title: 'Logout' } },
+    { n: 2, action: 'work_item.set_priority', args: { workItemId: 'wi-1', priority: 'high' }, line: 'Set priority to high on bug "Logout"', record: { type: 'work_item', id: 'wi-1', title: 'Logout' } },
+  ],
+  ...over,
+});
+
+describe('the record-action proposal card (CO-2)', () => {
+  it('lists each change as a sentence and offers Apply when the person may make them', () => {
+    const card = proposalCard(proposal());
+    assert.deepEqual(card.lines, ['Move to In progress on bug "Logout".', 'Set priority to high on bug "Logout".', 'Nothing changes until you click Apply.']);
+    assert.equal(card.applicable.length, 2);
+  });
+
+  it('says plainly what the person cannot do, and offers no Apply when nothing is left', () => {
+    const refusal = 'Only this item\'s assignee, or one of its initiative\'s people who can dispatch work, can change it.';
+    const card = proposalCard(proposal({ operations: proposal().operations.map(o => ({ ...o, refusal })) }));
+    assert.equal(card.lines[0], `Move to In progress on bug "Logout": you can't. ${refusal}`);
+    assert.deepEqual(card.applicable, []);
+    assert.equal(card.lines.at(-1), 'Nothing here can be applied by you.');
+  });
+
+  it('names what the agent proposed but could not do', () => {
+    const card = proposalCard(proposal({ dropped: [{ n: 3, action: 'work_item.delete', reason: 'not something the agent can do here' }] }));
+    assert.ok(card.lines.includes('Left out: not something the agent can do here.'));
+  });
+
+  it('sums up an Apply: what changed and what was refused', () => {
+    assert.deepEqual(appliedSummary([
+      { n: 1, action: 'work_item.set_status', line: 'Move to In progress on bug "Logout"', ok: true, said: 'Done.' },
+      { n: 2, action: 'work_item.set_priority', line: 'Set priority to high on bug "Logout"', ok: false, said: 'Only its assignee can change it.' },
+    ]), { tone: 'warning', lines: ['Done: Move to In progress on bug "Logout".', 'Refused: Set priority to high on bug "Logout". Only its assignee can change it.'] });
+  });
+});

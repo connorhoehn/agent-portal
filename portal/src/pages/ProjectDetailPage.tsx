@@ -1078,7 +1078,8 @@ function ProjectDetailPage() {
         control={paneControl}
         subtitle={project.name}
         workItemLabel={current ? `${current.key ?? 'Work item'} · ${current.title}` : undefined}
-        agent={<InitiativeAgentPanel key={`${session?.tenant}:${session?.sub}:${session?.role}:${project.id}`} projectId={project.id} ref={agentPanel} onOpenWorkItem={openItem} />}
+        agent={<InitiativeAgentPanel key={`${session?.tenant}:${session?.sub}:${session?.role}:${project.id}`} projectId={project.id} ref={agentPanel} onOpenWorkItem={openItem}
+          recordActions onRecordsChanged={() => { refreshProject(); refreshWork(); refreshDecisions(); thread.refreshComments(); }} />}
         facts={facts}
         overview={overview}
         decisions={decisions ?? null}
