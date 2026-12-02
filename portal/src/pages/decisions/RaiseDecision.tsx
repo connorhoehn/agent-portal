@@ -42,7 +42,17 @@ export function RaiseDecision({ initiativeId, people, ownerName, workItemId = nu
   };
   return (
     <Stack gap="sm" data-testid={`${testId}-form`}>
-      <T weight="semibold">{workItemId ? 'Raise a decision this item needs' : 'Raise a decision'}</T>
+      {/* W-4: the actions sit at the top, beside the heading, where the opener was: at the foot of
+          a long form they fell behind the composer at the bottom of a 900px window. */}
+      <Inline wrap align="center" justify="between" gap="sm">
+        <T weight="semibold">{workItemId ? 'Raise a decision this item needs' : 'Raise a decision'}</T>
+        <Inline gap="sm" data-testid={`${testId}-actions`}>
+          <Button size="sm" variant="primary" disabled={busy || problem != null} title={problem ?? undefined} onClick={() => void submit()}
+            data-testid={`${testId}-submit`}>Raise it</Button>
+          <Button size="sm" variant="ghost" onClick={() => { setForm(null); setError(null); }}>Cancel</Button>
+        </Inline>
+      </Inline>
+      {error && <InlineAlert tone="error" onDismiss={() => setError(null)}>{error}</InlineAlert>}
       <FormField label="What needs deciding" required>
         {({ id }) => <Input id={id} value={form.title} maxLength={280} onChange={(e) => set({ title: e.target.value })}
           placeholder="Which judge model scores the canary?" data-testid={`${testId}-title`} />}
@@ -75,12 +85,6 @@ export function RaiseDecision({ initiativeId, people, ownerName, workItemId = nu
             options={[{ value: '', label: "The initiative's owner" }, ...people.map((p) => ({ value: p.personId, label: p.name }))]} />
         )}
       </FormField>
-      {error && <InlineAlert tone="error" onDismiss={() => setError(null)}>{error}</InlineAlert>}
-      <Inline gap="sm">
-        <Button size="sm" variant="primary" disabled={busy || problem != null} title={problem ?? undefined} onClick={() => void submit()}
-          data-testid={`${testId}-submit`}>Raise it</Button>
-        <Button size="sm" variant="ghost" onClick={() => { setForm(null); setError(null); }}>Cancel</Button>
-      </Inline>
     </Stack>
   );
 }

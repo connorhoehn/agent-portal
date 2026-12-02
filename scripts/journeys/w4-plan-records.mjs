@@ -18,6 +18,8 @@
 //   W4.u  Vera cancels a mistaken item with a reason, asked in place; it leaves the sprint board and the
 //         sprint's count drops; its page says who cancelled it and why; a cancel with no reason is refused;
 //         Reopen puts it back (WP-21)
+//   W4.v  at 1440x900 the raise-a-decision form's Raise it button is inside the viewport and nothing covers
+//         it (elementFromPoint at its centre), on the Decisions tab and on a work item's Brief
 //   W4.q  Vera comments on a design in its Discussion tab; the comment shows in the thread; Theo reads it with no composer (WP-9)
 //
 //   node scripts/journeys/w4-plan-records.mjs --out <dir>      (PORTAL_URL, MIDDLEWARE_URL: a mock stack of your own)
@@ -66,6 +68,19 @@ const open = async (context, url, ready) => {
   return page;
 };
 const shot = async (page, name) => { const file = path.join(out, `${name}.png`); await page.screenshot({ path: file, fullPage: false }); return path.basename(file); };
+/** W4.v: is this button fully in the viewport, with nothing (the composer) drawn over its centre? */
+async function unobscured(page, testId) {
+  const button = page.getByTestId(testId);
+  await button.scrollIntoViewIfNeeded();
+  return button.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    const inside = r.top >= 0 && r.left >= 0 && r.bottom <= window.innerHeight && r.right <= window.innerWidth && r.width > 0;
+    const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    const top = hit === el || el.contains(hit);
+    const over = hit && !top ? (hit.getAttribute('data-testid') || hit.tagName.toLowerCase()) : null;
+    return { ok: inside && top, detail: `${Math.round(r.top)}-${Math.round(r.bottom)} of ${window.innerHeight}${over ? `, covered by ${over}` : ''}` };
+  });
+}
 const json = async (res) => { try { return await res.json(); } catch { return null; } };
 const project = async (context) => json(await context.request.get(`${portal}/api/graph/projects/${INITIATIVE}`));
 /** The initiative page with its Details pane open. */
@@ -263,6 +278,9 @@ try {
   const decisionsOf = async (context) => (await json(await context.request.get(`${portal}/api/graph/projects/${LLM}/decisions`))) ?? [];
   const decisionRead = async (context, id) => json(await context.request.get(`${portal}/api/graph/decisions/${id}`));
   let decidedId = null;
+  let unobscuredF = null;
+  let unobscuredG = null;
+  let shotV = null;
 
   await step('W4.f', async () => {
     const page = await open(vera, `/iq/projects/${LLM}?tab=decisions`, (p) => p.getByTestId('raise-decision-open'));
@@ -274,6 +292,8 @@ try {
     const picker = page.getByTestId('raise-decision-decider');
     if ((await picker.evaluate((e) => e.tagName)) === 'SELECT') await picker.selectOption({ label: 'Caleb Turner' });
     else { await picker.click(); await page.getByRole('option', { name: 'Caleb Turner' }).first().click(); }
+    await page.setViewportSize({ width: 1440, height: 900 });
+    unobscuredF = await unobscured(page, 'raise-decision-submit');
     const f1 = await shot(page, 'W4f-raise-form');
     await page.getByTestId('raise-decision-submit').click();
     await page.getByTestId('raise-decision-open').waitFor({ timeout: 20_000 });
@@ -291,6 +311,8 @@ try {
     const page = await open(vera, `/iq/projects/${LLM}?tab=work&item=wi-llm-e1-s2`, (p) => p.getByTestId('item-raise-decision-open'));
     await page.getByTestId('item-raise-decision-open').click();
     await page.getByTestId('item-raise-decision-title').fill('Do we gate the rubric on human review');
+    unobscuredG = await unobscured(page, 'item-raise-decision-submit');
+    shotV = await shot(page, 'W4v-item-raise-form');
     await page.getByTestId('item-raise-decision-submit').click();
     await page.getByTestId('item-raise-decision-open').waitFor({ timeout: 20_000 });
     const f = await shot(page, 'W4g-raised-from-item');
@@ -298,6 +320,11 @@ try {
     const row = (await decisionsOf(vera)).find((d) => d.topic === 'Do we gate the rubric on human review');
     return { ok: row?.workItemId === 'wi-llm-e1-s2', detail: `linked to ${row?.workItemId}; ${f}` };
   });
+
+  await step('W4.v', async () => ({
+    ok: !!unobscuredF?.ok && !!unobscuredG?.ok,
+    detail: `Decisions tab: ${unobscuredF?.detail ?? 'not reached'}; work item Brief: ${unobscuredG?.detail ?? 'not reached'}; ${shotV}`,
+  }));
 
   await step('W4.h', async () => {
     const created = await json(await vera.request.post(`${portal}/api/graph/decisions`, { data: { initiativeId: LLM, statement: 'Ship the canary on Fridays', state: 'resolved', source: 'manual' } }));
