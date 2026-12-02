@@ -483,6 +483,15 @@ CREATE TABLE IF NOT EXISTS assessment_stories (
   created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 CREATE INDEX IF NOT EXISTS idx_assessment_stories_team ON assessment_stories(team_id);
+-- AT-6 (audit AS-28, AS-29): a lead accepts, revises or discards a drafted
+-- story in the page; each act is recorded, and a revision keeps the text it
+-- replaced in `revisions` (oldest first).
+ALTER TABLE assessment_stories ADD COLUMN IF NOT EXISTS review_state    TEXT NOT NULL DEFAULT 'draft';
+ALTER TABLE assessment_stories ADD COLUMN IF NOT EXISTS decided_by      TEXT;
+ALTER TABLE assessment_stories ADD COLUMN IF NOT EXISTS decided_by_name TEXT;
+ALTER TABLE assessment_stories ADD COLUMN IF NOT EXISTS decided_at      TIMESTAMPTZ;
+ALTER TABLE assessment_stories ADD COLUMN IF NOT EXISTS discard_reason  TEXT;
+ALTER TABLE assessment_stories ADD COLUMN IF NOT EXISTS revisions       JSONB NOT NULL DEFAULT '[]'::jsonb;
 
 -- ---------------------------------------------------------------------------
 -- Certification rollup, the dashboard's per-team and per-cohort numbers.

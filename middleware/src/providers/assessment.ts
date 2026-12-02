@@ -2680,11 +2680,22 @@ async function launchRunImpl(
 
       const team = teamId ? M.activeTeams().find((t) => t.id === teamId) : undefined;
       // AT-2: a scoring run finishing on a signed-off round changes nothing on it.
-      const lockedNote = SCORE_APPLYING_COMMANDS.has(command) ? await lockedRunNote(teamId) : null;
+      const lockedNote = SCORE_APPLYING_COMMANDS.has(command) || command === 'develop-jira-story' ? await lockedRunNote(teamId) : null;
       if (lockedNote) {
         r.status = 'failed'; r.error = lockedNote;
         assessmentBroker.publish({ type: 'run.failed', run_id: id, command, team_id: teamId, reason: lockedNote, ts: finishedAt });
         return;
+      }
+      if (teamId && team && command === 'develop-jira-story') {
+        // AT-6 (audit AS-28): the offline drafter writes the story the plan entry asked for.
+        const { draftOfflineStory } = await import('./assessment-stories.js');
+        const story = await draftOfflineStory(teamId, r.args['dimension'] ?? r.args['recommendation']);
+        if (story) {
+          r.files_written = [`workspace/teams/${teamId}/stories/${story.filename}`];
+          r.summary = `Drafted "${story.title}" for ${team.name}, dimension ${story.dimension_id}. It waits for a lead to accept, revise or discard it.`;
+        } else {
+          r.summary = `No story was drafted: dimension ${String(r.args['dimension'] ?? r.args['recommendation'] ?? '')} has no entry in ${team.name}'s improvement plan.`;
+        }
       }
       if (teamId && team && SCORE_APPLYING_COMMANDS.has(command) && M.scoresFor(teamId)) {
         const envelopes = M.submissionsFor(teamId).filter(e => e.envelope_id === r.args.submission);

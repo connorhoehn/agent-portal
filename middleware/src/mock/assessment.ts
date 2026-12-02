@@ -4650,6 +4650,31 @@ export interface StoryDraft {
   status: StoryStatus;
   jira_key: string | null;
   created_at: string;
+  /**
+   * AT-6 (audit AS-28, AS-29): where a lead's review of the draft stands.
+   * `draft` until a lead accepts it (it becomes the team's story) or
+   * discards it with a reason; each is recorded with who and when.
+   */
+  review_state: StoryReviewState;
+  decided_by: string | null;
+  decided_by_name: string | null;
+  decided_at: string | null;
+  discard_reason: string | null;
+  /** Earlier versions, oldest first; a revision appends the text it replaced. */
+  revisions: StoryRevision[];
+}
+
+export type StoryReviewState = 'draft' | 'accepted' | 'discarded';
+
+/** One replaced version of a story, kept when it was revised. */
+export interface StoryRevision {
+  title: string;
+  markdown: string;
+  /** Who replaced it, and how: edited in place, or the agent asked with an instruction. */
+  revised_by: string;
+  revised_by_name: string;
+  revised_at: string;
+  instruction: string | null;
 }
 
 const seedStories = (): Record<string, StoryDraft[]> => ({
@@ -4665,6 +4690,7 @@ const seedStories = (): Record<string, StoryDraft[]> => ({
       status: 'ready',
       jira_key: null,
       created_at: daysAgo(2),
+      review_state: 'draft', decided_by: null, decided_by_name: null, decided_at: null, discard_reason: null, revisions: [],
     },
   ],
   'TEAM-002': [],

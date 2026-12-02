@@ -31,6 +31,7 @@ import { naDecidedBell, naRequestedBell, startAssessmentBells } from '../lib/ass
 import * as provider from '../providers/assessment.js';
 import { isValidTeamId } from '../providers/assessment.js';
 import * as rounds from '../providers/assessment-rounds.js';
+import * as stories from '../providers/assessment-stories.js';
 import { documentCommentTargetIds } from '../providers/document-comments.js';
 import { assessmentDocumentHref, notificationSinkActive, notifyAssessmentTeamLifecycle, notifyAssessmentTeamPublished, notifyDocumentComment } from '../lib/social-notify.js';
 import { runReadHandlers } from './pipelines.js';
@@ -198,6 +199,27 @@ assessmentRouter.get('/teams/:id/stories/:file', viewGate, asyncHandler(async (r
   if (!story) throw new NotFoundError('story not found');
   res.json(story);
 }));
+
+// AT-6 (audit AS-28, AS-29): a drafted story is decided in the page. A lead
+// accepts it (it becomes the team's story) or discards it with a reason;
+// anyone who may score revises it in place or by instruction. A signed-off
+// round refuses all three (RoundLockedError, the lock's own sentence).
+function storyAct(act: (teamId: string, filename: string, req: express.Request) => Promise<stories.StoryActResult>) {
+  return asyncHandler(async (req, res) => {
+    const id = String(req.params['id']);
+    if (!isValidTeamId(id)) throw new ValidationError('team id must match ^TEAM-[A-Za-z0-9-]+$');
+    const result = await act(id, String(req.params['file']), req);
+    if (!result.ok) { res.status(result.status).json({ error: result.reason }); return; }
+    res.json(result.story);
+  });
+}
+
+assessmentRouter.post('/teams/:id/stories/:file/accept', publishGate,
+  storyAct((id, file, req) => stories.acceptStory(id, file, teamActor(req))));
+assessmentRouter.post('/teams/:id/stories/:file/discard', publishGate,
+  storyAct((id, file, req) => stories.discardStory(id, file, teamActor(req), (req.body as { reason?: unknown } | undefined)?.reason)));
+assessmentRouter.post('/teams/:id/stories/:file/revise', scoreGate,
+  storyAct((id, file, req) => stories.reviseStory(id, file, teamActor(req), (req.body ?? {}) as Record<string, unknown>)));
 
 assessmentRouter.get('/teams/:id/evidence', viewGate, asyncHandler(async (req, res) => {
   const id = requireTeamId(req.params['id']);
@@ -599,7 +621,8 @@ assessmentRouter.post('/runs', runGate, asyncHandler(async (req, res) => {
   const teamId = body.team_id ?? null;
   if (teamId !== null && !isValidTeamId(teamId)) throw new ValidationError('team_id must match ^TEAM-[A-Za-z0-9-]+$');
   // AT-2: a command that scores a team does not run against a signed-off (locked) round.
-  if (teamId !== null && SCORING_COMMANDS.has(body.command)) {
+  // AT-6: drafting a story writes the team's stories, so it is refused there too.
+  if (teamId !== null && (SCORING_COMMANDS.has(body.command) || body.command === 'develop-jira-story')) {
     const locked = await rounds.lockedRefusal(teamId);
     if (locked) { res.status(409).json({ error: locked, gate: 'round-locked' }); return; }
   }

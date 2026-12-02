@@ -7,7 +7,7 @@
 // "Draft story" is a real POST (gated on RunAssessmentAgent), but a person
 // chooses it, it is never automatic.
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Button,
   Card,
@@ -15,6 +15,7 @@ import {
   CollapsibleSection,
   EmptyState,
   Inline,
+  InlineAlert,
   LoadingState,
   MetaLine,
   SectionLabel,
@@ -26,6 +27,7 @@ import { toastError, toastSuccess } from '../../../lib/toastStore';
 import { sendJson } from '../../../lib/writeJson';
 import { useCapabilities } from '../../../lib/capabilities';
 import { UnavailableNotice } from '../../../components/UnavailableNotice';
+import { StoryCard } from './StoriesPanel';
 import {
   certificationFor,
   countsSentence,
@@ -37,6 +39,7 @@ import {
   orderedRecommendations,
   unassessedGroupHeading,
   type Recommendation,
+  type StoriesResponse,
   type RecommendationKind,
   type RecommendationsResponse,
 } from '../assessmentFormat';
@@ -74,18 +77,40 @@ function KindLegend({ kinds }: { kinds: RecommendationKind[] }) {
   );
 }
 
-function DraftStoryButton({ teamId, rec }: { teamId: string; rec: Recommendation }) {
+type RunState = { status: 'running' | 'completed' | 'failed' | 'stopped' | string; summary?: string; error?: string | null };
+
+/**
+ * AT-6 (audit AS-28): a plan entry's stories, where "Draft story" was asked.
+ * The draft is launched for the team (so the run is listed under it), its
+ * state is shown on the entry while it runs, and the story it wrote appears
+ * here, read in place, with Accept, Revise and Discard.
+ */
+function EntryStories({ teamId, rec }: { teamId: string; rec: Recommendation }) {
   const { can } = useCapabilities();
   const [busy, setBusy] = useState(false);
-  if (!can('RunAssessmentAgent')) return null;
+  const [runId, setRunId] = useState<string | null>(null);
+  const [outcome, setOutcome] = useState<string | null>(null);
+  const storiesUrl = `/api/assessment/teams/${encodeURIComponent(teamId)}/stories`;
+  const { data, refresh } = useFetch<StoriesResponse>(storiesUrl);
+  const { data: run } = useFetch<RunState>(runId ? `/api/assessment/runs/${encodeURIComponent(runId)}` : null, runId ? 1500 : undefined);
+  const stories = (data?.stories ?? []).filter((st) => st.dimension_id === rec.dimension_id);
+  const live = stories.some((st) => (st.review_state ?? 'draft') !== 'discarded');
+
+  useEffect(() => {
+    if (!runId || !run || run.status === 'running') return;
+    setRunId(null);
+    setOutcome(run.status === 'completed' ? null : (run.error || run.summary || 'The draft did not finish.'));
+    refresh();
+  }, [run, runId, refresh]);
 
   const draft = async () => {
     setBusy(true);
+    setOutcome(null);
     try {
-      await sendJson('/api/assessment/runs', 'POST', {
-        command: 'develop-jira-story', args: { team: teamId, recommendation: rec.dimension_id },
+      const res = await sendJson<{ run_id: string }>('/api/assessment/runs', 'POST', {
+        command: 'develop-jira-story', team_id: teamId, args: { team: teamId, dimension: rec.dimension_id },
       });
-      toastSuccess(null, 'Story draft started', `Dimension ${rec.dimension_id} — check the Stories tab shortly.`);
+      setRunId(res.run_id);
     } catch (err) {
       toastError(null, 'Could not start the draft', err instanceof Error ? err.message : String(err));
     } finally {
@@ -94,9 +119,23 @@ function DraftStoryButton({ teamId, rec }: { teamId: string; rec: Recommendation
   };
 
   return (
-    <Button variant="primary" size="sm" disabled={busy} onClick={draft}>
-      {busy ? 'Starting…' : 'Draft story'}
-    </Button>
+    <Stack gap="sm">
+      <SectionLabel>{stories.length === 0 ? 'No story drafted for this yet' : stories.length === 1 ? 'Story drafted for this entry' : 'Stories drafted for this entry'}</SectionLabel>
+      {stories.map((story) => <StoryCard key={story.filename} teamId={teamId} story={story} onChanged={refresh} />)}
+      {runId && (
+        <InlineAlert tone="info" data-testid="story-drafting">
+          Drafting the story: the agent is reading the team&apos;s levels and evidence for dimension {rec.dimension_id}.
+        </InlineAlert>
+      )}
+      {outcome && <InlineAlert tone="error" data-testid="story-draft-failed">{outcome}</InlineAlert>}
+      {!live && !runId && can('RunAssessmentAgent') && (
+        <Inline>
+          <Button variant="primary" size="sm" disabled={busy} onClick={draft} data-testid="draft-story">
+            {busy ? 'Starting…' : stories.length ? 'Draft another story' : 'Draft story'}
+          </Button>
+        </Inline>
+      )}
+    </Stack>
   );
 }
 
@@ -105,7 +144,7 @@ function RecommendationCard({ rec, teamId }: { rec: Recommendation; teamId: stri
   const statement = dimensionCertificationStatement(cert);
 
   return (
-    <Card padding="md" className={`border-l-4 ${
+    <Card padding="md" data-testid="plan-entry" data-dimension={rec.dimension_id} className={`border-l-4 ${
       rec.kind === 'close_claim' ? 'border-l-warning' : rec.kind === 'advance' ? 'border-l-info' : 'border-l-border'
     }`}>
       <Inline justify="between" align="start" wrap gap="sm">
@@ -171,28 +210,7 @@ function RecommendationCard({ rec, teamId }: { rec: Recommendation; teamId: stri
               </Stack>
             </Stack>
           )}
-          <Stack gap="none">
-            {rec.existing_stories.length > 0 ? (
-              <>
-                <SectionLabel>
-                  {rec.existing_stories.length === 1 ? 'Story already drafted' : 'Stories already drafted'}
-                </SectionLabel>
-                <Stack gap="xs" className="mt-1 text-sm text-text-primary">
-                  {rec.existing_stories.map((s) => (
-                    <Inline key={s.path} gap="xs" align="center">
-                      {s.jira_key && <Chip size="xs" mono>{s.jira_key}</Chip>}
-                      {s.title}
-                    </Inline>
-                  ))}
-                </Stack>
-              </>
-            ) : (
-              <>
-                <SectionLabel>No story drafted for this yet</SectionLabel>
-                <DraftStoryButton teamId={teamId} rec={rec} />
-              </>
-            )}
-          </Stack>
+          <EntryStories teamId={teamId} rec={rec} />
         </Stack>
       </CollapsibleSection>
     </Card>

@@ -475,6 +475,17 @@ describe('capability boundaries that must not regress', () => {
     expect(has('assessment/assessor', 'ManageTeamLifecycle')).toBe(false);
   });
 
+  // AT-6: a drafted story (POST /api/assessment/teams/:id/stories/:file/accept|discard) is accepted
+  // or discarded on PublishReport, so the assessor who may draft and revise it (ScoreAssessment,
+  // .../revise) cannot accept it; no new capability was needed.
+  test('accepting or discarding a story is the two leads\' and never the assessor\'s; all three may revise', () => {
+    for (const key of ['assessment/lead-assessor', 'assessment/program-lead']) expect([key, has(key, 'PublishReport')]).toEqual([key, true]);
+    expect(has('assessment/assessor', 'PublishReport')).toBe(false);
+    for (const key of ['assessment/assessor', 'assessment/lead-assessor', 'assessment/program-lead']) {
+      expect([key, has(key, 'ScoreAssessment'), has(key, 'RunAssessmentAgent')]).toEqual([key, true, true]);
+    }
+  });
+
   test('program-lead is the only assessment role holding ManageAssessmentConfig', () => {
     expect(has('assessment/program-lead', 'ManageAssessmentConfig')).toBe(true);
     for (const key of ['assessment/assessor', 'assessment/lead-assessor']) {

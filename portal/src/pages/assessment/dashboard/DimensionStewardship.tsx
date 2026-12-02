@@ -39,7 +39,7 @@ function useViewer(): Viewer {
 const errText = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
 /** A labelled text field with Save and Cancel, inline where the act starts. */
-function InlineTextForm({ label, hint, initial = '', submitLabel, required = true, onSubmit, onCancel, testId }: {
+export function InlineTextForm({ label, hint, initial = '', submitLabel, required = true, onSubmit, onCancel, testId }: {
   label: string; hint?: string; initial?: string; submitLabel: string; required?: boolean;
   onSubmit: (text: string) => Promise<void>; onCancel: () => void; testId: string;
 }) {

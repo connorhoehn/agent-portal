@@ -663,6 +663,7 @@ export const V2_RULES = [
   [/^(POST|PUT|PATCH|DELETE) \/api\/assessment\/knowledge\//, 'never', null, 'ManageKnowledge document content and sources'],
   [/^POST \/api\/assessment\/teams\/:[^/]+\/(exceptions|evidence\/:[^/]+\/withdraw)$|^PATCH \/api\/assessment\/teams\/:[^/]+\/evidence\/:[^/]+$/, 'never', null, 'Request N/A, correcting and withdrawing evidence each carry a written reason or text typed in the page (AT-4), never by voice'],
   [/^POST \/api\/assessment\/(teams(\/:[^/]+\/(evidence|intake\/\w+|scores\/apply|reset-assessment))?|submissions\/\w+)$|^(PATCH|DELETE) \/api\/assessment\/(teams|submissions)\//, 'never', null, 'scoring, intake and submissions are form work'],
+  [/^POST \/api\/assessment\/teams\/:[^/]+\/stories\/:[^/]+\/(accept|discard|revise)$/, 'not-yet', 'decide', 'a drafted story is accepted, revised or discarded on its card (AT-6): accept and discard are a lead\'s (PublishReport), revise is ScoreAssessment; a voice decide can come with the story tools'],
   [/^POST \/api\/assessment\/teams\/:[^/]+\/(publications|rounds)$/, 'never', null, 'publishing a team\'s result, signing its round off and starting the next round are a lead\'s act on the team page with a note or a reason (AT-2), never by voice'],
   [/^GET \/api\/assessment\/teams\/archived$|^POST \/api\/assessment\/teams\/:[^/]+\/restore$/, 'never', null, 'archived teams and restoring one are a lead\'s act on the desk\'s Archived filter (ManageTeamLifecycle, AT-3), never by voice'],
   [/^POST \/api\/assessment\/canvas$/, 'never', null, 'canvas render'],

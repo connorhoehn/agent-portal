@@ -70,6 +70,7 @@ describe('getTeamRecommendations (Aurora path)', () => {
       filename: 'story-dim1-ci-evidence.md', team_id: 'TEAM-001', dimension_id: '1',
       title: 'Close the open claim', markdown: '## Close the claim\n', status: 'ready', jira_key: null,
       created_at: '2026-01-20T00:00:00Z',
+      review_state: 'draft', decided_by: null, decided_by_name: null, decided_at: null, discard_reason: null, revisions: [],
     }]);
     // A dimension with no score at all (e.g. "2") never scored is classified "answer".
     const answerDim = plan!.recommendations.find((r) => r.dimension_id === '2')!;

@@ -1115,14 +1115,41 @@ export async function upsertConfiguration(
 
 // ─── Stories (one per recommendation acted on) ─────────────────────────────
 
-const STORY_COLS = 'filename, team_id, dimension_id, title, markdown, status, jira_key, created_at::text AS created_at';
+const STORY_COLS = 'filename, team_id, dimension_id, title, markdown, status, jira_key, created_at::text AS created_at, '
+  + 'review_state, decided_by, decided_by_name, decided_at::text AS decided_at, discard_reason, revisions';
 
 function rowToStory(r: Record<string, unknown>): M.StoryDraft {
   return {
     filename: toStr(r['filename']), team_id: toStr(r['team_id']), dimension_id: toStr(r['dimension_id']),
     title: toStr(r['title']), markdown: toStr(r['markdown']), status: toStr(r['status'], 'ready') as M.StoryStatus,
     jira_key: toStrOrNull(r['jira_key']), created_at: toStr(r['created_at']),
+    review_state: toStr(r['review_state'], 'draft') as M.StoryReviewState,
+    decided_by: toStrOrNull(r['decided_by']), decided_by_name: toStrOrNull(r['decided_by_name']),
+    decided_at: toStrOrNull(r['decided_at']), discard_reason: toStrOrNull(r['discard_reason']),
+    revisions: parseJson<M.StoryRevision[]>(r['revisions'], []),
   };
+}
+
+/** AT-6: store a newly drafted story. */
+export async function insertStory(st: M.StoryDraft): Promise<void> {
+  await exec(
+    `INSERT INTO assessment_stories (filename, team_id, dimension_id, title, markdown, status, jira_key, created_at, review_state, revisions)
+     VALUES (:fn, :tid, :dim, :title, :md, :status, :jira, :at::timestamptz, :state, :revs::jsonb)`,
+    [s('fn', st.filename), s('tid', st.team_id), s('dim', st.dimension_id), s('title', st.title), s('md', st.markdown),
+      s('status', st.status), maybe('jira', st.jira_key), s('at', st.created_at), s('state', st.review_state), jsonp('revs', st.revisions)],
+  );
+}
+
+/** AT-6: write a story's review (accept, revise or discard) whole. */
+export async function updateStoryReview(st: M.StoryDraft): Promise<void> {
+  await exec(
+    `UPDATE assessment_stories SET title = :title, markdown = :md, review_state = :state, decided_by = :by,
+       decided_by_name = :byName, decided_at = :at::timestamptz, discard_reason = :reason, revisions = :revs::jsonb
+     WHERE team_id = :tid AND filename = :fn`,
+    [s('title', st.title), s('md', st.markdown), s('state', st.review_state), maybe('by', st.decided_by),
+      maybe('byName', st.decided_by_name), maybe('at', st.decided_at), maybe('reason', st.discard_reason),
+      jsonp('revs', st.revisions), s('tid', st.team_id), s('fn', st.filename)],
+  );
 }
 
 export async function fetchStories(teamId: string): Promise<M.StoryDraft[]> {

@@ -484,6 +484,25 @@ export interface Story {
   needs_input_count: number;
   created_at: string | null;
   push_command: string;
+  /** AT-6: the story's text, read in place. */
+  markdown?: string;
+  /** AT-6: a lead's review — a draft until accepted or discarded, with who, when and (discarded) why. */
+  review_state?: StoryReviewState;
+  decided_by_name?: string | null;
+  decided_at?: string | null;
+  discard_reason?: string | null;
+  /** AT-6: earlier versions, oldest first. */
+  revisions?: StoryRevision[];
+}
+
+export type StoryReviewState = 'draft' | 'accepted' | 'discarded';
+
+export interface StoryRevision {
+  title: string;
+  markdown: string;
+  revised_by_name: string;
+  revised_at: string;
+  instruction: string | null;
 }
 
 export interface StoriesResponse {
@@ -678,4 +697,21 @@ export function commandTitle(command: string): string {
 export function runTitle(run: { command: string; team_id?: string | null }, teams: ReadonlyArray<{ id: string; name: string }>): string {
   const team = run.team_id ? teams.find((t) => t.id === run.team_id)?.name : undefined;
   return `${commandTitle(run.command)} · ${run.team_id ? team ?? 'Unknown team' : 'All teams'}`;
+}
+
+/** AT-6: who decided a story, when, and (discarded) why; null while it is a draft. */
+export function storyDecisionSentence(story: Pick<Story, 'review_state' | 'decided_by_name' | 'decided_at' | 'discard_reason'>): string | null {
+  const who = story.decided_by_name || 'a lead';
+  const when = story.decided_at ? ` on ${new Date(story.decided_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })}` : '';
+  if (story.review_state === 'accepted') return `Accepted by ${who}${when}. This is the team's story for this entry.`;
+  if (story.review_state === 'discarded') return `Discarded by ${who}${when}: ${story.discard_reason ?? 'no reason given'}.`;
+  return null;
+}
+
+/** AT-6: one earlier version, as its history line reads. */
+export function revisionSentence(rev: StoryRevision, n: number): string {
+  const when = new Date(rev.revised_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+  return rev.instruction
+    ? `Version ${n}, replaced on ${when} when ${rev.revised_by_name} asked the agent: "${rev.instruction}"`
+    : `Version ${n}, replaced on ${when} when ${rev.revised_by_name} edited it in place`;
 }

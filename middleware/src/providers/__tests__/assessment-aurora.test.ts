@@ -406,6 +406,7 @@ describe('stories', () => {
       filename: 'story-dim1-ci-evidence.md', team_id: 'TEAM-001', dimension_id: '1',
       title: "Close the open claim: verify branch-protection", markdown: '## Close the claim\n',
       status: 'ready', jira_key: null, created_at: '2026-01-01T00:00:00Z',
+      review_state: 'draft', decided_by: null, decided_by_name: null, decided_at: null, discard_reason: null, revisions: [],
     });
   });
 
