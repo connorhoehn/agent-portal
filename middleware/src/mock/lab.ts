@@ -146,6 +146,7 @@ function seedConsults(): LabConsult[] {
       question: 'Which customer tenant goes first after the rehearsals, the smallest or the riskiest? The cutover sequence cannot be written until that is decided.',
       context: '"Tenant-by-tenant cutover runbook with rollback" is blocked on it. Vera Green escalated "Cutover order for legacy SSO tenants" to Sienna Garcia, the release manager, who decides it.',
       status: 'pending',
+      decider: { personId: 'p-005', name: 'Sienna Garcia' },
       answer: null, answeredBy: null,
       // Minutes, not hours — a pending consult stamped outside the 30-minute
       // window arrives already expired. See the header.

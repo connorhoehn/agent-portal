@@ -20,6 +20,7 @@ import { createHash } from 'node:crypto';
 import { asyncHandler, ValidationError } from '../lib/async-handler.js';
 import { requireAction, requireSession, requireTenant } from '../lib/authz.js';
 import { rateLimit } from '../lib/rate-limit.js';
+import { mayAnswerConsult } from '../lib/consult-decider.js';
 import { fileLabSignal } from '../providers/org-sweeps.js';
 import {
   recordExperience, listExperiences, EXPERIENCE_KINDS, type ExperienceKind,
@@ -218,6 +219,11 @@ labRouter.post('/consults/:id/answer', orgiqOnly, requireAction('DispatchAgentRu
     return;
   }
   if (pending && !await requireInitiativeScope(req, res, pending.initiativeId ?? null, { action: 'answer consults' })) return;
+  // A question that names its decider is that person's to answer, or a stand-in role's (PL-1).
+  if (pending?.decider) {
+    const verdict = await mayAnswerConsult(pending.decider, req.session ?? null);
+    if (!verdict.ok) { res.status(403).json({ error: verdict.error, code: 'NOT_DECIDER', waitingOn: verdict.waitingOn }); return; }
+  }
   const consult = await answerConsult(String(req.params['id']), answer, who);
   if (!consult) { res.status(409).json({ error: 'consult is not pending (answered, expired, or unknown)' }); return; }
   void notifyPipelinesWorkGraphChanged(null, 'approval');

@@ -10,6 +10,11 @@ jest.mock('../../lib/live-principal.js', () => ({
   currentLiveSession: async (session: { sub: string; grants: Record<string, string[]> }) =>
     (liveGrants.has(session.sub) ? { ...session, grants: liveGrants.get(session.sub) } : session),
 }));
+jest.mock('../../providers/identity.js', () => ({
+  ...jest.requireActual('../../providers/identity.js'),
+  // Sienna's account is linked to her person, the decider the seeded question names.
+  getUser: jest.fn(async (id: string) => (id === 'u-sienna' ? { id, displayName: 'Sienna Garcia', email: null, personId: 'p-005', grants: {}, epoch: 1 } : null)),
+}));
 jest.mock('../../config.js', () => ({
   config: { region: 'us-east-1', auth: { policyStoreId: undefined, cognito: null }, mock: { aurora: true, agentcore: true } },
 }));
@@ -167,5 +172,35 @@ describe('PL-1 search: a Pipelines hit is shown only for a tenant the reader hol
     // A reader whose scope could not be read sees no tenant's records.
     const { pipelinesScope: _drop, ...noScope } = ctx(['orgiq']);
     expect(runs.some((d) => pipelinesDocVisible(d, noScope))).toBe(false);
+  });
+});
+
+describe('PL-1 questions: a question that names its decider goes to that person', () => {
+  const operatorWithWork = (sub: string, orgiq: string[]) => appAs({ sub, tenant: 'pipelines', role: 'operator', grants: { pipelines: ['operator'], orgiq } } as Partial<Session>);
+  const Q = '/api/pipelines/approvals/consult%3Acon-mock-1/decide';
+
+  it('an operator who is not the decider sees it waiting on that person and is refused', async () => {
+    const list = await request(operatorWithWork('u-kofi', ['member'])).get('/api/pipelines/approvals');
+    const q = (list.body.approvals as Array<{ id: string; waitingOn: { name: string } | null; mayDecide: boolean }>).find((a) => a.id === 'consult:con-mock-1')!;
+    expect(q.waitingOn).toEqual({ personId: 'p-005', name: 'Sienna Garcia' });
+    expect(q.mayDecide).toBe(false);
+    const res = await request(operatorWithWork('u-kofi', ['member'])).post(Q).send({ decision: 'approve', note: 'smallest first' });
+    expect(res.status).toBe(403);
+    expect(res.body.error).toMatch(/Sienna Garcia/);
+    const { getConsult } = await import('../../providers/lab.js');
+    expect((await getConsult('con-mock-1'))?.status).toBe('pending');
+  });
+
+  it('the named decider answers it', async () => {
+    const list = await request(operatorWithWork('u-sienna', ['member'])).get('/api/pipelines/approvals');
+    expect((list.body.approvals as Array<{ id: string; mayDecide: boolean }>).find((a) => a.id === 'consult:con-mock-1')?.mayDecide).toBe(true);
+    const res = await request(operatorWithWork('u-sienna', ['member'])).post(Q).send({ decision: 'approve', note: 'smallest first' });
+    expect(res.status).toBe(200);
+    expect(res.body.outcome).toBe('answered');
+  });
+
+  it("Work's org-leader stands in, as for any decision", async () => {
+    const res = await request(operatorWithWork('u-vera', ['org-leader'])).post(Q).send({ decision: 'reject', note: 'riskiest first' });
+    expect(res.status).toBe(200);
   });
 });

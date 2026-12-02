@@ -380,7 +380,7 @@ export function dryRunPrompt(def: Pick<Definition, 'id' | 'title' | 'version' | 
 
 export interface ApprovalJobSource { id: string; title: string; status: string; finishedAt: string | null; boxId: string | null; createdBy: string | null }
 export interface ApprovalChangeSource { id: string; runId: string | null; title: string; status: string; createdAt: string; repoFullName?: string | null; filesChanged?: number }
-export interface ApprovalConsultSource { id: string; question: string; context: string | null; status: string; createdAt: string; boxId: string | null; repo: string | null; initiativeId: string | null }
+export interface ApprovalConsultSource { id: string; question: string; context: string | null; status: string; createdAt: string; boxId: string | null; repo: string | null; initiativeId: string | null; decider?: { personId: string; name: string } | null }
 export interface ApprovalRunRef { id: string; definitionId: string; status: string; context: { table: string; id: string; boxId?: string | null; title: string } }
 
 export type ApprovalSource = 'agent_jobs' | 'agent_change_requests' | 'lab_consults';
@@ -405,6 +405,10 @@ export interface ApprovalRequest {
   contextTenant: ContextTenant;
   /** The existing path the decision is routed to — the tenant keeps no approval store. */
   decidedThrough: string;
+  /** A question that names its decider waits on that person (PL-1); null otherwise. */
+  waitingOn?: { personId: string; name: string } | null;
+  /** Whether this viewer may decide it, when the list was read for a viewer. */
+  mayDecide?: boolean;
 }
 
 export interface ApprovalSources {
@@ -475,6 +479,7 @@ export function projectApprovals(src: ApprovalSources): ApprovalRequest[] {
       question: k.question, detail: k.context, requestedAt: k.createdAt,
       requiredRoles: r.roles, rolesDefaulted: r.defaulted, contextTenant: 'orgiq',
       decidedThrough: 'the question put to a person',
+      waitingOn: k.decider ?? null,
     });
   }
 

@@ -154,6 +154,8 @@ export interface LabConsult {
   answeredBy: string | null;
   createdAt: string;
   answeredAt: string | null;
+  /** The person the question waits on, when it names one (PL-1): only they, or a stand-in role, answer it. */
+  decider?: { personId: string; name: string } | null;
 }
 
 /** How long a pending consult waits before it expires: 30 minutes, longer for the one the mock seeds for a demo. */

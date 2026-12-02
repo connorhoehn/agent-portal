@@ -38,7 +38,9 @@ import { pipelineRunRecords } from '../../mock/pipeline-definitions.js';
 import { setNotificationSink, type NotificationInputLike } from '../../lib/social-notify.js';
 
 // PL-1: Pipelines shows the tenants a viewer holds a grant in; these personas hold Work and Assessment.
-const ALL_CONTEXT_GRANTS = { orgiq: ['member'], assessment: ['assessor'] };
+// Work's org-leader stands in for a named decider, so the seeded question stays answerable here
+// (the decider rule itself is pipelines-tenant-scope.test.ts).
+const ALL_CONTEXT_GRANTS = { orgiq: ['org-leader'], assessment: ['assessor'] };
 
 function appAs(session: Partial<Session>) {
   const app = express();

@@ -562,12 +562,18 @@ export async function listApprovals(opts: { scope: PipelinesScope; viewer?: Sess
   const { definitions, unavailable: defUnavailable } = await loadDefinitions();
   unavailable.push(...defUnavailable);
   const cfg = await getPipelinesConfig();
-  return {
+  return Promise.resolve({
     approvals: projectApprovals({
       jobs, changes, consults, runs: projection.runs, definitions, defaultRole: cfg.defaultApproverRole,
     }).filter((a) => inPipelinesScope(opts.scope, a.contextTenant)),
     unavailable,
-  };
+  }).then(async (out) => {
+    if (!opts.viewer) return out;
+    // Which of these the viewer may decide: a named question only by its decider (PL-1).
+    const { mayAnswerConsult } = await import('../lib/consult-decider.js');
+    const approvals = await Promise.all(out.approvals.map(async (a) => ({ ...a, mayDecide: canDecide(opts.viewer!.role, a.requiredRoles) && (await mayAnswerConsult(a.waitingOn, opts.viewer)).ok })));
+    return { ...out, approvals };
+  });
 }
 
 export type DecideResult =
@@ -595,6 +601,12 @@ async function decideApprovalRow(id: string, decision: 'approve' | 'reject', opt
   if (!approval) return { ok: false, status: 404, error: `No approval ${id} is waiting — it may already be decided.` };
   if (!canDecide(opts.role, approval.requiredRoles)) {
     return { ok: false, status: 403, error: `This step is approved by ${approval.requiredRoles.join(' or ')}; ${opts.role ?? 'this session'} cannot decide it.` };
+  }
+  if (approval.waitingOn) {
+    // A question that names its decider goes to that person (PL-1, audit PA-12).
+    const { mayAnswerConsult } = await import('../lib/consult-decider.js');
+    const verdict = await mayAnswerConsult(approval.waitingOn, opts.viewer ?? null);
+    if (!verdict.ok) return { ok: false, status: 403, error: verdict.error };
   }
   const note = opts.note?.trim() || null;
   if (approval.source === 'agent_jobs') {
