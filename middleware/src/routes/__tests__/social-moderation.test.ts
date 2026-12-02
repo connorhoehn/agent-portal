@@ -167,3 +167,12 @@ describe('a moderator removes someone else\'s message', () => {
     expect((await request(lena()).get('/api/social/moderation')).status).toBe(403);
   });
 });
+
+describe('the moderation log names a channel by its current name (S-2)', () => {
+  it('after #general is renamed, its removal is listed under the new name', async () => {
+    expect((await remove(mira(), 'general', 'seed-general-3', 'Off-topic')).status).toBe(200);
+    expect((await request(mira()).patch('/api/social/channels/general').send({ name: 'Town square' })).status).toBe(200);
+    const log = (await request(mira()).get('/api/social/moderation')).body.removals;
+    expect(log[0]).toMatchObject({ kind: 'message-removed', slug: 'general', where: '#town-square' });
+  });
+});

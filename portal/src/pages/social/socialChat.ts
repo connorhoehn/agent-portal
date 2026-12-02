@@ -43,6 +43,11 @@ export function channelLabel(c: Pick<SocialChannel, 'slug' | 'handle'>): string 
   return `#${c.handle || c.slug}`;
 }
 
+/** The composer's placeholder: the channel by its current name, never the slug it was created with (S-2). */
+export function channelPlaceholder(c: Pick<SocialChannel, 'slug' | 'handle'>): string {
+  return `Message ${channelLabel(c)}`;
+}
+
 export interface SocialPeer {
   userId: string;
   displayName: string;

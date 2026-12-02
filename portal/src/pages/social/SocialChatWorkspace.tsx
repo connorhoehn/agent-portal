@@ -74,7 +74,7 @@ import {
   conversationRecordings, matchesRailFilter, mentionItems, messageHitRailItems, privacyForApi, slugFromChannel, socialInbox, withPresence,
   MESSAGE_HITS_SECTION, MESSAGE_SEARCH_MIN,
   type SocialActivePerson, type SocialChannel, type SocialDm, type SocialPeer, type SocialPerson, type SocialSearchHit,
-  archivedChannelRailItems, channelLabel,
+  archivedChannelRailItems, channelLabel, channelPlaceholder,
 } from './socialChat';
 import { createDebouncer } from '../../hooks/debounce';
 import type { SharedWorkMessage } from './SharedWorkView';
@@ -401,7 +401,7 @@ export default function SocialChatWorkspace({ route, embedding }: { route: Socia
     setProblem(null);
     const res = await writeJson<{ channel: SocialChannel }>(`${api}/channels/${encodeURIComponent(target.slug)}/${action}`, 'POST');
     setBusy(false);
-    if (!res.ok) { setProblem(res.error ?? `Could not ${action} #${target.slug}.`); return; }
+    if (!res.ok) { setProblem(res.error ?? `Could not ${action} ${channelLabel(target)}.`); return; }
     channelsFetch.refresh();
   }
 
@@ -677,7 +677,7 @@ export default function SocialChatWorkspace({ route, embedding }: { route: Socia
       ? (embedding.footerConversation ? { lobbyName: embedding.footerConversation.channel, title: embedding.footerConversation.title,
         start: () => call.callConversation(embedding.footerConversation!) } : null)
     : route === 'channels' && openChannel?.joined
-      ? { lobbyName: openChannel.channel, title: `#${openChannel.slug}`, start: () => call.callConversation({ channel: openChannel.channel, title: `#${openChannel.slug}` }) }
+      ? { lobbyName: openChannel.channel, title: channelLabel(openChannel), start: () => call.callConversation({ channel: openChannel.channel, title: channelLabel(openChannel) }) }
     : route === 'dms' && lobby && mine && dmPeople.length
       ? { lobbyName: lobby, title: dmTitle(dmPeople), start: () => call.callPeople(dmPeople) }
     : openRoom
@@ -782,7 +782,7 @@ export default function SocialChatWorkspace({ route, embedding }: { route: Socia
             { label: 'Members', onSelect: () => setMembersOf(openChannel.slug), 'data-testid': 'social-channel-open-members' },
             // Leave is confirmed in place, in the Members pane (ledger S-2, CM-24).
             { label: `Leave ${channelLabel(openChannel)}`, danger: true, disabled: busy, onSelect: () => setMembersOf(openChannel.slug), 'data-testid': 'social-leave-channel' }]}
-          userId={me} displayName={displayName} nameOf={nameOf} placeholder={`Message #${openChannel.slug}`}
+          userId={me} displayName={displayName} nameOf={nameOf} placeholder={channelPlaceholder(openChannel)}
           onLatestMessage={(summary) => openRowChanged(openChannel.channel, summary)} />;
       }
       return (

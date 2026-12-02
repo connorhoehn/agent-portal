@@ -8,7 +8,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
-  archivedChannelRailItems, channelLabel, channelMemberRules,
+  archivedChannelRailItems, channelLabel, channelMemberRules, channelPlaceholder,
   activeNow, channelHref, channelRailItems, conversationRecordings, dmCandidates, dmHref, dmMembers, dmPeers, dmRailItems, dmTitle,
   matchesRailFilter, mentionItems, privacyForApi, slugFromChannel, socialInbox, withPresence, type SocialChannel, type SocialDm,
 } from '../socialChat.ts';
@@ -207,4 +207,9 @@ test('channelMemberRules (S-2, CM-24): a member who does not manage it may only 
     assert.equal(rules.rows.every((r) => !r.mayRemove && !r.mayMakeOwner), true);
     assert.equal(rules.leaveBlocked, null);
     assert.equal(channelMemberRules([member('lena', 'owner')], 'lena', true).leaveBlocked, null);
+});
+
+test('a renamed channel is named by its current name in the composer, not its slug (S-2)', () => {
+  assert.equal(channelPlaceholder({ slug: 'design-crit', handle: 'design-reviews' }), 'Message #design-reviews');
+  assert.equal(channelPlaceholder({ slug: 'general' }), 'Message #general');
 });
