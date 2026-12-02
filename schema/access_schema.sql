@@ -318,7 +318,7 @@ INSERT INTO access_catalog_items (id, kind, tenant, role, project_id, title, des
   ('role:social:moderator', 'tenant-role', 'social', 'moderator', NULL, 'Moderator in Social',
      'Manage channels, teams and recordings.', FALSE, '30d', 'tenant-steward'),
   ('role:pipelines:operator', 'tenant-role', 'pipelines', 'operator', NULL, 'Operator in Pipelines',
-     'Run pipelines, approve steps waiting on a person and cancel runs.', FALSE, '7d', 'tenant-steward'),
+     'Run pipelines, approve steps waiting on a person and cancel runs.', TRUE, '7d', 'tenant-steward'),
   ('capability:orgiq:budgets-read', 'capability', 'orgiq', 'budgets-reader', NULL, 'Budget visibility in Work',
      'See month-to-date spend and allocations on the Initiatives table, the detail header and budget answers. Grants no role and no budget authority.', FALSE, '30d', 'budget-owner'),
   ('initiative:p-auth-migration', 'initiative-membership', 'orgiq', NULL, 'p-auth-migration', 'Member of Auth Migration',
@@ -326,6 +326,12 @@ INSERT INTO access_catalog_items (id, kind, tenant, role, project_id, title, des
   ('initiative:p-observability', 'initiative-membership', 'orgiq', NULL, 'p-observability', 'Member of Observability Platform',
      'Contribute to the Observability Platform initiative: its board, discussion and dispatched work.', FALSE, '30d', 'initiative-owner')
 ON CONFLICT (id) DO NOTHING;
+
+-- Ledger PL-1: the Pipelines operator decides gates and reads runs across the
+-- tenants its holder has a grant in, so granting it needs the approval a
+-- sensitive item needs. A cluster seeded before this keeps its row (ON CONFLICT
+-- above), so the flag is set here too; grants already held are untouched.
+UPDATE access_catalog_items SET sensitive = TRUE WHERE id = 'role:pipelines:operator' AND sensitive = FALSE;
 
 -- ── Seed: separation-of-duties policies (4) ──────────────────────────────────
 INSERT INTO access_policies (id, title, left_tenant, left_role, right_tenant, right_role, severity, reason, updated_at, updated_by) VALUES

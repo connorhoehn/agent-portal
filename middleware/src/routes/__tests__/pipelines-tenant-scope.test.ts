@@ -204,3 +204,15 @@ describe('PL-1 questions: a question that names its decider goes to that person'
     expect(res.status).toBe(200);
   });
 });
+
+describe('PL-1 access: the Pipelines operator item is sensitive', () => {
+  it('in the mock catalog and in the schema seed, which also sets it on a cluster seeded before', async () => {
+    const { findCatalogItem } = await import('../../mock/access-catalog.js');
+    expect(findCatalogItem('role:pipelines:operator')?.sensitive).toBe(true);
+    const { readFileSync } = await import('node:fs');
+    const { join } = await import('node:path');
+    const sql = readFileSync(join(__dirname, '../../../../schema/access_schema.sql'), 'utf8');
+    expect(sql).toMatch(/'Operator in Pipelines',\s*\n\s*'[^']*', TRUE,/);
+    expect(sql).toMatch(/UPDATE access_catalog_items SET sensitive = TRUE WHERE id = 'role:pipelines:operator'/);
+  });
+});

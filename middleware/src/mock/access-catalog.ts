@@ -54,7 +54,8 @@ export const accessCatalogFixture = defineFixture<AccessCatalogRow>({
       role('assessment', 'assessor', 'Assessor in Assessment', 'Score dimensions and manage submission intake.', false, '30d'),
       role('assessment', 'lead-assessor', 'Lead assessor in Assessment', 'Approve N/A exceptions and publish team reports.', true, '7d'),
       role('social', 'moderator', 'Moderator in Social', 'Manage channels, teams and recordings.', false, '30d'),
-      role('pipelines', 'operator', 'Operator in Pipelines', 'Run pipelines, approve steps waiting on a person and cancel runs.', false, '7d'),
+      // Sensitive (PL-1): it decides gates and reads runs in the tenants its holder holds a grant in.
+      role('pipelines', 'operator', 'Operator in Pipelines', 'Run pipelines, approve steps waiting on a person and cancel runs.', true, '7d'),
       // Budget visibility (decided 2026-10-13): the narrowest grant that opens the
       // budgets read tier — the orgiq capability grant `budgets-reader`
       // (lib/session.ts CAPABILITY_GRANTS), recognised only by
