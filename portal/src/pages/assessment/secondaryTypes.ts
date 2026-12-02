@@ -277,6 +277,8 @@ export interface RunProgress {
 export interface RunRecord {
   id: string;
   command: string;
+  /** The run's arguments, e.g. `{ submission }` for process-self-assessment. */
+  args?: Record<string, unknown> | null;
   team_id: string | null;
   status: RunStatus;
   started_at: string;

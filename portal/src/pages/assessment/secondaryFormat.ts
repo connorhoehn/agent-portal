@@ -360,6 +360,12 @@ export function collectedLine(links: Array<{ status: LinkStatus; fetched?: { tit
   return failed ? `${head} ${failed} could not be fetched; ${failed === 1 ? 'it says' : 'each says'} why.` : head;
 }
 
+/** AT-6 (AS-7): the newest processing run of submission `envelopeId`, or null. */
+export function latestRunFor<R extends { started_at: string; args?: Record<string, unknown> | null }>(runs: R[], envelopeId: string): R | null {
+  const mine = runs.filter((r) => r.args?.['submission'] === envelopeId);
+  return mine.sort((a, b) => b.started_at.localeCompare(a.started_at))[0] ?? null;
+}
+
 // ─── Agent-run launch response → operator message ────────────────────────────
 // docs/agent-runs.md §1 "Response codes on launch" — every one of these must be
 // explained in the UI, never left as a bare HTTP status.
@@ -380,7 +386,8 @@ export function launchResponseMessage(status: number, detail?: string | null): L
     case 403:
       return { ok: false, message: 'Runs need an authenticated operator.' };
     case 409:
-      return { ok: false, message: 'Already running for this team.' };
+      // AT-6 (AS-7): a signed-off round refuses in the lock's own sentence; say it.
+      return { ok: false, message: detail?.trim() && !/already in progress/i.test(detail) ? detail.trim() : 'Already running for this team.' };
     case 429:
       return { ok: false, message: 'Concurrency cap reached — wait for a run to finish and try again.' };
     default:

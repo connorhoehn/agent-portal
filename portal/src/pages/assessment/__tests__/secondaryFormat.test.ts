@@ -16,6 +16,7 @@ import {
   parseFormsCsv,
   pendingLinksBanner,
   collectedLine,
+  latestRunFor,
   resolveRowStatusDisplay,
   resolveTeamName,
   revisionLabel,
@@ -538,4 +539,21 @@ test('collectedLine says what the server collected, and what failed', () => {
   assert.equal(collectedLine([waiting, waiting]), 'Nothing fetched yet. Fetch asks the server to read each page and keep its title and a short extract with the submission.');
   assert.equal(collectedLine([ok, waiting]), 'Collected 1 of 2 linked pages: each keeps its title, a short extract and when it was read.');
   assert.equal(collectedLine([ok, bad]), 'Collected 1 of 2 linked pages: each keeps its title, a short extract and when it was read. 1 could not be fetched; it says why.');
+});
+
+// ─── AT-6 (AS-7): processing from the submission's own page ─────────────────
+
+test('a 409 with a reason says the reason (a signed-off round), and the bare 409 still says already running', () => {
+  const sentence = 'Round 1 of Notifications Service was signed off by Jonas Lindqvist on 1 Dec 2026 and is locked, so its scores, evidence and exceptions cannot change.';
+  assert.equal(launchResponseMessage(409, sentence).message, sentence);
+  assert.match(launchResponseMessage(409).message, /already running/i);
+});
+
+test('latestRunFor picks the newest processing run of this submission', () => {
+  const run = (id: string, submission: string, started_at: string) => ({
+    id, command: 'process-self-assessment', team_id: 'TEAM-005', status: 'completed' as const, started_at, finished_at: null, args: { submission },
+  });
+  const runs = [run('a', 'sub-1', '2026-12-01T10:00:00Z'), run('b', 'sub-2', '2026-12-02T10:00:00Z'), run('c', 'sub-1', '2026-12-02T09:00:00Z')];
+  assert.equal(latestRunFor(runs, 'sub-1')?.id, 'c');
+  assert.equal(latestRunFor(runs, 'sub-9'), null);
 });

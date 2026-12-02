@@ -54,12 +54,12 @@ import { useRowSearch } from '../../hooks/useRowSearch';
 import { toastError, toastSuccess } from '../../lib/toastStore';
 import { sendJson } from '../../lib/writeJson';
 import { useTeams } from './dashboard/useTeams';
-import { envelopesToListItems, formatRelativeTime, groupSubmissions, revisionLabel } from './secondaryFormat';
-import type { CommitLinkRow, CommitResponse, ParseResponse, SubmissionRevisionGroup, SubmissionsListResponse } from './secondaryTypes';
+import { envelopesToListItems, formatRelativeTime, groupSubmissions, latestRunFor, revisionLabel } from './secondaryFormat';
+import type { CommitLinkRow, CommitResponse, ParseResponse, RunRecord, SubmissionRevisionGroup, SubmissionsListResponse } from './secondaryTypes';
 import DropStep from './submissions/DropStep';
 import PreviewStep from './submissions/PreviewStep';
 import FetchLinksStep from './submissions/FetchLinksStep';
-import RunPromptStep from './submissions/RunPromptStep';
+import RunPromptStep, { RunCard } from './submissions/RunPromptStep';
 import { CLEAR_SUBMISSIONS_PATH, clearSubmissionsBody, clearTargetsFor } from './submissions/clearRequest';
 
 type WizardStepKey = 'drop' | 'preview' | 'fetch' | 'run';
@@ -141,10 +141,12 @@ function findGroup(groups: readonly SubmissionRevisionGroup[], id: string | unde
 const submissionHref = (key: string) => `/assessment/submissions/${encodeURIComponent(key)}`;
 
 /** One submission, in the content column beside the list rail: its facts and its revision history. */
-function SubmissionRecord({ group, canManage, onDelete }: {
+function SubmissionRecord({ group, canManage, onDelete, onProcessed }: {
   group: SubmissionRevisionGroup;
   canManage: boolean;
   onDelete: () => void;
+  /** A processing run finished: the list's Processed/Unprocessed state may have changed. */
+  onProcessed: () => void;
 }) {
   const fetched = group.current.links_total - group.current.links_pending;
   const revisions = [group.current, ...group.superseded].map((rev, i) => ({ ...rev, current: i === 0 }));
@@ -176,6 +178,7 @@ function SubmissionRecord({ group, canManage, onDelete }: {
           ]}
         />
       </DetailSection>
+      <RecordProcessing teamId={group.current.team_id} envelopeId={group.current.envelope_id} onSettled={onProcessed} />
       <RecordLinks teamId={group.current.team_id} envelopeId={group.current.envelope_id} />
       <DetailSection
         title="Revision history"
@@ -218,6 +221,24 @@ function RecordLinks({ teamId, envelopeId }: { teamId: string; envelopeId: strin
   return (
     <DetailSection title="Evidence links" hint={`${links.length} linked on the form`} variant="heading" data-testid="assessment-submission-links">
       <FetchLinksStep key={envelopeId} hideSubmissionHeader commit={{ results: [{ row_index: 0, team_id: teamId, envelope_id: envelopeId, links }] }} />
+    </DetailSection>
+  );
+}
+
+/**
+ * AT-6 (AS-7, AS-43): Process on the submission's own page (the list's action),
+ * its state while it runs, and what the latest run produced, with a link to the
+ * team's scorecard. A signed-off round refuses in the lock's sentence.
+ */
+function RecordProcessing({ teamId, envelopeId, onSettled }: { teamId: string; envelopeId: string; onSettled: () => void }) {
+  const { data, isLoading } = useFetch<{ runs: RunRecord[] }>(
+    `/api/assessment/runs?command=process-self-assessment&team=${encodeURIComponent(teamId)}&limit=20`,
+  );
+  if (isLoading && !data) return null;
+  const latest = latestRunFor(data?.runs ?? [], envelopeId);
+  return (
+    <DetailSection title="Processing" hint="Scores the dimensions this submission's answers inform" variant="heading" data-testid="assessment-submission-processing">
+      <RunCard key={envelopeId} bare teamId={teamId} envelopeId={envelopeId} initialRun={latest} onSettled={onSettled} />
     </DetailSection>
   );
 }
@@ -393,7 +414,7 @@ export default function SubmissionsPage() {
           data-testid="assessment-submission-explorer"
         >
           {open ? (
-            <SubmissionRecord group={open} canManage={canManage} onDelete={() => setConfirmingDelete(open)} />
+            <SubmissionRecord group={open} canManage={canManage} onDelete={() => setConfirmingDelete(open)} onProcessed={load} />
           ) : error ? (
             <ErrorState title="Couldn't load this submission" description={error} actionLabel="Retry" onAction={load} />
           ) : degraded ? (

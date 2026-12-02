@@ -180,6 +180,27 @@ try {
     return { ok: /Collected 2 of 2/.test(said) && refused.status() === 400 && kept === 2, detail: `"${said}"; ${kept} kept on the envelope; private address answered ${refused.status()} "${body.error}"; ${file}` };
   });
 
+  // AT-6 (AS-7, AS-43): Process from the submission's own page. The card
+  // shows the run while it runs, then says what processing produced (levels
+  // set, claimed levels, N/A requests) with a link to the team's scorecard.
+  await step('AT6.g', async () => {
+    const page = await open(asha, '/assessment/submissions', (p) => p.getByText('Notifications Service').first());
+    await page.getByText('Notifications Service').first().click();
+    const section = page.getByTestId('assessment-submission-processing');
+    await section.waitFor({ timeout: 20_000 });
+    await section.getByRole('button', { name: /Process/ }).click();
+    await section.locator('[data-testid="submission-run-card"][data-status="running"]').waitFor({ timeout: 10_000 });
+    const running = await shot(page, 'AT6g-processing-running', section);
+    await section.locator('[data-testid="submission-run-card"][data-status="completed"]').waitFor({ timeout: 30_000 });
+    const said = await section.getByTestId('submission-run-summary').innerText();
+    const link = await section.getByTestId('submission-run-scorecard').getAttribute('href');
+    const file = await shot(page, 'AT6g-processing-done', section);
+    await page.close();
+    const ok = /^Notifications Service: read \d+ dimensions? from the submission; set (no levels|levels on \d+); recorded \d+ claimed levels?; opened \d+ N\/A requests? and \d+ follow-ups?\.$/.test(said)
+      && /\/assessment\/teams\/TEAM-005$/.test(link ?? '');
+    return { ok, detail: `"${said}"; link ${link}; ${running}, ${file}` };
+  });
+
   await step('AT6.z', async () => {
     // A second draft for another entry; once it is written the team's round is signed off, and Accept is refused in words.
     const plan = await (await jonas.request.get(`${portal}/api/assessment/teams/${TEAM}/recommendations`)).json();
@@ -207,6 +228,19 @@ try {
     await page.close();
     const after = (await stories(jonas)).find((s) => s.filename === draft.filename);
     return { ok: /is locked/.test(text) && after.review_state === 'draft', detail: `"${text.slice(0, 120)}…"; ${file}` };
+  });
+  // AT-6 (AS-7): processing on a signed-off round (TEAM-002, signed off in AT6.z) is refused in the lock's sentence.
+  await step('AT6.h', async () => {
+    const page = await open(jonas, '/assessment/submissions', (p) => p.getByText('Kubernetes Operator').first());
+    await page.getByText('Kubernetes Operator').first().click();
+    const section = page.getByTestId('assessment-submission-processing');
+    await section.waitFor({ timeout: 20_000 });
+    await section.getByRole('button', { name: /Process/ }).click();
+    await section.getByText(/is locked/).first().waitFor({ timeout: 10_000 });
+    const text = await section.getByText(/is locked/).first().innerText();
+    const file = await shot(page, 'AT6h-processing-locked', section);
+    await page.close();
+    return { ok: /signed off by Jonas Lindqvist/.test(text), detail: `"${text.slice(0, 110)}…"; ${file}` };
   });
 } finally {
   await browser.close();

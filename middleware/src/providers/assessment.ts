@@ -2458,6 +2458,27 @@ export function summarizeScoringLog(log: M.ScoringLog): { fromEvidence: number; 
 }
 
 /**
+ * AT-6 (audit AS-43): what processing produced, said in what changed on the
+ * team rather than how many log entries there were. A run that read two
+ * dimensions and set no level (one an N/A claim) used to say "Scored 2
+ * dimensions". Levels set are the dimensions apply-scores gave a level; a
+ * claimed level is the team's own rating kept beside it; an N/A request is
+ * one this application opened for a lead.
+ */
+export function processedSummary(teamName: string, log: Pick<M.ScoringLog, 'scores' | 'envelope_id'>, result: ApplyScoresResult | null): string {
+  const n = log.scores.length;
+  const s = (k: number, word: string): string => `${k} ${word}${k === 1 ? '' : 's'}`;
+  const applied = result?.applied ?? [];
+  const levels = applied.filter((a) => a.current_level !== null && !a.na_claimed).length;
+  const claims = log.scores.filter((x) => x.self_claimed_level !== null && x.self_claimed_level !== undefined).length;
+  const requests = applied.filter((a) => a.na_requested).length;
+  const { followUpsOpened } = summarizeScoringLog(log as M.ScoringLog);
+  return `${teamName}: read ${s(n, 'dimension')} from ${log.envelope_id ? 'the submission' : "the team's evidence"}; `
+    + `${levels === 0 ? 'set no levels' : `set levels on ${levels}`}; recorded ${s(claims, 'claimed level')}; `
+    + `opened ${s(requests, 'N/A request')} and ${s(followUpsOpened, 'follow-up')}.`;
+}
+
+/**
  * What a completed scoring run should SAY, given what apply-scores actually
  * did with its envelope.
  *
@@ -2709,12 +2730,10 @@ async function launchRunImpl(
 
         // Same seam a real agent's output goes through — no separate mock
         // mutation path for current_level/history/follow-ups/exceptions.
-        await applyScores(teamId, scoringLogToApplyPayload(log, id), r.launched_by || `agent:${command}`);
+        const applied = await applyScores(teamId, scoringLogToApplyPayload(log, id), r.launched_by || `agent:${command}`);
         if (team.workflow_step < 3) team.workflow_step = 3; // "Score"
 
-        const { fromEvidence, noEvidence, followUpsOpened } = summarizeScoringLog(log);
-        r.summary = `Scored ${log.scores.length} dimensions: ${fromEvidence} from evidence, `
-          + `${noEvidence} low-confidence with no evidence; ${followUpsOpened} follow-up${followUpsOpened === 1 ? '' : 's'} opened.`;
+        r.summary = processedSummary(team.name, log, applied);
       }
       assessmentBroker.publish({ type: 'run.completed', run_id: id, command, team_id: teamId, summary: r.summary, ts: finishedAt });
       try { await noteSearchWrite(...await (await searchRefs()).assessmentTeamRefs(teamId ? [teamId] : [], [(await searchRefs()).assessmentRunRef(id)])); } catch { /* the index never fails the run */ }
@@ -2873,9 +2892,7 @@ async function completeRunImpl(
       };
       await A.insertScoringLog(log);
       const applied = await applyScores(run.team_id, scoringLogToApplyPayload(log, runId), run.launched_by || `agent:${run.command}`);
-      const { fromEvidence, noEvidence, followUpsOpened } = summarizeScoringLog(log);
-      summary = patch.summary ?? `Scored ${log.scores.length} dimensions: ${fromEvidence} from evidence, `
-        + `${noEvidence} low-confidence with no evidence; ${followUpsOpened} follow-up${followUpsOpened === 1 ? '' : 's'} opened.`;
+      summary = patch.summary ?? processedSummary((await A.fetchTeam(run.team_id))?.name ?? run.team_id, log, applied);
       filesWritten = patch.files_written ?? [`workspace/teams/${run.team_id}/reports/scoring_log_${log.stamp}.json`];
       ({ status, summary, error: errorText } = reconcileRunOutcome({ status, summary, error: errorText }, applied));
     }
@@ -2947,9 +2964,7 @@ async function completeRunImpl(
     const applied = await applyScores(run.team_id, scoringLogToApplyPayload(log, runId), run.launched_by || `agent:${run.command}`);
     if (team.workflow_step < 3) team.workflow_step = 3; // "Score"
 
-    const { fromEvidence, noEvidence, followUpsOpened } = summarizeScoringLog(log);
-    run.summary = patch.summary ?? `Scored ${log.scores.length} dimensions: ${fromEvidence} from evidence, `
-      + `${noEvidence} low-confidence with no evidence; ${followUpsOpened} follow-up${followUpsOpened === 1 ? '' : 's'} opened.`;
+    run.summary = patch.summary ?? processedSummary(team.name, log, applied);
     const reconciled = reconcileRunOutcome({ status: run.status, summary: run.summary, error: run.error }, applied);
     run.status = reconciled.status;
     run.summary = reconciled.summary;

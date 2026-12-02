@@ -176,7 +176,8 @@ describe('score-dimensions run completion applies scores to the scorecard (mock 
     const logs = await provider.listScoringLogs('TEAM-006');
     const newest = logs![0]!;
     expect(run!.files_written[0]).toContain(newest.stamp);
-    expect(run!.summary).toMatch(/^Scored 17 dimensions: \d+ from evidence, \d+ low-confidence with no evidence; \d+ follow-ups? opened\.$/);
+    // AT-6 (AS-43): the summary says what changed on the team, not how many log entries there were.
+    expect(run!.summary).toMatch(/: read 17 dimensions from the team's evidence; set levels on 17; recorded \d+ claimed levels?; opened \d+ N\/A requests? and \d+ follow-ups?\.$/);
 
     const fullLog = await provider.getScoringLog('TEAM-006', newest.stamp);
     expect(fullLog!.scores).toHaveLength(17);

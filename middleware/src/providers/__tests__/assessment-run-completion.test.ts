@@ -45,7 +45,7 @@ describe('completeRun — mock path', () => {
     if (!result.ok) return;
     expect(result.run.status).toBe('completed');
     expect(result.run.finished_at).toEqual(expect.any(String));
-    expect(result.run.summary).toMatch(/Scored \d+ dimensions/);
+    expect(result.run.summary).toMatch(/read \d+ dimensions? from (the submission|the team's evidence); set (no levels|levels on \d+)/);
 
     const detail = await provider.getTeamDetail('TEAM-002');
     const scored = detail!.dimensions.find((d) => d.id === dim)!;
