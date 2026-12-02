@@ -1,6 +1,6 @@
 {
-  "capturedAt": "2026-12-02T02:36:50.855Z",
-  "serverHandlerSha": "8f3ed523bbcc75d3ecad49bddeda2ca563e5d4bd0ffae06336f180faca9d76be",
+  "capturedAt": "2026-12-02T03:08:15.599Z",
+  "serverHandlerSha": "84982910a2c18edb1cddfc5dbd27303f0d66594774280a526201b1ae1237becd",
   "baseUrl": "http://127.0.0.1:3011",
   "personas": [
     "orgiq/admin",
@@ -3325,7 +3325,7 @@
         "$": "object",
         "capabilities": "array",
         "capabilities[]": "object",
-        "capabilities[].awsStatus": "null|string",
+        "capabilities[].awsStatus": "string",
         "capabilities[].configuredId": "string",
         "capabilities[].detail": "string",
         "capabilities[].envVar": "string",
@@ -3344,7 +3344,6 @@
           "memory"
         ],
         "capabilities[].state": [
-          "missing",
           "ok"
         ]
       }
@@ -11997,7 +11996,27 @@
       "values": {}
     },
     "GET /api/scores/:personId/radar": {
-      "skipped": "HTTP 404 (orgiq/admin); HTTP 404 (assessment/admin); no value found for :personId under /api/scores (anonymous)"
+      "persona": "orgiq/admin",
+      "status": 200,
+      "shape": {
+        "$": "object",
+        "peerMax": "object",
+        "peerMax.collaborationBreadth": "number",
+        "peerMax.crossTeamReach": "number",
+        "peerMax.decisionImpact": "number",
+        "peerMax.expertise": "number",
+        "peerMax.influence": "number",
+        "peerMax.recency": "number",
+        "person": "object",
+        "person.collaborationBreadth": "number",
+        "person.crossTeamReach": "number",
+        "person.decisionImpact": "number",
+        "person.expertise": "number",
+        "person.influence": "number",
+        "person.recency": "number",
+        "personId": "string"
+      },
+      "values": {}
     },
     "GET /api/scores/by-skill": {
       "persona": "orgiq/admin",
@@ -14564,7 +14583,6 @@
         "ended",
         "imported",
         "live",
-        "missing",
         "none",
         "ok",
         "open",

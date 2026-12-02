@@ -1,6 +1,6 @@
 {
-  "capturedAt": "2026-12-02T02:37:18.949Z",
-  "serverHandlerSha": "8f3ed523bbcc75d3ecad49bddeda2ca563e5d4bd0ffae06336f180faca9d76be",
+  "capturedAt": "2026-12-02T03:08:25.176Z",
+  "serverHandlerSha": "84982910a2c18edb1cddfc5dbd27303f0d66594774280a526201b1ae1237becd",
   "baseUrl": "http://127.0.0.1:3011",
   "policy": "middleware/src/mock/core/wire/write-policy.ts",
   "intercepted": [
@@ -1119,7 +1119,7 @@
       ]
     },
     "POST /api/assessment/runs/:runId/stop": {
-      "skipped": "HTTP 404: run not found (assessment/admin)",
+      "skipped": "HTTP 409: run is already completed (assessment/admin)",
       "sent": []
     },
     "POST /api/assessment/submissions/clear": {
