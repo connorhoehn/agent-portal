@@ -25,6 +25,7 @@ import { socialEmbedRouter, socialRouter } from '../social.js';
 import { requireTenant } from '../../lib/authz.js';
 import { errorHandler } from '../../lib/async-handler.js';
 import { socialChat } from '../../lib/social-chat.js';
+import { mayRemoveMessage } from '../../lib/social-moderation.js';
 import { type Role, type Session } from '../../lib/session.js';
 import { socialChannelMembersFixture, socialChannelMessagesFixture, socialChannelsFixture, socialModerationLogFixture } from '../../mock/social-channels.js';
 
@@ -89,6 +90,21 @@ describe('a moderator removes someone else\'s message', () => {
     expect((await remove(mira(), 'general', 'seed-general-1', 'mine')).status).toBe(400);
     expect((await remove(mira(), 'general', 'seed-general-3')).status).toBe(400);
     expect((await remove(mira(), 'general', 'no-such-message', 'x')).status).toBe(404);
+    expect(socialModerationLogFixture.rows()).toHaveLength(0);
+  });
+
+  it('the rule itself (also the gateway frame\'s) refuses a channel owner with no Social grant', async () => {
+    const parked = { sub: 'u-lena', iat: 0, role: 'member', tenant: 'orgiq', grants: { orgiq: ['member'] } } as unknown as Session;
+    const owner = { sub: 'u-lena', iat: 0, role: 'moderator', tenant: 'social', grants: { social: ['moderator'] } } as unknown as Session;
+    const message = { userId: 'u-theo' };
+    expect(await mayRemoveMessage(owner, 'social:ch:design-reviews', message)).toBe(true);
+    expect(await mayRemoveMessage(parked, 'social:ch:design-reviews', message)).toMatchObject({ ok: false, status: 403 });
+  });
+
+  it('refuses on an archived channel until it is restored', async () => {
+    expect((await request(mira()).post('/api/social/channels/general/archive').send({ reason: 'Moved to #announcements' })).status).toBe(200);
+    expect((await remove(mira(), 'general', 'seed-general-3', 'Off-topic')).status).toBe(409);
+    expect((await stored('social:ch:general', 'seed-general-3'))?.deletedAt).toBeFalsy();
     expect(socialModerationLogFixture.rows()).toHaveLength(0);
   });
 
