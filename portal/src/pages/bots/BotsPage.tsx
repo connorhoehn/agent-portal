@@ -27,7 +27,7 @@ import { BotCreateWizard } from './BotCreateWizard';
 import { CollectionCommandPage } from '../../components/collections/CollectionCommandPage';
 import { CollectionCommandHost } from '../../components/collections/CollectionCommandHost';
 import { botsCommandAdapter } from './botsCommands';
-import { botInitiatives, botIsPaused, botListLastRanText, botScheduleText, botsRollup, botsSummaryLine, botEstimateKey, filterBots, rowRunOverBudget, rowRunQuestion, type BotStatusFilter } from './botsFormat';
+import { botInitiatives, botIsPaused, botListLastRanCell, botScheduleText, botsRollup, botsSummaryLine, botEstimateKey, filterBots, rowRunOverBudget, rowRunQuestion, type BotStatusFilter } from './botsFormat';
 import { useBotRunEstimates } from './useBotRunEstimates';
 import { botRunRefusalMessage, type BotRunRefusal } from '../../lib/dispatchGates';
 
@@ -209,37 +209,42 @@ export default function BotsPage() {
       // past every row with no way to open one. This is the row's one
       // focusable, Enter/Space-activatable control; the row click stays as a
       // mouse convenience alongside it.
-      render: (bot) => (
-        <Inline gap="xs" align="center" wrap={false}>
-          <Link
-            to={`/admin/bots/${bot.id}`}
-            onClick={(e) => e.stopPropagation()}
-            className="text-text-primary no-underline hover:text-primary hover:underline"
-          >
-            <T weight="semibold">{bot.name}</T>
-          </Link>
-          <Chip tone={TEMPLATE_TONE[bot.template]} size="xs">{bot.template}</Chip>
-        </Inline>
-      ),
-    },
-    {
-      key: 'paused',
-      header: 'Status',
+      // The status chip rides on the name (W-15: the table fits at 1280 with the rail open);
+      // the template (bug, story) is on the bot's page and in the name's title.
       render: (bot) => {
         const c = botStatusChip(bot);
-        return <Chip tone={c.tone} size="xs" dot="static" title={c.title}>{c.label}</Chip>;
+        return (
+          <Inline gap="xs" align="center" wrap={false}>
+            <Link
+              to={`/admin/bots/${bot.id}`}
+              onClick={(e) => e.stopPropagation()}
+              className="text-text-primary no-underline hover:text-primary hover:underline"
+            >
+              <T weight="semibold" title={`${bot.name} (${bot.template} bot)`} className="block max-w-[8.5rem] truncate">{bot.name}</T>
+            </Link>
+            <Chip tone={c.tone} size="xs" dot="static" title={c.title}>{c.label}</Chip>
+          </Inline>
+        );
       },
     },
     {
       key: 'schedule',
       header: 'Schedule',
       // Scheduled automations and on-demand bots are one list; this says which each one is.
-      // In words (UTC); the raw cron string is the cell's title, as detail.
+      // In words (UTC), cut short to fit at 1280 (W-15); the whole schedule and the raw cron are the cell's title.
       render: (bot) => (
-        <T size="xs" title={bot.trigger === 'cron' && bot.cronExpr ? `cron: ${bot.cronExpr}` : undefined}>
+        <T size="xs" className="block max-w-[7.5rem] truncate" title={`${botScheduleText(bot)}${bot.trigger === 'cron' && bot.cronExpr ? ` (cron: ${bot.cronExpr})` : ''}`}>
           {botScheduleText(bot)}
         </T>
       ),
+    },
+    {
+      key: 'lastRunAt',
+      header: 'Last ran',
+      sortable: true,
+      // Same `lastRanText`/`botRunSummary` the detail page uses for its
+      // header, so the wording ("never fired") can't diverge (DEFECTS.md org-leader #20).
+      render: (bot) => <T size="xs" className="whitespace-nowrap">{botListLastRanCell(bot, relativeTime)}</T>,
     },
     {
       key: 'initiative',
@@ -253,7 +258,7 @@ export default function BotsPage() {
             title={`Open the initiative this bot serves: ${bot.orgProjectName ?? bot.orgProjectId}${bot.agentProjectRepo ? ` (codebase ${bot.agentProjectRepo})` : ''}`}
             className="text-xs text-primary no-underline hover:underline"
           >
-            <T size="xs">{bot.orgProjectName ?? bot.orgProjectId}</T>
+            <T size="xs" className="block max-w-[7rem] truncate">{bot.orgProjectName ?? bot.orgProjectId}</T>
           </Link>
         ) : bot.agentProjectRepo && bot.agentProjectId ? (
           <Link
@@ -262,7 +267,7 @@ export default function BotsPage() {
             title={`Open the codebase this bot works on: ${bot.agentProjectRepo}`}
             className="text-xs font-mono text-text-secondary no-underline hover:text-primary hover:underline"
           >
-            <T size="xs">{bot.agentProjectRepo}</T>
+            <T size="xs" className="block max-w-[7rem] truncate">{bot.agentProjectRepo}</T>
           </Link>
         ) : (
           <MetaLine size="xs" tone="tertiary" items={['—']} />
@@ -270,49 +275,34 @@ export default function BotsPage() {
       ),
     },
     {
-      key: 'lastRunAt',
-      header: 'Last ran',
-      sortable: true,
-      // Same `lastRanText`/`botRunSummary` the detail page uses for its
-      // header, so the wording ("never fired") and the empty-runs
-      // definition can't diverge between the two surfaces — see
-      // `botListLastRanText`'s doc comment in botsFormat.ts for the
-      // data-level gap this does NOT close (DEFECTS.md org-leader #20).
-      render: (bot) => botListLastRanText(bot, relativeTime),
-    },
-    {
       key: 'today',
       header: 'Today',
+      // Runs against the cap and spend against the daily budget share one column (W-15).
       render: (bot) => (
-        bot.maxRunsPerDay != null && bot.maxRunsPerDay > 0 ? (
-          <DotMeter
-            value={bot.todayRunCount / bot.maxRunsPerDay}
-            segments={bot.maxRunsPerDay}
-            showPercent={false}
-            note="today"
-            tone="surface"
-          />
-        ) : (
-          <MetaLine size="xs" items={[`${bot.todayRunCount} ${bot.todayRunCount === 1 ? 'run' : 'runs'} today`]} />
-        )
-      ),
-    },
-    {
-      key: 'budget',
-      header: 'Budget',
-      render: (bot) => (
-        bot.budgetPerDayUsd != null && bot.budgetPerDayUsd > 0 ? (
-          <ProgressBar
-            value={Math.min(bot.todaySpendUsd, bot.budgetPerDayUsd)}
-            max={bot.budgetPerDayUsd}
-            size="sm"
-            showRatio={false}
-            color={bot.todaySpendUsd >= bot.budgetPerDayUsd * 0.8 ? 'var(--color-warning)' : undefined}
-            aria-label="Today's spend vs daily budget"
-          />
-        ) : (
-          <MetaLine size="xs" tone="tertiary" items={['—']} />
-        )
+        <Inline gap="sm" align="center" wrap={false}>
+          {bot.maxRunsPerDay != null && bot.maxRunsPerDay > 0 ? (
+            <DotMeter
+              value={bot.todayRunCount / bot.maxRunsPerDay}
+              segments={bot.maxRunsPerDay}
+              showPercent={false}
+              tone="surface"
+            />
+          ) : (
+            <MetaLine size="xs" items={[`${bot.todayRunCount} ${bot.todayRunCount === 1 ? 'run' : 'runs'}`]} />
+          )}
+          {bot.budgetPerDayUsd != null && bot.budgetPerDayUsd > 0 && (
+            <Stack gap="none" className="w-12" title={`${usd(bot.todaySpendUsd)} of ${usd(bot.budgetPerDayUsd)} today`}>
+              <ProgressBar
+                value={Math.min(bot.todaySpendUsd, bot.budgetPerDayUsd)}
+                max={bot.budgetPerDayUsd}
+                size="sm"
+                showRatio={false}
+                color={bot.todaySpendUsd >= bot.budgetPerDayUsd * 0.8 ? 'var(--color-warning)' : undefined}
+                aria-label="Today's spend vs daily budget"
+              />
+            </Stack>
+          )}
+        </Inline>
       ),
     },
     ...(canManage ? [{
@@ -428,8 +418,9 @@ export default function BotsPage() {
             data={filtered}
             keyField={(b) => b.id}
             onRowClick={(b) => navigate(`/admin/bots/${b.id}`)}
-            // Run's question is wide and the table scrolls sideways to show it; the Bot column
-            // stays pinned so the row still says which bot is being asked about (W-8).
+            // Fits at 1280 and 1440 with nothing asked (W-15). Run's question is wide and the table
+            // scrolls sideways while it is open; the Bot column stays pinned so the row still says
+            // which bot is being asked about (W-8).
             stickyFirstColumn
             striped
             emptyMessage={hasFilters ? 'No bots match the current filters.' : 'No bots yet.'}

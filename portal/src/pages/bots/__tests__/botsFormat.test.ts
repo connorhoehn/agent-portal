@@ -13,6 +13,7 @@ import {
   botEstimateKey,
   botEstimateUrl,
   botListLastRanText,
+  botListLastRanCell,
   botRunSummary,
   botsRollup,
   botsSummaryLine,
@@ -25,6 +26,7 @@ import {
   resolveTargetLabel,
   reviewTriggerText,
   type Estimate,
+  botTargetOptions, botTargetPatch, botTargetValue,
 } from '../botsFormat.ts';
 import type { Bot, BotRun } from '../BotsPage.tsx';
 
@@ -154,6 +156,11 @@ test('lastRanText reports "last ran <formatted>" using the caller\'s formatter',
     lastRanText(runs, () => '3h ago', new Date('2026-09-04T12:00:00Z')),
     'last ran 3h ago',
   );
+});
+
+test('botListLastRanCell drops "last ran" under the Last ran header so the Bots table fits at 1280 (W-15)', () => {
+  assert.equal(botListLastRanCell({ lastRunAt: '2026-09-04 09:00:00' }, () => '3h ago', new Date('2026-09-04T12:00:00Z')), '3h ago');
+  assert.equal(botListLastRanCell({ lastRunAt: null }, () => '3h ago'), 'never fired');
 });
 
 test('botListLastRanText reads "never fired" when the bot record carries no lastRunAt — the list has no runs array to check, but at least agrees on the null case', () => {
@@ -363,4 +370,17 @@ test('botEstimateKey groups bots that share a model and codebase', () => {
   assert.notEqual(botEstimateKey({ model: 'm', agentProjectId: 'a' }), botEstimateKey({ model: 'm', agentProjectId: null }));
   assert.equal(botEstimateUrl({ model: 'nova lite', agentProjectId: 'a' }), '/api/bots/estimate?model=nova+lite&agentProjectId=a');
   assert.equal(botEstimateUrl({ model: 'm', agentProjectId: null }), '/api/bots/estimate?model=m');
+});
+
+test('a bot\'s target edits in place: one list of initiatives and codebases, and the patch that moves it (W-15)', () => {
+  const options = botTargetOptions([{ id: 'p-1', name: 'Realtime analytics' }], [{ id: 'ap-1', repoFullName: 'acme/web', orgProjectName: 'Realtime analytics' }]);
+  assert.deepEqual(options, [
+    { value: 'org:p-1', label: 'Initiative · Realtime analytics' },
+    { value: 'agent:ap-1', label: 'Codebase · acme/web (Realtime analytics)' },
+  ]);
+  assert.equal(botTargetValue({ orgProjectId: 'p-1', agentProjectId: null }), 'org:p-1');
+  assert.equal(botTargetValue({ orgProjectId: null, agentProjectId: 'ap-1' }), 'agent:ap-1');
+  assert.deepEqual(botTargetPatch('org:p-1'), { orgProjectId: 'p-1', agentProjectId: null });
+  assert.deepEqual(botTargetPatch('agent:ap-1'), { agentProjectId: 'ap-1', orgProjectId: null });
+  assert.equal(botTargetPatch(''), null);
 });

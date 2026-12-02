@@ -49,7 +49,7 @@ import { parsePgTimestampAsUtc } from '../../lib/pgTimestamp';
 import { relativeTime } from '../../lib/relativeTime';
 import { botStatusChip, runStateChip } from '../../lib/statusTone';
 import { usd, showingLabel } from '../../lib/format';
-import { cronInWords, inputWiring, lastRanText } from './botsFormat';
+import { botTargetOptions, botTargetPatch, botTargetValue, cronInWords, inputWiring, lastRanText } from './botsFormat';
 import { TEMPLATE_TONE, triggerSummary, type Bot, type BotRun } from './BotsPage';
 import { RecordLink } from '../decisions/RecordLink';
 import { useSession } from '../../lib/auth';
@@ -270,6 +270,12 @@ export default function BotDetailPage() {
   // Run now — a small prompt-for-instruction box, the steering wheel without
   // editing the mission.
   const [runOpen, setRunOpen] = useState(false);
+  // Name and target, edited in place in the header (W-15); the server records the change in the access log.
+  const [editIdentity, setEditIdentity] = useState(false);
+  const [iName, setIName] = useState('');
+  const [iTarget, setITarget] = useState('');
+  const { data: initiativeOpts } = useFetch<{ id: string; name: string }[]>(editIdentity ? '/api/graph/projects' : null);
+  const { data: codebaseOpts } = useFetch<{ projects: { id: string; repoFullName: string; orgProjectName: string | null }[] }>(editIdentity ? '/api/agent-projects' : null);
   const [instruction, setInstruction] = useState('');
 
 
@@ -401,6 +407,24 @@ export default function BotDetailPage() {
     setEditSchedule(true);
   }
 
+  function startIdentityEdit() {
+    if (!bot) return;
+    setIName(bot.name);
+    setITarget(botTargetValue(bot));
+    setEditIdentity(true);
+  }
+
+  async function saveIdentity() {
+    if (!bot || !iName.trim()) return;
+    const target = iTarget !== botTargetValue(bot) ? botTargetPatch(iTarget) : null;
+    const patch = { ...(iName.trim() !== bot.name ? { name: iName.trim() } : {}), ...(target ?? {}) };
+    if (Object.keys(patch).length === 0) { setEditIdentity(false); return; }
+    setBusy('identity');
+    const ok = await patchBot(patch, 'Bot updated');
+    setBusy(null);
+    if (ok) setEditIdentity(false);
+  }
+
   async function saveSchedule() {
     setBusy('schedule');
     const ok = await patchBot(
@@ -463,6 +487,7 @@ export default function BotDetailPage() {
             <MetaLine
               size="xs" tone="tertiary"
               items={[
+                ...(bot.orgProjectName || bot.agentProjectRepo ? [`Works for ${bot.orgProjectName ?? bot.agentProjectRepo}`] : []),
                 triggerSummary(bot),
                 lastRanText(runs, relativeTime),
               ]}
@@ -470,6 +495,9 @@ export default function BotDetailPage() {
           </Inline>
           {canManage && (
             <Inline gap="xs">
+              <Button variant="secondary" size="sm" onClick={() => (editIdentity ? setEditIdentity(false) : startIdentityEdit())} data-testid="bot-identity-edit">
+                {editIdentity ? 'Cancel rename' : 'Rename or move'}
+              </Button>
               <Button variant="primary" size="sm" onClick={() => setRunOpen((v) => !v)}>
                 {runOpen ? 'Cancel' : '▶ Run now'}
               </Button>
@@ -487,6 +515,25 @@ export default function BotDetailPage() {
             </Inline>
           )}
         </Inline>
+
+        {editIdentity && (
+          <Stack gap="xs" className="mt-2.5 pt-2.5 border-t border-border" data-testid="bot-identity-form">
+            <FormField label="Name" layout="inline">
+              {(wiring) => <Input {...inputWiring(wiring)} autoFocus value={iName} onChange={(e) => setIName(e.target.value)} />}
+            </FormField>
+            <FormField label="Works for" layout="inline" hint="Moving a bot moves its spend to the new initiative's budget.">
+              {(wiring) => (
+                <Select {...inputWiring(wiring)} value={iTarget} onChange={(e) => setITarget(e.target.value)}
+                  options={botTargetOptions(initiativeOpts ?? [], codebaseOpts?.projects ?? [])} />
+              )}
+            </FormField>
+            <Inline gap="sm" justify="end">
+              <Button variant="primary" size="sm" disabled={busy === 'identity' || !iName.trim()} onClick={() => void saveIdentity()}>
+                {busy === 'identity' ? 'Saving…' : 'Save name and target'}
+              </Button>
+            </Inline>
+          </Stack>
+        )}
 
         {paused && bot.pausedReason && (
           <Banner variant="warning" className="mt-2">{bot.pausedReason}</Banner>

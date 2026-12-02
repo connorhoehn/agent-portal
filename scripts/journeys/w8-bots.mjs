@@ -8,6 +8,8 @@
 //   W8.d  she deletes the bot, confirmed in place (refused while its run is in flight); it leaves the list and its past
 //         runs are still on record, named for it on Runs
 //   W8.e  she finds the bot by name in Work search and opens it; after W8.d deletes it, search no longer finds it
+//   W8.f  the Bots table fits at 1440 and 1280 with no sideways scroll, the Bot column pinned (W-15)
+//   W8.g  she renames another bot and moves it to another initiative in place on its page; the access log records it (W-15)
 //
 //   node scripts/journeys/w8-bots.mjs --out <dir>      (PORTAL_URL, MIDDLEWARE_URL: a mock stack of your own)
 //   or: cd portal && JOURNEY_MIDDLEWARE_PORT=4431 JOURNEY_PORTAL_PORT=5431 node ../scripts/journeys/run-demo-moments.mjs --journey w8-bots
@@ -71,6 +73,30 @@ try {
     await page.getByTestId('search-results').waitFor({ timeout: 40_000 });
     return { found: found.length > 0, hit: page.getByTestId('search-results').getByText(bot.name, { exact: true }).first() };
   };
+
+  // W-15: the list fits with nothing asked (no sideways scroll, no header cut) at both widths.
+  await step('W8.f the Bots table fits at 1440 and 1280 with no sideways scroll, Bot column pinned', async () => {
+    const seen = [];
+    for (const width of [1440, 1280]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.waitForTimeout(400);
+      const m = await page.getByTestId('bots-table').evaluate((el) => {
+        const table = el.tagName === 'TABLE' ? el : el.querySelector('table');
+        // The nearest box that clips or scrolls the table: every header cell must end inside it.
+        let box = table.parentElement;
+        while (box && box !== document.body && getComputedStyle(box).overflowX === 'visible') box = box.parentElement;
+        const edge = Math.min(box.getBoundingClientRect().right, window.innerWidth);
+        const past = [...table.querySelectorAll('thead th')].filter((th) => th.getBoundingClientRect().right > edge + 1).map((th) => th.innerText.trim() || '(actions)');
+        const scrolls = box.scrollWidth > box.clientWidth + 1 ? `${box.scrollWidth}>${box.clientWidth}` : null;
+        const cut = [...table.querySelectorAll('thead th')].filter((th) => th.innerText.trim() && th.scrollWidth > th.clientWidth + 1).map((th) => th.innerText.trim());
+        const first = table.querySelector('tbody tr td');
+        return { scrolls, cut: [...cut, ...past.map((p) => `${p} past the edge`)], pinned: first ? getComputedStyle(first).position === 'sticky' : false };
+      });
+      seen.push({ width, ...m, file: await shot(page, `W8f-bots-table-${width}`) });
+    }
+    await page.setViewportSize({ width: 1440, height: 900 });
+    return { ok: seen.every((s) => !s.scrolls && s.cut.length === 0 && s.pinned), detail: seen.map((s) => `${s.width}: scrolls ${s.scrolls ?? 'no'}; cut [${s.cut.join(', ')}]; pinned ${s.pinned} (${s.file})`).join('; ') };
+  });
 
   // The question is wide; the table may scroll sideways to show it, but the Bot column stays pinned in view.
   await step('W8.a2 while Run asks, the Bot column stays in view at 1440 and 1280 wide', async () => {
@@ -211,6 +237,36 @@ try {
     const shown = await hit.isVisible().catch(() => false);
     const file = await shot(page, 'W8e-search-after-delete');
     return { ok: !found && !shown, detail: `API finds it ${found}; row shown ${shown}; ${file}` };
+  });
+
+  // W-15: another bot, renamed and moved to another initiative in place on its page; the access log records it.
+  await step('W8.g she renames a bot and moves it to another initiative in place, and the change is recorded', async () => {
+    const other = roster.find((b) => b.id !== bot.id && b.manageable && b.orgProjectId);
+    assert.ok(other, 'no second bot Vera may manage');
+    const initiatives = (await json(await vera.request.get(`${portal}/api/graph/projects`))) ?? [];
+    const to = initiatives.find((p) => p.id !== other.orgProjectId);
+    assert.ok(to, 'no other initiative to move to');
+    const newName = `${other.name} (moved)`;
+    await page.goto(`${portal}/admin/bots/${other.id}`, { waitUntil: 'domcontentloaded' });
+    await page.getByTestId('bot-identity-edit').click({ timeout: 40_000 });
+    const form = page.getByTestId('bot-identity-form');
+    await form.getByLabel('Name').fill(newName);
+    await form.getByLabel('Works for').selectOption(`org:${to.id}`).catch(async () => {
+      await form.getByLabel('Works for').click();
+      await page.getByRole('option', { name: `Initiative · ${to.name}` }).click();
+    });
+    const editing = await shot(page, 'W8g-rename-move-edit');
+    await form.getByRole('button', { name: 'Save name and target' }).click();
+    await form.waitFor({ state: 'detached', timeout: 15_000 }).catch(() => {});
+    const header = await page.getByText(`Works for ${to.name}`).first().waitFor({ timeout: 15_000 }).then(() => true, () => false);
+    const stored = (await json(await vera.request.get(`${portal}/api/bots/${other.id}`)))?.bot;
+    const file = await shot(page, 'W8g-renamed-moved');
+    const events = (await json(await vera.request.get(`${portal}/api/observability/authz?action=ManageBots`)))?.events ?? [];
+    const recorded = Array.isArray(events) && events.some((e) => (e.reason ?? '').includes(`renamed "${other.name}" to "${newName}"`));
+    return {
+      ok: stored?.name === newName && stored?.orgProjectId === to.id && header && recorded,
+      detail: `stored name "${stored?.name}" initiative ${stored?.orgProjectId === to.id}; header reads it ${header}; recorded ${recorded}; ${editing}, ${file}`,
+    };
   });
   await page.close();
 } finally {

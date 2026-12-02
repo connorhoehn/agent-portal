@@ -26,6 +26,7 @@ import { MOCK_BOTS, createBotRun, getBot, listBotRuns } from '../../providers/bo
 import { clock } from '../../mock/core/index.js';
 import { fixtureRegistry } from '../../mock/core/fixture.js';
 import { liveBotRuns } from '../../mock/bots.js';
+import { recentAuthzEvents } from '../../lib/audit.js';
 
 /** A finished run this process recorded, as the settle path leaves it. */
 function recordDoneRun(costUsd: number): void {
@@ -122,5 +123,21 @@ describe('W-8 — editing a bot on the mock (WB-30)', () => {
     const manual = await request(app).patch(`/api/bots/${BOT_ID}`).send({ trigger: 'manual', cronExpr: null });
     expect(manual.body.bot.trigger).toBe('manual');
     expect(manual.body.bot.cronExpr).toBeNull();
+  });
+});
+
+describe('W-15 — renaming and retargeting a bot on the mock', () => {
+  it('applies a new name and initiative, reads back with them, and records who changed what', async () => {
+    const app = buildApp();
+    const was = (await request(app).get(`/api/bots/${BOT_ID}`)).body.bot;
+    const other = MOCK_BOTS.find((b) => b.orgProjectId && b.orgProjectId !== was.orgProjectId)!.orgProjectId!;
+    const res = await request(app).patch(`/api/bots/${BOT_ID}`).send({ name: 'Weekly digest, renamed', orgProjectId: other, agentProjectId: null });
+    expect(res.status).toBe(200);
+    const now = (await request(app).get(`/api/bots/${BOT_ID}`)).body.bot;
+    expect(now.name).toBe('Weekly digest, renamed');
+    expect(now.orgProjectId).toBe(other);
+    const said = recentAuthzEvents({}).find((e) => e.action === 'ManageBots' && e.sub === 'u-rachel' && (e.reason ?? '').includes('Weekly digest, renamed'));
+    expect(said?.reason).toContain(`renamed "${was.name}" to "Weekly digest, renamed"`);
+    expect(said?.reason).toMatch(/moved from .+ to .+/);
   });
 });

@@ -336,6 +336,15 @@ export function botListLastRanText(
   return lastRanText(bot.lastRunAt ? [{ startedAt: bot.lastRunAt }] : [], when, now);
 }
 
+/** The Last ran cell: the header already says "Last ran", so only the time (W-15: the table fits at 1280). */
+export function botListLastRanCell(
+  bot: Pick<Bot, 'lastRunAt'>,
+  when: (iso: string) => string,
+  now?: Date,
+): string {
+  return botListLastRanText(bot, when, now).replace(/^last ran /, '');
+}
+
 // ─── List rollup (StatStrip) ─────────────────────────────────────────────────
 
 export interface BotsRollup {
@@ -387,4 +396,29 @@ export function estimateSummaryText(params: {
     return `No history yet — prior for this model tier, wide range: $${e.costUsdP25.toFixed(2)}–$${e.costUsdP75.toFixed(2)} · ${Math.round(e.minutesP25)}–${Math.round(e.minutesP75)} min`;
   }
   return `Similar runs: $${e.costUsdP25.toFixed(2)}–$${e.costUsdP75.toFixed(2)} · ${Math.round(e.minutesP25)}–${Math.round(e.minutesP75)} min · based on ${e.sampleCount} ${e.sampleCount === 1 ? 'run' : 'runs'} ${e.basis === 'repo' ? 'on this repo' : 'with this model'}`;
+}
+
+// ─── Target (W-15): a bot works for an initiative or on a codebase ──────────
+
+/** One picker for both kinds of target, initiatives first; the value says which (`org:` / `agent:`). */
+export function botTargetOptions(
+  initiatives: readonly { id: string; name: string }[],
+  codebases: readonly { id: string; repoFullName: string; orgProjectName?: string | null }[],
+): { value: string; label: string }[] {
+  return [
+    ...initiatives.map((p) => ({ value: `org:${p.id}`, label: `Initiative · ${p.name}` })),
+    ...codebases.map((c) => ({ value: `agent:${c.id}`, label: `Codebase · ${c.repoFullName}${c.orgProjectName ? ` (${c.orgProjectName})` : ''}` })),
+  ];
+}
+
+export function botTargetValue(bot: Pick<Bot, 'orgProjectId' | 'agentProjectId'>): string {
+  return bot.agentProjectId ? `agent:${bot.agentProjectId}` : bot.orgProjectId ? `org:${bot.orgProjectId}` : '';
+}
+
+/** The PATCH body that moves a bot to the picked target; null for no pick. */
+export function botTargetPatch(value: string): { orgProjectId: string | null; agentProjectId: string | null } | null {
+  const [kind, ...rest] = value.split(':');
+  const id = rest.join(':');
+  if (!id) return null;
+  return kind === 'agent' ? { agentProjectId: id, orgProjectId: null } : kind === 'org' ? { orgProjectId: id, agentProjectId: null } : null;
 }

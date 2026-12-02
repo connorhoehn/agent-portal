@@ -20,6 +20,7 @@ import type express from 'express';
 import { asyncHandler, ValidationError, NotFoundError } from '../lib/async-handler.js';
 import { degradedFields } from '../lib/upstream.js';
 import { readForRolesElseAction, requireAction, requireSession } from '../lib/authz.js';
+import { eventFromSession, logAuthz } from '../lib/audit.js';
 import {
   listBotsResult, getBot, createBot, updateBot, deleteBot, setPausedReason, listBotRunsResult,
   listBotRunsForBotsResult,
@@ -803,6 +804,15 @@ botsRouter.get('/:id', readGate, asyncHandler(async (req, res) => {
   res.json({ bot: withScope });
 }));
 
+/** "renamed "A" to "B"; moved from Initiative X to Initiative Y", or null when neither changed. */
+function botIdentityChanges(before: Bot, after: Bot): string | null {
+  const target = (b: Bot): string => b.orgProjectName ?? b.orgProjectId ?? b.agentProjectRepo ?? b.agentProjectId ?? 'no initiative';
+  const parts: string[] = [];
+  if (before.name !== after.name) parts.push(`renamed "${before.name}" to "${after.name}"`);
+  if (before.orgProjectId !== after.orgProjectId || before.agentProjectId !== after.agentProjectId) parts.push(`moved from ${target(before)} to ${target(after)}`);
+  return parts.length ? `Bot ${after.id}: ${parts.join('; ')}` : null;
+}
+
 botsRouter.patch('/:id', manageGate, asyncHandler(async (req, res) => {
   const id = String(req.params['id'] ?? '');
   const existing = await getBot(id);
@@ -856,8 +866,12 @@ botsRouter.patch('/:id', manageGate, asyncHandler(async (req, res) => {
     if (!await requireInitiativeScope(req, res, next, { action: 'manage bots' })) return;
   }
 
+  const before = { ...existing }; // the mock store edits its row in place
   const bot = await updateBot(id, patch);
   if (!bot) throw new NotFoundError('No such bot');
+  // A new name or target is recorded in the access log, who and what (W-15): retargeting moves the bot's spend.
+  const changes = botIdentityChanges(before, bot);
+  if (changes && req.session) logAuthz(eventFromSession(req.session, 'ManageBots', 'ALLOW', { path: req.originalUrl, reason: changes }));
   // registerBot re-schedules or clears as the new shape dictates.
   registerBot(bot);
   res.json({ bot });
