@@ -11,6 +11,7 @@
 //   W4.g  she raises one from a work item's Brief; it is linked to that item
 //   W4.h  she reopens a decided decision with a reason, confirmed in place; it waits again and its history says why
 //   W4.o  Theo sees neither Raise nor Reopen, and the server refuses both
+//   W4.t  the decided decision's header names who decided it (Vera), not its assigned decider, and no longer says what it needs (WP-13)
 //   W4.p  the Designs page says designs are opened by agents and cannot be started here (WP-9)
 //   W4.r  Vera (an Access approver) adds a contributor: Add contributor lists herself and her reports, says who files for anyone else, and opens the Access request with the initiative and the person chosen (WP-10)
 //   W4.s  Theo (no Access role) is told who can add a contributor; the server offers him nobody (WP-10)
@@ -276,6 +277,16 @@ try {
     const reopened = await theo.request.post(`${portal}/api/graph/decisions/${decidedId}/reopen`, { data: { reason: 'no' } });
     return { ok: raise === 0 && reopen === 0 && raised.status() === 403 && reopened.status() === 403,
       detail: `Raise ${raise}, Reopen ${reopen}; raise ${raised.status()}, reopen ${reopened.status()}; ${f1}, ${f2}` };
+  });
+
+  await step('W4.t', async () => {
+    const page = await open(vera, `/iq/decisions/${decidedId}`, (p) => p.getByTestId('decision-header-facts'));
+    const facts = await page.getByTestId('decision-header-facts').innerText();
+    const f = await shot(page, 'W4t-decided-header');
+    await page.close();
+    const d = await decisionRead(vera, decidedId);
+    return { ok: /Decided by\s*Vera Green/.test(facts) && !/Needs/.test(facts) && d?.decidedBy?.name === 'Vera Green',
+      detail: `header "${facts.replace(/\s+/g, ' ')}"; server decidedBy ${d?.decidedBy?.name}; ${f}` };
   });
 
   await step('W4.p', async () => {

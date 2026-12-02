@@ -29,8 +29,8 @@ import { toastError } from '../../lib/toastStore';
 import { usePublishPageContext } from '../../lib/voice/pageContext';
 import { writeJson } from '../../lib/writeJson';
 import {
-  DECISIONS_SOURCE, STATUS_TONE, asInstant, contributors, decidedLine, decidedWhen, decider, decisionPageContext,
-  heldWorkRows, historyOf, isWaiting, outcomeLine, showDecideControl, showReopenControl, standingLine, statusLabel, waitingNotice,
+  DECISIONS_SOURCE, STATUS_TONE, asInstant, contributors, decidedWhen, decider, decisionPageContext,
+  headerFacts, heldWorkRows, historyOf, isWaiting, outcomeLine, showDecideControl, showReopenControl, standingLine, statusLabel, waitingNotice,
 } from './decisionFormat';
 import { decisionDialogue } from './decisionDialogue';
 import { createKeyCarry } from './keyCarry';
@@ -94,7 +94,6 @@ export default function DecisionRecordPage({ onDecided, onPrompt }: {
   const standing = standingLine({ ...decision, escalatedAt: row?.escalatedAt ?? null, requiredRole: row?.requiredRole ?? null },
     who?.name ?? null, relativeTime);
   const outcome = outcomeLine(decision);
-  const decided = decidedLine(decision, relativeTime);
   const history = historyOf(decision, row, projectName);
   const held = heldWorkRows(decision, row);
   const projectHref = decision.projectId ? `/iq/projects/${encodeURIComponent(decision.projectId)}` : null;
@@ -169,12 +168,9 @@ export default function DecisionRecordPage({ onDecided, onPrompt }: {
         <RailLayout rail={rail}>
           <Stack gap="md">
             <Card padding="md">
-              <KeyValue labelWidth="w-28" items={[
-                { label: 'Decider', value: who ? `${who.name}${who.title ? `, ${who.title}` : ''}` : 'Not assigned', muted: !who },
-                { label: 'Needs', value: row?.requiredRole ?? 'Any steward', muted: !row?.requiredRole },
-                // The one line that says who made the call (walk, 9 November: "by" once per screen).
-                ...(settled && decided ? [{ label: decision.status === 'rejected' ? 'Rejected' : 'Decided', value: decided }] : []),
-              ]} />
+              {/* Ledger W-4 (WP-13): decided, the header names who made the call (once), not the assigned decider. */}
+              <KeyValue labelWidth="w-28" data-testid="decision-header-facts"
+                items={headerFacts(decision, who, row?.requiredRole ?? null, relativeTime)} />
             </Card>
             {/* Ledger W-4 (WP-13): its decider or the initiative's leads send a decided one back to waiting, with a reason. */}
             {ready && showReopenControl(decision, can) && (

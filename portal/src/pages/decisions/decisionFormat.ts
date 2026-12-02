@@ -347,3 +347,27 @@ export function decisionPageContext(
     ...(dialogue ? { choices: dialogueRows(d.options).map((r) => r.label) } : {}),
   };
 }
+
+/**
+ * The record's header facts (ledger W-4, audit WP-13). Waiting, it names the
+ * assigned decider and the role it needs; decided or rejected, it names who
+ * actually made the call and when — never the assigned decider, who may not
+ * be the person who decided — and no longer says what it waits on.
+ */
+export function headerFacts(
+  d: Pick<DecisionDetail, 'status' | 'decidedAt' | 'decidedBy'>,
+  assigned: { name: string; title?: string | null } | null, requiredRole: string | null,
+  relative: (iso: string) => string,
+): Array<{ label: string; value: string; muted?: boolean }> {
+  if (isWaiting(d.status)) {
+    return [
+      { label: 'Decider', value: assigned ? `${assigned.name}${assigned.title ? `, ${assigned.title}` : ''}` : 'Not assigned', muted: !assigned },
+      { label: 'Needs', value: requiredRole ?? 'Any steward', muted: !requiredRole },
+    ];
+  }
+  const verb = d.status === 'rejected' ? 'Rejected' : 'Decided';
+  return [
+    { label: `${verb} by`, value: d.decidedBy?.name ?? 'Not recorded', muted: !d.decidedBy?.name },
+    ...(d.decidedAt ? [{ label: verb, value: decidedWhen(d.decidedAt, relative) }] : []),
+  ];
+}
