@@ -40,5 +40,20 @@ describe('the older queue runs (A-9)', () => {
       expect(r.cost.basis).toBe('simulated');
     }
   });
+
+  it('never predate their work item, and all stay a month or more back', () => {
+    const items = new Map(seededWorkItems().map((w) => [w.id, w]));
+    const monthAgo = Date.now() - 35 * 86_400_000 + 60_000;
+    const older = olderQueueReports();
+    expect(older.length).toBeGreaterThan(200);
+    for (const r of older) {
+      const item = items.get(r.workItemId!)!;
+      expect(Date.parse(r.startedAt!)).toBeGreaterThan(Date.parse(item.createdAt));
+      expect(Date.parse(r.endedAt)).toBeLessThanOrEqual(monthAgo);
+      if (item.completedAt) expect(Date.parse(r.endedAt)).toBeLessThanOrEqual(Date.parse(item.completedAt));
+      if (r.outcome !== 'done') expect(item.status).toBe('done');
+      expect(['p-auth-migration', 'p-observability']).not.toContain(r.initiativeId);
+    }
+  });
 });
 

@@ -63,6 +63,10 @@ export function demoAuthReports(): RunReport[] {
 
 /** How many older queue runs the default world holds: more than the Runs page's first page (200) with the reports above. */
 const OLDER_QUEUE_RUNS = 230;
+/** The newest an older queue run may be: past the 30-day activity window and the Runs list's first page. */
+const MIN_DAYS_BACK = 35;
+const HOUR = 3_600_000;
+const DAY = 24 * HOUR;
 
 /**
  * Older queue runs (ledger A-9): the work people queued on their own stories and tasks over the five months before
@@ -70,12 +74,23 @@ const OLDER_QUEUE_RUNS = 230;
  * item and the item's assignee from the seeded cast; none hit a wall (no obstacles), so the Recurring obstacles view
  * and the Auth Migration and Observability stories are untouched (neither initiative gets one). Only finished work
  * carries a failed or cancelled one, so no open item's brief opens with a months-old attempt. All are a month or
- * more old, so this month's and the last 30 days' spend are unchanged, and they are demo data (`simulated`).
- * Deterministic: the n-th run's item, day and outcome follow from n.
+ * more old (35 days at least), so this month's and the last 30 days' spend and the Runs list's first page are
+ * unchanged, and they are demo data (`simulated`). A run never predates its item: each falls between the item's
+ * creation and 35 days back (and not after the item was finished), so an item created in the last five weeks or so has
+ * none. Deterministic: the n-th run's item, day and outcome follow from n.
  */
 export function olderQueueReports(): RunReport[] {
+  const now = Date.parse(clock.nowIso());
+  // The span of time a run on each item may end in: after the item was created (with room for the run itself) and
+  // at least 35 days back, and no later than the item was finished. An item whose span is under a day hosts none.
   const items = seededWorkItems()
     .filter((w) => w.type !== 'epic' && w.assigneeName && !['p-auth-migration', 'p-observability'].includes(w.projectId))
+    .map((w) => {
+      const newest = Math.min(now - MIN_DAYS_BACK * DAY, w.completedAt ? Date.parse(w.completedAt) : Infinity) - 2 * HOUR;
+      const oldest = Date.parse(w.createdAt) + 2 * HOUR;
+      return { ...w, newest, oldest };
+    })
+    .filter((w) => w.newest - w.oldest >= DAY)
     .sort((a, b) => a.id.localeCompare(b.id));
   if (items.length === 0) return [];
   const said: Array<(title: string, first: string) => { outcome: 'done' | 'failed' | 'cancelled'; summary: string }> = [
@@ -87,7 +102,6 @@ export function olderQueueReports(): RunReport[] {
     (t, f) => ({ outcome: 'cancelled', summary: `${f} cancelled the run on "${t}" to change the brief before it finished.` }),
     (t, f) => ({ outcome: 'done', summary: `Refactored the module behind "${t}" with no change in behaviour; ${f} approved it.` }),
   ];
-  const now = Date.parse(clock.nowIso());
   return Array.from({ length: OLDER_QUEUE_RUNS }, (_, n) => {
     const item = items[n % items.length]!;
     const round = Math.floor(n / items.length);
@@ -100,8 +114,8 @@ export function olderQueueReports(): RunReport[] {
     let said1 = said[pick]!(item.title, first);
     while (item.status !== 'done' && said1.outcome !== 'done') { pick = (pick + 1) % said.length; said1 = said[pick]!(item.title, first); }
     const { outcome, summary } = said1;
-    // From 35 days back to about 180, newest first by n, at a working hour.
-    const endedAt = new Date(now - (35 + Math.floor(n * 145 / OLDER_QUEUE_RUNS)) * 86_400_000 - (2 + (n % 7)) * 3_600_000).toISOString();
+    // Somewhere in the item's span, spread by n; the span already keeps it 35 days back and after the item's creation.
+    const endedAt = new Date(item.newest - ((n * 61) % 97) / 97 * (item.newest - item.oldest)).toISOString();
     return {
       runRef: `job-q-${item.id.replace(/^wi-/, '')}-${round + 1}`, workItemId: item.id, initiativeId: item.projectId,
       executor: 'fleet', model: null,
