@@ -66,7 +66,7 @@ function OpeningsWorkspace() {
       headerActions={can('ManageCandidates')
         ? (
           <Inline gap="xs" wrap={false}>
-            <Button size="sm" variant="ghost" data-testid="interviews-settings-link" onClick={() => void navigate(SETTINGS_HREF)}>Settings</Button>
+            <Button size="sm" variant="ghost" data-testid="interviews-settings-link" onClick={() => void navigate(SETTINGS_HREF)}>Configuration</Button>
             <Button size="sm" variant="secondary" data-testid="interviews-new-opening" onClick={() => void navigate('/interviews/openings/new')}>New opening</Button>
           </Inline>
         )

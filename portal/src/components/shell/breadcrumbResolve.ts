@@ -58,7 +58,7 @@ const ACCESS_GROUPS: Record<string, string> = {
 };
 const ACCESS_LABELS: Record<string, string> = {
   catalog: 'Catalog', requests: 'Requests', approvals: 'Approvals', policies: 'Policies',
-  reviews: 'Reviews', audit: 'Audit', configuration: 'Configuration', settings: 'Access settings',
+  reviews: 'Reviews', audit: 'Audit', configuration: 'Configuration', settings: 'Delegation',
 };
 // The interviews tenant's rail (Layout.tsx NAV_ITEMS, docs/interviews-tenant-plan.md "Pages").
 // One entry per line; a lane adds its own below one of the slot comments.
@@ -89,7 +89,7 @@ const INTERVIEWS_LABELS: Record<string, string> = {
   // slot 2: a lane adds its entries just below this line
   openings: 'Openings',
   // slot 3: a lane adds its entries just below this line
-  settings: 'Settings',
+  settings: 'Configuration',
   rounds: 'Round',
   // slot 4: a lane adds its entries just below this line
   upcoming: 'Upcoming',

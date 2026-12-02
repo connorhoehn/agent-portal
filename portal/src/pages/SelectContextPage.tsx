@@ -46,6 +46,7 @@ import { workspaceRefusal } from './workspaceRefusal';
 import demoPortraits from '../lib/demoPortraits.json';
 import { roleGrants } from '../lib/capabilityGrants';
 import { BareFrame } from '../components/shell/BareFrame';
+import { tenantForPath, useDocumentTitle } from '../lib/documentTitle';
 
 const TENANT_META: Record<Tenant, { label: string; blurb: string; accent: string }> = {
   orgiq: { label: 'Work', blurb: 'Initiatives, people, decisions, and the work you do together', accent: 'var(--color-primary)' },
@@ -287,6 +288,9 @@ export default function SelectContextPage() {
   const selfAvatar = directory?.find(u => u.id === session?.sub)?.avatarUrl ?? undefined;
   const currentTenant = session?.tenant;
   const currentRole = session?.role;
+  // The chooser belongs to the workspace you are in: its tab and brand say that product's name (S-9, SW-25).
+  const brandTenant = tenantForPath('/workspaces', currentTenant);
+  useDocumentTitle('Workspaces', brandTenant);
 
   // A demo identity should not be choosing real workspaces when a real IdP is
   // configured — offer the actual sign-in instead of the grant list.
@@ -324,7 +328,7 @@ export default function SelectContextPage() {
       <Band>
         <Inline wrap align="center" justify="between" gap="sm" className="py-2.5">
           <T size="sm" className="font-bold tracking-[0.14em] text-[var(--color-primary)] uppercase">
-            Work
+            {tenantLabel(brandTenant)}
           </T>
           <Inline align="center" gap="sm">
             <Avatar name={name} size={24} src={selfAvatar} />
@@ -364,7 +368,7 @@ export default function SelectContextPage() {
             {refusal}
           </InlineAlert>
         )}
-        {referenceReturn && <T size="sm" className="text-text-secondary" wrap>Choose an Work workspace role to open the shared page.</T>}
+        {referenceReturn && <T size="sm" className="text-text-secondary" wrap>Choose a workspace role to open the shared page.</T>}
         {peopleEnabled ? (
           <Tabs
             className="-mb-px"

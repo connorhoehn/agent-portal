@@ -90,7 +90,7 @@ export const ACCESS_SURFACES: Record<AccessSurfaceId, AccessSurface> = {
   },
   settings: {
     id: 'settings', path: '/access/settings', group: 'System', phase: 'A3', composer: 'exempt',
-    title: 'Access settings',
+    title: 'Delegation',
     description: 'Delegate your approval decisions while you are away, and see the delegations you are part of.',
   },
 };

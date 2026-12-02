@@ -361,7 +361,7 @@ export const PAGES: readonly PageEntry[] = [
     keywords: ['audit', 'event', 'history', 'log', 'trail'] },
   { label: 'Configuration',      hint: 'Durations, stewards and sensitive items', path: '/access/configuration',                     tenant: 'access', group: 'System', pageId: 'access-configuration', roles: ['access-admin'],
     keywords: ['configuration', 'duration', 'steward', 'sensitive'] },
-  { label: 'Access settings',    hint: 'Your request notifications and views', path: '/access/settings',                           tenant: 'access', group: 'System', pageId: 'access-settings',
+  { label: 'Delegation',         hint: 'Hand your access decisions to someone while you are away', path: '/access/settings',                           tenant: 'access', group: 'System', pageId: 'access-settings',
     keywords: ['settings', 'preferences', 'notifications'] },
   // Interviews tenant — each role's own home (docs/interviews-tenant-plan.md
   // "Pages"), mirroring NAV_ITEMS in Layout.tsx and the routes' Gates.

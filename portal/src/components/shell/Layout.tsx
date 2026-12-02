@@ -50,7 +50,8 @@ import { ConversationInputProvider } from '@connorhoehn/ui-components/social/ric
 import { useFetch } from '../../hooks/useFetch';
 import { useCapabilities } from '../../lib/capabilities';
 import { useSession } from '../../lib/auth';
-import { Breadcrumbs } from './Breadcrumbs';
+import { Breadcrumbs, useShellBreadcrumbItems } from './Breadcrumbs';
+import { tenantForPath, useDocumentTitle } from '../../lib/documentTitle';
 import { AmbientVisitorTargets } from '../ambient/AmbientVisitor';
 import { TenantSwitcher } from './TenantSwitcher';
 import { MasqueradeMenu } from './MasqueradeMenu';
@@ -522,6 +523,10 @@ function ShellLayout() {
   // graphOverlay) — they read the token from the tenant element because the
   // ambient one is wrong there.
   const tenantAttr = session?.tenant ?? 'orgiq';
+  // The tab names the page and this tenant's own product (S-9): the trail's last crumb, which a record page
+  // replaces with its title, then the display name of the tenant the route belongs to.
+  const crumbItems = useShellBreadcrumbItems();
+  useDocumentTitle(crumbItems.at(-1)?.label ?? null, tenantForPath(location.pathname, session?.tenant));
   useEffect(() => {
     document.documentElement.setAttribute('data-tenant', tenantAttr);
   }, [tenantAttr]);

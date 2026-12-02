@@ -45,7 +45,7 @@ export default function SettingsPage() {
   const adapter = interviewsCollectionAdapter('settings', { setQuery, setFilter: setGroup, refresh });
 
   return (
-    <CollectionCommandPage data-testid="interviews-settings" title="Settings"
+    <CollectionCommandPage data-testid="interviews-settings" title="Configuration"
       description="What this deployment runs Candidates with: how long records are kept, the consents a call needs and who runs the code pad. Read only; they change in the deployment's environment.">
       <Stack gap="none" className="min-h-0 min-w-0 flex-1">
         <Stack gap="md" className="min-h-0 flex-1 overflow-auto px-[var(--ui-page-gutter)]">
@@ -63,7 +63,7 @@ export default function SettingsPage() {
           ) : (
             <DataTable narrow
               data-testid="interviews-settings-table"
-              aria-label="Settings"
+              aria-label="Configuration"
               data={rows}
               columns={COLUMNS}
               keyField={(r) => r.name}

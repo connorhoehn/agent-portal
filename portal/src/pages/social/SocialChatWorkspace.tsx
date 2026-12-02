@@ -39,6 +39,7 @@
 
 import { messageLanding } from './messageLanding';
 import { isValidElement, useCallback, useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from 'react';
+import { landingChannel, landingDm, landingTeamChannel } from './landingSelection';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { ViewportFillRegion } from '@connorhoehn/ui-components';
 import {
@@ -488,6 +489,20 @@ export default function SocialChatWorkspace({ route, embedding }: { route: Socia
 
   // At phone width the rail and the pane show one at a time (see the narrow explorer below).
   const narrow = useViewportWidth() < NARROW_PX;
+  // A list page opens its most recent item instead of a "Pick a…" placeholder (S-9, audit SW-27). At phone
+  // width the list and the pane show one at a time, so nothing opens on its own there; an empty list keeps
+  // its placeholder with the next step.
+  const landingTarget = narrow || picking || shelf ? null
+    : route === 'channels' && !slug && !embedding?.landing && channelsFetch.data ? landingChannel(channels)
+    : route === 'dms' && !rawLobby && dmsFetch.data ? landingDm(conversations)
+    : route === 'teams' && !teamChannel && !managing && teamsFetch.data ? landingTeamChannel(teams)
+    : null;
+  useEffect(() => {
+    if (!landingTarget) return;
+    if (route === 'channels') navigate(channelHref(landingTarget, base), { replace: true });
+    else if (route === 'dms') navigate(dmHref(landingTarget, base), { replace: true });
+    else if (route === 'teams') setParams({ channel: landingTarget }, { replace: true });
+  }, [landingTarget, route, base, navigate, setParams]);
   // ── The rail ──────────────────────────────────────────────────────────
   const activeTiles = embedding?.activePeople ? embedding.activePeople(people) : people;
   const railContext: WorkspaceRailContext = { query, online, here };

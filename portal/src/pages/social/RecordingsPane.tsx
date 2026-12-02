@@ -14,7 +14,7 @@
 //
 // The list and the player are the library's `RecordingList` + `RecordingPlayer`.
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { RecordingList, RecordingPlayer } from '@connorhoehn/ui-components/video';
 import {
@@ -26,6 +26,7 @@ import RoomRecordingSummary from './RoomRecordingSummary';
 import { useSocialPlane } from './socialPlane';
 import { isRoomLobby, roomSummarizeText, type RoomSummaryTarget } from './socialRoomSummary';
 import { socialSummarizeApi } from './socialSummarize';
+import { landingRecording } from './landingSelection';
 import { formatDuration, lobbyLabel, mayDeleteRecording, recordingItems, type NameOf, type SocialRecording, type SocialRoom, type SocialSource } from './socialPlatform';
 
 interface RecordingsResponse { source: SocialSource; recordings: SocialRecording[]; counts: { total: number; ready: number } }
@@ -50,6 +51,9 @@ export default function RecordingsPane({ me, nameOf, rooms, mayManage, postTarge
   const [confirmDelete, setConfirmDelete] = useState<SocialRecording | null>(null);
 
   const select = (id: string | null) => setParams(id ? { recording: id } : {}, { replace: true });
+  // Nothing chosen: open the newest recording rather than a "Pick a recording" placeholder (S-9, audit SW-27).
+  const landing = !selectedId && data ? landingRecording(recs) : null;
+  useEffect(() => { if (landing) setParams({ recording: landing }, { replace: true }); }, [landing, setParams]);
 
   /** A DM call's conversation is its lobby; a room call's private card is drawn here, below. */
   const summaryChannel = (r: SocialRecording): string | null => (r.lobbyName.startsWith('social:dm:') || isRoomLobby(r.lobbyName) ? r.lobbyName : null);

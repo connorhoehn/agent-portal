@@ -160,9 +160,13 @@ test('an opening beside the Openings rail has Hire, Openings and its own crumb, 
     [{ label: 'Hire' }, open, { label: 'op-backend', path: '/interviews/openings/op-backend', id: 'op-backend' }, { label: 'Edit' }]);
 });
 
-test('the tenant\'s read-only settings sit under Openings, which links to them', () => {
+test('the tenant\'s read-only Configuration sits under Openings, which links to it (S-9: one name for a tenant\'s settings)', () => {
   assert.deepEqual(resolveBreadcrumbs('/interviews/settings', 'recruiter'),
-    [{ label: 'Hire' }, { label: 'Openings', path: '/interviews/openings' }, { label: 'Settings' }]);
+    [{ label: 'Hire' }, { label: 'Openings', path: '/interviews/openings' }, { label: 'Configuration' }]);
+});
+
+test('Access\'s personal page is named for what it holds, not a second "settings" (S-9)', () => {
+  assert.equal(resolveBreadcrumbs('/access/settings', 'requester').at(-1)?.label, 'Delegation');
 });
 
 test('a candidate page reads its home by the viewer’s role, and assign / debrief end the trail', () => {
