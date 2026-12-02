@@ -1,10 +1,12 @@
 // Ledger W-4 (audit WP-6): an initiative's name and summary edited in place,
-// and closing (with a reason, confirmed in place) and reopening it. Shown in
-// the Details pane; each control appears only when the initiative read's
+// and closing (with a reason, confirmed in place) and reopening it. The name
+// is edited by clicking the page header's title (useInitiativeRename, ui-components
+// 2.554.0 onTitleChange); the summary and the lifecycle are in the Details pane.
+// Each control appears only when the initiative read's
 // `manage` says this person may use it (initiativeManageModel.ts), and the
 // server enforces the same rule (PATCH /api/graph/projects/:id).
 
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { InlineEditableText } from '@connorhoehn/ui-components';
 import { ConfirmButton, InlineAlert, Stack, T } from '@connorhoehn/ui-components/shared';
 import { sendJson } from '../../lib/writeJson';
@@ -19,12 +21,34 @@ function refusal(err: unknown): string {
   return err instanceof Error && err.message ? err.message : 'The change could not be saved. Try again.';
 }
 
-/** The name and summary: editable in place for those who may, plain text otherwise. */
+/**
+ * The page header's title edits the name in place, for those the initiative read
+ * says may rename it: spread `headerProps` on the PageHeader, show `error` under it.
+ */
+export function useInitiativeRename(project: ProjectDetail | null | undefined, onChanged: () => void) {
+  const [error, setError] = useState<string | null>(null);
+  const id = project?.id;
+  const rename = useCallback(async (name: string) => {
+    if (!id) return;
+    setError(null);
+    try {
+      await sendJson(`/api/graph/projects/${encodeURIComponent(id)}`, 'PATCH', { name: name.slice(0, NAME_MAX) });
+      onChanged();
+    } catch (err) { setError(refusal(err)); }
+  }, [id, onChanged]);
+  const may = !!project && initiativeManageView(project).rename;
+  return {
+    headerProps: may ? { onTitleChange: (name: string) => { if (name !== project!.name) void rename(name); }, titleEditLabel: 'Initiative name' } : {},
+    error: error ? <InlineAlert tone="error" onDismiss={() => setError(null)} data-testid="initiative-rename-error">{error}</InlineAlert> : null,
+  };
+}
+
+/** The summary: editable in place for those who may, plain text otherwise (the name is the header's title). */
 export function InitiativeIdentity({ project, onChanged }: { project: ProjectDetail; onChanged: () => void }) {
   const view = initiativeManageView(project);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const save = async (body: { name?: string; summary?: string | null }) => {
+  const save = async (body: { summary?: string | null }) => {
     setSaving(true); setError(null);
     try {
       await sendJson(`/api/graph/projects/${encodeURIComponent(project.id)}`, 'PATCH', body);
@@ -40,8 +64,6 @@ export function InitiativeIdentity({ project, onChanged }: { project: ProjectDet
   }
   return (
     <Stack gap="xs" data-testid="initiative-manage-identity">
-      <InlineEditableText label="Initiative name" tone="title" required maxLength={NAME_MAX} value={project.name} disabled={saving}
-        onCommit={(v) => { if (v !== project.name) void save({ name: v }); }} data-testid="initiative-name-edit" />
       <InlineEditableText label="Summary" tone="muted" multiline rows={3} maxLength={SUMMARY_MAX} value={project.summary ?? ''}
         placeholder="Say what this initiative is for" disabled={saving}
         onCommit={(v) => { if (v !== (project.summary ?? '')) void save({ summary: v || null }); }} data-testid="initiative-summary-edit" />

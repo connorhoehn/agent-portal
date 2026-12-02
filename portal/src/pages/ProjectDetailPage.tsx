@@ -127,7 +127,7 @@ import { postInitiativeComment } from './projects/initiativeComment';
 import { InitiativeComposer } from './projects/InitiativeComposer';
 import { CHANNEL_FILTERS, channelConversationMessages, initiativeConversationMessages, parseChannelFilter, type ChannelConversationFilter, type InitiativeConversationFilter } from './projects/initiativeConversationModel';
 import { InitiativeDetailsTrigger, type InitiativeFactsInput } from './projects/InitiativeDetailsCard';
-import { InitiativeClosedNotice } from './projects/InitiativeManage';
+import { InitiativeClosedNotice, useInitiativeRename } from './projects/InitiativeManage';
 import { useInitiativeSocialChannel } from './projects/InitiativeDiscussion';
 import { NOT_A_MEMBER_REASON, discussionAccess, initiativeDiscussionTarget } from './projects/initiativeDiscussionTarget';
 import { DiscussionElsewhereNotice } from './projects/DiscussionElsewhereNotice';
@@ -305,6 +305,8 @@ function ProjectDetailPage() {
   const pickAction = useCallback((text: string) => { setActionDraft(previous => ({ text, n: (previous?.n ?? 0) + 1 })); }, []);
   const { data: project, isLoading: projLoading, error: projError, refresh: refreshProject } =
     useFetch<ProjectDetail>(id ? `/api/graph/projects/${encodeURIComponent(id)}` : '');
+  // Ledger W-4: the header's title renames the initiative, for those its read says may.
+  const rename = useInitiativeRename(project, refreshProject);
 
   // `error`/`degraded` are kept: with the work_items read failing, an empty
   // tree must read as a failure, never as "No work yet — create an epic…".
@@ -572,6 +574,7 @@ function ProjectDetailPage() {
     owner: callOwner,
     smes: callSmes,
     onOpenPeople: () => setTab('contributors'),
+    narrow: !wideActions,
   });
   // The page's conversation thread is the shell's right pane (the library
   // SidePane); its ONE composer is docked at the bottom of the content column
@@ -782,8 +785,10 @@ function ProjectDetailPage() {
         activeTab={tab}
         onTabChange={setTab}
         className="px-6"
+        {...rename.headerProps}
         data-testid="initiative-header"
       />
+      {rename.error && <Stack gap="none" className="px-6">{rename.error}</Stack>}
       {/* Ledger W-4: a closed initiative says so, with who closed it and why. */}
       <Stack gap="none" className="px-6 empty:hidden"><InitiativeClosedNotice project={project} /></Stack>
       {/* A call running on this initiative, for everyone who may read it (ledger S-4). */}

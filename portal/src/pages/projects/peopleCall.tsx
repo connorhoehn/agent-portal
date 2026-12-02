@@ -51,6 +51,11 @@ export interface UsePeopleCallInput {
    * page's name on the ring and on their call. Omitted for a call between people (they see the caller).
    */
   ringTitle?: string;
+  /**
+   * Whether "Calls are off …" shows as words beside the button (default) or only as the
+   * disabled button's hover title: a narrow header keeps its buttons on the title's row.
+   */
+  offReasonInline?: boolean;
 }
 
 export interface PeopleCallView {
@@ -68,7 +73,7 @@ export interface PeopleCallView {
 }
 
 export function usePeopleCall({
-  people: peopleIn, channel, title, nobodyReason, startTestId, compactDock = false, bindFooter = true, ringTitle,
+  people: peopleIn, channel, title, nobodyReason, startTestId, compactDock = false, bindFooter = true, ringTitle, offReasonInline = true,
 }: UsePeopleCallInput): PeopleCallView {
   const host = useCallHost();
   const people = useMemo(() => uniquePeople(peopleIn), [peopleIn]);
@@ -138,7 +143,7 @@ export function usePeopleCall({
           {running ? 'Join call' : 'Start call'}
         </Inline>
       </Button>
-      {offline && <T size="xs" data-testid={`${startTestId}-off`}>{ready.reason}</T>}
+      {offline && offReasonInline && <T size="xs" data-testid={`${startTestId}-off`}>{ready.reason}</T>}
     </Inline>
   );
 

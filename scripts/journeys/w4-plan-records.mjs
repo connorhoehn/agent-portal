@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Ledger W-4 (audit WP-6, WP-7, WP-8, WP-13): plan records can be managed after they are made.
-//   W4.a  Vera (org leader) renames an initiative in place in its Details pane (click the name, type, Enter)
+//   W4.a  Vera (org leader) renames an initiative by clicking its title in the page header (type, Enter); the Details pane has no second name editor
+//   W4.i  at 1440 and 1280 the header shows the whole title with its buttons on the same row, and the edit field stays inside the title cell
 //   W4.b  she closes it with a reason, confirmed in place; the page and the list say it is closed, and new work is refused
 //   W4.c  she reopens it; it goes back to the status it had
 //   W4.m  Theo (member) sees none of those controls, and the server refuses each write
@@ -106,7 +107,9 @@ try {
   await step('W4.a', async () => {
     statusBefore = (await project(vera))?.status;
     const page = await details(vera);
-    await page.getByTestId('initiative-name-edit').click();
+    // One place to rename: the page header's title (ui-components 2.554.0 onTitleChange), not the Details pane.
+    const paneEditors = await page.getByTestId('initiative-name-edit').count();
+    await page.getByRole('button', { name: /^Initiative name: .*Click to edit/ }).first().click();
     const box = page.getByRole('textbox', { name: 'Initiative name' });
     await box.fill(NEW_NAME);
     await box.press('Enter');
@@ -115,7 +118,47 @@ try {
     await page.close();
     const p = await project(vera);
     const recorded = p?.history?.[0];
-    return { ok: p?.name === NEW_NAME && recorded?.kind === 'edited', detail: `name "${p?.name}", recorded ${recorded?.kind} "${recorded?.detail}" by ${recorded?.byName}; ${f}` };
+    return { ok: p?.name === NEW_NAME && recorded?.kind === 'edited' && paneEditors === 0, detail: `name "${p?.name}", ${paneEditors} Details-pane name editors, recorded ${recorded?.kind} "${recorded?.detail}" by ${recorded?.byName}; ${f}` };
+  });
+
+  // The editable title lays out like a read-only one (ui-components 2.554.1 InlineEditableText bare):
+  // at 1440 and 1280 the whole title shows with the header's buttons on its row, and the edit field stays inside its cell.
+  await step('W4.i', async () => {
+    const page = await open(vera, `/iq/projects/${INITIATIVE}`, (p) => p.getByTestId('initiative-header'));
+    const notes = [];
+    let ok = true;
+    for (const width of [1440, 1280]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.waitForTimeout(300);
+      const header = page.getByTestId('initiative-header');
+      const read = await header.evaluate((h) => {
+        const title = h.querySelector('h1, h2');
+        const actions = h.querySelector('[data-testid="initiative-header-actions"]');
+        const t = title?.getBoundingClientRect(); const a = actions?.getBoundingClientRect();
+        return { text: title?.textContent ?? '', clipped: title ? title.scrollWidth > title.clientWidth + 1 : true,
+          sameRow: !!(t && a && Math.abs((t.top + t.height / 2) - (a.top + a.height / 2)) < 12), titleH: t?.height ?? 0 };
+      });
+      const f1 = await shot(page, `W4i-header-${width}`);
+      await page.getByRole('button', { name: /^Initiative name: .*Click to edit/ }).first().click();
+      const box = page.getByRole('textbox', { name: 'Initiative name' });
+      await box.waitFor({ timeout: 10_000 });
+      const edit = await header.evaluate((h) => {
+        const input = h.querySelector('input, textarea');
+        const cell = h.querySelector('h1, h2');
+        const actions = h.querySelector('[data-testid="initiative-header-actions"]');
+        const i = input?.getBoundingClientRect(); const c = cell?.getBoundingClientRect(); const a = actions?.getBoundingClientRect();
+        const inside = !!(i && c && i.left >= c.left - 1 && i.right <= c.right + 1);
+        const clearOfActions = !a || !i || i.right <= a.left + 1 || i.bottom <= a.top + 1 || i.top >= a.bottom - 1;
+        return { inside, clearOfActions, headerScrolls: h.scrollWidth > h.clientWidth + 1 };
+      });
+      const f2 = await shot(page, `W4i-header-${width}-editing`);
+      await box.press('Escape');
+      const good = !read.clipped && read.sameRow && edit.inside && edit.clearOfActions && !edit.headerScrolls;
+      ok = ok && good;
+      notes.push(`${width}: "${read.text}" clipped=${read.clipped} sameRow=${read.sameRow} edit inside=${edit.inside} clearOfActions=${edit.clearOfActions} headerScrolls=${edit.headerScrolls} (${f1}, ${f2})`);
+    }
+    await page.close();
+    return { ok, detail: notes.join('; ') };
   });
 
   await step('W4.b', async () => {
@@ -201,7 +244,7 @@ try {
 
   await step('W4.m', async () => {
     const page = await details(theo);
-    const controls = await page.getByTestId('initiative-name-edit').count() + await page.getByTestId('initiative-close-open').count() + await page.getByTestId('initiative-reopen').count();
+    const controls = await page.getByTestId('initiative-name-edit').count() + await page.getByRole('button', { name: /^Initiative name: .*Click to edit/ }).count() + await page.getByTestId('initiative-close-open').count() + await page.getByTestId('initiative-reopen').count();
     const f = await shot(page, 'W4m-member-details');
     await page.close();
     const p = await project(theo);

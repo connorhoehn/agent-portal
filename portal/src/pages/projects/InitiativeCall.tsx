@@ -16,6 +16,8 @@ export interface UseInitiativeCallInput {
   smes: InitiativeCallPerson[];
   /** The dock's People button — the page shows its Contributors. */
   onOpenPeople(): void;
+  /** The header's column is narrow: "Calls are off" moves to the button's hover title (W-4). */
+  narrow?: boolean;
 }
 
 export interface InitiativeCallView {
@@ -25,7 +27,7 @@ export interface InitiativeCallView {
   dock: ReactNode;
 }
 
-export function useInitiativeCall({ project, owner, smes, onOpenPeople }: UseInitiativeCallInput): InitiativeCallView {
+export function useInitiativeCall({ project, owner, smes, onOpenPeople, narrow = false }: UseInitiativeCallInput): InitiativeCallView {
   const people = useMemo(() => initiativeCallPeople(owner, smes), [owner, smes]);
   const { startButton, dock } = usePeopleCall({
     people,
@@ -39,6 +41,7 @@ export function useInitiativeCall({ project, owner, smes, onOpenPeople }: UseIni
     compactDock: true,
     bindFooter: false,
     ringTitle: project?.name || undefined,
+    offReasonInline: !narrow,
   });
   // Footer Huddle opens or joins the shared page lobby. The header's Start
   // call can still ring the owner/SMEs into that same authorized lobby.
