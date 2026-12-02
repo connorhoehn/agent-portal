@@ -11,7 +11,8 @@
 //      + 3 × keyword Jaccard(work item title + description,
 //                            runbook title + use_when + keywords + tools)
 //      + health (proven +1, unproven 0, drifting −1).
-//      Dropped: keyword Jaccard 0 with no pin and no label hit.
+//      Dropped: no pin, no label hit, and fewer uncommon shared terms than the scope asks
+//      (two for an org-wide runbook, one for a scoped one; audit WB-35).
 //   4. Order: pinned, then score descending, then id.
 //
 // The budget (whole runbooks, at most MAX_GIVEN_RUNBOOKS) is assembleBrief's
@@ -99,6 +100,20 @@ export function noneReason(selection: Selection, considered: number): string {
 }
 const HEALTH_WEIGHT = { proven: 1, unproven: 0, drifting: -1 } as const;
 
+/**
+ * An org-wide runbook matched on terms alone must share at least this many with the work, none of
+ * them a common engineering word (audit WB-35: the org-wide "Journey validation" was given to a
+ * tech-debt run for sharing "stale, run", and "Gateway presence API" for sharing "api"). A runbook
+ * scoped to the run's repo, initiative or a tool it names needs one uncommon shared term: its scope
+ * already says it is about this work. A label hit or a pin still gives a runbook on its own.
+ */
+export const MIN_SHARED_TERMS = 2;
+export const MIN_SHARED_TERMS_SCOPED = 1;
+/** Words nearly every work item and runbook use; sharing them says nothing about the subject. Stemmed, as tokens() returns them. */
+export const COMMON_TERMS = new Set(['run', 'api', 'fix', 'add', 'updat', 'update', 'chang', 'change', 'test', 'code', 'work',
+  'make', 'use', 'new', 'old', 'stale', 'step', 'check', 'file', 'page', 'data', 'error', 'issu', 'issue',
+  'support', 'clean', 'cleanup', 'remov', 'remove', 'delet', 'delete', 'set', 'get', 'call', 'flow', 'task', 'item', 'thing']);
+
 const base = (repo: string | null | undefined) => (repo ? repo.replace(/\.git$/, '').split('/').pop()!.toLowerCase() : '');
 const cmp = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
@@ -150,12 +165,15 @@ export function selectRunbooks(work: WorkItemContext, candidates: readonly Runbo
 
     const rbTerms = tokens([doc.title, ...doc.use_when, ...doc.triggers.keywords, ...doc.triggers.tools].join(' '));
     const jac = similarity(workTerms, rbTerms);
-    if (jac > 0) reasons.push(`keywords ${sharedTokens(workTerms, rbTerms).slice(0, 5).join(', ')}`);
+    const shared = sharedTokens(workTerms, rbTerms).filter((t) => !COMMON_TERMS.has(t));
+    const termMatch = shared.length >= (rb.scope.kind === 'org' ? MIN_SHARED_TERMS : MIN_SHARED_TERMS_SCOPED);
+    if (termMatch) reasons.push(`keywords ${shared.slice(0, 5).join(', ')}`);
 
     const hits = labelHits.length + (repoHit ? 1 : 0);
     // No label hit and no shared term: not given (docs/learning-loop-design.md stage 4). A repo
     // trigger alone is not a reason — it would hand every task in that repo the same runbook.
-    if (jac === 0 && !pinned && labelHits.length === 0) { excluded.push({ runbook_id: rb.id, reason: 'no_match' }); continue; }
+    // Fewer than MIN_SHARED_TERMS uncommon shared terms is no match either (audit WB-35).
+    if (!termMatch && !pinned && labelHits.length === 0) { excluded.push({ runbook_id: rb.id, reason: 'no_match' }); continue; }
 
     const score = round4(scopeScore + 2 * hits + 3 * jac + HEALTH_WEIGHT[c.health.status]);
     picked.push({
