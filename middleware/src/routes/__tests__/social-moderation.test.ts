@@ -24,7 +24,7 @@ import request from '../../test-support/http.js';
 import { socialEmbedRouter, socialRouter } from '../social.js';
 import { requireTenant } from '../../lib/authz.js';
 import { errorHandler } from '../../lib/async-handler.js';
-import { socialChat } from '../../lib/social-chat.js';
+import { postThreadMessage, socialChat } from '../../lib/social-chat.js';
 import { mayRemoveMessage } from '../../lib/social-moderation.js';
 import { setNotificationSink, type NotificationInputLike } from '../../lib/social-notify.js';
 import { type Role, type Session } from '../../lib/session.js';
@@ -116,6 +116,15 @@ describe('a moderator removes someone else\'s message', () => {
     expect(item.payload).toMatchObject({ tenant: 'social', kind: 'message-removed', channel: 'social:ch:general', moderatorId: 'u-mira' });
     expect(item.action?.href).toBe('/social/channels/general');
     expect(JSON.stringify(item)).not.toContain('billing export');
+  });
+
+  it('a membership line (the library\'s, stamped with the actor) is not a message to remove', async () => {
+    const at = new Date().toISOString();
+    await postThreadMessage({ id: 'membership-line-1', clientId: 'system', channel: 'social:ch:general', userId: 'u-theo', message: 'Theo added Sana', timestamp: at,
+      metadata: { kind: 'membership', event: 'added', system: true } });
+    const res = await request(mira()).post('/api/social/channels/general/messages/membership-line-1/remove').send({ reason: 'x' });
+    expect(res.status).toBe(404);
+    expect(socialModerationLogFixture.rows()).toHaveLength(0);
   });
 
   it('refuses on an archived channel until it is restored', async () => {

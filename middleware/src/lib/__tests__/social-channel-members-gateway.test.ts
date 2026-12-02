@@ -11,6 +11,10 @@ jest.mock('../role-registry.js', () => ({ roleRegistry: () => [
   { id: 'moderator', tenant: 'social', capabilities: ['ViewSocial', 'PostMessage', 'StartCall'] },
   { id: 'community-admin', tenant: 'social', capabilities: ['ViewSocial', 'PostMessage', 'StartCall'] },
 ] }));
+jest.mock('@aws-sdk/client-verifiedpermissions', () => ({
+  VerifiedPermissionsClient: class { send() { return Promise.resolve({}); } },
+  IsAuthorizedCommand: class {},
+}));
 
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -92,6 +96,11 @@ const chatMessages = (o: Open, channel: string) => o.frames
 // library's own addMembers / removeMember frames are refused on Social channels
 // (the route keeps the last owner from going, the library does not).
 import { socialChat } from '../social-chat.js';
+import express from 'express';
+import request from '../../test-support/http.js';
+import { socialRouter } from '../../routes/social.js';
+import { requireTenant } from '../authz.js';
+import { errorHandler } from '../async-handler.js';
 
 const MODS = 'social:ch:moderators';
 const lena = () => session('u-lena', 'Lena Brandt', 'social', { social: ['moderator'] });
@@ -133,5 +142,50 @@ describe('a removed member at the gateway', () => {
       expect(socialChat().membershipStore.isActiveMember(MODS, 'u-lena')).toBe(true);
       expect(socialChat().membershipStore.isActiveMember(MODS, 'u-sana')).toBe(false);
     } finally { L.ws.close(); }
+  });
+
+  it('on a channel whose members the library keeps, its last owner cannot leave (protectLastOwner); a direct message is untouched', async () => {
+    const L = await connect(lena());
+    const GROUP = 'social:grp:owner-guard';
+    try {
+      send(L, { service: 'chat', action: 'join', channel: GROUP });
+      send(L, { service: 'chat', action: 'addMembers', channel: GROUP, userIds: ['u-sana'], history: { mode: 'none' } });
+      await until(() => L.frames.some((f) => f.type === 'chat' && f.action === 'membersUpdated' && f['channel'] === GROUP));
+      expect((await socialChat().membershipStore.getMember(GROUP, 'u-lena'))?.role).toBe('owner');
+      send(L, { service: 'chat', action: 'removeMember', channel: GROUP, userId: 'u-lena' });
+      await until(() => L.frames.some((f) => f.type === 'error' && f['channel'] === GROUP && JSON.stringify(f).includes('last-owner')));
+      expect((await socialChat().membershipStore.getMember(GROUP, 'u-lena'))?.removedAt ?? null).toBeNull();
+      // A direct message has fixed members: the library refuses before the guard is asked.
+      const DM = 'social:dm:u-lena:u-sana';
+      send(L, { service: 'chat', action: 'removeMember', channel: DM, userId: 'u-lena' });
+      await until(() => L.frames.some((f) => f.type === 'error' && f['channel'] === DM));
+      expect(L.frames.some((f) => f['channel'] === DM && JSON.stringify(f).includes('last-owner'))).toBe(false);
+    } finally { L.ws.close(); }
+  });
+
+  it('POST /channels/:slug/owner hands over through the library: one ownership line, the roster goes out, no second notice', async () => {
+    const app = express();
+    app.use(express.json());
+    app.use((req, _res, next) => { req.session = lena(); next(); });
+    app.use('/api/social', requireTenant('social'), socialRouter);
+    app.use(errorHandler);
+    // The first test removed Mira; she is a member again.
+    const row = await socialChat().membershipStore.getMember(MODS, 'u-mira');
+    await socialChat().membershipStore.putMember({ ...row!, role: 'member', removedAt: null });
+    const M = await connect(mira());
+    try {
+      send(M, { service: 'chat', action: 'join', channel: MODS });
+      await settle();
+      const before = socialChannelMessagesFixture.rows().filter((m) => m.channel === MODS).length;
+      const res = await request(app).post('/api/social/channels/moderators/owner').send({ userId: 'u-mira' });
+      expect(res.status).toBe(200);
+      expect(res.body.members.find((m: { userId: string }) => m.userId === 'u-mira').role).toBe('owner');
+      await until(() => M.frames.some((f) => f.type === 'chat' && f.action === 'membersUpdated' && f['channel'] === MODS));
+      await settle();
+      const lines = socialChannelMessagesFixture.rows().filter((m) => m.channel === MODS).slice(before);
+      expect(lines).toHaveLength(1);
+      expect(lines[0]!.metadata).toMatchObject({ kind: 'membership', event: 'ownershipTransferred', actorId: 'u-lena', userIds: ['u-mira'], system: true });
+      expect(lines[0]!.message).toBe('Lena Brandt handed ownership to Mira Okafor');
+    } finally { M.ws.close(); }
   });
 });

@@ -72,7 +72,7 @@ import { MemoryCallChatStateStore, RedisCallChatStateStore } from './call-chat-s
 import { createRedisStore, type GatewayRedisStore } from './redis-store.js';
 import { createGatewayNotificationStore, releaseGatewayNotificationStore, seedMockNotifications } from './notification-store.js';
 import { admitTenantNotification, setNotificationSink } from './social-notify.js';
-import { createSocialChatBackend, setSocialChatBackend, setThreadLiveAppend, setThreadLiveFrame, setThreadLiveModeration, setThreadLiveUpdate, type SocialChatBackend } from './social-chat.js';
+import { createSocialChatBackend, setSocialChatBackend, setThreadLiveAppend, setThreadLiveFrame, setThreadLiveModeration, setThreadLiveOwnership, setThreadLiveUpdate, type SocialChatBackend } from './social-chat.js';
 import { createReactionStore, gatewayUploadConfig, uploadFeatureOptions } from './gateway-attachments.js';
 import { tenantActivity, tenantPipeline } from './gateway-run-feed.js';
 import { directRecipientFilter } from './direct-recipient.js';
@@ -375,6 +375,15 @@ export function attachRealtimeGateway(server: Server, opts: AttachGatewayOptions
         // A moderator's removal of someone else's message (0.158.0; ledger S-2, CM-8): the host's
         // rule (lib/social-moderation.ts). Social channels answer the frame in the wrapper above.
         authorizeModeration: socialAuthorizeModeration(getCtx),
+        // The last active owner of a closed channel can neither leave nor be removed through the
+        // library's removeMember frame (0.158.0). On for every channel, because it is harmless where
+        // it does not apply: a direct message has fixed members (the library refuses first), a huddle's
+        // membership follows its call (withHuddleChat refuses the frame; a huddle ends with the call,
+        // never through this frame), and Social channels refuse the frame for the portal's routes
+        // (lib/social-channel-membership.ts), which keep the same rule themselves. What remains are
+        // channels the library's own addMembers closed, whose adder becomes the owner: there the owner
+        // hands over with the transferOwnership frame before leaving, instead of orphaning the channel.
+        protectLastOwner: true,
         onMessageChanged: bothHooks(storeHooks.onMessageChanged, bell.onMessageChanged),
         onReadReceipt: bothHooks(storeHooks.onReadReceipt, bell.onReadReceipt),
         membershipStore: huddleMembershipStore(chatOpts.membershipStore, () => chatRuntime),
@@ -501,6 +510,9 @@ export function attachRealtimeGateway(server: Server, opts: AttachGatewayOptions
     if (!result.ok && result.code === 'store-failed') throw new Error('the removal was not stored');
     return result.ok ? result.message : null;
   });
+  // An owner's hand-over from the portal's route (S-2): the library writes the rows, its membership line and the roster.
+  setThreadLiveOwnership(async (channel, fromUserId, toUserId, { actorName, name }) =>
+    (await handle.services.chat?.transferOwnership(channel, fromUserId, toUserId, { actorName, name })) ?? { ok: false, code: 'store-failed' });
   if (inbox.memory) void seedMockNotifications().catch(() => undefined);
   status = { gateway: 'on', store, chatStore: chatBackend.kind };
   ready = clusterRouter ? () => clusterRouter.isReady() : null;
@@ -539,6 +551,7 @@ export function attachRealtimeGateway(server: Server, opts: AttachGatewayOptions
         setThreadLiveFrame(null);
         setThreadLiveUpdate(null);
         setThreadLiveModeration(null);
+        setThreadLiveOwnership(null);
         releaseGatewayNotificationStore();
         handleRef = null;
         await redis?.quit();

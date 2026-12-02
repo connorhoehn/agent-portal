@@ -3,9 +3,13 @@
 // .../members/:userId`, `POST .../owner` and `.../leave` (routes/social.ts).
 // Those routes keep the channel's last owner from leaving or being removed while
 // others remain, record each change in the channel, and archive a channel whose
-// last member left. The chat library's own `addMembers` and `removeMember`
-// frames do none of that (an owner may remove themselves; anyone may leave), so
-// on `social:ch:` channels the gateway refuses them with a pointer to the route.
+// last member left. Since 0.158.0 the library's `protectLastOwner` (on in
+// lib/realtime-gateway.ts) keeps the last owner too, but its `addMembers` and
+// `removeMember` frames still skip the rest: no archive when the last member
+// leaves, no check that the channel is archived or that the added people exist,
+// and they bypass the routes' Social-admin rule. So on `social:ch:` channels the
+// gateway still refuses them with a pointer to the route. A hand-over
+// (`POST .../owner`) is the library's `transferOwnership`, called by the route.
 // Every other channel keeps the library's behaviour.
 //
 // The library's `removeMessage` frame (a moderator's removal, 0.158.0) is

@@ -61,7 +61,7 @@ import { unreadFor } from '../mock/social-channels.js';
 import { listModeration, type SocialModerationRow } from '../providers/social-moderation.js';
 import { moderatesChannel, removeAsModerator } from '../lib/social-moderation.js';
 import { createChannel, DuplicateChannelError, getChannel, listChannels, setChannelArchived, updateChannel, type SocialChannelPrivacy, type SocialChannelRow } from '../providers/social-channels.js';
-import { postThreadMessage } from '../lib/social-chat.js';
+import { postThreadMessage, transferChannelOwnership } from '../lib/social-chat.js';
 import { liveMessageId } from '../lib/work-thread.js';
 import { invalidateChannel } from '../lib/gateway/authority-invalidation.js';
 import { listUsers } from '../providers/identity.js';
@@ -427,7 +427,8 @@ socialRouter.post('/channels/:slug/restore', socialGate('ViewSocial'), socialHan
 // The membership store's writes reach the gateway's invalidation seam, so a
 // removed member's cached verdicts go at once. The library's own addMembers and
 // removeMember frames are refused on these channels (lib/social-channel-membership.ts):
-// it would let the last owner go, which these routes do not.
+// they skip the archive of an emptied channel and the routes' admin rule. An owner's
+// hand-over is the library's transferOwnership (lib/social-chat.ts transferChannelOwnership).
 
 /** The channel's current members, owners first, by name. */
 async function channelMembers(slug: string) {
@@ -505,13 +506,21 @@ socialRouter.post('/channels/:slug/owner', socialGate('ViewSocial'), socialHandl
   if (!target || target.removedAt) throw new ValidationError(`ownership goes to a current member of #${row.slug}`);
   if (target.role === 'owner') throw new ValidationError('they already own it');
   if (row.archivedAt) throw new AppError(409, `#${row.slug} is archived; restore it first`);
-  await chat.membershipStore.putMember({ ...target, role: 'owner' });
-  // An owner hands it over (they stay as a member); a Social admin who does not own it only adds an owner.
-  const mine = await chat.membershipStore.getMember(channel, userId);
-  if (mine && !mine.removedAt && mine.role === 'owner') await chat.membershipStore.putMember({ ...mine, role: 'member' });
   const names = await displayNames();
-  await channelNotice(row.slug, userId, `handed ownership of the channel to ${names.get(target.userId) ?? target.userId}`,
-    { kind: 'owner-handed', from: userId, to: target.userId });
+  const mine = await chat.membershipStore.getMember(channel, userId);
+  const toName = names.get(target.userId) ?? target.userId;
+  if (mine && !mine.removedAt && mine.role === 'owner') {
+    // An owner hands it over and stays as a member. With the gateway on, the library's
+    // transferOwnership writes the rows, its own membership line and the roster; the
+    // portal adds no second notice. Without it the rows are written here and the line is ours.
+    const via = await transferChannelOwnership(channel, userId, target.userId, { actorName: names.get(userId) ?? userId, name: toName });
+    if (via === 'rows') await channelNotice(row.slug, userId, `handed ownership of the channel to ${toName}`, { kind: 'owner-handed', from: userId, to: target.userId });
+  } else {
+    // A Social admin who does not own the channel only adds an owner; the library's
+    // transferOwnership needs an owner to act, so this stays the portal's write and line.
+    await chat.membershipStore.putMember({ ...target, role: 'owner' });
+    await channelNotice(row.slug, userId, `made ${toName} an owner of the channel`, { kind: 'owner-added', by: userId, to: target.userId });
+  }
   res.json({ members: await channelMembers(row.slug) });
 })));
 

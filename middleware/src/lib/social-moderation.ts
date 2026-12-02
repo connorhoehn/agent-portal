@@ -76,7 +76,8 @@ export async function removeAsModerator(session: Session, channel: string, messa
   // A non-reader learns nothing about the message: the channel check runs first.
   const moderates = await moderatesChannel(session, channel);
   if (!moderates.ok) return moderates;
-  if (!message || message.deletedAt || message.metadata?.['deleted'] === true || message.metadata?.['channelNotice']) {
+  if (!message || message.deletedAt || message.metadata?.['deleted'] === true || message.metadata?.['channelNotice']
+    || message.metadata?.['system'] === true || message.metadata?.['kind'] === 'membership') {
     return { ok: false, status: 404, error: 'no such message' };
   }
   const allowed = await mayRemoveMessage(session, channel, message);

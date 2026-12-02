@@ -648,6 +648,39 @@ export async function updateThreadMessage(channel: string, messageId: string,
   return target.updateMessage(channel, messageId, { metadata: merged, ...(patch.message ? { message: patch.message } : {}) });
 }
 
+type LiveOwnership = (channel: string, fromUserId: string, toUserId: string, opts: { actorName: string; name: string }) =>
+  Promise<{ ok: true } | { ok: false; code: string }>;
+let liveOwnership: LiveOwnership | null = null;
+
+/** The gateway's live half of an ownership hand-over (the ChatService's `transferOwnership`); null when the gateway is off. */
+export function setThreadLiveOwnership(next: LiveOwnership | null): void {
+  liveOwnership = next;
+}
+
+/**
+ * An active owner hands a channel to another active member and becomes a plain
+ * member (ledger S-2). With the gateway on, the library's `transferOwnership`
+ * writes both rows, stores its own membership line and sends everyone the new
+ * roster: the answer is 'library' and the caller posts no notice of its own.
+ * Without the gateway the rows are written here and the answer is 'rows', so
+ * the caller posts the line itself. Either way one line reaches the channel.
+ */
+export async function transferChannelOwnership(channel: string, fromUserId: string, toUserId: string, opts: { actorName: string; name: string }):
+  Promise<'library' | 'rows'> {
+  if (liveOwnership) {
+    const result = await liveOwnership(channel, fromUserId, toUserId, opts);
+    if (!result.ok) throw new Error(`the hand-over was refused (${result.code})`);
+    return 'library';
+  }
+  const members = socialChat().membershipStore;
+  const from = await members.getMember(channel, fromUserId);
+  const to = await members.getMember(channel, toUserId);
+  if (!from || from.removedAt || from.role !== 'owner' || !to || to.removedAt) throw new Error('the hand-over needs an active owner and an active member');
+  await members.putMember({ ...to, role: 'owner' });
+  await members.putMember({ ...from, role: 'member' });
+  return 'rows';
+}
+
 type LiveModeration = (channel: string, messageId: string, removedBy: string) => Promise<ChatMessage | null>;
 let liveModeration: LiveModeration | null = null;
 
