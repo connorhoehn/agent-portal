@@ -622,6 +622,16 @@ describe('capability boundaries that must not regress', () => {
     expect(role('*/admin').granted).toEqual(['*']);
   });
 
+  test('Social settings and team removal (S-2, CM-9, CM-31): no new action', () => {
+    // routes/social.ts: GET /settings is ViewSocial (every Social role reads who may create channels);
+    // PATCH /settings is ManageSocialConfig (the community admin only). POST /channels stays ManageChannels,
+    // and under channelCreation=admins the handler also asks ManageSocialConfig. DELETE /teams/:id/members/:user
+    // stays ManageTeams for someone else (the team's owner, checked in the provider), ViewSocial for yourself.
+    expect(['participant', 'moderator', 'community-admin'].map((r) => has(`social/${r}`, 'ViewSocial'))).toEqual([true, true, true]);
+    expect(['participant', 'moderator', 'community-admin'].map((r) => has(`social/${r}`, 'ManageSocialConfig'))).toEqual([false, false, true]);
+    expect(['participant', 'moderator', 'community-admin'].map((r) => has(`social/${r}`, 'ManageTeams'))).toEqual([false, true, true]);
+  });
+
   test('an orgiq member cannot view the assessment tenant', () => {
     expect(has('orgiq/member', 'ViewAssessment')).toBe(false);
   });

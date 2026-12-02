@@ -65,3 +65,13 @@ CREATE TABLE IF NOT EXISTS social_moderation_log (
 ALTER TABLE social_moderation_log ADD COLUMN IF NOT EXISTS kind TEXT NOT NULL DEFAULT 'message-removed';
 ALTER TABLE social_moderation_log ADD COLUMN IF NOT EXISTS detail TEXT;
 CREATE INDEX IF NOT EXISTS social_moderation_log_channel ON social_moderation_log (tenant, channel, removed_at DESC);
+
+-- S-2 (CM-9): Social's workspace settings, one row per key (first: channel-creation = moderators | admins).
+CREATE TABLE IF NOT EXISTS social_settings (
+  tenant      TEXT        NOT NULL DEFAULT 'social',
+  key         TEXT        NOT NULL,
+  value       TEXT        NOT NULL,
+  updated_by  TEXT        NOT NULL,
+  updated_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (tenant, key)
+);

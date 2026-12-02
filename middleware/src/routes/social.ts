@@ -13,7 +13,8 @@
 // reads. Rooms/teams/recordings arrive in S2, bindings in E (socialEmbedRouter).
 //
 //   GET  /channels                 public channels + private ones you are in
-//   POST /channels                 create (ManageChannels); you become its owner
+//   POST /channels                 create (ManageChannels; Social admins only when the setting says so); you become its owner
+//   GET  /settings                 the workspace's settings (ViewSocial); PATCH /settings changes them (ManageSocialConfig)
 //   GET  /channels/:slug           the channel, its members, recent messages
 //   POST /channels/:slug/join      join a public channel
 //   POST /channels/:slug/leave     leave
@@ -59,6 +60,7 @@ import { notifySocialTeamRemoval, resolveConversationItems } from '../lib/social
 import { clock } from '../mock/core/index.js';
 import { unreadFor } from '../mock/social-channels.js';
 import { listModeration, recordModeration, type SocialModerationRow } from '../providers/social-moderation.js';
+import { CHANNEL_CREATION_VALUES, readSocialSettings, writeChannelCreation, type ChannelCreation } from '../providers/social-settings.js';
 import { MODERATION_REASON_MAX, moderatesChannel, moderatorOf, removeAsModerator } from '../lib/social-moderation.js';
 import { createChannel, DuplicateChannelError, getChannel, listChannels, setChannelArchived, updateChannel, type SocialChannelPrivacy, type SocialChannelRow } from '../providers/social-channels.js';
 import { postThreadMessage, transferChannelOwnership } from '../lib/social-chat.js';
@@ -281,6 +283,10 @@ socialRouter.post('/channels/:slug/read', socialGate('ViewSocial'), socialHandle
 
 socialRouter.post('/channels', socialGate('ManageChannels'), socialHandler('post /channels', asyncHandler(async (req, res) => {
   const userId = me(req);
+  // The workspace's setting (S-2, CM-9): a curated workspace keeps channel creation to Social admins.
+  if ((await readSocialSettings()).channelCreation === 'admins' && await socialActionRole(req.session!, 'ManageSocialConfig') === null) {
+    throw new AppError(403, 'In this workspace only a community admin creates channels. Ask one to create it.');
+  }
   const body = (req.body ?? {}) as { name?: unknown; description?: unknown; privacy?: unknown };
   const name = typeof body.name === 'string' ? body.name.trim().replace(/^#/, '') : '';
   if (!name || name.length > NAME_MAX) throw new ValidationError(`a channel needs a name of 1–${NAME_MAX} characters`);
@@ -597,6 +603,33 @@ socialRouter.get('/channels/:slug/removals', socialGate('ViewSocial'), socialHan
 socialRouter.get('/moderation', socialGate('ManageSocialConfig'), socialHandler('get /moderation', asyncHandler(async (_req, res) => {
   const names = await displayNames();
   res.json({ removals: await Promise.all((await listModeration()).map((r) => moderationView(r, names))) });
+})));
+
+// ── Settings (S-2, CM-9) ─────────────────────────────────────────────────────
+//   GET   /settings                       everyone with Social access reads them (the channel list's New button asks)
+//   PATCH /settings {channelCreation}     Social admins; each change is a moderation-log row
+socialRouter.get('/settings', socialGate('ViewSocial'), socialHandler('get /settings', asyncHandler(async (_req, res) => {
+  const settings = await readSocialSettings();
+  const names = await displayNames();
+  res.json({ settings: { ...settings, updatedByName: settings.updatedBy ? names.get(settings.updatedBy) ?? settings.updatedBy : null } });
+})));
+
+socialRouter.patch('/settings', socialGate('ManageSocialConfig'), socialHandler('patch /settings', asyncHandler(async (req, res) => {
+  const body = (req.body ?? {}) as { channelCreation?: unknown; reason?: unknown };
+  const value = body.channelCreation;
+  if (typeof value !== 'string' || !(CHANNEL_CREATION_VALUES as readonly string[]).includes(value)) {
+    throw new ValidationError(`channelCreation is one of ${CHANNEL_CREATION_VALUES.join(', ')}`);
+  }
+  const userId = me(req);
+  const before = await readSocialSettings();
+  const settings = before.channelCreation === value ? before : await writeChannelCreation(value as ChannelCreation, userId);
+  if (before.channelCreation !== value) {
+    const reason = typeof body.reason === 'string' ? body.reason.replace(/\s+/g, ' ').trim().slice(0, MODERATION_REASON_MAX) : '';
+    await recordModeration({ channel: 'social:settings', messageId: '', authorId: userId, moderatorId: userId, reason,
+      kind: 'setting-changed', detail: `Who creates channels: ${value === 'admins' ? 'community admins only' : 'moderators and admins'}` });
+  }
+  const names = await displayNames();
+  res.json({ settings: { ...settings, updatedByName: settings.updatedBy ? names.get(settings.updatedBy) ?? settings.updatedBy : null } });
 })));
 
 export async function socialDirectMessages(userId: string, names: Map<string, string>, limit = Infinity,

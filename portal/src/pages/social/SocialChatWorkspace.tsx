@@ -204,6 +204,9 @@ export default function SocialChatWorkspace({ route, embedding }: { route: Socia
   const can = (action: Parameters<typeof tenantCapabilities.can>[0]) => (plane.embedded ? !!planeCapabilities.data?.actions[action] : tenantCapabilities.can(action));
   const ready = plane.embedded ? !!planeCapabilities.data : tenantCapabilities.ready;
   const mayCreateChannel = ready && can('ManageChannels');
+  // Social's setting (S-2, CM-9): a curated workspace keeps new channels to community admins (rooms are unaffected).
+  const socialSettings = useFetch<{ settings: { channelCreation: 'moderators' | 'admins' } }>(plane.embedded ? null : `${api}/settings`);
+  const mayCreateTextChannel = mayCreateChannel && (socialSettings.data?.settings.channelCreation !== 'admins' || can('ManageSocialConfig'));
   const mayManageTeams = ready && can('ManageTeams');
   const mayManageRecordings = ready && can('ManageRecordings');
   // The composer is offered only to a reader whose CURRENT grants allow posting (the plane's own capabilities when embedded).
@@ -634,7 +637,7 @@ export default function SocialChatWorkspace({ route, embedding }: { route: Socia
       })}
       sectionActions={{
         'Direct messages': [{ label: 'New message', icon: <PlusIcon size={12} />, onClick: openNewDm, 'data-testid': 'social-rail-new-dm' }],
-        ...(mayCreateChannel ? {
+        ...(mayCreateTextChannel ? {
           Channels: [{
             label: 'Create a channel', icon: <PlusIcon size={12} />,
             onClick: (trigger: HTMLElement) => { channelAnchor.current = trigger; setCreatingChannel(true); },
@@ -756,10 +759,10 @@ export default function SocialChatWorkspace({ route, embedding }: { route: Socia
       if (!slug) {
         return channels.length === 0
           ? <EmptyState testId="social-empty-channels" align="start" title="No channels yet"
-            description={mayCreateChannel
+            description={mayCreateTextChannel
               ? 'Channels are where a community talks in the open. None exist in this workspace yet — create the first one.'
               : 'Channels are where a community talks in the open. None exist in this workspace yet; a moderator can create one.'}
-            {...(mayCreateChannel ? { action: <Button variant="primary" size="sm" onClick={(e) => { channelAnchor.current = e.currentTarget; setCreatingChannel(true); }} data-testid="social-empty-create-channel">Create a channel</Button> } : {})} />
+            {...(mayCreateTextChannel ? { action: <Button variant="primary" size="sm" onClick={(e) => { channelAnchor.current = e.currentTarget; setCreatingChannel(true); }} data-testid="social-empty-create-channel">Create a channel</Button> } : {})} />
           : <EmptyState align="start" title="Pick a channel" description="Choose a channel on the left to read it. A channel you are not in shows a Join button first." />;
       }
       if (!openChannel) return <EmptyState align="start" testId="social-channel-missing" title={`#${slug} is not available`} description="This channel does not exist, or it is private and you are not a member." />;

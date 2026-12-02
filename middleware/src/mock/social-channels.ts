@@ -281,3 +281,14 @@ export const socialModerationLogFixture = defineFixture<SocialModerationRow>({
     empty: () => [],
   },
 });
+
+/** Social's workspace settings (S-2, CM-9): one row per setting key. */
+export interface SocialSettingRow { tenant: 'social'; key: string; value: string; updatedBy: string; updatedAt: string }
+
+export const socialSettingsFixture = defineFixture<SocialSettingRow>({
+  key: 'social.settings',
+  scenarios: {
+    default: () => [],
+    empty: () => [],
+  },
+});

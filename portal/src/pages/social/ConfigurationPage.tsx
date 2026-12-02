@@ -1,9 +1,8 @@
 // /social/configuration — how this workspace is set up
 // (docs/social-tenant-design.md §4.1, §4.5 — lane S2).
 //
-// Read-only for now, and says so: nothing in the social tenant has an
-// editable setting yet (retention and room policy are platform-api's
-// defaults). What it shows is real — who holds which role here
+// Its first setting (S-2, CM-9): who may create a channel, changed in place
+// by a community admin and enforced on the server. What else it shows is real — who holds which role here
 // (`GET /api/social/summary`, counted from the identity store), what each role
 // may do, and where each surface's data lives (the `source` each
 // `/api/social/*` read reports: platform-api, or dev:mock's fixtures).
@@ -17,12 +16,13 @@
 // which only a holder of ManageUsers / ViewIdentityAdmin may read; anyone else
 // sees their own column and a line saying who can see the rest.
 
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import {
-  Chip, DataTable, EmptyState, ErrorState, Inline, InlineAlert, KeyValue, LoadingState, PageHeader, PageSection, Stack,
+  Chip, DataTable, EmptyState, ErrorState, Inline, InlineAlert, KeyValue, LoadingState, PageHeader, PageSection, SegmentedControl, Stack, T,
   type DataTableColumn,
 } from '@connorhoehn/ui-components/shared';
 import { useFetch } from '../../hooks/useFetch';
+import { writeJson } from '../../lib/writeJson';
 import { useSession } from '../../lib/auth';
 import { useCapabilities, type Action } from '../../lib/capabilities';
 import { roleLabel, type SocialSource } from './socialPlatform';
@@ -45,9 +45,58 @@ const REMOVAL_COLUMNS: DataTableColumn<Removal>[] = [
   { key: 'reason', header: 'Reason', render: (r) => r.reason || '—' },
 ];
 
+/** Social's settings (`GET /api/social/settings`; S-2, CM-9). The first: who may create a channel. */
+interface Settings { channelCreation: 'moderators' | 'admins'; updatedByName: string | null; updatedAt: string | null }
+const CREATION_OPTIONS = [
+  { value: 'moderators', label: 'Moderators and admins' },
+  { value: 'admins', label: 'Community admins only' },
+];
+
+/** Changed in place by a community admin; everyone else reads it. The server refuses anyone else (403). */
+function WorkspaceSettings({ mayConfigure, onChanged }: { mayConfigure: boolean; onChanged: () => void }) {
+  const settings = useFetch<{ settings: Settings }>('/api/social/settings');
+  const [problem, setProblem] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const current = settings.data?.settings;
+  async function change(value: string) {
+    if (!current || value === current.channelCreation) return;
+    setBusy(true); setProblem(null);
+    const res = await writeJson('/api/social/settings', 'PATCH', { channelCreation: value });
+    setBusy(false);
+    if (!res.ok) { setProblem(res.error ?? 'The setting was not changed.'); return; }
+    settings.refresh(); onChanged();
+  }
+  return (
+    <PageSection size="sm" title="Settings" data-testid="social-configuration-settings">
+      {settings.isLoading && !current ? <LoadingState label="Loading the settings…" /> : settings.error && !current ? (
+        <ErrorState title="The settings could not be loaded" description={settings.error} actionLabel="Try again" onAction={settings.refresh} />
+      ) : current ? (
+        <Stack gap="xs">
+          <Inline gap="md" justify="between" wrap>
+            <Stack gap="none">
+              <T size="sm" weight="medium" id="social-setting-channel-creation">Who can create channels</T>
+              <T size="sm" tone="secondary">
+                {current.channelCreation === 'admins'
+                  ? 'Only community admins start new channels; moderators ask one.'
+                  : 'Moderators and community admins start new channels.'}
+                {current.updatedByName && current.updatedAt ? ` Last changed by ${current.updatedByName}, ${new Date(current.updatedAt).toLocaleString()}.` : ''}
+              </T>
+            </Stack>
+            <Stack gap="none" data-testid="social-setting-channel-creation" data-value={current.channelCreation}>
+              <SegmentedControl size="sm" options={CREATION_OPTIONS} value={current.channelCreation} onChange={(v) => void change(v)}
+                disabled={!mayConfigure || busy} aria-labelledby="social-setting-channel-creation" />
+            </Stack>
+          </Inline>
+          {problem && <InlineAlert tone="error" onDismiss={() => setProblem(null)}>{problem}</InlineAlert>}
+        </Stack>
+      ) : null}
+    </PageSection>
+  );
+}
+
 /** The moderation log (ledger S-2, audit CM-25): each message a moderator removed, newest first. */
-function ModerationLog() {
-  const log = useFetch<{ removals: Removal[] }>('/api/social/moderation');
+function ModerationLog({ version }: { version: number }) {
+  const log = useFetch<{ removals: Removal[] }>(`/api/social/moderation${version ? `?v=${version}` : ''}`);
   return (
     <PageSection size="sm" title="Moderation" count={log.data?.removals.length} data-testid="social-configuration-moderation">
       {log.isLoading && !log.data ? <LoadingState label="Loading the moderation log…" /> : log.error && !log.data ? (
@@ -92,6 +141,7 @@ export default function ConfigurationPage() {
   const mayConfigure = ready && can('ManageSocialConfig');
   const mayReadRoles = ready && (can('ManageUsers') || can('ViewIdentityAdmin'));
   const summary = useFetch<Summary>('/api/social/summary');
+  const [logVersion, setLogVersion] = useState(0);
   const registry = useFetch<RoleDefinition[]>(mayReadRoles ? '/api/identity/roles?tenant=social' : null);
 
   // Columns: every social role (plus admin) when the registry is readable, else the caller's own.
@@ -118,11 +168,12 @@ export default function ConfigurationPage() {
   return (
     <Stack gap="lg" data-testid="social-configuration-page">
       <PageHeader title="Configuration" description="How this workspace is set up: who is in it, what each role may do, and where its data lives." />
-      <InlineAlert tone="info" data-testid="social-configuration-readonly">
-        {mayConfigure
-          ? 'Nothing here is editable yet — retention and room policy use platform-api\'s defaults. Your role may configure this workspace, so you will be one of the people who changes them.'
-          : 'Only a community admin can change this workspace\'s configuration. You can see how it is set up.'}
-      </InlineAlert>
+      {!mayConfigure && (
+        <InlineAlert tone="info" data-testid="social-configuration-readonly">
+          Only a community admin can change this workspace's settings. You can see how it is set up.
+        </InlineAlert>
+      )}
+      <WorkspaceSettings mayConfigure={mayConfigure} onChanged={() => setLogVersion((n) => n + 1)} />
       {summary.isLoading && !summary.data ? <LoadingState label="Loading the workspace…" /> : summary.error && !summary.data ? (
         <ErrorState title="The workspace could not be loaded" description={summary.error} actionLabel="Try again" onAction={summary.refresh} />
       ) : !summary.data || summary.data.members.total === 0 ? (
@@ -140,7 +191,7 @@ export default function ConfigurationPage() {
               )}
             </Stack>
           </PageSection>
-          {mayConfigure && <ModerationLog />}
+          {mayConfigure && <ModerationLog version={logVersion} />}
           <PageSection size="sm" title="People" count={summary.data.members.total} data-testid="social-configuration-people">
             <Inline gap="sm" wrap>
               {Object.entries(summary.data.members.byRole)
