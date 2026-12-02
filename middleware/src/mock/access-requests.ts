@@ -46,6 +46,8 @@ export interface AccessRequestRow {
   expiryWarnedAt: string | null;
   /** Ledger AC-3: the active grant request this one renews (access_requests.renews_request_id), else null or absent. */
   renewsRequestId?: string | null;
+  /** Ledger AC-2 (PA-23): the workspace's entry role granted with this item, because the beneficiary held none there. */
+  entryRole?: string | null;
 }
 
 export interface AccessStepRow {
@@ -113,9 +115,10 @@ export const accessRequestsFixture = defineFixture<AccessRequestRow>({
       req('req-0001', 'u-rhea', 'role:orgiq:sme',
         'I am picking up the SSO cutover stories and need to dispatch agent work against the sprint envelope.', '30d', 'submitted',
         clock.hoursAgo(3)),
-      req('req-0002', 'u-rhea', 'initiative:p-auth-migration',
+      { ...req('req-0002', 'u-rhea', 'initiative:p-auth-migration',
         'Pairing with Vera on the SAML shim retirement for the next two sprints.', '30d', 'pending',
-        clock.daysAgo(2)),
+        // Rhea holds no Work role, so the membership carries Work's entry role with it (ledger AC-2, PA-23).
+        clock.daysAgo(2)), entryRole: 'member' },
       // Omar's seven days as an operator, granted and run out: provisioned 11 days ago, lapsed 4 days ago.
       req('req-0003', 'u-omar', 'role:pipelines:operator',
         'Covering the on-call approvals rotation for the ingest pipelines for a week.', '7d', 'expired',

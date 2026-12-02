@@ -3,6 +3,7 @@
 //   AC2.a  Priya asks for Operator in Pipelines for Ines, an author: the policy blocks it, and it is filed as blocked with the reason in plain words
 //   AC2.b  Priya filed it, so she cannot override it; Malik overrides it with a written reason, and the request goes to its approvers
 //   AC2.c  the request's trail shows the block and the override, with Malik's reason
+//   AC2.d  Priya asks for Member of Observability Platform for Rhea, who holds no Work role: the form says so, she adds Work's entry role to the same request, and the record shows it
 //
 //   cd portal && JOURNEY_MIDDLEWARE_PORT=4471 JOURNEY_PORTAL_PORT=5471 node ../scripts/journeys/run-demo-moments.mjs --journey access-ac2
 import assert from 'node:assert/strict';
@@ -104,6 +105,21 @@ try {
     await page.close();
     return { ok: /Blocked by policy/.test(events) && /Policy override/.test(events) && events.includes(REASON.slice(0, 30)),
       detail: `trail: "${events.replace(/\s+/g, ' ').slice(0, 220)}"; ${file}` };
+  });
+  await step('AC2.d', async () => {
+    const page = await open(priya, '/access/requests/new?item=initiative%3Ap-observability&for=u-rhea', (p) => p.getByTestId('access-new-add-entry'));
+    const said = await page.getByTestId('access-new-needs-entry').innerText();
+    await page.getByTestId('access-new-add-entry').click();
+    await page.getByTestId('access-new-entry-added').waitFor({ timeout: 20_000 });
+    const file = await shot(page, 'AC2d-entry-added');
+    await page.close();
+    const filed = await api(priya, 'POST', '/api/access/requests', { itemId: 'initiative:p-observability', beneficiaryId: 'u-rhea', justification: JUST, duration: '30d', withEntry: true });
+    const rec = await open(priya, `/access/requests/${encodeURIComponent(filed.body.id)}`, (p) => p.getByTestId('access-request-entry-role'));
+    const shown = await rec.getByTestId('access-request-entry-role').innerText();
+    const file2 = await shot(rec, 'AC2d-record');
+    await rec.close();
+    return { ok: /holds no role in Work/.test(said) && filed.status === 201 && /Member in Work/i.test(shown),
+      detail: `form: "${said.slice(0, 100)}"; filed ${filed.status}; record: "${shown}"; ${file}, ${file2}` };
   });
 } finally {
   await browser.close();

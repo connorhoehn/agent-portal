@@ -250,6 +250,55 @@ describe('a request a blocking policy stops at submit (ledger AC-2, PA-22)', () 
   });
 });
 
+describe('a membership for someone who cannot enter its workspace (ledger AC-2, PA-23)', () => {
+  const MEMBER = { itemId: 'initiative:p-observability', justification: JUST, duration: '30d', beneficiaryId: 'u-rhea' };
+  it('is refused at submit in plain words, naming the entry role to add; the preview says the same', async () => {
+    const priya = await signIn('u-priya');
+    const res = await request(app).post('/api/access/requests').set('Cookie', priya).send(MEMBER);
+    expect(res.status).toBe(409);
+    expect(res.body.error).toMatch(/^Rhea Castellanos holds no role in Work, so Member of Observability Platform would not let them in/);
+    expect(res.body.needsEntry).toMatchObject({ tenant: 'orgiq', role: 'member' });
+    const pv = await request(app).post('/api/access/requests/preview').set('Cookie', priya).send({ itemId: MEMBER.itemId, beneficiaryId: 'u-rhea' });
+    expect(pv.body.refusal).toMatchObject({ status: 409, needsEntry: { role: 'member' } });
+    expect((await request(app).post('/api/access/requests').set('Cookie', priya).send({ ...MEMBER, withEntry: 'yes' })).status).toBe(400);
+  });
+
+  it('with the entry role added, one approval chain grants both; the record and the trail say so', async () => {
+    const priya = await signIn('u-priya');
+    const res = await request(app).post('/api/access/requests').set('Cookie', priya).send({ ...MEMBER, withEntry: true });
+    expect(res.status).toBe(201);
+    const r = res.body as AccessRequest;
+    expect(r.entryRole).toMatchObject({ tenant: 'orgiq', role: 'member' });
+    for (let i = 0; i < 4; i++) {
+      const cur = ((await request(app).get(`/api/access/requests/${r.id}`).set('Cookie', priya)).body as AccessRequest).steps.find((s) => s.status === 'current');
+      if (!cur) break;
+      const who = await signIn(cur.eligible[0]!.id);
+      expect((await request(app).post(`/api/access/requests/${r.id}/steps/${cur.step}/decide`).set('Cookie', who).send({ decision: 'approve' })).status).toBe(200);
+    }
+    expect(((await request(app).get(`/api/access/requests/${r.id}`).set('Cookie', priya)).body as AccessRequest).status).toBe('active');
+    expect((await getUser('u-rhea'))!.grants['orgiq']).toEqual(['member']);
+    expect(accessEventsFixture.rows().find((e) => e.requestId === r.id && e.kind === 'provisioned')?.reason).toMatch(/with member in orgiq to enter the workspace/);
+  });
+
+  it('is refused again at grant when the entry role was never part of the request', async () => {
+    const priya = await signIn('u-priya');
+    // Theo is a Work member: his membership files clear; then his Work role goes before the last approval.
+    const res = await request(app).post('/api/access/requests').set('Cookie', priya).send({ ...MEMBER, beneficiaryId: 'u-theo' });
+    expect(res.status).toBe(201);
+    const id = (res.body as AccessRequest).id;
+    await setGrants('u-theo', { social: ['participant'] });
+    for (let i = 0; i < 4; i++) {
+      const cur = ((await request(app).get(`/api/access/requests/${id}`).set('Cookie', priya)).body as AccessRequest).steps.find((s) => s.status === 'current');
+      if (!cur) break;
+      const who = await signIn(cur.eligible[0]!.id);
+      await request(app).post(`/api/access/requests/${id}/steps/${cur.step}/decide`).set('Cookie', who).send({ decision: 'approve' });
+    }
+    const after = (await request(app).get(`/api/access/requests/${id}`).set('Cookie', priya)).body as AccessRequest;
+    expect(after.status).toBe('approved');
+    expect(after.provisionedAt).toBeNull();
+  });
+});
+
 describe('manual revoke', () => {
   it('an access admin revokes an active grant: the role is removed, the epoch bumps, the old cookie is retired; 409 unless active', async () => {
     const nora = cookieOf(await request(app).post('/api/session/login').send({ userId: 'u-nora' }));

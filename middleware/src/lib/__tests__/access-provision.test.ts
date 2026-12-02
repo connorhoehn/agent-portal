@@ -137,8 +137,8 @@ describe('provisionAccess: an initiative membership', () => {
     expect(out.request.status).toBe('active');
     expect(findInitiative('p-auth-migration')!.smes).toContain('p-rhea');
     expect((await listInitiativeMemberships('p-rhea')).map((m) => [m.id, m.membership])).toEqual([['p-auth-migration', 'contributor']]);
-    // Her grants are untouched: a membership is not a role.
-    expect((await getUser('u-rhea'))!.grants).toEqual({ access: ['requester'] });
+    // A membership is not a role; the request carried Work's entry role, because she held none (ledger AC-2, PA-23).
+    expect((await getUser('u-rhea'))!.grants).toEqual({ access: ['requester'], orgiq: ['member'] });
     initiatives.reset();
     expect(findInitiative('p-auth-migration')!.smes).toEqual(seededSmes);
   });
@@ -215,11 +215,13 @@ describe('concurrent writers to one person\'s grants (lane A finding, 2026-10-14
   it('grant + grant: two requests for one beneficiary provisioned at once keep both roles, no bump', async () => {
     approve('req-0001');
     second('req-0099', 'capability:orgiq:budgets-read');
+    // Rhea holds no Work role, so the capability carries Work's entry role (ledger AC-2, PA-23).
+    row('req-0099').entryRole = 'member';
     const epoch = (await getUser('u-rhea'))!.epoch;
     const [a, b] = await Promise.all([provisionAccess({ id: 'req-0001' }), provisionAccess({ id: 'req-0099' })]);
     expect([a.changed, b.changed]).toEqual([true, true]);
     const after = (await getUser('u-rhea', { authoritative: true }))!;
-    expect(after.grants).toEqual({ access: ['requester'], orgiq: ['sme', 'budgets-reader'] });
+    expect({ ...after.grants, orgiq: [...after.grants['orgiq']!].sort() }).toEqual({ access: ['requester'], orgiq: ['budgets-reader', 'member', 'sme'] });
     expect(after.epoch).toBe(epoch);
   });
 

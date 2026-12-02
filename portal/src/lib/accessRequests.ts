@@ -23,6 +23,9 @@ export type ReviewStatus = 'open' | 'closed';
 export type ReviewDecision = 'keep' | 'revoke';
 export type Tone = 'neutral' | 'success' | 'warning' | 'danger' | 'info' | 'caution' | 'accent';
 
+/** Ledger AC-2 (PA-23): the entry role a request adds so its item is usable. */
+export interface EntryNeed { tenant: string; role: string; title: string }
+
 export interface SodConflict { policyId: string; /** The policy's own name. */ title?: string; reason: string; severity: SodSeverity; /** Ledger AC-2: the policy allows no exception. */ noOverride?: true }
 
 export interface CatalogItem {
@@ -92,6 +95,8 @@ export interface AccessRequest {
   renewsRequestId?: string | null;
   renewal?: { opensAt: string; requestId: string | null } | null;
   sod: { verdict: 'clear' | SodSeverity; conflicts: SodConflict[]; overriddenBy?: AccessPerson | null; overrideReason?: string | null };
+  /** Ledger AC-2 (PA-23): the entry role this request also grants. */
+  entryRole?: EntryNeed | null;
   can: {
     decide: boolean; withdraw: boolean; viewAudit: boolean;
     /** ProvisionAccess on an active grant (lane A2 manual revoke). */
@@ -414,6 +419,8 @@ export interface RequestDraft {
   duration: AccessDuration | '';
   /** The extra reason a standing grant needs (design A6). */
   standingReason: string;
+  /** Ledger AC-2 (PA-23): also grant the workspace's entry role, because the beneficiary holds none there. */
+  withEntry?: boolean;
 }
 
 export const EMPTY_DRAFT: RequestDraft = { beneficiaryId: '', itemId: '', justification: '', duration: '', standingReason: '' };
@@ -450,7 +457,7 @@ export interface AccessRequestPreview {
   sod: { verdict: 'clear' | SodSeverity; conflicts: SodConflict[] };
   duration: AccessDuration;
   expiresIfProvisionedNow: string | null;
-  refusal: null | { status: number; error: string; requestId?: string };
+  refusal: null | { status: number; error: string; requestId?: string; needsEntry?: EntryNeed };
 }
 
 /** Who decides a previewed step, in words. */
@@ -471,7 +478,7 @@ export function untilLabel(duration: AccessDuration, expiresIfProvisionedNow: st
 }
 
 /** The POST body (`docs/access-tenant-api.md`): only the keys the route accepts. */
-export function submitBody(draft: RequestDraft, selfId: string): { itemId: string; justification: string; duration: AccessDuration; beneficiaryId?: string } {
+export function submitBody(draft: RequestDraft, selfId: string): { itemId: string; justification: string; duration: AccessDuration; beneficiaryId?: string; withEntry?: true } {
   if (!draft.duration) throw new Error('Choose a duration before submitting.');
   const justification = draft.duration === 'standing'
     ? `${draft.justification.trim()}\n\nStanding access: ${draft.standingReason.trim()}`
@@ -479,6 +486,7 @@ export function submitBody(draft: RequestDraft, selfId: string): { itemId: strin
   return {
     itemId: draft.itemId, justification, duration: draft.duration,
     ...(draft.beneficiaryId && draft.beneficiaryId !== selfId ? { beneficiaryId: draft.beneficiaryId } : {}),
+    ...(draft.withEntry ? { withEntry: true as const } : {}),
   };
 }
 

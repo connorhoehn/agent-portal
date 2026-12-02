@@ -14,7 +14,7 @@ import { ACCESS_TENANTS, type AccessTenant } from './types.js';
 import { TENANT_MANIFEST } from '../tenants.generated.js';
 
 /** The manifest's display names (tenants/manifest.json, DE-29). */
-const TENANT_TITLES: Readonly<Record<AccessTenant, string>> = Object.fromEntries(
+export const TENANT_TITLES: Readonly<Record<AccessTenant, string>> = Object.fromEntries(
   ACCESS_TENANTS.map((t) => [t, TENANT_MANIFEST[t].displayName]),
 ) as Record<AccessTenant, string>;
 
@@ -79,4 +79,23 @@ export function requestItem(request: { kind: 'grant' | 'revocation'; itemId: str
   const known = catalog.find((i) => i.id === request.itemId);
   if (known) return known;
   return request.kind === 'revocation' ? roleItem(request.itemId) ?? undefined : undefined;
+}
+
+/**
+ * Ledger AC-2 (PA-23): the role that lets a person enter a workspace at all — the first, least role the
+ * manifest lists for it (Work member, Social participant, Pipelines author, ...).
+ */
+export function entryRoleOf(tenant: string): string | null {
+  return (TENANT_MANIFEST as Record<string, { roles: readonly string[] }>)[tenant]?.roles[0] ?? null;
+}
+
+/**
+ * The entry role a grant of `item` would still need for its beneficiary to use it, else null: an initiative
+ * membership, a capability or an envelope means nothing to someone who holds no role in the item's workspace.
+ * A workspace role is its own entry.
+ */
+export function missingEntry(item: Pick<AccessCatalogRow, 'kind' | 'tenant'>, grants: Record<string, readonly string[]>): string | null {
+  if (item.kind === 'tenant-role') return null;
+  if ((grants[item.tenant] ?? []).length > 0) return null;
+  return entryRoleOf(item.tenant);
 }

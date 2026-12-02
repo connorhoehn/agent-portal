@@ -45,11 +45,11 @@ import { renewalOpensAt } from '../lib/access-expiry.js';
 import { sodConflicts, sodVerdict } from '../lib/access/sod.js';
 import { answerInfo, decide, isOpen, ELEVATED_STATUSES, submitRows, TransitionError, withdraw, currentStep, blockRows, releaseBlocked, rejectBlocked } from '../lib/access/status.js';
 import { canFlags, decideRefusal, isParty, managesBeneficiary, mayRead, type AccessActor } from '../lib/access/rules.js';
-import { grantItemId, requestItem } from '../lib/access/items.js';
+import { grantItemId, missingEntry, requestItem, TENANT_TITLES } from '../lib/access/items.js';
 import {
   ACCESS_KINDS, ACCESS_TENANTS, DURATIONS, REQUEST_STATUSES, requestThread,
   type AccessDelegation, type AccessDirectory, type AccessDuration, type AccessEvent, type AccessRequestPreview, type EnvelopeForecast, type Person, type AccessPolicy, type AccessRequest,
-  type AccessReview, type AccessReviewItem, type AccessTenant, type CatalogItem, type Decision, type DirectoryUser,
+  type AccessReview, type AccessReviewItem, type AccessTenant, type EntryNeed, type CatalogItem, type Decision, type DirectoryUser,
 } from '../lib/access/types.js';
 import { recordUserId } from '../lib/record-owner.js';
 import { getWorkItem } from '../providers/work-items.js';
@@ -156,6 +156,12 @@ const mayOverride = (r: AccessRequestRow, live: { verdict: string; conflicts?: R
   && !(live.conflicts ?? []).some((c) => c.severity === 'block' && c.noOverride)
   && !isParty(ctx.actor.id, r) && (isOpen(r.status) || r.status === 'approved' || r.status === 'blocked');
 
+/** Ledger AC-2 (PA-23): an entry role as the page names it. */
+function entryNeed(tenant: string, role: string): EntryNeed {
+  const known = listCatalog().find((i) => i.kind === 'tenant-role' && i.tenant === tenant && i.role === role);
+  return { tenant, role, title: known?.title ?? `${role.replace(/^./, (c) => c.toUpperCase())} in ${TENANT_TITLES[tenant as AccessTenant] ?? tenant}` };
+}
+
 /** Ledger AC-2: the access admins who may override or reject a blocked request — never one of its parties. */
 const overriders = (r: AccessRequestRow, ctx: Ctx): string[] =>
   ctx.dir.users.filter((u) => (u.grants['access'] ?? []).includes('access-admin') && !isParty(u.id, r)).map((u) => u.id);
@@ -222,6 +228,7 @@ function present(r: AccessRequestRow, ctx: Ctx, w: World): AccessRequest {
     decidedAt: r.decidedAt, provisionedAt: r.provisionedAt, expiresAt: r.expiresAt, revokedAt: r.revokedAt,
     expiresInMs: liveTimeBound(r) ? Date.parse(r.expiresAt!) - Date.parse(w.now) : null,
     renewsRequestId: r.renewsRequestId ?? null,
+    entryRole: r.entryRole && row ? entryNeed(row.tenant, r.entryRole) : null,
     asOf: w.now,
     // A renewed record keeps the link to the renewal that carries its access on.
     renewal: liveTimeBound(r) || (r.status === 'renewed' && r.expiresAt) ? { opensAt: renewalOpensAt(r)!, requestId: renewalOf(r, w)?.id ?? null } : null,
@@ -707,6 +714,8 @@ export interface Submission {
   /** `sprint-envelope` items only (2026-10-28): the dollars asked for, and the dispatch forecast behind them. */
   requestedUsd?: number;
   forecast?: EnvelopeForecast;
+  /** Ledger AC-2 (PA-23): also grant the workspace's entry role when the beneficiary holds none there. */
+  withEntry?: boolean;
 }
 
 /** The forecast an envelope request carries: every field optional, each typed when present, nothing else. */
@@ -742,7 +751,9 @@ export function parseSubmission(b: Record<string, unknown>): Submission {
     throw new ValidationError('requestedUsd must be a finite number > 0');
   }
   const forecast = b['forecast'] !== undefined ? parseForecast(b['forecast']) : undefined;
+  if (b['withEntry'] !== undefined && typeof b['withEntry'] !== 'boolean') throw new ValidationError('withEntry must be a boolean');
   return {
+    ...(b['withEntry'] === true ? { withEntry: true } : {}),
     itemId, justification, duration: duration as AccessDuration, ...(beneficiaryId ? { beneficiaryId } : {}),
     ...(b['requestedUsd'] !== undefined ? { requestedUsd: b['requestedUsd'] as number } : {}),
     ...(forecast ? { forecast } : {}),
@@ -764,7 +775,7 @@ export type Assessment =
  * `{ error, sod }`. Writes nothing; `POST /requests/preview` reads it too, so
  * the page's preview and the submit cannot disagree.
  */
-export function assessSubmission(ctx: Ctx, sub: Pick<Submission, 'itemId' | 'beneficiaryId'>, renews: AccessRequestRow | null = null): Assessment {
+export function assessSubmission(ctx: Ctx, sub: Pick<Submission, 'itemId' | 'beneficiaryId' | 'withEntry'>, renews: AccessRequestRow | null = null): Assessment {
   const item = listCatalog().find((i) => i.id === sub.itemId);
   if (!item) return { refusal: { status: 400, body: { error: `Unknown catalog item: ${sub.itemId}` } } };
   const beneficiaryId = sub.beneficiaryId ?? ctx.actor.id;
@@ -781,6 +792,15 @@ export function assessSubmission(ctx: Ctx, sub: Pick<Submission, 'itemId' | 'ben
   if (!renews && holdsItem(item, beneficiary, ctx.dir)) return { refusal: { status: 409, body: { error: `${beneficiary.displayName} already holds ${item.title}` } }, item, beneficiary };
   const duplicate = listRequests().find((r) => r.beneficiaryId === beneficiaryId && r.itemId === item.id && (isOpen(r.status) || r.status === 'blocked'));
   if (duplicate) return { refusal: { status: 409, body: { error: `${duplicate.id} already asks for ${item.title} and is still open`, requestId: duplicate.id } }, item, beneficiary };
+  // Ledger AC-2 (PA-23): an item is no use to someone who cannot enter its workspace; the request adds the entry role or is refused.
+  const entry = missingEntry(item, beneficiary.grants);
+  if (entry && !sub.withEntry) {
+    const needsEntry = entryNeed(item.tenant, entry);
+    return { refusal: { status: 409, body: {
+      error: `${beneficiary.displayName} holds no role in ${TENANT_TITLES[item.tenant as AccessTenant] ?? item.tenant}, so ${item.title} would not let them in. Add ${needsEntry.title} to this request and one approval gives both.`,
+      needsEntry,
+    } }, item, beneficiary };
+  }
   const conflicts = sodConflicts(item, beneficiary.grants, listPolicies());
   const verdict = sodVerdict(conflicts);
   // Ledger AC-2 (PA-22): a block an access admin may override is filed as `blocked` (fileRequest); only a
@@ -823,6 +843,7 @@ export async function fileRequest(ctx: Ctx, sub: Submission, renews: AccessReque
     id: nextRequestId(), requesterId: ctx.actor.id, beneficiaryId, itemId: item.id, justification: sub.justification,
     duration: sub.duration, requestedUsd: sub.requestedUsd ?? null, forecast: sub.forecast ?? null,
     sodVerdict: verdict, sodOverriddenBy: null, sodOverrideReason: null, submittedAt: now,
+    ...(sub.withEntry && missingEntry(item, beneficiary.grants) ? { entryRole: missingEntry(item, beneficiary.grants) } : {}),
     ...(renews ? { renewsRequestId: renews.id } : {}),
   }, a.kinds);
   if (renews) t.events[0] = { ...t.events[0]!, reason: `Renews ${renews.id}, which ends ${expiryLabel(renews.expiresAt!)}` };
@@ -859,7 +880,8 @@ export function ownRequestsFor(ctx: Ctx, itemId: string): AccessRequest[] {
 // submit's 403; the other refusals ride in `refusal` so the page can show
 // them inline before the person submits.
 accessRouter.post('/requests/preview', requireAction('RequestAccess'), asyncHandler(async (req, res) => {
-  const b = bodyOf(req, ['itemId', 'beneficiaryId', 'duration']);
+  const b = bodyOf(req, ['itemId', 'beneficiaryId', 'duration', 'withEntry']);
+  if (b['withEntry'] !== undefined && typeof b['withEntry'] !== 'boolean') throw new ValidationError('withEntry must be a boolean');
   const itemId = str(b['itemId']);
   if (!itemId) throw new ValidationError('itemId is required');
   if (b['beneficiaryId'] !== undefined && typeof b['beneficiaryId'] !== 'string') throw new ValidationError('beneficiaryId must be a string');
@@ -869,7 +891,7 @@ accessRouter.post('/requests/preview', requireAction('RequestAccess'), asyncHand
   }
   const beneficiaryId = str(b['beneficiaryId']);
   const ctx = await context(req);
-  const a = assessSubmission(ctx, { itemId, ...(beneficiaryId ? { beneficiaryId } : {}) });
+  const a = assessSubmission(ctx, { itemId, ...(beneficiaryId ? { beneficiaryId } : {}), ...(b['withEntry'] === true ? { withEntry: true } : {}) });
   if (a.refusal?.status === 400) throw new ValidationError(String(a.refusal.body['error']));
   if (a.refusal?.status === 403) { res.status(403).json(a.refusal.body); return; }
   const item = a.item!;
@@ -890,6 +912,7 @@ accessRouter.post('/requests/preview', requireAction('RequestAccess'), asyncHand
     refusal: a.refusal ? {
       status: a.refusal.status, error: String(a.refusal.body['error']),
       ...(typeof a.refusal.body['requestId'] === 'string' ? { requestId: a.refusal.body['requestId'] } : {}),
+      ...(a.refusal.body['needsEntry'] ? { needsEntry: a.refusal.body['needsEntry'] as EntryNeed } : {}),
     } : null,
   };
   res.json(body);
@@ -917,7 +940,7 @@ accessRouter.get('/beneficiaries', requireAction('RequestAccess'), asyncHandler(
 }));
 
 accessRouter.post('/requests', requireAction('RequestAccess'), asyncHandler(async (req, res) => {
-  const sub = parseSubmission(bodyOf(req, ['itemId', 'justification', 'duration', 'beneficiaryId', 'requestedUsd', 'forecast']));
+  const sub = parseSubmission(bodyOf(req, ['itemId', 'justification', 'duration', 'beneficiaryId', 'requestedUsd', 'forecast', 'withEntry']));
   const out = await fileRequest(await context(req), sub);
   if (out.status === 400) throw new ValidationError(String(out.body['error']));
   res.status(out.status).json(out.body);

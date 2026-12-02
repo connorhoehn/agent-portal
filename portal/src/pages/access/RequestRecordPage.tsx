@@ -274,6 +274,7 @@ function RequestRecord({ id }: { id: string }) {
                 : <T size="sm" tone="tertiary">—</T>,
             }] : [
               { label: 'Duration', value: <T size="sm">{DURATION_LABELS[request.duration] ?? request.duration}</T> },
+              ...(request.entryRole ? [{ label: 'Also grants', value: <T size="sm" data-testid="access-request-entry-role">{`${request.entryRole.title}, so the item can be used`}</T> }] : []),
               { label: TERMINAL.has(request.status) ? 'Ended' : 'Expires', value: <T size="sm" tone={request.expiresAt || TERMINAL.has(request.status) ? undefined : 'tertiary'} data-testid="access-request-expiry">{expiryLine(request, relativeTime)}</T> },
               ...(request.renewsRequestId ? [{ label: 'Renews', value: <Button size="sm" variant="link" onClick={() => navigate(requestHref(request.renewsRequestId!))} data-testid="access-request-renews-link">Open the grant it continues</Button> }] : []),
               ...(request.renewal?.requestId ? [{ label: 'Renewal', value: <Button size="sm" variant="link" onClick={() => navigate(requestHref(request.renewal!.requestId!))} data-testid="access-request-renewal-link">Open the renewal</Button> }] : []),

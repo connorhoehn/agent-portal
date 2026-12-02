@@ -67,6 +67,7 @@ import { AppError } from './async-handler.js';
 import { bumpSessionEpoch, getUser, grantRole, listUsers, revokeRole } from '../providers/identity.js';
 import { canGrant } from './grant-rule.js';
 import { addContribution, removeContribution } from '../providers/projects.js';
+import { missingEntry } from './access/items.js';
 import { accessNow, casRequest, findRequest, listCatalog, listPolicies, listSteps, type AccessCatalogRow, type AccessRequestRow } from '../providers/access.js';
 import { listGrants } from '../providers/budgets.js';
 import { revokeGrant } from '../providers/grants.js';
@@ -227,6 +228,11 @@ export async function provisionAccess(request: Pick<AccessRequestRow, 'id'>): Pr
     if ((item.kind === 'initiative-membership' || item.kind === 'sprint-envelope') && !beneficiary.personId) {
       throw new ProvisionError(`${beneficiary.displayName} has no linked person; ${item.kind === 'sprint-envelope' ? 'a sprint envelope' : 'an initiative membership'} needs one`);
     }
+    // Ledger AC-2 (PA-23), checked again at grant: an item the beneficiary could not reach is never written alone.
+    const entry = missingEntry(item, beneficiary.grants);
+    if (entry && !current.entryRole) {
+      throw new ProvisionError(`${beneficiary.displayName} holds no role in the workspace ${item.title} belongs to, so it would not let them in; file it again with the entry role added`);
+    }
     if (item.kind === 'sprint-envelope' && (current.requestedUsd == null || !(current.requestedUsd > 0))) {
       throw new ProvisionError(`${current.id} asks for no amount; a sprint envelope needs one`);
     }
@@ -272,6 +278,9 @@ export async function provisionAccess(request: Pick<AccessRequestRow, 'id'>): Pr
     }
     try {
       // No epoch bump here (A3): the grant reaches open cookies at the grants refresh.
+      // The entry role the request carries (ledger AC-2) first, so the item is usable the moment it lands.
+      // It stays when the item ends: it is the workspace's least role, and a review campaign covers it.
+      if (claimed.entryRole && missingEntry(item, beneficiary.grants)) await grantRole(claimed.beneficiaryId, item.tenant, claimed.entryRole);
       await applyGrant(claimed, item, true);
     } catch (err) {
       // The grant write failed: hand the claim back, so the row says `approved`
@@ -281,7 +290,7 @@ export async function provisionAccess(request: Pick<AccessRequestRow, 'id'>): Pr
     }
     const done = casRequest(claimed.id, { from: ['provisioned'] },
       { status: 'active', provisionedAt: claimed.provisionedAt ?? now, expiresAt: claimed.expiresAt ?? expiresAt },
-      [{ kind: 'provisioned', before: 'approved', after: 'active', reason: claimed.expiresAt ? `Expires ${expiryLabel(claimed.expiresAt)}` : 'Standing' }], null, now);
+      [{ kind: 'provisioned', before: 'approved', after: 'active', reason: `${claimed.expiresAt ? `Expires ${expiryLabel(claimed.expiresAt)}` : 'Standing'}${claimed.entryRole ? `; with ${claimed.entryRole} in ${item.tenant} to enter the workspace` : ''}${claimed.sodOverriddenBy ? '; granted by policy override' : ''}` }], null, now);
     if (!done) return { request: findRequest(claimed.id) ?? claimed, changed: false };
     if (continues) {
       // The old record hands its term over; the access itself never lapsed, so nothing is removed and no session ends.

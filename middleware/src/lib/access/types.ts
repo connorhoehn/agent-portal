@@ -149,6 +149,8 @@ export interface AccessRequest {
   /** The server's clock when this was read, so a page can say how long ago something happened by the same clock. */
   asOf?: string;
   renewsRequestId?: string | null;
+  /** Ledger AC-2 (PA-23): the entry role this request also grants, so the beneficiary can enter the item's workspace. */
+  entryRole?: { tenant: string; role: string; title: string } | null;
   renewal?: { opensAt: string; requestId: string | null } | null;
   sod: { verdict: SodVerdict; conflicts: SodConflict[]; overriddenBy?: Person | null; overrideReason?: string | null };
   can: {
@@ -287,5 +289,8 @@ export interface AccessRequestPreview {
   /** When the grant would end were it provisioned now; null for standing. */
   expiresIfProvisionedNow: string | null;
   /** The refusal the submit would answer now (already held, a duplicate open request, an SoD block), else null. */
-  refusal: null | { status: 400 | 403 | 409; error: string; requestId?: string };
+  refusal: null | { status: 400 | 403 | 409; error: string; requestId?: string; needsEntry?: EntryNeed };
 }
+
+/** Ledger AC-2 (PA-23): the entry role a request must add before its item is usable. */
+export interface EntryNeed { tenant: string; role: string; title: string }

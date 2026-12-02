@@ -14,7 +14,9 @@
 // POST. Success opens the new record, where the chain continues live.
 
 import {
+  Button,
   FormField,
+  Inline,
   FormWizard,
   Combobox,
   InlineAlert,
@@ -74,20 +76,20 @@ function RequestLink({ id, children }: { id: string; children: ReactNode }) {
 }
 
 /** The preview for the current choice, refreshed as it changes; stale answers are dropped. */
-function usePreview(itemId: string, beneficiaryId: string, selfId: string, duration: AccessDuration | '', enabled: boolean) {
+function usePreview(itemId: string, beneficiaryId: string, selfId: string, duration: AccessDuration | '', enabled: boolean, withEntry = false) {
   const [state, setState] = useState<{ key: string; data: AccessRequestPreview | null; error: string | null } | null>(null);
-  const key = `${itemId}|${beneficiaryId}|${duration}`;
+  const key = `${itemId}|${beneficiaryId}|${duration}|${withEntry}`;
   useEffect(() => {
     if (!enabled || !itemId || !beneficiaryId) return undefined;
     let live = true;
     void writeJson<AccessRequestPreview>(`${ACCESS_API}/requests/preview`, 'POST', {
-      itemId, ...(beneficiaryId !== selfId ? { beneficiaryId } : {}), ...(duration ? { duration } : {}),
+      itemId, ...(beneficiaryId !== selfId ? { beneficiaryId } : {}), ...(duration ? { duration } : {}), ...(withEntry ? { withEntry: true } : {}),
     }).then((res) => {
       if (!live) return;
       setState({ key, data: res.ok ? res.data : null, error: res.ok ? null : (res.error ?? `HTTP ${res.status}`) });
     });
     return () => { live = false; };
-  }, [key, itemId, beneficiaryId, selfId, duration, enabled]);
+  }, [key, itemId, beneficiaryId, selfId, duration, enabled, withEntry]);
   const current = state?.key === key ? state : null;
   return { preview: current?.data ?? null, error: current?.error ?? null, loading: enabled && !!itemId && !!beneficiaryId && !current };
 }
@@ -115,7 +117,7 @@ export default function RequestNewPage() {
   const duration: AccessDuration | '' = draft.duration || item?.defaultDuration || '';
   const effective: RequestDraft = { ...draft, beneficiaryId, duration };
   const problems = sectionProblems(effective, item);
-  const { preview, error: previewError, loading: previewLoading } = usePreview(item?.id ?? '', beneficiaryId, selfId, duration, mayRequest);
+  const { preview, error: previewError, loading: previewLoading } = usePreview(item?.id ?? '', beneficiaryId, selfId, duration, mayRequest, !!draft.withEntry);
   // Ledger AC-2 (PA-22): a block an access admin may override files the request as blocked; only a policy that
   // allows no exception (the server's refusal) stops the submit.
   const blocked = !!preview?.refusal;
@@ -232,10 +234,23 @@ export default function RequestNewPage() {
                 You can still submit: the request is filed as blocked and goes to an access admin, who may override the policy with a written reason or reject it.
               </InlineAlert>
             )}
-            {preview.refusal && preview.sod.verdict === 'block' && (
+            {preview.refusal?.needsEntry && (
+              <InlineAlert tone="warning" data-testid="access-new-needs-entry">
+                <Stack gap="xs">
+                  <span>{preview.refusal.error}</span>
+                  <Inline gap="sm"><Button size="sm" variant="secondary" onClick={() => set({ withEntry: true })} data-testid="access-new-add-entry">{`Add ${preview.refusal.needsEntry.title} to this request`}</Button></Inline>
+                </Stack>
+              </InlineAlert>
+            )}
+            {draft.withEntry && !preview.refusal && (
+              <InlineAlert tone="info" data-testid="access-new-entry-added">
+                The request also grants the workspace's entry role, so one approval gives access that works.
+              </InlineAlert>
+            )}
+            {preview.refusal && preview.sod.verdict === 'block' && !preview.refusal.needsEntry && (
               <InlineAlert tone="error" data-testid="access-new-refusal">{preview.refusal.error}</InlineAlert>
             )}
-            {preview.refusal && preview.sod.verdict !== 'block' && (
+            {preview.refusal && preview.sod.verdict !== 'block' && !preview.refusal.needsEntry && (
               <InlineAlert tone={preview.refusal.requestId ? 'info' : 'error'} data-testid="access-new-refusal">
                 <Stack gap="xs">
                   <span>{preview.refusal.error}</span>
