@@ -22,6 +22,8 @@ export interface DraftView {
   decision: 'accepted' | 'discarded' | null; createdFollowUpIds: string[]; createdAt: string; updatedAt: string;
   /** 1 for the first draft; each Revise adds one. */
   revision: number; requestedBy: string; revisedBy: string | null;
+  /** AT-6 (AS-37): an accepted summary is kept on this round's notes. */
+  savedToRound?: number | null; savedNoteId?: string | null;
 }
 export interface AcceptOutcome { created: Array<{ question_id: string; text: string }>; skipped: string[] }
 
@@ -101,10 +103,27 @@ export function summaryMarkdown(d: SummaryDraft): string {
   return [d.summary, '', ...d.bullets.flatMap(b => [`- ${b.text}`, ...b.sourceSpans.map(s => `  ${quote(s)}`)])].join('\n');
 }
 
-/** Accept is offered for a finished, undecided follow-up draft that has questions. */
+/**
+ * Accept is offered for a finished, undecided follow-up draft that has
+ * questions, and (AT-6, AS-37) for a finished, undecided summary, which is
+ * kept on the team's current round.
+ */
 export const canAccept = (d: DraftView): boolean =>
-  d.kind === 'assessment.followup-drafts' && d.phase === 'completed' && d.decision === null
-  && d.result?.kind === 'followups' && d.result.questions.length > 0;
+  d.phase === 'completed' && d.decision === null && (
+    (d.kind === 'assessment.followup-drafts' && d.result?.kind === 'followups' && d.result.questions.length > 0)
+    || (d.kind === 'assessment.evidence-summary' && d.result?.kind === 'summary'));
+
+/** AT-6 (AS-37): where an accepted summary went, or null. */
+export function savedLine(d: Pick<DraftView, 'decision' | 'savedToRound'>): string | null {
+  return d.decision === 'accepted' && d.savedToRound ? `Saved to round ${d.savedToRound}'s notes, on the team's Rounds & reports tab.` : null;
+}
+
+export interface SavedNote { id: string; round_number: number }
+export async function acceptSummary(runId: string, baseRevision?: number, doFetch: Fetch = fetch): Promise<{ note: SavedNote }> {
+  const response = await post(`/api/assessment/drafts/${encodeURIComponent(runId)}/accept`, { ...(baseRevision ? { baseRevision } : {}) }, doFetch);
+  await throwIfNewer(response);
+  return json(response, 'The summary could not be saved.');
+}
 
 export function toggleIndex(selected: readonly number[], index: number): number[] {
   return selected.includes(index) ? selected.filter(i => i !== index) : [...selected, index].sort((a, b) => a - b);
@@ -120,7 +139,10 @@ export class NewerVersionError extends Error {}
 async function throwIfNewer(response: Response): Promise<void> {
   if (response.status !== 409) return;
   let msg = 'Someone changed this draft first.';
-  try { const b = await response.clone().json() as { error?: string }; if (b.error) msg = b.error; } catch { /* keep the default */ }
+  let gate: string | undefined;
+  try { const b = await response.clone().json() as { error?: string; gate?: string }; if (b.error) msg = b.error; gate = b.gate; } catch { /* keep the default */ }
+  // A signed-off round refuses in the lock's own sentence; that is not a teammate's newer version.
+  if (gate === 'round-locked') throw new Error(msg);
   throw new NewerVersionError(msg);
 }
 export const newRequestId = (): string => (globalThis.crypto?.randomUUID?.() ?? `r-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`).slice(0, 64);

@@ -597,8 +597,8 @@ describe('rounds and publications (AT-2)', () => {
     expect(sql).toMatch(/INSERT INTO assessment_team_publications/);
     expect(sql).not.toContain("it's done");
     expect(params).toEqual(expect.arrayContaining([{ name: 'note', value: { stringValue: "it's done" } }]));
-    execMock.mockResolvedValueOnce([{ ...pub, dimensions: JSON.stringify(pub.dimensions), exceptions: '[]' }]);
-    expect(await A.fetchPublication('TEAM-001', 'PUB-1')).toEqual(pub);
+    execMock.mockResolvedValueOnce([{ ...pub, dimensions: JSON.stringify(pub.dimensions), exceptions: '[]', notes: '[]' }]);
+    expect(await A.fetchPublication('TEAM-001', 'PUB-1')).toEqual({ ...pub, notes: [] });
   });
 
   it('sets the round as JSONB on a live team only', async () => {

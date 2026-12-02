@@ -13,7 +13,7 @@ import { config } from '../config.js';
 import { clock } from '../mock/core/index.js';
 import * as M from '../mock/assessment.js';
 import * as A from './assessment-aurora.js';
-import { dimensionCertification, listRuns, resetAssessment, type ResetOutcome, type TeamActor } from './assessment.js';
+import { assertRoundsOpen, dimensionCertification, listRuns, resetAssessment, type ResetOutcome, type TeamActor } from './assessment.js';
 
 /** The round a team is in now; a team that never started another is in round 1, opened when it was created. */
 export function currentRound(team: M.MockTeam): M.AssessmentRound {
@@ -116,6 +116,7 @@ export async function publishTeamReport(
     id: `PUB-${randomUUID().slice(0, 8)}`, team_id: id, round_number: round.number,
     kind: opts.signOff ? 'sign_off' : 'report', published_at: now, published_by: actor.sub, published_by_name: actor.name, note,
     ...snapshot(team, await readDims(id), await targetLevel()),
+    notes: await roundNotesFor(id, round.number),
   };
   const nextRound: M.AssessmentRound = opts.signOff ? { ...round, signed_off_at: now, signed_off_by: actor.name } : round;
   if (config.mock.aurora) {
@@ -131,11 +132,43 @@ export async function publishTeamReport(
 }
 
 /** Team `id`'s publications, newest first; null for an unknown team. */
-export async function listPublications(id: string): Promise<{ round: M.AssessmentRound; publications: M.TeamPublication[] } | null> {
+export async function listPublications(id: string): Promise<{ round: M.AssessmentRound; publications: M.TeamPublication[]; notes: M.RoundNote[] } | null> {
   const team = await readTeam(id);
   if (!team) return null;
   const all = config.mock.aurora ? M.publications().filter((p) => p.team_id === id) : await A.fetchPublications(id);
-  return { round: currentRound(team), publications: [...all].sort((a, b) => b.published_at.localeCompare(a.published_at)) };
+  const round = currentRound(team);
+  return {
+    round, publications: [...all].sort((a, b) => b.published_at.localeCompare(a.published_at)),
+    notes: await roundNotesFor(id, round.number),
+  };
+}
+
+/** AT-6 (AS-37): the notes kept on team `id`'s round `round`, oldest first. */
+export async function roundNotesFor(id: string, round: number): Promise<M.RoundNote[]> {
+  if (!config.mock.aurora) return A.fetchRoundNotes(id, round);
+  return M.roundNotes().filter((n) => n.team_id === id && n.round_number === round).sort((a, b) => a.saved_at.localeCompare(b.saved_at));
+}
+
+/**
+ * AT-6 (AS-37): keep a note on team `id`'s current round, recorded with who
+ * and when. A signed-off round refuses it in the lock's sentence
+ * (assertRoundsOpen throws). Null for an unknown team.
+ */
+export async function addRoundNote(
+  id: string, actor: TeamActor,
+  input: { dimension_id: string | null; title: string; text: string; draft_run_id: string | null; source: M.RoundNote['source'] },
+): Promise<M.RoundNote | null> {
+  await assertRoundsOpen([id]);
+  const team = await readTeam(id);
+  if (!team) return null;
+  const note: M.RoundNote = {
+    id: `RN-${randomUUID().slice(0, 8)}`, team_id: id, round_number: currentRound(team).number, dimension_id: input.dimension_id,
+    source: input.source, title: input.title.slice(0, 200), text: input.text.slice(0, 8000), draft_run_id: input.draft_run_id,
+    saved_by: actor.sub, saved_by_name: actor.name, saved_at: clock.nowIso(),
+  };
+  if (config.mock.aurora) M.roundNotesFixture.rows().push(note);
+  else await A.withTeamTransaction(id, () => A.insertRoundNote(note));
+  return note;
 }
 
 export async function getPublication(id: string, publicationId: string): Promise<M.TeamPublication | null> {
@@ -173,6 +206,7 @@ export async function startNextRound(id: string, actor: TeamActor, reasonRaw: un
     published_at: now, published_by: actor.sub, published_by_name: actor.name,
     note: `Closed without sign-off when round ${round.number + 1} started: ${reason}`,
     ...snapshot(team, await readDims(id), await targetLevel()),
+    notes: await roundNotesFor(id, round.number),
   };
   const next: M.AssessmentRound = { number: round.number + 1, opened_at: now, opened_by: actor.name, reason, signed_off_at: null, signed_off_by: null };
   const lead = `Round ${next.number} started by ${actor.name}, ${dateLabel(now)}: ${reason}.`;

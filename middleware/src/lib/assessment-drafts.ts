@@ -253,6 +253,8 @@ export interface DraftView {
   createdFollowUpIds: string[]; createdAt: string; updatedAt: string;
   /** Starts at 1; each Revise adds one. The base a revision must name. */
   revision: number; requestedBy: string; revisedBy: string | null;
+  /** AT-6 (AS-37): an accepted summary is kept on this round's notes; null otherwise. */
+  savedToRound: number | null; savedNoteId: string | null;
 }
 const PHASE = { queued: 'received', running: 'running', 'waiting-approval': 'running', completed: 'completed', failed: 'failed' } as const;
 
@@ -269,6 +271,7 @@ export function draftView(run: FlowRunRow): DraftView {
     createdFollowUpIds: createdIds, createdAt: run.createdAt, updatedAt: run.updatedAt,
     revision: Number(run.meta['rev'] ?? 1) || 1, requestedBy: run.requestedBy,
     revisedBy: typeof run.meta['reviseId'] === 'string' ? String(run.meta['reviseId']).split('|')[0] ?? null : null,
+    ...savedNote(run.meta['savedNote']),
   };
 }
 
@@ -289,6 +292,20 @@ export const releaseDecision = (run: FlowRunRow, decision: 'accepted' | 'discard
   flowRunStore.releaseMeta(run.id, 'decision', decision);
 export const recordCreated = (run: FlowRunRow, ids: string[]): Promise<boolean> =>
   flowRunStore.setMetaOnce(run.id, null, 'createdIds', JSON.stringify(ids));
+
+/** AT-6 (AS-37): where an accepted summary went, stored as "<round>|<note id>". */
+function savedNote(raw: unknown): { savedToRound: number | null; savedNoteId: string | null } {
+  if (typeof raw !== 'string') return { savedToRound: null, savedNoteId: null };
+  const [round, id] = raw.split('|');
+  return { savedToRound: Number(round) || null, savedNoteId: id || null };
+}
+export const recordSavedNote = (run: FlowRunRow, round: number, noteId: string): Promise<boolean> =>
+  flowRunStore.setMetaOnce(run.id, null, 'savedNote', `${round}|${noteId}`);
+
+/** AT-6 (AS-37): the text a summary is kept as on the round: its paragraph, then its points. */
+export function summaryNoteText(d: SummaryDraft): string {
+  return [d.summary.trim(), ...d.bullets.map((b) => `- ${b.text.trim()}`)].filter(Boolean).join('\n');
+}
 
 export type ReviseOutcome = { ok: true; revision: number } | { ok: false; reason: 'stale' | 'busy'; current: number };
 

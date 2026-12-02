@@ -376,9 +376,21 @@ export const SHAPE_ENTITIES: Array<ShapeEntity<any>> = [
     table: 'assessment_team_publications',
     mockRows: async () => [{
       id: 'PUB-shape', team_id: 'TEAM-001', round_number: 1, kind: 'report', published_at: '2026-12-02T00:00:00.000Z',
-      published_by: 'u-jonas', published_by_name: 'Jonas Lindqvist', note: null, target_level: 3, dimensions: [], exceptions: [],
+      published_by: 'u-jonas', published_by_name: 'Jonas Lindqvist', note: null, target_level: 3, dimensions: [], exceptions: [], notes: [],
     } as unknown as Row],
     mockId: (p: { id: string }) => p.id,
+  },
+  {
+    name: 'assessment_round_notes',
+    fixture: 'assessment-round-notes',
+    describes: 'AT-6 (AS-37): notes kept on a team\'s round (an accepted evidence summary), with who and when, only ever inserted.',
+    sqlFile: 'assessment_schema.sql',
+    table: 'assessment_round_notes',
+    mockRows: async () => [{
+      id: 'RN-shape', team_id: 'TEAM-001', round_number: 1, dimension_id: '1', source: 'evidence-summary', title: 'Evidence summary: Version control',
+      text: 'Verified level 2 of target 3.', draft_run_id: null, saved_by: 'u-asha', saved_by_name: 'Asha Nair', saved_at: '2026-12-02T00:00:00.000Z',
+    } as unknown as Row],
+    mockId: (n: { id: string }) => n.id,
   },
   {
     name: 'assessment_portfolio_publications',

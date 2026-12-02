@@ -3189,6 +3189,28 @@ export interface TeamPublication {
   target_level: number;
   dimensions: PublicationDimension[];
   exceptions: PublicationException[];
+  /** AT-6 (AS-37): the round's notes as they stood when this was published. Absent on older rows. */
+  notes?: RoundNote[];
+}
+
+/**
+ * AT-6 (AS-37): a note kept on a team's round, where work collects before
+ * sign-off. An accepted evidence summary is saved here, with who and when.
+ * Only ever inserted; the round lock guards the insert.
+ */
+export interface RoundNote {
+  id: string;
+  team_id: string;
+  round_number: number;
+  dimension_id: string | null;
+  /** 'evidence-summary' for an accepted assistant draft. */
+  source: 'evidence-summary';
+  title: string;
+  text: string;
+  draft_run_id: string | null;
+  saved_by: string;
+  saved_by_name: string;
+  saved_at: string;
 }
 
 /** One team as a portfolio publication froze it: its latest team publication then, or none. */
@@ -5005,6 +5027,17 @@ export const publicationsFixture = defineFixture<TeamPublication>({
 });
 
 export const publications = (): TeamPublication[] => publicationsFixture.rows();
+
+// AT-6 (AS-37): notes saved on a team's round. A seeded tenant has none.
+export const roundNotesFixture = defineFixture<RoundNote>({
+  key: 'assessment-round-notes',
+  scenarios: {
+    default: () => [],
+    empty: () => [],
+  },
+});
+
+export const roundNotes = (): RoundNote[] => roundNotesFixture.rows();
 
 // AT-2: portfolio publications (the Reports page's "Publish report"). A seeded tenant has published nothing.
 export const portfolioPublicationsFixture = defineFixture<PortfolioPublication>({

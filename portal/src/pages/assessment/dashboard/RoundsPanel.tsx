@@ -2,7 +2,9 @@
 // in (open or signed off and locked), publishing its result with a note
 // (confirmed in place, never a dialog), a lead's sign-off, and the
 // publication history: every report as published, each opened read-only and
-// unchanged by later scoring. Tables first.
+// unchanged by later scoring. Tables first. AT-6 (AS-37): the round's notes,
+// where an accepted evidence summary is kept, and each publication keeps them
+// as they stood.
 
 import { useState } from 'react';
 import {
@@ -12,7 +14,7 @@ import { useFetch } from '../../../hooks/useFetch';
 import { useCapabilities } from '../../../lib/capabilities';
 import { toastSuccess } from '../../../lib/toastStore';
 import { sendJson } from '../../../lib/writeJson';
-import type { AssessmentRound, TeamPublication } from '../types';
+import type { AssessmentRound, RoundNote, TeamPublication } from '../types';
 import { lifecycleDate } from './teamLifecycleModel';
 import { PUBLICATION_KIND_LABELS, frozenLevel, isLocked, nextRoundConfirmLine, publishConfirmLine, roundLine } from './roundsModel';
 
@@ -30,7 +32,7 @@ type Pending = null | 'publish' | 'sign_off' | 'next_round';
 
 export function RoundsPanel({ teamId, teamName, dimensionTitle, onChanged, linkedPublicationId = null }: RoundsPanelProps) {
   const url = `/api/assessment/teams/${encodeURIComponent(teamId)}/publications`;
-  const { data, isLoading, error, refresh } = useFetch<{ round: AssessmentRound; publications: TeamPublication[] }>(url);
+  const { data, isLoading, error, refresh } = useFetch<{ round: AssessmentRound; publications: TeamPublication[]; notes?: RoundNote[] }>(url);
   const { can, ready } = useCapabilities();
   const mayPublish = ready && can('PublishReport');
   const maySignOff = mayPublish && can('ManageTeamLifecycle');
@@ -46,6 +48,7 @@ export function RoundsPanel({ teamId, teamName, dimensionTitle, onChanged, linke
   if (error || !data) return <ErrorState title="Couldn't load this team's reports" description="The assessment API did not answer." actionLabel="Retry" onAction={refresh} />;
 
   const { round, publications } = data;
+  const notes = data.notes ?? [];
   const locked = isLocked(round);
   const opened = publications.find((p) => p.id === openId) ?? null;
 
@@ -95,6 +98,10 @@ export function RoundsPanel({ teamId, teamName, dimensionTitle, onChanged, linke
           ...(round.signed_off_at ? [{ label: 'Signed off', value: `${lifecycleDate(round.signed_off_at)} by ${round.signed_off_by ?? 'a lead'}` }] : []),
           { label: 'Publications', value: String(publications.length) },
         ]} />
+      </PageSection>
+
+      <PageSection title={`Round ${round.number} notes`} description="Accepted evidence summaries and other notes kept on this round. A publication keeps them as they stand." data-testid="team-round-notes">
+        <NotesTable notes={notes} dimensionTitle={dimensionTitle} emptyMessage="No notes on this round yet. Save an evidence summary from a dimension's Assistant drafts." />
       </PageSection>
 
       <PageSection title="Publication history" data-testid="team-publications">
@@ -210,9 +217,30 @@ export function RoundsPanel({ teamId, teamName, dimensionTitle, onChanged, linke
                 { key: 'reason', header: 'Reason', render: (e) => <T size="sm" tone="secondary" wrap>{e.decision_reason ?? e.reason}</T> },
               ]}
             />
+            <NotesTable notes={opened.notes ?? []} dimensionTitle={dimensionTitle} emptyMessage="No round notes when this was published." />
           </Stack>
         </PageSection>
       )}
     </Stack>
+  );
+}
+
+/** AT-6 (AS-37): a round's notes, each with who saved it and when. */
+function NotesTable({ notes, dimensionTitle, emptyMessage }: { notes: RoundNote[]; dimensionTitle: (id: string) => string; emptyMessage: string }) {
+  return (
+    <DataTable<RoundNote>
+      narrow
+      striped
+      data-testid="round-notes-table"
+      data={notes}
+      keyField={(n) => n.id}
+      emptyMessage={emptyMessage}
+      columns={[
+        { key: 'saved_at', header: 'Saved', render: (n) => lifecycleDate(n.saved_at) },
+        { key: 'dimension_id', header: 'Dimension', render: (n) => (n.dimension_id ? dimensionTitle(n.dimension_id) : '—') },
+        { key: 'saved_by_name', header: 'By', render: (n) => n.saved_by_name },
+        { key: 'text', header: 'Note', render: (n) => <T size="sm" tone="primary" wrap className="whitespace-pre-line">{n.text}</T> },
+      ]}
+    />
   );
 }

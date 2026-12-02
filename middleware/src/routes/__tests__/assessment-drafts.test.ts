@@ -33,7 +33,9 @@ import { getTeamDetail, listTeams } from '../../providers/assessment.js';
 import {
   acceptFollowups, acceptSummary, draftExecutor, sourceFromDimension, type DraftSource,
 } from '../../lib/assessment-drafts.js';
-import { flowRunsFixture } from '../../mock/flow-runs.js';
+import { fixtureRegistry } from '../../mock/core/index.js';
+import * as M from '../../mock/assessment.js';
+import { publishTeamReport } from '../../providers/assessment-rounds.js';
 import { agentcore } from '../../providers/index.js';
 import type { FlowRunRow } from '../../lib/flow-runs/index.js';
 
@@ -60,8 +62,12 @@ beforeAll(async () => {
   }
   expect(TEAM).not.toBe('');
 });
-beforeEach(() => { flowRunsFixture.reset(); });
+beforeEach(() => { fixtureRegistry.resetAll(); });
 
+/** The seeded team has an N/A request waiting, which blocks publishing; decide it so the round can be published. */
+function clearPendingRequests(): void {
+  for (const e of M.activeTeams().find((t) => t.id === TEAM)?.exceptions ?? []) if (e.status === 'requested') e.status = 'denied';
+}
 const base = () => `/api/assessment/teams/${TEAM}/dimensions/${DIM}/drafts`;
 async function draft(app: express.Express, kind: 'evidence-summary' | 'followups'): Promise<{ runId: string; view: Record<string, any> }> {
   const res = await request(app).post(`${base()}/${kind}`).send({});
@@ -98,13 +104,51 @@ describe('evidence summary', () => {
     expect((await openQuestions())).toEqual(source.existing_questions);
   });
 
-  it('cannot be accepted (nothing to write), but can be discarded once', async () => {
+  it('can be discarded once, and a discarded summary cannot be accepted', async () => {
     const app = as('assessor');
     const { runId } = await draft(app, 'evidence-summary');
-    expect((await request(app).post(`/api/assessment/drafts/${runId}/accept`).send({})).status).toBe(409);
     expect((await request(app).post(`/api/assessment/drafts/${runId}/discard`).send({})).status).toBe(200);
     expect((await request(app).post(`/api/assessment/drafts/${runId}/discard`).send({})).status).toBe(409);
+    expect((await request(app).post(`/api/assessment/drafts/${runId}/accept`).send({})).status).toBe(409);
     expect((await request(app).get(`/api/assessment/drafts/${runId}`)).body.decision).toBe('discarded');
+  });
+
+  it('AT-6 (AS-37): accepting saves the summary to the current round\'s notes, with who and when, once', async () => {
+    const app = appAs({ role: 'assessor' as Session['role'], tenant: 'assessment', sub: 'u-asha', name: 'Asha Nair' });
+    const { runId, view } = await draft(app, 'evidence-summary');
+    const res = await request(app).post(`/api/assessment/drafts/${runId}/accept`).send({});
+    expect(res.status).toBe(200);
+    expect(res.body.note).toMatchObject({ team_id: TEAM, dimension_id: DIM, round_number: 1, saved_by: 'u-asha', saved_by_name: 'Asha Nair', draft_run_id: runId });
+    expect(res.body.note.text).toContain(view['result'].summary);
+    expect(typeof res.body.note.saved_at).toBe('string');
+    const after = (await request(app).get(`/api/assessment/drafts/${runId}`)).body;
+    expect(after).toMatchObject({ decision: 'accepted', savedToRound: 1 });
+    const listed = await request(app).get(`/api/assessment/teams/${TEAM}/publications`);
+    expect(listed.body.notes.map((n: { id: string }) => n.id)).toEqual([res.body.note.id]);
+    expect((await request(app).post(`/api/assessment/drafts/${runId}/accept`).send({})).status).toBe(409);
+    expect((await request(app).get(`/api/assessment/teams/${TEAM}/publications`)).body.notes).toHaveLength(1);
+  });
+
+  it('AT-6 (AS-37): a summary accepted on a signed-off round is refused in the lock\'s sentence and saves nothing', async () => {
+    const app = as('assessor');
+    const { runId } = await draft(app, 'evidence-summary');
+    clearPendingRequests();
+    const signed = await publishTeamReport(TEAM, { sub: 'u-lead', name: 'Lena Park' }, { signOff: true });
+    expect(signed.ok).toBe(true);
+    const res = await request(app).post(`/api/assessment/drafts/${runId}/accept`).send({});
+    expect(res.status).toBe(409);
+    expect(res.body.error).toMatch(/signed off by Lena Park .* is locked/);
+    expect((await request(app).get(`/api/assessment/drafts/${runId}`)).body.decision).toBeNull();
+    expect((await request(app).get(`/api/assessment/teams/${TEAM}/publications`)).body.notes).toEqual([]);
+  });
+
+  it('AT-6 (AS-37): a publication keeps the round\'s notes as they stood', async () => {
+    const app = as('assessor');
+    const { runId } = await draft(app, 'evidence-summary');
+    expect((await request(app).post(`/api/assessment/drafts/${runId}/accept`).send({})).status).toBe(200);
+    clearPendingRequests();
+    const pub = await publishTeamReport(TEAM, { sub: 'u-lead', name: 'Lena Park' }, { signOff: false });
+    expect(pub.ok && pub.publication.notes?.length).toBe(1);
   });
 });
 

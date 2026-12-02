@@ -493,6 +493,26 @@ ALTER TABLE assessment_stories ADD COLUMN IF NOT EXISTS decided_at      TIMESTAM
 ALTER TABLE assessment_stories ADD COLUMN IF NOT EXISTS discard_reason  TEXT;
 ALTER TABLE assessment_stories ADD COLUMN IF NOT EXISTS revisions       JSONB NOT NULL DEFAULT '[]'::jsonb;
 
+-- AT-6 (audit AS-37): notes kept on a team's round, where work collects
+-- before sign-off. An accepted evidence summary is saved here with who and
+-- when. Only ever inserted; a signed-off round refuses the insert. A
+-- publication keeps the round's notes as they stood in its own `notes`.
+CREATE TABLE IF NOT EXISTS assessment_round_notes (
+  id             TEXT PRIMARY KEY,
+  team_id        TEXT NOT NULL REFERENCES assessment_teams(id),
+  round_number   INTEGER NOT NULL,
+  dimension_id   TEXT,
+  source         TEXT NOT NULL CHECK (source IN ('evidence-summary')),
+  title          TEXT NOT NULL,
+  text           TEXT NOT NULL,
+  draft_run_id   TEXT,
+  saved_by       TEXT NOT NULL,
+  saved_by_name  TEXT NOT NULL,
+  saved_at       TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_assessment_round_notes_team ON assessment_round_notes(team_id, round_number, saved_at);
+ALTER TABLE assessment_team_publications ADD COLUMN IF NOT EXISTS notes JSONB NOT NULL DEFAULT '[]'::jsonb;
+
 -- ---------------------------------------------------------------------------
 -- Certification rollup, the dashboard's per-team and per-cohort numbers.
 -- Scored = dimensions with a level or an approved N/A; verified at L means

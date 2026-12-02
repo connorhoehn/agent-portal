@@ -300,6 +300,23 @@ export interface TeamPublication {
   target_level: number;
   dimensions: Array<{ dimension_id: string; level: number | null; is_na: boolean; verified_level: number | null; claimed_level: number | null; evidence_counted: number }>;
   exceptions: Array<{ dimension_id: string; status: string; reason: string; requested_by_name: string | null; decision_reason: string | null }>;
+  /** AT-6 (AS-37): the round's notes as they stood when this was published. Absent on older rows. */
+  notes?: RoundNote[];
+}
+
+/** AT-6 (AS-37): a note kept on a team's round (an accepted evidence summary), with who and when. */
+export interface RoundNote {
+  id: string;
+  team_id: string;
+  round_number: number;
+  dimension_id: string | null;
+  source: 'evidence-summary';
+  title: string;
+  text: string;
+  draft_run_id: string | null;
+  saved_by: string;
+  saved_by_name: string;
+  saved_at: string;
 }
 
 /** AT-2: one team as a stored portfolio report froze it (its latest team publication then, or none). */

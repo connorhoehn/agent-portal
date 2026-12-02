@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   NewerVersionError, acceptDraft, acceptPayload, canRevise, isNewer, reviseDraft, agentRunStatusOf, canAccept, discardDraft, factsLine, fetchDraft, isLive, isTerminal, listDrafts,
-  pollDelayMs, startDraft, summaryMarkdown, toggleIndex, type DraftView, type FollowupsDraft, type SummaryDraft,
+  pollDelayMs, savedLine, startDraft, summaryMarkdown, toggleIndex, type DraftView, type FollowupsDraft, type SummaryDraft,
 } from '../evidenceDrafts.ts';
 
 const facts = { verifiedLevel: 2, claimedLevel: 3, targetLevel: 3, openClaim: true, evidenceCount: 1 };
@@ -12,7 +12,7 @@ const followups: FollowupsDraft = {
 };
 const view = (over: Partial<DraftView> = {}): DraftView => ({
   runId: 'adr-1', kind: 'assessment.followup-drafts', teamId: 'TEAM-001', dimensionId: '7', phase: 'completed', steps: [],
-  result: followups, error: null, decision: null, createdFollowUpIds: [], createdAt: '', updatedAt: '', revision: 1, requestedBy: 'u-a', revisedBy: null, ...over,
+  result: followups, error: null, decision: null, createdFollowUpIds: [], createdAt: '', updatedAt: '', revision: 1, requestedBy: 'u-a', revisedBy: null, savedToRound: null, savedNoteId: null, ...over,
 });
 
 function fakeFetch(status: number, body: unknown, calls: Array<{ url: string; init?: RequestInit }> = []): typeof fetch {
@@ -65,7 +65,14 @@ test('accept is offered only for a finished, undecided follow-up draft with ques
   assert.equal(canAccept(view({ decision: 'accepted' })), false);
   assert.equal(canAccept(view({ result: { ...followups, questions: [] } })), false);
   const summary: SummaryDraft = { kind: 'summary', teamId: 't', dimensionId: '7', dimensionTitle: 'R', facts, summary: 's', fallback: false, bullets: [] };
-  assert.equal(canAccept(view({ kind: 'assessment.evidence-summary', result: summary })), false);
+  // AT-6 (AS-37): a finished summary can be accepted; it is kept on the round's notes.
+  assert.equal(canAccept(view({ kind: 'assessment.evidence-summary', result: summary })), true);
+  assert.equal(canAccept(view({ kind: 'assessment.evidence-summary', result: summary, decision: 'discarded' })), false);
+});
+
+test('AT-6 (AS-37): an accepted summary says where it went', () => {
+  assert.equal(savedLine(view({ decision: 'accepted', savedToRound: 2 })), "Saved to round 2's notes, on the team's Rounds & reports tab.");
+  assert.equal(savedLine(view({ decision: null, savedToRound: null })), null);
 });
 
 test('selection toggles in order and an all-selected accept sends no indices', () => {

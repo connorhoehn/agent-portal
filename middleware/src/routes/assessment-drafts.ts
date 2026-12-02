@@ -9,7 +9,8 @@
 //   GET  /teams/:id/dimensions/:dim/drafts                   ViewAssessment      the dimension's recent drafts (shared)
 //   GET  /drafts/:runId                                      ViewAssessment      one draft
 //   POST /drafts/:runId/revise {instruction,baseRevision,requestId}  RunAssessmentAgent  202; 409 when someone revised first
-//   POST /drafts/:runId/accept     {indices?}                ScoreAssessment     creates the follow-up rows
+//   POST /drafts/:runId/accept     {indices?}                ScoreAssessment     creates the follow-up rows; a summary is
+//                                                                                kept on the round's notes (AT-6, AS-37)
 //   POST /drafts/:runId/discard                              RunAssessmentAgent  marks the draft discarded
 //
 // No new Cedar action. Accepting writes through provider.addFollowUps, the
@@ -21,11 +22,13 @@ import { AppError, asyncHandler, NotFoundError, ValidationError } from '../lib/a
 import { requireAction } from '../lib/authz.js';
 import {
   FOLLOWUPS_KIND, MAX_ACTIVE_DRAFTS_PER_USER, SUMMARY_KIND, activeDraftCount, buildSource, claimDecision, draftView,
-  getDraft, listDrafts, recordCreated, releaseDecision, reviseDraft, startDraft, type DraftKind, type FollowupsDraft,
+  getDraft, listDrafts, recordCreated, recordSavedNote, releaseDecision, reviseDraft, startDraft, summaryNoteText,
+  type DraftKind, type FollowupsDraft, type SummaryDraft,
 } from '../lib/assessment-drafts.js';
 import { pendingFlowRuns } from '../lib/flow-runs/index.js';
 import { DIMENSION_IDS } from '../mock/assessment.js';
-import { addFollowUps, isValidTeamId } from '../providers/assessment.js';
+import { addFollowUps, assertRoundsOpen, isValidTeamId } from '../providers/assessment.js';
+import { addRoundNote } from '../providers/assessment-rounds.js';
 
 export const assessmentDraftsRouter: Router = Router();
 
@@ -49,6 +52,8 @@ const userOf = (req: { session?: { sub?: string } }): string => {
   if (!sub) throw new AppError(401, 'Sign in to draft');
   return sub;
 };
+
+const nameOf = (req: { session?: { name?: string; sub?: string } }): string => req.session?.name || req.session?.sub || 'an assessor';
 
 function runId(raw: unknown): string {
   if (typeof raw !== 'string' || !/^adr-[0-9a-f-]{36}$/.test(raw)) throw new NotFoundError('draft not found');
@@ -85,14 +90,32 @@ assessmentDraftsRouter.get('/drafts/:runId', viewGate, asyncHandler(async (req, 
 }));
 
 assessmentDraftsRouter.post('/drafts/:runId/accept', scoreGate, asyncHandler(async (req, res) => {
-  userOf(req);
+  const userId = userOf(req);
   const run = await getDraft(runId(req.params['runId']));
   if (!run) throw new NotFoundError('draft not found');
   const view = draftView(run);
   if (req.body?.baseRevision !== undefined && req.body.baseRevision !== view.revision) throw new AppError(409, 'Someone revised this draft. Review the newer version.');
-  if (view.kind !== FOLLOWUPS_KIND) throw new AppError(409, 'Only follow-up drafts can be accepted');
   if (view.phase !== 'completed' || !view.result) throw new AppError(409, 'The draft is not finished');
   if (view.decision) throw new AppError(409, `This draft was already ${view.decision}`);
+  if (view.kind === SUMMARY_KIND) {
+    // AT-6 (AS-37): a summary is kept on the team's current round, where work collects before
+    // sign-off. The lock is checked before the claim, so a locked round leaves the draft undecided.
+    await assertRoundsOpen([view.teamId]);
+    const d = view.result as SummaryDraft;
+    if (!await claimDecision(run, 'accepted')) throw new AppError(409, 'Someone decided this draft first. Review the newer version.');
+    let note: Awaited<ReturnType<typeof addRoundNote>>;
+    try {
+      note = await addRoundNote(view.teamId, { sub: userId, name: nameOf(req) }, {
+        dimension_id: view.dimensionId, source: 'evidence-summary', draft_run_id: run.id,
+        title: `Evidence summary: ${d.dimensionTitle}`, text: summaryNoteText(d),
+      });
+    } catch (err) { await releaseDecision(run, 'accepted'); throw err; }
+    if (!note) { await releaseDecision(run, 'accepted'); throw new NotFoundError('team not found'); }
+    await recordSavedNote(run, note.round_number, note.id);
+    res.json({ note });
+    return;
+  }
+  if (view.kind !== FOLLOWUPS_KIND) throw new AppError(409, 'This draft cannot be accepted');
   const questions = (view.result as FollowupsDraft).questions;
   const raw = req.body?.indices;
   let picked = questions.map((_, i) => i);

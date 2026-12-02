@@ -1,6 +1,6 @@
 // "Summarize evidence" and "Draft follow-ups" for the selected dimension
 // (docs/agentic-flows-migration.md slice 8). Results are the assessor's own
-// DRAFTS shared by every assessor on the team (readers see them read-only; Revise… refines a ready draft, with a newer-version notice if a teammate did first): a summary stays a read-only note until discarded; follow-up questions
+// DRAFTS shared by every assessor on the team (readers see them read-only; Revise… refines a ready draft, with a newer-version notice if a teammate did first): a summary is saved to the team's current round notes (AT-6, AS-37) or discarded; follow-up questions
 // become real follow-up rows only through "Add selected", which the server
 // authorizes as ScoreAssessment and writes from the stored draft. The levels
 // shown come from the provider's facts; Nova writes the prose.
@@ -13,7 +13,7 @@ import { useFlowRun } from '../../../hooks/useFlowRun';
 import { isDocumentHidden } from '../../../hooks/pollSchedule';
 import { Can, useCapabilities } from '../../../lib/capabilities';
 import {
-  MAX_POLLS, NewerVersionError, acceptDraft, acceptPayload, agentRunStatusOf, canAccept, canRevise, commandOf, discardDraft, factsLine, fetchDraft,
+  MAX_POLLS, NewerVersionError, acceptDraft, acceptPayload, acceptSummary, savedLine, agentRunStatusOf, canAccept, canRevise, commandOf, discardDraft, factsLine, fetchDraft,
   isLive, isNewer, isTerminal, kindLabel, listDrafts, newRequestId, pollDelayMs, reviseDraft, startDraft, summaryMarkdown, type DraftView,
 } from './evidenceDrafts';
 
@@ -57,6 +57,18 @@ function DraftCard({ runId, onGone, onAccepted, listed, onRefresh, notice }: Dra
     } catch (cause) {
       if (cause instanceof NewerVersionError) onRefresh(`${cause.message} Showing the newer version.`);
       else setError(cause instanceof Error ? cause.message : 'The follow-ups could not be added.');
+    } finally { setBusy(false); }
+  };
+  const saveSummary = async (): Promise<void> => {
+    setBusy(true); setError(null);
+    try {
+      const out = await acceptSummary(runId, draft?.revision);
+      setAccepted(0);
+      setMessage(savedLine({ decision: 'accepted', savedToRound: out.note.round_number }));
+      onAccepted();
+    } catch (cause) {
+      if (cause instanceof NewerVersionError) onRefresh(`${cause.message} Showing the newer version.`);
+      else setError(cause instanceof Error ? cause.message : 'The summary could not be saved.');
     } finally { setBusy(false); }
   };
   const revise = async (): Promise<void> => {
@@ -104,6 +116,7 @@ function DraftCard({ runId, onGone, onAccepted, listed, onRefresh, notice }: Dra
         {notice && <InlineAlert tone="info" data-testid="evidence-draft-notice">{notice}</InlineAlert>}
         {problem && <InlineAlert tone="error">{problem}</InlineAlert>}
         {message && <InlineAlert tone="success" data-testid="evidence-draft-message">{message}</InlineAlert>}
+        {!message && draft && savedLine(draft) && <InlineAlert tone="success" data-testid="evidence-draft-saved">{savedLine(draft)}</InlineAlert>}
         {draft?.result && (
           <Stack gap="xs">
             <MetaLine size="sm" items={[factsLine(draft.result.facts)]} data-testid="evidence-draft-facts" />
@@ -145,7 +158,10 @@ function DraftCard({ runId, onGone, onAccepted, listed, onRefresh, notice }: Dra
           </FormField>
         )}
         <Inline gap="sm" align="center" wrap>
-          {draft && canRevise(draft) && can('RunAssessmentAgent') && !revising && (
+          {draft?.kind === 'assessment.evidence-summary' && canResolve && !revising && (
+            <Button variant="primary" size="sm" onClick={() => { void saveSummary(); }} data-testid="evidence-draft-save-summary">Save to round notes</Button>
+          )}
+          {draft && !decided && canRevise(draft) && can('RunAssessmentAgent') && !revising && (
             <Button variant="secondary" size="sm" disabled={busy} onClick={() => setRevising(true)} data-testid="evidence-draft-revise">Revise…</Button>
           )}
           {revising && (

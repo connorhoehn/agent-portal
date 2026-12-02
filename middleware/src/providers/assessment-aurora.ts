@@ -203,7 +203,7 @@ export async function setCurrentRound(id: string, round: M.AssessmentRound): Pro
 }
 
 const PUBLICATION_COLS = `id, team_id, round_number, kind, published_at::text AS published_at, published_by, published_by_name,
-       note, target_level, dimensions, exceptions`;
+       note, target_level, dimensions, exceptions, notes`;
 
 function rowToPublication(r: Record<string, unknown>): M.TeamPublication {
   return {
@@ -213,6 +213,7 @@ function rowToPublication(r: Record<string, unknown>): M.TeamPublication {
     note: toStrOrNull(r['note']), target_level: toNum(r['target_level'], 0),
     dimensions: parseJson<M.PublicationDimension[]>(r['dimensions'], []),
     exceptions: parseJson<M.PublicationException[]>(r['exceptions'], []),
+    notes: parseJson<M.RoundNote[]>(r['notes'], []),
   };
 }
 
@@ -220,12 +221,41 @@ function rowToPublication(r: Record<string, unknown>): M.TeamPublication {
 export async function insertPublication(p: M.TeamPublication): Promise<void> {
   await exec(
     `INSERT INTO assessment_team_publications
-       (id, team_id, round_number, kind, published_at, published_by, published_by_name, note, target_level, dimensions, exceptions)
-     VALUES (:id, :tid, :round, :kind, :at::timestamptz, :by, :byName, :note, :target, :dims::jsonb, :exc::jsonb)`,
+       (id, team_id, round_number, kind, published_at, published_by, published_by_name, note, target_level, dimensions, exceptions, notes)
+     VALUES (:id, :tid, :round, :kind, :at::timestamptz, :by, :byName, :note, :target, :dims::jsonb, :exc::jsonb, :notes::jsonb)`,
     [s('id', p.id), s('tid', p.team_id), int('round', p.round_number), s('kind', p.kind), s('at', p.published_at),
       s('by', p.published_by), s('byName', p.published_by_name), maybe('note', p.note), int('target', p.target_level),
-      jsonp('dims', p.dimensions), jsonp('exc', p.exceptions)],
+      jsonp('dims', p.dimensions), jsonp('exc', p.exceptions), jsonp('notes', p.notes ?? [])],
   );
+}
+
+// AT-6 (AS-37): notes saved on a team's round (assessment_round_notes).
+function rowToRoundNote(r: Record<string, unknown>): M.RoundNote {
+  return {
+    id: toStr(r['id']), team_id: toStr(r['team_id']), round_number: toNum(r['round_number'], 1),
+    dimension_id: toStrOrNull(r['dimension_id']), source: 'evidence-summary', title: toStr(r['title']), text: toStr(r['text']),
+    draft_run_id: toStrOrNull(r['draft_run_id']), saved_by: toStr(r['saved_by']), saved_by_name: toStr(r['saved_by_name']),
+    saved_at: toStr(r['saved_at']),
+  };
+}
+
+export async function insertRoundNote(n: M.RoundNote): Promise<void> {
+  await exec(
+    `INSERT INTO assessment_round_notes
+       (id, team_id, round_number, dimension_id, source, title, text, draft_run_id, saved_by, saved_by_name, saved_at)
+     VALUES (:id, :tid, :round, :dim, :source, :title, :text, :run, :by, :byName, :at::timestamptz)`,
+    [s('id', n.id), s('tid', n.team_id), int('round', n.round_number), maybe('dim', n.dimension_id), s('source', n.source),
+      s('title', n.title), s('text', n.text), maybe('run', n.draft_run_id), s('by', n.saved_by), s('byName', n.saved_by_name), s('at', n.saved_at)],
+  );
+}
+
+export async function fetchRoundNotes(teamId: string, round: number): Promise<M.RoundNote[]> {
+  const rows = await exec(
+    `SELECT id, team_id, round_number, dimension_id, source, title, text, draft_run_id, saved_by, saved_by_name, saved_at::text AS saved_at
+       FROM assessment_round_notes WHERE team_id = :tid AND round_number = :round ORDER BY saved_at`,
+    [s('tid', teamId), int('round', round)],
+  );
+  return rows.map(rowToRoundNote);
 }
 
 export async function fetchPublications(teamId: string): Promise<M.TeamPublication[]> {

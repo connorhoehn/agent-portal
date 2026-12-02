@@ -126,6 +126,37 @@ try {
     return { ok: st?.review_state === 'accepted' && /Accepted by Jonas Lindqvist/.test(sentence), detail: `"${sentence}"; ${file}` };
   });
 
+  // AT-6 (AS-37): a summary has somewhere to go. An assessor saves the
+  // drafted evidence summary; the card says where it went and offers no
+  // Revise; the team's Rounds & reports tab shows it as a round note.
+  await step('AT6.e', async () => {
+    const started = await asha.request.post(`${portal}/api/assessment/teams/${TEAM}/dimensions/${DIM}/drafts/evidence-summary`, { data: {} });
+    assert.equal(started.status(), 202, `summary draft answered ${started.status()}`);
+    const { runId } = await started.json();
+    const deadline = Date.now() + 30_000;
+    while (Date.now() < deadline) {
+      const d = await (await asha.request.get(`${portal}/api/assessment/drafts/${runId}`)).json();
+      if (d.phase === 'completed' || d.phase === 'failed') break;
+      await new Promise((res) => setTimeout(res, 500));
+    }
+    const page = await open(asha, `/assessment/teams/${TEAM}?dimension=${DIM}`, (p) => p.getByTestId('evidence-draft-save-summary').first());
+    const card = page.locator('[data-testid="evidence-draft-card"][data-kind="assessment.evidence-summary"]').first();
+    await card.getByTestId('evidence-draft-save-summary').click();
+    await card.getByTestId('evidence-draft-message').waitFor({ timeout: 10_000 });
+    const said = await card.getByTestId('evidence-draft-message').innerText();
+    const revise = await card.getByTestId('evidence-draft-revise').count();
+    const file = await shot(page, 'AT6e-summary-saved', card);
+    await page.close();
+    const rounds = await open(asha, `/assessment/teams/${TEAM}?tab=rounds`, (p) => p.getByTestId('team-round-notes'));
+    const notes = rounds.getByTestId('team-round-notes');
+    await notes.getByTestId('round-notes-table').getByText('Asha Nair').first().waitFor({ timeout: 10_000 });
+    const file2 = await shot(rounds, 'AT6e-round-notes', notes);
+    await rounds.close();
+    const listed = await (await asha.request.get(`${portal}/api/assessment/teams/${TEAM}/publications`)).json();
+    const ok = /Saved to round 1's notes/.test(said) && revise === 0 && listed.notes?.length === 1 && listed.notes[0].saved_by_name === 'Asha Nair';
+    return { ok, detail: `"${said}"; revise ${revise}; ${listed.notes?.length} note; ${file}, ${file2}` };
+  });
+
   await step('AT6.z', async () => {
     // A second draft for another entry; once it is written the team's round is signed off, and Accept is refused in words.
     const plan = await (await jonas.request.get(`${portal}/api/assessment/teams/${TEAM}/recommendations`)).json();
