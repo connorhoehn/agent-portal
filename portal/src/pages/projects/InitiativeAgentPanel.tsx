@@ -14,6 +14,7 @@ import { createTurnGate } from '../search/turnGate';
 import { initiativeAgentBody, initiativeTranscriptSubject, presentationReadReceipt, type InitiativeAgentRequest } from './initiativeAgentRequest';
 import { fetchSessionTurns, latestSessionFor, SessionHistoryError } from '../../lib/chatSessions';
 import { VoiceConfirmCard } from '@connorhoehn/ui-components/voice';
+import { agentTurnState } from './agentTurnState';
 import { appliedSummary, applyRecordActions, discardRecordProposal, listKeptProposals, proposalCard, proposeRecordActions, restoredTurn, type RecordActionTurn } from './recordActions';
 
 /** A request to act, answered with a proposal card (CO-2), kept with the conversation so a reload brings it back. */
@@ -49,6 +50,8 @@ export function InitiativeAgentPanel({ ref, projectId, onOpenWorkItem, onRecords
   const abort = useRef<AbortController | null>(null);
   const [latest, setLatest] = useState<InitiativeAgentRequest | null>(null);
   const [stopped, setStopped] = useState(false);
+  // From submit until the turn's run has ended, including the record-actions offer before the run opens.
+  const [pending, setPending] = useState(false);
   const [startedAt, setStartedAt] = useState(0);
   const [elapsed, setElapsed] = useState(0);
   const transcriptRef = useRef<HTMLDivElement | null>(null);
@@ -162,6 +165,7 @@ export function InitiativeAgentPanel({ ref, projectId, onOpenWorkItem, onRecords
     currentRequest.current = captured;
     requests.current.set(captured.prompt, [...(requests.current.get(captured.prompt) ?? []), captured]);
     abort.current = new AbortController();
+    setPending(true);
     setLatest(captured);
     setStopped(false);
     setStartedAt(Date.now());
@@ -190,7 +194,7 @@ export function InitiativeAgentPanel({ ref, projectId, onOpenWorkItem, onRecords
       setLastWasAction(false);
       if (answer.kind === 'advise') setAdviseNote(answer.note);
       await sendMessage(captured.prompt);
-    })().finally(() => { gate.end(token); abort.current = null; });
+    })().finally(() => { gate.end(token); abort.current = null; setPending(false); });
     return true;
   };
   useImperativeHandle(ref, () => ({ submit }));
@@ -224,7 +228,7 @@ export function InitiativeAgentPanel({ ref, projectId, onOpenWorkItem, onRecords
   const lastAction = lastWasAction ? actionTurns.at(-1) : undefined;
   const actionStatus = !lastAction ? null : lastAction.state === 'waiting' && !proposalCard(lastAction.proposal).applicable.length ? 'Not allowed'
     : ({ waiting: 'Waiting for Apply', applying: 'Applying', applied: 'Applied', discarded: 'Discarded' } as const)[lastAction.state];
-  const status = isStreaming ? stopped ? 'Stopping' : 'Running' : actionStatus ?? (stopped ? 'Stopped' : error ? 'Failed' : latest ? hasAnswer ? 'Complete' : 'No result' : restored ? 'Earlier conversation' : 'Ready');
+  const { status, running, noAnswer } = agentTurnState({ streaming: isStreaming, pending, stopped, error: error ?? null, asked: !!latest, answered: hasAnswer, restored, actionStatus });
   const lastStep = [...steps].reverse().find(step => step.status === 'running');
   const progressLabel = lastStep ? stepLabel(lastStep.name) : streamingText ? 'Writing the result' : activeToolCalls.length ? 'Reading the results' : 'Starting the run';
 
@@ -232,11 +236,11 @@ export function InitiativeAgentPanel({ ref, projectId, onOpenWorkItem, onRecords
     <Stack gap="xs" className="border-b border-border px-4 py-3 shrink-0 bg-surface-secondary/40">
       <Inline align="center" justify="between" gap="sm">
         <T size="sm" weight="semibold">{assistantTitle}</T>
-        {(!!messages.length || !!actionTurns.length) && !isStreaming && <Button size="sm" variant="ghost" className="ml-auto" onClick={startNew}>New conversation</Button>}
-        <StatusPill label={status} tone={actionStatus ? actionStatus === 'Applied' ? 'success' : actionStatus === 'Not allowed' ? 'warning' : 'info' : error ? 'danger' : stopped ? 'warning' : isStreaming ? 'info' : latest && hasAnswer ? 'success' : 'neutral'} />
+        {(!!messages.length || !!actionTurns.length) && !running && <Button size="sm" variant="ghost" className="ml-auto" onClick={startNew}>New conversation</Button>}
+        <StatusPill label={status} tone={running ? 'info' : actionStatus ? actionStatus === 'Applied' ? 'success' : actionStatus === 'Not allowed' ? 'warning' : 'info' : error ? 'danger' : stopped ? 'warning' : latest && hasAnswer ? 'success' : 'neutral'} />
       </Inline>
       {latest?.contextLabel && <T size="xs" tone="secondary" className="truncate" title={latest.contextLabel}>{latest.contextLabel}</T>}
-      {isStreaming && <Inline align="center" justify="between" gap="sm" role="status" aria-live="polite">
+      {running && <Inline align="center" justify="between" gap="sm" role="status" aria-live="polite">
         <Inline gap="xs" align="center"><StatusDot color="var(--color-primary)" pulse size="xs" /><T size="xs">{progressLabel}</T><T size="xs" tone="secondary">{elapsed}s</T></Inline>
         <Button size="sm" variant="ghost" disabled={stopped} onClick={() => { setStopped(true); abort.current?.abort(); }}>Stop</Button>
       </Inline>}
@@ -297,10 +301,10 @@ export function InitiativeAgentPanel({ ref, projectId, onOpenWorkItem, onRecords
         <Stack gap="sm"><T size="sm" weight="semibold">Agent task failed</T><T size="sm" wrap>{error}</T><Button size="sm" variant="secondary" disabled={isStreaming} onClick={() => { if (latest) submit(latest); }}>Retry this task</Button></Stack>
       </InlineAlert>}
       {stopped && !isStreaming && <InlineAlert tone="info">Run stopped. The output above may be incomplete.</InlineAlert>}
-      {latest && !lastWasAction && !isStreaming && !error && !stopped && !hasAnswer && <InlineAlert tone="warning">
-        <Stack gap="sm"><T size="sm">No result received.</T><Button size="sm" variant="secondary" onClick={() => submit(latest)}>Retry this task</Button></Stack>
+      {latest && noAnswer && <InlineAlert tone="warning">
+        <Stack gap="sm" data-testid="agent-no-answer"><T size="sm" wrap>{noAnswer}</T><Button size="sm" variant="secondary" onClick={() => submit(latest)}>Retry this task</Button></Stack>
       </InlineAlert>}
-      {(latest || restored) && !isStreaming && <T size="xs" tone="secondary" wrap>Ask a follow-up using Agent in the composer below.</T>}
+      {(latest || restored) && !running && <T size="xs" tone="secondary" wrap>Ask a follow-up using Agent in the composer below.</T>}
     </Stack>
   </Stack>;
 }

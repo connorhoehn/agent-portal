@@ -296,6 +296,9 @@ async function invokeInitiative(session: Session, scope: AnswerScope | null): Pr
   return await stewardsInitiative(session, initiativeId) ? initiativeId : null;
 }
 
+/** Relayed event types that carry no answer by themselves: a run made only of these said nothing. */
+const KNOWN_RELAY_EVENTS = new Set(['RUN_STARTED', 'RUN_FINISHED', 'RUN_ERROR', 'TEXT_MESSAGE_START', 'TEXT_MESSAGE_CONTENT', 'TEXT_MESSAGE_END',
+  'TOOL_CALL_START', 'TOOL_CALL_ARGS', 'TOOL_CALL_END', 'TOOL_CALL_RESULT', 'STEP_STARTED', 'STEP_FINISHED']);
 interface InvokeHold { holdId: string | null; initiativeId: string | null; actorId: string | null; sourceId: string }
 const preAnswers = new WeakMap<ExpressRequest, StreamedAnswer>();
 const invokeHolds = new WeakMap<ExpressRequest, InvokeHold>();
@@ -476,6 +479,8 @@ agentsRouter.post('/:agentId/invoke', invokeLimit, requireAction('Search'), requ
     // from the agent's stream and forward everything else.
     let fullText = '';
     let hasError = false;
+    // Output other than text (a custom event, a state snapshot, a raw event) counts as an answer.
+    let produced = false;
     // TOOL_CALL_RESULT carries no tool name, only the id — so remember what each
     // id was. The portal builds an answer's citations from these results, and
     // only a retrieval result is worth annotating with document titles.
@@ -619,6 +624,13 @@ agentsRouter.post('/:agentId/invoke', invokeLimit, requireAction('Search'), requ
             // Forward unknown event types as raw.
             stream.raw(ev);
         }
+        if (ev.type === 'CUSTOM' || ev.type === 'STATE_SNAPSHOT' || !KNOWN_RELAY_EVENTS.has(ev.type)) produced = true;
+      }
+      // A run that ends without a word of answer, and nothing else to show, is never a silent
+      // success: the person is told, and the run fails (agent answer, 2026-12-02). A run the
+      // person stopped or left ends quietly; there is no one to tell.
+      if (!fullText && !produced && !signal.aborted && !stream.closed) {
+        throw new Error('The agent finished without writing an answer. Nothing was saved; try again.');
       }
     } catch (err) {
       const errMsg = (err as Error).message || 'invoke failed';

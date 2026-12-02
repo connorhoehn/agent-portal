@@ -4,7 +4,8 @@
 //   CO4.a  Vera asks the initiative's agent a question from the composer (Agent by default, AG-10)
 //   CO4.b  she reloads: the question, the answer and its charge line are still in the pane
 //   CO4.c  Theo opens the same initiative: none of Vera's transcript reaches him, by page or by session id
-//   CO4.d  Vera starts a new conversation: the pane is empty, and a reload keeps the new one
+//   CO4.d  Vera starts a new conversation: the pane is empty, the agent answers a question the local
+//          answers do not cover with text, and a reload keeps the new conversation
 //   CO3.*  one list page per tenant: the table input's chip says Filter or Commands (never Agent), and it does it;
 //          an unknown phrase says why; Assessment and Access answer the questions their help lists
 //
@@ -66,8 +67,16 @@ async function ask(page, text) {
     page.waitForResponse((r) => r.url().includes('/api/agents/orgiq-supervisor/invoke') && r.request().method() === 'POST', { timeout: 30_000 }),
     page.keyboard.press('Enter'),
   ]);
-  await pane(page).getByText(/Complete|Failed|No result/).first().waitFor({ timeout: 60_000 });
-  return { status: res.status(), runId: res.headers()['x-agui-run-id'] ?? null };
+  // A turn ends Complete, Failed or with the pane's no-answer sentence; "Running" covers the gap before the run opens.
+  // The first ending the pane shows: "No result" while the stream is still coming was the 2 December bug.
+  const ending = pane(page).getByText(/^(Complete|Failed|No result)$/).first();
+  await ending.waitFor({ timeout: 60_000 });
+  const settled = (await ending.innerText()).trim();
+  // The answer the stream carried (agent answer, 2026-12-02): a 200 with no text is not an answer.
+  const body = await res.text().catch(() => '');
+  const answer = body.split('\n').filter((l) => l.startsWith('data: ')).map((l) => { try { return JSON.parse(l.slice(6)); } catch { return {}; } })
+    .filter((e) => e.type === 'TEXT_MESSAGE_CONTENT').map((e) => e.delta ?? '').join('');
+  return { status: res.status(), runId: res.headers()['x-agui-run-id'] ?? null, answerChars: answer.trim().length, settled };
 }
 const openInitiative = async (context) => {
   const page = await context.newPage();
@@ -118,7 +127,7 @@ try {
     const charge = await page.getByTestId('answer-charge').first().waitFor({ timeout: 10_000 }).then(() => 1, () => 0);
     const file = await shot(page, 'CO4a-vera-asked');
     await page.close();
-    return { ok: first.status === 200 && text.includes(QUESTION), detail: `invoke ${first.status}, run ${first.runId ? 'id returned' : 'no id'}; charge lines ${charge}; ${file}` };
+    return { ok: first.status === 200 && first.settled === 'Complete' && first.answerChars > 0 && text.includes(QUESTION), detail: `invoke ${first.status}, answer ${first.answerChars} chars, run ${first.runId ? 'id returned' : 'no id'}; charge lines ${charge}; ${file}` };
   });
 
   await step('CO4.b', async () => {
@@ -155,19 +164,22 @@ try {
 
   await step('CO4.d', async () => {
     const page = await openInitiative(vera);
-    await pane(page).getByText(QUESTION).first().waitFor({ timeout: 20_000 });
-    await pane(page).getByRole('button', { name: 'New conversation' }).click();
+    const at = async (what, p) => { try { return await p; } catch (e) { await shot(page, 'CO4d-failed').catch(() => null); throw new Error(`${what}: ${e.message.split('\n')[0]}`); } };
+    await at('the restored question', pane(page).getByText(QUESTION).first().waitFor({ timeout: 20_000 }));
+    await at('New conversation', pane(page).getByRole('button', { name: 'New conversation' }).click({ timeout: 20_000 }));
     const cleared = !(await paneText(page)).includes(QUESTION);
-    await ask(page, SECOND);
+    const second = await ask(page, SECOND);
+    // The second question is not one the local answers cover: it goes to the agent, and its answer must have text.
+    const answered = await pane(page).getByText('Complete', { exact: true }).count() > 0;
     await page.reload({ waitUntil: 'domcontentloaded' });
-    await pane(page).getByText(SECOND).first().waitFor({ timeout: 20_000 });
+    await at('the new question after reload', pane(page).getByText(SECOND).first().waitFor({ timeout: 20_000 }));
     const text = await paneText(page);
     const sessions = await json(await vera.request.get(`${portal}/api/sessions?subject=initiative:${INITIATIVE}`));
     const file = await shot(page, 'CO4d-vera-new-conversation');
     await page.close();
     const newest = sessions?.sessions?.[0]?.sessionId;
-    return { ok: cleared && text.includes(SECOND) && !text.includes(QUESTION) && newest && newest !== firstSession && sessions.sessions.length === 2,
-      detail: `cleared ${cleared}; after reload shows the new question ${text.includes(SECOND)} and not the old ${!text.includes(QUESTION)}; sessions for the page ${sessions?.sessions?.length}; ${file}` };
+    return { ok: answered && second.settled === 'Complete' && second.status === 200 && second.answerChars > 0 && cleared && text.includes(SECOND) && !text.includes(QUESTION) && newest && newest !== firstSession && sessions.sessions.length === 2,
+      detail: `invoke ${second.status}, answer ${second.answerChars} chars, pane first said ${second.settled}, then ${answered ? 'Complete' : 'not complete'}; cleared ${cleared}; after reload shows the new question ${text.includes(SECOND)} and not the old ${!text.includes(QUESTION)}; sessions for the page ${sessions?.sessions?.length}; ${file}` };
   });
 
   // CO-3: one list page per tenant. Work, Pipelines and Social filter and do not answer;

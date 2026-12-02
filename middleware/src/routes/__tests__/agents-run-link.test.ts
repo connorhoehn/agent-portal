@@ -79,6 +79,9 @@ it('holds the run from RUN_STARTED, records its steps and attempts, and closes i
     { type: 'TOOL_CALL_END', toolCallId: 'tc1' },
     { type: 'TOOL_CALL_RESULT', toolCallId: 'tc1', content: 'found' },
     { type: 'STEP_FINISHED', stepName: 'search' },
+    { type: 'TEXT_MESSAGE_START', messageId: 'm1', role: 'assistant' },
+    { type: 'TEXT_MESSAGE_CONTENT', messageId: 'm1', delta: 'Sarah does.' },
+    { type: 'TEXT_MESSAGE_END', messageId: 'm1' },
   ];
   const res = await request(app).post('/api/agents/orgiq-supervisor/invoke').send({ message: 'who knows auth' });
   const runId = res.headers['x-agui-run-id'];
@@ -97,4 +100,18 @@ it('closes a run whose stream errors as failed', async () => {
   const [run] = liveAgentRuns();
   expect(run).toMatchObject({ status: 'failed', error: 'A2A timeout invoking orgiq-advisor' });
   expect(run!.steps[0]!.status).toBe('failed');
+});
+
+// "Agent answer" (2026-12-02): a run that ends without a word of answer is never a silent success.
+// The person is told in plain words, and the run is closed failed rather than completed.
+it('says so when the agent finishes without writing an answer', async () => {
+  script.events = [{ type: 'STEP_STARTED', stepName: 'search' }, { type: 'STEP_FINISHED', stepName: 'search' }, { type: 'RUN_FINISHED' }];
+  const res = await request(app).post('/api/agents/orgiq-supervisor/invoke').send({ message: 'what next?' }).buffer(true).parse((r, cb) => {
+    let data = ''; r.setEncoding('utf8'); r.on('data', (c: string) => { data += c; }); r.on('end', () => cb(null, data));
+  });
+  const events = sseEvents(res.body as string);
+  const failed = events.find((e) => e['type'] === 'RUN_ERROR');
+  expect(String(failed?.['message'])).toMatch(/finished without writing an answer/);
+  expect(events.some((e) => e['type'] === 'RUN_FINISHED')).toBe(false);
+  expect(liveAgentRuns()[0]).toMatchObject({ status: 'failed' });
 });

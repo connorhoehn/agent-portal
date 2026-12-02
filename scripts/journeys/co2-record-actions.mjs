@@ -5,7 +5,7 @@
 //   CO2.c  she asks it to raise a decision with two options and applies it: the decision is on the initiative
 //   CO2.d  Theo (member) asks for the same move: the card says plainly he cannot, offers no Apply, and nothing changed
 //   CO2.e  Theo asks it to raise a decision: refused in plain words, no decision added
-//   CO2.f  a question is still answered as a question (the agent's answer, no card)
+//   CO2.f  a question is still answered as a question (the agent's answer, with text, no card)
 //   CO2.g  the ⌘K palette lists the registry's actions on the initiative; a row puts a sentence to finish in the composer
 //
 //   node scripts/journeys/co2-record-actions.mjs --out <dir>      (PORTAL_URL, MIDDLEWARE_URL: a mock stack of your own)
@@ -250,10 +250,19 @@ try {
       vPage.waitForResponse((r) => r.url().includes('/api/agents/orgiq-supervisor/invoke') && r.request().method() === 'POST', { timeout: 30_000 }),
       vPage.keyboard.press('Enter'),
     ]);
-    await pane(vPage).getByText(/Complete|Failed|No result/).first().waitFor({ timeout: 60_000 });
+    // The first ending the pane shows: "No result" while the stream is still coming was the 2 December bug.
+    const ending = pane(vPage).getByText(/^(Complete|Failed|No result)$/).first();
+    await ending.waitFor({ timeout: 60_000 });
+    const settled = (await ending.innerText()).trim();
     const turnsAfter = await pane(vPage).getByTestId('agent-action-turn').count();
+    // A 200 is not an answer: the stream must carry text (agent answer, 2026-12-02).
+    const body = await res.text().catch(() => '');
+    const answer = body.split('\n').filter((l) => l.startsWith('data: ')).map((l) => { try { return JSON.parse(l.slice(6)); } catch { return {}; } })
+      .filter((e) => e.type === 'TEXT_MESSAGE_CONTENT').map((e) => e.delta ?? '').join('').trim();
+    const complete = await pane(vPage).getByText('Complete', { exact: true }).count() > 0;
     const file = await shot(vPage, 'CO2-f-vera-question');
-    return { ok: res.status() === 200 && turnsAfter === turnsBefore, detail: `invoke ${res.status()}; action cards ${turnsBefore} → ${turnsAfter}; ${file}` };
+    return { ok: res.status() === 200 && answer.length > 0 && settled === 'Complete' && complete && turnsAfter === turnsBefore,
+      detail: `invoke ${res.status()}, answer ${answer.length} chars, pane first said ${settled}, then ${complete ? 'Complete' : 'not complete'}; action cards ${turnsBefore} → ${turnsAfter}; ${file}` };
   });
 
   await step('CO2.g', async () => {
