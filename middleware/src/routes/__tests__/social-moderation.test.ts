@@ -26,6 +26,7 @@ import { requireTenant } from '../../lib/authz.js';
 import { errorHandler } from '../../lib/async-handler.js';
 import { socialChat } from '../../lib/social-chat.js';
 import { mayRemoveMessage } from '../../lib/social-moderation.js';
+import { setNotificationSink, type NotificationInputLike } from '../../lib/social-notify.js';
 import { type Role, type Session } from '../../lib/session.js';
 import { socialChannelMembersFixture, socialChannelMessagesFixture, socialChannelsFixture, socialModerationLogFixture } from '../../mock/social-channels.js';
 
@@ -99,6 +100,22 @@ describe('a moderator removes someone else\'s message', () => {
     const message = { userId: 'u-theo' };
     expect(await mayRemoveMessage(owner, 'social:ch:design-reviews', message)).toBe(true);
     expect(await mayRemoveMessage(parked, 'social:ch:design-reviews', message)).toMatchObject({ ok: false, status: 403 });
+  });
+
+  it('the author gets a bell item naming who removed it, where and why, linking to the channel; the moderator does not', async () => {
+    const sent: Array<{ userId: string; input: NotificationInputLike }> = [];
+    setNotificationSink({ notifyUser: async (userId, input) => { sent.push({ userId, input }); return {}; } });
+    try {
+      expect((await remove(mira(), 'general', 'seed-general-3', 'Off-topic: the call agenda lives in #events')).status).toBe(200);
+    } finally { setNotificationSink(null); }
+    expect(sent.map((s) => s.userId)).toEqual(['u-theo']);
+    const item = sent[0]!.input;
+    expect(item.title).toMatch(/removed your message in #general/);
+    expect(item.title).not.toMatch(/u-mira/);
+    expect(item.body).toContain('Off-topic: the call agenda lives in #events');
+    expect(item.payload).toMatchObject({ tenant: 'social', kind: 'message-removed', channel: 'social:ch:general', moderatorId: 'u-mira' });
+    expect(item.action?.href).toBe('/social/channels/general');
+    expect(JSON.stringify(item)).not.toContain('billing export');
   });
 
   it('refuses on an archived channel until it is restored', async () => {

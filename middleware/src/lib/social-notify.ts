@@ -966,6 +966,39 @@ export async function notifyWorkItemAssigned(ev: WorkItemAssignedEvent): Promise
   }
 }
 
+export interface SocialMessageRemovedEvent {
+  /** The channel's library name, `social:ch:<slug>`. */
+  channel: string;
+  slug: string;
+  messageId: string;
+  authorId: string;
+  moderatorId: string;
+  reason: string;
+}
+
+/**
+ * A moderator removed someone's message (S-2) → its author, never the
+ * moderator: who, in which channel, and the reason (the message's text is not
+ * repeated; it is gone). One item per message.
+ */
+export async function notifySocialMessageRemoved(ev: SocialMessageRemovedEvent): Promise<string[]> {
+  try {
+    if (!sink || !ev.authorId || ev.authorId === ev.moderatorId) return [];
+    const by = await displayName(ev.moderatorId, 'A moderator');
+    return await notify([ev.authorId], {
+      id: `social-removed:${ev.channel}|${ev.messageId}`,
+      type: 'system',
+      title: `${by} removed your message in #${ev.slug}`,
+      body: `Reason: ${snippet(ev.reason, 200)}`,
+      payload: { tenant: 'social', kind: 'message-removed', channel: ev.channel, slug: ev.slug, messageId: ev.messageId, moderatorId: ev.moderatorId },
+      action: { label: 'Open the channel', href: `/social/channels/${encodeURIComponent(ev.slug)}` },
+    });
+  } catch (err) {
+    console.warn(`[social-notify] message-removed producer failed: ${(err as Error).message}`);
+    return [];
+  }
+}
+
 export interface BudgetGrantEvent {
   grantId: string;
   initiativeId: string;
