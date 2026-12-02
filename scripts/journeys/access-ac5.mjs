@@ -4,7 +4,9 @@
 //   AC5.b  Priya files a request for herself; its access-admin step goes to the second admin (Malik), not the
 //          Platform Operator
 //   AC5.c  Malik approves it on the record page: the button asks in place (no dialog), Approve records the step
-//   AC5.d  Malik's approval was the last step, so it provisions: Priya's bell names the item and her, and gives
+//   AC5.e  the item is sensitive (PL-1), so Malik's first approval leaves the request pending at its access-admin
+//          step, which Malik (the access admin who is not a party) approves on the record page too
+//   AC5.d  that approval was the last step, so it provisions: Priya's bell names the item and her, and gives
 //          the expiry as a readable date, with no raw request id or ISO time
 //
 //   node scripts/journeys/access-ac5.mjs --out <dir>      (PORTAL_URL, MIDDLEWARE_URL: a mock stack of your own)
@@ -27,6 +29,7 @@ const out = outAt >= 0 ? process.argv[outAt + 1] : fs.mkdtempSync(path.join(fs.r
 fs.mkdirSync(out, { recursive: true });
 
 // Stewarded by the pipeline admins, who hold no deciding role in Access, so the step escalates to the access admins.
+// Sensitive since PL-1, so a second step, the access admins', follows it.
 const ITEM = 'role:pipelines:operator';
 const results = [];
 const record = (name, ok, detail) => { results.push({ name, ok, detail }); console.log(`${ok ? 'PASS' : 'FAIL'} ${name}  ${detail}`); };
@@ -101,6 +104,21 @@ try {
     const after = await shot(page, 'AC5c-approved');
     await page.close();
     return { ok: dialogs === 0, detail: `${dialogs} dialogs while asking; ${asking}, ${after}` };
+  });
+
+  await step('AC5.e', async () => {
+    const r = await (await malik.request.get(`${portal}/api/access/requests/${encodeURIComponent(requestId)}`)).json();
+    const cur = r.steps.find((s) => s.status === 'current');
+    const names = (cur?.eligible ?? []).map((p) => p.displayName);
+    const waiting = r.status === 'pending' && cur?.kind === 'access-admin' && names.includes('Malik Adeyemi') && !names.includes('Priya Venkataraman');
+    const page = await open(malik, `/access/requests/${encodeURIComponent(requestId)}`, (p) => p.getByTestId('access-request-approve'));
+    await page.getByTestId('access-request-approve').click();
+    await page.getByTestId('access-request-approve-confirm').click();
+    await page.getByText(/Recorded: approve on step/).waitFor({ timeout: 15_000 });
+    const file = await shot(page, 'AC5e-access-admin-step-approved');
+    await page.close();
+    const after = await (await malik.request.get(`${portal}/api/access/requests/${encodeURIComponent(requestId)}`)).json();
+    return { ok: waiting && after.status !== 'pending', detail: `after step 1: ${r.status}, step ${cur?.step} (${cur?.kind}) decided by ${names.join(', ')}; after step ${cur?.step}: ${after.status}; ${file}` };
   });
 
   await step('AC5.d', async () => {
