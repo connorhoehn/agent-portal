@@ -290,7 +290,7 @@ function parseRouteFile(file) {
 /** Source file -> family. Path overrides below refine a few. */
 const FAMILY_BY_FILE = {
   'search.ts': 'search', 'tenant-search.ts': 'search', 'saved-searches.ts': 'search', 'assessment-recording-search.ts': 'search',
-  'social.ts': 'social.chat', 'social-plane.ts': 'social.chat', 'people.ts': 'social.chat', 'discussions.ts': 'social.chat', 'chat-pins.ts': 'social.chat',
+  'social.ts': 'social.chat', 'social-plane.ts': 'social.chat', 'people.ts': 'social.chat', 'discussions.ts': 'social.chat', 'notifications.ts': 'social.chat', 'chat-pins.ts': 'social.chat',
   'dm-page-references.ts': 'social.chat', 'page-references.ts': 'social.chat', 'social-summarize.ts': 'social.chat', 'conversation-summarize.ts': 'social.chat',
   'conversation-artifact.ts': 'social.chat', 'agent-loop.ts': 'social.chat', 'me-groups.ts': 'social.chat',
   'page-calls.ts': 'social.calls', 'call-pages.ts': 'social.calls', 'call-chat.ts': 'social.calls', 'meeting-assistant.ts': 'social.calls', 'meeting-assistant-dev.ts': 'social.calls', 'realtime-lobby-access.ts': 'social.calls',

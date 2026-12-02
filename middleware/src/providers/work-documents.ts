@@ -38,6 +38,14 @@ export async function getDocumentRecord(id: string): Promise<IngestedDoc | null>
     FROM documents WHERE id = :id`, [str('id', id)]);
   return rows[0] ? documentRow(rows[0]) : null;
 }
+/**
+ * A decision's record document (its ADR), or null (ledger V-2). The corpus loader names it `adr-<decision id>` with
+ * source `adr` (schema/synth); this is the one place that naming is read, so a reader asks the decision, not the name.
+ */
+export async function decisionRecordDocumentId(decisionId: string): Promise<string | null> {
+  const doc = await getDocumentRecord(`adr-${decisionId}`).catch(() => null);
+  return doc?.source === 'adr' ? doc.id : null;
+}
 export async function searchDocumentRecords(query: string): Promise<IngestedDoc[]> {
   if (config.mock.aurora) return kbDocumentRows.rows().filter(doc => `${doc.title ?? ''} ${doc.id}`.toLowerCase()
     .includes(query.toLowerCase())).slice(0, 25).map(doc => structuredClone(doc));

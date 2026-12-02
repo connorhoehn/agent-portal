@@ -38,6 +38,7 @@ import { eventFromSession, logAuthz } from '../lib/audit.js';
 import { decisionActor, mayDecideDecision, nameDeciders, type NamedBy } from '../lib/decision-authority.js';
 import { requireInitiativeScope } from '../lib/initiative-scope.js';
 import { noteSearchWriteSoon } from '../lib/search-index/writes.js';
+import { decisionRecordDocumentId } from '../providers/work-documents.js';
 import {
   CREATE_STATES, DECISION_OUTCOMES, DECISION_SOURCES, WAITING_STATUSES, createDecision, decideDecision, getDecision, listDecisions,
   type CreateDecisionInput, type CreateState, type DecisionOutcome, type DecisionSource,
@@ -210,7 +211,9 @@ decisionsRouter.get(
     // only: the write asks the same question again, and Cedar.
     const session = resolveSession(req);
     const viewerMayDecide = session ? (await mayDecideDecision(session, decision)).ok : false;
-    res.json({ ...await nameDeciders(session, decision), viewerMayDecide });
+    // Its record document (the ADR), so a reader opens the record from the decision rather than guessing its id (V-2).
+    const recordDocumentId = await decisionRecordDocumentId(decision.id);
+    res.json({ ...await nameDeciders(session, decision), viewerMayDecide, recordDocumentId });
   }),
 );
 

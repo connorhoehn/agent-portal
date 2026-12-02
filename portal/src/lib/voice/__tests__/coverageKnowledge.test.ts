@@ -5,6 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ResultMemory, runVoiceTool, type ToolContext } from '../tools.ts';
+import { briefOutput } from '../contextWindow.ts';
 import { fakeFetch, route, toolContext, type Route } from './voiceHarness.ts';
 
 const RUNBOOK_HIT = { type: 'knowledge', id: 'rb-tenant-cutover', title: 'Cut one tenant over from SAML to Cognito', subtitle: 'Runbook · v1', href: '/iq/runbooks/rb-tenant-cutover', matchReason: 'Text match' };
@@ -20,6 +21,7 @@ function ctxFor(over: Partial<ToolContext> & { extra?: Route[] } = {}) {
     ...(extra ?? []),
     route('GET', '/api/search?q=dependency+map&type=decision', 200, { results: [{ type: 'decision', id: 'd-aurora', title: 'Service dependency map in Postgres, not a graph database' }], total: 1 }),
     route('GET', '/api/search', 200, { results: [RUNBOOK_HIT], total: 1 }),
+    route('GET', '/api/graph/decisions/d-aurora', 200, { id: 'd-aurora', recordDocumentId: 'adr-d-aurora' }),
     route('GET', '/api/graph/documents/adr-d-aurora', 200, { id: 'adr-d-aurora', source: 'adr', title: 'ADR: Service dependency map in Postgres, not a graph database', href: '/iq/documents/adr-d-aurora' }),
     route('GET', '/api/runbooks/rb-tenant-cutover', 200, { runbook: { id: 'rb-tenant-cutover', title: 'Cut one tenant over from SAML to Cognito', health: { warning: 'Last run failed at step 2.' } }, current: { version: 1, doc: { title: 'Cut one tenant over from SAML to Cognito', steps: STEPS } } }),
   ]);
@@ -59,6 +61,34 @@ test('sweep 11 (L6): a workspace page that answers the ADR id is not taken for t
   const r = await runVoiceTool('search', { query: 'the ADR about the dependency map', type: 'knowledge' }, ctx);
   const rows = (r.output['rows'] as Array<Record<string, unknown>> | undefined) ?? [];
   assert.ok(!rows.some((row) => row['ref'] === 'document:adr-d-aurora' && row['subtitle'] === 'ADR'), JSON.stringify(rows));
+});
+
+test('ledger V-2: the ADR is the document the decision names (recordDocumentId), not a guessed adr-<id>; none named, none read', async () => {
+  const named = { id: 'rec-7', source: 'adr', title: 'ADR: Service dependency map in Postgres, not a graph database', href: '/iq/documents/rec-7' };
+  const { ctx, log } = ctxFor({ extra: [
+    route('GET', '/api/graph/decisions/d-aurora', 200, { id: 'd-aurora', recordDocumentId: 'rec-7' }),
+    route('GET', '/api/graph/documents/rec-7', 200, named),
+  ] });
+  const r = await runVoiceTool('search', { query: 'the ADR about the dependency map', type: 'knowledge' }, ctx);
+  assert.equal((r.output['rows'] as Array<Record<string, unknown>>)[0]!['ref'], 'document:rec-7');
+  assert.ok(!log.some((l) => l.url === '/api/graph/documents/adr-d-aurora'), 'the naming convention was guessed');
+
+  const none = ctxFor({ extra: [route('GET', '/api/graph/decisions/d-aurora', 200, { id: 'd-aurora', recordDocumentId: null })] });
+  const r2 = await runVoiceTool('search', { query: 'the ADR about the dependency map', type: 'knowledge' }, none.ctx);
+  assert.ok(!none.log.some((l) => l.url.startsWith('/api/graph/documents/')), 'a decision without a record had a document read');
+  assert.ok(!((r2.output['rows'] as Array<Record<string, unknown>> | undefined) ?? []).some((row) => row['subtitle'] === 'ADR'));
+});
+
+test('ledger V-2: the spoken knowledge line names runbooks as runbooks, documents as documents, a mix as both', async () => {
+  const { ctx } = ctxFor();
+  const r = await runVoiceTool('search', { query: 'tenant cutover', type: 'knowledge' }, ctx);
+  assert.match(String(briefOutput('search', {}, r.output)['say']), /^1 runbook: Cut one tenant over/);
+  const doc = { ref: 'document:doc-1', title: 'Auth service overview' };
+  const rb = { ref: 'runbook:rb-2', title: 'Rotate a signing key' };
+  const say = (rows: unknown[]) => String(briefOutput('search', {}, { type: 'knowledge', total: rows.length, rows })['say']);
+  assert.match(say([rb, { ...rb, ref: 'runbook:rb-3' }]), /^2 runbooks, top: Rotate a signing key/);
+  assert.match(say([doc, { ...doc, ref: 'document:doc-2' }]), /^2 documents, top: Auth service overview/);
+  assert.match(say([doc, rb]), /^2 documents and runbooks, top: Auth service overview/);
 });
 
 test('get runbook part steps: the count and step one in the line; every step numbered in the rows; the health warning kept', async () => {

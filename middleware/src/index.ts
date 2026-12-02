@@ -38,6 +38,7 @@ import { socialEmbedRouter, socialRouter } from './routes/social.js';
 import { socialPlaneRouter } from './routes/social-plane.js';
 import { peopleRouter } from './routes/people.js';
 import { discussionsRouter } from './routes/discussions.js';
+import { notificationsRouter } from './routes/notifications.js';
 import { dmPageReferencesRouter } from './routes/dm-page-references.js';
 import { pageReferencesRouter } from './routes/page-references.js';
 import { chatPinsRouter } from './routes/chat-pins.js';
@@ -371,6 +372,8 @@ app.use('/api/assessment', assessmentRouter);
 app.use('/api/people', peopleRouter);
 // Page discussions with new messages for the active tenant's rail and palette (session floor; per-thread read gate).
 app.use('/api/discussions', discussionsRouter);
+// The bell's unread entries as a read of their own (ledger V-2): the caller's own inbox, the active tenant.
+app.use('/api/notifications', notificationsRouter);
 app.use('/api/social/search', requireTenant('social'), socialGate('ViewSocial'), tenantSearchRouter('social'));
 app.use('/api/social', socialEmbedRouter);
 // The Social application plane in orgiq/assessment/pipelines (Communication): the tenant router's own handlers, each

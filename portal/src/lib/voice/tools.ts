@@ -907,10 +907,13 @@ async function adrRows(ctx: ToolContext, query: string): Promise<SearchRow[]> {
   if (!read.ok) return [];
   const out: SearchRow[] = [];
   for (const d of (read.body.results ?? []).filter((r) => typeof r.id === 'string').slice(0, 3)) {
-    const doc = await readJson<{ id?: string; title?: string; href?: string; source?: string }>(ctx, `/api/graph/documents/${encodeURIComponent(`adr-${d.id}`)}`);
-    // Sweep 11 (L6): the id is a naming convention, and the route answers a workspace page before a corpus record of
-    // the same id. Only the corpus's own ADR record (source adr) counts; a page or any other record that happens to
-    // carry the id is not this decision's ADR.
+    // Ledger V-2: the decision names its record document; no id is guessed from a naming convention.
+    const decision = await readJson<{ recordDocumentId?: string | null }>(ctx, `/api/graph/decisions/${encodeURIComponent(d.id as string)}`);
+    const recordId = decision.ok ? decision.body.recordDocumentId : null;
+    if (typeof recordId !== 'string' || !recordId) continue;
+    const doc = await readJson<{ id?: string; title?: string; href?: string; source?: string }>(ctx, `/api/graph/documents/${encodeURIComponent(recordId)}`);
+    // Sweep 11 (L6): the documents route answers a workspace page before a corpus record of the same id, so only the
+    // corpus's own ADR record (source adr) counts.
     if (!doc.ok || typeof doc.body.id !== 'string' || doc.body.source !== 'adr') continue;
     out.push({ id: doc.body.id, type: 'document', title: doc.body.title ?? `ADR: ${d.title ?? ''}`, subtitle: 'ADR', description: d.title, matchReason: 'Decision record', href: `/iq/documents/${encodeURIComponent(doc.body.id)}` });
   }
@@ -1939,16 +1942,19 @@ async function sprintSummary(ctx: ToolContext): Promise<ToolResult> {
  * get reads an agent's question (consult) or a notification (message:<id>) whole; decide answers a consult.
  */
 async function reviewSummary(ctx: ToolContext): Promise<ToolResult> {
-  const [consults, jobs, proposals] = await Promise.all([
+  const [consults, jobs, proposals, bell] = await Promise.all([
     readJson<{ consults?: Rec[] }>(ctx, `/api/lab/consults?${qs({ status: 'pending' })}`),
     readJson<{ jobs?: Rec[] }>(ctx, `/api/work/jobs?${qs({ status: 'awaiting_review' })}`),
     readJson<{ proposals?: Rec[] }>(ctx, `/api/work/proposals?${qs({ status: 'pending' })}`),
+    // Ledger V-2: the bell's unread entries have a read of their own (the caller's inbox, the active tenant); the
+    // socket's copy is the fallback when the inbox cannot be read.
+    readJson<{ notifications?: BellNotification[] }>(ctx, '/api/notifications/unread'),
   ]);
   if (!consults.ok) return readFailure('the agent questions', consults.status);
   const q = (consults.body.consults ?? []).filter((r) => typeof r['id'] === 'string' && typeof r['question'] === 'string');
   const j = jobs.ok ? (jobs.body.jobs ?? []).filter((r) => typeof r['id'] === 'string') : [];
   const pr = proposals.ok ? (proposals.body.proposals ?? []).filter((r) => typeof r['id'] === 'string') : [];
-  const unread = (ctx.notifications?.() ?? []).filter((n) => n && !n.read && typeof n.id === 'string').map((n) => notificationItem(n, ctx.now().getTime()));
+  const unread = (bell.ok && Array.isArray(bell.body.notifications) ? bell.body.notifications : ctx.notifications?.() ?? []).filter((n) => n && !n.read && typeof n.id === 'string').map((n) => notificationItem(n, ctx.now().getTime()));
   for (const n of unread) ctx.inbox?.add(n);
   type Row = { ref: string; title: string; subtitle: string; href: string };
   // Sweep 11 (L5): a question, a job title and a rationale are written by agents (which read repository text), so a

@@ -184,14 +184,21 @@ function labelOf(output: Record<string, unknown>, n: number): string {
  */
 /** Search types whose spoken word is not the type plus "s". */
 const SEARCH_TYPE_WORDS: Readonly<Record<string, readonly [string, string]>> = {
-  person: ['person', 'people'], work: ['work item', 'work items'], knowledge: ['document', 'documents'],
+  person: ['person', 'people'], work: ['work item', 'work items'],
   calllog: ['call', 'calls'], dm: ['direct message', 'direct messages'],
 };
 
-function searchSay(output: Record<string, unknown>, total: number, top: string): string {
+/** A knowledge search's rows are documents and runbooks (a runbook hit is a runbook: ref); the line names which (V-2). */
+function knowledgeWords(rows: ReadonlyArray<Record<string, unknown>>): readonly [string, string] {
+  const runbooks = rows.filter((r) => String(r['ref'] ?? '').startsWith('runbook:')).length;
+  if (runbooks && runbooks === rows.length) return ['runbook', 'runbooks'];
+  return runbooks ? ['document or runbook', 'documents and runbooks'] : ['document', 'documents'];
+}
+
+function searchSay(output: Record<string, unknown>, total: number, top: string, rows: ReadonlyArray<Record<string, unknown>>): string {
   if (typeof output['answer'] === 'string' && output['answer'].trim()) return output['answer'].trim();
   const type = typeof output['type'] === 'string' && output['type'] !== 'all' ? output['type'] : null;
-  const named = type ? SEARCH_TYPE_WORDS[type] : undefined;
+  const named = type === 'knowledge' ? knowledgeWords(rows) : type ? SEARCH_TYPE_WORDS[type] : undefined;
   const label = named ? named[total === 1 ? 0 : 1] : type ? labelOf({ of: type }, total) : total === 1 ? 'result' : 'results';
   // One sentence (the terse rule the demo journey asserts): the count, the top hit, and how to hear the rest.
   return total > 1 ? `${total} ${label}, top: ${top}; say "read them" for more.` : `1 ${label}: ${top}.`;
@@ -220,7 +227,7 @@ export function briefOutput(tool: string, args: unknown, output: Record<string, 
   // A runner's own line (a part's count and its latest: coverage, 10 November) stands; else the count and top names.
   const own = typeof output['say'] === 'string' && output['say'].trim() ? output['say'] : null;
   const say = own ?? (tool === 'search'
-    ? searchSay(output, total, names[0]!)
+    ? searchSay(output, total, names[0]!, rows)
     : `${total} ${labelOf(output, total)}${high ? `, ${high} high priority` : ''}: ${list}${more ? `, and ${more} more` : ''}.`);
   return { ...output, rows: top, count: total, more, say, detail: 'Pass detail true to get every row; only when the user asks for all of them.' };
 }

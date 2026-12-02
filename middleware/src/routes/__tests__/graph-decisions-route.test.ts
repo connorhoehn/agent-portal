@@ -149,7 +149,7 @@ describe('GET /api/graph/decisions/:id', () => {
     const res = await request(buildApp()).get(`/api/graph/decisions/${first.id}`);
     expect(res.status).toBe(200);
     expect(Object.keys(res.body).sort()).toEqual(
-      ['decidedAt', 'decidedBy', 'heldWork', 'history', 'id', 'options', 'outcome', 'participants', 'projectId', 'status', 'summary', 'topic', 'viewerMayDecide'],
+      ['decidedAt', 'decidedBy', 'heldWork', 'history', 'id', 'options', 'outcome', 'participants', 'projectId', 'recordDocumentId', 'status', 'summary', 'topic', 'viewerMayDecide'],
     );
     expect(Array.isArray(res.body.history)).toBe(true);
     expect(typeof res.body.viewerMayDecide).toBe('boolean');
@@ -180,6 +180,14 @@ describe('GET /api/graph/decisions/:id', () => {
     }
     const waiting = await request(buildApp()).get('/api/graph/decisions/d-eval-judge-model');
     expect(waiting.body).toEqual(expect.objectContaining({ status: 'open', outcome: null, decidedBy: null, decidedAt: null }));
+  });
+
+  it('names its decision record document when the corpus holds one, and null when not (ledger V-2)', async () => {
+    const withAdr = await request(buildApp()).get('/api/graph/decisions/d-aurora');
+    expect(withAdr.status).toBe(200);
+    expect(withAdr.body.recordDocumentId).toBe('adr-d-aurora');
+    const without = await request(buildApp()).get('/api/graph/decisions/d-eval-judge-model');
+    expect(without.body.recordDocumentId).toBeNull();
   });
 
   it('404s an unknown id with an `error` key rather than null', async () => {
