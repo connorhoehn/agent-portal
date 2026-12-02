@@ -65,6 +65,22 @@ await step('W1 Work huddle', async () => {
   // The huddle pane (the call's conversation) is open by default: Nora closes hers first, so nothing she is shown counts as seen.
   const pane = nora.page.getByText('Huddle dialogue', { exact: true });
   if (await pane.isVisible().catch(() => false)) { await nora.page.getByTestId('page-conversation-pane-close').click(); await pane.waitFor({ state: 'hidden', timeout: 8000 }); }
+  // The initiative page's own composer rests in Agent mode, where a line goes to the assistant (ledger C-41). Vera
+  // switches it as a person would: Composer mode ▾ → Chat, then To: the huddle, and posts there.
+  const composerMode = vera.page.getByRole('button', { name: /^Composer mode: / }).last();
+  if (/Agent$/.test(await composerMode.getAttribute('aria-label') ?? '')) {
+    await composerMode.click();
+    await vera.page.getByRole('menuitemradio', { name: /^Chat/ }).or(vera.page.getByRole('menuitem', { name: /^Chat/ })).first().click();
+  }
+  const to = vera.page.getByRole('combobox', { name: 'Chat recipient' }).last();
+  await to.waitFor({ timeout: 10_000 });
+  await to.click();
+  const huddleOption = vera.page.getByRole('option', { name: / · Huddle$/ }).first();
+  if (!(await huddleOption.isVisible({ timeout: 5000 }).catch(() => false))) throw new Error('the page composer offers no huddle under To:');
+  await huddleOption.click();
+  const modeNow = await composerMode.getAttribute('aria-label');
+  const toNow = (await to.innerText()).replace(/\s+/g, ' ').trim();
+  await vera.page.screenshot({ path: path.join(OUT, 'chatunread-work-composer.png') });
   await post(vera.page, 'Pushed the dashboard link to the initiative.');
   // The count is drawn by the footer next to the button (the library's HuddleBar chatUnread), outside the button's own text.
   const around = () => control.first().evaluate((el) => (el.parentElement?.textContent ?? '').replace(/\s+/g, ' ').replace(el.textContent, '').trim());
@@ -74,7 +90,7 @@ await step('W1 Work huddle', async () => {
   await control.first().click();
   await sleep(2500);
   const after = await around();
-  return { ok: !!got && !/\d/.test(after), detail: `Nora's Message control reads ${label}; once opened the count beside it is "${after}"` };
+  return { ok: !!got && !/\d/.test(after), detail: `Vera's composer "${modeNow}", To: "${toNow}"; Nora's Message control reads ${label}; once opened the count beside it is "${after}"` };
 });
 
 // Social: a hangout. Mira creates one, Sana joins it; Sana's conversation stays closed while Mira posts.
