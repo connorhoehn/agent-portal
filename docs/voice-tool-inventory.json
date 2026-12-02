@@ -11,21 +11,21 @@
   "pages": "portal/src/components/shell/portalCommands.ts",
   "catalogue": "middleware/src/lib/voice/catalogue.ts",
   "out": "docs/voice-tool-inventory.json",
-  "capturedAt": "2026-12-02T01:19:16.099Z",
-  "serverHandlerSha": "ebb73271b3c667967086f480acd7dad75bfaece387173ab252b2c4dbceda5f99"
+  "capturedAt": "2026-12-02T01:37:03.235Z",
+  "serverHandlerSha": "8df929896dd049e89f5321bb136547ea0225f0c2ef1c663d96ae1d9ce2e92968"
  },
  "summary": {
   "routes": 1033,
   "routesInSnapshot": 1023,
   "snapshotDuplicates": 0,
   "routesDeclaredNotInSnapshot": 10,
-  "pages": 118,
+  "pages": 119,
   "byKind": {
    "dev": 15,
    "write": 454,
    "read": 525,
    "internal": 39,
-   "navigate": 118
+   "navigate": 119
   },
   "byFamily": {
    "dev": {
@@ -363,15 +363,15 @@
     }
    },
    "navigate": {
-    "total": 118,
+    "total": 119,
     "read": 0,
     "write": 0,
-    "navigate": 118,
+    "navigate": 119,
     "internal": 0,
     "dev": 0,
-    "covered": 118,
+    "covered": 119,
     "v2": {
-     "open": 118
+     "open": 119
     }
    }
   },
@@ -391,8 +391,8 @@
   "coveredRoutes": 245,
   "coveredReads": 166,
   "coveredWrites": 79,
-  "coveredPages": 118,
-  "pagesWithPageId": 118,
+  "coveredPages": 119,
+  "pagesWithPageId": 119,
   "v1Tools": 16,
   "serverTools": 10,
   "v2Tools": 15,
@@ -826,8 +826,8 @@
    }
   ],
   "missingFromSnapshot": [
-   "GET /api/social/plane/search (src/routes/tenant-search.ts:126)",
-   "GET /api/social/plane/search/answer (src/routes/tenant-search.ts:126)",
+   "GET /api/social/plane/search (src/routes/tenant-search.ts:145)",
+   "GET /api/social/plane/search/answer (src/routes/tenant-search.ts:145)",
    "GET /api/assessment/search (src/index.ts:361)",
    "GET /api/assessment/search/answer (src/index.ts:361)",
    "GET /api/social/search (src/index.ts:374)",
@@ -1215,7 +1215,7 @@
    ],
    "mapsTo": "useNavigate() to the palette entry's path, the kept row's href, or the kind's href built from a typed ref; a name through the kind's list read (list's routes)",
    "routes": [],
-   "line": 735
+   "line": 736
   },
   {
    "name": "search",
@@ -1278,7 +1278,7 @@
      "path": "/api/interviews/search/answer"
     }
    ],
-   "line": 757
+   "line": 758
   },
   {
    "name": "list",
@@ -1533,7 +1533,7 @@
      "path": "/api/initiative-decks/:id/chart-reports"
     }
    ],
-   "line": 775
+   "line": 776
   },
   {
    "name": "get",
@@ -1776,7 +1776,7 @@
      "path": "/api/access/reviews/:id"
     }
    ],
-   "line": 798
+   "line": 799
   },
   {
    "name": "computer",
@@ -1835,7 +1835,7 @@
      "path": "/api/local-compute/nodes/:nodeId/work"
     }
    ],
-   "line": 811
+   "line": 812
   },
   {
    "name": "summary",
@@ -1954,7 +1954,7 @@
      "path": "/api/access/summary"
     }
    ],
-   "line": 835
+   "line": 836
   },
   {
    "name": "budget",
@@ -2009,7 +2009,7 @@
      "path": "/api/observability/cost/summary"
     }
    ],
-   "line": 849
+   "line": 850
   },
   {
    "name": "activity",
@@ -2038,7 +2038,7 @@
      "path": "/api/search"
     }
    ],
-   "line": 866
+   "line": 867
   },
   {
    "name": "message",
@@ -2069,7 +2069,7 @@
      "path": "/api/social/plane/work-sharing"
     }
    ],
-   "line": 880
+   "line": 881
   },
   {
    "name": "call",
@@ -2100,7 +2100,7 @@
      "path": "/api/social/plane/search"
     }
    ],
-   "line": 897
+   "line": 898
   },
   {
    "name": "set_status",
@@ -2116,7 +2116,7 @@
    ],
    "mapsTo": "usePresence('<tenant>:lobby') (the shell's tenant lobby, manifest presenceLobby) then usePresence('social:lobby') with a Social grant: setStatus(status) and updateMetadata({ statusMessage })",
    "routes": [],
-   "line": 913
+   "line": 914
   },
   {
    "name": "queue_work",
@@ -2333,7 +2333,7 @@
      "path": "/api/pipelines/runs/:id/events"
     }
    ],
-   "line": 925
+   "line": 926
   },
   {
    "name": "decide",
@@ -2450,7 +2450,7 @@
      "path": "/api/assessment/drafts/:runId/discard"
     }
    ],
-   "line": 948
+   "line": 949
   },
   {
    "name": "create",
@@ -2542,7 +2542,7 @@
      "path": "/api/graph/decisions"
     }
    ],
-   "line": 965
+   "line": 966
   },
   {
    "name": "update",
@@ -2716,7 +2716,7 @@
      "path": "/api/chat/decks/:id/operations"
     }
    ],
-   "line": 1011
+   "line": 1012
   },
   {
    "name": "access_request_status",
@@ -2747,7 +2747,7 @@
      "path": "/api/access/approvals"
     }
    ],
-   "line": 1057
+   "line": 1058
   }
  ],
  "serverTools": [
@@ -3404,6 +3404,13 @@
   {
    "id": "rules",
    "path": "/assessment/rules",
+   "tenants": [
+    "assessment"
+   ]
+  },
+  {
+   "id": "rubric",
+   "path": "/assessment/rubric",
    "tenants": [
     "assessment"
    ]
@@ -5806,36 +5813,36 @@
   {"method":"POST","path":"/api/social/dms/read","source":"src/routes/social.ts:402","declaredAt":"src/routes/social.ts:402","stale":false,"snapshot":true,"tenants":["any"],"kind":"write","family":"social.chat","cedarAction":"ViewSocial","actions":["ViewSocial"],"socialGate":true,"holders":["social/community-admin","social/moderator","social/participant"],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":["update"],"v2":{"decision":"confirm","tool":"update","note":"mapsTo"}},
   {"method":"GET","path":"/api/social/embedded","source":"src/routes/social.ts:592","declaredAt":"src/routes/social.ts:592","stale":false,"snapshot":true,"tenants":["any"],"kind":"read","family":"social.chat","cedarAction":"ViewSocial","actions":["ViewSocial"],"socialGate":true,"holders":["social/community-admin","social/moderator","social/participant"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"list","note":"a collection"}},
   {"method":"GET","path":"/api/social/people","source":"src/routes/social.ts:423","declaredAt":"src/routes/social.ts:423","stale":false,"snapshot":true,"tenants":["social"],"kind":"read","family":"social.chat","cedarAction":"ViewSocial","actions":["ViewSocial"],"socialGate":true,"holders":["social/community-admin","social/moderator","social/participant"],"writePolicy":null,"pageId":null,"coveredBy":["list"],"v2":{"decision":"read","tool":"list","note":"mapsTo"}},
-  {"method":"GET","path":"/api/social/plane/active","source":"src/routes/social-plane.ts:140","declaredAt":"src/routes/social-plane.ts:140","stale":false,"snapshot":true,"tenants":["orgiq","assessment","pipelines"],"kind":"read","family":"social.chat","cedarAction":"ViewSocial","actions":["ViewSocial"],"socialGate":true,"holders":["social/community-admin","social/moderator","social/participant"],"writePolicy":null,"pageId":null,"coveredBy":["summary"],"v2":{"decision":"read","tool":"summary","note":"mapsTo"}},
-  {"method":"GET","path":"/api/social/plane/calls","source":"src/routes/social-plane.ts:122","declaredAt":"src/routes/social-plane.ts:122","stale":false,"snapshot":true,"tenants":["orgiq","assessment","pipelines"],"kind":"read","family":"social.calls","cedarAction":"ViewSocial","actions":["ViewSocial"],"socialGate":true,"holders":["social/community-admin","social/moderator","social/participant"],"writePolicy":null,"pageId":null,"coveredBy":["list"],"v2":{"decision":"read","tool":"list","note":"mapsTo"}},
-  {"method":"GET","path":"/api/social/plane/capabilities","source":"src/routes/social-plane.ts:85","declaredAt":"src/routes/social-plane.ts:85","stale":false,"snapshot":true,"tenants":["orgiq","assessment","pipelines"],"kind":"read","family":"session","cedarAction":null,"actions":[],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"n/a","tool":null,"note":"the plane's can()"}},
-  {"method":"GET","path":"/api/social/plane/channels","source":"src/routes/social-plane.ts:100","declaredAt":"src/routes/social-plane.ts:100","stale":false,"snapshot":true,"tenants":["orgiq","assessment","pipelines"],"kind":"read","family":"social.chat","cedarAction":"ViewSocial","actions":["ViewSocial"],"socialGate":true,"holders":["social/community-admin","social/moderator","social/participant"],"writePolicy":null,"pageId":null,"coveredBy":["list","update"],"v2":{"decision":"read","tool":"list","note":"mapsTo"}},
-  {"method":"POST","path":"/api/social/plane/channels","source":"src/routes/social-plane.ts:101","declaredAt":"src/routes/social-plane.ts:101","stale":false,"snapshot":true,"tenants":["orgiq","assessment","pipelines"],"kind":"write","family":"social.chat","cedarAction":"ManageChannels","actions":["ManageChannels"],"socialGate":true,"holders":["social/community-admin","social/moderator"],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"create","note":"ManageChannels / ManageTeams"}},
-  {"method":"POST","path":"/api/social/plane/channels/:slug/join","source":"src/routes/social-plane.ts:102","declaredAt":"src/routes/social-plane.ts:102","stale":false,"snapshot":true,"tenants":["orgiq","assessment","pipelines"],"kind":"write","family":"social.chat","cedarAction":"PostMessage","actions":["PostMessage"],"socialGate":true,"holders":["social/community-admin","social/moderator","social/participant"],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":["update"],"v2":{"decision":"confirm","tool":"update","note":"mapsTo"}},
-  {"method":"POST","path":"/api/social/plane/channels/:slug/leave","source":"src/routes/social-plane.ts:103","declaredAt":"src/routes/social-plane.ts:103","stale":false,"snapshot":true,"tenants":["orgiq","assessment","pipelines"],"kind":"write","family":"social.chat","cedarAction":"ViewSocial","actions":["ViewSocial"],"socialGate":true,"holders":["social/community-admin","social/moderator","social/participant"],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":["update"],"v2":{"decision":"confirm","tool":"update","note":"mapsTo"}},
-  {"method":"GET","path":"/api/social/plane/conversations/:id/shared-work","source":"src/routes/social-plane.ts:123","declaredAt":"src/routes/social-plane.ts:123","stale":false,"snapshot":true,"tenants":["orgiq","assessment","pipelines"],"kind":"read","family":"social.chat","cedarAction":"ViewSocial","actions":["ViewSocial"],"socialGate":true,"holders":["social/community-admin","social/moderator","social/participant"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"get","note":"one record"}},
-  {"method":"GET","path":"/api/social/plane/dms","source":"src/routes/social-plane.ts:104","declaredAt":"src/routes/social-plane.ts:104","stale":false,"snapshot":true,"tenants":["orgiq","assessment","pipelines"],"kind":"read","family":"social.chat","cedarAction":"ViewSocial","actions":["ViewSocial"],"socialGate":true,"holders":["social/community-admin","social/moderator","social/participant"],"writePolicy":null,"pageId":null,"coveredBy":["list","update"],"v2":{"decision":"read","tool":"list","note":"mapsTo"}},
-  {"method":"GET","path":"/api/social/plane/people","source":"src/routes/social-plane.ts:105","declaredAt":"src/routes/social-plane.ts:105","stale":false,"snapshot":true,"tenants":["orgiq","assessment","pipelines"],"kind":"read","family":"social.chat","cedarAction":"ViewSocial","actions":["ViewSocial"],"socialGate":true,"holders":["social/community-admin","social/moderator","social/participant"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"list","note":"a collection"}},
-  {"method":"GET","path":"/api/social/plane/people/:userId/shared-work","source":"src/routes/social-plane.ts:151","declaredAt":"src/routes/social-plane.ts:151","stale":false,"snapshot":true,"tenants":["orgiq","assessment","pipelines"],"kind":"read","family":"social.chat","cedarAction":"ViewSocial","actions":["ViewSocial"],"socialGate":true,"holders":["social/community-admin","social/moderator","social/participant"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"get","note":"one record"}},
-  {"method":"GET","path":"/api/social/plane/recordings","source":"src/routes/social-plane.ts:118","declaredAt":"src/routes/social-plane.ts:118","stale":false,"snapshot":true,"tenants":["orgiq","assessment","pipelines"],"kind":"read","family":"social.calls","cedarAction":"ViewSocial","actions":["ViewSocial"],"socialGate":true,"holders":["social/community-admin","social/moderator","social/participant"],"writePolicy":null,"pageId":null,"coveredBy":["list"],"v2":{"decision":"read","tool":"list","note":"mapsTo"}},
-  {"method":"DELETE","path":"/api/social/plane/recordings/:recordingId","source":"src/routes/social-plane.ts:121","declaredAt":"src/routes/social-plane.ts:121","stale":false,"snapshot":true,"tenants":["orgiq","assessment","pipelines"],"kind":"write","family":"social.calls","cedarAction":"ManageRecordings","actions":["ManageRecordings"],"socialGate":true,"holders":["social/community-admin","social/moderator"],"writePolicy":"refused:destructive","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"destructive"}},
-  {"method":"GET","path":"/api/social/plane/recordings/:recordingId/playback","source":"src/routes/social-plane.ts:119","declaredAt":"src/routes/social-plane.ts:119","stale":false,"snapshot":true,"tenants":["orgiq","assessment","pipelines"],"kind":"read","family":"social.calls","cedarAction":"ViewSocial","actions":["ViewSocial"],"socialGate":true,"holders":["social/community-admin","social/moderator","social/participant"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"get","note":"one record"}},
-  {"method":"GET","path":"/api/social/plane/recordings/:recordingId/transcript","source":"src/routes/social-plane.ts:120","declaredAt":"src/routes/social-plane.ts:120","stale":false,"snapshot":true,"tenants":["orgiq","assessment","pipelines"],"kind":"read","family":"social.calls","cedarAction":"ViewSocial","actions":["ViewSocial"],"socialGate":true,"holders":["social/community-admin","social/moderator","social/participant"],"writePolicy":null,"pageId":null,"coveredBy":["get"],"v2":{"decision":"read","tool":"get","note":"mapsTo"}},
-  {"method":"GET","path":"/api/social/plane/resolve","source":"src/routes/social-plane.ts:106","declaredAt":"src/routes/social-plane.ts:106","stale":false,"snapshot":true,"tenants":["orgiq","assessment","pipelines"],"kind":"read","family":"social.chat","cedarAction":"ViewSocial","actions":["ViewSocial"],"socialGate":true,"holders":["social/community-admin","social/moderator","social/participant"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"list","note":"a collection"}},
-  {"method":"GET","path":"/api/social/plane/rooms","source":"src/routes/social-plane.ts:107","declaredAt":"src/routes/social-plane.ts:107","stale":false,"snapshot":true,"tenants":["orgiq","assessment","pipelines"],"kind":"read","family":"social.calls","cedarAction":"ViewSocial","actions":["ViewSocial"],"socialGate":true,"holders":["social/community-admin","social/moderator","social/participant"],"writePolicy":null,"pageId":null,"coveredBy":["list"],"v2":{"decision":"read","tool":"list","note":"mapsTo"}},
-  {"method":"POST","path":"/api/social/plane/rooms","source":"src/routes/social-plane.ts:108","declaredAt":"src/routes/social-plane.ts:108","stale":false,"snapshot":true,"tenants":["orgiq","assessment","pipelines"],"kind":"write","family":"social.calls","cedarAction":"ManageChannels","actions":["ManageChannels"],"socialGate":true,"holders":["social/community-admin","social/moderator"],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"create","note":"ManageChannels / ManageTeams"}},
-  {"method":"GET","path":"/api/social/plane/rooms/:slug","source":"src/routes/social-plane.ts:109","declaredAt":"src/routes/social-plane.ts:109","stale":false,"snapshot":true,"tenants":["orgiq","assessment","pipelines"],"kind":"read","family":"social.calls","cedarAction":"ViewSocial","actions":["ViewSocial"],"socialGate":true,"holders":["social/community-admin","social/moderator","social/participant"],"writePolicy":null,"pageId":null,"coveredBy":["get"],"v2":{"decision":"read","tool":"get","note":"mapsTo"}},
-  {"method":"PATCH","path":"/api/social/plane/rooms/:slug","source":"src/routes/social-plane.ts:111","declaredAt":"src/routes/social-plane.ts:111","stale":false,"snapshot":true,"tenants":["orgiq","assessment","pipelines"],"kind":"write","family":"social.calls","cedarAction":"ManageChannels","actions":["ManageChannels"],"socialGate":true,"holders":["social/community-admin","social/moderator"],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"room settings"}},
-  {"method":"GET","path":"/api/social/plane/rooms/:slug/activity","source":"src/routes/social-plane.ts:110","declaredAt":"src/routes/social-plane.ts:110","stale":false,"snapshot":true,"tenants":["orgiq","assessment","pipelines"],"kind":"read","family":"social.calls","cedarAction":"ViewSocial","actions":["ViewSocial"],"socialGate":true,"holders":["social/community-admin","social/moderator","social/participant"],"writePolicy":null,"pageId":null,"coveredBy":["get"],"v2":{"decision":"read","tool":"get","note":"mapsTo"}},
-  {"method":"GET","path":"/api/social/plane/teams","source":"src/routes/social-plane.ts:112","declaredAt":"src/routes/social-plane.ts:112","stale":false,"snapshot":true,"tenants":["orgiq","assessment","pipelines"],"kind":"read","family":"social.teams","cedarAction":"ViewSocial","actions":["ViewSocial"],"socialGate":true,"holders":["social/community-admin","social/moderator","social/participant"],"writePolicy":null,"pageId":null,"coveredBy":["list"],"v2":{"decision":"read","tool":"list","note":"mapsTo"}},
-  {"method":"POST","path":"/api/social/plane/teams","source":"src/routes/social-plane.ts:113","declaredAt":"src/routes/social-plane.ts:113","stale":false,"snapshot":true,"tenants":["orgiq","assessment","pipelines"],"kind":"write","family":"social.teams","cedarAction":"ManageTeams","actions":["ManageTeams"],"socialGate":true,"holders":["social/community-admin","social/moderator"],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"create","note":"ManageChannels / ManageTeams"}},
-  {"method":"GET","path":"/api/social/plane/teams/:teamId","source":"src/routes/social-plane.ts:114","declaredAt":"src/routes/social-plane.ts:114","stale":false,"snapshot":true,"tenants":["orgiq","assessment","pipelines"],"kind":"read","family":"social.teams","cedarAction":"ViewSocial","actions":["ViewSocial"],"socialGate":true,"holders":["social/community-admin","social/moderator","social/participant"],"writePolicy":null,"pageId":null,"coveredBy":["get"],"v2":{"decision":"read","tool":"get","note":"mapsTo"}},
-  {"method":"PATCH","path":"/api/social/plane/teams/:teamId/me","source":"src/routes/social-plane.ts:115","declaredAt":"src/routes/social-plane.ts:115","stale":false,"snapshot":true,"tenants":["orgiq","assessment","pipelines"],"kind":"write","family":"social.teams","cedarAction":"ViewSocial","actions":["ViewSocial"],"socialGate":true,"holders":["social/community-admin","social/moderator","social/participant"],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"update","note":"own membership preference"}},
-  {"method":"POST","path":"/api/social/plane/teams/:teamId/members","source":"src/routes/social-plane.ts:116","declaredAt":"src/routes/social-plane.ts:116","stale":false,"snapshot":true,"tenants":["orgiq","assessment","pipelines"],"kind":"write","family":"social.teams","cedarAction":"ManageTeams","actions":["ManageTeams"],"socialGate":true,"holders":["social/community-admin","social/moderator"],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"adding or removing other people"}},
-  {"method":"DELETE","path":"/api/social/plane/teams/:teamId/members/:userId","source":"src/routes/social-plane.ts:117","declaredAt":"src/routes/social-plane.ts:117","stale":false,"snapshot":true,"tenants":["orgiq","assessment","pipelines"],"kind":"write","family":"social.teams","cedarAction":null,"actions":[],"socialGate":true,"dynamicActions":["teamMemberAction"],"writePolicy":"refused:destructive","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"adding or removing other people"}},
-  {"method":"GET","path":"/api/social/plane/work-graph/conversations/:id/graph","source":"src/routes/social-plane.ts:213","declaredAt":"src/routes/social-plane.ts:213","stale":false,"snapshot":true,"tenants":["orgiq","assessment","pipelines"],"kind":"read","family":"social.chat","cedarAction":"ViewSocial","actions":["ViewSocial"],"socialGate":true,"holders":["social/community-admin","social/moderator","social/participant"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"get","note":"one record"}},
-  {"method":"POST","path":"/api/social/plane/work-sharing","source":"src/routes/social-plane.ts:176","declaredAt":"src/routes/social-plane.ts:176","stale":false,"snapshot":true,"tenants":["orgiq","assessment","pipelines"],"kind":"write","family":"social.chat","cedarAction":"ViewSocial","actions":["ViewSocial"],"socialGate":true,"holders":["social/community-admin","social/moderator","social/participant"],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":["message"],"v2":{"decision":"confirm","tool":"message","note":"mapsTo"}},
-  {"method":"POST","path":"/api/social/plane/work-sharing/:id/transition","source":"src/routes/social-plane.ts:188","declaredAt":"src/routes/social-plane.ts:188","stale":false,"snapshot":true,"tenants":["orgiq","assessment","pipelines"],"kind":"write","family":"social.chat","cedarAction":"ViewSocial","actions":["ViewSocial"],"socialGate":true,"holders":["social/community-admin","social/moderator","social/participant"],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"work-sharing transitions are the page's"}},
+  {"method":"GET","path":"/api/social/plane/active","source":"src/routes/social-plane.ts:159","declaredAt":"src/routes/social-plane.ts:159","stale":false,"snapshot":true,"tenants":["orgiq","assessment","pipelines"],"kind":"read","family":"social.chat","cedarAction":"ViewSocial","actions":["ViewSocial"],"socialGate":true,"holders":["social/community-admin","social/moderator","social/participant"],"writePolicy":null,"pageId":null,"coveredBy":["summary"],"v2":{"decision":"read","tool":"summary","note":"mapsTo"}},
+  {"method":"GET","path":"/api/social/plane/calls","source":"src/routes/social-plane.ts:141","declaredAt":"src/routes/social-plane.ts:141","stale":false,"snapshot":true,"tenants":["orgiq","assessment","pipelines"],"kind":"read","family":"social.calls","cedarAction":"ViewSocial","actions":["ViewSocial"],"socialGate":true,"holders":["social/community-admin","social/moderator","social/participant"],"writePolicy":null,"pageId":null,"coveredBy":["list"],"v2":{"decision":"read","tool":"list","note":"mapsTo"}},
+  {"method":"GET","path":"/api/social/plane/capabilities","source":"src/routes/social-plane.ts:87","declaredAt":"src/routes/social-plane.ts:87","stale":false,"snapshot":true,"tenants":["orgiq","assessment","pipelines"],"kind":"read","family":"session","cedarAction":null,"actions":[],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"n/a","tool":null,"note":"the plane's can()"}},
+  {"method":"GET","path":"/api/social/plane/channels","source":"src/routes/social-plane.ts:119","declaredAt":"src/routes/social-plane.ts:119","stale":false,"snapshot":true,"tenants":["orgiq","assessment","pipelines"],"kind":"read","family":"social.chat","cedarAction":"ViewSocial","actions":["ViewSocial"],"socialGate":true,"holders":["social/community-admin","social/moderator","social/participant"],"writePolicy":null,"pageId":null,"coveredBy":["list","update"],"v2":{"decision":"read","tool":"list","note":"mapsTo"}},
+  {"method":"POST","path":"/api/social/plane/channels","source":"src/routes/social-plane.ts:120","declaredAt":"src/routes/social-plane.ts:120","stale":false,"snapshot":true,"tenants":["orgiq","assessment","pipelines"],"kind":"write","family":"social.chat","cedarAction":"ManageChannels","actions":["ManageChannels"],"socialGate":true,"holders":["social/community-admin","social/moderator"],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"create","note":"ManageChannels / ManageTeams"}},
+  {"method":"POST","path":"/api/social/plane/channels/:slug/join","source":"src/routes/social-plane.ts:121","declaredAt":"src/routes/social-plane.ts:121","stale":false,"snapshot":true,"tenants":["orgiq","assessment","pipelines"],"kind":"write","family":"social.chat","cedarAction":"PostMessage","actions":["PostMessage"],"socialGate":true,"holders":["social/community-admin","social/moderator","social/participant"],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":["update"],"v2":{"decision":"confirm","tool":"update","note":"mapsTo"}},
+  {"method":"POST","path":"/api/social/plane/channels/:slug/leave","source":"src/routes/social-plane.ts:122","declaredAt":"src/routes/social-plane.ts:122","stale":false,"snapshot":true,"tenants":["orgiq","assessment","pipelines"],"kind":"write","family":"social.chat","cedarAction":"ViewSocial","actions":["ViewSocial"],"socialGate":true,"holders":["social/community-admin","social/moderator","social/participant"],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":["update"],"v2":{"decision":"confirm","tool":"update","note":"mapsTo"}},
+  {"method":"GET","path":"/api/social/plane/conversations/:id/shared-work","source":"src/routes/social-plane.ts:142","declaredAt":"src/routes/social-plane.ts:142","stale":false,"snapshot":true,"tenants":["orgiq","assessment","pipelines"],"kind":"read","family":"social.chat","cedarAction":"ViewSocial","actions":["ViewSocial"],"socialGate":true,"holders":["social/community-admin","social/moderator","social/participant"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"get","note":"one record"}},
+  {"method":"GET","path":"/api/social/plane/dms","source":"src/routes/social-plane.ts:123","declaredAt":"src/routes/social-plane.ts:123","stale":false,"snapshot":true,"tenants":["orgiq","assessment","pipelines"],"kind":"read","family":"social.chat","cedarAction":"ViewSocial","actions":["ViewSocial"],"socialGate":true,"holders":["social/community-admin","social/moderator","social/participant"],"writePolicy":null,"pageId":null,"coveredBy":["list","update"],"v2":{"decision":"read","tool":"list","note":"mapsTo"}},
+  {"method":"GET","path":"/api/social/plane/people","source":"src/routes/social-plane.ts:124","declaredAt":"src/routes/social-plane.ts:124","stale":false,"snapshot":true,"tenants":["orgiq","assessment","pipelines"],"kind":"read","family":"social.chat","cedarAction":"ViewSocial","actions":["ViewSocial"],"socialGate":true,"holders":["social/community-admin","social/moderator","social/participant"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"list","note":"a collection"}},
+  {"method":"GET","path":"/api/social/plane/people/:userId/shared-work","source":"src/routes/social-plane.ts:170","declaredAt":"src/routes/social-plane.ts:170","stale":false,"snapshot":true,"tenants":["orgiq","assessment","pipelines"],"kind":"read","family":"social.chat","cedarAction":"ViewSocial","actions":["ViewSocial"],"socialGate":true,"holders":["social/community-admin","social/moderator","social/participant"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"get","note":"one record"}},
+  {"method":"GET","path":"/api/social/plane/recordings","source":"src/routes/social-plane.ts:137","declaredAt":"src/routes/social-plane.ts:137","stale":false,"snapshot":true,"tenants":["orgiq","assessment","pipelines"],"kind":"read","family":"social.calls","cedarAction":"ViewSocial","actions":["ViewSocial"],"socialGate":true,"holders":["social/community-admin","social/moderator","social/participant"],"writePolicy":null,"pageId":null,"coveredBy":["list"],"v2":{"decision":"read","tool":"list","note":"mapsTo"}},
+  {"method":"DELETE","path":"/api/social/plane/recordings/:recordingId","source":"src/routes/social-plane.ts:140","declaredAt":"src/routes/social-plane.ts:140","stale":false,"snapshot":true,"tenants":["orgiq","assessment","pipelines"],"kind":"write","family":"social.calls","cedarAction":"ManageRecordings","actions":["ManageRecordings"],"socialGate":true,"holders":["social/community-admin","social/moderator"],"writePolicy":"refused:destructive","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"destructive"}},
+  {"method":"GET","path":"/api/social/plane/recordings/:recordingId/playback","source":"src/routes/social-plane.ts:138","declaredAt":"src/routes/social-plane.ts:138","stale":false,"snapshot":true,"tenants":["orgiq","assessment","pipelines"],"kind":"read","family":"social.calls","cedarAction":"ViewSocial","actions":["ViewSocial"],"socialGate":true,"holders":["social/community-admin","social/moderator","social/participant"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"get","note":"one record"}},
+  {"method":"GET","path":"/api/social/plane/recordings/:recordingId/transcript","source":"src/routes/social-plane.ts:139","declaredAt":"src/routes/social-plane.ts:139","stale":false,"snapshot":true,"tenants":["orgiq","assessment","pipelines"],"kind":"read","family":"social.calls","cedarAction":"ViewSocial","actions":["ViewSocial"],"socialGate":true,"holders":["social/community-admin","social/moderator","social/participant"],"writePolicy":null,"pageId":null,"coveredBy":["get"],"v2":{"decision":"read","tool":"get","note":"mapsTo"}},
+  {"method":"GET","path":"/api/social/plane/resolve","source":"src/routes/social-plane.ts:125","declaredAt":"src/routes/social-plane.ts:125","stale":false,"snapshot":true,"tenants":["orgiq","assessment","pipelines"],"kind":"read","family":"social.chat","cedarAction":"ViewSocial","actions":["ViewSocial"],"socialGate":true,"holders":["social/community-admin","social/moderator","social/participant"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"list","note":"a collection"}},
+  {"method":"GET","path":"/api/social/plane/rooms","source":"src/routes/social-plane.ts:126","declaredAt":"src/routes/social-plane.ts:126","stale":false,"snapshot":true,"tenants":["orgiq","assessment","pipelines"],"kind":"read","family":"social.calls","cedarAction":"ViewSocial","actions":["ViewSocial"],"socialGate":true,"holders":["social/community-admin","social/moderator","social/participant"],"writePolicy":null,"pageId":null,"coveredBy":["list"],"v2":{"decision":"read","tool":"list","note":"mapsTo"}},
+  {"method":"POST","path":"/api/social/plane/rooms","source":"src/routes/social-plane.ts:127","declaredAt":"src/routes/social-plane.ts:127","stale":false,"snapshot":true,"tenants":["orgiq","assessment","pipelines"],"kind":"write","family":"social.calls","cedarAction":"ManageChannels","actions":["ManageChannels"],"socialGate":true,"holders":["social/community-admin","social/moderator"],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"create","note":"ManageChannels / ManageTeams"}},
+  {"method":"GET","path":"/api/social/plane/rooms/:slug","source":"src/routes/social-plane.ts:128","declaredAt":"src/routes/social-plane.ts:128","stale":false,"snapshot":true,"tenants":["orgiq","assessment","pipelines"],"kind":"read","family":"social.calls","cedarAction":"ViewSocial","actions":["ViewSocial"],"socialGate":true,"holders":["social/community-admin","social/moderator","social/participant"],"writePolicy":null,"pageId":null,"coveredBy":["get"],"v2":{"decision":"read","tool":"get","note":"mapsTo"}},
+  {"method":"PATCH","path":"/api/social/plane/rooms/:slug","source":"src/routes/social-plane.ts:130","declaredAt":"src/routes/social-plane.ts:130","stale":false,"snapshot":true,"tenants":["orgiq","assessment","pipelines"],"kind":"write","family":"social.calls","cedarAction":"ManageChannels","actions":["ManageChannels"],"socialGate":true,"holders":["social/community-admin","social/moderator"],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"room settings"}},
+  {"method":"GET","path":"/api/social/plane/rooms/:slug/activity","source":"src/routes/social-plane.ts:129","declaredAt":"src/routes/social-plane.ts:129","stale":false,"snapshot":true,"tenants":["orgiq","assessment","pipelines"],"kind":"read","family":"social.calls","cedarAction":"ViewSocial","actions":["ViewSocial"],"socialGate":true,"holders":["social/community-admin","social/moderator","social/participant"],"writePolicy":null,"pageId":null,"coveredBy":["get"],"v2":{"decision":"read","tool":"get","note":"mapsTo"}},
+  {"method":"GET","path":"/api/social/plane/teams","source":"src/routes/social-plane.ts:131","declaredAt":"src/routes/social-plane.ts:131","stale":false,"snapshot":true,"tenants":["orgiq","assessment","pipelines"],"kind":"read","family":"social.teams","cedarAction":"ViewSocial","actions":["ViewSocial"],"socialGate":true,"holders":["social/community-admin","social/moderator","social/participant"],"writePolicy":null,"pageId":null,"coveredBy":["list"],"v2":{"decision":"read","tool":"list","note":"mapsTo"}},
+  {"method":"POST","path":"/api/social/plane/teams","source":"src/routes/social-plane.ts:132","declaredAt":"src/routes/social-plane.ts:132","stale":false,"snapshot":true,"tenants":["orgiq","assessment","pipelines"],"kind":"write","family":"social.teams","cedarAction":"ManageTeams","actions":["ManageTeams"],"socialGate":true,"holders":["social/community-admin","social/moderator"],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"create","note":"ManageChannels / ManageTeams"}},
+  {"method":"GET","path":"/api/social/plane/teams/:teamId","source":"src/routes/social-plane.ts:133","declaredAt":"src/routes/social-plane.ts:133","stale":false,"snapshot":true,"tenants":["orgiq","assessment","pipelines"],"kind":"read","family":"social.teams","cedarAction":"ViewSocial","actions":["ViewSocial"],"socialGate":true,"holders":["social/community-admin","social/moderator","social/participant"],"writePolicy":null,"pageId":null,"coveredBy":["get"],"v2":{"decision":"read","tool":"get","note":"mapsTo"}},
+  {"method":"PATCH","path":"/api/social/plane/teams/:teamId/me","source":"src/routes/social-plane.ts:134","declaredAt":"src/routes/social-plane.ts:134","stale":false,"snapshot":true,"tenants":["orgiq","assessment","pipelines"],"kind":"write","family":"social.teams","cedarAction":"ViewSocial","actions":["ViewSocial"],"socialGate":true,"holders":["social/community-admin","social/moderator","social/participant"],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"update","note":"own membership preference"}},
+  {"method":"POST","path":"/api/social/plane/teams/:teamId/members","source":"src/routes/social-plane.ts:135","declaredAt":"src/routes/social-plane.ts:135","stale":false,"snapshot":true,"tenants":["orgiq","assessment","pipelines"],"kind":"write","family":"social.teams","cedarAction":"ManageTeams","actions":["ManageTeams"],"socialGate":true,"holders":["social/community-admin","social/moderator"],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"adding or removing other people"}},
+  {"method":"DELETE","path":"/api/social/plane/teams/:teamId/members/:userId","source":"src/routes/social-plane.ts:136","declaredAt":"src/routes/social-plane.ts:136","stale":false,"snapshot":true,"tenants":["orgiq","assessment","pipelines"],"kind":"write","family":"social.teams","cedarAction":null,"actions":[],"socialGate":true,"dynamicActions":["teamMemberAction"],"writePolicy":"refused:destructive","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"adding or removing other people"}},
+  {"method":"GET","path":"/api/social/plane/work-graph/conversations/:id/graph","source":"src/routes/social-plane.ts:232","declaredAt":"src/routes/social-plane.ts:232","stale":false,"snapshot":true,"tenants":["orgiq","assessment","pipelines"],"kind":"read","family":"social.chat","cedarAction":"ViewSocial","actions":["ViewSocial"],"socialGate":true,"holders":["social/community-admin","social/moderator","social/participant"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"get","note":"one record"}},
+  {"method":"POST","path":"/api/social/plane/work-sharing","source":"src/routes/social-plane.ts:195","declaredAt":"src/routes/social-plane.ts:195","stale":false,"snapshot":true,"tenants":["orgiq","assessment","pipelines"],"kind":"write","family":"social.chat","cedarAction":"ViewSocial","actions":["ViewSocial"],"socialGate":true,"holders":["social/community-admin","social/moderator","social/participant"],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":["message"],"v2":{"decision":"confirm","tool":"message","note":"mapsTo"}},
+  {"method":"POST","path":"/api/social/plane/work-sharing/:id/transition","source":"src/routes/social-plane.ts:207","declaredAt":"src/routes/social-plane.ts:207","stale":false,"snapshot":true,"tenants":["orgiq","assessment","pipelines"],"kind":"write","family":"social.chat","cedarAction":"ViewSocial","actions":["ViewSocial"],"socialGate":true,"holders":["social/community-admin","social/moderator","social/participant"],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"work-sharing transitions are the page's"}},
   {"method":"GET","path":"/api/social/recordings","source":"src/routes/social.ts:521","declaredAt":"src/routes/social.ts:521","stale":false,"snapshot":true,"tenants":["social"],"kind":"read","family":"social.calls","cedarAction":"ViewSocial","actions":["ViewSocial"],"socialGate":true,"holders":["social/community-admin","social/moderator","social/participant"],"writePolicy":null,"pageId":null,"coveredBy":["list"],"v2":{"decision":"read","tool":"list","note":"mapsTo"}},
   {"method":"DELETE","path":"/api/social/recordings/:recordingId","source":"src/routes/social.ts:535","declaredAt":"src/routes/social.ts:535","stale":false,"snapshot":true,"tenants":["social"],"kind":"write","family":"social.calls","cedarAction":"ManageRecordings","actions":["ManageRecordings"],"socialGate":true,"holders":["social/community-admin","social/moderator"],"writePolicy":"refused:destructive","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"destructive"}},
   {"method":"GET","path":"/api/social/recordings/:recordingId/playback","source":"src/routes/social.ts:526","declaredAt":"src/routes/social.ts:526","stale":false,"snapshot":true,"tenants":["social"],"kind":"read","family":"social.calls","cedarAction":"ViewSocial","actions":["ViewSocial"],"socialGate":true,"holders":["social/community-admin","social/moderator","social/participant"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"get","note":"one record"}},
@@ -5927,8 +5934,8 @@
   {"method":"POST","path":"/internal/work-graph/compute-capabilities/revalidate","source":"src/routes/internal-work-graph-compute.ts:165","declaredAt":"src/routes/internal-work-graph-compute.ts:165","stale":false,"snapshot":true,"tenants":["any"],"kind":"internal","family":"compute","cedarAction":null,"actions":[],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":[],"v2":{"decision":"n/a","tool":null,"note":"internal"}},
   {"method":"POST","path":"/internal/work-graph/compute-capabilities/use","source":"src/routes/internal-work-graph-compute.ts:173","declaredAt":"src/routes/internal-work-graph-compute.ts:173","stale":false,"snapshot":true,"tenants":["any"],"kind":"internal","family":"compute","cedarAction":null,"actions":[],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":[],"v2":{"decision":"n/a","tool":null,"note":"internal"}},
   {"method":"GET","path":"/livez","source":"src/index.ts:268","declaredAt":"src/index.ts:268","stale":false,"snapshot":true,"tenants":["any"],"kind":"internal","family":"health","cedarAction":null,"actions":[],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"n/a","tool":null,"note":"internal"}},
-  {"method":"GET","path":"/api/social/plane/search","source":"src/routes/tenant-search.ts:126","declaredAt":"src/routes/tenant-search.ts:126","stale":false,"snapshot":false,"tenants":["orgiq","assessment","pipelines"],"kind":"read","family":"search","cedarAction":"ViewSocial","actions":["ViewSocial"],"socialGate":true,"holders":["social/community-admin","social/moderator","social/participant"],"writePolicy":null,"pageId":null,"coveredBy":["activity","call"],"v2":{"decision":"read","tool":"activity","note":"mapsTo"}},
-  {"method":"GET","path":"/api/social/plane/search/answer","source":"src/routes/tenant-search.ts:126","declaredAt":"src/routes/tenant-search.ts:126","stale":false,"snapshot":false,"tenants":["orgiq","assessment","pipelines"],"kind":"read","family":"search","cedarAction":"ViewSocial","actions":["ViewSocial"],"socialGate":true,"holders":["social/community-admin","social/moderator","social/participant"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"search","note":"the tenant index"}},
+  {"method":"GET","path":"/api/social/plane/search","source":"src/routes/tenant-search.ts:145","declaredAt":"src/routes/tenant-search.ts:145","stale":false,"snapshot":false,"tenants":["orgiq","assessment","pipelines"],"kind":"read","family":"search","cedarAction":"ViewSocial","actions":["ViewSocial"],"socialGate":true,"holders":["social/community-admin","social/moderator","social/participant"],"writePolicy":null,"pageId":null,"coveredBy":["activity","call"],"v2":{"decision":"read","tool":"activity","note":"mapsTo"}},
+  {"method":"GET","path":"/api/social/plane/search/answer","source":"src/routes/tenant-search.ts:145","declaredAt":"src/routes/tenant-search.ts:145","stale":false,"snapshot":false,"tenants":["orgiq","assessment","pipelines"],"kind":"read","family":"search","cedarAction":"ViewSocial","actions":["ViewSocial"],"socialGate":true,"holders":["social/community-admin","social/moderator","social/participant"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"search","note":"the tenant index"}},
   {"method":"GET","path":"/api/assessment/search","source":"src/index.ts:361","declaredAt":"src/index.ts:361","stale":false,"snapshot":false,"tenants":["assessment"],"kind":"read","family":"search","cedarAction":"ViewAssessment","actions":["ViewAssessment"],"holders":["assessment/assessor","assessment/lead-assessor","assessment/program-lead"],"writePolicy":null,"pageId":null,"coveredBy":["search"],"v2":{"decision":"read","tool":"search","note":"mapsTo"}},
   {"method":"GET","path":"/api/assessment/search/answer","source":"src/index.ts:361","declaredAt":"src/index.ts:361","stale":false,"snapshot":false,"tenants":["assessment"],"kind":"read","family":"search","cedarAction":"ViewAssessment","actions":["ViewAssessment"],"holders":["assessment/assessor","assessment/lead-assessor","assessment/program-lead"],"writePolicy":null,"pageId":null,"coveredBy":["search"],"v2":{"decision":"read","tool":"search","note":"mapsTo"}},
   {"method":"GET","path":"/api/social/search","source":"src/index.ts:374","declaredAt":"src/index.ts:374","stale":false,"snapshot":false,"tenants":["social"],"kind":"read","family":"search","cedarAction":"ViewSocial","actions":["ViewSocial"],"socialGate":true,"holders":["social/community-admin","social/moderator","social/participant"],"writePolicy":null,"pageId":null,"coveredBy":["search","activity","call"],"v2":{"decision":"read","tool":"search","note":"mapsTo"}},
@@ -6012,48 +6019,49 @@
   {"method":"PAGE","path":"/assessment/decks/new","source":"portal/src/components/shell/portalCommands.ts:269","tenants":["assessment"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"New review deck","group":"Informatics","roles":null,"pageId":"deck-templates","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
   {"method":"PAGE","path":"/assessment/prompts","source":"portal/src/components/shell/portalCommands.ts:271","tenants":["assessment"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Prompts","group":"Informatics","roles":null,"pageId":"prompts","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
   {"method":"PAGE","path":"/assessment/rules","source":"portal/src/components/shell/portalCommands.ts:273","tenants":["assessment"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Rules","group":"Informatics","roles":null,"pageId":"rules","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
-  {"method":"PAGE","path":"/assessment/runs","source":"portal/src/components/shell/portalCommands.ts:275","tenants":["assessment"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Activity","group":"System","roles":null,"pageId":"runs","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
-  {"method":"PAGE","path":"/assessment/configuration","source":"portal/src/components/shell/portalCommands.ts:277","tenants":["assessment"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Configuration","group":"System","roles":["assessor","lead-assessor","program-lead"],"pageId":"assessment-configuration","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
-  {"method":"PAGE","path":"/social/channels","source":"portal/src/components/shell/portalCommands.ts:281","tenants":["social"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Channels","group":"Talk","roles":null,"pageId":"channels","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
-  {"method":"PAGE","path":"/social/dms","source":"portal/src/components/shell/portalCommands.ts:286","tenants":["social"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Direct messages","group":"Talk","roles":null,"pageId":"direct-messages","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
-  {"method":"PAGE","path":"/social/calls","source":"portal/src/components/shell/portalCommands.ts:288","tenants":["social"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Calls","group":"Meet","roles":null,"pageId":"calls","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
-  {"method":"PAGE","path":"/social/rooms","source":"portal/src/components/shell/portalCommands.ts:290","tenants":["social"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Hangouts","group":"Meet","roles":null,"pageId":"hangouts","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
-  {"method":"PAGE","path":"/social/contacts","source":"portal/src/components/shell/portalCommands.ts:292","tenants":["social"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Contacts","group":"People","roles":null,"pageId":"contacts","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
-  {"method":"PAGE","path":"/social/teams","source":"portal/src/components/shell/portalCommands.ts:294","tenants":["social"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Teams","group":"People","roles":null,"pageId":"teams","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
-  {"method":"PAGE","path":"/social/profile","source":"portal/src/components/shell/portalCommands.ts:296","tenants":["social"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Profile","group":"People","roles":null,"pageId":"profile","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
-  {"method":"PAGE","path":"/social/recordings","source":"portal/src/components/shell/portalCommands.ts:298","tenants":["social"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Recordings","group":"Library","roles":null,"pageId":"recordings","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
-  {"method":"PAGE","path":"/social/work-graph","source":"portal/src/components/shell/portalCommands.ts:300","tenants":["social"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Work graph","group":"Library","roles":null,"pageId":"work-graph","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
-  {"method":"PAGE","path":"/social/decks/new","source":"portal/src/components/shell/portalCommands.ts:302","tenants":["social"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"New deck","group":"Library","roles":null,"pageId":"deck-templates","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
-  {"method":"PAGE","path":"/social/configuration","source":"portal/src/components/shell/portalCommands.ts:304","tenants":["social"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Configuration","group":"System","roles":null,"pageId":"social-configuration","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
-  {"method":"PAGE","path":"/pipelines/definitions","source":"portal/src/components/shell/portalCommands.ts:306","tenants":["pipelines"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Definitions","group":"Catalog","roles":null,"pageId":"definitions","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
-  {"method":"PAGE","path":"/pipelines/workflows","source":"portal/src/components/shell/portalCommands.ts:311","tenants":["pipelines"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Workflows","group":"Catalog","roles":null,"pageId":"workflows","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
-  {"method":"PAGE","path":"/pipelines/queues","source":"portal/src/components/shell/portalCommands.ts:313","tenants":["pipelines"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Queues","group":"Runs","roles":null,"pageId":"queues","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
-  {"method":"PAGE","path":"/pipelines/runs","source":"portal/src/components/shell/portalCommands.ts:314","tenants":["pipelines"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Runs","group":"Runs","roles":null,"pageId":"runs","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
-  {"method":"PAGE","path":"/pipelines/activity","source":"portal/src/components/shell/portalCommands.ts:316","tenants":["pipelines"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Work graph","group":"Runs","roles":null,"pageId":"work-graph","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
-  {"method":"PAGE","path":"/pipelines/communication","source":"portal/src/components/shell/portalCommands.ts:318","tenants":["pipelines"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Communication","group":"Runs","roles":null,"pageId":"communication","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
-  {"method":"PAGE","path":"/pipelines/approvals","source":"portal/src/components/shell/portalCommands.ts:320","tenants":["pipelines"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Approvals","group":"Runs","roles":null,"pageId":"approvals","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
-  {"method":"PAGE","path":"/pipelines/artifacts","source":"portal/src/components/shell/portalCommands.ts:322","tenants":["pipelines"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Artifacts","group":"Runs","roles":null,"pageId":"artifacts","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
-  {"method":"PAGE","path":"/pipelines/decks","source":"portal/src/components/shell/portalCommands.ts:324","tenants":["pipelines"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Run reports","group":"Runs","roles":null,"pageId":"run-reports","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
-  {"method":"PAGE","path":"/pipelines/decks/new","source":"portal/src/components/shell/portalCommands.ts:326","tenants":["pipelines"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"New run report","group":"Runs","roles":null,"pageId":"deck-templates","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
-  {"method":"PAGE","path":"/pipelines/agents","source":"portal/src/components/shell/portalCommands.ts:328","tenants":["pipelines"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Agents","group":"Sources","roles":null,"pageId":"agents","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
-  {"method":"PAGE","path":"/pipelines/bots","source":"portal/src/components/shell/portalCommands.ts:330","tenants":["pipelines"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Bots","group":"Sources","roles":null,"pageId":"bots","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
-  {"method":"PAGE","path":"/pipelines/commands","source":"portal/src/components/shell/portalCommands.ts:332","tenants":["pipelines"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Commands","group":"Sources","roles":null,"pageId":"commands","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
-  {"method":"PAGE","path":"/pipelines/configuration","source":"portal/src/components/shell/portalCommands.ts:334","tenants":["pipelines"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Configuration","group":"System","roles":["pipeline-admin"],"pageId":"pipelines-configuration","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
-  {"method":"PAGE","path":"/pipelines/logging","source":"portal/src/components/shell/portalCommands.ts:337","tenants":["pipelines"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Logging","group":"System","roles":null,"pageId":"system-logging","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
-  {"method":"PAGE","path":"/access/catalog","source":"portal/src/components/shell/portalCommands.ts:339","tenants":["access"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Catalog","group":"Request","roles":null,"pageId":"catalog","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
-  {"method":"PAGE","path":"/access/requests","source":"portal/src/components/shell/portalCommands.ts:345","tenants":["access"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Requests","group":"Request","roles":null,"pageId":"requests","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
-  {"method":"PAGE","path":"/access/requests?status=open","source":"portal/src/components/shell/portalCommands.ts:347","tenants":["access"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Open requests","group":"Request","roles":null,"pageId":"open-requests","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
-  {"method":"PAGE","path":"/access/requests/new","source":"portal/src/components/shell/portalCommands.ts:349","tenants":["access"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"New request","group":"Request","roles":null,"pageId":"new-request","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
-  {"method":"PAGE","path":"/access/approvals","source":"portal/src/components/shell/portalCommands.ts:351","tenants":["access"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Approvals","group":"Approve","roles":["approver"],"pageId":"approvals","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
-  {"method":"PAGE","path":"/access/policies","source":"portal/src/components/shell/portalCommands.ts:353","tenants":["access"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Policies","group":"Govern","roles":null,"pageId":"policies","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
-  {"method":"PAGE","path":"/access/reviews","source":"portal/src/components/shell/portalCommands.ts:355","tenants":["access"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Reviews","group":"Govern","roles":null,"pageId":"reviews","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
-  {"method":"PAGE","path":"/access/reviews?status=open","source":"portal/src/components/shell/portalCommands.ts:357","tenants":["access"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Open reviews","group":"Govern","roles":null,"pageId":"open-reviews","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
-  {"method":"PAGE","path":"/access/audit","source":"portal/src/components/shell/portalCommands.ts:359","tenants":["access"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Audit","group":"Govern","roles":null,"pageId":"audit","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
-  {"method":"PAGE","path":"/access/configuration","source":"portal/src/components/shell/portalCommands.ts:361","tenants":["access"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Configuration","group":"System","roles":["access-admin"],"pageId":"access-configuration","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
-  {"method":"PAGE","path":"/access/settings","source":"portal/src/components/shell/portalCommands.ts:363","tenants":["access"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Access settings","group":"System","roles":null,"pageId":"access-settings","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
-  {"method":"PAGE","path":"/interviews/candidates","source":"portal/src/components/shell/portalCommands.ts:365","tenants":["interviews"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Candidates","group":"Hire","roles":["recruiter"],"pageId":"candidates","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
-  {"method":"PAGE","path":"/interviews/my-openings","source":"portal/src/components/shell/portalCommands.ts:369","tenants":["interviews"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"My openings","group":"Hire","roles":["hiring-manager"],"pageId":"my-openings","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
-  {"method":"PAGE","path":"/interviews/my-interviews","source":"portal/src/components/shell/portalCommands.ts:371","tenants":["interviews"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"My interviews","group":"Interview","roles":["interviewer"],"pageId":"my-interviews","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
-  {"method":"PAGE","path":"/interviews/upcoming","source":"portal/src/components/shell/portalCommands.ts:373","tenants":["interviews"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Upcoming","group":"Hire","roles":["recruiter"],"pageId":"upcoming","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}}
+  {"method":"PAGE","path":"/assessment/rubric","source":"portal/src/components/shell/portalCommands.ts:275","tenants":["assessment"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Rubric","group":"Informatics","roles":null,"pageId":"rubric","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
+  {"method":"PAGE","path":"/assessment/runs","source":"portal/src/components/shell/portalCommands.ts:277","tenants":["assessment"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Runs","group":"System","roles":null,"pageId":"runs","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
+  {"method":"PAGE","path":"/assessment/configuration","source":"portal/src/components/shell/portalCommands.ts:279","tenants":["assessment"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Configuration","group":"System","roles":["assessor","lead-assessor","program-lead"],"pageId":"assessment-configuration","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
+  {"method":"PAGE","path":"/social/channels","source":"portal/src/components/shell/portalCommands.ts:283","tenants":["social"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Channels","group":"Talk","roles":null,"pageId":"channels","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
+  {"method":"PAGE","path":"/social/dms","source":"portal/src/components/shell/portalCommands.ts:288","tenants":["social"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Direct messages","group":"Talk","roles":null,"pageId":"direct-messages","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
+  {"method":"PAGE","path":"/social/calls","source":"portal/src/components/shell/portalCommands.ts:290","tenants":["social"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Calls","group":"Meet","roles":null,"pageId":"calls","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
+  {"method":"PAGE","path":"/social/rooms","source":"portal/src/components/shell/portalCommands.ts:292","tenants":["social"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Hangouts","group":"Meet","roles":null,"pageId":"hangouts","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
+  {"method":"PAGE","path":"/social/contacts","source":"portal/src/components/shell/portalCommands.ts:294","tenants":["social"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Contacts","group":"People","roles":null,"pageId":"contacts","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
+  {"method":"PAGE","path":"/social/teams","source":"portal/src/components/shell/portalCommands.ts:296","tenants":["social"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Teams","group":"People","roles":null,"pageId":"teams","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
+  {"method":"PAGE","path":"/social/profile","source":"portal/src/components/shell/portalCommands.ts:298","tenants":["social"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Profile","group":"People","roles":null,"pageId":"profile","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
+  {"method":"PAGE","path":"/social/recordings","source":"portal/src/components/shell/portalCommands.ts:300","tenants":["social"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Recordings","group":"Library","roles":null,"pageId":"recordings","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
+  {"method":"PAGE","path":"/social/work-graph","source":"portal/src/components/shell/portalCommands.ts:302","tenants":["social"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Work graph","group":"Library","roles":null,"pageId":"work-graph","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
+  {"method":"PAGE","path":"/social/decks/new","source":"portal/src/components/shell/portalCommands.ts:304","tenants":["social"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"New deck","group":"Library","roles":null,"pageId":"deck-templates","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
+  {"method":"PAGE","path":"/social/configuration","source":"portal/src/components/shell/portalCommands.ts:306","tenants":["social"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Configuration","group":"System","roles":null,"pageId":"social-configuration","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
+  {"method":"PAGE","path":"/pipelines/definitions","source":"portal/src/components/shell/portalCommands.ts:308","tenants":["pipelines"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Definitions","group":"Catalog","roles":null,"pageId":"definitions","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
+  {"method":"PAGE","path":"/pipelines/workflows","source":"portal/src/components/shell/portalCommands.ts:313","tenants":["pipelines"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Workflows","group":"Catalog","roles":null,"pageId":"workflows","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
+  {"method":"PAGE","path":"/pipelines/queues","source":"portal/src/components/shell/portalCommands.ts:315","tenants":["pipelines"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Queues","group":"Runs","roles":null,"pageId":"queues","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
+  {"method":"PAGE","path":"/pipelines/runs","source":"portal/src/components/shell/portalCommands.ts:316","tenants":["pipelines"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Runs","group":"Runs","roles":null,"pageId":"runs","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
+  {"method":"PAGE","path":"/pipelines/activity","source":"portal/src/components/shell/portalCommands.ts:318","tenants":["pipelines"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Work graph","group":"Runs","roles":null,"pageId":"work-graph","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
+  {"method":"PAGE","path":"/pipelines/communication","source":"portal/src/components/shell/portalCommands.ts:320","tenants":["pipelines"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Communication","group":"Runs","roles":null,"pageId":"communication","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
+  {"method":"PAGE","path":"/pipelines/approvals","source":"portal/src/components/shell/portalCommands.ts:322","tenants":["pipelines"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Approvals","group":"Runs","roles":null,"pageId":"approvals","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
+  {"method":"PAGE","path":"/pipelines/artifacts","source":"portal/src/components/shell/portalCommands.ts:324","tenants":["pipelines"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Artifacts","group":"Runs","roles":null,"pageId":"artifacts","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
+  {"method":"PAGE","path":"/pipelines/decks","source":"portal/src/components/shell/portalCommands.ts:326","tenants":["pipelines"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Run reports","group":"Runs","roles":null,"pageId":"run-reports","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
+  {"method":"PAGE","path":"/pipelines/decks/new","source":"portal/src/components/shell/portalCommands.ts:328","tenants":["pipelines"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"New run report","group":"Runs","roles":null,"pageId":"deck-templates","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
+  {"method":"PAGE","path":"/pipelines/agents","source":"portal/src/components/shell/portalCommands.ts:330","tenants":["pipelines"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Agents","group":"Sources","roles":null,"pageId":"agents","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
+  {"method":"PAGE","path":"/pipelines/bots","source":"portal/src/components/shell/portalCommands.ts:332","tenants":["pipelines"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Bots","group":"Sources","roles":null,"pageId":"bots","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
+  {"method":"PAGE","path":"/pipelines/commands","source":"portal/src/components/shell/portalCommands.ts:334","tenants":["pipelines"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Commands","group":"Sources","roles":null,"pageId":"commands","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
+  {"method":"PAGE","path":"/pipelines/configuration","source":"portal/src/components/shell/portalCommands.ts:336","tenants":["pipelines"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Configuration","group":"System","roles":["pipeline-admin"],"pageId":"pipelines-configuration","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
+  {"method":"PAGE","path":"/pipelines/logging","source":"portal/src/components/shell/portalCommands.ts:339","tenants":["pipelines"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Logging","group":"System","roles":null,"pageId":"system-logging","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
+  {"method":"PAGE","path":"/access/catalog","source":"portal/src/components/shell/portalCommands.ts:341","tenants":["access"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Catalog","group":"Request","roles":null,"pageId":"catalog","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
+  {"method":"PAGE","path":"/access/requests","source":"portal/src/components/shell/portalCommands.ts:347","tenants":["access"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Requests","group":"Request","roles":null,"pageId":"requests","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
+  {"method":"PAGE","path":"/access/requests?status=open","source":"portal/src/components/shell/portalCommands.ts:349","tenants":["access"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Open requests","group":"Request","roles":null,"pageId":"open-requests","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
+  {"method":"PAGE","path":"/access/requests/new","source":"portal/src/components/shell/portalCommands.ts:351","tenants":["access"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"New request","group":"Request","roles":null,"pageId":"new-request","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
+  {"method":"PAGE","path":"/access/approvals","source":"portal/src/components/shell/portalCommands.ts:353","tenants":["access"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Approvals","group":"Approve","roles":["approver"],"pageId":"approvals","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
+  {"method":"PAGE","path":"/access/policies","source":"portal/src/components/shell/portalCommands.ts:355","tenants":["access"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Policies","group":"Govern","roles":null,"pageId":"policies","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
+  {"method":"PAGE","path":"/access/reviews","source":"portal/src/components/shell/portalCommands.ts:357","tenants":["access"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Reviews","group":"Govern","roles":null,"pageId":"reviews","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
+  {"method":"PAGE","path":"/access/reviews?status=open","source":"portal/src/components/shell/portalCommands.ts:359","tenants":["access"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Open reviews","group":"Govern","roles":null,"pageId":"open-reviews","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
+  {"method":"PAGE","path":"/access/audit","source":"portal/src/components/shell/portalCommands.ts:361","tenants":["access"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Audit","group":"Govern","roles":null,"pageId":"audit","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
+  {"method":"PAGE","path":"/access/configuration","source":"portal/src/components/shell/portalCommands.ts:363","tenants":["access"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Configuration","group":"System","roles":["access-admin"],"pageId":"access-configuration","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
+  {"method":"PAGE","path":"/access/settings","source":"portal/src/components/shell/portalCommands.ts:365","tenants":["access"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Delegation","group":"System","roles":null,"pageId":"access-settings","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
+  {"method":"PAGE","path":"/interviews/candidates","source":"portal/src/components/shell/portalCommands.ts:367","tenants":["interviews"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Candidates","group":"Hire","roles":["recruiter"],"pageId":"candidates","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
+  {"method":"PAGE","path":"/interviews/my-openings","source":"portal/src/components/shell/portalCommands.ts:371","tenants":["interviews"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"My openings","group":"Hire","roles":["hiring-manager"],"pageId":"my-openings","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
+  {"method":"PAGE","path":"/interviews/my-interviews","source":"portal/src/components/shell/portalCommands.ts:373","tenants":["interviews"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"My interviews","group":"Interview","roles":["interviewer"],"pageId":"my-interviews","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
+  {"method":"PAGE","path":"/interviews/upcoming","source":"portal/src/components/shell/portalCommands.ts:375","tenants":["interviews"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Upcoming","group":"Hire","roles":["recruiter"],"pageId":"upcoming","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}}
  ]
 }

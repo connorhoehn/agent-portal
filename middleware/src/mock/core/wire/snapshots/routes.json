@@ -4513,152 +4513,152 @@
     {
       "method": "GET",
       "path": "/api/social/plane/active",
-      "source": "src/routes/social-plane.ts:140"
+      "source": "src/routes/social-plane.ts:159"
     },
     {
       "method": "GET",
       "path": "/api/social/plane/calls",
-      "source": "src/routes/social-plane.ts:122"
+      "source": "src/routes/social-plane.ts:141"
     },
     {
       "method": "GET",
       "path": "/api/social/plane/capabilities",
-      "source": "src/routes/social-plane.ts:85"
+      "source": "src/routes/social-plane.ts:87"
     },
     {
       "method": "GET",
       "path": "/api/social/plane/channels",
-      "source": "src/routes/social-plane.ts:100"
+      "source": "src/routes/social-plane.ts:119"
     },
     {
       "method": "POST",
       "path": "/api/social/plane/channels",
-      "source": "src/routes/social-plane.ts:101"
+      "source": "src/routes/social-plane.ts:120"
     },
     {
       "method": "POST",
       "path": "/api/social/plane/channels/:slug/join",
-      "source": "src/routes/social-plane.ts:102"
+      "source": "src/routes/social-plane.ts:121"
     },
     {
       "method": "POST",
       "path": "/api/social/plane/channels/:slug/leave",
-      "source": "src/routes/social-plane.ts:103"
+      "source": "src/routes/social-plane.ts:122"
     },
     {
       "method": "GET",
       "path": "/api/social/plane/conversations/:id/shared-work",
-      "source": "src/routes/social-plane.ts:123"
+      "source": "src/routes/social-plane.ts:142"
     },
     {
       "method": "GET",
       "path": "/api/social/plane/dms",
-      "source": "src/routes/social-plane.ts:104"
+      "source": "src/routes/social-plane.ts:123"
     },
     {
       "method": "GET",
       "path": "/api/social/plane/people",
-      "source": "src/routes/social-plane.ts:105"
+      "source": "src/routes/social-plane.ts:124"
     },
     {
       "method": "GET",
       "path": "/api/social/plane/people/:userId/shared-work",
-      "source": "src/routes/social-plane.ts:151"
+      "source": "src/routes/social-plane.ts:170"
     },
     {
       "method": "GET",
       "path": "/api/social/plane/recordings",
-      "source": "src/routes/social-plane.ts:118"
+      "source": "src/routes/social-plane.ts:137"
     },
     {
       "method": "DELETE",
       "path": "/api/social/plane/recordings/:recordingId",
-      "source": "src/routes/social-plane.ts:121"
+      "source": "src/routes/social-plane.ts:140"
     },
     {
       "method": "GET",
       "path": "/api/social/plane/recordings/:recordingId/playback",
-      "source": "src/routes/social-plane.ts:119"
+      "source": "src/routes/social-plane.ts:138"
     },
     {
       "method": "GET",
       "path": "/api/social/plane/recordings/:recordingId/transcript",
-      "source": "src/routes/social-plane.ts:120"
+      "source": "src/routes/social-plane.ts:139"
     },
     {
       "method": "GET",
       "path": "/api/social/plane/resolve",
-      "source": "src/routes/social-plane.ts:106"
+      "source": "src/routes/social-plane.ts:125"
     },
     {
       "method": "GET",
       "path": "/api/social/plane/rooms",
-      "source": "src/routes/social-plane.ts:107"
+      "source": "src/routes/social-plane.ts:126"
     },
     {
       "method": "POST",
       "path": "/api/social/plane/rooms",
-      "source": "src/routes/social-plane.ts:108"
+      "source": "src/routes/social-plane.ts:127"
     },
     {
       "method": "GET",
       "path": "/api/social/plane/rooms/:slug",
-      "source": "src/routes/social-plane.ts:109"
+      "source": "src/routes/social-plane.ts:128"
     },
     {
       "method": "PATCH",
       "path": "/api/social/plane/rooms/:slug",
-      "source": "src/routes/social-plane.ts:111"
+      "source": "src/routes/social-plane.ts:130"
     },
     {
       "method": "GET",
       "path": "/api/social/plane/rooms/:slug/activity",
-      "source": "src/routes/social-plane.ts:110"
+      "source": "src/routes/social-plane.ts:129"
     },
     {
       "method": "GET",
       "path": "/api/social/plane/teams",
-      "source": "src/routes/social-plane.ts:112"
+      "source": "src/routes/social-plane.ts:131"
     },
     {
       "method": "POST",
       "path": "/api/social/plane/teams",
-      "source": "src/routes/social-plane.ts:113"
+      "source": "src/routes/social-plane.ts:132"
     },
     {
       "method": "GET",
       "path": "/api/social/plane/teams/:teamId",
-      "source": "src/routes/social-plane.ts:114"
+      "source": "src/routes/social-plane.ts:133"
     },
     {
       "method": "PATCH",
       "path": "/api/social/plane/teams/:teamId/me",
-      "source": "src/routes/social-plane.ts:115"
+      "source": "src/routes/social-plane.ts:134"
     },
     {
       "method": "POST",
       "path": "/api/social/plane/teams/:teamId/members",
-      "source": "src/routes/social-plane.ts:116"
+      "source": "src/routes/social-plane.ts:135"
     },
     {
       "method": "DELETE",
       "path": "/api/social/plane/teams/:teamId/members/:userId",
-      "source": "src/routes/social-plane.ts:117"
+      "source": "src/routes/social-plane.ts:136"
     },
     {
       "method": "GET",
       "path": "/api/social/plane/work-graph/conversations/:id/graph",
-      "source": "src/routes/social-plane.ts:213"
+      "source": "src/routes/social-plane.ts:232"
     },
     {
       "method": "POST",
       "path": "/api/social/plane/work-sharing",
-      "source": "src/routes/social-plane.ts:176"
+      "source": "src/routes/social-plane.ts:195"
     },
     {
       "method": "POST",
       "path": "/api/social/plane/work-sharing/:id/transition",
-      "source": "src/routes/social-plane.ts:188"
+      "source": "src/routes/social-plane.ts:207"
     },
     {
       "method": "GET",
