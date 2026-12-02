@@ -54,6 +54,7 @@ The counts in this document are as found on 30 November. Each fix is also marked
 - 2 December, `66d7cfe66`: WP-9, WP-10, WP-13. The Designs page says where designs come from and each design has a discussion thread; Add contributor opens a prefilled Access request for the people the viewer may request for; a decided decision can be reopened with a reason and its header names who decided.
 - 2 December, `c84fe1279`: AG-1. On an initiative the agent proposes typed changes to work items, decisions and the initiative as a card with Apply, made as the person through the existing routes and recorded as through the agent.
 - 2 December, `9681f4e09`: AS-2, AS-3. Publishing stores a snapshot of the team's result with a history; a lead signs a round off and it locks; Reset starts a new round and the previous result stays readable.
+- 2 December, `d3c32a9d5` (ledger AT-2). Every writer honours a locked round through one check and a run finishing after sign-off is refused; publishing and signing off ring the team; the portfolio report is stored and the Reports page shows each team's last publication; evidence says which round it is from.
 
 ## Summary
 
