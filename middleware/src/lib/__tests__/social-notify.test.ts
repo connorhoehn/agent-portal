@@ -205,7 +205,7 @@ describe('the pipeline run producer (row 9)', () => {
   it('awaiting_approval reaches the trigger and the approver-role holders (pipeline-admin always decides)', async () => {
     const to = await notifyPipelineRun({ ...base, status: 'awaiting_approval', triggeredBy: 'u-ines' });
     // Not u-operator: the cross-tenant admin decides anything but is not paged for everything.
-    expect(to.sort()).toEqual(['u-dara', 'u-ines', 'u-kofi']);
+    expect(to.sort()).toEqual(['u-dara', 'u-ines', 'u-kofi', 'u-noor']);
     expect(sent[0]!.input).toMatchObject({
       type: 'approval-requested', title: 'Rotate keys is waiting on an approval',
       payload: { tenant: 'pipelines', category: 'Pipelines', runId: 'job:j-1', status: 'awaiting_approval' },
@@ -229,13 +229,19 @@ describe('the pipeline run producer (row 9)', () => {
     expect(to).not.toContain('u-theo');
     expect(to).toEqual(['u-dara']);
   });
+
+  it('PL-1: an approver who holds no grant in the tenant the run acts for is not told about it', async () => {
+    // Noor holds a Work role; Kofi and Dara a Pipelines role only, so a Work run is not theirs to open.
+    expect((await notifyPipelineRun({ ...base, status: 'awaiting_approval', triggeredBy: null, contextTenant: 'orgiq' })).sort()).toEqual(['u-noor']);
+    expect(await notifyPipelineRun({ ...base, status: 'awaiting_approval', triggeredBy: null, contextTenant: 'assessment' })).toEqual([]);
+  });
 });
 
 describe('pipeline cancellation', () => {
   const base = { runId: 'job:j-2', definitionId: 'runbook:rb-1', definitionTitle: 'Rotate keys', approverRoles: ['operator'] };
   it('notifies the trigger and approvers but never the user who cancelled', async () => {
     const to = await notifyPipelineRun({ ...base, status: 'cancelled', triggeredBy: 'u-ines', actorId: 'u-kofi' });
-    expect(to.sort()).toEqual(['u-dara', 'u-ines']);
+    expect(to.sort()).toEqual(['u-dara', 'u-ines', 'u-noor']);
     expect(sent[0]!.input).toMatchObject({ title: 'Rotate keys was cancelled', payload: { tenant: 'pipelines' } });
   });
 });

@@ -319,7 +319,7 @@ async function announceRun(rec: { id: string; definitionId: string | null; trigg
     const [def, cfg] = await Promise.all([rec.definitionId ? getDefinition(rec.definitionId) : Promise.resolve(null), getPipelinesConfig()]);
     await notifyPipelineRun({
       runId: rec.id, status: rec.status, definitionId: rec.definitionId, definitionTitle: def?.title ?? null,
-      triggeredBy: rec.triggeredBy, approverRoles: effectiveApproverRoles(def, cfg.defaultApproverRole).roles, error: rec.error, actorId: rec.actorId,
+      triggeredBy: rec.triggeredBy, approverRoles: effectiveApproverRoles(def, cfg.defaultApproverRole).roles, contextTenant: def?.contextTenant ?? null, error: rec.error, actorId: rec.actorId,
     });
   } catch (err) {
     console.warn(`[pipelines] could not announce run ${rec.id}: ${(err as Error).message}`);

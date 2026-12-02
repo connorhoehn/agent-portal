@@ -206,8 +206,10 @@ describe('row 9 — a run record entering completed notifies its trigger and its
     const job = mockJobs.find((j) => j.id === res.body.jobId)!;
     const claim = await claimJob(job.id, 'test-box', 'test-session');
     await completeJob(job.id, { claimToken: claim!.claimToken, status: 'done', result: { costUsd: 0.01 } });
-    for (let i = 0; i < 50 && sent.length < 3; i += 1) await new Promise((r) => setTimeout(r, 10));
-    expect(sent.map((x) => x.userId).sort()).toEqual(['u-dara', 'u-ines', 'u-kofi']);
+    for (let i = 0; i < 50 && sent.length < 2; i += 1) await new Promise((r) => setTimeout(r, 10));
+    // The approvers told are those who may see the run (PL-1): Noor holds Work, the runbook's tenant; Kofi and
+    // Dara hold a Pipelines role only and would open a run they cannot see. The trigger is told either way.
+    expect(sent.map((x) => x.userId).sort()).toEqual(['u-ines', 'u-noor']);
     expect(sent[0]!.input).toMatchObject({
       type: 'system', payload: { tenant: 'pipelines', runId: `job:${job.id}`, status: 'completed' },
       action: { href: `/pipelines/runs/${enc(`job:${job.id}`)}` },
@@ -215,7 +217,7 @@ describe('row 9 — a run record entering completed notifies its trigger and its
     // A replayed event for the same status moves nothing and notifies nobody again.
     await completeJob(job.id, { claimToken: claim!.claimToken, status: 'done', result: { costUsd: 0.01 } }).catch(() => undefined);
     await new Promise((r) => setTimeout(r, 30));
-    expect(sent).toHaveLength(3);
+    expect(sent).toHaveLength(2);
   });
 });
 

@@ -97,8 +97,9 @@ describe('GET /api/pipelines/summary', () => {
     expect(res.body.surfaces).toEqual({ total: rows.length, live: rows.filter((r) => r.live).length, pending: rows.filter((r) => !r.live).length });
     // One seeded user per role, plus the cross-tenant operator.
     // Two authors since the 2026-10-07 seed: u-ines and u-tomas (the Communication plane's pipelines walker).
-    expect(res.body.members.byRole).toEqual({ author: 2, operator: 1, 'pipeline-admin': 1, admin: 1 });
-    expect(res.body.members.total).toBe(5); // five grant holders with u-tomas
+    // Two operators since PL-1: u-kofi and u-noor (who also holds a Work role).
+    expect(res.body.members.byRole).toEqual({ author: 2, operator: 2, 'pipeline-admin': 1, admin: 1 });
+    expect(res.body.members.total).toBe(6); // six grant holders with u-tomas and u-noor
   });
 
   it('the empty scenario reads zero surfaces', async () => {

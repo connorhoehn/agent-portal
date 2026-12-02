@@ -26,6 +26,7 @@
 import { parseDmLobby as parseDmLobbyName } from '@connorhoehn/realtime-modules/call';
 import type { AuthorityScope } from '@connorhoehn/realtime-modules/server';
 import { getUser, listUsers } from '../providers/identity.js';
+import { rolesForTenant } from './session.js';
 
 /** What the library's `NotificationService.notifyUser` accepts (its `NotificationInput`). */
 export interface NotificationInputLike {
@@ -699,6 +700,8 @@ export interface PipelineRunEvent {
   triggeredBy: string | null;
   /** The definition's effective approver roles (its own, else the tenant default). */
   approverRoles: readonly string[];
+  /** The tenant the run acts for: an approver who holds no grant there is not told (PL-1). */
+  contextTenant?: string | null;
   error?: string | null;
   /** The user who caused the move (a cancel); never notified about their own action. */
   actorId?: string | null;
@@ -707,11 +710,19 @@ export interface PipelineRunEvent {
 /** Roles that can decide a step whatever it names (lib/pipeline-definitions.ts `canDecide`), minus the cross-tenant admin. */
 const ALWAYS_DECIDES = ['pipeline-admin'];
 
-/** Users whose pipelines grant includes one of `roles` (or pipeline-admin). */
-export async function pipelineApprovers(roles: readonly string[]): Promise<string[]> {
+/**
+ * Users whose pipelines grant includes one of `roles` (or pipeline-admin). With
+ * `contextTenant`, only those who also hold a grant in that tenant: Pipelines
+ * shows a run only to them (lib/pipelines-scope.ts, ledger PL-1), so nobody is
+ * told about a run they could not open.
+ */
+export async function pipelineApprovers(roles: readonly string[], contextTenant?: string | null): Promise<string[]> {
   try {
     const wanted = new Set([...roles, ...ALWAYS_DECIDES]);
-    return (await listUsers()).filter((u) => (u.grants['pipelines'] ?? []).some((r) => wanted.has(r))).map((u) => u.id);
+    return (await listUsers())
+      .filter((u) => (u.grants['pipelines'] ?? []).some((r) => wanted.has(r)))
+      .filter((u) => !contextTenant || rolesForTenant(u.grants, contextTenant).length > 0)
+      .map((u) => u.id);
   } catch {
     return [];
   }
@@ -730,7 +741,7 @@ export async function notifyPipelineRun(ev: PipelineRunEvent): Promise<string[]>
   try {
     if (!sink) return [];
     if (!(PIPELINE_NOTIFY_STATUSES as readonly string[]).includes(ev.status)) return [];
-    const recipients = [...(ev.triggeredBy ? [ev.triggeredBy] : []), ...(await pipelineApprovers(ev.approverRoles))]
+    const recipients = [...(ev.triggeredBy ? [ev.triggeredBy] : []), ...(await pipelineApprovers(ev.approverRoles, ev.contextTenant))]
       .filter((u) => u !== ev.actorId);
     if (!recipients.length) return [];
     const what = ev.definitionTitle || ev.definitionId || ev.runId;
