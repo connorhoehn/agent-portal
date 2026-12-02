@@ -1,6 +1,6 @@
 {
-  "capturedAt": "2026-12-02T13:39:42.342Z",
-  "serverHandlerSha": "7cffb1b104951da3d2d10e6340f036d39b545adb7d80c69e3f1f14b0c37ebfad",
+  "capturedAt": "2026-12-02T14:18:18.263Z",
+  "serverHandlerSha": "51a538de78591ee0d8e524198a628936298289f76f3328a4acb262d2267d6e51",
   "baseUrl": "http://127.0.0.1:3011",
   "policy": "middleware/src/mock/core/wire/write-policy.ts",
   "intercepted": [
@@ -492,6 +492,12 @@
       "refused": {
         "rule": "social-platform-not-verified",
         "reason": "The Social platform backend is selected independently of MOCK_AURORA: a configured platform URL takes precedence and can persist a real membership preference. Capture does not verify that backend; isolated provider, handler and browser contracts cover this personal write."
+      }
+    },
+    "PATCH /api/sprints/:id": {
+      "refused": {
+        "rule": "unclassified",
+        "reason": "No allowlist entry. A write is replayed only once someone has read its handler and written down why the six safety rules hold and where its body comes from. Until then this is a visible gap, which is the point."
       }
     },
     "PATCH /api/sprints/:sprintId/items": {
@@ -1833,6 +1839,12 @@
     },
     "POST /api/graph/decisions/:id/decide": {
       "skipped": "no value found for :id under /api/graph/decisions (orgiq/admin)"
+    },
+    "POST /api/graph/decisions/:id/reopen": {
+      "refused": {
+        "rule": "unclassified",
+        "reason": "No allowlist entry. A write is replayed only once someone has read its handler and written down why the six safety rules hold and where its body comes from. Until then this is a visible gap, which is the point."
+      }
     },
     "POST /api/graph/projects": {
       "skipped": "HTTP 401: Unauthenticated (orgiq/admin)",
