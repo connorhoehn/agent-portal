@@ -77,13 +77,15 @@ export function useRunRows(filters: RunFilters) {
 export function runColumns(only?: ReadonlyArray<string>): DataTableColumn<RunRow>[] {
   const all: DataTableColumn<RunRow>[] = [
     { key: 'when', header: 'When', width: '112px', numeric: true, render: (r) => relativeTime(r.endedAt) },
-    { key: 'what', header: 'What', render: (r) => (
-      <RecordLink to={runHref(r.runRef)} data-testid="run-row-link"><T size="sm" title={r.what} className="block max-w-[32rem] truncate">{r.what}</T></RecordLink>
+    // The title gives way (owner's rule: eight columns at 1440): it takes the width the other columns leave and
+    // truncates, down to its floor; its text adds no width of its own (w-0, then the cell's full width).
+    { key: 'what', header: 'What', width: '100%', minWidth: '16rem', render: (r) => (
+      <RecordLink to={runHref(r.runRef)} data-testid="run-row-link"><T size="sm" title={r.what} className="block w-0 min-w-full truncate">{r.what}</T></RecordLink>
     ) },
     // Keep the run, timing, outcome, learned mark and cost in view. Secondary
     // fields remain available through the shared table's column controls.
     { key: 'initiative', header: 'Initiative', priority: 3, render: (r) => r.initiativeName ?? <T size="xs" tone="tertiary">—</T> },
-    { key: 'who', header: 'Who ran it', priority: 2, render: (r) => r.who },
+    { key: 'who', header: 'Who ran it', priority: 2, render: (r) => <T size="sm" title={r.who} className="block max-w-[10rem] truncate">{r.who}</T> },
     { key: 'outcome', header: 'Outcome', width: '128px', render: (r) => (
       <Chip tone={shownOutcome(r.outcome, r.changeStatus).tone} size="xs">{shownOutcome(r.outcome, r.changeStatus).label}</Chip>
     ) },

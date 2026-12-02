@@ -41,7 +41,7 @@ export async function verifyRunsLayout(page, out) {
       if (reload) await page.reload({ waitUntil: 'domcontentloaded' });
       await page.getByTestId('run-row-link').first().waitFor();
       const geometry = await settled();
-      if (width === 1440) assert.equal(geometry.shown.length, 8, 'all fields return when the table has room');
+      if (width === 1440) assert.equal(geometry.shown.length, 8, `all fields return when the table has room: ${JSON.stringify(geometry)}`);
       results.push({ width, state: reload ? 'load' : 'resize', ...geometry });
       console.log(`PASS Runs columns @${width} ${reload ? 'load' : 'resize'}: ${JSON.stringify(geometry)}`);
       await page.screenshot({ path: path.join(out, `runs-columns-${results.length}-${width}.png`) });

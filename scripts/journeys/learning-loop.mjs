@@ -576,16 +576,24 @@ async function main() {
       check(all[0].runRef === runs.silent.ref, 'the newest run is not first in the API');
       await shots(page, 'r2-runs-list');
       const count = async (q) => { await go(page, `/iq/runs${q}`); await sleep(1200); return page.getByTestId('run-row-link').count(); };
-      const failed = all.filter((x) => x.outcome === 'failed').length;
-      const filed = all.filter((x) => x.debrief?.state === 'filed').length;
-      const auth = all.filter((x) => x.initiativeId === PROJECT).length;
-      check(failed >= 2 && await count('?outcome=failed') === failed, `outcome=failed should list the ${failed} failed runs`);
-      check(await count('?debrief=filed') === Math.min(filed, 50) && filed >= 5, `debrief=filed should list the ${filed} runs that filed a runbook`);
+      // The page filters on the server across every run (the seeded world holds more than the first page since A-9)
+      // and shows 25 rows a page, so each filter is held to the server's own answer for it, capped at the page.
+      const PAGE = 25;
+      const expectRows = async (q, what) => {
+        const listed = (await getJson(`/api/run-reports?${q}&limit=200`)).reports.length;
+        const got = await count(`?${q}`);
+        check(got === Math.min(listed, PAGE), `${what}: the page lists ${got} rows, the server's filter ${listed}`);
+        return listed;
+      };
+      const failed = await expectRows('outcome=failed', 'outcome=failed');
+      check(failed >= 2, `only ${failed} failed runs`);
+      const filed = await expectRows('debrief=filed', 'debrief=filed');
+      check(filed >= 5, `only ${filed} runs filed a runbook`);
       check(await page.getByTestId('iq-runs-table').locator('[aria-label="Filed a runbook proposal"]').count() >= 1, 'no learned dot on a filed run');
       await shots(page, 'r2-runs-list-filed');
-      check(await count(`?initiative=${PROJECT}`) === Math.min(auth, 50), `the ${NAME} filter should narrow to its ${auth} runs`);
-      const fleet = all.filter((x) => x.executor === 'fleet').length;
-      check(await count('?executor=fleet') === Math.min(fleet, 50), `executor=fleet (queue) should list its ${fleet} runs`);
+      const auth = await expectRows(`initiative=${PROJECT}`, `the ${NAME} filter`);
+      check(auth >= 1 && auth < all.length, `the ${NAME} filter did not narrow (${auth} of ${all.length})`);
+      await expectRows('executor=fleet', 'executor=fleet (queue)');
       check(await count('?q=no-such-run-zzzz') === 0, 'a search that matches nothing should be empty');
       check(/No run matches these filters/.test(await bodyText(page)), 'an empty filter does not say so');
       check(await count('?debrief=skipped') >= 1, 'debrief=skipped should list the runs that skipped it');
