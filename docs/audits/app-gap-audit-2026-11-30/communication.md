@@ -91,6 +91,7 @@ Core chat is in good shape. With two people in one Social channel, presence, typ
 - Why: The routes and menu items were never built.
 - Fix: Add rename, archive and a member list for moderators and above. Size M to L. Repo: middleware and portal
 - Ledger: new
+- Fixed: 2 December, `97942c16a`. A channel can be renamed, described, archived with a reason and restored; members are listed, added and removed; the last owner hands over before leaving; a channel whose last member leaves is archived.
 
 #### CM-8: A community admin cannot remove another person's message
 - Severity: major
@@ -313,6 +314,7 @@ Direct messages, threads, forwarding and channel, team and hangout creation all 
 - Why: Members are written in three places only: create, self-join and leave (`routes/social.ts:252`, `:291`, `:307`). Join refuses private channels, and no route adds another person.
 - Fix: Add an add-people route and control for the owner, confirm Leave, and refuse it for a sole owner. Size M. Repo: middleware and portal
 - Ledger: new; extends CM-7
+- Fixed: 2 December, `97942c16a`. A channel can be renamed, described, archived with a reason and restored; members are listed, added and removed; the last owner hands over before leaving; a channel whose last member leaves is archived.
 
 #### CM-25: Moderators cannot act on a person or on another person's message, and nothing is logged
 - Severity: major
@@ -429,6 +431,7 @@ Direct messages, threads, forwarding and channel, team and hangout creation all 
 - Why: Leave only stamps `removedAt`; nothing archives an empty channel, and CM-7 already notes there is no delete.
 - Fix: Archive on last leave, or offer delete to moderators. Size S once CM-7 exists. Repo: middleware
 - Ledger: new; depends on CM-7
+- Fixed: 2 December, `97942c16a`. A channel can be renamed, described, archived with a reason and restored; members are listed, added and removed; the last owner hands over before leaving; a channel whose last member leaves is archived.
 
 #### CM-37: Forwarding gives no confirmation
 - Severity: polish

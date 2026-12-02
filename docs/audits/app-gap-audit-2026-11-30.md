@@ -55,6 +55,7 @@ The counts in this document are as found on 30 November. Each fix is also marked
 - 2 December, `c84fe1279`: AG-1. On an initiative the agent proposes typed changes to work items, decisions and the initiative as a card with Apply, made as the person through the existing routes and recorded as through the agent.
 - 2 December, `9681f4e09`: AS-2, AS-3. Publishing stores a snapshot of the team's result with a history; a lead signs a round off and it locks; Reset starts a new round and the previous result stays readable.
 - 2 December, `d3c32a9d5` (ledger AT-2). Every writer honours a locked round through one check and a run finishing after sign-off is refused; publishing and signing off ring the team; the portfolio report is stored and the Reports page shows each team's last publication; evidence says which round it is from.
+- 2 December, `97942c16a`: CM-7, CM-24, CM-36. A channel can be renamed, described, archived with a reason and restored; members are listed, added and removed; the last owner hands over before leaving; a channel whose last member leaves is archived.
 
 ## Summary
 
