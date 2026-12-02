@@ -58,6 +58,7 @@ The composer is present on most pages, but only in the deck editor can it change
 - Why: Work's composer is advise-only by design (`portal/src/lib/askScope.ts:17-18`, `portal/src/pages/project-detail/composerPrompts.ts:288-290`). The table composer never interprets prose as a change (`portal/src/components/collections/collectionCommands.ts:1-6`). Only decks have typed operations (`docs/deck-edit-operations.md`).
 - Fix: give each record type typed operations proposed as a card with Apply, as decks have; start with work-item status and assignee, decisions and access decisions. Size L. Repo: portal, middleware
 - Ledger: new
+- Fixed: 2 December, `c84fe1279`. On an initiative the agent proposes typed changes to work items, decisions and the initiative as a card with Apply, made as the person through the existing routes and recorded as through the agent.
 
 #### AG-2: On Auth Migration every unrecognised request gets the same canned "auth" answer, marked Complete
 - Severity: blocker

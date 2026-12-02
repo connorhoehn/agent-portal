@@ -52,6 +52,7 @@ The counts in this document are as found on 30 November. Each fix is also marked
 - 2 December, `2016efbea` (ledger C-18). A new opening's kit can start as a copy of another opening's, picked in the page, and says where it came from; no seeded run predates its work item.
 - 2 December, `afa84997e`: WP-6, WP-7, WP-8. An initiative can be renamed, closed with a reason and reopened; a sprint can be edited, started and completed; a decision can be raised from an initiative or a work item.
 - 2 December, `66d7cfe66`: WP-9, WP-10, WP-13. The Designs page says where designs come from and each design has a discussion thread; Add contributor opens a prefilled Access request for the people the viewer may request for; a decided decision can be reopened with a reason and its header names who decided.
+- 2 December, `c84fe1279`: AG-1. On an initiative the agent proposes typed changes to work items, decisions and the initiative as a card with Apply, made as the person through the existing routes and recorded as through the agent.
 
 ## Summary
 
