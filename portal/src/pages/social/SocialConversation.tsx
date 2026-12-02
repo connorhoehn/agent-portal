@@ -217,7 +217,8 @@ function SocialConversationInner({
   const newest = chat.messages[chat.messages.length - 1];
   const receipts = useChatReadReceipts(channel, {
     ...(userId ? { currentUserId: userId } : {}),
-    active: connected && view === 'chat',
+    // A receipt is a publish: a reader who may not post (an archived channel, ledger S-2) sends none, or the gateway refuses it.
+    active: connected && view === 'chat' && maySend,
     newestMessage: newest?.timestamp ? { ...(newest.id ? { id: newest.id } : {}), timestamp: newest.timestamp } : null,
   });
   const unreadFrom = useUnreadBoundary(channel, userId, chat.messages);
