@@ -26,6 +26,7 @@ import {
   runsQuery,
   sourceStatusNote,
   unlinkedNote,
+  inViewNote,
   type PipelineRun,
   type RunListResponse,
 } from '../../lib/pipelineRuns';
@@ -155,6 +156,9 @@ export function RunsLedger({ actions, endpoint, detailBase, showWorkspace = fals
         search={{ value: title, onChange: value => setFilter('title', value), placeholder: 'Search loaded run titles', 'aria-label': 'Search loaded run titles' }}
         notices={[scopeNote, ...(data && unlinkedNote(data.unlinked) ? [unlinkedNote(data.unlinked)] : [])]}
         actions={actions} onRefresh={refresh} refreshing={isLoading} />
+      {data && inViewNote(data.inView) && (
+        <T size="xs" tone="tertiary" data-testid="pipelines-in-view">{inViewNote(data.inView)}</T>
+      )}
       {data && data.unavailable.length > 0 && (
         <Banner variant="warning">
           {`Not every source could be read — ${data.unavailable.map((u) => `${u.table}: ${u.error}`).join('; ')}. Runs from ${data.unavailable.length === 1 ? 'that table are' : 'those tables are'} missing below, not absent.`}

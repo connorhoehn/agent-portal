@@ -99,6 +99,26 @@ export interface RunListResponse {
   unavailable: Array<{ table: string; error: string }>;
   /** Rows recorded but in no run — agent traces with no AG-UI run id. Counted, not dropped. */
   unlinked?: { invocation_traces: number };
+  /** Pipelines only (ledger PL-1): the tenants whose runs the viewer may see. */
+  inView?: PipelinesInView;
+}
+
+export interface PipelinesInView { all: boolean; tenants: string[]; names: string[] }
+
+/** "Work and Assessment" */
+function joinNames(names: readonly string[]): string {
+  return names.length <= 1 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+}
+
+/**
+ * The one line that says which tenants a Pipelines page shows, so a narrowed
+ * list is not mistaken for an empty system (ledger PL-1).
+ */
+export function inViewNote(inView: PipelinesInView | undefined): string | null {
+  if (!inView) return null;
+  if (inView.all) return 'Showing every workspace: you hold the cross-workspace admin role';
+  if (inView.names.length === 0) return 'Showing no workspace: you hold a role in neither Work nor Assessment, so their runs are not listed here';
+  return `Showing ${joinNames(inView.names)}, where you hold a role`;
 }
 
 /** The honest line for traces no run claims, or null when there are none. */
