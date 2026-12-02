@@ -82,6 +82,7 @@ Core chat is in good shape. With two people in one Social channel, presence, typ
 - Why: `GET /api/social/channels` returns no unread field (slug, name, memberCount, joined, lastMessageAt, lastMessagePreview and others), while `GET /api/social/dms` returns `unreadCount`.
 - Fix: Add an unread count to the channel list and pass it to the row. Size M. Repo: middleware and portal
 - Ledger: new
+- Fixed: 2 December, `bc20dcf33`. A Social admin or a channel's owner removes another person's message with a reason, kept in a moderation log and told to the author; channel rows show unread counts; the last-owner rule is the library's; the deck engine strips control characters itself (realtime-modules 0.158.0).
 
 #### CM-7: A channel cannot be renamed, archived or deleted, and its members cannot be seen
 - Severity: major
@@ -101,6 +102,7 @@ Core chat is in good shape. With two people in one Social channel, presence, typ
 - Why: Not traced.
 - Fix: Give moderators and above a remove action on any message, with the same confirmation. Size M. Repo: middleware and portal
 - Ledger: new
+- Fixed: 2 December, `bc20dcf33`. A Social admin or a channel's owner removes another person's message with a reason, kept in a moderation log and told to the author; channel rows show unread counts; the last-owner rule is the library's; the deck engine strips control characters itself (realtime-modules 0.158.0).
 
 #### CM-9: The community-admin role adds nothing over moderator, and Configuration is a placeholder
 - Severity: minor
@@ -324,6 +326,7 @@ Direct messages, threads, forwarding and channel, team and hangout creation all 
 - Why: The library's `_ownMessage` refuses every edit or delete from anyone but the author. `ManageChannels` is described as "create, archive, moderate channels" in `middleware/src/lib/authz.ts:98` and gates only create.
 - Fix: Add a moderator remove-message verb in the library, a remove-from-channel action, and a visible moderation log. Size L. Repo: realtime-modules, middleware and portal
 - Ledger: new; this is the cause and the wider scope of CM-8
+- Fixed: 2 December, `bc20dcf33`. A Social admin or a channel's owner removes another person's message with a reason, kept in a moderation log and told to the author; channel rows show unread counts; the last-owner rule is the library's; the deck engine strips control characters itself (realtime-modules 0.158.0).
 
 #### CM-26: Six feature surfaces are modals
 - Severity: major
