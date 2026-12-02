@@ -161,6 +161,7 @@ Every static route renders for at least one role, and every role gate behaved as
 - Why: not investigated.
 - Fix: cap the title column so all eight columns fit. Size S. Repo: portal
 - Ledger: new
+- Fixed: 1 December, `58ca4e82d`. The Operate pages count the fleet from one answer, mark fixture numbers as demo data instead of live, say what Sessions and Memory each count, give Compare a real radar, and no longer share names; Pipelines drops its dead-end Communication section, its tables fit at 1440 and 1280, and schedules and models read by name.
 
 #### SW-16: `/` sends people with two workspaces to the chooser
 - Severity: minor
@@ -333,6 +334,7 @@ At 1440 the six tenants hold up well. Each reads as its own product (name, accen
 - Why: `tenants/manifest.json:65` sets `huddleChat: false` for Pipelines, so no huddle can start, yet the rail still carries Communication. Access and Candidates have the same flag and no such entry. The message is at `portal/src/pages/communication/CommunicationPlane.tsx:330`.
 - Fix: drop the entry and routes where chat is off, or seed a grant and a channel. Size S. Repo: portal
 - Ledger: new (extends SW-20)
+- Fixed: 1 December, `58ca4e82d`. The Operate pages count the fleet from one answer, mark fixture numbers as demo data instead of live, say what Sessions and Memory each count, give Compare a real radar, and no longer share names; Pipelines drops its dead-end Communication section, its tables fit at 1440 and 1280, and schedules and models read by name.
 
 #### SW-24: Work's hr-admin persona has no Social grant and no person link
 - Severity: minor

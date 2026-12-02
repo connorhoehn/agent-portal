@@ -92,6 +92,7 @@ The area loads cleanly: 50 routes walked as the org leader at 1440px gave one fa
 - Why: not traced; the pages read different sources.
 - Fix: feed "What is deployed" from the same runtime list as Observability on the mock. Size S. Repo: middleware (mock)
 - Ledger: new
+- Fixed: 1 December, `58ca4e82d`. The Operate pages count the fleet from one answer, mark fixture numbers as demo data instead of live, say what Sessions and Memory each count, give Compare a real radar, and no longer share names; Pipelines drops its dead-end Communication section, its tables fit at 1440 and 1280, and schedules and models read by name.
 
 #### WB-8: A run stays "Needs review" after its change is recorded as approved
 - Severity: minor
@@ -141,6 +142,7 @@ The area loads cleanly: 50 routes walked as the org leader at 1440px gave one fa
 - Fix: rename Observability's page "Invocations" and the Inbox table "Recent jobs". Size S. Repo: portal
 - Ledger: new
 - Overlap with Pipelines: Work's Automate and the Pipelines tenant both speak of runs, bots and agents; Pipelines lists agents and bots as sources (`portal/src/App.tsx:501-502`) and redirects its runbooks route to workflows (`:477`), so the same nouns mean different things in two products.
+- Fixed: 1 December, `58ca4e82d`. The Operate pages count the fleet from one answer, mark fixture numbers as demo data instead of live, say what Sessions and Memory each count, give Compare a real radar, and no longer share names; Pipelines drops its dead-end Communication section, its tables fit at 1440 and 1280, and schedules and models read by name.
 
 #### WB-13: Two pages are called "Changes", and the code review queue has no rail entry
 - Severity: minor
@@ -150,6 +152,7 @@ The area loads cleanly: 50 routes walked as the org leader at 1440px gave one fa
 - Why: the rail lists only /iq/work/changes (`portal/src/pages/work/automateNav.tsx:22-28`); the palette entry is `portal/src/components/shell/portalCommands.ts:149`.
 - Fix: name the rail entry "Graph updates" and add "Code review". Size S. Repo: portal
 - Ledger: new
+- Fixed: 1 December, `58ca4e82d`. The Operate pages count the fleet from one answer, mark fixture numbers as demo data instead of live, say what Sessions and Memory each count, give Compare a real radar, and no longer share names; Pipelines drops its dead-end Communication section, its tables fit at 1440 and 1280, and schedules and models read by name.
 
 #### WB-14: Sessions says memory is not configured while Memory shows 100 events
 - Severity: minor
@@ -159,6 +162,7 @@ The area loads cleanly: 50 routes walked as the org leader at 1440px gave one fa
 - Why: not traced.
 - Fix: give the mock a memory id so Sessions reads the same fixture. Size S. Repo: middleware (mock)
 - Ledger: new
+- Fixed: 1 December, `58ca4e82d`. The Operate pages count the fleet from one answer, mark fixture numbers as demo data instead of live, say what Sessions and Memory each count, give Compare a real radar, and no longer share names; Pipelines drops its dead-end Communication section, its tables fit at 1440 and 1280, and schedules and models read by name.
 
 #### WB-15: Capabilities pages are dead ends on the mock
 - Severity: minor
@@ -168,6 +172,7 @@ The area loads cleanly: 50 routes walked as the org leader at 1440px gave one fa
 - Why: the mock seeds a stale browser profile; the page copy carries developer notes.
 - Fix: seed a working profile, and remove the refactor note and the "not yet available" line or make it an action. Size S. Repo: portal and middleware (mock)
 - Ledger: new
+- Fixed: 1 December, `58ca4e82d`. The Operate pages count the fleet from one answer, mark fixture numbers as demo data instead of live, say what Sessions and Memory each count, give Compare a real radar, and no longer share names; Pipelines drops its dead-end Communication section, its tables fit at 1440 and 1280, and schedules and models read by name.
 
 #### WB-16: The mock run's diff has nothing to do with its work item
 - Severity: minor
@@ -547,6 +552,7 @@ The flows the first pass did not reach mostly work at the surface and break one 
 - Why: the mock's radar readers return nothing (`middleware/src/providers/aurora.ts:1379-1383`).
 - Fix: build the mock radar from the same fixture as the leaderboard. Size S. Repo: middleware (mock)
 - Ledger: new
+- Fixed: 1 December, `58ca4e82d`. The Operate pages count the fleet from one answer, mark fixture numbers as demo data instead of live, say what Sessions and Memory each count, give Compare a real radar, and no longer share names; Pipelines drops its dead-end Communication section, its tables fit at 1440 and 1280, and schedules and models read by name.
 
 #### WB-49: Per-person scores are leadership-only on the pages but readable by every role through the graph API
 - Severity: major
@@ -588,6 +594,7 @@ The flows the first pass did not reach mostly work at the surface and break one 
 - Why: the pages read fixtures; the mock's own traffic is not fed into them.
 - Fix: mark the fixture pages as demo data, or feed mock invocations and run costs into the summary, invocation and cost reads. Size M. Repo: middleware (mock) and portal
 - Ledger: new
+- Fixed: 1 December, `58ca4e82d`. The Operate pages count the fleet from one answer, mark fixture numbers as demo data instead of live, say what Sessions and Memory each count, give Compare a real radar, and no longer share names; Pipelines drops its dead-end Communication section, its tables fit at 1440 and 1280, and schedules and models read by name.
 
 #### WB-53: An alarm fires by itself ten minutes after the mock starts
 - Severity: minor
@@ -597,6 +604,7 @@ The flows the first pass did not reach mostly work at the surface and break one 
 - Why: the seeded pending approval ages from process start.
 - Fix: seed the approval inside the threshold, or anchor its age. Size S. Repo: middleware (mock)
 - Ledger: new
+- Fixed: 1 December, `58ca4e82d`. The Operate pages count the fleet from one answer, mark fixture numbers as demo data instead of live, say what Sessions and Memory each count, give Compare a real radar, and no longer share names; Pipelines drops its dead-end Communication section, its tables fit at 1440 and 1280, and schedules and models read by name.
 
 #### WB-54: A member's "Runs on your machines" opens a lock page
 - Severity: minor
