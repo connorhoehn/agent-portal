@@ -413,6 +413,7 @@ The flows the first pass did not reach mostly work at the surface and break one 
 - Why: READ by a sub-agent: selection is scope, then a label hit or one shared stemmed term, at most two runbooks (`middleware/src/lib/runbooks/select.ts:126`).
 - Fix: require a minimum overlap, or ignore common words such as "run" and "api". Size M. Repo: middleware
 - Ledger: new
+- Fixed: 1 December, `ee985fa23`. On the mock an uploaded document syncs, is listed, is found in search by its text and can be deleted; the Documents tab reads the mock and says a refused credential in plain words; the Landing zone tab lists files; a runbook is no longer matched to a run on common words.
 
 #### WB-36: On the mock a runbook cannot be seen to change what a run does
 - Severity: major
@@ -467,6 +468,7 @@ The flows the first pass did not reach mostly work at the surface and break one 
 - Why: the mock's sync job never advances; not traced further.
 - Fix: have the mock job complete and add landing-zone files to the document list and the search index. Size M. Repo: middleware (mock)
 - Ledger: new
+- Fixed: 1 December, `ee985fa23`. On the mock an uploaded document syncs, is listed, is found in search by its text and can be deleted; the Documents tab reads the mock and says a refused credential in plain words; the Landing zone tab lists files; a runbook is no longer matched to a run on common words.
 
 #### WB-42: The knowledge base's Documents tab shows a cloud credentials error on the mock, and its Landing zone tab lists nothing
 - Severity: major
@@ -476,6 +478,7 @@ The flows the first pass did not reach mostly work at the surface and break one 
 - Why: the documents read reaches for the real cloud in mock mode. The tab's own comment says the file browser `portal/src/components/kb/LandingZoneBrowser.tsx` "has ZERO consumers" (`portal/src/pages/admin/kb/LandingZoneTab.tsx:3-4`).
 - Fix: give the documents read a mock answer, and render the existing browser in the tab with a link to make a share link. Size M. Repo: portal and middleware (mock)
 - Ledger: new
+- Fixed: 1 December, `ee985fa23`. On the mock an uploaded document syncs, is listed, is found in search by its text and can be deleted; the Documents tab reads the mock and says a refused credential in plain words; the Landing zone tab lists files; a runbook is no longer matched to a run on common words.
 
 #### WB-43: Performance reviews sit in the knowledge base every agent reads, and a member can list them
 - Severity: major
@@ -495,6 +498,7 @@ The flows the first pass did not reach mostly work at the surface and break one 
 - Why: as cited.
 - Fix: add a delete for landing-zone files, and make the page gate match the API. Size M. Repo: portal and middleware
 - Ledger: new
+- Fixed: 1 December, `ee985fa23`. On the mock an uploaded document syncs, is listed, is found in search by its text and can be deleted; the Documents tab reads the mock and says a refused credential in plain words; the Landing zone tab lists files; a runbook is no longer matched to a run on common words.
 
 #### WB-45: Modals used for feature surfaces in this area
 - Severity: minor

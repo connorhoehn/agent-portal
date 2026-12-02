@@ -45,6 +45,7 @@ The counts in this document are as found on 30 November. Each fix is also marked
 - 1 December, `39d25c7a9`:  (ledger D-6, D-14). The portal pins distributed-core 0.52.0, service-runtime 0.8.1, message-queue 0.7.1 and realtime-modules 0.157.1; platform-api 0.2.2 uses the library's work-graph type and pins realtime-modules 0.157.1.
 - 1 December, `59ae85b93`:  (ledger AT-10, AC-6, C-40, W-14). Change lead, New campaign, the review keep and revoke, the candidate's Edit details and the job page's Cancel are in the page, not dialogs; the Access trail filters by whose access; a review task names the tenant's leads; an answered question shows on its session with a link from the run.
 - 1 December, `048a7d643`: SW-1, SW-25, SW-27, SW-38, AS-10, AS-12, AS-14 (ledger S-9, AT-7). Every tab is titled with its page and its tenant's own name and the chooser carries the tenant's brand; Social's landing pages open on the latest item; settings is called Configuration everywhere; Assessment has Runs and Work graph in place of two Activities, no unused cohort motions, a read-only Rubric page, and a Communication section without Work's channels.
+- 1 December, `ee985fa23`: WB-41, WB-42, WB-44, WB-35 (ledger W-9). On the mock an uploaded document syncs, is listed, is found in search by its text and can be deleted; the Documents tab reads the mock and says a refused credential in plain words; the Landing zone tab lists files; a runbook is no longer matched to a run on common words.
 
 ## Summary
 
