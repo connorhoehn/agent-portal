@@ -53,7 +53,10 @@ const VERA = { userId: 'u-vera', role: 'org-leader' };
 const NORA = { userId: 'u-nora', role: 'sme' };
 const HAIKU = 'us.anthropic.claude-haiku-4-5-20251001-v1:0';
 const ITEMS = { bug: 'wi-auth-e2-b3', cutover: 'wi-auth-e2-s2', dashboard: 'wi-obs-e2-s3', cold: 'wi-inf-e1-b3', related: 'wi-auth-e1-b4' };
-const UNUSED_TITLE = 'Remove the SAML shim health probe from the status page';
+// Since W-10 (WB-36, 1 December) a plain run follows a runbook given for its labels AND words it shares, so this
+// item shares the cutover runbook's label (decom) and none of its words: the runbook is given for the label alone,
+// and each run says it is not applicable (followed: no).
+const UNUSED_TITLE = 'Remove the legacy health probe from the status page';
 const LOGOUT_RUNBOOK = 'rb-logout-shim-cookie';
 const PINNED_RUNBOOK = 'rb-sso-new-origin';
 const CUTOVER = 'rb-tenant-cutover';
@@ -280,7 +283,7 @@ async function main() {
     await step('L9: a runbook given to three successful runs that each did not follow it has one retire proposal naming them', async () => {
       const made = await api.post(`${PORTAL}/api/graph/work-items`, {
         headers: JSON_HEADERS,
-        data: { projectId: PROJECT, type: 'story', title: UNUSED_TITLE, description: 'Remove the shim health probe from the status page once the last tenant has moved to Cognito.', labels: ['decom'], priority: 'low' },
+        data: { projectId: PROJECT, type: 'story', title: UNUSED_TITLE, description: 'Take the legacy health probe off the status page now that nothing reads it.', labels: ['decom'], priority: 'low' },
       });
       check(made.status() === 201 || made.status() === 200, `creating the work item answered ${made.status()}`);
       const unusedItem = (await made.json()).id;
