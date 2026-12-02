@@ -389,3 +389,18 @@ export function runbookSaid(followed: 'yes' | 'partly' | 'no' | null, loaded = f
   if (followed === 'no') return { label: 'Not applicable', tone: 'neutral' };
   return { label: loaded ? 'Loaded, not reported' : 'Not said', tone: 'neutral' };
 }
+
+/**
+ * Ledger W-10 (audit WB-37): a lint finding in plain words for the field it is about. `where` is the part of the
+ * runbook ("Step 3", "Verify", "Roll back"); `message` is the linter's sentence with its first letter raised.
+ */
+export function plainLint(f: LintFinding): { where: string; message: string; error: boolean } {
+  const step = /^steps\[(\d+)\]/.exec(f.path);
+  const head = f.path.split(/[.[]/)[0] ?? '';
+  const PART: Record<string, string> = {
+    verify: 'Verify', rollback: 'Roll back', steps: 'Steps', summary: 'Summary', title: 'Title', use_when: 'Use when',
+    not_for: 'Not for', files: 'Files', frontmatter: 'Frontmatter', description: 'Description', name: 'Name',
+  };
+  const where = step ? `Step ${Number(step[1]) + 1}` : PART[head] ?? (head ? head.charAt(0).toUpperCase() + head.slice(1).replace(/_/g, ' ') : 'The runbook');
+  return { where, message: f.message.charAt(0).toUpperCase() + f.message.slice(1), error: f.severity === 'error' };
+}

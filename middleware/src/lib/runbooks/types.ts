@@ -227,6 +227,8 @@ export interface RunbookProposal {
   proposed_frontmatter_keys?: string[];
   /** Lane C: the run's debrief wrote it (as opposed to a voluntary keep or `lab propose`). */
   debrief?: { run_ref: string; prompt_version: string; answer_kind: 'new' | 'revise'; converted_from_new: boolean; simulated: boolean };
+  /** Ledger W-10: the author replaced the text of this open proposal (PUT /api/runbooks/proposals/:pid); who, when and how often. */
+  corrected?: { at: string; by: string; times: number };
   /** Lane C: why a proposal nobody decided was closed: no decision in fourteen days, or its run's change was rejected. */
   closed_reason?: 'expired' | 'change-rejected' | null;
   /** Lane C: a retire proposal's evidence — the rule, the runs that made it due, the model they ran on. */

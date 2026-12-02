@@ -584,6 +584,8 @@ export const V2_RULES = [
   [/^POST \/api\/runbooks\/proposals\/:[^/]+\/(accept|reject|merge)$/, 'not-yet', 'decide', 'ReviewRunbook'],
   [/^POST \/api\/runbooks\/proposals\/:[^/]+\/withdraw$/, 'not-yet', 'update', 'own proposal'],
   [/^POST \/api\/runbooks\/proposals$/, 'never', null, 'a proposal is a diff, authored on the page or by a box'],
+  [/^POST \/api\/runbooks\/proposals\/check$/, 'never', null, 'lints a draft typed on the page; stores nothing'],
+  [/^PUT \/api\/runbooks\/proposals\/:[^/]+$/, 'never', null, 'the author corrects a diff on the page'],
   [/^POST \/api\/runbooks\/:[^/]+\/retire$/, 'never', null, 'destructive for the fleet'],
   [/^POST \/api\/runbooks\/:[^/]+\/applications$/, 'n/a', null, 'lab envelope'],
   // Approvals (HITL)

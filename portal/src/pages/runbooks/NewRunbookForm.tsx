@@ -6,6 +6,7 @@ import { Banner, Button, FormField, FormRow, Inline, Input, Select, Stack, T, Te
 import { useFetch } from '../../hooks/useFetch';
 import { writeJson } from '../../lib/writeJson';
 import { LintList, ProposalFields } from './RunbookProposalFields';
+import { checkDraft } from './lintCheck';
 import { NEW_RUNBOOK_BODY_STARTER, newRunbookRequest, problemLines, proposalHref, refusalMessage, type NewRunbookDraft } from './runbooksModel';
 import type { LintFinding } from './types';
 
@@ -19,6 +20,7 @@ export function NewRunbookForm({ onClose, initial }: { onClose: () => void; init
   const [error, setError] = useState<string | null>(null);
   const [problems, setProblems] = useState<string[]>([]);
   const [filed, setFiled] = useState<{ id: string; lint: LintFinding[] } | null>(null);
+  const [checked, setChecked] = useState<LintFinding[]>([]);
   const initiatives = useFetch<Array<{ id: string; name: string }>>('/api/graph/projects?limit=200');
   const set = (patch: Partial<NewRunbookDraft>) => setDraft((d) => ({ ...d, ...patch }));
 
@@ -26,6 +28,14 @@ export function NewRunbookForm({ onClose, initial }: { onClose: () => void; init
     const req = newRunbookRequest(draft);
     if (!req.ok) { setError(req.error); setProblems([]); return; }
     setBusy(true); setError(null); setProblems([]);
+    // W-10: lint first; a draft with errors is not filed, and what to fix shows under the body.
+    const check = await checkDraft(req.body);
+    if (check.kind !== 'clean') {
+      setBusy(false);
+      if (check.kind === 'refused') { setError(check.error); setProblems(check.problems); setChecked([]); } else setChecked(check.lint);
+      return;
+    }
+    setChecked(check.lint);
     const res = await writeJson<{ proposal: { id: string; lint: LintFinding[] }; code?: string; problems?: unknown }>('/api/runbooks/proposals', 'POST', req.body);
     setBusy(false);
     if (!res.ok) {
@@ -86,7 +96,7 @@ export function NewRunbookForm({ onClose, initial }: { onClose: () => void; init
             markdownLabel="Body" markdownHint="Use when, the numbered steps with a command under each and what to expect, and how to verify." markdownRows={14}
             rationale={draft.rationale} onRationale={(rationale) => set({ rationale })}
             rationaleLabel="Why keep this" rationalePlaceholder="Every pilot cutover needs it and nobody has written it down."
-            error={error} problems={problems}
+            error={error} problems={problems} lint={checked}
           />
         </Stack>
       )}

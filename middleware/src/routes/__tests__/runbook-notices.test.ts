@@ -123,7 +123,7 @@ describe('merging and withdrawing', () => {
   it('tells the reviewers about a withdrawal, never the proposer who withdrew', async () => {
     const id = (await file(USERS.proposer!)).body.proposal.id;
     notifyMock.mockClear();
-    const res = await request(appAs(USERS.proposer!)).post(`/api/runbooks/proposals/${id}/withdraw`).send({});
+    const res = await request(appAs(USERS.proposer!)).post(`/api/runbooks/proposals/${id}/withdraw`).send({ note: 'Filed against the wrong runbook.' });
     expect(res.status).toBe(200);
     const [recipients, input] = notifyMock.mock.calls[0]!;
     expect([...recipients].sort()).toEqual(['u-admin', 'u-lead', 'u-own', 'u-sme-a']);
@@ -135,7 +135,7 @@ describe('merging and withdrawing', () => {
   it('still withdraws when the notice throws', async () => {
     const id = (await file(USERS.proposer!)).body.proposal.id;
     notifyMock.mockRejectedValue(new Error('gateway down'));
-    const res = await request(appAs(USERS.proposer!)).post(`/api/runbooks/proposals/${id}/withdraw`).send({});
+    const res = await request(appAs(USERS.proposer!)).post(`/api/runbooks/proposals/${id}/withdraw`).send({ note: 'Filed against the wrong runbook.' });
     expect(res.status).toBe(200);
     expect((await store.getProposal(id))?.status).toBe('withdrawn');
   });

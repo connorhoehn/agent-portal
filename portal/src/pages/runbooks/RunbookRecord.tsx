@@ -25,6 +25,8 @@ import { useRunbookNames } from './useRunbookNames';
 import type { Names } from './runbookNames';
 import { RunbookFiles } from './RunbookFiles';
 import { RestoreRunbook } from './RestoreRunbook';
+import { ReasonedAction } from './ReasonedAction';
+import { checkDraft } from './lintCheck';
 import {
   HEALTH_LABEL, HEALTH_TONE, OUTCOME_LABEL, RECORD_TABS, parseTab, problemLines, proposalHref, refusalMessage, runPageHref,
   runbookHref, runbookEvidenceSentences, scopeLabel, stepMarkers, viewerDiff, type RecordTab,
@@ -102,6 +104,18 @@ export function RunbookRecord({ id, summary, onOpen, onChanged }: {
       data-testid="runbook-record"
     >
       <Stack gap="md" className={tab === 'read' ? 'h-full min-h-0 w-full px-6 py-4' : 'w-full max-w-4xl px-6 py-4'}>
+        {tab === 'read' && record.data.can_review && !retired && (
+          <ReasonedAction label="Retire" fieldLabel="Why retire it" testId="runbook-retire"
+            hint="Recorded with your name and the time. Runs are no longer given a retired runbook; anyone can propose restoring it."
+            placeholder="The shim is gone, so no run needs this any more."
+            question={`Retire ${runbookDisplayTitle(runbook.title)}? No run will be given it.`} confirmLabel="Retire it"
+            onConfirm={async (reason) => {
+              const res = await writeJson(`/api/runbooks/${encodeURIComponent(runbook.id)}/retire`, 'POST', { reason });
+              if (!res.ok) return refusalMessage(res.status, (res.data as { code?: string } | null)?.code, res.error);
+              record.refresh(); onChanged();
+              return null;
+            }} />
+        )}
         {tab === 'read' && <ReadTab runbook={runbook} version={current} names={names} onOpen={onOpen} onChanged={onChanged} />}
         {tab === 'history' && <HistoryTab runbook={runbook} names={names} />}
         {tab === 'runs' && <RunsTab runbook={runbook} version={current} names={names} applications={applications.data?.applications ?? null} evidence={evidence.data?.evidence ?? null} error={applications.error ?? evidence.error} onOpen={onOpen} />}
@@ -135,7 +149,7 @@ function ReadTab({ runbook, version, names, onOpen, onChanged }: { runbook: Runb
       {runbook.retired && (
         <Banner variant="warning" layout="callout" icon title="This runbook is retired" data-testid="runbook-retired"
           action={runbook.retired.superseded_by ? <Button variant="link" size="sm" onClick={() => onOpen(runbookHref(runbook.retired!.superseded_by!))}>Open its replacement</Button> : undefined}>
-          {runbook.retired.reason}
+          {`${runbook.retired.reason} Retired ${relativeTime(runbook.retired.at)} by ${names.person(runbook.retired.by)}; runs are no longer given it.`}
           <RestoreRunbook runbookId={runbook.id} onOpen={onOpen} onChanged={onChanged} />
         </Banner>
       )}
@@ -288,13 +302,20 @@ function SuggestTab({ runbook, version, onOpen, onChanged }: { runbook: RunbookR
   const [error, setError] = useState<string | null>(null);
   const [problems, setProblems] = useState<string[]>([]);
   const [filed, setFiled] = useState<{ id: string; lint: LintFinding[] } | null>(null);
+  const [checked, setChecked] = useState<LintFinding[]>([]);
   const unchanged = markdown.trim() === version.markdown.trim();
   const submit = async () => {
     setBusy(true); setError(null); setProblems([]);
-    const res = await writeJson<{ proposal: { id: string; lint: LintFinding[] }; code?: string; problems?: unknown }>(
-      '/api/runbooks/proposals', 'POST',
-      { kind: 'edit', runbook_id: runbook.id, base_version: runbook.current_version, markdown, rationale },
-    );
+    const body = { kind: 'edit', runbook_id: runbook.id, base_version: runbook.current_version, markdown, rationale };
+    // W-10: lint first; an edit with errors is not filed, and what to fix shows under the markdown.
+    const check = await checkDraft(body);
+    if (check.kind !== 'clean') {
+      setBusy(false);
+      if (check.kind === 'refused') { setError(check.error); setProblems(check.problems); setChecked([]); } else setChecked(check.lint);
+      return;
+    }
+    setChecked(check.lint);
+    const res = await writeJson<{ proposal: { id: string; lint: LintFinding[] }; code?: string; problems?: unknown }>('/api/runbooks/proposals', 'POST', body);
     setBusy(false);
     if (!res.ok) {
       setError(refusalMessage(res.status, res.data?.code, res.error));
@@ -325,7 +346,7 @@ function SuggestTab({ runbook, version, onOpen, onChanged }: { runbook: RunbookR
         markdownLabel="Runbook markdown" markdownHint="The same canonical format a box receives: numbered steps, a command under each, what to expect." markdownRows={22}
         rationale={rationale} onRationale={setRationale}
         rationaleLabel="Why this change" rationalePlaceholder="The second pilot run failed at the flip because…"
-        error={error} problems={problems}
+        error={error} problems={problems} lint={checked}
       />
       <Inline gap="sm" align="center">
         <Button variant="primary" disabled={busy || unchanged || !rationale.trim()} onClick={() => { void submit(); }} data-testid="suggest-submit">

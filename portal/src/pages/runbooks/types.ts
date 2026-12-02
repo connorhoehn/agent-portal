@@ -105,6 +105,8 @@ export interface Proposal {
   proposed_scope?: RunbookScope;
   /** A run proposal nobody decided in fourteen days reads as expired until the next report withdraws it. */
   expired?: boolean;
+  /** Ledger W-10: the author corrected the text of this open proposal: who, when and how often. */
+  corrected?: { at: string; by: string; times: number };
   /** Set when the debrief behind it was simulated (the mock). */
   debrief?: { simulated?: boolean; converted_from_new?: boolean };
   /** A retire proposal's evidence: the rule, the runs that made it due and the model they ran on. */

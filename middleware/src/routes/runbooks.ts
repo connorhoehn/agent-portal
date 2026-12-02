@@ -291,6 +291,7 @@ export interface ProposeResult { status: number; body: Record<string, unknown>; 
  */
 export async function fileProposal(
   s: RunbookStore, body: Record<string, unknown>, source: RunbookProposal['source'], runAuthored?: RunAuthoredOptions,
+  opts: { check?: boolean } = {},
 ): Promise<ProposeResult> {
   let kind = oneOf(['new', 'edit', 'retire', 'restore'] as const, body['kind'], 'kind');
   if (!kind) throw new ValidationError('`kind` is required: new | edit | retire | restore');
@@ -407,6 +408,8 @@ export async function fileProposal(
     ...(runAuthored && kind === 'new' ? { proposed_scope: runAuthored.scope } : personScope ? { proposed_scope: personScope } : {}),
     ...(runAuthored?.debrief ? { debrief: { ...runAuthored.debrief, converted_from_new: convertedFrom !== null } } : {}),
   };
+  // Ledger W-10: a check runs every step a filing does and stops here, so the author sees the lint first.
+  if (opts.check) return { status: 200, body: { ok: lintErrors(lint).length === 0, lint }, proposal };
   await s.putProposal(proposal);
   noteSearchWriteSoon({ type: 'proposal', id: proposal.id });
   // Tell the people who may review it; best effort, never part of the filing's outcome.
@@ -587,6 +590,9 @@ export function createRunbooksRouter(deps: RunbooksDeps): Router {
       // Lane C: the scripts the reviewer must confirm reading (accept's `scripts_read`), by path and sha256.
       scripts_to_read: (p.kind === 'retire' || p.kind === 'restore') ? [] : scriptsToRead(proposedFiles, baseFiles).map((f) => ({ path: f.path, sha256: f.sha256 })),
       can_review: verdict.ok && !mine && p.status === 'open' && (await isAllowed(s0, 'ReviewRunbook')),
+      // Ledger W-10: the proposer may withdraw or correct their own open proposal (a person's, never a run's).
+      can_withdraw: mine && p.source.kind === 'person' && p.status === 'open',
+      can_correct: mine && p.source.kind === 'person' && p.status === 'open' && (p.kind === 'new' || p.kind === 'edit'),
     });
   }));
 
@@ -716,6 +722,54 @@ export function createRunbooksRouter(deps: RunbooksDeps): Router {
 
     const out = await fileProposal(s, body, source);
     res.status(out.status).json(out.body);
+  }));
+
+  // Ledger W-10 (audit WB-37): lint a draft before it is filed. The same body as a filing and the same steps
+  // (parse, files, lint), nothing stored; a person's session only, so a run's filing keeps its own path.
+  router.post('/proposals/check', callbackLimit, requireTenant('orgiq'), requireSession('SuggestRunbook'), handler(async (req, res) => {
+    if (refuseMasquerade(req, res)) return;
+    const s = await store();
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const { actor } = await actorId(session(req));
+    const out = await fileProposal(s, { ...body, rationale: str(body['rationale']) ?? 'checking a draft' }, { kind: 'person', person_id: actor, lab_experience_ids: [] }, undefined, { check: true });
+    res.status(out.status).json(out.body);
+  }));
+
+  // Ledger W-10 (audit WB-37): the author corrects the text of their own open proposal (one filed with lint
+  // errors, say). The kind, target and base stay; the text is parsed and linted again exactly as at filing.
+  router.put('/proposals/:pid', requireTenant('orgiq'), requireSession('SuggestRunbook'), handler(async (req, res) => {
+    if (refuseMasquerade(req, res)) return;
+    const s = await store();
+    const sess = session(req);
+    const p = await s.getProposal(String(req.params['pid']));
+    if (!p) { res.status(404).json({ error: 'proposal not found' }); return; }
+    const { actor, personId } = await actorId(sess);
+    if (p.source.kind !== 'person' || !p.source.person_id || ![actor, personId, sess.sub].includes(p.source.person_id)) {
+      res.status(403).json({ error: 'only the proposer can correct a proposal', code: 'NOT_PROPOSER' });
+      return;
+    }
+    if (p.status !== 'open') {
+      res.status(409).json({ error: `proposal ${p.id} is already ${p.status}`, code: 'PROPOSAL_CLOSED', status: p.status });
+      return;
+    }
+    if (p.kind !== 'new' && p.kind !== 'edit') { res.status(409).json({ error: `a ${p.kind} proposal has no text to correct`, code: 'NO_TEXT' }); return; }
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const draft = await fileProposal(s, {
+      kind: p.kind, runbook_id: p.runbook_id, base_version: p.base_version, markdown: body['markdown'], files: body['files'],
+      rationale: str(body['rationale']) ?? p.rationale, ...(p.proposed_scope && p.kind === 'new' ? { scope: p.proposed_scope } : {}),
+    }, p.source, undefined, { check: true });
+    if (draft.status !== 200 || !draft.proposal) { res.status(draft.status).json(draft.body); return; }
+    const d = draft.proposal;
+    const next: RunbookProposal = {
+      ...p, proposed: d.proposed, rationale: d.rationale, lint: d.lint, similar: d.similar,
+      ...(d.proposed_files ? { proposed_files: d.proposed_files } : {}),
+      ...(d.proposed_id ? { proposed_id: d.proposed_id } : {}),
+      ...(d.proposed_frontmatter_keys ? { proposed_frontmatter_keys: d.proposed_frontmatter_keys } : {}),
+      corrected: { at: now(), by: actor, times: (p.corrected?.times ?? 0) + 1 },
+    };
+    await s.putProposal(next);
+    noteSearchWriteSoon({ type: 'proposal', id: next.id });
+    res.json({ proposal: proposalView(next) });
   }));
 
   // ── Deciding ───────────────────────────────────────────────────────────────
@@ -985,7 +1039,9 @@ export function createRunbooksRouter(deps: RunbooksDeps): Router {
       res.status(409).json({ error: `proposal ${p.id} is already ${p.status}`, code: 'PROPOSAL_CLOSED', status: p.status });
       return;
     }
-    const note = str((req.body as Record<string, unknown> | undefined)?.['note']) ?? null;
+    // Ledger W-10: a withdrawal says why, like a retirement, and is recorded with who and when.
+    const note = str((req.body as Record<string, unknown> | undefined)?.['note']);
+    if (!note) throw new ValidationError('withdrawing a proposal needs a `note` saying why');
     const proposal = await s.decideProposal({ proposal_id: p.id, decision: 'withdrawn', decided_by: actor, at: now(), note });
     noteSearchWriteSoon({ type: 'proposal', id: proposal.id });
     await notifyWithdrawn(s, proposal, [actor, personId, sess.sub]);

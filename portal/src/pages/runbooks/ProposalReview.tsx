@@ -14,6 +14,7 @@ import { useSession } from '../../lib/auth';
 import { useCrumbLabel } from '../../lib/crumbLabels';
 import { relativeTime } from '../../lib/relativeTime';
 import { writeJson } from '../../lib/writeJson';
+import { ProposalOwnerActions } from './ProposalOwnerActions';
 import { runbookDisplayTitle } from './runbookTitles';
 import { RunbookDocView } from './RunbookDocView';
 import { RunbookFiles } from './RunbookFiles';
@@ -65,6 +66,9 @@ interface ProposalResponse {
   /** The open work the selector would give this text to; absent when the reach could not be computed. */
   reach?: ProposalReachData | null;
   can_review: boolean;
+  /** W-10: the proposer's own open proposal (a person's). */
+  can_withdraw?: boolean;
+  can_correct?: boolean;
 }
 
 /** A retire proposal's reason in words: the stored sentence quotes run references, which belong on the run pages, not here. */
@@ -310,7 +314,10 @@ export function ProposalReview({ pid, published, publishedLoading = false, onOpe
           onCancel={() => setAccepting(false)}
           onAccept={accept}
         />
-        {open && !canReview && (
+        <ProposalOwnerActions key={`${p.id}:${p.corrected?.times ?? 0}`} p={p} proposedMarkdown={data.proposed_markdown}
+          canWithdraw={!!data.can_withdraw} canCorrect={!!data.can_correct} personName={(id) => names.person(id)}
+          onChanged={() => { detail.refresh(); onDecided(); }} />
+        {open && !canReview && !data.can_withdraw && (
           <AccessNotice tone="info" title="You can read this proposal, not decide it"
             body="Accepting, rejecting and merging belong to the runbook’s owner or an SME on its initiative, and nobody decides their own proposal." data-testid="proposal-access" />
         )}

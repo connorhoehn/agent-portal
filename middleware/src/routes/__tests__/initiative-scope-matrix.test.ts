@@ -110,6 +110,8 @@ const CREATES: Record<string, RegExp> = {
 const OPEN: Record<string, string> = {
   'runbooks POST /proposals': 'anyone signed in may suggest a runbook edit (SuggestRunbook), and a proposal changes nothing until a person with review rights decides it; a person\'s is attributed to their own session, a machine\'s only to the run its run token names (lib/run-token.ts) and its frozen brief',
   'runbooks POST /proposals/:pid/withdraw': 'identity-bound, not scope-bound: only the proposer may withdraw their own open proposal (NOT_PROPOSER otherwise), and a run cannot',
+  'runbooks POST /proposals/check': 'lints a draft and stores nothing (SuggestRunbook, a person\'s session only); no initiative is read or written',
+  'runbooks PUT /proposals/:pid': 'identity-bound, not scope-bound: only the proposer may correct their own open proposal (NOT_PROPOSER otherwise), its kind and target stay, and a run cannot',
   'runbooks POST /:id/applications': 'a box reports on a run (service auth plus the run token for exactly that run_ref); a person does not call it, and the run must have been given the runbook (NOT_GIVEN otherwise)',
   // Machine presence and pairing: keyed by the authenticated node (or the pairing code), with no initiative in the request.
   'local-compute POST /pair/start': 'mints a pairing code for the caller (ConnectLocalCompute); the owner is the session, never the request, and no initiative is involved',
