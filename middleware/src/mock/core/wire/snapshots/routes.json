@@ -2048,12 +2048,12 @@
     {
       "method": "GET",
       "path": "/api/graph/projects",
-      "source": "src/routes/projects.ts:50"
+      "source": "src/routes/projects.ts:51"
     },
     {
       "method": "POST",
       "path": "/api/graph/projects",
-      "source": "src/routes/projects.ts:83"
+      "source": "src/routes/projects.ts:84"
     },
     {
       "method": "GET",
@@ -2063,12 +2063,27 @@
     {
       "method": "GET",
       "path": "/api/graph/projects/:id",
-      "source": "src/routes/projects.ts:126"
+      "source": "src/routes/projects.ts:127"
     },
     {
       "method": "PATCH",
       "path": "/api/graph/projects/:id",
-      "source": "src/routes/projects.ts:217"
+      "source": "src/routes/projects.ts:218"
+    },
+    {
+      "method": "GET",
+      "path": "/api/graph/projects/:id/actions",
+      "source": "src/routes/record-actions.ts:21"
+    },
+    {
+      "method": "POST",
+      "path": "/api/graph/projects/:id/actions/apply",
+      "source": "src/routes/record-actions.ts:37"
+    },
+    {
+      "method": "POST",
+      "path": "/api/graph/projects/:id/actions/proposal",
+      "source": "src/routes/record-actions.ts:25"
     },
     {
       "method": "GET",
@@ -2083,12 +2098,12 @@
     {
       "method": "GET",
       "path": "/api/graph/projects/:id/add-contributor",
-      "source": "src/routes/projects.ts:160"
+      "source": "src/routes/projects.ts:161"
     },
     {
       "method": "PATCH",
       "path": "/api/graph/projects/:id/contributors/:personId",
-      "source": "src/routes/projects.ts:282"
+      "source": "src/routes/projects.ts:283"
     },
     {
       "method": "GET",
@@ -2098,7 +2113,7 @@
     {
       "method": "PATCH",
       "path": "/api/graph/projects/:id/devbox-profile",
-      "source": "src/routes/projects.ts:312"
+      "source": "src/routes/projects.ts:313"
     },
     {
       "method": "GET",
@@ -2218,7 +2233,7 @@
     {
       "method": "GET",
       "path": "/api/health",
-      "source": "src/index.ts:268"
+      "source": "src/index.ts:269"
     },
     {
       "method": "GET",
@@ -5063,7 +5078,7 @@
     {
       "method": "GET",
       "path": "/health",
-      "source": "src/index.ts:267"
+      "source": "src/index.ts:268"
     },
     {
       "method": "DELETE",
@@ -5148,7 +5163,7 @@
     {
       "method": "GET",
       "path": "/livez",
-      "source": "src/index.ts:269"
+      "source": "src/index.ts:270"
     }
   ],
   "unresolved": []

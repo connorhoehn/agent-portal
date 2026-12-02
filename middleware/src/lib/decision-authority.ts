@@ -17,6 +17,7 @@
 import type { Session } from './session.js';
 import { DEMO_SUB } from './demo-sub.js';
 import { insecureDevMode } from './insecure-dev-mode.js';
+import { actorNameVia } from './record-actions/dispatch.js';
 
 /** Roles that decide any decision. NOT hr-admin: G54 names org-leader (and admin). */
 export const DECIDE_OVERRIDE_ROLES = ['org-leader', 'admin'] as const;
@@ -53,9 +54,9 @@ export async function decisionActor(session: Session): Promise<{ id: string; per
     const { getUser } = await providers();
     const user = await getUser(session.sub);
     const personId = user?.personId ?? null;
-    return { id: personId ?? session.sub, personId, name: user?.displayName?.trim() || sessionName };
+    return { id: personId ?? session.sub, personId, name: actorNameVia(user?.displayName?.trim() || sessionName) };
   } catch {
-    return { id: session.sub, personId: null, name: sessionName };
+    return { id: session.sub, personId: null, name: actorNameVia(sessionName) };
   }
 }
 

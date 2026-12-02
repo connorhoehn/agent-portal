@@ -32,6 +32,7 @@ import { DEMO_SUB } from '../lib/demo-sub.js';
 import { insecureDevMode } from '../lib/insecure-dev-mode.js';
 import { PROFILE_ID_RE } from '../lib/devbox-profile.js';
 import { latestProfile, setInitiativeProfile } from '../providers/devbox-profiles.js';
+import { actorNameVia } from '../lib/record-actions/dispatch.js';
 
 export const projectsRouter = Router();
 
@@ -199,7 +200,7 @@ function relayManage(res: Response, result: ManageWriteResult): boolean {
 async function actorFor(req: { session?: import('../lib/session.js').Session | null }): Promise<InitiativeActor> {
   const session = req.session ?? null;
   const id = await callerPersonId(session);
-  return { id: id ?? session?.sub ?? null, name: session?.name?.trim() || session?.sub || 'someone' };
+  return { id: id ?? session?.sub ?? null, name: actorNameVia(session?.name?.trim() || session?.sub || 'someone') };
 }
 
 const NAME_MAX = 200;

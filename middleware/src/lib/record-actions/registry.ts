@@ -1,0 +1,269 @@
+// Ledger CO-2 (audit AG-1, AG-3, AG-8): one registry of the typed actions a
+// person may ask the agent to take on an initiative's records.
+//
+// Each action names the record type it touches, checks its own arguments, says
+// in one plain line what it will do, names the authority check it reuses, and
+// says which existing route applies it. Nothing here decides who may act: the
+// `authority` entry points at the existing check (work-item-edit.ts,
+// initiative-manage.ts, decision-authority.ts, initiative-scope.ts), and the
+// apply step (apply.ts) dispatches into the existing route as the person, so
+// the route's own gates and checks run exactly as they do for a click.
+//
+// The agent (or the mock's deterministic mapper) returns a list of
+// `{ action, args }`; checkOperations drops anything that is not a registered
+// action with valid arguments on a record of this initiative.
+
+export type RecordType = 'work_item' | 'decision' | 'initiative';
+
+export const WORK_ITEM_STATUSES = ['open', 'in_progress', 'in_review', 'done', 'cancelled'] as const;
+export const WORK_ITEM_PRIORITIES = ['critical', 'high', 'medium', 'low'] as const;
+const STATUS_WORDS: Record<string, string> = { open: 'Open', in_progress: 'In progress', in_review: 'In review', done: 'Done', cancelled: 'Cancelled' };
+export const statusWords = (s: string): string => STATUS_WORDS[s] ?? s;
+
+export const MAX_RECORD_OPERATIONS = 10;
+const TITLE_MAX = 200;
+const TEXT_MAX = 2000;
+
+type Rec = Record<string, unknown>;
+type Checked<T> = { ok: true; value: T } | { ok: false; error: string };
+
+/** The route an action applies through: which router, and the request it sends there as the person. */
+export interface RouteCall {
+  router: 'work-items' | 'decisions' | 'projects';
+  method: 'POST' | 'PATCH';
+  path: string;
+  body: Rec;
+}
+
+/** What the record looks like when the line is written (titles for the card). */
+export interface RecordNames {
+  workItem?: { id: string; title: string; type: string; projectId: string };
+  decision?: { id: string; title: string; projectId: string; options?: Array<{ id: string; label: string }> };
+  initiative?: { id: string; name: string };
+}
+
+export interface ActionDef<A extends Rec = Rec> {
+  name: string;
+  record: RecordType;
+  /** One short phrase for the palette and the voice ("Set a work item's status"). */
+  label: string;
+  /** The JSON-ish schema the model is shown: field → description. */
+  schema: Record<string, string>;
+  /** The existing check this action reuses (documentation and the AG-8 listing). */
+  authority: string;
+  /** The existing route it applies through (documentation). */
+  route: string;
+  parse(args: Rec): Checked<A>;
+  /** The record id the action touches, when it touches an existing one. */
+  target(args: A, initiativeId: string): { type: RecordType; id: string } | null;
+  line(args: A, names: RecordNames): string;
+  call(args: A, initiativeId: string): RouteCall;
+}
+
+const str = (v: unknown): string | null => (typeof v === 'string' && v.trim() ? v.trim() : null);
+const id = (v: unknown, name: string): Checked<string> => {
+  const s = str(v);
+  return s && s.length <= 128 && /^[A-Za-z0-9._:-]+$/.test(s) ? { ok: true, value: s } : { ok: false, error: `${name} must name a record` };
+};
+const only = (args: Rec, keys: readonly string[]): string | null => {
+  const stray = Object.keys(args).filter((k) => !keys.includes(k));
+  return stray.length ? `unknown field${stray.length === 1 ? '' : 's'}: ${stray.join(', ')}` : null;
+};
+const q = (s: string): string => `"${s.replace(/["“”]/g, "'").slice(0, 80)}"`;
+const itemName = (n: RecordNames, fallback: string): string => n.workItem ? `${n.workItem.type} ${q(n.workItem.title)}` : `work item ${fallback}`;
+
+/** One field of a work item, through PATCH /api/graph/work-items/:id. */
+function itemField<V>(name: string, field: string, label: string, schema: string,
+  parseValue: (v: unknown) => Checked<V>, words: (v: V) => string): ActionDef<{ workItemId: string } & Rec> {
+  return {
+    name, record: 'work_item', label, schema: { workItemId: 'the work item id', [field]: schema },
+    authority: 'itemEditAllowed (lib/work-item-edit.ts): a dispatcher on the initiative, or the item\'s assignee for their own fields',
+    route: 'PATCH /api/graph/work-items/:id',
+    parse(args) {
+      const stray = only(args, ['workItemId', field]);
+      if (stray) return { ok: false, error: stray };
+      const wid = id(args['workItemId'], 'workItemId');
+      if (!wid.ok) return wid;
+      if (!(field in args)) return { ok: false, error: `${field} is required` };
+      const value = parseValue(args[field]);
+      return value.ok ? { ok: true, value: { workItemId: wid.value, [field]: value.value } } : value;
+    },
+    target: (a) => ({ type: 'work_item', id: a.workItemId }),
+    line: (a, n) => `${words(a[field] as V)} on ${itemName(n, a.workItemId)}`,
+    call: (a) => ({ router: 'work-items', method: 'PATCH', path: `/work-items/${encodeURIComponent(a.workItemId)}`, body: { [field]: a[field] } }),
+  };
+}
+
+const oneOf = <T extends string>(list: readonly T[], name: string) => (v: unknown): Checked<T> =>
+  (list as readonly unknown[]).includes(v) ? { ok: true, value: v as T } : { ok: false, error: `${name} must be one of ${list.join(', ')}` };
+const text = (name: string, max: number, nullable = false) => (v: unknown): Checked<string | null> => {
+  if (v === null && nullable) return { ok: true, value: null };
+  if (typeof v !== 'string' || !v.trim()) return { ok: false, error: `${name} must be a non-empty string` };
+  return v.trim().length > max ? { ok: false, error: `${name} is at most ${max} characters` } : { ok: true, value: v.trim() };
+};
+const labels = (v: unknown): Checked<string[]> =>
+  Array.isArray(v) && v.length <= 20 && v.every((l) => typeof l === 'string' && l.trim() && l.length <= 40)
+    ? { ok: true, value: [...new Set((v as string[]).map((l) => l.trim()))] } : { ok: false, error: 'labels must be a list of up to 20 short words' };
+const personOrNull = (v: unknown): Checked<string | null> => v === null ? { ok: true, value: null } : id(v, 'assigneeId');
+
+const DECIDER = 'mayDecideDecision (lib/decision-authority.ts): its decider, the initiative\'s owner, or an org-leader, behind DecideDecision';
+const MANAGE = 'initiativeManageFor (lib/initiative-manage.ts)';
+
+export const RECORD_ACTIONS: readonly ActionDef[] = [
+  itemField('work_item.set_status', 'status', 'Set a work item\'s status', `one of ${WORK_ITEM_STATUSES.join(', ')}`,
+    oneOf(WORK_ITEM_STATUSES, 'status'), (v) => `Move to ${statusWords(v)}`),
+  itemField('work_item.set_priority', 'priority', 'Set a work item\'s priority', `one of ${WORK_ITEM_PRIORITIES.join(', ')}`,
+    oneOf(WORK_ITEM_PRIORITIES, 'priority'), (v) => `Set priority to ${v}`),
+  itemField('work_item.set_title', 'title', 'Rename a work item', 'the new title', text('title', TITLE_MAX) as (v: unknown) => Checked<string>,
+    (v) => `Rename to ${q(v)}`),
+  itemField('work_item.set_description', 'description', 'Rewrite a work item\'s description', 'the new description, or null to clear',
+    text('description', TEXT_MAX, true), (v) => v === null ? 'Clear the description' : 'Rewrite the description'),
+  itemField('work_item.set_labels', 'labels', 'Set a work item\'s labels', 'the full list of labels', labels,
+    (v) => v.length ? `Set labels to ${v.join(', ')}` : 'Clear the labels'),
+  itemField('work_item.set_assignee', 'assigneeId', 'Assign a work item', 'a person id on the initiative, or null to unassign',
+    personOrNull, (v) => v === null ? 'Unassign' : `Assign to ${v}`),
+  {
+    name: 'work_item.create_story', record: 'work_item', label: 'Add a story under an epic',
+    schema: { epicId: 'the epic\'s work item id', title: 'the story title', priority: `optional, one of ${WORK_ITEM_PRIORITIES.join(', ')}` },
+    authority: 'requireInitiativeScope (lib/initiative-scope.ts) behind DispatchAgentRun, and refuseIfClosed',
+    route: 'POST /api/graph/work-items',
+    parse(args) {
+      const stray = only(args, ['epicId', 'title', 'priority']);
+      if (stray) return { ok: false, error: stray };
+      const epic = id(args['epicId'], 'epicId');
+      if (!epic.ok) return epic;
+      const title = text('title', TITLE_MAX)(args['title']);
+      if (!title.ok) return title;
+      const priority = args['priority'] === undefined ? null : oneOf(WORK_ITEM_PRIORITIES, 'priority')(args['priority']);
+      if (priority && !priority.ok) return priority;
+      return { ok: true, value: { epicId: epic.value, title: title.value as string, ...(priority?.ok ? { priority: priority.value } : {}) } };
+    },
+    target: (a) => ({ type: 'work_item', id: String(a['epicId']) }),
+    line: (a, n) => `Add story ${q(String(a['title']))} under ${itemName(n, String(a['epicId']))}`,
+    call: (a, initiativeId) => ({
+      router: 'work-items', method: 'POST', path: '/work-items',
+      body: { projectId: initiativeId, type: 'story', title: a['title'], parentId: a['epicId'], ...(a['priority'] ? { priority: a['priority'] } : {}) },
+    }),
+  },
+  {
+    name: 'decision.raise', record: 'decision', label: 'Raise a decision',
+    schema: { statement: 'what is to be decided', options: 'none, or two to six answers', context: 'optional background' },
+    authority: 'requireInitiativeScope (lib/initiative-scope.ts) behind RaiseDecision',
+    route: 'POST /api/graph/decisions',
+    parse(args) {
+      const stray = only(args, ['statement', 'options', 'context']);
+      if (stray) return { ok: false, error: stray };
+      const statement = text('statement', 300)(args['statement']);
+      if (!statement.ok) return statement;
+      const options = args['options'] ?? [];
+      if (!Array.isArray(options) || options.some((o) => typeof o !== 'string' || !o.trim() || o.length > 200)
+        || options.length === 1 || options.length > 6) return { ok: false, error: 'options must be none, or two to six short answers' };
+      const context = args['context'] == null ? null : text('context', TEXT_MAX)(args['context']);
+      if (context && !context.ok) return context;
+      return { ok: true, value: { statement: statement.value as string, options: (options as string[]).map((o) => o.trim()), ...(context?.ok && context.value ? { context: context.value } : {}) } };
+    },
+    target: () => null,
+    line: (a) => {
+      const options = a['options'] as string[];
+      return `Raise a decision ${q(String(a['statement']))}${options.length ? ` with options ${options.map(q).join(' and ')}` : ''}`;
+    },
+    call: (a, initiativeId) => ({
+      router: 'decisions', method: 'POST', path: '/',
+      body: { initiativeId, statement: a['statement'], state: 'waiting', source: 'manual', options: a['options'], ...(a['context'] ? { context: a['context'] } : {}) },
+    }),
+  },
+  {
+    name: 'decision.decide', record: 'decision', label: 'Decide a decision',
+    schema: { decisionId: 'the decision id', optionId: 'optional: the chosen option id', outcome: 'resolved or rejected', rationale: 'why (required without an option)' },
+    authority: DECIDER, route: 'POST /api/graph/decisions/:id/decide',
+    parse(args) {
+      const stray = only(args, ['decisionId', 'optionId', 'outcome', 'rationale']);
+      if (stray) return { ok: false, error: stray };
+      const did = id(args['decisionId'], 'decisionId');
+      if (!did.ok) return did;
+      const outcome = oneOf(['resolved', 'rejected'] as const, 'outcome')(args['outcome']);
+      if (!outcome.ok) return outcome;
+      const optionId = args['optionId'] == null ? null : id(args['optionId'], 'optionId');
+      if (optionId && !optionId.ok) return optionId;
+      const rationale = args['rationale'] == null ? null : text('rationale', TEXT_MAX)(args['rationale']);
+      if (rationale && !rationale.ok) return rationale;
+      if (!optionId && !rationale) return { ok: false, error: 'choose an option or say why' };
+      return { ok: true, value: { decisionId: did.value, outcome: outcome.value, ...(optionId?.ok ? { optionId: optionId.value } : {}), ...(rationale?.ok ? { rationale: rationale.value } : {}) } };
+    },
+    target: (a) => ({ type: 'decision', id: String(a['decisionId']) }),
+    line: (a, n) => {
+      const opt = n.decision?.options?.find((o) => o.id === a['optionId']);
+      const name = n.decision ? q(n.decision.title) : String(a['decisionId']);
+      return a['outcome'] === 'rejected' ? `Reject the decision ${name}` : `Decide ${name}${opt ? `: ${q(opt.label)}` : ''}`;
+    },
+    call: (a) => ({ router: 'decisions', method: 'POST', path: `/${encodeURIComponent(String(a['decisionId']))}/decide`,
+      body: { outcome: a['outcome'], ...(a['optionId'] ? { optionId: a['optionId'] } : {}), ...(a['rationale'] ? { rationale: a['rationale'] } : {}) } }),
+  },
+  {
+    name: 'decision.reopen', record: 'decision', label: 'Reopen a decision',
+    schema: { decisionId: 'the decision id', reason: 'why it is reopened' },
+    authority: DECIDER, route: 'POST /api/graph/decisions/:id/reopen',
+    parse(args) {
+      const stray = only(args, ['decisionId', 'reason']);
+      if (stray) return { ok: false, error: stray };
+      const did = id(args['decisionId'], 'decisionId');
+      if (!did.ok) return did;
+      const reason = text('reason', TEXT_MAX)(args['reason']);
+      return reason.ok ? { ok: true, value: { decisionId: did.value, reason: reason.value } } : reason;
+    },
+    target: (a) => ({ type: 'decision', id: String(a['decisionId']) }),
+    line: (a, n) => `Reopen the decision ${n.decision ? q(n.decision.title) : String(a['decisionId'])}`,
+    call: (a) => ({ router: 'decisions', method: 'POST', path: `/${encodeURIComponent(String(a['decisionId']))}/reopen`, body: { reason: a['reason'] } }),
+  },
+  {
+    name: 'initiative.rename', record: 'initiative', label: 'Rename the initiative',
+    schema: { name: 'the new name' }, authority: `${MANAGE} edit: DispatchAgentRun and one of its people`,
+    route: 'PATCH /api/graph/projects/:id',
+    parse(args) {
+      const stray = only(args, ['name']);
+      if (stray) return { ok: false, error: stray };
+      const name = text('name', TITLE_MAX)(args['name']);
+      return name.ok ? { ok: true, value: { name: name.value } } : name;
+    },
+    target: (_a, initiativeId) => ({ type: 'initiative', id: initiativeId }),
+    line: (a, n) => `Rename the initiative${n.initiative ? ` ${q(n.initiative.name)}` : ''} to ${q(String(a['name']))}`,
+    call: (a, initiativeId) => ({ router: 'projects', method: 'PATCH', path: `/${encodeURIComponent(initiativeId)}`, body: { name: a['name'] } }),
+  },
+  {
+    name: 'initiative.close', record: 'initiative', label: 'Close the initiative',
+    schema: { reason: 'why it is closing' }, authority: `${MANAGE} close: its owner or an org-wide role`,
+    route: 'PATCH /api/graph/projects/:id',
+    parse(args) {
+      const stray = only(args, ['reason']);
+      if (stray) return { ok: false, error: stray };
+      const reason = text('reason', 1000)(args['reason']);
+      return reason.ok ? { ok: true, value: { reason: reason.value } } : reason;
+    },
+    target: (_a, initiativeId) => ({ type: 'initiative', id: initiativeId }),
+    line: (a, n) => `Close the initiative${n.initiative ? ` ${q(n.initiative.name)}` : ''}: ${String(a['reason'])}`,
+    call: (a, initiativeId) => ({ router: 'projects', method: 'PATCH', path: `/${encodeURIComponent(initiativeId)}`, body: { status: 'closed', reason: a['reason'] } }),
+  },
+  {
+    name: 'initiative.reopen', record: 'initiative', label: 'Reopen the initiative',
+    schema: { reason: 'optional: why' }, authority: `${MANAGE} close: its owner or an org-wide role`,
+    route: 'PATCH /api/graph/projects/:id',
+    parse(args) {
+      const stray = only(args, ['reason']);
+      if (stray) return { ok: false, error: stray };
+      const reason = args['reason'] == null ? null : text('reason', 1000)(args['reason']);
+      if (reason && !reason.ok) return reason;
+      return { ok: true, value: reason?.ok && reason.value ? { reason: reason.value } : {} };
+    },
+    target: (_a, initiativeId) => ({ type: 'initiative', id: initiativeId }),
+    line: (_a, n) => `Reopen the initiative${n.initiative ? ` ${q(n.initiative.name)}` : ''}`,
+    call: (a, initiativeId) => ({ router: 'projects', method: 'PATCH', path: `/${encodeURIComponent(initiativeId)}`, body: { status: 'open', ...(a['reason'] ? { reason: a['reason'] } : {}) } }),
+  },
+] as ActionDef[];
+
+const BY_NAME = new Map(RECORD_ACTIONS.map((a) => [a.name, a]));
+export const recordAction = (name: unknown): ActionDef | null => (typeof name === 'string' ? BY_NAME.get(name) ?? null : null);
+
+/** The registry as the palette, the voice and the model read it: no functions. */
+export function actionCatalogue(record?: RecordType): Array<{ name: string; record: RecordType; label: string; schema: Record<string, string> }> {
+  return RECORD_ACTIONS.filter((a) => !record || a.record === record).map(({ name, record: r, label, schema }) => ({ name, record: r, label, schema }));
+}

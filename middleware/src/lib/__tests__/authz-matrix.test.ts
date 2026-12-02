@@ -394,6 +394,15 @@ describe('capability boundaries that must not regress', () => {
     for (const [key, spec] of Object.entries(MATRIX)) if (spec.tenant && spec.tenant !== 'orgiq') expect(has(key, 'DecideDecision')).toBe(false);
   });
 
+  test('the initiative\'s record actions (GET/POST /api/graph/projects/:id/actions, ledger CO-2) are gated on reading work, and every action keeps its own route\'s action', () => {
+    // routes/record-actions.ts asks requireAction('ViewWorkItems'); apply dispatches into the existing routes, which ask
+    // DispatchAgentRun (work items, the initiative), RaiseDecision and DecideDecision themselves.
+    for (const role of ['orgiq/member', 'orgiq/sme', 'orgiq/program-owner', 'orgiq/org-leader']) expect(has(role, 'ViewWorkItems')).toBe(true);
+    expect(has('orgiq/member', 'DispatchAgentRun')).toBe(false);
+    expect(has('orgiq/org-leader', 'DispatchAgentRun')).toBe(true);
+    expect(has('orgiq/org-leader', 'RaiseDecision')).toBe(true);
+  });
+
   test('program-owner allocates budgets and runs the program, never approval or the admin surface', () => {
     for (const cap of ['DispatchAgentRun', 'ManageSprints', 'ManageBots', 'ManageBudgets']) {
       expect(has('orgiq/program-owner', cap)).toBe(true);

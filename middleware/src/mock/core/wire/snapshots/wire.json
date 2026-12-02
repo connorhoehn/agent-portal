@@ -1,7 +1,7 @@
 {
-  "capturedAt": "2026-12-02T14:43:17.833Z",
-  "serverHandlerSha": "a4f9e67010768d0e2ca8748dd22d7e4fa9077625bb270469aeb21ec5ba8beb8d",
-  "baseUrl": "http://127.0.0.1:3011",
+  "capturedAt": "2026-12-02T15:18:01.543Z",
+  "serverHandlerSha": "a36a09dd557e8d8a2a82d0ed28a4e100b4fbe4badee9dced0b27f7613642dcc9",
+  "baseUrl": "http://127.0.0.1:4448",
   "personas": [
     "orgiq/admin",
     "assessment/admin",
@@ -4764,6 +4764,44 @@
         ],
         "status": [
           "in_progress"
+        ]
+      }
+    },
+    "GET /api/graph/projects/:id/actions": {
+      "persona": "orgiq/admin",
+      "status": 200,
+      "shape": {
+        "$": "object",
+        "actions": "array",
+        "actions[]": "object",
+        "actions[].label": "string",
+        "actions[].name": "string",
+        "actions[].record": "string",
+        "actions[].schema": "object",
+        "actions[].schema.assigneeId": "string",
+        "actions[].schema.context": "string",
+        "actions[].schema.decisionId": "string",
+        "actions[].schema.description": "string",
+        "actions[].schema.epicId": "string",
+        "actions[].schema.labels": "string",
+        "actions[].schema.name": "string",
+        "actions[].schema.optionId": "string",
+        "actions[].schema.options": "string",
+        "actions[].schema.outcome": "string",
+        "actions[].schema.priority": "string",
+        "actions[].schema.rationale": "string",
+        "actions[].schema.reason": "string",
+        "actions[].schema.statement": "string",
+        "actions[].schema.status": "string",
+        "actions[].schema.title": "string",
+        "actions[].schema.workItemId": "string"
+      },
+      "values": {
+        "actions[].schema.outcome": [
+          "resolved or rejected"
+        ],
+        "actions[].schema.status": [
+          "one of open, in_progress, in_review, done, cancelled"
         ]
       }
     },
@@ -13628,10 +13666,8 @@
         "options.voices": "array",
         "options.voices[]": "object",
         "options.voices[].bestQuality": "boolean",
-        "options.voices[].custom": "boolean",
-        "options.voices[].id": "string",
         "options.voices[].label": "string",
-        "options.voices[].language": "null|string",
+        "options.voices[].language": "string",
         "options.voices[].name": "string",
         "options.voices[].presentation": "null|string",
         "options.voices[].region": "null|string",
@@ -14523,7 +14559,8 @@
         "followed",
         "pass",
         "passed_over",
-        "requires_approval"
+        "requires_approval",
+        "resolved or rejected"
       ]
     },
     "phase": {
@@ -14688,6 +14725,7 @@
         "not_applicable",
         "offline",
         "ok",
+        "one of open, in_progress, in_review, done, cancelled",
         "online",
         "open",
         "pending",

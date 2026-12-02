@@ -1,0 +1,167 @@
+// Ledger CO-2 (audit AG-1, AG-3): the initiative's typed record actions,
+// proposed and then applied through the existing routes as the person.
+//
+// The REAL authz stack and the real work-item, decision and initiative routes
+// run over the in-memory mock; identity is mocked so each persona's person is
+// explicit. Auth Migration is owned by Vera (p-002, org-leader) with Nora
+// (p-004) contributing; Theo (p-090) is a member on no initiative.
+
+jest.mock('../../lib/role-registry.js', () => ({ roleRegistry: () => jest.requireActual('../../test-support/seed-roles').seedRoleRegistry() }));
+jest.mock('../../providers/aurora.js', () => ({ exec: jest.fn(), withTransaction: jest.fn(), fetchAvatarsById: jest.fn(async () => new Map()) }));
+jest.mock('../../config.js', () => ({
+  config: { region: 'us-east-1', auth: { sessionSigningSecretArn: '', policyStoreId: undefined, cognito: null }, cognito: { portalOrigin: '' }, mock: { aurora: true, agentcore: true } },
+}));
+const PEOPLE: Record<string, [string | null, string]> = {
+  'u-vera': ['p-002', 'Vera Green'],
+  'u-nora': ['p-004', 'Nora DaSilva'],
+  'u-theo': ['p-090', 'Theo Chang'],
+};
+jest.mock('../../providers/identity.js', () => ({
+  ...jest.requireActual('../../providers/identity.js'),
+  getUser: jest.fn(async (sub: string) => {
+    const hit = PEOPLE[sub];
+    return hit ? { id: sub, personId: hit[0], displayName: hit[1] } : null;
+  }),
+}));
+
+import express from 'express';
+import request from '../../test-support/http.js';
+import { recordActionsRouter } from '../record-actions.js';
+import { errorHandler } from '../../lib/async-handler.js';
+import { fixtureRegistry } from '../../mock/core/index.js';
+import { decisionRows, decisionEventRows } from '../../mock/decisions.js';
+import { getWorkItem, listWorkItemComments } from '../../providers/work-items.js';
+import { actionCatalogue, RECORD_ACTIONS } from '../../lib/record-actions/registry.js';
+import { looksLikeInstruction, mapRequest } from '../../lib/record-actions/mapper.js';
+
+const INIT = 'p-auth-migration';
+const BUG = 'wi-auth-e2-b3'; // "Logout leaves the legacy shim cookie alive": open, medium, assigned to Vera
+const MOVE = 'Move the logout cookie bug to in progress and raise its priority to high';
+
+function appAs(sub: string, role: string) {
+  const app = express();
+  app.use(express.json());
+  app.use((req, _res, next) => {
+    (req as unknown as { session: unknown }).session = { sub, name: PEOPLE[sub]?.[1], role, tenant: 'orgiq', grants: { orgiq: [role] }, iat: 0 };
+    next();
+  });
+  app.use('/api/graph/projects', recordActionsRouter);
+  app.use(errorHandler);
+  return app;
+}
+const vera = () => appAs('u-vera', 'org-leader');
+const theo = () => appAs('u-theo', 'member');
+const nora = () => appAs('u-nora', 'member'); // an assignee without the dispatch grant
+const propose = (app: express.Express, instruction: string) => request(app).post(`/api/graph/projects/${INIT}/actions/proposal`).send({ instruction });
+const apply = (app: express.Express, operations: unknown[]) => request(app).post(`/api/graph/projects/${INIT}/actions/apply`).send({ operations });
+
+afterEach(() => { fixtureRegistry.resetAll('default'); });
+
+describe('the registry', () => {
+  it('names, for every action, its record, its schema, the check it reuses and the route it applies through', () => {
+    expect(RECORD_ACTIONS.map((a) => a.name)).toEqual([
+      'work_item.set_status', 'work_item.set_priority', 'work_item.set_title', 'work_item.set_description', 'work_item.set_labels',
+      'work_item.set_assignee', 'work_item.create_story', 'decision.raise', 'decision.decide', 'decision.reopen',
+      'initiative.rename', 'initiative.close', 'initiative.reopen',
+    ]);
+    for (const a of RECORD_ACTIONS) {
+      expect(a.authority).toMatch(/\(lib\/[a-z-]+\.ts\)/);
+      expect(a.route).toMatch(/^(PATCH|POST) \/api\/graph\//);
+    }
+    expect(actionCatalogue('decision').map((a) => a.label)).toEqual(['Raise a decision', 'Decide a decision', 'Reopen a decision']);
+  });
+});
+
+describe('the mock mapper', () => {
+  it('tells an instruction from a question', () => {
+    expect(looksLikeInstruction(MOVE)).toBe(true);
+    expect(looksLikeInstruction('Raise a decision on the cache TTL')).toBe(true);
+    expect(looksLikeInstruction('Can you rename the initiative to Auth Cutover?')).toBe(true);
+    expect(looksLikeInstruction('Who knows auth best?')).toBe(false);
+    expect(looksLikeInstruction('What should the team do next on this initiative?')).toBe(false);
+  });
+  it('maps a move and a priority raise onto the one item both clauses name', () => {
+    const out = mapRequest(MOVE, { initiative: { id: INIT, name: 'Auth Migration' }, items: [
+      { id: BUG, title: 'Logout leaves the legacy shim cookie alive', type: 'bug', priority: 'medium' },
+      { id: 'wi-auth-e1-s3', title: 'Session cookie hardening: max-age, rotation on switch', type: 'story', priority: 'high' },
+    ] });
+    expect(out.operations).toEqual([
+      { action: 'work_item.set_status', args: { workItemId: BUG, status: 'in_progress' } },
+      { action: 'work_item.set_priority', args: { workItemId: BUG, priority: 'high' } },
+    ]);
+  });
+});
+
+describe('propose, then apply', () => {
+  it('answers a question as a question and an unmappable instruction as advise-only, writing nothing', async () => {
+    expect((await propose(vera(), 'Who knows auth best?')).body).toEqual({ kind: 'question' });
+    const advise = await propose(vera(), 'Make the team happier');
+    expect(advise.body.kind).toBe('advise');
+    expect(advise.body.note).toMatch(/^I can only advise on that here\./);
+  });
+
+  it('proposes the org leader\'s change as a card and changes nothing until Apply', async () => {
+    const res = await propose(vera(), MOVE);
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ kind: 'proposal', engine: 'offline', chargeRunId: null, dropped: [] });
+    expect(res.body.operations.map((o: { line: string; refusal?: string }) => [o.line, o.refusal])).toEqual([
+      ['Move to In progress on bug "Logout leaves the legacy shim cookie alive"', undefined],
+      ['Set priority to high on bug "Logout leaves the legacy shim cookie alive"', undefined],
+    ]);
+    expect(await getWorkItem(BUG)).toMatchObject({ status: 'open', priority: 'medium' });
+
+    const applied = await apply(vera(), res.body.operations.map((o: { action: string; args: unknown }) => ({ action: o.action, args: o.args })));
+    expect(applied.status).toBe(200);
+    expect(applied.body.results.map((r: { ok: boolean }) => r.ok)).toEqual([true, true]);
+    expect(await getWorkItem(BUG)).toMatchObject({ status: 'in_progress', priority: 'high' });
+    const history = (await listWorkItemComments(BUG)).comments.map((c) => c.body);
+    expect(history).toContain('Vera Green moved it to In progress and set its priority to high through the agent');
+  });
+
+  it('shows a member the refusals in plain words, and Apply anyway changes nothing', async () => {
+    const res = await propose(theo(), MOVE);
+    expect(res.body.kind).toBe('proposal');
+    for (const op of res.body.operations) expect(op.refusal).toMatch(/^Only this item's assignee, or one of its initiative's people who can dispatch work, can change it\./);
+    const applied = await apply(theo(), res.body.operations.map((o: { action: string; args: unknown }) => ({ action: o.action, args: o.args })));
+    expect(applied.body.results.map((r: { ok: boolean }) => r.ok)).toEqual([false, false]);
+    expect(await getWorkItem(BUG)).toMatchObject({ status: 'open', priority: 'medium' });
+  });
+
+  it('raises a decision with two options, and its history says it came through the agent', async () => {
+    const res = await propose(vera(), 'Raise a decision on the cache TTL with options 5 minutes or 1 hour');
+    expect(res.body.operations[0]).toMatchObject({ action: 'decision.raise', line: 'Raise a decision "the cache TTL" with options "5 minutes" and "1 hour"' });
+    const applied = await apply(vera(), [{ action: 'decision.raise', args: res.body.operations[0].args }]);
+    expect(applied.body.results[0]).toMatchObject({ ok: true });
+    const id = applied.body.results[0].recordId as string;
+    expect(decisionRows.rows().find((d) => d.id === id)).toBeTruthy();
+    const events = decisionEventRows.rows().filter((e) => e.decisionId === id);
+    expect(JSON.stringify(events)).toMatch(/Vera Green \(through the agent\)/);
+  });
+});
+
+describe('what the model invents is dropped or refused, never applied', () => {
+  it('drops an unknown action, bad arguments and another initiative\'s record; refuses a field the person may not edit', async () => {
+    const before = await getWorkItem('wi-auth-e1-s3');
+    const applied = await apply(nora(), [
+      { action: 'work_item.delete', args: { workItemId: BUG } },                               // not in the registry
+      { action: 'work_item.set_status', args: { workItemId: BUG, status: 'shipped' } },         // bad argument
+      { action: 'work_item.set_status', args: { workItemId: BUG, status: 'done', storyPoints: 1 } }, // a field the action does not take
+      { action: 'work_item.set_status', args: { workItemId: 'wi-llm-e1-s2', status: 'done' } },  // another initiative's item
+      { action: 'initiative.rename', args: { name: 'Elsewhere' }, initiativeId: 'p-llm-platform' }, // stays on this initiative
+      { action: 'work_item.set_assignee', args: { workItemId: 'wi-auth-e1-s3', assigneeId: 'p-002' } }, // Nora's own item, not her field
+    ]);
+    expect(applied.status).toBe(200);
+    expect(applied.body.dropped.map((d: { n: number; reason: string }) => [d.n, d.reason])).toEqual([
+      [1, 'not something the agent can do here'],
+      [2, 'status must be one of open, in_progress, in_review, done, cancelled'],
+      [3, 'unknown field: storyPoints'],
+      [4, 'no work item wi-llm-e1-s2 on this initiative'],
+    ]);
+    const results = applied.body.results as Array<{ n: number; ok: boolean; said: string }>;
+    expect(results.find((r) => r.n === 6)).toMatchObject({ ok: false, said: expect.stringMatching(/^As this item's assignee you can change its status/) });
+    // Nora is not one of those who may rename the initiative either: the route refused it.
+    expect(results.find((r) => r.n === 5)?.ok).toBe(false);
+    expect(await getWorkItem('wi-auth-e1-s3')).toEqual(before);
+    expect(await getWorkItem(BUG)).toMatchObject({ status: 'open' });
+  });
+});

@@ -15,7 +15,7 @@ import { resolve } from 'node:path';
 const ROUTES = resolve(__dirname, '..');
 const FILES = ['bots', 'work', 'agent-projects', 'sdlc', 'internal-devbox', 'work-items', 'work-documents',
   'budgets', 'grants', 'lab', 'designs', 'initiative-decks', 'devbox', 'sprints', 'prompt-pointers', 'user-budgets',
-  'ops-switches', 'projects', 'runbooks', 'local-compute', 'decisions'];
+  'ops-switches', 'projects', 'runbooks', 'local-compute', 'decisions', 'record-actions'];
 // `sprintMoveAllowed` is deliberately NOT a scope check here (sweep 11, M1): it
 // runs only when a write moves an item into a sprint, so a route that named it
 // passed this matrix while every other field was open to anyone with the action.
@@ -112,6 +112,9 @@ const CREATES: Record<string, RegExp> = {
 };
 
 const OPEN: Record<string, string> = {
+  // Ledger CO-2: the initiative's typed record actions add no authority of their own.
+  'record-actions POST /:id/actions/proposal': 'writes nothing: it checks a proposed list and asks each action\'s own check (lib/record-actions/check.ts mayApply: itemEditAllowed, requireInitiativeScope, mayDecideDecision, initiativeManageFor) only to say on the card what this person cannot do',
+  'record-actions POST /:id/actions/apply': 'every operation is sent, as the person, into the route that already does it (lib/record-actions/dispatch.ts), whose own gate and scope check (PATCH /work-items/:id, POST /work-items, the decision routes, PATCH /projects/:id, all SCOPED here) decide; operations on another initiative\'s records are dropped before that',
   'runbooks POST /proposals': 'anyone signed in may suggest a runbook edit (SuggestRunbook), and a proposal changes nothing until a person with review rights decides it; a person\'s is attributed to their own session, a machine\'s only to the run its run token names (lib/run-token.ts) and its frozen brief',
   'runbooks POST /proposals/:pid/withdraw': 'identity-bound, not scope-bound: only the proposer may withdraw their own open proposal (NOT_PROPOSER otherwise), and a run cannot',
   'runbooks POST /proposals/check': 'lints a draft and stores nothing (SuggestRunbook, a person\'s session only); no initiative is read or written',

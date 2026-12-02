@@ -27,6 +27,7 @@ import { rosterRouter } from './routes/roster.js';
 import { scoresRouter } from './routes/scores.js';
 import { decisionsRouter } from './routes/decisions.js';
 import { projectsRouter } from './routes/projects.js';
+import { recordActionsRouter } from './routes/record-actions.js';
 import { voiceRouter } from './routes/voice.js';
 import { voiceLogRouter } from './routes/voice-log.js';
 import { designsRouter } from './routes/designs.js';
@@ -297,6 +298,7 @@ app.use('/api/agents', requireSession('ViewAgents'), agentsRouter);
 // are rejected here (the cross-tenant admin role passes any tenant guard).
 app.use('/api/search', searchRouter);
 app.use('/api/graph/decisions', requireTenant('orgiq'), decisionsRouter);
+app.use('/api/graph/projects', requireTenant('orgiq'), recordActionsRouter);
 app.use('/api/graph/projects', requireTenant('orgiq'), projectsRouter);
 // The groups the signed-in user belongs to, one shape for every kind (lib/mine.ts): session floor here, then the
 // kind's own tenant boundary and read action inside (routes/me-groups.ts) — the Communication plane's My initiatives /

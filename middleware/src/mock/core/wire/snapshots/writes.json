@@ -1,7 +1,7 @@
 {
-  "capturedAt": "2026-12-02T14:43:26.513Z",
-  "serverHandlerSha": "a4f9e67010768d0e2ca8748dd22d7e4fa9077625bb270469aeb21ec5ba8beb8d",
-  "baseUrl": "http://127.0.0.1:3011",
+  "capturedAt": "2026-12-02T15:18:10.143Z",
+  "serverHandlerSha": "a36a09dd557e8d8a2a82d0ed28a4e100b4fbe4badee9dced0b27f7613642dcc9",
+  "baseUrl": "http://127.0.0.1:4448",
   "policy": "middleware/src/mock/core/wire/write-policy.ts",
   "intercepted": [
     "agentcore",
@@ -1852,6 +1852,18 @@
         "name",
         "owner_person_id"
       ]
+    },
+    "POST /api/graph/projects/:id/actions/apply": {
+      "refused": {
+        "rule": "unclassified",
+        "reason": "No allowlist entry. A write is replayed only once someone has read its handler and written down why the six safety rules hold and where its body comes from. Until then this is a visible gap, which is the point."
+      }
+    },
+    "POST /api/graph/projects/:id/actions/proposal": {
+      "refused": {
+        "rule": "unclassified",
+        "reason": "No allowlist entry. A write is replayed only once someone has read its handler and written down why the six safety rules hold and where its body comes from. Until then this is a visible gap, which is the point."
+      }
     },
     "POST /api/graph/projects/:id/discussion/comments": {
       "refused": {
