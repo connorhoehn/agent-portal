@@ -60,7 +60,7 @@
     "aws-jwt-verify": "^5.2.1",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.5",
-    "distributed-core": "github:connorhoehn/distributed-core#5ff83f5c77a9dd4da0d55437b128a847e1c77a79",
+    "distributed-core": "github:connorhoehn/distributed-core#db7d7299cf9442771159ea5412b090de0cb956b4",
     "express": "^5.1.0",
     "jose": "^5.10.0",
     "node-cron": "^3.0.3",
