@@ -27,3 +27,11 @@ describe('roundsModel (AT-2)', () => {
     assert.match(publishConfirmLine('Payments', open, false), /later scoring does not change it/);
   });
 });
+
+describe('nextRoundConfirmLine (AT-2)', () => {
+  it('says what carries forward, and keeps an unsigned round in the history', async () => {
+    const { nextRoundConfirmLine } = await import('../roundsModel.ts');
+    assert.match(nextRoundConfirmLine('Payments', locked), /^Start round 2 for Payments\? Round 1 stays as signed off\./);
+    assert.match(nextRoundConfirmLine('Payments', open), /Round 2 was not signed off, so its result is kept in the history/);
+  });
+});

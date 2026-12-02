@@ -101,3 +101,76 @@ describe('a publication is stored with its snapshot and never changes', () => {
     expect(res.body.publications).toHaveLength(1);
   });
 });
+
+const signOff = async (team = 'TEAM-002') =>
+  request(buildApp(LEAD)).post(PUB(team)).send({ sign_off: true, note: 'Round closed' });
+
+describe('a lead signs a round off and it locks', () => {
+  it('refuses an assessor a sign-off', async () => {
+    expect((await request(buildApp(ASSESSOR)).post(PUB('TEAM-002')).send({ sign_off: true })).status).toBe(403);
+    expect(M.findTeam('TEAM-002')!.current_round ?? null).toBeNull();
+  });
+
+  it('stores a sign-off publication and stamps the round', async () => {
+    const res = await signOff();
+    expect(res.status).toBe(201);
+    expect(res.body.publication.kind).toBe('sign_off');
+    expect(res.body.round).toMatchObject({ number: 1, signed_off_by: 'Jonas Lindqvist' });
+    const detail = await request(buildApp(ASSESSOR)).get('/api/assessment/teams/TEAM-002');
+    expect(detail.body.team.round.signed_off_by).toBe('Jonas Lindqvist');
+  });
+
+  it('refuses every write to the locked round with a sentence naming the round', async () => {
+    await signOff();
+    const asha = buildApp(ASSESSOR);
+    const lead = buildApp(LEAD);
+    const writes = [
+      await request(asha).post('/api/assessment/teams/TEAM-002/evidence').send({ dimension_id: '1', excerpt: 'late evidence' }),
+      await request(asha).post('/api/assessment/teams/TEAM-002/intake/text').send({ dimension_id: '1', text: 'a late note' }),
+      await request(asha).post('/api/assessment/teams/TEAM-002/exceptions').send({ dimension_id: '3', reason: 'not relevant here' }),
+      await request(asha).post('/api/assessment/teams/TEAM-002/scores/apply').send({ scores: [], relevant_dimension_ids: [] }),
+      await request(lead).patch('/api/assessment/teams/TEAM-002/exceptions/3').send({ status: 'approved' }),
+      await request(asha).post('/api/assessment/runs').send({ command: 'score-dimensions', team_id: 'TEAM-002' }),
+    ];
+    for (const w of writes) {
+      expect(w.status).toBe(409);
+      expect(w.body.error).toMatch(/^Round 1 of .+ was signed off by Jonas Lindqvist on .+ and is locked, so its scores, evidence and exceptions cannot change\./);
+    }
+    // Publishing again is refused too: the round is closed.
+    expect((await request(lead).post(PUB('TEAM-002')).send({})).status).toBe(409);
+  });
+});
+
+describe('the next round is a lead\'s explicit act with a reason', () => {
+  const ROUNDS = (team: string) => `/api/assessment/teams/${team}/rounds`;
+
+  it('refuses an assessor, and a lead without a reason', async () => {
+    expect((await request(buildApp(ASSESSOR)).post(ROUNDS('TEAM-002')).send({ reason: 'again' })).status).toBe(403);
+    const none = await request(buildApp(LEAD)).post(ROUNDS('TEAM-002')).send({});
+    expect(none.status).toBe(400);
+    expect(none.body.error).toMatch(/Say why a new round is starting/);
+  });
+
+  it('opens round 2 after a sign-off, unlocks writing, and keeps round 1 readable', async () => {
+    const signed = (await signOff()).body.publication;
+    const res = await request(buildApp(LEAD)).post(ROUNDS('TEAM-002')).send({ reason: 'Quarterly re-assessment' });
+    expect(res.status).toBe(201);
+    expect(res.body.round).toMatchObject({ number: 2, opened_by: 'Jonas Lindqvist', reason: 'Quarterly re-assessment', signed_off_at: null });
+    expect(res.body.closed).toBeNull();
+    expect(res.body.note).toMatch(/^Round 2 started by Jonas Lindqvist, .+: Quarterly re-assessment\./);
+    expect(M.findTeam('TEAM-002')!.previous_result).not.toBeNull();
+    const write = await request(buildApp(ASSESSOR)).post('/api/assessment/teams/TEAM-002/evidence').send({ dimension_id: '1', excerpt: 'round 2 evidence' });
+    expect(write.status).toBe(201);
+    const old = await request(buildApp(ASSESSOR)).get(`${PUB('TEAM-002')}/${signed.id}`);
+    expect(old.body).toEqual(signed);
+  });
+
+  it('keeps an unsigned round as a "round closed" publication before starting the next', async () => {
+    const res = await request(buildApp(LEAD)).post(ROUNDS('TEAM-002')).send({ reason: 'Team re-organised' });
+    expect(res.status).toBe(201);
+    expect(res.body.closed).toMatchObject({ kind: 'round_closed', round_number: 1 });
+    const list = await request(buildApp(LEAD)).get(PUB('TEAM-002'));
+    expect(list.body.round.number).toBe(2);
+    expect(list.body.publications.map((p: { kind: string }) => p.kind)).toEqual(['round_closed']);
+  });
+});

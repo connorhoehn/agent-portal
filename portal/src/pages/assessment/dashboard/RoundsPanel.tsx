@@ -14,7 +14,7 @@ import { toastSuccess } from '../../../lib/toastStore';
 import { sendJson } from '../../../lib/writeJson';
 import type { AssessmentRound, TeamPublication } from '../types';
 import { lifecycleDate } from './teamLifecycleModel';
-import { PUBLICATION_KIND_LABELS, frozenLevel, isLocked, publishConfirmLine, roundLine } from './roundsModel';
+import { PUBLICATION_KIND_LABELS, frozenLevel, isLocked, nextRoundConfirmLine, publishConfirmLine, roundLine } from './roundsModel';
 
 interface RoundsPanelProps {
   teamId: string;
@@ -24,7 +24,7 @@ interface RoundsPanelProps {
   onChanged: () => void;
 }
 
-type Pending = null | 'publish' | 'sign_off';
+type Pending = null | 'publish' | 'sign_off' | 'next_round';
 
 export function RoundsPanel({ teamId, teamName, dimensionTitle, onChanged }: RoundsPanelProps) {
   const url = `/api/assessment/teams/${encodeURIComponent(teamId)}/publications`;
@@ -37,6 +37,8 @@ export function RoundsPanel({ teamId, teamName, dimensionTitle, onChanged }: Rou
   const [busy, setBusy] = useState(false);
   const [refusal, setRefusal] = useState<string | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
+  const [reason, setReason] = useState('');
+  const mayStartRound = ready && can('ManageTeamLifecycle');
 
   if (isLoading && !data) return <LoadingState label="Loading rounds and reports…" />;
   if (error || !data) return <ErrorState title="Couldn't load this team's reports" description="The assessment API did not answer." actionLabel="Retry" onAction={refresh} />;
@@ -59,6 +61,23 @@ export function RoundsPanel({ teamId, teamName, dimensionTitle, onChanged }: Rou
       onChanged();
     } catch (err) {
       // The server's refusal is the sentence the page shows (a run in flight, a pending N/A request, a locked round).
+      setRefusal((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function startNextRound() {
+    setBusy(true);
+    setRefusal(null);
+    try {
+      await sendJson(`/api/assessment/teams/${encodeURIComponent(teamId)}/rounds`, 'POST', { reason: reason.trim() });
+      toastSuccess(null, `Round ${round.number + 1} started`, `${teamName}'s round ${round.number} result is kept in the history.`);
+      setReason('');
+      setPending(null);
+      refresh();
+      onChanged();
+    } catch (err) {
       setRefusal((err as Error).message);
     } finally {
       setBusy(false);
@@ -105,7 +124,7 @@ export function RoundsPanel({ teamId, teamName, dimensionTitle, onChanged }: Rou
             <FormField label="Note (optional)" hint="Kept with the publication, for whoever reads it later.">
               {(wiring) => <Textarea {...wiring} value={note} onChange={(e) => setNote(e.target.value)} rows={2} maxLength={2000} data-testid="team-publish-note" />}
             </FormField>
-            {refusal && <InlineAlert tone="warning" onDismiss={() => setRefusal(null)} data-testid="team-publish-refusal">{refusal}</InlineAlert>}
+            {refusal && pending !== 'next_round' && <InlineAlert tone="warning" onDismiss={() => setRefusal(null)} data-testid="team-publish-refusal">{refusal}</InlineAlert>}
             {pending ? (
               <Stack gap="sm" data-testid="team-publish-confirm">
                 <T size="sm" tone="primary" wrap>{publishConfirmLine(teamName, round, pending === 'sign_off')}</T>
@@ -122,6 +141,34 @@ export function RoundsPanel({ teamId, teamName, dimensionTitle, onChanged }: Rou
                 {maySignOff && (
                   <Button variant="primary" size="sm" onClick={() => setPending('sign_off')} data-testid="team-sign-off-button">Publish and sign off</Button>
                 )}
+              </Inline>
+            )}
+          </Stack>
+        </PageSection>
+      )}
+
+      {mayStartRound && (
+        <PageSection title={`Start round ${round.number + 1}`} data-testid="team-next-round">
+          <Stack gap="sm">
+            <FormField label="Why a new round" hint="Kept with the round and in each dimension's history.">
+              {(wiring) => <Textarea {...wiring} value={reason} onChange={(e) => setReason(e.target.value)} rows={2} maxLength={500} data-testid="team-next-round-reason" />}
+            </FormField>
+            {refusal && pending === 'next_round' && <InlineAlert tone="warning" onDismiss={() => setRefusal(null)}>{refusal}</InlineAlert>}
+            {pending === 'next_round' ? (
+              <Stack gap="sm" data-testid="team-next-round-confirm">
+                <T size="sm" tone="primary" wrap>{nextRoundConfirmLine(teamName, round)}</T>
+                <Inline gap="sm">
+                  <Button variant="primary" size="sm" disabled={busy} onClick={() => void startNextRound()} data-testid="team-next-round-confirm-button">
+                    {busy ? 'Starting…' : `Start round ${round.number + 1}`}
+                  </Button>
+                  <Button variant="ghost" size="sm" disabled={busy} onClick={() => setPending(null)}>Cancel</Button>
+                </Inline>
+              </Stack>
+            ) : (
+              <Inline gap="sm">
+                <Button variant="secondary" size="sm" disabled={!reason.trim()} onClick={() => setPending('next_round')} data-testid="team-next-round-button">
+                  Start round {round.number + 1}
+                </Button>
               </Inline>
             )}
           </Stack>

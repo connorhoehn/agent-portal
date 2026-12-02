@@ -982,6 +982,13 @@ export const WRITE_SPECS: readonly WriteSpec[] = [
     alsoAccept: [409],
   },
   {
+    route: 'POST /api/assessment/teams/:id/rounds',
+    persona: 'assessment/admin',
+    safe: 'AT-2: what reset does (blanks scores, appends history, keeps the previous result) plus one `round_closed` row on the registered `assessment-publications` fixture and a new round on the team row; reset restores all of it. The lead\'s bell item goes to the notification sink, which the harness does not attach. No AWS, no timer.',
+    bodyFrom: 'routes/assessment.ts: `{ reason }` (required).',
+    build: ok({ reason: 'wire capture' }),
+  },
+  {
     route: 'DELETE /api/assessment/teams/:id',
     persona: 'assessment/admin',
     safe: 'Archives (AT-3): stamps `archived_at` on one row of the registered `assessment-teams` fixture and deletes nothing; reset clears it. The lead\'s bell item goes to the notification sink, which the harness does not attach. No AWS, no timer.',

@@ -13,7 +13,7 @@ import { config } from '../config.js';
 import { clock } from '../mock/core/index.js';
 import * as M from '../mock/assessment.js';
 import * as A from './assessment-aurora.js';
-import { dimensionCertification, listRuns, type TeamActor } from './assessment.js';
+import { dimensionCertification, listRuns, resetAssessment, type ResetOutcome, type TeamActor } from './assessment.js';
 
 /** The round a team is in now; a team that never started another is in round 1, opened when it was created. */
 export function currentRound(team: M.MockTeam): M.AssessmentRound {
@@ -141,4 +141,54 @@ export async function listPublications(id: string): Promise<{ round: M.Assessmen
 export async function getPublication(id: string, publicationId: string): Promise<M.TeamPublication | null> {
   if (config.mock.aurora) return M.publications().find((p) => p.team_id === id && p.id === publicationId) ?? null;
   return A.fetchPublication(id, publicationId);
+}
+
+export type NextRoundResult =
+  | { ok: true; round: M.AssessmentRound; outcome: ResetOutcome; closed: M.TeamPublication | null }
+  | { ok: false; status: number; reason: string };
+
+/**
+ * Start team `id`'s next round (AT-2; this is what Reset became). A lead's
+ * explicit act with a reason. What carries forward: the previous round's
+ * levels stay on the team as its previous result (the starting reference the
+ * scorecard shows) and every piece of evidence stays, but the new round's
+ * scores start unassessed and evidence captured before the round opened is not
+ * counted in its publications until it is recorded again. A round nobody
+ * signed off is kept as a 'round_closed' publication first, so re-assessing
+ * never loses a result. The caller has checked the actor may do this.
+ */
+export async function startNextRound(id: string, actor: TeamActor, reasonRaw: unknown): Promise<NextRoundResult> {
+  const reason = typeof reasonRaw === 'string' ? reasonRaw.trim().slice(0, 500) : '';
+  if (!reason) return { ok: false, status: 400, reason: 'Say why a new round is starting; the reason is kept with the round.' };
+  const team = await readTeam(id);
+  if (!team) return { ok: false, status: 404, reason: `team ${id} not found` };
+  const running = await listRuns({ team: id, status: 'running' });
+  if (running.length) {
+    return { ok: false, status: 409, reason: `${team.name} has a run in flight (${running.map((r) => r.command).join(', ')}). Start the new round when it finishes.` };
+  }
+  const round = currentRound(team);
+  const now = clock.nowIso();
+  const closed: M.TeamPublication | null = round.signed_off_at ? null : {
+    id: `PUB-${randomUUID().slice(0, 8)}`, team_id: id, round_number: round.number, kind: 'round_closed',
+    published_at: now, published_by: actor.sub, published_by_name: actor.name,
+    note: `Closed without sign-off when round ${round.number + 1} started: ${reason}`,
+    ...snapshot(team, await readDims(id), await targetLevel()),
+  };
+  const next: M.AssessmentRound = { number: round.number + 1, opened_at: now, opened_by: actor.name, reason, signed_off_at: null, signed_off_by: null };
+  const lead = `Round ${next.number} started by ${actor.name}, ${dateLabel(now)}: ${reason}.`;
+  let outcome: ResetOutcome | null;
+  if (config.mock.aurora) {
+    if (closed) M.publicationsFixture.rows().push(closed);
+    outcome = await resetAssessment(id, actor, { lead });
+    if (outcome) team.current_round = next;
+  } else {
+    outcome = await A.withTeamTransaction(id, async () => {
+      if (closed) await A.insertPublication(closed);
+      const o = await resetAssessment(id, actor, { lead });
+      if (o) await A.setCurrentRound(id, next);
+      return o;
+    });
+  }
+  if (!outcome) return { ok: false, status: 404, reason: `team ${id} not found` };
+  return { ok: true, round: next, outcome, closed };
 }

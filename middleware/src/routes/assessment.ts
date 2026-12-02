@@ -75,6 +75,20 @@ const submissionsGate = requireAction('ManageSubmissions');
 const lifecycleGate = requireAction('ManageTeamLifecycle');
 const publishGate = requireAction('PublishReport');
 
+/**
+ * AT-2 (audit AS-3): a signed-off round is locked. Every write to a team's
+ * scores, evidence or exceptions passes here after its permission gate and is
+ * refused with the sentence naming the round when the round is signed off.
+ */
+const lockGate: express.RequestHandler = (req, res, next) => {
+  const id = String(req.params['id'] ?? '');
+  if (!isValidTeamId(id)) { next(); return; }
+  rounds.lockedRefusal(id).then((reason) => {
+    if (reason) { res.status(409).json({ error: reason, gate: 'round-locked' }); return; }
+    next();
+  }, next);
+};
+
 // AT-5: a finished or failed run rings its launcher (every completion path publishes on the broker).
 startAssessmentBells();
 
@@ -201,7 +215,7 @@ assessmentRouter.get('/teams/:id/evidence', viewGate, asyncHandler(async (req, r
   res.json({ evidence });
 }));
 
-assessmentRouter.post('/teams/:id/evidence', scoreGate, asyncHandler(async (req, res) => {
+assessmentRouter.post('/teams/:id/evidence', scoreGate, lockGate, asyncHandler(async (req, res) => {
   const id = requireTeamId(req.params['id']);
   const body = req.body as { dimension_id?: string | null; source_type?: string; excerpt?: string };
   if (!body.excerpt || typeof body.excerpt !== 'string') throw new ValidationError('excerpt is required');
@@ -222,14 +236,14 @@ function refuse(res: express.Response, result: { status: number; reason: string 
 // AT-4: evidence is corrected by its author while the dimension is undecided
 // (the earlier text kept), and withdrawn with a reason by its author or a
 // lead, never deleted. The actor is the session, never the body.
-assessmentRouter.patch('/teams/:id/evidence/:evidenceId', scoreGate, asyncHandler(async (req, res) => {
+assessmentRouter.patch('/teams/:id/evidence/:evidenceId', scoreGate, lockGate, asyncHandler(async (req, res) => {
   const id = requireTeamId(req.params['id']);
   const result = await provider.correctEvidence(id, String(req.params['evidenceId'] ?? ''), teamActor(req), (req.body as { excerpt?: unknown })?.excerpt);
   if (!result.ok) { refuse(res, result); return; }
   res.json(result.evidence);
 }));
 
-assessmentRouter.post('/teams/:id/evidence/:evidenceId/withdraw', scoreGate, asyncHandler(async (req, res) => {
+assessmentRouter.post('/teams/:id/evidence/:evidenceId/withdraw', scoreGate, lockGate, asyncHandler(async (req, res) => {
   const id = requireTeamId(req.params['id']);
   const isLead = await roleMayHoldAction(req.session?.role ?? '', 'ApproveException');
   const result = await provider.withdrawEvidence(id, String(req.params['evidenceId'] ?? ''), { ...teamActor(req), isLead },
@@ -240,7 +254,7 @@ assessmentRouter.post('/teams/:id/evidence/:evidenceId/withdraw', scoreGate, asy
 
 // "Request N/A" (AT-4, audit AS-25): anyone who may score asks, with a
 // reason, under their own session; a lead other than them decides.
-assessmentRouter.post('/teams/:id/exceptions', scoreGate, asyncHandler(async (req, res) => {
+assessmentRouter.post('/teams/:id/exceptions', scoreGate, lockGate, asyncHandler(async (req, res) => {
   const id = requireTeamId(req.params['id']);
   const body = req.body as { dimension_id?: unknown; reason?: unknown };
   const result = await provider.requestException(id, String(body?.dimension_id ?? ''), body?.reason, teamActor(req));
@@ -262,7 +276,7 @@ assessmentRouter.get('/teams/:id/exceptions', viewGate, asyncHandler(async (req,
 // provider 409s when approved_by === the exception's requested_by. Only
 // admin may push past that with an explicit { override: true }, and doing
 // so is audit-logged (never silent).
-assessmentRouter.patch('/teams/:id/exceptions/:dimensionId', approveGate, asyncHandler(async (req, res) => {
+assessmentRouter.patch('/teams/:id/exceptions/:dimensionId', approveGate, lockGate, asyncHandler(async (req, res) => {
   const id = requireTeamId(req.params['id']);
   const dimensionId = String(req.params['dimensionId'] ?? '');
   const body = req.body as { status?: 'approved' | 'denied'; override?: boolean; reason?: unknown };
@@ -330,7 +344,7 @@ function parseAttendees(raw: unknown): string[] {
 
 const INTAKE_TEXT_SOURCE_TYPES = new Set(['survey', 'transcript', 'document', 'artifact', 'touchpoint']);
 
-assessmentRouter.post('/teams/:id/intake/text', scoreGate, asyncHandler(async (req, res) => {
+assessmentRouter.post('/teams/:id/intake/text', scoreGate, lockGate, asyncHandler(async (req, res) => {
   const id = requireTeamId(req.params['id']);
   const body = req.body as {
     dimension_id?: string | null; text?: string;
@@ -348,7 +362,7 @@ assessmentRouter.post('/teams/:id/intake/text', scoreGate, asyncHandler(async (r
   res.status(201).json(item);
 }));
 
-assessmentRouter.post('/teams/:id/intake/image', scoreGate, asyncHandler(async (req, res) => {
+assessmentRouter.post('/teams/:id/intake/image', scoreGate, lockGate, asyncHandler(async (req, res) => {
   const id = requireTeamId(req.params['id']);
   const body = req.body as { dimension_id?: string | null; filename?: string };
   if (!body.filename || typeof body.filename !== 'string') throw new ValidationError('filename is required');
@@ -359,7 +373,7 @@ assessmentRouter.post('/teams/:id/intake/image', scoreGate, asyncHandler(async (
 
 // The deterministic apply-scores seam: an agent's JSON output is validated
 // and applied here — never written by the agent directly.
-assessmentRouter.post('/teams/:id/scores/apply', scoreGate, asyncHandler(async (req, res) => {
+assessmentRouter.post('/teams/:id/scores/apply', scoreGate, lockGate, asyncHandler(async (req, res) => {
   const id = requireTeamId(req.params['id']);
   const body = req.body as provider.ApplyScoresPayload;
   if (!Array.isArray(body?.scores)) throw new ValidationError('scores must be an array');
@@ -424,6 +438,33 @@ assessmentRouter.get('/teams/:id/publications/:publicationId', viewGate, asyncHa
   const publication = await rounds.getPublication(id, String(req.params['publicationId'] ?? ''));
   if (!publication) throw new NotFoundError('publication not found');
   res.json(publication);
+}));
+
+// AT-2 (audit AS-3): start the team's next round. A lead's explicit act with a
+// reason; an unsigned round is kept as a 'round_closed' publication first, the
+// previous levels stay as the previous result, and the lead's bell rings as a
+// reset's did. POST /teams/:id/reset-assessment is the same act.
+async function startRound(req: express.Request, res: express.Response, id: string, reason: unknown): Promise<void> {
+  const actor = teamActor(req);
+  const result = await rounds.startNextRound(id, actor, reason);
+  if (!result.ok) { refuse(res, result); return; }
+  const { outcome } = result;
+  void notifyAssessmentTeamLifecycle({
+    teamId: id, teamName: outcome.team.name, leadName: outcome.team.assessment_lead,
+    kind: 'reset', byUserId: actor.sub, byName: actor.name, detail: outcome.note,
+  });
+  await teamChanged(req, id, 'round');
+  res.status(201).json({
+    ok: true, round: result.round, closed: result.closed, note: outcome.note, previous_result: outcome.previous_result,
+    approved_exceptions_cleared: outcome.approved_exceptions_cleared,
+    other_exceptions_cleared: outcome.other_exceptions_cleared,
+    questions_closed: outcome.questions_closed,
+  });
+}
+
+assessmentRouter.post('/teams/:id/rounds', lifecycleGate, asyncHandler(async (req, res) => {
+  const id = requireTeamId(req.params['id']);
+  await startRound(req, res, id, (req.body as { reason?: unknown } | undefined)?.reason);
 }));
 
 assessmentRouter.get('/teams/:id', viewGate, asyncHandler(async (req, res) => {
@@ -544,6 +585,9 @@ const LAUNCHABLE_COMMANDS = new Set([
   'suggest-confluence-content', 'draw-diagram',
 ]);
 
+/** The commands whose result lands on a team's scores, evidence or exceptions (refused on a locked round). */
+const SCORING_COMMANDS = new Set(['classify-transcript', 'score-dimensions', 'validate-outputs', 'process-self-assessment']);
+
 assessmentRouter.get('/runs', viewGate, asyncHandler(async (req, res) => {
   const { command, team, status, limit } = req.query as { command?: string; team?: string; status?: string; limit?: string };
   const parsedLimit = limit ? parseInt(limit, 10) : undefined;
@@ -565,6 +609,11 @@ assessmentRouter.post('/runs', runGate, asyncHandler(async (req, res) => {
   }
   const teamId = body.team_id ?? null;
   if (teamId !== null && !isValidTeamId(teamId)) throw new ValidationError('team_id must match ^TEAM-[A-Za-z0-9-]+$');
+  // AT-2: a command that scores a team does not run against a signed-off (locked) round.
+  if (teamId !== null && SCORING_COMMANDS.has(body.command)) {
+    const locked = await rounds.lockedRefusal(teamId);
+    if (locked) { res.status(409).json({ error: locked, gate: 'round-locked' }); return; }
+  }
   const result = await provider.launchRun(body.command, body.args ?? {}, teamId, req.session?.sub ?? null);
   if (!result.ok) { res.status(result.status).json({ error: result.reason }); return; }
   res.status(202).json({ run_id: result.run_id, started_at: result.started_at });

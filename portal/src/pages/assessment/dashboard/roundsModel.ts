@@ -43,3 +43,12 @@ export function publishConfirmLine(teamName: string, round: AssessmentRound | un
     ? `Publish ${teamName}'s result as it stands and sign off round ${n}? The round locks: nobody can change its scores, evidence or exceptions until a lead starts round ${n + 1}.`
     : `Publish ${teamName}'s result as it stands? The report is kept as published; later scoring does not change it.`;
 }
+
+/** The in-place confirmation for starting the next round: what carries and what does not. */
+export function nextRoundConfirmLine(teamName: string, round: AssessmentRound | undefined): string {
+  const n = round?.number ?? 1;
+  const kept = round?.signed_off_at
+    ? `Round ${n} stays as signed off.`
+    : `Round ${n} was not signed off, so its result is kept in the history as "Round closed unsigned".`;
+  return `Start round ${n + 1} for ${teamName}? ${kept} Scores start unassessed with round ${n}'s levels shown as the previous result; evidence stays on file but counts again only when recorded in the new round. Open questions close and exceptions clear.`;
+}

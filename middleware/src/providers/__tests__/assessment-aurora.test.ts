@@ -68,7 +68,7 @@ describe('teams', () => {
         approved_by: 'lead@example.com', approved_at: '2026-01-05T00:00:00Z',
       }],
       created_at: '2026-01-01T00:00:00Z', updated_at: '2026-02-01T00:00:00Z',
-      archived_at: null, archived_by: null, previous_result: null,
+      archived_at: null, archived_by: null, previous_result: null, current_round: null,
     });
   });
 
@@ -579,5 +579,31 @@ describe('durable reply parents', () => {
     expect(rows.map(row => row.parent_id)).toEqual([null, 'legacy']);
     execMock.mockResolvedValueOnce([{ id: 'reply', doc_id: 'doc', parent_id: 'legacy' }]);
     expect((await A.fetchKnowledgeComment('reply'))?.parent_id).toBe('legacy');
+  });
+});
+
+describe('rounds and publications (AT-2)', () => {
+  it('inserts a publication with every value parameterized and reads it back', async () => {
+    execMock.mockReset();
+    execMock.mockResolvedValue([]);
+    const pub: M.TeamPublication = {
+      id: 'PUB-1', team_id: 'TEAM-001', round_number: 2, kind: 'sign_off', published_at: '2026-12-02T00:00:00.000Z',
+      published_by: 'u-jonas', published_by_name: 'Jonas Lindqvist', note: "it's done", target_level: 3,
+      dimensions: [{ dimension_id: '1', level: 3, is_na: false, verified_level: 3, claimed_level: 4, evidence_counted: 2 }], exceptions: [],
+    };
+    await A.insertPublication(pub);
+    const [sql, params] = execMock.mock.calls[0]!;
+    expect(sql).toMatch(/INSERT INTO assessment_team_publications/);
+    expect(sql).not.toContain("it's done");
+    expect(params).toEqual(expect.arrayContaining([{ name: 'note', value: { stringValue: "it's done" } }]));
+    execMock.mockResolvedValueOnce([{ ...pub, dimensions: JSON.stringify(pub.dimensions), exceptions: '[]' }]);
+    expect(await A.fetchPublication('TEAM-001', 'PUB-1')).toEqual(pub);
+  });
+
+  it('sets the round as JSONB on a live team only', async () => {
+    execMock.mockReset();
+    execMock.mockResolvedValue([]);
+    await A.setCurrentRound('TEAM-001', { number: 2, opened_at: 'x', opened_by: 'Jonas', reason: 'again', signed_off_at: null, signed_off_by: null });
+    expect(execMock.mock.calls[0]![0]).toMatch(/SET current_round = :round::jsonb.*archived_at IS NULL/s);
   });
 });

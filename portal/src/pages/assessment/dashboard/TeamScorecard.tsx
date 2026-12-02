@@ -59,7 +59,7 @@ import { usePageHuddleComposer } from '../../../components/shell/HuddleComposerD
 import { ConversationPaneBody, useConversationPane } from '../../../components/shell/ConversationPane';
 import { WorkGraphActivity } from '../../../components/work-graph/WorkGraphActivity';
 import { useShellBreadcrumbItems } from '../../../components/shell/Breadcrumbs';
-import { Can, useCapabilities } from '../../../lib/capabilities';
+import { Can, WithholdActions, useCapabilities, type Action } from '../../../lib/capabilities';
 import { ConversationOwner, ConversationThread, type ConversationRuntime } from '../../../components/chat/ConversationThread';
 import { ConversationComposer } from '../../../lib/conversationComposer';
 import { useCallBlock } from '../../../lib/conversationCall';
@@ -88,6 +88,8 @@ export type { ScorecardTab } from './scorecardHeaderModel';
 
 /** The team page's realtime family: its discussion and its huddle lobby. */
 export const teamChannel = teamDiscussionChannel;
+/** AT-2: what a signed-off (locked) round takes off the page; the server refuses the same writes. */
+const LOCKED_ACTIONS: readonly Action[] = ['ScoreAssessment', 'ApproveException'];
 const READER_REASON = 'Your current role cannot read this team — ask an assessment lead for access';
 
 interface TeamScorecardProps {
@@ -185,6 +187,7 @@ export function TeamScorecard({ teamId, tab, onTabChange, revealDiscussion = fal
   }
 
   const { team, workflow_steps, dimensions } = data;
+  const locked = isLocked(team.round);
   const certHeadline = teamCertificationHeadline(team.certification) ?? 'Not yet assessed';
   const certSubline = teamCertificationSubline(team.certification, team.dimensions_total);
   const activeStep = workflow_steps.find((s) => s.active);
@@ -285,6 +288,14 @@ export function TeamScorecard({ teamId, tab, onTabChange, revealDiscussion = fal
         <ChangeLeadSection teamId={team.id} currentLead={team.assessment_lead} version={team.updated_at}
           onClose={() => setLeadEditing(false)} onChanged={refresh} />
       )}
+      {/* AT-2: a signed-off round is locked; said under the header, with the way to the next round. */}
+      {locked && (
+        <Stack gap="none" className="px-[var(--ui-page-gutter)] py-2">
+          <InlineAlert tone="warning" data-testid="scorecard-round-locked">
+            {roundLine(team.round)}
+          </InlineAlert>
+        </Stack>
+      )}
       {/* AT-5 (audit AS-36): said under the header, not in its info popover, so the other person sees it. */}
       {live.notice && (
         <Stack gap="none" className="px-[var(--ui-page-gutter)] py-2">
@@ -297,6 +308,7 @@ export function TeamScorecard({ teamId, tab, onTabChange, revealDiscussion = fal
   return (
     // Certification owns its header inside the detail column, so expanding
     // the overview never pushes the dimensions rail below the top toolbar.
+    <WithholdActions actions={locked ? LOCKED_ACTIONS : []}>
     <Stack gap="none" className="h-full min-h-0 min-w-0 bg-surface" data-shell-flush ref={headerDensity.contentRef}>
       {tab !== 'scorecard' && header}
 
@@ -411,5 +423,6 @@ export function TeamScorecard({ teamId, tab, onTabChange, revealDiscussion = fal
         dimensionTitle={dimensionTitle}
       />
     </Stack>
+    </WithholdActions>
   );
 }

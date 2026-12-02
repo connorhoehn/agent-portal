@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { useSession } from './auth';
 
 /**
@@ -171,6 +171,19 @@ function load(key: string): Promise<CapabilitiesState> {
 const EMPTY: CapabilitiesState = { payload: null, ready: false };
 
 /**
+ * Actions a subtree must not offer even though the session holds them,
+ * because the record says no (AT-2: a signed-off assessment round is locked,
+ * so its scoring controls go). Narrows only; never grants. The server refuses
+ * the same writes on its own.
+ */
+const WithheldContext = createContext<ReadonlySet<Action>>(new Set());
+
+export function WithholdActions({ actions, children }: { actions: readonly Action[]; children: ReactNode }) {
+  const outer = useContext(WithheldContext);
+  return <WithheldContext.Provider value={new Set([...outer, ...actions])}>{children}</WithheldContext.Provider>;
+}
+
+/**
  * Capability lookup for gating action affordances.
  *
  * Usage: `const { can, ready } = useCapabilities();` then render the button
@@ -203,9 +216,10 @@ export function useCapabilities(): Capabilities {
     };
   }, [key]);
 
+  const withheld = useContext(WithheldContext);
   const degraded = state.payload?.degraded === true;
   return {
-    can: (action: Action) => degraded || state.payload?.actions?.[action] === true,
+    can: (action: Action) => !withheld.has(action) && (degraded || state.payload?.actions?.[action] === true),
     degraded,
     loading: !state.ready,
     ready: state.ready,

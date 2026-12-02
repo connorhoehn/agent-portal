@@ -106,6 +106,58 @@ try {
     await page.close();
     return { ok: JSON.stringify(after) === JSON.stringify(before), detail: `dimension 1 stored ${before.level}, scored now ${nextLevel}, publication says ${after.level}; ${file}` };
   });
+
+  let signed = null;
+  await step('AT2.d', async () => {
+    const page = await openRounds(jonas, TEAM);
+    await page.getByTestId('team-publish-note').fill('Round 1 signed off');
+    await page.getByTestId('team-sign-off-button').click();
+    await page.getByTestId('team-publish-confirm').waitFor({ timeout: 10_000 });
+    await page.getByTestId('team-publish-confirm-button').click();
+    await page.getByTestId('scorecard-round-locked').waitFor({ timeout: 20_000 });
+    const chip = await page.getByTestId('scorecard-round').innerText();
+    const file = await shot(page, 'AT2d-signed-off-locked');
+    await page.close();
+    const list = await pubs(jonas, TEAM);
+    signed = list.publications.find((p) => p.kind === 'sign_off');
+    return { ok: !!signed && !!list.round.signed_off_at && /Signed off/.test(chip), detail: `chip "${chip}", ${list.publications.length} publications; ${file}` };
+  });
+
+  await step('AT2.e', async () => {
+    const res = await asha.request.post(`${portal}/api/assessment/teams/${TEAM}/evidence`, { data: { dimension_id: '1', excerpt: 'late evidence' } });
+    const body = await res.json();
+    const page = await open(asha, `/assessment/teams/${TEAM}`, (p) => p.getByTestId('scorecard-round-locked'));
+    const addEvidence = await page.getByRole('button', { name: '+ Add evidence' }).count();
+    const file = await shot(page, 'AT2e-assessor-locked');
+    await page.close();
+    return { ok: res.status() === 409 && /Round 1 of .+ is locked/.test(body.error) && addEvidence === 0,
+      detail: `${res.status()} "${String(body.error).slice(0, 90)}…", Add evidence buttons ${addEvidence}; ${file}` };
+  });
+
+  await step('AT2.f', async () => {
+    const page = await openRounds(jonas, TEAM);
+    await page.getByTestId('team-next-round-reason').fill('Quarterly re-assessment');
+    await page.getByTestId('team-next-round-button').click();
+    await page.getByTestId('team-next-round-confirm').waitFor({ timeout: 10_000 });
+    await page.getByTestId('team-next-round-confirm-button').click();
+    await page.getByText('Round 2 opened').first().waitFor({ timeout: 20_000 });
+    await page.getByTestId('team-publication-open').last().click();
+    await page.getByTestId('team-publication-detail').waitFor({ timeout: 10_000 });
+    const file = await shot(page, 'AT2f-round-2-previous-readable');
+    await page.close();
+    const list = await pubs(jonas, TEAM);
+    const old = await (await jonas.request.get(`${portal}/api/assessment/teams/${TEAM}/publications/${signed.id}`)).json();
+    return { ok: list.round.number === 2 && list.round.reason === 'Quarterly re-assessment' && JSON.stringify(old) === JSON.stringify(signed),
+      detail: `round ${list.round.number} open, round 1 sign-off still readable unchanged; ${file}` };
+  });
+
+  await step('AT2.g', async () => {
+    const page = await open(jonas, '/assessment/teams', (p) => p.getByTestId('desk-round-chip').first());
+    const chips = await page.getByTestId('desk-round-chip').allInnerTexts();
+    const file = await shot(page, 'AT2g-dashboard-rounds');
+    await page.close();
+    return { ok: chips.some((c) => /Round 2 · Open/.test(c)) && chips.some((c) => /Round 1 · Open/.test(c)), detail: `${chips.length} round chips; ${file}` };
+  });
 } finally {
   await browser.close();
   await fetch(`${middleware}/api/__mock/reset`, { method: 'POST' }).catch(() => {});

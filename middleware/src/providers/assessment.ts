@@ -862,7 +862,7 @@ function resetDateLabel(iso: string): string {
  *    how many.
  * Both stores take the same plan; the Aurora side applies it in one transaction.
  */
-async function resetAssessmentImpl(id: string, actor: TeamActor): Promise<ResetOutcome | null> {
+async function resetAssessmentImpl(id: string, actor: TeamActor, opts: { lead?: string } = {}): Promise<ResetOutcome | null> {
   const team = config.mock.aurora ? M.activeTeams().find((t) => t.id === id) ?? null : await A.fetchTeam(id);
   if (!team) return null;
   const dims = config.mock.aurora ? M.scoresFor(id) : await A.fetchDimensionScores(id);
@@ -885,7 +885,9 @@ async function resetAssessmentImpl(id: string, actor: TeamActor): Promise<ResetO
     others ? `${plural(others, 'other exception')} cleared` : null,
     openQuestions ? `${plural(openQuestions, 'open question')} closed` : null,
   ].filter(Boolean);
-  const note = `Reset by ${actor.name}, ${resetDateLabel(now)}.${parts.length ? ` ${parts.join('; ')}.` : ''}`;
+  // AT-2: a new round says so ("Round 2 started by …"); a plain reset keeps its own words.
+  const lead = opts.lead ?? `Reset by ${actor.name}, ${resetDateLabel(now)}.`;
+  const note = `${lead}${parts.length ? ` ${parts.join('; ')}.` : ''}`;
 
   const scored = M.DIMENSION_IDS.filter((d) => dims[d] && (dims[d]!.current_level !== null || dims[d]!.is_na));
   const entryDims = scored.length ? scored : [M.DIMENSION_IDS[0]!];
