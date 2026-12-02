@@ -43,7 +43,7 @@ import { useSession } from '../../lib/auth';
 import { useCallHost } from '../../lib/conversationCall';
 import { callScopeKey } from '../../components/shell/callShellModel';
 import { readSharedPeople } from '../../components/shell/tenantDirectModel';
-import { InitiativeDiscussionDelivery, inquiryInvitationFeedback, invitationTargets, mentionedInquiryPeople, readInitiativeDestination, recipientOnCallJoin, rememberInitiativeDestination,
+import { InitiativeDiscussionDelivery, inquiryInvitationFeedback, invitationTargets, mentionedInquiryPeople, readInitiativeDestination, composerOnCallJoin, rememberInitiativeDestination,
   type InquiryInvitationReceipt, type InquiryPerson } from './initiativeChatDelivery';
 import { planeViewHref } from '../../components/communication/planeRailModel';
 
@@ -145,13 +145,17 @@ function DockedComposer({
   const retiredDrafts = (huddle?.retiredDrafts ?? []).filter(row => row.scope.actorId === session?.sub
     && row.scope.tenant === session?.tenant && row.scope.identityKey === callScopeKey(session));
   const selectedRetiredDraft = retiredDrafts.find(row => `huddle:${row.scope.callId}` === recipient && recipient !== currentHuddle);
-  // A newly joined call can take an empty composer, including one left on an ended huddle (S-11).
-  // An existing draft, attachment, retained draft or explicit private destination stays where it was.
+  // A newly joined call takes an empty composer, in Chat whatever its mode, including one left on an
+  // ended huddle (S-11, S-14). Typed text or an attachment stays where it was, with a one-line hint
+  // that the huddle is a destination; a retained draft or explicit private destination stays too.
+  const [joinHint, setJoinHint] = useState<string | null>(null);
   useEffect(() => {
-    const next = recipientOnCallJoin({ currentHuddle, recipient, mode, editorEmpty: !!composerRef.current?.editor?.isEmpty,
+    const next = composerOnCallJoin({ currentHuddle, recipient, mode, editorEmpty: !!composerRef.current?.editor?.isEmpty,
       hasFiles: draftHasFiles.current, reviewingRetiredDraft: !!selectedRetiredDraft });
-    if (next) setRecipient(next);
+    setJoinHint(next && 'hint' in next ? currentHuddle : null);
+    if (next && 'recipient' in next) { setRecipient(next.recipient); setMode('chat'); }
   }, [currentHuddle]); // eslint-disable-line react-hooks/exhaustive-deps
+  const showJoinHint = !!joinHint && joinHint === currentHuddle && !(recipient === currentHuddle && mode === 'chat');
   const recoveryDraft = retiredDrafts.find(row => row.scope.callId === huddleRecovery);
   const visibleRetiredDraft = selectedRetiredDraft ?? retiredDrafts.find(row => row.scope.callId === retiredChoice) ?? recoveryDraft ?? retiredDrafts.at(-1);
   const invitationCallScope = `${scopeKey}:${huddle?.callId ?? ''}:${host?.call.call?.callId ?? ''}:${host?.self?.userId ?? ''}:${host?.tenant ?? ''}:${host?.connectionState ?? ''}`;
@@ -376,7 +380,7 @@ function DockedComposer({
       mode={mode}
       onModeChange={value => { if (value === 'agent' || value === 'chat') setMode(value); }}
       modeRowEnd={mode === 'chat' && currentHuddle && !huddleDraftSelected ? <Button variant="secondary" size="sm" className="text-xs shrink-0" onClick={() => { selectRecipient(currentHuddle); setMode('chat'); }}>Huddle chat</Button> : undefined}
-      above={((receipt?.scope === scopeKey) || retiredDrafts.length > 0 || (mode === 'chat' && (mentionedPeople.length > 0 || selectedRecipient?.id.startsWith('person:')))) ? <Stack gap="xs">
+      above={(showJoinHint || (receipt?.scope === scopeKey) || retiredDrafts.length > 0 || (mode === 'chat' && (mentionedPeople.length > 0 || selectedRecipient?.id.startsWith('person:')))) ? <Stack gap="xs">
         {/* The composer's notice treatment (the library's Banner, as its offline row): a bordered row on the
             composer's edges, the message, Open conversation as its action and the quiet × to dismiss (walk, 10 November:
             a bare text strip 4px off the composer with a bold "Dismiss"). */}
@@ -387,6 +391,10 @@ function DockedComposer({
           data-testid="initiative-chat-receipt">
           {receipt.state === 'saved' ? `Message saved to ${receipt.destination}.` : receipt.state === 'requested' ? invitationFeedback ?? `Invitation requested for ${receipt.detail} · ${receipt.destination}.` : receipt.state === 'pending' ? `Confirming message in ${receipt.destination}…` : receipt.detail}
         </Banner>}
+        {showJoinHint && <Inline gap="xs" wrap data-testid="initiative-huddle-join-hint">
+          <T size="xs" tone="secondary" wrap>You are in the huddle: your draft stays here; pick the huddle in To: to post there.</T>
+          <Button variant="link" size="sm" onClick={() => { selectRecipient(currentHuddle!); setMode('chat'); }}>Post to the huddle</Button>
+        </Inline>}
         {visibleRetiredDraft && <Inline gap="xs" wrap data-testid="initiative-retired-huddle-draft">
           <T size="xs" tone="secondary" wrap>{retiredDrafts.length > 1 ? `${retiredDrafts.length} unsent huddle drafts` : `Unsent draft · ${visibleRetiredDraft.title || 'Previous huddle'}`}</T>
           {retiredDrafts.length > 1 && <Select aria-label="Retained huddle draft" size="sm" value={visibleRetiredDraft.scope.callId} className="max-w-64 text-xs"

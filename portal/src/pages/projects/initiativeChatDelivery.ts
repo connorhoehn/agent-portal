@@ -23,18 +23,26 @@ export function rememberInitiativeDestination(storage: DestinationStorage | null
 }
 
 /**
- * The destination an empty composer takes when its person is in a running call, or null to leave it.
- * A fresh or Discussion-bound chat composer takes the call. A composer left on a huddle that has
- * ended takes it too, in either mode (S-11: it otherwise read "Previous huddle" and was read-only
- * inside the next call). A draft, files, a retained draft under review or a private destination stay.
+ * What joining a running call does to the composer (S-11, S-14). An empty composer moves to Chat
+ * addressed to the huddle whatever its mode: a fresh, Discussion-bound or Agent-mode one, and one
+ * left on a huddle that has ended. Typed text or an attachment is left alone, with a one-line hint
+ * that the huddle is a destination. A private destination or a retained draft under review stays.
  */
-export function recipientOnCallJoin(input: { currentHuddle: string | null; recipient: string | null; mode: 'agent' | 'chat';
-  editorEmpty: boolean; hasFiles: boolean; reviewingRetiredDraft: boolean }): string | null {
+export function composerOnCallJoin(input: { currentHuddle: string | null; recipient: string | null; mode: 'agent' | 'chat';
+  editorEmpty: boolean; hasFiles: boolean; reviewingRetiredDraft: boolean }): { recipient: string; mode: 'chat' } | { hint: true } | null {
   const { currentHuddle, recipient } = input;
-  if (!currentHuddle || recipient === currentHuddle || !input.editorEmpty || input.hasFiles) return null;
-  if (!recipient || recipient === 'discussion') return input.mode === 'chat' ? currentHuddle : null;
-  if (recipient.startsWith('huddle:')) return input.reviewingRetiredDraft ? null : currentHuddle;
-  return null;
+  if (!currentHuddle) return null;
+  if (recipient === currentHuddle && input.mode === 'chat') return null;
+  if (recipient?.startsWith('person:')) return null;
+  if (recipient?.startsWith('huddle:') && recipient !== currentHuddle && input.reviewingRetiredDraft) return null;
+  if (!input.editorEmpty || input.hasFiles) return { hint: true };
+  return { recipient: currentHuddle, mode: 'chat' };
+}
+
+/** The destination an empty composer takes when its person joins a running call, or null to leave it. */
+export function recipientOnCallJoin(input: Parameters<typeof composerOnCallJoin>[0]): string | null {
+  const next = composerOnCallJoin(input);
+  return next && 'recipient' in next && next.recipient !== input.recipient ? next.recipient : null;
 }
 
 export interface InquiryInvitationReceipt { requestId: string; callId: string; userIds: readonly string[] }

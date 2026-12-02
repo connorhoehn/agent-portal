@@ -56,6 +56,10 @@ await step('W1 Work huddle', async () => {
   await vera.page.getByTestId('initiative-header').waitFor({ timeout: 30_000 });
   await nora.page.getByTestId('initiative-header').waitFor({ timeout: 30_000 });
   await sleep(4000);
+  // S-14: Vera has a line typed in her Agent-mode composer before the call; Nora's composer is empty.
+  const veraInput = vera.page.locator('[data-testid="initiative-composer"] [contenteditable="true"]').first();
+  await veraInput.click();
+  await vera.page.keyboard.type('Draft for later');
   await vera.page.getByTestId('initiative-start-call').click();
   await nora.page.getByRole('button', { name: 'Accept', exact: true }).click({ timeout: 30_000 });
   await vera.page.getByTestId('shell-call-dock').waitFor({ timeout: 30_000 });
@@ -65,8 +69,16 @@ await step('W1 Work huddle', async () => {
   // The huddle pane (the call's conversation) is open by default: Nora closes hers first, so nothing she is shown counts as seen.
   const pane = nora.page.getByText('Huddle dialogue', { exact: true });
   if (await pane.isVisible().catch(() => false)) { await nora.page.getByTestId('page-conversation-pane-close').click(); await pane.waitFor({ state: 'hidden', timeout: 8000 }); }
-  // The initiative page's own composer rests in Agent mode, where a line goes to the assistant (ledger C-41). Vera
-  // switches it as a person would: Composer mode ▾ → Chat, then To: the huddle, and posts there.
+  // S-14: on joining, Nora's empty composer moved to Chat addressed to the huddle by itself.
+  const noraMode = nora.page.getByRole('button', { name: /^Composer mode: / }).last();
+  const noraTo = nora.page.getByRole('combobox', { name: 'Chat recipient' }).last();
+  const noraFollowed = await until(async () => (/Chat$/.test(await noraMode.getAttribute('aria-label') ?? '') && / · Huddle/.test(await noraTo.innerText().catch(() => ''))) || null);
+  const noraState = `${await noraMode.getAttribute('aria-label')}, To: "${(await noraTo.innerText().catch(() => '')).replace(/\s+/g, ' ').trim()}"`;
+  await nora.page.screenshot({ path: path.join(OUT, 'chatunread-work-nora-followed.png') });
+  // Vera's composer had typed text, so it stayed where it was and says the huddle is a destination.
+  const hint = vera.page.getByTestId('initiative-huddle-join-hint');
+  const hinted = await hint.isVisible({ timeout: 8000 }).catch(() => false);
+  // The one step done by hand: from a composer with typed text, Composer mode ▾ → Chat, then To: the huddle.
   const composerMode = vera.page.getByRole('button', { name: /^Composer mode: / }).last();
   if (/Agent$/.test(await composerMode.getAttribute('aria-label') ?? '')) {
     await composerMode.click();
@@ -90,7 +102,8 @@ await step('W1 Work huddle', async () => {
   await control.first().click();
   await sleep(2500);
   const after = await around();
-  return { ok: !!got && !/\d/.test(after), detail: `Vera's composer "${modeNow}", To: "${toNow}"; Nora's Message control reads ${label}; once opened the count beside it is "${after}"` };
+  return { ok: !!got && !/\d/.test(after) && !!noraFollowed && hinted,
+    detail: `Nora's empty composer on joining: ${noraState}; Vera's typed composer hinted: ${hinted}; by hand "${modeNow}", To: "${toNow}"; Nora's Message control reads ${label}; once opened the count beside it is "${after}"` };
 });
 
 // Social: a hangout. Mira creates one, Sana joins it; Sana's conversation stays closed while Mira posts.

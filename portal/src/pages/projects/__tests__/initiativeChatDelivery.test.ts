@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { InitiativeDiscussionDelivery, inquiryInvitationFeedback, invitationTargets, mentionedInquiryPeople, readInitiativeDestination, recipientOnCallJoin, rememberInitiativeDestination } from '../initiativeChatDelivery.ts';
+import { InitiativeDiscussionDelivery, inquiryInvitationFeedback, invitationTargets, mentionedInquiryPeople, readInitiativeDestination, recipientOnCallJoin, rememberInitiativeDestination, composerOnCallJoin } from '../initiativeChatDelivery.ts';
 
 const people = [{ userId: 'caleb', displayName: 'Caleb Turner' }, { userId: 'caleb-jr', displayName: 'Caleb Turner Jr' }, { userId: 'nora', displayName: 'Nora DaSilva' }];
 test('mentions remain exact current-directory people, including longer names and multiple mentions', () => {
@@ -76,7 +76,8 @@ test('joining a running call rebinds an empty composer left on an ended huddle t
   // Unchanged: a fresh or Discussion-bound chat composer takes the call; agent mode keeps the Discussion.
   assert.equal(recipientOnCallJoin({ ...base, recipient: null }), 'huddle:call-2');
   assert.equal(recipientOnCallJoin({ ...base, recipient: 'discussion' }), 'huddle:call-2');
-  assert.equal(recipientOnCallJoin({ ...base, recipient: 'discussion', mode: 'agent' }), null);
+  // S-14: an empty Agent-mode composer follows the person into the call too (it moves to Chat).
+  assert.equal(recipientOnCallJoin({ ...base, recipient: 'discussion', mode: 'agent' }), 'huddle:call-2');
   // A draft, files, a retained draft under review or a private destination stay where they are.
   assert.equal(recipientOnCallJoin({ ...base, recipient: 'huddle:call-1', editorEmpty: false }), null);
   assert.equal(recipientOnCallJoin({ ...base, recipient: 'huddle:call-1', hasFiles: true }), null);
@@ -84,4 +85,20 @@ test('joining a running call rebinds an empty composer left on an ended huddle t
   assert.equal(recipientOnCallJoin({ ...base, recipient: 'person:nora' }), null);
   assert.equal(recipientOnCallJoin({ ...base, recipient: 'huddle:call-2' }), null);
   assert.equal(recipientOnCallJoin({ ...base, currentHuddle: null, recipient: 'huddle:call-1' }), null);
+});
+
+test('S-14: joining a call moves an empty composer to Chat on the huddle whatever its mode; typed text stays and gets a hint', () => {
+  const base = { currentHuddle: 'huddle:call-2', recipient: 'discussion', mode: 'agent' as const, editorEmpty: true, hasFiles: false, reviewingRetiredDraft: false };
+  assert.deepEqual(composerOnCallJoin(base), { recipient: 'huddle:call-2', mode: 'chat' });
+  assert.deepEqual(composerOnCallJoin({ ...base, recipient: null }), { recipient: 'huddle:call-2', mode: 'chat' });
+  // Already on the huddle but in Agent mode: only the mode moves.
+  assert.deepEqual(composerOnCallJoin({ ...base, recipient: 'huddle:call-2' }), { recipient: 'huddle:call-2', mode: 'chat' });
+  assert.equal(composerOnCallJoin({ ...base, recipient: 'huddle:call-2', mode: 'chat' }), null);
+  // Typed text or an attachment: left alone, with a one-line hint that the huddle is a destination.
+  assert.deepEqual(composerOnCallJoin({ ...base, editorEmpty: false }), { hint: true });
+  assert.deepEqual(composerOnCallJoin({ ...base, hasFiles: true, mode: 'chat' }), { hint: true });
+  // A private destination or a retained huddle draft under review stays, without a hint for an empty one.
+  assert.equal(composerOnCallJoin({ ...base, recipient: 'person:nora' }), null);
+  assert.equal(composerOnCallJoin({ ...base, recipient: 'huddle:call-1', reviewingRetiredDraft: true }), null);
+  assert.equal(composerOnCallJoin({ ...base, currentHuddle: null }), null);
 });

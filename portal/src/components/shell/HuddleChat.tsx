@@ -577,7 +577,7 @@ export function HuddleChatBody({ showCall = true }: { showCall?: boolean } = {})
       input={input.owner === 'composer' ? 'below' : undefined}
       includeFiles={input.owner !== 'composer'}
       // An empty room chat with announcements draws the panel, so they show.
-      emptyState={meetingChat && meetingChat.withAnnouncements([]).length ? undefined : <Stack gap="sm" className="px-4 pt-2"><T size="sm" weight="semibold">Start the conversation</T><T size="sm" tone="secondary" wrap>Messages stay with this huddle as you move between work and documents.</T></Stack>}
+      emptyState={meetingChat && meetingChat.withAnnouncements([]).length ? undefined : <Stack gap="sm" className="px-4 pt-2"><T size="sm" weight="semibold">Start the conversation</T><T size="sm" tone="secondary" wrap>Type below, or in the page's composer with To: set to this huddle. Messages stay with this huddle as you move between work and documents.</T></Stack>}
       // Writers react, pin and attach; a reader sees the thread, its pins and files.
       // A room's chat is gateway-only: pins and files (REST on the call's channel) stay with the main huddle.
       reactions={!chat.unavailableReason} {...(inRoom ? {} : { pins: { canPin: !chat.unavailableReason } })} attachments={!chat.unavailableReason && !inRoom}
