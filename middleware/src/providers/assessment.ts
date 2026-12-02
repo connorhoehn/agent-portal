@@ -21,9 +21,45 @@ import { clock } from '../mock/core/index.js';
 import * as M from '../mock/assessment.js';
 import { assessmentBroker } from '../lib/assessment-broker.js';
 import { legacyThreadMoved } from './document-comment-import.js';
-import { NotFoundError } from '../lib/async-handler.js';
+import { AppError, NotFoundError } from '../lib/async-handler.js';
 import * as A from './assessment-aurora.js';
-import { currentRound } from './assessment-rounds.js';
+import { currentRound, lockedRefusal } from './assessment-rounds.js';
+
+/** AT-2 (audit AS-3): a write to a signed-off round, refused with the sentence naming the round. */
+export class RoundLockedError extends AppError {
+  readonly gate = 'round-locked';
+  constructor(sentence: string) { super(409, sentence); }
+}
+
+/**
+ * AT-2 (audit AS-3): the one lock check. Every writer of a team's scores,
+ * evidence, exceptions, follow-ups, submissions or lead calls this before it
+ * writes anything, whichever route, run or tool reached it; a signed-off
+ * round throws RoundLockedError (409, `gate: 'round-locked'`). The only
+ * writer that does not is resetAssessment, which startNextRound calls: that
+ * IS the act that opens the next round. Runs do not throw: a run finishing on
+ * a locked team records why its results were not applied (lockedRunNote).
+ */
+export async function assertRoundsOpen(teamIds: Iterable<string>): Promise<void> {
+  for (const id of new Set(teamIds)) {
+    // On Aurora the read waits on the team row lock a concurrent sign-off holds
+    // (publishTeamReport writes the round under the same lock).
+    const sentence = config.mock.aurora ? await lockedRefusal(id) : await A.withTeamTransaction(id, () => lockedRefusal(id));
+    if (sentence) throw new RoundLockedError(sentence);
+  }
+}
+
+/**
+ * AT-2: a run that finishes after its team's round was signed off does not
+ * change the locked result. Its results are refused, not held for the next
+ * round: they were computed from the locked round's evidence, and the next
+ * round counts only evidence recorded in it, so a held result would land
+ * stale. The run is marked failed with this note; re-run in the next round.
+ */
+async function lockedRunNote(teamId: string | null): Promise<string | null> {
+  const sentence = teamId ? await lockedRefusal(teamId) : null;
+  return sentence ? `Its results were not applied: ${sentence}` : null;
+}
 import { sourceConfigured, readSourceTree, readSourcePage } from './document-source.js';
 import { assessmentRunInput, DECK_COMMANDS } from '../lib/assessment-run-input.js';
 import { invalidateChannel } from '../lib/gateway/authority-invalidation.js';
@@ -718,6 +754,13 @@ export async function getDimensionIndex(): Promise<DimensionIndexResponse> {
 }
 
 export async function patchTeam(...a: Parameters<typeof patchTeamImpl>): ReturnType<typeof patchTeamImpl> {
+  // AT-2: the lead is part of the round's record (the page withholds Change lead
+  // on a locked round); a rename or cohort move is not, so only a lead change is checked.
+  const lead = a[1].assessment_lead;
+  if (lead !== undefined) {
+    const team = config.mock.aurora ? M.activeTeams().find((t) => t.id === a[0]) : await A.fetchTeam(a[0]);
+    if (team && lead !== team.assessment_lead) await assertRoundsOpen([a[0]]);
+  }
   const result = await patchTeamImpl(...a);
   try { await noteSearchWrite(...await (await searchRefs()).assessmentTeamRefs([a[0]])); } catch { /* the index never fails the write it follows */ }
   return result;
@@ -1117,6 +1160,7 @@ export async function uploadEvidence(
   /** Who recorded it: the session, never the body (AT-4). */
   author?: TeamActor,
 ): Promise<M.EvidenceLogItem | null> {
+  await assertRoundsOpen([teamId]);
   const item: M.EvidenceLogItem = {
     evidence_id: `EV-${hex()}`, dimension_id: payload.dimension_id ?? null, source_type: payload.source_type,
     excerpt: payload.excerpt, supports_level: null, captured_at: clock.nowIso(),
@@ -1227,6 +1271,7 @@ function noteEntry(score: M.MockDimensionScore | undefined, rationale: string, b
 export async function withdrawEvidence(
   teamId: string, evidenceId: string, actor: TeamActor & { isLead: boolean }, reasonRaw: unknown,
 ): Promise<EvidenceActResult> {
+  await assertRoundsOpen([teamId]);
   const reason = typeof reasonRaw === 'string' ? reasonRaw.trim() : '';
   if (!reason) return { ok: false, status: 400, reason: 'Give a reason for withdrawing this evidence.' };
   const found = await findEvidence(teamId, evidenceId);
@@ -1261,6 +1306,7 @@ export async function withdrawEvidence(
 export async function correctEvidence(
   teamId: string, evidenceId: string, actor: TeamActor, excerptRaw: unknown,
 ): Promise<EvidenceActResult> {
+  await assertRoundsOpen([teamId]);
   const excerpt = typeof excerptRaw === 'string' ? excerptRaw.trim() : '';
   if (!excerpt) return { ok: false, status: 400, reason: 'The corrected text cannot be empty.' };
   const found = await findEvidence(teamId, evidenceId);
@@ -1332,6 +1378,7 @@ function currentException(exceptions: M.TeamException[], dimensionId: string): M
 }
 
 export async function requestException(...a: Parameters<typeof requestExceptionImpl>): ReturnType<typeof requestExceptionImpl> {
+  await assertRoundsOpen([a[0]]);
   const result = await requestExceptionImpl(...a);
   try { await noteSearchWrite(...await (await searchRefs()).assessmentTeamRefs([a[0]])); } catch { /* the index never fails the write it follows */ }
   return result;
@@ -1383,6 +1430,7 @@ async function requestExceptionImpl(
  * needs a reason; every decision is a history entry, so the earlier one stays.
  */
 export async function patchException(...a: Parameters<typeof patchExceptionImpl>): ReturnType<typeof patchExceptionImpl> {
+  await assertRoundsOpen([a[0]]);
   const result = await patchExceptionImpl(...a);
   try { await noteSearchWrite(...await (await searchRefs()).assessmentTeamRefs([a[0]])); } catch { /* the index never fails the write it follows */ }
   return result;
@@ -1577,6 +1625,7 @@ export async function intakeText(
   /** Who recorded it: the session, never a name from the body (AT-4, audit AS-40). */
   author?: TeamActor,
 ): Promise<M.EvidenceLogItem | null> {
+  await assertRoundsOpen([teamId]);
   const item: M.EvidenceLogItem = {
     evidence_id: `EV-${hex()}`, dimension_id: payload.dimension_id ?? null, source_type: payload.source_type ?? 'document',
     excerpt: payload.text.slice(0, 500), supports_level: null, captured_at: payload.captured_at ?? clock.nowIso(),
@@ -1597,6 +1646,7 @@ export async function intakeText(
 export async function intakeImage(
   teamId: string, payload: { dimension_id?: string | null; filename: string }, author?: TeamActor,
 ): Promise<M.EvidenceLogItem | null> {
+  await assertRoundsOpen([teamId]);
   const item: M.EvidenceLogItem = {
     evidence_id: `EV-${hex()}`, dimension_id: payload.dimension_id ?? null, source_type: 'artifact',
     excerpt: `Pasted screenshot: ${payload.filename}`, supports_level: null, captured_at: clock.nowIso(),
@@ -1887,6 +1937,7 @@ function computeScoreEntry(
 // a freshly-opened exception (`requested_by`); never sent by the caller as
 // part of the payload itself, so an agent's own output can't forge it.
 export async function applyScores(...a: Parameters<typeof applyScoresImpl>): ReturnType<typeof applyScoresImpl> {
+  await assertRoundsOpen([a[0]]);
   const result = await applyScoresImpl(...a);
   // AT-5: a request this application opened rings the leads who may decide it.
   try {
@@ -1954,6 +2005,7 @@ async function applyScoresImpl(
  * never the request's. Returns null when the team or dimension is unknown.
  */
 export async function addFollowUps(...a: Parameters<typeof addFollowUpsImpl>): ReturnType<typeof addFollowUpsImpl> {
+  await assertRoundsOpen([a[0]]);
   const result = await addFollowUpsImpl(...a);
   try { await noteSearchWrite(...await (await searchRefs()).assessmentTeamRefs([a[0]])); } catch { /* the index never fails the write it follows */ }
   return result;
@@ -2627,6 +2679,13 @@ async function launchRunImpl(
       r.summary = `Mock run completed for ${command}${teamId ? ` on ${teamId}` : ''}.`;
 
       const team = teamId ? M.activeTeams().find((t) => t.id === teamId) : undefined;
+      // AT-2: a scoring run finishing on a signed-off round changes nothing on it.
+      const lockedNote = SCORE_APPLYING_COMMANDS.has(command) ? await lockedRunNote(teamId) : null;
+      if (lockedNote) {
+        r.status = 'failed'; r.error = lockedNote;
+        assessmentBroker.publish({ type: 'run.failed', run_id: id, command, team_id: teamId, reason: lockedNote, ts: finishedAt });
+        return;
+      }
       if (teamId && team && SCORE_APPLYING_COMMANDS.has(command) && M.scoresFor(teamId)) {
         const envelopes = M.submissionsFor(teamId).filter(e => e.envelope_id === r.args.submission);
         const log = buildScoringLogForTeam(team, M.scoresFor(teamId), M.evidenceLogFor(teamId), envelopes, id);
@@ -2785,7 +2844,10 @@ async function completeRunImpl(
     let errorText = patch.status === 'failed' ? (patch.error ?? 'agent reported failure') : null;
     let filesWritten = patch.files_written ?? run.files_written;
 
-    if (patch.status === 'completed' && run.team_id && SCORE_APPLYING_COMMANDS.has(run.command) && patch.scoring_log?.length) {
+    // AT-2: a scoring run finishing on a signed-off round changes nothing on it.
+    const lockedNote = patch.status === 'completed' && SCORE_APPLYING_COMMANDS.has(run.command) ? await lockedRunNote(run.team_id) : null;
+    if (lockedNote) { status = 'failed'; errorText = lockedNote; }
+    else if (patch.status === 'completed' && run.team_id && SCORE_APPLYING_COMMANDS.has(run.command) && patch.scoring_log?.length) {
       // Acquire the team lock before child inserts acquire FK key-share locks.
       // The nested scope reuses this run transaction and retains its lock until commit.
       await A.withTeamTransaction(run.team_id, async () => undefined);
@@ -2856,7 +2918,10 @@ async function completeRunImpl(
   if (patch.files_written) run.files_written = patch.files_written;
 
   const team = run.team_id ? M.activeTeams().find((t) => t.id === run.team_id) : undefined;
-  if (patch.status === 'completed' && run.team_id && team && SCORE_APPLYING_COMMANDS.has(run.command)
+  // AT-2: a scoring run finishing on a signed-off round changes nothing on it.
+  const lockedNote = patch.status === 'completed' && SCORE_APPLYING_COMMANDS.has(run.command) ? await lockedRunNote(run.team_id) : null;
+  if (lockedNote) { run.status = 'failed'; run.error = lockedNote; }
+  else if (patch.status === 'completed' && run.team_id && team && SCORE_APPLYING_COMMANDS.has(run.command)
     && patch.scoring_log?.length && M.scoresFor(run.team_id)) {
     const envelopes = M.submissionsFor(run.team_id);
     const target = envelopes.find(e => e.envelope_id === run.args.submission);
@@ -3116,6 +3181,7 @@ export async function getSubmissionDetail(teamId: string, envelopeId: string): P
 }
 
 export async function deleteSubmission(...a: Parameters<typeof deleteSubmissionImpl>): ReturnType<typeof deleteSubmissionImpl> {
+  await assertRoundsOpen([a[0]]);
   const result = await deleteSubmissionImpl(...a);
   try { await noteSearchWrite(...await (await searchRefs()).assessmentTeamRefs([a[0]])); } catch { /* the index never fails the write it follows */ }
   return result;
@@ -3130,6 +3196,7 @@ export async function updateSubmissionLink(
   teamId: string, envelopeId: string,
   patch: { url?: string; dimension_id?: string; status: M.LinkStatus },
 ): Promise<M.SubmissionEnvelope | null> {
+  await assertRoundsOpen([teamId]);
   if (!config.mock.aurora) {
     const env = await A.fetchSubmission(teamId, envelopeId);
     if (!env) return null;
@@ -3573,6 +3640,7 @@ export interface CommitResultRow {
 }
 
 export async function commitSubmissions(...a: Parameters<typeof commitSubmissionsImpl>): ReturnType<typeof commitSubmissionsImpl> {
+  await assertRoundsOpen('envelope_ids' in a[0] ? [a[0].team_id] : a[0].selections.map((x) => x.team_id));
   const result = await commitSubmissionsImpl(...a);
   try { await noteSearchWrite(...await (await searchRefs()).assessmentAllTeamRefs()); } catch { /* the index never fails the write it follows */ }
   return result;
@@ -3735,6 +3803,7 @@ async function commitSubmissionsImpl(
 }
 
 export async function clearSubmissions(...a: Parameters<typeof clearSubmissionsImpl>): ReturnType<typeof clearSubmissionsImpl> {
+  await assertRoundsOpen((a[0].targets ?? []).map((t) => t.team_id));
   const result = await clearSubmissionsImpl(...a);
   try { await noteSearchWrite(...await (await searchRefs()).assessmentAllTeamRefs()); } catch { /* the index never fails the write it follows */ }
   return result;

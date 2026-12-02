@@ -55,7 +55,12 @@ export function errorHandler(
     return;
   }
   if (err instanceof AppError) {
-    res.status(err.status).json({ error: err.message, ...(err instanceof SessionInvalidError ? { code: err.code } : {}) });
+    const gate = (err as { gate?: unknown }).gate;
+    res.status(err.status).json({
+      error: err.message,
+      ...(err instanceof SessionInvalidError ? { code: err.code } : {}),
+      ...(typeof gate === 'string' ? { gate } : {}),
+    });
     return;
   }
   // express.json's limit (body-parser's "entity too large"): the caller's request, not the server's fault.

@@ -174,3 +174,105 @@ describe('the next round is a lead\'s explicit act with a reason', () => {
     expect(list.body.publications.map((p: { kind: string }) => p.kind)).toEqual(['round_closed']);
   });
 });
+
+// AT-2 leftovers: every writer of a team's result passes the one lock check
+// (provider.assertRoundsOpen), whichever route or run reaches it.
+describe('every writer of a locked round is refused', () => {
+  const LOCKED = /^Round 1 of .+ was signed off by Jonas Lindqvist on .+ and is locked/;
+  const signedOff = async (team = 'TEAM-002') => { expect((await signOff(team)).status).toBe(201); };
+
+  it('refuses committing submissions to a locked team and commits nothing', async () => {
+    await signedOff();
+    const env = M.submissionsFor('TEAM-002')[0];
+    const res = await request(buildApp(ASSESSOR)).post('/api/assessment/submissions/commit')
+      .send({ team_id: 'TEAM-002', envelope_ids: [env?.envelope_id ?? 'ENV-x'] });
+    expect(res.status).toBe(409);
+    expect(res.body).toMatchObject({ gate: 'round-locked' });
+    expect(res.body.error).toMatch(LOCKED);
+  });
+
+  it('refuses a submissions clear that resets a locked team, and clears nothing', async () => {
+    await signedOff();
+    const before = M.submissionsFor('TEAM-002').length;
+    const env = M.submissionsFor('TEAM-002')[0];
+    const res = await request(buildApp(LEAD)).post('/api/assessment/submissions/clear')
+      .send({ targets: [{ team_id: 'TEAM-002', envelope_id: env?.envelope_id ?? 'ENV-x' }], reset: true });
+    expect(res.status).toBe(409);
+    expect(res.body.error).toMatch(LOCKED);
+    expect(M.submissionsFor('TEAM-002')).toHaveLength(before);
+    expect(M.findTeam('TEAM-002')!.current_round?.signed_off_by).toBe('Jonas Lindqvist');
+  });
+
+  it('refuses deleting a locked team\'s submission and re-linking it', async () => {
+    await signedOff();
+    const env = M.submissionsFor('TEAM-002')[0];
+    if (!env) return;
+    const del = await request(buildApp(ASSESSOR)).delete(`/api/assessment/submissions/TEAM-002/${env.envelope_id}`);
+    expect(del.status).toBe(409);
+    const link = await request(buildApp(ASSESSOR)).patch(`/api/assessment/submissions/TEAM-002/${env.envelope_id}/links`)
+      .send({ url: 'https://example.com/x', status: 'skipped' });
+    expect(link.status).toBe(409);
+  });
+
+  it('refuses withdrawing or correcting a locked round\'s evidence', async () => {
+    await signedOff();
+    const ev = M.evidenceLogFor('TEAM-002')[0] ?? Object.values(M.scoresFor('TEAM-002') ?? {}).flatMap((d) => d.evidence)[0];
+    const id = (ev as { evidence_id?: string } | undefined)?.evidence_id ?? 'EV-none';
+    const w = await request(buildApp(LEAD)).post(`/api/assessment/teams/TEAM-002/evidence/${id}/withdraw`).send({ reason: 'wrong team' });
+    expect(w.status).toBe(409);
+    const c = await request(buildApp(ASSESSOR)).patch(`/api/assessment/teams/TEAM-002/evidence/${id}`).send({ excerpt: 'fixed text' });
+    expect(c.status).toBe(409);
+  });
+
+  it('refuses changing the lead of a locked round, as the page hides it; a rename still lands', async () => {
+    await signedOff();
+    const lead = await request(buildApp(LEAD)).patch('/api/assessment/teams/TEAM-002').send({ assessment_lead: 'Someone Else' });
+    expect(lead.status).toBe(409);
+    expect(lead.body.error).toMatch(LOCKED);
+    expect(M.findTeam('TEAM-002')!.assessment_lead).not.toBe('Someone Else');
+    const same = M.findTeam('TEAM-002')!.assessment_lead;
+    const rename = await request(buildApp(LEAD)).patch('/api/assessment/teams/TEAM-002').send({ name: 'Renamed team', assessment_lead: same });
+    expect(rename.status).toBe(200);
+  });
+
+  it('refuses adding follow-up questions to a locked round', async () => {
+    await signedOff();
+    const provider = await import('../../providers/assessment.js');
+    await expect(provider.addFollowUps('TEAM-002', '1', ['Who owns this?'])).rejects.toThrow(LOCKED);
+  });
+
+  it('does not apply a run that completes after sign-off, and says so on the run', async () => {
+    await signedOff();
+    const provider = await import('../../providers/assessment.js');
+    const seed = M.runs()[0]!;
+    M.runsFixture.rows().push({ ...seed, id: 'RUN-LATE', team_id: 'TEAM-002', status: 'running', command: 'score-dimensions', args: {} });
+    const before = JSON.stringify(M.scoresFor('TEAM-002'));
+    const entry = {
+      dimension_id: '1', is_na: false, suggested_level: 4, confidence: 'high', rationale: 'late', evidence_excerpts: [],
+      follow_up_questions: [], na_claimed: false, self_claimed_level: null, evidence_class: null, cap_applied: false,
+    };
+    const out = await provider.completeRun('RUN-LATE', { status: 'completed', scoring_log: [entry as never] });
+    expect(out.ok).toBe(true);
+    const run = M.runs().find((r) => r.id === 'RUN-LATE')!;
+    expect(run.status).toBe('failed');
+    expect(run.error).toMatch(/^Its results were not applied: Round 1 of .+ signed off by Jonas Lindqvist/);
+    expect(JSON.stringify(M.scoresFor('TEAM-002'))).toBe(before);
+  });
+
+  it('does not apply a mock-timer run that finishes after sign-off', async () => {
+    jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate'] });
+    try {
+      const provider = await import('../../providers/assessment.js');
+      const launched = await provider.launchRun('score-dimensions', {}, 'TEAM-002', 'u-asha');
+      expect(launched.ok).toBe(true);
+      const team = M.findTeam('TEAM-002')!;
+      team.current_round = { number: 1, opened_at: team.created_at, opened_by: 'x', reason: null, signed_off_at: '2026-12-01T00:00:00Z', signed_off_by: 'Jonas Lindqvist' };
+      const before = JSON.stringify(M.scoresFor('TEAM-002'));
+      await jest.advanceTimersByTimeAsync(10_000);
+      const run = M.runs().find((r) => r.id === (launched as { run_id: string }).run_id)!;
+      expect(run.status).toBe('failed');
+      expect(run.error).toMatch(/not applied/);
+      expect(JSON.stringify(M.scoresFor('TEAM-002'))).toBe(before);
+    } finally { jest.useRealTimers(); }
+  });
+});

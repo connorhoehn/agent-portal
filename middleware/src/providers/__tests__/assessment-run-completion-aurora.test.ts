@@ -56,8 +56,10 @@ describe('completeRun — Aurora path (finding 3: the ONLY way a real run leaves
   it('a score-applying command with a scoring_log inserts the log, applies it, and marks the run completed', async () => {
     execMock
       .mockResolvedValueOnce([RUN_ROW])       // fetchRun
+      .mockResolvedValueOnce([])               // AT-2 lock read (fetchTeam): no row, not locked
       .mockResolvedValueOnce([])               // fetchSubmissionsForTeam
       .mockResolvedValueOnce([])               // insertScoringLog
+      .mockResolvedValueOnce([])               // AT-2 lock read in applyScores (fetchTeam): not locked
       // auroraApplyScores: fetchTeam (team + exceptions) + fetchDimensionScores (4 queries) + writes
       .mockResolvedValueOnce([{ id: 'TEAM-002', name: 'T', cohort: 'general', status: 'ACTIVE', workflow_step: 1, assessment_lead: '', contacts: [], repos: '[]', contributors: '[]', archetype: null, created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z' }])
       .mockResolvedValueOnce([]) // exceptions
@@ -74,6 +76,22 @@ describe('completeRun — Aurora path (finding 3: the ONLY way a real run leaves
     const runUpdateCall = execMock.mock.calls.find((c) => /UPDATE assessment_runs SET status/.test(c[0] as string))!;
     const params = runUpdateCall[1] as Array<{ name: string; value: unknown }>;
     expect(params).toContainEqual({ name: 'status', value: { stringValue: 'completed' } });
+  });
+
+  it('AT-2: a scoring run finishing on a signed-off round applies nothing and says why on the run', async () => {
+    const round = { number: 1, opened_at: '2026-01-01T00:00:00Z', opened_by: 'x', reason: null, signed_off_at: '2026-12-01T00:00:00Z', signed_off_by: 'Jonas Lindqvist' };
+    execMock
+      .mockResolvedValueOnce([RUN_ROW]) // fetchRun
+      .mockResolvedValueOnce([{ id: 'TEAM-002', name: 'Payments', cohort: 'general', status: 'ACTIVE', workflow_step: 1, assessment_lead: '', contacts: [], repos: '[]', contributors: '[]', archetype: null, created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z', current_round: JSON.stringify(round) }])
+      .mockResolvedValue([]);
+    const result = await provider.completeRun(RUN_ROW.id, { status: 'completed', scoring_log: [scoreEntry()] });
+    expect(result.ok).toBe(true);
+    const sqlCalls = execMock.mock.calls.map((c) => c[0] as string);
+    expect(sqlCalls.some((q) => /INSERT INTO assessment_scoring_logs|assessment_dimension_scores/.test(q))).toBe(false);
+    const runUpdate = execMock.mock.calls.find((c) => /UPDATE assessment_runs SET status/.test(c[0] as string))!;
+    const params = runUpdate[1] as Array<{ name: string; value: { stringValue?: string } }>;
+    expect(params).toContainEqual({ name: 'status', value: { stringValue: 'failed' } });
+    expect(params.find((p) => p.name === 'error')?.value.stringValue).toMatch(/^Its results were not applied: Round 1 of Payments was signed off by Jonas Lindqvist/);
   });
 
   it('a non-score-applying command completes without touching scoring logs or dimension scores', async () => {

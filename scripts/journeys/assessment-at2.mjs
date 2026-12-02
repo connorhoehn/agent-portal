@@ -135,6 +135,25 @@ try {
       detail: `${res.status()} "${String(body.error).slice(0, 90)}…", Add evidence buttons ${addEvidence}; ${file}` };
   });
 
+  // AT-2 leftovers: every other writer honours the lock (commit, a resetting
+  // clear, a lead change); the page shows no Change lead on a locked round.
+  await step('AT2.e2', async () => {
+    const listing = await (await jonas.request.get(`${portal}/api/assessment/submissions`)).json();
+    const envId = (listing.envelopes ?? []).find((e) => e.team_id === TEAM)?.envelope_id ?? 'ENV-none';
+    const commit = await asha.request.post(`${portal}/api/assessment/submissions/commit`, { data: { team_id: TEAM, envelope_ids: [envId] } });
+    const clear = await jonas.request.post(`${portal}/api/assessment/submissions/clear`, { data: { targets: [{ team_id: TEAM, envelope_id: envId }], reset: true } });
+    const lead = await jonas.request.patch(`${portal}/api/assessment/teams/${TEAM}`, { data: { assessment_lead: 'Someone Else' } });
+    const bodies = await Promise.all([commit, clear, lead].map((r) => r.json()));
+    const page = await open(jonas, `/assessment/teams/${TEAM}`, (p) => p.getByTestId('scorecard-round-locked'));
+    await page.getByRole('button', { name: /Actions for/ }).click();
+    const changeLead = await page.getByRole('menuitem', { name: /Change lead/ }).count();
+    await page.keyboard.press('Escape');
+    await page.close();
+    const statuses = [commit, clear, lead].map((r) => r.status());
+    const ok = statuses.every((s) => s === 409) && bodies.every((b) => b.gate === 'round-locked' && /Round 1 of .+ is locked/.test(b.error)) && changeLead === 0;
+    return { ok, detail: `commit/clear-reset/lead change answered ${statuses.join('/')}, Change lead in menu ${changeLead}` };
+  });
+
   await step('AT2.f', async () => {
     const page = await openRounds(jonas, TEAM);
     await page.getByTestId('team-next-round-reason').fill('Quarterly re-assessment');

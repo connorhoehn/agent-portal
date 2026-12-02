@@ -75,19 +75,10 @@ const submissionsGate = requireAction('ManageSubmissions');
 const lifecycleGate = requireAction('ManageTeamLifecycle');
 const publishGate = requireAction('PublishReport');
 
-/**
- * AT-2 (audit AS-3): a signed-off round is locked. Every write to a team's
- * scores, evidence or exceptions passes here after its permission gate and is
- * refused with the sentence naming the round when the round is signed off.
- */
-const lockGate: express.RequestHandler = (req, res, next) => {
-  const id = String(req.params['id'] ?? '');
-  if (!isValidTeamId(id)) { next(); return; }
-  rounds.lockedRefusal(id).then((reason) => {
-    if (reason) { res.status(409).json({ error: reason, gate: 'round-locked' }); return; }
-    next();
-  }, next);
-};
+// AT-2 (audit AS-3): a signed-off round is locked. The check is the
+// provider's (assertRoundsOpen), which every writer of a team's result passes
+// through; its RoundLockedError answers 409 with the sentence naming the round
+// and `gate: 'round-locked'`.
 
 // AT-5: a finished or failed run rings its launcher (every completion path publishes on the broker).
 startAssessmentBells();
@@ -215,7 +206,7 @@ assessmentRouter.get('/teams/:id/evidence', viewGate, asyncHandler(async (req, r
   res.json({ evidence });
 }));
 
-assessmentRouter.post('/teams/:id/evidence', scoreGate, lockGate, asyncHandler(async (req, res) => {
+assessmentRouter.post('/teams/:id/evidence', scoreGate, asyncHandler(async (req, res) => {
   const id = requireTeamId(req.params['id']);
   const body = req.body as { dimension_id?: string | null; source_type?: string; excerpt?: string };
   if (!body.excerpt || typeof body.excerpt !== 'string') throw new ValidationError('excerpt is required');
@@ -236,14 +227,14 @@ function refuse(res: express.Response, result: { status: number; reason: string 
 // AT-4: evidence is corrected by its author while the dimension is undecided
 // (the earlier text kept), and withdrawn with a reason by its author or a
 // lead, never deleted. The actor is the session, never the body.
-assessmentRouter.patch('/teams/:id/evidence/:evidenceId', scoreGate, lockGate, asyncHandler(async (req, res) => {
+assessmentRouter.patch('/teams/:id/evidence/:evidenceId', scoreGate, asyncHandler(async (req, res) => {
   const id = requireTeamId(req.params['id']);
   const result = await provider.correctEvidence(id, String(req.params['evidenceId'] ?? ''), teamActor(req), (req.body as { excerpt?: unknown })?.excerpt);
   if (!result.ok) { refuse(res, result); return; }
   res.json(result.evidence);
 }));
 
-assessmentRouter.post('/teams/:id/evidence/:evidenceId/withdraw', scoreGate, lockGate, asyncHandler(async (req, res) => {
+assessmentRouter.post('/teams/:id/evidence/:evidenceId/withdraw', scoreGate, asyncHandler(async (req, res) => {
   const id = requireTeamId(req.params['id']);
   const isLead = await roleMayHoldAction(req.session?.role ?? '', 'ApproveException');
   const result = await provider.withdrawEvidence(id, String(req.params['evidenceId'] ?? ''), { ...teamActor(req), isLead },
@@ -254,7 +245,7 @@ assessmentRouter.post('/teams/:id/evidence/:evidenceId/withdraw', scoreGate, loc
 
 // "Request N/A" (AT-4, audit AS-25): anyone who may score asks, with a
 // reason, under their own session; a lead other than them decides.
-assessmentRouter.post('/teams/:id/exceptions', scoreGate, lockGate, asyncHandler(async (req, res) => {
+assessmentRouter.post('/teams/:id/exceptions', scoreGate, asyncHandler(async (req, res) => {
   const id = requireTeamId(req.params['id']);
   const body = req.body as { dimension_id?: unknown; reason?: unknown };
   const result = await provider.requestException(id, String(body?.dimension_id ?? ''), body?.reason, teamActor(req));
@@ -276,7 +267,7 @@ assessmentRouter.get('/teams/:id/exceptions', viewGate, asyncHandler(async (req,
 // provider 409s when approved_by === the exception's requested_by. Only
 // admin may push past that with an explicit { override: true }, and doing
 // so is audit-logged (never silent).
-assessmentRouter.patch('/teams/:id/exceptions/:dimensionId', approveGate, lockGate, asyncHandler(async (req, res) => {
+assessmentRouter.patch('/teams/:id/exceptions/:dimensionId', approveGate, asyncHandler(async (req, res) => {
   const id = requireTeamId(req.params['id']);
   const dimensionId = String(req.params['dimensionId'] ?? '');
   const body = req.body as { status?: 'approved' | 'denied'; override?: boolean; reason?: unknown };
@@ -344,7 +335,7 @@ function parseAttendees(raw: unknown): string[] {
 
 const INTAKE_TEXT_SOURCE_TYPES = new Set(['survey', 'transcript', 'document', 'artifact', 'touchpoint']);
 
-assessmentRouter.post('/teams/:id/intake/text', scoreGate, lockGate, asyncHandler(async (req, res) => {
+assessmentRouter.post('/teams/:id/intake/text', scoreGate, asyncHandler(async (req, res) => {
   const id = requireTeamId(req.params['id']);
   const body = req.body as {
     dimension_id?: string | null; text?: string;
@@ -362,7 +353,7 @@ assessmentRouter.post('/teams/:id/intake/text', scoreGate, lockGate, asyncHandle
   res.status(201).json(item);
 }));
 
-assessmentRouter.post('/teams/:id/intake/image', scoreGate, lockGate, asyncHandler(async (req, res) => {
+assessmentRouter.post('/teams/:id/intake/image', scoreGate, asyncHandler(async (req, res) => {
   const id = requireTeamId(req.params['id']);
   const body = req.body as { dimension_id?: string | null; filename?: string };
   if (!body.filename || typeof body.filename !== 'string') throw new ValidationError('filename is required');
@@ -373,7 +364,7 @@ assessmentRouter.post('/teams/:id/intake/image', scoreGate, lockGate, asyncHandl
 
 // The deterministic apply-scores seam: an agent's JSON output is validated
 // and applied here — never written by the agent directly.
-assessmentRouter.post('/teams/:id/scores/apply', scoreGate, lockGate, asyncHandler(async (req, res) => {
+assessmentRouter.post('/teams/:id/scores/apply', scoreGate, asyncHandler(async (req, res) => {
   const id = requireTeamId(req.params['id']);
   const body = req.body as provider.ApplyScoresPayload;
   if (!Array.isArray(body?.scores)) throw new ValidationError('scores must be an array');
