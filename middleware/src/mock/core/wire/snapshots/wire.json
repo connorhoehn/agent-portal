@@ -1,6 +1,6 @@
 {
-  "capturedAt": "2026-12-02T15:35:06.595Z",
-  "serverHandlerSha": "a36a09dd557e8d8a2a82d0ed28a4e100b4fbe4badee9dced0b27f7613642dcc9",
+  "capturedAt": "2026-12-02T16:25:55.843Z",
+  "serverHandlerSha": "fa609d1b8eb3a38b63aada30a2d9564595fd98b06046cf8a3055ee7862d666ac",
   "baseUrl": "http://127.0.0.1:3011",
   "personas": [
     "orgiq/admin",
@@ -2270,6 +2270,13 @@
         "$[].followups_open": "number",
         "$[].id": "string",
         "$[].name": "string",
+        "$[].round": "object",
+        "$[].round.number": "number",
+        "$[].round.opened_at": "string",
+        "$[].round.opened_by": "string",
+        "$[].round.reason": "null",
+        "$[].round.signed_off_at": "null",
+        "$[].round.signed_off_by": "null",
         "$[].status": "string",
         "$[].updated_at": "string",
         "$[].workflow_step": "number",
@@ -2404,6 +2411,13 @@
         "team.repos[]": "object",
         "team.repos[].gitlab_url": "string",
         "team.repos[].name": "string",
+        "team.round": "object",
+        "team.round.number": "number",
+        "team.round.opened_at": "string",
+        "team.round.opened_by": "string",
+        "team.round.reason": "null",
+        "team.round.signed_off_at": "null",
+        "team.round.signed_off_by": "null",
         "team.status": "string",
         "team.updated_at": "string",
         "team.workflow_step": "number",
@@ -2514,6 +2528,25 @@
         "team_id": "string"
       },
       "values": {}
+    },
+    "GET /api/assessment/teams/:id/publications": {
+      "persona": "orgiq/admin",
+      "status": 200,
+      "shape": {
+        "$": "object",
+        "publications": "array",
+        "round": "object",
+        "round.number": "number",
+        "round.opened_at": "string",
+        "round.opened_by": "string",
+        "round.reason": "null",
+        "round.signed_off_at": "null",
+        "round.signed_off_by": "null"
+      },
+      "values": {}
+    },
+    "GET /api/assessment/teams/:id/publications/:publicationId": {
+      "skipped": "no value found for :publicationId under /api/assessment/teams/TEAM-001/publications (orgiq/admin); no value found for :publicationId under /api/assessment/teams/TEAM-001/publications (assessment/admin); no value found for :id under /api/assessment/teams (anonymous)"
     },
     "GET /api/assessment/teams/:id/recommendations": {
       "persona": "orgiq/admin",

@@ -1,6 +1,6 @@
 {
-  "capturedAt": "2026-12-02T15:35:15.128Z",
-  "serverHandlerSha": "a36a09dd557e8d8a2a82d0ed28a4e100b4fbe4badee9dced0b27f7613642dcc9",
+  "capturedAt": "2026-12-02T16:26:04.552Z",
+  "serverHandlerSha": "fa609d1b8eb3a38b63aada30a2d9564595fd98b06046cf8a3055ee7862d666ac",
   "baseUrl": "http://127.0.0.1:3011",
   "policy": "middleware/src/mock/core/wire/write-policy.ts",
   "intercepted": [
@@ -351,6 +351,7 @@
         "contributors[].initials": "string",
         "contributors[].name": "string",
         "created_at": "string",
+        "current_round": "null",
         "exceptions": "array",
         "exceptions[]": "object",
         "exceptions[].approved_at": "string",
@@ -1309,12 +1310,49 @@
         "text"
       ]
     },
+    "POST /api/assessment/teams/:id/publications": {
+      "persona": "assessment/admin",
+      "status": 409,
+      "shape": {
+        "$": "object",
+        "error": "string"
+      },
+      "values": {},
+      "sent": [
+        "note"
+      ]
+    },
     "POST /api/assessment/teams/:id/reset-assessment": {
       "persona": "assessment/admin",
       "status": 200,
       "shape": {
         "$": "object",
         "approved_exceptions_cleared": "number",
+        "closed": "object",
+        "closed.dimensions": "array",
+        "closed.dimensions[]": "object",
+        "closed.dimensions[].claimed_level": "null|number",
+        "closed.dimensions[].dimension_id": "string",
+        "closed.dimensions[].evidence_counted": "number",
+        "closed.dimensions[].is_na": "boolean",
+        "closed.dimensions[].level": "null|number",
+        "closed.dimensions[].verified_level": "null|number",
+        "closed.exceptions": "array",
+        "closed.exceptions[]": "object",
+        "closed.exceptions[].decision_reason": "null",
+        "closed.exceptions[].dimension_id": "string",
+        "closed.exceptions[].reason": "string",
+        "closed.exceptions[].requested_by_name": "null",
+        "closed.exceptions[].status": "string",
+        "closed.id": "string",
+        "closed.kind": "string",
+        "closed.note": "string",
+        "closed.published_at": "string",
+        "closed.published_by": "string",
+        "closed.published_by_name": "string",
+        "closed.round_number": "number",
+        "closed.target_level": "number",
+        "closed.team_id": "string",
         "note": "string",
         "ok": "boolean",
         "other_exceptions_cleared": "number",
@@ -1326,9 +1364,23 @@
         "previous_result.dimensions[].level": "null|number",
         "previous_result.reset_at": "string",
         "previous_result.reset_by": "string",
-        "questions_closed": "number"
+        "questions_closed": "number",
+        "round": "object",
+        "round.number": "number",
+        "round.opened_at": "string",
+        "round.opened_by": "string",
+        "round.reason": "string",
+        "round.signed_off_at": "null",
+        "round.signed_off_by": "null"
       },
-      "values": {},
+      "values": {
+        "closed.exceptions[].status": [
+          "requested"
+        ],
+        "closed.kind": [
+          "round_closed"
+        ]
+      },
       "sent": []
     },
     "POST /api/assessment/teams/:id/restore": {
@@ -1340,6 +1392,69 @@
       },
       "values": {},
       "sent": []
+    },
+    "POST /api/assessment/teams/:id/rounds": {
+      "persona": "assessment/admin",
+      "status": 201,
+      "shape": {
+        "$": "object",
+        "approved_exceptions_cleared": "number",
+        "closed": "object",
+        "closed.dimensions": "array",
+        "closed.dimensions[]": "object",
+        "closed.dimensions[].claimed_level": "null|number",
+        "closed.dimensions[].dimension_id": "string",
+        "closed.dimensions[].evidence_counted": "number",
+        "closed.dimensions[].is_na": "boolean",
+        "closed.dimensions[].level": "null|number",
+        "closed.dimensions[].verified_level": "null|number",
+        "closed.exceptions": "array",
+        "closed.exceptions[]": "object",
+        "closed.exceptions[].decision_reason": "null",
+        "closed.exceptions[].dimension_id": "string",
+        "closed.exceptions[].reason": "string",
+        "closed.exceptions[].requested_by_name": "null",
+        "closed.exceptions[].status": "string",
+        "closed.id": "string",
+        "closed.kind": "string",
+        "closed.note": "string",
+        "closed.published_at": "string",
+        "closed.published_by": "string",
+        "closed.published_by_name": "string",
+        "closed.round_number": "number",
+        "closed.target_level": "number",
+        "closed.team_id": "string",
+        "note": "string",
+        "ok": "boolean",
+        "other_exceptions_cleared": "number",
+        "previous_result": "object",
+        "previous_result.dimensions": "array",
+        "previous_result.dimensions[]": "object",
+        "previous_result.dimensions[].dimension_id": "string",
+        "previous_result.dimensions[].is_na": "boolean",
+        "previous_result.dimensions[].level": "null|number",
+        "previous_result.reset_at": "string",
+        "previous_result.reset_by": "string",
+        "questions_closed": "number",
+        "round": "object",
+        "round.number": "number",
+        "round.opened_at": "string",
+        "round.opened_by": "string",
+        "round.reason": "string",
+        "round.signed_off_at": "null",
+        "round.signed_off_by": "null"
+      },
+      "values": {
+        "closed.exceptions[].status": [
+          "requested"
+        ],
+        "closed.kind": [
+          "round_closed"
+        ]
+      },
+      "sent": [
+        "reason"
+      ]
     },
     "POST /api/assessment/teams/:id/scores/apply": {
       "persona": "assessment/admin",
