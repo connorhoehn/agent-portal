@@ -113,7 +113,9 @@ describe('the sprint envelope burns down in dev:mock', () => {
     await dispatch();
     // A window that closed yesterday cannot contain a run recorded a moment
     // ago — ends_on is inclusive, so the exclusive upper bound is the day after.
-    const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
+    // Two days back, not one: the window is read in the server's local day while this
+    // date is UTC, so in the hours after UTC midnight "yesterday" in UTC is still today here.
+    const yesterday = new Date(Date.now() - 2 * 86_400_000).toISOString().slice(0, 10);
     expect(await dispatchedSpendInWindow({
       orgProjectId: AUTH, dispatchedBy: NORA, startsOn: null, endsOn: yesterday,
     })).toEqual({ spentUsd: 0, attributionAvailable: true, unknownCount: 0 });

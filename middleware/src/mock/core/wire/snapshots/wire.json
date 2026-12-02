@@ -1,6 +1,6 @@
 {
-  "capturedAt": "2026-12-01T23:33:11.301Z",
-  "serverHandlerSha": "edcfe0ea92e4bd83f49d96609a4860e220ffe47463aa13c53bc7475455190e42",
+  "capturedAt": "2026-12-02T00:15:34.832Z",
+  "serverHandlerSha": "6c605167876ba5800c7edde8b5098d239fb328342bfa640ceeb9394af68167c4",
   "baseUrl": "http://127.0.0.1:3011",
   "personas": [
     "orgiq/admin",
@@ -5076,8 +5076,8 @@
           "ORG-DSAPI-4",
           "ORG-FS-1",
           "ORG-FS-3",
-          "ORG-FS-4",
           "ORG-INF-1",
+          "ORG-INF-3",
           "ORG-LAKE-2",
           "ORG-LAKE-3",
           "ORG-LAKE-4",
@@ -12344,6 +12344,7 @@
           "initiative"
         ],
         "results[].status": [
+          "active",
           "approved",
           "done",
           "escalated",
@@ -12354,6 +12355,7 @@
           "resolved"
         ],
         "results[].type": [
+          "bot",
           "decision",
           "knowledge",
           "person",
@@ -13291,7 +13293,7 @@
         "entries[].costBasis": "string",
         "entries[].costUsd": "number",
         "entries[].initiativeId": "null",
-        "entries[].model": "string",
+        "entries[].model": "null|string",
         "entries[].runRef": "null",
         "entries[].source": "string",
         "entries[].sourceId": "string",
@@ -13741,7 +13743,6 @@
       "values": {
         "edges[].status": [
           "completed",
-          "error",
           "idle",
           "running",
           "waiting"
@@ -13755,7 +13756,6 @@
         ],
         "nodes[].status": [
           "completed",
-          "error",
           "idle",
           "running",
           "waiting"
@@ -14660,6 +14660,7 @@
         "TimeoutError",
         "arrow",
         "behavioural",
+        "bot",
         "browser screenshot",
         "bug",
         "collaborates",
