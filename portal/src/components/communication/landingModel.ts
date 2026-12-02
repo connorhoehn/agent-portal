@@ -1,5 +1,5 @@
 // What the Communication plane opens when no conversation is named
-// (`/iq/communication`, `/assessment/communication`, `/pipelines/communication`):
+// (`/iq/communication`, `/assessment/communication`):
 // docs/layout-cascade.md rule 6 — a landing shows real content, never a
 // "Pick a channel" placeholder. The user's own default conversation opens
 // directly: the first of their groups whose bound Social channel they are in,

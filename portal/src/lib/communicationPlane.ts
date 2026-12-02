@@ -17,7 +17,7 @@ import type { SocialDm } from '../pages/social/socialChat.ts';
 export const COMMUNICATION_PATHS = {
   orgiq: '/iq/communication',
   assessment: '/assessment/communication',
-  pipelines: '/pipelines/communication',
+  // Not Pipelines (ledger PL-3, audit SW-23): its chat is off, so the plane was a dead end for every role.
 } as const;
 export type CommunicationTenant = keyof typeof COMMUNICATION_PATHS;
 

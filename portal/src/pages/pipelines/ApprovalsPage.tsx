@@ -27,6 +27,7 @@ import {
   MetaLine,
   Stack,
   Textarea,
+  T,
   Tooltip,
   type DataTableColumn,
 } from '@connorhoehn/ui-components/shared';
@@ -62,10 +63,11 @@ const stepLabel = (id: string): string => STEP_LABELS[id] ?? id.charAt(0).toUppe
 interface ApprovalsResponse { approvals: ApprovalRequest[]; total: number; unavailable: Array<{ source: string; error: string }> }
 
 const COLUMNS: DataTableColumn<ApprovalRequest>[] = [
-  { key: 'title', header: 'Waiting step', render: (a) => a.title },
+  // Fits at 1280 with the rail open (ledger PL-3, audit PA-15): the title truncates with its full text as the tooltip.
+  { key: 'title', header: 'Waiting step', render: (a) => <T size="sm" title={a.title} className="block max-w-[18rem] truncate">{a.title}</T> },
   { key: 'source', header: 'Asked by', width: '128px', render: (a) => <Chip tone="neutral" size="xs">{approvalSourceLabel(a.source)}</Chip> },
   { key: 'step', header: 'Step', render: (a) => stepLabel(a.stepId) },
-  { key: 'approvers', header: 'Approved by', render: (a) => approverSummary(a.requiredRoles, a.rolesDefaulted) },
+  { key: 'approvers', header: 'Approver', render: (a) => { const t = approverSummary(a.requiredRoles, a.rolesDefaulted); return <T size="sm" title={t} className="block max-w-[8rem] truncate">{t}</T>; } },
   {
     key: 'requestedAt', header: 'Waiting since', numeric: true, sortable: true,
     compare: (x, y) => (x.requestedAt ?? '').localeCompare(y.requestedAt ?? ''),

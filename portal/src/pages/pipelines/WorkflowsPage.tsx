@@ -21,8 +21,10 @@ import {
   ConfirmDialog,
   DataTable,
   IconButton,
+  Inline,
   MetaLine,
   PlayCircleIcon,
+  T,
   type DataTableColumn,
 } from '@connorhoehn/ui-components/shared';
 import { useState } from 'react';
@@ -48,16 +50,15 @@ import { useDryRun } from './useDryRun';
 interface WorkflowsResponse { runbooks: RunbookRow[]; total: number; unavailable: Array<{ source: string; error: string }> }
 
 const BASE_COLUMNS: DataTableColumn<RunbookRow>[] = [
-  { key: 'title', header: 'Workflow', sortable: true, compare: (a, b) => a.title.localeCompare(b.title), render: (r) => <RecordLink to={definitionHref(r.id)}>{r.title}</RecordLink> },
+  // Fits at 1280 with the rail open (ledger PL-3, audit PA-15): the title truncates, and the last dry-run's state and time share a column.
+  { key: 'title', header: 'Workflow', sortable: true, compare: (a, b) => a.title.localeCompare(b.title), render: (r) => <RecordLink to={definitionHref(r.id)}><T size="sm" title={r.title} className="block max-w-[16rem] truncate">{r.title}</T></RecordLink> },
   { key: 'rung', header: 'Rung', render: (r) => rungLabel(r.runbook) },
   { key: 'steps', header: 'Steps', numeric: true, render: (r) => r.steps.length },
   {
-    key: 'lastDryRunStatus', header: 'Last dry-run', width: '128px',
-    render: (r) => (r.runbook.lastDryRun ? <PipelineRunStatusChip status={r.runbook.lastDryRun.status} /> : 'never'),
-  },
-  {
-    key: 'lastDryRun', header: 'Dry-run at', numeric: true,
-    render: (r) => (r.runbook.lastDryRun ? relativeTime(r.runbook.lastDryRun.startedAt) : '—'),
+    key: 'lastDryRun', header: 'Last dry-run',
+    render: (r) => (r.runbook.lastDryRun
+      ? <Inline gap="xs" align="center" wrap={false}><PipelineRunStatusChip status={r.runbook.lastDryRun.status} /><T size="xs" tone="secondary">{relativeTime(r.runbook.lastDryRun.startedAt)}</T></Inline>
+      : 'never'),
   },
   {
     key: 'promotion', header: 'Promotion',

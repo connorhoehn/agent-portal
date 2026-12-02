@@ -156,7 +156,100 @@ if (!only || only.startsWith('W11')) {
 }
 
 // ── PL-3 ────────────────────────────────────────────────────────────────────
-// (Added with the PL-3 commit.)
+const LISTS = ['definitions', 'workflows', 'queues', 'runs', 'approvals', 'artifacts', 'decks', 'agents', 'bots', 'commands', 'logging'];
+/** Every table in main: wider than its box (a horizontal scroll), or a header cell cut short or past the right edge. */
+const clipped = (page) => page.evaluate(() => {
+  const main = document.querySelector('main');
+  const right = main.getBoundingClientRect().right;
+  const out = [];
+  for (const table of main.querySelectorAll('table')) {
+    if (!table.offsetParent) continue;
+    let box = table.parentElement;
+    while (box && box !== main && box.scrollWidth <= box.clientWidth + 1) box = box.parentElement;
+    if (box && box !== main) out.push(`scrolls ${box.scrollWidth}>${box.clientWidth}`);
+    for (const th of table.querySelectorAll('thead th')) {
+      const r = th.getBoundingClientRect();
+      const label = th.innerText.trim();
+      if (r.right > right + 1) out.push(`"${label}" past the edge`);
+      else if (label && th.scrollWidth > th.clientWidth + 1) out.push(`"${label}" cut`);
+    }
+  }
+  return out;
+});
+const RAW = /\b(agent-run:|job:job-|runbook:|agent:orgiq|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-|\d+ events at)\b|(^|\s)(\*|\d+)\s+(\*|\d+)\s+\*\s+\*\s+(\*|\d)(\s|$)/m;
+
+if (!only || only.startsWith('PL3')) {
+  for (const width of [1440, 1280]) {
+    await step(`PL3.a Pipelines list pages at ${width}: no column clipped, no raw ids or cron strings`, async () => {
+      const kofi = await signIn('u-kofi', 'pipelines', null, width);
+      const rows = [];
+      for (const p of LISTS) {
+        const page = await open(kofi, `/pipelines/${p}`);
+        await page.locator('main table, main [role="table"]').first().waitFor({ timeout: 8_000 }).catch(() => undefined);
+        await page.waitForTimeout(300);
+        const cut = await clipped(page);
+        const raw = (await mainText(page)).match(RAW)?.[0]?.trim();
+        rows.push({ p, cut, raw });
+        if (cut.length || raw || p === 'runs' || p === 'definitions') await shot(page, `pl3-${width}-${p}`);
+        await page.close();
+      }
+      await kofi.close();
+      const bad = rows.filter((r) => r.cut.length || r.raw);
+      return { ok: bad.length === 0, detail: `${rows.length - bad.length}/${rows.length} clean${bad.length ? `; ${bad.map((r) => `${r.p}: ${[...r.cut, r.raw ? `raw "${r.raw}"` : ''].filter(Boolean).join(', ')}`).join(' | ')}` : ''}` };
+    });
+  }
+
+  await step('PL3.b the work graph opens a run', async () => {
+    const kofi = await signIn('u-kofi', 'pipelines', null);
+    const page = await open(kofi, '/pipelines/activity');
+    // A run card carries its own View action; a step or flow-run card opens the run it belongs to.
+    await page.locator('[data-testid^="work-node-"]').first().waitFor({ timeout: 20_000 }).catch(() => undefined);
+    const ids = await page.locator('[data-testid^="work-node-"]').evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')));
+    const card = page.locator('[data-testid^="work-node-prun:"]').first();
+    if (!(await card.count())) { const d = `no run card; cards=[${ids.slice(0, 8).join(' ')}] ${await shot(page, 'pl3-graph')}`; await kofi.close(); return { ok: false, detail: d }; }
+    const cards = await page.locator('[data-testid^="work-node-"]').count();
+    await card.click();
+    await shot(page, 'pl3-graph-selected');
+    await card.getByRole('button', { name: /View|Open/ }).first().click({ timeout: 10_000 });
+    await page.waitForURL(/\/pipelines\/runs\/[^/]+/, { timeout: 20_000 });
+    await settle(page);
+    const detail = `cards=${cards} landed=${new URL(page.url()).pathname} ${await shot(page, 'pl3-graph-run')}`;
+    await kofi.close();
+    return { ok: true, detail };
+  });
+
+  await step('PL3.c no Communication in the Pipelines rail or palette, and its old address lands on Runs', async () => {
+    const kofi = await signIn('u-kofi', 'pipelines', null);
+    const page = await open(kofi, '/pipelines/runs');
+    const rail = await page.locator('nav').allInnerTexts().then((a) => a.join('\n'));
+    const old = await open(kofi, '/pipelines/communication/channels');
+    await old.waitForURL(/\/pipelines\/runs/, { timeout: 20_000 }).catch(() => undefined);
+    const text = await mainText(old);
+    const ok = !/Communication/.test(rail) && /\/pipelines\/runs/.test(old.url()) && !/Ask an admin for Social access/.test(text);
+    const detail = `rail has Communication=${/Communication/.test(rail)} old address→${new URL(old.url()).pathname} ${await shot(old, 'pl3-old-communication')}`;
+    await kofi.close();
+    return { ok, detail };
+  });
+
+  await step('PL3.d a run-report deck prints names, not raw ids', async () => {
+    const kofi = await signIn('u-kofi', 'pipelines', null);
+    const list = await (await kofi.request.get(`${portal}/api/pipelines/decks`)).json();
+    const decks = list.decks ?? list.items ?? [];
+    const page = await open(kofi, '/pipelines/decks');
+    const listText = await mainText(page);
+    let deckText = '';
+    if (decks[0]?.id) {
+      const deck = await open(kofi, `/pipelines/decks/${encodeURIComponent(decks[0].id)}`);
+      await deck.waitForTimeout(1500);
+      deckText = await mainText(deck);
+      await shot(deck, 'pl3-deck');
+    }
+    const raw = (listText + '\n' + deckText).match(/agent-run:[0-9a-f-]+|Definition: agent:|agent:orgiq-[a-z-]+ ·/)?.[0];
+    const detail = `decks=${decks.length} raw=${raw ?? 'none'} ${await shot(page, 'pl3-decks')}`;
+    await kofi.close();
+    return { ok: !raw, detail };
+  });
+}
 
 await browser.close();
 fs.writeFileSync(path.join(out, 'results.json'), JSON.stringify(results, null, 2));

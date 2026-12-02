@@ -63,11 +63,16 @@ test('the rail door counts DMs with new messages, on the active tenantâ€™s Commu
 });
 
 test('paths: one per non-Social tenant, and every former Calls page lands on the Calls shelf', () => {
-  assert.deepEqual(COMMUNICATION_PATHS, { orgiq: '/iq/communication', assessment: '/assessment/communication', pipelines: '/pipelines/communication' });
+  // Pipelines has no Communication (ledger PL-3, audit SW-23): its chat is off (tenants/manifest.json huddleChat false),
+  // so every page there read "Ask an admin for Social access" for every role. Access and Candidates have none either.
+  assert.deepEqual(COMMUNICATION_PATHS, { orgiq: '/iq/communication', assessment: '/assessment/communication' });
   assert.equal(communicationPath('social'), null);
+  assert.equal(communicationPath('pipelines'), null);
   assert.equal(legacyCallsTarget('orgiq'), '/iq/communication/calls');
   const app = readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '../../App.tsx'), 'utf8');
-  for (const tenant of ['orgiq', 'assessment', 'pipelines'] as const) {
+  assert.ok(!app.includes('CommunicationPlane route="channels" />} />} />\n            </Route>\n            <Route path="calls" element={<Navigate to="/pipelines'), 'no Pipelines plane routes');
+  assert.ok(!app.includes('/pipelines/communication/calls'), 'no Pipelines Calls shelf');
+  for (const tenant of ['orgiq', 'assessment'] as const) {
     assert.ok(app.includes(`<Navigate to="${legacyCallsTarget(tenant)}" replace />`), `App.tsx redirects ${tenant}'s calls to ${legacyCallsTarget(tenant)}`);
   }
 });
@@ -77,8 +82,10 @@ test('nav model: rail, palette and trail say Communication; Social keeps Meet â€
   const layout = readFileSync(path.join(shell, 'Layout.tsx'), 'utf8');
   const palette = readFileSync(path.join(shell, 'portalCommands.ts'), 'utf8');
   const expected: Array<[string, string, string]> = [
-    ['/iq/communication', 'orgiq', 'Engage'], ['/assessment/communication', 'assessment', 'Assess'], ['/pipelines/communication', 'pipelines', 'Runs'],
+    ['/iq/communication', 'orgiq', 'Engage'], ['/assessment/communication', 'assessment', 'Assess'],
   ];
+  assert.ok(!layout.includes("'/pipelines/communication'"), 'the Pipelines rail has no Communication');
+  assert.ok(!palette.includes("'/pipelines/communication'"), 'the palette has no Pipelines Communication');
   for (const [p, tenant, group] of expected) {
     assert.match(layout, new RegExp(`path: '${p}',\\s*label: 'Communication',\\s*tenant: '${tenant}',\\s*group: '${group}'`), `rail row ${p}`);
     assert.match(palette, new RegExp(`label: 'Communication',[^\\n]*path: '${p}', tenant: '${tenant}', group: '${group}'`), `palette row ${p}`);

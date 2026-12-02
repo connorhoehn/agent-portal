@@ -482,19 +482,10 @@ export function App() {
             <Route path="runs/:id" element={<Page element={<PipelinesRunDetailPage />} />} />
             {/* The activity graph: open to every pipelines role (ViewPipelines), like /api/pipelines/work-graph. */}
             <Route path="activity" element={<Page element={<PipelinesActivityPage />} />} />
-            {/* Communication: the Social plane embedded here; Social reads gated on the Social grant, the Calls shelf on ViewPipelines. */}
-            <Route path="communication">
-              <Route index element={<Page element={<CommunicationPlane route="channels" />} />} />
-              <Route path="channels" element={<Page element={<CommunicationPlane route="channels" />} />} />
-              <Route path="channels/:slug" element={<Page element={<CommunicationPlane route="channels" />} />} />
-              <Route path="dms" element={<Page element={<CommunicationPlane route="dms" />} />} />
-              <Route path="dms/:lobby" element={<Page element={<CommunicationPlane route="dms" />} />} />
-              <Route path="teams" element={<Page element={<CommunicationPlane route="teams" />} />} />
-              <Route path="rooms" element={<Page element={<CommunicationPlane route="rooms" />} />} />
-              <Route path="calls" element={<Page element={<CommunicationPlane route="calls" />} />} />
-              <Route path="recordings" element={<Page element={<CommunicationPlane route="recordings" />} />} />
-            </Route>
-            <Route path="calls" element={<Navigate to="/pipelines/communication/calls" replace />} />
+            {/* No Communication here (ledger PL-3, audit SW-23): Pipelines' chat is off, so the Social plane was a dead end
+                for every role. Old links land on Runs. */}
+            <Route path="communication/*" element={<Navigate to="/pipelines/runs" replace />} />
+            <Route path="calls" element={<Navigate to="/pipelines/runs" replace />} />
             <Route path="decks" element={<Page element={<PipelinesRunReportsPage />} />} />
             <Route path="decks/new" element={<Page element={<PipelinesNewDeckPage />} />} />
             <Route path="decks/:deckId" element={<Page element={<PipelinesRunDeckPage />} />} />

@@ -160,7 +160,6 @@ export const NAVIGATE_PAGE_IDS: ReadonlyArray<{ id: string; tenants: readonly st
   { id: 'queues', tenants: ['pipelines'] },
   { id: 'runs', tenants: ['pipelines'] },
   { id: 'work-graph', tenants: ['pipelines'] },
-  { id: 'communication', tenants: ['pipelines'] },
   { id: 'approvals', tenants: ['pipelines'] },
   { id: 'artifacts', tenants: ['pipelines'] },
   { id: 'run-reports', tenants: ['pipelines'] },

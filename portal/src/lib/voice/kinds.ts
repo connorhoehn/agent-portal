@@ -496,7 +496,9 @@ const PIPELINES: readonly KindSpec[] = [
     kind: 'deck', label: 'decks', action: 'ViewPipelines',
     list: { path: '/api/pipelines/decks' }, get: { path: '/api/pipelines/decks/:id' }, href: (id) => `/pipelines/decks/${enc(id)}`,
   },
-  ...socialKinds('/api/social/plane', '/pipelines/communication', false),
+  // Pipelines has no Communication page (ledger PL-3): voice still reads the plane for a person with a Social grant,
+  // but a conversation it finds has no page to open here.
+  ...socialKinds('/api/social/plane', '/pipelines', false).map(({ href: _href, ...k }) => k),
   // Example decks (docs/deck-edit-operations.md): a row opens the new-deck page with it chosen.
   {
     kind: 'deck-template', label: 'example decks', one: 'example deck',

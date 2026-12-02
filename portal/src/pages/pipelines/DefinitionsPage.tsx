@@ -15,6 +15,7 @@ import {
   Banner,
   Chip,
   DataTable,
+  Inline,
   T,
   type DataTableColumn,
 } from '@connorhoehn/ui-components/shared';
@@ -30,7 +31,6 @@ import { PipelineRunStatusChip } from '../../components/runs/PipelineRunParts';
 import { useFetch } from '../../hooks/useFetch';
 import {
   DEFINITION_KIND_OPTIONS,
-  approverSummary,
   definitionHref,
   matchesDefinition,
   triggerSummary,
@@ -44,28 +44,26 @@ import { DefinitionDiscussion, DefinitionRecord } from './DefinitionRecord';
 const COLUMNS: DataTableColumn<PipelineDefinition>[] = [
   {
     key: 'title', header: 'Definition', sortable: true, compare: (a, b) => a.title.localeCompare(b.title),
-    render: (d) => <T size="sm" title={d.title} className="block max-w-[26rem] truncate">{d.title}</T>,
+    render: (d) => <T size="sm" title={d.title} className="block max-w-[12rem] truncate">{d.title}</T>,
   },
   {
     key: 'state', header: 'State', width: '96px',
     render: (d) => (d.enabled ? <Chip tone="success" size="xs">active</Chip> : <Chip tone="neutral" size="xs">{d.orphaned ? 'orphaned' : 'inactive'}</Chip>),
   },
-  { key: 'kind', header: 'Kind', render: (d) => kindLabel(d.kind) },
-  { key: 'owner', header: 'Owner', render: (d) => d.ownerName ?? d.owner ?? <T size="xs" tone="tertiary">—</T> },
-  { key: 'contextTenant', header: 'Acts for', render: (d) => <Chip tone="neutral" size="xs">{contextTenantLabel(d.contextTenant)}</Chip> },
-  { key: 'triggers', header: 'Triggers', render: (d) => triggerSummary(d.triggers) },
-  { key: 'approvers', header: 'Approved by', render: (d) => approverSummary(d.effectiveApproverRoles, d.approversDefaulted) },
+  // Kind and who it acts for share a cell, and the approver is on the record, so the list fits at 1280 (ledger PL-3, PA-15).
+  { key: 'kind', header: 'Kind', render: (d) => <Inline gap="xs" align="center" wrap={false}><T size="sm">{kindLabel(d.kind)}</T><Chip tone="neutral" size="xs" title="Acts for">{contextTenantLabel(d.contextTenant)}</Chip></Inline> },
+  // Fits at 1280 with the rail open (ledger PL-3, audit PA-15): long cells truncate with the full text as the tooltip,
+  // the last run's state and time share one column, and the version is on the record, not the list.
+  { key: 'owner', header: 'Owner', render: (d) => { const o = d.ownerName ?? d.owner; return o ? <T size="sm" title={o} className="block max-w-[7rem] truncate">{o}</T> : <T size="xs" tone="tertiary">—</T>; } },
+  { key: 'triggers', header: 'Triggers', render: (d) => { const t = triggerSummary(d.triggers); return <T size="sm" title={t} className="block max-w-[7rem] truncate">{t}</T>; } },
   { key: 'runCount', header: 'Runs', numeric: true, sortable: true, compare: (a, b) => a.runCount - b.runCount, render: (d) => d.runCount },
   {
-    key: 'lastRunStatus', header: 'Last run', width: '112px',
-    render: (d) => (d.lastRun ? <PipelineRunStatusChip status={d.lastRun.status} /> : '—'),
-  },
-  {
-    key: 'lastRun', header: 'Last run at', numeric: true, sortable: true,
+    key: 'lastRun', header: 'Last run', sortable: true,
     compare: (a, b) => (a.lastRun?.startedAt ?? '').localeCompare(b.lastRun?.startedAt ?? ''),
-    render: (d) => (d.lastRun?.startedAt ? relativeTime(d.lastRun.startedAt) : '—'),
+    render: (d) => (d.lastRun
+      ? <Inline gap="xs" align="center" wrap={false}><PipelineRunStatusChip status={d.lastRun.status} />{d.lastRun.startedAt && <T size="xs" tone="secondary">{relativeTime(d.lastRun.startedAt)}</T>}</Inline>
+      : '—'),
   },
-  { key: 'version', header: 'Version', numeric: true, render: (d) => `v${d.version}` },
 ];
 
 export default function DefinitionsPage() {

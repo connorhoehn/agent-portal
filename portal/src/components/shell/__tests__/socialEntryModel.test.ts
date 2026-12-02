@@ -2,10 +2,10 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { showSocialTenantDoor, socialActivityPath, socialEntryTarget } from '../socialEntryModel.ts';
 
-test('orgiq, assessment and pipelines open their Communication plane', () => {
+test('orgiq and assessment open their Communication plane; pipelines, with no plane (ledger PL-3), opens the panel', () => {
   assert.deepEqual(socialEntryTarget({ tenant: 'orgiq', hasSocialGrant: true, pathname: '/iq/projects' }), { kind: 'navigate', path: '/iq/communication/channels' });
   assert.deepEqual(socialEntryTarget({ tenant: 'assessment', hasSocialGrant: true, pathname: '/assessment/runs' }), { kind: 'navigate', path: '/assessment/communication/channels' });
-  assert.deepEqual(socialEntryTarget({ tenant: 'pipelines', hasSocialGrant: true, pathname: '/pipelines/runs' }), { kind: 'navigate', path: '/pipelines/communication/channels' });
+  assert.deepEqual(socialEntryTarget({ tenant: 'pipelines', hasSocialGrant: true, pathname: '/pipelines/runs' }), { kind: 'panel' });
 });
 
 test('the page\'s bound channel opens as the conversation', () => {

@@ -318,8 +318,6 @@ export const PAGES: readonly PageEntry[] = [
     keywords: ['run', 'job', 'execution', 'status', 'ledger'] },
   { label: 'Work graph',         hint: 'Runs, steps and approvals for the day, not the run ledger', path: '/pipelines/activity',                       tenant: 'pipelines', group: 'Runs', pageId: 'work-graph',
     keywords: ['activity', 'graph', 'runs', 'approvals'] },
-  { label: 'Communication',      hint: 'Social channels and direct messages here, and huddles on runs', path: '/pipelines/communication', tenant: 'pipelines', group: 'Runs', pageId: 'communication',
-    keywords: ['communication', 'social', 'chat', 'message', 'dm', 'channel', 'mention', 'call', 'calls', 'huddle', 'missed', 'meeting', 'history'] },
   { label: 'Approvals',          hint: 'Steps waiting on a person',           path: '/pipelines/approvals',                        tenant: 'pipelines', group: 'Runs', pageId: 'approvals',
     keywords: ['approval', 'approve', 'review', 'waiting'] },
   { label: 'Artifacts',          hint: 'What runs produced',                  path: '/pipelines/artifacts',                        tenant: 'pipelines', group: 'Runs', pageId: 'artifacts',

@@ -220,7 +220,6 @@ const NAV_ITEMS: NavItem[] = [
   { path: '/pipelines/activity',      label: 'Work graph',    tenant: 'pipelines', group: 'Runs' },
   { path: '/pipelines/approvals',     label: 'Approvals',     tenant: 'pipelines', group: 'Runs' },
   // Communication: the Social plane, with run huddles as its Calls shelf; every pipelines role, so no roles.
-  { path: '/pipelines/communication', label: 'Communication', tenant: 'pipelines', group: 'Runs' },
   { path: '/pipelines/artifacts',     label: 'Artifacts',     tenant: 'pipelines', group: 'Runs' },
   // Beside Artifacts (what runs produced): the report decks built from runs, table first.
   { path: '/pipelines/decks',         label: 'Run reports',   tenant: 'pipelines', group: 'Runs' },

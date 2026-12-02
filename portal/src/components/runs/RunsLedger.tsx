@@ -42,7 +42,7 @@ import { EMPTY_RUN_FILTERS, parseRunCommand, resolveRunCommand, runCommandExampl
 function columns(showWorkspace: boolean, showInitiative: boolean, detailBase: string | null): DataTableColumn<PipelineRun>[] {
   return [
     { key: 'title', header: 'Run', render: (r) => {
-      const title = <T size="sm" title={r.context.title} className="block max-w-[32rem] truncate">{r.context.title}</T>;
+      const title = <T size="sm" title={r.context.title} className="block max-w-[16rem] truncate">{r.context.title}</T>;
       return detailBase ? <RecordLink to={runHref(detailBase, r.id)}>{title}</RecordLink> : title;
     }, sortable: true, compare: (a, b) => a.context.title.localeCompare(b.context.title) },
     {
@@ -52,10 +52,15 @@ function columns(showWorkspace: boolean, showInitiative: boolean, detailBase: st
       ),
     },
     ...(showInitiative ? [{ key: 'initiative', header: 'Initiative', render: (r: PipelineRun) => r.context.initiativeName ?? <T size="xs" tone="tertiary">—</T> }] : []),
-    { key: 'owner', header: 'Owner', render: (r) => r.ownerName ?? <T size="xs" tone="tertiary">—</T> },
+    // Narrow cells so all columns fit at 1280 with the rail open (ledger PL-3, audit SW-15, PA-15); the full text is the tooltip.
+    { key: 'owner', header: 'Owner', render: (r) => (r.ownerName ? <T size="sm" title={r.ownerName} className="block max-w-[9rem] truncate">{r.ownerName}</T> : <T size="xs" tone="tertiary">—</T>) },
     { key: 'kind', header: 'Kind', render: (r) => kindLabel(r.context.kind) },
     ...(showWorkspace ? [{ key: 'tenant', header: 'Acts for', render: (r: PipelineRun) => <Chip tone="neutral" size="xs">{contextTenantLabel(r.context.tenant)}</Chip> }] : []),
-    { key: 'triggerType', header: 'Started by', render: (r) => (r.triggeredByName ? `${r.triggeredByName} · ${r.context.trigger ?? r.triggerType}` : r.context.trigger ?? r.triggerType) },
+    { key: 'triggerType', header: 'Started by', render: (r) => {
+      const how = r.context.trigger ?? r.triggerType;
+      const text = r.triggeredByName ?? how;
+      return <T size="sm" title={r.triggeredByName ? `${r.triggeredByName} · ${how}` : how} className="block max-w-[9rem] truncate">{text}</T>;
+    } },
     { key: 'costUsd', header: 'Cost', numeric: true, render: (r) => (r.costUsd != null ? usd(r.costUsd, { precision: 4 }) : '—') },
     {
       key: 'startedAt', header: 'Started', numeric: true, sortable: true,

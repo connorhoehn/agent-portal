@@ -180,7 +180,7 @@ describe('tenant scoping (§6)', () => {
     expect(pages('orgiq', 'sme')).toEqual(expect.arrayContaining(['bots', 'computers']));
     expect(pages('orgiq', 'admin')).toEqual(pages('orgiq'));
     // The palette pages (the four new-deck pages and Run reports added with the deck pages), the three interviews homes and Upcoming (offered to no session until it is a voice tenant), the workspace picker.
-    expect(NAVIGATE_PAGES.length).toBe(120); // 120 with the Assessment rubric (AT-7)
+    expect(NAVIGATE_PAGES.length).toBe(119); // 120 with the Assessment rubric (AT-7); 119 without Pipelines Communication (PL-3)
     for (const p of NAVIGATE_PAGES) expect(p.path.startsWith('/')).toBe(true);
     for (const tenant of VOICE_TENANTS) expect(new Set(pages(tenant)).size).toBe(pages(tenant).length);
   });

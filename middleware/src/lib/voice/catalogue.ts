@@ -225,7 +225,6 @@ export const NAVIGATE_PAGES: ReadonlyArray<{ id: string; path: string; tenants: 
   { id: 'queues', path: '/pipelines/queues', tenants: ['pipelines'] },
   { id: 'runs', path: '/pipelines/runs', tenants: ['pipelines'] },
   { id: 'work-graph', path: '/pipelines/activity', tenants: ['pipelines'] },
-  { id: 'communication', path: '/pipelines/communication', tenants: ['pipelines'] },
   { id: 'approvals', path: '/pipelines/approvals', tenants: ['pipelines'] },
   { id: 'artifacts', path: '/pipelines/artifacts', tenants: ['pipelines'] },
   { id: 'run-reports', path: '/pipelines/decks', tenants: ['pipelines'] },

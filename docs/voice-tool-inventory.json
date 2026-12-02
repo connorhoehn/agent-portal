@@ -19,13 +19,13 @@
   "routesInSnapshot": 1026,
   "snapshotDuplicates": 0,
   "routesDeclaredNotInSnapshot": 10,
-  "pages": 119,
+  "pages": 118,
   "byKind": {
    "dev": 15,
    "write": 457,
    "read": 525,
    "internal": 39,
-   "navigate": 119
+   "navigate": 118
   },
   "byFamily": {
    "dev": {
@@ -363,15 +363,15 @@
     }
    },
    "navigate": {
-    "total": 119,
+    "total": 118,
     "read": 0,
     "write": 0,
-    "navigate": 119,
+    "navigate": 118,
     "internal": 0,
     "dev": 0,
-    "covered": 119,
+    "covered": 118,
     "v2": {
-     "open": 119
+     "open": 118
     }
    }
   },
@@ -391,8 +391,8 @@
   "coveredRoutes": 245,
   "coveredReads": 166,
   "coveredWrites": 79,
-  "coveredPages": 119,
-  "pagesWithPageId": 119,
+  "coveredPages": 118,
+  "pagesWithPageId": 118,
   "v1Tools": 16,
   "serverTools": 10,
   "v2Tools": 15,
@@ -1215,7 +1215,7 @@
    ],
    "mapsTo": "useNavigate() to the palette entry's path, the kept row's href, or the kind's href built from a typed ref; a name through the kind's list read (list's routes)",
    "routes": [],
-   "line": 736
+   "line": 735
   },
   {
    "name": "search",
@@ -1278,7 +1278,7 @@
      "path": "/api/interviews/search/answer"
     }
    ],
-   "line": 758
+   "line": 757
   },
   {
    "name": "list",
@@ -1533,7 +1533,7 @@
      "path": "/api/initiative-decks/:id/chart-reports"
     }
    ],
-   "line": 776
+   "line": 775
   },
   {
    "name": "get",
@@ -1776,7 +1776,7 @@
      "path": "/api/access/reviews/:id"
     }
    ],
-   "line": 799
+   "line": 798
   },
   {
    "name": "computer",
@@ -1835,7 +1835,7 @@
      "path": "/api/local-compute/nodes/:nodeId/work"
     }
    ],
-   "line": 812
+   "line": 811
   },
   {
    "name": "summary",
@@ -1954,7 +1954,7 @@
      "path": "/api/access/summary"
     }
    ],
-   "line": 836
+   "line": 835
   },
   {
    "name": "budget",
@@ -2009,7 +2009,7 @@
      "path": "/api/observability/cost/summary"
     }
    ],
-   "line": 850
+   "line": 849
   },
   {
    "name": "activity",
@@ -2038,7 +2038,7 @@
      "path": "/api/search"
     }
    ],
-   "line": 867
+   "line": 866
   },
   {
    "name": "message",
@@ -2069,7 +2069,7 @@
      "path": "/api/social/plane/work-sharing"
     }
    ],
-   "line": 881
+   "line": 880
   },
   {
    "name": "call",
@@ -2100,7 +2100,7 @@
      "path": "/api/social/plane/search"
     }
    ],
-   "line": 898
+   "line": 897
   },
   {
    "name": "set_status",
@@ -2116,7 +2116,7 @@
    ],
    "mapsTo": "usePresence('<tenant>:lobby') (the shell's tenant lobby, manifest presenceLobby) then usePresence('social:lobby') with a Social grant: setStatus(status) and updateMetadata({ statusMessage })",
    "routes": [],
-   "line": 914
+   "line": 913
   },
   {
    "name": "queue_work",
@@ -2333,7 +2333,7 @@
      "path": "/api/pipelines/runs/:id/events"
     }
    ],
-   "line": 926
+   "line": 925
   },
   {
    "name": "decide",
@@ -2450,7 +2450,7 @@
      "path": "/api/assessment/drafts/:runId/discard"
     }
    ],
-   "line": 949
+   "line": 948
   },
   {
    "name": "create",
@@ -2542,7 +2542,7 @@
      "path": "/api/graph/decisions"
     }
    ],
-   "line": 966
+   "line": 965
   },
   {
    "name": "update",
@@ -2716,7 +2716,7 @@
      "path": "/api/chat/decks/:id/operations"
     }
    ],
-   "line": 1012
+   "line": 1011
   },
   {
    "name": "access_request_status",
@@ -2747,7 +2747,7 @@
      "path": "/api/access/approvals"
     }
    ],
-   "line": 1058
+   "line": 1057
   }
  ],
  "serverTools": [
@@ -3537,13 +3537,6 @@
   {
    "id": "work-graph",
    "path": "/pipelines/activity",
-   "tenants": [
-    "pipelines"
-   ]
-  },
-  {
-   "id": "communication",
-   "path": "/pipelines/communication",
    "tenants": [
     "pipelines"
    ]
@@ -6053,30 +6046,29 @@
   {"method":"PAGE","path":"/pipelines/queues","source":"portal/src/components/shell/portalCommands.ts:315","tenants":["pipelines"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Queues","group":"Runs","roles":null,"pageId":"queues","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
   {"method":"PAGE","path":"/pipelines/runs","source":"portal/src/components/shell/portalCommands.ts:316","tenants":["pipelines"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Runs","group":"Runs","roles":null,"pageId":"runs","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
   {"method":"PAGE","path":"/pipelines/activity","source":"portal/src/components/shell/portalCommands.ts:318","tenants":["pipelines"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Work graph","group":"Runs","roles":null,"pageId":"work-graph","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
-  {"method":"PAGE","path":"/pipelines/communication","source":"portal/src/components/shell/portalCommands.ts:320","tenants":["pipelines"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Communication","group":"Runs","roles":null,"pageId":"communication","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
-  {"method":"PAGE","path":"/pipelines/approvals","source":"portal/src/components/shell/portalCommands.ts:322","tenants":["pipelines"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Approvals","group":"Runs","roles":null,"pageId":"approvals","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
-  {"method":"PAGE","path":"/pipelines/artifacts","source":"portal/src/components/shell/portalCommands.ts:324","tenants":["pipelines"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Artifacts","group":"Runs","roles":null,"pageId":"artifacts","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
-  {"method":"PAGE","path":"/pipelines/decks","source":"portal/src/components/shell/portalCommands.ts:326","tenants":["pipelines"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Run reports","group":"Runs","roles":null,"pageId":"run-reports","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
-  {"method":"PAGE","path":"/pipelines/decks/new","source":"portal/src/components/shell/portalCommands.ts:328","tenants":["pipelines"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"New run report","group":"Runs","roles":null,"pageId":"deck-templates","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
-  {"method":"PAGE","path":"/pipelines/agents","source":"portal/src/components/shell/portalCommands.ts:330","tenants":["pipelines"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Agents","group":"Sources","roles":null,"pageId":"agents","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
-  {"method":"PAGE","path":"/pipelines/bots","source":"portal/src/components/shell/portalCommands.ts:332","tenants":["pipelines"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Bots","group":"Sources","roles":null,"pageId":"bots","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
-  {"method":"PAGE","path":"/pipelines/commands","source":"portal/src/components/shell/portalCommands.ts:334","tenants":["pipelines"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Commands","group":"Sources","roles":null,"pageId":"commands","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
-  {"method":"PAGE","path":"/pipelines/configuration","source":"portal/src/components/shell/portalCommands.ts:336","tenants":["pipelines"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Configuration","group":"System","roles":["pipeline-admin"],"pageId":"pipelines-configuration","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
-  {"method":"PAGE","path":"/pipelines/logging","source":"portal/src/components/shell/portalCommands.ts:339","tenants":["pipelines"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Logging","group":"System","roles":null,"pageId":"system-logging","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
-  {"method":"PAGE","path":"/access/catalog","source":"portal/src/components/shell/portalCommands.ts:341","tenants":["access"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Catalog","group":"Request","roles":null,"pageId":"catalog","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
-  {"method":"PAGE","path":"/access/requests","source":"portal/src/components/shell/portalCommands.ts:347","tenants":["access"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Requests","group":"Request","roles":null,"pageId":"requests","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
-  {"method":"PAGE","path":"/access/requests?status=open","source":"portal/src/components/shell/portalCommands.ts:349","tenants":["access"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Open requests","group":"Request","roles":null,"pageId":"open-requests","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
-  {"method":"PAGE","path":"/access/requests/new","source":"portal/src/components/shell/portalCommands.ts:351","tenants":["access"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"New request","group":"Request","roles":null,"pageId":"new-request","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
-  {"method":"PAGE","path":"/access/approvals","source":"portal/src/components/shell/portalCommands.ts:353","tenants":["access"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Approvals","group":"Approve","roles":["approver"],"pageId":"approvals","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
-  {"method":"PAGE","path":"/access/policies","source":"portal/src/components/shell/portalCommands.ts:355","tenants":["access"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Policies","group":"Govern","roles":null,"pageId":"policies","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
-  {"method":"PAGE","path":"/access/reviews","source":"portal/src/components/shell/portalCommands.ts:357","tenants":["access"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Reviews","group":"Govern","roles":null,"pageId":"reviews","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
-  {"method":"PAGE","path":"/access/reviews?status=open","source":"portal/src/components/shell/portalCommands.ts:359","tenants":["access"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Open reviews","group":"Govern","roles":null,"pageId":"open-reviews","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
-  {"method":"PAGE","path":"/access/audit","source":"portal/src/components/shell/portalCommands.ts:361","tenants":["access"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Audit","group":"Govern","roles":null,"pageId":"audit","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
-  {"method":"PAGE","path":"/access/configuration","source":"portal/src/components/shell/portalCommands.ts:363","tenants":["access"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Configuration","group":"System","roles":["access-admin"],"pageId":"access-configuration","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
-  {"method":"PAGE","path":"/access/settings","source":"portal/src/components/shell/portalCommands.ts:365","tenants":["access"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Delegation","group":"System","roles":null,"pageId":"access-settings","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
-  {"method":"PAGE","path":"/interviews/candidates","source":"portal/src/components/shell/portalCommands.ts:367","tenants":["interviews"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Candidates","group":"Hire","roles":["recruiter"],"pageId":"candidates","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
-  {"method":"PAGE","path":"/interviews/my-openings","source":"portal/src/components/shell/portalCommands.ts:371","tenants":["interviews"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"My openings","group":"Hire","roles":["hiring-manager"],"pageId":"my-openings","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
-  {"method":"PAGE","path":"/interviews/my-interviews","source":"portal/src/components/shell/portalCommands.ts:373","tenants":["interviews"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"My interviews","group":"Interview","roles":["interviewer"],"pageId":"my-interviews","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
-  {"method":"PAGE","path":"/interviews/upcoming","source":"portal/src/components/shell/portalCommands.ts:375","tenants":["interviews"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Upcoming","group":"Hire","roles":["recruiter"],"pageId":"upcoming","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}}
+  {"method":"PAGE","path":"/pipelines/approvals","source":"portal/src/components/shell/portalCommands.ts:320","tenants":["pipelines"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Approvals","group":"Runs","roles":null,"pageId":"approvals","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
+  {"method":"PAGE","path":"/pipelines/artifacts","source":"portal/src/components/shell/portalCommands.ts:322","tenants":["pipelines"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Artifacts","group":"Runs","roles":null,"pageId":"artifacts","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
+  {"method":"PAGE","path":"/pipelines/decks","source":"portal/src/components/shell/portalCommands.ts:324","tenants":["pipelines"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Run reports","group":"Runs","roles":null,"pageId":"run-reports","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
+  {"method":"PAGE","path":"/pipelines/decks/new","source":"portal/src/components/shell/portalCommands.ts:326","tenants":["pipelines"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"New run report","group":"Runs","roles":null,"pageId":"deck-templates","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
+  {"method":"PAGE","path":"/pipelines/agents","source":"portal/src/components/shell/portalCommands.ts:328","tenants":["pipelines"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Agents","group":"Sources","roles":null,"pageId":"agents","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
+  {"method":"PAGE","path":"/pipelines/bots","source":"portal/src/components/shell/portalCommands.ts:330","tenants":["pipelines"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Bots","group":"Sources","roles":null,"pageId":"bots","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
+  {"method":"PAGE","path":"/pipelines/commands","source":"portal/src/components/shell/portalCommands.ts:332","tenants":["pipelines"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Commands","group":"Sources","roles":null,"pageId":"commands","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
+  {"method":"PAGE","path":"/pipelines/configuration","source":"portal/src/components/shell/portalCommands.ts:334","tenants":["pipelines"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Configuration","group":"System","roles":["pipeline-admin"],"pageId":"pipelines-configuration","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
+  {"method":"PAGE","path":"/pipelines/logging","source":"portal/src/components/shell/portalCommands.ts:337","tenants":["pipelines"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Logging","group":"System","roles":null,"pageId":"system-logging","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
+  {"method":"PAGE","path":"/access/catalog","source":"portal/src/components/shell/portalCommands.ts:339","tenants":["access"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Catalog","group":"Request","roles":null,"pageId":"catalog","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
+  {"method":"PAGE","path":"/access/requests","source":"portal/src/components/shell/portalCommands.ts:345","tenants":["access"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Requests","group":"Request","roles":null,"pageId":"requests","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
+  {"method":"PAGE","path":"/access/requests?status=open","source":"portal/src/components/shell/portalCommands.ts:347","tenants":["access"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Open requests","group":"Request","roles":null,"pageId":"open-requests","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
+  {"method":"PAGE","path":"/access/requests/new","source":"portal/src/components/shell/portalCommands.ts:349","tenants":["access"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"New request","group":"Request","roles":null,"pageId":"new-request","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
+  {"method":"PAGE","path":"/access/approvals","source":"portal/src/components/shell/portalCommands.ts:351","tenants":["access"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Approvals","group":"Approve","roles":["approver"],"pageId":"approvals","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
+  {"method":"PAGE","path":"/access/policies","source":"portal/src/components/shell/portalCommands.ts:353","tenants":["access"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Policies","group":"Govern","roles":null,"pageId":"policies","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
+  {"method":"PAGE","path":"/access/reviews","source":"portal/src/components/shell/portalCommands.ts:355","tenants":["access"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Reviews","group":"Govern","roles":null,"pageId":"reviews","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
+  {"method":"PAGE","path":"/access/reviews?status=open","source":"portal/src/components/shell/portalCommands.ts:357","tenants":["access"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Open reviews","group":"Govern","roles":null,"pageId":"open-reviews","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
+  {"method":"PAGE","path":"/access/audit","source":"portal/src/components/shell/portalCommands.ts:359","tenants":["access"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Audit","group":"Govern","roles":null,"pageId":"audit","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
+  {"method":"PAGE","path":"/access/configuration","source":"portal/src/components/shell/portalCommands.ts:361","tenants":["access"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Configuration","group":"System","roles":["access-admin"],"pageId":"access-configuration","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
+  {"method":"PAGE","path":"/access/settings","source":"portal/src/components/shell/portalCommands.ts:363","tenants":["access"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Delegation","group":"System","roles":null,"pageId":"access-settings","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
+  {"method":"PAGE","path":"/interviews/candidates","source":"portal/src/components/shell/portalCommands.ts:365","tenants":["interviews"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Candidates","group":"Hire","roles":["recruiter"],"pageId":"candidates","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
+  {"method":"PAGE","path":"/interviews/my-openings","source":"portal/src/components/shell/portalCommands.ts:369","tenants":["interviews"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"My openings","group":"Hire","roles":["hiring-manager"],"pageId":"my-openings","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
+  {"method":"PAGE","path":"/interviews/my-interviews","source":"portal/src/components/shell/portalCommands.ts:371","tenants":["interviews"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"My interviews","group":"Interview","roles":["interviewer"],"pageId":"my-interviews","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
+  {"method":"PAGE","path":"/interviews/upcoming","source":"portal/src/components/shell/portalCommands.ts:373","tenants":["interviews"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Upcoming","group":"Hire","roles":["recruiter"],"pageId":"upcoming","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}}
  ]
 }
