@@ -1,6 +1,6 @@
 {
-  "capturedAt": "2026-12-02T17:54:35.872Z",
-  "serverHandlerSha": "fb34bfe985d3eff688cedb0b6219334a210a7cbe133b1d89ace0e54d2b5210ac",
+  "capturedAt": "2026-12-02T18:11:28.908Z",
+  "serverHandlerSha": "83c5ead7604305602e7217d9e800056b14c8c468b85aeec107281f9dcfb5fd71",
   "baseUrl": "http://127.0.0.1:3011",
   "personas": [
     "orgiq/admin",
@@ -9020,7 +9020,7 @@
         "points[].bucketStart": "string",
         "points[].count": "number",
         "points[].driftP95": "number",
-        "points[].judgeP50": "null|number",
+        "points[].judgeP50": "number",
         "windowHours": "number"
       },
       "values": {}

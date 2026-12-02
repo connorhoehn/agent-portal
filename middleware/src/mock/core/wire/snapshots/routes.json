@@ -1053,112 +1053,112 @@
     {
       "method": "GET",
       "path": "/api/bots",
-      "source": "src/routes/bots.ts:749"
+      "source": "src/routes/bots.ts:750"
     },
     {
       "method": "POST",
       "path": "/api/bots",
-      "source": "src/routes/bots.ts:754"
+      "source": "src/routes/bots.ts:755"
     },
     {
       "method": "DELETE",
       "path": "/api/bots/:id",
-      "source": "src/routes/bots.ts:866"
+      "source": "src/routes/bots.ts:880"
     },
     {
       "method": "GET",
       "path": "/api/bots/:id",
-      "source": "src/routes/bots.ts:799"
+      "source": "src/routes/bots.ts:800"
     },
     {
       "method": "PATCH",
       "path": "/api/bots/:id",
-      "source": "src/routes/bots.ts:806"
+      "source": "src/routes/bots.ts:816"
     },
     {
       "method": "PUT",
       "path": "/api/bots/:id/essential",
-      "source": "src/routes/bots.ts:1014"
+      "source": "src/routes/bots.ts:1028"
     },
     {
       "method": "POST",
       "path": "/api/bots/:id/pause",
-      "source": "src/routes/bots.ts:973"
+      "source": "src/routes/bots.ts:987"
     },
     {
       "method": "POST",
       "path": "/api/bots/:id/resume",
-      "source": "src/routes/bots.ts:986"
+      "source": "src/routes/bots.ts:1000"
     },
     {
       "method": "POST",
       "path": "/api/bots/:id/run",
-      "source": "src/routes/bots.ts:907"
+      "source": "src/routes/bots.ts:921"
     },
     {
       "method": "GET",
       "path": "/api/bots/:id/runs",
-      "source": "src/routes/bots.ts:1026"
+      "source": "src/routes/bots.ts:1040"
     },
     {
       "method": "GET",
       "path": "/api/bots/active-runs",
-      "source": "src/routes/bots.ts:554"
+      "source": "src/routes/bots.ts:555"
     },
     {
       "method": "POST",
       "path": "/api/bots/dispatch-work",
-      "source": "src/routes/bots.ts:226"
+      "source": "src/routes/bots.ts:227"
     },
     {
       "method": "GET",
       "path": "/api/bots/estimate",
-      "source": "src/routes/bots.ts:213"
+      "source": "src/routes/bots.ts:214"
     },
     {
       "method": "GET",
       "path": "/api/bots/initiative-runs",
-      "source": "src/routes/bots.ts:666"
+      "source": "src/routes/bots.ts:667"
     },
     {
       "method": "GET",
       "path": "/api/bots/marketplace-runs",
-      "source": "src/routes/bots.ts:636"
+      "source": "src/routes/bots.ts:637"
     },
     {
       "method": "GET",
       "path": "/api/bots/runs",
-      "source": "src/routes/bots.ts:706"
+      "source": "src/routes/bots.ts:707"
     },
     {
       "method": "POST",
       "path": "/api/bots/runs/:id/cancel",
-      "source": "src/routes/bots.ts:608"
+      "source": "src/routes/bots.ts:609"
     },
     {
       "method": "POST",
       "path": "/api/bots/work-items/:id/estimate",
-      "source": "src/routes/bots.ts:487"
+      "source": "src/routes/bots.ts:488"
     },
     {
       "method": "DELETE",
       "path": "/api/bots/work-items/:id/job-draft",
-      "source": "src/routes/bots.ts:460"
+      "source": "src/routes/bots.ts:461"
     },
     {
       "method": "GET",
       "path": "/api/bots/work-items/:id/job-draft",
-      "source": "src/routes/bots.ts:426"
+      "source": "src/routes/bots.ts:427"
     },
     {
       "method": "PUT",
       "path": "/api/bots/work-items/:id/job-draft",
-      "source": "src/routes/bots.ts:433"
+      "source": "src/routes/bots.ts:434"
     },
     {
       "method": "POST",
       "path": "/api/bots/work-items/:id/review-estimate",
-      "source": "src/routes/bots.ts:524"
+      "source": "src/routes/bots.ts:525"
     },
     {
       "method": "GET",
