@@ -10,6 +10,7 @@
 //   AC2.g  Priya adds Community admin in Social to the catalog from Configuration ("Add item", in the page), and Rhea requests it (PA-9)
 //   AC2.h  Priya adds Pipeline admin in Pipelines as sensitive: it waits, she cannot decide her own, Malik approves it in place
 //   AC2.i  Priya retires Moderator in Social with a reason in its row; Rhea's request for it is refused in words; Priya restores it
+//   AC2.j  sod-004 allows no override: its page says so, and Priya's request of Operator in Pipelines for Lena (a Social moderator) is refused at submit
 //
 //   cd portal && JOURNEY_MIDDLEWARE_PORT=4471 JOURNEY_PORTAL_PORT=5471 node ../scripts/journeys/run-demo-moments.mjs --journey access-ac2
 import assert from 'node:assert/strict';
@@ -241,6 +242,17 @@ try {
     const again = await api(rhea, 'POST', '/api/access/requests', { itemId: id, justification: RJUST, duration: '7d' });
     return { ok: /Priya/.test(shown) && /appointed by the community admins/.test(shown) && refused.status === 409 && /is retired/.test(refused.body.error) && again.status === 201,
       detail: `row: "${shown.replace(/\s+/g, ' ')}"; retired request ${refused.status} "${String(refused.body.error).slice(0, 110)}"; after restore ${again.status}; ${file}` };
+  });
+
+  await step('AC2.j', async () => {
+    const page = await open(priya, '/access/policies/sod-004', (p) => p.getByTestId('access-policy-override-state'));
+    const said = await page.getByTestId('access-policy-override-state').innerText();
+    const toggled = await page.getByTestId('access-policy-no-override').isChecked().catch(() => null);
+    const file = await shot(page, 'AC2j-no-override-policy');
+    await page.close();
+    const refused = await api(priya, 'POST', '/api/access/requests', { itemId: 'role:pipelines:operator', beneficiaryId: 'u-lena', justification: JUST, duration: '7d' });
+    return { ok: /refused outright; no admin can override it/.test(said) && refused.status === 409 && /"Retain recordings and approve runs" allows no exception/.test(refused.body.error),
+      detail: `policy page: "${said}"; toggle on: ${toggled}; Lena's request ${refused.status} "${String(refused.body.error).slice(0, 140)}"; ${file}` };
   });
 } finally {
   await browser.close();

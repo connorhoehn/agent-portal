@@ -35,8 +35,10 @@ export const accessPoliciesFixture = defineFixture<AccessPolicyRow>({
         'An author writes a definition; an operator approves its steps. Holding both approves your own definition.', 92),
       policy('sod-003', 'Score and approve exceptions', ['assessment', 'assessor'], ['assessment', 'lead-assessor'], 'warn',
         'A lead assessor approves not-applicable exceptions on scores that assessors entered. Holding both means approving exceptions to your own scores.', 47),
-      policy('sod-004', 'Retain recordings and approve runs', ['social', 'moderator'], ['pipelines', 'operator'], 'warn',
-        'Moderators decide which call recordings are kept; operators approve pipeline runs that can read them. One person holding both keeps the evidence and approves its use.', 21),
+      // Ledger AC-2: no override. Keeping the evidence and approving its use is never acceptable in one person, so a
+      // request it stops is refused at submit. Nobody seeded holds Social moderator and Pipelines operator together.
+      { ...policy('sod-004', 'Retain recordings and approve runs', ['social', 'moderator'], ['pipelines', 'operator'], 'block',
+        'Moderators decide which call recordings are kept; operators approve pipeline runs that can read them. One person holding both keeps the evidence and approves its use.', 21), overridable: false },
     ],
     empty: () => [],
   },

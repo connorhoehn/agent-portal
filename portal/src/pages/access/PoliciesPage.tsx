@@ -20,6 +20,7 @@ import {
   KeyValue,
   RadioGroup,
   Stack,
+  Switch,
   T,
   Textarea,
   Tooltip,
@@ -51,6 +52,8 @@ const SEVERITY_OPTIONS = [
 ];
 
 const pair = (p: { tenant: string; role: string }) => `${roleLabel(p.role)} · ${TENANT_LABELS[p.tenant as AccessTenant] ?? p.tenant}`;
+/** Ledger AC-2: what "no override" means, wherever it is set or shown. */
+const NO_OVERRIDE_LINE = 'A request this policy stops is refused outright; no admin can override it.';
 const severityChip = (s: SodSeverity) => <Chip tone={s === 'block' ? 'danger' : 'warning'} size="xs">{s === 'block' ? 'blocking' : 'warning'}</Chip>;
 
 const COLUMNS: DataTableColumn<AccessPolicy>[] = [
@@ -58,7 +61,7 @@ const COLUMNS: DataTableColumn<AccessPolicy>[] = [
     render: (p) => <RecordLink to={policyHref(p.id)}><T size="sm" title={p.title} className="block max-w-[18rem] truncate">{p.title}</T></RecordLink> },
   { key: 'left', header: 'Holding', render: (p) => pair(p.left) },
   { key: 'right', header: 'Must not hold', render: (p) => pair(p.right) },
-  { key: 'severity', header: 'Severity', width: '104px', render: (p) => severityChip(p.severity) },
+  { key: 'severity', header: 'Severity', width: '176px', render: (p) => <Inline gap="xs">{severityChip(p.severity)}{p.overridable === false && <Chip tone="neutral" size="xs">no override</Chip>}</Inline> },
   { key: 'reason', header: 'Why', render: (p) => <T size="sm" tone="secondary" title={p.reason} className="block max-w-[24rem] truncate">{p.reason}</T> },
   { key: 'updatedBy', header: 'Changed by', render: (p) => p.updatedBy?.displayName ?? <T size="xs" tone="tertiary">—</T> },
   { key: 'updatedAt', header: 'Updated', numeric: true, sortable: true, compare: (a, b) => a.updatedAt.localeCompare(b.updatedAt), render: (p) => relativeTime(p.updatedAt) },
@@ -73,7 +76,7 @@ export default function PoliciesPage() {
   const { id: openId = null } = useParams<{ id?: string }>();
   const navigate = useNavigate();
   const setOpenId = (id: string | null) => navigate(id ? `/access/policies/${encodeURIComponent(id)}` : '/access/policies');
-  const [draft, setDraft] = useState<{ severity: SodSeverity; reason: string } | null>(null);
+  const [draft, setDraft] = useState<{ severity: SodSeverity; reason: string; overridable: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
   const { data, error, isLoading, refresh } = useFetch<ItemsResponse<AccessPolicy>>(`${ACCESS_API}/policies`, 60_000);
   const all = data?.items ?? [];
@@ -81,7 +84,7 @@ export default function PoliciesPage() {
   const open = all.find((p) => p.id === openId) ?? null;
   const show = (p: AccessPolicy) => setOpenId(p.id);
   // The draft follows the open policy (a reload, a rail click or a saved version).
-  useEffect(() => { setDraft(open ? { severity: open.severity, reason: open.reason } : null); }, [open?.id, open?.updatedAt]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setDraft(open ? { severity: open.severity, reason: open.reason, overridable: open.overridable !== false } : null); }, [open?.id, open?.updatedAt]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const adapter = accessCollectionAdapter('policies', {
     setQuery, setFilter: setSeverity, refresh,
@@ -97,12 +100,12 @@ export default function PoliciesPage() {
     if (!open || !draft) return;
     setBusy(true);
     const res = await writeJson<AccessPolicy>(`${ACCESS_API}/policies/${encodeURIComponent(open.id)}`, 'PUT',
-      { severity: draft.severity, reason: draft.reason.trim() });
+      { severity: draft.severity, reason: draft.reason.trim(), ...(draft.overridable !== (open.overridable !== false) ? { overridable: draft.overridable } : {}) });
     setBusy(false);
     if (res.ok) { toastSuccess(null, 'Policy saved', `${open.title} is now ${draft.severity === 'block' ? 'blocking' : 'a warning'}.`); refresh(); }
     else toastError(null, 'Could not save the policy', res.error ?? undefined);
   }
-  const changed = !!open && !!draft && (draft.severity !== open.severity || draft.reason.trim() !== open.reason);
+  const changed = !!open && !!draft && (draft.severity !== open.severity || draft.reason.trim() !== open.reason || draft.overridable !== (open.overridable !== false));
 
   const page = ACCESS_SURFACES.policies;
   useCrumbLabel(openId ?? undefined, open?.title ?? null);
@@ -137,6 +140,8 @@ export default function PoliciesPage() {
                 { label: 'Holding', value: <T size="sm">{pair(open.left)}</T> },
                 { label: 'Must not hold', value: <T size="sm">{pair(open.right)}</T> },
                 { label: 'Updated', value: <T size="sm">{`${relativeTime(open.updatedAt)}${open.updatedBy ? ` by ${open.updatedBy.displayName}` : ''}`}</T> },
+                // Ledger AC-2: whether a block this policy causes can be overridden.
+                { label: 'Override', value: <T size="sm" data-testid="access-policy-override-state">{open.overridable === false ? NO_OVERRIDE_LINE : 'An access admin who is not part of a request may override a block, with a written reason'}</T> },
                 ...(mayEdit ? [] : [
                   { label: 'Severity', value: <T size="sm">{open.severity === 'block' ? 'Blocking: stops the request unless an access admin overrides it' : 'Warning: shown to the requester and approvers; does not stop it'}</T> },
                   // Prose: it wraps rather than clipping at the column edge.
@@ -158,11 +163,15 @@ export default function PoliciesPage() {
                         ]} />
                     )}
                   </FormField>
+                  <FormField label="No override" hint={NO_OVERRIDE_LINE}>
+                    {() => <Switch size="sm" aria-label={`${open.title} allows no override`} checked={!draft.overridable} disabled={busy}
+                      onChange={(v) => setDraft({ ...draft, overridable: !v })} data-testid="access-policy-no-override" />}
+                  </FormField>
                   <FormField label="Why">
                     {(wiring) => <Textarea {...wiring} rows={3} value={draft.reason} onChange={(e) => setDraft({ ...draft, reason: e.target.value })} />}
                   </FormField>
                   <Inline gap="sm" justify="end">
-                    <Button size="sm" variant="ghost" disabled={!changed} onClick={() => setDraft({ severity: open.severity, reason: open.reason })}>Discard changes</Button>
+                    <Button size="sm" variant="ghost" disabled={!changed} onClick={() => setDraft({ severity: open.severity, reason: open.reason, overridable: open.overridable !== false })}>Discard changes</Button>
                     <Button size="sm" variant="primary" disabled={busy || !changed || !draft.reason.trim()} onClick={() => void save()} data-testid="access-policy-save">Save</Button>
                   </Inline>
                 </Stack>

@@ -211,3 +211,26 @@ describe('retiring and restoring an item', () => {
     expect(res.body.error).toMatch(/Participant in Social is retired/);
   });
 });
+
+describe('a policy marked no override', () => {
+  it('only an access admin sets it, and the trail records it', async () => {
+    const omar = await signIn('u-omar', 'access');
+    expect((await request(app).put('/api/access/policies/sod-002').set('Cookie', omar).send({ overridable: false })).status).toBe(403);
+    const priya = await signIn('u-priya', 'access');
+    expect((await request(app).put('/api/access/policies/sod-002').set('Cookie', priya).send({ overridable: 'no' })).status).toBe(400);
+    const res = await request(app).put('/api/access/policies/sod-002').set('Cookie', priya).send({ overridable: false });
+    expect(res.status).toBe(200);
+    expect(res.body.overridable).toBe(false);
+    const ev = accessEventsFixture.rows().filter((e) => e.policyId === 'sod-002').at(-1)!;
+    expect(ev).toMatchObject({ kind: 'policy-updated', actorId: 'u-priya' });
+    expect(ev.reason).toMatch(/no override/);
+  });
+
+  it('the seeded no-override policy refuses at submit and says so', async () => {
+    expect(accessPoliciesFixture.rows().find((p) => p.id === 'sod-004')).toMatchObject({ severity: 'block', overridable: false });
+    const priya = await signIn('u-priya', 'access');
+    const res = await post(priya, '/requests', { itemId: 'role:pipelines:operator', beneficiaryId: 'u-lena', justification: JUST, duration: '7d', withEntry: true });
+    expect(res.status).toBe(409);
+    expect(res.body.error).toMatch(/"Retain recordings and approve runs" allows no exception/);
+  });
+});
