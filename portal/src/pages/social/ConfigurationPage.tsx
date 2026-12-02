@@ -28,6 +28,31 @@ import { useCapabilities, type Action } from '../../lib/capabilities';
 import { roleLabel, type SocialSource } from './socialPlatform';
 
 interface Summary { tenant: string; members: { total: number; byRole: Record<string, number> } }
+
+/** One moderator removal (`GET /api/social/moderation`, Social admins): never the message's text. */
+interface Removal { id: string; slug: string | null; authorName: string; moderatorName: string; removedAt: string; reason: string }
+const REMOVAL_COLUMNS: DataTableColumn<Removal>[] = [
+  { key: 'removedAt', header: 'When', width: '180px', render: (r) => new Date(r.removedAt).toLocaleString() },
+  { key: 'slug', header: 'Channel', width: '160px', render: (r) => (r.slug ? `#${r.slug}` : '—') },
+  { key: 'authorName', header: 'Written by', width: '160px' },
+  { key: 'moderatorName', header: 'Removed by', width: '160px' },
+  { key: 'reason', header: 'Reason' },
+];
+
+/** The moderation log (ledger S-2, audit CM-25): each message a moderator removed, newest first. */
+function ModerationLog() {
+  const log = useFetch<{ removals: Removal[] }>('/api/social/moderation');
+  return (
+    <PageSection size="sm" title="Moderation" count={log.data?.removals.length} data-testid="social-configuration-moderation">
+      {log.isLoading && !log.data ? <LoadingState label="Loading the moderation log…" /> : log.error && !log.data ? (
+        <ErrorState title="The moderation log could not be loaded" description={log.error} actionLabel="Try again" onAction={log.refresh} />
+      ) : (
+        <DataTable data={log.data?.removals ?? []} columns={REMOVAL_COLUMNS} keyField={(r) => r.id} data-testid="social-moderation-log"
+          aria-label="Removed messages" emptyMessage="No message has been removed. When a channel's owner or a community admin removes someone's message, it is listed here with who, when and why." />
+      )}
+    </PageSection>
+  );
+}
 interface RoleDefinition { id: string; tenant: string | null; capabilities: string[] }
 
 const ACTIONS: Array<{ action: Action; label: string }> = [
@@ -109,6 +134,7 @@ export default function ConfigurationPage() {
               )}
             </Stack>
           </PageSection>
+          {mayConfigure && <ModerationLog />}
           <PageSection size="sm" title="People" count={summary.data.members.total} data-testid="social-configuration-people">
             <Inline gap="sm" wrap>
               {Object.entries(summary.data.members.byRole)

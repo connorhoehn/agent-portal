@@ -607,6 +607,7 @@ export const V2_RULES = [
   [/^POST \/api\/social\/(plane\/)?channels\/:[^/]+\/members$/, 'not-yet', 'update', "add people to a channel (its owner or a Social admin)"],
   [/^DELETE \/api\/social\/(plane\/)?channels\/:[^/]+\/members\/:[^/]+$/, 'never', null, 'takes a person out of a channel; they lose what they could read'],
   [/^POST \/api\/social\/(plane\/)?channels\/:[^/]+\/owner$/, 'never', null, 'hands a channel to another person: a confirmed act of its owner'],
+  [/^POST \/api\/social\/(plane\/)?channels\/:[^/]+\/messages\/:[^/]+\/remove$/, 'never', null, "takes down another person's words, with a reason: a moderator's confirmed act"],
   [/^PATCH \/api\/social\/(plane\/)?teams\/:[^/]+\/me$/, 'not-yet', 'update', 'own membership preference'],
   [/^(POST|DELETE) \/api\/social\/(plane\/)?teams\/:[^/]+\/members/, 'never', null, 'adding or removing other people'],
   [/^PATCH \/api\/social\/(plane\/)?rooms\/:[^/]+$/, 'never', null, 'room settings'],

@@ -58,6 +58,8 @@ import { recordUserId } from '../lib/record-owner.js';
 import { resolveConversationItems } from '../lib/social-notify.js';
 import { clock } from '../mock/core/index.js';
 import { unreadFor } from '../mock/social-channels.js';
+import { listModeration, type SocialModerationRow } from '../providers/social-moderation.js';
+import { moderatesChannel, removeAsModerator } from '../lib/social-moderation.js';
 import { createChannel, DuplicateChannelError, getChannel, listChannels, setChannelArchived, updateChannel, type SocialChannelPrivacy, type SocialChannelRow } from '../providers/social-channels.js';
 import { postThreadMessage } from '../lib/social-chat.js';
 import { liveMessageId } from '../lib/work-thread.js';
@@ -511,6 +513,44 @@ socialRouter.post('/channels/:slug/owner', socialGate('ViewSocial'), socialHandl
   await channelNotice(row.slug, userId, `handed ownership of the channel to ${names.get(target.userId) ?? target.userId}`,
     { kind: 'owner-handed', from: userId, to: target.userId });
   res.json({ members: await channelMembers(row.slug) });
+})));
+
+// ── A moderator removes someone else's message (ledger S-2, audit CM-8, CM-25) ──
+//   POST /channels/:slug/messages/:messageId/remove {reason}  a Social admin or the channel's owner
+//   GET  /channels/:slug/removals                              the reasons you may read in this channel
+//   GET  /moderation                                           the tenant's moderation log (Social admins)
+// The rule and the removal are lib/social-moderation.ts (the gateway's removeMessage frame asks the same).
+// The message shows who removed it and when to everyone; the reason only to its author and the channel's moderators.
+
+socialRouter.post('/channels/:slug/messages/:messageId/remove', socialGate('ViewSocial'), socialHandler('post /channels/:slug/messages/:messageId/remove', asyncHandler(async (req, res) => {
+  const slug = String(req.params['slug']);
+  if (!isValidSlug(slug)) throw new NotFoundError(`no channel #${slug}`);
+  const result = await removeAsModerator(req.session!, channelForSlug(slug), String(req.params['messageId']), (req.body as { reason?: unknown } | undefined)?.reason);
+  if (!result.ok) { res.status(result.status).json({ error: result.error }); return; }
+  const names = await displayNames();
+  res.json({ removal: moderationView(result.entry, names) });
+})));
+
+function moderationView(row: SocialModerationRow, names: Map<string, string>) {
+  return { id: row.id, channel: row.channel, slug: slugForChannel(row.channel), messageId: row.messageId,
+    authorId: row.authorId, authorName: names.get(row.authorId) ?? row.authorId,
+    moderatorId: row.moderatorId, moderatorName: names.get(row.moderatorId) ?? row.moderatorId,
+    removedAt: row.removedAt, reason: row.reason };
+}
+
+socialRouter.get('/channels/:slug/removals', socialGate('ViewSocial'), socialHandler('get /channels/:slug/removals', asyncHandler(async (req, res) => {
+  const userId = me(req);
+  const row = await visibleChannel(String(req.params['slug']), userId);
+  const channel = channelForSlug(row.slug);
+  const moderates = await moderatesChannel(req.session!, channel);
+  const rows = (await listModeration({ channel })).filter((r) => moderates.ok || r.authorId === userId);
+  const names = await displayNames();
+  res.json({ removals: rows.map((r) => moderationView(r, names)) });
+})));
+
+socialRouter.get('/moderation', socialGate('ManageSocialConfig'), socialHandler('get /moderation', asyncHandler(async (_req, res) => {
+  const names = await displayNames();
+  res.json({ removals: (await listModeration()).map((r) => moderationView(r, names)) });
 })));
 
 export async function socialDirectMessages(userId: string, names: Map<string, string>, limit = Infinity,

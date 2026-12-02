@@ -648,6 +648,34 @@ export async function updateThreadMessage(channel: string, messageId: string,
   return target.updateMessage(channel, messageId, { metadata: merged, ...(patch.message ? { message: patch.message } : {}) });
 }
 
+type LiveModeration = (channel: string, messageId: string, removedBy: string) => Promise<ChatMessage | null>;
+let liveModeration: LiveModeration | null = null;
+
+/** The gateway's live half of a moderator's removal (the ChatService's `removeMessageAsModerator`); null when the gateway is off. */
+export function setThreadLiveModeration(next: LiveModeration | null): void {
+  liveModeration = next;
+}
+
+/**
+ * Take down someone else's message as a moderator (ledger S-2, CM-8): deleted
+ * the way its author's delete does (text blanked, metadata replaced, so its
+ * files go at the store seam above) with `metadata.moderation = {removedBy,
+ * removedAt}`. The reason is NOT put on the message, which every reader gets;
+ * it lives in the moderation log. With the gateway on, the service persists it
+ * and tells every reader (`messageDeleted` with `moderation`); without it the
+ * store row is rewritten and the reload reads it. Null when there is no such message.
+ */
+export async function removeThreadMessageAsModerator(channel: string, messageId: string, removedBy: string): Promise<ChatMessage | null> {
+  if (liveModeration) return liveModeration(channel, messageId, removedBy);
+  const chat = socialChat(); await chat.ready;
+  const existing = chat.chatStore.getMessage ? await chat.chatStore.getMessage(channel, messageId) : null;
+  if (!existing) return null;
+  if (existing.deletedAt) return existing;
+  const removedAt = new Date().toISOString();
+  return (await chat.chatStore.updateMessage?.(channel, messageId,
+    { message: '', metadata: { deleted: true, moderation: { removedBy, removedAt } }, deletedAt: removedAt })) ?? null;
+}
+
 /**
  * After `POST /api/__mock/reset` / a scenario switch: the fixture rows are
  * rebuilt, but the ChatService keeps a per-channel LRU in front of the store,

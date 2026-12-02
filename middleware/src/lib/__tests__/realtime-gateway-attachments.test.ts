@@ -478,3 +478,42 @@ describe('the one upload rule (S-3, CM-28)', () => {
     expect(((await res.json()) as { error: { message: string } }).error.message).toBe('page.html cannot be attached. You can share files up to 64 bytes: images, PDFs, Office documents, ZIP archives, text, audio or video.');
   });
 });
+
+describe('a moderator\'s removal takes the message\'s files too (S-2, CM-8)', () => {
+  const GENERAL = 'social:ch:general';
+  const urlFrame = (o: Open, id: string) => o.frames.find((f) => f.type === 'fileupload:url' && f['id'] === id) as (Frame & { uploadUrl: string }) | undefined;
+  const asUser = (sub: string, url: string) => fetch(`http://127.0.0.1:${port}${url}`, { headers: { Authorization: `Bearer ${tokens.get(sub)}` } });
+  const sent = (o: Open, text: string) => o.frames.find((f) => f.type === 'chat' && f.action === 'message' && JSON.stringify(f).includes(text)) as Frame | undefined;
+  const idOf = (f: Frame) => ((f['message'] as { id?: string } | undefined)?.id ?? f['id']) as string;
+
+  it('Mira (Social admin, owner of #general) removes Farah\'s message by the removeMessage frame: everyone sees who, nobody sees the reason, the file is gone, the log has it; Jonas may not', async () => {
+    const { socialModerationLogFixture } = await import('../../mock/social-channels.js');
+    const mira = await connectAs('u-mira', 'Mira Okafor', 'social');
+    try {
+      for (const o of [farah, jonas, mira]) send(o, { service: 'chat', action: 'join', channel: GENERAL });
+      await settle();
+      send(farah, { service: 'fileupload', action: 'request-upload', channel: GENERAL, id: 'mod-1', filename: 'notes.txt', size: 5 });
+      await until(() => !!urlFrame(farah, 'mod-1'));
+      const url = urlFrame(farah, 'mod-1')!.uploadUrl;
+      expect((await fetch(`http://127.0.0.1:${port}${url}`, { method: 'PUT', headers: { Authorization: `Bearer ${tokens.get('u-farah')}`, 'Content-Type': 'text/plain' }, body: 'notes' })).status).toBe(200);
+      send(farah, { service: 'chat', action: 'send', channel: GENERAL, message: 'a pasted access token',
+        metadata: { attachments: [{ id: decodeURIComponent(url.split('/').pop()!), url, name: 'notes.txt', size: 5, contentType: 'text/plain' }] } });
+      await until(() => !!sent(mira, 'a pasted access token'));
+      const messageId = idOf(sent(mira, 'a pasted access token')!);
+
+      // An ordinary member is refused, and nothing changes.
+      send(jonas, { service: 'chat', action: 'removeMessage', channel: GENERAL, messageId, reason: 'not mine to remove' });
+      await until(() => jonas.frames.some((f) => f.type === 'error' && f.action === 'removeMessage'));
+      expect((await asUser('u-farah', url)).status).toBe(200);
+
+      send(mira, { service: 'chat', action: 'removeMessage', channel: GENERAL, messageId, reason: 'Contains a credential' });
+      await until(() => farah.frames.some((f) => f.type === 'chat' && f.action === 'messageDeleted' && f['messageId'] === messageId));
+      const deleted = farah.frames.find((f) => f.type === 'chat' && f.action === 'messageDeleted' && f['messageId'] === messageId)!;
+      expect(deleted['moderation']).toMatchObject({ removedBy: 'u-mira' });
+      expect(JSON.stringify(deleted)).not.toContain('credential');
+      await settle(100);
+      expect((await asUser('u-farah', url)).status).toBe(404);
+      expect(socialModerationLogFixture.rows().find((r) => r.messageId === messageId)).toMatchObject({ authorId: 'u-farah', moderatorId: 'u-mira', reason: 'Contains a credential' });
+    } finally { mira.ws.close(); }
+  });
+});

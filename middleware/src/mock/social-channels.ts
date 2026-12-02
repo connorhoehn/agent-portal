@@ -251,3 +251,27 @@ export function unreadFor(messages: readonly ChatMessage[], channel: string, use
   const floor = [readAt ?? '', mine[mine.length - 1] ?? ''].sort()[1] ?? '';
   return messages.filter((m) => m.channel === channel && m.userId !== userId && !m.deletedAt && m.timestamp > floor).length;
 }
+
+/**
+ * A moderator's removal of someone else's message (ledger S-2, audit CM-8, CM-25):
+ * who wrote it, who removed it, when and why, never the message's text
+ * (live: Postgres `social_moderation_log`; providers/social-moderation.ts).
+ */
+export interface SocialModerationRow {
+  tenant: 'social';
+  id: string;
+  channel: string;
+  messageId: string;
+  authorId: string;
+  moderatorId: string;
+  removedAt: string;
+  reason: string;
+}
+
+export const socialModerationLogFixture = defineFixture<SocialModerationRow>({
+  key: 'social.moderation-log',
+  scenarios: {
+    default: () => [],
+    empty: () => [],
+  },
+});

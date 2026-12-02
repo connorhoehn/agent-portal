@@ -46,3 +46,19 @@ CREATE TABLE IF NOT EXISTS social_bindings (
   created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
   PRIMARY KEY (tenant, context_kind, context_id)
 );
+
+-- A moderator's removal of someone else's message (ledger S-2, audit CM-8,
+-- CM-25): the channel, the author, the moderator, when and why. The message's
+-- text is not kept here; the chat store blanks it. Append-only.
+CREATE TABLE IF NOT EXISTS social_moderation_log (
+  tenant        TEXT        NOT NULL DEFAULT 'social',
+  id            TEXT        NOT NULL,
+  channel       TEXT        NOT NULL,
+  message_id    TEXT        NOT NULL,
+  author_id     TEXT        NOT NULL,
+  moderator_id  TEXT        NOT NULL,
+  removed_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+  reason        TEXT        NOT NULL,
+  PRIMARY KEY (tenant, id)
+);
+CREATE INDEX IF NOT EXISTS social_moderation_log_channel ON social_moderation_log (tenant, channel, removed_at DESC);

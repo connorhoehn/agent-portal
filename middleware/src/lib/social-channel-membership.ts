@@ -7,17 +7,38 @@
 // frames do none of that (an owner may remove themselves; anyone may leave), so
 // on `social:ch:` channels the gateway refuses them with a pointer to the route.
 // Every other channel keeps the library's behaviour.
+//
+// The library's `removeMessage` frame (a moderator's removal, 0.158.0) is
+// answered here on `social:ch:` channels by the portal's own removal
+// (lib/social-moderation.ts): the same rule as the host's
+// `authorizeModeration`, but the reason goes to the moderation log rather than
+// onto the message every reader receives.
 
 import { defineFeature, type RealtimeFeature } from '@connorhoehn/realtime-modules/server';
+import { getLivePrincipal } from './live-principal.js';
+import { removeAsModerator } from './social-moderation.js';
 
 const SOCIAL_CHANNEL_PREFIX = 'social:ch:';
 const MEMBERSHIP_ACTIONS = new Set(['addMembers', 'removeMember']);
 
-export function withSocialChannelMembership(feature: RealtimeFeature): RealtimeFeature {
+export function withSocialChannelMembership(feature: RealtimeFeature, ctxOf: (clientId: string) => Record<string, unknown> | null = () => null): RealtimeFeature {
   return defineFeature({ ...feature, create(context) {
     const service = feature.create(context);
     const handle = service.handleAction.bind(service);
     service.handleAction = async (clientId, action, data) => {
+      if (action === 'removeMessage' && typeof data.channel === 'string' && data.channel.startsWith(SOCIAL_CHANNEL_PREFIX)) {
+        const channel = data.channel;
+        const refuse = (status: number, message: string) => context.router.sendToClient(clientId, { type: 'error', service: 'chat', action, channel,
+          code: status === 403 ? 'forbidden' : status === 404 ? 'not-found' : 'bad-request', error: { code: status === 403 ? 'forbidden' : 'bad-request', message }, status });
+        const ctx = ctxOf(clientId);
+        if (!ctx || typeof data.messageId !== 'string') { refuse(403, 'not allowed to remove that message'); return; }
+        try {
+          const principal = await getLivePrincipal(ctx as never);
+          const result = await removeAsModerator(principal.session, channel, data.messageId, data.reason);
+          if (!result.ok) refuse(result.status, result.error);
+        } catch { refuse(403, 'not allowed to remove that message'); }
+        return;
+      }
       if (!MEMBERSHIP_ACTIONS.has(action) || typeof data.channel !== 'string' || !data.channel.startsWith(SOCIAL_CHANNEL_PREFIX)) {
         return handle(clientId, action, data);
       }

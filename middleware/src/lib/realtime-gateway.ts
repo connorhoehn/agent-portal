@@ -66,12 +66,13 @@ import { CallMediaProofRuntime, setCallMediaProofRuntime } from './call-media-pr
 import { withHuddleChat } from './call-chat-send.js';
 import { withDmPageReferences } from './dm-page-references.js';
 import { withSocialChannelMembership } from './social-channel-membership.js';
+import { socialAuthorizeModeration } from './social-moderation.js';
 import { withAssessmentPageReferences } from './assessment-page-references.js';
 import { MemoryCallChatStateStore, RedisCallChatStateStore } from './call-chat-state.js';
 import { createRedisStore, type GatewayRedisStore } from './redis-store.js';
 import { createGatewayNotificationStore, releaseGatewayNotificationStore, seedMockNotifications } from './notification-store.js';
 import { admitTenantNotification, setNotificationSink } from './social-notify.js';
-import { createSocialChatBackend, setSocialChatBackend, setThreadLiveAppend, setThreadLiveFrame, setThreadLiveUpdate, type SocialChatBackend } from './social-chat.js';
+import { createSocialChatBackend, setSocialChatBackend, setThreadLiveAppend, setThreadLiveFrame, setThreadLiveModeration, setThreadLiveUpdate, type SocialChatBackend } from './social-chat.js';
 import { createReactionStore, gatewayUploadConfig, uploadFeatureOptions } from './gateway-attachments.js';
 import { tenantActivity, tenantPipeline } from './gateway-run-feed.js';
 import { directRecipientFilter } from './direct-recipient.js';
@@ -371,6 +372,9 @@ export function attachRealtimeGateway(server: Server, opts: AttachGatewayOptions
       // membership rows come from the call-chat mirror and its sends carry the
       // huddle contract (lib/call-chat-send.ts withHuddleChat).
       withHuddleChat(withSocialChannelMembership(withAssessmentPageReferences(withDmPageReferences(chat({ ...chatOpts, chatStore: chatOpts.chatStore,
+        // A moderator's removal of someone else's message (0.158.0; ledger S-2, CM-8): the host's
+        // rule (lib/social-moderation.ts). Social channels answer the frame in the wrapper above.
+        authorizeModeration: socialAuthorizeModeration(getCtx),
         onMessageChanged: bothHooks(storeHooks.onMessageChanged, bell.onMessageChanged),
         onReadReceipt: bothHooks(storeHooks.onReadReceipt, bell.onReadReceipt),
         membershipStore: huddleMembershipStore(chatOpts.membershipStore, () => chatRuntime),
@@ -384,7 +388,7 @@ export function attachRealtimeGateway(server: Server, opts: AttachGatewayOptions
         // Page discussions keep a cursor per current reader, with no member
         // list, and the service makes their "new messages" items
         // (realtime-modules 0.115 / 0.118; lib/page-thread-unread.ts).
-        ...pageCursorChatOptions(router) })))),
+        ...pageCursorChatOptions(router) }))), getCtx),
         () => chatRuntime),
       // The status line is bounded where it is written (lib/gateway-presence.ts).
       boundedPresence(presence(clusterRouter && redis ? { store: new RedisPresenceStore({ command: (...args) => redis.command(...args) },
@@ -491,6 +495,12 @@ export function attachRealtimeGateway(server: Server, opts: AttachGatewayOptions
   setThreadLiveFrame(async (channel, frame) => { await handle.router.sendToChannel(channel, frame); });
   // The matching live edit (a meeting assistant card changing status): persisted by the service, then `messageUpdated`.
   setThreadLiveUpdate(async (channel, messageId, patch) => (await handle.services.chat?.updateSystemMessage(channel, messageId, patch)) ?? null);
+  setThreadLiveModeration(async (channel, messageId, removedBy) => {
+    const result = await handle.services.chat?.removeMessageAsModerator(channel, messageId, { removedBy });
+    if (!result) return null;
+    if (!result.ok && result.code === 'store-failed') throw new Error('the removal was not stored');
+    return result.ok ? result.message : null;
+  });
   if (inbox.memory) void seedMockNotifications().catch(() => undefined);
   status = { gateway: 'on', store, chatStore: chatBackend.kind };
   ready = clusterRouter ? () => clusterRouter.isReady() : null;
@@ -528,6 +538,7 @@ export function attachRealtimeGateway(server: Server, opts: AttachGatewayOptions
         setThreadLiveAppend(null);
         setThreadLiveFrame(null);
         setThreadLiveUpdate(null);
+        setThreadLiveModeration(null);
         releaseGatewayNotificationStore();
         handleRef = null;
         await redis?.quit();
