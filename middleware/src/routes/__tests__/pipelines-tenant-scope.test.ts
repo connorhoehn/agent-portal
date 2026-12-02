@@ -97,6 +97,8 @@ describe('PL-1 reads: Pipelines lists only the tenants the viewer holds a grant 
     const tenants = new Set((res.body.runs as RunRow[]).map((r) => r.context.tenant));
     expect([...tenants]).toEqual(['orgiq']);
     expect(res.body.total).toBe(everyWork.total);
+    // The count is of the rows the viewer sees, not of every run recorded.
+    expect(res.body.total).toBe(res.body.runs.length);
     expect(res.body.inView).toEqual({ all: false, tenants: ['orgiq'], names: ['Work'] });
     const assessment = (await all('/api/pipelines/runs?contextTenant=assessment&limit=1')).runs[0] as RunRow;
     expect((await request(withWork()).get(`/api/pipelines/runs/${encodeURIComponent(assessment.id)}`)).status).toBe(404);
@@ -147,6 +149,15 @@ describe('PL-1 decisions: a gate is decided only with a grant in its tenant', ()
     if (run) expect((await request(pipelinesOnly()).post(`/api/pipelines/runs/${encodeURIComponent(run.id)}/cancel`)).status).toBe(404);
     // Still waiting: nothing was decided.
     expect(((await all('/api/pipelines/approvals')).approvals as Array<{ id: string }>).some((a) => a.id === gate!.id)).toBe(true);
+  });
+
+  it('a Pipelines-only operator cannot cancel a queued Work run; with a Work grant they can', async () => {
+    const job = (await enqueueJob({ kind: 'fix', title: 'Trim the retry budget', createdBy: 'u-kofi' }))!;
+    const path = `/api/pipelines/runs/${encodeURIComponent(`job:${job.id}`)}/cancel`;
+    const refused = await request(pipelinesOnly()).post(path);
+    expect(refused.status).toBe(404);
+    expect(refused.body.error).toBe(`No run job:${job.id}`);
+    expect((await request(withWork()).post(path)).status).toBe(200);
   });
 
   it('with a Work grant the same operator decides it', async () => {
