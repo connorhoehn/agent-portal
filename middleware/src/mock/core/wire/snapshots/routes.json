@@ -3028,7 +3028,7 @@
     {
       "method": "POST",
       "path": "/api/interviews/openings",
-      "source": "src/routes/interviews/openings.ts:97"
+      "source": "src/routes/interviews/openings.ts:102"
     },
     {
       "method": "GET",
@@ -3038,17 +3038,17 @@
     {
       "method": "PUT",
       "path": "/api/interviews/openings/:id/details",
-      "source": "src/routes/interviews/openings.ts:123"
+      "source": "src/routes/interviews/openings.ts:136"
     },
     {
       "method": "PUT",
       "path": "/api/interviews/openings/:id/kit",
-      "source": "src/routes/interviews/openings.ts:138"
+      "source": "src/routes/interviews/openings.ts:151"
     },
     {
       "method": "GET",
       "path": "/api/interviews/openings/:id/spend",
-      "source": "src/routes/interviews/openings.ts:114"
+      "source": "src/routes/interviews/openings.ts:127"
     },
     {
       "method": "GET",
