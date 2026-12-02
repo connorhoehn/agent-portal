@@ -36,7 +36,7 @@ export interface ListFrameProps {
   emptyTitle: string;
   emptyDescription: string;
   onClear?: () => void;
-  /** A button in the section header, and the same action in the empty list. */
+  /** A button in the section header (on the trail row when a record is open, since the list opens on one), and the same action in the empty list. */
   headerActions?: ReactNode;
   emptyAction?: { label: string; onAction: () => void };
   storageKey: string;
@@ -79,7 +79,7 @@ export function RunbooksListFrame(p: ListFrameProps) {
   );
   return (
     <ListRailLayout
-      header={p.currentId ? <ScopeHeader variant="crumbs" breadcrumbs={p.breadcrumbs} data-testid="section-crumbs" /> : <SectionHeader breadcrumbs={p.breadcrumbs} title={p.title} {...(p.description ? { description: p.description } : {})} {...(p.headerActions ? { actions: p.headerActions } : {})} />}
+      header={p.currentId ? <ScopeHeader variant="crumbs" breadcrumbs={p.breadcrumbs} {...(p.headerActions ? { controls: p.headerActions } : {})} data-testid="section-crumbs" /> : <SectionHeader breadcrumbs={p.breadcrumbs} title={p.title} {...(p.description ? { description: p.description } : {})} {...(p.headerActions ? { actions: p.headerActions } : {})} />}
       list={{
         title: p.listTitle,
         ...(p.count != null ? { count: p.count } : {}),

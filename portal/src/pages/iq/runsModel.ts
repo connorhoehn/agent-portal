@@ -228,6 +228,14 @@ export function runsListHref(f: Partial<{ executor: string; initiative: string; 
 export const canRetryRun = (outcome: RunOutcome | undefined, sourceTable: string | undefined, jobStatus?: string): boolean =>
   (outcome === 'failed' || outcome === 'cancelled' || jobStatus === 'failed' || jobStatus === 'cancelled') && sourceTable === 'agent_jobs';
 
+/**
+ * Whether the run page offers Retry: a retryable queue job whose row says this viewer may requeue it. `mayRequeue` is
+ * the requeue route's own rule (middleware lib/job-authority.ts, on GET /api/work/jobs/:id); a capability guess
+ * offered Retry to a program owner the route refuses on a job with no initiative.
+ */
+export const retryOffered = (mayRequeue: boolean | undefined, outcome: RunOutcome | undefined, sourceTable: string | undefined, jobStatus?: string): boolean =>
+  mayRequeue === true && canRetryRun(outcome, sourceTable, jobStatus);
+
 /** A bot run's queue job id is its run report's run ref: the join the initiative Agents tab and the bot page share. */
 export const reportsByRunRef = (reports: readonly RunReportRow[]): Map<string, RunReportRow> =>
   new Map(reports.map((r) => [r.runRef, r] as const));

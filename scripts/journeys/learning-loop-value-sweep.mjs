@@ -42,6 +42,7 @@ const CSRF_RUNBOOK = 'rb-auth-pr-csrf-gate';
 const PROPOSAL = 'prop-tenant-cutover-callback';
 const NORA = { userId: 'u-nora', role: 'sme' };
 const THEO = { userId: 'u-theo', role: 'member' };
+const MIA = { userId: 'u-mia', role: 'program-owner' };
 const FAILED_JOB = 'job-inf-maint-4';
 const BOT = '697c6a52-72e2-57f7-8e44-062ab9935336';
 const BOT_JOB = 'job-auth-maint-1';
@@ -271,7 +272,7 @@ async function main() {
     });
 
     // ── 3. New runbook ──
-    await step('3: Library "New runbook": fill, file, land on the proposal page; a body that fails lint shows the server\'s lint inline', async () => {
+    await step('3: Library "New runbook": fill, file, land on the proposal page; a body that fails lint shows the server\'s lint beside it and is not filed', async () => {
       await signIn(VERA);
       const fill = async (body) => {
         await go(page, '/iq/runbooks');
@@ -291,18 +292,28 @@ async function main() {
       await landed(page, /^\/iq\/runbooks\/proposals\/[^/]+$/);
       await waitText(page, /Rerun a flaky test with its own diff/);
 
+      // Since W-10 (1 December) a draft is linted before it is filed (POST /api/runbooks/proposals/check, which stores
+      // nothing); one with errors is not filed, and the findings show under the body in plain words.
       await fill(BAD_BODY);
-      const filing = page.waitForResponse((x) => x.url().endsWith('/api/runbooks/proposals') && x.request().method() === 'POST');
+      let filedBad = false;
+      const onFile = (r) => { if (r.url().endsWith('/api/runbooks/proposals') && r.method() === 'POST') filedBad = true; };
+      page.on('request', onFile);
+      const checking = page.waitForResponse((x) => x.url().endsWith('/api/runbooks/proposals/check') && x.request().method() === 'POST');
       await page.getByTestId('new-runbook-submit').click();
-      const res = await filing;
+      const res = await checking;
       const sent = await res.json();
-      const messages = (sent.proposal?.lint ?? []).filter((f) => f.severity === 'error').map((f) => f.message);
-      check(messages.length > 0, `the server found no lint error (status ${res.status()})`);
-      const filed = page.getByTestId('new-runbook-filed');
-      await filed.waitFor({ timeout: 10000 });
-      const shown = await filed.innerText();
-      for (const m of messages) check(shown.includes(m), `the lint message is not shown inline: "${m}" in "${shown.slice(0, 200)}"`);
-      return `${messages.length} lint message(s) shown`;
+      const errors = (sent.lint ?? []).filter((f) => f.severity === 'error');
+      check(errors.length > 0, `the server's check found no lint error (status ${res.status()})`);
+      const lint = page.getByTestId('suggest-lint-check');
+      await lint.waitFor({ state: 'visible', timeout: 10000 });
+      const shown = (await lint.innerText()).replace(/\s+/g, ' ');
+      check(shown.length > 0, 'the lint beside the body is empty');
+      await sleep(1000);
+      page.off('request', onFile);
+      check(!filedBad, 'a draft with lint errors was filed');
+      check(await page.getByTestId('new-runbook-form').count() === 1, 'the form left the page after a failed check');
+      await shot(page, '3-new-runbook-lint');
+      return `${errors.length} lint error(s) shown beside the body, nothing filed: "${shown.slice(0, 80)}"`;
     });
 
     // ── 4. The initiative's Learning tab ──
@@ -406,12 +417,19 @@ async function main() {
       await page.getByTestId('run-page').waitFor({ timeout: 15000 });
       await sleep(1500);
       check(await page.getByTestId('run-retry').count() === 0, 'a completed job shows Retry');
-      await signIn(VERA);
+      // Since 1 December requeue is one server rule (middleware/src/lib/job-authority.ts): for a job with no initiative,
+      // the requester, an org leader or a holder of ManageDevbox. The org leader may requeue it (the walk's old
+      // expectation was stale). A program owner reads the run and holds DispatchAgentRun but not ManageDevbox, so the
+      // route refuses them (NOT_JOB_STEWARD) and their queue row says mayRequeue false: the page must not offer Retry.
+      await signIn(MIA);
+      const row = await getJson(`/api/work/jobs/${encodeURIComponent(FAILED_JOB)}`);
+      check(row.mayRequeue === false, `the queue row lets a program owner requeue ${FAILED_JOB}`);
       await go(page, `/iq/runs/${encodeURIComponent(`job:${FAILED_JOB}`)}`);
       await page.getByTestId('run-page').waitFor({ timeout: 15000 });
       await sleep(1500);
-      check(await page.getByTestId('run-retry').count() === 0, 'a persona without ManageDevbox sees Retry');
-      return `${FAILED_JOB} retried as sme; org-leader sees no Retry`;
+      check(await page.getByTestId('run-retry').count() === 0, 'a program owner, whom the server refuses, sees Retry');
+      await shot(page, '7-program-owner-no-retry');
+      return `${FAILED_JOB} retried as sme; a program owner (refused by the server) sees no Retry`;
     });
 
     // ── 8. The bot page ──

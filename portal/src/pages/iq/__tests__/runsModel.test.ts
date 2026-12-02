@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
-  botRunSummary, canRetryRun, changeHref, costWords, didNotReport, facadeIdOf, isSimulated, learnedDot, reportsByRunRef, reportsQuery, runRefOf, runsListHref, shownOutcome, stepDetail, stepWords, whoRan, exampleFigure, runBotLabel,
+  botRunSummary, canRetryRun, retryOffered, changeHref, costWords, didNotReport, facadeIdOf, isSimulated, learnedDot, reportsByRunRef, reportsQuery, runRefOf, runsListHref, shownOutcome, stepDetail, stepWords, whoRan, exampleFigure, runBotLabel,
 } from '../runsModel.ts';
 
 const usd = (n: number) => `$${n.toFixed(2)}`;
@@ -102,6 +102,14 @@ describe('debriefWords', () => {
     assert.equal(debriefWords({ debrief: null }), '');
     assert.equal(debriefWords({ debrief: { state: 'filed' } as never }), 'Filed a runbook');
     assert.equal(debriefWords({ debrief: { state: 'nothing-to-keep' } as never }), 'Nothing to keep');
+  });
+
+  it('retryOffered: Retry follows the queue row\'s mayRequeue (the server\'s rule), not the viewer\'s capabilities', () => {
+    // A program owner holds DispatchAgentRun but the requeue route refuses them a job with no initiative (lib/job-authority.ts).
+    assert.equal(retryOffered(false, 'failed', 'agent_jobs', 'failed'), false);
+    assert.equal(retryOffered(undefined, 'failed', 'agent_jobs', 'failed'), false);
+    assert.equal(retryOffered(true, 'failed', 'agent_jobs', 'failed'), true);
+    assert.equal(retryOffered(true, 'done', 'agent_jobs', 'done'), false);
   });
 
   it('canRetryRun: only a failed or cancelled queue job offers Retry', () => {

@@ -9,7 +9,6 @@
 // or unreadable says it did not report. Mock runs carry `simulated` and show "Demo data".
 
 import { useState } from 'react';
-import { useCapabilities } from '../../lib/capabilities';
 import { writeJson } from '../../lib/writeJson';
 import { toastError, toastPending, toastSuccess } from '../../lib/toastStore';
 import { useParams, useSearchParams } from 'react-router';
@@ -33,7 +32,7 @@ import type { Brief, BriefOffer } from '../runbooks/types';
 import { useRunbookNames } from '../runbooks/useRunbookNames';
 import type { Names } from '../runbooks/runbookNames';
 import {
-  EXECUTOR_WORD, canRetryRun, changeHref, OUTCOME_LABEL, OUTCOME_TONE, costWords, didNotReport, facadeIdOf, failureWords, isSimulated, runRefOf, runsListHref, shownOutcome, stepDetail, stepWords, whoRan, runBotLabel, type RunBot,
+  EXECUTOR_WORD, retryOffered, changeHref, OUTCOME_LABEL, OUTCOME_TONE, costWords, didNotReport, facadeIdOf, failureWords, isSimulated, runRefOf, runsListHref, shownOutcome, stepDetail, stepWords, whoRan, runBotLabel, type RunBot,
   type RunReportRow, type RunBooked, EXAMPLE_FIGURE_HINT, exampleFigure,
 } from './runsModel';
 
@@ -54,6 +53,8 @@ export default function RunPage() {
   const bookedFeed = useFetch<{ booked: RunBooked | null; bot?: RunBot | null }>(ref ? `/api/runs/${encodeURIComponent(ref)}/booked` : null, 0);
   const booked = bookedFeed.data?.booked ?? null;
   const facade = usePipelineRun('/api/runs', facadeId);
+  // The queue row of a queue job: what this viewer may do to it (mayRequeue), from the requeue route's own rule.
+  const jobRow = useFetch<{ mayRequeue?: boolean }>(ref && facade.run?.context.table === 'agent_jobs' ? `/api/work/jobs/${encodeURIComponent(ref)}` : null, 0);
   const report = reportFeed.data?.report ?? null;
   // The change this run produced: its title names the link, and its current state the outcome (ledger W-2). A reader
   // who may not read it (not its dispatcher, not a review role) gets a 404 and the link keeps a plain label.
@@ -65,7 +66,6 @@ export default function RunPage() {
   const heading = facade.run?.context.title ?? itemTitle ?? runBotLabel(bookedFeed.data?.bot) ?? undefined;
   const title = heading ?? 'Run';
   useCrumbLabel(id, heading);
-  const { can, ready } = useCapabilities();
   const [retried, setRetried] = useState<string | null>(null);
   const [retrying, setRetrying] = useState(false);
 
@@ -85,11 +85,9 @@ export default function RunPage() {
   }
 
   const hasSteps = facade.steps.length > 0;
-  // Retry is the Findings failed view's requeue route. It is offered to the roles that start
-  // runs (DispatchAgentRun: an initiative's stewards, org leaders; admin passes) and to the
-  // lab operators who could always requeue; the server decides the initiative and the spend
-  // (routes/work.ts; docs/next-steps.md section 9, 28 November item 8).
-  const canRetry = ready && (can('DispatchAgentRun') || can('ManageDevbox')) && ref !== null && canRetryRun(report?.outcome, facade.run?.context.table, facade.run?.status);
+  // Retry is the Findings failed view's requeue route. It is offered when the queue row says this viewer may requeue
+  // (mayRequeue, from the route's own rule in lib/job-authority.ts); the server still decides the spend (routes/work.ts).
+  const canRetry = ref !== null && retryOffered(jobRow.data?.mayRequeue, report?.outcome, facade.run?.context.table, facade.run?.status);
   async function retry() {
     if (!ref) return;
     setRetrying(true);
