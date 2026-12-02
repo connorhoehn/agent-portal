@@ -8,7 +8,7 @@ import { test } from 'node:test';
 import { parseCollectionCommand } from '../../../components/collections/collectionCommands.ts';
 import {
   auditScopeNotice, campaignProblem, configurationPatch, filterReviewItems, filterReviews, overrideProblem, ownReviewStanding,
-  reviewDecisionProblem, reviewDeadlineLabel, reviewHref, reviewItemTitle, reviewProgressLabel, roleLabel, statusWord,
+  reviewDecisionBody, reviewDecisionProblem, reviewDeadlineLabel, reviewHref, reviewItemTitle, reviewProgressLabel, roleLabel, statusWord,
   type AccessConfiguration, type AccessReview, type AccessReviewItem,
 } from '../../../lib/accessRequests.ts';
 import { ACCESS_GRAMMARS, accessCollectionAdapter } from '../accessCollectionCommands.ts';
@@ -130,4 +130,11 @@ test('a campaign deadline reads as days, and a closed or open-ended campaign has
   assert.equal(reviewDeadlineLabel({ status: 'open', closesAt: days(-2) }, now), 'Past its deadline');
   assert.equal(reviewDeadlineLabel({ status: 'open', closesAt: null }, now), null);
   assert.equal(reviewDeadlineLabel({ status: 'closed', closesAt: days(9) }, now), null);
+});
+
+test('AC-7: a keep carries its optional comment to the server (it goes in the trail); a revoke its reason and the last-role confirmation', () => {
+  assert.deepEqual(reviewDecisionBody('keep', '  Still on call for the pipelines rota.  ', false), { decision: 'keep', comment: 'Still on call for the pipelines rota.' });
+  assert.deepEqual(reviewDecisionBody('keep', '   ', false), { decision: 'keep' });
+  assert.deepEqual(reviewDecisionBody('revoke', 'Left the team', true), { decision: 'revoke', comment: 'Left the team', lastRole: 'confirmed' });
+  assert.deepEqual(reviewDecisionBody('revoke', 'Left the team', false), { decision: 'revoke', comment: 'Left the team' });
 });

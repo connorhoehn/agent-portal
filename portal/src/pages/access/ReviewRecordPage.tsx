@@ -56,7 +56,7 @@ import {
   reviewDeadlineLabel,
   roleLabel,
   requestHref,
-  reviewDecisionProblem,
+  reviewDecisionBody, reviewDecisionProblem,
   reviewItemTitle,
   reviewProgressLabel,
   type AccessReview,
@@ -90,8 +90,9 @@ function ReviewRecord({ id }: { id: string }) {
   const { data, error, isLoading, refresh } = useFetch<ReviewRecord>(id ? `${ACCESS_API}/reviews/${encodeURIComponent(id)}` : null);
   const [query, setQuery] = useState('');
   const [decision, setDecision] = useState('');
-  // The row whose Revoke is open: its reason field and confirmation sit in that row.
-  const [revoking, setRevoking] = useState<AccessReviewItem | null>(null);
+  // The row whose Keep or Revoke is open: its comment and confirmation sit on their own line under
+  // that row, so the question never widens the table (ledger AC-7).
+  const [deciding, setDeciding] = useState<{ item: AccessReviewItem; decision: ReviewDecision } | null>(null);
   const [comment, setComment] = useState('');
   const [closeReason, setCloseReason] = useState('');
   const [busy, setBusy] = useState(false);
@@ -128,17 +129,17 @@ function ReviewRecord({ id }: { id: string }) {
   const review: AccessReview = data.review;
 
   async function decide(item: AccessReviewItem, d: ReviewDecision) {
-    setRevoking(null); setBusy(true); setNotice(null);
+    setDeciding(null); setBusy(true); setNotice(null);
     const res = await writeJson<{ review: AccessReview; item: AccessReviewItem }>(
       `${ACCESS_API}/reviews/${encodeURIComponent(review.id)}/items/${encodeURIComponent(item.id)}/decide`, 'POST',
       // A last role was named in the confirmation (ledger AC-4); the server refuses it otherwise.
-      { decision: d, ...(d === 'revoke' && comment.trim() ? { comment: comment.trim() } : {}), ...(d === 'revoke' && item.lastRole ? { lastRole: 'confirmed' } : {}) });
+      reviewDecisionBody(d, comment, !!item.lastRole));
     setBusy(false);
     if (!res.ok) { setNotice({ tone: 'error', text: res.error ?? `The server refused (HTTP ${res.status}). Nothing changed.` }); refresh(); return; }
-    setComment('');
     setNotice({ tone: 'success', text: d === 'keep'
-      ? `Kept ${reviewItemTitle(item)}.`
+      ? `Kept ${reviewItemTitle(item)}${comment.trim() ? ', with your comment in the trail' : ''}.`
       : `Revoked ${reviewItemTitle(item)} through a revocation request; their sessions end at their next request.` });
+    setComment('');
     refresh();
   }
 
@@ -173,7 +174,32 @@ function ReviewRecord({ id }: { id: string }) {
     { key: 'decidedAt', header: 'Decided', numeric: true, render: (i) => (i.decidedAt ? relativeTime(i.decidedAt) : '—') },
   ];
   const anyDecidable = all.some((i) => i.can.decide);
-  const commentProblem = revoking ? reviewDecisionProblem('revoke', comment) : null;
+  const commentProblem = deciding ? reviewDecisionProblem(deciding.decision, comment) : null;
+  const DECIDE_LINE = ':decide';
+  const open = (i: AccessReviewItem, d: ReviewDecision) => { if (deciding?.item.id !== i.id) setComment(''); setDeciding({ item: i, decision: d }); };
+  // The decide line: a child row of the same table, one cell across every column.
+  const decideLine = (i: AccessReviewItem, d: ReviewDecision) => (d === 'revoke' ? (
+    <Inline gap="xs" align="center" wrap data-testid={`access-review-revoke-row-${i.id}`}>
+      <Input size="sm" className="w-72" value={comment} placeholder="Why (sent to them)" aria-label={`Reason to revoke ${reviewItemTitle(i)}`}
+        onChange={(e) => setComment(e.target.value)} data-testid="access-review-comment" />
+      <ConfirmButton size="sm" label={<><CloseIcon />{i.lastRole ? 'Revoke their only role' : 'Revoke'}</>}
+        question={i.lastRole
+          ? `Revoke ${i.user.displayName}’s only role? They cannot sign in anywhere until granted one again.`
+          : `Revoke ${roleLabel(i.role)} in ${TENANT_LABELS[i.tenant]} from ${i.user.displayName} now?`}
+        confirmLabel="Revoke" cancelLabel="Not now" tone="destructive" actionKind="reject" busy={busy} disabled={!!commentProblem}
+        onConfirm={() => decide(i, 'revoke')} data-testid={`access-review-revoke-confirm-${i.id}`} />
+      <Button size="sm" variant="ghost" disabled={busy} onClick={() => setDeciding(null)}>Cancel</Button>
+    </Inline>
+  ) : (
+    <Inline gap="xs" align="center" wrap data-testid={`access-review-keep-row-${i.id}`}>
+      <Input size="sm" className="w-72" value={comment} placeholder="Why it stays (optional, in the trail)" aria-label={`Comment on keeping ${reviewItemTitle(i)}`}
+        onChange={(e) => setComment(e.target.value)} data-testid="access-review-comment" />
+      <ConfirmButton size="sm" variant="secondary" label={<><CheckIcon />Keep</>}
+        question={`Keep ${roleLabel(i.role)} for ${i.user.displayName}?`} confirmLabel="Keep" cancelLabel="Not now"
+        actionKind="approve" busy={busy} onConfirm={() => decide(i, 'keep')} data-testid={`access-review-keep-confirm-${i.id}`} />
+      <Button size="sm" variant="ghost" disabled={busy} onClick={() => setDeciding(null)}>Cancel</Button>
+    </Inline>
+  ));
 
   const page = ACCESS_SURFACES.review;
   return (
@@ -212,31 +238,21 @@ function ReviewRecord({ id }: { id: string }) {
             columns={columns}
             keyField={(i) => i.id}
             pageSize={50}
-            staticRows="An item is decided in its row (Keep or Revoke); a revoked item links its revocation request in the Revocation column."
+            staticRows="An item is decided from its row: Keep or Revoke opens a line under it for the comment and the question; a revoked item links its revocation request in the Revocation column."
 
             {...(anyDecidable ? {
-              rowActions: (i: AccessReviewItem) => (i.can.decide ? (
-                revoking?.id === i.id ? (
-                  <Inline gap="xs" align="center" wrap={false} data-testid={`access-review-revoke-row-${i.id}`}>
-                    <Input size="sm" className="w-44 shrink-0" value={comment} placeholder="Why (sent to them)" aria-label={`Reason to revoke ${reviewItemTitle(i)}`}
-                      onChange={(e) => setComment(e.target.value)} data-testid="access-review-comment" />
-                    <ConfirmButton size="sm" label={<><CloseIcon />{i.lastRole ? 'Revoke their only role' : 'Revoke'}</>}
-                      question={i.lastRole
-                        ? `Revoke ${i.user.displayName}’s only role? They cannot sign in anywhere until granted one again.`
-                        : `Revoke ${roleLabel(i.role)} in ${TENANT_LABELS[i.tenant]} from ${i.user.displayName} now?`}
-                      confirmLabel="Revoke" cancelLabel="Not now" tone="destructive" actionKind="reject" busy={busy} disabled={!!commentProblem}
-                      onConfirm={() => decide(i, 'revoke')} data-testid={`access-review-revoke-confirm-${i.id}`} />
-                    <Button size="sm" variant="ghost" disabled={busy} onClick={() => setRevoking(null)}>Cancel</Button>
-                  </Inline>
-                ) : (
-                  <Inline gap="xs" wrap={false}>
-                    <ConfirmButton size="sm" variant="secondary" label={<><CheckIcon />Keep</>}
-                      question={`Keep ${roleLabel(i.role)} for ${i.user.displayName}?`} confirmLabel="Keep" cancelLabel="Not now"
-                      actionKind="approve" busy={busy} onConfirm={() => decide(i, 'keep')} data-testid={`access-review-keep-${i.id}`} />
-                    <Button size="sm" variant="danger" disabled={busy} onClick={() => { setComment(''); setRevoking(i); }} data-testid={`access-review-revoke-${i.id}`}><CloseIcon />Revoke</Button>
-                  </Inline>
-                )
+              rowActions: (i: AccessReviewItem) => (i.can.decide && !i.id.endsWith(DECIDE_LINE) ? (
+                <Inline gap="xs" wrap={false}>
+                  <Button size="sm" variant="secondary" disabled={busy} aria-pressed={deciding?.item.id === i.id && deciding.decision === 'keep'}
+                    onClick={() => open(i, 'keep')} data-testid={`access-review-keep-${i.id}`}><CheckIcon />Keep</Button>
+                  <Button size="sm" variant="danger" disabled={busy} aria-pressed={deciding?.item.id === i.id && deciding.decision === 'revoke'}
+                    onClick={() => open(i, 'revoke')} data-testid={`access-review-revoke-${i.id}`}><CloseIcon />Revoke</Button>
+                </Inline>
               ) : null),
+              rowChildren: (i: AccessReviewItem) => (deciding?.item.id === i.id ? [{ ...i, id: `${i.id}${DECIDE_LINE}` }] : undefined),
+              expandedKeys: deciding ? [deciding.item.id] : [],
+              onExpandedChange: (keys: string[]) => { if (deciding && !keys.includes(deciding.item.id)) setDeciding(null); },
+              childColumns: { user: { colSpan: columns.length, render: (_child: AccessReviewItem, parent: AccessReviewItem) => (deciding ? decideLine(parent, deciding.decision) : null) } },
             } : {})}
             emptyMessage={query.trim() || decision ? 'No item matches this search and decision.' : 'No standing grant is in this campaign.'}
           />}

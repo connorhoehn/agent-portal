@@ -544,6 +544,12 @@ export function filterReviewItems(rows: readonly AccessReviewItem[], query: stri
 }
 
 /** What blocks a review decision, or null when it may be sent: a revoke states its reason. */
+/** The decide request's body: a keep's comment is optional and goes in the trail (ledger AC-7); a revoke's is its reason. */
+export function reviewDecisionBody(decision: ReviewDecision, comment: string, lastRole: boolean): { decision: ReviewDecision; comment?: string; lastRole?: 'confirmed' } {
+  const said = comment.trim();
+  return { decision, ...(said ? { comment: said } : {}), ...(decision === 'revoke' && lastRole ? { lastRole: 'confirmed' as const } : {}) };
+}
+
 export function reviewDecisionProblem(decision: ReviewDecision, comment: string): string | null {
   return decision === 'revoke' && !comment.trim() ? 'A revoke needs a comment: it becomes the revocation’s reason.' : null;
 }

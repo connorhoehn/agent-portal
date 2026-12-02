@@ -10,6 +10,8 @@
 //   AC4.c  revoking Kofi's only role says so before it is confirmed (AC-6: in his row, not a dialog)
 //   AC6.a  (ledger AC-6) New campaign opens as a section of the Reviews page, not a drawer, and says what it does not cover
 //   AC6.b  keeping a grant confirms in its row; revoking Kofi's only role goes through in his row with its reason
+//   AC7.a  (ledger AC-7) Revoke's reason and question open on their own line under the row: the table never scrolls sideways at 1440 or 1280
+//   AC7.b  (AC-7) keeping a grant takes an optional comment, and the trail shows it
 //   AC6.c  the trail filters by whose access an event is about, and Export downloads that same set
 //
 //   cd portal && JOURNEY_MIDDLEWARE_PORT=4430 JOURNEY_PORTAL_PORT=5430 node ../scripts/journeys/run-demo-moments.mjs --journey access-ac134
@@ -259,7 +261,8 @@ try {
     const other = spot.items.find((i) => i.user.id !== 'u-kofi' && i.can?.decide !== false && i.user.id !== 'u-priya');
     assert.ok(other, 'no second item to keep');
     const page = await open(priya, `/access/reviews/${spot.review.id}`, (p) => p.getByTestId(`access-review-keep-${other.id}`));
-    await confirmIn(page, `access-review-keep-${other.id}`);
+    await page.getByTestId(`access-review-keep-${other.id}`).click();
+    await confirmIn(page, `access-review-keep-confirm-${other.id}`);
     await page.getByTestId('access-review-notice').filter({ hasText: 'Kept' }).waitFor({ timeout: 15_000 });
     await page.getByTestId(`access-review-revoke-${kofi.id}`).click();
     await page.getByTestId(`access-review-revoke-row-${kofi.id}`).getByTestId('access-review-comment').fill('Left the pipelines rota this quarter.');
@@ -272,6 +275,54 @@ try {
     const items = (await api(priya, 'GET', `/api/access/reviews/${spot.review.id}`)).body.items;
     const k = items.find((i) => i.id === kofi.id); const o = items.find((i) => i.id === other.id);
     return { ok: k?.decision === 'revoke' && o?.decision === 'keep', detail: `kept ${o?.user?.displayName}, revoked ${k?.user?.displayName}: "${said}"; ${file}` };
+  });
+
+  await step('AC7.a', async () => {
+    const made = await api(priya, 'POST', '/api/access/reviews', { tenant: 'pipelines', title: 'Pipelines width check' });
+    const item = made.body.items.find((i) => i.user.id !== 'u-priya' && i.can?.decide !== false);
+    const page = await open(priya, `/access/reviews/${made.body.review.id}`, (p) => p.getByTestId(`access-review-revoke-${item.id}`));
+    const seen = [];
+    for (const width of [1440, 1280]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.getByTestId(`access-review-revoke-${item.id}`).click();
+      const line = page.getByTestId(`access-review-revoke-row-${item.id}`);
+      await line.waitFor({ timeout: 10_000 });
+      await line.getByTestId('access-review-comment').fill('Moved to the platform team.');
+      await page.getByTestId(`access-review-revoke-confirm-${item.id}`).click();
+      await page.getByTestId(`access-review-revoke-confirm-${item.id}-confirm`).waitFor({ timeout: 10_000 });
+      const m = await page.getByTestId('access-review-items').evaluate((el, id) => {
+        const table = el.tagName === 'TABLE' ? el : el.querySelector('table');
+        let box = table.parentElement;
+        while (box && box !== document.body && getComputedStyle(box).overflowX === 'visible') box = box.parentElement;
+        const lineEl = document.querySelector(`[data-testid="access-review-revoke-row-${id}"]`);
+        const row = lineEl.closest('tr');
+        return { scrolls: box.scrollWidth > box.clientWidth + 1 ? `${box.scrollWidth}>${box.clientWidth}` : null, ownRow: !!row && !row.querySelector('[data-testid^="access-review-keep-"]') };
+      }, item.id);
+      seen.push({ width, ...m, file: await shot(page, `AC7a-revoke-question-${width}`) });
+      await page.getByRole('button', { name: 'Not now' }).first().click().catch(() => {});
+      await page.getByRole('button', { name: 'Cancel', exact: true }).first().click().catch(() => {});
+    }
+    await page.close();
+    return { ok: seen.every((s) => !s.scrolls && s.ownRow), detail: seen.map((s) => `${s.width}: scrolls ${s.scrolls ?? 'no'}; own line ${s.ownRow} (${s.file})`).join('; ') };
+  });
+
+  await step('AC7.b', async () => {
+    const made = await api(priya, 'POST', '/api/access/reviews', { tenant: 'pipelines', title: 'Pipelines keep with a comment' });
+    const item = made.body.items.find((i) => i.user.id !== 'u-priya' && i.can?.decide !== false);
+    const said = 'Still on the pipelines on-call rota.';
+    const page = await open(priya, `/access/reviews/${made.body.review.id}`, (p) => p.getByTestId(`access-review-keep-${item.id}`));
+    await page.getByTestId(`access-review-keep-${item.id}`).click();
+    await page.getByTestId(`access-review-keep-row-${item.id}`).getByTestId('access-review-comment').fill(said);
+    await confirmIn(page, `access-review-keep-confirm-${item.id}`);
+    await page.getByTestId('access-review-notice').filter({ hasText: 'Kept' }).waitFor({ timeout: 15_000 });
+    const file = await shot(page, 'AC7b-kept-with-comment');
+    await page.close();
+    const ev = (await api(priya, 'GET', '/api/access/audit?kind=review-kept')).body.items.find((e) => (e.reason ?? '').includes(said));
+    const tpage = await open(priya, '/access/audit', (p) => p.getByTestId('access-audit-table').getByRole('row').nth(1));
+    const shown = await tpage.getByTestId('access-audit-table').getByText(said, { exact: false }).first().waitFor({ timeout: 15_000 }).then(() => true, () => false);
+    const tfile = await shot(tpage, 'AC7b-trail-shows-comment');
+    await tpage.close();
+    return { ok: !!ev && shown, detail: `trail "${ev?.reason}"; shown on the Audit page ${shown}; ${file}, ${tfile}` };
   });
 
   await step('AC6.c', async () => {
