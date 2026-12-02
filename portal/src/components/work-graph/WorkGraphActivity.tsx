@@ -76,6 +76,8 @@ export interface WorkGraphActivityProps {
   onEnvelope?: (body: unknown) => void;
   /** Reports the loaded nodes (a host lists them beside the canvas). */
   onNodes?: (nodes: readonly { id: string; title: string; kind: string; href: string | null }[]) => void;
+  /** The tenant's own noun for a kind of node (the library's `kindLabels`); unset kinds keep the library's word. */
+  kindLabels?: WorkGraphProps['kindLabels'];
 }
 
 export interface WorkGraphSourceOptions {
@@ -123,7 +125,7 @@ export function useWorkGraphSource({ subject, day: wantedDay, onEnvelope }: Work
 }
 
 export function WorkGraphActivity({
-  subject, day: wantedDay, title, onPopOut, mode = 'split', className, cursorChannel, onOpenNode, onRequestCollaboration, onReference, emptyMessage, onNodes, onEnvelope,
+  subject, day: wantedDay, title, onPopOut, mode = 'split', className, cursorChannel, onOpenNode, onRequestCollaboration, onReference, emptyMessage, onNodes, onEnvelope, kindLabels,
 }: WorkGraphActivityProps) {
   const navigate = useNavigate();
   const { result, day, timezone, subjectKey, connected, liveMode, liveHints } = useWorkGraphSource({ subject, day: wantedDay, onEnvelope });
@@ -183,6 +185,7 @@ export function WorkGraphActivity({
         {...(result.error ? { errorMessage: result.error === 'snapshot-unavailable' ? 'This activity is unavailable to you.' : 'The activity graph could not load.' }
           : emptyMessage && nodes.length === 0 ? { errorMessage: emptyMessage } : {})}
         {...(activity ? { activity } : {})}
+        {...(kindLabels ? { kindLabels } : {})}
         background="plain"
         onSelectionChange={setSelection}
         onViewportChange={setViewport}

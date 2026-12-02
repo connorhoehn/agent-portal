@@ -131,6 +131,20 @@ export function proposalStatusLabel(p: Pick<Proposal, 'status' | 'expired' | 'cl
   return PROPOSAL_STATUS_LABEL[p.status];
 }
 
+/**
+ * The status the proposal card (library ChangeReviewCard) shows: a withdrawn proposal says
+ * "Withdrawn" (2.554.0), not "Rejected". A merged one stays closed without being applied.
+ */
+export function proposalCardStatus(p: Pick<Proposal, 'status'>): 'pending' | 'applied' | 'rejected' | 'withdrawn' {
+  if (p.status === 'open') return 'pending';
+  if (p.status === 'accepted') return 'applied';
+  if (p.status === 'withdrawn') return 'withdrawn';
+  return 'rejected';
+}
+
+/** The reject route refuses a rejection without a note, so the card asks for one up front. */
+export const PROPOSAL_REJECT_REASON_REQUIRED = true;
+
 /** Where a proposal came from, in words. */
 export const SOURCE_LABEL: Record<Proposal['source']['kind'], string> = { run: 'A run', person: 'A person', system: 'The library' };
 

@@ -13,6 +13,7 @@
 import { useNavigate, useSearchParams } from 'react-router';
 import { Button, PageHeader, Stack } from '@connorhoehn/ui-components/shared';
 import { WorkGraphActivity } from '../../components/work-graph/WorkGraphActivity';
+import { ASSESSMENT_WORK_GRAPH_KIND_LABELS } from '../../lib/workGraph';
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -29,6 +30,7 @@ export default function AssessmentActivityPage() {
       />
       <WorkGraphActivity
         subject={{ kind: 'assessment' }}
+        kindLabels={ASSESSMENT_WORK_GRAPH_KIND_LABELS}
         mode="full"
         {...(day && DAY.test(day) ? { day } : {})}
         className="h-[calc(100vh-18rem)] min-h-[480px]"

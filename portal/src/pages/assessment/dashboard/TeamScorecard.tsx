@@ -58,6 +58,7 @@ import {
 import { usePageHuddleComposer } from '../../../components/shell/HuddleComposerDock';
 import { ConversationPaneBody, useConversationPane } from '../../../components/shell/ConversationPane';
 import { WorkGraphActivity } from '../../../components/work-graph/WorkGraphActivity';
+import { ASSESSMENT_WORK_GRAPH_KIND_LABELS } from '../../../lib/workGraph';
 import { useShellBreadcrumbItems } from '../../../components/shell/Breadcrumbs';
 import { Can, WithholdActions, useCapabilities, type Action } from '../../../lib/capabilities';
 import { ConversationOwner, ConversationThread, type ConversationRuntime } from '../../../components/chat/ConversationThread';
@@ -353,7 +354,7 @@ export function TeamScorecard({ teamId, tab, onTabChange, revealDiscussion = fal
           projection and stream as /assessment/activity, scoped to this team. Mounts on first visit. */}
       {visited.has('activity') && mayRead && (
         <Stack hidden={tab !== 'activity'} gap="none" className="flex-1 min-h-0 px-6 pt-3" data-testid="team-activity">
-          <WorkGraphActivity subject={{ kind: 'team', id: team.id }} cursorChannel={teamChannel(team.id)} title={team.name} mode="full" className="h-full min-h-0 w-full" />
+          <WorkGraphActivity subject={{ kind: 'team', id: team.id }} kindLabels={ASSESSMENT_WORK_GRAPH_KIND_LABELS} cursorChannel={teamChannel(team.id)} title={team.name} mode="full" className="h-full min-h-0 w-full" />
         </Stack>
       )}
 

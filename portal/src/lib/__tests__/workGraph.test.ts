@@ -6,7 +6,7 @@ import {
 import type { WorkGraphSnapshotV2 } from '@connorhoehn/realtime-modules/work-graph';
 import {
   recentWorkEvents, createWorkGraphTransport, isWorkGraphHint, workGraphHeading, workGraphNodeHref, workGraphPresentation, workGraphQueryString, workNodeKindStatus,
-  workGraphSubjectKey, workGraphSnapshotPath, workGraphViewState, workGraphQueryWindow, calendarDay,
+  workGraphSubjectKey, workGraphSnapshotPath, ASSESSMENT_WORK_GRAPH_KIND_LABELS, workGraphViewState, workGraphQueryWindow, calendarDay,
 } from '../workGraph.ts';
 
 const DAY = '2026-10-06', TZ = 'America/New_York';
@@ -417,4 +417,8 @@ test('recent activity preserves participant identity and an optional portrait', 
   const participant = graph.activity!.details!.find(detail => detail.nodeId === 'work:wi-1')!.participants![0]!;
   participant.avatarUrl = '/portraits/nora.jpg';
   assert.equal(recentWorkEvents(graph, 5).find(event => event.id === 'work:wi-1')?.actorAvatarUrl, '/portraits/nora.jpg');
+});
+
+test('assessment work graph names its project nodes "Team" (audit AS-9); other kinds keep the library word', () => {
+  assert.deepEqual(ASSESSMENT_WORK_GRAPH_KIND_LABELS, { project: 'Team' });
 });

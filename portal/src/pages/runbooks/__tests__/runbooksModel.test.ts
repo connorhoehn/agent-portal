@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import {
   briefRefOfRun, distillationRedirect, evidenceSentences, filterProposals, proposalStatusLabel, runbookEvidenceSentences, sameScope, scopeInWords, libraryCommandAdapter, libraryGroups, libraryRows, parseTab,
   proposalGroups, proposalRows, fileLanguageLabel, fileModeLabel, filesDiffSummary, formatBytes, shortSha, SECTION_KIND_LABEL, refusalMessage, stepMarkers, viewerDiff, NEW_RUNBOOK_BODY_STARTER, newRunbookRequest, problemLines,
+  proposalCardStatus, PROPOSAL_REJECT_REASON_REQUIRED,
 } from '../runbooksModel.ts';
 import { briefTaskTitle, buildNames } from '../runbookNames.ts';
 import type { Proposal, RunbookApplication, RunbookRow } from '../types.ts';
@@ -197,4 +198,15 @@ test('a refusal\'s problems read as lines, whether the server sent objects or st
   assert.deepEqual(problemLines(['scripts/a.sh is too large']), ['scripts/a.sh is too large']);
   assert.deepEqual(problemLines([{ message: 'no line' }, 3, null, '']), ['no line']);
   assert.deepEqual(problemLines(undefined), []);
+});
+
+test('the proposal card says "Withdrawn" for a withdrawn proposal, not "Rejected" (ChangeReviewCard status, ui-components 2.554.0)', () => {
+  assert.equal(proposalCardStatus({ status: 'withdrawn' }), 'withdrawn');
+  assert.equal(proposalCardStatus({ status: 'rejected' }), 'rejected');
+  assert.equal(proposalCardStatus({ status: 'open' }), 'pending');
+  assert.equal(proposalCardStatus({ status: 'accepted' }), 'applied');
+});
+
+test('rejecting a proposal asks for a reason, as the reject route requires one (ChangeReviewCard rejectReasonRequired)', () => {
+  assert.equal(PROPOSAL_REJECT_REASON_REQUIRED, true);
 });

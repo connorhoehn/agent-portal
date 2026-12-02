@@ -26,7 +26,7 @@ import { useRunbookNames } from './useRunbookNames';
 import { diffWithNames, type Names } from './runbookNames';
 import {
   KIND_LABEL, PROPOSAL_STATUS_TONE, filesDiffSummary, lintCounts, proposalAuthor, proposalStatusLabel, proposalTitle, refusalMessage, runPageHref, runbookHref,
-  sameScope, scopeInWords, scopeLabel, viewerDiff,
+  sameScope, scopeInWords, scopeLabel, viewerDiff, proposalCardStatus, PROPOSAL_REJECT_REASON_REQUIRED,
 } from './runbooksModel';
 import type { FilesDiff, LintFinding, Proposal, RunbookFile, RunbookRow, RunbookScope, ScopeKind } from './types';
 
@@ -298,8 +298,8 @@ export function ProposalReview({ pid, published, publishedLoading = false, onOpe
           author={{ name: author.name, kind: author.kind }}
           pairs={cardPairs}
           rationale={retireRationale(p, title)}
-          status={p.status === 'open' ? 'pending' : p.status === 'accepted' ? 'applied' : 'rejected'}
-          {...(open && canReview ? { onReject: reject } : {})}
+          status={proposalCardStatus(p)}
+          {...(open && canReview ? { onReject: reject, rejectReasonRequired: PROPOSAL_REJECT_REASON_REQUIRED } : {})}
           {...(open && canReview && (p.kind === 'restore' ? retired : !retired) && !p.expired ? { actions: <Button variant="primary" size="sm" onClick={() => setAccepting(true)} data-testid="proposal-accept">{p.kind === 'retire' ? 'Retire this runbook…' : p.kind === 'restore' ? 'Restore this runbook…' : 'Accept…'}</Button> } : {})}
           data-testid="proposal-card"
         />

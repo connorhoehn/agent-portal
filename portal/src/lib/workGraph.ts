@@ -22,12 +22,17 @@ import type {
 } from '@connorhoehn/realtime-modules/client';
 import { WORK_NODE_KIND_LABELS } from '@connorhoehn/ui-components/graph';
 import type {
-  WorkActivityNodeDetail, WorkActivityPresentation, WorkActivityView, WorkActivityWindow, WorkGraphNodeData, WorkGraphEdgeData,
+  WorkActivityNodeDetail, WorkActivityPresentation, WorkActivityView, WorkActivityWindow, WorkGraphNodeData, WorkGraphEdgeData, WorkGraphNodeKind,
 } from '@connorhoehn/ui-components/graph';
 
 export const WORK_GRAPH_CHANNEL = 'orgiq:workgraph';
 export const PIPELINES_WORK_GRAPH_CHANNEL = 'pipelines:workgraph';
 export const ASSESSMENT_WORK_GRAPH_CHANNEL = 'assessment:workgraph';
+/**
+ * Assessment's own noun for the graph's project nodes (WorkGraph `kindLabels`, ui-components 2.554.0):
+ * the things it counts there are teams, so its cards and legend say "Team", not "Project" (audit AS-9).
+ */
+export const ASSESSMENT_WORK_GRAPH_KIND_LABELS: Partial<Record<WorkGraphNodeKind, string>> = { project: 'Team' };
 export const SOCIAL_WORK_GRAPH_CHANNEL = 'social:workgraph';
 export const WORK_GRAPH_HINT = 'work-graph.changed';
 
