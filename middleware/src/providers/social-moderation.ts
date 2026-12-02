@@ -11,9 +11,10 @@ import { socialModerationLogFixture, type SocialModerationRow } from '../mock/so
 import { exec } from './aurora.js';
 
 export type { SocialModerationRow };
+export type { SocialModerationKind } from '../mock/social-channels.js';
 
 const str = (name: string, value: string) => ({ name, value: { stringValue: value } });
-const COLUMNS = `id, channel, message_id, author_id, moderator_id, removed_at::text AS removed_at, reason`;
+const COLUMNS = `id, channel, message_id, author_id, moderator_id, removed_at::text AS removed_at, reason, kind, detail`;
 
 function utcIso(raw: unknown): string {
   const s = String(raw ?? '');
@@ -33,6 +34,8 @@ function fromRow(row: Record<string, unknown>): SocialModerationRow {
     moderatorId: String(row['moderator_id']),
     removedAt: utcIso(row['removed_at']),
     reason: String(row['reason'] ?? ''),
+    kind: (row['kind'] === 'team-member-removed' || row['kind'] === 'setting-changed') ? row['kind'] : 'message-removed',
+    detail: row['detail'] == null ? null : String(row['detail']),
   };
 }
 
@@ -40,17 +43,19 @@ export type ModerationEntry = Omit<SocialModerationRow, 'tenant' | 'id' | 'remov
 
 /** Record one removal; returns the stored row. */
 export async function recordModeration(entry: ModerationEntry): Promise<SocialModerationRow> {
-  const row: SocialModerationRow = { tenant: 'social', id: `mod-${randomUUID()}`, ...entry, removedAt: entry.removedAt ?? clock.nowIso() };
+  const row: SocialModerationRow = { tenant: 'social', id: `mod-${randomUUID()}`, ...entry, kind: entry.kind ?? 'message-removed', detail: entry.detail ?? null,
+    removedAt: entry.removedAt ?? clock.nowIso() };
   if (config.mock.aurora) {
     socialModerationLogFixture.rows().push(row);
     return structuredClone(row);
   }
   const rows = await exec(
-    `INSERT INTO social_moderation_log (tenant, id, channel, message_id, author_id, moderator_id, removed_at, reason)
-     VALUES ('social', :id, :channel, :message_id, :author_id, :moderator_id, CAST(:removed_at AS TIMESTAMPTZ), :reason)
+    `INSERT INTO social_moderation_log (tenant, id, channel, message_id, author_id, moderator_id, removed_at, reason, kind, detail)
+     VALUES ('social', :id, :channel, :message_id, :author_id, :moderator_id, CAST(:removed_at AS TIMESTAMPTZ), :reason, :kind, :detail)
      RETURNING ${COLUMNS}`,
     [str('id', row.id), str('channel', row.channel), str('message_id', row.messageId), str('author_id', row.authorId),
-      str('moderator_id', row.moderatorId), str('removed_at', row.removedAt), str('reason', row.reason)],
+      str('moderator_id', row.moderatorId), str('removed_at', row.removedAt), str('reason', row.reason),
+      str('kind', row.kind ?? 'message-removed'), row.detail == null ? { name: 'detail', value: { isNull: true } } : str('detail', row.detail)],
   );
   return rows[0] ? fromRow(rows[0]) : row;
 }

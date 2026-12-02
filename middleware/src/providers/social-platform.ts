@@ -338,7 +338,14 @@ const teamRosterGeneration = new Map<string, number>();
 const rosterGeneration = (teamId: string): number => teamRosterGeneration.get(teamId) ?? 0;
 const advanceRosterGeneration = (teamId: string): void => { teamRosterGeneration.set(teamId, rosterGeneration(teamId) + 1); };
 
-function mirrorTeam(teamId: string, slug: string): void { teamSlugById.set(teamId, slug); }
+const teamNameById = new Map<string, string>();
+function mirrorTeam(teamId: string, slug: string, name?: string): void { teamSlugById.set(teamId, slug); if (name) teamNameById.set(teamId, name); }
+
+/** A team's name for the moderation log (S-2): the fixture under dev:mock, else the last name a read through the BFF saw. */
+export function knownTeamName(teamId: string): string | null {
+  if (socialPlatformBackend() === 'mock') return socialTeamsFixture.rows().find((t) => t.teamId === teamId)?.name ?? null;
+  return teamNameById.get(teamId) ?? null;
+}
 function mirrorAdd(slug: string, userId: string): void {
   const set = teamRosterMirror.get(slug) ?? new Set<string>();
   set.add(userId);
@@ -378,7 +385,7 @@ export async function listTeams(session: Session): Promise<SocialTeamView[]> {
     return (body?.teams ?? []).filter((t) => t.orgId === SOCIAL_PARTITION).map((t) => {
       const { channels, role, favorite, ...team } = t;
       if (rosterGeneration(team.teamId) === (generations.get(team.teamId) ?? 0)) {
-        mirrorTeam(team.teamId, team.slug);
+        mirrorTeam(team.teamId, team.slug, team.name);
         if (role) mirrorAdd(team.slug, session.sub);
       }
       return { ...team, role: role ?? null, favorite: !!favorite, channels: (channels ?? []).filter((c) => c.state !== 'archived').map(channelView) };
@@ -403,7 +410,7 @@ export async function getTeam(session: Session, teamId: string): Promise<SocialT
     const body = await readPlatformTeam(session, teamId);
     const members = body.members ?? [];
     if (rosterGeneration(teamId) === generation) {
-      mirrorTeam(body.team.teamId, body.team.slug);
+      mirrorTeam(body.team.teamId, body.team.slug, body.team.name);
       const before = teamRosterMirror.get(body.team.slug);
       const after = new Set(members.map((m) => m.userId));
       teamRosterMirror.set(body.team.slug, after);
@@ -469,7 +476,7 @@ async function createTeamRow(session: Session, input: CreateTeamInput): Promise<
   if (backend === 'platform') {
     const body = await platformRequest<{ team: SocialTeamRow; channels?: SocialRoomRow[] }>(session, 'POST', '/api/teams', input);
     advanceRosterGeneration(body.team.teamId);
-    mirrorTeam(body.team.teamId, body.team.slug);
+    mirrorTeam(body.team.teamId, body.team.slug, body.team.name);
     mirrorAdd(body.team.slug, session.sub);
     return { ...body.team, role: 'owner', favorite: false, channels: (body.channels ?? []).map(channelView) };
   }
@@ -524,31 +531,46 @@ async function addTeamMemberRow(session: Session, teamId: string, userId: string
   return { userId, role: row.role, addedAt: row.addedAt };
 }
 
-export async function removeTeamMember(session: Session, teamId: string, userId: string): Promise<void> {
-  await removeTeamMemberRow(session, teamId, userId);
+/** Who left which team, for the route's announcement (S-2, CM-31): the team's first channel is where it is said. */
+export interface TeamRemoval { teamId: string; teamSlug: string; teamName: string; firstChannelSlug: string | null; removedRole: 'owner' | 'member' }
+
+export async function removeTeamMember(session: Session, teamId: string, userId: string): Promise<TeamRemoval> {
+  const removal = await removeTeamMemberRow(session, teamId, userId);
   await noteSearchWrite({ tenant: 'social', type: 'team', id: teamId });
+  return removal;
 }
 
-async function removeTeamMemberRow(session: Session, teamId: string, userId: string): Promise<void> {
+async function removeTeamMemberRow(session: Session, teamId: string, userId: string): Promise<TeamRemoval> {
   const backend = socialPlatformBackend();
   const detail = backend === 'platform' ? await readPlatformTeam(session, teamId) : await getTeam(session, teamId);
   if (detail.team.orgId !== SOCIAL_PARTITION || detail.team.state !== 'active') throw new NotFoundError(`no team ${teamId}`);
   const caller = detail.members?.find(member => member.userId === session.sub);
   if (!caller) throw new NotFoundError(`no team ${teamId}`);
   if (userId !== session.sub && caller.role !== 'owner') throw new AppError(403, `only the team's owner can remove someone else`);
+  const target = detail.members?.find(member => member.userId === userId);
+  if (!target) throw new NotFoundError(`${userId} is not on this team`);
+  // A team keeps someone who can manage it (S-2): its last owner hands it over first.
+  if (target.role === 'owner' && (detail.members ?? []).filter(member => member.role === 'owner').length <= 1) {
+    throw new AppError(409, userId === session.sub
+      ? 'you are this team\'s only owner: make someone else an owner before you leave'
+      : 'that is this team\'s only owner: a team keeps one person who manages it');
+  }
+  const channels = ('channels' in detail && Array.isArray(detail.channels) ? detail.channels : detail.team && 'channels' in detail.team ? (detail.team as { channels?: Array<{ slug: string }> }).channels : []) ?? [];
+  const removal: TeamRemoval = { teamId, teamSlug: detail.team.slug, teamName: detail.team.name, firstChannelSlug: channels[0]?.slug ?? null, removedRole: target.role };
   if (backend === 'platform') {
     await platformRequest<unknown>(session, 'DELETE', `/api/teams/${encodeURIComponent(teamId)}/members/${encodeURIComponent(userId)}`);
     advanceRosterGeneration(teamId);
     const slug = teamSlugById.get(teamId) ?? detail.team.slug;
     if (slug) teamRosterMirror.get(slug)?.delete(userId);
     invalidateForUser(userId, 'team-roster');
-    return;
+    return removal;
   }
   if (backend === 'none') throw new AppError(503, 'teams need platform-api (none configured)');
   const members = socialTeamMembersFixture.rows();
   const i = members.findIndex((m) => m.teamId === teamId && m.userId === userId);
   if (i >= 0) members.splice(i, 1);
   invalidateForUser(userId, 'team-roster');
+  return removal;
 }
 
 // ── Recordings ──────────────────────────────────────────────────────────────

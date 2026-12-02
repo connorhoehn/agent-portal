@@ -61,4 +61,7 @@ CREATE TABLE IF NOT EXISTS social_moderation_log (
   reason        TEXT        NOT NULL,
   PRIMARY KEY (tenant, id)
 );
+-- S-2: the log also keeps team removals and setting changes (kind), with a kind-specific detail.
+ALTER TABLE social_moderation_log ADD COLUMN IF NOT EXISTS kind TEXT NOT NULL DEFAULT 'message-removed';
+ALTER TABLE social_moderation_log ADD COLUMN IF NOT EXISTS detail TEXT;
 CREATE INDEX IF NOT EXISTS social_moderation_log_channel ON social_moderation_log (tenant, channel, removed_at DESC);

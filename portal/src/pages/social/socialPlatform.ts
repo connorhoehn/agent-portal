@@ -319,3 +319,14 @@ export function contactRows(
 
 const ROLE_LABEL: Record<string, string> = { participant: 'Participant', moderator: 'Moderator', 'community-admin': 'Community admin', admin: 'Admin' };
 export const roleLabel = (role: string): string => ROLE_LABEL[role] ?? role;
+
+/**
+ * May the viewer remove `userId` from a team (S-2, CM-31)? Only the team's owner, never themselves
+ * (they leave from the rail), and never the team's only owner (the server refuses it too).
+ */
+export function teamMemberRemovable(members: readonly { userId: string; role: string }[], me: string, canManage: boolean, userId: string): boolean {
+  if (!canManage || userId === me) return false;
+  const target = members.find((m) => m.userId === userId);
+  if (!target) return false;
+  return target.role !== 'owner' || members.filter((m) => m.role === 'owner').length > 1;
+}

@@ -43,7 +43,7 @@ import { landingChannel, landingDm, landingTeamChannel } from './landingSelectio
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { ViewportFillRegion } from '@connorhoehn/ui-components';
 import {
-  ActivePeopleGrid, AddPeoplePicker, ChannelMentionsPanel, ConversationRail, CreateChannelDialog, CreateTeamDialog, MembersPanel,
+  ActivePeopleGrid, AddPeoplePicker, ChannelMentionsPanel, ConversationRail, CreateChannelDialog, CreateTeamDialog,
   NewConversationPanel, RAIL_SECTION_CONTENT_INSET, RailSectionHeader, TeamChannelTree, useRailSectionMemory,
   type ActivePerson, type ConversationRailSection, type CreateChannelDialogInput, type CreateTeamDialogInput, type RailSelection,
 } from '@connorhoehn/ui-components/social';
@@ -61,6 +61,7 @@ import { useEmbeddedSocial } from '../../components/shell/EmbeddedSocial';
 import SocialConversation, { conversationView } from './SocialConversation';
 import { ChannelManageStrip } from './ChannelManageStrip';
 import { ChannelMembersPane } from './ChannelMembersPane';
+import { TeamMembersPane } from './TeamMembersPane';
 import CallLogPane, { type CallsResponse } from './CallLogPane';
 import RecordingsPane from './RecordingsPane';
 import { roomSummaryTargets } from './socialRoomSummary';
@@ -457,7 +458,7 @@ export default function SocialChatWorkspace({ route, embedding }: { route: Socia
     goTeams({ team: res.data.team.teamId });
   }
 
-  async function teamMembership(method: 'POST' | 'DELETE', userId: string, teamId = focusTeamId) {
+  async function teamMembership(method: 'POST' | 'DELETE', userId: string, teamId = focusTeamId, reason = '') {
     if (!teamId) return;
     const context = writeContext.current;
     const stillHere = () => mounted.current && writeContext.current.model === context.model && writeContext.current.pane === context.pane;
@@ -468,7 +469,7 @@ export default function SocialChatWorkspace({ route, embedding }: { route: Socia
       const changed = await context.model.changeMembership(teamId, async () => {
         const res = method === 'POST'
           ? await writeJson(membersUrl, 'POST', { userId })
-          : await writeJson(`${membersUrl}/${encodeURIComponent(userId)}`, 'DELETE');
+          : await writeJson(`${membersUrl}/${encodeURIComponent(userId)}`, 'DELETE', reason ? { reason } : undefined);
         if (!res.ok) throw new Error(res.error ?? 'The team could not be changed.');
       }, method === 'DELETE' && userId === me);
       if (!changed || !stillHere()) return;
@@ -850,17 +851,9 @@ export default function SocialChatWorkspace({ route, embedding }: { route: Socia
               {mayManageTeams ? 'Only this team\'s owner adds or removes people.' : 'A moderator who owns this team adds or removes people.'}
             </InlineAlert>
           )}
-          <MembersPanel
-            members={members.map((m) => {
-              const avatarUrl = roster.find((p) => p.userId === m.userId)?.avatarUrl;
-              return { id: m.userId, name: m.displayName, role: m.role, addedAt: m.addedAt, ...(avatarUrl ? { avatarUrl } : {}) };
-            })}
-            open={detail.data.team.visibility === 'org'}
-            canManage={canEditMembers}
-            currentUserId={me}
-            {...(canEditMembers ? { onAdd: () => setAdding(true), onRemove: (userId: string) => void teamMembership('DELETE', userId) } : {})}
-            data-testid="social-team-members"
-          />
+          <TeamMembersPane teamName={detail.data.team.name} me={me} canManage={canEditMembers}
+            members={members.map((m) => ({ userId: m.userId, displayName: m.displayName, role: m.role === 'owner' ? 'owner' : 'member' }))}
+            onAdd={() => setAdding(true)} onRemove={(userId, reason) => teamMembership('DELETE', userId, focusTeamId, reason)} />
         </Stack>
       );
     }

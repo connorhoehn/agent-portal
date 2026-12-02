@@ -266,7 +266,13 @@ export interface SocialModerationRow {
   moderatorId: string;
   removedAt: string;
   reason: string;
+  /** What was done: a message removed (the default), a person removed from a team, or a setting changed. */
+  kind?: SocialModerationKind;
+  /** Kind-specific detail: the team's id for a team removal, `key=value` for a setting. */
+  detail?: string | null;
 }
+
+export type SocialModerationKind = 'message-removed' | 'team-member-removed' | 'setting-changed';
 
 export const socialModerationLogFixture = defineFixture<SocialModerationRow>({
   key: 'social.moderation-log',

@@ -55,11 +55,11 @@ import { currentSocialActionSession, socialGate } from '../lib/social-authority.
 import { requiredName, NAME_MAX } from '../lib/social-names.js';
 import { channelForSlug, dmChannelFor, dmMembers, isValidSlug, slugForChannel, slugify, socialChat, SOCIAL_DM_PREFIX } from '../lib/social-chat.js';
 import { recordUserId } from '../lib/record-owner.js';
-import { resolveConversationItems } from '../lib/social-notify.js';
+import { notifySocialTeamRemoval, resolveConversationItems } from '../lib/social-notify.js';
 import { clock } from '../mock/core/index.js';
 import { unreadFor } from '../mock/social-channels.js';
-import { listModeration, type SocialModerationRow } from '../providers/social-moderation.js';
-import { moderatesChannel, moderatorOf, removeAsModerator } from '../lib/social-moderation.js';
+import { listModeration, recordModeration, type SocialModerationRow } from '../providers/social-moderation.js';
+import { MODERATION_REASON_MAX, moderatesChannel, moderatorOf, removeAsModerator } from '../lib/social-moderation.js';
 import { createChannel, DuplicateChannelError, getChannel, listChannels, setChannelArchived, updateChannel, type SocialChannelPrivacy, type SocialChannelRow } from '../providers/social-channels.js';
 import { postThreadMessage, transferChannelOwnership } from '../lib/social-chat.js';
 import { liveMessageId } from '../lib/work-thread.js';
@@ -79,7 +79,7 @@ import { socialWorkGraphRouter } from './social-work-graph.js';
 import { emitSocialWorkGraphEvent } from '../lib/work-graph/social-events.js';
 import {
   addTeamMember, createRoom, createTeam, deleteRecording, getTeam, listCalls, listRecordings, listRoomsPage, listTeams,
-  recordingPlayback, recordingTranscript, removeTeamMember, setTeamFavorite, socialPlatformBackend, roomSettings, getRoom, updateRoom, roomActivity,
+  recordingPlayback, recordingTranscript, removeTeamMember, type TeamRemoval, knownTeamName, setTeamFavorite, socialPlatformBackend, roomSettings, getRoom, updateRoom, roomActivity,
 } from '../providers/social-platform.js';
 import type { Session } from '../lib/session.js';
 
@@ -564,12 +564,22 @@ socialRouter.post('/channels/:slug/messages/:messageId/remove', socialGate('View
   const result = await removeAsModerator(req.session!, channelForSlug(slug), String(req.params['messageId']), (req.body as { reason?: unknown } | undefined)?.reason);
   if (!result.ok) { res.status(result.status).json({ error: result.error }); return; }
   const names = await displayNames();
-  res.json({ removal: moderationView(result.entry, names) });
+  res.json({ removal: await moderationView(result.entry, names) });
 })));
 
-function moderationView(row: SocialModerationRow, names: Map<string, string>) {
-  return { id: row.id, channel: row.channel, slug: slugForChannel(row.channel), messageId: row.messageId,
+/**
+ * One log row as the page shows it: what happened (`kind`), where by its CURRENT name (a channel's
+ * name, not its old slug; a team's name), whom it was done to and by whom (S-2).
+ */
+async function moderationView(row: SocialModerationRow, names: Map<string, string>) {
+  const kind = row.kind ?? 'message-removed';
+  const slug = slugForChannel(row.channel);
+  const where = kind === 'team-member-removed' ? (knownTeamName(row.detail ?? '') ?? 'a team')
+    : kind === 'setting-changed' ? 'This workspace'
+    : slug ? `#${slugify((await getChannel(slug))?.name ?? '') || slug}` : row.channel;
+  return { id: row.id, kind, channel: row.channel, slug, where, messageId: row.messageId,
     authorId: row.authorId, authorName: names.get(row.authorId) ?? row.authorId,
+    subjectName: kind === 'setting-changed' ? (row.detail ?? '') : names.get(row.authorId) ?? row.authorId,
     moderatorId: row.moderatorId, moderatorName: names.get(row.moderatorId) ?? row.moderatorId,
     removedAt: row.removedAt, reason: row.reason };
 }
@@ -581,12 +591,12 @@ socialRouter.get('/channels/:slug/removals', socialGate('ViewSocial'), socialHan
   const moderates = await moderatesChannel(req.session!, channel);
   const rows = (await listModeration({ channel })).filter((r) => moderates.ok || r.authorId === userId);
   const names = await displayNames();
-  res.json({ removals: rows.map((r) => moderationView(r, names)) });
+  res.json({ removals: await Promise.all(rows.map((r) => moderationView(r, names))) });
 })));
 
 socialRouter.get('/moderation', socialGate('ManageSocialConfig'), socialHandler('get /moderation', asyncHandler(async (_req, res) => {
   const names = await displayNames();
-  res.json({ removals: (await listModeration()).map((r) => moderationView(r, names)) });
+  res.json({ removals: await Promise.all((await listModeration()).map((r) => moderationView(r, names))) });
 })));
 
 export async function socialDirectMessages(userId: string, names: Map<string, string>, limit = Infinity,
@@ -794,9 +804,39 @@ socialRouter.post('/teams/:teamId/members', socialGate('ManageTeams'), socialHan
 
 socialRouter.delete('/teams/:teamId/members/:userId', socialGate(teamMemberAction), socialHandler('delete /teams/:teamId/members/:userId', asyncHandler(async (req, res) => {
   const userId = String(req.params['userId']);
-  await removeTeamMember(sessionOf(req), String(req.params['teamId']), userId);
+  const session = sessionOf(req);
+  const raw = (req.body as { reason?: unknown } | undefined)?.reason;
+  const reason = typeof raw === 'string' ? raw.replace(/\s+/g, ' ').trim() : '';
+  if (reason.length > MODERATION_REASON_MAX) throw new ValidationError(`keep the reason under ${MODERATION_REASON_MAX} characters`);
+  const removal = await removeTeamMember(session, String(req.params['teamId']), userId);
+  // Someone removed by the team's owner is told, the team's channel says so, and the log keeps it (S-2, CM-31).
+  if (userId !== session.sub) await announceTeamRemoval(session.sub, userId, removal, reason || null);
   res.status(204).end();
 })));
+
+/** The notice in the team's first channel, the removed person's bell item and the log row. None of them fails the removal. */
+async function announceTeamRemoval(managerId: string, removedId: string, removal: TeamRemoval, reason: string | null): Promise<void> {
+  const names = await displayNames();
+  const at = clock.nowIso();
+  const removedName = names.get(removedId) ?? removedId;
+  const channel = removal.firstChannelSlug ? teamChatChannel(removal.teamSlug, removal.firstChannelSlug) : null;
+  if (channel) {
+    await postThreadMessage({
+      id: liveMessageId(at), clientId: 'rest', channel, userId: managerId, message: `removed ${removedName} from the team`, timestamp: at,
+      metadata: { displayName: names.get(managerId) ?? managerId, channelNotice: { kind: 'team-member-removed', userId: removedId } },
+    }).catch((error: unknown) => { console.warn('[social] team notice failed', error); });
+  }
+  await notifySocialTeamRemoval({ teamId: removal.teamId, teamName: removal.teamName, removedId, managerId, reason, at });
+  await recordModeration({ channel: channel ?? `social:team:${removal.teamSlug}`, messageId: '', authorId: removedId, moderatorId: managerId,
+    reason: reason ?? '', kind: 'team-member-removed', detail: removal.teamId, removedAt: at })
+    .catch((error: unknown) => { console.warn('[social] team removal log failed', error); });
+}
+
+/** `social:team:<team>:<channel>`, as the portal names a team channel (socialPlatform.ts teamChannelName). */
+function teamChatChannel(teamSlug: string, channelSlug: string): string {
+  const bare = channelSlug.startsWith(`${teamSlug}-`) ? channelSlug.slice(teamSlug.length + 1) : channelSlug;
+  return `social:team:${teamSlug}:${bare || channelSlug}`;
+}
 
 socialRouter.get('/recordings', socialGate('ViewSocial'), socialHandler('get /recordings', asyncHandler(async (req, res) => {
   const recordings = await listRecordings(sessionOf(req));

@@ -1015,6 +1015,42 @@ export async function notifySocialMessageRemoved(ev: SocialMessageRemovedEvent):
   }
 }
 
+export interface SocialTeamRemovalEvent {
+  teamId: string;
+  teamName: string;
+  removedId: string;
+  managerId: string;
+  /** Optional: said in the item when the manager gave one. */
+  reason?: string | null;
+  /** Bumps the item id so a second removal (after being added back) is a new item. */
+  at: string;
+}
+
+/**
+ * A team's owner removed someone from it (S-2, CM-31) → the removed person,
+ * never the owner and never someone who left on their own: which team, who
+ * removed them, and the reason if one was given. Their team is gone from their
+ * rail, so the action goes to the Teams page rather than the team.
+ */
+export async function notifySocialTeamRemoval(ev: SocialTeamRemovalEvent): Promise<string[]> {
+  try {
+    if (!sink || !ev.removedId || ev.removedId === ev.managerId) return [];
+    const named = await displayName(ev.managerId);
+    const by = named && named !== ev.managerId ? named : 'The team\'s owner';
+    return await notify([ev.removedId], {
+      id: `social-team-removed:${ev.teamId}|${ev.removedId}|${ev.at}`,
+      type: 'system',
+      title: `${by} removed you from the team ${snippet(ev.teamName, 80)}`,
+      body: ev.reason ? `Reason: ${snippet(ev.reason, 200)}` : 'You no longer see its channels.',
+      payload: { tenant: 'social', kind: 'team-member-removed', teamId: ev.teamId, managerId: ev.managerId },
+      action: { label: 'Open Teams', href: '/social/teams' },
+    });
+  } catch (err) {
+    console.warn(`[social-notify] team-removed producer failed: ${(err as Error).message}`);
+    return [];
+  }
+}
+
 export interface BudgetGrantEvent {
   grantId: string;
   initiativeId: string;

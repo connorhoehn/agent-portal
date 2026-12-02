@@ -29,14 +29,20 @@ import { roleLabel, type SocialSource } from './socialPlatform';
 
 interface Summary { tenant: string; members: { total: number; byRole: Record<string, number> } }
 
-/** One moderator removal (`GET /api/social/moderation`, Social admins): never the message's text. */
-interface Removal { id: string; slug: string | null; authorName: string; moderatorName: string; removedAt: string; reason: string }
+/** One moderation act (`GET /api/social/moderation`, Social admins): never a removed message's text. */
+type ModerationKind = 'message-removed' | 'team-member-removed' | 'setting-changed';
+interface Removal { id: string; kind?: ModerationKind; where: string; subjectName: string; moderatorName: string; removedAt: string; reason: string }
+const KIND_LABEL: Record<ModerationKind, string> = {
+  'message-removed': 'Removed a message', 'team-member-removed': 'Removed from the team', 'setting-changed': 'Changed a setting',
+};
 const REMOVAL_COLUMNS: DataTableColumn<Removal>[] = [
   { key: 'removedAt', header: 'When', width: '180px', render: (r) => new Date(r.removedAt).toLocaleString() },
-  { key: 'slug', header: 'Channel', width: '160px', render: (r) => (r.slug ? `#${r.slug}` : '—') },
-  { key: 'authorName', header: 'Written by', width: '160px' },
-  { key: 'moderatorName', header: 'Removed by', width: '160px' },
-  { key: 'reason', header: 'Reason' },
+  { key: 'kind', header: 'What', width: '180px', render: (r) => KIND_LABEL[r.kind ?? 'message-removed'] },
+  // The channel by its current name, the team by its name (S-2).
+  { key: 'where', header: 'Where', width: '160px' },
+  { key: 'subjectName', header: 'Whose / what', width: '200px' },
+  { key: 'moderatorName', header: 'By', width: '160px' },
+  { key: 'reason', header: 'Reason', render: (r) => r.reason || '—' },
 ];
 
 /** The moderation log (ledger S-2, audit CM-25): each message a moderator removed, newest first. */
@@ -48,7 +54,7 @@ function ModerationLog() {
         <ErrorState title="The moderation log could not be loaded" description={log.error} actionLabel="Try again" onAction={log.refresh} />
       ) : (
         <DataTable data={log.data?.removals ?? []} columns={REMOVAL_COLUMNS} keyField={(r) => r.id} data-testid="social-moderation-log"
-          aria-label="Removed messages" emptyMessage="No message has been removed. When a channel's owner or a community admin removes someone's message, it is listed here with who, when and why." />
+          aria-label="Moderation log" emptyMessage="Nothing has been moderated. A removed message, a person removed from a team and a changed setting are listed here with who, when and why." />
       )}
     </PageSection>
   );
