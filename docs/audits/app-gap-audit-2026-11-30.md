@@ -43,6 +43,7 @@ The counts in this document are as found on 30 November. Each fix is also marked
 - 1 December, `be974425f`: WB-26, WB-27, WB-30, WB-31, WB-32 (ledger W-8). A bot can be deleted and keeps its runs on record; its run cap and daily budget trip on the mock; its row updates after a run and Run confirms what it may spend; its schedule reads in words and can be edited; the PR trigger's wording says what it does.
 - 1 December, `07f475896`:  (ledger D-5, D-7, D-13). Dependency releases: platform-api 0.2.0 and 0.2.1, realtime-examples 0.2.15 and 0.2.16, live-video-streaming 3.0.0, and pin-forward patches of service-runtime, managed-nosql-store, message-queue, pipeline-runtime, event-catalog and realtime-modules; every repository now pins event-catalog 0.10.9.
 - 1 December, `39d25c7a9`:  (ledger D-6, D-14). The portal pins distributed-core 0.52.0, service-runtime 0.8.1, message-queue 0.7.1 and realtime-modules 0.157.1; platform-api 0.2.2 uses the library's work-graph type and pins realtime-modules 0.157.1.
+- 1 December, `59ae85b93`:  (ledger AT-10, AC-6, C-40, W-14). Change lead, New campaign, the review keep and revoke, the candidate's Edit details and the job page's Cancel are in the page, not dialogs; the Access trail filters by whose access; a review task names the tenant's leads; an answered question shows on its session with a link from the run.
 
 ## Summary
 

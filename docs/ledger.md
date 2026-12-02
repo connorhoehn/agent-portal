@@ -14,7 +14,7 @@ Keeping it: when a row is done, delete it and name the row id in the commit mess
 - **`main` was green** at `db9474c39`, the commit the audit ran against.
 - **The deck builder is built** (K-1): designed layouts, editing in place, the composer's proposal card and five sample decks are on `main`.
 - **Carried over from 27 November and not re-checked:** the two side worktrees (B-3, B-4), Actions on the private repositories (CI-1), and Milo's rebuild, half landed (M-1 to M-3).
-- **114 rows are open:** platform and money 19, Candidates 15, Milo 12, dependency repositories 9, Work 8, Social and the shell 8, meeting assistant 8, CI 6, Assessment 5, the agent composer 5, branches 4, UI library 4, Pipelines 3, voice 3, Access 2, documents 2, planned 1.
+- **111 rows are open:** platform and money 19, Candidates 14, Milo 12, dependency repositories 9, Social and the shell 8, meeting assistant 8, Work 7, CI 6, the agent composer 5, branches 4, Assessment 4, UI library 4, Pipelines 3, voice 3, documents 2, Access 1, planned 1.
 
 ## Closed since the first sweep
 
@@ -123,7 +123,6 @@ Fourteen items in the plan and the audit have closed since they were written and
 |---|---|---|---|---|---|
 | C-18 | A new opening's kit starts empty with no way to copy another's. Needs a body field or route, a snapshot recapture and a picker on the new-opening page. | `middleware/src/routes/interviews/openings.ts:103` | Open | Copy a kit from another opening | M |
 | C-39 | Two walk failures seen on 1 December and not yet looked at: the starting-soon sweep rings no bell (harness check H0.h), and one of two open interview windows stays in after a reload (I2.1g). | `npm run journey:interviews`; walk piece I2.1 | Open | Reproduce each, decide product or walk, fix | S |
-| C-40 | "Edit details" on the candidate profile still opens a dialog. (The notes editor became multi-line on 1 December.) | `portal/src/pages/interviews/` profile | Open | Move Edit details into the page | S |
 
 ### Delivery and coverage
 
@@ -155,7 +154,6 @@ From the [app gap audit of 30 November](audits/app-gap-audit-2026-11-30.md). Ids
 | W-10 | Runbooks: on the mock a runbook cannot be seen to change what a run does; a person cannot retire one, withdraw a proposal or correct one filed with errors; runbooks are matched to a run by single shared words. | Audit WB-35 to WB-40 | Open | Have the mock runner report against the runbooks it was given; add Retire and Withdraw and lint before filing; raise the matching threshold | M |
 | W-11 | Operate pages contradict each other and call fixtures live: three pages disagree on what is deployed, Sessions and Memory disagree, Observability says "Live" over numbers that do not move with traffic, Compare is empty for any selection, and "Runs" and "Changes" each name several different things. | Audit WB-7, WB-12 to WB-15, WB-19, WB-48, WB-52, WB-53 | Open | Feed the mock's own traffic into the observability reads, or mark those pages as demo data; one source for what is deployed; rename the duplicates | M |
 | W-13 | The smaller gaps in the Work tenant: raw ids and model ids on screen, empty states with no next step, lock pages reached from links, modals for create forms, the Computers page. | Audit: the minor and polish findings in the two Work documents | Open | Work through them page by page | M |
-| W-14 | Left from the queue and Inbox work of 1 December: an answered question shows in the Inbox but not on the work it belongs to (a question is tied to a computer session, not a dispatched run; decided: show it on the session's page and link it from the run when the session belongs to one); the job page's own Cancel still opens a dialog and is limited to people who manage computers, where the In flight table follows the shared rule. | Audit WB-11 (the remaining part); `middleware/src/lib/job-authority.ts` | Open | The answer on the session page with a link from the run; the job page's Cancel confirmed in place under the shared rule | S |
 | W-15 | Left from the bots work of 1 December: the Bots table still scrolls sideways at 1280 and 1440 with the first column pinned; a bot's name and target cannot be edited. (Bots in Work search landed the same day with ui-components 2.553.0.) | `portal/src/pages/admin` bots list | Open | Fit the table; name and target edits | S |
 
 ## Assessment tenant
@@ -167,8 +165,7 @@ From the [app gap audit of 30 November](audits/app-gap-audit-2026-11-30.md). Ids
 | AT-2 | An assessment never closes: "Publish report" saves nothing, and there is no round, lock or sign-off, so re-assessing a team means Reset with no copy of the previous result. | Audit AS-2, AS-3; `middleware/src/routes/assessment.ts:493` | Open | Store each publication with its snapshot and show its history; add a round per team with sign-off and lock, and make Reset start a new round | L |
 | AT-6 | Agent-drafted work stops short of usable: "Draft story" produces nothing on the mock; a drafted story cannot be read or acted on in the page; a summary has nowhere to go; "Fetch links" collects nothing; an unprocessed submission's page has no way to process it. | Audit AS-7, AS-28, AS-29, AS-31, AS-37, AS-43 | Open | Show the story in the page with accept, revise and discard; have the mock write one; fetch links on the server or rename the step; put Process on the record page | L |
 | AT-7 | The tenant still reads partly as Work: the tab title, "Project" in the work graph, a Communication section that lists Work's channels, three things called "Activity", cohort motions in Configuration that feed nothing, and no rubric or people page. | Audit AS-9 to AS-12, AS-14, SW-26 | Open | A title and nouns per tenant; default the embedded Communication to the tenant's own channels; a read-only rubric page first | M |
-| AT-8 | The smaller gaps in Assessment: modals for feature surfaces, raw ids and mixed date formats, the phone-width scorecard, a free-text lead, clipped columns. | Audit: the minor and polish findings in the Assessment document | Open | Work through them page by page | M |
-| AT-10 | Two leftovers from 1 December: Change lead on a team is still a dialog, where the rule is to confirm in the page; and a review task's owner lists the platform operator first because that role holds every permission, where it should name the assessment leads. | `portal/src/pages/assessment/TeamActionsMenu.tsx`; `GET /feedback` review tasks | Open | Move Change lead into the page; name only the tenant's leads as a review task's owners | S |
+| AT-8 | The smaller gaps in Assessment: modals for feature surfaces, raw ids and mixed date formats, the phone-width scorecard, a free-text lead, clipped columns. | Audit: the minor and polish findings in the Assessment document Known on 1 December: Reset assessment and Archive team still confirm in dialogs (their confirmations need a body). | Open | Work through them page by page | M |
 
 ## Pipelines tenant
 
@@ -187,7 +184,7 @@ From the [app gap audit of 30 November](audits/app-gap-audit-2026-11-30.md). Ids
 | Id | Item | Evidence | Status | Next action | Size |
 |---|---|---|---|---|---|
 | AC-2 | Dead ends: a blocking policy refuses the request at submit, so its override can never be reached; a membership can be granted to someone who cannot enter the workspace; the "ask for access" pages have no control and most people cannot request entry at all; the catalog is fixed at nine items. | Audit PA-8, PA-9, PA-22, PA-23 | Open | File a blocked request in a blocked state for an access admin; check the beneficiary can enter the item's workspace; add entry roles to the catalog and a request control to the refusal pages | L |
-| AC-6 | Left from the Access work of 1 December: the trail has no filter by the person whose access an event is about; the New campaign form is a drawer and the keep/revoke confirmation a dialog, where the rule is the page; reviews cover workspace roles only (no initiative memberships or sprint envelopes). | Audit PA-21, PA-24 (the remaining parts) | Open | A subject filter; move both into the page; decide whether reviews cover memberships | S |
+| AC-7 | In a review row the Revoke question makes the table scroll sideways while it is open; Keep no longer takes a comment. | `portal/src/pages/access` reviews | Open | Put the question on its own line under the row; decide whether a keep needs a comment | S |
 
 ## Social and the shared shell
 
