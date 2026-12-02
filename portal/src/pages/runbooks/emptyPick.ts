@@ -13,3 +13,10 @@ export function proposalsEmpty(rows: ReadonlyArray<{ id: string; groupId: 'open'
   if (rows[0]) return { title: 'Nothing to review', description: 'Every proposal has been decided. Pick one from the list to read its diff and the decision.', action: { label: 'Open the latest proposal', href: href(rows[0].id) } };
   return { title: 'No proposals yet', description: 'A run, or a colleague reading a runbook, suggests an edit from the runbook\'s page; it waits here for a reviewer.', action: { label: 'Open the runbook library', href: libraryHref } };
 }
+
+/** Ledger W-10: the item a list opens on when none is named, the most recently changed; null for an empty list. */
+export function mostRecentId(rows: ReadonlyArray<{ id: string; at: string }>): string | null {
+  let best: { id: string; at: string } | null = null;
+  for (const r of rows) if (!best || r.at > best.at) best = r;
+  return best?.id ?? null;
+}

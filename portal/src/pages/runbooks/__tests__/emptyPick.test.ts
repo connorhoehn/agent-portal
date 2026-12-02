@@ -17,3 +17,10 @@ test('proposals: the first open one, else the latest decided one, else the libra
   assert.match(none.description, /suggests an edit from the runbook's page/);
   assert.deepEqual(none.action, { label: 'Open the runbook library', href: '/lib' });
 });
+
+// Ledger W-10: Runbooks and Runbook proposals open on the most recent item; the placeholder is only for an empty list.
+test('the most recent item is the one a list opens on, and an empty list has none', async () => {
+  const { mostRecentId } = await import('../emptyPick.ts');
+  assert.equal(mostRecentId([{ id: 'a', at: '2026-11-01T00:00:00Z' }, { id: 'b', at: '2026-11-20T00:00:00Z' }, { id: 'c', at: '2026-11-10T00:00:00Z' }]), 'b');
+  assert.equal(mostRecentId([]), null);
+});

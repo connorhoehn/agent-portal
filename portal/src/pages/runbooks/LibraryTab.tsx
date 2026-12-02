@@ -11,6 +11,7 @@ import type { RunbooksOutletContext } from './RunbooksModule';
 import { STATUS_FILTERS, libraryCommandAdapter, libraryGroups, libraryRows, runbookHref } from './runbooksModel';
 import type { RunbookRow } from './types';
 import { NewRunbookForm } from './NewRunbookForm';
+import { mostRecentId } from './emptyPick';
 import { draftFromParams } from './obstaclesModel';
 import { useFetch } from '../../hooks/useFetch';
 import { useRunbookNames } from './useRunbookNames';
@@ -32,6 +33,9 @@ export default function LibraryTab() {
   const names = useRunbookNames();
   const rows = useMemo(() => libraryRows(all, query, status, names), [all, query, status, names]);
   const byId = new Map(all.map((r) => [r.id, r]));
+  // Ledger W-10: with none named, open the most recently changed runbook in the list; the placeholder is for an empty list.
+  const latest = mostRecentId(rows.map((r) => ({ id: r.id, at: byId.get(r.id)?.updated_at ?? '' })));
+  useEffect(() => { if (!id && !writing && latest) navigate(runbookHref(latest), { replace: true }); }, [id, writing, latest, navigate]);
 
   const commands = libraryCommandAdapter(rows, {
     setQuery, setStatus, refresh: feed.refresh, open: (rid) => navigate(runbookHref(rid)),
@@ -88,10 +92,11 @@ export default function LibraryTab() {
       ) : (
         <Stack gap="md" className="w-full max-w-3xl px-6 pb-6">
           <EvidenceLine />
-          <EmptyState
-            title={feed.isLoading ? 'Loading…' : 'Choose a runbook'}
-            description="Pick one from the list to read it. Reviewers decide proposals under Proposals."
-          />
+          {feed.isLoading || latest ? <EmptyState title="Loading…" /> : (
+            <EmptyState title="No runbooks yet"
+              description="Runbooks arrive as accepted proposals. Write the first one, or wait for a run to suggest one; a reviewer accepts it."
+              actionLabel="New runbook" onAction={() => setWriting(true)} />
+          )}
         </Stack>
       )}
     </RunbooksListFrame>

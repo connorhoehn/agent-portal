@@ -1,6 +1,6 @@
 // Runbooks → Proposals: every proposal in a list rail (Open / Decided) and the review page beside it
-// (/iq/runbooks/proposals/:pid). Withdrawing is not offered: the API has no withdraw route.
-import { useMemo, useState } from 'react';
+// (/iq/runbooks/proposals/:pid). The proposer withdraws or corrects their own open proposal from its page (W-10).
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useOutletContext, useParams } from 'react-router';
 import { WorkListFilters } from '@connorhoehn/ui-components';
 import { EmptyState, FilterPopover, Stack } from '@connorhoehn/ui-components/shared';
@@ -8,7 +8,7 @@ import { useFetch } from '../../hooks/useFetch';
 import { useRunbookNames } from './useRunbookNames';
 import { ProposalReview } from './ProposalReview';
 import { RunbooksListFrame } from './RunbooksListFrame';
-import { proposalsEmpty } from './emptyPick';
+import { mostRecentId, proposalsEmpty } from './emptyPick';
 import type { RunbooksOutletContext } from './RunbooksModule';
 import {
   KIND_LABEL, PROPOSAL_KIND_FILTERS, PROPOSAL_SOURCE_FILTERS, PROPOSAL_STATUS_FILTERS, SOURCE_LABEL, filterProposals, proposalGroups, proposalHref, proposalRows, proposalsCommandAdapter,
@@ -36,6 +36,9 @@ export default function ProposalsTab() {
     setQuery, setStatus, refresh: feed.refresh, open: (id) => navigate(proposalHref(id)),
   });
   const openCount = all.filter((p) => p.status === 'open').length;
+  // Ledger W-10: with none named, open the most recent proposal in the list; the placeholder is for an empty list.
+  const latest = mostRecentId(rows.map((r) => ({ id: r.id, at: all.find((p) => p.id === r.id)?.created_at ?? '' })));
+  useEffect(() => { if (!pid && latest) navigate(proposalHref(latest), { replace: true }); }, [pid, latest, navigate]);
 
   return (
     <RunbooksListFrame
@@ -103,7 +106,7 @@ export default function ProposalsTab() {
         />
       ) : (
         <Stack gap="md" className="w-full max-w-3xl px-6 pb-6">
-          {feed.isLoading && !feed.data ? <EmptyState title="Loading…" /> : (() => {
+          {(feed.isLoading && !feed.data) || latest ? <EmptyState title="Loading…" /> : (() => {
             const pick = proposalsEmpty(rows, proposalHref, '/iq/runbooks');
             return <EmptyState title={pick.title} description={pick.description}
               {...(pick.action ? { actionLabel: pick.action.label, onAction: () => navigate(pick.action!.href) } : {})} />;
