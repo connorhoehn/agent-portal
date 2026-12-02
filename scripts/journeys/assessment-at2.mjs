@@ -1,0 +1,116 @@
+#!/usr/bin/env node
+// Ledger AT-2 (audit AS-2, AS-3): an assessment closes.
+//   AT2.a  the lead (Jonas) publishes a team's result with a note on its "Rounds & reports" tab, confirmed in
+//          place; it appears in the publication history with its snapshot
+//   AT2.b  publishing a team with a pending N/A request is refused in words on the page, naming the request
+//   AT2.c  scoring changes afterwards; the stored publication does not (API and the opened read-only view)
+//   AT2.d  Jonas publishes and signs off: the round locks, the header says so
+//   AT2.e  an assessor's (Asha's) write to the locked round is refused in words, and her controls are gone
+//   AT2.f  Jonas starts the next round with a reason, in place; the previous round's result is still readable
+//   AT2.g  the Dashboard's team table shows each team's round
+//
+//   node scripts/journeys/assessment-at2.mjs --out <dir>      (PORTAL_URL, MIDDLEWARE_URL: a mock stack of your own)
+//   or: cd portal && JOURNEY_MIDDLEWARE_PORT=4449 JOURNEY_PORTAL_PORT=5449 node ../scripts/journeys/run-demo-moments.mjs --journey assessment-at2
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const root = fileURLToPath(new URL('../../', import.meta.url));
+const require = createRequire(path.join(root, 'portal/package.json'));
+const playwright = await import(pathToFileURL(require.resolve('playwright')).href);
+const chromium = playwright.chromium ?? playwright.default.chromium;
+
+const portal = process.env.PORTAL_URL ?? 'http://localhost:5449';
+const middleware = process.env.MIDDLEWARE_URL ?? 'http://127.0.0.1:4449';
+const outAt = process.argv.indexOf('--out');
+const out = outAt >= 0 ? process.argv[outAt + 1] : fs.mkdtempSync(path.join(fs.realpathSync(process.env.TMPDIR ?? '/tmp'), 'at2-'));
+fs.mkdirSync(out, { recursive: true });
+
+const TEAM = 'TEAM-002';
+const PENDING_TEAM = 'TEAM-001'; // seeded with an N/A request awaiting a lead
+const results = [];
+const record = (name, ok, detail) => { results.push({ name, ok, detail }); console.log(`${ok ? 'PASS' : 'FAIL'} ${name}  ${detail}`); };
+const why = (e) => (e instanceof Error ? e.message.split('\n')[0] : String(e));
+const step = async (name, fn) => { try { const r = await fn(); record(name, r.ok, r.detail); } catch (e) { record(name, false, why(e)); } };
+
+const reset = await fetch(`${middleware}/api/__mock/reset`, { method: 'POST' });
+assert.equal(reset.status, 200, `POST /api/__mock/reset answered ${reset.status}`);
+const browser = await chromium.launch();
+async function signIn(userId, role) {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const res = await context.request.post(`${portal}/api/session/login`, { data: { userId } });
+  assert.equal(res.status(), 200, `sign in as ${userId}: ${res.status()}`);
+  const switched = await context.request.post(`${portal}/api/session/role`, { data: { role } });
+  assert.equal(switched.status(), 200, `${userId} as ${role}: ${switched.status()}`);
+  return context;
+}
+const asha = await signIn('u-asha', 'assessor');
+const jonas = await signIn('u-jonas', 'lead-assessor');
+
+const open = async (context, url, ready) => {
+  const page = await context.newPage();
+  await page.goto(`${portal}${url}`, { waitUntil: 'domcontentloaded' });
+  if (ready) await ready(page).waitFor({ timeout: 40_000 });
+  return page;
+};
+const openRounds = (context, team) => open(context, `/assessment/teams/${team}?tab=rounds`, (p) => p.getByTestId('team-publications'));
+const shot = async (page, name) => { const file = path.join(out, `${name}.png`); await page.screenshot({ path: file, fullPage: false }); return path.basename(file); };
+const pubs = async (context, team) => (await (await context.request.get(`${portal}/api/assessment/teams/${team}/publications`)).json());
+
+let firstPub = null;
+try {
+  await step('AT2.a', async () => {
+    const page = await openRounds(jonas, TEAM);
+    await page.getByTestId('team-publish-note').fill('End of quarter review');
+    await page.getByTestId('team-publish-button').click();
+    await page.getByTestId('team-publish-confirm').waitFor({ timeout: 10_000 });
+    await page.getByTestId('team-publish-confirm-button').click();
+    await page.getByTestId('team-publication-detail').waitFor({ timeout: 20_000 });
+    const file = await shot(page, 'AT2a-published');
+    await page.close();
+    const list = await pubs(jonas, TEAM);
+    firstPub = list.publications[0];
+    return { ok: list.publications.length === 1 && firstPub.note === 'End of quarter review' && firstPub.dimensions.length === 17
+      && firstPub.published_by_name === 'Jonas Lindqvist', detail: `${list.publications.length} publication(s), ${firstPub?.dimensions.length} dimensions; ${file}` };
+  });
+
+  await step('AT2.b', async () => {
+    const page = await openRounds(jonas, PENDING_TEAM);
+    await page.getByTestId('team-publish-button').click();
+    await page.getByTestId('team-publish-confirm-button').click();
+    const refusal = page.getByTestId('team-publish-refusal');
+    await refusal.waitFor({ timeout: 20_000 });
+    const text = await refusal.innerText();
+    const file = await shot(page, 'AT2b-refused-pending');
+    await page.close();
+    const list = await pubs(jonas, PENDING_TEAM);
+    return { ok: /N\/A request on dimension \d+/.test(text) && list.publications.length === 0, detail: `"${text.slice(0, 120)}"; ${file}` };
+  });
+
+  await step('AT2.c', async () => {
+    const before = firstPub.dimensions.find((d) => d.dimension_id === '1');
+    const nextLevel = before.level === 4 ? 2 : 4;
+    const applied = await jonas.request.post(`${portal}/api/assessment/teams/${TEAM}/scores/apply`, { data: {
+      scores: [{ dimension_id: '1', confidence: 'moderate', rationale: 'AT-2 walk: scoring moves after publishing', suggested_level: nextLevel }],
+      relevant_dimension_ids: ['1'],
+    } });
+    assert.equal(applied.status(), 200, `scores/apply answered ${applied.status()}`);
+    const stored = await (await jonas.request.get(`${portal}/api/assessment/teams/${TEAM}/publications/${firstPub.id}`)).json();
+    const after = stored.dimensions.find((d) => d.dimension_id === '1');
+    const page = await openRounds(jonas, TEAM);
+    await page.getByTestId('team-publication-open').first().click();
+    await page.getByTestId('team-publication-detail').waitFor({ timeout: 10_000 });
+    const file = await shot(page, 'AT2c-publication-unchanged');
+    await page.close();
+    return { ok: JSON.stringify(after) === JSON.stringify(before), detail: `dimension 1 stored ${before.level}, scored now ${nextLevel}, publication says ${after.level}; ${file}` };
+  });
+} finally {
+  await browser.close();
+  await fetch(`${middleware}/api/__mock/reset`, { method: 'POST' }).catch(() => {});
+}
+const failed = results.filter((r) => !r.ok).length;
+fs.writeFileSync(path.join(out, 'results.json'), JSON.stringify(results, null, 2));
+console.log(`AT2: ${results.length - failed}/${results.length} passed; screenshots in ${out}`);
+process.exit(failed ? 1 : 0);

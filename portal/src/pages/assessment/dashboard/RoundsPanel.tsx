@@ -1,0 +1,169 @@
+// AT-2 (audit AS-2, AS-3): the team's "Rounds & reports" tab. The round it is
+// in (open or signed off and locked), publishing its result with a note
+// (confirmed in place, never a dialog), a lead's sign-off, and the
+// publication history: every report as published, each opened read-only and
+// unchanged by later scoring. Tables first.
+
+import { useState } from 'react';
+import {
+  Button, DataTable, ErrorState, FormField, Inline, InlineAlert, KeyValue, LoadingState, PageSection, Stack, T, Textarea,
+} from '@connorhoehn/ui-components/shared';
+import { useFetch } from '../../../hooks/useFetch';
+import { useCapabilities } from '../../../lib/capabilities';
+import { toastSuccess } from '../../../lib/toastStore';
+import { sendJson } from '../../../lib/writeJson';
+import type { AssessmentRound, TeamPublication } from '../types';
+import { lifecycleDate } from './teamLifecycleModel';
+import { PUBLICATION_KIND_LABELS, frozenLevel, isLocked, publishConfirmLine, roundLine } from './roundsModel';
+
+interface RoundsPanelProps {
+  teamId: string;
+  teamName: string;
+  dimensionTitle: (dimensionId: string) => string;
+  /** A publish or sign-off changed the team: refetch the scorecard. */
+  onChanged: () => void;
+}
+
+type Pending = null | 'publish' | 'sign_off';
+
+export function RoundsPanel({ teamId, teamName, dimensionTitle, onChanged }: RoundsPanelProps) {
+  const url = `/api/assessment/teams/${encodeURIComponent(teamId)}/publications`;
+  const { data, isLoading, error, refresh } = useFetch<{ round: AssessmentRound; publications: TeamPublication[] }>(url);
+  const { can, ready } = useCapabilities();
+  const mayPublish = ready && can('PublishReport');
+  const maySignOff = mayPublish && can('ManageTeamLifecycle');
+  const [note, setNote] = useState('');
+  const [pending, setPending] = useState<Pending>(null);
+  const [busy, setBusy] = useState(false);
+  const [refusal, setRefusal] = useState<string | null>(null);
+  const [openId, setOpenId] = useState<string | null>(null);
+
+  if (isLoading && !data) return <LoadingState label="Loading rounds and reports…" />;
+  if (error || !data) return <ErrorState title="Couldn't load this team's reports" description="The assessment API did not answer." actionLabel="Retry" onAction={refresh} />;
+
+  const { round, publications } = data;
+  const locked = isLocked(round);
+  const opened = publications.find((p) => p.id === openId) ?? null;
+
+  async function publish(signOff: boolean) {
+    setBusy(true);
+    setRefusal(null);
+    try {
+      const out = await sendJson<{ publication: TeamPublication }>(url, 'POST', { note: note.trim() || undefined, sign_off: signOff });
+      toastSuccess(null, signOff ? `Round ${round.number} signed off` : 'Report published',
+        signOff ? `${teamName}'s round ${round.number} is published and locked.` : `${teamName}'s result is kept as published.`);
+      setNote('');
+      setPending(null);
+      setOpenId(out?.publication?.id ?? null);
+      refresh();
+      onChanged();
+    } catch (err) {
+      // The server's refusal is the sentence the page shows (a run in flight, a pending N/A request, a locked round).
+      setRefusal((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Stack gap="lg" data-testid="team-rounds">
+      <PageSection title={`Round ${round.number}`} description={roundLine(round)} data-testid="team-round">
+        <KeyValue layout="row" items={[
+          { label: 'State', value: locked ? 'Signed off, locked' : 'Open' },
+          { label: 'Opened', value: `${lifecycleDate(round.opened_at)} by ${round.opened_by}` },
+          ...(round.signed_off_at ? [{ label: 'Signed off', value: `${lifecycleDate(round.signed_off_at)} by ${round.signed_off_by ?? 'a lead'}` }] : []),
+          { label: 'Publications', value: String(publications.length) },
+        ]} />
+      </PageSection>
+
+      <PageSection title="Publication history" data-testid="team-publications">
+        <DataTable<TeamPublication>
+          narrow
+          striped
+          data-testid="team-publications-table"
+          data={publications}
+          keyField={(p) => p.id}
+          emptyMessage="Nothing published for this team yet."
+          columns={[
+            { key: 'published_at', header: 'Published', render: (p) => lifecycleDate(p.published_at) },
+            { key: 'round_number', header: 'Round', render: (p) => `Round ${p.round_number}` },
+            { key: 'kind', header: 'Kind', render: (p) => PUBLICATION_KIND_LABELS[p.kind] },
+            { key: 'published_by_name', header: 'By', render: (p) => p.published_by_name },
+            { key: 'note', header: 'Note', render: (p) => <T size="sm" tone="secondary" className="truncate">{p.note ?? '—'}</T> },
+            { key: 'open', header: '', render: (p) => (
+              <Button size="sm" variant="ghost" onClick={() => setOpenId(openId === p.id ? null : p.id)} aria-label={`Open the publication of ${lifecycleDate(p.published_at)}`} data-testid="team-publication-open">
+                {openId === p.id ? 'Close' : 'Open'}
+              </Button>
+            ) },
+          ]}
+        />
+      </PageSection>
+
+      {mayPublish && !locked && (
+        <PageSection title="Publish this round's result" data-testid="team-publish">
+          <Stack gap="sm">
+            <FormField label="Note (optional)" hint="Kept with the publication, for whoever reads it later.">
+              {(wiring) => <Textarea {...wiring} value={note} onChange={(e) => setNote(e.target.value)} rows={2} maxLength={2000} data-testid="team-publish-note" />}
+            </FormField>
+            {refusal && <InlineAlert tone="warning" onDismiss={() => setRefusal(null)} data-testid="team-publish-refusal">{refusal}</InlineAlert>}
+            {pending ? (
+              <Stack gap="sm" data-testid="team-publish-confirm">
+                <T size="sm" tone="primary" wrap>{publishConfirmLine(teamName, round, pending === 'sign_off')}</T>
+                <Inline gap="sm">
+                  <Button variant="primary" size="sm" disabled={busy} onClick={() => void publish(pending === 'sign_off')} data-testid="team-publish-confirm-button">
+                    {busy ? 'Publishing…' : pending === 'sign_off' ? 'Publish and sign off' : 'Publish'}
+                  </Button>
+                  <Button variant="ghost" size="sm" disabled={busy} onClick={() => setPending(null)}>Cancel</Button>
+                </Inline>
+              </Stack>
+            ) : (
+              <Inline gap="sm">
+                <Button variant="secondary" size="sm" onClick={() => setPending('publish')} data-testid="team-publish-button">Publish report</Button>
+                {maySignOff && (
+                  <Button variant="primary" size="sm" onClick={() => setPending('sign_off')} data-testid="team-sign-off-button">Publish and sign off</Button>
+                )}
+              </Inline>
+            )}
+          </Stack>
+        </PageSection>
+      )}
+
+      {opened && (
+        <PageSection
+          title={`${PUBLICATION_KIND_LABELS[opened.kind]}, round ${opened.round_number}, ${lifecycleDate(opened.published_at)}`}
+          description={`Published by ${opened.published_by_name} against target Level ${opened.target_level}. This is the result as published; later scoring does not change it.${opened.note ? ` Note: ${opened.note}` : ''}`}
+          data-testid="team-publication-detail"
+        >
+          <Stack gap="md">
+            <DataTable<TeamPublication['dimensions'][number]>
+              narrow
+              striped
+              data={opened.dimensions}
+              keyField={(d) => d.dimension_id}
+              columns={[
+                { key: 'dimension_id', header: 'Dimension', render: (d) => dimensionTitle(d.dimension_id) },
+                { key: 'level', header: 'Level', render: (d) => frozenLevel(d.level, d.is_na) },
+                { key: 'verified_level', header: 'Verified', render: (d) => (d.verified_level === null ? '—' : `Level ${d.verified_level}`) },
+                { key: 'claimed_level', header: 'Claimed', render: (d) => (d.claimed_level === null ? '—' : `Level ${d.claimed_level}`) },
+                { key: 'evidence_counted', header: 'Evidence counted', render: (d) => String(d.evidence_counted) },
+              ]}
+            />
+            <DataTable<TeamPublication['exceptions'][number]>
+              narrow
+              striped
+              data={opened.exceptions}
+              keyField={(e) => e.dimension_id}
+              emptyMessage="No open or denied N/A requests when this was published."
+              columns={[
+                { key: 'dimension_id', header: 'N/A request', render: (e) => dimensionTitle(e.dimension_id) },
+                { key: 'status', header: 'State', render: (e) => (e.status === 'requested' ? 'Open' : 'Denied') },
+                { key: 'requested_by_name', header: 'Asked by', render: (e) => e.requested_by_name ?? '—' },
+                { key: 'reason', header: 'Reason', render: (e) => <T size="sm" tone="secondary" wrap>{e.decision_reason ?? e.reason}</T> },
+              ]}
+            />
+          </Stack>
+        </PageSection>
+      )}
+    </Stack>
+  );
+}

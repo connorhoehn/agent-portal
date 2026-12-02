@@ -21,11 +21,11 @@
 // every field. These replace b603dc48's container-query classes.
 // No React: node --test runs it.
 
-export type DeskColumn = 'workflow_step' | 'cohort' | 'lead' | 'contributors' | 'updated_at' | 'dimensions_assessed';
+export type DeskColumn = 'round' | 'workflow_step' | 'cohort' | 'lead' | 'contributors' | 'updated_at' | 'dimensions_assessed';
 
 /** DataTable `priority` per giving-way column: the highest hides first. Every other column is 1 (never hides). */
 export const DESK_COLUMN_PRIORITY: Readonly<Record<DeskColumn, number>> = {
-  workflow_step: 7, cohort: 6, contributors: 5, updated_at: 4, lead: 3, dimensions_assessed: 2,
+  round: 8, workflow_step: 7, cohort: 6, contributors: 5, updated_at: 4, lead: 3, dimensions_assessed: 2,
 };
 
 /** The column's DataTable priority. */

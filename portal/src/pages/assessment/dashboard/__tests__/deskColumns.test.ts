@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import { DESK_COLUMN_PRIORITY, deskColumnPriority, deskHideOrder, type DeskColumn } from '../deskColumns.ts';
 
 test('the priority order is Step, Motion, Contributors, Updated, then Lead, Assessed', () => {
-  assert.deepEqual(deskHideOrder(), ['workflow_step', 'cohort', 'contributors', 'updated_at', 'lead', 'dimensions_assessed']);
+  assert.deepEqual(deskHideOrder(), ['round', 'workflow_step', 'cohort', 'contributors', 'updated_at', 'lead', 'dimensions_assessed']);
   for (const c of Object.keys(DESK_COLUMN_PRIORITY) as DeskColumn[]) assert.ok(deskColumnPriority(c) > 1, `${c} can give way`);
 });
 

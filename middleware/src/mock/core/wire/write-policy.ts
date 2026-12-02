@@ -974,6 +974,14 @@ export const WRITE_SPECS: readonly WriteSpec[] = [
     bodyFrom: 'routes/assessment.ts: no body.',
   },
   {
+    route: 'POST /api/assessment/teams/:id/publications',
+    persona: 'assessment/admin',
+    safe: 'AT-2: appends one row to the registered `assessment-publications` fixture (and, with sign_off, stamps the round on one `assessment-teams` row); reset clears both. Refused by name while a run is in flight or an N/A request is pending, which is a real shape too. No AWS, no timer.',
+    bodyFrom: 'routes/assessment.ts: `{ note?, sign_off? }`.',
+    build: ok({ note: 'wire capture' }),
+    alsoAccept: [409],
+  },
+  {
     route: 'DELETE /api/assessment/teams/:id',
     persona: 'assessment/admin',
     safe: 'Archives (AT-3): stamps `archived_at` on one row of the registered `assessment-teams` fixture and deletes nothing; reset clears it. The lead\'s bell item goes to the notification sink, which the harness does not attach. No AWS, no timer.',

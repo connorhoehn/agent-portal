@@ -76,6 +76,8 @@ import { TeamActionsMenu } from './TeamActionsMenu';
 import { ChangeLeadSection } from './ChangeLeadSection';
 import { previousLevels, previousResultCounts, previousResultLine } from './teamLifecycleModel';
 import { TeamFiles } from './TeamFiles';
+import { RoundsPanel } from './RoundsPanel';
+import { roundChipLabel, roundLine, isLocked } from './roundsModel';
 import { useScorecardLive, useTeamDetail } from './useTeamDetail';
 import { SCORECARD_TABS, scorecardFacts, type ScorecardTab } from './scorecardHeaderModel';
 import { fmtDate, teamCertificationHeadline, teamCertificationSubline } from '../types';
@@ -211,6 +213,11 @@ export function TeamScorecard({ teamId, tab, onTabChange, revealDiscussion = fal
           <Inline gap="sm" align="center" wrap={false} className="min-w-0">
             <Chip tone="accent" uppercase size="xs">{team.cohort_label}</Chip>
             <T size="xs" tone="secondary" className="truncate" title={`Updated ${fmtDate(team.updated_at)}`} data-testid="scorecard-status">{statusLine}</T>
+            {team.round && (
+              <Chip size="xs" tone={isLocked(team.round) ? 'warning' : 'neutral'} title={roundLine(team.round)} data-testid="scorecard-round">
+                {roundChipLabel(team.round)}
+              </Chip>
+            )}
             {team.previous_result && (
               <Chip size="xs" tone="neutral" title={previousResultLine(team.previous_result)} data-testid="scorecard-previous-result">
                 Previous result: {previousResultCounts(team.previous_result)}
@@ -315,6 +322,12 @@ export function TeamScorecard({ teamId, tab, onTabChange, revealDiscussion = fal
       {visited.has('evidence') && (
         <Stack hidden={tab !== 'evidence'} className="min-h-0 flex-1 overflow-y-auto px-6 pt-4 pb-6">
           <EvidenceIntake teamId={team.id} />
+        </Stack>
+      )}
+
+      {visited.has('rounds') && (
+        <Stack hidden={tab !== 'rounds'} className="min-h-0 flex-1 overflow-y-auto px-6 pt-4 pb-6">
+          <RoundsPanel teamId={team.id} teamName={team.name} dimensionTitle={dimensionTitle} onChanged={refresh} />
         </Stack>
       )}
 

@@ -451,6 +451,17 @@ describe('capability boundaries that must not regress', () => {
     expect(has('assessment/lead-assessor', 'ManageAssessmentConfig')).toBe(false);
   });
 
+  // AT-2: publishing a team's result needs PublishReport; signing its round off
+  // and starting the next round also need ManageTeamLifecycle. Both leads hold
+  // both; the assessor holds neither, so no new capability was needed.
+  test('publish, sign off and start a round are the two leads\' and never the assessor\'s', () => {
+    for (const key of ['assessment/lead-assessor', 'assessment/program-lead']) {
+      expect([key, has(key, 'PublishReport'), has(key, 'ManageTeamLifecycle')]).toEqual([key, true, true]);
+    }
+    expect(has('assessment/assessor', 'PublishReport')).toBe(false);
+    expect(has('assessment/assessor', 'ManageTeamLifecycle')).toBe(false);
+  });
+
   test('program-lead is the only assessment role holding ManageAssessmentConfig', () => {
     expect(has('assessment/program-lead', 'ManageAssessmentConfig')).toBe(true);
     for (const key of ['assessment/assessor', 'assessment/lead-assessor']) {

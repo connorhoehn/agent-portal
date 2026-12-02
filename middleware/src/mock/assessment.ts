@@ -3136,6 +3136,59 @@ export interface MockTeam {
   /** The scores as they stood before the last reset (AT-3), so a reset never
    * loses the previous result. A full round model is AT-2. */
   previous_result?: PreviousResult | null;
+  /** AT-2 (audit AS-3): the round being assessed now. Null on a team that has
+   * never started a second round or signed one off: that is round 1, opened
+   * when the team was created. */
+  current_round?: AssessmentRound | null;
+}
+
+/** AT-2: one assessment round. Signed off means locked: its scores, evidence
+ * and exceptions can no longer change. */
+export interface AssessmentRound {
+  number: number;
+  opened_at: string;
+  opened_by: string;
+  /** Why a lead started this round (null for round 1). */
+  reason: string | null;
+  signed_off_at: string | null;
+  signed_off_by: string | null;
+}
+
+/** One dimension as a publication froze it. */
+export interface PublicationDimension {
+  dimension_id: string;
+  level: number | null;
+  is_na: boolean;
+  verified_level: number | null;
+  claimed_level: number | null;
+  /** Evidence standing (not withdrawn) for this dimension in this round. */
+  evidence_counted: number;
+}
+
+/** One N/A request as a publication froze it. */
+export interface PublicationException {
+  dimension_id: string;
+  status: ExceptionStatus;
+  reason: string;
+  requested_by_name: string | null;
+  decision_reason: string | null;
+}
+
+/** AT-2 (audit AS-2): a published report, stored with the result it published. Never changed after. */
+export interface TeamPublication {
+  id: string;
+  team_id: string;
+  round_number: number;
+  /** 'sign_off' closed and locked its round; 'report' left the round open; 'round_closed' is the
+   * snapshot kept when a lead started a new round on a round nobody signed off. */
+  kind: 'report' | 'sign_off' | 'round_closed';
+  published_at: string;
+  published_by: string;
+  published_by_name: string;
+  note: string | null;
+  target_level: number;
+  dimensions: PublicationDimension[];
+  exceptions: PublicationException[];
 }
 
 /** One reset's snapshot of the scorecard it cleared. */
@@ -4655,7 +4708,7 @@ export const archetypesFixture = defineFixture<ArchetypeOption>({
 
 /** Every seeded team is live and has never been reset (AT-3's three columns, null). */
 const liveSeedTeams = (): MockTeam[] =>
-  seedTeams().map((t) => ({ ...t, archived_at: null, archived_by: null, previous_result: null }));
+  seedTeams().map((t) => ({ ...t, archived_at: null, archived_by: null, previous_result: null, current_round: null }));
 
 export const teamsFixture = defineFixture<MockTeam>({
   key: 'assessment-teams',
@@ -4893,6 +4946,17 @@ export const feedbackFixture = defineFixture<FeedbackTask>({
 });
 
 export const feedback = (): FeedbackTask[] => feedbackFixture.rows();
+
+// AT-2 (audit AS-2): published reports, each with the result it published. A seeded tenant has published nothing.
+export const publicationsFixture = defineFixture<TeamPublication>({
+  key: 'assessment-publications',
+  scenarios: {
+    default: () => [],
+    empty: () => [],
+  },
+});
+
+export const publications = (): TeamPublication[] => publicationsFixture.rows();
 
 // ─── Knowledge ──────────────────────────────────────────────────────────────
 

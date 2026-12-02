@@ -30,6 +30,7 @@ import { assessmentBroker } from '../lib/assessment-broker.js';
 import { naDecidedBell, naRequestedBell, startAssessmentBells } from '../lib/assessment-bells.js';
 import * as provider from '../providers/assessment.js';
 import { isValidTeamId } from '../providers/assessment.js';
+import * as rounds from '../providers/assessment-rounds.js';
 import { documentCommentTargetIds } from '../providers/document-comments.js';
 import { assessmentDocumentHref, notificationSinkActive, notifyAssessmentTeamLifecycle, notifyDocumentComment } from '../lib/social-notify.js';
 import { runReadHandlers } from './pipelines.js';
@@ -72,6 +73,7 @@ const submissionsGate = requireAction('ManageSubmissions');
 // AT-3: archive, restore and reset are for the lead assessor and the program
 // lead, not the assessor (seeds/roles/assessment/*.cedar).
 const lifecycleGate = requireAction('ManageTeamLifecycle');
+const publishGate = requireAction('PublishReport');
 
 // AT-5: a finished or failed run rings its launcher (every completion path publishes on the broker).
 startAssessmentBells();
@@ -390,6 +392,38 @@ assessmentRouter.post('/teams/:id/reset-assessment', lifecycleGate, asyncHandler
     other_exceptions_cleared: outcome.other_exceptions_cleared,
     questions_closed: outcome.questions_closed,
   });
+}));
+
+// AT-2 (audit AS-2): publishing stores the team's result as it stands, with
+// who and when; the page lists them as the team's publication history, each
+// one readable unchanged. `sign_off: true` also closes and locks the round,
+// which is a lead's act (ManageTeamLifecycle on top of PublishReport).
+assessmentRouter.post('/teams/:id/publications', publishGate, asyncHandler(async (req, res) => {
+  const id = requireTeamId(req.params['id']);
+  const body = (req.body ?? {}) as { note?: unknown; sign_off?: unknown };
+  const signOff = body.sign_off === true;
+  if (signOff && !await roleMayHoldAction(req.session?.role ?? '', 'ManageTeamLifecycle')) {
+    res.status(403).json({ error: 'Only a lead can sign off a round. Publish without signing off, or ask a lead.' });
+    return;
+  }
+  const result = await rounds.publishTeamReport(id, teamActor(req), { note: body.note, signOff });
+  if (!result.ok) { refuse(res, result); return; }
+  await teamChanged(req, id, signOff ? 'signed-off' : 'published');
+  res.status(201).json(result);
+}));
+
+assessmentRouter.get('/teams/:id/publications', viewGate, asyncHandler(async (req, res) => {
+  const id = requireTeamId(req.params['id']);
+  const out = await rounds.listPublications(id);
+  if (!out) throw new NotFoundError(`team ${id} not found`);
+  res.json(out);
+}));
+
+assessmentRouter.get('/teams/:id/publications/:publicationId', viewGate, asyncHandler(async (req, res) => {
+  const id = requireTeamId(req.params['id']);
+  const publication = await rounds.getPublication(id, String(req.params['publicationId'] ?? ''));
+  if (!publication) throw new NotFoundError('publication not found');
+  res.json(publication);
 }));
 
 assessmentRouter.get('/teams/:id', viewGate, asyncHandler(async (req, res) => {

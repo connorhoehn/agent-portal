@@ -42,6 +42,7 @@ import {
   type NextActionKind,
 } from '../assessmentFormat';
 import { deskColumnPriority } from './deskColumns';
+import { isLocked, roundChipLabel, roundLine } from './roundsModel';
 import { toCalendarAwareDate } from '../../../lib/calendarDate';
 import { MOTIONS, fmtDate, highestVerifiedLevel, motionFor, type Cohort, type TeamSummary } from '../types';
 
@@ -294,6 +295,18 @@ export function AssessorDesk({
                 />
               </Inline>
             ),
+          },
+          {
+            // AT-2: the round each team is in, and whether a lead has signed it off (locked).
+            key: 'round',
+            header: 'Round',
+            width: '7rem',
+            priority: deskColumnPriority('round'),
+            render: (t) => (t.round ? (
+              <Chip size="xs" tone={isLocked(t.round) ? 'warning' : 'neutral'} title={roundLine(t.round)} data-testid="desk-round-chip">
+                {roundChipLabel(t.round)}
+              </Chip>
+            ) : null),
           },
           {
             // `TeamSummary.workflow_steps` now carries the same six-step

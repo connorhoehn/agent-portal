@@ -90,7 +90,7 @@ function emptyDimensionScore(dimensionId: string): M.MockDimensionScore {
 
 const TEAM_COLUMNS = `id, name, cohort, status, workflow_step, assessment_lead, contacts, repos, contributors,
        archetype, rubric_version, created_at::text AS created_at, updated_at::text AS updated_at,
-       archived_at::text AS archived_at, archived_by, previous_result, updated_by_name`;
+       archived_at::text AS archived_at, archived_by, previous_result, updated_by_name, current_round`;
 
 /** Every read that resolves a team sees live teams only; an archived team
  * (AT-3) is reached through fetchArchivedTeams and restoreTeamRow. */
@@ -139,6 +139,7 @@ function rowToTeam(r: Record<string, unknown>, exceptions: M.TeamException[]): M
     archived_at: toStrOrNull(r['archived_at']),
     archived_by: toStrOrNull(r['archived_by']),
     previous_result: parseJson<M.PreviousResult | null>(r['previous_result'], null),
+    current_round: parseJson<M.AssessmentRound | null>(r['current_round'], null),
     ...(r['updated_by_name'] == null ? {} : { updated_by_name: toStr(r['updated_by_name']) }),
   };
 }
@@ -189,6 +190,58 @@ export async function fetchRequestedException(teamId: string, dimensionId: strin
     [s('tid', teamId), s('did', dimensionId)],
   );
   return rows.length ? rowToException(rows[0]!) : null;
+}
+
+// ─── Rounds and publications (AT-2) ───────────────────────────────────────
+
+/** Set a team's current round (a sign-off, or a new round). Run inside withTeamTransaction. */
+export async function setCurrentRound(id: string, round: M.AssessmentRound): Promise<void> {
+  await exec(
+    `UPDATE assessment_teams SET current_round = :round::jsonb, updated_at = NOW() WHERE id = :id AND ${LIVE}`,
+    [s('id', id), jsonp('round', round)],
+  );
+}
+
+const PUBLICATION_COLS = `id, team_id, round_number, kind, published_at::text AS published_at, published_by, published_by_name,
+       note, target_level, dimensions, exceptions`;
+
+function rowToPublication(r: Record<string, unknown>): M.TeamPublication {
+  return {
+    id: toStr(r['id']), team_id: toStr(r['team_id']), round_number: toNum(r['round_number'], 1),
+    kind: toStr(r['kind']) as M.TeamPublication['kind'],
+    published_at: toStr(r['published_at']), published_by: toStr(r['published_by']), published_by_name: toStr(r['published_by_name']),
+    note: toStrOrNull(r['note']), target_level: toNum(r['target_level'], 0),
+    dimensions: parseJson<M.PublicationDimension[]>(r['dimensions'], []),
+    exceptions: parseJson<M.PublicationException[]>(r['exceptions'], []),
+  };
+}
+
+/** Store a publication. Rows are only ever inserted: a publication never changes after. */
+export async function insertPublication(p: M.TeamPublication): Promise<void> {
+  await exec(
+    `INSERT INTO assessment_team_publications
+       (id, team_id, round_number, kind, published_at, published_by, published_by_name, note, target_level, dimensions, exceptions)
+     VALUES (:id, :tid, :round, :kind, :at::timestamptz, :by, :byName, :note, :target, :dims::jsonb, :exc::jsonb)`,
+    [s('id', p.id), s('tid', p.team_id), int('round', p.round_number), s('kind', p.kind), s('at', p.published_at),
+      s('by', p.published_by), s('byName', p.published_by_name), maybe('note', p.note), int('target', p.target_level),
+      jsonp('dims', p.dimensions), jsonp('exc', p.exceptions)],
+  );
+}
+
+export async function fetchPublications(teamId: string): Promise<M.TeamPublication[]> {
+  const rows = await exec(
+    `SELECT ${PUBLICATION_COLS} FROM assessment_team_publications WHERE team_id = :tid ORDER BY published_at DESC`,
+    [s('tid', teamId)],
+  );
+  return rows.map(rowToPublication);
+}
+
+export async function fetchPublication(teamId: string, id: string): Promise<M.TeamPublication | null> {
+  const rows = await exec(
+    `SELECT ${PUBLICATION_COLS} FROM assessment_team_publications WHERE team_id = :tid AND id = :id`,
+    [s('tid', teamId), s('id', id)],
+  );
+  return rows.length ? rowToPublication(rows[0]!) : null;
 }
 
 export async function fetchTeam(id: string): Promise<M.MockTeam | null> {

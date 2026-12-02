@@ -273,6 +273,33 @@ export interface TeamSummary {
   /** Only on the desk's Archived list (AT-3). */
   archived_at?: string | null;
   archived_by?: string | null;
+  /** AT-2: the round being assessed now (absent from an older server). */
+  round?: AssessmentRound;
+}
+
+/** AT-2: one assessment round; signed off means locked. */
+export interface AssessmentRound {
+  number: number;
+  opened_at: string;
+  opened_by: string;
+  reason: string | null;
+  signed_off_at: string | null;
+  signed_off_by: string | null;
+}
+
+/** AT-2: a published report with the result it published (never changes after). */
+export interface TeamPublication {
+  id: string;
+  team_id: string;
+  round_number: number;
+  kind: 'report' | 'sign_off' | 'round_closed';
+  published_at: string;
+  published_by: string;
+  published_by_name: string;
+  note: string | null;
+  target_level: number;
+  dimensions: Array<{ dimension_id: string; level: number | null; is_na: boolean; verified_level: number | null; claimed_level: number | null; evidence_counted: number }>;
+  exceptions: Array<{ dimension_id: string; status: string; reason: string; requested_by_name: string | null; decision_reason: string | null }>;
 }
 
 /** The scorecard as it stood before the last reset (AT-3): kept on the team. */
@@ -305,6 +332,8 @@ export interface TeamDetail {
   updated_at: string;
   /** Null (or absent from an older server) until the team is first reset. */
   previous_result?: PreviousResult | null;
+  /** AT-2: the round being assessed now (absent from an older server). */
+  round?: AssessmentRound;
 }
 
 export interface WorkflowStep {

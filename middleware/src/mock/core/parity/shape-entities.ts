@@ -369,6 +369,18 @@ export const SHAPE_ENTITIES: Array<ShapeEntity<any>> = [
     },
   },
   {
+    name: 'assessment_team_publications',
+    fixture: 'assessment-publications',
+    describes: 'AT-2: every published report with the result it published (each dimension, the open and denied N/A requests, the target), only ever inserted.',
+    sqlFile: 'assessment_schema.sql',
+    table: 'assessment_team_publications',
+    mockRows: async () => [{
+      id: 'PUB-shape', team_id: 'TEAM-001', round_number: 1, kind: 'report', published_at: '2026-12-02T00:00:00.000Z',
+      published_by: 'u-jonas', published_by_name: 'Jonas Lindqvist', note: null, target_level: 3, dimensions: [], exceptions: [],
+    } as unknown as Row],
+    mockId: (p: { id: string }) => p.id,
+  },
+  {
     name: 'assessment_feedback_tasks',
     fixture: 'assessment-feedback',
     describes: 'The stored half of the HITL queue — the provider still synthesizes a virtual task per OPEN follow-up at read time.',

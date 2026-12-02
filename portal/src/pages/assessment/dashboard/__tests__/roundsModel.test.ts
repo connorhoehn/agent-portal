@@ -1,0 +1,29 @@
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { frozenLevel, isLocked, publishConfirmLine, roundChipLabel, roundLine } from '../roundsModel.ts';
+
+const open = { number: 2, opened_at: '2026-12-02T10:00:00Z', opened_by: 'Jonas Lindqvist', reason: 'Quarterly re-assessment', signed_off_at: null, signed_off_by: null };
+const locked = { ...open, number: 1, reason: null, signed_off_at: '2026-12-01T10:00:00Z', signed_off_by: 'Jonas Lindqvist' };
+
+describe('roundsModel (AT-2)', () => {
+  it('names the round and whether it is open or signed off', () => {
+    assert.equal(roundChipLabel(open), 'Round 2 · Open');
+    assert.equal(roundChipLabel(locked), 'Round 1 · Signed off');
+    assert.equal(roundChipLabel(undefined), '');
+  });
+
+  it('says who opened it and why, or that it is locked', () => {
+    assert.equal(roundLine(open), 'Round 2 opened 2 Dec 2026 by Jonas Lindqvist: Quarterly re-assessment');
+    assert.match(roundLine(locked), /^Round 1 was signed off by Jonas Lindqvist on 1 Dec 2026 and is locked/);
+    assert.equal(isLocked(locked), true);
+    assert.equal(isLocked(open), false);
+  });
+
+  it('reads a frozen level and the confirmation in words', () => {
+    assert.equal(frozenLevel(3, false), 'Level 3');
+    assert.equal(frozenLevel(null, true), 'N/A');
+    assert.equal(frozenLevel(null, false), 'Not assessed');
+    assert.match(publishConfirmLine('Payments', open, true), /sign off round 2\? The round locks/);
+    assert.match(publishConfirmLine('Payments', open, false), /later scoring does not change it/);
+  });
+});

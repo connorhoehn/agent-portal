@@ -51,6 +51,27 @@ CREATE INDEX IF NOT EXISTS idx_assessment_teams_cohort ON assessment_teams(cohor
 ALTER TABLE assessment_teams ADD COLUMN IF NOT EXISTS archived_at     TIMESTAMPTZ;
 ALTER TABLE assessment_teams ADD COLUMN IF NOT EXISTS archived_by     TEXT;
 ALTER TABLE assessment_teams ADD COLUMN IF NOT EXISTS previous_result JSONB;
+-- AT-2: the round being assessed now ({number, opened_at, opened_by, reason,
+-- signed_off_at, signed_off_by}); null is round 1, opened with the team.
+-- A signed-off round is locked.
+ALTER TABLE assessment_teams ADD COLUMN IF NOT EXISTS current_round   JSONB;
+
+-- AT-2: every published report, with the result it published. Only ever
+-- inserted: later scoring never changes a stored publication.
+CREATE TABLE IF NOT EXISTS assessment_team_publications (
+  id                TEXT PRIMARY KEY,
+  team_id           TEXT NOT NULL REFERENCES assessment_teams(id),
+  round_number      INTEGER NOT NULL,
+  kind              TEXT NOT NULL CHECK (kind IN ('report', 'sign_off', 'round_closed')),
+  published_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  published_by      TEXT NOT NULL,
+  published_by_name TEXT NOT NULL,
+  note              TEXT,
+  target_level      INTEGER NOT NULL,
+  dimensions        JSONB NOT NULL DEFAULT '[]'::jsonb,
+  exceptions        JSONB NOT NULL DEFAULT '[]'::jsonb
+);
+CREATE INDEX IF NOT EXISTS idx_assessment_team_publications_team ON assessment_team_publications(team_id, published_at DESC);
 
 -- N/A is never self-granting: a requested exception sits here until a
 -- lead-assessor approves or denies it (ApproveException). One row per

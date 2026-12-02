@@ -15,12 +15,13 @@ import { ofTotal } from '../../../lib/plural.ts';
 import { hasOpenClaim, highestVerifiedLevel, type Dimension, type TeamCertification } from '../types.ts';
 
 /** The scorecard's tabs. Discussion is not one: it is the right pane. */
-export type ScorecardTab = 'scorecard' | 'plan' | 'stories' | 'evidence' | 'documents' | 'activity';
+export type ScorecardTab = 'scorecard' | 'plan' | 'stories' | 'evidence' | 'rounds' | 'documents' | 'activity';
 export const SCORECARD_TABS: readonly { id: ScorecardTab; label: string }[] = [
   { id: 'scorecard', label: 'Certification' },
   { id: 'plan', label: 'Improvement Plan' },
   { id: 'stories', label: 'Stories' },
   { id: 'evidence', label: 'Evidence & Intake' },
+  { id: 'rounds', label: 'Rounds & reports' },
   { id: 'documents', label: 'Documents' },
   { id: 'activity', label: 'Work graph' },
 ];

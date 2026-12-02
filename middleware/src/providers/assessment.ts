@@ -23,6 +23,7 @@ import { assessmentBroker } from '../lib/assessment-broker.js';
 import { legacyThreadMoved } from './document-comment-import.js';
 import { NotFoundError } from '../lib/async-handler.js';
 import * as A from './assessment-aurora.js';
+import { currentRound } from './assessment-rounds.js';
 import { sourceConfigured, readSourceTree, readSourcePage } from './document-source.js';
 import { assessmentRunInput, DECK_COMMANDS } from '../lib/assessment-run-input.js';
 import { invalidateChannel } from '../lib/gateway/authority-invalidation.js';
@@ -115,6 +116,8 @@ export interface TeamSummary {
   followups_open: number;
   updated_at: string;
   contributors: { initials: string; name: string; avatarUrl?: string | null }[];
+  /** AT-2: the round being assessed now; signed off means locked. */
+  round: M.AssessmentRound;
   /** Only on the desk's Archived list (AT-3): when and by whom. */
   archived_at?: string | null;
   archived_by?: string | null;
@@ -138,6 +141,8 @@ export interface TeamDetail {
   updated_at: string;
   /** The scorecard as it stood before the last reset (AT-3), or null. */
   previous_result: M.PreviousResult | null;
+  /** AT-2: the round being assessed now; signed off means locked. */
+  round: M.AssessmentRound;
 }
 
 export interface WorkflowStepInfo {
@@ -439,6 +444,7 @@ function teamSummaryFromDims(team: M.MockTeam, dims: Record<string, M.MockDimens
     followups_open: followupsOpenCount(dims),
     updated_at: team.updated_at,
     contributors: team.contributors,
+    round: currentRound(team),
   };
 }
 
@@ -597,6 +603,7 @@ function assembleTeamDetail(
     followups_open: followupsOpenCount(dims),
     updated_at: team.updated_at,
     previous_result: team.previous_result ?? null,
+    round: currentRound(team),
   };
   return { team: teamDetail, workflow_steps, dimensions };
 }
