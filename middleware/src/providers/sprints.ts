@@ -407,7 +407,8 @@ export async function createSprint(input: CreateSprintInput): Promise<SprintRow>
     const base: MockSprintBase = {
       id,
       orgProjectId: input.orgProjectId,
-      orgProjectName: null,
+      // W-4: the initiative's name, as a seeded sprint carries it (the page showed the id).
+      orgProjectName: (await import('./projects.js')).mockProjectName(input.orgProjectId),
       name: input.name,
       goal: input.goal ?? null,
       stewardPersonId: input.stewardPersonId ?? null,

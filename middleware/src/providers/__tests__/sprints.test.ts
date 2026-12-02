@@ -350,6 +350,12 @@ describe('createSprint (mock mode)', () => {
     expect(execMock).not.toHaveBeenCalled();
   });
 
+  it('W-4: names its initiative, not its id, as a seeded sprint does', async () => {
+    const created = await createSprint({ orgProjectId: 'p-observability', name: 'Sprint 98', startsOn: '2026-09-01', endsOn: '2026-09-14' });
+    expect(created.orgProjectName).toBe('Observability Platform');
+    expect((await getSprint(created.id))!.orgProjectName).toBe('Observability Platform');
+  });
+
   it('creates a sprint that then appears on the board and reads back by id', async () => {
     const created = await createSprint({
       orgProjectId: 'p-observability', name: 'Sprint 99', startsOn: '2026-09-01', endsOn: '2026-09-14',

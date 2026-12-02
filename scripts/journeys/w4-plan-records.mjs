@@ -170,6 +170,8 @@ try {
   await step('W4.e', async () => {
     const planned = await newSprint(vera, 'Sprint 12 — Trace sampling', '2026-12-07', '2026-12-18');
     const page = await sprintPage(vera, planned.id);
+    // W-4 leftovers: a sprint created on the mock names its initiative, never its id.
+    const named = (await page.getByText('Observability Platform').count()) > 0 && (await page.getByText('p-observability', { exact: true }).count()) === 0;
     await page.getByTestId('sprint-dates-edit').click();
     await page.getByTestId('sprint-ends-edit').fill('2026-12-21');
     await page.getByTestId('sprint-dates-save').click();
@@ -188,8 +190,8 @@ try {
     const onClosed = await vera.request.patch(`${portal}/api/sprints/${second.id}`, { data: { status: 'active' } });
     const onClosedBody = await json(onClosed);
     await vera.request.patch(`${portal}/api/graph/projects/p-observability`, { data: { status: 'open' } });
-    return { ok: row?.status === 'active' && row?.endsOn === '2026-12-21' && refused.status() === 409 && /already has an active sprint/.test(refusedBody?.error ?? '') && onClosed.status() === 409 && onClosedBody?.code === 'INITIATIVE_CLOSED',
-      detail: `status ${row?.status}, ends ${row?.endsOn}; second start ${refused.status()} "${refusedBody?.error}"; on a closed initiative ${onClosed.status()} ${onClosedBody?.code}; ${f}` };
+    return { ok: named && row?.orgProjectName === 'Observability Platform' && row?.status === 'active' && row?.endsOn === '2026-12-21' && refused.status() === 409 && /already has an active sprint/.test(refusedBody?.error ?? '') && onClosed.status() === 409 && onClosedBody?.code === 'INITIATIVE_CLOSED',
+      detail: `initiative "${row?.orgProjectName}" (named on the page: ${named}); status ${row?.status}, ends ${row?.endsOn}; second start ${refused.status()} "${refusedBody?.error}"; on a closed initiative ${onClosed.status()} ${onClosedBody?.code}; ${f}` };
   });
 
   await step('W4.n', async () => {
