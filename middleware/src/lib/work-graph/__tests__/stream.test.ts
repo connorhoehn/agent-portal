@@ -76,8 +76,11 @@ beforeEach(() => {
     ['theo', grant('theo', { orgiq: ['member'] })],
     ['nora', grant('nora', { orgiq: ['sme'] })],
     ['pat', grant('pat', { orgiq: ['member'], pipelines: ['author'] })],
-    ['ines', grant('ines', { pipelines: ['author'] })],
-    ['kofi', grant('kofi', { pipelines: ['operator'] })],
+    // Pipelines shows a viewer only the tenants they hold a grant in (PL-1); the queued jobs these tests run are Work's.
+    ['ines', grant('ines', { pipelines: ['author'], orgiq: ['member'] })],
+    ['kofi', grant('kofi', { pipelines: ['operator'], orgiq: ['member'] })],
+    ['rhea', grant('rhea', { pipelines: ['operator'] })],                    // Pipelines role alone: no tenant in view (PL-1)
+    ['wren', grant('wren', { pipelines: ['operator'], orgiq: ['member'] })], // and with the Work grant its runs belong to
     ['ana', grant('ana', { assessment: ['assessor'] })],
     ['rob', grant('rob', { assessment: ['readonly'] })],
     ['sara', grant('sara', { social: ['participant'] })],
@@ -584,11 +587,59 @@ describe('pipelines work graph: per-viewer frames', () => {
   });
 });
 
+describe('pipelines work graph: tenant scope (PL-1)', () => {
+  it('a Pipelines-only viewer receives no frame for a Work run; a viewer with the Work grant does, and each stream equals its REST snapshot', async () => {
+    const env = setup();
+    env.contexts.set('rhea-s', ctxOf('rhea', 'pipelines', 'operator'));
+    env.contexts.set('wren-s', ctxOf('wren', 'pipelines', 'operator'));
+    const rheaSnap = await pipelinesSnapshot('rhea', 'operator');
+    const wrenSnap = await pipelinesSnapshot('wren', 'operator');
+    await subscribe(env, 'rhea-s', 'gr', PWS, rheaSnap.cursor);
+    await subscribe(env, 'wren-s', 'gw', PWS, wrenSnap.cursor);
+    expect(env.acks('rhea-s')).toEqual(['subscribed']); expect(env.acks('wren-s')).toEqual(['subscribed']);
+    expect(ids(rheaSnap).filter(id => id.startsWith('prun:') || id.startsWith('approval:'))).toEqual([]);
+    const wren = reader(wrenSnap, 'gw');
+
+    const job = (await enqueueJob({ kind: 'work', title: 'A Work run', payload: { requiresReview: true } }))!;
+    const runId = `job:${job.id}`;
+    await publishWorkGraphChange({ tenant: 'pipelines', runId, cause: 'job' });
+    const claim = await claimJob(job.id, 'test-box', 'test-session');
+    await completeJob(job.id, { claimToken: claim!.claimToken, status: 'awaiting_review' });
+    await publishWorkGraphChange({ tenant: 'pipelines', runId, cause: 'approval' });
+
+    expect(env.frames('rhea-s')).toEqual([]);
+    expect(env.sent.filter(s => s.to === 'rhea-s').map(s => JSON.stringify(s.message)).join('\n')).not.toContain(job.id);
+    wren.apply(env.frames('wren-s'));
+    expect(ids(wren.state)).toContain(`prun:${runId}`);
+    expect(ids(wren.state)).toContain(`approval:${runId}`);
+    expect(ids(wren.state)).toEqual(ids(await pipelinesSnapshot('wren', 'operator')));
+    // Her run page answers as an unknown run does: one content-free reset, nothing of the run.
+    await subscribe(env, 'rhea-s', 'gp', `run:${runId}`, rheaSnap.cursor);
+    expect(env.frames('rhea-s')).toEqual([{ kind: 'reset-required', subscriptionGeneration: 'gp', reason: 'scope-changed' }]);
+    expect(env.sent.filter(s => s.to === 'rhea-s').map(s => JSON.stringify(s.message)).join('\n')).not.toContain(job.id);
+  });
+
+  it('a revoked Work grant takes the run out of the stream at the next signal, without waiting for a cookie refresh', async () => {
+    const env = setup();
+    env.contexts.set('wren-s', ctxOf('wren', 'pipelines', 'operator'));
+    const job = (await enqueueJob({ kind: 'work', title: 'A Work run', payload: { requiresReview: true } }))!;
+    const runId = `job:${job.id}`;
+    const snap = await pipelinesSnapshot('wren', 'operator');
+    expect(ids(snap)).toContain(`prun:${runId}`);
+    await subscribe(env, 'wren-s', 'gw', PWS, snap.cursor);
+    users.get('wren')!.grants = { pipelines: ['operator'] };   // the epoch is unchanged
+    await signalWorkGraphAccess();
+    expect(env.frames('wren-s')).toEqual([{ kind: 'invalidate', subscriptionGeneration: 'gw', reason: 'policy-changed' }]);
+    expect(env.service.getStats().subscriptions).toBe(0);
+    expect(ids(await pipelinesSnapshot('wren', 'operator'))).not.toContain(`prun:${runId}`);
+  });
+});
+
 describe('pipelines work graph: revocation', () => {
   it('a removed pipelines grant, a bumped epoch and a lost ApproveStep each end the stream with a content-free invalidate', async () => {
     for (const revoke of [() => { users.get('kofi')!.grants = {}; }, () => { users.get('kofi')!.epoch = 2; }, () => { cedar['operator'] = ['ViewPipelines']; }]) {
       const env = setup();
-      cedar = structuredClone(POLICY); users.get('kofi')!.grants = { pipelines: ['operator'] }; users.get('kofi')!.epoch = 1;
+      cedar = structuredClone(POLICY); users.get('kofi')!.grants = { pipelines: ['operator'], orgiq: ['member'] }; users.get('kofi')!.epoch = 1;
       env.contexts.set('kofi-s', ctxOf('kofi', 'pipelines', 'operator'));
       const snap = await pipelinesSnapshot('kofi', 'operator');
       await subscribe(env, 'kofi-s', 'gk', PWS, snap.cursor);

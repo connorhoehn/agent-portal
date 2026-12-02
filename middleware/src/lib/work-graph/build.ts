@@ -6,6 +6,7 @@
 
 import { clock } from '../../mock/core/index.js';
 import type { Session } from '../session.js';
+import { pipelinesScopeFor } from '../pipelines-scope.js';
 import type { WorkGraphSnapshot, WorkGraphSnapshotV2 } from '@connorhoehn/realtime-modules/work-graph';
 import { assessmentWorkGraphViewer, confirmAssessmentWorkGraphViewer, confirmPipelinesWorkGraphViewer, confirmSocialWorkGraphViewer, confirmWorkGraphViewer, pipelinesWorkGraphViewer, socialWorkGraphViewer, workGraphViewer, type WorkGraphViewer } from './authority.js';
 import { loadSocialWorkGraphRows } from './social-sources.js';
@@ -50,6 +51,13 @@ export async function buildViewerWorkGraph(source: Session | undefined, subject:
   return { snapshot, viewer };
 }
 
+/** The pipelines viewer's policy key: who, where, which epoch, and the tenants in view (ledger PL-1),
+ * so a grant that narrows the scope without bumping the epoch still ends a live stream at the access signal. */
+function pipelinesRevisionKey(session: Session): string {
+  const scope = pipelinesScopeFor(session);
+  return `${session.sub}|${session.tenant}|${session.role}|${session.epoch}|${scope.all ? '*' : scope.tenants.join(',')}`;
+}
+
 /** The pipelines counterpart (docs/activity-graph-migration.md §8): the same assembly and v2 validation,
  * over the pipelines gates. Null when the run is unreadable or absent (the route's uniform 404). */
 export async function buildPipelinesViewerWorkGraph(source: Session | undefined, subject: PipelinesWorkGraphSubject, query: WorkGraphQuery): Promise<BuiltWorkGraph | null> {
@@ -66,7 +74,7 @@ export async function buildPipelinesViewerWorkGraph(source: Session | undefined,
     subject, query, projection, sources: rows.sources, observedAt,
     authorizationUnavailable: viewer.unavailable.length > 0, tenant: 'pipelines',
     complete: rows.complete,
-    policyRevision: pipelinesPolicyRevisionFor(`${viewer.session.sub}|${viewer.session.tenant}|${viewer.session.role}|${viewer.session.epoch}`, viewer.reads, viewer.unavailable),
+    policyRevision: pipelinesPolicyRevisionFor(pipelinesRevisionKey(viewer.session), viewer.reads, viewer.unavailable),
   });
   await confirmPipelinesWorkGraphViewer(viewer);
   return { snapshot, viewer };
@@ -132,7 +140,7 @@ export async function viewerPolicyRevision(tenant: WorkGraphTenant, source: Sess
   }
   if (tenant === 'pipelines') {
     const viewer = await pipelinesWorkGraphViewer(source);
-    return pipelinesPolicyRevisionFor(`${viewer.session.sub}|${viewer.session.tenant}|${viewer.session.role}|${viewer.session.epoch}`, viewer.reads, viewer.unavailable);
+    return pipelinesPolicyRevisionFor(pipelinesRevisionKey(viewer.session), viewer.reads, viewer.unavailable);
   }
   if (tenant === 'assessment') {
     const viewer = await assessmentWorkGraphViewer(source);
