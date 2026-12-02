@@ -1,6 +1,6 @@
 {
-  "capturedAt": "2026-12-02T16:25:55.843Z",
-  "serverHandlerSha": "fa609d1b8eb3a38b63aada30a2d9564595fd98b06046cf8a3055ee7862d666ac",
+  "capturedAt": "2026-12-02T17:05:46.365Z",
+  "serverHandlerSha": "40264ad52b889825b7f0c9e7b4c7c9f54747730440cae8eff27bc30084c02bc8",
   "baseUrl": "http://127.0.0.1:3011",
   "personas": [
     "orgiq/admin",
@@ -2042,6 +2042,16 @@
         "results": "array",
         "total": "number",
         "totalIsLowerBound": "boolean"
+      },
+      "values": {}
+    },
+    "GET /api/assessment/reports/publications": {
+      "persona": "orgiq/admin",
+      "status": 200,
+      "shape": {
+        "$": "object",
+        "latest_by_team": "object",
+        "publications": "array"
       },
       "values": {}
     },
@@ -9010,7 +9020,7 @@
         "points[].bucketStart": "string",
         "points[].count": "number",
         "points[].driftP95": "number",
-        "points[].judgeP50": "number",
+        "points[].judgeP50": "null|number",
         "windowHours": "number"
       },
       "values": {}

@@ -1,6 +1,6 @@
 {
-  "capturedAt": "2026-12-02T16:26:04.552Z",
-  "serverHandlerSha": "fa609d1b8eb3a38b63aada30a2d9564595fd98b06046cf8a3055ee7862d666ac",
+  "capturedAt": "2026-12-02T17:05:54.913Z",
+  "serverHandlerSha": "40264ad52b889825b7f0c9e7b4c7c9f54747730440cae8eff27bc30084c02bc8",
   "baseUrl": "http://127.0.0.1:3011",
   "policy": "middleware/src/mock/core/wire/write-policy.ts",
   "intercepted": [
@@ -1103,12 +1103,21 @@
       "status": 201,
       "shape": {
         "$": "object",
-        "at_or_above_target": "number",
-        "claims_open": "number",
+        "id": "string",
+        "note": "null",
         "published_at": "string",
         "published_by": "string",
+        "published_by_name": "string",
         "target_level": "number",
-        "teams_total": "number"
+        "teams": "array",
+        "teams[]": "object",
+        "teams[].kind": "null",
+        "teams[].publication_id": "null",
+        "teams[].published_at": "null",
+        "teams[].published_by_name": "null",
+        "teams[].round_number": "null",
+        "teams[].team_id": "string",
+        "teams[].team_name": "string"
       },
       "values": {},
       "sent": []

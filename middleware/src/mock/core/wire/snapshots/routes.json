@@ -398,17 +398,17 @@
     {
       "method": "GET",
       "path": "/api/assessment/agent/commands",
-      "source": "src/routes/assessment.ts:616"
+      "source": "src/routes/assessment.ts:613"
     },
     {
       "method": "GET",
       "path": "/api/assessment/configuration",
-      "source": "src/routes/assessment.ts:708"
+      "source": "src/routes/assessment.ts:702"
     },
     {
       "method": "PUT",
       "path": "/api/assessment/configuration",
-      "source": "src/routes/assessment.ts:725"
+      "source": "src/routes/assessment.ts:719"
     },
     {
       "method": "GET",
@@ -478,7 +478,7 @@
     {
       "method": "GET",
       "path": "/api/assessment/dimension-index",
-      "source": "src/routes/assessment.ts:518"
+      "source": "src/routes/assessment.ts:515"
     },
     {
       "method": "GET",
@@ -503,32 +503,32 @@
     {
       "method": "GET",
       "path": "/api/assessment/events",
-      "source": "src/routes/assessment.ts:1141"
+      "source": "src/routes/assessment.ts:1135"
     },
     {
       "method": "GET",
       "path": "/api/assessment/feedback",
-      "source": "src/routes/assessment.ts:534"
+      "source": "src/routes/assessment.ts:531"
     },
     {
       "method": "POST",
       "path": "/api/assessment/feedback",
-      "source": "src/routes/assessment.ts:545"
+      "source": "src/routes/assessment.ts:542"
     },
     {
       "method": "GET",
       "path": "/api/assessment/feedback/:taskId",
-      "source": "src/routes/assessment.ts:552"
+      "source": "src/routes/assessment.ts:549"
     },
     {
       "method": "POST",
       "path": "/api/assessment/feedback/:taskId/dismiss",
-      "source": "src/routes/assessment.ts:566"
+      "source": "src/routes/assessment.ts:563"
     },
     {
       "method": "POST",
       "path": "/api/assessment/feedback/:taskId/resolve",
-      "source": "src/routes/assessment.ts:558"
+      "source": "src/routes/assessment.ts:555"
     },
     {
       "method": "POST",
@@ -538,32 +538,32 @@
     {
       "method": "GET",
       "path": "/api/assessment/knowledge/doc",
-      "source": "src/routes/assessment.ts:921"
+      "source": "src/routes/assessment.ts:915"
     },
     {
       "method": "PUT",
       "path": "/api/assessment/knowledge/doc",
-      "source": "src/routes/assessment.ts:929"
+      "source": "src/routes/assessment.ts:923"
     },
     {
       "method": "DELETE",
       "path": "/api/assessment/knowledge/doc/comment",
-      "source": "src/routes/assessment.ts:1045"
+      "source": "src/routes/assessment.ts:1039"
     },
     {
       "method": "PATCH",
       "path": "/api/assessment/knowledge/doc/comment",
-      "source": "src/routes/assessment.ts:1036"
+      "source": "src/routes/assessment.ts:1030"
     },
     {
       "method": "POST",
       "path": "/api/assessment/knowledge/doc/comment",
-      "source": "src/routes/assessment.ts:1053"
+      "source": "src/routes/assessment.ts:1047"
     },
     {
       "method": "GET",
       "path": "/api/assessment/knowledge/doc/comments",
-      "source": "src/routes/assessment.ts:1000"
+      "source": "src/routes/assessment.ts:994"
     },
     {
       "method": "POST",
@@ -573,7 +573,7 @@
     {
       "method": "POST",
       "path": "/api/assessment/knowledge/doc/move",
-      "source": "src/routes/assessment.ts:944"
+      "source": "src/routes/assessment.ts:938"
     },
     {
       "method": "GET",
@@ -603,37 +603,37 @@
     {
       "method": "POST",
       "path": "/api/assessment/knowledge/doc/publish",
-      "source": "src/routes/assessment.ts:974"
+      "source": "src/routes/assessment.ts:968"
     },
     {
       "method": "POST",
       "path": "/api/assessment/knowledge/doc/reaction",
-      "source": "src/routes/assessment.ts:1019"
+      "source": "src/routes/assessment.ts:1013"
     },
     {
       "method": "GET",
       "path": "/api/assessment/knowledge/doc/reactions",
-      "source": "src/routes/assessment.ts:1011"
+      "source": "src/routes/assessment.ts:1005"
     },
     {
       "method": "POST",
       "path": "/api/assessment/knowledge/doc/rename",
-      "source": "src/routes/assessment.ts:961"
+      "source": "src/routes/assessment.ts:955"
     },
     {
       "method": "POST",
       "path": "/api/assessment/knowledge/doc/restore",
-      "source": "src/routes/assessment.ts:913"
+      "source": "src/routes/assessment.ts:907"
     },
     {
       "method": "GET",
       "path": "/api/assessment/knowledge/doc/version",
-      "source": "src/routes/assessment.ts:904"
+      "source": "src/routes/assessment.ts:898"
     },
     {
       "method": "GET",
       "path": "/api/assessment/knowledge/doc/versions",
-      "source": "src/routes/assessment.ts:896"
+      "source": "src/routes/assessment.ts:890"
     },
     {
       "method": "GET",
@@ -723,12 +723,12 @@
     {
       "method": "POST",
       "path": "/api/assessment/knowledge/presence",
-      "source": "src/routes/assessment.ts:1097"
+      "source": "src/routes/assessment.ts:1091"
     },
     {
       "method": "POST",
       "path": "/api/assessment/knowledge/pull",
-      "source": "src/routes/assessment.ts:985"
+      "source": "src/routes/assessment.ts:979"
     },
     {
       "method": "GET",
@@ -758,17 +758,17 @@
     {
       "method": "GET",
       "path": "/api/assessment/knowledge/tree",
-      "source": "src/routes/assessment.ts:887"
+      "source": "src/routes/assessment.ts:881"
     },
     {
       "method": "GET",
       "path": "/api/assessment/pipeline-runs",
-      "source": "src/routes/assessment.ts:593"
+      "source": "src/routes/assessment.ts:590"
     },
     {
       "method": "GET",
       "path": "/api/assessment/recommendations",
-      "source": "src/routes/assessment.ts:522"
+      "source": "src/routes/assessment.ts:519"
     },
     {
       "method": "GET",
@@ -781,99 +781,104 @@
       "source": "src/routes/assessment-recording-search.ts:28"
     },
     {
+      "method": "GET",
+      "path": "/api/assessment/reports/publications",
+      "source": "src/routes/assessment.ts:696"
+    },
+    {
       "method": "POST",
       "path": "/api/assessment/reports/publish",
-      "source": "src/routes/assessment.ts:693"
+      "source": "src/routes/assessment.ts:691"
     },
     {
       "method": "GET",
       "path": "/api/assessment/rollup",
-      "source": "src/routes/assessment.ts:527"
+      "source": "src/routes/assessment.ts:524"
     },
     {
       "method": "GET",
       "path": "/api/assessment/runs",
-      "source": "src/routes/assessment.ts:583"
+      "source": "src/routes/assessment.ts:580"
     },
     {
       "method": "POST",
       "path": "/api/assessment/runs",
-      "source": "src/routes/assessment.ts:597"
+      "source": "src/routes/assessment.ts:594"
     },
     {
       "method": "GET",
       "path": "/api/assessment/runs/:runId",
-      "source": "src/routes/assessment.ts:626"
+      "source": "src/routes/assessment.ts:623"
     },
     {
       "method": "POST",
       "path": "/api/assessment/runs/:runId/complete",
-      "source": "src/routes/assessment.ts:655"
+      "source": "src/routes/assessment.ts:652"
     },
     {
       "method": "POST",
       "path": "/api/assessment/runs/:runId/stop",
-      "source": "src/routes/assessment.ts:620"
+      "source": "src/routes/assessment.ts:617"
     },
     {
       "method": "GET",
       "path": "/api/assessment/submissions",
-      "source": "src/routes/assessment.ts:755"
+      "source": "src/routes/assessment.ts:749"
     },
     {
       "method": "DELETE",
       "path": "/api/assessment/submissions/:team/:envelope",
-      "source": "src/routes/assessment.ts:877"
+      "source": "src/routes/assessment.ts:871"
     },
     {
       "method": "GET",
       "path": "/api/assessment/submissions/:team/:envelope",
-      "source": "src/routes/assessment.ts:869"
+      "source": "src/routes/assessment.ts:863"
     },
     {
       "method": "PATCH",
       "path": "/api/assessment/submissions/:team/:envelope/links",
-      "source": "src/routes/assessment.ts:850"
+      "source": "src/routes/assessment.ts:844"
     },
     {
       "method": "POST",
       "path": "/api/assessment/submissions/clear",
-      "source": "src/routes/assessment.ts:836"
+      "source": "src/routes/assessment.ts:830"
     },
     {
       "method": "POST",
       "path": "/api/assessment/submissions/commit",
-      "source": "src/routes/assessment.ts:788"
+      "source": "src/routes/assessment.ts:782"
     },
     {
       "method": "POST",
       "path": "/api/assessment/submissions/parse",
-      "source": "src/routes/assessment.ts:759"
+      "source": "src/routes/assessment.ts:753"
     },
     {
       "method": "GET",
       "path": "/api/assessment/teams",
-      "source": "src/routes/assessment.ts:160"
+      "source": "src/routes/assessment.ts:151"
     },
     {
       "method": "POST",
       "path": "/api/assessment/teams",
-      "source": "src/routes/assessment.ts:177"
+      "source": "src/routes/assessment.ts:168"
     },
     {
       "method": "DELETE",
       "path": "/api/assessment/teams/:id",
-      "source": "src/routes/assessment.ts:501"
+      "source": "src/routes/assessment.ts:498"
     },
     {
       "method": "GET",
       "path": "/api/assessment/teams/:id",
-      "source": "src/routes/assessment.ts:462"
+      "source": "src/routes/assessment.ts:459"
     },
     {
       "method": "PATCH",
       "path": "/api/assessment/teams/:id",
-      "source": "src/routes/assessment.ts:469"
+      "source": "src/routes/assessment.ts:466"
     },
     {
       "method": "GET",
@@ -893,112 +898,112 @@
     {
       "method": "GET",
       "path": "/api/assessment/teams/:id/evidence",
-      "source": "src/routes/assessment.ts:211"
+      "source": "src/routes/assessment.ts:202"
     },
     {
       "method": "POST",
       "path": "/api/assessment/teams/:id/evidence",
-      "source": "src/routes/assessment.ts:218"
+      "source": "src/routes/assessment.ts:209"
     },
     {
       "method": "PATCH",
       "path": "/api/assessment/teams/:id/evidence/:evidenceId",
-      "source": "src/routes/assessment.ts:239"
+      "source": "src/routes/assessment.ts:230"
     },
     {
       "method": "POST",
       "path": "/api/assessment/teams/:id/evidence/:evidenceId/withdraw",
-      "source": "src/routes/assessment.ts:246"
+      "source": "src/routes/assessment.ts:237"
     },
     {
       "method": "GET",
       "path": "/api/assessment/teams/:id/exceptions",
-      "source": "src/routes/assessment.ts:267"
+      "source": "src/routes/assessment.ts:258"
     },
     {
       "method": "POST",
       "path": "/api/assessment/teams/:id/exceptions",
-      "source": "src/routes/assessment.ts:257"
+      "source": "src/routes/assessment.ts:248"
     },
     {
       "method": "PATCH",
       "path": "/api/assessment/teams/:id/exceptions/:dimensionId",
-      "source": "src/routes/assessment.ts:279"
+      "source": "src/routes/assessment.ts:270"
     },
     {
       "method": "POST",
       "path": "/api/assessment/teams/:id/intake/image",
-      "source": "src/routes/assessment.ts:365"
+      "source": "src/routes/assessment.ts:356"
     },
     {
       "method": "POST",
       "path": "/api/assessment/teams/:id/intake/text",
-      "source": "src/routes/assessment.ts:347"
+      "source": "src/routes/assessment.ts:338"
     },
     {
       "method": "GET",
       "path": "/api/assessment/teams/:id/provenance",
-      "source": "src/routes/assessment.ts:316"
+      "source": "src/routes/assessment.ts:307"
     },
     {
       "method": "GET",
       "path": "/api/assessment/teams/:id/publications",
-      "source": "src/routes/assessment.ts:421"
+      "source": "src/routes/assessment.ts:418"
     },
     {
       "method": "POST",
       "path": "/api/assessment/teams/:id/publications",
-      "source": "src/routes/assessment.ts:407"
+      "source": "src/routes/assessment.ts:398"
     },
     {
       "method": "GET",
       "path": "/api/assessment/teams/:id/publications/:publicationId",
-      "source": "src/routes/assessment.ts:428"
+      "source": "src/routes/assessment.ts:425"
     },
     {
       "method": "GET",
       "path": "/api/assessment/teams/:id/recommendations",
-      "source": "src/routes/assessment.ts:189"
+      "source": "src/routes/assessment.ts:180"
     },
     {
       "method": "POST",
       "path": "/api/assessment/teams/:id/reset-assessment",
-      "source": "src/routes/assessment.ts:397"
+      "source": "src/routes/assessment.ts:388"
     },
     {
       "method": "POST",
       "path": "/api/assessment/teams/:id/restore",
-      "source": "src/routes/assessment.ts:171"
+      "source": "src/routes/assessment.ts:162"
     },
     {
       "method": "POST",
       "path": "/api/assessment/teams/:id/rounds",
-      "source": "src/routes/assessment.ts:457"
+      "source": "src/routes/assessment.ts:454"
     },
     {
       "method": "POST",
       "path": "/api/assessment/teams/:id/scores/apply",
-      "source": "src/routes/assessment.ts:376"
+      "source": "src/routes/assessment.ts:367"
     },
     {
       "method": "GET",
       "path": "/api/assessment/teams/:id/scoring-logs",
-      "source": "src/routes/assessment.ts:323"
+      "source": "src/routes/assessment.ts:314"
     },
     {
       "method": "GET",
       "path": "/api/assessment/teams/:id/scoring-logs/:stamp",
-      "source": "src/routes/assessment.ts:330"
+      "source": "src/routes/assessment.ts:321"
     },
     {
       "method": "GET",
       "path": "/api/assessment/teams/:id/stories",
-      "source": "src/routes/assessment.ts:196"
+      "source": "src/routes/assessment.ts:187"
     },
     {
       "method": "GET",
       "path": "/api/assessment/teams/:id/stories/:file",
-      "source": "src/routes/assessment.ts:203"
+      "source": "src/routes/assessment.ts:194"
     },
     {
       "method": "POST",
@@ -1008,7 +1013,7 @@
     {
       "method": "GET",
       "path": "/api/assessment/teams/archived",
-      "source": "src/routes/assessment.ts:167"
+      "source": "src/routes/assessment.ts:158"
     },
     {
       "method": "GET",
@@ -1023,7 +1028,7 @@
     {
       "method": "GET",
       "path": "/api/assessment/workspace",
-      "source": "src/routes/assessment.ts:892"
+      "source": "src/routes/assessment.ts:886"
     },
     {
       "method": "GET",
