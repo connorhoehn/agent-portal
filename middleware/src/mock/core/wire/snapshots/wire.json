@@ -1,6 +1,6 @@
 {
-  "capturedAt": "2026-12-02T20:40:04.240Z",
-  "serverHandlerSha": "2012032360d17b1e9a920ccbac7a72d2b591b19a896d33cc5ef71eca8c635c22",
+  "capturedAt": "2026-12-02T21:50:20.808Z",
+  "serverHandlerSha": "efdcd1d4f9556b067b7b49ad49770cb10a09a7090e74484e8e6911cae7e89b68",
   "baseUrl": "http://127.0.0.1:3011",
   "personas": [
     "orgiq/admin",
@@ -4823,6 +4823,9 @@
         "actions[]": "object",
         "actions[].label": "string",
         "actions[].name": "string",
+        "actions[].needsReason": "object",
+        "actions[].needsReason.ask": "string",
+        "actions[].needsReason.field": "string",
         "actions[].record": "string",
         "actions[].schema": "object",
         "actions[].schema.assigneeId": "string",
@@ -4852,6 +4855,9 @@
           "one of open, in_progress, in_review, done, cancelled"
         ]
       }
+    },
+    "GET /api/graph/projects/:id/actions/proposals": {
+      "skipped": "HTTP 400 (orgiq/admin); HTTP 400 (assessment/admin); HTTP 400 (anonymous)"
     },
     "GET /api/graph/projects/:id/activity": {
       "persona": "orgiq/admin",
@@ -7997,6 +8003,9 @@
         "consults[].boxId": "string",
         "consults[].context": "null|string",
         "consults[].createdAt": "string",
+        "consults[].decider": "object",
+        "consults[].decider.name": "string",
+        "consults[].decider.personId": "string",
         "consults[].id": "string",
         "consults[].initiativeId": "string",
         "consults[].question": "string",
@@ -8023,6 +8032,9 @@
         "consult.boxId": "string",
         "consult.context": "string",
         "consult.createdAt": "string",
+        "consult.decider": "object",
+        "consult.decider.name": "string",
+        "consult.decider.personId": "string",
         "consult.id": "string",
         "consult.initiativeId": "string",
         "consult.question": "string",
@@ -9037,7 +9049,7 @@
         "points[].bucketStart": "string",
         "points[].count": "number",
         "points[].driftP95": "number",
-        "points[].judgeP50": "number",
+        "points[].judgeP50": "null|number",
         "windowHours": "number"
       },
       "values": {}
@@ -9940,7 +9952,7 @@
         "me.userId": "string",
         "people": "array",
         "people[]": "object",
-        "people[].avatarUrl": "string",
+        "people[].avatarUrl": "null|string",
         "people[].displayName": "string",
         "people[].userId": "string",
         "tenant": "string"
@@ -9963,6 +9975,7 @@
         "approvals[].definitionId": "null",
         "approvals[].detail": "string",
         "approvals[].id": "string",
+        "approvals[].mayDecide": "boolean",
         "approvals[].question": "string",
         "approvals[].requestedAt": "string",
         "approvals[].requiredRoles": "array",
@@ -9974,6 +9987,9 @@
         "approvals[].stepId": "string",
         "approvals[].title": "string",
         "approvals[].type": "string",
+        "approvals[].waitingOn": "object",
+        "approvals[].waitingOn.name": "string",
+        "approvals[].waitingOn.personId": "string",
         "total": "number",
         "unavailable": "array"
       },
@@ -10874,6 +10890,12 @@
       "status": 200,
       "shape": {
         "$": "object",
+        "inView": "object",
+        "inView.all": "boolean",
+        "inView.names": "array",
+        "inView.names[]": "string",
+        "inView.tenants": "array",
+        "inView.tenants[]": "string",
         "limit": "number",
         "offset": "number",
         "runs": "array",
@@ -10918,6 +10940,10 @@
         "unlinked.invocation_traces": "number"
       },
       "values": {
+        "inView.tenants[]": [
+          "assessment",
+          "orgiq"
+        ],
         "runs[].context.kind": [
           "agent",
           "assessment-command",
@@ -11064,6 +11090,12 @@
       "status": 200,
       "shape": {
         "$": "object",
+        "inView": "object",
+        "inView.all": "boolean",
+        "inView.names": "array",
+        "inView.names[]": "string",
+        "inView.tenants": "array",
+        "inView.tenants[]": "string",
         "members": "object",
         "members.byRole": "object",
         "members.byRole.admin": "number",
@@ -11078,6 +11110,10 @@
         "tenant": "string"
       },
       "values": {
+        "inView.tenants[]": [
+          "assessment",
+          "orgiq"
+        ],
         "tenant": [
           "pipelines"
         ]
@@ -14864,6 +14900,13 @@
         "orgiq",
         "pipelines",
         "social"
+      ]
+    },
+    "tenants": {
+      "open": false,
+      "values": [
+        "assessment",
+        "orgiq"
       ]
     },
     "type": {
