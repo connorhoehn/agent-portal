@@ -2068,7 +2068,7 @@
     {
       "method": "GET",
       "path": "/api/graph/people/:personId/work",
-      "source": "src/routes/work-items.ts:433"
+      "source": "src/routes/work-items.ts:438"
     },
     {
       "method": "GET",
@@ -2113,12 +2113,12 @@
     {
       "method": "GET",
       "path": "/api/graph/projects/:id/activity",
-      "source": "src/routes/work-items.ts:379"
+      "source": "src/routes/work-items.ts:384"
     },
     {
       "method": "GET",
       "path": "/api/graph/projects/:id/activity/series",
-      "source": "src/routes/work-items.ts:403"
+      "source": "src/routes/work-items.ts:408"
     },
     {
       "method": "GET",
@@ -2133,7 +2133,7 @@
     {
       "method": "GET",
       "path": "/api/graph/projects/:id/decisions",
-      "source": "src/routes/work-items.ts:418"
+      "source": "src/routes/work-items.ts:423"
     },
     {
       "method": "PATCH",
@@ -2153,7 +2153,7 @@
     {
       "method": "GET",
       "path": "/api/graph/projects/:id/work",
-      "source": "src/routes/work-items.ts:364"
+      "source": "src/routes/work-items.ts:369"
     },
     {
       "method": "GET",
@@ -2173,62 +2173,62 @@
     {
       "method": "GET",
       "path": "/api/graph/work",
-      "source": "src/routes/work-items.ts:311"
+      "source": "src/routes/work-items.ts:316"
     },
     {
       "method": "POST",
       "path": "/api/graph/work-items",
-      "source": "src/routes/work-items.ts:449"
+      "source": "src/routes/work-items.ts:454"
     },
     {
       "method": "PATCH",
       "path": "/api/graph/work-items/:id",
-      "source": "src/routes/work-items.ts:546"
+      "source": "src/routes/work-items.ts:561"
     },
     {
       "method": "GET",
       "path": "/api/graph/work-items/:id/comments",
-      "source": "src/routes/work-items.ts:804"
+      "source": "src/routes/work-items.ts:851"
     },
     {
       "method": "POST",
       "path": "/api/graph/work-items/:id/comments",
-      "source": "src/routes/work-items.ts:831"
+      "source": "src/routes/work-items.ts:878"
     },
     {
       "method": "GET",
       "path": "/api/graph/work-items/:id/comments/summary",
-      "source": "src/routes/work-items.ts:820"
+      "source": "src/routes/work-items.ts:867"
     },
     {
       "method": "GET",
       "path": "/api/graph/work-items/:id/criteria",
-      "source": "src/routes/work-items.ts:708"
+      "source": "src/routes/work-items.ts:755"
     },
     {
       "method": "POST",
       "path": "/api/graph/work-items/:id/criteria",
-      "source": "src/routes/work-items.ts:719"
+      "source": "src/routes/work-items.ts:766"
     },
     {
       "method": "DELETE",
       "path": "/api/graph/work-items/:id/criteria/:criterionId",
-      "source": "src/routes/work-items.ts:779"
+      "source": "src/routes/work-items.ts:826"
     },
     {
       "method": "PATCH",
       "path": "/api/graph/work-items/:id/criteria/:criterionId",
-      "source": "src/routes/work-items.ts:744"
+      "source": "src/routes/work-items.ts:791"
     },
     {
       "method": "DELETE",
       "path": "/api/graph/work-items/:id/decisions/:decisionId",
-      "source": "src/routes/work-items.ts:906"
+      "source": "src/routes/work-items.ts:953"
     },
     {
       "method": "PUT",
       "path": "/api/graph/work-items/:id/decisions/:decisionId",
-      "source": "src/routes/work-items.ts:881"
+      "source": "src/routes/work-items.ts:928"
     },
     {
       "method": "GET",
@@ -2253,7 +2253,7 @@
     {
       "method": "PUT",
       "path": "/api/graph/work-items/:id/runbook-pins",
-      "source": "src/routes/work-items.ts:939"
+      "source": "src/routes/work-items.ts:986"
     },
     {
       "method": "GET",
