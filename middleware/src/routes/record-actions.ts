@@ -2,6 +2,7 @@
 //
 //   GET  /api/graph/projects/:id/actions             the registry's actions (the palette and the voice list these)
 //   POST /api/graph/projects/:id/actions/proposal    { instruction } → a proposal card, a question, or an advise-only line; writes nothing
+//                                                     { operations: [{ action, args }] } → the same check of typed operations (the voice, AG-8)
 //   POST /api/graph/projects/:id/actions/apply       { operations: [{ action, args }], proposalId?, sessionId? } → each applied as the person through its own route
 //   GET  /api/graph/projects/:id/actions/proposals?sessionId=   the asker's proposals in that conversation, in their latest state
 //   POST /api/graph/projects/:id/actions/proposals/:proposalId/discard  { sessionId } → the asker's pending proposal, discarded
@@ -19,7 +20,7 @@ import { asyncHandler, ValidationError } from '../lib/async-handler.js';
 import { requireAction, resolveSession } from '../lib/authz.js';
 import { actionCatalogue, MAX_RECORD_OPERATIONS } from '../lib/record-actions/registry.js';
 import { applyOperations, checkOperations } from '../lib/record-actions/check.js';
-import { MAX_REQUEST_CHARS, proposeRecordActions } from '../lib/record-actions/propose.js';
+import { MAX_REQUEST_CHARS, proposeRecordActions, proposeTypedOperations } from '../lib/record-actions/propose.js';
 import { findProposal, listProposals, personName, recordOutcome, saveProposal, validSessionId } from '../lib/record-actions/proposals.js';
 import { memoryActor } from '../lib/memory-actor.js';
 
@@ -36,11 +37,22 @@ recordActionsRouter.get('/:id/actions', readGate, (_req, res) => {
 recordActionsRouter.post('/:id/actions/proposal', readGate, asyncHandler(async (req, res) => {
   const session = resolveSession(req);
   if (!session) { res.status(401).json({ error: 'Unauthenticated', code: 'SESSION_INVALID' }); return; }
-  const instruction = (req.body ?? {})['instruction'];
+  const { instruction, operations } = (req.body ?? {}) as Record<string, unknown>;
+  const initiativeId = String(req.params['id']);
+  // Either words to draft from (the pane) or typed operations (the voice, AG-8), never both.
+  if (operations !== undefined) {
+    if (instruction !== undefined) throw new ValidationError('send an instruction or operations, not both');
+    if (!Array.isArray(operations) || !operations.length || operations.length > MAX_RECORD_OPERATIONS) {
+      throw new ValidationError(`operations must list 1–${MAX_RECORD_OPERATIONS} changes`);
+    }
+    const typed = await proposeTypedOperations(session, initiativeId, operations);
+    if (!typed) { res.status(404).json({ error: 'Initiative not found' }); return; }
+    res.json(typed);
+    return;
+  }
   if (typeof instruction !== 'string' || !instruction.trim() || instruction.length > MAX_REQUEST_CHARS) {
     throw new ValidationError(`instruction must be 1–${MAX_REQUEST_CHARS} characters`);
   }
-  const initiativeId = String(req.params['id']);
   const answer = await proposeRecordActions(session, initiativeId, instruction.trim());
   if (!answer) { res.status(404).json({ error: 'Initiative not found' }); return; }
   const sessionId = (req.body ?? {})['sessionId'];

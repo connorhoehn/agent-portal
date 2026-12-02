@@ -6,13 +6,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { VOICE_PLANNERS, VOICE_RUNNERS } from '../actions.ts';
 import { planPreparedCall, prepareToolCall, ResultMemory, runPreparedCall, runVoiceTool, type ConfirmPlan, type ToolContext, type ToolResult } from '../tools.ts';
-import { fakeFetch, route, toolContext, type Route } from './voiceHarness.ts';
+import { fakeFetch, route, toolContext, type Route, registryRoutes, isWrite } from './voiceHarness.ts';
 import { AUTH_DECISIONS, AUTH_PAGE, AUTH_SPRINTS, AUTH_TREE, DETAIL, item, P } from './coverageFixtures.ts';
 import type { Action } from '../../capabilities';
 
 function routes(extra: Route[] = []): Route[] {
   return [
     ...extra,
+    ...registryRoutes(P),
     route('GET', `/api/graph/projects/${P}/work`, 200, AUTH_TREE),
     route('GET', `/api/graph/projects/${P}/decisions`, 200, AUTH_DECISIONS),
     route('GET', `/api/graph/projects/${P}`, 200, DETAIL),
@@ -36,27 +37,28 @@ async function plan(name: string, args: Record<string, unknown>, ctx: ToolContex
   return { card: planned!.plan, result: null, run: () => runPreparedCall(p.call, ctx, VOICE_RUNNERS, planned!.plan.data) };
 }
 
-const writes = (log: Array<{ method: string; url: string; body: unknown }>) => log.filter((l) => l.method !== 'GET').map((l) => [l.method, l.url, l.body]);
+const writes = (log: Array<{ method: string; url: string; body: unknown }>) => log.filter(isWrite).map((l) => [l.method, l.url, l.body]);
 
-test('update: "move the logout bug to in progress" names a row the page shows; the drawer\'s PATCH, once, after the card', async () => {
-  const { ctx, log } = ctxFor({ extra: [route('PATCH', '/api/graph/work-items/wi-auth-e2-b3', 200, { id: 'wi-auth-e2-b3', status: 'in_progress' })] });
+test('update: "move the logout bug to in progress" names a row the page shows; the record-action registry\'s apply, once, after the card (CO-2, AG-8)', async () => {
+  const { ctx, log } = ctxFor();
   const r = await plan('update', { ref: 'the logout bug', fields: { status: 'in_progress' } }, ctx);
   assert.equal(r.card!.title, 'Move "Logout leaves the legacy shim cookie alive" to in progress');
   assert.deepEqual(writes(log), [], 'nothing changes before the confirm');
   const done = await r.run();
   assert.equal(done.outcome, 'done');
-  assert.deepEqual(writes(log), [['PATCH', '/api/graph/work-items/wi-auth-e2-b3', { status: 'in_progress' }]]);
+  assert.deepEqual(writes(log), [['POST', `/api/graph/projects/${P}/actions/apply`, { operations: [{ action: 'work_item.set_status', args: { workItemId: 'wi-auth-e2-b3', status: 'in_progress' } }] }]]);
+  assert.ok(log.some((l) => l.url.endsWith('/actions/proposal')), 'the registry checked it before the card');
   // A move the board refuses is said with the moves it allows, before any write.
   const bad = await plan('update', { ref: 'work-item:wi-auth-e2-b3', fields: { status: 'in_review' } }, ctx);
   assert.match(bad.result!.output['reason'] as string, /open; from there it moves to in progress or cancelled/);
 });
 
 test('update: "assign it to Nora" picks the initiative\'s own contributor; "me" is the session\'s own name; a stranger is refused', async () => {
-  const { ctx, log } = ctxFor({ extra: [route('PATCH', '/api/graph/work-items/wi-auth-e2-b3', 200, {})] });
+  const { ctx, log } = ctxFor();
   const r = await plan('update', { ref: 'work-item:wi-auth-e2-b3', fields: { assignee: 'Nora' } }, ctx);
   assert.equal(r.card!.title, 'Give "Logout leaves the legacy shim cookie alive" to Nora DaSilva');
   assert.equal((await r.run()).outcome, 'done');
-  assert.deepEqual(writes(log), [['PATCH', '/api/graph/work-items/wi-auth-e2-b3', { assigneeId: 'p-004' }]]);
+  assert.deepEqual(writes(log), [['POST', `/api/graph/projects/${P}/actions/apply`, { operations: [{ action: 'work_item.set_assignee', args: { workItemId: 'wi-auth-e2-b3', assigneeId: 'p-004' } }] }]]);
   const me = await plan('update', { ref: 'work-item:wi-auth-e2-b3', fields: { assignee: 'me' } }, ctxFor().ctx);
   assert.match(me.card!.title, /to Nora DaSilva$/);
   const stranger = await plan('update', { ref: 'work-item:wi-auth-e2-b3', fields: { assignee: 'Zed Nobody' } }, ctx);
@@ -194,4 +196,44 @@ test('sweep 11: someone not on the initiative is refused before any card, with `
   const member = await plan('update', { ref: 'work-item:wi-auth-e2-b3', fields: { status: 'in_progress' } },
     ctxFor({ extra: [route('GET', `/api/graph/projects/${P}`, 200, { ...DETAIL, canWriteWork: true })] }).ctx);
   assert.ok(member.card);
+});
+
+// CO-2 (audit AG-8): the voice's work-item changes are the initiative's record actions. The registry checks the
+// operation before the card, asks for the reason a cancel needs, says its own refusal, and is applied only on confirm.
+test('update through the registry: a cancel asks why first; with a reason it carries it; the registry\'s refusal and a failed apply are said', async () => {
+  const ask = { field: 'cancelReason', ask: 'Why is it cancelled?' };
+  const bare = ctxFor({ extra: registryRoutes(P, { needsReason: ask }) });
+  const noReason = await plan('update', { ref: 'work-item:wi-auth-e2-b3', fields: { status: 'cancelled' } }, bare.ctx);
+  assert.equal(noReason.card, null);
+  assert.equal(noReason.result!.output['code'], 'needs-reason');
+  assert.match(noReason.result!.output['reason'] as string, /^Why is it cancelled\? Say the reason with the request/);
+  assert.deepEqual(writes(bare.log), []);
+
+  const withReason = ctxFor({ extra: registryRoutes(P, { needsReason: ask }) });
+  const r = await plan('update', { ref: 'work-item:wi-auth-e2-b3', fields: { status: 'cancelled', reason: 'Opened twice' } }, withReason.ctx);
+  assert.ok(r.card, 'a cancel with its reason gets the card');
+  assert.ok((r.card!.detail ?? []).includes('Why: Opened twice'));
+  assert.deepEqual(writes(withReason.log), [], 'nothing before the confirm');
+  assert.equal((await r.run()).outcome, 'done');
+  assert.deepEqual(writes(withReason.log), [['POST', `/api/graph/projects/${P}/actions/apply`,
+    { operations: [{ action: 'work_item.set_status', args: { workItemId: 'wi-auth-e2-b3', status: 'cancelled', cancelReason: 'Opened twice' } }] }]]);
+
+  const reasonElsewhere = await plan('update', { ref: 'work-item:wi-auth-e2-b3', fields: { status: 'in_progress', reason: 'x' } }, ctxFor().ctx);
+  assert.equal(reasonElsewhere.result!.outcome, 'refused', 'a reason goes only with a cancel');
+
+  const refusedBy = await plan('update', { ref: 'work-item:wi-auth-e2-b3', fields: { status: 'in_progress' } },
+    ctxFor({ extra: registryRoutes(P, { refusal: 'Only this item\'s assignee can change it.' }) }).ctx);
+  assert.equal(refusedBy.card, null);
+  assert.equal(refusedBy.result!.output['reason'], 'Only this item\'s assignee can change it.');
+
+  const notMade = await plan('update', { ref: 'work-item:wi-auth-e2-b3', fields: { status: 'in_progress' } }, ctxFor({ extra: registryRoutes(P, { applied: false }) }).ctx);
+  const ran = await notMade.run();
+  assert.equal(ran.outcome, 'refused');
+  assert.match(ran.summary, /^Not changed: Only its assignee can change it\./);
+});
+
+test('update through the registry: the strict schema\'s null reason on a plain move is no reason at all', async () => {
+  const { ctx } = ctxFor();
+  const r = await plan('update', { ref: 'work-item:wi-auth-e2-b3', fields: { status: 'in_progress', reason: null, assignee: null } }, ctx);
+  assert.ok(r.card, JSON.stringify(r.result?.output));
 });

@@ -1553,6 +1553,13 @@ exports[`the mint body snapshot of the orgiq delegation tools as sent 1`] = `
                 "null",
               ],
             },
+            "reason": {
+              "description": "cancel: why.",
+              "type": [
+                "string",
+                "null",
+              ],
+            },
             "requeued": {
               "description": "true reruns a failed or cancelled job.",
               "type": [
@@ -1612,6 +1619,7 @@ exports[`the mint body snapshot of the orgiq delegation tools as sent 1`] = `
             "assignee",
             "sprint",
             "response",
+            "reason",
             "paused",
             "reviewed",
             "requeued",
@@ -1623,7 +1631,7 @@ exports[`the mint body snapshot of the orgiq delegation tools as sent 1`] = `
           "type": "object",
         },
         "ref": {
-          "description": "The row to change: a ref, a position in the last result, or a row the page in view shows (by name).",
+          "description": "The row: a ref, a position in the last result, or a row in view by name.",
           "type": "string",
         },
       },

@@ -169,3 +169,27 @@ export function isToolRow(r: LoggedRequest): boolean {
 export function loggedEvents(log: readonly LoggedRequest[]): Array<Record<string, unknown>> {
   return log.filter((r) => r.url.endsWith('/events') && !isToolRow(r)).flatMap((r) => (r.body as { events: Array<Record<string, unknown>> }).events);
 }
+
+/**
+ * The record-action registry (CO-2, AG-8) for one initiative: its proposal route checks the typed operations
+ * (here: each comes back as proposed, or refused with `refusal`), and its apply answers a result per operation.
+ */
+export function registryRoutes(initiativeId: string, over: { refusal?: string; needsReason?: { field: string; ask: string }; applied?: boolean } = {}): Route[] {
+  const base = `/api/graph/projects/${initiativeId}/actions`;
+  return [
+    (req) => {
+      if (req.method !== 'POST' || req.url !== `${base}/proposal`) return undefined;
+      const ops = ((req.body as { operations?: Array<{ action: string; args: Record<string, unknown> }> })?.operations ?? []);
+      return { status: 200, body: { kind: 'proposal', reply: 'Here is the change.', dropped: [], engine: 'typed', chargeRunId: null,
+        operations: ops.map((o, i) => ({ n: i + 1, ...o, line: o.action, record: { type: 'work_item', id: String(o.args['workItemId'] ?? ''), title: '' },
+          ...(over.refusal ? { refusal: over.refusal } : {}), ...(over.needsReason && !o.args['cancelReason'] ? { needsReason: over.needsReason } : {}) })) } };
+    },
+    (req) => {
+      if (req.method !== 'POST' || req.url !== `${base}/apply`) return undefined;
+      const ops = ((req.body as { operations?: unknown[] })?.operations ?? []);
+      return { status: 200, body: { results: ops.map((_, i) => ({ n: i + 1, ok: over.applied !== false, said: over.applied === false ? 'Only its assignee can change it.' : 'Done' })), dropped: [] } };
+    },
+  ];
+}
+/** The writes a test asserts: everything but reads and the registry's proposal check, which writes nothing. */
+export const isWrite = (l: LoggedRequest): boolean => l.method !== 'GET' && !/\/actions\/proposal$/.test(l.url);

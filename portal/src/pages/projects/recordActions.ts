@@ -25,7 +25,7 @@ export interface RecordActionProposal {
   reply: string;
   operations: ProposedRecordOperation[];
   dropped: Array<{ n: number; action: string; reason: string }>;
-  engine: 'agent' | 'offline' | 'fallback';
+  engine: 'agent' | 'offline' | 'fallback' | 'typed';
   /** The ledger row a model-drafted proposal was booked under; the card's charge line reads it. */
   chargeRunId: string | null;
   reason?: string;

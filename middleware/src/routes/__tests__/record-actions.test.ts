@@ -308,3 +308,32 @@ describe('a proposal survives a reload (CO-2 slice 2)', () => {
     expect(await getWorkItem(BUG)).toMatchObject({ status: 'open' });
   });
 });
+
+// CO-2 (audit AG-8): the voice proposes typed operations it already holds, through the same proposal route,
+// and the card is the voice's own confirmation; nothing is written until it applies them.
+describe('a typed proposal (the voice)', () => {
+  const typed = (app: express.Express, operations: unknown) => request(app).post(`/api/graph/projects/${INIT}/actions/proposal`).send({ operations });
+  it('checks the operations, says each one\'s line and refusal, and writes nothing', async () => {
+    const res = await typed(vera(), [{ action: 'work_item.set_status', args: { workItemId: BUG, status: 'in_review' } }]);
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ kind: 'proposal', engine: 'typed', chargeRunId: null, dropped: [] });
+    expect(res.body.operations[0]).toMatchObject({ line: 'Move to In review on bug "Logout leaves the legacy shim cookie alive"' });
+    expect(res.body.operations[0].refusal).toBeUndefined();
+    expect(await getWorkItem(BUG)).toMatchObject({ status: 'open' });
+    const member = await typed(theo(), [{ action: 'work_item.set_status', args: { workItemId: BUG, status: 'in_review' } }]);
+    expect(member.body.operations[0].refusal).toMatch(/^Only this item's assignee/);
+  });
+  it('asks for the reason a cancel needs, and drops what the registry does not know', async () => {
+    const res = await typed(vera(), [
+      { action: 'work_item.set_status', args: { workItemId: BUG, status: 'cancelled' } },
+      { action: 'work_item.delete', args: { workItemId: BUG } },
+    ]);
+    expect(res.body.operations).toHaveLength(1);
+    expect(res.body.operations[0]).toMatchObject({ needsReason: { field: 'cancelReason' } });
+    expect(res.body.dropped).toEqual([expect.objectContaining({ action: 'work_item.delete' })]);
+  });
+  it('refuses a body with both an instruction and operations, or neither', async () => {
+    expect((await request(vera()).post(`/api/graph/projects/${INIT}/actions/proposal`).send({ instruction: 'x', operations: [] })).status).toBe(400);
+    expect((await typed(vera(), [])).status).toBe(400);
+  });
+});

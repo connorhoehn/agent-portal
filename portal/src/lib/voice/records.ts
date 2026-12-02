@@ -529,6 +529,8 @@ interface ActPlan {
    * the result links that record without navigating, since the card may be answered in the middle of a call.
    */
   recordAt?: { at: string; base: string };
+  /** CO-2 (AG-8): sent to the record-action registry's apply, which answers 200 with a result per operation. */
+  registry?: true;
 }
 
 /** "this-page", "this initiative", "here", or nothing: the initiative whose page is open (G55). */
@@ -808,6 +810,9 @@ async function act(ctx: ToolContext, plan: ActPlan, verb: string): Promise<ToolR
       if (res.status === 400 || res.status === 409 || res.status === 422) return refused(`Not ${verb}: ${error ?? `the server refused it (${res.status})`}.`);
       return failed(`Not ${verb} (HTTP ${res.status})${error ? `: ${error}` : ''}.`, { code: `http-${res.status}`, ...(str(body?.['gate']) ? { gate: str(body?.['gate']) } : {}) });
     }
+    // The registry applies each operation through its own route and says, per operation, whether it was made.
+    const notMade = plan.registry ? (Array.isArray(body?.['results']) ? body!['results'] as Rec[] : []).find((r) => r['ok'] !== true) : undefined;
+    if (plan.registry && (notMade || !Array.isArray(body?.['results']))) return refused(`Not ${verb}: ${str(notMade?.['said']) ?? 'the server made no change'}`);
     const id = plan.idAt ? str(dig(body, plan.idAt)) : undefined;
     // G55: a page or a whiteboard opens in its editor once made (the route's own link, only inside the portal).
     const opened = plan.openAt ? str(dig(body, plan.openAt)) : undefined;
@@ -888,7 +893,7 @@ async function planUpdateKind(kind: string, field: string, value: unknown, field
     return card('Publish the program report', ['Readers of the assessment see the scores as they stand now.'],
       { key: 'POST /api/assessment/reports/publish', send: { method: 'POST', url: '/api/assessment/reports/publish', body: {} }, done: 'Published the program report', result: { ref }, href: '/assessment/reports' });
   }
-  if (kind === 'work-item') return planWorkItemUpdate(field, value, ref, ctx);
+  if (kind === 'work-item') return planWorkItemUpdate(field, value, ref, ctx, fields);
   const found = await findByName(ctx, kind, ref);
   if ('result' in found) return found;
   const row = found.row;
@@ -956,7 +961,33 @@ async function planUpdateKind(kind: string, field: string, value: unknown, field
  * Coverage (10 November): a work item's status, owner or sprint, through the button its drawer and the sprint board
  * use. The row is read again through the board read its page makes (tools.ts workItemRow), never the model's words.
  */
-async function planWorkItemUpdate(field: string, value: unknown, ref: string, ctx: ToolContext): Promise<{ plan: ConfirmPlan } | { result: ToolResult }> {
+/**
+ * CO-2 (audit AG-8): a work item's status and owner are the initiative's record actions. The voice proposes the typed
+ * operation through the registry's proposal route (it writes nothing), says the registry's refusal or the reason it
+ * asks for, and its card sends the registry's apply only once the person confirms.
+ */
+async function registryCheck(ctx: ToolContext, initiativeId: string, operation: { action: string; args: Rec }): Promise<{ send: Send } | { result: ToolResult }> {
+  const base = `/api/graph/projects/${enc(initiativeId)}/actions`;
+  let res: Response;
+  try {
+    res = await ctx.fetch(`${base}/proposal`, { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ operations: [operation] }) });
+  } catch {
+    return { result: failed('Could not reach the server; nothing was changed.') };
+  }
+  const body = await res.json().catch(() => null) as Rec | null;
+  if (!res.ok) return { result: refused(res.status === 403 ? 'I can\'t change that with your role.' : str(body?.['error']) ?? `The server refused it (${res.status}).`) };
+  const op = body?.['kind'] === 'proposal' && Array.isArray(body['operations']) ? body['operations'][0] as Rec | undefined : undefined;
+  if (!op) {
+    const dropped = Array.isArray(body?.['dropped']) ? str((body!['dropped'] as Rec[])[0]?.['reason']) : undefined;
+    return { result: refused(dropped ? `That change is not one I can make: ${dropped}.` : str(body?.['note']) ?? 'That change is not one I can make here.') };
+  }
+  if (str(op['refusal'])) return { result: refused(str(op['refusal'])!) };
+  const ask = (op['needsReason'] as Rec | undefined)?.['ask'];
+  if (typeof ask === 'string') return { result: refused(`${ask} Say the reason with the request; nothing was changed.`, { code: 'needs-reason', ask }) };
+  return { send: { method: 'POST', url: `${base}/apply`, body: { operations: [{ action: op['action'], args: op['args'] }] } } };
+}
+
+async function planWorkItemUpdate(field: string, value: unknown, ref: string, ctx: ToolContext, fields?: Rec): Promise<{ plan: ConfirmPlan } | { result: ToolResult }> {
   const id = parseRef(ref)!.id;
   const found = await workItemRow(ctx, id);
   if ('result' in found) return found;
@@ -965,7 +996,8 @@ async function planWorkItemUpdate(field: string, value: unknown, ref: string, ct
   const key = (method: string, url: string, body: unknown) => `${method} ${url} ${JSON.stringify(body)}`;
   const href = w.projectId ? `/iq/projects/${enc(w.projectId)}?item=${enc(w.id)}` : undefined;
   const plan = (title: string, detail: string[], send: Send, doneLine: string, result: Record<string, unknown>) =>
-    ({ plan: { title, detail, data: { key: key(send.method, send.url, send.body), send, done: doneLine, result: { ref: `work-item:${w.id}`, ...result }, ...(href ? { href } : {}) } satisfies ActPlan } satisfies ConfirmPlan });
+    ({ plan: { title, detail, data: { key: key(send.method, send.url, send.body), send, done: doneLine, result: { ref: `work-item:${w.id}`, ...result }, ...(href ? { href } : {}),
+      ...(/\/actions\/apply$/.test(send.url) ? { registry: true as const } : {}) } satisfies ActPlan } satisfies ConfirmPlan });
   const statusNow = String(w.status ?? '');
   if (w.projectId) {
     const off = await offInitiative(ctx, w.projectId);
@@ -975,8 +1007,11 @@ async function planWorkItemUpdate(field: string, value: unknown, ref: string, ct
     const to = String(value);
     if (statusNow === to) return { result: refused(`${named} is already ${words(to)}.`) };
     if (statusNow && !(WORK_MOVES[statusNow] ?? []).includes(to)) return { result: refused(`${named} is ${words(statusNow)}; from there it moves to ${(WORK_MOVES[statusNow] ?? []).map(words).join(' or ') || 'nothing'}.`) };
-    const url = `/api/graph/work-items/${enc(w.id)}`;
-    return plan(`Move ${named} to ${words(to)}`, [`It is ${words(statusNow) || 'unknown'} now.`], { method: 'PATCH', url, body: { status: to } }, `${w.title}: ${words(to)}`, { status: to });
+    if (!w.projectId) return { result: refused(`${named} belongs to no initiative I can read.`, { code: 'not-on-initiative' }) };
+    const reason = to === 'cancelled' ? str(fields?.['reason']) : undefined;
+    const checked = await registryCheck(ctx, w.projectId, { action: 'work_item.set_status', args: { workItemId: w.id, status: to, ...(reason ? { cancelReason: reason } : {}) } });
+    if ('result' in checked) return checked;
+    return plan(`Move ${named} to ${words(to)}`, [`It is ${words(statusNow) || 'unknown'} now.`, ...(reason ? [`Why: ${reason}`] : [])], checked.send, `${w.title}: ${words(to)}`, { status: to });
   }
   if (!w.projectId) return { result: refused(`${named} belongs to no initiative I can read.`, { code: 'not-on-initiative' }) };
   if (field === 'assignee') {
@@ -984,8 +1019,9 @@ async function planWorkItemUpdate(field: string, value: unknown, ref: string, ct
     if ('result' in found) return found;
     const { who } = found;
     if (w.assigneeName === who.name) return { result: refused(`${named} is already ${who.name}'s.`) };
-    const url = `/api/graph/work-items/${enc(w.id)}`;
-    return plan(`Give ${named} to ${who.name}`, [`It is ${w.assigneeName ? `${w.assigneeName}'s` : 'unassigned'} now; ${who.name} is told.`], { method: 'PATCH', url, body: { assigneeId: who.personId } },
+    const checked = await registryCheck(ctx, w.projectId, { action: 'work_item.set_assignee', args: { workItemId: w.id, assigneeId: who.personId } });
+    if ('result' in checked) return checked;
+    return plan(`Give ${named} to ${who.name}`, [`It is ${w.assigneeName ? `${w.assigneeName}'s` : 'unassigned'} now; ${who.name} is told.`], checked.send,
       `${w.title}: assigned to ${who.name}`, { assignee: who.name });
   }
   // sprint: the sprint board's own move in (PATCH) or out (DELETE), on the item's own initiative.
@@ -1026,9 +1062,11 @@ const planUpdate: VoiceToolPlanner = async (args, ctx) => {
   const allowed = kinds[parsed.kind];
   if (!allowed) return { result: refused(`A ${parsed.kind.replace(/-/g, ' ')} is not changed by voice in this workspace.`) };
   const fields = (args['fields'] as Rec | undefined) ?? {};
-  const given = Object.keys(fields).filter((k) => k !== 'response');
+  const given = Object.keys(fields).filter((k) => k !== 'response' && k !== 'reason');
   const field = given[0];
-  if (given.length !== 1 || !field || !(field in allowed) || (fields['response'] !== undefined && parsed.kind !== 'feedback')) {
+  // `reason` goes only with a work item's cancel: the registry asks for it (CO-2, AG-8).
+  const reasonFits = fields['reason'] === undefined || (parsed.kind === 'work-item' && fields['status'] === 'cancelled');
+  if (given.length !== 1 || !field || !(field in allowed) || !reasonFits || (fields['response'] !== undefined && parsed.kind !== 'feedback')) {
     return { result: refused(`A ${parsed.kind.replace(/-/g, ' ')} takes one change here: ${Object.keys(allowed).join(' or ')}.`) };
   }
   const action = allowed[field];

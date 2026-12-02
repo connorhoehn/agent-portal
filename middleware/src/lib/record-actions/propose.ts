@@ -35,7 +35,8 @@ export type ProposalAnswer =
     reply: string;
     operations: CheckedOperation[];
     dropped: DroppedOperation[];
-    engine: 'agent' | 'offline' | 'fallback';
+    /** `typed`: the caller sent the operations itself (the voice), so no model or mapper drafted them. */
+    engine: 'agent' | 'offline' | 'fallback' | 'typed';
     chargeRunId: string | null;
     reason?: string;
   };
@@ -121,4 +122,19 @@ export async function proposeRecordActions(session: Session, initiativeId: strin
     kind: 'proposal', reply: drafted.reply || 'Here is the change.', operations: checked.operations, dropped: checked.dropped,
     engine: drafted.engine, chargeRunId: drafted.chargeRunId, ...(drafted.reason ? { reason: drafted.reason } : {}),
   };
+}
+
+/**
+ * Check operations the caller already holds (the voice's typed request, AG-8): the same check, the same
+ * per-person refusals and the same missing-reason ask as a drafted proposal. Nothing is written.
+ */
+export async function proposeTypedOperations(session: Session, initiativeId: string, operations: unknown[]): Promise<ProposalAnswer | null> {
+  if (!(await recordsOf(initiativeId))) return null;
+  const checked = await checkOperations(operations, initiativeId);
+  for (const op of checked.operations) {
+    const refusal = await mayApply(session, op, initiativeId);
+    if (refusal) op.refusal = refusal;
+  }
+  if (!checked.operations.length) return { kind: 'advise', note: ADVISE_NOTE };
+  return { kind: 'proposal', reply: 'Here is the change.', operations: checked.operations, dropped: checked.dropped, engine: 'typed', chargeRunId: null };
 }

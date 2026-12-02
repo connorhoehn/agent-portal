@@ -558,14 +558,14 @@ export const V2_RULES = [
   [/^DELETE \/api\/bots\/:[^/]+$/, 'never', null, 'destructive'],
   [/^\w+ \/api\/bots\/work-items\/:[^/]+\/(job-draft|estimate|review-estimate)$/, 'never', null, 'the dispatch drawer\'s own drafts and estimates'],
   [/^POST \/api\/graph\/work-items$/, 'not-yet', 'create', 'work item (DispatchAgentRun)'],
-  [/^PATCH \/api\/graph\/work-items\/:[^/]+$/, 'not-yet', 'update', 'status, assignee, sprint'],
+  [/^PATCH \/api\/graph\/work-items\/:[^/]+$/, 'not-yet', 'update', 'the fields the record-action registry does not carry; the voice changes status and owner through the registry (CO-2), which applies through this route'],
   [/^POST \/api\/graph\/(work-items\/:[^/]+|projects\/:[^/]+\/discussion)\/comments$/, 'not-yet', 'create', 'a comment (ViewWorkItems)'],
   [/^(POST|PUT|PATCH|DELETE) \/api\/graph\/work-items\/:[^/]+\/(criteria|decisions|documents|runbook-pins)/, 'never', null, 'acceptance criteria, decisions, document links and runbook pins are edited on the item'],
   // G55: creating a blank page or whiteboard (a title, no content) is `create`; what is written in it stays in the editor.
   [/^(PUT|PATCH|DELETE) \/api\/graph\/projects\/:[^/]+\/workspace-documents|^(POST|PUT|PATCH|DELETE) \/api\/graph\/documents/, 'never', null, 'document content'],
   // Ledger CO-2: the initiative's typed record actions. The composer proposes and applies them; each applied
   // operation goes through the route above it already has (work items, decisions, PATCH /projects/:id).
-  [/^POST \/api\/graph\/projects\/:[^/]+\/actions\/(proposal|apply)$/, 'not-yet', 'update', 'the record-action registry (CO-2): the agent pane proposes and applies; the voice moves onto the same list next'],
+  [/^POST \/api\/graph\/projects\/:[^/]+\/actions\/(proposal|apply)$/, 'not-yet', 'update', 'the record-action registry (CO-2): the agent pane and the voice propose and apply here; the voice\'s update reaches it by its mapsTo'],
   [/^POST \/api\/graph\/projects\/:[^/]+\/actions\/proposals\/:[^/]+\/discard$/, 'never', null, 'discarding a kept proposal is the person clicking Discard on its card (or saying cancel to the voice card, which only closes it)'],
   [/^PATCH \/api\/graph\/projects\/:[^/]+(\/contributors\/:[^/]+)?$/, 'never', null, 'initiative governance edits'],
   [/^POST \/api\/graph\/projects$/, 'never', null, 'creating an initiative is a form on the page (CreateInitiative)'],

@@ -7,7 +7,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { VOICE_PLANNERS, VOICE_RUNNERS } from '../actions.ts';
 import { planPreparedCall, prepareToolCall, ResultMemory, runPreparedCall, type CardAnswer, type ConfirmPlan, type ToolResult } from '../tools.ts';
-import { fakeFetch, route, toolContext, type Route } from './voiceHarness.ts';
+import { fakeFetch, isWrite, registryRoutes, route, toolContext, type Route } from './voiceHarness.ts';
 import type { Action } from '../../capabilities';
 
 async function decide(args: Record<string, unknown>, opts: { tenant: string; role?: string; allow: Action[]; routes: Route[]; answer?: CardAnswer; results?: ResultMemory }) {
@@ -17,14 +17,14 @@ async function decide(args: Record<string, unknown>, opts: { tenant: string; rol
   assert.ok(p.ok, JSON.stringify(p));
   const planned = await planPreparedCall(p.call, ctx, VOICE_PLANNERS);
   if (!planned || 'result' in planned) return { card: null as ConfirmPlan | null, result: planned?.result as ToolResult, log, again: null as ToolResult | null };
-  const writesBefore = log.filter((l) => l.method !== 'GET').length;
+  const writesBefore = log.filter(isWrite).length;
   assert.equal(writesBefore, 0, 'nothing is decided before the confirm');
   const result = await runPreparedCall(p.call, ctx, VOICE_RUNNERS, planned.plan.data, opts.answer);
   const again = await runPreparedCall(p.call, ctx, VOICE_RUNNERS, planned.plan.data, opts.answer);
   return { card: planned.plan, result, log, again };
 }
 
-const writes = (log: Array<{ method: string; url: string; body: unknown }>) => log.filter((l) => l.method !== 'GET').map((l) => [l.method, l.url, l.body]);
+const writes = (log: Array<{ method: string; url: string; body: unknown }>) => log.filter(isWrite).map((l) => [l.method, l.url, l.body]);
 
 const ADA = { id: 'r-ada', requester: { displayName: 'Ada Okafor' }, beneficiary: { displayName: 'Ada Okafor' }, item: { title: 'SME in Work' }, requestedUsd: 120,
   steps: [{ step: 1, kind: 'manager', status: 'approved' }, { step: 2, kind: 'owner', status: 'current' }] };
@@ -206,11 +206,11 @@ test('create: a delegation names someone who can decide, for one of the page\'s 
   assert.equal(writes(r.log).length, 1);
 });
 
-test('update: a work item moves to in progress through the page\'s PATCH; a move the server refuses is refused first', async () => {
-  const routes = [route('GET', '/api/graph/work', 200, [{ id: 'w-9', title: 'Fix the retry storm', status: 'open', projectId: 'p-auth' }]), route('PATCH', '/api/graph/work-items/w-9', 200, { id: 'w-9', status: 'in_progress' })];
+test('update: a work item moves to in progress through the record-action registry (CO-2, AG-8); a move the server refuses is refused first', async () => {
+  const routes = [route('GET', '/api/graph/work', 200, [{ id: 'w-9', title: 'Fix the retry storm', status: 'open', projectId: 'p-auth' }]), ...registryRoutes('p-auth')];
   const r = await act('update', { ref: 'work-item:w-9', fields: { status: 'in_progress' } }, { tenant: 'orgiq', allow: ['DispatchAgentRun'], routes });
   assert.equal(r.card!.title, 'Move "Fix the retry storm" to in progress');
-  assert.deepEqual(writes(r.log), [['PATCH', '/api/graph/work-items/w-9', { status: 'in_progress' }]]);
+  assert.deepEqual(writes(r.log), [['POST', '/api/graph/projects/p-auth/actions/apply', { operations: [{ action: 'work_item.set_status', args: { workItemId: 'w-9', status: 'in_progress' } }] }]]);
   const jump = await act('update', { ref: 'work-item:w-9', fields: { status: 'done' } }, { tenant: 'orgiq', allow: ['DispatchAgentRun'], routes });
   assert.match(jump.result.summary, /from there it moves to in progress or cancelled/);
   const two = await act('update', { ref: 'work-item:w-9', fields: { status: 'done', paused: true } }, { tenant: 'orgiq', allow: ['DispatchAgentRun'], routes });

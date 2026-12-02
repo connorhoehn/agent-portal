@@ -1505,6 +1505,13 @@ exports[`POST /api/voice/sessions — the mint the session object names exactly 
                 "null",
               ],
             },
+            "reason": {
+              "description": "cancel: why.",
+              "type": [
+                "string",
+                "null",
+              ],
+            },
             "requeued": {
               "description": "true reruns a failed or cancelled job.",
               "type": [
@@ -1564,6 +1571,7 @@ exports[`POST /api/voice/sessions — the mint the session object names exactly 
             "assignee",
             "sprint",
             "response",
+            "reason",
             "paused",
             "reviewed",
             "requeued",
@@ -1575,7 +1583,7 @@ exports[`POST /api/voice/sessions — the mint the session object names exactly 
           "type": "object",
         },
         "ref": {
-          "description": "The row to change: a ref, a position in the last result, or a row the page in view shows (by name).",
+          "description": "The row: a ref, a position in the last result, or a row in view by name.",
           "type": "string",
         },
       },

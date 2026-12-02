@@ -730,6 +730,7 @@ export const VOICE_TOOLS: readonly VoiceToolSpec[] = [
         assignee: str('The owner by name ("me": the user).', { minLength: 1, maxLength: 120 }),
         sprint: str('"this", "next", "none" or a sprint name.', { minLength: 1, maxLength: 80 }),
         response: str('feedback resolved: the response.', { minLength: 1, maxLength: 2000 }),
+        reason: str('cancel: why.'),
         paused: { type: 'boolean', description: 'true pauses, false resumes.' },
         reviewed: str('Its result.', { enum: ['accept', 'reject'] }),
         requeued: { type: 'boolean', description: 'true reruns a failed or cancelled job.' },
