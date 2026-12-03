@@ -569,7 +569,8 @@ export function staffRoomNameFor(base: (userId: string) => CallName, candidateNa
 
 /**
  * The candidate's names for the call's tiles (E4 #32: the lead's name, and nobody else's, everywhere on the candidate's
- * side). The guest's read names only the lead; the room's read (D1) says which call id is the lead's. So: the candidate
+ * side). The guest's read names only the lead; the room's read (D1) says which call id is the lead's: an opaque alias, the
+ * one the gateway uses for the lead in every frame this guest receives (P-28; the candidate never reads a user id). So: the candidate
  * is "Candidate" to themselves (the tile says "You"); the lead's id carries the lead's name; every other staff id reads
  * "Interviewer". Without the lead's id (an older server) a call with no other interviewer names every staff id as the
  * lead. Never an id.

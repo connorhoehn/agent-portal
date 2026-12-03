@@ -56,6 +56,7 @@ import { newInviteToken } from '../../lib/interviews/invite/token.js';
 import { config } from '../../config.js';
 import * as liveHint from '../../lib/interviews/live-hint.js';
 import { setDoorHeldOpen } from '../../lib/interviews/invite/door.js';
+import { guestAliasFor } from '../../lib/interviews/invite/aliases.js';
 // The seed's rounds are tomorrow and later; these tests are about the knock itself, so the waiting room is held open (C-30).
 beforeAll(() => { setDoorHeldOpen(true, true); });
 
@@ -462,10 +463,12 @@ describe('the waiting room', () => {
       round: { type: 'technical', minutes: 10 }, startedAt: null, state: 'open', // the seeded ten-minute round (the coding film's)
     });
     expect(String(open.body.room.self.userId)).toMatch(/^guest:/);
-    // The lead's call id names whose tile carries the lead's name (E4 #32; the call's frames carry it anyway); no name, no other id.
-    expect(open.body.room.leadCallId).toBe('u-hugo');
-    const { leadCallId: _lead, ...rest } = open.body.room as Record<string, unknown>;
-    expect(JSON.stringify(rest)).not.toMatch(/u-hugo|Hugo|u-greta|Greta|Mateo/);
+    // The lead's call id names whose tile carries the lead's name (E4 #32). P-28 (AU-13): it is the lead's opaque alias in
+    // this guest's call, the one the gateway's frames use, never the lead's user id; no name, no other id.
+    expect(open.body.room.leadCallId).toMatch(/^p_[A-Za-z0-9_-]{22}$/);
+    expect(open.body.room.leadCallId).toBe(await guestAliasFor({ interviewId: IV, inviteId: String(open.body.room.self.userId).slice('guest:'.length) }, 'u-hugo'));
+    expect((await room(cookie)).body.room.leadCallId).toBe(open.body.room.leadCallId);
+    expect(JSON.stringify(open.body.room)).not.toMatch(/u-hugo|Hugo|u-greta|Greta|Mateo/);
     expect((await roomWrite('start')).status).toBe(200);
     expect((await room(cookie)).body.room.state).toBe('open');
     expect((await roomWrite('end')).status).toBe(200);

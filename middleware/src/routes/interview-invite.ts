@@ -48,6 +48,7 @@ import type { WriteResult } from '../lib/interviews/store.js';
 import { candidateCaptionsOn, captionsAfter, guestCaptions } from '../lib/interviews/invite/captions.js';
 import { consentStore } from '../lib/interviews/consent/store.js';
 import { roundDoorShutUntil } from '../lib/interviews/invite/door.js';
+import { guestAliasFor } from '../lib/interviews/invite/aliases.js';
 
 export const interviewInviteRouter: Router = Router();
 
@@ -270,7 +271,9 @@ interviewInviteRouter.get('/room', interviewsFlagGate, requireGuest({ endedAfter
   if (!state || !interview) { res.status(404).json(GUEST_REFUSAL); return; }
   const application = applications.find((a) => a.id === interview.applicationId);
   const opening = application ? openings.find((o) => o.id === application.openingId) ?? null : null;
-  res.json({ room: guestRoomView({ userId: guestSubject(guest.inviteId), displayName: GUEST_DISPLAY_NAME }, interview, opening, state, candidateCaptionsOn()) });
+  // P-28 (AU-13): the lead's tile is named by the alias the guest's call uses for the lead, never the lead's user id.
+  const leadCallId = await guestAliasFor({ interviewId: interview.id, inviteId: guest.inviteId }, interview.leadId);
+  res.json({ room: guestRoomView({ userId: guestSubject(guest.inviteId), displayName: GUEST_DISPLAY_NAME }, interview, opening, state, candidateCaptionsOn(), leadCallId) });
 }));
 
 // ── Gap audit 2026-11-20 §6: "I can't make this time" ───────────────────────────────────────────────────────────────────

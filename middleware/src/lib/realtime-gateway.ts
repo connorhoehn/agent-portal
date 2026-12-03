@@ -57,6 +57,8 @@ import { RedisPresenceStore } from '@connorhoehn/realtime-modules/presence';
 import { boundedPresence } from './gateway-presence.js';
 import { attachRealtime, createBoundedRedis, type BoundedRedis, type RealtimeLeaseGroup, chat, presence, notifications, reactions, fileUploads, workGraph, baseChannel, LocalRealtimeRouter, RedisRealtimeRouter, withAuthorityCache, withPrincipalRevalidation, type AuthorityVerdictCache, type RealtimeHandle, type RedisRealtimeRouterOptions, type ChannelAuthorize, type ClientMessageFilter, type PrincipalRevalidation } from '@connorhoehn/realtime-modules/server';
 import { RedisCallStateStore, InMemoryCallStateStore, type CallService } from '@connorhoehn/realtime-modules/call';
+import { InMemoryGuestAliasStore, RedisGuestAliasStore } from '@connorhoehn/realtime-modules/server';
+import { interviewGuestAliasing, setGuestAliasStore } from './interviews/invite/aliases.js';
 import { MeetingService } from '@connorhoehn/realtime-modules/meeting';
 import { createOrgiqWorkGraphStream, isWorkGraphStreamPublisher } from './work-graph/stream.js';
 import { tenantCursor } from './gateway-cursor.js';
@@ -277,6 +279,10 @@ export function attachRealtimeGateway(server: Server, opts: AttachGatewayOptions
   const redis = opts.redisClient ?? null;
   const store: RealtimeGatewayStore = redis ? 'redis' : 'memory';
   const baseStateStore = redis ? new RedisCallStateStore(redis) : new InMemoryCallStateStore();
+  // P-28 (AU-13): an interview guest's socket reads opaque aliases, never a panel member's user id; the map is shared
+  // through Redis when the gateway has one, so every node (and the room answer) names a person by one alias.
+  setGuestAliasStore(redis ? new RedisGuestAliasStore(redis) : new InMemoryGuestAliasStore());
+  const guestAliasing = interviewGuestAliasing();
   let pageRuntime: CallPageRuntime | null = null;
   let chatRuntime: CallChatRuntime | null = null;
   // The meeting feature's service, bound after attach (below), for the call-ended hook.
@@ -319,13 +325,14 @@ export function attachRealtimeGateway(server: Server, opts: AttachGatewayOptions
     // Recipient checks are never shared. A peer skips only its redundant
     // publisher re-check for a frame whose origin proof is this fresh.
     publishProofMaxAgeMs: publishProofMaxAgeMs(),
-    filterClientMessage: revalidatedRecipientFilter(padGuestFilter(getCtx, directRecipientFilter(callGuards(getLobby), async ({ clientId, message }) => {
+    // Aliasing runs last: every other filter reads real ids; only what a guest finally receives is aliased.
+    filterClientMessage: guestAliasing.filterClientMessage(revalidatedRecipientFilter(padGuestFilter(getCtx, directRecipientFilter(callGuards(getLobby), async ({ clientId, message }) => {
       try {
         const frame = message as Record<string, unknown>;
         if (frame.type === 'call-page') return isCallPageSnapshot(frame) ? await pageRuntime?.filterSnapshot(clientId, frame) ?? null : null;
         return await chatRuntime?.filterFrame(clientId, frame) ?? null;
       } catch { return null; }
-    }))),
+    })))),
     plugins: [
       dmNotifyPlugin(router),
       channelNotifyPlugin(router),
@@ -342,6 +349,8 @@ export function attachRealtimeGateway(server: Server, opts: AttachGatewayOptions
   const inbound = inboundRateLimit();
   const handle = attachRealtime(server, {
     path: REALTIME_GATEWAY_PATH,
+    // P-28: a guest's frames name the panel by alias; they are turned back into user ids before any service reads them.
+    transformInbound: guestAliasing.transformInbound,
     // A valid signature is not a current session: `principal` refuses retired
     // roles, epochs and operator provenance after this returns, before the
     // socket is registered with a cluster owner.

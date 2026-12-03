@@ -46,14 +46,15 @@ export interface GuestRoomView {
   /** The interview record keeps no start instant (only `endedAt`), so this is null; the page counts from the call's start. */
   startedAt: string | null;
   state: GuestRoomState;
-  /** The lead's id in the call: whose tile carries the lead's name (E4 #32). */
+  /** The lead's id in the guest's call, an opaque alias (P-28): whose tile carries the lead's name (E4 #32). Empty when unknown. */
   leadCallId: string;
   /** Whether this deployment offers the candidate their own live captions (INTERVIEWS_CANDIDATE_CAPTIONS, invite/captions.ts). */
   captions: boolean;
 }
 
 /** `self` is the guest's call identity as its realtime token names it (realtime.ts; passed in, since guest.ts imports this file). */
-export function guestRoomView(self: GuestRoomView['self'], interview: Interview, opening: Pick<Opening, 'kit'> | null, state: GuestRoomState, captions = false): GuestRoomView {
+/** `leadCallId`: the lead's alias in this guest's call (invite/aliases.ts `guestAliasFor`, ledger P-28), never the lead's user id. */
+export function guestRoomView(self: GuestRoomView['self'], interview: Interview, opening: Pick<Opening, 'kit'> | null, state: GuestRoomState, captions = false, leadCallId = ''): GuestRoomView {
   const round = opening?.kit.rounds.find((r) => r.id === interview.roundId);
   return {
     interviewId: interview.id,
@@ -64,7 +65,7 @@ export function guestRoomView(self: GuestRoomView['self'], interview: Interview,
     scheduledAt: interview.scheduledAt,
     startedAt: null,
     state,
-    leadCallId: interview.leadId,
+    leadCallId,
     captions,
   };
 }
