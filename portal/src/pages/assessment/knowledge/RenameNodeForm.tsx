@@ -6,7 +6,8 @@
 // is `renderTrailing`, a per-row slot, and `DropdownMenu`, whose own docs
 // describe this exact shape ("one trigger per row, forty rows") including the
 // `triggerTabIndex={-1}` the roving-focus list needs. So the affordance is a
-// trailing menu into a `Modal`, entirely from library parts.
+// trailing button into a small form at the top of the rail (ledger S-7,
+// AS-13: never a modal), entirely from library parts.
 //
 // Queued as a library gap in docs/ui-components-queue.md: an `onRename` (or an
 // editable `title` slot) would let the row rename in place, which is what a
@@ -14,18 +15,18 @@
 
 import { useEffect, useRef, useState } from 'react';
 import {
-  Button, EditIcon, IconButton, Input, Modal, Stack, T,
+  Button, EditIcon, IconButton, Inline, Input, RailSection, Stack, T,
 } from '@connorhoehn/ui-components/shared';
 
-export interface RenameNodeDialogProps {
-  /** The row being renamed, or null when the dialog is closed. */
+export interface RenameNodeFormProps {
+  /** The row being renamed, or null when the form is closed. */
   node: { id: string; title: string } | null;
   onClose: () => void;
   /** Resolves when the server has accepted; rejects with the refusal text. */
   onSubmit: (id: string, title: string) => Promise<void>;
 }
 
-export function RenameNodeDialog({ node, onClose, onSubmit }: RenameNodeDialogProps) {
+export function RenameNodeForm({ node, onClose, onSubmit }: RenameNodeFormProps) {
   const [value, setValue] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -63,21 +64,11 @@ export function RenameNodeDialog({ node, onClose, onSubmit }: RenameNodeDialogPr
     }
   }
 
+  if (!node) return null;
+
   return (
-    <Modal
-      open={node !== null}
-      onClose={onClose}
-      title="Rename"
-      maxWidth={420}
-      footer={
-        <>
-          <Button variant="ghost" size="sm" onClick={onClose} disabled={busy}>Cancel</Button>
-          <Button variant="primary" size="sm" onClick={submit} disabled={!submittable}>
-            {busy ? 'Renaming…' : 'Rename'}
-          </Button>
-        </>
-      }
-    >
+    <Stack gap="none" className="px-2.5 pt-2" data-testid="rename-node-section">
+    <RailSection title={`Rename ${node.title}`} variant="plain">
       <Stack gap="sm">
         <Input
           ref={inputRef}
@@ -85,6 +76,7 @@ export function RenameNodeDialog({ node, onClose, onSubmit }: RenameNodeDialogPr
           onChange={(e) => setValue(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Enter') { e.preventDefault(); void submit(); }
+            if (e.key === 'Escape' && !busy) { e.preventDefault(); onClose(); }
           }}
           invalid={error !== null}
           aria-label="New title"
@@ -99,8 +91,15 @@ export function RenameNodeDialog({ node, onClose, onSubmit }: RenameNodeDialogPr
         {error && (
           <T size="xs" role="alert" className="text-danger">{error}</T>
         )}
+        <Inline gap="sm" justify="end">
+          <Button variant="ghost" size="sm" onClick={onClose} disabled={busy}>Cancel</Button>
+          <Button variant="primary" size="sm" onClick={submit} disabled={!submittable}>
+            {busy ? 'Renaming…' : 'Rename'}
+          </Button>
+        </Inline>
       </Stack>
-    </Modal>
+    </RailSection>
+    </Stack>
   );
 }
 

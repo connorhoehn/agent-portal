@@ -35,7 +35,7 @@ import { DocumentRail, useSectionPulls, type QuickView } from './DocumentRail';
 import { ScopeHeader } from '@connorhoehn/ui-components';
 import { useShellBreadcrumbItems } from '../../../components/shell/Breadcrumbs';
 import { ExplorerFrame } from './ExplorerFrame';
-import { RenameNodeDialog } from './RenameNodeDialog';
+import { RenameNodeForm } from './RenameNodeForm';
 import { NewDraftDialog, type DraftDestination } from './NewDraftDialog';
 import { useAssessmentEvents } from './useAssessmentEvents';
 import {
@@ -112,7 +112,7 @@ function KnowledgeExplorerContent({ mode }: KnowledgeExplorerProps) {
   const [uploadError, setUploadError] = useState<string | null>(null);
 
   // Rename goes through the row's ⋯ (or a double-click) because `TreeViewProps`
-  // has no `onRename` — see RenameNodeDialog.tsx. The dialog surfaces the
+  // has no `onRename` — see RenameNodeForm.tsx. The form surfaces the
   // refusal itself, so this only has to refetch on success.
   async function handleRename(id: string, title: string) {
     await sendJson('/api/assessment/knowledge/doc/rename', 'POST', { id, title });
@@ -261,12 +261,8 @@ function KnowledgeExplorerContent({ mode }: KnowledgeExplorerProps) {
 
   const rail = ({ foldRail }: { foldRail: () => void }) => (
     <>
-      <RenameNodeDialog
-        node={renaming}
-        onClose={() => setRenaming(null)}
-        onSubmit={handleRename}
-      />
       <DocumentRail
+        editor={<RenameNodeForm node={renaming} onClose={() => setRenaming(null)} onSubmit={handleRename} />}
         title={mode === 'workspace' ? 'Documents' : modeLabel}
         count={documentTotal}
         actions={captionActions(foldRail)}

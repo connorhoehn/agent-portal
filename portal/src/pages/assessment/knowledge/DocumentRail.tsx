@@ -135,6 +135,8 @@ export interface DocumentRailProps {
   actions?: ReactNode;
   /** Loading / error in place of the groups; the caption stays. */
   status?: ReactNode;
+  /** A small form at the top of the rail (the row rename), in place of a modal (S-7). */
+  editor?: ReactNode;
   sections: KnowledgeSection[];
   /** Native files have their own destinations, outside the knowledge tree. */
   fileGroup?: StackedRailGroup;
@@ -459,6 +461,7 @@ export function DocumentRail(props: DocumentRailProps) {
   }
 
   return <Stack gap="none" className="document-sidebar min-w-0 pb-3" onKeyDown={onKeyDown} onDoubleClick={onDoubleClick}>
+    {props.editor}
     {draggedTitle && <T role="status" className="px-3 py-2 text-text-secondary">Moving {draggedTitle}. Drop between rows to reorder, or on a page or folder to nest.</T>}
     <StackedRail title={props.title} count={props.count} actions={props.actions} aria-label="Documents" currentStyle="tint"
       selectedId={selected} groups={groups} className={DROP_INDICATOR} data-testid={RAIL} />
