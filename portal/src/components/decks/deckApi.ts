@@ -71,6 +71,8 @@ export interface DeckReviseResult {
   changedSlideIds: string[];
   engine: 'agent' | 'fallback' | 'offline';
   replayed: boolean;
+  /** Set only when the fallback answered because the spend was refused (ledger P-12). */
+  reason?: string;
 }
 
 export interface DeckPreviewSlide {
@@ -362,6 +364,7 @@ export interface DeckOperationsProposal {
   /** The validator refused the list: nothing can be applied, and this says why. */
   refusal?: { reason: string; errors?: string[] };
   engine: 'agent' | 'offline' | 'fallback';
+  /** Set only when the built-in proposer answered because the spend was refused (ledger P-12): "spend refused: <why>". */
   reason?: string;
 }
 

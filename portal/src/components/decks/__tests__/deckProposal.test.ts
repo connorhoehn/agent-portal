@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { applyDeckOperations, deckOpPaths, proposeDeckOperations, type DeckOperationsProposal } from '../deckApi.ts';
-import { proposalDetail, proposalOutcome, proposalTitle } from '../deckProposal.ts';
+import { budgetRefusalNotice, proposalDetail, proposalOutcome, proposalTitle } from '../deckProposal.ts';
 
 const base: DeckOperationsProposal = {
   reply: 'Changing slide 3 to a KPI slide.', baseRevisionId: 'r1', operations: [{ op: 'remove_slide', slideId: 's3' }],
@@ -56,4 +56,15 @@ test('every Edit from the composer goes through the card: no instruction is save
   assert.doesNotMatch(src, /\binstruct\(/);
   assert.doesNotMatch(src, /deckEditIntent/);
   assert.match(src, /await propose\(instruction, ctx\)/);
+});
+
+test('a proposal answered by the built-in editor because the spend was refused says why, in plain words (P-12)', () => {
+  const refused = proposalOutcome({ ...base, engine: 'fallback', reason: 'spend refused: your monthly budget of $5.00 is used up' });
+  assert.equal(refused.kind, 'card');
+  assert.equal(refused.budget, 'The agent was not used because its spend was refused: your monthly budget of $5.00 is used up. The built-in editor answered instead.');
+  assert.equal(proposalOutcome({ ...base, engine: 'fallback' }).budget, undefined);
+  assert.equal(proposalOutcome({ ...base, engine: 'agent', reason: 'spend refused: x' }).budget, undefined);
+  assert.equal(budgetRefusalNotice('  '), undefined);
+  const composer = readFileSync(new URL('../DeckComposer.tsx', import.meta.url), 'utf8');
+  assert.match(composer, /outcome\.budget/);
 });
