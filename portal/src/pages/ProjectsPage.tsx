@@ -22,7 +22,7 @@ import { NewInitiativeForm } from './projects/NewInitiativeForm';
 import { NEW_PARAM } from './projects/newInitiativeModel';
 import { initiativeBreadcrumbs, initiativeHref } from './projects/initiativeNavigation';
 import { ProjectTable } from './projects/ProjectTable';
-import { BudgetAccessRequest, LockedFigure } from './projects/BudgetAccess';
+import { LockedFigure, useBudgetAccessRequest } from './projects/BudgetAccess';
 import { REQUEST_PARAM, REQUEST_PARAM_VALUE, budgetLock } from './projects/budgetAccessModel';
 import { SprintsLens, useSprintsLens } from './projects/SprintsLens';
 import { MINE_DESCRIPTION, MINE_TITLE, buildMine, type MineEmptyCopy } from './projects/mineModel';
@@ -130,6 +130,9 @@ function ProjectsPage() {
     next.delete(REQUEST_PARAM);
     setSearchParams(next, { replace: true });
   };
+  // The header control, and the request form as a section above the list (S-7: no modal).
+  const budgetAccess = useBudgetAccessRequest({ lock, autoOpen: wantsRequest, onClosed: dropRequestParam });
+  let showBudgetForm = false;
   const openProject = (p: ProjectSummary) => navigate(initiativeHref(p.id, searchParams, scope));
   // The New initiative form opens in the content area, addressed by ?new=1 so Back closes it.
   const creating = canCreate && searchParams.get(NEW_PARAM) === '1';
@@ -194,10 +197,11 @@ function ProjectsPage() {
     } else if (mine.state === 'has-rows') body = table;
     else body = <MineEmpty copy={mine.copy} onEveryone={() => setScope('all')} onProfile={() => navigate(mine.copy.secondary.href)} onRefresh={refreshAll} />;
   } else {
+    showBudgetForm = true;
     paneHeader = header(EVERYONE_TITLE, EVERYONE_DESCRIPTION,
-      lock || newInitiativeButton ? (
+      budgetAccess.action || newInitiativeButton ? (
         <Inline gap="sm">
-          {lock && <BudgetAccessRequest lock={lock} autoOpen={wantsRequest} onClosed={dropRequestParam} />}
+          {budgetAccess.action}
           {newInitiativeButton}
         </Inline>
       ) : undefined);
@@ -289,7 +293,7 @@ function ProjectsPage() {
       composer={<InitiativeComposer subject={{ kind: 'initiatives', rows }} />}
       data-testid="initiatives-page"
     >
-      <Stack gap="md" className="px-6 py-5">{body}</Stack>
+      <Stack gap="md" className="px-6 py-5">{showBudgetForm && budgetAccess.form}{body}</Stack>
     </InitiativesExplorer>
   );
 }
