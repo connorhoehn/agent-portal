@@ -30,7 +30,7 @@ import {
   Input,
   Link as ExternalLink,
   MetaLine,
-  Modal,
+  PageSection,
   SectionLabel,
   Select,
   Stack,
@@ -353,7 +353,7 @@ export default function AgentProjectsPage() {
                 title={githubConnections.length === 0
                   ? 'Connect GitHub first — discovery browses what a credential can see.'
                   : 'Browse repositories by connection and organization'}
-                onClick={() => setDiscovering(true)}
+                onClick={() => setDiscovering((v) => !v)}
               >
                 Discover
               </Button>
@@ -367,6 +367,54 @@ export default function AgentProjectsPage() {
     >
       <Stack gap="none" className="min-h-0 min-w-0 flex-1">
       <Stack gap="md" className="min-h-0 flex-1 overflow-auto px-[var(--ui-page-gutter)]">
+      {/* The run box, a section at the top of the page (S-7, SW-10): one prompt, one project. */}
+      {runFor != null && (
+        <PageSection size="sm" title={`Run on ${runFor.repoFullName}`} data-testid="codebase-run-section">
+          <Stack gap="sm">
+            <MetaLine
+              size="xs"
+              tone="tertiary"
+              items={['Sends this prompt to Claude Code inside the codebase’s workspace.']}
+            />
+            <Textarea
+              autoFocus
+              value={prompt}
+              onChange={(e) => setPrompt(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) void run();
+                if (e.key === 'Escape') setRunFor(null);
+              }}
+              rows={4}
+              placeholder="Add a health check endpoint and a test for it. Commit on a branch."
+            />
+            <Select
+              value={model}
+              onChange={(e) => setModel(e.target.value)}
+              options={DEVBOX_MODELS.map((m) => ({ value: m.id, label: `${m.label} — ${m.hint}` }))}
+            />
+            <Inline align="center" justify="between" gap="sm">
+              <T as="span" size="xs" tone="tertiary">⌘⏎ to run · esc to close</T>
+              <Inline gap="sm">
+                <Button variant="ghost" size="sm" onClick={() => setRunFor(null)}>Cancel</Button>
+                <Button variant="primary" size="sm" disabled={busy === 'run' || !prompt.trim()} onClick={() => void run()}>
+                  {busy === 'run' ? 'starting…' : 'Run'}
+                </Button>
+              </Inline>
+            </Inline>
+          </Stack>
+        </PageSection>
+      )}
+
+      {/* Discover is a section of the page, not a drawer (S-7, SW-10). */}
+      <RepoDiscovery
+        open={discovering}
+        onClose={() => setDiscovering(false)}
+        connections={githubConnections}
+        orgProjects={orgProjects ?? []}
+        linkedFullNames={projects.map((p) => p.repoFullName)}
+        onLinked={refresh}
+      />
+
       {githubConnections.length === 0 && canIngest && (
         <Inline align="center" gap="xs">
           <T as="span" size="xs" tone="tertiary">No GitHub connection yet</T>
@@ -619,53 +667,6 @@ export default function AgentProjectsPage() {
         </CatalogGrid>
       )}
 
-      <RepoDiscovery
-        open={discovering}
-        onClose={() => setDiscovering(false)}
-        connections={githubConnections}
-        orgProjects={orgProjects ?? []}
-        linkedFullNames={projects.map((p) => p.repoFullName)}
-        onLinked={refresh}
-      />
-
-      {/* The run box. One prompt, one project — the thing you reach for. */}
-      <Modal
-        open={runFor != null}
-        onClose={() => setRunFor(null)}
-        title={runFor ? `Run on ${runFor.repoFullName}` : 'Run'}
-        footer={
-          <Inline align="center" justify="between" gap="sm" className="w-full">
-            <T as="span" size="xs" tone="tertiary">⌘⏎ to run · esc to close</T>
-            <Button variant="primary" size="sm" disabled={busy === 'run' || !prompt.trim()} onClick={() => void run()}>
-              {busy === 'run' ? 'starting…' : 'Run'}
-            </Button>
-          </Inline>
-        }
-      >
-        <Stack gap="sm">
-          <MetaLine
-            size="xs"
-            tone="tertiary"
-            items={['Sends this prompt to Claude Code inside the codebase’s workspace.']}
-          />
-          <Textarea
-            autoFocus
-            value={prompt}
-            onChange={(e) => setPrompt(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) void run();
-              if (e.key === 'Escape') setRunFor(null);
-            }}
-            rows={4}
-            placeholder="Add a health check endpoint and a test for it. Commit on a branch."
-          />
-          <Select
-            value={model}
-            onChange={(e) => setModel(e.target.value)}
-            options={DEVBOX_MODELS.map((m) => ({ value: m.id, label: `${m.label} — ${m.hint}` }))}
-          />
-        </Stack>
-      </Modal>
 
       <ConfirmDialog
         open={confirmUnlink != null}

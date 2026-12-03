@@ -10,7 +10,7 @@
 
 import { useCallback, useState } from 'react';
 import {
-  Button, Chip, Drawer, Inline, MetaLine, SectionLabel, Select, Stack,
+  Button, Chip, Inline, PageSection, MetaLine, SectionLabel, Select, Stack,
 } from '@connorhoehn/ui-components/shared';
 import { useCapabilities } from '../../lib/capabilities';
 import { toastError, toastSuccess, toastPending } from '../../lib/toastStore';
@@ -276,8 +276,12 @@ export function RepoDiscovery({ open, onClose, connections, orgProjects, linkedF
     );
   };
 
+  // A section of the Codebases page (ledger S-7, SW-10), not a drawer.
+  if (!open) return null;
+
   return (
-    <Drawer open={open} onClose={onClose} title="Discover repositories" width={480}>
+    <PageSection size="sm" title="Discover repositories" data-testid="repo-discovery-section"
+      actions={<Button variant="ghost" size="sm" onClick={onClose}>Close</Button>}>
       <MetaLine
         size="xs"
         className="mb-2 leading-snug"
@@ -324,6 +328,6 @@ export function RepoDiscovery({ open, onClose, connections, orgProjects, linkedF
           );
         })
       )}
-    </Drawer>
+    </PageSection>
   );
 }
