@@ -75,6 +75,8 @@ interface AssessorDeskProps {
   onCohortChange: (cohort: Cohort | 'all') => void;
   onSelectTeam: (teamId: string) => void;
   onNewTeam: () => void;
+  /** The New team form while it is open: a section at the top of the desk (S-7, AS-13), not a modal. */
+  newTeam?: React.ReactNode;
   onRetry: () => void;
 }
 
@@ -121,7 +123,7 @@ function CertificationCell({ team }: { team: TeamSummary }) {
 }
 
 export function AssessorDesk({
-  teams, isLoading, isError, degraded, cohort, onCohortChange, onSelectTeam, onNewTeam, onRetry,
+  teams, isLoading, isError, degraded, cohort, onCohortChange, onSelectTeam, onNewTeam, newTeam, onRetry,
 }: AssessorDeskProps) {
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState<string>(ALL);
@@ -189,12 +191,13 @@ export function AssessorDesk({
       description="Every team in the program: what its certification says on both tracks, where it stands, and the one thing that moves it next."
       headerActions={(
         <Can do="ScoreAssessment">
-          <Button size="sm" onClick={onNewTeam}>+ New team</Button>
+          <Button size="sm" onClick={onNewTeam} disabled={!!newTeam}>+ New team</Button>
         </Can>
       )}
     >
       <Stack gap="none" className="min-h-0 min-w-0 flex-1">
       <Stack gap="md" className="min-h-0 flex-1 overflow-auto px-[var(--ui-page-gutter)] pb-4">
+      {newTeam}
       {degraded ? (
         <>
           <StatStrip aria-label="Program summary" variant="line" items={stripItems} />

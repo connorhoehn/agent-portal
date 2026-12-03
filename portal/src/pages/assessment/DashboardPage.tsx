@@ -56,31 +56,31 @@ function DashboardPage() {
   const cohortParam = searchParams.get('cohort');
   const cohort: Cohort | 'all' = COHORTS.includes(cohortParam as Cohort | 'all') ? (cohortParam as Cohort | 'all') : 'all';
   return (
-    <>
-      <AssessorDesk
-        teams={teams}
-        isLoading={isLoading}
-        isError={isError}
-        degraded={degraded}
-        cohort={cohort}
-        onCohortChange={(next) => {
-          const params = new URLSearchParams(searchParams);
-          if (next === 'all') params.delete('cohort'); else params.set('cohort', next);
-          setSearchParams(params, { replace: true });
-        }}
-        onSelectTeam={(id) => navigate(`/assessment/teams/${encodeURIComponent(id)}`)}
-        onNewTeam={() => setNewTeamOpen(true)}
-        onRetry={refresh}
-      />
-      <NewTeamModal
-        open={newTeamOpen}
-        onClose={() => setNewTeamOpen(false)}
-        onCreated={(team) => {
-          refresh();
-          navigate(`/assessment/teams/${encodeURIComponent(team.id)}`);
-        }}
-      />
-    </>
+    <AssessorDesk
+      teams={teams}
+      isLoading={isLoading}
+      isError={isError}
+      degraded={degraded}
+      cohort={cohort}
+      onCohortChange={(next) => {
+        const params = new URLSearchParams(searchParams);
+        if (next === 'all') params.delete('cohort'); else params.set('cohort', next);
+        setSearchParams(params, { replace: true });
+      }}
+      onSelectTeam={(id) => navigate(`/assessment/teams/${encodeURIComponent(id)}`)}
+      onNewTeam={() => setNewTeamOpen(true)}
+      newTeam={newTeamOpen ? (
+        <NewTeamModal
+          open={newTeamOpen}
+          onClose={() => setNewTeamOpen(false)}
+          onCreated={(team) => {
+            refresh();
+            navigate(`/assessment/teams/${encodeURIComponent(team.id)}`);
+          }}
+        />
+      ) : undefined}
+      onRetry={refresh}
+    />
   );
 }
 

@@ -1,6 +1,7 @@
 // "New team" — the dashboard's ScoreAssessment create path, `POST /teams`
 // (routes/assessment.ts). Deterministic id (`TEAM-0NN`) is minted server-side;
-// this modal only sends name/cohort/assessment_lead.
+// this form only sends name/cohort/assessment_lead. It is a section at the top
+// of the assessor's desk (ledger S-7, AS-13), not a modal.
 
 import { useEffect, useState } from 'react';
 import {
@@ -9,7 +10,7 @@ import {
   Inline,
   InlineAlert,
   Input,
-  Modal,
+  PageSection,
   Select,
   Stack,
 } from '@connorhoehn/ui-components/shared';
@@ -56,22 +57,11 @@ export function NewTeamModal({ open, onClose, onCreated }: {
     }
   }
 
+  if (!open) return null;
+
   return (
-    <Modal
-      open={open}
-      onClose={onClose}
-      title="New team"
-      maxWidth={480}
-      footer={
-        <Inline gap="sm" justify="end">
-          <Button variant="ghost" onClick={onClose} disabled={busy}>Cancel</Button>
-          <Button variant="primary" onClick={() => void submit()} disabled={busy}>
-            {busy ? 'Creating…' : 'Create team'}
-          </Button>
-        </Inline>
-      }
-    >
-      <Stack gap="md">
+    <PageSection size="md" title="New team" data-testid="new-team-section">
+      <Stack gap="md" className="max-w-xl">
         {error ? <InlineAlert tone="error" onDismiss={() => setError(null)}>{error}</InlineAlert> : null}
 
         <FormField label="Name" required>
@@ -109,7 +99,14 @@ export function NewTeamModal({ open, onClose, onCreated }: {
             />
           )}
         </FormField>
+
+        <Inline gap="sm" justify="end">
+          <Button variant="ghost" onClick={onClose} disabled={busy}>Cancel</Button>
+          <Button variant="primary" onClick={() => void submit()} disabled={busy}>
+            {busy ? 'Creating…' : 'Create team'}
+          </Button>
+        </Inline>
       </Stack>
-    </Modal>
+    </PageSection>
   );
 }

@@ -252,6 +252,31 @@ try {
     await page.close();
     return { ok: before > 0 && current > 0, detail: `${current} entries from round 2, ${before} from before it marked not counted; ${file}` };
   });
+  // S-7 (AS-13): New team and Archive team open in the page, not in dialogs; Archive says what it does.
+  await step('AT2.l', async () => {
+    const desk = await open(jonas, '/assessment/teams', (p) => p.getByRole('button', { name: '+ New team' }));
+    await desk.getByRole('button', { name: '+ New team' }).click();
+    const form = desk.getByTestId('new-team-section');
+    await form.waitFor({ timeout: 10_000 });
+    const deskDialogs = await desk.locator('[role="dialog"], [aria-modal="true"]').count();
+    const f1 = await shot(desk, 'AT2l-new-team-in-page');
+    await form.getByRole('button', { name: 'Cancel' }).click();
+    const formClosed = await form.waitFor({ state: 'detached', timeout: 5_000 }).then(() => true, () => false);
+    await desk.close();
+    const page = await open(jonas, `/assessment/teams/${TEAM}`, (p) => p.getByRole('button', { name: /Actions for/ }));
+    await page.getByRole('button', { name: /Actions for/ }).click();
+    await page.getByRole('menuitem', { name: 'Archive team' }).click();
+    const section = page.getByTestId('team-archive-section');
+    await section.waitFor({ timeout: 10_000 });
+    const said = (await section.getByTestId('team-archive-consequence').innerText()).replace(/\s+/g, ' ');
+    const dialogs = await page.locator('[role="dialog"], [aria-modal="true"]').count();
+    const f2 = await shot(page, 'AT2l-archive-in-page');
+    await section.getByRole('button', { name: 'Keep it' }).click();
+    const kept = await section.waitFor({ state: 'detached', timeout: 5_000 }).then(() => true, () => false);
+    await page.close();
+    const ok = deskDialogs === 0 && formClosed && dialogs === 0 && kept && /leaves the desk and the lists/.test(said) && /Archived filter/.test(said);
+    return { ok, detail: `New team: dialogs ${deskDialogs}, closed on Cancel ${formClosed}; Archive: dialogs ${dialogs}, said "${said.slice(0, 140)}", closed on Keep it ${kept}; ${f1}, ${f2}` };
+  });
 } finally {
   await browser.close();
   await fetch(`${middleware}/api/__mock/reset`, { method: 'POST' }).catch(() => {});
