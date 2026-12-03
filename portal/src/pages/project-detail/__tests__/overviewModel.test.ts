@@ -96,6 +96,8 @@ test('a failed /work read is an error state, even with a stale tree; unread is l
   assert.equal(buildOverview(OBS_PROJECT, { tree: null }).state, 'loading');
   const empty = buildOverview(OBS_PROJECT, { tree: [] });
   assert.equal(empty.state === 'ready' && empty.viewAll, null);
+  // W-13 (WP-18): an initiative with no work still names where to start it.
+  assert.equal(empty.state === 'ready' && empty.workHref, `/iq/projects/${OBS_PROJECT.id}?tab=work`);
 });
 
 test('people line: owner, then the SMEs by name', () => {

@@ -60,6 +60,7 @@ import { WorkGraphActivity } from '../components/work-graph/WorkGraphActivity';
 import { useDebouncedSearch } from '../hooks/useDebouncedSearch';
 import { useFetch } from '../hooks/useFetch';
 import { RecordActionCommands } from './projects/RecordActionCommands';
+import { actionStarter } from './projects/recordActions';
 import { useSession } from '../lib/auth';
 import { useCapabilities } from '../lib/capabilities';
 import { DEVBOX_MODELS } from '../lib/devboxModels';
@@ -1094,7 +1095,7 @@ function ProjectDetailPage() {
               <RaiseDecision initiativeId={project.id} people={raisePeople} ownerName={project.ownerName ?? null}
                 onRaised={(decisionId) => { refreshDecisions(); paneControl.open('decision', decisionId); }} />
             )}
-            {tab === 'decisions' && <DecisionQueue decisions={decisions ?? []} workItemKeys={workItemKeys} onOpen={(decisionId) => paneControl.open('decision', decisionId)} />}
+            {tab === 'decisions' && <DecisionQueue decisions={decisions ?? []} workItemKeys={workItemKeys} onOpen={(decisionId) => paneControl.open('decision', decisionId)} onAskToRaise={canDispatch ? () => pickAction(actionStarter('decision.raise') ?? 'Raise a decision on ') : undefined} />}
             {tab === 'docs' && <>
               {searchParams.has('recording') ? <InitiativeRecordings projectId={project.id} projectName={project.name} onOpen={openRecording} />
                 : <InitiativeFiles projectId={project.id} projectName={project.name} itemIds={treeRead && !workFailure ? [...new Set([...workTree.map(epic => epic.id), ...allRows.map(row => row.id)])] : null} workspaceHref={workspaceHref} onOpenRecording={openRecording} />}

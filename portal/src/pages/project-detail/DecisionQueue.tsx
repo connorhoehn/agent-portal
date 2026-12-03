@@ -4,7 +4,7 @@
 // clamp; a cut value shows in full on hover or focus (ui-components 2.518.0 `truncate` + `wrap`). The way
 // into the detail pane is the row's Open action.
 
-import { ArrowRightIcon, Chip, DataTable, IconButton, InlinePlaceholder, T } from '@connorhoehn/ui-components/shared';
+import { ArrowRightIcon, Chip, DataTable, EmptyState, IconButton, InlinePlaceholder, T } from '@connorhoehn/ui-components/shared';
 import type { DataTableColumn } from '@connorhoehn/ui-components/shared';
 import { RecordLink } from '../decisions/RecordLink';
 import { DECISION_TONE } from './projectFormat';
@@ -63,14 +63,28 @@ function columnsFor(workItemKeys: ReadonlyMap<string, string>): DataTableColumn<
 
 const NO_KEYS: ReadonlyMap<string, string> = new Map();
 
-/** `onOpen`: the decision's detail in the right pane (detail goes far right, never a navigation). `workItemKeys`: work item id to its public key. */
-export function DecisionQueue({ decisions, onOpen, workItemKeys = NO_KEYS }: {
-  decisions: ProjectDecision[]; onOpen?: (id: string) => void; workItemKeys?: ReadonlyMap<string, string>;
+/**
+ * `onOpen`: the decision's detail in the right pane (detail goes far right, never a navigation). `workItemKeys`: work
+ * item id to its public key. `onAskToRaise` (W-13, WP-18): puts "Raise a decision on …" in the composer for a viewer who
+ * may ask the agent; the empty state then leads with it, since Work is driven from the composer, not a form.
+ */
+export function DecisionQueue({ decisions, onOpen, workItemKeys = NO_KEYS, onAskToRaise }: {
+  decisions: ProjectDecision[]; onOpen?: (id: string) => void; workItemKeys?: ReadonlyMap<string, string>; onAskToRaise?: () => void;
 }) {
+  if (decisions.length === 0 && onAskToRaise) {
+    return (
+      <EmptyState
+        testId="initiative-no-decisions"
+        title="No decisions on this initiative yet"
+        body="Ask the agent to raise one: say what needs deciding and the options. It proposes the decision and you apply it."
+        actions={[{ label: 'Ask: raise a decision', onClick: onAskToRaise }]}
+      />
+    );
+  }
   if (decisions.length === 0) {
     return (
       <InlinePlaceholder size="sm" align="center">
-        No decisions linked to this project yet.
+        No decisions on this initiative yet.
       </InlinePlaceholder>
     );
   }

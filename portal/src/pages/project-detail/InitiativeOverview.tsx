@@ -168,7 +168,14 @@ export function InitiativeOverview({
             // where the other sections sit 24px apart (the library story
             // mt-8 against mt-6); the xl gap of the stack carries 24 of it.
             className={model.attention.length > 0 ? 'mt-2' : undefined}
-            actions={model.viewAll ? (
+            actions={model.workCount === 0 ? (
+              <Button variant="link" size="sm" onClick={() => onOpen(model.workHref)} data-testid="overview-open-work">
+                <Inline gap="sm" align="center">
+                  Open Work
+                  <ArrowRightIcon size={16} />
+                </Inline>
+              </Button>
+            ) : model.viewAll ? (
               <Button variant="link" size="sm" onClick={() => onOpen(model.viewAll!.href)} data-testid="overview-view-all">
                 <Inline gap="sm" align="center">
                   {model.viewAll.label}
@@ -189,7 +196,7 @@ export function InitiativeOverview({
                 cells: cells(r.assigneeName, r.assigneeAvatarUrl, r.points),
               }))}
               onOpen={hrefOf(model.upNext)}
-              emptyLabel="Nothing is up next."
+              emptyLabel={model.workCount === 0 ? "No work on this initiative yet. It arrives when the initiative's documents are ingested, or start it from the Work tab." : 'Nothing is up next.'}
             />
           </PageSection>
         </>

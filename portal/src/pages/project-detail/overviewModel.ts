@@ -218,6 +218,8 @@ export type OverviewModel =
       upNext: UpNextRow[];
       /** "View all 11" → the Work tab; null when there is no work at all. */
       viewAll: { label: string; href: string } | null;
+      /** W-13 (WP-18): the Work tab, which an initiative with no work yet points at from Up next. */
+      workHref: string;
     };
 
 export function buildOverview(project: ProjectDetail, work: WorkRead): OverviewModel {
@@ -251,6 +253,7 @@ export function buildOverview(project: ProjectDetail, work: WorkRead): OverviewM
           href: `/iq/projects/${encodeURIComponent(project.id)}?tab=work`,
         }
       : null,
+    workHref: `/iq/projects/${encodeURIComponent(project.id)}?tab=work`,
   };
 }
 
