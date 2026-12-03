@@ -488,7 +488,9 @@ const M5 = {
       await go(page, `${INITIATIVE}?tab=work`);
       await page.getByText(BUG, { exact: true }).first().click();
       await page.waitForURL(/item=wi-auth-e2-b3/, { timeout: 15000 });
-      await page.getByTestId('initiative-composer-prompts-option-dispatch').click();
+      // W-16: the job's questions open when asked (the menu's Prepare job), not by themselves over the composer.
+      await page.getByTestId('initiative-header-menu-trigger').click();
+      await page.getByRole('menuitem', { name: 'Prepare job', exact: true }).click();
       await waitText(page, '[data-testid=initiative-composer-prompts]', /Dispatch with these settings\?/);
       const sent = page.waitForResponse((r) => r.url().includes('/api/bots/dispatch-work'), { timeout: 15000 });
       await page.keyboard.press('Enter');

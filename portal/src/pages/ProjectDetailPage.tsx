@@ -708,7 +708,8 @@ function ProjectDetailPage() {
         items: [
           ...(current ? [{ label: canDispatch ? 'Prepare job' : 'View job setup',
             'data-testid': 'work-item-prepare-job',
-            onSelect: () => setPrepareJobRequest(previous => ({ itemId: current.id, revision: (previous?.revision ?? 0) + 1 })) }] : []),
+            // Asking for the job brings its questions back over an instruction the page put in the composer.
+            onSelect: () => { setComposerSeed(null); setPrepareJobRequest(previous => ({ itemId: current.id, revision: (previous?.revision ?? 0) + 1 })); } }] : []),
           // W-16: each "New …" prefills the instruction; the form is the quiet "fill in by hand" link on the page.
           ...(canEditWork && current ? [{ label: `New story in ${current.epicTitle}`, onSelect: () => askInComposer(`Add a story to the ${current.epicTitle} epic for `) }] : []),
           ...(canEditWork && !current && epics.length > 0 ? [{ label: epics.length === 1 ? `New story in ${epics[0]!.title}` : 'New story', 'data-testid': 'initiative-new-story',
@@ -833,7 +834,9 @@ function ProjectDetailPage() {
     <RecordActionCommands projectId={project.id} onPick={pickAction} />
     <InitiativeComposer
       subject={subject}
-      prompts={onWork && current ? jobPrompts : undefined}
+      // W-16: an instruction the page put in the item's composer ("Ask: add context", "New story …") keeps the
+      // editor: the Prepare-job questions would replace it, so they wait until the person asks for the job again.
+      prompts={onWork && current && composerSeed?.itemId !== current.id ? jobPrompts : undefined}
       onAsk={request => {
         const accepted = agentPanel.current?.submit(request) ?? 'The Agent pane is not ready. Try again.';
         if (accepted === true) paneControl.open('agent');
