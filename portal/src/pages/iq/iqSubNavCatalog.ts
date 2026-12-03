@@ -15,7 +15,8 @@ import { useAutomateSpec } from '../work/automateNav';
 import { useCanaryNavItems } from '../../components/canary/canaryNavItems';
 import { useSession } from '../../lib/auth';
 import { useCanaryStore } from '../../components/canary/canaryStore';
-import { promptMgmtItemsFor } from './iqSubNavFormat';
+import { computersNavItems, promptMgmtItemsFor } from './iqSubNavFormat';
+import { useCapabilities } from '../../lib/capabilities';
 
 export interface IqSubNavSpec {
   title: string;
@@ -71,6 +72,8 @@ export function useIqSubNav(pathname: string): IqSubNavSpec | null {
   const canaryItems = useCanaryNavItems();
   const experimentState = useCanaryStore((s) => s.experimentState);
   const { session } = useSession();
+  const { can, ready: capsReady } = useCapabilities();
+  const mayReadRuns = capsReady && can('ManageBots');
   const seesScores =
     session?.role === 'org-leader' || session?.role === 'hr-admin' || session?.role === 'admin';
   const promptItems = promptMgmtItemsFor(seesScores);
@@ -87,10 +90,7 @@ export function useIqSubNav(pathname: string): IqSubNavSpec | null {
 
   if (pathname.startsWith('/iq/library')) return null; // The catalog owns its stacked menu.
   if (pathname.startsWith('/iq/computers')) return {
-    title: 'Computers', storageKey: 'computers-nav', items: [
-      { path: '/iq/computers', label: 'Computers' },
-      { path: '/iq/runs?executor=local', label: 'Runs' },
-    ],
+    title: 'Computers', storageKey: 'computers-nav', items: computersNavItems(mayReadRuns),
   };
 
   if (pathname.startsWith('/iq/prompt-ops') || pathname.startsWith('/iq/prompts') || pathname.startsWith('/iq/history') || pathname.startsWith('/iq/diff') || pathname.startsWith('/iq/evaluations')) {

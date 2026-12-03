@@ -37,3 +37,14 @@ export function promptMgmtItemsFor(seesScores: boolean): SubNavItem[] {
     ? PROMPT_MGMT_ITEMS
     : PROMPT_MGMT_ITEMS.filter((i) => !PROMPT_MGMT_PLATFORM_GROUPS.has(i.group ?? ''));
 }
+
+/**
+ * The Computers rail (ledger W-13, WB-54). The Runs list behind `executor=local` is open only to the roles
+ * holding ManageBots, so a viewer without it gets the Computers item alone, never a link to a lock page.
+ */
+export function computersNavItems(mayReadRuns: boolean): SubNavItem[] {
+  return [
+    { path: '/iq/computers', label: 'Computers' },
+    ...(mayReadRuns ? [{ path: '/iq/runs?executor=local', label: 'Runs' }] : []),
+  ];
+}

@@ -606,7 +606,7 @@ function ProjectDetailPage() {
   // What the learning loop wants from this initiative, for the overview's "Needs attention": read only while
   // the Overview is showing, and an unreadable count (a role the route refuses) adds no line.
   const learningRuns = useFetch<{ reports: Array<{ outcome: string; endedAt: string }> }>(
-    tab === 'overview' && id ? `/api/run-reports?initiative=${encodeURIComponent(id)}&outcome=failed&limit=200` : '');
+    tab === 'overview' && id && capsReady && canDo('ManageBots') ? `/api/run-reports?initiative=${encodeURIComponent(id)}&outcome=failed&limit=200` : '');
   const learningProposals = useFetch<{ proposals: Array<{ status: string; expired?: boolean }> }>(
     tab === 'overview' && id ? `/api/runbooks/proposals?initiative=${encodeURIComponent(id)}&status=open&limit=200` : '');
   const learningLines = useMemo(() => learningAttention(id ?? '', {

@@ -47,6 +47,8 @@ export default function ComputersPage() {
   const { data: runsData, error: runsError, degraded: runsDegraded, refresh: refreshRuns } = useFetch<{ runs: RunRow[] }>('/api/local-compute/runs', 15_000);
   const { can, ready } = useCapabilities();
   const canPair = ready && can('ConnectLocalCompute');
+  // W-13 WB-54: the Runs list is a ManageBots page; a member is not offered a link to its lock page.
+  const mayReadRuns = ready && can('ManageBots');
   const compute = useComputeOptional();
   const canDriveLab = !!compute?.canManage;
   // Read-only when the viewer can neither drive the lab (OperateDevbox: provision, rename, stop,
@@ -227,7 +229,7 @@ export default function ComputersPage() {
 
   const headerActions = (
     <Inline gap="xs" align="center">
-      <Button size="sm" variant="link" onClick={() => navigate(runsListHref({ executor: 'local' }))} data-testid="local-runs-link">Runs on your machines</Button>
+      {mayReadRuns && <Button size="sm" variant="link" onClick={() => navigate(runsListHref({ executor: 'local' }))} data-testid="local-runs-link">Runs on your machines</Button>}
       {canPair && <Button size="sm" variant="secondary" onClick={() => setPairOpen(true)} disabled={pairOpen}>Pair a machine</Button>}
       {canDriveLab && <Button size="sm" variant="primary" disabled={starting} onClick={() => { void startLab(); }}>{starting ? 'Starting…' : 'Start a lab machine'}</Button>}
     </Inline>
