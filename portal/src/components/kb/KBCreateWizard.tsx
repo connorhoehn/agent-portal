@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import {
   T,
-  Button, Card, CodeBlock, FormField, Inline, InlineAlert, Input, MetaLine, Modal,
+  Button, Card, CodeBlock, FormField, Inline, InlineAlert, Input, MetaLine, PageSection,
   SectionLabel, Select, Stack, Textarea,
 } from '@connorhoehn/ui-components/shared';
 import type { KbRegistryEntry } from '../../pages/admin/KBRegistryPage.js';
@@ -570,13 +570,14 @@ export function KBCreateWizard({ open, onClose, onCreated }: KBCreateWizardProps
     </>
   );
 
+  // A section of the Registry page above the table (ledger S-7, WB-45), not a modal.
+  if (!open) return null;
+
   return (
-    <Modal
-      open={open}
-      onClose={onClose}
+    <PageSection
+      size="md"
+      data-testid="kb-create-section"
       title={`New Knowledge Base — Step ${step} of 3 — ${stepLabel}`}
-      maxWidth={500}
-      footer={footer}
     >
       {/* Step indicator bar */}
       <Inline gap="none" wrap={false} className="h-[3px] mb-4">
@@ -620,7 +621,8 @@ export function KBCreateWizard({ open, onClose, onCreated }: KBCreateWizardProps
           <InlineAlert tone="error">{submitError}</InlineAlert>
         </Stack>
       )}
-    </Modal>
+      <Inline gap="sm" justify="end" className="mt-4">{footer}</Inline>
+    </PageSection>
   );
 }
 

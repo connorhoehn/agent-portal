@@ -86,7 +86,7 @@ export function KBRegistryPage() {
         <Inline gap="sm" align="center">
           <KBHealthBadge />
           {canManage && (
-            <Button variant="primary" size="md" onClick={() => setWizardOpen(true)}>
+            <Button variant="primary" size="md" onClick={() => setWizardOpen(true)} disabled={wizardOpen}>
               + New knowledge base
             </Button>
           )}
@@ -99,6 +99,16 @@ export function KBRegistryPage() {
         {error && (
           <InlineAlert tone="error">Failed to load knowledge bases: {error}</InlineAlert>
         )}
+
+        <KBCreateWizard
+          open={wizardOpen}
+          onClose={() => setWizardOpen(false)}
+          onCreated={(kb) => {
+            setWizardOpen(false);
+            refresh();
+            navigate(`/admin/knowledge/registry/${kb.id}`);
+          }}
+        />
 
         <Stack gap="none">
           <Toolbar aria-label="Registry filters">
@@ -131,15 +141,6 @@ export function KBRegistryPage() {
         </Stack>
       </Stack>
 
-      <KBCreateWizard
-        open={wizardOpen}
-        onClose={() => setWizardOpen(false)}
-        onCreated={(kb) => {
-          setWizardOpen(false);
-          refresh();
-          navigate(`/admin/knowledge/registry/${kb.id}`);
-        }}
-      />
     </PageSection>
   );
 }
