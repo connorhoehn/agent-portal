@@ -7,13 +7,13 @@
 //   [ORGIQ_DOCKER='colima ssh -- sudo docker'] npx jest spend-ledger-postgres
 //
 // The container must carry the label orgiq.validation=spend-ledger-postgres.
-jest.mock('../aurora.js', () => ({ exec: jest.fn() }));
+jest.mock('../aurora.js', () => ({ exec: jest.fn(), withTransaction: jest.fn() }));
 jest.mock('../../config.js', () => ({ config: { mock: { aurora: false } } }));
 
 import { execFile, execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import type { SqlParameter } from '@aws-sdk/client-rds-data';
-import { exec } from '../aurora.js';
+import { exec, withTransaction } from '../aurora.js';
 import { _resetColumnProbes } from '../column-probe.js';
 import { recordBotRunSpend, recordSpend, ledgerMismatches, recordAgentProjectRunSpend, getBoxSpend, getActorSpend } from '../spend-ledger.js';
 import { listBudgets } from '../budgets.js';
@@ -92,10 +92,14 @@ const count = async (where = 'TRUE') => Number((await rows(`SELECT COUNT(*) AS n
   beforeAll(async () => {
     if (!container) throw new Error('ORGIQ_SPEND_LEDGER_POSTGRES_CONTAINER is required');
     const owned = execFileSync(docker[0]!, [...docker.slice(1), 'inspect', '--format', '{{index .Config.Labels "orgiq.validation"}}', container], { encoding: 'utf8' });
-    if (owned.trim() !== 'spend-ledger-postgres') throw new Error('Refusing a container without the dedicated acceptance label');
+    if (!['spend-ledger-postgres', 'real-stores'].includes(owned.trim())) throw new Error('Refusing a container without the dedicated acceptance label');
     await sql(`CREATE EXTENSION IF NOT EXISTS pgcrypto; DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE; CREATE SCHEMA ${SCHEMA}; SET search_path TO ${SCHEMA}, public;
       ${schema}`);
     jest.mocked(exec).mockImplementation(rows as never);
+    // Settlement runs in withTransaction. This suite proves the SQL, not concurrency
+    // (spend-holds-postgres holds one psql session per transaction for that), so each
+    // statement of the transaction runs on its own connection here.
+    jest.mocked(withTransaction).mockImplementation(((fn: (tx: typeof rows) => Promise<unknown>) => fn(rows)) as never);
   });
 
   beforeEach(async () => {
@@ -136,6 +140,7 @@ const count = async (where = 'TRUE') => Number((await rows(`SELECT COUNT(*) AS n
 
   it('reads the same budget totals from the ledger as from bot_runs on bot-run-only history', async () => {
     await backfillSpendLedger({ dryRun: false });
+    process.env['SPEND_LEDGER'] = 'off'; // the ledger is the default reader since P-13
     const legacy = await listBudgets();
     process.env['SPEND_LEDGER'] = 'ledger';
     const ledger = await listBudgets();
@@ -212,8 +217,10 @@ const count = async (where = 'TRUE') => Number((await rows(`SELECT COUNT(*) AS n
     await recordSpend({ source: 'box_task', sourceId: 'box-1:t1', initiativeId: 'p-beta', boxId: 'box-1', actorId: 'u-sme', model: 'sonnet', costUsd: 0.7 });
     expect(await count(`source = 'box_task'`)).toBe(1);
 
-    // The legacy reader never saw that box task; dual mode names the gap.
+    // The legacy reader never saw that box task; dual mode names the gap. The ledger
+    // is the default reader since P-13, so the legacy totals are asked for by name.
     await backfillSpendLedger({ dryRun: false });
+    process.env['SPEND_LEDGER'] = 'off';
     const legacy = await listBudgets();
     process.env['SPEND_LEDGER'] = 'ledger';
     const ledger = await listBudgets();
