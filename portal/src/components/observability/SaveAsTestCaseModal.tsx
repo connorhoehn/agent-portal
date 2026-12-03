@@ -1,5 +1,7 @@
-// SaveAsTestCaseModal — shared modal for capturing an invocation as a
-// regression test case in the harness.
+// SaveAsTestCaseModal — shared form for capturing an invocation as a
+// regression test case in the harness. Since S-7 (SW-10) it is not a modal:
+// it renders in the page (the invocation's right-hand pane, or the drift
+// outlier's own expanded row) and returns nothing while closed.
 //
 // Sprint 4 (M13) wiring: replaces the stub modal that lived inside
 // InvocationDetailPage and the missing "+ Save as test case" affordance on
@@ -22,7 +24,7 @@
 
 import { useMemo, useRef, useState, useEffect } from 'react';
 import {
-  Button, Chip, CloseIcon, FormField, IconButton, Inline, InlineAlert, Input, MetaLine, Modal,
+  Button, Chip, CloseIcon, FormField, IconButton, Inline, InlineAlert, Input, MetaLine, PageSection,
   SectionLabel, Stack, Textarea,
 } from '@connorhoehn/ui-components/shared';
 
@@ -151,24 +153,11 @@ export function SaveAsTestCaseModal({
     }
   }
 
+  if (!isOpen) return null;
+
   return (
-    <Modal
-      open={isOpen}
-      onClose={onClose}
-      title="Save as test case"
-      maxWidth={560}
-      footer={
-        <Inline gap="sm" justify="end" wrap={false} className="border-t border-border px-4 py-2.5">
-          <Button variant="secondary" size="sm" onClick={onClose} disabled={submitting}>
-            Cancel
-          </Button>
-          <Button variant="primary" size="sm" onClick={submit} disabled={submitting}>
-            {submitting ? 'Saving…' : 'Save test case'}
-          </Button>
-        </Inline>
-      }
-    >
-      <Stack gap="sm" className="text-xs p-4 overflow-y-auto">
+    <PageSection size="sm" title="Save as test case" data-testid="save-test-case-section">
+      <Stack gap="sm" className="text-xs">
         <MetaLine
           size="xs"
           className="italic"
@@ -288,8 +277,16 @@ export function SaveAsTestCaseModal({
         </Inline>
 
         {error && <InlineAlert tone="error">{error}</InlineAlert>}
+        <Inline gap="sm" justify="end" wrap={false}>
+          <Button variant="secondary" size="sm" onClick={onClose} disabled={submitting}>
+            Cancel
+          </Button>
+          <Button variant="primary" size="sm" onClick={submit} disabled={submitting}>
+            {submitting ? 'Saving…' : 'Save test case'}
+          </Button>
+        </Inline>
       </Stack>
-    </Modal>
+    </PageSection>
   );
 }
 

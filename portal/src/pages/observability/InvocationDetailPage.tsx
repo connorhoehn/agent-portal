@@ -420,21 +420,23 @@ function InvocationDetailPage() {
         tabs={tabs}
         {...(tab ? { activeTab: tab } : {})}
         onTabChange={onTabChange}
-      />
-
-      <SaveAsTestCaseModal
-        invocation={{
-          invocationId,
-          agentId: inv.agentId ?? '',
-          templateId: inv.templateId ?? null,
-          prompt,
-          response,
-        }}
-        isOpen={saveOpen}
-        onClose={() => setSaveOpen(false)}
-        onSuccess={(testId) =>
-          toast(`Test case ${testId} saved. View in harness: /admin/observability/harness`, { type: 'success' })
-        }
+        // Save as test case opens in the right-hand pane, not a modal (S-7, SW-10).
+        aside={saveOpen ? (
+          <SaveAsTestCaseModal
+            invocation={{
+              invocationId,
+              agentId: inv.agentId ?? '',
+              templateId: inv.templateId ?? null,
+              prompt,
+              response,
+            }}
+            isOpen={saveOpen}
+            onClose={() => setSaveOpen(false)}
+            onSuccess={(testId) =>
+              toast(`Test case ${testId} saved. View in harness: /admin/observability/harness`, { type: 'success' })
+            }
+          />
+        ) : undefined}
       />
     </>
   );

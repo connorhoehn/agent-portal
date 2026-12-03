@@ -483,6 +483,23 @@ function DriftPage() {
                       <TableRow key={`${o.invocationId}-detail`}>
                         <TableTd colSpan={8} className="p-3 bg-[var(--color-bg)]">
                           <OutlierDetail outlier={o} onSave={setSaveSource} />
+                          {/* Save as test case opens here, under the outlier it captures (S-7, SW-10). */}
+                          {saveSource?.invocationId === o.invocationId && (
+                            <SaveAsTestCaseModal
+                              invocation={{
+                                invocationId: o.invocationId,
+                                agentId: o.agentId ?? '',
+                                templateId: o.templateId ?? null,
+                                prompt: o.promptSnippet ?? '',
+                                response: o.responseSnippet ?? '',
+                              }}
+                              isOpen
+                              onClose={() => setSaveSource(null)}
+                              onSuccess={(testId) =>
+                                toast(`Test case ${testId} saved. View in harness: /admin/observability/harness`, { type: 'success' })
+                              }
+                            />
+                          )}
                         </TableTd>
                       </TableRow>
                     )}
@@ -494,20 +511,6 @@ function DriftPage() {
         )}
       </Card>
 
-      <SaveAsTestCaseModal
-        invocation={{
-          invocationId: saveSource?.invocationId ?? '',
-          agentId: saveSource?.agentId ?? '',
-          templateId: saveSource?.templateId ?? null,
-          prompt: saveSource?.promptSnippet ?? '',
-          response: saveSource?.responseSnippet ?? '',
-        }}
-        isOpen={!!saveSource}
-        onClose={() => setSaveSource(null)}
-        onSuccess={(testId) =>
-          toast(`Test case ${testId} saved. View in harness: /admin/observability/harness`, { type: 'success' })
-        }
-      />
     </PageSection>
   );
 }
