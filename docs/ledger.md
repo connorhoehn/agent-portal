@@ -13,7 +13,7 @@ Keeping it: when a row is done, delete it and name the row id in the commit mess
 - **What is left is mostly large:** the agent acts on an initiative but nowhere else (CO-2), records cannot be managed after they are made (W-4, S-2), Pipelines is read-only (PL-2), several features cannot leave the mock (P-23), and Milo's rebuild is half landed (M-1 to M-3).
 - **Dependencies are level:** every repository released and pinned forward on 1 December, and the portal pins the current release of each.
 - **Not re-checked since 27 November:** the two side worktrees (B-3, B-4) and Actions on the private repositories (CI-1).
-- **75 rows are open:** platform and money 15, Candidates 11, Milo 10, Social and the shell 8, dependency repositories 8, meeting assistant 6, CI 5, the agent composer 5, branches 4, Work 4, Assessment 3, Pipelines 3, voice 3, UI library 3, Access 2, documents 2, planned 1.
+- **76 rows are open:** platform and money 15, Candidates 11, Milo 10, Social and the shell 8, dependency repositories 8, meeting assistant 6, CI 5, the agent composer 5, branches 4, Work 4, Assessment 3, Pipelines 3, voice 3, UI library 3, Access 2, documents 2, planned 1.
 
 ## Closed since the first sweep
 
@@ -43,7 +43,7 @@ The owner asked for these to be decided rather than held for review. Each is rec
 ## Next, in order
 
 1. **The rows in flight** (2 December): none; pick the next row below. Run both learning-loop walks (`journey:learning-loop`, `journey:value-sweep`) before pushing any change to runbooks, runs or the mock's run seed: the merge check does not run them, and four regressions reached `main` on 1 December that way. After a library bump, run walks on a port that has no Vite cache yet (`portal/node_modules/.vite-journey-<port>`): a walk on a reused port serves the old library and fails for no reason, as two did on 2 December.
-2. **The larger packages,** in the order the owner's way of working needs them: typed actions for the composer (CO-2), managing channels after they are made (S-2), closing an assessment (AT-2), then the no-modals sweep (S-7) and phone width (S-8, with the library batch U-4).
+2. **The larger packages,** in the order the owner's way of working needs them: Work without typed forms, driven by voice and short instructions (W-16, decided 2 December), then typed actions for the composer (CO-2), managing channels after they are made (S-2), closing an assessment (AT-2), then the no-modals sweep (S-7) and phone width (S-8, with the library batch U-4).
 3. **Money.** Milo's unmetered spend (M-5) and the assessment dispatcher (P-12).
 4. **Milo (M-1 to M-3).** The audio gate, then the turn owner as the default, then the phase-1 deletion, which also stops paying for the unused speech-to-speech session.
 5. **Proof against real things.** The real-database suites once locally (CI-14); a real gateway for the panel member's admit (C-1).
@@ -111,6 +111,7 @@ The owner asked for these to be decided rather than held for review. Each is rec
 |---|---|---|---|---|---|
 | W-7 | The Agent library has no write path: "New asset" makes a prompt that the library and Search never show, and a prompt cannot be deleted or renamed. | Audit WB-5, WB-10 | Open | List Prompt Studio prompts in the library, or give library assets create, edit and retire; index prompts in Search | L |
 | W-13 | The smaller gaps in the Work tenant: raw ids and model ids on screen, empty states with no next step, lock pages reached from links, the Computers page. | Audit: the minor and polish findings in the two Work documents Also open from the Knowledge and Runbooks work of 1 December: runbook findings WB-38 to WB-40; the ingest pages open only to the HR admin while the API also serves the org leader; a withdrawn proposal's card says "Rejected" (the library's wording). From the plan-records work of 2 December: the raise-a-decision form's lower fields can sit behind the composer (its buttons no longer do); the sprint board's Cancelled column is cut off at 1440 when shown. | Open | Work through them page by page | M |
+| W-16 | The owner's rule (2 December): in Work a person never types into a form; Work is driven by voice or a short instruction in the composer, the agent proposes the change and the person applies it. Work still has typed create and edit forms: New sprint, New epic or story, raise a decision, the brief's notes and context, change lead, the work item editors, and empty states that point at them. | Owner decision 2 December; `middleware/src/lib/record-actions/registry.ts` (CO-2) | Open | Give the registry a create action for each (sprint, epic, story, decision, brief note), reachable from the composer and voice; replace each form and "New …" button with a prefilled composer suggestion; remove the forms; walks prove each by instruction | L |
 
 ## Assessment tenant
 
