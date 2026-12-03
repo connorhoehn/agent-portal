@@ -140,6 +140,7 @@ Reading and navigating Plan and Design is solid: every page loads for all five r
 - Why: the forms are wrapped in the library's `Modal`.
 - Fix: open them in the content area the way `?new=1` does for initiatives. Size M. Repo: portal
 - Ledger: new
+- Fixed: 2 Dec 2026, `c5cfeb9bc`. No-modals sweep: about 50 overlays moved into the page layout (sections, side panes, rail forms, table rows) in four slices; ui-components 2.556.0 added in-page variants of Social's create forms; only short yes/no confirmations remain as dialogs.
 
 #### WP-13: A decision cannot be reopened, and a decided record still says who it is waiting for
 - Severity: minor

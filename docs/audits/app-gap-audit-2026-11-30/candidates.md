@@ -155,6 +155,7 @@ The happy path works when driven through the pages: a recruiter can create an op
 - Why: `portal/src/pages/interviews/CandidateDetailsDialog.tsx:36` builds the editor inside `ConfirmDialog`. `StageMoveDialog.tsx:49` does the same for non-destructive moves (Start screening, Mark hired), while Mark withdrawn confirms inline.
 - Fix: edit the details in place on the profile, and use the inline confirm for stage moves. Size M. Repo: portal
 - Ledger: new
+- Fixed: 2 Dec 2026, `c5cfeb9bc`. No-modals sweep: about 50 overlays moved into the page layout (sections, side panes, rail forms, table rows) in four slices; ui-components 2.556.0 added in-page variants of Social's create forms; only short yes/no confirmations remain as dialogs.
 
 #### CA-13: A malformed JSON body answers 500
 - Severity: minor

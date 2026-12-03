@@ -342,6 +342,7 @@ Direct messages, threads, forwarding and channel, team and hangout creation all 
 - Why: These use the library's `Modal`. A comment at `portal/src/pages/social/SocialChatWorkspace.tsx:891` notes the popover form has no Escape.
 - Fix: Move each into the page layout or the right-hand pane. Size M each. Repo: portal and ui-components
 - Ledger: new
+- Fixed: 2 Dec 2026, `c5cfeb9bc`. No-modals sweep: about 50 overlays moved into the page layout (sections, side panes, rail forms, table rows) in four slices; ui-components 2.556.0 added in-page variants of Social's create forms; only short yes/no confirmations remain as dialogs.
 
 #### CM-27: The footer's Social door does three different things
 - Severity: minor

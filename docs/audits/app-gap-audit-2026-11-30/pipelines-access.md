@@ -169,6 +169,7 @@ Both tenants are on by default: `VITE_ENABLE_PIPELINES` and `VITE_ENABLE_ACCESS`
 - Why: the record page confirms every decision through the shared confirm dialog.
 - Fix: approve in place, with undo or the existing notice; move the revoke reason into the page beside the button. Size S. Repo: portal
 - Ledger: new
+- Fixed: 2 Dec 2026, `c5cfeb9bc`. No-modals sweep: about 50 overlays moved into the page layout (sections, side panes, rail forms, table rows) in four slices; ui-components 2.556.0 added in-page variants of Social's create forms; only short yes/no confirmations remain as dialogs.
 
 #### PA-15: Collection tables are clipped at 1440 with the rail open
 - Severity: polish

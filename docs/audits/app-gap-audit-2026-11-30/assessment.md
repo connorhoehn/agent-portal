@@ -151,6 +151,7 @@ The tenant opens cleanly for all three roles: 16 routes, no page errors apart fr
 - Why: `dashboard/NewTeamModal.tsx:63`, `dashboard/TeamActionsMenu.tsx:110` (change lead), `dashboard/ExceptionsModal.tsx:87` (the lead's approve and deny surface), `dashboard/TeamScorecard.tsx:335` (team details drawer), `dashboard/ScoringLogsDrawer.tsx`, `knowledge/RenameNodeDialog.tsx`, all under `portal/src/pages/assessment/`.
 - Fix: move each into the page layout, as decks already did. Size M. Repo: portal
 - Ledger: new
+- Fixed: 2 Dec 2026, `c5cfeb9bc`. No-modals sweep: about 50 overlays moved into the page layout (sections, side panes, rail forms, table rows) in four slices; ui-components 2.556.0 added in-page variants of Social's create forms; only short yes/no confirmations remain as dialogs.
 
 #### AS-14: No rubric page and no people page
 - Severity: minor

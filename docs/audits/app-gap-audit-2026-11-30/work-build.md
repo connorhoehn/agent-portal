@@ -350,6 +350,7 @@ The flows the first pass did not reach mostly work at the surface and break one 
 - Why: `portal/src/pages/bots/BotCreateWizard.tsx:317` wraps the wizard in the library `Modal`.
 - Fix: move the wizard into the page layout, as the new-runbook form and the share-link form already are. Size M. Repo: portal
 - Ledger: new
+- Fixed: 2 Dec 2026, `c5cfeb9bc`. No-modals sweep: about 50 overlays moved into the page layout (sections, side panes, rail forms, table rows) in four slices; ui-components 2.556.0 added in-page variants of Social's create forms; only short yes/no confirmations remain as dialogs.
 
 #### WB-29: The links from a bot's run lead its owner to lock pages
 - Severity: minor
@@ -524,6 +525,7 @@ The flows the first pass did not reach mostly work at the surface and break one 
 - Fix: move each into the page layout. Size L. Repo: portal
 - Ledger: new
 - Not modals, and fine: accept and reject of a proposal, the new-runbook form, "Propose restoring it", the share-link form, bot mission and guardrail edits, and the delete confirmation.
+- Fixed: 2 Dec 2026, `c5cfeb9bc`. No-modals sweep: about 50 overlays moved into the page layout (sections, side panes, rail forms, table rows) in four slices; ui-components 2.556.0 added in-page variants of Social's create forms; only short yes/no confirmations remain as dialogs.
 
 #### WB-46: The org leader sees eight failed jobs and no way to requeue them, though the server allows her
 - Severity: major
