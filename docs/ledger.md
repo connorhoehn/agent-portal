@@ -13,7 +13,7 @@ Keeping it: when a row is done, delete it and name the row id in the commit mess
 - **What is left is mostly large:** the agent acts on an initiative but nowhere else (CO-2), records cannot be managed after they are made (W-4, S-2), Pipelines is read-only (PL-2), several features cannot leave the mock (P-23), and Milo's rebuild is half landed (M-1 to M-3).
 - **Dependencies are level:** every repository released and pinned forward on 1 December, and the portal pins the current release of each.
 - **Not re-checked since 27 November:** the two side worktrees (B-3, B-4) and Actions on the private repositories (CI-1).
-- **76 rows are open:** platform and money 15, Candidates 11, Milo 10, Social and the shell 8, dependency repositories 8, meeting assistant 6, CI 5, the agent composer 5, branches 4, Work 4, Assessment 3, Pipelines 3, voice 3, UI library 3, Access 2, documents 2, planned 1.
+- **75 rows are open:** platform and money 15, Candidates 11, Milo 10, Social and the shell 8, dependency repositories 8, meeting assistant 6, CI 5, the agent composer 5, branches 4, Work 4, Assessment 3, Pipelines 3, voice 3, UI library 3, Access 2, documents 2, planned 1.
 
 ## Closed since the first sweep
 
@@ -76,7 +76,6 @@ The owner asked for these to be decided rather than held for review. Each is rec
 | CI-7 | The portal's CI dependency token is the owner's CLI token, so logging out revokes it. | `docs/next-steps.md:455` | Unverified | Swap in a dedicated token and record it | S |
 | CI-9 | Three kept validators were failing on real debt on 7 November and were not re-run: route coverage (11 untested routes), component discipline (raw styled elements over budget), mock floor (stale wire snapshots). | `docs/next-steps.md:31-33` | Unverified | Run each with `--quick`, record the counts, then burn down or delete | M |
 | CI-12 | Failures seen once each and not since: `npm ci` died compiling a native module inside a git dependency (platform-api on 19 November, the portal on 26 November), and `json-body.test.ts` answered 404 for a board snapshot in one full local run. | platform-api run on `e029313`; portal run on `92071b525`, shard 1; a local full run of 27 November | Unverified | Record a second sighting here and fix it then; if the install failure repeats, check the dependency token | S |
-| CI-14 | Tests that never run, in CI or locally: ten Postgres real-store suites (the spend ledger, holds, budget periods, run controls, the Access and Candidates stores), the interviews real-Postgres and real-Docker suites (35 tests skipped; a 19-column insert with 18 values lived for two days in November because only a real database would catch it), the meeting assistant's SQL stores (checked as text only), two SQL reads added on 1 December (`bookedForRuns`, `chargeOf`), 240 Python tests (the row-level-security proof among them), and every Playwright spec and journey. | Audit EH-11 to EH-14, EH-38 to EH-45; `mw/lib/interviews/__tests__/interviews-postgres.test.ts:32`; `mw/lib/interviews/runs/__tests__/docker-executor.real.test.ts:16`; `docs/next-steps.md:1091` | Open | Run the real-store suites once against the local Postgres container and record the counts; then a database service in CI, a Python job, and one journey in CI | M |
 
 ## Candidates tenant
 

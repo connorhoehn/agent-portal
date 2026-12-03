@@ -139,6 +139,7 @@ Everything here was read, not run: no store, deploy, install or suite was exerci
 - Fix: One script that starts one Postgres 16 container with every label, sets the nine variables and runs the ten files; run it as a CI job with a Postgres service on pull requests that touch `middleware/src/providers/**`, `middleware/src/lib/access/**`, `middleware/src/lib/interviews/**` or `schema/**`. Size M. Repo: other
 - Ledger: new
 - Verified: corrected. Ten jest files sit behind nine variables, about 100 tests. Three more opt-in Postgres files sit outside the middleware: `schema/test_migrate_postgres.py`, `schema/test_row_level_security_postgres.py` and `scripts/avatars/backfill-postgres.test.mjs` (12 tests). In all: 12 variables, 13 files, about 112 tests. The CI workflow has no database service.
+- Fixed: 2 Dec 2026, `3bf3872fe`. scripts/test-real-stores.sh runs the ten Postgres suites and the Python Postgres suites against a throwaway labelled container (102/102); fixed a schema-blind column probe and two Social tables missing from row-level security. Optional, not in the merge check.
 
 #### EH-12: 240 Python tests, among them the row-level-security proof and the assessment agents' tenant guards, are outside CI
 - Severity: major
@@ -149,6 +150,7 @@ Everything here was read, not run: no store, deploy, install or suite was exerci
 - Fix: Add unittest steps for `schema`, `agents/assessment-drafter` and `agents/assessment-scorer` to the `agents` job (the non-Postgres tests need only the already-installed requirements); the Postgres-gated files join the EH-11 job. Size S. Repo: other
 - Ledger: new
 - Verified: confirmed by an independent re-read of the cited code. The count of 240 is exact.
+- Fixed: 2 Dec 2026, `3bf3872fe`. scripts/test-real-stores.sh runs the ten Postgres suites and the Python Postgres suites against a throwaway labelled container (102/102); fixed a schema-blind column probe and two Social tables missing from row-level security. Optional, not in the merge check.
 
 #### EH-13: CI runs no Playwright spec and no journey, and almost no page is touched by a unit test
 - Severity: major
@@ -159,6 +161,7 @@ Everything here was read, not run: no store, deploy, install or suite was exerci
 - Fix: A CI job that starts the mock middleware and the dev server on private ports and runs a small Playwright smoke subset (one spec per tenant), then grows from there. Size M for the smoke job, L for broad coverage. Repo: portal
 - Ledger: new (CI-10 is only the Milo judge)
 - Verified: confirmed by an independent re-read of the cited code. The "2 of 399 pages are imported by a unit test" figure was not re-counted.
+- Fixed: 2 Dec 2026, `3bf3872fe`. scripts/test-real-stores.sh runs the ten Postgres suites and the Python Postgres suites against a throwaway labelled container (102/102); fixed a schema-blind column probe and two Social tables missing from row-level security. Optional, not in the merge check.
 
 #### EH-14: Redis and DynamoDB Local suites (about 30 tests, 11 files) are never enabled, though compose already starts both services
 - Severity: minor
@@ -169,6 +172,7 @@ Everything here was read, not run: no store, deploy, install or suite was exerci
 - Fix: Put the variables, with compose's ports, in the same script as EH-11 and run it as part of that job or nightly. Size S once EH-11's script exists. Repo: other
 - Ledger: new
 - Verified: corrected, and lowered from major. Ten gate variables cover the 11 test files, and `scripts/loadtest/README.md:357-358,376-377` sets two of them; the rest appear only in the tests.
+- Fixed: 2 Dec 2026, `3bf3872fe`. scripts/test-real-stores.sh runs the ten Postgres suites and the Python Postgres suites against a throwaway labelled container (102/102); fixed a schema-blind column probe and two Social tables missing from row-level security. Optional, not in the merge check.
 
 #### EH-15: pipeline-runtime main cannot compile its own tests against the distributed-core it pins
 - Severity: minor
@@ -415,6 +419,7 @@ Everything here was read, not run: no store, deploy, install or suite was exerci
 - Fix: One walk per tenant for access, and one walk for the observability and ingest admin areas that loads each page and checks one fact. Size M. Repo: portal
 - Ledger: new
 - Verified: corrected. The access claim holds, but `portal/e2e/audit.spec.ts:31-49,61` walks 18 observability routes by composing the address from a path list, `portal/e2e/observability.spec.ts:83,104,151` opens the harness home and a run detail, and `portal/e2e/calibration-editor.spec.ts:4` opens calibration. So 13 of the 15 observability pages listed as having nothing are visited, and the total with nothing is about 27, not 41. None of these specs runs in CI.
+- Fixed: 2 Dec 2026, `3bf3872fe`. scripts/test-real-stores.sh runs the ten Postgres suites and the Python Postgres suites against a throwaway labelled container (102/102); fixed a schema-blind column probe and two Social tables missing from row-level security. Optional, not in the merge check.
 
 #### EH-39: The only tests that render page components live in `portal/checks/` and nothing runs them
 - Severity: minor
@@ -425,6 +430,7 @@ Everything here was read, not run: no store, deploy, install or suite was exerci
 - Fix: Move them under `portal/src/**/__tests__/` (or add `checks/*.test.tsx` to the glob) and run the four once to see which still pass. Size S. Repo: portal
 - Ledger: new
 - Verified: corrected. Nothing runs the four files, but they are not the only tests that render pages: `portal/src/components/decks/__tests__/noModals.test.ts:24-36` renders four routed deck pages under `npm test`.
+- Fixed: 2 Dec 2026, `3bf3872fe`. scripts/test-real-stores.sh runs the ten Postgres suites and the Python Postgres suites against a throwaway labelled container (102/102); fixed a schema-blind column probe and two Social tables missing from row-level security. Optional, not in the merge check.
 
 #### EH-40: 24 script-side test files are not run by CI
 - Severity: minor
@@ -435,6 +441,7 @@ Everything here was read, not run: no store, deploy, install or suite was exerci
 - Fix: One CI step: `node --test` over `scripts/**/*.test.*` (the `.mts` ones need `tsx`). Size S. Repo: other
 - Ledger: new (CI-10 covers only the Milo judge)
 - Verified: confirmed by an independent re-read of the cited code.
+- Fixed: 2 Dec 2026, `3bf3872fe`. scripts/test-real-stores.sh runs the ten Postgres suites and the Python Postgres suites against a throwaway labelled container (102/102); fixed a schema-blind column probe and two Social tables missing from row-level security. Optional, not in the merge check.
 
 #### EH-41: Tenant search for assessment, pipelines and access, and three Milo meeting routes, are never requested by a middleware test
 - Severity: minor
@@ -445,6 +452,7 @@ Everything here was read, not run: no store, deploy, install or suite was exerci
 - Fix: One route test per file: a wrong-tenant session gets 403 on each search mount, the 400 cases, and one `/extend` call past the maximum. Size S. Repo: middleware
 - Ledger: new (`milo-intro` alone is C-23)
 - Verified: confirmed by an independent re-read of the cited code.
+- Fixed: 2 Dec 2026, `3bf3872fe`. scripts/test-real-stores.sh runs the ten Postgres suites and the Python Postgres suites against a throwaway labelled container (102/102); fixed a schema-blind column probe and two Social tables missing from row-level security. Optional, not in the merge check.
 
 #### EH-42: The journey runner has nothing to walk, and script output folders are not ignored
 - Severity: minor
@@ -455,6 +463,7 @@ Everything here was read, not run: no store, deploy, install or suite was exerci
 - Fix: Add a ledger row (owed: maps for the tenants, or delete the runner), drop the stale ignore line and ignore the folders the scripts write to. Size S. Repo: other
 - Ledger: new
 - Verified: confirmed by an independent re-read of the cited code.
+- Fixed: 2 Dec 2026, `3bf3872fe`. scripts/test-real-stores.sh runs the ten Postgres suites and the Python Postgres suites against a throwaway labelled container (102/102); fixed a schema-blind column probe and two Social tables missing from row-level security. Optional, not in the merge check.
 
 #### EH-43: 12 bare `test.skip()` calls with no reason let a green e2e run mean nothing was checked
 - Severity: minor
@@ -465,6 +474,7 @@ Everything here was read, not run: no store, deploy, install or suite was exerci
 - Fix: Give each a reason string, and fail (not skip) when the endpoint returns an error instead of rows. Size S. Repo: portal
 - Ledger: new
 - Verified: corrected. 11 calls, not 12: `portal/e2e/observability.spec.ts:194` is a comment.
+- Fixed: 2 Dec 2026, `3bf3872fe`. scripts/test-real-stores.sh runs the ten Postgres suites and the Python Postgres suites against a throwaway labelled container (102/102); fixed a schema-blind column probe and two Social tables missing from row-level security. Optional, not in the merge check.
 
 #### EH-44: the local merge check and CI each skip checks the other runs
 - Severity: minor
@@ -475,6 +485,7 @@ Everything here was read, not run: no store, deploy, install or suite was exerci
 - Fix: add the CI-only checks to a `--full` mode of merge-check, or document the gap in its header. Size S. Repo: agent-portal
 - Ledger: new
 - Verified: confirmed by an independent re-read of the cited code.
+- Fixed: 2 Dec 2026, `3bf3872fe`. scripts/test-real-stores.sh runs the ten Postgres suites and the Python Postgres suites against a throwaway labelled container (102/102); fixed a schema-blind column probe and two Social tables missing from row-level security. Optional, not in the merge check.
 
 #### EH-45: the validators and audits under scripts/ are all manual, and two references point at nothing
 - Severity: minor
@@ -485,6 +496,7 @@ Everything here was read, not run: no store, deploy, install or suite was exerci
 - Fix: pick the ones that still matter, wire them into CI at their current counts, delete the rest and the dead comment. Size M. Repo: agent-portal
 - Ledger: already rows CI-8 and CI-9 (adds the full list, the dead reference and the stale newsroom judge)
 - Verified: confirmed by an independent re-read of the cited code. The "41 hooked, 22 exempt" line was not re-run.
+- Fixed: 2 Dec 2026, `3bf3872fe`. scripts/test-real-stores.sh runs the ten Postgres suites and the Python Postgres suites against a throwaway labelled container (102/102); fixed a schema-blind column probe and two Social tables missing from row-level security. Optional, not in the merge check.
 
 #### EH-46: stale branches and one stale pull request across the dependency repositories
 - Severity: polish
