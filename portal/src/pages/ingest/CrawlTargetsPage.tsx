@@ -27,8 +27,8 @@ import { TargetsTable } from '../../components/ingest/TargetsTable';
 import { UnavailableNotice } from '../../components/UnavailableNotice';
 import { ActiveRunsStrip } from '../../components/ingest/ActiveRunsStrip';
 import { TargetRecord } from '../../components/ingest/TargetRecord';
-import { NewTargetModal } from '../../components/ingest/NewTargetModal';
-import type { TargetDraft } from '../../components/ingest/NewTargetModal';
+import { NewTargetSection } from '../../components/ingest/NewTargetSection';
+import type { TargetDraft } from '../../components/ingest/NewTargetSection';
 import { StatusDot } from '../../components/ingest/ui';
 
 function CrawlTargetsPage() {
@@ -169,10 +169,17 @@ function CrawlTargetsPage() {
         <Card padding="md">
           {canManage && (
             <Inline justify="end" className="mb-3">
-              <Button variant="primary" onClick={() => setShowNewTarget(true)}>
+              <Button variant="primary" onClick={() => setShowNewTarget(true)} disabled={showNewTarget}>
                 + New Target
               </Button>
             </Inline>
+          )}
+          {/* S-7 (WB-45): New target opens here, above the table, not in a modal. */}
+          {showNewTarget && (
+            <NewTargetSection
+              onSave={createTarget}
+              onCancel={() => setShowNewTarget(false)}
+            />
           )}
           <Stack gap="none" className="mb-3">
             <CollectionToolbar label="Crawl target filters"
@@ -225,14 +232,6 @@ function CrawlTargetsPage() {
         )}
 
         <CollectionCommandHost adapter={adapter} />
-
-        {/* Target create dialog — a header action's form, not a record */}
-        {showNewTarget && (
-          <NewTargetModal
-            onSave={createTarget}
-            onCancel={() => setShowNewTarget(false)}
-          />
-        )}
       </Stack>
     </PageSection>
   );
