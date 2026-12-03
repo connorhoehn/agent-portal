@@ -20,7 +20,7 @@ const literal = (value: string) => `'${value.replace(/'/g, "''")}'`;
 
 async function sql(statement: string): Promise<void> {
   await runFile('docker', ['exec', '-i', container, 'psql', '-X', '-q', '-v', 'ON_ERROR_STOP=1',
-    '-U', 'postgres', '-d', 'orgiq_validation', '-c', `SET search_path TO work_document_acceptance; ${statement}`]);
+    '-U', 'postgres', '-d', 'orgiq_validation', '-c', `SET search_path TO work_document_acceptance, public; ${statement}`]);
 }
 async function rows(statement: string, params: Parameters<typeof exec>[1] = []) {
   const bindings = new Map(params?.map(parameter => {
@@ -32,7 +32,7 @@ async function rows(statement: string, params: Parameters<typeof exec>[1] = []) 
     return literal(bindings.get(name)!);
   });
   const result = await runFile('docker', ['exec', '-i', container, 'psql', '-X', '-q', '-t', '-A', '-v', 'ON_ERROR_STOP=1',
-    '-U', 'postgres', '-d', 'orgiq_validation', '-c', `SET search_path TO work_document_acceptance;
+    '-U', 'postgres', '-d', 'orgiq_validation', '-c', `SET search_path TO work_document_acceptance, public;
       WITH result AS (${bound}) SELECT COALESCE(json_agg(result), '[]'::json) FROM result`]);
   return JSON.parse(result.stdout.trim()) as Record<string, unknown>[];
 }

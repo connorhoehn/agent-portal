@@ -183,7 +183,7 @@ const reject = (requestId: string, step: number, actor: string) => run(DECIDE_ST
 
   it('applies the additive schema again as a no-op, and upgrades a cluster that carries the pre-2026-10-14 event checks', async () => {
     await sql(access);
-    expect(await one(`SELECT count(*) AS n FROM access_catalog_items`)).toEqual({ n: '9' });
+    expect(await one(`SELECT count(*) AS n FROM access_catalog_items`)).toEqual({ n: '12' });
     // A cluster created before the delegation column: the old unnamed target check and kind list.
     await sql(`DELETE FROM access_events WHERE delegation_id IS NOT NULL;
       ALTER TABLE access_events DROP CONSTRAINT access_events_target_check;
