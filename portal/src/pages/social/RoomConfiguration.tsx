@@ -1,5 +1,5 @@
 import { useId, useState } from 'react';
-import { Button, Chip, DataTable, FormField, Inline, InlineAlert, Input, Modal, PersonPicker, Select, Stack, Switch, T } from '@connorhoehn/ui-components/shared';
+import { Button, Chip, DataTable, FormField, Inline, InlineAlert, Input, PageSection, PersonPicker, Select, Stack, Switch, T } from '@connorhoehn/ui-components/shared';
 import { writeJson } from '../../lib/writeJson';
 import { useSocialPlane } from './socialPlane';
 import type { HangoutPlan, NameOf, SocialRoom } from './socialPlatform';
@@ -68,8 +68,9 @@ export default function RoomConfiguration({ room, people, nameOf, onClose, onSav
             {wiring => <Switch aria-labelledby={wiring.labelId} size="sm" disabled={busy} checked={allowReturnToMain} onChange={setAllowReturnToMain} />}
           </FormField>
           {rooms.length === 0 && <T size="sm" tone="secondary">Everyone starts in the main call. Add rooms here to reuse a layout, or create temporary rooms during a call.</T>}
-          {editing && <Modal open onClose={() => setEditingId(null)} title="Edit room" dialogKind="form" maxWidth={480}
-            footer={<Button variant="primary" size="sm" disabled={!editing.name.trim()} onClick={() => setEditingId(null)}>Done</Button>}>
+          {/* S-7: a room is edited here, under the rooms list, not in a modal. */}
+          {editing && <PageSection size="sm" title={`Edit room — ${editing.name || 'untitled'}`} data-testid="hangout-edit-room-section"
+            actions={<Button variant="primary" size="sm" disabled={!editing.name.trim()} onClick={() => setEditingId(null)}>Done</Button>}>
           {[editing].map(child => <Stack key={child.id} gap="sm">
             <Inline gap="sm" align="end"><FormField label="Room name" className="min-w-0 flex-1">
               {wiring => <Input {...wiring} size="sm" value={child.name} maxLength={80} disabled={busy}
@@ -83,11 +84,12 @@ export default function RoomConfiguration({ room, people, nameOf, onClose, onSav
             <Inline gap="xs" wrap>{child.members.map(id => <Chip key={id} size="sm" onRemove={busy ? undefined : () => setRooms(value => value.map(r => r.id === child.id ? { ...r, members: r.members.filter(member => member !== id) } : r))}
               removeLabel={`Unassign ${label(id)} from ${child.name}`}>{label(id)}</Chip>)}</Inline>
           </Stack>)}
-          </Modal>}
+          </PageSection>}
         </Stack>}
         {error && <InlineAlert tone="error">{error}</InlineAlert>}
       </Stack>
     </form>;
   return scope === 'layout' ? <Stack gap="lg">{form}{footer}</Stack>
-    : <Modal open onClose={busy ? () => {} : onClose} title="Configure hangout" dialogKind="form" maxWidth={640} footer={footer}>{form}</Modal>;
+    // S-7 (CM-26): Configure hangout is a section under the hangout's header, not a modal.
+    : <PageSection size="sm" title="Configure hangout" data-testid="hangout-configure-section"><Stack gap="lg">{form}{footer}</Stack></PageSection>;
 }
