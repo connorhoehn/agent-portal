@@ -12,11 +12,12 @@ import {
   CloseIcon,
   ConfirmDialog,
   DataTable,
+  DetailSection,
   EmptyState,
   IconButton,
   InlineAlert,
   LoadingState,
-  Modal,
+  Stack,
   StatusPill,
   T,
   type StatusPillState,
@@ -37,7 +38,7 @@ const EXCEPTION_STATUS_STATE: Record<ExceptionStatus, StatusPillState> = {
   denied: 'error',
 };
 
-interface ExceptionsModalProps {
+interface ExceptionsSectionProps {
   open: boolean;
   onClose: () => void;
   teamId: string;
@@ -49,7 +50,7 @@ interface ExceptionsModalProps {
   onDecided?: () => void;
 }
 
-export function ExceptionsModal({ open, onClose, teamId, dimensionTitle, onDecided }: ExceptionsModalProps) {
+export function ExceptionsSection({ open, onClose, teamId, dimensionTitle, onDecided }: ExceptionsSectionProps) {
   const { can } = useCapabilities();
   const canDecide = can('ApproveException');
   const { data, isLoading, error, refresh } = useFetch<TeamExceptionsResponse>(
@@ -71,22 +72,12 @@ export function ExceptionsModal({ open, onClose, teamId, dimensionTitle, onDecid
     }
   }
 
+  if (!open) return null;
+
+  // A section under the scorecard's header (ledger S-7, AS-13), not a modal.
   return (
-    // 960 wide: at 720 the table's five columns plus the Approve/Deny row
-    // actions overflowed the dialog and the buttons were clipped at its edge.
-    // The library's Modal has no header close slot (unlike Drawer's built-in
-    // ✕) — ConfirmDialog, the app's other Modal-based dialog, signposts
-    // dismissal the same way: a labeled button in the `footer` slot, not a
-    // hand-rolled header icon. A reader with no decision to make (the
-    // assessor, who cannot approve/deny) previously had zero buttons in the
-    // dialog at all; this footer action is always rendered, regardless of role.
-    <Modal
-      open={open}
-      onClose={onClose}
-      title="N/A exceptions"
-      maxWidth={960}
-      footer={<Button size="sm" variant="secondary" onClick={onClose}>Close</Button>}
-    >
+    <Stack gap="none" className="max-h-[60vh] overflow-y-auto px-[var(--ui-page-gutter)] py-3 border-b border-border" data-testid="team-exceptions-section">
+    <DetailSection first title="N/A exceptions" actions={<Button size="sm" variant="ghost" onClick={onClose}>Close</Button>}>
       {isLoading ? (
         <LoadingState label="Loading exceptions…" />
       ) : error ? (
@@ -156,6 +147,7 @@ export function ExceptionsModal({ open, onClose, teamId, dimensionTitle, onDecid
         onConfirm={() => { if (confirmDecision) void decide(confirmDecision.dimensionId, confirmDecision.status); }}
         onCancel={() => setConfirmDecision(null)}
       />
-    </Modal>
+    </DetailSection>
+    </Stack>
   );
 }

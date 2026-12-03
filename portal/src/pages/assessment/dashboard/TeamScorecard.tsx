@@ -40,7 +40,6 @@ import {
   MetaLine,
   PageSection,
   DropdownMenu,
-  Drawer,
   T,
   ErrorState,
   HeaderDescriptionInfo,
@@ -69,9 +68,9 @@ import { renderDimensionReference } from './DimensionReferenceCard';
 import { teamDiscussionChannel } from './dimensionComposerModel';
 import { EvidenceCoverage } from './EvidenceCoverage';
 import { EvidenceIntake } from './EvidenceIntake';
-import { ExceptionsModal } from './ExceptionsModal';
+import { ExceptionsSection } from './ExceptionsSection';
 import { ImprovementPlan } from './ImprovementPlan';
-import { ScoringLogsDrawer } from './ScoringLogsDrawer';
+import { ScoringLogsSection } from './ScoringLogsSection';
 import { StoriesPanel } from './StoriesPanel';
 import { TeamActionsMenu } from './TeamActionsMenu';
 import { ChangeLeadSection } from './ChangeLeadSection';
@@ -258,7 +257,7 @@ export function TeamScorecard({ teamId, tab, onTabChange, revealDiscussion = fal
         }
         actions={
           <Inline gap="sm" align="center" wrap>
-            <Button variant="secondary" size="sm" onClick={() => setDetailsOpen(true)}>Team details</Button>
+            <Button variant="secondary" size="sm" onClick={() => setDetailsOpen((v) => !v)} aria-expanded={detailsOpen}>Team details</Button>
             <DropdownMenu trigger="Review" triggerClassName="text-xs px-2.5 py-1" triggerLabel="Assessment review actions" align="end" sections={[{ items: [
               { label: 'Exceptions', onSelect: () => setExceptionsOpen(true) },
               { label: 'How it was assessed', onSelect: () => setScoringLogsOpen(true) },
@@ -296,6 +295,43 @@ export function TeamScorecard({ teamId, tab, onTabChange, revealDiscussion = fal
         <ArchiveTeamSection teamId={team.id} teamName={team.name} currentLead={team.assessment_lead}
           onClose={() => setArchiving(false)} onArchived={() => navigate('/assessment/teams')} />
       )}
+      {/* S-7 (AS-13): Team details, Exceptions and How it was assessed open here, under the header, not in overlays. */}
+      {detailsOpen && (
+        <Stack gap="none" className="px-[var(--ui-page-gutter)] py-3 border-b border-border" data-testid="team-details-section">
+        <DetailSection first title="Team details" hint={team.name} actions={<Button size="sm" variant="ghost" onClick={() => setDetailsOpen(false)}>Close</Button>}>
+        <Stack gap="md">
+          <DetailSection title="Assessment lead">
+            <T>{team.assessment_lead || 'Unassigned'}</T>
+          </DetailSection>
+          <DetailSection title={`Repositories (${team.repos.length})`}>
+            <Stack gap="sm" data-testid="team-repos">
+              {team.repos.length === 0 && <T>No repositories on file</T>}
+              {team.repos.map((repo) => <Link key={repo.gitlab_url || repo.name} href={repo.gitlab_url} external className="break-all">{repo.name}</Link>)}
+            </Stack>
+          </DetailSection>
+          <DetailSection title="Contacts">
+            <Stack gap="sm">
+              {team.contacts.length === 0 && <T>No contacts on file</T>}
+              {team.contacts.map((contact) => <T key={contact} size="sm" className="break-all">{contact}</T>)}
+            </Stack>
+          </DetailSection>
+        </Stack>
+        </DetailSection>
+        </Stack>
+      )}
+      <ExceptionsSection
+        open={exceptionsOpen}
+        onClose={() => setExceptionsOpen(false)}
+        teamId={team.id}
+        dimensionTitle={dimensionTitle}
+        onDecided={refresh}
+      />
+      <ScoringLogsSection
+        open={scoringLogsOpen}
+        onClose={() => setScoringLogsOpen(false)}
+        teamId={team.id}
+        dimensionTitle={dimensionTitle}
+      />
       {/* AT-2: a signed-off round is locked; said under the header, with the way to the next round. */}
       {locked && (
         <Stack gap="none" className="px-[var(--ui-page-gutter)] py-2">
@@ -398,39 +434,6 @@ export function TeamScorecard({ teamId, tab, onTabChange, revealDiscussion = fal
         </ConversationPaneBody>
       </SidePane>
 
-      <Drawer open={detailsOpen} onClose={() => setDetailsOpen(false)} title="Team details" width={420}>
-        <Stack gap="md" className="p-4">
-          <T size="sm" tone="primary">{team.name}</T>
-          <DetailSection title="Assessment lead">
-            <T>{team.assessment_lead || 'Unassigned'}</T>
-          </DetailSection>
-          <DetailSection title={`Repositories (${team.repos.length})`}>
-            <Stack gap="sm" data-testid="team-repos">
-              {team.repos.length === 0 && <T>No repositories on file</T>}
-              {team.repos.map((repo) => <Link key={repo.gitlab_url || repo.name} href={repo.gitlab_url} external className="break-all">{repo.name}</Link>)}
-            </Stack>
-          </DetailSection>
-          <DetailSection title="Contacts">
-            <Stack gap="sm">
-              {team.contacts.length === 0 && <T>No contacts on file</T>}
-              {team.contacts.map((contact) => <T key={contact} size="sm" className="break-all">{contact}</T>)}
-            </Stack>
-          </DetailSection>
-        </Stack>
-      </Drawer>
-      <ExceptionsModal
-        open={exceptionsOpen}
-        onClose={() => setExceptionsOpen(false)}
-        teamId={team.id}
-        dimensionTitle={dimensionTitle}
-        onDecided={refresh}
-      />
-      <ScoringLogsDrawer
-        open={scoringLogsOpen}
-        onClose={() => setScoringLogsOpen(false)}
-        teamId={team.id}
-        dimensionTitle={dimensionTitle}
-      />
     </Stack>
     </WithholdActions>
   );

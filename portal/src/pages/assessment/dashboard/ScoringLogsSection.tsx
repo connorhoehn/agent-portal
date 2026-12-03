@@ -12,7 +12,7 @@ import {
   CardHeader,
   Chip,
   DataTable,
-  Drawer,
+  DetailSection,
   EmptyState,
   Inline,
   InlineAlert,
@@ -47,7 +47,7 @@ interface ScoringLog {
   scores: ScoringLogEntry[];
 }
 
-interface ScoringLogsDrawerProps {
+interface ScoringLogsSectionProps {
   open: boolean;
   onClose: () => void;
   teamId: string;
@@ -55,7 +55,7 @@ interface ScoringLogsDrawerProps {
   dimensionTitle: (dimensionId: string) => string;
 }
 
-export function ScoringLogsDrawer({ open, onClose, teamId, dimensionTitle }: ScoringLogsDrawerProps) {
+export function ScoringLogsSection({ open, onClose, teamId, dimensionTitle }: ScoringLogsSectionProps) {
   const [selectedStamp, setSelectedStamp] = useState<string | null>(null);
   useEffect(() => { if (!open) setSelectedStamp(null); }, [open]);
 
@@ -66,8 +66,12 @@ export function ScoringLogsDrawer({ open, onClose, teamId, dimensionTitle }: Sco
     open && selectedStamp ? `/api/assessment/teams/${encodeURIComponent(teamId)}/scoring-logs/${encodeURIComponent(selectedStamp)}` : null,
   );
 
+  if (!open) return null;
+
+  // A section under the scorecard's header (ledger S-7, AS-13), not a drawer.
   return (
-    <Drawer open={open} onClose={onClose} title="How it was assessed" subtitle={teamId} width={560}>
+    <Stack gap="none" className="max-h-[60vh] overflow-y-auto px-[var(--ui-page-gutter)] py-3 border-b border-border" data-testid="team-scoring-logs-section">
+    <DetailSection first title="How it was assessed" actions={<Button size="sm" variant="ghost" onClick={onClose}>Close</Button>}>
       {selectedStamp ? (
         <Stack gap="md">
           <Button variant="ghost" size="sm" onClick={() => setSelectedStamp(null)}>← All runs</Button>
@@ -139,6 +143,7 @@ export function ScoringLogsDrawer({ open, onClose, teamId, dimensionTitle }: Sco
           ]}
         />
       )}
-    </Drawer>
+    </DetailSection>
+    </Stack>
   );
 }

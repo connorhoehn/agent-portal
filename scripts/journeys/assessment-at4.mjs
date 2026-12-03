@@ -151,6 +151,29 @@ try {
     await page.close();
     return { ok: missing.length === 0, detail: `missing ${missing.length ? missing.join(', ') : 'none'}; ${file}` };
   });
+
+  // S-7 (AS-13): the scorecard's Exceptions and "How it was assessed" open under its header, not in a modal or drawer.
+  await step('AT4.f Exceptions and How it was assessed open in the page, not in a dialog', async () => {
+    const page = await open(jonas, dimA);
+    await page.getByRole('button', { name: 'Assessment review actions' }).first().click();
+    await page.getByRole('menuitem', { name: 'Exceptions' }).click();
+    const exceptions = page.getByTestId('team-exceptions-section');
+    await exceptions.waitFor({ timeout: 15_000 });
+    const rows = await exceptions.getByRole('row').count();
+    const dialogsA = await page.locator('[role="dialog"], [aria-modal="true"]').count();
+    const f1 = await shot(page, 'AT4f1-exceptions-in-page');
+    await exceptions.getByRole('button', { name: 'Close' }).click();
+    const closed = await exceptions.waitFor({ state: 'detached', timeout: 5_000 }).then(() => true, () => false);
+    await page.getByRole('button', { name: 'Assessment review actions' }).first().click();
+    await page.getByRole('menuitem', { name: 'How it was assessed' }).click();
+    const logs = page.getByTestId('team-scoring-logs-section');
+    await logs.waitFor({ timeout: 15_000 });
+    const dialogsB = await page.locator('[role="dialog"], [aria-modal="true"]').count();
+    const f2 = await shot(page, 'AT4f2-scoring-logs-in-page');
+    await page.close();
+    return { ok: rows > 1 && dialogsA === 0 && closed && dialogsB === 0,
+      detail: `exception rows ${rows}; dialogs ${dialogsA}/${dialogsB}; closed on Close ${closed}; ${f1}, ${f2}` };
+  });
 } finally {
   await browser.close();
   await fetch(`${middleware}/api/__mock/reset`, { method: 'POST' }).catch(() => {});
