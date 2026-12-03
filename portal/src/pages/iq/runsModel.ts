@@ -274,3 +274,12 @@ export function botRunSummary(
   }
   return out;
 }
+
+/**
+ * W-13 (WB-23): the Runs list narrowed to "Your machine" and nothing else, so an empty answer means no
+ * machine has run anything here yet — the page then points at Computers instead of "no run matches".
+ */
+export function isMachineRunsOnly(filters: Readonly<Record<string, string>>, query: string): boolean {
+  return filters['executor'] === 'local' && !query.trim()
+    && Object.entries(filters).every(([k, v]) => k === 'executor' || !v);
+}

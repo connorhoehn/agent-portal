@@ -9,13 +9,13 @@
 // holding ManageBots — sme), so the rail, the palette and the route admit exactly who the API serves.
 
 import { useNavigate, useSearchParams } from 'react-router';
-import { Banner, Button, DataTable } from '@connorhoehn/ui-components/shared';
+import { Banner, Button, DataTable, EmptyState } from '@connorhoehn/ui-components/shared';
 import { CollectionCommandPage } from '../../components/collections/CollectionCommandPage';
 import { CollectionCommandHost } from '../../components/collections/CollectionCommandHost';
 import { collectionCommandAdapter, resolveCollectionTarget } from '../../components/collections/collectionCommands';
 import { useDebouncedSearch } from '../../hooks/useDebouncedSearch';
 import { showingLabel } from '../../lib/format';
-import { DEBRIEF_FILTERS, EXECUTOR_FILTERS, OUTCOME_FILTERS } from './runsModel';
+import { DEBRIEF_FILTERS, EXECUTOR_FILTERS, OUTCOME_FILTERS, isMachineRunsOnly } from './runsModel';
 import { useRunbookNames } from '../runbooks/useRunbookNames';
 import { InFlightRuns } from './InFlightRuns';
 import { runColumns, runHref, useRunRows } from './runRows';
@@ -37,6 +37,7 @@ export default function IqRunsPage() {
 
   const visible = rows;
   const filtered = RUN_REPORT_FILTER_KEYS.some((k) => filters[k]) || !!query.trim();
+  const machinesHaveNoRuns = !!reports.data && rows.length === 0 && isMachineRunsOnly(filters, query);
   const commands = collectionCommandAdapter(RUN_REPORT_GRAMMAR, {
     id: 'run-reports-commands', label: 'Runs',
     setQuery: value => set('q', value),
@@ -81,6 +82,14 @@ export default function IqRunsPage() {
       {/* Ledger W-6: what runs now, above the finished reports, with its live state and a cancel. */}
       <InFlightRuns />
       {moreError && <Banner variant="error">Could not load older runs: {moreError}</Banner>}
+      {machinesHaveNoRuns ? (
+        <EmptyState
+          testId="iq-runs-no-machine-runs"
+          title="No run on your machines yet"
+          body="Runs appear here once a machine is paired and has taken work. Pair one, or hand work to a lab machine, on the Computers page."
+          actions={[{ label: 'Open Computers', onClick: () => navigate('/iq/computers') }]}
+        />
+      ) : (
       <DataTable
         narrow
         responsiveColumns
@@ -94,6 +103,7 @@ export default function IqRunsPage() {
         data-testid="iq-runs-table"
         emptyMessage={filtered ? 'No run matches these filters.' : 'No runs recorded yet.'}
       />
+      )}
       {reports.data?.next && <Button variant="secondary" size="sm" className="self-start" disabled={loadingMore} onClick={() => void loadMore()} data-testid="iq-runs-load-more">{loadingMore ? 'Loading…' : 'Load older runs'}</Button>}
       <CollectionCommandHost adapter={commands} />
     </CollectionCommandPage>
