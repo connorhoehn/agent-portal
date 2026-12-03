@@ -1,99 +1,26 @@
-# Next steps and recommendations
+# Next steps and recommendations: history and decisions
 
-The current list of open work is [ledger.md](ledger.md), written 25 November 2026. This file stays as history and as the record of decisions; several of its status lines are out of date.
+**Current status (2 December 2026).** Open work lives in [ledger.md](ledger.md), one row per item, with "Next, in order" at its top. This file is not a to-do list. It keeps three things:
 
-Written 6 November 2026, right after the hand-over sweep that replaced the working notes in every repository with a plain README. This is the list of what is loose, what is owed, and what I would do next, in the order I would do it. Each item says where to look.
+- **Section 9, the decision record.** The production decisions taken on 7 and 28 November, with their reasons. New decisions go there.
+- **The deploy owed since October** (below; ledger row P-1).
+- **Dated history.** Sections 7 to 15 record what each review, sweep and run found and did on the day it was written. Their status lines describe that day, not today; where one disagrees with the ledger, the ledger wins.
 
-The twelve repositories and how they depend on each other are described in [project-story.md](project-story.md). Section 7 is a security review of all twelve; read it before showing the stack to anyone outside, and fix the "first" list before deploying again. The short version: `distributed-core` is the only leaf, everything else stacks on it, and `aws-agentcore` (this repo) and `realtime-examples` sit on top and consume almost everything.
+The plans and status table written on 6 November, right after the hand-over sweep (repository states, finishing the sweep, making the repositories buildable, open decisions, product direction), were removed on 2 December: CI now runs in every repository, the access tenant is built on the mock, and the decisions are in section 9. That text is in the version history. The twelve repositories and how they depend on each other are in [project-story.md](project-story.md).
 
-## Where things stand
+## Milo
 
-| Repository | Default branch | State on 6 Nov 2026 |
-|---|---|---|
-| aws-agentcore | main | Clean, pushed. 181 commits in the last two weeks. |
-| ui-components | main | Pushed. The local checkout is 11 commits behind and has 139 uncommitted files (mostly `dist/`, nine under `src/components`). |
-| realtime-modules | main | Clean, pushed to `origin` (the old `slalom` remote is retired). |
-| service-runtime, pipeline-runtime, distributed-core, message-queue, platform-api, managed-nosql-store, live-video-streaming | main | Clean, pushed. |
-| event-catalog | main | Work is on `ui-components-2501`, 10 commits ahead of `main`. |
-| realtime-examples | main | Work is on `ui-components-2501`, 14 commits ahead of `main`. |
+Milo is the meeting and interview assistant (renamed from Nova on 15 November). Its turn-taking is being rebuilt to the plan in [milo-rebuild/REBUILD-PLAN.md](milo-rebuild/REBUILD-PLAN.md). What is open (the audio gate, the turn owner being off by default, the phase-1 deletions, latency, phases 2 and 3, split requests, the tile ring and the films' handoff) is in the ledger's M rows (its section "Milo and the films"); the meeting assistant's own open items are its A rows. The section "Meeting assistant (13 November 2026)" below is the history of the first build.
 
-The platform was last deployed to AWS on 26 and 27 October 2026 from a different machine. The credentials on this machine are not valid, so nothing here has been verified against the cloud since.
+## Owed from the October deploy (ledger P-1)
 
-## 1. Finish the sweep (this week)
-
-The sweep removed `docs/`, `CLAUDE.md`, `.claude/` and the skills folders. Some code still points at them.
-
-- **The `docs/` references in `scripts/` are triaged (7 November 2026).** Of the 25 judges and about 15 helpers named in the sweep, eight judges and nine helpers were kept, and the rest were deleted in two passes. A second pass this week removed the huddle storyboard tools in `scripts/demos/` (they read a `storyboard.json` that was deleted), the demo-content judge and its fixtures, `brief-contract.mjs`, `work-journeys.mjs`, and the `user-search-probe` Playwright spec whose helper scripts were gone. It also dropped a dead path from `scripts/audit-loop/run.sh` and reworded one README row so the newsroom-removal judge passes. The journey runner in `scripts/journeys/` stays because runbook mock bundles name it, but the maps and logs it walks no longer exist. All other `docs/` mentions are comments or output folders the scripts create. Nothing in `package.json` called the deleted files, and every `portal/e2e` spec now imports `measure.mjs` from `portal/e2e/lib/ui-dom-audit`. Four kept judges still fail on real debt, listed below. Details per file are in `scripts/README.md`.
-
-| script | verdict | reason |
-|---|---|---|
-| validate-honest-numbers.sh | kept, passes | Run with `--quick`. |
-| validate-nav-parity.sh | kept, passes | Run with `--quick`. |
-| validate-newsroom-removal.sh | kept, passes | Passes with `--quick` after the README row fix. |
-| validate-route-coverage.sh | kept, fails | 11 untested routes against a budget of 0. Real debt. |
-| validate-component-discipline.sh | kept, fails | Raw styled elements and style props over budget in `portal/src`. Real debt. |
-| validate-mock-floor.sh | kept, fails | `wire.json` and `writes.json` snapshots are stale against current handlers. |
-| validate-deploy-bug-classes.sh, validate-agent-eval.sh, validate-ui.sh | kept, not run | Run jest, a vite build, a venv, or the browser audit. Read only; no `docs/` dependency. |
-| check-tenant-manifest.mjs, tenant-manifest.test.mjs, check-uuid-binds.mjs | kept, pass | |
-| check-search-writers.mjs | kept, fails | Two real writers (`updateRoom`, `setBotEssential`) lack a search hook. |
-| build.sh, portal-publish.mjs, social-documents.mjs, audit-ui-dom.cjs | kept, not run | Build, publish or start servers. No removed-file reads; `audit-ui-dom.cjs` prints usage and finds the skill in the installed library. |
-| scripts/lib/*.test, audit-ui-inheritance.test.cjs, journeys maps and walk tests | kept, pass | |
-| 16 other `validate-*.sh` judges, `user-search-*`, `meeting-rooms-proof.mjs` | deleted (first pass) | Needed removed goal docs or journey logs. |
-| demos storyboard tools (13 files), demo-content judge set (4), `brief-contract.mjs`, `work-journeys.mjs`, 3 journey tests, `user-search-probe.spec.ts`, `user-search-catalog.ts` | deleted (this pass) | Needed removed storyboard, goal docs, map files or deleted helpers. |
-| `audit-loop/run.sh` | fixed | Removed a dead queue path. Not run. |
-- **Ten Playwright specs in `portal/e2e/` import `../../.claude/skills/ui-dom-audit/scripts/measure.mjs`, which no longer exists.** The same code lives in `ui-components/skills/ui-dom-audit`. Either copy `measure.mjs` into `portal/e2e/lib/` or install it from the library, then run `npm run audit:ui` in `portal/` to confirm.
-- **`tenants/manifest.json` has a comment pointing at `docs/deployment-enhancements/DE-29-tenant-manifest.md`.** Rewrite the comment so it explains the file on its own.
-- **Merge `ui-components-2501` into `main` in `realtime-examples` and `event-catalog`.** `main` has no commits the branch lacks, so both are fast-forwards. Until this is done, anyone cloning either repo lands on a stale default branch.
-- **Bring the local `ui-components` checkout up to date.** Pull `main`, then decide what to do with the 139 dirty files. The `dist/` changes are build output and can be dropped. The nine `src/components` edits need a look before they are committed or discarded.
-
-## 2. Make the repositories buildable by someone else (next two weeks)
-
-- **The portal vendors packed tarballs: 112 files, 227 MB in `portal/vendor/`.** Most are old `realtime-modules` builds (0.115.x with patches and provenance files). Keep only the two tarballs that `portal/package.json` and `middleware/package.json` pin today, delete the rest, and add a one-line README in the folder saying how to produce a new one.
-- **The two consumers pin different `realtime-modules` builds** (0.142.0 in the portal, 0.141.0 in the middleware) and the middleware reaches into `../portal/vendor` for its copy. Pin both to the same version and give the middleware its own `vendor/` entry, or publish the package to a registry and pin a version.
-- **Prefer tags over commit hashes for library pins.** `service-runtime` is pinned by a 40-character hash in `middleware/package.json`. That is exact, but it tells a reader nothing. Tag releases in each library and pin the tag.
-- **There is no continuous integration in `aws-agentcore`, `realtime-modules`, `service-runtime`, `pipeline-runtime`, `message-queue`, `event-catalog`, `platform-api` or `managed-nosql-store`.** Five of the twelve repos have GitHub workflows. Add a minimal one to each of the others that runs `npm test` and `npm run typecheck` on push. For this repo, run the middleware suite alone, as the README says, because two concurrent runs hang.
-- **Document the release order.** A change at the bottom of the stack ripples up through up to six repositories. Write the order down once (it is the layering in the story document) and the rule that each library change is one release, not several. Done 8 November 2026: `docs/release-order.md`.
-
-## 3. Prove the cloud deployment again (when credentials are back)
-
-These were owed from the 26 and 27 October deployment and have not been done.
+These were owed from the 26 and 27 October deployment. No document records them done; ledger row P-1 tracks them.
 
 - Rebuild and roll the middleware image, so the running service carries `realtime-modules` 0.140.0 or later. That release fixed the gateway race that showed up as a "parallel call" bug.
 - Run the cloud call smoke test with the seat settle delay set to zero.
 - Redeploy the devbox stack.
 - Run the page-thread migration. `infra/scripts/deploy.sh` refuses to deploy the middleware until it has run.
 - Apply the Aurora schema changes for the access tenant.
-
-## 4. Decisions that are still open
-
-These came up during October and were left for a person to decide. Each is small, but a default is currently standing in for an answer.
-
-- Program-owner scope on budgets and grants.
-- Who may edit SDLC policies.
-- Which roles see the guardrail editor.
-- Whether work-item comments require a steward check.
-- Deck save permissions, which currently differ by tenant. Decided for Work in sweep 11 (10 November): an initiative's deck is built, saved and revised by that initiative's own people, the rule every other initiative write asks; the other tenants are unchanged.
-- The access tenant: lanes A0 through A2 are built; native Postgres contracts and the admin wizard's person picker are not.
-- Capacity: one 1-vCPU middleware task is CPU-bound at around 100 calls and 1,000 sockets. The options are a larger task size, a smaller advertised profile, or the Redis multi-node router.
-
-## 5. Product direction
-
-This is where the work was heading, in the order I would pursue it. Each item is also the last chapter of the story document.
-
-1. **Budgets on real spend.** Meter every Bedrock dollar (agents, devbox, queued jobs, the backend itself) and land it on a budget. Budgets apply to people as well as initiatives. The maintenance bots get a reserved floor funded first, and the remainder is what features compete for. The user-budget and maintenance-reserve rows are built; the real metering is not.
-2. **The microVM runner.** A Firecracker or container runtime that clones a repository, loads a skill with pre-built context, executes a feature, commits, and opens a pull request, charged against a budget. The devbox stack and the local-compute worker in `tools/` are the starting points.
-3. **Bots.** Cron-driven skills with budgets, built on `pipeline-runtime`.
-4. **Distillation.** Agents record what they did, inventory it, and load it as a skill for the next run. Designed, untested.
-5. **Hangouts to work items.** Meeting rooms shipped on 16 October but are barely tested. The path is recording, transcription, then a pipeline that turns the transcript into work items.
-
-Two things I would not spend time on: the Bedrock AgentCore retrieval and search agents from the original project, and anything that re-adds hand-rolled UI outside `ui-components`.
-
-## 6. For whoever picks this up
-
-- Start with the README in this repo, then [project-story.md](project-story.md), then `realtime-modules` and `ui-components`. Those three carry most of the product.
-- Run locally with `tilt up` or the two `npm run dev` commands in the README. No AWS access is needed for that.
-- Everything removed in the sweep is in git history. The last commit before the sweep in this repo is `5b6b828c`. The goal documents, validators' specifications and the fifty-five deployment-enhancement specs are all under `docs/` there.
-- Treat `ui-components` as the only place UI primitives live, and `realtime-modules` as the only place realtime hooks live. The whole stack depends on that rule holding.
 
 ## 7. Security review (6 November 2026)
 
@@ -241,7 +168,7 @@ Checked and clean: mock endpoints return 404 outside mock mode; the realtime tok
 - **High** Lobby admission fail-open by default (see "fix first" 7).
 - **Medium** Cognito tokens checked only for issuer and RS256: no client id, no `token_use`; tenant comes from `custom:orgId`. Whether app clients can write that attribute is unverified. `src/middleware/auth.ts:141-145`.
 - **Low** CORS echoes any Origin with credentials; the `SKIP_AUTH` guard depends on `NODE_ENV=production`, which the image never sets. `src/app.ts:53-56`, `src/middleware/auth.ts:108-115`.
-- The lobby-authority call forwards the user's bearer token to whatever `LOBBY_AUTHORITY_URL` says, and the documented example is plain `http://`. `docs/lobby-authority.md:75`.
+- The lobby-authority call forwards the user's bearer token to whatever `LOBBY_AUTHORITY_URL` says, and the documented example is plain `http://`. (The lobby-authority guide that documented it was removed in the sweep.)
 - Dependencies: 1 critical (`proxy-addr`), 13 high (`multer`, `sharp`/libvips, `body-parser`, `js-yaml`, all with fixes).
 
 ### live-video-streaming
@@ -463,31 +390,7 @@ The rule everywhere: `INSECURE_DEV_MODE=true` is the opt-in, `NODE_ENV=productio
 
 ### Still open, in order
 
-1. **Deploy.** Nothing here has run in AWS. The migration order is in `infra/SECURITY-NOTES.md`; the first deploy needs `-c kbMasterSecret=true`, `apply_all_seed.py --roles-only`, a certificate or `-c allowHttpOrigin=true`, and the Helm placeholders filled in.
-2. **Fail-open leftovers: closed** (2026-11-07, f3a90e18). Only `INSECURE_DEV_MODE=true` opens a middleware security default now; the 17 former `test.failing` cases in `middleware/src/lib/__tests__/fail-closed-startup.test.ts` pass as plain tests, and `docs/fail-open-audit.md` §2 lists what that row left open.
-3. **Agent runtime usage: closed** (2026-11-07, `ce3d4628`). Every agent reports `usage` and `model` on its final event and sync response; the ledger prices chat turns from it. Still unverified against a deployed runtime: that AgentCore serialises the plain-dict `RUN_FINISHED` the same way as the SDK's pydantic events (the BFF reads both spellings).
-4. **microVM runner: built, unproven.** Behind `-c microvm=true`; turn-on steps and the unverified list are in `docs/microvm-runner-design.md` §16. Known gaps from the build: a second attempt cannot push the same branch (no lease on `push`); `boot` compares the frozen `library_sha` with the current library, so a runbook publish between freeze and boot fails the run; the hold's default TTL (35 min) is shorter than the task cap (55 min); the runtime ARN is read from `MICROVM_RUNTIME_ARN` only, not SSM; Claude runs as main.py's uid (the real fix is a second uid); the egress-denied metric needs a firewall-log join nobody provides.
-5. **CI: green in all eight repos** (8 November 2026). `GH_PACKAGES_TOKEN` on every repo is currently the owner's `gh` CLI token (`repo` scope); logging out of `gh` revokes it, so swap in a dedicated classic PAT when convenient. Checkout runs with `persist-credentials: false` (the checkout credential otherwise overrides the token on `github:` installs). The middleware suite runs as three jest shards (~30 min each on a hosted runner); realtime-modules has a 45-minute cap; managed-nosql-store's docker e2e is opt-in (`MNS_E2E_DOCKER=1`); event-catalog installs its admin app's dependencies; platform-api moved to distributed-core 0.51.2 (its old pin compiled native `lz4`). The ui-components `publish.yml` still publishes `@connorhoehn/ui-components` to GitHub Packages on `v*` tags and has not run since the rename.
-6. **Known flakes.** managed-nosql-store's Raft tests under machine load (`global-tables-e2e` too); distributed-core's Raft integration suite under load; the dashboard UI tests in live-video-streaming (44, pre-existing); message-queue's `batched-queue` throughput benchmark.
-7. **ui-components local checkout.** Your own checkout is 50 commits behind origin with 139 uncommitted files; it was deliberately not touched.
-8. **Deploy manifests that now refuse to start.** `k8s/crds/middleware-workload.yaml` sets neither the signing secret nor the policy store (it used to start and deny everything; now it exits 2 naming them). live-video-streaming's `k8s/base/prometheus.yaml` scrapes `/api/metrics` without a token and will get 401 until a bearer token from a secret is configured. realtime-examples callers must move to `signServiceRequest` before service-runtime 0.8.0 drops body-only envelopes.
-9. **Agents' legacy static header: closed** (`19b7efc9`). The agents send `x-lab-auth` only when `SERVICE_AUTH_LEGACY_HEADERS=accept`, and the middleware refuses the bare header by default.
-10. **Voice navigator: built** (8 November 2026; section 11 "Built"). Left: a shell-output primitive and tooltip `detail` in ui-components, the `DEVBOX_COMMAND_ALLOWLIST` opt-in for `test`/`lint`/`build`, the owner's daily-minutes question, and the first real session in a deployed environment.
-11. **Security fixes of 9 November 2026: on a branch, not merged.** Branch `worktree-agent-a9dd8fc645ab735a0`, one commit per item:
-    - invocation traces scoped to the caller unless the role is fleet-wide (`0d1ff701`). This covered `routes/invocations.ts` only, and fleet-wide meant every tenant; sweep 9 applies one scope to every route that returns trace text and keeps fleet-wide roles inside their own tenant
-    - `AUTH_DEMO_MODE` only beside the dev flag, with a boot assert (`cdf66348`)
-    - dev-mode bind on `127.0.0.1` unless `BIND_HOST` is set (`60999969`)
-    - devbox resume refused and the workspace wiped when a box changes hands (`ef038038`)
-    - search agent without a web fetch (`2868232b`)
-    - supervisor: signed `auth` block, server-derived sub-agent sessions, prompts logged as length and hash, ingestion confined to the run's prefix (`21cabdf5`)
-    - knowledge-base registration takes the tenant from the session (`f58a82bc`)
-    - body-parser 2.4.0 (`108412a5`)
-    - gateway inbound brake on unless the dev flag is set (`e1e198ce`)
-    - retrieval tenant filter and a published guardrail on every runtime (`8161abd6`)
-
-    Deploy notes: the middleware stack creates `AGENT_INVOKE_SECRET`. Until both the middleware and the supervisor run this code, the supervisor treats every call as the least-privileged orgiq member. The runtimes now need the guardrail stack's published version (or `-c guardrailVersion=<n>`). Compose and other containerised middlewares set `BIND_HOST=0.0.0.0`.
-12. **Still open in this repository: closed on 10 November.** One knowledge-base data source per tenant with a Bedrock metadata filter (`0d61acf7`; the migration in `infra/SECURITY-NOTES.md` still has to run in a deployed environment), ingestion syncs only from the signed run parameters (`c78a4ba3`), document delimiters in every agent (`597bb157`), the demo identities as a dev-only seed (`44f045a7`), and a nonce on every signed invoke (`2ba974f4`). See "Open security items" at the top of §7.
-13. **Other public repositories: closed.** platform-api 0.1.8 (`c860f38`): the tool check on the `/api/v2` run route, the `SKIP_AUTH` loopback-bind rule (it needs a loopback bind or an explicit network-bind opt-in), request-bound or loopback-only access to the internal metrics routes, language-model steps started with an empty tool list, and the CI step that removes the token-bearing git rewrites after install. ui-components 2.515.8 and 2.515.9: every link through the safe-URL check, control characters refused first. event-catalog's uncached query behind `/metrics` followed on 10 November: a 30-second cache with one refresh in flight and a rate limit (event-catalog 0.10.8, `25fd768`).
+Removed on 2 December 2026: this was the open list as of 8 November. Its open items are ledger rows now (deploy P-1 and P-22, the microVM runner, CI, the k8s manifests P-7, known flakes); the closed ones are recorded in the sweeps below and in the version history.
 
 ### Sweep 9 (9 November, evening)
 
