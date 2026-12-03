@@ -2,8 +2,9 @@
 //
 // Was a hand-rolled fixed-position overlay: its own backdrop, its own card
 // shadow, its own ✕, and a hardcoded white background that stayed white in
-// every theme. Modal already is all of that. The one behaviour worth keeping
-// is that once provisioning has STARTED the dialog stops being dismissable —
+// every theme. Then it was a Modal; now it is a section of the knowledge
+// base's page under its header (ledger S-7, WB-45). The one behaviour worth
+// keeping is that once provisioning has STARTED the section offers no Cancel —
 // closing it would drop the only progress stream the user has.
 
 import { useState } from 'react';
@@ -13,14 +14,14 @@ import {
   Inline,
   InlineAlert,
   MetaLine,
-  Modal,
+  PageSection,
   Stack,
 } from '@connorhoehn/ui-components/shared';
 import { ProvisioningProgress } from '../../../components/kb/ProvisioningProgress.js';
 import { writeJson } from '../../../lib/writeJson';
 import type { KbRegistryEntry } from './types';
 
-export function ProvisionModal({
+export function ProvisionSection({
   kb,
   open,
   onClose,
@@ -52,14 +53,15 @@ export function ProvisionModal({
     setStarted(true);
   }
 
+  if (!open) return null;
+
+  // Once the stream is live the Close button below an error is the only exit,
+  // and only after a failure.
   return (
-    <Modal
-      open={open}
-      // Backdrop and ✕ are inert once the stream is live; the Close button
-      // below the error is the only exit, and only after a failure.
-      onClose={started ? () => {} : close}
+    <PageSection
+      size="sm"
       title={started ? 'Provisioning in progress' : 'Provision knowledge base'}
-      maxWidth={460}
+      data-testid="kb-provision-section"
     >
       <Stack gap="md">
         <MetaLine size="sm" items={[kb.name, <code key="slug">{kb.slug}</code>]} />
@@ -101,6 +103,6 @@ export function ProvisionModal({
           </>
         )}
       </Stack>
-    </Modal>
+    </PageSection>
   );
 }

@@ -44,7 +44,7 @@ import { DocumentsTab } from './kb/DocumentsTab';
 import { IngestionJobsTab } from './kb/IngestionJobsTab';
 import { KbPipelineChain } from './kb/KbPipelineChain';
 import { LandingZoneTab } from './kb/LandingZoneTab';
-import { ProvisionModal } from './kb/ProvisionModal';
+import { ProvisionSection } from './kb/ProvisionSection';
 import { SyncButton } from './kb/SyncButton';
 import { canDelete, canProvision, canSync, effectiveStatus, shortModel } from './kb/kbFormat';
 import type { KbDetailResponse, KbTabId } from './kb/types';
@@ -140,6 +140,7 @@ export function KBDetailPage() {
                 variant={kb.status === 'FAILED' ? 'danger-solid' : 'secondary'}
                 size="md"
                 onClick={() => setProvisionOpen(true)}
+                disabled={provisionOpen}
               >
                 {kb.status === 'FAILED' ? 'Re-provision' : 'Provision'}
               </Button>
@@ -165,6 +166,14 @@ export function KBDetailPage() {
         </InlineAlert>
       )}
 
+      {/* S-7 (WB-45): Provision opens here, under the header, not in a modal. */}
+      <ProvisionSection
+        kb={kb}
+        open={provisionOpen}
+        onClose={() => setProvisionOpen(false)}
+        onComplete={refresh}
+      />
+
       <KbPipelineChain kb={kb} reconciled={reconciled} />
 
       <Stack gap="md">
@@ -178,13 +187,6 @@ export function KBDetailPage() {
         {activeTab === 'ingestion-jobs' && <IngestionJobsTab kb={kb} />}
         {activeTab === 'configuration' && <ConfigurationTab kb={kb} />}
       </Stack>
-
-      <ProvisionModal
-        kb={kb}
-        open={provisionOpen}
-        onClose={() => setProvisionOpen(false)}
-        onComplete={refresh}
-      />
     </Stack>
   );
 }
