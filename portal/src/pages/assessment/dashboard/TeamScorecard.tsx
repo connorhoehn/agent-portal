@@ -75,6 +75,7 @@ import { ScoringLogsDrawer } from './ScoringLogsDrawer';
 import { StoriesPanel } from './StoriesPanel';
 import { TeamActionsMenu } from './TeamActionsMenu';
 import { ChangeLeadSection } from './ChangeLeadSection';
+import { ArchiveTeamSection } from './ArchiveTeamSection';
 import { previousLevels, previousResultCounts, previousResultLine } from './teamLifecycleModel';
 import { TeamFiles } from './TeamFiles';
 import { RoundsPanel } from './RoundsPanel';
@@ -113,6 +114,7 @@ export function TeamScorecard({ teamId, tab, onTabChange, revealDiscussion = fal
   const [detailsOpen, setDetailsOpen] = useState(false);
   // AT-10: Change lead opens a section under the header.
   const [leadEditing, setLeadEditing] = useState(false);
+  const [archiving, setArchiving] = useState(false);
   const [exceptionsOpen, setExceptionsOpen] = useState(false);
   const [scoringLogsOpen, setScoringLogsOpen] = useState(false);
   // Certification ('scorecard') is always mounted; the other panes mount on
@@ -270,12 +272,11 @@ export function TeamScorecard({ teamId, tab, onTabChange, revealDiscussion = fal
             <TeamActionsMenu
               teamId={team.id}
               teamName={team.name}
-              currentLead={team.assessment_lead}
-              onChangeLead={() => setLeadEditing(true)}
+              onChangeLead={() => { setArchiving(false); setLeadEditing(true); }}
               openQuestions={team.followups_open}
               onStartRound={() => onTabChange('rounds')}
               onChanged={refresh}
-              onDeleted={() => navigate('/assessment/teams')}
+              onArchive={() => { setLeadEditing(false); setArchiving(true); }}
             />
           </Inline>
         }
@@ -289,6 +290,11 @@ export function TeamScorecard({ teamId, tab, onTabChange, revealDiscussion = fal
       {leadEditing && (
         <ChangeLeadSection teamId={team.id} currentLead={team.assessment_lead} version={team.updated_at}
           onClose={() => setLeadEditing(false)} onChanged={refresh} />
+      )}
+      {/* S-7: Archive is confirmed here, under the header, with what it does spelled out — not in a dialog. */}
+      {archiving && (
+        <ArchiveTeamSection teamId={team.id} teamName={team.name} currentLead={team.assessment_lead}
+          onClose={() => setArchiving(false)} onArchived={() => navigate('/assessment/teams')} />
       )}
       {/* AT-2: a signed-off round is locked; said under the header, with the way to the next round. */}
       {locked && (

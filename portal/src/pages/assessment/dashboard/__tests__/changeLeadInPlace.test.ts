@@ -25,3 +25,18 @@ test('the stale-save refusal is kept and shown in the section', () => {
   assert.match(section, /status === 409/);
   assert.match(section, /data-testid="lead-save-conflict"/);
 });
+
+// S-7: Archive team is confirmed in the page too, with the consequence spelled out.
+const archive = read('ArchiveTeamSection.tsx');
+
+test('the team actions menu opens no dialog for Archive team', () => {
+  assert.doesNotMatch(menu, /<ConfirmDialog\b|<Modal\b/);
+  assert.match(menu, /onSelect: onArchive/);
+});
+
+test('Archive team is a section on the scorecard page that says what archiving does', () => {
+  assert.match(archive, /data-testid="team-archive-section"/);
+  assert.match(archive, /leaves the desk and the lists/);
+  assert.match(archive, /restore it from the desk's Archived filter/);
+  assert.match(scorecard, /<ArchiveTeamSection\b/);
+});

@@ -7,24 +7,18 @@
 // `PATCH /teams/:id`, `POST reset-assessment` and `DELETE /teams/:id` gate on
 // server-side (routes/assessment.ts), so an item is absent, not merely
 // disabled, for a role that lacks it. Archive is restorable from the desk's
-// Archived filter; nothing is destroyed.
+// Archived filter; nothing is destroyed. Archive is confirmed in the page under
+// the header (ArchiveTeamSection, S-7), not in a dialog.
 
-import { useState } from 'react';
-import {
-  ConfirmDialog,
-  DropdownMenu,
-} from '@connorhoehn/ui-components/shared';
+import { DropdownMenu } from '@connorhoehn/ui-components/shared';
 import { teamActionKeys, type TeamActionKey } from './teamLifecycleModel';
 import { useCapabilities } from '../../../lib/capabilities';
-import { toastError, toastSuccess } from '../../../lib/toastStore';
-import { sendJson } from '../../../lib/writeJson';
 import { useNavigate } from 'react-router';
 import { deckPaths } from '../decks/decksApi';
 
 interface TeamActionsMenuProps {
   teamId: string;
   teamName: string;
-  currentLead: string;
   /** Change lead chosen — the scorecard opens its in-page section (AT-10). */
   onChangeLead: () => void;
   /** The scorecard's open follow-up count, named in the reset confirmation. */
@@ -32,64 +26,35 @@ interface TeamActionsMenuProps {
   /** Start a new round chosen: the scorecard opens its Rounds & reports tab (AT-2). */
   onStartRound: () => void;
   onChanged?: () => void;
-  /** Archive succeeded — the team has left the desk, navigate away from its scorecard. */
-  onDeleted: () => void;
+  /** Archive team chosen — the scorecard opens its in-page confirmation (ArchiveTeamSection, S-7). */
+  onArchive: () => void;
 }
 
-export function TeamActionsMenu({ teamId, teamName, currentLead, onChangeLead, onStartRound, onDeleted }: TeamActionsMenuProps) {
+export function TeamActionsMenu({ teamId, teamName, onChangeLead, onStartRound, onArchive }: TeamActionsMenuProps) {
   const { can, ready } = useCapabilities();
-  const [deleteOpen, setDeleteOpen] = useState(false);
   const navigate = useNavigate();
-  const [busy, setBusy] = useState(false);
 
   const canScore = ready && can('ScoreAssessment');
   const canDeck = ready && can('RunAssessmentAgent');
   const canLifecycle = ready && can('ManageTeamLifecycle');
   if (!canScore && !canDeck && !canLifecycle) return null;
 
-  async function archiveTeam() {
-    setBusy(true);
-    try {
-      await sendJson(`/api/assessment/teams/${encodeURIComponent(teamId)}`, 'DELETE');
-      toastSuccess(null, 'Team archived', `${teamName} (${teamId}) has left the desk. Restore it from the desk's Archived filter.`);
-      setDeleteOpen(false);
-      onDeleted();
-    } catch (err) {
-      toastError(null, 'Could not archive', (err as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  }
-
   const ITEMS: Record<TeamActionKey, { label: string; danger?: boolean; onSelect: () => void }> = {
     deck: { label: 'Create review deck', onSelect: () => navigate(deckPaths.newPage(teamId)) },
     lead: { label: 'Change lead', onSelect: onChangeLead },
     // AT-2: a reset starts the next round, with a reason, on the Rounds & reports tab (in place, no dialog).
     reset: { label: 'Start a new round', onSelect: onStartRound },
-    archive: { label: 'Archive team', danger: true, onSelect: () => setDeleteOpen(true) },
+    archive: { label: 'Archive team', danger: true, onSelect: onArchive },
   };
 
   return (
-    <>
-      <DropdownMenu
-        trigger="⋯"
-        triggerLabel={`Actions for ${teamName}`}
-        align="end"
-        sections={[{
-          items: teamActionKeys({ canDeck, canScore, canLifecycle }).map((key) => ITEMS[key]),
-        }]}
-      />
-
-      <ConfirmDialog
-        open={deleteOpen}
-        onConfirm={() => void archiveTeam()}
-        onCancel={() => setDeleteOpen(false)}
-        title="Archive team?"
-        tone="caution"
-        confirmLabel={busy ? 'Archiving…' : 'Archive team'}
-        confirmDisabled={busy}
-        body={`${teamName} (${teamId}) leaves the desk and the lists. Its scores, evidence, submissions and history are kept, a lead can restore it from the desk's Archived filter, and ${currentLead.trim() || 'its lead'} is told.`}
-      />
-    </>
+    <DropdownMenu
+      trigger="⋯"
+      triggerLabel={`Actions for ${teamName}`}
+      align="end"
+      sections={[{
+        items: teamActionKeys({ canDeck, canScore, canLifecycle }).map((key) => ITEMS[key]),
+      }]}
+    />
   );
 }
