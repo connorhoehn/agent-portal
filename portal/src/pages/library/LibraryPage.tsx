@@ -29,7 +29,7 @@ import { UnavailableNotice } from '../../components/UnavailableNotice';
 import { useCrumbLabel } from '../../lib/crumbLabels';
 import { useCapabilities } from '../../lib/capabilities';
 import { useSession } from '../../lib/auth';
-import { AssetDrawer } from './AssetDrawer';
+import { AssetDetail } from './AssetDetail';
 import {
   KIND_HINT, KIND_LABEL, KIND_ORDER,
   TIER_HINT, TIER_LABEL, TIER_ORDER,
@@ -175,7 +175,7 @@ export default function LibraryPage() {
       railHeader={<SearchInput value={searchText} onChange={onSearchChange} placeholder="Search assets…" aria-label="Search Agent library" className="w-full" />}
       railNotice={libraryFailure ? <UnavailableNotice error={libraryFailure} what="library assets" source={LIBRARY_SOURCE} onRetry={refresh} /> : isLoading && !data ? <EmptyState title="Loading assets…" /> : assets.length === 0 ? <EmptyState title="No assets in this view" /> : undefined}
     >
-    {openId ? <AssetDrawer key={openId} id={openId} onOpenAsset={setOpenId} onBack={() => setOpenId(null)} /> :
+    {openId ? <AssetDetail key={openId} id={openId} onOpenAsset={setOpenId} onBack={() => setOpenId(null)} /> :
     // The overview owns the table's command input; the input docks at the
     // bottom of the content column (CollectionCommandHost → ColumnDock).
     <Stack gap="none" className="min-w-0">

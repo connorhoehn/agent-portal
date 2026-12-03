@@ -1,4 +1,4 @@
-// One asset, in the drawer: what it takes and what sits next to it.
+// One asset, in the page beside the list: what it takes and what sits next to it.
 //
 // The panels answer the questions the list cannot:
 //
@@ -32,7 +32,7 @@ function RatifyingDesign({ id }: { id: string }) {
   );
 }
 
-export function AssetDrawer({ id, onOpenAsset, onBack }: { id: string; onOpenAsset: (id: string) => void; onBack: () => void }) {
+export function AssetDetail({ id, onOpenAsset, onBack }: { id: string; onOpenAsset: (id: string) => void; onBack: () => void }) {
   const { data, isLoading, error, refresh } = useFetch<AssetDetail>(`/api/library/${encodeURIComponent(id)}`, 0);
 
   if (error && isNotFoundError(error)) {

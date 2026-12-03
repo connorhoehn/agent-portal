@@ -1,11 +1,11 @@
-// The eval panel — the piece that turns "never evaluated" (AssetDrawer's
+// The eval panel — the piece that turns "never evaluated" (AssetDetail's
 // Health & usage panel, when evalPassRate is null) into something a reviewer
 // can act on: what the suite actually checks, what the last run found per
 // case, and a button to run it again against the version on screen.
 //
 // Self-contained by design (see the module header this was built under): the
 // drawer owner drops it in wherever it fits rather than this file reaching
-// into AssetDrawer's layout decisions.
+// into AssetDetail's layout decisions.
 
 import { useId, useState } from 'react';
 import {

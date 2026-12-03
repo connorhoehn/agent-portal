@@ -6,7 +6,7 @@ import { useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { RecordLink } from '../decisions/RecordLink';
 import {
-  Banner, Button, Chip, DetailSection, Inline, InlineAlert, PickerDialog, Stack, StatusPill, T,
+  Banner, Button, Chip, ChoiceList, ChoiceRow, DetailSection, Inline, InlineAlert, LoadingState, Stack, StatusPill, T,
 } from '@connorhoehn/ui-components/shared';
 import { useFetch } from '../../hooks/useFetch';
 import { useCapabilities } from '../../lib/capabilities';
@@ -78,9 +78,26 @@ export function WorkItemRunbooks({ workItemId, preview, onChanged }: { workItemI
           ))}
           {canPin && (
             <Inline gap="sm" align="center">
-              <Button variant="secondary" size="sm" disabled={busy || pins.length >= 5} onClick={() => setPicking(true)} data-testid="pin-runbook">Pin a runbook</Button>
+              <Button variant="secondary" size="sm" disabled={busy || pins.length >= 5 || picking} onClick={() => setPicking(true)} data-testid="pin-runbook">Pin a runbook</Button>
               {pins.length >= 5 && <T size="xs" tone="tertiary">Five are pinned already.</T>}
             </Inline>
+          )}
+          {/* The picker opens here, under its button, never in a dialog (ledger S-7). */}
+          {canPin && picking && (
+            <Stack gap="sm" data-testid="pin-picker">
+              <T size="xs" tone="secondary" wrap>A pinned runbook goes into this item’s next run first, whatever the selector scores it. Only runbooks that apply to this item are offered.</T>
+              {library.isLoading && !library.data ? <LoadingState label="Loading runbooks…" />
+                : options.length === 0 ? <T size="sm" tone="tertiary">No other published runbook applies to this item.</T>
+                : <ChoiceList>
+                  {options.map((o) => (
+                    <ChoiceRow key={o.id} title={o.label} description={o.description} disabled={busy}
+                      onSelect={() => { setPicking(false); void write([...pins, o.id]); }} data-testid={`pin-option-${o.id}`} />
+                  ))}
+                </ChoiceList>}
+              <Inline gap="sm" justify="end">
+                <Button variant="ghost" size="sm" onClick={() => setPicking(false)}>Cancel</Button>
+              </Inline>
+            </Stack>
           )}
           {refusal && <InlineAlert tone="error" data-testid="pin-refusal">{refusal}</InlineAlert>}
         </Stack>
@@ -127,18 +144,6 @@ export function WorkItemRunbooks({ workItemId, preview, onChanged }: { workItemI
         )}
       </DetailSection>
 
-      <PickerDialog
-        open={picking}
-        title="Pin a runbook"
-        body="A pinned runbook goes into this item’s next run first, whatever the selector scores it. Only runbooks that apply to this item are offered."
-        options={options}
-        loading={library.isLoading && !library.data}
-        emptyText="No other published runbook applies to this item."
-        confirmLabel="Pin"
-        onCancel={() => setPicking(false)}
-        onPick={(id) => { setPicking(false); void write([...pins, id]); }}
-        data-testid="pin-picker"
-      />
     </Stack>
   );
 }
