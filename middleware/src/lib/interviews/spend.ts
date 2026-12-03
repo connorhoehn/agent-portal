@@ -76,11 +76,14 @@ export function parseInterviewSourceId(sourceId: string): (InterviewRef & { part
   return { openingId: m[1]!, interviewId: m[2]!, part: m[3] as InterviewSpendPart, key: m[4]! };
 }
 
-/** The call a meeting-assistant source id is for (`ma:<call>`, `…:x<n>`, `…:tokens`, `…:minutes…`, `…:watch:<n>`, top-ups). */
+/**
+ * The call a meeting-assistant source id is for (`ma:<call>`, `…:x<n>`, `…:tokens`, `…:minutes…`, `…:watch:<n>`, top-ups, and
+ * Milo's metered rows `…:transcribe|speech|decide:<key>`, ledger M-5).
+ */
 export function callOfMeetingSourceId(sourceId: string): string | null {
   const sid = sourceId.replace(TOPUP, '');
   if (!sid.startsWith('ma:')) return null;
-  const m = /^ma:(.+?)(?::minutes(?::\d+:\d+)?|:watch:\d+|(?::x\d+)?(?::tokens)?)$/.exec(sid);
+  const m = /^ma:(.+?)(?::minutes(?::\d+:\d+)?|:watch:\d+|:(?:transcribe|speech|decide):[A-Za-z0-9]+|(?::x\d+)?(?::tokens)?)$/.exec(sid);
   return m ? m[1]! : null;
 }
 

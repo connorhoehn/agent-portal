@@ -50,7 +50,8 @@ describe('source ids', () => {
   });
 
   it('every meeting-assistant id names its call', () => {
-    for (const sid of ['ma:call-7', 'ma:call-7:x2', 'ma:call-7:tokens', 'ma:call-7:x1:tokens', 'ma:call-7:minutes', 'ma:call-7:minutes:1:2', 'ma:call-7:watch:3', 'ma:call-7#topup-1']) {
+    for (const sid of ['ma:call-7', 'ma:call-7:x2', 'ma:call-7:tokens', 'ma:call-7:x1:tokens', 'ma:call-7:minutes', 'ma:call-7:minutes:1:2', 'ma:call-7:watch:3', 'ma:call-7#topup-1',
+      'ma:call-7:transcribe:a1b2c3', 'ma:call-7:speech:a1b2c3', 'ma:call-7:decide:a1b2c3']) {
       expect(callOfMeetingSourceId(sid)).toBe('call-7');
     }
     expect(callOfMeetingSourceId('learning:run-1')).toBeNull();
@@ -215,6 +216,19 @@ describe('the meeting assistant\'s ids, when an interview call\'s policy names t
     // $9 of listening is more than the iOS opening allows per interview.
     expect(held).toMatchObject({ kind: 'capped', gate: 'interview-cap', capUsd: 8 });
     expect(await interviewOfSpend('ma:call-elsewhere')).toBeNull();
+  });
+
+  it('Milo\'s metered transcription, speech and Decide rows count against the interview\'s cap (ledger M-5)', async () => {
+    interviewsFixture.rows().find((i) => i.id === 'iv-c3k8w2ma')!.callId = 'call-aiko';
+    const payer = interviewsPayer({ inviterId: 'u-wen' });
+    for (const [kind, cost] of [['transcribe', 3], ['speech', 2], ['decide', 2.5]] as const) {
+      await recordSpend({ source: payer.source, sourceId: `ma:call-aiko:${kind}:k1`, initiativeId: null, boxId: null, actorId: 'u-wen', model: 'm', costUsd: cost, costBasis: 'estimated' });
+    }
+    const state = await interviewSpendState({ openingId: 'op-ios', interviewId: 'iv-c3k8w2ma' });
+    expect(state.interview.spentUsd).toBe(7.5);
+    // $8 per interview: $0.50 is left, so a $1 hold is refused and a $0.50 one passes.
+    expect((await reserve('iv-c3k8w2ma', 1)).ok).toBe(false);
+    expect((await reserve('iv-c3k8w2ma', 0.5)).ok).toBe(true);
   });
 
   it('the payer: the opening pays under this source, on no initiative', () => {

@@ -71,6 +71,8 @@ export interface ListeningOptions {
   epochNow?: () => number;
   /** Counts and states only: never audio, never transcript text. */
   log?: (row: Record<string, unknown>) => void;
+  /** Every ms of audio streamed to any person's transcription stream, silence fill included (ledger M-5). Flushed when a stream or the side closes. */
+  meter?: { streamed(ms: number): void; flush(): void };
 }
 
 interface Sentence { id: string; text: string; named: boolean; startMs: number; lastMs: number }
@@ -196,10 +198,12 @@ export function createListeningSide(opts: ListeningOptions): ListeningSide {
         const silence = Buffer.alloc((gap / HANDSFREE.frameMs) * HANDSFREE.frameBytes);
         lane.stream!.append(silence);
         lane.streamMs += gap;
+        opts.meter?.streamed(gap);
       }
     }
     lane.stream!.append(pcm);
     lane.streamMs += HANDSFREE.frameMs;
+    opts.meter?.streamed(HANDSFREE.frameMs);
     lane.lastStreamedEnd = atMs + HANDSFREE.frameMs;
   };
 
@@ -306,6 +310,7 @@ export function createListeningSide(opts: ListeningOptions): ListeningSide {
         if (gen !== lane.generation || lanes.get(lane.userId) !== lane || closing) return;
         log({ event: 'listening-stream-closed', userId: lane.userId, error: e.error ? String(e.error).slice(0, 80) : null });
         lane.stream = null;
+        opts.meter?.flush();
         // Its open sentences will never get a final from this stream: they end here, as heard.
         const open = [...lane.sentences.values()]; lane.sentences.clear();
         for (const s of open) finishSentence(lane, s, s.text, s.lastMs);
@@ -426,6 +431,7 @@ export function createListeningSide(opts: ListeningOptions): ListeningSide {
         lane.stream = null;
       }
       lanes.clear();
+      opts.meter?.flush();
       closing = (async () => {
         let timer: ReturnType<typeof setTimeout> | undefined;
         const bounded = new Promise<void>((r) => { timer = setTimeout(r, CLOSE_WAIT_MS); (timer as { unref?: () => void }).unref?.(); });

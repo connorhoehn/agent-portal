@@ -43,6 +43,7 @@ function rig(opts: { audioMs?: number; ttsFails?: 'before' | 'after-1s'; hold?: 
     clear: () => { events.push('clear'); },
     post: async (l) => { events.push(`post:${l.text}`); },
     voice, now: () => t, sleep: async (ms) => { t += ms; await Promise.resolve(); },
+    meter: () => {},
   };
   return { deps, policy, events, pushes, marks, time: () => t };
 }
@@ -161,4 +162,17 @@ it('the mouth says lines one at a time, and stopAll drops the queue', async () =
   expect((await three).outcome).not.toBe('spoken');
   expect((await four).outcome).toBe('unspoken');
   expect(r.events).not.toContain('tts:Fourth.');
+});
+
+it('the characters sent to the voice are metered once it took the line, heard or broken; nothing when it never did (ledger M-5)', async () => {
+  const run = async (opts: Parameters<typeof rig>[0]) => {
+    const r = rig(opts);
+    const meter = jest.fn();
+    await speakLine({ call: CALL, policy: r.policy, line: LINE }, { ...r.deps, meter }).done;
+    return meter;
+  };
+  expect(await run({})).toHaveBeenCalledWith(CALL.callId, LINE.text.length, 'fake');
+  expect(await run({ audioMs: 3000, ttsFails: 'after-1s' })).toHaveBeenCalledTimes(1);
+  expect(await run({ hold: false })).not.toHaveBeenCalled();
+  expect(await run({ ttsFails: 'before' })).not.toHaveBeenCalled();
 });

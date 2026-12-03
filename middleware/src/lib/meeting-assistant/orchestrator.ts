@@ -62,6 +62,7 @@ import { handsfreeEnabled } from './handsfree-flag.js';
 import { HandsfreeTalking } from './handsfree/talking.js';
 import { HandsfreeRuntime } from './handsfree/runtime.js';
 import { createListeningSide } from './handsfree/listening.js';
+import { transcriptionMeter } from './usage-meter.js';
 import { createHandsfreeRules, handsfreeFamilyRules } from './handsfree/rules.js';
 import { openAiTranscriberFactory } from '../voice/openai-transcribe.js';
 import { HANDSFREE, type HandsfreeClock, type HandsfreeRules, type HandsfreeRun, type HeardLine, type ListeningSide } from './handsfree/types.js';
@@ -2839,7 +2840,7 @@ function hookProposals(): void {
  */
 export function productionHandsfree(call: PolicyCall, clock: HandsfreeClock, roster: () => readonly string[], hears: (callId: string, userId: string) => boolean = (c, u) => assistantAudio().hears(c, u)): { listening: ListeningSide; rules: HandsfreeRules } {
   return {
-    listening: createListeningSide({ callId: call.callId, transcriber: openAiTranscriberFactory(), clock, consented: (userId) => hears(call.callId, userId) }),
+    listening: createListeningSide({ callId: call.callId, transcriber: openAiTranscriberFactory(), clock, consented: (userId) => hears(call.callId, userId), meter: transcriptionMeter(call.callId) }),
     rules: createHandsfreeRules({ roster: () => roster() }),
   };
 }

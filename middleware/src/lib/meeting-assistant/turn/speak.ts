@@ -19,6 +19,7 @@ import { trace } from '../trace.js';
 import { VOICE_FRAME_BYTES, VOICE_FRAME_MS, VOICE_SAMPLE_RATE } from '../voice.js';
 import { speechBackend, type SpeechBackend, type SpeechResult } from '../../voice/speech.js';
 import type { SpokenLine, SpokenOutcome, TurnPolicy } from './types.js';
+import { meterSpeech } from '../usage-meter.js';
 
 /** How far ahead of real playout frames may be sent. */
 export const PLAYOUT_LEAD_MS = 300;
@@ -66,6 +67,8 @@ export interface SpeakDeps {
    * onset in a clean mic, turn-owner.ts), then once it resumes, with how long it was paused; `signal` aborts the wait. Absent: never paused.
    */
   held?(signal: AbortSignal): Promise<number>;
+  /** Book the characters sent to the voice against the call's payer (ledger M-5). Absent: usage-meter.ts `meterSpeech`. Never blocks. */
+  meter?(callId: string, chars: number, model: string): void;
 }
 
 export interface Speaking {
@@ -151,8 +154,10 @@ async function run(req: SpeakRequest, deps: SpeakDeps, stopSignal: AbortSignal):
       }
     })();
     let ttsFailed = false;
+    let voiceId = 'unknown-voice';
     try {
       const voice = deps.voice ?? speechBackend();
+      voiceId = voice.id;
       if (voice.sampleRate !== VOICE_SAMPLE_RATE) throw new Error('the voice backend is not at the relay sample rate');
       result.tts = await voice.speak(line.text, {
         signal, now,
@@ -163,6 +168,8 @@ async function run(req: SpeakRequest, deps: SpeakDeps, stopSignal: AbortSignal):
     } catch {
       ttsFailed = !signal.aborted;
     }
+    // The voice was sent the line (it echoed the exact text back): its characters are spent, heard or not (ledger M-5).
+    if (confirmed) (deps.meter ?? meterSpeech)(req.call.callId, line.text.length, voiceId);
     ended = true;
     if (ttsFailed || otherWords) pending = Buffer.alloc(0);
     nudge();

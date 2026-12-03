@@ -98,6 +98,8 @@ describe('online: defaults overlaid by the parameter', () => {
     for (const [id, p] of Object.entries(snap.prices)) {
       // The devbox's Claude profiles, plus the voice navigator's one OpenAI delegation model (G11).
       if (id === 'gpt-6-luna') expect(p.source).toMatch(/OpenAI API list price/);
+      // Milo's Decide model (ledger M-5): labelled an estimate, since its own price was not read.
+      else if (id === 'gpt-5.4-mini') expect(p.source).toMatch(/^Estimate:/);
       else {
         expect(id.startsWith('anthropic.claude-')).toBe(true);
         expect(p.source).toMatch(/first-party list price/);

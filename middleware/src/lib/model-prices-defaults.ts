@@ -60,6 +60,19 @@ const OPENAI_EFFECTIVE_FROM = '2026-11-08';
  */
 export const OPENAI_LIVE_USD_PER_MINUTE = 0.05;
 
+/**
+ * Milo's three per-unit meters (ledger M-5, audit F8; lib/meeting-assistant/usage-meter.ts). ESTIMATES, booked with
+ * `cost_basis = 'estimated'`; each has an env override of the same name, read by usage-meter.ts.
+ *  - MILO_TRANSCRIBE_USD_PER_MINUTE: one person's streamed audio on `gpt-live-transcribe`, per minute streamed. $0.017 is the
+ *    figure the Milo audit used for F8 (docs/milo-rebuild/AUDIT-2026-11-19.md); not re-read from a price page.
+ *  - MILO_TTS_USD_PER_1M_CHARS: text sent to `gpt-4o-mini-tts`, per million characters. That model bills text-in and audio-out
+ *    tokens; $15 per million characters is OpenAI's per-character list price for its `tts-1` voice, which comes to about
+ *    $0.015 a spoken minute, the same order as the token pricing. An estimate until a usage block is read.
+ * The Decide model's tokens are priced at its row in the table below (`gpt-5.4-mini`).
+ */
+export const MILO_TRANSCRIBE_USD_PER_MINUTE = 0.017;
+export const MILO_TTS_USD_PER_1M_CHARS = 15;
+
 /** $/MTok on the page → $/1K here. */
 function perK(perMillion: number): number {
   return perMillion / 1000;
@@ -83,5 +96,12 @@ export const DEFAULT_MODEL_PRICES: Readonly<Record<string, ModelPriceEntry>> = O
   'gpt-6-luna': {
     input: perK(0.10), output: perK(0.50), cacheRead: perK(0.01),
     source: OPENAI_SOURCE, effectiveFrom: OPENAI_EFFECTIVE_FROM,
+  },
+  // Milo's Decide model (lib/meeting-assistant/turn/decide.ts DEFAULT_DECIDE_MODEL), ledger M-5. AN ESTIMATE: the GPT-5 mini
+  // list price ($0.25 input, $0.025 cached, $2.00 output per million tokens), not read for gpt-5.4-mini itself.
+  'gpt-5.4-mini': {
+    input: perK(0.25), output: perK(2.00), cacheRead: perK(0.025),
+    source: 'Estimate: the GPT-5 mini list price, not read for gpt-5.4-mini; override in SSM /orgiq/pricing/model_prices',
+    effectiveFrom: '2026-12-02',
   },
 });

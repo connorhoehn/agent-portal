@@ -14,6 +14,7 @@ import { requestToolChoice, TextToolError, type TextToolReply, type TextToolRequ
 import type { ResponsesFunctionTool } from '../../voice/catalogue.js';
 import { policyForLobby, type PolicyCall } from '../policy.js';
 import { trace } from '../trace.js';
+import { meterDecide } from '../usage-meter.js';
 import {
   CORE_TOOLS, isCoreTool, TENANT_INSTRUCTIONS_MAX,
   type CoreToolName, type Decision, type DecisionReason, type HeardLine, type MiloAction, type MiloTool, type TurnPolicy, type TurnSentence,
@@ -87,6 +88,8 @@ export interface DecideDeps {
   modelReads?: (call: PolicyCall) => Promise<(userId: string | null) => boolean>;
   model?: string;
   timeoutMs?: number;
+  /** Book the call's tokens against the call's payer (ledger M-5). Absent: usage-meter.ts `meterDecide`. Never blocks. */
+  meter?: (callId: string, model: string, usage: { input: number; output: number } | null) => void;
 }
 
 async function readsOf(call: PolicyCall, deps: DecideDeps): Promise<(userId: string | null) => boolean> {
@@ -150,6 +153,8 @@ export async function decide(input: DecideInput, deps: DecideDeps = {}): Promise
     trace('turn.decide', { outcome: reason, kind: e instanceof TextToolError ? e.kind : 'error' });
     return fallback(reason);
   }
+  // The model answered, so its tokens were spent, whatever Decide makes of the reply.
+  (deps.meter ?? meterDecide)(call.callId, req.model, reply.usage);
   const done = (d: Decision): Decision => {
     trace('turn.decide', { outcome: d.kind === 'none' ? 'no-role' : d.reason, tool: d.kind === 'tool' ? d.tool : d.kind, ms: Math.round(reply.ms), model: req.model, input: reply.usage?.input, output: reply.usage?.output });
     return d;

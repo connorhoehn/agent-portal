@@ -35,12 +35,12 @@ const voiced = (n: number): Buffer => { const b = Buffer.alloc(n * 48); for (let
 const quiet = (n: number): Buffer => Buffer.alloc(n * 48);
 const flush = (): Promise<void> => new Promise((r) => setImmediate(r));
 
-function setup(consented: (u: string) => boolean = () => true, factory?: () => Promise<PersonTranscriber>) {
+function setup(consented: (u: string) => boolean = () => true, factory?: () => Promise<PersonTranscriber>, meter?: { streamed(ms: number): void; flush(): void }) {
   const clock = new FakeClock();
   const streams: ScriptedStream[] = [];
   const keywords: string[][] = [];
   const side = createListeningSide({
-    callId: 'c1', clock, consented, epochNow: () => 1_700_000_000_000,
+    callId: 'c1', clock, consented, epochNow: () => 1_700_000_000_000, ...(meter ? { meter } : {}),
     transcriber: factory ?? (async (input) => { keywords.push([...input.keywords]); const s = new ScriptedStream(); streams.push(s); return s; }),
   });
   const seen: { [K in keyof ListeningEvents]: Array<ListeningEvents[K]> } = { line: [], name: [], sentence: [], words: [], lane: [], frame: [] };
@@ -54,6 +54,20 @@ function setup(consented: (u: string) => boolean = () => true, factory?: () => P
 }
 
 describe('the listening side', () => {
+  it('meters exactly the audio it streams, and flushes it when the side closes (ledger M-5)', async () => {
+    let metered = 0; let flushes = 0;
+    const { side, streams, feed } = setup(() => true, undefined, { streamed: (ms) => { metered += ms; }, flush: () => { flushes += 1; } });
+    await side.open('u1', 'Una');
+    feed('u1', quiet(3000), 0);
+    expect(metered).toBe(0);
+    feed('u1', voiced(500), 3000);
+    feed('u1', quiet(2000), 3500);
+    expect(metered).toBe(streams[0]!.streamMs);
+    expect(metered).toBeGreaterThan(0);
+    await side.close();
+    expect(flushes).toBe(1);
+  });
+
   it('opens a stream with the name as a keyword', async () => {
     const { side, keywords, seen } = setup();
     await side.open('u1', 'Una');

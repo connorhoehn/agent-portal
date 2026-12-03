@@ -39,7 +39,7 @@ const said = (who: string, text: string, via: TurnSentence['via'] = 'name'): Tur
 const reply = (r: Partial<TextToolReply>): TextToolReply => ({ call: null, text: '', usage: { input: 1, output: 1 }, ms: 5, ...r });
 function model(answer: (req: TextToolRequest) => Partial<TextToolReply>): DecideDeps & { requests: TextToolRequest[] } {
   const requests: TextToolRequest[] = [];
-  return { requests, modelReads: async () => (u) => u !== 'dee', request: async (req) => { requests.push(req); return reply(answer(req)); } };
+  return { requests, meter: () => {}, modelReads: async () => (u) => u !== 'dee', request: async (req) => { requests.push(req); return reply(answer(req)); } };
 }
 const pick = (name: string, args: object = {}) => () => ({ call: { name, arguments: JSON.stringify(args) } });
 const LINES: Record<string, string> = { time_left: 'You have about twelve minutes left.', repeat_question: 'The question is: design a rate limiter.', introduce: 'Hi, I am Milo.' };
@@ -259,4 +259,15 @@ describe('the Decide model and its request on the wire', () => {
 it('the turn core imports nothing from a tenant folder', () => {
   const dir = join(__dirname, '..', 'turn');
   for (const f of readdirSync(dir)) expect(readFileSync(join(dir, f), 'utf8')).not.toMatch(/from '[^']*interviews\//);
+});
+
+it('every Decide call that reached the model is metered with its tokens; a timeout books nothing (ledger M-5)', async () => {
+  const meter = jest.fn();
+  const answered = { ...model(pick('time_left')), meter, request: async () => reply({ call: { name: 'time_left', arguments: '{}' }, usage: { input: 900, output: 40 } }) };
+  await decide({ call: CALL, policy: policy(), sentence: said('cara', 'Milo, how long do I have?'), recent: [], lastAction: null }, answered);
+  expect(meter).toHaveBeenCalledWith('c1', DEFAULT_DECIDE_MODEL, { input: 900, output: 40 });
+  meter.mockClear();
+  const timedOut = { ...model(pick('time_left')), meter, request: async () => { throw new TextToolError('slow', 'timeout'); } };
+  await decide({ call: CALL, policy: policy(), sentence: said('cara', 'Milo, how long do I have?'), recent: [], lastAction: null }, timedOut);
+  expect(meter).not.toHaveBeenCalled();
 });
