@@ -15,7 +15,8 @@ import { readFileSync } from 'node:fs';
 import type { SqlParameter } from '@aws-sdk/client-rds-data';
 import { exec, withTransaction } from '../aurora.js';
 import { _resetColumnProbes } from '../column-probe.js';
-import { recordBotRunSpend, recordSpend, ledgerMismatches, recordAgentProjectRunSpend, getBoxSpend, getActorSpend } from '../spend-ledger.js';
+import { thresholdChecksSettled } from '../../lib/budget-thresholds.js';
+import { recordBotRunSpend, recordSpend, ledgerMismatches, recordAgentProjectRunSpend, getBoxSpend, getActorSpend, bookedForRuns, chargeOf } from '../spend-ledger.js';
 import { listBudgets } from '../budgets.js';
 import { backfillSpendLedger } from '../../lib/backfill-spend-ledger.js';
 import { finishRun } from '../agent-projects.js';
@@ -102,6 +103,10 @@ const count = async (where = 'TRUE') => Number((await rows(`SELECT COUNT(*) AS n
     jest.mocked(withTransaction).mockImplementation(((fn: (tx: typeof rows) => Promise<unknown>) => fn(rows)) as never);
   });
 
+  // A settle starts a budget-threshold check in the background; let it finish before the
+  // next test's TRUNCATE, or the two take their locks in opposite orders and deadlock.
+  afterEach(() => thresholdChecksSettled());
+
   beforeEach(async () => {
     delete process.env['SPEND_LEDGER'];
     _resetColumnProbes();
@@ -119,6 +124,28 @@ const count = async (where = 'TRUE') => Number((await rows(`SELECT COUNT(*) AS n
         ('00000000-0000-0000-0000-000000000002', NULL, 'marketplace', 'done', 0.25, 'w-1', 'job-owned', NOW()),
         ('00000000-0000-0000-0000-000000000003', '00000000-0000-0000-0000-0000000000b1', 'cron', 'failed', NULL, NULL, NULL, NOW()),
         ('00000000-0000-0000-0000-000000000004', '00000000-0000-0000-0000-0000000000b1', 'cron', 'skipped', NULL, NULL, NULL, NOW());`);
+  });
+
+  it('bookedForRuns folds a run\'s ledger rows by its reference; chargeOf answers only the person charged', async () => {
+    await backfillSpendLedger({ dryRun: false }); // books bot run 2, which carries job-owned
+    const at = { initiativeId: 'p-beta', boxId: null, model: null };
+    await recordSpend({ ...at, source: 'job', sourceId: 'job-x:1', actorId: 'u-sme', costUsd: 0.1 });
+    await recordSpend({ ...at, source: 'job', sourceId: 'job-x:2', actorId: 'u-sme', costUsd: 0.2 });
+    await recordSpend({ ...at, source: 'job', sourceId: 'job-y:1', actorId: 'u-sme', costUsd: null });
+    await recordSpend({ ...at, source: 'agent_project_run', sourceId: 'apr-1', actorId: 'u-ann', costUsd: 0.5 });
+    const booked = await bookedForRuns(['job-owned', 'job-x', 'job-y', 'apr-1', 'nothing', '', 'job-x']);
+    expect(booked.get('job-owned')).toMatchObject({ usd: 0.25, botId: null });
+    expect(booked.get('job-x')).toMatchObject({ usd: 0.3, actorId: 'u-sme' }); // two attempts, one run
+    expect(booked.get('job-y')).toMatchObject({ usd: null });
+    expect(booked.get('apr-1')).toMatchObject({ usd: 0.5, actorId: 'u-ann', botId: null });
+    expect([...booked.keys()].sort()).toEqual(['apr-1', 'job-owned', 'job-x', 'job-y']);
+    expect((await bookedForRuns([])).size).toBe(0);
+
+    expect(await chargeOf('job', 'job-x:1', 'u-sme')).toMatchObject({ usd: 0.1 });
+    expect(await chargeOf('job', 'job-x:1', 'u-ann')).toBeNull(); // someone else's row
+    expect(await chargeOf('job', 'job-y:1', 'u-sme')).toBeNull(); // unknown cost
+    expect(await chargeOf('agent_project_run', 'job-x:1', 'u-sme')).toBeNull(); // another source
+    expect(await chargeOf('job', 'job-z:1', 'u-sme')).toBeNull();
   });
 
   it('backfills settled runs once, resolves attribution, and leaves the owned job out', async () => {

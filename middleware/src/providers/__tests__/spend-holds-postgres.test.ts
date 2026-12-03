@@ -19,6 +19,7 @@ import { readFileSync } from 'node:fs';
 import type { SqlParameter } from '@aws-sdk/client-rds-data';
 import { exec, withTransaction } from '../aurora.js';
 import { _resetColumnProbes } from '../column-probe.js';
+import { thresholdChecksSettled } from '../../lib/budget-thresholds.js';
 import { reserveSpend } from '../../lib/spend-holds.js';
 import { recordSpend } from '../spend-ledger.js';
 import { backfillSpendLedger } from '../../lib/backfill-spend-ledger.js';
@@ -162,6 +163,10 @@ const one = async (q: string) => (await rows(q))[0] ?? {};
     jest.mocked(exec).mockImplementation(rows as never);
     jest.mocked(withTransaction).mockImplementation(inTransaction as never);
   });
+
+  // A settle starts a budget-threshold check in the background; let it finish before the
+  // next test's TRUNCATE, or the two take their locks in opposite orders and deadlock.
+  afterEach(() => thresholdChecksSettled());
 
   beforeEach(async () => {
     delete process.env['SPEND_LEDGER'];
