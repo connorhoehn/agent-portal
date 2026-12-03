@@ -50,6 +50,8 @@ export default function RunbooksModule() {
           items={items}
           storageKey="runbooks-rail"
           railLabel="Runbooks navigation"
+          // Under 40rem the section rail becomes one row of links over the page (S-8, WB-58).
+          narrow
           contentAs="section"
           contentLabel="Runbooks"
           renderNavItem={(item, children) => {

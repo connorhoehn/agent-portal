@@ -15,6 +15,7 @@
 //   W4.t  the decided decision's header names who decided it (Vera), not its assigned decider, and no longer says what it needs (WP-13)
 //   W4.p  the Designs page says designs are opened by agents and cannot be started here (WP-9)
 //   W4.r  Vera (an Access approver) adds a contributor: Add contributor lists herself and her reports, says who files for anyone else, and opens the Access request with the initiative and the person chosen (WP-10)
+//   W4.w  at 390x844 Runbooks lands on its first runbook at the full width under a back control; back shows the list at the full width, a chosen runbook fills the width again, and back shows the list; at 1440 the rail sits beside the record (S-8)
 //   W4.s  Theo (no Access role) is told who can add a contributor; the server offers him nobody (WP-10)
 //   W4.u  Vera cancels a mistaken item with a reason, asked in place; it leaves the sprint board and the
 //         sprint's count drops; its page says who cancelled it and why; a cancel with no reason is refused;
@@ -484,6 +485,45 @@ try {
     const read = await json(await theo.request.get(`${portal}/api/graph/projects/p-auth-migration/add-contributor`));
     return { ok: pickers === 0 && read?.scope === 'none' && read?.people?.length === 0 && /access admin/.test(said),
       detail: `"${said}"; picker ${pickers}; server scope ${read?.scope}; ${f}` };
+  });
+
+  // S-8 (ui-components 2.555.0): at phone width a list-rail page shows its list at the full width, a chosen
+  // record at the full width under a back control, and the back control shows the list again.
+  await step('W4.w', async () => {
+    const page = await open(vera, '/iq/runbooks', (p) => p.locator('[data-list-rail] [data-narrow]').first());
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForTimeout(400);
+    const frame = page.locator('[data-list-rail] [data-narrow]').first();
+    const measure = () => frame.evaluate((f) => {
+      const rail = f.querySelector('nav[data-testid$="-rail"]')?.getBoundingClientRect();
+      const pane = f.querySelector('[data-testid$="-pane"]')?.getBoundingClientRect();
+      const back = f.querySelector('[data-testid$="-narrow-back"]')?.getBoundingClientRect();
+      return { showing: f.getAttribute('data-narrow'), railW: Math.round(rail?.width ?? 0), paneW: Math.round(pane?.width ?? 0), back: !!back && back.width > 0,
+        sideways: document.documentElement.scrollWidth > window.innerWidth + 1 };
+    });
+    // The library opens its first runbook, so the page lands on a record: back shows the list.
+    const landed = await measure();
+    if (landed.showing === 'record') await page.locator('[data-list-rail] [data-testid$="-narrow-back"]').first().click();
+    await page.waitForTimeout(400);
+    const list = await measure();
+    const f1 = await shot(page, 'W4w-phone-list');
+    await page.locator('[data-list-rail] li[data-row-id] [data-ui-row-main]').nth(1).click();
+    await page.waitForFunction(() => document.querySelector('[data-list-rail] [data-narrow]')?.getAttribute('data-narrow') === 'record', null, { timeout: 20_000 }).catch(() => undefined);
+    await page.waitForTimeout(400);
+    const record = await measure();
+    const f2 = await shot(page, 'W4w-phone-record');
+    await page.locator('[data-list-rail] [data-testid$="-narrow-back"]').first().click();
+    await page.waitForTimeout(400);
+    const back = await measure();
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.waitForTimeout(300);
+    const wide = await measure();
+    const f3 = await shot(page, 'W4w-desktop');
+    await page.close();
+    const ok = list.showing === 'list' && list.railW >= 370 && !list.sideways
+      && record.showing === 'record' && record.paneW >= 370 && record.railW === 0 && record.back && !record.sideways
+      && back.showing === 'list' && back.railW >= 370 && wide.railW > 0 && wide.railW < 400 && wide.paneW > 600;
+    return { ok, detail: `landed ${landed.showing}; list ${JSON.stringify(list)}; record ${JSON.stringify(record)}; back ${JSON.stringify(back)}; 1440 ${JSON.stringify(wide)}; ${f1}, ${f2}, ${f3}` };
   });
 } finally {
   await browser.close();

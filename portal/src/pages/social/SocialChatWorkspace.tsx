@@ -43,7 +43,7 @@ import { landingChannel, landingDm, landingTeamChannel } from './landingSelectio
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { ViewportFillRegion } from '@connorhoehn/ui-components';
 import {
-  ActivePeopleGrid, AddPeoplePicker, ChannelMentionsPanel, ConversationRail, CreateChannelDialog, CreateTeamDialog,
+  ActivePeopleGrid, AddPeoplePicker, ChannelMentionsPanel, MembersPanel, ConversationRail, CreateChannelDialog, CreateTeamDialog,
   NewConversationPanel, RAIL_SECTION_CONTENT_INSET, RailSectionHeader, TeamChannelTree, useRailSectionMemory,
   type ActivePerson, type ConversationRailSection, type CreateChannelDialogInput, type CreateTeamDialogInput, type RailSelection,
 } from '@connorhoehn/ui-components/social';
@@ -61,7 +61,6 @@ import { useEmbeddedSocial } from '../../components/shell/EmbeddedSocial';
 import SocialConversation, { conversationView } from './SocialConversation';
 import { ChannelManageStrip } from './ChannelManageStrip';
 import { ChannelMembersPane } from './ChannelMembersPane';
-import { TeamMembersPane } from './TeamMembersPane';
 import CallLogPane, { type CallsResponse } from './CallLogPane';
 import RecordingsPane from './RecordingsPane';
 import { roomSummaryTargets } from './socialRoomSummary';
@@ -80,7 +79,7 @@ import { createDebouncer } from '../../hooks/debounce';
 import type { SharedWorkMessage } from './SharedWorkView';
 import { newMessageChannels } from './socialRailLive';
 import {
-  findTeamChannel, namesFrom, teamCandidates, teamTreeItems,
+  findTeamChannel, namesFrom, teamCandidates, teamMemberRemovable, teamTreeItems,
   type SocialRecording, type SocialTeam, type SocialTeamMember,
 } from './socialPlatform';
 import { useSocialCall, useSocialFooterContext, type SocialFooterContext } from './useSocialCall';
@@ -854,9 +853,14 @@ export default function SocialChatWorkspace({ route, embedding }: { route: Socia
               {mayManageTeams ? 'Only this team\'s owner adds or removes people.' : 'A moderator who owns this team adds or removes people.'}
             </InlineAlert>
           )}
-          <TeamMembersPane teamName={detail.data.team.name} me={me} canManage={canEditMembers}
-            members={members.map((m) => ({ userId: m.userId, displayName: m.displayName, role: m.role === 'owner' ? 'owner' : 'member' }))}
-            onAdd={() => setAdding(true)} onRemove={(userId, reason) => teamMembership('DELETE', userId, focusTeamId, reason)} />
+          {/* The library panel asks in the row before removing (ui-components 2.555.0, U-4); the team's only owner has no Remove. */}
+          <Stack gap="sm" data-testid="social-team-members">
+            <MembersPanel data-testid="social-team-member" canManage={canEditMembers} currentUserId={me}
+              members={members.map((m) => ({ id: m.userId, name: m.displayName, role: m.role === 'owner' ? 'owner' as const : 'member' as const }))}
+              canRemove={(m) => teamMemberRemovable(members, me, canEditMembers, m.id)} removeReason removeFrom={detail.data.team.name}
+              {...(canEditMembers ? { onAdd: () => setAdding(true) } : {})}
+              onRemove={(userId, reason) => teamMembership('DELETE', userId, focusTeamId, reason)} />
+          </Stack>
         </Stack>
       );
     }

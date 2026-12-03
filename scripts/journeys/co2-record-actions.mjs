@@ -167,14 +167,17 @@ try {
     await card.waitFor({ timeout: 20_000 });
     const reason = turn.getByTestId('agent-action-reason');
     await reason.waitFor({ timeout: 10_000 });
-    const applyBefore = await turn.getByRole('button', { name: 'Apply' }).count();
+    // Apply shows but is disabled until the reason is given (ui-components 2.555.0 confirmDisabled).
+    const applyBefore = await turn.getByRole('button', { name: 'Apply' }).isEnabled().catch(() => false) ? 1 : 0;
+    const applyShown = await turn.getByRole('button', { name: 'Apply' }).count();
     const asked = await text(turn);
     const file = await shot(vPage, 'CO2-i-vera-cancel-asks-why');
     await reason.fill('Fixed by the session rewrite');
-    await turn.getByRole('button', { name: 'Apply' }).waitFor({ timeout: 10_000 });
+    let applyAfter = false;
+    for (let i = 0; i < 40 && !applyAfter; i++) { applyAfter = await turn.getByRole('button', { name: 'Apply' }).isEnabled().catch(() => false); if (!applyAfter) await vPage.waitForTimeout(250); }
     const before = await item(vera, REFRESH);
-    return { ok: body.operations?.[0]?.needsReason?.field === 'cancelReason' && applyBefore === 0 && /Why is it cancelled\?/.test(asked) && before.status !== 'cancelled',
-      detail: `needsReason ${JSON.stringify(body.operations?.[0]?.needsReason)}; Apply before the reason ${applyBefore}, after 1; "${asked.slice(0, 200)}"; item still ${before.status}; ${file}` };
+    return { ok: body.operations?.[0]?.needsReason?.field === 'cancelReason' && applyBefore === 0 && applyShown === 1 && !!applyAfter && /Why is it cancelled\?/.test(asked) && before.status !== 'cancelled',
+      detail: `needsReason ${JSON.stringify(body.operations?.[0]?.needsReason)}; Apply shown ${applyShown}, enabled before the reason ${applyBefore}, after ${!!applyAfter}; "${asked.slice(0, 200)}"; item still ${before.status}; ${file}` };
   });
 
   // CO-2 slice 2: a proposal survives a reload. Pending comes back pending; applied comes back as a record.

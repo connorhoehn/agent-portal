@@ -403,8 +403,8 @@ try {
   await teamPane.getByTestId('social-team-member-reason-u-theo').fill('Moving to the platform team');
   await shot(lena, '8-lena-team-remove-confirm');
   await teamPane.getByTestId('social-team-member-confirm-remove-u-theo').click();
-  const teamGone = await until(async () => (await teamPane.locator('tbody tr', { hasText: 'Theo Chang' }).count()) === 0);
-  check('Theo leaves the table after Lena confirms', !!teamGone);
+  const teamGone = await until(async () => (await teamPane.locator('li', { hasText: 'Theo Chang' }).count()) === 0);
+  check('Theo leaves the list after Lena confirms', !!teamGone);
   const teamBell = await until(async () => {
     const items = (await (await theoCtx.request.get(`${PORTAL}/api/notifications/unread`)).json()).notifications ?? [];
     return items.find((n) => n.payload?.kind === 'team-member-removed') ?? null;

@@ -249,7 +249,8 @@ test('narrow width: the list rail stacks; a record shows full width under a back
   assert.match(list, /data-narrow="list"/);
   assert.doesNotMatch(list, /narrow-back/, 'no back control on the list');
   const wide = await renderLogging({ source: 'jobs', rows, selectedKey: rowKey(record), record }, '/iq/logging/jobs/sweep-runs/sr-1');
-  assert.doesNotMatch(wide, /data-narrow=/, 'without onShowList the frame has no narrow form');
+  // Since ui-components 2.555.0 (S-8) a frame without `narrow` takes the library's automatic form.
+  assert.match(wide, /data-narrow-auto=""/, 'without onShowList the frame takes the automatic narrow form');
 });
 
 test('the pipelines tenant: Voice and Pipelines are offered, and the view renders at /pipelines/logging', async () => {

@@ -317,7 +317,7 @@ const whenWords = (iso: string): string => {
 /** One request to act: the question, then the proposal card with Apply and Discard, or what Apply did (CO-2). */
 function ActionTurnView({ turn, onApply, onDiscard, onReason }: { turn: ActionTurn; onApply: () => void; onDiscard: () => void; onReason: (n: number, reason: string) => void }) {
   const card = proposalCard(turn.proposal, turn.reasons);
-  // A cancel, a close or a reopen needs a reason: asked here, on that operation; Apply shows once it is given.
+  // A cancel, a close or a reopen needs a reason: asked here, on that operation; Apply stays disabled until it is given (ui-components 2.555.0 confirmDisabled, U-4).
   const holding = !card.nothingToConfirm && card.reasonsMissing;
   const done = turn.applied ? appliedSummary(turn.applied) : null;
   return <Stack gap="sm" className="border-t border-border pt-3 first:border-t-0 first:pt-0" data-testid="agent-action-turn">
@@ -327,10 +327,10 @@ function ActionTurnView({ turn, onApply, onDiscard, onReason }: { turn: ActionTu
     {turn.state === 'waiting' && <VoiceConfirmCard
       pending={{
         title: card.nothingToConfirm ? 'Nothing to apply' : holding ? 'Say why first' : card.applicable.length === 1 ? 'Apply this change' : `Apply these ${card.applicable.length} changes`,
-        requestId: turn.id, detail: card.lines, refusals: card.refusals, nothingToConfirm: card.nothingToConfirm || holding,
+        requestId: turn.id, detail: card.lines, refusals: card.refusals, nothingToConfirm: card.nothingToConfirm, confirmDisabled: holding,
         confirmLabel: 'Apply', cancelLabel: card.nothingToConfirm ? 'Dismiss' : 'Discard', clickOnly: true, onConfirm: onApply, onCancel: onDiscard,
       }}
-      hint={card.nothingToConfirm ? 'The agent proposed only changes you are not allowed to make.' : holding ? 'Apply shows once every reason below is filled in.' : 'Each change runs as you, with your own permissions.'}
+      hint={card.nothingToConfirm ? 'The agent proposed only changes you are not allowed to make.' : holding ? 'Apply turns on once every reason below is filled in.' : 'Each change runs as you, with your own permissions.'}
       autoFocus={false} data-testid="agent-action-proposal" />}
     {turn.state === 'waiting' && card.askReasons.map(ask => <FormField key={ask.n} label={`${ask.ask} (${ask.line})`}>
       {({ id }) => <Input id={id} value={turn.reasons?.[ask.n] ?? ''} maxLength={500} onChange={e => onReason(ask.n, e.target.value)} data-testid="agent-action-reason" />}
