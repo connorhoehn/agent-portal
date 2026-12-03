@@ -22,7 +22,7 @@
 // (`…/channels`, `…/dms`, `…/teams`, `…/rooms`, `…/calls`, `…/recordings`)
 // shows only its own section, the same rule as /social/* (one workspace).
 //
-// Layout (docs/layout-cascade.md): the primary rail, then the ConversationRail
+// Layout: the primary rail, then the ConversationRail
 // as the page's one section rail, flush and full height, then the content
 // column whose first row is the trail (Work › Communication) and whose title
 // follows it — `SectionContent`.
@@ -242,7 +242,7 @@ function SocialPlaneMount({ route, tenant, base, crumbs, pageCalls, pageMissed }
             onOpenItem={(open) => setDetail(sharedItemDetail(open, () => navigate(location.pathname)))} />
         ),
       }} />
-      {/* Detail opens far right first (docs/communication-plane-goal.md §4): the library SidePane, owned by this page. */}
+      {/* Detail opens far right first: the library SidePane, owned by this page. */}
       {detail && <SidePane title={detail.title} {...(detail.subtitle ? { subtitle: detail.subtitle } : {})} onClose={() => setDetail(null)}
         paneId="plane-detail" widthPx={PLANE_DETAIL_WIDTH}>{detail.body}</SidePane>}
     </>

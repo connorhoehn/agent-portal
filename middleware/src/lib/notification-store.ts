@@ -1,4 +1,4 @@
-// Where the gateway's notification inbox lives (docs/social-tenant-design.md §3.3, §3.5).
+// Where the gateway's notification inbox lives.
 //
 // realtime-modules' `RedisNotificationStore` persists each user's inbox as a
 // sorted set + a read-state hash, and with no Redis client it persists

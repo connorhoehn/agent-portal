@@ -6,8 +6,8 @@
 // classified, a SCOPED route that lost its check, and an OPEN route that
 // gained one (move it to SCOPED so the list stays honest). It reads the route
 // sources rather than the mounted stack because asyncHandler hides the handler
-// body from the router. docs/deployment-enhancements/DE-44-scope-checks.md
-// has the row numbers; docs/deploy-hardening-goal-2026-10-27.md the state.
+// body from the router.
+// has the row numbers the state.
 
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';

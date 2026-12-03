@@ -275,7 +275,7 @@ export function ConversationThread({ conversation, title, readOnlyReason = null,
         {!readError && <Stack gap="none" className="shrink-0">{dock}{field}</Stack>}
       </Stack> : (
     <WrappedChatPanel key={channel} chat={pinned.chat} attachmentSrc={a => srcFor(a)} onOpenAttachment={a => opener.open(a)}
-      // A Work page a /doc Save announced in this thread opens on its page (docs/work-social-ui-todo.md WORK-DOCS-01).
+      // A Work page a /doc Save announced in this thread opens on its page (WORK-DOCS-01).
       {...(channel.startsWith('orgiq:') ? { onOpenDocument: (id: string) => navigate(documentRecordHref(id)) } : {})} {...(reactions && canWrite ? { reactions: conversation.reactions } : {})}
       {...(pinned.messagePins ? { pins: pinned.messagePins } : {})} currentUserId={userId} displayName={displayName}
       editable={editable && canWrite && connected} {...(forward.onForwardMessage && canWrite ? { onForwardMessage: forward.onForwardMessage } : {})}

@@ -1,6 +1,6 @@
 // The realtime token bridge: an HS256 JWT minted from the signed session
 // cookie, for the websocket-gateway's `attachRealtime({ auth })` callback and
-// for platform-api's video-session calls (docs/social-calls-plan.md step 3).
+// for platform-api's video-session calls.
 //
 // Why a separate token at all: the session is an httpOnly cookie scoped to
 // this BFF. The gateway and platform-api are other origins that need to know
@@ -15,7 +15,7 @@
 // realtime-examples' gateway, platform-api and the LVS SFU verify Cognito
 // tokens against the pool's JWKS, which this is NOT: locally they run with
 // SKIP_AUTH and read these claims, and platform-api and the SFU still need a
-// verifier for production (docs/social-calls-deploy-plan.md risk #2).
+// verifier for production (risk #2).
 //
 // Secret contract mirrors lib/service-auth.ts: read live from process.env,
 // trimmed; unset → the route 503s, unless INSECURE_DEV_MODE=true, which signs

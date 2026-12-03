@@ -1,5 +1,5 @@
-// User budgets — storage and the burn they are judged against (DE-54,
-// docs/deployment-enhancements/DE-54-user-budgets.md).
+// User budgets — storage and the burn they are judged against (DE-54;
+// see docs/spend-map.md).
 //
 // The allocation and its optional hard cap are the only stored values
 // (schema/user_budgets_schema.sql). The burn is derived at read time:

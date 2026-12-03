@@ -1,4 +1,4 @@
-// /api/social — the social tenant's API (docs/social-tenant-design.md §4).
+// /api/social — the social tenant's API.
 //
 // Mounted in index.ts as `app.use('/api/social', requireTenant('social'), …)`:
 // the tenant has no machine callback of its own, so the data boundary sits at
@@ -87,7 +87,7 @@ import type { Session } from '../lib/session.js';
 
 export const socialRouter = Router();
 
-// The tenant's activity/work graph (docs/activity-graph-migration.md §10): its own gates, decided per request.
+// The tenant's activity/work graph: its own gates, decided per request.
 socialRouter.use('/work-graph', socialWorkGraphRouter);
 
 /**
@@ -113,7 +113,7 @@ export const socialEmbedRouter = Router();
 
 /**
  * The Social application plane for a session standing in another tenant
- * (docs/social-tenant-design.md §4.6 "Communication") is routes/social-plane.ts:
+ * is routes/social-plane.ts:
  * it mounts the SAME handlers registered below (`socialHandler`) behind the
  * SAME gate — `socialGate` (lib/social-authority.ts): the actor's CURRENT
  * directory grants, epoch and masquerade actor, the action asked against every
@@ -896,7 +896,7 @@ socialRouter.get('/calls', socialGate('ViewSocial'), socialHandler('get /calls',
   res.json({ source: source(), calls: await withCallAvatars(calls), counts: { total: calls.length, missed: calls.filter((c) => c.outcome === 'missed' && c.direction === 'incoming').length } });
 })));
 
-// ── Shared work (docs/communication-plane-goal.md §2; the ONE shared-work notion) ─
+// ── Shared work (the ONE shared-work notion) ─
 //
 //   GET /conversations/:id/shared-work   everything shared INTO this conversation as THIS reader may see it
 //                                        (lib/work-graph/shared-work.ts `sharedWorkInConversation`): page

@@ -1,4 +1,4 @@
-// The social call log's writer (docs/social-tenant-design.md §4.4, lane S2).
+// The social call log's writer.
 //
 // platform-api keeps the call history (`/api/calls/log`, CallLogRepository),
 // but only clients report to it — `POST /api/calls/log/events`, an idempotent

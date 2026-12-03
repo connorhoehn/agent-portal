@@ -1,7 +1,6 @@
 import { useEffect, useLayoutEffect, useState, type RefObject } from 'react';
 // Where a shell conversation panel opens: upward from the bottom bar, at its
 // left edge, the way the huddle design anchors every footer menu
-// (docs/design/initiative-huddle-shell-plan.md, "open footer menus upward").
 // The user, 2026-10-06: "i never wanted the social stuff floating on the top".
 //
 // `--shell-collaboration-floor` is the measured height of the call dock plus

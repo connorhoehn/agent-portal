@@ -1,6 +1,6 @@
 // Ledger W-4 (audit WP-10): "Add contributor" on an initiative.
 //
-// Membership is governed by Access (docs/access-tenant-design.md decision A2):
+// Membership is governed by Access:
 // an `initiative-membership` catalog item, approved, provisions a
 // project_contributions row (lib/access-provision.ts). So Work never adds a
 // contributor itself; it opens the Access request form for that initiative's

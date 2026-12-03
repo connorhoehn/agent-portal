@@ -147,7 +147,7 @@ PEOPLE_PER_TEAM_BASE = {  # before --scale multiplier
     "t-security":  6,
 }
 
-# One cast (docs/demo-content-goal.md rule 5): no two people a peer meets in
+# One cast: no two people a peer meets in
 # one story share a first name, and none shares one with the sign-in cast
 # (middleware/src/providers/identity.ts). The random draw above produced three
 # Noras, four Hugos and namesakes of Vera, Theo, Mia, Caleb, Rachel and Lena;

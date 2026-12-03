@@ -1,4 +1,4 @@
-// `/agent <goal>` planning (docs/agentic-flows-migration.md slice 10). Reference:
+// `/agent <goal>` planning. Reference:
 // realtime-examples platform-api src/loop `agentLoopPlanner` (plan 1-6 steps with
 // acceptance criteria) and frontend `AgentRunCard` / `useChatCommands`.
 //

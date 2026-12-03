@@ -1,4 +1,4 @@
-// The Org header rhythm (docs/branding.md): a page's one title is the 20px/600
+// The Org header rhythm: a page's one title is the 20px/600
 // `PageHeader`/`PageSection` heading, and its top sits 16px under the bottom
 // of the trail above it — on a padded page and on a flush one alike.
 //

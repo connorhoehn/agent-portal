@@ -1,4 +1,4 @@
-// Kill switches for the agent fleet (DE-50, docs/deployment-enhancements/DE-50-kill-switches-and-alerts.md).
+// Kill switches for the agent fleet (DE-50).
 //
 // Two scopes: `fleet` (every new run everywhere) and `initiative:<id>`. A
 // paused scope refuses every new spend at lib/spend-holds.ts `reserveSpend`

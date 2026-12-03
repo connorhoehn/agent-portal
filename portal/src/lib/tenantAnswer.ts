@@ -1,5 +1,5 @@
 // The tenant's fixed-fact answer to a question its page commands did not
-// recognise (docs/user-search-goal.md S4): GET /api/<tenant>/search/answer.
+// recognise: GET /api/<tenant>/search/answer.
 // A null answer, a refusal or a network failure all mean "no answer here" —
 // the caller keeps showing the command rejection, never an error as an answer.
 

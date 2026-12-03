@@ -1,4 +1,4 @@
-// The assessment tenant's search projection (docs/user-search-goal.md S2).
+// The assessment tenant's search projection.
 //
 // Doc types: team, dimension (a team's score on one dimension), exception (an
 // N/A exception request and who decided it), feedback (a follow-up / exception

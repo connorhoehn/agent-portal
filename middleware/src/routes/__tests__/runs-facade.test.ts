@@ -1,5 +1,5 @@
 // The context-filtered façades over the pipelines run projection
-// (docs/pipelines-tenant-goal.md §"The vertical slice" and §E, both decided
+// (and §E, both decided
 // there): `/api/runs` under requireTenant('orgiq') serves only runs whose
 // context.tenant is 'orgiq'; `/api/assessment/pipeline-runs` serves only the
 // assessment tenant's. A session parked in the assessment or pipelines tenant

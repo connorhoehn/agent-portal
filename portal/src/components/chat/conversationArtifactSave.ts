@@ -1,6 +1,5 @@
 // "Save as document" for a `/doc` page draft, through the tenant's EXISTING
-// document-creation route — never a new store (docs/agentic-flows-migration.md
-// slice 12):
+// document-creation route — never a new store
 //
 //   assessment  POST /api/assessment/knowledge/doc/create — the route the
 //               knowledge explorer's "New page" and Upload use; gated

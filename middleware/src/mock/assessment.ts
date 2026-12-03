@@ -2976,7 +2976,7 @@ export interface DimensionHistoryEntry {
   changed_at: string;
   changed_by: string;
   /** Whether N/A was claimed on this entry, independent of `is_na` — N/A is
-   * never self-granting (docs/assessment-tenant.md), so a claim with no
+   * never self-granting, so a claim with no
    * approved exception yet leaves `is_na: false` here but `na_claimed: true`.
    * Optional for backward-compat with history written before this existed. */
   na_claimed?: boolean;

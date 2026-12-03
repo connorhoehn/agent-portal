@@ -306,7 +306,7 @@ describe('agent commands + stop', () => {
     const res = await request(buildApp({ role: 'lead-assessor' })).get('/api/assessment/agent/commands');
     expect(res.status).toBe(200);
     const commands = res.body.commands as Array<{ name: string; allowed_tools: string[] }>;
-    // Nine original commands plus the two review-deck commands (docs/assessment-deck-goal.md).
+    // Nine original commands plus the two review-deck commands.
     expect(commands.map((c) => c.name)).toHaveLength(11);
     expect(commands.map((c) => c.name)).toContain('score-dimensions');
     // Registry lists deployed Strands tools, never fictional filesystem/Bash permissions.

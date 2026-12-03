@@ -1,6 +1,6 @@
 // /pipelines/workflows — the pipelines tenant's workflow definitions, each
 // with its last dry-run and what rule 1 says about promoting it
-// (docs/social-tenant-design.md §5.2: a workflow is promoted only on a
+// (a workflow is promoted only on a
 // completed run of its own definition). Dry-run (RunPipeline holders only)
 // queues a governed run on the existing queue; a row opens the definition.
 //

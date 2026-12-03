@@ -4,7 +4,7 @@ import { useShellBreadcrumbItems } from './Breadcrumbs';
 import { useSectionTrailDrawn } from './sectionTrail';
 
 /** The trail row a flush page prints as its first row — unless a section layout
- * already drew it (docs/layout-cascade.md rules 1–2). Shared by every flush frame. */
+ * already drew it. Shared by every flush frame. */
 export function FlushTrail({ compact = false }: { compact?: boolean } = {}) {
   const breadcrumbs = useShellBreadcrumbItems();
   const trailDrawn = useSectionTrailDrawn();
@@ -17,7 +17,7 @@ export function FlushTrail({ compact = false }: { compact?: boolean } = {}) {
 
 /** The trail a page passes to the library `PageFrame` (`breadcrumbs`): the
  * shell's items, or none when a section layout already drew the trail as the
- * column's first row (docs/layout-cascade.md rules 1–2). A non-collection page
+ * column's first row. A non-collection page
  * (a form, a configuration surface) is a `PageFrame`: flush, the trail and the
  * one h1 at the page gutter, where every list page's title sits. */
 export function useFlushTrailItems() {

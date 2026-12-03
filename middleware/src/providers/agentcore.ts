@@ -1375,7 +1375,6 @@ export const mockAgentCore: AgentCoreProvider = {
     // finished streaming ARGUMENTS, before the network call runs. The mock
     // mirrors that sequence per seeded tool call so the portal's step strip
     // and tool-call pills behave the same offline as against the fleet
-    // (docs/research-agui-steps-2026-09-16.md).
     //
     // Pace the chunks. Unpaced, the whole run lands in one ~2ms SSE read, React
     // batches every event into a single render, and no in-flight state — the

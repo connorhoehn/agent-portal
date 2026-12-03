@@ -1,6 +1,6 @@
 // Decisions raised against this initiative — reachable, deliberately not a
-// headline. A table of records on the library's DataTable (docs/layout-cascade.md
-// "Tables"): the status and the decision's title always show; the title and the summary wrap to two lines and then
+// headline. A table of records on the library's DataTable:
+// the status and the decision's title always show; the title and the summary wrap to two lines and then
 // clamp; a cut value shows in full on hover or focus (ui-components 2.518.0 `truncate` + `wrap`). The way
 // into the detail pane is the row's Open action.
 

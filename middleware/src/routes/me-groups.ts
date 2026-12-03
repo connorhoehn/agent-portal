@@ -1,8 +1,8 @@
 // GET /api/me/groups?kind=initiative|sprint|org-team|assessment-team|pipeline
 // — the groups the signed-in user belongs to, in the one `MineReply` shape
 // (lib/mine.ts). The Communication plane's My initiatives / My teams / My
-// pipelines / My org teams read here (docs/communication-plane-goal.md §1.3,
-// §1.4). Mounted in index.ts under a session floor; each kind then asks its own
+// pipelines / My org teams read here.
+// Mounted in index.ts under a session floor; each kind then asks its own
 // tenant boundary (the session must stand in the kind's tenant, admin passes —
 // the same rule as `requireTenant`) and the host tenant's read action where it
 // has one (ViewAssessment, ViewPipelines), so no row is wider than the page it

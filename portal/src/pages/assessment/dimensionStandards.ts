@@ -1,5 +1,5 @@
-// Which enterprise standard each dimension is measured against
-// (docs/assessment-ux-goal.md slice 5). The standards themselves live in the
+// Which enterprise standard each dimension is measured against.
+// The standards themselves live in the
 // enterprise-context knowledge tree (`GET /api/assessment/knowledge/tree`,
 // the Enterprise page) as editable documents; this table only says WHICH
 // document governs a dimension, by the tree's own node id, so the detail pane

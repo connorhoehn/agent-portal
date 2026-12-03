@@ -1,5 +1,5 @@
 // lib/record-owner.ts: a live identity clone owns its persona's records, and
-// nothing else changes hands (docs/demo-content-goal.md rule 4).
+// nothing else changes hands.
 import { identityClonesFixture } from '../../mock/identity-clones.js';
 import { ownsRecord, recordOwnerSender, recordUserId } from '../record-owner.js';
 

@@ -14,7 +14,7 @@
 // the directory does not hold is refused; an epoch bump — before or DURING a
 // request — refuses. The tenant-gated half still refuses orgiq sessions.
 //
-// The plane's own reads (docs/communication-plane-goal.md §1.2, §3 — Lane A):
+// The plane's own reads:
 // `/active`, `/people/:userId/shared-work`, the work-sharing writes and the
 // plane's mount of the conversation work graph, each per-viewer on the server:
 // a huddle in a lobby the viewer cannot read and a work node the viewer cannot
@@ -346,7 +346,7 @@ describe('the embed half and the tenant gate are unchanged', () => {
   });
 });
 
-// ── The plane's own reads (docs/communication-plane-goal.md §1.2, §3 — Lane A) ─
+// ── The plane's own reads ─
 
 type ActiveBody = { people: Array<{ userId: string; status: string; inCall: { lobby: string; title: string | null } | null; activity: string | null; workSharing: { state: string; fresh: boolean } | null }>; counts: { people: number; inCall: number }; limits: string[] };
 type SharedBody = { snapshot: { nodes: Array<{ id: string; title: string; disclosure: string }>; edges: Array<{ fromId: string; toId: string }>; scope: { personId: string } };
@@ -607,7 +607,7 @@ describe('social_bindings `team` kind — an org team binds under the same dual-
   });
 });
 
-// ── One Social permission path (docs/audit/2026-10-07-audit-plan.md D1) ──────
+// ── One Social permission path ──────
 //
 // `socialGate` (lib/social-authority.ts) is the only gate on /api/social/*, /api/social/plane/* and the bindings
 // routes. For one (user, action, epoch) the verdict is the same on every URL; the tenant mount only adds the
@@ -684,7 +684,7 @@ describe('one Social permission path — the tenant mount and the plane agree', 
   });
 });
 
-// ── One shared-work notion (docs/audit/2026-10-07-audit-plan.md D6) ───────────
+// ── One shared-work notion ───────────
 //
 // `sharedWorkInConversation` (lib/work-graph/shared-work.ts) is the one resolver behind the conversation's Shared
 // work view on both mounts; `buildSharedWork`'s `items` and Active now's `workSharing` read the same grant

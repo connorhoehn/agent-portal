@@ -1,5 +1,5 @@
-// The recording picker on `/summarize` and `/deck` (docs/agentic-flows-migration.md
-// slice 7): the library's ChatCommandProvider argument menu, the way
+// The recording picker on `/summarize` and `/deck`:
+// the library's ChatCommandProvider argument menu, the way
 // realtime-examples' deckCommand does it (deckCommand.ts:148-176). Picking a row
 // inserts `--from recording:<id>` into the draft (the machine token the BFF
 // parses: lib/social-summarize-args.ts, lib/social-deck/args.ts), so the person

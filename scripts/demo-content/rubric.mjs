@@ -1,10 +1,9 @@
-// The mechanical half of the demo-content rubric (docs/demo-content-goal.md).
+// The mechanical half of the demo-content rubric.
 // Pure functions, no I/O: the probe (portal/e2e/demo-content-probe.spec.ts)
 // runs scanRendered over every page's visible text; the judge
 // (scripts/validate-demo-content.sh, via scripts/demo-content/judge.mjs) runs
 // scanSource over the fixtures and the program seed. A rule here is a pattern
-// a peer would notice on screen; anything that needs reading the story stays
-// in docs/demo-content-audit.md.
+// a peer would notice on screen; anything that needs reading the story stays.
 
 /** Rendered-text rules: each a name, a pattern, and the rubric letter it serves. */
 export const RENDERED_RULES = [

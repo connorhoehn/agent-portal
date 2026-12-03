@@ -1,5 +1,5 @@
-// The social tenant's channels and DMs on the gateway (docs/social-tenant-design.md
-// §4.2–§4.4, §3.4 row 5), over a real http.Server and raw `ws` clients with
+// The social tenant's channels and DMs on the gateway,
+// over a real http.Server and raw `ws` clients with
 // real realtime tokens, on the memory backend whose `social:` rows are the
 // registered fixtures (mock/social-channels.ts — MOCK_AURORA):
 //   - a `social:ch:<slug>` channel admits its MEMBERS only: a social user who

@@ -1,4 +1,4 @@
-// Social `/summarize` (docs/agentic-flows-migration.md slice 2): the Social
+// Social `/summarize`: the Social
 // flow on the shared summarize core (lib/conversation-summarize.ts). The run
 // kind, id prefix (`sum-`), drafter call and wire shape are unchanged from the
 // original Social implementation; only the code moved into the core so the

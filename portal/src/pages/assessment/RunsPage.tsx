@@ -3,7 +3,7 @@
 // the progress/result envelope and a Stop action, a "Pipeline runs" section (the
 // same runs in the pipelines ledger, via /api/assessment/pipeline-runs), and a "Run a command" panel that
 // lists the deployed Strands tools and collects each command
-// source before reserving a run (docs/assessment-tenant.md "Agentic support"). Launch responses are mapped per docs/agent-runs.md §1: 202 toasts
+// source before reserving a run. Launch responses are mapped: 202 toasts
 // and adds the row, 400/403/409/429 each get their own explanation.
 
 import { ofTotal } from '../../lib/plural';
@@ -212,7 +212,7 @@ export default function RunsPage() {
   // run.started/progress/completed/failed — folded onto the ledger via the
   // pure applyRunEvent reducer as they arrive, so a launch adds its row, a
   // progress tick updates it, and completion finalizes it with no manual
-  // refresh (docs/assessment-goal.md §6 "Runs page reactivity"). Only the
+  // refresh. Only the
   // events since the last render are applied — replaying the whole buffer
   // every render would be idempotent but wasteful.
   const { events, connected, gapped } = useAssessmentEvents();
@@ -379,7 +379,7 @@ export default function RunsPage() {
 
       <RunACommandPanel onLaunched={load} />
 
-      {/* Pipeline runs (docs/social-tenant-design.md §5.1, lane E): the same
+      {/* Pipeline runs (E): the same
           commands as runs of the pipelines ledger — steps, status crosswalk,
           cost — read through this tenant's own façade (context.tenant =
           assessment), never the pipelines tenant's door. The same RunsLedger

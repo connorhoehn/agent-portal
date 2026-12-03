@@ -1,6 +1,6 @@
 // /api/social/bindings and the grant-gated POST /api/social/dms — the
-// cross-tenant half of the social API (docs/social-tenant-design.md E5, §4.4,
-// §4.6 — lane E), mounted as index.ts mounts it: socialEmbedRouter BEFORE the
+// cross-tenant half of the social API,
+// mounted as index.ts mounts it: socialEmbedRouter BEFORE the
 // requireTenant('social') router. On the registered fixtures (MOCK_AURORA):
 //   - reads need a grant in social AND in the context's tenant — an orgiq
 //     session holding a social grant reads the initiative's binding; one

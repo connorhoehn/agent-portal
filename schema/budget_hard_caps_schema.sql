@@ -1,4 +1,4 @@
--- Hard caps beside the soft brakes (docs/deployment-enhancements/DE-36-hard-caps.md).
+-- Hard caps beside the soft brakes (DE-36; see docs/spend-map.md).
 --
 -- A cap is a column, enforced inside the spend hold (lib/spend-holds.ts
 -- reserveSpend) before the soft brakes and ignoring every confirm flag. Null

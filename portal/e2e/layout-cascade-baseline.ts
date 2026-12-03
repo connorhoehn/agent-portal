@@ -2,7 +2,7 @@
 // inventory route (or its App.tsx pattern for a parameterised route). A
 // RATCHET: the sweep fails on any violation not listed here, and on any
 // listed one that no longer occurs — remove it then. Never add an entry to
-// make the sweep pass; fix the page (docs/layout-cascade.md).
+// make the sweep pass; fix the page.
 import type { Invariant } from './route-inventory';
 
 export const LAYOUT_CASCADE_BASELINE: Record<string, Invariant[]> = {

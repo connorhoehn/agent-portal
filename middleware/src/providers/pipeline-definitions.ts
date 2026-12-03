@@ -1,5 +1,5 @@
 // The definition registry's I/O half, the runs this tenant starts, and its
-// approvals (docs/pipelines-tenant-goal.md §P2). lib/pipeline-definitions.ts
+// approvals. lib/pipeline-definitions.ts
 // is pure; this reads its sources and writes the tenant's own rows.
 //
 // SOURCES. Bots through providers/bots.ts, the nine assessment commands
@@ -111,7 +111,7 @@ export async function listStoredDefinitions(): Promise<StoredDefinition[]> {
 /** Record an author's version: the approver roles, one version up. */
 export async function recordApproverRoles(def: Definition, roles: string[], by: string | null): Promise<StoredDefinition> {
   const stored = await recordApproverRolesRow(def, roles, by);
-  // Search (docs/user-search-goal.md): the definition's page record is unchanged in words, but re-read it so the projection stays the registry's mirror.
+  // Search: the definition's page record is unchanged in words, but re-read it so the projection stays the registry's mirror.
   await noteSearchWrite({ tenant: 'pipelines', type: def.kind === 'runbook' ? 'runbook' : 'definition', id: def.id });
   return stored;
 }

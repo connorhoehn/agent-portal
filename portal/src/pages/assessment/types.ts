@@ -11,8 +11,8 @@
 // predates this model still types and renders — the UI falls back to a
 // "Not yet assessed" placeholder rather than inventing a level.
 //
-// ⚠️ This file is owned by the primary Dashboard build (docs/assessment-tenant.md
-// "Assessment page" section) — TeamSummary/TeamDetail/Dimension/certification
+// ⚠️ This file is owned by the primary Dashboard build
+// (section) — TeamSummary/TeamDetail/Dimension/certification
 // shapes for /assessment/teams and /assessment/teams/:teamId. The secondary
 // pages (Submissions, Feedback, Reports, Runs/Activity, Configuration) need
 // their own wire types (RunRecord, SubmissionListItem, FeedbackTask, etc.) —
@@ -489,7 +489,7 @@ export interface TeamDetailResponse {
 // ─── N/A exceptions ─────────────────────────────────────────────────────────
 // A claimed N/A is never self-granting: archetype/known_exception rows are
 // pre-approved and synthesized on read; submission/manual rows need a human
-// Approve/Deny (lead-assessor / program-lead only — see docs/assessment-tenant.md).
+// Approve/Deny (lead-assessor / program-lead only).
 
 export type ExceptionStatus = 'requested' | 'approved' | 'denied';
 /**

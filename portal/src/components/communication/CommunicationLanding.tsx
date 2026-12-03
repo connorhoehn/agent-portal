@@ -1,4 +1,4 @@
-// The Communication plane's landing (docs/layout-cascade.md rule 6: always
+// The Communication plane's landing (always
 // some content). With no conversation named, the user's own default opens
 // directly — the first of their groups whose bound Social channel they are in,
 // else their most recent conversation (landingModel.ts). With none, the

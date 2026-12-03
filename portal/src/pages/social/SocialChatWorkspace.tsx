@@ -1,7 +1,7 @@
 // The social tenant's chat workspace — ONE composition that /social/channels,
 // /social/dms, /social/teams, /social/rooms, /social/calls and
-// /social/recordings all render (docs/social-tenant-design.md §4.5;
-// docs/rail-parity-goal.md, "the chat-rail variant"). The route decides what
+// /social/recordings all render.
+// The route decides what
 // the pane opens on — a channel, a DM, a team's channel or roster, a room, the
 // call log, the recordings — AND which rail section shows: one section per
 // route (the user, 2026-10-13; `railSectionsFor` in socialChat.ts, the
@@ -126,7 +126,7 @@ const ARCHIVED_SECTION = 'archived-channels';
 /**
  * Embedded as another tenant's Communication page (socialPlane.ts): the pane
  * becomes that page's content column — its trail first, then its title
- * (docs/layout-cascade.md) — and the Calls destination also lists the huddles
+ * — and the Calls destination also lists the huddles
  * on that tenant's own pages (its former Calls page).
  */
 export interface WorkspaceEmbedding {
@@ -136,8 +136,8 @@ export interface WorkspaceEmbedding {
   pageCalls: ReactNode;
   pageMissed: number;
   /**
-   * The host tenant's org-context sections (docs/communication-plane-goal.md
-   * §1.3–1.4), placed after Active now. Built outside pages/social: this
+   * The host tenant's org-context sections,
+   * placed after Active now. Built outside pages/social: this
    * workspace never names another tenant's routes.
    */
   railSections?: (rail: WorkspaceRailContext) => readonly ConversationRailSection[];
@@ -154,7 +154,7 @@ export interface WorkspaceEmbedding {
   /**
    * The plane's landing when no conversation is named (Channels, no slug): the
    * host opens the user's default conversation or draws its overview — never a
-   * "Pick a channel" placeholder (docs/layout-cascade.md rule 6).
+   * "Pick a channel" placeholder.
    */
   landing?: (data: WorkspaceLandingData) => ReactNode;
   /**
@@ -338,7 +338,7 @@ export default function SocialChatWorkspace({ route, embedding }: { route: Socia
   ], online).filter((item) => matchesRailFilter(item, query))
     .map((item) => (liveCalls.byLobby.has(item.channel) ? { ...item, live: true } : item)),
   [conversations, lobby, me, roster, channels, slug, online, query, showDms, showChannels, liveCalls.byLobby]);
-  // The find field also searches what was said (docs/user-search-intents.md, s-message-community-call and its
+  // The find field also searches what was said (s-message-community-call and its
   // siblings): message and pin hits from the tenant's search, debounced, as the rail's own rows. The embedded
   // Communication plane has no search route, so only the Social tenant's chat searches messages.
   const [messageQuery, setMessageQuery] = useState('');
@@ -929,7 +929,7 @@ export default function SocialChatWorkspace({ route, embedding }: { route: Socia
   };
 
   const paneNode = embedding ? (
-    // One header per page (docs/layout-cascade.md): an open conversation IS the page — the plane's
+    // One header per page: an open conversation IS the page — the plane's
     // title folds into the trail's last crumb, its actions join the conversation's header row
     // (graphPropsFor), and that header (avatar, name, view tabs) takes the title slot. Its header, history and composer share
     // the trail's edge: the conversation gutter is the page gutter here. Anything else (the landing, the

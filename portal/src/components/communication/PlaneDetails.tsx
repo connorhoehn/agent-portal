@@ -1,5 +1,5 @@
-// The bodies of the Communication plane's far-right detail pane
-// (docs/communication-plane-goal.md §2, §4): a shared item, a work-graph node.
+// The bodies of the Communication plane's far-right detail pane:
+// a shared item, a work-graph node.
 // Each shows what the reader may know and offers "Open page" only where the
 // reader's own resolution named one — never a link built from a stored title.
 

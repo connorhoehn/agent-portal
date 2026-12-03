@@ -830,8 +830,7 @@ export const PARITY_ENTITIES: Array<ParityEntity<any>> = [
   },
 
   // ── the pipelines run projection (lib/pipeline-runs.ts) ────────────────────
-  //
-  // docs/pipelines-tenant-goal.md §Registration row 10: the design's P0 judge
+  // the design's P0 judge
   // is "every seed row appears exactly once with a valid PipelineRunStatus,
   // under dev:mock and against Aurora". The mock rows below ARE the projection
   // (providers/pipeline-runs.ts over the registered fixtures); the seed side is
@@ -888,7 +887,7 @@ export const PARITY_ENTITIES: Array<ParityEntity<any>> = [
   },
   {
     name: 'pipeline run triggers',
-    describes: 'The bot firing folded into each projected job Run as its trigger record (context.sources role trigger) — the "once" rule of docs/pipelines-tenant-goal.md.',
+    describes: 'The bot firing folded into each projected job Run as its trigger record (context.sources role trigger) (each firing appears once).',
     sqlFile: 'seed_program.sql',
     sqlTable: 'bot_runs',
     seedId: '',
@@ -946,8 +945,8 @@ export const PARITY_ENTITIES: Array<ParityEntity<any>> = [
     ],
   },
 
-  // ── the access tenant (schema/access_schema.sql) ──────────────────────────
-  // docs/access-tenant-goal.md §Registration row 10: the mock rows ARE the
+  // ── the access tenant (schema/access_schema.sql) ──────────────────────────:
+  // the mock rows ARE the
   // registered fixtures (mock/access-*.ts), the seed rows are the additive
   // file's own INSERTs, over the same ids. Timestamps are relative SQL
   // expressions on the seed side, so the harness exempts them automatically;

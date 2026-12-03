@@ -1,4 +1,4 @@
-// The pipelines tenant's search projection (docs/user-search-goal.md S2).
+// The pipelines tenant's search projection.
 //
 // The tenant owns no tables of its own: every record is DERIVED (the run
 // projection, the definition registry, the approval inbox, the queue

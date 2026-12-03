@@ -1,9 +1,9 @@
 // The pipelines tenant's work graph: the same pure projection idea as
 // projection.ts (orgiq), over rows the pipelines REST routes already serve —
 // definitions, runs, steps, pending approvals, run report decks and the
-// viewer's own flow runs. docs/activity-graph-migration.md §8.
+// viewer's own flow runs.
 //
-//   - Nothing here is a second store: one node per source row, every status,
+//   here is a second store: one node per source row, every status,
 //     count and timestamp the row's own. Day membership is the library's rule.
 //   - Authorization happened before this function (lib/work-graph/authority.ts):
 //     the caller passes `reads`, decided per request from the reloaded session,

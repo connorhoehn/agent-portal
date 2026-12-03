@@ -22,7 +22,7 @@
  * rather than repeat the old self-referential copy that told a reader on
  * THIS page to grant "from Initiatives → Sprints", i.e. here), a
  * ManageBudgets holder gets a real link to `/iq/sprints` — the page
- * `docs/program-operating-model.md` names as where a release manager works
+ * names as where a release manager works
  * sprint stewardship — with the gap said out loud rather than implied.
  */
 

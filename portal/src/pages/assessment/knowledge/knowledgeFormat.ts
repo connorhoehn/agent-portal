@@ -50,7 +50,7 @@ export const MODE_LABEL: Record<KnowledgeMode, string> = {
  * Which tree sections a mode shows. Workspace is the synced space(s) — the
  * same `kind === 'synced'` filter the source's DocumentsExplorer used for
  * its own "workspace" mode; the other three modes are each one local
- * section, keyed to match (see docs/knowledge-library.md's tree shape).
+ * section, keyed to match (tree shape).
  */
 export function sectionsForMode(sections: KnowledgeSection[], mode: KnowledgeMode): KnowledgeSection[] {
   if (mode === 'workspace') return sections.filter((s) => s.kind === 'synced' || s.key === 'workspace_drafts');
@@ -223,7 +223,7 @@ export const RELATED_LINKS: RelatedLink[] = [
 
 // ─── Views block counts ──────────────────────────────────────────────────────
 //
-// The assessment domain model (docs/assessment-tenant.md) has no Comment
+// The assessment domain model has no Comment
 // entity of its own — the source's confluence sync brought comment threads
 // with it, and this port keeps the Views row + CommentListItem shape for
 // structural parity, but KnowledgeExplorer always passes an empty list.
@@ -266,7 +266,7 @@ export function viewCounts(section: KnowledgeSection, comments: CommentListItem[
 
 /**
  * Tolerant parse of GET /api/assessment/runs. The exact wire shape isn't
- * pinned down beyond the Run domain entity (docs/assessment-tenant.md) and
+ * pinned down beyond the Run domain entity and
  * the mock backend lands from a separate task — accepts a bare array or
  * `{ runs: [...] }` and keeps only records that look like a run. A malformed
  * or not-yet-live response reads as no activity, never a crash.
@@ -391,7 +391,7 @@ export function stripTitleHeading(markdown: string, title: string): string {
 // {emoji,count,mine} shape ReactionsBar wants.
 
 /** One document's realtime channel — presence/activity/chat/reactions all
- *  scope to this, per docs/assessment-tenant.md's Workspace realtime plan. */
+ *  scope to this Workspace realtime plan. */
 export function channelForDoc(docId: string): string {
   return `assessment:doc:${docId}`;
 }
@@ -613,7 +613,7 @@ export function activityEventToFeedItem(e: ActivityEvent): KnowledgeActivityItem
 
 // ─── Realtime-over-SSE — the BFF path that works without the gateway ───────
 //
-// docs/assessment-journeys/stretch/realtime.md found that presence, live
+// found that presence, live
 // edit propagation and comments all fail between two tabs because
 // VITE_GATEWAY_URL points at middleware's /ws stub (accepts the socket,
 // implements no protocol). Everything below makes those three surfaces
@@ -938,7 +938,7 @@ export type LiveConnectionState = 'connected' | 'connecting';
  *  gateway involved. `gateway.connectionState` is not a trustworthy "is
  *  anything real happening" signal: middleware's /ws stub accepts every
  *  socket and reports 'connected' forever without implementing any
- *  protocol (see docs/assessment-journeys/stretch/realtime.md). */
+ *  protocol. */
 export function liveConnectionState(sseConnected: boolean): LiveConnectionState {
   return sseConnected ? 'connected' : 'connecting';
 }
@@ -962,7 +962,7 @@ export function gatewayOfflineHint(gatewayReady: boolean): string | null {
   return gatewayReady ? null : 'Gateway offline — presence and co-editing via the BFF';
 }
 
-// ─── Editor save gate (docs/assessment-journeys/stretch/realtime.md) ───────
+// ─── Editor save gate ───────
 //
 // useCRDT (realtime-modules) only wires its Y.Text observer — the thing that
 // makes `crdt.content` ever change — inside the effect that requires

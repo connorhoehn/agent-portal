@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Signalling load test for the middleware's realtime gateway (/ws).
 //
-// Spec: docs/realtime-capacity-100-calls-2026-10-01.md, "Load-test plan →
-// A. Signalling at 100 calls, locally, no AWS". README.md beside this file
+// Spec:.
+// README.md beside this file
 // says how to start a target and read the verdict.
 //
 // No dependencies of its own: `ws` and `jose` are resolved from

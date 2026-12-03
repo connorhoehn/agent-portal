@@ -1,4 +1,4 @@
-// The call on an initiative page (docs/social-calls-plan.md step 5): the
+// The call on an initiative page: the
 // "Start call" header action, bound to the authenticated shell's single
 // call dock. Who is rung: the initiative's owner + SMEs with a Work sign-in,
 // minus you — the mechanics are the shared usePeopleCall (./peopleCall.tsx),

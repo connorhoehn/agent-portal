@@ -1,5 +1,5 @@
 // A collection page whose rows are the records a tenant's fixed-fact answer cites
-// (docs/user-search-goal.md S4) narrows its table to them while the answer is
+// narrows its table to them while the answer is
 // showing: the person sees the fact and the rows it was read from. Only the
 // intents the page lists apply; any other answer leaves the table alone.
 import { useCallback, useMemo, useState } from 'react';

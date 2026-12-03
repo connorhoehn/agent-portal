@@ -1,5 +1,5 @@
-// lib/social-notify.ts — the activity indicator's producer seam
-// (docs/social-tenant-design.md §3.4), against the identity fallback
+// lib/social-notify.ts — the activity indicator's producer seam,
+// against the identity fallback
 // (MOCK_AURORA). Pinned:
 //   - the grant rule: an item reaches only users holding a grant in
 //     payload.tenant — u-hr (orgiq hr-admin only) gets nothing from a social

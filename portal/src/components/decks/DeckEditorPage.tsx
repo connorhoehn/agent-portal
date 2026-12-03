@@ -199,7 +199,7 @@ function DeckEditorDocumentPage<D extends DeckDocumentShape & { title: string }>
     deckFileName(deck?.title ?? 'Presentation', revisionId && deck ? revisionSeq(deck.revisions, revisionId) : 1));
 
   // The shell's trail (breadcrumbResolve.ts) is the only trail; the page's h1
-  // follows it (docs/layout-cascade.md rule 3). Until a deck loads that h1 is
+  // follows it. Until a deck loads that h1 is
   // this hidden one; once it loads, the editor shell's title is the h1.
   const pageTitle = <VisuallyHidden as="h1">{deck?.title || (noun === 'report' ? 'Run report' : 'Deck')}</VisuallyHidden>;
   if (loadError && !deck) return <>{pageTitle}<ErrorState title={`Couldn't open the ${noun}`} description={loadError} actionLabel="Retry" onAction={() => void reload()} /></>;

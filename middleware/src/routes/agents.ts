@@ -444,8 +444,8 @@ agentsRouter.post('/:agentId/invoke', invokeLimit, requireAction('Search'), requ
     const invokePayload = {
       message: userMessage,
       sessionId: canonicalSessionId,
-      // The microVM is the signed-in user's own for this conversation (row 13 of
-      // docs/deploy-hardening-goal-2026-10-27.md), never chosen by the client.
+      // The microVM is the signed-in user's own for this conversation (row 13 of),
+      // never chosen by the client.
       runtimeSessionId: scopedRuntimeSessionId(actorId, canonicalSessionId),
       // The run the portal is watching — the agent's RUN_STARTED and its trace
       // bundle carry it back (pipelines P1).

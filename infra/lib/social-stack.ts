@@ -76,8 +76,8 @@ export const SOCIAL_TABLES: readonly TableSpec[] = [
   { name: 'social-profiles', hash: S('userId') },
   { name: 'social-rooms', hash: S('roomId') },
   { name: 'social-room-members', hash: S('roomId'), range: S('userId'), gsi: [{ name: 'userId-roomId-index', hash: S('userId'), range: S('roomId') }] },
-  // teams, follows, recording share links (docs/social-tenant-design.md §4.4,
-  // phase S2): platform-api's `/api/teams` (a team's channels are hangout
+  // teams, follows, recording share links:
+  // platform-api's `/api/teams` (a team's channels are hangout
   // rooms carrying its teamId), the follow graph the contacts page reads, and
   // `POST /api/recordings/:id/share`'s links (TTL'd).
   {
@@ -502,10 +502,10 @@ export class SocialStack extends cdk.Stack {
     const videoPublicUrl = ctx('videoPublicUrl') ?? (sfuHost ? `https://${sfuHost}` : portalVideoUrl);
     const gatewayWsUrl = ctx('socialGatewayWsUrl');
     const platformInternal = socialPlatformInternalUrl(prefix);
-    // Per-resource lobby admission (platform-api docs/lobby-authority.md):
+    // Per-resource lobby admission (platform-api):
     // opt-in, and only AFTER the middleware carrying POST
     // /api/realtime/lobby-access is deployed — the reverse order refuses
-    // every OrgIQ call lobby (docs/social-calls-plan.md, "Lobby admission").
+    // every OrgIQ call lobby.
     // The same URL derives the call-seat authority call-binding asks; unset,
     // every call-binding answers 503. With the portal live it is the
     // middleware through CloudFront: the middleware has no in-VPC name.

@@ -11,8 +11,8 @@
 // you pick one: nine initiatives and four grants is a different afternoon from
 // nine and forty.
 //
-// The Initiatives report rolls money up and down through the layout cascade
-// (docs/layout-cascade.md): its list rail holds "All spend" and every
+// The Initiatives report rolls money up and down through the layout cascade:
+// its list rail holds "All spend" and every
 // initiative. "All spend" is one table with a group selector — the allocation
 // ledger by initiative, or the spend ledger by person, model, source or
 // trigger (GET /api/spend/report) — and selecting an initiative in the rail

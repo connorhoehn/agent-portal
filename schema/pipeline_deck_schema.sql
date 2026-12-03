@@ -1,4 +1,4 @@
--- Pipeline run report decks (docs/agentic-flows-migration.md, slice 3).
+-- Pipeline run report decks.
 -- Additive; no FK to the run (a run is a projection over several source
 -- tables, so its id is namespaced text, e.g. job:<id>). Same shape and CAS
 -- rule as assessment_deck_schema.sql: head_revision_id is the compare-and-set

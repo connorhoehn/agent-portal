@@ -1,6 +1,4 @@
 // The run projection — six run-shaped tables read as one model
-// (docs/social-tenant-and-pipelines-research-2026-09-29.md §D.3,
-// docs/pipelines-tenant-goal.md §"The projection").
 //
 // PURE. Rows in, Runs out: no express, no route, no Aurora. The same function
 // serves the dev:mock fixtures (providers/pipeline-runs.ts reads them) and the

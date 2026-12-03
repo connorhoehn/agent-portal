@@ -3,7 +3,7 @@
 // The strip used to render five fixed "Demo" samples (portal footerTodayModel
 // TODAY_SAMPLES: "2 agent drafts need your decision", "Daily budget · 20% used
 // ($829)") beside pages that said otherwise — Budgets read "$10.22 spent this
-// period" under a footer claiming $829 (docs/demo-content-audit.md X4). Each
+// period" under a footer claiming $829. Each
 // item here is a selector over the same provider the page behind it calls:
 //
 //   review      lab consults still pending  (Work › Inbox, providers/lab.ts listConsults)

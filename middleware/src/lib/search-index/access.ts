@@ -1,4 +1,4 @@
-// The access tenant's search projection (docs/user-search-goal.md S2).
+// The access tenant's search projection.
 //
 // Doc types: request, catalog (what can be requested), policy (SoD), event
 // (the audit trail), review (a campaign), review-item (one user's role under

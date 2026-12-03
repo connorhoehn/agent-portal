@@ -1,5 +1,5 @@
-// Meeting rooms under the authority facade (docs/meeting-rooms-app-goal.md M2,
-// B2/B3): a breakout room's lobby, a meeting's own channel and a room's chat,
+// Meeting rooms under the authority facade
+// (/B3): a breakout room's lobby, a meeting's own channel and a room's chat,
 // decided against a real MeetingService and one directory world.
 jest.mock('../../../config.js', () => ({ config: { region: 'us-east-1', aurora: {}, auth: { sessionSigningSecretArn: '' }, cognito: { portalOrigin: '' }, mock: { aurora: false } } }));
 jest.mock('../../../providers/identity.js', () => ({ getUser: jest.fn(), listUsers: jest.fn(async () => []) }));

@@ -92,7 +92,7 @@ export interface WorkItem {
   /**
    * Sprint membership (`work_items.sprint_id`) and the dollar estimate
    * (`work_items.estimated_cost_usd`) — the two axes the program operating
-   * model plans against (docs/program-operating-model.md). Both columns have
+   * model plans against. Both columns have
    * existed since schema/program_schema.sql and were selected by no query and
    * returned by no route, so every work-item surface showed the complexity
    * estimate and hid the money and the sprint.

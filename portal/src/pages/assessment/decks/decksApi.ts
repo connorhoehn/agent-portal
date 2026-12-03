@@ -1,5 +1,5 @@
-// Typed client for the assessment review-deck routes (docs/assessment-deck-goal.md
-// "API"). Every route under /api/assessment is one function here; pages and
+// Typed client for the assessment review-deck routes.
+// Every route under /api/assessment is one function here; pages and
 // hooks never build these URLs themselves.
 //
 // Deliberately free of runtime imports so `node --test` can load it: the spec

@@ -109,14 +109,14 @@ function teamActor(req: express.Request): provider.TeamActor {
 // (A factory call, not a bare imported identifier: the route enumerator reads `use(<import>)` as a router mount.)
 assessmentRouter.use(changeHints());
 
-// Review decks (docs/assessment-deck-goal.md) — behind the tenant gate above;
+// Review decks — behind the tenant gate above;
 // each route carries its own action gate.
 assessmentRouter.use(assessmentDecksRouter);
 
-// The activity graph (docs/activity-graph-migration.md §9): same assembly and stream as orgiq's and pipelines'.
+// The activity graph: same assembly and stream as orgiq's and pipelines'.
 assessmentRouter.use('/work-graph', assessmentWorkGraphRouter);
 
-// Evidence summary / follow-up drafts (docs/agentic-flows-migration.md slice 8).
+// Evidence summary / follow-up drafts.
 assessmentRouter.use(assessmentDraftsRouter);
 
 // Same silent-clamp convention routes/work-items.ts and routes/harness.ts
@@ -606,8 +606,8 @@ assessmentRouter.get('/runs', viewGate, asyncHandler(async (req, res) => {
   res.json({ runs: await provider.listRuns({ command, team, status, limit: Number.isFinite(parsedLimit) ? parsedLimit : undefined }) });
 }));
 
-// The run projection, scoped to this tenant (docs/pipelines-tenant-goal.md
-// §E, decided there: `/runs` is already the assessment_runs ledger). Same
+// The run projection, scoped to this tenant
+// (there: `/runs` is already the assessment_runs ledger). Same
 // handler as /api/pipelines/runs and /api/runs, filtered to runs whose
 // context.tenant is 'assessment' — never another tenant's.
 assessmentRouter.get('/pipeline-runs', viewGate, runReadHandlers({ contextTenant: 'assessment' }).list);
@@ -997,8 +997,8 @@ assessmentRouter.post('/knowledge/doc/rename', knowledgeGate, asyncHandler(async
 }));
 
 // Pushes one local doc up into the synced section — "publish" is always
-// explicit, never implied by a save (docs/assessment-tenant.md "Workspace
-// page"). Fires knowledge.published; the tree refetches once the portal sees
+// explicit, never implied by a save.
+// Fires knowledge.published; the tree refetches once the portal sees
 // the event.
 assessmentRouter.post('/knowledge/doc/publish', knowledgeGate, asyncHandler(async (req, res) => {
   const body = req.body as { id?: string };
@@ -1088,8 +1088,8 @@ assessmentRouter.post('/knowledge/doc/comment', viewGate, asyncHandler(async (re
   if (!result.ok && result.status === 409) { res.status(409).json({ error: result.reason, code: 'comments_moved' }); return; }
   if (!result.ok) throw new ValidationError(result.reason);
   res.status(201).json(result);
-  // The header activity indicator (docs/social-tenant-design.md §3.4 rows
-  // 1–3): the parent's author on a reply, the document's other commenters on
+  // The header activity indicator:
+  // the parent's author on a reply, the document's other commenters on
   // a top-level comment, anyone @mentioned. After the response, never awaited.
   if (req.session) void notifyLegacyComment(body.id, body.body, req.session.sub, req.session.name, (body.parentId as string | null | undefined) ?? null);
 }));

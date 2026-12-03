@@ -1,5 +1,5 @@
-// /iq/activity — the orgiq workspace activity graph, full page
-// (docs/activity-graph-migration.md). The counterpart of realtime-examples'
+// /iq/activity — the orgiq workspace activity graph, full page.
+// The counterpart of realtime-examples'
 // standalone /social/work-graph/:personId page: reached from the initiative
 // overview's pop-out, not the rail (the reference gives its page no nav entry
 // either). `?initiative=<id>` scopes it to one initiative; `?person=<id>` shows

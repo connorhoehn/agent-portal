@@ -1,5 +1,5 @@
--- Which app users are on which assessment team (docs/communication-plane-goal.md
--- §1.3, "My teams"; docs/audit/2026-10-07-audit-plan.md D4). Additive: every
+-- Which app users are on which assessment team.
+-- Additive: every
 -- statement is IF NOT EXISTS / ON CONFLICT DO NOTHING, so it is safe on an
 -- up-to-date cluster. Loads after assessment_schema.sql (assessment_teams) and
 -- identity_schema.sql (app_users).

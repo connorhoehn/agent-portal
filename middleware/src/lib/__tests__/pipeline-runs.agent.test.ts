@@ -1,5 +1,5 @@
-// Rule 2 of docs/social-tenant-design.md §5.2 — every fleet invocation is a
-// pipeline Run (docs/pipelines-tenant-goal.md §P1).
+// Rule 2 of — every fleet invocation is a
+// pipeline Run.
 //
 // A trace bundle that carries the AG-UI `runId` (agents/_shared/
 // instrumentation.py) becomes EXACTLY ONE `kind: 'agent'` Run: its recorded

@@ -335,7 +335,7 @@ function dimensionStatus(score: M.MockDimensionScore): CertificationStatus {
   return 'verified';
 }
 
-/** The rubric's top level. Levels 4–5 are exceptional; see docs/assessment-tenant.md. */
+/** The rubric's top level. Levels 4–5 are exceptional. */
 const MAX_LEVEL = 5;
 
 /**
@@ -674,8 +674,8 @@ export async function getTeamDetail(id: string): Promise<TeamDetailResponse | nu
 
 /**
  * Everything a review deck states, read once through the same assembly the
- * scorecard and the improvement plan use (docs/assessment-deck-goal.md
- * decision 3): the team row (rubric version, approved exceptions), the raw
+ * scorecard and the improvement plan use:
+ * the team row (rubric version, approved exceptions), the raw
  * dimension scores (evidence class), the assembled detail (certification per
  * dimension) and the plan (recommendation kinds). Nothing here is recomputed
  * by the deck — lib/assessment-deck/facts.ts only arranges these values.
@@ -1741,7 +1741,7 @@ const VALID_CONFIDENCE = new Set<string>(['low', 'moderate', 'high']);
 const VALID_EVIDENCE_CLASS = new Set<string>(['attested', 'documented', 'observed']);
 const SELF_RATING_CAP = 3;
 const RUBRIC_MAX_LEVEL = 5;
-// docs/assessment-tenant.md says L4 "needs Observed evidence" and L5 needs
+// says L4 "needs Observed evidence" and L5 needs
 // Observed evidence sustained over time, which reads as though "documented"
 // evidence should also be capped below 4 — but it doesn't say at what level,
 // and nothing in mock/assessment.ts's seed data pins one either. Left
@@ -1848,7 +1848,7 @@ function computeScoreEntry(
   const questionFault = firstNonString(entry.follow_up_questions, 'follow_up_questions');
   if (questionFault) return { ok: false, reason: questionFault };
 
-  // N/A is never self-granting (docs/assessment-tenant.md): is_na:true in
+  // N/A is never self-granting: is_na:true in
   // the payload is only a CLAIM. It's honoured — the dimension actually
   // marked not_applicable — only when an exception for this dimension has
   // already been approved (ApproveException, patchException). Otherwise
@@ -2482,8 +2482,8 @@ export function processedSummary(teamName: string, log: Pick<M.ScoringLog, 'scor
  * What a completed scoring run should SAY, given what apply-scores actually
  * did with its envelope.
  *
- * The run record is the truth of completion, never the agent's self-report
- * (docs/assessment-tenant.md, "Agentic support"). `completeRun` used to
+ * The run record is the truth of completion, never the agent's self-report.
+ * `completeRun` used to
  * discard applyScores' result entirely, so a run whose every entry the
  * deterministic verb refused still reported `completed` with a cheerful
  * "Scored 17 dimensions: …" summary and a scoring-log file path — the exact
@@ -4282,8 +4282,8 @@ function checkMove(
 
 /**
  * Publishes one editable local doc up into the synced section as a page —
- * the "draft-confluence-page, then a human publishes it" flow
- * (docs/assessment-tenant.md), collapsed to a single deterministic step
+ * the "draft-confluence-page, then a human publishes it" flow,
+ * collapsed to a single deterministic step
  * since there's no real Confluence to push to. Re-publishing the same doc
  * updates its existing page in place and increments its version.
  */

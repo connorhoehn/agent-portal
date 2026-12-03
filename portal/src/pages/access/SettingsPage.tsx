@@ -1,5 +1,5 @@
-// /access/settings — delegation (2026-10-14; docs/access-tenant-api.md
-// § "Escalation timers and delegation"). An approver about to be away hands
+// /access/settings — delegation (2026-10-14).
+// An approver about to be away hands
 // their decisions to another approver for a window: the delegate sees the
 // delegator's steps in Approvals, marked "for <delegator>", and decides them
 // on their behalf. The server resolves every rule live (no self-delegation,

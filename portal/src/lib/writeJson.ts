@@ -9,7 +9,7 @@
 // reason. This is the one version everything now shares.
 //
 // `conflict`/`gate`/`confirmFlag` exist because some routes are guarded by a
-// soft money brake (see docs/program-operating-model.md) that answers 409
+// soft money brake that answers 409
 // with `{ gate, confirmFlag }` naming which brake tripped and which flag
 // re-sends past it — callers that care read those off the result rather than
 // treating every 409 as a plain error.
@@ -27,7 +27,7 @@ export interface WriteResult<T> {
    * not broken".
    */
   conflict: boolean;
-  /** Which soft money brake tripped, on a dispatch 409 (`docs/program-operating-model.md`). */
+  /** Which soft money brake tripped, on a dispatch 409. */
   gate?: string;
   /** The confirm flag that re-sends the same write past that brake. */
   confirmFlag?: string;

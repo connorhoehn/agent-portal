@@ -1,5 +1,5 @@
-// The facts half of a pipeline run report deck (docs/agentic-flows-migration.md,
-// slice 3). Same rule as the assessment review deck: numbers never come from
+// The facts half of a pipeline run report deck.
+// Same rule as the assessment review deck: numbers never come from
 // the model. Every count, duration, cost and status below is read from the run
 // projection (lib/pipeline-runs.ts `Run` / `Step` / `Artifact`) plus the
 // pending approvals that name the run, and laid out into the vendored DeckSpec.

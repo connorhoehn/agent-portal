@@ -1,5 +1,5 @@
-// The social tenant's rooms, teams, recordings, calls and contacts, as data
-// (docs/social-tenant-design.md §4.3–§4.5, lane S2): the shapes
+// The social tenant's rooms, teams, recordings, calls and contacts, as data:
+// the shapes
 // `/api/social/{rooms,teams,recordings,calls}` answer with (platform-api's own
 // rows, proxied by the BFF with the caller's token, or dev:mock fixtures), and
 // the pure mappings from them to the library composites' props. No React, so

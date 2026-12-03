@@ -1,5 +1,5 @@
-// The gateway's chat store when DynamoDB is configured (docs/social-tenant-design.md
-// §4.4): `chat({ chatStore })` takes realtime-modules' DynamoChatStore — the
+// The gateway's chat store when DynamoDB is configured:
+// `chat({ chatStore })` takes realtime-modules' DynamoChatStore — the
 // middleware writes no store of its own — and a message sent over the socket
 // reaches DynamoDB through it, with the `social:dm:` conversations index that
 // the library leaves to the host (it only indexes `chat:dm:` names itself).

@@ -111,7 +111,7 @@ export function useIqSubNav(pathname: string): IqSubNavSpec | null {
       title: 'Prompt Management',
       // The live experiment's controls join the one section rail under their
       // own headings — a second rail beside it was a third navigation column
-      // at the content top (docs/layout-cascade.md rule 1).
+      // at the content top.
       items: isLive ? [...promptItems, ...canaryItems] : promptItems,
       storageKey: 'iq-canary-subnav',
     };

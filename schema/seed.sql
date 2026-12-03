@@ -846,7 +846,7 @@ INSERT INTO project_contributions (person_id, project_id, role, weight) VALUES (
 
 -- ── Decision participants enrichment ──────────────────────────────────────
 
--- ── The access cast (docs/access-tenant-goal.md §Cast) ──────────────────────
+-- ── The access cast ──────────────────────
 -- Rhea, Omar and Priya are people in the org graph, not only sign-in names:
 -- schema/access_schema.sql links them by id and sets people.manager_id
 -- (Priya manages Omar, Omar manages Rhea). Appended after the generator's

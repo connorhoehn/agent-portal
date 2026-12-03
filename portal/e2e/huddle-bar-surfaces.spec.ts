@@ -1,7 +1,7 @@
 // The call bar and participant tiles sit directly ABOVE the conversation
 // composer on every surface whose conversation holds the shell's call (the
-// user's accepted mockup, docs/design/initiative-huddle-shell-plan.md "2026-10-07 composer huddle
-// block"): title · people · clock, mic/camera, Share, People, settings,
+// user's accepted mockup):
+// title · people · clock, mic/camera, Share, People, settings,
 // Leave, then the tiles ("You" first), then the input. The footer keeps the
 // compact HuddleBar status at the same time; both read the one call runtime
 // (the library useCallBlock claims the shell’s single media sink).
@@ -9,7 +9,7 @@
 // Phases per surface: the caller's ring ("Calling …", the caller's own tile),
 // in-call with both tiles once the callee accepts, and Leave removing it.
 // Two real sessions on the shared Tilt app with Chrome's fake devices over
-// the local SFU (:3902) — no route fixtures. Opt in with REAL_MEDIA_ACCEPTANCE=1.
+// the local SFU (3902) — no route fixtures. Opt in with REAL_MEDIA_ACCEPTANCE=1.
 import { test as base, expect, type Browser, type BrowserContext, type Locator, type Page } from '@playwright/test';
 import { loginAs } from './realSession';
 

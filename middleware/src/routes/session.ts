@@ -196,7 +196,7 @@ sessionRouter.get('/capabilities', asyncHandler(async (req, res) => {
   });
 }));
 
-// The realtime token bridge (docs/social-calls-plan.md step 3): a 10-minute
+// The realtime token bridge: a 10-minute
 // HS256 JWT for the websocket-gateway connect and platform-api's video-session
 // calls, which cannot read this BFF's httpOnly cookie. It carries the
 // EFFECTIVE identity — the impersonated user while masquerading, with the real

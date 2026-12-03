@@ -1,7 +1,7 @@
 // The detail-pane header for a selected dimension: a small "Dimension 0N"
 // eyebrow above the title, with the assessment basis and the two
 // certification tracks — a verified LevelBadge plus a warning chip when the
-// team claims higher (docs/assessment-ux-goal.md) — stacked on the right.
+// team claims higher — stacked on the right.
 // `DetailHeader` puts its title first and any caption (via `meta`) below it —
 // here the eyebrow leads, which is the one thing DetailHeader cannot reorder
 // — so this is composed once per docs/ui-components-queue.md rather than

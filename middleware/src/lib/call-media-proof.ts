@@ -26,8 +26,8 @@ export class CallMediaProofRuntime {
   }
   /**
    * The seat proof for `lobbyName`, which is the call's own lobby or one of
-   * its meeting rooms (`<call lobby>~breakout~<room>`, docs/meeting-rooms-app-goal.md
-   * B3): a room's media leg is the same call's seat, so every check below
+   * its meeting rooms (`<call lobby>~breakout~<room>`):
+   * a room's media leg is the same call's seat, so every check below
    * runs on the call's lobby, and the room must admit this user now at each
    * re-read. The proof names the lobby asked for, the one the leg is in.
    *

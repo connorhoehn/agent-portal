@@ -2,7 +2,7 @@
 'use strict';
 //
 // Static scanner behind scripts/validate-honest-numbers.sh, classes 1 and 2.
-// See docs/research-honesty-checks-2026-09-16.md for what this catches and
+// for what this catches and
 // why, and its false-positive story. Two rules, one AST pass per file:
 //
 //   totalAfterCap   (class 1) — a `total` field computed as `<var>.length`

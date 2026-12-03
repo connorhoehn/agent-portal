@@ -3,7 +3,7 @@ import { loginAs } from './realSession';
 import { type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { test, expect } from './cdpTest';
 
-// Judge browser half for docs/assessment-deck-goal.md. The BFF, session,
+// Judge browser half for. The BFF, session,
 // Cedar gates, deck store (mock fixture), assessment runs, gateway chat and
 // /api/uploads are real; MOCK_AGENTCORE supplies the deterministic narrative.
 // Run against the dev:mock:social stack (PARITY_BASE_URL, default :5183).

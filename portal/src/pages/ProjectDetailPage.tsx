@@ -554,7 +554,7 @@ function ProjectDetailPage() {
   // ComposerPromptDeck owns focus for new and reopened questions. Keeping a
   // second page-level focus loop here moved the caret back onto an answer.
 
-  // The call (docs/social-calls-plan.md step 5): owner + SMEs, overrides
+  // The call: owner + SMEs, overrides
   // applied, computed before the early returns because it is a hook.
   const callOwnerId = ownerOverride ? ownerOverride.ownerId : project?.ownerId ?? null;
   const callOwnerName = ownerOverride ? ownerOverride.ownerName : project?.ownerName ?? null;
@@ -598,7 +598,7 @@ function ProjectDetailPage() {
   const agentPanel = useRef<InitiativeAgentHandle | null>(null);
   // The header's density (library `useHeaderDensity`): one density for every
   // tab, so clicking a tab never moves the header, the tab strip or the pane
-  // (docs/work-journeys-goal.md, tab stability — the Activity tab used to
+  // (tab stability — the Activity tab used to
   // compact it 214→96px). The chevron still folds it into the trail, remembered
   // per device.
   const headerDensity = useHeaderDensity({ contentKind: 'detail', headerId: 'initiative' });
@@ -749,7 +749,7 @@ function ProjectDetailPage() {
   // A focused work item's header is only the action cluster, for the item's
   // own title row (EditorShell `headActions`): the initiative's title band
   // between the trail and the item's title would push the title down
-  // (docs/layout-cascade.md wants it directly under the trail).
+  // (wants it directly under the trail).
   const header = focusedWork ? <Stack gap="none" data-testid="initiative-header">{headerActions}</Stack> : null;
   // The initiative's header: the library PageHeader owns the trail, the title
   // row, the people, the tabs, the density and the collapsed state.

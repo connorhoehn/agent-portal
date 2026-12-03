@@ -1,5 +1,5 @@
 // What has been shared INTO one conversation, as the BFF sends it
-// (docs/communication-plane-goal.md §2; middleware lib/work-graph/shared-work.ts
+// (middleware lib/work-graph/shared-work.ts
 // `SharedWorkItem` — the ONE shared-work notion). Every row arrives already
 // folded through this reader's authority on the server: a page reference the
 // reader may not open, or a deck whose file they may not download, comes back

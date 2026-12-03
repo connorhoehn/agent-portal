@@ -385,7 +385,7 @@ approvalsRouter.post('/request', requestLimit, serviceAuth, asyncHandler(async (
   publishApprovalEvent(ev);
 
   res.status(201).json({ approvalId });
-  // The header activity indicator (docs/social-tenant-design.md §3.4 row 8):
+  // The header activity indicator:
   // every orgiq user whose role may approve. After the response, never awaited.
   const amount = typeof payload['amount'] === 'number' ? payload['amount'] : (typeof payload['amount'] === 'string' ? Number(payload['amount']) : null);
   void notifyApprovalRequested({ approvalId, agentId, txId, reason, amount });

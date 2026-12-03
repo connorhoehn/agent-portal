@@ -40,7 +40,7 @@ export function pipelineComposerPolicy(path: string, view: PipelineViewEvidence 
  * Evidence the adapter gathers on an orgiq / assessment / social route. Every
  * flag is a positive observation of the rendered view, never an inference from
  * the composer's absence. The inventory's `table` judge is the one piece of
- * static evidence: it marks the app's list pages (docs/layout-cascade.md).
+ * static evidence: it marks the app's list pages.
  */
 export interface TenantViewEvidence {
   /** A read-only document visibly occupies the column while its primary page is hidden. */
@@ -106,7 +106,7 @@ const REVIEWED_LANDINGS: Record<string, string> = {
 };
 
 /**
- * The access tenant (docs/access-tenant-design.md decision A9): every
+ * The access tenant: every
  * `/access/*` route is classified explicitly. A request record is required —
  * its thread's composer docks in the content column — and so is every list
  * page, by evidence first (the same order as the other tenants: a collection,

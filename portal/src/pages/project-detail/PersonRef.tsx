@@ -10,7 +10,7 @@
 // The card is the library `HoverCard` (2.437.0), not `PersonHoverCard`:
 // that component opens its panel on focus and its InlinePopover moves focus
 // into the panel and traps Tab there, which made a table of person chips
-// unusable past row 1 by keyboard (docs/orgiq-journeys/sme/DEFECTS.md #2).
+// unusable past row 1 by keyboard (#2).
 // Here (`openOnFocus={false}`) focus alone never opens the card, Space (and
 // Enter on a plain name) toggles a pin, Escape closes it without moving
 // focus, and Tab always continues to the next control.

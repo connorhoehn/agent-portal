@@ -38,7 +38,7 @@ export interface CollectionCommandAdapter {
  * the content column (`DockedColumn` — BuildSectionLayout, SectionContent),
  * spanning it, with every other block of the page above it. It still drives
  * that section's table: the portal keeps it in the section's React tree. In a
- * host with no dock it renders in place (docs/layout-cascade.md). */
+ * host with no dock it renders in place. */
 export function CollectionCommandHost({ adapter, disabled = false, disabledReason, prompts, inPlace = false }: {
   adapter: CollectionCommandAdapter;
   disabled?: boolean;
@@ -76,7 +76,7 @@ export function CollectionCommandHost({ adapter, disabled = false, disabledReaso
     } catch (error) {
       const message = error instanceof Error ? error.message : 'The command could not be completed.';
       // A phrase the page's bounded commands do not know may be a question its workspace can answer from its own
-      // records (docs/user-search-goal.md S4); only a rejection asks, and a failed ask keeps the rejection.
+      // records; only a rejection asks, and a failed ask keeps the rejection.
       const answer = answering && /not recognized|no matching record/i.test(message) ? await askTenantAnswer(session?.tenant, text) : null;
       if (answer) { adapter.showAnswer?.(answer); setNotice({ text: answer.text, tone: 'info', answer: true }); return true; }
       setNotice({ text: collectionRejection(message, adapter.scopeNote, session?.tenant, answering), tone: 'danger' });

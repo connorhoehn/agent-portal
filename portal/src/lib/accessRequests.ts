@@ -1,6 +1,6 @@
 // The access tenant's wire shapes and the pure helpers its pages share
-// (docs/access-tenant-api.md is the contract the middleware lane builds
-// against; docs/access-tenant-design.md §3–§6 the model). No React here, so
+// (the contract the middleware builds
+// against). No React here, so
 // `pages/access/__tests__/*.test.ts` run it under plain `node --test`.
 
 /** `capability`: a grant entry that is not a role (budget visibility in Work). */
@@ -109,7 +109,7 @@ export interface AccessRequest {
   thread: string;
 }
 
-/** An access review campaign (docs/access-tenant-api.md §A2). */
+/** An access review campaign. */
 export interface AccessReview {
   id: string;
   tenant: AccessTenant;
@@ -456,7 +456,7 @@ export function sectionProblems(draft: RequestDraft, item: CatalogItem | null): 
   };
 }
 
-/** One step of the chain `POST /requests/preview` computed (docs/access-tenant-api.md). */
+/** One step of the chain `POST /requests/preview` computed. */
 export interface PreviewStep { step: number; kind: StepKind; eligible: AccessPerson[]; escalated: string | null }
 
 /** `POST /api/access/requests/preview`: the chain, SoD check and expiry a submit would produce, written nowhere. */
@@ -487,7 +487,7 @@ export function untilLabel(duration: AccessDuration, expiresIfProvisionedNow: st
   return `${expiryDateLabel(expiresIfProvisionedNow)} — ${DURATION_LABELS[duration]} from approval`;
 }
 
-/** The POST body (`docs/access-tenant-api.md`): only the keys the route accepts. */
+/** The POST body: only the keys the route accepts. */
 export function submitBody(draft: RequestDraft, selfId: string): { itemId: string; justification: string; duration: AccessDuration; beneficiaryId?: string; withEntry?: true } {
   if (!draft.duration) throw new Error('Choose a duration before submitting.');
   const justification = draft.duration === 'standing'

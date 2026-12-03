@@ -1,5 +1,5 @@
-// The Communication plane (docs/social-tenant-design.md §4.6, "Communication";
-// docs/nav-server-tier-decisions.md, 2026-10-07): the Social application
+// The Communication plane
+// (2026-10-07): the Social application
 // embedded in the orgiq, assessment and pipelines tenants as a rail page, in
 // place of each tenant's former "Calls" log. No React, so
 // `__tests__/communicationPlane.test.ts` runs under plain `node --test`.

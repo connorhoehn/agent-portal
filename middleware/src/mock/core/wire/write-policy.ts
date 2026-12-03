@@ -2424,7 +2424,7 @@ export const WRITE_SPECS: readonly WriteSpec[] = [
     alsoAccept: [404, 409],
   },
 
-  // ── the access tenant's A0 writes (docs/access-tenant-goal.md §Routes) ────
+  // ── the access tenant's A0 writes ────
   //
   // Each writes only the registered access fixtures (mock/access-requests.ts,
   // mock/access-policies.ts) through providers/access.ts, which answers 503
@@ -2501,7 +2501,7 @@ export const WRITE_SPECS: readonly WriteSpec[] = [
     },
   },
 
-  // ── the access tenant's A2 writes (docs/access-tenant-goal.md §A2) ─────────
+  // ── the access tenant's A2 writes ─────────
   //
   // Two of the four replay: the SoD override and opening a review campaign
   // write only registered fixtures. The manual revoke and a review decision are
@@ -2535,7 +2535,7 @@ export const WRITE_SPECS: readonly WriteSpec[] = [
     build: ok({ tenant: 'pipelines', title: 'wire capture: a review campaign smoke test' }),
   },
 
-  // ── access delegations (A3: docs/access-tenant-api.md § "Escalation timers and delegation") ──
+  // ── access delegations (A3:) ──
   {
     route: 'POST /api/access/delegations',
     persona: 'orgiq/admin',

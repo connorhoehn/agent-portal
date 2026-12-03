@@ -1,5 +1,5 @@
 // Orgiq initiative status decks — mounted at /api/initiative-decks behind
-// requireTenant('orgiq') (docs/agentic-flows-migration.md slice 6). Reads need a
+// requireTenant('orgiq'). Reads need a
 // session; every write is decided by deckWriteAuthority alone (DispatchAgentRun +
 // the initiative's own people, sweep 11), no new Cedar action:
 //

@@ -1,6 +1,6 @@
 // /api/access/requests/preview and /api/access/beneficiaries — the request
-// page's summary reads (docs/access-tenant-api.md "Request page — preview and
-// beneficiaries"). Same harness as access.test.ts: `requireTenant('access')` at
+// page's summary reads.
+// Same harness as access.test.ts: `requireTenant('access')` at
 // the mount, Cedar decided from the REAL seeds/roles/access/*.cedar files, the
 // registered fixtures as the store, the directory mocked per case. The preview
 // runs the submit's own checks (`assessSubmission`) and writes nothing.

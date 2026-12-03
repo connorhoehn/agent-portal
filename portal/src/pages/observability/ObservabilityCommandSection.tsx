@@ -5,7 +5,7 @@ import { CollectionCommandHost, type CollectionCommandAdapter } from '../../comp
 /** The observability detail pages render inside BuildSectionLayout, which
  *  already owns the trail and the content column, so they keep their
  *  `PageSection` and mount the command host with the table it drives; the host
- *  docks at the bottom of the content column (ColumnDock, docs/layout-cascade.md). */
+ *  docks at the bottom of the content column (ColumnDock). */
 export function ObservabilityCommandSection({ adapter, disabled, children }: {
   adapter: CollectionCommandAdapter;
   disabled?: boolean;

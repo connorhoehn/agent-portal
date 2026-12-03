@@ -1,5 +1,5 @@
-// /api/social channels, DMs and the tenant roster (docs/social-tenant-design.md
-// §4.3–§4.5, lane S1), on the memory chat backend whose `social:` rows are the
+// /api/social channels, DMs and the tenant roster,
+// on the memory chat backend whose `social:` rows are the
 // registered fixtures (MOCK_AURORA). Pins:
 //   - the directory lists public channels plus the private ones you are in;
 //     a private channel you are not in 404s on read AND join (no existence leak);
@@ -230,7 +230,7 @@ describe('GET /api/social/people', () => {
   });
 });
 
-// docs/demo-content-goal.md rule 4: a clone of a persona sees the persona's
+// A clone of a persona sees the persona's
 // world. Membership and DM lobbies are keyed by user id, so before
 // lib/record-owner.ts a clone of Mira was "not in #general" and a clone of
 // Sana had no DMs. A clone maps only to its own persona: personas stay apart.

@@ -1,5 +1,5 @@
 // Access requests, their approval steps and the audit trail
-// (docs/access-tenant-design.md §3; wire shapes docs/access-tenant-api.md).
+// (wire shapes).
 //
 // Live: `access_requests`, `access_request_steps`, `access_events`
 // (schema/access_schema.sql, additive, NOT applied to Aurora — lane E). These

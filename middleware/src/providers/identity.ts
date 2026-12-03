@@ -69,7 +69,7 @@ const FALLBACK_USERS: UserInfo[] = [
     grants: { orgiq: ['org-leader', 'member'], social: ['participant'], access: ['approver'] }, epoch: 0 },
   { id: 'u-hr', displayName: 'Helen Desai', email: 'helen.desai@orgiq.example', personId: null,
     grants: { orgiq: ['hr-admin'] }, epoch: 0 },
-  // Program operating model cast — see docs/program-operating-model.md.
+  // Program operating model cast.
   { id: 'u-release', displayName: 'Sienna Garcia', email: 'sienna.garcia@orgiq.example', personId: 'p-005',
     grants: { orgiq: ['org-leader', 'member'], social: ['participant'] }, epoch: 0 },
   { id: 'u-rachel', displayName: 'Rachel Kowalski', email: 'rachel.kowalski@orgiq.example', personId: 'p-012',
@@ -114,14 +114,14 @@ const FALLBACK_USERS: UserInfo[] = [
     grants: { orgiq: ['member'], social: ['participant'] }, epoch: 0 },
   { id: 'u-simone', displayName: 'Simone Chang', email: 'simone.chang@orgiq.example', personId: 'p-051',
     grants: { orgiq: ['member'], social: ['participant'] }, epoch: 0 },
-  // Assessment tenant cast — see docs/assessment-tenant.md Roles (Cedar).
+  // Assessment tenant cast — Roles (Cedar).
   { id: 'u-asha', displayName: 'Asha Nair', email: 'asha.nair@assessment.example', personId: null,
     grants: { assessment: ['assessor'], social: ['participant'] }, epoch: 0 },
   { id: 'u-jonas', displayName: 'Jonas Lindqvist', email: 'jonas.lindqvist@assessment.example', personId: null,
     grants: { assessment: ['lead-assessor', 'assessor'], social: ['participant'] }, epoch: 0 },
   { id: 'u-farah', displayName: 'Farah Osei', email: 'farah.osei@assessment.example', personId: null,
     grants: { assessment: ['program-lead', 'lead-assessor'], social: ['participant'] }, epoch: 0 },
-  // Social tenant cast — see docs/social-tenant-design.md §4.1. A grant only in
+  // Social tenant cast — A grant only in
   // social, so each role's outbound isolation walk starts from nothing else.
   // (The curated orgiq and assessment casts above hold `participant` there too.)
   { id: 'u-mira', displayName: 'Mira Okafor', email: 'mira.okafor@social.example', personId: null,
@@ -130,7 +130,7 @@ const FALLBACK_USERS: UserInfo[] = [
     grants: { social: ['moderator'] }, epoch: 0 },
   { id: 'u-sana', displayName: 'Sana Iqbal', email: 'sana.iqbal@social.example', personId: null,
     grants: { social: ['participant'] }, epoch: 0 },
-  // Pipelines tenant cast — see docs/pipelines-tenant-goal.md §Cast. Same rule:
+  // Pipelines tenant cast — Same rule:
   // a grant only in pipelines.
   { id: 'u-ines', displayName: 'Ines Moreau', email: 'ines.moreau@orgiq.example', personId: null,
     grants: { pipelines: ['author'] }, epoch: 0 },
@@ -138,7 +138,7 @@ const FALLBACK_USERS: UserInfo[] = [
     grants: { pipelines: ['operator'] }, epoch: 0 },
   { id: 'u-dara', displayName: 'Dara Whitfield', email: 'dara.whitfield@orgiq.example', personId: null,
     grants: { pipelines: ['pipeline-admin'] }, epoch: 0 },
-  // The Communication-plane walker for pipelines (docs/communication-plane-goal.md):
+  // The Communication-plane walker for pipelines:
   // a pipelines author who ALSO holds Social. Deliberately NOT part of the pure
   // three-person cast above, whose outbound isolation walks need no Social grant.
   { id: 'u-tomas', displayName: 'Tomás Ferreira', email: 'tomas.ferreira@orgiq.example', personId: null,
@@ -149,7 +149,7 @@ const FALLBACK_USERS: UserInfo[] = [
   // gates. Not the decider any seeded question names. No linked person.
   { id: 'u-noor', displayName: 'Noor Haddad', email: 'noor.haddad@orgiq.example', personId: null,
     grants: { pipelines: ['operator'], orgiq: ['member'] }, epoch: 0 },
-  // Access tenant cast — see docs/access-tenant-goal.md §Cast. A grant only in
+  // Access tenant cast — A grant only in
   // access; the linked people rows (and u-omar as u-rhea's manager) come from
   // schema/access_schema.sql, mirrored offline by mock/access-people.ts.
   { id: 'u-rhea', displayName: 'Rhea Castellanos', email: 'rhea.castellanos@orgiq.example', personId: 'p-rhea',
@@ -605,8 +605,8 @@ export async function createUser(
 // wants. No writer deletes a user's rows and re-inserts its set, so concurrent
 // writers to different roles never clobber each other. None of them bumps the
 // session epoch — a grant reaches open cookies at the grants refresh; a caller
-// that removes access and must retire cookies (access revocation, expiry —
-// docs/access-tenant-design.md A3) calls `bumpSessionEpoch` itself.
+// that removes access and must retire cookies (access revocation, expiry)
+// calls `bumpSessionEpoch` itself.
 //
 // Under MOCK_AURORA (whose authoritative reads are the seed mirror) a write
 // lands in the registered `identity.grant-writes` fixture, which every

@@ -1,5 +1,4 @@
 // /api/pipelines/work-graph — the pipelines tenant's activity/work graph
-// (docs/activity-graph-migration.md §8).
 //
 // Mounted by routes/pipelines.ts at /work-graph, behind requireTenant('pipelines'),
 // on the SAME snapshot assembly (lib/work-graph/snapshot.ts), builder shape and

@@ -1,5 +1,5 @@
 // Typed client for the pipelines run report deck routes
-// (docs/agentic-flows-migration.md slice 3, all under /api/pipelines). Pages
+// (all under /api/pipelines). Pages
 // and hooks never build these URLs themselves. Types and the error classes
 // are the assessment deck client's (same wire shapes); only the paths differ.
 // Free of runtime React imports so `node --test` can load it.

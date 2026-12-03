@@ -1,5 +1,5 @@
 // The social tenant's surface catalog — what the tenant's rail offers and
-// which lane brings each surface its data (docs/social-tenant-design.md §4, §7).
+// which lane brings each surface its data.
 //
 // Phase S0 registers the tenant and ships every page as an honest empty state;
 // channels, rooms, teams and recordings arrive in S1/S2 with their own

@@ -8,7 +8,7 @@ import type { CrawlSession, CrawlStatus, CrawlTarget } from '../../components/in
 
 type Base = Pick<CollectionControls, 'setQuery' | 'refresh'>;
 
-/** A crawl run's record page (docs/layout-cascade.md: records open as pages). */
+/** A crawl run's record page (records open as pages). */
 export function crawlRunHref(id: string): string { return `/admin/ingest/history/${encodeURIComponent(id)}`; }
 /** A crawl target's record page. */
 export function crawlTargetHref(id: string): string { return `/admin/ingest/crawl/${encodeURIComponent(id)}`; }

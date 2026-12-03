@@ -1,8 +1,8 @@
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { openAs, signIn } from './realSession';
 
-// The S2 walk (docs/social-tenant-goal.md phase S2; docs/social-tenant-design.md
-// §4.2, §4.4, §4.5): rooms and recordings on the social tenant, one browser
+// The S2 walk:
+// rooms and recordings on the social tenant, one browser
 // context per user, against the shared stack (PARITY_BASE_URL when not :5183).
 //
 //   1. u-mira (or, once platform-api's hourly create limit is spent for her,

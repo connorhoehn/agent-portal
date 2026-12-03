@@ -47,7 +47,7 @@ escalation attribute, and runs pinned to
 ``default_transaction_read_only = on``. ``_shared/db_credentials.py`` selects
 its credential for every ``query_graph`` call in an environment that has
 applied the grant, so a write is refused by PostgreSQL rather than by a regex.
-Runbook: ``docs/readonly-graph-role.md``.
+Grant script: ``schema/graph_readonly_role.sql``.
 
 This module stays exactly as it is, and is still the first line, for three
 reasons:

@@ -1,6 +1,6 @@
 // /pipelines/artifacts — what runs produced: changes (a commit per capture),
-// documents, scoring logs, job transcripts (docs/pipelines-tenant-goal.md
-// §Pages). Read from GET /api/pipelines/artifacts; a row opens its run.
+// documents, scoring logs, job transcripts.
+// Read from GET /api/pipelines/artifacts; a row opens its run.
 
 import {
   CollectionToolbar,

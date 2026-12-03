@@ -1,5 +1,4 @@
 // The social tenant's channels and direct messages under dev:mock
-// (docs/social-tenant-design.md §4.3–§4.5, lane S1).
 //
 // One fixture per thing the chat store holds, so the mock is the same
 // shape as the durable store rather than a pile of pre-counted answers:

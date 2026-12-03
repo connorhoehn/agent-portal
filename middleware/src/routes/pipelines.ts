@@ -1,5 +1,4 @@
-// /api/pipelines — the pipelines tenant's API (docs/social-tenant-design.md §5,
-// docs/pipelines-tenant-goal.md).
+// /api/pipelines — the pipelines tenant's API
 //
 // Mounted in index.ts as `app.use('/api/pipelines', requireTenant('pipelines'), …)`
 // — at the mount, since the tenant has no machine callback of its own. Reads
@@ -234,9 +233,9 @@ pipelinesRouter.get('/runs/:id', view, runs.one);
 pipelinesRouter.get('/runs/:id/steps', view, runs.steps);
 pipelinesRouter.get('/runs/:id/events', view, runs.events);
 pipelinesRouter.get('/artifacts', view, runs.artifacts);
-// The activity graph (docs/activity-graph-migration.md §8): same assembly and stream as orgiq's.
+// The activity graph: same assembly and stream as orgiq's.
 pipelinesRouter.use('/work-graph', pipelinesWorkGraphRouter);
-// Run report decks (slice 3 of docs/agentic-flows-migration.md).
+// Run report decks (slice 3 of).
 pipelinesRouter.use(pipelineDecksRouter);
 
 // ─── Definitions (P2) ───────────────────────────────────────────────────────

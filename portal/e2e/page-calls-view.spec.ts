@@ -1,4 +1,4 @@
-// A page huddle's call history (docs/audit-loop/realtime-parity.md §4a item 8):
+// A page huddle's call history:
 // two people walk into the assessment team's huddle over the real local SFU,
 // stay a few seconds and leave; each then opens the team page's Calls view
 // (beside Chat | Pinned | Files) and sees the call with its duration and the

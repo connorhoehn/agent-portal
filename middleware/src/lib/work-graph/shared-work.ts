@@ -1,4 +1,4 @@
-// A person's shared work, as one viewer may see it (docs/communication-plane-goal.md §3):
+// A person's shared work, as one viewer may see it:
 // the owner's own work-graph subject (`/api/work-graph/people/:id/graph`'s builder,
 // run under the OWNER's directory authority — the owner shares what they can
 // see), filtered with realtime-modules' `filterForViewer` against
@@ -77,7 +77,7 @@ export interface SharedWork {
   items: SharedWorkItem[];
 }
 
-// ── The ONE shared-work notion (docs/audit/2026-10-07-audit-plan.md D6) ──────
+// ── The ONE shared-work notion ──────
 //
 // Sharing grants, page references posted into a conversation, deck shares and
 // file attachments are all "work shared between people". Seven derivations

@@ -1,6 +1,5 @@
 // Operator: runs pipelines, approves the steps that wait on a person, cancels
-// runs, and sees every run. Scoped to the pipelines tenant
-// (docs/pipelines-tenant-goal.md §Cedar).
+// runs, and sees every run. Scoped to the pipelines tenant.
 permit (
   principal,
   action in [

@@ -1,5 +1,4 @@
 // The header activity indicator's single producer seam
-// (docs/social-tenant-design.md §3.4).
 //
 //   notify(userIds, input)  →  handle.services.notification.notifyUser(id, …)
 //
@@ -764,7 +763,7 @@ export async function notifyPipelineRun(ev: PipelineRunEvent): Promise<string[]>
   }
 }
 
-// ── The access tenant (docs/access-tenant-design.md decision A8, §A1) ───────
+// ── The access tenant ───────
 
 /** What happened to an access request that someone should hear about. */
 export type AccessNotifyKind = 'submitted' | 'awaiting' | 'approved-step' | 'rejected' | 'info-requested' | 'withdrawn'

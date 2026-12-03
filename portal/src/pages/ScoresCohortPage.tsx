@@ -7,7 +7,7 @@ import { LeaderboardAccessNeeded, isLeaderboardForbiddenError } from '../compone
 function ScoresCohortPage() {
   // Same guard as ScoresPage.tsx: ask the capability before asking the
   // server, so a role without the grant never fires the request (and never
-  // sees the request's raw denial) — docs/orgiq-journeys/sme/DEFECTS.md #6.
+  // sees the request's raw denial) — #6.
   const { can, ready: capsReady } = useCapabilities();
   const mayViewLeaderboard = capsReady && can('ViewLeaderboard');
   const { data, isLoading, error } = useFetch<CohortStats[]>(mayViewLeaderboard ? '/api/scores/cohorts' : null);

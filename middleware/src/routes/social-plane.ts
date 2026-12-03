@@ -1,5 +1,5 @@
 // /api/social/plane — the Social application plane for a session standing in
-// ANOTHER tenant (docs/social-tenant-design.md §4.6 "Communication"): the
+// ANOTHER tenant: the
 // orgiq, assessment and pipelines Communication pages render the Social
 // workspace and read and write here.
 //
@@ -154,7 +154,7 @@ socialPlaneRouter.get('/conversations/:id/shared-work', socialGate('ViewSocial')
 // reads only the caller's id (membership, call-log user), so an orgiq session sees exactly what it sees in Social.
 socialPlaneRouter.use('/search', socialGate('ViewSocial'), tenantSearchRouter('social'));
 
-// ── The plane's own reads (docs/communication-plane-goal.md §1.2, §2, §3) ─────
+// ── The plane's own reads ─────
 
 const USER_ID = /^[A-Za-z0-9][A-Za-z0-9._@-]{0,127}$/;
 const GRANT_ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;

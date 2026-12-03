@@ -1,5 +1,4 @@
 // /social/configuration — how this workspace is set up
-// (docs/social-tenant-design.md §4.1, §4.5 — lane S2).
 //
 // Its first setting (S-2, CM-9): who may create a channel, changed in place
 // by a community admin and enforced on the server. What else it shows is real — who holds which role here

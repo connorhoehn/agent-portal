@@ -1,5 +1,5 @@
-// The initiative Overview tab's model (v2, docs/design/initiative-v2-plan.md
-// S1, A1–A2, U1–U2): the one-line stats, "Needs attention N" and "Up next".
+// The initiative Overview tab's model (v2):
+// the one-line stats, "Needs attention N" and "Up next".
 // No React; unit-tested alone.
 //
 // Everything is read off rows the page already fetched — the project detail

@@ -23,7 +23,7 @@ spec:
       - id: approval
         type: approval
         config:
-          requiredRoles: [role:org-leader]  # org-leader, not editor: no tenant here has an `editor` role (docs/researcher-pipeline-crd.md)
+          requiredRoles: [role:org-leader]  # org-leader, not editor: no tenant here has an `editor` role
           timeoutMs: 86400000  # 24 hours
       - id: publish
         type: webhook

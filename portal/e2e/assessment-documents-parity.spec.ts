@@ -2,10 +2,10 @@ import { test, expect, type Page } from '@playwright/test';
 import { seedPreJoin } from './preJoin';
 import { demoSession, signIn } from './realSession';
 
-// The judge's browser half for docs/assessment-documents-parity-goal.md.
+// The judge's browser half for.
 // Runs against a stack whose middleware can mint document grants — start it
 // with `node scripts/social-documents.mjs up` and `npm run dev:mock:social`
-// (docs/social-calls-local-stack.md) — and point PARITY_BASE_URL at its
+// (README.md ("The social profile")) — and point PARITY_BASE_URL at its
 // portal when that is not :5183. Without the document env the pane is the
 // reader fallback, and this spec fails on purpose: it is measuring the editor.
 //

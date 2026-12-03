@@ -1,5 +1,5 @@
-// One pipeline Run, in four parts — Run → Steps → Artifacts → Events
-// (docs/pipelines-tenant-goal.md §"The vertical slice"). Shared by the
+// One pipeline Run, in four parts — Run → Steps → Artifacts → Events.
+// Shared by the
 // pipelines tenant's run detail page (reading /api/pipelines/runs) and the
 // orgiq bot detail page (reading the /api/runs façade): the same projection,
 // the same rendering, two doors. Each caller wraps the parts in its own

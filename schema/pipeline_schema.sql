@@ -1,5 +1,4 @@
--- The pipelines tenant's own tables (docs/social-tenant-design.md §5.2,
--- docs/social-tenant-and-pipelines-research-2026-09-29.md §D.3, lane P2).
+-- The pipelines tenant's own tables
 --
 -- WHAT LIVES HERE, AND WHAT DOES NOT. The run projection
 -- (middleware/src/lib/pipeline-runs.ts) stays the read path for the

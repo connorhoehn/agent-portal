@@ -117,7 +117,7 @@ export function formatDuration(startedAt: string | null | undefined, finishedAt:
 // ─── Submission revision grouping ────────────────────────────────────────────
 // One team's answers to one form are ONE submission, however many times it was
 // re-ingested. Re-ingestions are "revisions" (r2, r3, …); every revision but the
-// newest is "superseded" and must not be acted on — see docs/assessment-tenant.md
+// newest is "superseded" and must not be acted on —
 // and the source app's SubmissionsList.tsx header comment.
 
 /** `2` for `sub-...-r2`, `1` for a base envelope id with no `-rN` suffix. */
@@ -367,7 +367,7 @@ export function latestRunFor<R extends { started_at: string; args?: Record<strin
 }
 
 // ─── Agent-run launch response → operator message ────────────────────────────
-// docs/agent-runs.md §1 "Response codes on launch" — every one of these must be
+// — every one of these must be
 // explained in the UI, never left as a bare HTTP status.
 
 export interface LaunchOutcome {

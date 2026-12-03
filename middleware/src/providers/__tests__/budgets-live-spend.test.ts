@@ -73,7 +73,7 @@ describe('the mock period window, at a frozen instant', () => {
   // 0.1739 / 0.1409 / 0.1548 / 0.1017 / 0.1694 / 0.1726 / 0.0934 / 0.0707.
   // Frozen on the 20th, the day-22 run is August's money and drops out; the
   // other seven sum to 1.0067. Every dollar is cron, so the maintenance floor
-  // is the whole of it — which is the point docs/program-operating-model.md
+  // is the whole of it — which is the point
   // makes about an allocation: $25 against a $1.01 floor.
   it('sums p-soc2 to the seed\'s own figure, to the cent', async () => {
     await frozen(AT, async ({ budgets }) => {

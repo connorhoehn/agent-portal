@@ -127,7 +127,7 @@ export interface SocialConversationProps {
   /** A command to run once when the conversation opens (the Recordings pane's Summarize). It is consumed by `onAutoRunDone`. */
   autoRun?: string | null;
   onAutoRunDone?: () => void;
-  /** Offers the conversation's work graph beside the call actions (docs/activity-graph-migration.md §10). Absent: no graph. */
+  /** Offers the conversation's work graph beside the call actions. Absent: no graph. */
   onToggleGraph?: () => void;
   /** The graph, not the transcript, fills the pane (`?view=graph`); any view tab closes it. */
   graphOpen?: boolean;

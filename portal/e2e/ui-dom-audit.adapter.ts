@@ -304,7 +304,7 @@ export default {
       await expect(panel.getByRole('tab', { name: /^Unread/ })).toHaveAttribute('aria-selected', 'true');
       await expect(panel.locator(selectors.emptyStates)).toBeVisible();
     } });
-    // A call open with its Rooms pane (docs/meeting-rooms-app-goal.md E3): the sweep user starts the page's
+    // A call open with its Rooms pane: the sweep user starts the page's
     // huddle (the caller organizes it), two peer clones join so Rooms is offered (decision 4: three people),
     // the organizer drafts rooms and all three stay seated while the pane is audited.
     // Media uses the E1 signalling fixture; the gateway and meeting state remain real. E2 proves media.

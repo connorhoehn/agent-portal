@@ -1,7 +1,7 @@
 // Participant: a member of the social tenant. Reads the tenant, posts in the
 // channels and DMs they belong to, and starts or joins calls. Creating and
 // moderating channels, teams and recordings is a moderator's call.
-// Scoped to the social tenant (docs/social-tenant-design.md §4.1).
+// Scoped to the social tenant.
 permit (
   principal,
   action in [

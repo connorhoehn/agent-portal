@@ -1,4 +1,4 @@
-// /access/requests/:id — one request (docs/access-tenant-design.md §4.2): its
+// /access/requests/:id — one request: its
 // approval chain, the decision controls the actor may use NOW (`can.decide`,
 // computed by the server from the live approver resolver and the two row rules:
 // nobody decides their own request, a step is decided once), Withdraw for the
@@ -7,8 +7,8 @@
 //
 // The conversation (decision A8) is the request's thread `access:req:<id>`,
 // shown in the shell's right pane with ONE composer docked at the bottom of the
-// content column — the team scorecard's arrangement (docs/layout-cascade.md
-// "The pane and rail contracts"). The gateway admits the thread to whoever
+// content column — the team scorecard's arrangement.
+// The gateway admits the thread to whoever
 // passes this record's read rule now (the requester, the beneficiary, the
 // beneficiary's manager, live approvers and past deciders, access admins —
 // middleware lib/access/thread.ts) standing in `access`, and posts under

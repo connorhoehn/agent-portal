@@ -1,6 +1,6 @@
 // applyScores is the deterministic seam an agent's output goes through — it
-// is the reason the assessment agents are allowed to exist at all
-// (docs/assessment-tenant.md: "the agent NEVER persists scores"). A mock that
+// is the reason the assessment agents are allowed to exist at all.
+// A mock that
 // accepts any envelope is worse than a 503, because it makes a broken scoring
 // run look like a clean one.
 //

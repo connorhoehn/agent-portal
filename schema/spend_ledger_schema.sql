@@ -1,4 +1,4 @@
--- One spend ledger for every run path (docs/deployment-enhancements/DE-30-spend-ledger.md).
+-- One spend ledger for every run path (docs/spend-map.md).
 --
 -- Budget spend used to be derived only from bot_runs.cost_usd, so ad-hoc box
 -- tasks (POST /api/devbox/:sid/task), platform-api's agent loop

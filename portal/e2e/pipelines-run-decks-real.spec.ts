@@ -3,8 +3,8 @@ import { loginAs } from './realSession';
 import { type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { test, expect } from './cdpTest';
 
-// Browser half for docs/agentic-flows-migration.md slice 3 (pipelines run
-// report deck). Real BFF + session + Cedar; mock fixtures; MOCK_AGENTCORE
+// Browser half for the pipelines run
+// report deck. Real BFF + session + Cedar; mock fixtures; MOCK_AGENTCORE
 // supplies the deterministic narrative. Headless, against the dev:mock stack
 // (PARITY_BASE_URL, e.g. http://127.0.0.1:5261 with the BFF on :3061).
 //

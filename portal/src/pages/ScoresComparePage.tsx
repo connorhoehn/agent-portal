@@ -23,7 +23,7 @@ function ScoresComparePage() {
 
   // Same guard as ScoresPage.tsx / ScoresCohortPage.tsx — ask the
   // capability before asking the server, and never render a raw denial —
-  // docs/orgiq-journeys/sme/DEFECTS.md #6.
+  // #6.
   const { can, ready: capsReady } = useCapabilities();
   const mayViewLeaderboard = capsReady && can('ViewLeaderboard');
 

@@ -1,5 +1,5 @@
-// The pipelines tenant's API gate (docs/pipelines-tenant-goal.md §Routes,
-// docs/social-tenant-design.md §6): a session parked in orgiq, assessment or
+// The pipelines tenant's API gate:
+// a session parked in orgiq, assessment or
 // social is refused at requireTenant('pipelines') BEFORE any handler runs —
 // 403 naming the tenant it would have needed. Every pipelines role reads the
 // summary; the cross-tenant admin passes from any tenant.
@@ -107,7 +107,7 @@ describe('GET /api/pipelines/summary', () => {
   });
 });
 
-// ─── The run projection (docs/pipelines-tenant-goal.md §Routes) ─────────────
+// ─── The run projection ─────────────
 
 /** Read an SSE response until `until` appears, then hand back what arrived. */
 function readStream(pending: ReturnType<ReturnType<typeof request>['get']>, until: RegExp) {

@@ -1,5 +1,5 @@
 // Full-process contract: platform-api's per-resource lobby admission
-// (LOBBY_AUTHORITY_REQUIRED, platform-api docs/lobby-authority.md) against two
+// (LOBBY_AUTHORITY_REQUIRED, platform-api) against two
 // real BFFs. Two sessions hold a real page huddle across both BFFs, then use
 // a dedicated platform-api (PLATFORM_API_URL, never the shared :23001) that
 // asks BFF a's POST /api/realtime/lobby-access. Their page lobby is admitted

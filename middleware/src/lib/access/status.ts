@@ -1,4 +1,4 @@
-// The request status machine (docs/access-tenant-design.md §3):
+// The request status machine:
 //
 //   draft → submitted → pending → approved → provisioned → active → expired | revoked
 //                    ↘ rejected            ↘ withdrawn (from draft/submitted/pending)

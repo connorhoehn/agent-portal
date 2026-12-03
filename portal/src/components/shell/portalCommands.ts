@@ -79,13 +79,13 @@ const CHANGES = ['program-owner', 'hr-admin', 'org-leader', 'sme']; // the queue
 export const GROUP_ORDER_BY_TENANT: Record<string, string[]> = {
   orgiq: ['Plan', 'Design', 'Build', 'Release', 'Operate', 'Engage', 'System'],
   assessment: ['Assess', 'Analyze', 'Informatics', 'System'],
-  // docs/social-tenant-design.md §4.1 — talk, meet, the people you do it
+  // — talk, meet, the people you do it
   // with, what was recorded, then the tenant's own configuration.
   social: ['Talk', 'Meet', 'People', 'Library', 'System'],
-  // docs/social-tenant-design.md §5.3 — what can run, what ran, who produced
+  // — what can run, what ran, who produced
   // it, then configuration.
   pipelines: ['Catalog', 'Runs', 'Sources', 'System'],
-  // docs/access-tenant-design.md §6 — ask for access, decide what waits on
+  // — ask for access, decide what waits on
   // you, govern what was granted, then configuration.
   access: ['Request', 'Approve', 'Govern', 'System'],
   // docs/interviews-tenant-plan.md "Pages" — hiring (candidates, openings),

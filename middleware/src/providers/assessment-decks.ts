@@ -1,5 +1,4 @@
 // Assessment review decks — storage and orchestration
-// (docs/assessment-deck-goal.md).
 //
 // Storage: Aurora `assessment_decks` + `assessment_deck_revisions`
 // (schema/assessment_deck_schema.sql, parameterized RDS Data API SQL) or,

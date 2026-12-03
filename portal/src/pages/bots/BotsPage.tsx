@@ -316,7 +316,7 @@ export default function BotsPage() {
         const paused = botIsPaused(bot);
         return (
           // One line: Inline wraps by default, and two stacked 28px buttons
-          // made every row 63px (docs/layout-cascade.md "Tables", 44px rows).
+          // made every row 63px (44px rows).
           // stopPropagation on the wrapper: the confirm's buttons must not open the row.
           <Inline gap="xs" align="center" justify="end" wrap={false} onClick={(e) => e.stopPropagation()}>
             {/* Confirmed in place, with what the run may spend, before it spends. */}

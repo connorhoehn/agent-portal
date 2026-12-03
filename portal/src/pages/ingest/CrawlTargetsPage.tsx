@@ -1,8 +1,8 @@
 // /admin/ingest/crawl — what content gets pulled in. A target row opens the
 // target as a page, `/admin/ingest/crawl/:targetId` (`crawlTargetHref`), the
 // targets as the flush list rail beside it, where its settings are edited in
-// place and Run now / Delete live (docs/layout-cascade.md, "Records open as
-// pages; selections stay put"). A crawl run opens its own page under
+// place and Run now / Delete live.
+// A crawl run opens its own page under
 // /admin/ingest/history — never a drawer. "New target" stays a dialog: it
 // creates, it does not open a record.
 import { ofTotal } from '../../lib/plural';
@@ -164,7 +164,7 @@ function CrawlTargetsPage() {
         )}
 
         {/* Crawl Targets — the page's list comes first (the table-first density rule:
-            docs/work-journeys-goal.md; the hr-admin ingest walk measured its first row at
+            the hr-admin ingest walk measured its first row at
             696px under the connected sources and the survey form). */}
         <Card padding="md">
           {canManage && (

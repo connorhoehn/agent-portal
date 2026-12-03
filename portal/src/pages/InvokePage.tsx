@@ -313,7 +313,7 @@ function InvokePage({ renderWorkspace, renderAnswerEvidence, contextRefs = [], a
     //
     // A session started in THIS tab is served from the local cache first —
     // never re-fetched — so it restores even when the backend has nothing
-    // to say about it (docs/orgiq-journeys/sme/DEFECTS.md #7).
+    // to say about it (#7).
     historyFetch: (sid: string) => {
       const cached = localSessionsRef.current[sid]?.messages;
       if (cached && cached.length > 0) {
@@ -532,8 +532,8 @@ function InvokePage({ renderWorkspace, renderAnswerEvidence, contextRefs = [], a
   // no-Aurora mock) lags real time — sometimes by a poll interval, sometimes
   // forever when the backing memory store isn't configured. Waiting on it
   // meant a brand-new (or just-resumed) conversation showed "No sessions yet"
-  // in the rail for the whole session, even with turns on screen — DEFECT 5,
-  // docs/orgiq-journeys/member/DEFECTS.md. So the active session is tracked
+  // in the rail for the whole session, even with turns on screen — DEFECT 5.
+  // So the active session is tracked
   // locally the moment the hook mints or resumes it, titled from the first
   // user turn, and merged over the server list — the row (and its
   // `aria-current`) appears immediately regardless of what the backend has
@@ -743,7 +743,7 @@ function InvokePage({ renderWorkspace, renderAnswerEvidence, contextRefs = [], a
           {/* Selecting a session that this reload's backend has nothing to
               say about is not the same as an empty conversation — reading
               it that way silently hid real transcripts behind the "start
-              asking" starter. docs/orgiq-journeys/sme/DEFECTS.md #7. */}
+              asking" starter. */}
           {sessionId && emptyTranscriptSessionId === sessionId && messages.length === 0 && !isStreaming && !historyError && (
             <EmptyState
               title="This conversation's transcript isn't stored in this environment"

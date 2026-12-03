@@ -1,4 +1,4 @@
-// The ONE Social permission path (docs/audit/2026-10-07-audit-plan.md D1).
+// The ONE Social permission path.
 //
 // Three gates used to sit over the same Social handlers — `requireAction` on
 // the tenant router (cookie grants, up to 120 s stale), `planeAction` on
@@ -81,8 +81,8 @@ export interface SocialGateOptions {
  * with the fresh directory-backed session, so every handler behind it reads
  * current grants and the directory's display name. A refusal names what was
  * missing (`requiredTenant`, `action`) the way the old gates did. The signed
- * cookie only: the cookie-less dev persona holds no Social grant by design
- * (docs/social-tenant-design.md §4.1), so no session is 401 here, never a
+ * cookie only: the cookie-less dev persona holds no Social grant by design,
+ * so no session is 401 here, never a
  * demo identity.
  */
 export function socialGate(action: SocialGateAction, opts: SocialGateOptions = {}): RequestHandler {

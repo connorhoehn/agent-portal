@@ -4,7 +4,7 @@
 // instant is `at(hoursBack)` off the mock clock (core/clock.ts), so ids and
 // stamps that embed a date move with it. The scoring log, the run ledger and
 // the history entries share these constants, so a re-score can never predate
-// the upload it cites. Why the old seed was replaced: docs/demo-content-audit.md
+// the upload it cites. Why the old seed was replaced:
 // (A2, A3, A5) — one evidence sentence pasted 52 times, flat scorecards, August.
 //
 // Rubric rules the numbers obey (RUBRIC_V1 in assessment.ts): level names are

@@ -15,7 +15,7 @@
 //                      discretionary remainder while the initiative allows it.
 //   discretionary      the figures every human / job / box path is judged by.
 //
-// ── Config, with the defaults taken (docs/local-backlog-goal-2026-10-28.md) ──
+// ── Config, with the defaults taken ──
 //   BUDGET_FAIL_CLOSED          unreadable budget state answers 503. Default ON
 //                               everywhere; `false` (or 0/off) proceeds unbraked.
 //   BUDGET_HARD_CAP_FACTOR      a null hard_cap_usd means allocated x this. 1.25;

@@ -1,5 +1,5 @@
-// /pipelines/definitions — what can run (docs/social-tenant-design.md §5.3,
-// docs/pipelines-tenant-goal.md §P2). Every bot, assessment command, runbook
+// /pipelines/definitions — what can run.
+// Every bot, assessment command, runbook
 // and agent is one definition, derived from what exists and read from
 // GET /api/pipelines/definitions; a row opens the definition as a page,
 // `/pipelines/definitions/:definitionId` (`definitionHref`), the catalog as

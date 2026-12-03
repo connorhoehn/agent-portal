@@ -1,6 +1,5 @@
 // The pipelines tenant's surface catalog — what the tenant's rail offers and
-// which lane brings each surface its data (docs/social-tenant-design.md §5.3,
-// §7; docs/pipelines-tenant-goal.md).
+// which lane brings each surface its data
 //
 // The registration half of lane P0 ships every page as an honest empty state;
 // the run projection (lib/pipeline-runs.ts) and the definitions tables (P2)

@@ -1,4 +1,4 @@
--- One store for a work item's conversation (docs/audit/2026-10-07-audit-plan.md D2).
+-- One store for a work item's conversation.
 --
 -- A work item's discussion is the gateway chat thread `orgiq:work:<id>`. The
 -- human rows of work_item_comments are that thread's history, projected into

@@ -1,5 +1,4 @@
 // The header activity indicator's starting inbox under dev:mock
-// (docs/social-tenant-design.md §3.5).
 //
 // Under dev:mock the gateway is real, so items arrive live — but its store is
 // in memory (no REDIS_URL), so a fresh session opened a blank bell, and the

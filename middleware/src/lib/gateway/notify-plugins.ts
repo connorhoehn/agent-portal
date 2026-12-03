@@ -1,5 +1,5 @@
-// The gateway's socket-side notification producers (docs/social-tenant-design.md
-// §3.4 rows 4–6), as router plugins over the chat service's `message` frames,
+// The gateway's socket-side notification producers,
+// as router plugins over the chat service's `message` frames,
 // plus the chat options that give the page discussions reader cursors and
 // their "new messages" items. Who may be told is never decided here: the
 // gateway's `authorize` already refused a publish by a non-member, and each

@@ -1,6 +1,4 @@
 // The definition registry — what can run, derived from what already exists
-// (docs/social-tenant-design.md §5.2, research §D.3, docs/pipelines-tenant-goal.md
-// §P2).
 //
 // PURE. Source rows in, Definitions out: no express, no Aurora, no fixture
 // import. providers/pipeline-definitions.ts reads the sources (the registered

@@ -90,7 +90,7 @@
 // store error refuses the request (fail closed); unset keeps the process-only
 // cache, which is enough for the single replica the BFF runs as today.
 //
-// Ordered rollout: docs/agentcore-preview-surface.md §6a.
+// Ordered rollout:
 
 import { timingSafeEqual } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';

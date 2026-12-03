@@ -1,6 +1,6 @@
 // The request table's columns, shared by Requests and Approvals so the two
-// lists of the same records read the same (docs/layout-cascade.md "Tables":
-// one thing per cell, numeric dates right-aligned, free text capped).
+// lists of the same records read the same
+// (one thing per cell, numeric dates right-aligned, free text capped).
 
 import { Chip, Link, T, type DataTableColumn } from '@connorhoehn/ui-components/shared';
 import type { ReactNode } from 'react';

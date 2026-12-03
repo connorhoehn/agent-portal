@@ -1,5 +1,5 @@
-// The social tenant's Channels and DMs, as data (docs/social-tenant-design.md
-// §4.3–§4.5): the wire shapes `/api/social/*` answers with, and the pure
+// The social tenant's Channels and DMs, as data:
+// the wire shapes `/api/social/*` answers with, and the pure
 // mappings from them to the library rail's rows. No React, so
 // `__tests__/socialChat.test.ts` runs under plain `node --test`.
 //
@@ -263,7 +263,7 @@ export const MESSAGE_HITS_SECTION = 'messages';
 export const MESSAGE_SEARCH_MIN = 2;
 
 /**
- * The rail's find field also searches what was said (docs/user-search-intents.md: names matched,
+ * The rail's find field also searches what was said (names matched,
  * message text was searchable nowhere). Message and pin hits become the library rail's own rows —
  * the text as the preview, where it was said as the name — keyed by the hit id, with the in-app
  * link each one opens. Other hit types (channels, rooms, calls) already have their own rail rows.
@@ -375,7 +375,7 @@ export function conversationRecordings(
 }
 
 // ── One section per route (the user, 2026-10-13) ─────────────────────────────
-// docs/rail-parity-goal.md decision 6; docs/social-tenant-design.md §4.5. Every
+// Every
 // Social rail page draws only its own conversation section under the shelf and
 // Active now: /social/channels → Channels, /social/dms → Direct messages,
 // /social/teams → Teams, /social/rooms → Rooms; /social/calls and

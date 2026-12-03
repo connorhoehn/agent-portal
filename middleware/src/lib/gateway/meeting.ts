@@ -1,4 +1,4 @@
-// The meeting feature on the /ws gateway (docs/meeting-rooms-app-goal.md M2):
+// The meeting feature on the /ws gateway:
 // raised hands and breakout rooms for a call already running, the library's
 // `meeting()` configured with this host's organizer rule, its store and one
 // activity row per breakout session. A meeting IS a call: its id is the call's

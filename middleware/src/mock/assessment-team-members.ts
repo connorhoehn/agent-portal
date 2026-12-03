@@ -2,7 +2,7 @@
 // source behind "My teams" on the Communication plane (lib/mine.ts, kind
 // `assessment-team`). Before 2026-10-08 the plane matched a user onto a team by
 // DISPLAY NAME or email against `assessment_teams.assessment_lead` /
-// `contributors` / `contacts` (docs/audit/2026-10-07-audit-plan.md D4): an
+// `contributors` / `contacts`: an
 // authority rule one namesake away from being wrong. The link is now a row.
 //
 // Live: `assessment_team_members` (schema/assessment_team_members_schema.sql,
@@ -10,7 +10,7 @@
 // until it is). This registered fixture under MOCK_AURORA; `POST
 // /api/__mock/reset` restores it.
 //
-// The seed is the assessment cast's work (docs/demo-content-audit.md, the
+// The seed is the assessment cast's work (the
 // assessment story): each team's `assessment_lead` in mock/assessment.ts is the
 // cast member with a lead row here. Jonas Lindqvist leads Northstar Payments,
 // Kubernetes Operator and Internal Tools; Asha Nair leads Checkout Experience and Fraud

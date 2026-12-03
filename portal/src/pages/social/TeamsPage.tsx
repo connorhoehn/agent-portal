@@ -1,5 +1,4 @@
 // /social/teams — teams and the channels that belong to them
-// (docs/social-tenant-design.md §4.3, §4.5 — lane S2).
 //
 // Teams are platform-api's (a team's channel is a room carrying its teamId),
 // read and written through the BFF: `GET /api/social/teams` (your teams, each

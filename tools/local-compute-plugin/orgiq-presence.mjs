@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // orgiq-presence — reference local-compute presence client.
 //
-// The machine half of docs/local-compute-presence.md: announces this
+// The machine half of: announces this
 // machine's live Claude Code sessions to the OrgIQ middleware so they show
 // in the portal's top-nav machine menu and (later) the Computer Lab.
 //

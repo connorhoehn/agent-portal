@@ -1,4 +1,4 @@
-// /api/work-graph — the orgiq activity/work graph (docs/activity-graph-migration.md).
+// /api/work-graph — the orgiq activity/work graph.
 //
 // The snapshot realtime-modules' `useWorkGraph` fetches, for one calendar day
 // in the viewer's zone, scoped to one initiative or to the whole workspace.

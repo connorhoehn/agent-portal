@@ -1,4 +1,4 @@
-// /social/calls — your call log (docs/social-tenant-design.md §4.5, lane S2).
+// /social/calls — your call log.
 // The page is the social chat workspace (SocialChatWorkspace.tsx) with the
 // shelf's Calls destination open: the log is CallLogPane.tsx.
 

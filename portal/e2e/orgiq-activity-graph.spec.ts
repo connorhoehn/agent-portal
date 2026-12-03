@@ -3,7 +3,7 @@ import { workDayWindow } from '@connorhoehn/realtime-modules/work-graph';
 import { loginAs } from './realSession';
 import { chooseOption } from './selectOption';
 
-// The orgiq activity/work graph (docs/activity-graph-migration.md): the
+// The orgiq activity/work graph: the
 // initiative overview's Activity section is realtime-modules' useWorkGraph into
 // ui-components' WorkGraph, fed by GET /api/work-graph/initiatives/:id/graph.
 // Headless, against the running dev:mock stack (http://localhost:5183).

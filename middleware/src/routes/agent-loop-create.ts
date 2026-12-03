@@ -1,4 +1,4 @@
-// The two creation steps of the `/agent` loop (docs/agentic-flows-migration.md slice 10):
+// The two creation steps of the `/agent` loop:
 // `document:create` and `meeting:create`. Unlike the flow steps they start no child run: each
 // makes one thing through the tenant's EXISTING create path, as the requester's freshly reloaded
 // session, and the step completes holding a link to it.

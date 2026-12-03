@@ -1,4 +1,4 @@
-// The initiative call, as data (docs/social-calls-plan.md step 5). The
+// The initiative call, as data. The
 // page-agnostic model moved to lib/conversationCallModel.ts when Search got
 // its own Start call (step 6); this module keeps the initiative's names for
 // it and adds the one initiative-only rule — who an initiative's call rings.

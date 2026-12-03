@@ -1,4 +1,4 @@
-// The content column of a sectioned page (docs/layout-cascade.md): the
+// The content column of a sectioned page: the
 // breadcrumb trail is its first row — with the page's controls and link on
 // the right — the page's one 20px title follows it, and the body sits under
 // both at the standard 24px gutter.

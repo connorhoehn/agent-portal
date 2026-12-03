@@ -1,4 +1,4 @@
-// The facts half of an assessment review deck (docs/assessment-deck-goal.md).
+// The facts half of an assessment review deck.
 //
 // Decision 3: numbers never come from the model. Every level, target,
 // confidence, count, claim and recommendation kind on a slide is read here

@@ -2,7 +2,7 @@ import { openAs } from './realSession';
 import { test, expect, type BrowserContext, type Page, type Route } from '@playwright/test';
 import type { StoredDocumentProposal } from '../src/pages/assessment/knowledge/documentProposalClient.ts';
 
-// Slice 9 of docs/agentic-flows-migration.md: per-suggestion accept/reject of an
+// Slice 9 of: per-suggestion accept/reject of an
 // agent's stored edit. Login, source documents and session capabilities use the
 // real offline middleware; only the proposal API is stubbed (and the canonical
 // canvas is unavailable), so these checks cover the review UI, what is sent to

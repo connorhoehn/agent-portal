@@ -1,4 +1,4 @@
-// The mid-run spend meter (DE-35, docs/deployment-enhancements/DE-35-mid-run-cutoff.md).
+// The mid-run spend meter (DE-35, docs/spend-map.md).
 //
 // Dollars used to arrive only on the `result` event, once the money was spent.
 // What arrives mid-run is token usage: every `assistant` event carries

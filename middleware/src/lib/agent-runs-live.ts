@@ -1,4 +1,4 @@
-// Relayed agent runs, open from RUN_STARTED (pipelines P1, docs/pipelines-tenant-goal.md).
+// Relayed agent runs, open from RUN_STARTED (pipelines P1).
 //
 // WHY THIS EXISTS. An agent run's durable record is its trace row, and that
 // row arrives late: the deployed fleet's bundle reaches `invocation_traces`
@@ -101,8 +101,8 @@ interface LiveRun {
 
 // A run relayed inside a request-scoped mock world belongs to that world: the
 // shared mock never lists it and another scope never sees it (a scoped walk's
-// /comment run used to appear under an empty scope's "no runs" —
-// docs/work-journeys-goal.md). Outside dev:mock there is no scope, so nothing changes.
+// /comment run used to appear under an empty scope's "no runs").
+// Outside dev:mock there is no scope, so nothing changes.
 const scopeNow = (): string | null => currentMockScope()?.id ?? null;
 
 const runs = new Map<string, LiveRun>();

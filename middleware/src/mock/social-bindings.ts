@@ -1,5 +1,5 @@
-// Context bindings under dev:mock (docs/social-tenant-design.md §4.4, §4.6 —
-// lane E): a `social:` channel attached to something in another tenant.
+// Context bindings under dev:mock:
+// a `social:` channel attached to something in another tenant.
 // Live: Aurora `social_bindings` (schema/social_schema.sql), read and written
 // by providers/social-bindings.ts. One row per context.
 //

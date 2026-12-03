@@ -1,5 +1,5 @@
-// Pipeline run report decks — storage and orchestration
-// (docs/agentic-flows-migration.md, slice 3). Same shapes as
+// Pipeline run report decks — storage and orchestration.
+// Same shapes as
 // providers/assessment-decks.ts; see "generalization opportunity" in that doc.
 //
 // Generation is synchronous (no run ledger of its own): read the run from the

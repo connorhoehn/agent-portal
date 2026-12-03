@@ -1,5 +1,5 @@
-// Access review campaigns and their items (docs/access-tenant-design.md A10,
-// §3; wire shapes docs/access-tenant-api.md §A2).
+// Access review campaigns and their items
+// (wire shapes).
 //
 // Live: `access_reviews`, `access_review_items` (schema/access_schema.sql,
 // additive, NOT applied to Aurora — lane E). These two registered fixtures

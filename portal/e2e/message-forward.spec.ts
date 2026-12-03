@@ -2,7 +2,7 @@ import { chooseComposerMode } from './conversationViews';
 import { test, expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { openAs } from './realSession';
 
-// Realtime parity gap 6, forward (docs/audit-loop/realtime-parity.md): u-mira forwards a #general
+// Realtime parity gap 6, forward: u-mira forwards a #general
 // message to her DM with u-sana through the shared conversation panel. Sana sees a NEW message
 // that quotes the original with its origin ("Forwarded from #general"). A private channel Mira is
 // not in is absent from the picker, and the picker never lists the conversation being forwarded from.

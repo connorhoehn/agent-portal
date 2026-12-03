@@ -1,8 +1,8 @@
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { signIn } from './realSession';
 
-// The S1 walk (docs/social-tenant-goal.md phase S1; docs/social-tenant-design.md
-// §4.2–§4.5): channels and DMs on the social tenant, two browser contexts, one
+// The S1 walk:
+// channels and DMs on the social tenant, two browser contexts, one
 // per user, against the shared dev:mock stack (PARITY_BASE_URL when not :5183).
 //
 //   1. u-mira (community-admin) posts in #general from its composer; u-sana

@@ -5,13 +5,13 @@
 // Structure mirrors the source app's SubmissionsList.tsx / SubmissionsWizard.tsx
 // (`agentic-assessment-accelerator/ui/src/components/submissions/`), re-expressed on
 // this library's DataTable/ListRailLayout/Wizard rather than a hand-rolled table and stepper.
-// See docs/assessment-tenant.md "SubmissionsPage.tsx" for the exact contract.
+// for the exact contract.
 //
 // A row opens its submission as a page, `/assessment/submissions/:submissionId`
 // (the catalog-record pattern of `/iq/library/:assetId` and `/iq/designs/:id`):
 // the list becomes the flush list rail beside the shell's rails and the record —
-// its facts and its revision history — fills the content column
-// (docs/layout-cascade.md rules 5 and 8). Nothing about a submission opens in a
+// its facts and its revision history — fills the content column.
+// Nothing about a submission opens in a
 // drawer or modal; only the delete/clear confirmations do.
 
 import { ofTotal, plural } from '../../lib/plural';
@@ -287,7 +287,7 @@ export default function SubmissionsPage() {
     links_pending_total: groups.reduce((n, g) => n + (g.current.links_pending ?? 0), 0),
   }), [groups]);
 
-  // Search shares the strip's row (docs/layout-cascade.md "Tables"), so the
+  // Search shares the strip's row, so the
   // page filters the rows rather than DataTable's own lone search field. The
   // list rail's find box filters the same rows.
   const search = useRowSearch(groups, (g) => [
@@ -386,7 +386,7 @@ export default function SubmissionsPage() {
   if (submissionId) {
     // The record level: the list is the flush list rail beside the shell's
     // rails, the content column opens with the trail and the view's title,
-    // then the record (docs/layout-cascade.md rules 2–5).
+    // then the record.
     return (
       <>
         <CollectionRecordFrame
@@ -508,7 +508,7 @@ export default function SubmissionsPage() {
           pageSize={20}
           // A row opens its submission as a page (record + revision history).
           onRowClick={(g) => openSubmission(g.key)}
-          // One line per row (docs/layout-cascade.md "Tables"): the team id and
+          // One line per row: the team id and
           // its name are two columns, the revision count is a pill, and the
           // row's controls are IconButtons — never a bordered button inside a cell.
           rowActions={canManage ? (g) => (

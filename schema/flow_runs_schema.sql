@@ -1,5 +1,5 @@
--- Durable, tenant-agnostic agentic flow runs (docs/agentic-flows-migration.md,
--- slice 4a). Additive. One row per run of a flow `kind` (e.g.
+-- Durable, tenant-agnostic agentic flow runs.
+-- Additive. One row per run of a flow `kind` (e.g.
 -- 'social.summarize'); middleware/src/lib/flow-runs/ owns every statement.
 --   * requested_by is the only principal that may read a run (the provider
 --     filters on it; another user's id answers like an unknown one).
@@ -34,7 +34,7 @@ CREATE TABLE IF NOT EXISTS flow_runs (
 CREATE INDEX IF NOT EXISTS flow_runs_claim_idx ON flow_runs(status, kind, created_at);
 CREATE INDEX IF NOT EXISTS flow_runs_requester_idx ON flow_runs(tenant, requested_by, kind, created_at DESC);
 
--- 'waiting-approval' (docs/agentic-flows-migration.md slice 10, approval step): an /agent loop paused at a
+-- 'waiting-approval' (approval step): an /agent loop paused at a
 -- human-approval step. No lease is held; input keeps the requester's identity. For a cluster created before
 -- the status existed (additive, safe to re-run):
 ALTER TABLE flow_runs DROP CONSTRAINT IF EXISTS flow_runs_status_check;

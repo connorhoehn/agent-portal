@@ -1,6 +1,6 @@
 // Author: writes and versions pipeline definitions, and dry-runs them — a
 // runbook only becomes a skill after a completed run of its definition.
-// Scoped to the pipelines tenant (docs/pipelines-tenant-goal.md §Cedar).
+// Scoped to the pipelines tenant.
 permit (
   principal,
   action in [

@@ -399,7 +399,7 @@ def handler(event, context):
       value: readOnlySecret.secretArn,
       exportName: `${prefix}-aurora-readonly-secret-arn`,
       description:
-        'SELECT-only Aurora login for the read agents. Pair with schema/graph_readonly_role.sql — see docs/readonly-graph-role.md',
+        'SELECT-only Aurora login for the read agents. Pair with schema/graph_readonly_role.sql',
     });
 
     new cdk.CfnOutput(this, 'ClusterEndpoint', {

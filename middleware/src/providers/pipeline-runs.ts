@@ -1,5 +1,5 @@
-// The run projection's two row sources (docs/pipelines-tenant-goal.md
-// §"The projection"). lib/pipeline-runs.ts is pure; this is the I/O half.
+// The run projection's two row sources.
+// lib/pipeline-runs.ts is pure; this is the I/O half.
 //
 // MOCK (`config.mock.aurora`): the registered fixtures themselves —
 // `agentJobs`, the bot_runs rows (`allMockRuns()`: seeded + session),

@@ -39,8 +39,8 @@ Env contract
 ``APP_ENV``                ``production`` refuses DRAFT: a studio edit must be
                            published and promoted before the fleet serves it.
 
-Pointers (DE-4, docs/deployment-enhancements/DE-4-prompt-promotion.md)
-----------------------------------------------------------------------
+Pointers (DE-4)
+---------------
 Reading DRAFT meant a ``PUT …/draft`` reached production within 60 s with no
 gate. The pointer is the alias Bedrock Prompt Management does not offer:
 

@@ -1,6 +1,6 @@
 // Evidence summary and follow-up drafts for one dimension — the client half of
-// middleware/src/routes/assessment-drafts.ts (docs/agentic-flows-migration.md
-// slice 8). Pure and fetch-injectable so node:test covers it without a DOM.
+// middleware/src/routes/assessment-drafts.ts.
+// Pure and fetch-injectable so node:test covers it without a DOM.
 // Every level and count shown comes from `facts`, which the server reads from
 // the provider; the model's prose is only ever shown beside its verbatim quotes.
 

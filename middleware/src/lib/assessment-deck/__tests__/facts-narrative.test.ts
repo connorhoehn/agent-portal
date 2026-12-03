@@ -1,5 +1,5 @@
-// Review-deck facts and narrative merge (docs/assessment-deck-goal.md
-// decision 3): one slide per assessed dimension, every number equal to the
+// Review-deck facts and narrative merge:
+// one slide per assessed dimension, every number equal to the
 // provider's, every slide citing a source; a non-verbatim span keeps the
 // template; a revise cannot move a fact, a locked slide, or a slide outside
 // its scope.

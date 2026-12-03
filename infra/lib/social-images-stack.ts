@@ -37,7 +37,7 @@ export function socialRepoName(prefix: string, key: SocialImageKey): string {
  * RETAIN, like `orgiq-middleware`: a teardown leaves the repositories (and the
  * images) behind, so the NAMES survive too — a redeploy after teardown fails
  * with "already exists" unless `infra/scripts/deploy.sh`'s ECR orphan sweep
- * knows these three names (docs/social-calls-deploy-plan.md backlog).
+ * knows these three names (backlog).
  */
 export class SocialImagesStack extends cdk.Stack {
   public readonly repositories: Record<SocialImageKey, ecr.Repository>;

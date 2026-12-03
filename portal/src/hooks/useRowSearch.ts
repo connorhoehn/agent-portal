@@ -1,5 +1,5 @@
-// The list page's search, for the table rules (docs/layout-cascade.md
-// "Tables"): the field sits in ONE row with the line stat strip and the
+// The list page's search, for the table rules:
+// the field sits in ONE row with the line stat strip and the
 // filters, so it cannot be DataTable's own `searchable` input, which the
 // library draws on a row of its own above the table. The page owns the query
 // and hands DataTable the filtered rows.

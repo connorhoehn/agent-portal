@@ -1,5 +1,5 @@
-// /pipelines/configuration — the pipelines tenant's settings
-// (docs/pipelines-tenant-goal.md §"Cedar: separation of duties"): today one,
+// /pipelines/configuration — the pipelines tenant's settings:
+// today one,
 // the default approver role a step falls to when its definition names nobody
 // (design §8). pipeline-admin only — the rail, the palette and the route are
 // gated together (Layout.tsx, portalCommands.ts, App.tsx), because author and

@@ -1,4 +1,4 @@
-// Typed client for Social `/deck` (docs/agentic-flows-migration.md slice 5):
+// Typed client for Social `/deck`:
 // the command's run routes and the saved deck's routes, all under /api/chat
 // (middleware routes/social-deck.ts). Pages and hooks never build these URLs
 // themselves. Types and the error classes are the assessment deck client's

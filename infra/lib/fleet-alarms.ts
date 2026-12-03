@@ -6,7 +6,7 @@ import type { Construct } from 'constructs';
 import { realtimeAlarm } from './realtime-alarms';
 
 /**
- * Devbox-fleet metrics and alarms (docs/deployment-enhancements/DE-50-kill-switches-and-alerts.md),
+ * Devbox-fleet metrics and alarms,
  * off unless `--context fleetAlarms=true`, on OrgIQ-MiddlewareService.
  *
  * The middleware writes one JSON line per event to stdout

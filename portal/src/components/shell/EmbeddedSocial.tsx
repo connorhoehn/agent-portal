@@ -61,7 +61,7 @@ const EMPTY_DRAFT: EmbeddedSocialDraft = { html: '', files: [] };
 export const useEmbeddedSocial = (): EmbeddedSocialContextValue | null => useContext(EmbeddedSocialContext);
 
 /**
- * A page's Social channel, in the bottom bar (docs/social-tenant-design.md §4.6).
+ * A page's Social channel, in the bottom bar.
  * The user, 2026-10-06: "the social bar is supposed to be on bottom with section
  * tabs" — so an initiative names `initiative:<id>` here instead of drawing a
  * binding strip at its top. Cleared when the page unmounts.
@@ -267,8 +267,8 @@ export function EmbeddedSocialProvider({ children }: { children: ReactNode }) {
 }
 
 /**
- * The Social half of the footer row (docs/design/initiative-huddle-shell-plan.md,
- * "Global footer"; SocialFooter.tsx owns the row): Social opens the embedded
+ * The Social half of the footer row
+ * (SocialFooter.tsx owns the row): Social opens the embedded
  * panel upward, ↗ is the explicit workspace switch (it reloads the app), the
  * workspace's online people counted once each, and the Social-scoped activity
  * bell — the same shared inbox and read marks as the header bell, opening

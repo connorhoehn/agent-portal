@@ -3,8 +3,8 @@
 // (`?cohort=`, `/teams/:teamId?tab=`) via react-router, never
 // `window.history` directly — App.tsx already routes both `teams` and
 // `teams/:teamId` here. The source app's three-view split (cohort landing ->
-// per-cohort list -> scorecard) collapsed into the desk on 2026-09-15
-// (docs/assessment-ux-goal.md): the cards and the per-cohort table were two
+// per-cohort list -> scorecard) collapsed into the desk on 2026-09-15:
+// the cards and the per-cohort table were two
 // pages spent on numbers one strip carries.
 //
 // The shell breadcrumb (Assessment › Teams › TEAM-002) is derived from the

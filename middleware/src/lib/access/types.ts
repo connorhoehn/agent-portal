@@ -1,4 +1,4 @@
-// The access tenant's vocabulary and wire shapes — docs/access-tenant-api.md is
+// The access tenant's vocabulary and wire shapes — is
 // the contract both halves are built against; this file is its middleware copy.
 
 import { TENANTS_GOVERNED_BY_ACCESS } from '../tenants.generated.js';
@@ -167,7 +167,7 @@ export interface AccessRequest {
   thread: string;
 }
 
-/** An access review campaign (docs/access-tenant-api.md §A2). */
+/** An access review campaign. */
 export interface AccessReview {
   id: string;
   tenant: AccessTenant;

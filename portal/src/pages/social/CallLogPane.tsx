@@ -1,5 +1,5 @@
 // The chat workspace's Calls destination (`/social/calls`, the shelf's Calls):
-// your call log (docs/social-tenant-design.md §4.5, lane S2).
+// your call log.
 //
 // The log is platform-api's (`/api/calls/log`, one row per person a call
 // touched), read through the BFF (`GET /api/social/calls`), which keeps only

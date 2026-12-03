@@ -6,8 +6,7 @@
 // façade /api/runs (a bot's name), the work board (a governed run's work item) and the initiatives list.
 //
 // Gated like the reads it joins: the bots read gate (org-leader, hr-admin, program-owner, and anyone
-// holding ManageBots — sme), so the rail, the palette and the route admit exactly who the API serves
-// (docs/nav-server-tier-decisions.md).
+// holding ManageBots — sme), so the rail, the palette and the route admit exactly who the API serves.
 
 import { useNavigate, useSearchParams } from 'react-router';
 import { Banner, Button, DataTable } from '@connorhoehn/ui-components/shared';

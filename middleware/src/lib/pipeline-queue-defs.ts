@@ -1,4 +1,4 @@
-// The data-pipeline queues the pipelines tenant observes (docs/demo-content-audit.md P5).
+// The data-pipeline queues the pipelines tenant observes.
 //
 // What a data team's pipelines wait on: source files landed and not yet loaded,
 // the files that failed three loads, and backfills someone asked for. Definitions only: no transport here, so the in-process queue

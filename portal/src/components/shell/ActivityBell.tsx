@@ -1,4 +1,4 @@
-// The header activity indicator (docs/social-tenant-design.md §3.1).
+// The header activity indicator.
 //
 // The library's bell over realtime-modules' `useNotifications()` — the
 // gateway's user-addressed inbox, with its unread set replayed on connect. It

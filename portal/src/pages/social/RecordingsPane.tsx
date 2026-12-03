@@ -1,6 +1,5 @@
 // The chat workspace's Recordings destination (`/social/recordings`, the
-// shelf's Recordings): call recordings you were in (docs/social-tenant-design.md
-// §4.5, lane S2).
+// shelf's Recordings): call recordings you were in
 //
 // Recordings are platform-api's (`video-call-recordings`, keyed by call),
 // read through the BFF (`GET /api/social/recordings`), which keeps the ones in

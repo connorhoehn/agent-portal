@@ -1,6 +1,6 @@
 // Social /deck decks — storage on the shared revision store
-// (lib/flow-artifacts) under a social subject, docs/agentic-flows-migration.md
-// slice 5. Same shapes as providers/pipeline-decks.ts. Authority is NOT here:
+// (lib/flow-artifacts) under a social subject
+// Same shapes as providers/pipeline-decks.ts. Authority is NOT here:
 // routes/social-deck.ts decides who may read, edit or post (owner, or a current
 // member of the deck's source conversation), then calls these.
 //

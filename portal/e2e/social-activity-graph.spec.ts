@@ -1,7 +1,7 @@
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { loginAs } from './realSession';
 
-// The Social activity/work graph (docs/activity-graph-migration.md §10):
+// The Social activity/work graph:
 // /social/work-graph and a conversation's `?view=graph` are realtime-modules'
 // useWorkGraph into ui-components' WorkGraph, fed by GET /api/social/work-graph/*
 // and kept live by the gateway's work-graph stream on

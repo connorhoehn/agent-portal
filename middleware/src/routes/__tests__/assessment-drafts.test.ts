@@ -1,4 +1,4 @@
-// Evidence summary / follow-up drafts (docs/agentic-flows-migration.md slice 8):
+// Evidence summary / follow-up drafts:
 // the authz matrix, private durable drafts, grounding with a deterministic
 // fallback, accept creating real follow-up rows (and only the stored text),
 // discard, and mock reset. Offline: MOCK_AGENTCORE answers through the same

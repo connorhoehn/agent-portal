@@ -244,7 +244,7 @@ const MATRIX: Record<string, { tenant: string | null; granted: string[] }> = {
       'ManageAssessmentConfig', 'ManageUsers', 'VoiceNavigate', 'ManageTeamLifecycle',
     ],
   },
-  // The social tenant (seeds/roles/social/, docs/social-tenant-design.md §4.1):
+  // The social tenant (seeds/roles/social/):
   // a participant posts and calls; a moderator manages the spaces; the
   // community admin owns configuration and the tenant's users.
   'social/participant': {
@@ -262,8 +262,8 @@ const MATRIX: Record<string, { tenant: string | null; granted: string[] }> = {
       'ManageSocialConfig', 'ManageUsers', 'VoiceNavigate',
     ],
   },
-  // The pipelines tenant (seeds/roles/pipelines/, docs/pipelines-tenant-goal.md
-  // §Cedar): separation of duties between who writes a definition and who
+  // The pipelines tenant (seeds/roles/pipelines/):
+  // separation of duties between who writes a definition and who
   // approves its steps.
   'pipelines/author': {
     tenant: 'pipelines',
@@ -277,8 +277,8 @@ const MATRIX: Record<string, { tenant: string | null; granted: string[] }> = {
     tenant: 'pipelines',
     granted: ['ViewPipelines', 'RunPipeline', 'ApproveStep', 'CancelRun', 'ManagePipelineConfig', 'ManageUsers', 'VoiceNavigate'],
   },
-  // The access tenant (seeds/roles/access/, docs/access-tenant-goal.md
-  // §Cedar): a requester asks, an approver decides but never configures or
+  // The access tenant (seeds/roles/access/):
+  // a requester asks, an approver decides but never configures or
   // writes a grant by hand, the access-admin configures and provisions.
   'access/requester': {
     tenant: 'access',
@@ -814,7 +814,7 @@ describe('cross-tenant isolation', () => {
 
   test('assessment roles carry no orgiq management capability, and vice versa', () => {
     // ManageUsers is deliberately excluded here: program-lead holds it
-    // scoped to the assessment tenant (see docs/assessment-tenant.md), the
+    // scoped to the assessment tenant, the
     // same capability hr-admin holds scoped to orgiq — shared vocabulary,
     // not tenant leakage. Cedar's principal.tenant condition only scopes
     // *when the action is usable* (a program-lead session parked in another

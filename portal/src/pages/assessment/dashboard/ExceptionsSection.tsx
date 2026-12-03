@@ -1,8 +1,8 @@
 // N/A exceptions — `GET /teams/:id/exceptions`: every requested/approved/denied
 // exception on the team, with Approve/Deny for a role holding ApproveException
 // (lead-assessor/program-lead) and read-only rows for an assessor, who may
-// propose an exception (see EvidenceIntake / dimension detail) but — per
-// docs/assessment-tenant.md's separation of duties — never approve their own.
+// propose an exception (see EvidenceIntake / dimension detail) but —
+// separation of duties — never approve their own.
 
 import { useState } from 'react';
 import {

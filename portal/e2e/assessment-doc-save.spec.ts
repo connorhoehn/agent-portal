@@ -1,10 +1,10 @@
 import { test, expect } from '@playwright/test';
 import { signIn } from './realSession';
 
-// `/doc` in the assessment document conversation (docs/agentic-flows-migration.md slice 12):
+// `/doc` in the assessment document conversation:
 // the private page card, then "Save as document" creates a draft through the tenant's own
 // create route (ManageKnowledge) and the server resolves that id against the actor's current
-// document authority before claiming the run. Needs the gateway stack (:3001 realtime on,
+// document authority before claiming the run. Needs the gateway stack (3001 realtime on,
 // platform-api up); skips otherwise. Leaves the created draft in place (no reset: the app is shared).
 test.use({ viewport: { width: 1672, height: 941 }, ...(process.env.PARITY_BASE_URL ? { baseURL: process.env.PARITY_BASE_URL } : {}) });
 

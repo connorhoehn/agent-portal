@@ -1,5 +1,5 @@
-// The initiative's Overview tab (v2, docs/design/initiative-v2-plan.md S1,
-// A1–A2, U1–U2): one stats line under the tabs, "Needs attention N" as toned
+// The initiative's Overview tab (v2):
+// one stats line under the tabs, "Needs attention N" as toned
 // rows, and "Up next" with "View all N →". v1's "How to move this forward"
 // is gone (V7): the composer's placeholder and prefill carry that job.
 //

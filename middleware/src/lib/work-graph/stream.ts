@@ -1,7 +1,7 @@
-// The orgiq, pipelines, assessment AND social work graphs' live stream (one source, parameterised by tenant —
-// docs/activity-graph-migration.md §8): realtime-modules 0.108 `workGraph()` on
+// The orgiq, pipelines, assessment AND social work graphs' live stream (one source, parameterised by tenant):
+// realtime-modules 0.108 `workGraph()` on
 // the BFF gateway (lib/realtime-gateway.ts), replacing the portal's fake
-// transport (portal/src/lib/workGraph.ts). docs/activity-graph-migration.md.
+// transport (portal/src/lib/workGraph.ts).
 //
 //   channelFor  maps a subscription's subject (`workspace`, `initiative:<id>`,
 //               `person:<id>` — the snapshot's personId slot) to the router

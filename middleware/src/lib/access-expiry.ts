@@ -1,5 +1,4 @@
-// The access tenant's expiry sweeper (docs/access-tenant-design.md decision A6,
-// §4.3; docs/access-tenant-goal.md §A1).
+// The access tenant's expiry sweeper
 //
 // Every ACCESS_EXPIRY_SWEEP_MS (default 60 s) it:
 //   1. revokes each active (or stuck `provisioned`) request whose expiresAt has

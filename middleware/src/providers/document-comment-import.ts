@@ -1,6 +1,6 @@
 // The one-time import of a document's legacy comment thread into
-// platform-api's document comments (docs/assessment-documents-parity-goal.md,
-// Phase 4; plan gap 4, recommendation C).
+// platform-api's document comments
+// (recommendation C).
 //
 // What moves, and how:
 //

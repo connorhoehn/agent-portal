@@ -1,5 +1,5 @@
-// Shared artifact-revision store for the agentic flow layer
-// (docs/agentic-flows-migration.md, slice 4). Append-only revisions of one
+// Shared artifact-revision store for the agentic flow layer.
+// Append-only revisions of one
 // artifact (a deck today), each naming the revision it was made from; an append
 // is accepted only while that base is still the artifact's head (CAS), and
 // every writer — a person's save, a generation run, an agent revise — goes

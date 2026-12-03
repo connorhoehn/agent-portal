@@ -1,5 +1,5 @@
--- The maintenance reserve (docs/deployment-enhancements/DE-55-maintenance-reserve.md,
--- folds DE-39).
+-- The maintenance reserve (DE-55, which folds DE-39;
+-- see docs/spend-map.md).
 --
 -- Necessary bots (the cron maintenance floor) are funded FIRST: each
 -- initiative's allocation carries a reserve for them, essential bots' scheduled

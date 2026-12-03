@@ -1,6 +1,6 @@
 // One crawl target, opened as a page (`/admin/ingest/crawl/:targetId`) beside
-// the targets list rail (docs/layout-cascade.md, "Records open as pages;
-// selections stay put"): what it crawls, its settings edited in place with
+// the targets list rail:
+// what it crawls, its settings edited in place with
 // Save / Discard, Run now and Delete as the record's actions (Delete keeps its
 // confirmation), and its recent runs, each of which opens the run's own page.
 import { useState } from 'react';

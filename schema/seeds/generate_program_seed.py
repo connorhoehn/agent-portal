@@ -144,8 +144,8 @@ INITIATIVES = [
         # The pitch the initiative header shows (projects.summary). Only this
         # initiative carries one distinct from `description`; every other
         # initiative's summary is its description, as before. The second
-        # paragraph is the "Focus:" line from the v2 Overview mockup
-        # (docs/design/initiative-v2-plan.md, V3): a `\n` inside the summary
+        # paragraph is the "Focus:" line from the v2 Overview mockup:
+        # a `\n` inside the summary
         # rather than a new column, so no schema change — the header renders
         # it pre-line.
         summary='Centralize telemetry, reduce alert noise, and control retention costs.\n'
@@ -250,7 +250,7 @@ INITIATIVES = [
                   'The order decides who is warned and when, so it is a release call.', 'escalated', 'org-leader', 'e2-s2',
                   # Escalated BY the owner (Vera) TO the release manager: Sienna
                   # Garcia (p-005, u-release) decides it, not the person who
-                  # raised it (docs/demo-content-audit.md, Work story-breaker 4).
+                  # raised it (Work story-breaker 4).
                   'p-005'),
     ),
     dict(
@@ -608,7 +608,7 @@ FIXED_AGE_COMMENTS = [
     ('obs', 'e1-s4', 'p-011', 'Keep the bridge available until dashboard parity is verified.', 1),
 ]
 
-# Engineers arguing on tickets (docs/demo-content-engineering-brief.md): the
+# Engineers arguing on tickets: the
 # repros, profiles and review asks behind the five arcs. Fixed ages, emitted
 # after the planning notes, so no RNG draw moves and wic-prog-1…10 keep their ids.
 # An age is whole days, or an interval string when the story needs it finer:
@@ -631,7 +631,7 @@ TICKET_COMMENTS = [
 # (initiative slug, work-item key, [(text, done, created_days_ago, updated_days_ago), ...]).
 # wi-obs-e1-s4 is the flagship example the design mockup names (its three lines
 # are asserted by the criteria tests); the rest are the in-flight and blocked
-# items of the five arcs in docs/demo-content-engineering-brief.md, written as
+# items of the five arcs, written as
 # a reviewer would check them: a number, a command or an observable state.
 CRITERIA = [
     ('obs', 'e1-s4', [
@@ -826,7 +826,7 @@ BRIEFS: dict[str, dict[str, str]] = {
                     '1 in 20, info is kept for 14 days, and audit logs bypass sampling entirely because '
                     'compliance needs every line.',
     ),
-    # ── Auth Migration, the Work demo story (docs/demo-content-audit.md): the
+    # ── Auth Migration, the Work demo story: the
     # runbook story is blocked on the escalated cutover-order decision, which
     # the release manager decides, not the owner who escalated it.
     'wi-auth-e2-s2': dict(

@@ -1,4 +1,4 @@
-// The social tenant's pages, as data (docs/social-tenant-design.md §4).
+// The social tenant's pages, as data.
 //
 // Phase S0 registers the tenant and ships every page as an honest empty
 // state: each one says what it will hold and which lane brings it. Pure data,

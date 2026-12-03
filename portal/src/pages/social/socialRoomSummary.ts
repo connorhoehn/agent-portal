@@ -1,5 +1,5 @@
-// The private summary card of a ROOM-call recording (docs/agentic-flows-migration.md
-// slice 7). A room has no chat conversation to carry the card, so the Recordings pane
+// The private summary card of a ROOM-call recording.
+// A room has no chat conversation to carry the card, so the Recordings pane
 // draws it and the requester picks where Post goes: a channel they belong to or a DM.
 // The BFF asks the normal channel authority for that target (routes/social-summarize.ts).
 // Pure, so node:test covers it without a DOM.

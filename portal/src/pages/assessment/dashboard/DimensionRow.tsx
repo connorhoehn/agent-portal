@@ -1,6 +1,6 @@
 // Both certification tracks are explicit; confidence describes the assessment,
-// never its eligibility, and reads as a three-dot meter rather than a word
-// (docs/assessment-ux-goal.md slice 4). railTracks remains the source of the
+// never its eligibility, and reads as a three-dot meter rather than a word.
+// railTracks remains the source of the
 // domain values.
 import { Chip, DotMeter, Inline, T } from '@connorhoehn/ui-components/shared';
 import { confidenceValue, railTracks } from '../assessmentFormat';

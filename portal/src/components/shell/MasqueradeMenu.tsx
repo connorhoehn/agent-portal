@@ -26,7 +26,7 @@ const ROLE_LABELS: Record<string, string> = {
   author: 'Author',
   operator: 'Operator',
   'pipeline-admin': 'Pipeline Admin',
-  // The access tenant's roles (docs/access-tenant-design.md §5).
+  // The access tenant's roles.
   requester: 'Requester',
   approver: 'Approver',
   'access-admin': 'Access Admin',

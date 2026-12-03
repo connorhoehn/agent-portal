@@ -1,4 +1,4 @@
-// The assessment and access fixed-fact answers (docs/user-search-goal.md S4).
+// The assessment and access fixed-fact answers.
 // Facts are computed from the fixtures at request time, so these tests derive
 // their expectations from the same providers instead of naming a title.
 jest.mock('../../../config.js', () => ({ config: { region: 'us-east-1', mock: { aurora: true, agentcore: true, guardrails: true, cloudwatch: true } } }));

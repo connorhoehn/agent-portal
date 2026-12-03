@@ -1,5 +1,5 @@
-// Assessment review decks under MOCK_AURORA (docs/assessment-deck-goal.md,
-// "Storage"). Rows mirror schema/assessment_deck_schema.sql. No stored spec
+// Assessment review decks under MOCK_AURORA.
+// Rows mirror schema/assessment_deck_schema.sql. No stored spec
 // is seeded: a stored copy could disagree with the scorecard. The default
 // scenario carries one sample readout from ./sample-decks.ts, BUILT from the
 // scores each time the fixture is read. The empty scenario is empty.

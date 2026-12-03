@@ -6,8 +6,7 @@
 // request's requester, a Social channel membership, a DM lobby, an assessment
 // roster row — were written for the persona, so a clone of Rhea saw "You have
 // not requested any access yet" and a clone of Mira was outside #general: a
-// demo given from a clone showed an empty world (docs/demo-content-goal.md
-// rule 4).
+// demo given from a clone showed an empty world
 //
 // The rule, in one place: for RECORD OWNERSHIP a clone acts as its persona.
 // Reads ("mine", membership, DM lobbies) and the writes that name an owner use

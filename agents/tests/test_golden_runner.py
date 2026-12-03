@@ -60,8 +60,7 @@ class GradeTextTests(unittest.TestCase):
 
 class GoldenFileCoverageTests(unittest.TestCase):
     """Every agent that ships tools has a golden set, and every golden set is
-    well-formed. This is the check the validator relies on — see
-    docs/agent-eval-goal.md."""
+    well-formed. This is the check the validator relies on."""
 
     def _agent_dirs_with_tools(self) -> list[str]:
         # base/ is the shared Dockerfile, not a Strands agent; devbox/ runs

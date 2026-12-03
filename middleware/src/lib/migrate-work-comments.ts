@@ -1,6 +1,6 @@
 // One-time projection of `work_item_comments` (human rows) into the gateway
 // chat thread `orgiq:work:<id>` — the "two stores for one page conversation"
-// finding (docs/audit/2026-10-07-audit-plan.md D2). After it runs the thread is
+// finding. After it runs the thread is
 // the only store a human comment lives in; the table keeps its rows as
 // read-only audit history beside the is_system audit events still written there.
 //

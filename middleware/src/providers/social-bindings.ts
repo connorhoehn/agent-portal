@@ -1,4 +1,4 @@
-// Context bindings (docs/social-tenant-design.md §4.4, §4.6 — lane E): which
+// Context bindings: which
 // `social:` channel is the discussion for a context in another tenant (an
 // orgiq initiative; an assessment document later).
 //

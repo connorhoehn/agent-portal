@@ -1,5 +1,5 @@
 // The prose half of an assessment review deck, and the rules that keep it
-// honest (docs/assessment-deck-goal.md decision 3).
+// honest.
 //
 // Drafter contract (agents/assessment-drafter, DECK_MODES — agree exactly):
 //

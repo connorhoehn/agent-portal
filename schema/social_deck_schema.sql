@@ -1,4 +1,4 @@
--- Social /deck decks (docs/agentic-flows-migration.md, slice 5). Additive. Same
+-- Social /deck decks. Additive. Same
 -- shape and CAS rule as pipeline_deck_schema.sql: head_revision_id is the
 -- compare-and-set anchor and lib/flow-artifacts appends with one statement.
 -- `channel` is the conversation the deck was built from (social:ch:/dm:/team:);

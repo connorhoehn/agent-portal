@@ -1,4 +1,4 @@
-// The search projection's contract (docs/user-search-goal.md U1–U3).
+// The search projection's contract.
 //
 // A SearchDoc is one searchable record as search sees it: the words it is
 // found by, the facets it is filtered by, the people it involves, the edges

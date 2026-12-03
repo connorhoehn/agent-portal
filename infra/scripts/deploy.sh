@@ -397,7 +397,7 @@ echo ""
 # CloudFront lock and origin rules go and the portal answers 403; without
 # deployRuntimes every CfnRuntime is DELETED; and the runtimes' three callback
 # secrets plus portalPublicUrl had to be copied out of Secrets Manager and
-# CloudFormation into --context (docs/social-calls-deploy-plan.md §10 step 5).
+# CloudFormation into --context.
 #
 # So each value is read from the live account, ONLY when the caller did not
 # pass it, and only once its artifact exists — a fresh account infers nothing,
@@ -846,7 +846,7 @@ kb_hit_datapi_race() {
 }
 
 # ──────────────────────────────────────────────────────────────────
-# Schema migrations (DE-20, docs/deployment-enhancements/DE-20-schema-migrations.md)
+# Schema migrations (DE-20)
 #
 # The new BFF must start on the new schema, so when OrgIQ-Aurora is already
 # live the migration ledger applies every repeatable/versioned entry of

@@ -1,5 +1,5 @@
 -- Run controls: the mid-run cutoff's record, run limits and kill switches
--- (docs/deployment-enhancements/DE-35-mid-run-cutoff.md, DE-37-run-limits.md,
+-- (docs/spend-map.md, DE-37-run-limits.md,
 -- DE-50-kill-switches-and-alerts.md).
 --
 -- Loads after agent_projects_schema.sql (agent_project_runs),

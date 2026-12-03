@@ -1,4 +1,4 @@
-// The per-tenant half of the search projection (docs/user-search-goal.md S2):
+// The per-tenant half of the search projection:
 // what each tenant indexes, how its records are re-read after a write, which
 // phrases mean a type or a facet, and who may see a candidate. orgiq keeps its
 // own projection (./orgiq.ts); the other four tenants each export a

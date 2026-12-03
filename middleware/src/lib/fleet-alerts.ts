@@ -1,4 +1,4 @@
-// Fleet alerts (DE-50, docs/deployment-enhancements/DE-50-kill-switches-and-alerts.md).
+// Fleet alerts (DE-50).
 //
 // Two outputs for one signal, so a person and an alarm hear the same thing:
 //   - a JSON line on stdout, `{ "type": "<metric>", ... }`, which the

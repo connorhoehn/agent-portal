@@ -1,4 +1,4 @@
-// The access tenant's catalog — what can be requested (docs/access-tenant-design.md §3).
+// The access tenant's catalog — what can be requested.
 //
 // Live: `access_catalog_items` (schema/access_schema.sql, additive, NOT applied
 // to Aurora — lane E). This registered fixture is its offline mirror under

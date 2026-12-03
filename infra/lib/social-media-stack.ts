@@ -135,7 +135,6 @@ export interface SocialMediaStackProps extends cdk.StackProps {
  *
  * EC2, not Fargate + NLB: under half the idle cost (~$18/mo vs ~$49), no NLB
  * UDP flow subtleties, and it is the shape LVS's own `k8s/overlays/ec2` uses.
- * See docs/social-calls-deploy-plan.md §3.
  *
  * ⚠️ THE CUSTODIAN. This account runs `custodian-restrict-security-group-
  * admin-ingress`, which revoked 0.0.0.0/0:80 on the middleware ALB six seconds
@@ -279,7 +278,7 @@ export class SocialMediaStack extends cdk.Stack {
       cdk.Annotations.of(this).addWarning(
         'No sfuAllowCidr given — the SFU will accept no media traffic. '
         + 'Deploy with --context sfuAllowCidr=<participant-ip>/32[,…] (this account\'s custodian '
-        + 'revokes 0.0.0.0/0 ingress; see docs/social-calls-deploy-plan.md §3).',
+        + 'revokes 0.0.0.0/0 ingress).',
       );
     }
     if (allowCidrs.some((c) => c === '0.0.0.0/0' || c === '::/0')) {

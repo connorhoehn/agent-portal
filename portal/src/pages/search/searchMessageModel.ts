@@ -1,4 +1,4 @@
-// Search → Message (docs/social-tenant-design.md §4.6, lane E): the people
+// Search → Message (E): the people
 // selection on the connections tab opens a DM in the social tenant with the
 // selected person's linked user. Pure, so `node --test` covers every reason
 // the button can be off without a browser.

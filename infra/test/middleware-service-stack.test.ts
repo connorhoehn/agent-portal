@@ -366,7 +366,7 @@ describe('IAM scoping that is easy to widen by accident', () => {
 // ─── Realtime gateway wiring ─────────────────────────────────────────────────
 //
 // The websocket-gateway is NOT an AWS component — it is a separate service on
-// Kubernetes (docs/deploy-via-operator.md). This stack's only job is telling
+// Kubernetes (k8s/README.md). This stack's only job is telling
 // the middleware where it is and how to sign for it. The URL half already
 // existed; the signing half did not, so a middleware on ECS could be pointed at
 // the gateway and still have every call refused.

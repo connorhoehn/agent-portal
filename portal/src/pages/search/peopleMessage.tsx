@@ -1,4 +1,4 @@
-// Search → Message (docs/social-tenant-design.md §4.6, lane E): beside Start
+// Search → Message (E): beside Start
 // call, a people selection offers "Message" — a direct message in the social
 // tenant with the selected person's linked user. The mechanics mirror
 // ../projects/peopleCall.tsx (person → user by GET /api/roster/users, the

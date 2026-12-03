@@ -17,8 +17,7 @@
 //                                   answered 403): 1 Request budget · 2 Save for
 //                                   later, inside the same card (no modal):
 //                                   Choose → Draft request → Confirm → Done, or
-//                                   Choose → Saved (approved 2026-10-28,
-//                                   docs/claude-code-handoff-2026-10-28-ui.md)
+//                                   Choose → Saved (approved 2026-10-28)
 //
 // The server contract is the estimate drawer's, unchanged: POST
 // /api/bots/dispatch-work with { workItemId, model, agentProjectId?,
@@ -506,7 +505,7 @@ export function justificationProblem(message: string): string | null {
   return n < JUSTIFICATION_MIN ? `Say why in at least ${JUSTIFICATION_MIN} characters (${n} so far)` : null;
 }
 
-/** POST /api/access-requests/envelope's body (docs/access-tenant-api.md, sprint envelopes). */
+/** POST /api/access-requests/envelope's body (sprint envelopes). */
 export function envelopeRequestBody(input: { initiativeId: string; justification: string; requestedUsd: number; workItemId: string; model: string; estimate: WorkEstimate | null }): Record<string, unknown> {
   const { initiativeId, justification, requestedUsd, workItemId, model, estimate } = input;
   return {

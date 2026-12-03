@@ -26,7 +26,7 @@ const USERS = (process.env.SOCIAL_SIM_USERS ?? 'u-lena,u-sana,u-asha,u-jonas,u-n
 const LOBBY = 'social:lobby';
 const EMOJI = ['👍', '❤️', '😂', '🎉'];
 
-// Demo-quiet by default. The seeded threads (docs/demo-content-audit.md, the
+// Demo-quiet by default. The seeded threads (the
 // Social and Work stories) are what a demo reads, so the sim never posts into
 // them: text goes only to the off-topic channels in POST_CHANNELS, as short
 // timeless lines per person that no seeded thread can contradict, a few an

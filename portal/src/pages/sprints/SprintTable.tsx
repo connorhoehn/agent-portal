@@ -20,7 +20,7 @@ const healthRank = (s: Sprint) => {
   return h ? HEALTH_RANK[h.key]! : 4;
 };
 
-/** One thing per cell (docs/layout-cascade.md "Tables"): health and status are
+/** One thing per cell: health and status are
  *  columns of their own, the name is plain text, and the keyboard-reachable
  *  way into a sprint is the row's Open action — DataTable's row-click is a
  *  bare <tr onClick>. A table wider than the pane scrolls inside DataTable. */

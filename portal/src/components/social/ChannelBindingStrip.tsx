@@ -1,4 +1,4 @@
-// The ChannelBinding (docs/social-tenant-design.md §4.6, lane E): the `social:`
+// The ChannelBinding (E): the `social:`
 // channel bound to an embedding context (`initiative:<id>`), plus Bind /
 // Unbind for a holder of ManageChannels in social.
 //

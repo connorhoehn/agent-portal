@@ -2,7 +2,7 @@
 //
 // providers/access.ts serves the tenant from registered fixtures under
 // MOCK_AURORA and answers 503 elsewhere until the user decides to apply the
-// additive schema (docs/access-tenant-goal.md §E). These are the statements the
+// additive schema. These are the statements the
 // cluster half runs when it lands — the same compare-and-set claims the mock
 // makes in one tick (casRequest, casStep, the decide transition), written so
 // PostgreSQL itself decides every race. Each one is proven against native

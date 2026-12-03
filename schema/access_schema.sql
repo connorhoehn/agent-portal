@@ -1,5 +1,4 @@
--- The `access` tenant's model (docs/access-tenant-design.md §3,
--- docs/access-tenant-goal.md §"The model").
+-- The `access` tenant's model
 --
 -- ADDITIVE and NOT YET APPLIED TO AURORA: the user decides when (lane E).
 -- Registered in schema/load_schema.py and schema/apply_all_seed.py so a
@@ -19,7 +18,7 @@
 -- beneficiary's person's manager through this column.
 ALTER TABLE people ADD COLUMN IF NOT EXISTS manager_id TEXT REFERENCES people(id);
 
--- The access cast's people rows (docs/access-tenant-goal.md §Cast). Priya
+-- The access cast's people rows. Priya
 -- manages Omar, Omar manages Rhea, so a request from Rhea has a manager step
 -- Omar decides without any fixture-specific code.
 INSERT INTO people (id, name, email, title, team) VALUES

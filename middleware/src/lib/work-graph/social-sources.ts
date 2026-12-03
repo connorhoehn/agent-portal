@@ -1,6 +1,6 @@
 // Reads the rows the social work graph draws, through the SAME providers and stores the /api/social and
 // /api/chat routes use, and only the parts the viewer's gates admit (lib/work-graph/authority.ts
-// socialWorkGraphViewer). docs/activity-graph-migration.md §10.
+// socialWorkGraphViewer).
 //
 // Membership is the spine. A conversation is read ONLY after the viewer is shown to belong to it NOW, by the
 // authority the chat itself asks (lib/gateway/authority.ts admitSocialConversation: the name's lobby rule —

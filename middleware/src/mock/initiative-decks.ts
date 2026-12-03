@@ -1,5 +1,5 @@
-// Orgiq initiative status decks under MOCK_AURORA (docs/agentic-flows-migration.md
-// slice 6). Rows mirror schema/initiative_deck_schema.sql. No stored spec is
+// Orgiq initiative status decks under MOCK_AURORA.
+// Rows mirror schema/initiative_deck_schema.sql. No stored spec is
 // seeded: a stored copy of an initiative's numbers could disagree with its
 // rows. The default scenario carries the four sample decks of
 // ./sample-decks.ts instead, which are BUILT from the rows each time the

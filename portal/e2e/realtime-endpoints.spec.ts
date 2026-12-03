@@ -4,7 +4,7 @@ import type { AddressInfo } from 'node:net';
 
 // The portal learns the realtime gateway URL at run time from
 // GET /api/session/realtime-token (`gatewayUrl`), so a deployed bundle needs
-// no build-time VITE_GATEWAY_URL (docs/social-calls-deploy-plan.md §5).
+// no build-time VITE_GATEWAY_URL.
 //
 // It must run against a Vite WITHOUT the local override, or the override wins
 // by design. From portal/, with a middleware on :3011 (`PORT=3011 npm run

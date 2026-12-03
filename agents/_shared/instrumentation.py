@@ -334,12 +334,12 @@ class TraceContext:
     # every Converse / ConverseStream call made during the invocation.
     bedrock_input_tokens: int = 0
     bedrock_output_tokens: int = 0
-    # The AG-UI run this invocation IS (docs/pipelines-tenant-goal.md, P1:
-    # "every fleet invocation is a run"). ``run_id`` is RUN_STARTED's run id —
+    # The AG-UI run this invocation IS.
+    # ``run_id`` is RUN_STARTED's run id —
     # the same id the middleware minted, stamped on the stream the portal
     # reads, and passed down as ``runId`` — so the trace bundle and the run
     # finally share a key. Before this the AG-UI run id and the trace uuid
-    # were disjoint (docs/program-operating-model.md, "Not built yet"), which
+    # were disjoint, which
     # is what kept LabelFeedback inert.
     run_id: str | None = None
     thread_id: str | None = None

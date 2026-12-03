@@ -1,6 +1,6 @@
 // One crawl run, opened as a page (`/admin/ingest/history/:crawlId`) beside the
-// run list rail (docs/layout-cascade.md, "Records open as pages; selections
-// stay put"). A running crawl streams its pages in over SSE; a finished one is
+// run list rail.
+// A running crawl streams its pages in over SSE; a finished one is
 // read once. A crawled page opens in place below the page table, its index in
 // the query (`?page=<n>`), so the table never moves and nothing pops out.
 import { useState } from 'react';

@@ -1,5 +1,5 @@
-// The spend report (docs/budget-system-analysis-2026-10-28.md §3, DE-53 and
-// DE-31's per-person view): one grouped read over `spend_entries` and open
+// The spend report
+// (per-person view): one grouped read over `spend_entries` and open
 // `spend_holds`, by initiative, actor, model, source or trigger, plus — for
 // one initiative — the DE-53 blocks (allocation, reserve and floor, envelopes,
 // holds, the forecast of open work with fit, run outcomes).

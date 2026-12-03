@@ -1,4 +1,4 @@
-// The DynamoDB-wire SearchIndex (docs/user-search-goal.md U3): one table, the
+// The DynamoDB-wire SearchIndex: one table, the
 // operations DynamoDB, DynamoDB Local and the managed-nosql-store all speak —
 // Query, BatchGetItem, BatchWriteItem and one GSI. No Scan, no SQL.
 //

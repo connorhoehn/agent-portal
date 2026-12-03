@@ -4,7 +4,7 @@
 // start" as a table whose kind column keeps the three recommendation kinds
 // visibly distinct — never folded into one list, never re-ranked here.
 //
-// Before slice 3 of docs/assessment-ux-goal.md this page had no view of the
+// Before slice 3 of this page had no view of the
 // portfolio by dimension: a program lead could see 41 dimensions at target
 // but not which ones, nor which teams' claims run ahead of their evidence.
 import { ofTotal } from '../../lib/plural';
@@ -110,7 +110,7 @@ function MaturityHeatmap({ teams, onSelectTeam, filtered = false }: { teams: Tea
           Same `Card padding="none" overflow-x-auto` this tenant already uses
           for the equally wide scorecard grid (dashboard/TeamScorecard.tsx) and
           the budgets report — the heatmap simply never got it. The cells keep
-          the table's own 12px inset (docs/layout-cascade.md "Tables"); the
+          the table's own 12px inset; the
           grid scrolls inside this Card rather than squeezing the inset. */}
       <Card padding="none" className="overflow-x-auto">
       <Table data-testid="maturity-heatmap">

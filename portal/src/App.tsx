@@ -268,7 +268,7 @@ function HomeRedirect() {
   if (isLoading) return <Loading />;
   // A route this role may not open (a RequireRole/RequireTenant fallback) keeps the person in the
   // workspace they are already in — the tenant's front door, not the workspace chooser
-  // (docs/work-journeys-goal.md, refusals). The root and a signed-out visit still resolve as before.
+  // (refusals). The root and a signed-out visit still resolve as before.
   const inTenant = !!session?.tenant && pathname !== '/' && tenantEnabled(session.tenant) && tenantHome(session.tenant) !== CHOOSER;
   const home = inTenant ? roleHome(session!.tenant, session!.role) : resolveHome(session);
   if (home === pathname) return <Page element={<NotFoundPage />} />;
@@ -369,7 +369,7 @@ export function App() {
         {/* ── /assessment/* — the second tenant, ported from
              agentic-assessment-accelerator. Feature-flagged ON by default
              (ASSESSMENT_ENABLED); set VITE_ENABLE_ASSESSMENT=false to park
-             the route tree. See docs/assessment-tenant.md. ── */}
+             the route tree. ── */}
         {ASSESSMENT_ENABLED ? (
           <Route
             path="assessment"
@@ -401,7 +401,7 @@ export function App() {
             <Route path="runs" element={<Page element={<AssessmentRunsPage />} />} />
             <Route path="runs/:runId" element={<Page element={<AssessmentRunsPage />} />} />
             <Route path="activity" element={<Page element={<AssessmentActivityPage />} />} />
-            {/* Communication: the Social plane embedded here (docs/social-tenant-design.md §4.6). Every assessment role opens it;
+            {/* Communication: the Social plane embedded here. Every assessment role opens it;
                 Social reads are gated on the caller's Social grant at the BFF, and the Calls shelf (GET /api/calls/tenant) on ViewAssessment.
                 The former Calls page lands on its Calls destination. Sub-routes mirror /social/* (one workspace, two mounts). */}
             <Route path="communication">
@@ -422,7 +422,7 @@ export function App() {
           <Route path="assessment/*" element={<Navigate to="/" replace />} />
         )}
 
-        {/* ── /social/* — the third tenant (docs/social-tenant-design.md §4).
+        {/* ── /social/* — the third tenant.
              Flag ON by default (SOCIAL_ENABLED). ── */}
         {SOCIAL_ENABLED ? (
           <Route
@@ -457,8 +457,8 @@ export function App() {
           <Route path="social/*" element={<Navigate to="/" replace />} />
         )}
 
-        {/* ── /pipelines/* — the fourth tenant (docs/social-tenant-design.md
-             §5). Flag ON by default (PIPELINES_ENABLED). Runs, run detail and
+        {/* ── /pipelines/* — the fourth tenant.
+             Flag ON by default (PIPELINES_ENABLED). Runs, run detail and
              Artifacts read the run projection (lane P0); Definitions,
              Runbooks, Approvals and the three Sources lists read the
              definition registry (lane P2); Configuration is pipeline-admin's. ── */}
@@ -511,7 +511,7 @@ export function App() {
           <Route path="pipelines/*" element={<Navigate to="/" replace />} />
         )}
 
-        {/* ── /access/* — the fifth tenant (docs/access-tenant-design.md).
+        {/* ── /access/* — the fifth tenant.
              Flag ON by default (ACCESS_ENABLED). Every list page is a
              collection on the shared command composer from registration day
              (decision A9); Approvals is DecideAccess's (approver,
@@ -660,7 +660,7 @@ export function App() {
           } />
           <Route path="search" element={<Page element={<SearchPage />} />} />
           <Route path="documents/:documentId" element={<Page element={<DocumentRecordPage />} />} />
-          {/* Activity/work graph, full page (docs/activity-graph-migration.md):
+          {/* Activity/work graph, full page:
               reached from the initiative overview's pop-out, not the rail —
               like the reference's standalone page. Every orgiq role, as the API. */}
           <Route path="activity" element={<Page element={<IqActivityPage />} />} />

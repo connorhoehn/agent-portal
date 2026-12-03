@@ -1,5 +1,4 @@
-// The access tenant's pages, as data (docs/access-tenant-design.md §6,
-// docs/access-tenant-goal.md "Pages").
+// The access tenant's pages, as data
 //
 // One row per page: its title and line, the lane that fills it, and — for a
 // page whose data is not here yet — what it will hold. Pure data, no React, so

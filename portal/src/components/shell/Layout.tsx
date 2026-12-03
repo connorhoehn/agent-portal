@@ -159,10 +159,10 @@ const NAV_ITEMS: NavItem[] = [
   // Initiative design discussions remain separate from reusable assets.
   { path: '/iq/designs', label: 'Designs', tenant: 'orgiq', group: 'Design' },
   // OPERATE — the runs this workspace produced (bots, agents, the queue),
-  // read through the orgiq façade /api/runs (docs/social-tenant-design.md
-  // §5.1). Gated like the façade — the bots read gate: org-leader, hr-admin,
+  // read through the orgiq façade /api/runs.
+  // Gated like the façade — the bots read gate: org-leader, hr-admin,
   // program-owner, plus ManageBots (sme) — so the rail is not narrower than
-  // the API (docs/nav-server-tier-decisions.md). `admin` listed: no bypass here.
+  // the API. `admin` listed: no bypass here.
   { path: '/iq/runs', label: 'Runs', tenant: 'orgiq', group: 'Operate', requireRoles: ['sme', 'program-owner', 'org-leader', 'hr-admin', 'admin'] },
   // Release: the session bundle every devbox Claude Code session boots with.
   // The assessment tenant is a different product with a different map: not
@@ -194,7 +194,7 @@ const NAV_ITEMS: NavItem[] = [
   // the tenant-nav filter has no admin bypass (the PLATFORM_ITEMS one does).
   { path: '/assessment/configuration', label: 'Configuration', tenant: 'assessment', group: 'System',
     requireRoles: ['program-lead', 'assessor', 'lead-assessor', 'admin'] },
-  // The social tenant's own map (docs/social-tenant-design.md §4.1): TALK
+  // The social tenant's own map: TALK
   // (channels, DMs) → MEET (calls, rooms) → PEOPLE → LIBRARY (recordings) →
   // SYSTEM. Every social role reads every page (ViewSocial); writes are gated
   // inside them, so no row names roles.
@@ -209,7 +209,7 @@ const NAV_ITEMS: NavItem[] = [
   // The work graph: ViewSocial, which every social role holds (route and API), so no roles.
   { path: '/social/work-graph',       label: 'Work graph',      tenant: 'social', group: 'Library' },
   { path: '/social/configuration', label: 'Configuration',   tenant: 'social', group: 'System' },
-  // The pipelines tenant's own map (docs/social-tenant-design.md §5.3):
+  // The pipelines tenant's own map:
   // CATALOG (what can run) → RUNS (what ran, what waits on a person, what it
   // produced) → SOURCES (the three producers) → SYSTEM. Every pipelines role
   // reads every page (ViewPipelines).
@@ -227,11 +227,11 @@ const NAV_ITEMS: NavItem[] = [
   { path: '/pipelines/bots',          label: 'Bots',          tenant: 'pipelines', group: 'Sources' },
   { path: '/pipelines/commands',      label: 'Commands',      tenant: 'pipelines', group: 'Sources' },
   // pipeline-admin only: author and operator never see Configuration (the
-  // separation-of-duties table, docs/pipelines-tenant-goal.md). `admin` is
+  // separation-of-duties table). `admin` is
   // listed because the tenant-nav filter has no admin bypass.
   ...(features.voiceLog ? [{ path: '/pipelines/logging', label: 'Logging', tenant: 'pipelines' as const, group: 'System' }] : []),
   { path: '/pipelines/configuration', label: 'Configuration', tenant: 'pipelines', group: 'System', requireRoles: ['pipeline-admin', 'admin'] },
-  // The access tenant's own map (docs/access-tenant-design.md §6): REQUEST
+  // The access tenant's own map: REQUEST
   // (what can be asked for, what you asked for) → APPROVE (what waits on you)
   // → GOVERN (the SoD rules, reviews, the audit trail) → SYSTEM. Every access
   // role reads Request and Govern (ViewAccess). Approvals reads
@@ -305,7 +305,7 @@ const TENANT_LABELS: Record<Tenant, string> = {
 };
 
 /**
- * How deep a route sits (docs/layout-cascade.md rule 8), declared for the
+ * How deep a route sits, declared for the
  * library rail model (`railDepth`): the tenant prefixes, the query params that
  * open a record beside a page's list (a selection is one level below its
  * page), and the records that are always deep — a run, a document opened from
@@ -590,8 +590,7 @@ function ShellLayout() {
                   never fetches and never renders. */}
               <FleetIndicator compact={phoneHeader} />
               {/* Replies, mentions, DMs, missed calls, approvals — addressed
-                  to this user, filtered to the tenants they hold a grant in
-                  (docs/social-tenant-design.md §3). */}
+                  to this user, filtered to the tenants they hold a grant in. */}
               <ActivityBell />
               <MasqueradeMenu compact={phoneHeader} />
             </Inline>
@@ -699,7 +698,7 @@ function ShellLayout() {
             </RailBandProvider>
           </SubNavLayout>
         </Stack>
-        {/* One footer row (docs/design/initiative-huddle-shell-plan.md, "Global
+        {/* One footer row ("Global
             footer"): a nonshrinking sibling after the shell body, never an
             overlay; it also holds the call's single media sink. */}
         <SocialFooter />

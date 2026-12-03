@@ -1,5 +1,5 @@
-// Assessment evidence summary and follow-up drafts (docs/agentic-flows-migration.md
-// slice 8) — mounted inside assessmentRouter (behind requireTenant('assessment'))
+// Assessment evidence summary and follow-up drafts
+// — mounted inside assessmentRouter (behind requireTenant('assessment'))
 // at /api/assessment. Drafts are durable flow runs shared by every assessor the
 // read gate admits (readers see them read-only); nothing reaches the team until
 // an editor accepts a follow-up draft. Any editor may revise, accept or discard.

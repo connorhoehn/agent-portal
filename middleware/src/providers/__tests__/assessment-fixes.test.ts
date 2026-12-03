@@ -3,8 +3,8 @@
 //
 // 1. is_na bypassed ApproveException: applyScores honoured is_na:true from
 //    the agent's own payload and flipped the dimension straight to
-//    not_applicable, with no exception record — but per
-//    docs/assessment-tenant.md, "N/A is never self-granting". A claim now
+//    not_applicable, with no exception record — but.
+//    A claim now
 //    only takes effect once an exception for that dimension is *approved*;
 //    otherwise it's recorded (na_claimed) and opens a pending exception
 //    request instead of mutating the dimension.

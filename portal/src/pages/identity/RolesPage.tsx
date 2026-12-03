@@ -108,7 +108,7 @@ function RolesPage() {
             )}
             {shownActions.map(action => (
               <TableRow key={action}>
-                {/* System-ui cell, mono identifier inside it (docs/layout-cascade.md "Tables"). */}
+                {/* System-ui cell, mono identifier inside it. */}
                 <TableTd><T className="font-mono">{action}</T></TableTd>
                 {data.map(r => (
                   <TableTd key={r.id} className="text-center">

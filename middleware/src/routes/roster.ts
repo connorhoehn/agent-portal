@@ -55,8 +55,8 @@ rosterRouter.get('/', asyncHandler(async (req, res) => {
 
 // GET /api/roster/users?personIds=p-002,p-004 → { users, unlinked }
 //
-// Org people → the app_users who sign in as them, for the initiative call
-// (docs/social-calls-plan.md step 5): a call rings USER ids (the realtime
+// Org people → the app_users who sign in as them, for the initiative call:
+// a call rings USER ids (the realtime
 // token's `sub`), while an initiative's owner and SMEs are PERSON ids. Only
 // users holding a grant in the caller's current tenant are returned, so a
 // person linked to a user in another tenant reads as unlinked here. A person

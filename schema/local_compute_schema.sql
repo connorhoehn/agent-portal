@@ -13,7 +13,7 @@
 -- middleware hashes and looks it up — the same shape as a personal access
 -- token, because that is what it is.
 --
--- See docs/local-compute-presence.md for the full design.
+-- for the full design.
 
 CREATE TABLE IF NOT EXISTS compute_nodes (
   id            TEXT PRIMARY KEY,            -- host id minted by the plugin (stable per machine)

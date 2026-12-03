@@ -1,6 +1,6 @@
 // The pipelines tenant's projection (lib/search-index/pipelines.ts): what it
 // indexes, how phrases map to facets, and that a writer's change is searchable
-// without a rebuild (docs/user-search-goal.md S2).
+// without a rebuild.
 jest.mock('../../../config.js', () => ({ config: { region: 'us-east-1', mock: { aurora: true, agentcore: true, guardrails: true, cloudwatch: true } } }));
 jest.mock('../../authz.js', () => ({ isAllowed: jest.fn(async () => true) }));
 // PL-1: a Pipelines reader finds the tenants they hold a grant in; this one holds Work and Assessment.

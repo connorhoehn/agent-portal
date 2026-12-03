@@ -1,5 +1,5 @@
-// The facts half of an orgiq initiative status deck (docs/agentic-flows-migration.md,
-// slice 6). Same rule as the assessment and pipeline run decks: numbers never
+// The facts half of an orgiq initiative status deck.
+// Same rule as the assessment and pipeline run decks: numbers never
 // come from the model. Every count, point total, dollar figure, date and status
 // below is read from the initiative's own rows (work items, sprints, decisions,
 // the budget ledger, sprint envelopes and the 30-day maintenance floor) and laid

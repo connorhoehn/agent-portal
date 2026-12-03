@@ -165,8 +165,8 @@ export default function BotDetailPage() {
   const THIRTY_DAYS_MS = 30 * 86_400_000;
   const summary = reportsReadable ? botRunSummary(runs, reportByJob, Date.now() - THIRTY_DAYS_MS, parseTs) : null;
 
-  // The same firings read as pipeline Runs (docs/pipelines-tenant-goal.md
-  // §"The vertical slice"): each cron firing is the trigger of the queue job
+  // The same firings read as pipeline Runs:
+  // each cron firing is the trigger of the queue job
   // it enqueued, rendered Run → Steps → Artifacts → Events through the orgiq
   // façade /api/runs — never /api/pipelines/*, which is another tenant's door.
   const { data: pipelineData, error: pipelineError, refresh: refreshPipeline } =

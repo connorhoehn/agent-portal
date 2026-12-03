@@ -1,5 +1,4 @@
-// Delegations of an approver's decisions (2026-10-14; docs/access-tenant-api.md
-// § "Escalation timers and delegation").
+// Delegations of an approver's decisions (2026-10-14)
 //
 // Live: `access_delegations` (schema/access_schema.sql, additive, NOT applied
 // to Aurora — lane E). This registered fixture mirrors the seed row for row

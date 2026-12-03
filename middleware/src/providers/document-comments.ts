@@ -1,5 +1,4 @@
 // Assessment document comments on platform-api threads
-// (docs/assessment-documents-parity-goal.md, Phase 4; plan gap 4).
 //
 // The Comments tab and the canvas margin read the same threads the
 // realtime-examples editor reads: platform-api's document comments —

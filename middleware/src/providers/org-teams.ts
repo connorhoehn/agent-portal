@@ -1,4 +1,4 @@
-// Org-graph teams of one person (docs/communication-plane-goal.md §1.4):
+// Org-graph teams of one person:
 // `teams` + `team_memberships` in Aurora (schema/orgiq_schema.sql) through the
 // RDS Data API, with each member resolved to an app user where one is linked
 // (`app_users.person_id`) so presence — which knows users, not people — can
@@ -78,7 +78,7 @@ export interface OrgTeamRoster { id: string; name: string; parentId: string | nu
 
 /**
  * Every org-graph team with its members (capped per team). The search
- * projection's team docs (docs/user-search-goal.md U4) — "who is on the
+ * projection's team docs — "who is on the
  * platform team" — read this; membership is the same source as
  * `listTeamsForPerson`: `team_memberships`, or the people fixture's
  * `department` under MOCK_AURORA.

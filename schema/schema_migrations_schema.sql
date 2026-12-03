@@ -1,5 +1,4 @@
--- schema_migrations — the migration ledger (DE-20,
--- docs/deployment-enhancements/DE-20-schema-migrations.md).
+-- schema_migrations — the migration ledger (DE-20)
 --
 -- One row per schema/manifest.json entry that `python -m schema.migrate` has
 -- planned or applied. It records what ran, from which file version

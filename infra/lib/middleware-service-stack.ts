@@ -78,8 +78,8 @@ export interface MiddlewareServiceStackProps extends cdk.StackProps {
    * HTTP base URL for the websocket-gateway service. Defaults to empty (mock).
    *
    * The gateway is NOT an AWS component: it is a separate service deployed on
-   * Kubernetes (Helm in-cluster, Tilt on :18080 locally) — see
-   * docs/deploy-via-operator.md. Nothing here builds or hosts it; this stack
+   * Kubernetes (realtime-examples' Helm chart; Tilt on :18080 locally), not
+   * from this repo's k8s/ folder. Nothing here builds or hosts it; this stack
    * only tells the middleware where it lives. Pair it with
    * `gatewayServiceAuthSecretArn` or the gateway rejects every signed call.
    */
@@ -202,7 +202,7 @@ export class MiddlewareServiceStack extends cdk.Stack {
   // OrgIQ-Social and OrgIQ-SocialMedia run in this VPC, on this cluster,
   // behind this listener. Passing them as props makes CDK mint hash-named
   // exports that freeze while imported (the KnowledgeBase gotcha) — accepted
-  // in docs/social-calls-deploy-plan.md because none of these ever change
+  // because none of these ever change
   // identity. The consequence: this stack cannot be torn down while the social
   // stacks exist.
   public readonly vpc: ec2.Vpc;
@@ -344,8 +344,7 @@ export class MiddlewareServiceStack extends cdk.Stack {
     //
     // ⚠️ Wiring these as container secrets flips each guard from open to
     // required the moment this stack deploys. As of this change NO agent
-    // code sends the corresponding header — see the operator runbook in
-    // docs/agentcore-preview-surface.md — so deploying this alone will 401
+    // code sends the corresponding header, so deploying this alone will 401
     // every approval request, every trace POST, and (if anything calls it)
     // every assessment run-complete callback until the agent side is also
     // patched and redeployed. Read that runbook before deploying.
@@ -461,7 +460,6 @@ export class MiddlewareServiceStack extends cdk.Stack {
     // as an ECS container secret; nobody copies the value by hand. The fixed
     // name is load-bearing; OrgIQ-Social reads its complete ARN from the SSM
     // parameter below, by name, so no CloudFormation export freezes on it.
-    // See docs/social-calls-deploy-plan.md §1.
     const realtimeJwtSecretName = `${prefix}-realtime-jwt-secret`;
     const realtimeJwtSecret = new secretsmanager.Secret(this, 'RealtimeJwtSecret', {
       secretName: realtimeJwtSecretName,
@@ -1003,7 +1001,7 @@ export class MiddlewareServiceStack extends cdk.Stack {
     const devboxGitEntrypoint = ctxOn('devboxGitEntrypoint');
     // Per-run GitHub App tokens (lib/repo-token-provider.ts). The secret
     // `${prefix}/github-app` ({appId, privateKey}) is created by hand
-    // (docs/github-app-tokens-runbook.md) and does not exist yet, so it is
+    // and does not exist yet, so it is
     // wired only when `--context githubAppSecretArn=<its complete ARN>` is
     // given; without it the BFF keeps the connection-PAT provider. A complete
     // ARN, never a name: a partial-ARN lookup misreads `-app`-style suffixes
@@ -1172,8 +1170,8 @@ export class MiddlewareServiceStack extends cdk.Stack {
       // WebSocket gateway
       ...(props.websocketGatewayUrl && { WEBSOCKET_GATEWAY_URL: props.websocketGatewayUrl }),
 
-      // The middleware as its own realtime gateway (docs/social-calls-plan.md
-      // step 7) — see `realtime` above for why it is opt-in.
+      // The middleware as its own realtime gateway
+      // — see `realtime` above for why it is opt-in.
       ...(realtime.enabled && { REALTIME_GATEWAY: 'on' }),
       ...((realtime.enabled || autoscale) && realtime.redisUrlOverride && { REDIS_URL: realtime.redisUrlOverride }),
       // Social chat on OrgIQ-Social's DynamoDB tables (middleware/src/lib/

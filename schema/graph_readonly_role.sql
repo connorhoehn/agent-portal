@@ -53,7 +53,7 @@
 -- FILES: every table it grants on must already exist), and skipped gracefully
 -- for any table that does not.
 --
--- Runbook: docs/readonly-graph-role.md
+-- Runbook:
 -- ===========================================================================
 
 -- ---------------------------------------------------------------------------

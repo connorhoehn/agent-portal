@@ -43,7 +43,7 @@ READONLY_SECRET_ENV = "AURORA_READONLY_SECRET_ARN"
 #: message can name it without the agents hardcoding a string.
 READONLY_ROLE = "orgiq_graph_reader"
 
-RUNBOOK = "docs/readonly-graph-role.md"
+RUNBOOK = "schema/graph_readonly_role.sql"
 
 
 def read_only_secret_arn() -> str:

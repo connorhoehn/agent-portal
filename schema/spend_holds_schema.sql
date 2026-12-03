@@ -1,4 +1,4 @@
--- Spend holds (docs/deployment-enhancements/DE-34-spend-holds.md).
+-- Spend holds (docs/spend-map.md).
 --
 -- A dispatch used to read the allocation and the caller's envelope, judge the
 -- forecast, and start the run with nothing written in between; spend appeared

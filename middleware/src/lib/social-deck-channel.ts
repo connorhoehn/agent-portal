@@ -1,5 +1,5 @@
-// The presence-only channel of one Social deck: `social:deck:<deckId>`
-// (docs/agentic-flows-migration.md slice 5). The deck page joins it as
+// The presence-only channel of one Social deck: `social:deck:<deckId>`.
+// The deck page joins it as
 // `presence:social:deck:<id>` so collaborators see each other and the slide
 // each is on, as pipelines:deck:<id> does for run reports.
 //

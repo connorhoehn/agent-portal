@@ -1,6 +1,6 @@
 // Sprints — the cadence an SME actually works and spends inside.
 //
-// The program operating model (docs/program-operating-model.md) is built on
+// The program operating model is built on
 // sprints: each initiative runs them, one SME stewards each, budget_grants
 // scopes an envelope to one, and work_items carry sprint_id. Until this module
 // existed none of that was readable as a sprint — the only surface was the

@@ -1,5 +1,5 @@
 // /api/access (routes/access.ts) — the access tenant's route contracts for A0
-// (docs/access-tenant-goal.md §Routes, wire shapes docs/access-tenant-api.md),
+// (shapes),
 // mounted as index.ts mounts it: `requireTenant('access')` at the mount, the
 // Cedar action per route decided from the REAL seeds/roles/access/*.cedar files
 // (read off disk below, never a typed list), the registered fixtures as the

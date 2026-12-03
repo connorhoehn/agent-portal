@@ -1,4 +1,4 @@
-// The Social tenant's search projection (docs/user-search-goal.md S2).
+// The Social tenant's search projection.
 //
 // Doc types (the chip each row shows is `labels`):
 //   channel    #incidents — owner and members in the row, topic in the text

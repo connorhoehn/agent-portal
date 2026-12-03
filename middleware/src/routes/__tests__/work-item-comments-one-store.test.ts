@@ -1,5 +1,5 @@
-// One store for a work item's conversation (docs/audit/2026-10-07-audit-plan.md
-// D2; lib/work-thread.ts). With the REAL provider on the Aurora path (the RDS
+// One store for a work item's conversation
+// (lib/work-thread.ts). With the REAL provider on the Aurora path (the RDS
 // Data API transport replaced by a recorder), the comment routes:
 //   * POST writes the thread `orgiq:work:<id>` and issues no SQL that touches
 //     work_item_comments — the table is read-only audit history;

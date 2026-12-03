@@ -1,5 +1,5 @@
 // POST /api/realtime/lobby-access and /call-seat for a meeting room's lobby
-// `<call lobby>~breakout~<room>` (docs/meeting-rooms-app-goal.md B3): the
+// `<call lobby>~breakout~<room>`: the
 // call's own lobby by today's rules AND the room admits the bearer now (its
 // members and organizers; self-select: any open room). platform-api asks
 // /call-seat with the call's `callId` and the room's `lobbyName`

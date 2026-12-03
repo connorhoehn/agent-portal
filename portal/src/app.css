@@ -309,8 +309,7 @@ html[data-theme="dark"] [data-tenant="orgiq"] {
      4.5:1 for anything carrying text, 3:1 for `pending`, which is only ever a
      dot. The source palette's own tones missed: --sdlc-orange-300 #C55B11
      reads 3.68 on its tint and --sdlc-turquoise #007FA3 reads 3.90, so both
-     are a few steps darker here. Measured, not estimated; the resulting
-     ratios are recorded in docs/branding-journeys/assessment-light.md. */
+     are a few steps darker here. Measured, not estimated. */
   --color-state-idle: #AFC4C4;
   --color-state-pending: #3998B1;    /* sdlc sky, darkened to clear 3:1 as a dot */
   --color-state-running: #007397;    /* sdlc turquoise, darkened */
@@ -426,7 +425,7 @@ html[data-theme="dark"] [data-tenant="assessment"] {
   --color-neutral-bg: #123F3F;
 }
 
-/* The social tenant (docs/social-tenant-design.md §4.1): a cool violet, so it
+/* The social tenant: a cool violet, so it
    reads as neither orgiq's indigo nor assessment's teal. Only the brand family
    changes — the ground stays the shared one, as orgiq's does. White on
    #7c3aed is 5.70:1, clear of the 4.5 AA needs for the library's
@@ -452,7 +451,7 @@ html[data-theme="dark"] [data-tenant="social"] {
   --color-primary-hover: #c4b5fd;
   --color-primary-soft: #2e1065;
 }
-/* The pipelines tenant (docs/social-tenant-design.md §5): a slate green — a
+/* The pipelines tenant: a slate green — a
    ledger's colour, quieter than assessment's teal and clear of orgiq's
    indigo. Brand family only, like social. White on #2f6b57 is 6.25:1. */
 [data-tenant="pipelines"] {
@@ -476,10 +475,10 @@ html[data-theme="dark"] [data-tenant="pipelines"] {
   --color-primary-hover: #95d6bd;
   --color-primary-soft: #15332a;
 }
-/* The access tenant (docs/access-tenant-design.md): a sienna — the colour of a
+/* The access tenant: a sienna — the colour of a
    seal on a signed form, warm where pipelines is cool and clear of orgiq's
    indigo, social's violet and assessment's teal. Brand family only, like the
-   others (docs/branding.md "Adding a tenant"). White on #a0522d is 5.6:1. */
+   others. White on #a0522d is 5.6:1. */
 [data-tenant="access"] {
   --color-brand: #a0522d;            /* sienna */
   --color-brand-hover: #84431f;
@@ -503,7 +502,7 @@ html[data-theme="dark"] [data-tenant="access"] {
 }
 /* The interviews tenant (docs/interviews-tenant-plan.md): a berry — warm and
    human, clear of access's sienna, social's violet and orgiq's indigo. Brand
-   family only, like the others (docs/branding.md "Adding a tenant"). White on
+   family only, like the others. White on
    #9d2a5c is 7.2:1. */
 [data-tenant="interviews"] {
   --color-brand: #9d2a5c;            /* berry */

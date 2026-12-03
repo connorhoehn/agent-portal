@@ -1,5 +1,5 @@
-// The open conversation's Shared work view (`?view=shared`,
-// docs/communication-plane-goal.md §2): everything shared INTO this
+// The open conversation's Shared work view (`?view=shared`):
+// everything shared INTO this
 // conversation — its work graph (the same provider as Social's `?view=graph`,
 // on the plane behind the caller's current Social grants) as the library
 // `WorkGraph`, and beneath it the shared items as a library `ActionRowList`

@@ -1,7 +1,7 @@
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { loginAs } from './realSession';
 
-// The pipelines activity/work graph (docs/activity-graph-migration.md §8):
+// The pipelines activity/work graph:
 // /pipelines/activity is realtime-modules' useWorkGraph into ui-components'
 // WorkGraph, fed by GET /api/pipelines/work-graph/workspace/graph and kept live
 // by the gateway's work-graph stream on `pipelines:workgraph:workspace`. Real

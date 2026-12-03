@@ -1,4 +1,4 @@
-// The meeting riding the shell's call (docs/meeting-rooms-app-goal.md M3, the
+// The meeting riding the shell's call (the
 // initiative-huddle surface): the library call host runs realtime-modules
 // `useMeeting` beside the call and moves its media into a breakout room's
 // lobby (ui-components 2.476 `useCallHost().meeting`); lib/meetingRooms.ts

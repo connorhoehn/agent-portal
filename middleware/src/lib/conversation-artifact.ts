@@ -1,5 +1,5 @@
-// `/diagram` and `/doc` on a conversation (docs/agentic-flows-migration.md,
-// slice 12): one private, durable run per request that reads what the requester
+// `/diagram` and `/doc` on a conversation:
+// one private, durable run per request that reads what the requester
 // may read of ONE conversation, asks the drafter for a diagram or a page draft,
 // checks every quoted source span against that transcript, and hands back a
 // message only when the requester explicitly posts it. It is the sibling of

@@ -69,7 +69,7 @@ beforeEach(() => {
       inserts++;
       // RETURNING invocation_id — every case here uses a fresh id, so this
       // mock always behaves like a genuine insert, matching the real
-      // statement's shape (see docs/research-poller-lease-2026-09-16.md).
+      // statement's shape.
       return [{ invocation_id: 'x' }];
     }
     return [];

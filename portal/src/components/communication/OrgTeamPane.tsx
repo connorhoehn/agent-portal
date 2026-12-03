@@ -1,5 +1,5 @@
-// One of the linked person's org-graph teams on the Communication plane
-// (docs/communication-plane-goal.md §1.4), when it has no bound Social team:
+// One of the linked person's org-graph teams on the Communication plane,
+// when it has no bound Social team:
 // its members with presence (the library `ActivePeopleGrid` over the shell's
 // one presence roster — members linked to an app user carry a dot), each
 // member's shared work one click away (§3), and "Create team channel" for a

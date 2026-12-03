@@ -3,8 +3,8 @@ jest.mock('../../providers/identity.js', () => ({ getUser: jest.fn() }));
 jest.mock('../../providers/projects.js', () => ({ getProject: jest.fn(), projectExists: jest.fn(async (id: string) => id === 'p-auth') }));
 jest.mock('../role-registry.js', () => ({ roleRegistry: () => [{ id: 'participant', tenant: 'social', capabilities: ['ViewSocial', 'PostMessage'] }] }));
 
-// A meeting room's chat over the real gateway (docs/meeting-rooms-app-goal.md
-// M2): `orgiq:huddle:<callId>~breakout~<roomId>` is the same call's huddle,
+// A meeting room's chat over the real gateway:
+// `orgiq:huddle:<callId>~breakout~<roomId>` is the same call's huddle,
 // scoped to the room. Its members are the call's seats in that room plus the
 // meeting's organizers; sends carry the huddle contract; the call's end
 // finishes it. Alice calls (the organizer), Bob is in r1, Charlie in r2.

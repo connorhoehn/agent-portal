@@ -2,8 +2,8 @@ import { test, expect, type Browser, type Page } from '@playwright/test';
 import { openAs } from './realSession';
 
 // Communication — the Social application plane inside orgiq, assessment and
-// pipelines (docs/social-tenant-design.md §4.6 "Communication";
-// docs/nav-server-tier-decisions.md, 2026-10-07). Against the shared Tilt stack
+// pipelines
+// (2026-10-07). Against the shared Tilt stack
 // (PARITY_BASE_URL, default http://127.0.0.1:5183). No mock reset: the walk
 // creates one uniquely named public channel (u-mira's) and one message in it,
 // and leaves them.
@@ -53,7 +53,7 @@ async function composerReady(page: Page) {
 const message = (page: Page, text: string) => page.getByTestId('social-chat-panel').getByTestId('chat-message').filter({ hasText: text });
 
 // The plane's HOME (/<tenant>/communication, no sub-route) keeps every section; each sub-route shows only its own
-// (one section per route, the user 2026-10-13 — docs/social-tenant-design.md §4.5/§4.6).
+// (one section per route, the user 2026-10-13).
 const SECTION_CAPTIONS = ['Teams', 'Rooms', 'Direct messages', 'Channels', 'My initiatives', 'My org teams', 'My teams', 'My pipelines'];
 /** On a sub-route: the shelf, Active now and only `own` (or no section at all on Calls/Recordings). */
 async function oneSectionRail(page: Page, own: string | null) {
@@ -113,7 +113,7 @@ test('an org-leader finds Communication in rail, trail and palette — the full 
   expect(Math.abs(frame.crumbLeft - frame.railRight - 24)).toBeLessThanOrEqual(2);
   expect(frame.crumbTop - frame.mainTop).toBeLessThanOrEqual(24);
 
-  // The plane's home keeps the full rail: the org context (docs/communication-plane-goal.md §1.3–1.4), her
+  // The plane's home keeps the full rail: the org context, her
   // initiatives and her org teams between Active now and Teams, then Rooms, Direct messages, Channels.
   // The bare path opens her default conversation (the landing, b5aa9239); the home with a view named keeps the full rail.
   await page.goto('/iq/communication?group=initiative%3Ap-auth-migration');

@@ -1,4 +1,4 @@
-// The pipelines tenant's route parent (docs/social-tenant-design.md §5).
+// The pipelines tenant's route parent.
 //
 // Bare, on purpose: the tenant's hierarchy is the shell rail (NAV_ITEMS in
 // components/shell/Layout.tsx, grouped Catalog / Runs / Sources / System),

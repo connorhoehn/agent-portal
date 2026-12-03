@@ -1,4 +1,4 @@
-// Run titles in words (docs/demo-content-audit.md P3).
+// Run titles in words.
 //
 // The projection (lib/pipeline-runs.ts) titles a run from the one row it read:
 // an assessment run is "score-dimensions · TEAM-003", a marketplace firing is

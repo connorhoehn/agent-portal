@@ -1,5 +1,5 @@
 // scopedRuntimeSessionId: the microVM a conversation runs in is the signed-in
-// user's own (row 13, docs/deploy-hardening-goal-2026-10-27.md).
+// user's own (row 13).
 
 import { RUNTIME_SESSION_ID_MIN_LENGTH, scopedRuntimeSessionId } from '../runtime-session.js';
 

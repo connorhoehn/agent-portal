@@ -1,5 +1,5 @@
 // Requester: browses the access catalog and requests access for themselves.
-// Scoped to the access tenant (docs/access-tenant-goal.md §Cedar).
+// Scoped to the access tenant.
 permit (
   principal,
   action in [

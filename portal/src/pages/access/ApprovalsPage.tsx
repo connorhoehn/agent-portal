@@ -1,4 +1,4 @@
-// /access/approvals — the inbox (docs/access-tenant-design.md §4.2): the
+// /access/approvals — the inbox: the
 // requests whose current step the signed-in user may decide NOW, resolved live
 // by GET /api/access/approvals (DecideAccess). A row opens the record, where
 // approve / reject / request information are explicit controls with a comment

@@ -1,5 +1,5 @@
-// /access/reviews/:id — one access review campaign (docs/access-tenant-design.md
-// A10, lane A2): its standing grants as a table, each with its keep / revoke
+// /access/reviews/:id — one access review campaign:
+// its standing grants as a table, each with its keep / revoke
 // decision. GET /api/access/reviews/:id answers the campaign and the items the
 // viewer may see (everything with DecideAccess, otherwise only their own). The
 // campaign's owner or an access admin decides an item (`item.can.decide`,

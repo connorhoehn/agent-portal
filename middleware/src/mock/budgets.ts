@@ -85,7 +85,7 @@ function seededAllocations(): MockBudget[] {
     { id: 'p-design-v3',         name: 'Design System v3',         allocated: 30 },
     { id: 'p-design-system-api', name: 'Design System API',        allocated: 30 },
     // A COMPLETED initiative that still costs ~$0.10/run to keep indexed — the
-    // clearest case docs/program-operating-model.md makes: maintenance is the
+    // clearest case makes: maintenance is the
     // floor of owning something, not of building it.
     { id: 'p-rag-search',        name: 'RAG Knowledge Search',     allocated: 5 },
     // The last two the mock omitted, and the omission was a defect the parity

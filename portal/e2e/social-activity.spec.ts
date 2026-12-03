@@ -1,8 +1,8 @@
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { signIn } from './realSession';
 
-// The judge for the header activity indicator (docs/social-tenant-design.md
-// §3.6; docs/social-tenant-goal.md phase N). Runs against the shared dev:mock
+// The judge for the header activity indicator.
+// Runs against the shared dev:mock
 // stack with the document env (`npm run dev:mock:social`), like
 // assessment-documents-parity.spec.ts, and PARITY_BASE_URL when that is not :5183.
 //

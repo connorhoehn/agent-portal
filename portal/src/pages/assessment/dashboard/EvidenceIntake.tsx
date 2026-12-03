@@ -187,7 +187,7 @@ function DocumentDropForm({ teamId, onSaved }: { teamId: string; onSaved: () => 
 }
 
 /** Point at one of the team's own repos as evidence — the SDLC surface every
- *  dimension is assessed against (docs/assessment-ux-goal.md slice 4).
+ *  dimension is assessed against.
  *  Reuses the same text-intake route as the other two forms; a repo Chip's
  *  "Use" button just fills the URL field, it never submits by itself. */
 function CodebaseIntakeForm({ teamId, onSaved }: { teamId: string; onSaved: () => void }) {

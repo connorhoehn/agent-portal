@@ -1,4 +1,4 @@
-// `/agent` mock planner (docs/agentic-flows-migration.md slice 10), mock side.
+// `/agent` mock planner, mock side.
 // Under MOCK_AGENTCORE the planner answers from these registered rows instead of
 // calling the drafter: the first row whose keyword appears in the goal wins, and
 // the last row is the default. Rows hold PLAN TEMPLATES only (step kinds and

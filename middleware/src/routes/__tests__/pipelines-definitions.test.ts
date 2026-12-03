@@ -1,4 +1,4 @@
-// The pipelines tenant's P2 routes (docs/pipelines-tenant-goal.md §P2):
+// The pipelines tenant's P2 routes:
 // definitions, the runbook dry-run, runbooks, approvals, cancel and the
 // configuration — each behind its Cedar action, over the registered fixtures
 // dev:mock serves. The dry-run is followed end to end: enqueued on the

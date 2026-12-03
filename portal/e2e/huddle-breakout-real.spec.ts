@@ -3,7 +3,7 @@ import { writeFile } from 'node:fs/promises';
 import { openAsClone } from './realSession';
 import { chooseOption } from './selectOption';
 
-// Real media follows a breakout room (docs/meeting-rooms-app-goal.md E2):
+// Real media follows a breakout room:
 // three clones on the Auth Migration huddle with Chrome's fake devices over
 // the real SFU and platform-api. Vera (organizer) stays in the main meeting;
 // Nora and Caleb go to Room 1. What it proves:

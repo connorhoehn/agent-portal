@@ -1,5 +1,5 @@
-// A collection's record, opened as a page (docs/layout-cascade.md rules 2–5
-// and 8): the collection becomes the flush list rail beside the shell's rails
+// A collection's record, opened as a page:
+// the collection becomes the flush list rail beside the shell's rails
 // (library `ListRailLayout`), and the content column opens with the trail and
 // the view's title, then the record. Records route by URL
 // (`/<tenant>/<collection>/:id`), so a row never opens a drawer or modal — the

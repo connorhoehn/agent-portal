@@ -106,8 +106,7 @@ export interface AgentCoreRuntimeStackProps extends cdk.StackProps {
    * in PUBLIC network mode from AWS addresses no `albAllowCidr` lists, so the
    * reachable value is the CloudFront portal URL (OrgIQ-Portal), which the ALB
    * admits by its origin-verify header: `--context portalPublicUrl=https://…`
-   * (or `middlewareCallbackUrl` to name something else). See
-   * docs/social-calls-deploy-plan.md §10.
+   * (or `middlewareCallbackUrl` to name something else).
    */
   readonly middlewareUrl?: string;
 }
@@ -297,7 +296,7 @@ export class AgentCoreRuntimeStack extends cdk.Stack {
     // Aurora reader secret and apply its role/password before enabling runtimes.
     // A missing prerequisite must fail closed, never restore admin access.
     if (this.node.tryGetContext('readOnlyGraphRole') === 'false') {
-      throw new Error('readOnlyGraphRole cannot be disabled; apply docs/readonly-graph-role.md');
+      throw new Error('readOnlyGraphRole cannot be disabled; apply schema/graph_readonly_role.sql');
     }
     const readOnlySecretArn = props.auroraReadOnlySecretArn
       ?? cdk.Fn.importValue(`${prefix}-aurora-readonly-secret-arn`);

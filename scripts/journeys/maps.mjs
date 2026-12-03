@@ -25,7 +25,7 @@ export const PROFILES = {
     'isolation-inbound': ['role', 'user', 'url', 'map', 'pages', 'audited', 'session', 'access-tile-visible', 'access-nav-visible', 'direct-route-result', 'api-status', 'write-status', 'nothing-written', 'console errors', 'dom-audit', 'screenshot', 'verdict', 'notes'],
     'isolation-outbound': ['role', 'user', 'url', 'map', 'pages', 'audited', 'session', 'other-nav-visible', 'iq-route-result', 'iq-api-status', 'assessment-route-result', 'assessment-api-status', 'social-route-result', 'social-api-status', 'pipelines-route-result', 'pipelines-api-status', 'console errors', 'dom-audit', 'screenshot', 'verdict', 'notes'],
   },
-  // docs/assessment-journeys/PROTOCOL.md and scripts/validate-assessment-tenant.sh: a role × surface log carries
+  // and scripts/validate-assessment-tenant.sh: a role × surface log carries
   // keyboard, empty-state and role-gating; an inbound isolation log (an orgiq role meeting the assessment tenant)
   // the tile / nav / direct-route / API fields; an outbound one (an assessment role meeting orgiq) the orgiq ones.
   assessment: {
@@ -41,7 +41,7 @@ export const PROFILES = {
     // Run → Steps → Artifact → Events; validate-pipelines-tenant.sh reads its four extra fields.
     slice: ['surface', 'role', 'user', 'url', 'map', 'pages', 'audited', 'session', 'screenshot', 'run-rendered', 'steps-rendered', 'artifact-rendered', 'events-streamed', 'verdict', 'console errors', 'layout', 'keyboard', 'empty-state', 'role-gating', 'dom-audit', 'notes'],
   },
-  // docs/social-journeys/PROTOCOL.md and scripts/validate-social-tenant.sh: a role × surface log adds `realtime`
+  // and scripts/validate-social-tenant.sh: a role × surface log adds `realtime`
   // (pass, or n/a for a surface with nothing live) to keyboard / empty-state / role-gating; an inbound isolation
   // log (another tenant's role reaching for Social) the grant / tile / nav / route / API / bell fields; an
   // outbound one (a social role reaching for orgiq and assessment) the six orgiq-* and assessment-* fields.
@@ -50,19 +50,19 @@ export const PROFILES = {
     'isolation-inbound': ['role', 'user', 'url', 'map', 'pages', 'audited', 'session', 'social-grant', 'social-tile-visible', 'social-nav-visible', 'direct-route-result', 'api-status', 'activity-leak', 'forged-subscribe', 'console errors', 'dom-audit', 'screenshot', 'verdict', 'notes'],
     'isolation-outbound': ['role', 'user', 'url', 'map', 'pages', 'audited', 'session', 'orgiq-nav-visible', 'orgiq-route-result', 'orgiq-api-status', 'assessment-nav-visible', 'assessment-route-result', 'assessment-api-status', 'console errors', 'dom-audit', 'screenshot', 'verdict', 'notes'],
   },
-  // docs/demo-journeys/PROTOCOL.md (docs/demo-content-goal.md): one story per tenant a peer follows in five
+  // One story per tenant a peer follows in five
   // minutes; each step asserts a fact of the story is on screen (story-facts) and that the records it names
   // lead to each other (cross-links).
   demo: { story: ['surface', 'role', 'user', 'url', 'map', 'pages', 'audited', 'session', 'screenshot', 'verdict', 'console errors', 'layout', 'story-facts', 'cross-links', 'dom-audit', 'notes'] },
-  // docs/runbooks-journeys/PROTOCOL.md (docs/distillation-runbooks-goal.md R6): one map per step of the runbook
+  // One map per step of the runbook
   // loop for a role (author, reviewer, consumer) and one API map for the box. A `journey` log states what the
   // page or route shows (`shows`) and what the role may or may not do there (`gating`).
   runbooks: { journey: ['surface', 'role', 'user', 'url', 'map', 'pages', 'audited', 'session', 'screenshot', 'verdict', 'console errors', 'layout', 'shows', 'gating', 'dom-audit', 'notes'] },
-  // docs/user-search-journeys/PROTOCOL.md (docs/user-search-goal.md judge 5): one map per top intent per tenant;
+  // (judge 5): one map per top intent per tenant;
   // the person asks the catalog's question where they would, the answer is on screen (answers-question) and
   // the record it names opens in at most two clicks (record-open).
   'user-search': { intent: ['surface', 'role', 'user', 'url', 'map', 'pages', 'audited', 'session', 'screenshot', 'verdict', 'console errors', 'layout', 'answers-question', 'record-open', 'dom-audit', 'notes'] },
-  // docs/work-journeys/PROTOCOL.md (docs/work-journeys-goal.md): the Work tenant (orgiq) walked per role. A
+  // The Work tenant (orgiq) walked per role. A
   // `surface` log carries the orgiq-audit fields (keyboard, empty-state, role-gating — validate-orgiq-audit.sh
   // reads them) plus `story-facts` (names instead of ids, numbers that agree) and `tab-stability` (every tab
   // clicked, the header and panes did not move). A `refusals` log is the role's rail and palette and every

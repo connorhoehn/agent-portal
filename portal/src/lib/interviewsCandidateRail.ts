@@ -1,4 +1,4 @@
-// The candidates list as the flush list rail beside an open profile (docs/layout-cascade.md): the viewer's own
+// The candidates list as the flush list rail beside an open profile: the viewer's own
 // list, grouped by stage in the pipeline's order, name over the opening. A recruiter or admin reads every
 // candidate (GET /candidates), a hiring manager the candidates on their openings (GET /openings' pipelines).
 // An interviewer has no candidates list (theirs is rounds), so they get no rail.

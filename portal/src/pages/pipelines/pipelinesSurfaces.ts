@@ -1,12 +1,9 @@
-// The pipelines tenant's pages, as data (docs/social-tenant-design.md §5.3,
-// docs/pipelines-tenant-goal.md).
+// The pipelines tenant's pages, as data
 //
-// The registration half of lane P0 ships every page as an honest empty state:
-// each one says what it will hold and which lane brings it. Pure data, no
+// One row per page: its title, what it holds and its route. Pure data, no
 // React, so `__tests__/pipelinesSurfaces.test.ts` runs under plain
-// `node --test`. When a lane lands a surface (Runs and Artifacts are the rest
-// of P0; Definitions, Runbooks and Approvals are P2), its route in App.tsx
-// points at the real page and its row here goes.
+// `node --test`. The `next` text on a row was written when the page was an
+// empty state; pages that are built route to their real component in App.tsx.
 
 export type PipelinesSurfaceId =
   | 'definitions' | 'workflows' | 'runs' | 'approvals' | 'artifacts'

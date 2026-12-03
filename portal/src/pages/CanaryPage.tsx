@@ -670,7 +670,7 @@ function CanaryToolbar({
   );
 }
 
-// The page title follows the trail (docs/layout-cascade.md rule 3); the
+// The page title follows the trail; the
 // workspace's own toolbar names the phase, so the h1 is for assistive tech.
 function CanaryPage(): React.ReactElement {
   return (

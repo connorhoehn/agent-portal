@@ -1,4 +1,4 @@
-// The layout cascade on every route (docs/layout-cascade.md), per tenant:
+// The layout cascade on every route, per tenant:
 //
 //   rails         at most two navigation columns start at the content top —
 //                 the primary rail and one section rail; a page's list rail
@@ -472,7 +472,7 @@ test('rail collapse: a selection explored in the right pane is deep (Search › 
   await page.addInitScript(() => { try { localStorage.removeItem('shell.primary-rail.deep'); localStorage.removeItem('shell.primary-rail.shallow'); } catch { /* */ } });
   await page.goto('/iq/search?scope=p-llm-platform&q=k.kl&tab=connections&type=person&selection=person%3Ap-016', { waitUntil: 'domcontentloaded' });
   await settle(page);
-  // A selected person opens in the shell's inspector (docs/connections-layout-2026-11-02.md):
+  // A selected person opens in the shell's inspector:
   // that is the selection level, so the primary rail folds while the section rail stays.
   const pane = page.getByTestId('page-conversation-pane');
   await expect(pane).toBeVisible({ timeout: 10_000 });

@@ -1,5 +1,5 @@
 import { listRailPlacementProblems, listRailWidthProblems } from './list-rail-profile.mjs';
-// Headless measurement for docs/rail-parity-goal.md: the second rail on the
+// Headless measurement for: the second rail on the
 // Assessment workspace (or another app's /documents with --other) must agree
 // with /iq/library's concise stacked rail on width, caption, row type, pitch
 // and chrome. With RAIL_PARITY_SUBJECT + RAIL_PARITY_USER it measures the
@@ -109,7 +109,7 @@ async function signIn(page, base, persona, tenant, role) {
   }, { userId, tenant, role });
 }
 
-// ── The chat-rail variant (docs/rail-parity-goal.md, decision 6) ────────────
+// ── The chat-rail variant ────────────
 // RAIL_PARITY_SUBJECT=<path>[,<path>…] RAIL_PARITY_USER=<userId>
 // [RAIL_PARITY_TENANT=<tenant>]: the social workspace's pages draw the chat
 // app's sidebar (ConversationRail: shelf, Active now, Teams, Rooms, Direct
@@ -128,7 +128,7 @@ async function signIn(page, base, persona, tenant, role) {
 // sub-route) is the one rail that keeps every section.
 // RAIL_PARITY_CAPTIONS overrides the captions expected on every route
 // (default "Active now").
-// ── The list-rail frame (docs/layout-cascade.md rule 5) ─────────────────────
+// ── The list-rail frame ─────────────────────
 // RAIL_PARITY_LIST=<path>[,<path>…] [RAIL_PARITY_USER=u-vera]
 // [RAIL_PARITY_TENANT=orgiq]: a page's list is a flush list rail stacked
 // directly beside the section rail — the same ExplorerLayout rail the

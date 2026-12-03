@@ -92,7 +92,7 @@ assessmentDocumentWorkflowsRouter.post('/doc/workflows/comments', handleComments
   return result;
 }));
 
-// The header activity indicator (docs/social-tenant-design.md §3.4 rows 1–3)
+// The header activity indicator
 // for a comment on a platform-api thread: the parent's author on a reply, the
 // document's other commenters on a root, anyone @mentioned. Runs after the
 // write and is never awaited — a slow comments read cannot slow the post.

@@ -1,5 +1,4 @@
-// Provisioning and revocation for the access tenant (docs/access-tenant-design.md
-// decisions A2, A3, A6; docs/access-tenant-goal.md §A1).
+// Provisioning and revocation for the access tenant
 //
 // The last approval calls `provisionAccess`; expiry (lib/access-expiry.ts) and
 // any later revocation call `revokeAccess`. Both write ONLY the stores the rest

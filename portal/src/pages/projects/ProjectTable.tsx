@@ -39,7 +39,7 @@ export function ProjectTable({
   /** The call running on an initiative's page, for a "Live" marker beside its name (ledger S-4, CM-51). */
   liveOf?: (project: ProjectSummary) => LiveCallView | null | undefined;
 }) {
-  // One thing per cell (docs/layout-cascade.md "Tables"): the key, priority and
+  // One thing per cell: the key, priority and
   // freshness that used to stack under the name and status are columns of
   // their own, and the allocation shares the spend's single line. A table
   // wider than the pane scrolls inside DataTable's own wrapper. Ordering by

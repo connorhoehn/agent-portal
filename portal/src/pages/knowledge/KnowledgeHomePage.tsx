@@ -229,7 +229,7 @@ export default function KnowledgeHomePage() {
       {/* ── One filter row, then the registry list — above the fold ──────── */}
       {/* The registry list is this section's collection: its toolbar, table
           and command composer share one state; the composer docks at the
-          column's bottom (docs/layout-cascade.md). */}
+          column's bottom. */}
       <Stack gap="none" className="mb-5 min-w-0">
       <Toolbar
         className="mb-2 rounded-lg"

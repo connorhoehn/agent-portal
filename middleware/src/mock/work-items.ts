@@ -325,7 +325,7 @@ const MOCK_WORK_ITEM_SEEDS: MockSeed[] = [
  * fields from this table, nulls included, exactly as the seed's UPDATE states
  * the whole brief; an item not listed keeps whatever its seed row says, which
  * for every such row is null. The in-flight and blocked items of the five arcs
- * in docs/demo-content-engineering-brief.md carry one.
+ * carry one.
  */
 type SeededBrief = Pick<WorkItem, 'summary' | 'description' | 'blockedReason' | 'nextStep' | 'nextStepDetail'>;
 const SEEDED_BRIEFS: Partial<Record<string, SeededBrief>> = {
@@ -564,7 +564,7 @@ const MOCK_PROGRAM_FIELDS: Record<string, { sprintId?: string; estimatedCostUsd?
  * seed writes `NOW() - INTERVAL 'n days'`. Before 2026-10-15 the rows kept
  * their spring dates and only the activity feed reprojected them, so an item
  * read "Created Apr 6" beside a comment from two days ago
- * (docs/demo-content-audit.md, Work story-breaker 5). `mockReprojectedIso`
+ * (Work story-breaker 5). `mockReprojectedIso`
  * (providers/work-items.ts) passes these through unchanged: they are already
  * later than the epoch.
  */

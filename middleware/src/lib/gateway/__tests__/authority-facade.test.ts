@@ -1,4 +1,4 @@
-// The facade contract (docs/realtime-validation/2026-10-08/gateway-split.md §3).
+// The facade contract.
 //
 // Every row asserts the VERDICT column — what the rule must answer for this
 // (feature, family, role): revoked grant, epoch bump, masquerade actor,

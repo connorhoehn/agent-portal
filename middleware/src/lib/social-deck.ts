@@ -1,4 +1,4 @@
-// Social `/deck` (docs/agentic-flows-migration.md slice 5): the private run
+// Social `/deck`: the private run
 // behind the command. References: realtime-examples
 // frontend/src/chat/commands/deckCommand.ts (the command: topic, `#` pages,
 // `--preview` writes nothing; "Save as document" is the only write) and

@@ -1,5 +1,5 @@
-// /api/social rooms, teams, recordings and the call log (docs/social-tenant-design.md
-// §4.4–§4.5, lane S2). Two halves:
+// /api/social rooms, teams, recordings and the call log.
+// Two halves:
 //
 //   1. dev:mock without a platform-api — the registered fixtures
 //      (mock/social-platform.ts), under platform-api's own rules: a private

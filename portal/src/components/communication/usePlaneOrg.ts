@@ -1,5 +1,5 @@
-// The signed-in user's org context for the Communication plane
-// (docs/communication-plane-goal.md §1.3–§1.4): their groups in the host
+// The signed-in user's org context for the Communication plane:
+// their groups in the host
 // tenant, the org teams of their linked person, each group's bound Social
 // channel and page-discussion unread. Every read is a host-tenant route under
 // its own gate or the grant-gated Social bindings route; "mine" is decided on

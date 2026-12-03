@@ -10,7 +10,7 @@
 // flag on (App.tsx), on the shell rail under System and opened from the voice
 // dock's history control on the current session.
 //
-// The house cascade (docs/layout-cascade.md): the records are the flush list
+// The house cascade: the records are the flush list
 // rail (`CollectionRecordFrame`, the library `ListRailLayout`) with one filter
 // row (the source, then the range), newest first in day groups; the content
 // column opens with the shell's trail (System › Logging › the record), the one

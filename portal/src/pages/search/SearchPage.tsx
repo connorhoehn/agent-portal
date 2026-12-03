@@ -244,7 +244,7 @@ function SearchWorkspace({ api }: {api: SearchConversationAPI}) {
 
   // The header's density (library useHeaderDensity): one density for every
   // tab, so switching Results / Answer / Connections never moves the header or
-  // the tab strip (docs/work-journeys-goal.md, tab stability). The chevron still
+  // the tab strip (tab stability). The chevron still
   // folds the controls away, remembered per device.
   const headerDensity=useHeaderDensity({contentKind:'list',headerId:'search'});
   // ── Pane header: ONE row (decision 9) ──────────────────────────────────────

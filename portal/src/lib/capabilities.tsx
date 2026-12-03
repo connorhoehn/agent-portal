@@ -59,7 +59,7 @@ export type Action =
   | 'ViewSessionBrief'
   // The voice navigator (docs/voice-navigator-spec.md §6) — in CAPABILITY_ACTIONS server-side
   | 'VoiceNavigate'
-  // Assessment tenant (docs/assessment-tenant.md)
+  // Assessment tenant
   | 'ViewAssessment'
   | 'ScoreAssessment'
   | 'ApproveException'
@@ -69,7 +69,7 @@ export type Action =
   | 'RunAssessmentAgent'
   | 'ManageKnowledge'
   | 'ManageAssessmentConfig'
-  // Social tenant (docs/social-tenant-design.md §4.1) — in CAPABILITY_ACTIONS server-side since S0
+  // Social tenant — in CAPABILITY_ACTIONS server-side since S0
   | 'ViewSocial'
   | 'PostMessage'
   | 'StartCall'
@@ -77,14 +77,14 @@ export type Action =
   | 'ManageTeams'
   | 'ManageRecordings'
   | 'ManageSocialConfig'
-  // Pipelines tenant (docs/pipelines-tenant-goal.md §Cedar) — in CAPABILITY_ACTIONS server-side
+  // Pipelines tenant — in CAPABILITY_ACTIONS server-side
   | 'ViewPipelines'
   | 'AuthorDefinition'
   | 'RunPipeline'
   | 'ApproveStep'
   | 'CancelRun'
   | 'ManagePipelineConfig'
-  // Access tenant (docs/access-tenant-goal.md §Cedar) — in CAPABILITY_ACTIONS server-side
+  // Access tenant — in CAPABILITY_ACTIONS server-side
   | 'ViewAccess'
   | 'RequestAccess'
   | 'DecideAccess'

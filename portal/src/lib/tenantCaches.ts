@@ -51,7 +51,7 @@ const LOCAL_KEYS: readonly string[] = [
 /** localStorage key PREFIXES — one entry per surface, cleared for every match. */
 const LOCAL_PREFIXES: readonly string[] = [
   'chat.session.',            // lib/chatSessions.ts STORAGE_PREFIX — per-surface chat session pointers
-  'access.',                  // pages/access/* — any access-tenant draft or view cache (docs/access-tenant-goal.md row 12)
+  'access.',                  // pages/access/* — any access-tenant draft or view cache
   'interviews.',              // pages/interviews/* — any interviews-tenant view cache (docs/interviews-tenant-plan.md row I0.2)
 ];
 

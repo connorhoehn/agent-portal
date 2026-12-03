@@ -1,4 +1,4 @@
-// Run limits — the decision (DE-37, docs/deployment-enhancements/DE-37-run-limits.md).
+// Run limits — the decision (DE-37, docs/spend-map.md).
 //
 // Per-initiative, per-tenant and (optional) global limits on concurrency, runs
 // per day and dollars per hour, judged inside lib/spend-holds.ts

@@ -2,7 +2,7 @@
 // the session cookie at GET /api/session/realtime-token, for the websocket
 // gateway (sent as the `bearer-token-v1` subprotocol) and platform-api. The
 // cookie itself never leaves this origin; this token carries identity only.
-// See middleware/src/lib/realtime-token.ts and docs/social-calls-plan.md.
+// See middleware/src/lib/realtime-token.ts.
 //
 // One cached token per page, reused until REFRESH_SKEW_MS before it expires,
 // with concurrent callers sharing one in-flight request. `clear()` runs on

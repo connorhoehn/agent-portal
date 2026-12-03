@@ -29,7 +29,7 @@ Proved here, without a cluster:
     the two read runtimes lose ``GetSecretValue`` on the admin credential.
 
 NOT proved here — these need the live cluster, and the commands that check
-them are in ``docs/readonly-graph-role.md`` §"Verify":
+them were in a removed runbook (see the version history):
 
 *   That PostgreSQL actually refused a ``DELETE``. Only the engine can say
     that. ``schema/apply_all_seed.py`` asks it on every apply
@@ -366,7 +366,7 @@ class TheCredentialSelector(unittest.TestCase):
         self.assertNotEqual(enforced, not_enforced)
         self.assertIn("orgiq_graph_reader", enforced)
         self.assertIn("sql_guard", not_enforced)
-        self.assertIn("docs/readonly-graph-role.md", not_enforced)
+        self.assertIn("schema/graph_readonly_role.sql", not_enforced)
 
 
 class TheCdkWiring(unittest.TestCase):

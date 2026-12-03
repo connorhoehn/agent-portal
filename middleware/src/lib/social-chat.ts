@@ -1,5 +1,4 @@
 // The social tenant's chat state — channels, DMs, messages, membership
-// (docs/social-tenant-design.md §4.3–§4.4, lane S1).
 //
 // Two backends behind one shape, chosen once when the gateway attaches
 // (lib/realtime-gateway.ts `createSocialChatBackend`):
@@ -559,7 +558,7 @@ function watchChatForWorkGraph(next: SocialChatBackend): void {
 }
 
 /**
- * Search (docs/user-search-goal.md, S2): a chat write on a Social channel or DM updates the index after it
+ * Search: a chat write on a Social channel or DM updates the index after it
  * committed — the message, and the conversation row (its members or its last message). Never fails the write.
  */
 function noteSocialChatWrite(channel: string, messageId?: string): Promise<void> {

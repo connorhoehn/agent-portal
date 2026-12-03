@@ -63,7 +63,7 @@ export interface InventoryRoute {
   /** The seeded user a sweep signs in as. */
   user?: string;
   kind?: RouteKind;
-  /** The library rail model's depth for this URL (docs/layout-cascade.md rule 8). */
+  /** The library rail model's depth for this URL. */
   depth?: number;
   judges?: Judge[];
 }
@@ -74,7 +74,7 @@ export const EXEMPT: ReadonlyArray<{ match: RegExp; invariants: Invariant[]; rea
   {
     match: /^\/social\/(channels|dms|teams|rooms|calls|recordings)(\/|$|\?)/,
     invariants: ['crumbs-first', 'gutter', 'title'],
-    reason: 'docs/rail-parity-goal.md decision 6: the chat workspace is rail + conversation, no crumb row or PageHeader above the rail',
+    reason: 'the chat workspace is rail + conversation, no crumb row or PageHeader above the rail',
   },
 ];
 
@@ -158,7 +158,7 @@ export const OBSERVED_ROUTES: readonly ParamRoute[] = [
   { tenant: 'assessment', pattern: '/assessment/communication/channels/:slug', template: '/assessment/communication/channels/:id?view=shared', id: 'general' },
   { tenant: 'pipelines', pattern: '/pipelines/communication/channels/:slug', template: '/pipelines/communication/channels/:id?view=shared', id: 'general' },
   { tenant: 'orgiq', pattern: '/admin/identity/roles', template: '/admin/identity/:id', id: 'roles' },
-  // The Work journeys walk the capability pages (docs/work-journeys-goal.md, org-leader and hr-admin capabilities).
+  // The Work journeys walk the capability pages (org-leader and hr-admin capabilities).
   { tenant: 'orgiq', pattern: '/admin/capabilities/guardrails', template: '/admin/capabilities/guardrails', id: 'guardrails' },
   { tenant: 'orgiq', pattern: '/admin/capabilities/code-interpreter', template: '/admin/capabilities/code-interpreter', id: 'code-interpreter' },
   { tenant: 'orgiq', pattern: '/admin/capabilities/browser', template: '/admin/capabilities/browser', id: 'browser' },
@@ -172,7 +172,7 @@ export const OBSERVED_ROUTES: readonly ParamRoute[] = [
 
 // ── Scenario lists (each was a private list in a spec or a validator) ──────
 
-/** Rule 5 (docs/layout-cascade.md): every list page draws a flush list rail
+/** Rule 5: every list page draws a flush list rail
  *  beside the section rail. `record`: a record is open beside the list rail
  *  (the selection level — the primary rail folds). `editor`: the record is an
  *  EditorShell whose header, body and docked composer share one left edge.
@@ -188,7 +188,7 @@ export const LIST_PAGES: readonly ListPage[] = [
   { param: PARAM_ROUTES.find((r) => r.pattern === '/iq/library/:assetId')!, repoInRail: false, record: true },
 ];
 
-/** The table rules (docs/layout-cascade.md "Tables", table-rules.spec.ts): every
+/** The table rules (table-rules.spec.ts): every
  *  route whose content is a table of records, walked as each tenant's own
  *  seeded manager so no sign-in needs a tenant switch (a switch bumps the
  *  shared admin's session epoch under every other walker). Enterprise /
@@ -252,7 +252,7 @@ export const INTERVIEWS_STAFF_ROUTES: ReadonlyArray<{ path: string; user: string
   { path: '/interviews/rounds/iv-k1p5w8ra/room', user: 'u-hugo', pattern: '/interviews/rounds/:id/room (before the call)' },
 ];
 
-/** The chat-rail frame measurements (docs/rail-parity-goal.md decision 6), each as its user.
+/** The chat-rail frame measurements, each as its user.
  *  The bare /iq/communication opens the user's default conversation (a depth-3
  *  record that folds the primary rail by rule 8), so the shallow destinations
  *  carry the frame measurement. */

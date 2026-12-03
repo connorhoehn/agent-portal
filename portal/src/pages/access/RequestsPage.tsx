@@ -1,5 +1,5 @@
-// /access/requests — the access product's front door (docs/access-tenant-design.md
-// §4.1, §6): the signed-in user's requests and, for approvers, their reports'
+// /access/requests — the access product's front door:
+// the signed-in user's requests and, for approvers, their reports'
 // (GET /api/access/requests?scope=mine|reports|all). A row opens the record;
 // "New request" opens the wizard. Nothing here decides or withdraws.
 

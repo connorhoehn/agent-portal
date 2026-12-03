@@ -92,8 +92,8 @@ export interface Session {
 }
 
 /** Tenants the cookie-less demo identity is never handed. The social and
- * pipelines tenants' isolation walks need a session that holds NO grant there
- * (docs/social-tenant-design.md §4.1: "the demo user gets none"), and the demo
+ * pipelines tenants' isolation walks need a session that holds NO grant there,
+ * and the demo
  * identity is the one every outside-role walk can start from without a login.
  * Seeded users still reach both through their real grants. */
 const DEMO_EXCLUDED_TENANTS: ReadonlySet<Tenant> = new Set<Tenant>(MANIFEST_DEMO_EXCLUDED); // manifest `demoGrant: false`
@@ -144,8 +144,8 @@ export function switchableGrants(sub: string, current: Grants): Grants {
 
 /**
  * Capability grants: entries in a tenant's grant list that are NOT roles. They
- * live in the one grant store (user_tenant_roles, decision A2 of
- * docs/access-tenant-design.md) so the access tenant provisions and revokes
+ * live in the one grant store (user_tenant_roles, decision A2 of)
+ * so the access tenant provisions and revokes
  * them like any grant and the ≤120 s grants refresh carries them to an open
  * cookie — but nobody acts AS one: they are never a session's role, never a
  * landing role, never a tenant on their own (rolesForTenant filters them out).

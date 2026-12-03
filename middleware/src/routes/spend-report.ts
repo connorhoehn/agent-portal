@@ -1,7 +1,7 @@
 // GET /api/spend/report?groupBy=initiative|actor|model|source|trigger|bot&period=month|7d|30d[&initiativeId=][&botId=]
 //
 // One grouped read over the spend ledger and open spend holds
-// (docs/budget-system-analysis-2026-10-28.md §3; DE-53; DE-31's per-person
+// (DE-53; DE-31's per-person
 // view). With `initiativeId` the groups narrow to that initiative and the
 // answer adds its blocks: allocation, reserve and floor vs discretionary,
 // envelopes, holds, the forecast of open work with `fitsRemaining`, run

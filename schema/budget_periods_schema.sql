@@ -1,4 +1,4 @@
--- Budget periods beyond monthly (docs/deployment-enhancements/DE-38-budget-periods.md).
+-- Budget periods beyond monthly (docs/spend-map.md).
 --
 -- An allocation names its window: monthly (the default, and every existing
 -- row), quarterly, sprint-aligned or rolling. The window itself is computed at

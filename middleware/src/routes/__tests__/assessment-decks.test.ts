@@ -1,5 +1,4 @@
-// Review-deck routes (docs/assessment-deck-goal.md "API" + "Definition of
-// done"): the authz matrix per assessment role, another tenant's 403, CAS on
+// Review-deck routes: the authz matrix per assessment role, another tenant's 403, CAS on
 // baseRevisionId, preview and download shapes, a generation run and an agent
 // revise becoming revisions (producedBy = run id) offline, and mock reset.
 

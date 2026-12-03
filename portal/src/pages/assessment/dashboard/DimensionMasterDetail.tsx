@@ -11,8 +11,7 @@
 //
 // The detail-pane header has no matching library composite (see
 // DimensionDetailHeader.tsx and docs/ui-components-queue.md) — everything
-// else here is composed from Stack/Inline/Card/DetailSection/Chip, per
-// docs/assessment-goal.md "De-hand-roll every page".
+// else here is composed from Stack/Inline/Card/DetailSection/Chip.
 
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link as RouterLink, useNavigate } from 'react-router';
@@ -107,8 +106,8 @@ function CertificationStatement({ dimension }: { dimension: Dimension }) {
 }
 
 /** "Measured against" — the enterprise standard this dimension's rubric
- *  encodes, named from the knowledge tree and linked into the explorer
- *  (docs/assessment-ux-goal.md slice 5). The tree is fetched once per
+ *  encodes, named from the knowledge tree and linked into the explorer.
+ *  The tree is fetched once per
  *  pane mount; while it loads, or if the mapped document is missing from
  *  the tree, the link still goes to the folder so the reader lands
  *  somewhere true. */

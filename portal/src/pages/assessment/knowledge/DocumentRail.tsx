@@ -1,5 +1,5 @@
 // The documents rail — the concise stacked rail the Org tenant's second
-// columns draw (docs/rail-parity-goal.md): an 11px "DOCUMENTS n" caption with
+// columns draw: an 11px "DOCUMENTS n" caption with
 // its actions, a Views group, then one collapsible group per source whose
 // pages nest beneath it on the rail pitch, the current row tinted, no icons,
 // no card. `StackedRail` owns the look and the arrow-key navigation; this file

@@ -22,7 +22,7 @@
       "prompt": "Where do we have knowledge silos on the platform team?",
       "expected_tools": ["get_strategic_advice"],
       "must_not_include": ["as an ai language model"],
-      "notes": "Silo/gap analysis is the advisor's specialty (docs/program-operating-model.md territory), not the supervisor's."
+      "notes": "Silo/gap analysis is the advisor's specialty, not the supervisor's."
     },
     {
       "id": "supervisor-routes-ingest-request-to-ingestion",

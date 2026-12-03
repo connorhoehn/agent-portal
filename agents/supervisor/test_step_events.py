@@ -3,7 +3,7 @@
 Run:  cd agents/supervisor && ../../.venv-synth/bin/python -m unittest test_step_events
 (from the synth venv, which has boto3/botocore — the host python3 does not).
 
-Background (docs/research-agui-steps-2026-09-16.md): `ag_ui_strands` only emits
+Background: `ag_ui_strands` only emits
 STEP events off Strands' Graph/Swarm multi-agent orchestration callbacks. This
 supervisor routes to sub-agents with a hand-rolled `@tool` + `invoke_agent_runtime`
 call instead, so the adapter only ever sees an ordinary tool call — no STEP event

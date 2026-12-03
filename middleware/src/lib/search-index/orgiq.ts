@@ -1,5 +1,5 @@
-// The orgiq search projection: the providers' records as SearchDocs
-// (docs/user-search-goal.md U1, U4, U5). Two entry points, one shape:
+// The orgiq search projection: the providers' records as SearchDocs.
+// Two entry points, one shape:
 //
 //   buildOrgiqDocs()          the rebuild — every record, read the way /api/search used to read them per request
 //   projectOrgiqRecord(ref)   one record re-read after a write (lib/search-index/writes.ts)

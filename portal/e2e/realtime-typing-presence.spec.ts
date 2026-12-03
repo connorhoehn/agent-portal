@@ -2,7 +2,7 @@ import { chooseComposerMode } from './conversationViews';
 import { signIn } from './realSession';
 import { test, expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
 
-// Realtime parity gaps 1 and 2 (docs/audit-loop/realtime-parity.md): the
+// Realtime parity gaps 1 and 2: the
 // composer publishes typing on the chat channel and the peer sees the banner,
 // which clears when the draft is emptied; a pipelines run announces presence.
 // Two real sessions per tenant against the shared app (BFF gateway on /ws).

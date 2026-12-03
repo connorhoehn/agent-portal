@@ -1,5 +1,5 @@
-// A recorded call's transcript as conversation lines (docs/agentic-flows-migration.md
-// slice 7). The BFF reads platform-api's `GET /api/recordings/:id/transcript`
+// A recorded call's transcript as conversation lines.
+// The BFF reads platform-api's `GET /api/recordings/:id/transcript`
 // (src/routes/recordings.ts:902: segments `{startMs,endMs,speakerId,speakerLabel,text}`,
 // plus injected `kind: 'reaction'` segments) through providers/social-platform.ts
 // `recordingTranscript`, which applies the proxy's authority. This module is the

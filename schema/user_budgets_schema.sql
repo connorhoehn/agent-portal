@@ -1,4 +1,4 @@
--- User budgets (docs/deployment-enhancements/DE-54-user-budgets.md).
+-- User budgets (docs/spend-map.md).
 --
 -- Budgets are real Bedrock money and apply to USERS as well as initiatives:
 -- one row per app user, a monthly allocation (a soft brake, confirmable like

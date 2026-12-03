@@ -2,7 +2,7 @@
 //
 // The read side already lives in providers/budgets.ts (`listGrants`, surfaced
 // at GET /api/budgets/grants). This module adds create/update/revoke, which the
-// program operating model (docs/program-operating-model.md) puts in the release
+// program operating model puts in the release
 // manager's hands: they allocate an initiative's budget and then grant an SME a
 // spend envelope, normally scoped to one sprint. Gating lives in
 // routes/grants.ts (ManageBudgets); this module is persistence only.

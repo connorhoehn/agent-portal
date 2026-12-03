@@ -66,7 +66,7 @@ export interface DryRunRef {
 export const runbookDefinitionIdOf = (candidateId: string): string => `runbook:${candidateId}`;
 
 /**
- * Rule 1 of docs/social-tenant-design.md §5.2: a RUNBOOK becomes a SKILL only
+ * Rule 1 of: a RUNBOOK becomes a SKILL only
  * on a `completed` run of ITS OWN definition. Each refusal says which of the
  * four facts failed, because the reviewer's next step differs: start a
  * dry-run, wait for one, fix a failed one, or stop citing another runbook's.

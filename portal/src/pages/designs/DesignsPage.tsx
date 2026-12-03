@@ -113,7 +113,7 @@ export default function DesignsPage() {
   // The register is the catalog overview: status rail, then the table, with
   // the title in the layout's own header (one h1, aligned with its crumbs).
   // The record-list rail appears only beside an open design — the Library's
-  // shape (docs/rail-parity-goal.md). Drawn on the list too, it repeated the
+  // shape. Drawn on the list too, it repeated the
   // table's rows side by side and pushed the title 4px off its breadcrumb.
   return (
     <StackedCatalogLayout

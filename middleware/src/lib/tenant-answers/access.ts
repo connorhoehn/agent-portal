@@ -1,4 +1,4 @@
-// Access answers (docs/user-search-goal.md S4): which catalog items are
+// Access answers: which catalog items are
 // sensitive, a person's (or my reports') requests, and the policy overrides in
 // the audit trail — each computed from the reader's own projection, so a
 // request a reader may not open is never counted.

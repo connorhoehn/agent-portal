@@ -1,4 +1,4 @@
-// Spend holds — the one chokepoint (DE-34, docs/budget-system-analysis-2026-10-28.md §6 item 4).
+// Spend holds — the one chokepoint (DE-34).
 //
 // Every path that spends model money calls `reserveSpend` before its first
 // side effect: the marketplace dispatch (routes/bots.ts, before dispatchWorkItem),

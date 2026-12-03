@@ -174,7 +174,7 @@ def _invoke_sub_agent(runtime_arn: str, input_text: str) -> str:
     supervisor pins but does not use on this path — the distinction matters
     because a reader looking for the A2A wire will not find one, and because
     the topology edges below come from the threaded ``parentInvocationId``,
-    not from any A2A protocol field. See docs/research-strands-graph-2026-09-16.md.
+    not from any A2A protocol field.
 
     Threads ``parentInvocationId`` from the supervisor's active TraceContext
     into the sub-agent's payload so the middleware can stitch the trace tree
@@ -627,7 +627,7 @@ def _event_attr(event, name: str):
 # hand-rolled `@tool` + `invoke_agent_runtime` call (`_invoke_sub_agent`
 # above), which the adapter only ever sees as an ordinary tool call. No
 # upstream code path emits a STEP event for that shape, so today's stream
-# carries TOOL_CALL_* only (docs/research-agui-steps-2026-09-16.md). This
+# carries TOOL_CALL_* only. This
 # map is the low-effort substitute: one synthesized step per sub-agent tool
 # call, keyed off the tool name the model actually invoked.
 # `run_in_sandbox` and `request_approval` are deliberately absent — neither
@@ -760,7 +760,7 @@ async def _handle_streaming(payload: dict, input_text: str, role: str, tenant: s
         # `runId` is the AG-UI run id the middleware minted for this stream
         # (routes/agents.ts sends it; the portal already holds it). Using it
         # here makes the adapter's RUN_STARTED, the portal's run and the trace
-        # bundle one id — the P1 join (docs/pipelines-tenant-goal.md).
+        # bundle one id — the P1 join.
         run_id = (
             payload.get("runId")
             or payload.get("invocationId")

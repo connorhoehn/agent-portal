@@ -1,4 +1,4 @@
-// Durable flow runs (docs/agentic-flows-migration.md slice 4a), mock side.
+// Durable flow runs, mock side.
 // Rows mirror schema/flow_runs_schema.sql. Registered, so POST
 // /api/__mock/reset clears them; timestamps come from the mock clock.
 

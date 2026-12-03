@@ -76,7 +76,7 @@ export interface ProjectSummary {
       joined on agent_projects.org_project_id = projects.id), null when no repo is
       linked yet. This is the ONLY read path a release manager (org-leader) has to
       the codebase link — /api/agent-projects is gated on ManageDevbox, which
-      org-leader does not hold (see docs/program-operating-model.md's role table).
+      org-leader does not hold .
       This rollup carries no dispatch or clone capability, only the repo name. */
   repoFullName: string | null;
 }
@@ -360,7 +360,7 @@ function mockSummaryRow(p: MockInitiative): Omit<ProjectSummary, keyof typeof EM
 
 // ─── Provider functions ──────────────────────────────────────────────────────
 
-/** One initiative the person belongs to, by the operating model's two relationships (docs/program-operating-model.md). */
+/** One initiative the person belongs to, by the operating model's two relationships. */
 export interface InitiativeMembership { id: string; name: string; status: string | null; membership: 'owner' | 'contributor'; role: string | null }
 
 /**
@@ -1159,7 +1159,7 @@ export const ACCESS_CONTRIBUTION_ROLE = 'contributor';
 /**
  * Attach `personId` to an initiative (a project_contributions row) — the
  * writer the access tenant provisions an `initiative-membership` through
- * (docs/access-tenant-design.md decision A2: no second store). Idempotent:
+ * (no second store). Idempotent:
  * `added` is false when the person already owns or contributes to it. Throws
  * when the initiative does not exist.
  *

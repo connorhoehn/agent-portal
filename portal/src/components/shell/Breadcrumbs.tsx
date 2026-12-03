@@ -88,7 +88,7 @@ export function Breadcrumbs() {
 }
 
 /**
- * The shell's trail as a flush page's first row (docs/layout-cascade.md): the
+ * The shell's trail as a flush page's first row: the
  * route's own crumbs (`useShellBreadcrumbItems`), extended by the page's
  * `tail` — a scope, a query, a selection, a session — never a trail the page
  * spells itself. With a tail, the route's last crumb links back to the route.

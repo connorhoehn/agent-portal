@@ -1,5 +1,4 @@
 // POST /api/realtime/lobby-access — platform-api's per-lobby question
-// (docs/social-calls-plan.md, "Lobby admission at platform-api").
 //
 // platform-api mints call media tokens for any lobby a caller names, and its
 // own check (`lobbyAccess`, platform-api src/lib/lobbyAccess.ts) knows only a

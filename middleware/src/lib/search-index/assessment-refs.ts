@@ -1,4 +1,4 @@
-// Which assessment search docs a writer may have changed (docs/user-search-goal.md S2).
+// Which assessment search docs a writer may have changed.
 // A scoring pass, a run or a submission commit touches a team's dimension,
 // exception, feedback, run, submission and story docs together, so writers name
 // the TEAM (or the document set) and this resolves the docs to re-project: what

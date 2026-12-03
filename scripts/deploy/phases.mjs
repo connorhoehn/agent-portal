@@ -6,7 +6,7 @@
 // `collectProbes` (orchestrate.mjs) fills with read-only calls, and the
 // tests hand in fixtures.
 //
-// Order is Runbook A (docs/social-calls-deploy-plan.md): fleet → agent images
+// Order is Runbook A: fleet → agent images
 // + runtimes → middleware image → middleware + portal stacks → portal publish →
 // auth URLs → the runtimes again for the callback guards → the opt-in Social,
 // documents and devbox phases → verify.

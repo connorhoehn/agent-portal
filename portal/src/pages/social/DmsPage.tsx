@@ -1,5 +1,5 @@
-// /social/dms and /social/dms/:lobby — direct messages
-// (docs/social-tenant-design.md §4.5). The page is the social chat workspace
+// /social/dms and /social/dms/:lobby — direct messages.
+// The page is the social chat workspace
 // (SocialChatWorkspace.tsx) opened on a DM: its rail lists the caller's
 // conversations (`GET /api/social/dms`) under Direct messages; New message
 // opens the library's NewConversationPanel over the tenant roster

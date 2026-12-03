@@ -1,4 +1,4 @@
-// Load line (docs/realtime-capacity-100-calls-2026-10-01.md §6, item 9).
+// Load line (9).
 //
 // One JSON line per interval on stdout, which the ECS awslogs driver ships to
 // /ecs/<prefix>-middleware, where OrgIQ-MiddlewareService's metric filters

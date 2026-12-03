@@ -1,5 +1,5 @@
-// /assessment/activity — the assessment workspace activity graph, full page
-// (docs/activity-graph-migration.md §9). The counterpart of /iq/activity and
+// /assessment/activity — the assessment workspace activity graph, full page.
+// The counterpart of /iq/activity and
 // /pipelines/activity on the same projection, snapshot assembly and live stream:
 // the teams (assessments) with work in the day, the dimensions assessed, the
 // evidence and evidence/follow-up drafts, review decks and agent runs, with the

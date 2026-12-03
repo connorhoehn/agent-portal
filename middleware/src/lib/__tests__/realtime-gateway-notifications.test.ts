@@ -1,4 +1,4 @@
-// The gateway's notification feature (docs/social-tenant-design.md §3.3–§3.5),
+// The gateway's notification feature,
 // over a real http.Server and raw `ws` clients with real realtime tokens:
 //   - the dev:mock seed (mock/notifications.ts) replays to its recipient on
 //     connect, and only to users holding a grant in the item's tenant;

@@ -299,7 +299,7 @@ class RefusesAnEnvelopeThatCannotBeApplied(unittest.TestCase):
     def test_the_envelope_never_claims_na(self):
         """N/A is never self-granting — this agent must not decide it.
 
-        docs/assessment-tenant.md: an exception comes from the archetype
+        An exception comes from the archetype
         registry and needs human approval. Downstream, ``is_na`` in a payload
         is only a *claim* and opens a pending exception; the scorer should not
         be making that claim at all, so ``is_na`` must never appear in what it

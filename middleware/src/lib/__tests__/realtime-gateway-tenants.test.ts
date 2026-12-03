@@ -1,5 +1,5 @@
-// The gateway's partition rule widened to the token's `tenants` claim
-// (docs/social-tenant-design.md E5, §4.2 — lane E), over a real http.Server and
+// The gateway's partition rule widened to the token's `tenants` claim,
+// over a real http.Server and
 // raw `ws` clients with real realtime tokens, on the memory chat backend whose
 // `social:` rows are the registered fixtures (MOCK_AURORA):
 //   - an ORGIQ session holding a `social` grant (tokens carry `tenants:

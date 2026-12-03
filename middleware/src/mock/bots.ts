@@ -294,7 +294,7 @@ function seededRunsByBot(): Record<string, BotRun[]> {
     ],
     // rag-index-health (p-rag-search) — the cheapest floor in the fleet, on a
     // COMPLETED initiative: shipped work still costs money to keep alive, which
-    // is the point docs/program-operating-model.md makes about maintenance.
+    // is the point makes about maintenance.
     // Seed: job-rag-maint-1..5.
     'f595b10b-5f52-50d0-81a0-9117e9334fb4': [
       genRun('f595b10b-5f52-50d0-81a0-9117e9334fb4', 1, daysBack(1), 0.1331, 'rag-maint'),

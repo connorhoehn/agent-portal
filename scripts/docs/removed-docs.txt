@@ -94,7 +94,6 @@ docs/social-journeys/PROTOCOL.md
 docs/social-tenant-and-pipelines-research-2026-09-29.md
 docs/social-tenant-design.md
 docs/social-tenant-goal.md
-docs/ui-components-queue.md
 docs/user-search-goal.md
 docs/user-search-intents.md
 docs/user-search-journeys/PROTOCOL.md

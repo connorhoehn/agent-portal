@@ -1,4 +1,4 @@
-// Work-sharing grants under dev:mock (docs/communication-plane-goal.md §3):
+// Work-sharing grants under dev:mock:
 // a person's decision to show part of their work graph to a conversation or a
 // Social team. The grant is realtime-modules' own `WorkSharingGrant` /
 // `WorkHistoryGrant` (work-graph `createSharingGrant` /
@@ -74,7 +74,7 @@ function seed(): StoredWorkSharing[] {
 }
 
 export const socialWorkSharingFixture = defineFixture<StoredWorkSharing>({
-  // The goal names the fixture `social-work-sharing` (docs/communication-plane-goal.md §3, §6); its judge greps for it.
+  // The goal names the fixture `social-work-sharing`; its judge greps for it.
   key: 'social-work-sharing',
   scenarios: {
     default: seed,

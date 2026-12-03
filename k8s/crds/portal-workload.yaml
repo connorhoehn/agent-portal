@@ -5,7 +5,7 @@ metadata:
   namespace: orgiq
 spec:
   kind: Deployment
-  image: connorhoehn/orgiq-portal:dev  # placeholder; manual push needed (see docs/deploy-via-operator.md)
+  image: connorhoehn/orgiq-portal:dev  # placeholder; manual push needed (see k8s/README.md)
   replicas: 1
   ports:
     - containerPort: 5173

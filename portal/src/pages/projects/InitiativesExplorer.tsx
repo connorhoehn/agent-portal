@@ -141,7 +141,7 @@ export function InitiativesExplorer({
         ) : (
         // The list routes (All / My / Sprints) take the same single section
         // rail as an initiative: the views over the list, never a views rail
-        // beside a list rail (docs/layout-cascade.md — at most two rails).
+        // beside a list rail (at most two rails).
         <ListRailLayout
           list={{ ...rail, header: navigationHeader }}
           {...(collapsible ? { fold: { folded, onToggle: toggle } } : {})}

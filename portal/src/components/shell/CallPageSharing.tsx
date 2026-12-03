@@ -63,8 +63,8 @@ export function CallPageSharing({ callId, tenant, actorId, callerId = null, iden
   const sharing = current?.kind === 'work-item' ? 'work item' : 'initiative';
   const initiative = currentCallPage(location.pathname);
 
-  // One footer control (docs/design/initiative-huddle-shell-plan.md, "Sharing
-  // popover"): the words say whether a page is shared; the popover opens
+  // One footer control:
+  // the words say whether a page is shared; the popover opens
   // upward from the footer (InlinePopover flips a bottom placement above it).
   const label = 'Share';
   return (

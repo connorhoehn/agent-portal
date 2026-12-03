@@ -7,14 +7,14 @@ import { ComposerSurface } from '@connorhoehn/ui-components/shared';
 // the supervisor. `#` attaches records as context. Attachments stay in the
 // draft and are not forwarded (as on the initiative composer).
 //
-// Calls (docs/social-calls-plan.md step 6): with people in the selection
+// Calls: with people in the selection
 // (`?selection=person:…`, e.g. picked on the connections tab) or attached as
 // context, the dock row offers Start call — the initiative composer's
 // usePeopleCall, ringing those people's Work sign-ins in the dm lobby of you +
 // them. While that call is on, the row is the call shelf; a ring anywhere in
 // /iq is answered by the shell's toast (the library's call block host, ShellCallHost).
 // Beside it, Message opens a social DM with the one selected person
-// (./peopleMessage.tsx — lane E, docs/social-tenant-design.md §4.6).
+// (./peopleMessage.tsx — lane E).
 
 import { Inline, T } from '@connorhoehn/ui-components/shared';
 import type { ComposedMessage, ConversationCommand, RichChatComposerHandle, RichChatDraft } from '@connorhoehn/ui-components/social/rich-composer';

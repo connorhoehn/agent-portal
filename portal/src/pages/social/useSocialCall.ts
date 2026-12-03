@@ -1,4 +1,4 @@
-// Starting a call from a social page (docs/social-tenant-design.md §4.5).
+// Starting a call from a social page.
 //
 // Not a second call stack: the one the shell hosts (SocialLayout →
 // the library's call block host, ShellCallHost), which draws the dock. A page names WHERE:

@@ -3,7 +3,7 @@ import { expect, test, type Browser, type Page } from '@playwright/test';
 import { loginAs } from './realSession';
 import { TABLE_ROUTES, TABLE_USERS } from './route-inventory';
 
-// The table rules (docs/layout-cascade.md "Tables") on every list page of the
+// The table rules on every list page of the
 // four tenants' list surfaces: one line per row at 44px, every row the same
 // height, a cell holds one thing (no stacked second line, no bordered text
 // button — an IconButton is the only control a cell may carry), numbers and

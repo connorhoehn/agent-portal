@@ -1,5 +1,5 @@
-// The shared core of `/summarize` (docs/agentic-flows-migration.md slice 2 and
-// its multi-tenant extension): one private, durable run per request that reads
+// The shared core of `/summarize` and
+// its multi-tenant extension: one private, durable run per request that reads
 // what the requester may read of ONE conversation, asks Nova for a grounded
 // summary, checks every quote against that transcript, and hands back a
 // message only when the requester explicitly posts it.

@@ -1,4 +1,4 @@
--- Orgiq initiative status decks (docs/agentic-flows-migration.md, slice 6).
+-- Orgiq initiative status decks.
 -- Additive. project_id names projects.id (no FK: the deck is a point-in-time
 -- artifact and must outlive a project's removal from the graph). Same shape and
 -- CAS rule as pipeline_deck_schema.sql: head_revision_id is the compare-and-set

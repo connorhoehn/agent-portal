@@ -23,7 +23,7 @@
 //     socialPostRequestItemId), since the plane is part of every workspace and
 //     its refusal offers exactly that request (G10, voice G27);
 //   * it never decides, withdraws or provisions anything.
-// Wire shapes: docs/access-tenant-api.md "Quick request".
+// Wire shapes:.
 
 import { Router } from 'express';
 import { asyncHandler, ValidationError } from '../lib/async-handler.js';

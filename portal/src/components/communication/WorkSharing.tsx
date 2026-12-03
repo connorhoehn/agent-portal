@@ -1,5 +1,4 @@
 // Sharing your own work from the Communication plane
-// (docs/communication-plane-goal.md §3, "Wire shapes (Lane A)"):
 //
 //   - ShareNodeForm: the work graph's share affordance (`onRequestCollaboration`
 //     on your own graph) → pick a conversation you can post to

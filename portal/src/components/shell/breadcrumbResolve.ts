@@ -51,7 +51,7 @@ const PIPELINES_LABELS: Record<string, string> = { queues: 'Queues',
   definitions: 'Definitions', workflows: 'Workflows', runs: 'Runs', approvals: 'Approvals', artifacts: 'Artifacts', decks: 'Run reports', activity: 'Work graph', communication: 'Communication',
   agents: 'Agents', bots: 'Bots', commands: 'Commands', configuration: 'Configuration', settings: 'Pipeline settings', logging: 'Logging',
 };
-// The access tenant's rail (Layout.tsx NAV_ITEMS, docs/access-tenant-design.md §6).
+// The access tenant's rail (Layout.tsx NAV_ITEMS).
 const ACCESS_GROUPS: Record<string, string> = {
   catalog: 'Request', requests: 'Request', approvals: 'Approve',
   policies: 'Govern', reviews: 'Govern', audit: 'Govern', configuration: 'System', settings: 'System',

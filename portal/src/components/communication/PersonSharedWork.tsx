@@ -1,4 +1,4 @@
-// "The work they have shared" (docs/communication-plane-goal.md §3): one
+// "The work they have shared": one
 // person's work graph as THIS viewer may see it —
 // GET /api/social/plane/people/:userId/shared-work, the person's work-graph
 // subject filtered on the server against the sharing grants the viewer is an

@@ -5,7 +5,7 @@
 // the full Scores sub-rail (Overview/Cohorts/Compare/Graph) — the exact
 // denial /iq/scores already explains. Neither page carries a route-level
 // RequireRole, so a role without ViewLeaderboard got a navigable sub-rail
-// whose every entry failed raw. docs/orgiq-journeys/sme/DEFECTS.md #6.
+// whose every entry failed raw. #6.
 import { CapabilityDeniedFallback } from '@connorhoehn/ui-components/shared';
 
 export function LeaderboardAccessNeeded() {

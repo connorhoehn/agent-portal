@@ -60,7 +60,7 @@ const DATA_KEYS = [
   'rmn:notifications:read',
   'chat.session.invoke',
   'chat.session.explore',
-  // The access tenant's prefix (docs/access-tenant-goal.md row 12).
+  // The access tenant's prefix.
   'access.requestDraft',
   // The interviews tenant's prefix (docs/interviews-tenant-plan.md row I0.2).
   'interviews.deskView',

@@ -20,7 +20,7 @@
 // the path; the default is ON under MOCK_AGENTCORE (the fake microVM speaks
 // it) and OFF against a real runtime, where the legacy shell clone
 // (providers/agent-projects.ts buildCloneCommand) keeps working unchanged
-// until the deploy machine turns it on (docs/github-app-tokens-runbook.md).
+// until the deploy machine turns it on.
 
 import {
   type BedrockAgentCoreClient,

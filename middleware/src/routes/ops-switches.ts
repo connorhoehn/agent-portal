@@ -1,4 +1,4 @@
-// Kill switches — /api/ops/switches (DE-50, docs/deployment-enhancements/DE-50-kill-switches-and-alerts.md).
+// Kill switches — /api/ops/switches (DE-50).
 //
 //   GET /api/ops/switches              every switch and the recent flips (ManageBudgets or a reader of budgets)
 //   PUT /api/ops/switches/:scope       { paused: boolean, reason?: string }

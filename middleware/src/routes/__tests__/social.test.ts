@@ -1,4 +1,4 @@
-// The social tenant's API gate (docs/social-tenant-design.md §4.1, §6): a
+// The social tenant's API gate: a
 // session parked in orgiq, assessment or pipelines is refused at
 // requireTenant('social') BEFORE any social handler runs — 403 naming the
 // tenant it would have needed. Every social role reads the summary; the

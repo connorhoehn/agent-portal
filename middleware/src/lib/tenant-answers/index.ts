@@ -1,4 +1,4 @@
-// Tenant answers (docs/user-search-goal.md S4, decision 3): the aggregate and
+// Tenant answers: the aggregate and
 // edge questions of assessment and access answered as one fixed fact, from the
 // reader's own search projection — no model, no SQL, storage-agnostic (the
 // SearchIndex is memory in dev:mock and the DynamoDB wire elsewhere). A

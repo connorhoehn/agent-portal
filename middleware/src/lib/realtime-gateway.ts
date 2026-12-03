@@ -1,5 +1,5 @@
-// The OrgIQ middleware as its own realtime gateway (docs/social-calls-plan.md
-// step 7, deploy-plan risk #2 — the gateway half): COMPOSITION ONLY.
+// The OrgIQ middleware as its own realtime gateway
+// (deploy-plan risk #2 — the gateway half): COMPOSITION ONLY.
 //
 //   ws(s)://<middleware>/ws     Sec-WebSocket-Protocol: bearer-token-v1, <jwt>
 //   features: chat, presence, cursor, calls, meeting, reactions, uploads, activity,
@@ -12,7 +12,7 @@
 // mints (lib/realtime-token.ts) — and lets every feature refuse a name outside
 // the caller's tenant.
 //
-// The split (docs/realtime-validation/2026-10-08/gateway-split.md): this file
+// The split: this file
 // attaches the library's features to the BFF's server, chooses the routers and
 // stores, and wires the runtimes; it decides nothing about who may do what.
 //   lib/gateway/auth.ts            socket admission (origin, subprotocol, the token)
@@ -43,7 +43,7 @@
 // REALTIME_FANOUT=redis is a compatibility alias for this same native path,
 // never for the retired application DistributedRealtimeRouter implementation.
 //
-// Notifications (docs/social-tenant-design.md §3.3–§3.4): the library's
+// Notifications: the library's
 // user-addressed inbox, persisted by lib/notification-store.ts. The library
 // replays a user's unread set once per socket (`replayOnConnect`, 0.118) and
 // asks the host's read gate before every delivery (`admit`). The producers are
@@ -423,7 +423,7 @@ export function attachRealtimeGateway(server: Server, opts: AttachGatewayOptions
           void meetingService?.resetMeeting(summary.lobbyName).catch(error => console.warn('[meeting] terminal cleanup failed', error));
         },
       }),
-      // Raised hands and breakout rooms (docs/meeting-rooms-app-goal.md B1).
+      // Raised hands and breakout rooms.
       // Meeting state is shared through the gateway's Redis only when the
       // gateway routes as a cluster (decision 6), like presence; one task
       // keeps it in memory.

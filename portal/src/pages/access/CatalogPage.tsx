@@ -1,4 +1,4 @@
-// /access/catalog — what can be requested (docs/access-tenant-design.md §4.1):
+// /access/catalog — what can be requested:
 // workspace roles and initiative memberships, read from GET /api/access/catalog
 // with `heldByActor` and the separation-of-duties conflicts the server computed
 // from the actor's current grants. "Request" opens the wizard on that item; the

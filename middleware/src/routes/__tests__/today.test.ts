@@ -1,5 +1,5 @@
 // GET /api/today — the footer's Today strip reads the same rows as the pages
-// behind it (docs/demo-content-audit.md X4): no fixed "Demo" figure survives.
+// behind it: no fixed "Demo" figure survives.
 jest.mock('../../config.js', () => ({
   config: {
     auth: { policyStoreId: undefined, cognito: null },

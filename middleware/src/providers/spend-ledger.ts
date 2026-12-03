@@ -1,7 +1,7 @@
 // The spend ledger (DE-30): one append-only row per finished task attempt, on
 // every path that spends model money — bot runs, queued work jobs, ad-hoc box
 // tasks and platform-api's agent loop. schema/spend_ledger_schema.sql has the
-// table; docs/deployment-enhancements/DE-30-spend-ledger.md the design.
+// table; docs/spend-map.md the design.
 //
 // Writers are best-effort. A ledger that cannot be written must never fail
 // the run that spent the money, so every write here logs and returns. The

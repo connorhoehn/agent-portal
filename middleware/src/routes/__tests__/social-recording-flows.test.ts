@@ -1,4 +1,4 @@
-// Slice 7 (docs/agentic-flows-migration.md): a recorded call's transcript as the
+// Slice 7: a recorded call's transcript as the
 // source of `/summarize --recording <id>` and `/deck --from recording:<id>`.
 // dev:mock backend (recordings and transcripts are registered fixtures).
 const mockCaps = { current: ['ViewSocial', 'PostMessage'] };

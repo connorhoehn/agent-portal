@@ -1,4 +1,4 @@
-// The durable `/agent` run (docs/agentic-flows-migration.md slice 10), one kind
+// The durable `/agent` run, one kind
 // per tenant (`<tenant>.agent`) on lib/flow-runs. One row, two phases:
 //
 //   plan     the run reads what the requester may read of ONE conversation, asks

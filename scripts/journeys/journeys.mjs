@@ -63,11 +63,11 @@ const FAMILIES = {
   // holds no recordings here). validate-social-tenant.sh's S2 check keeps them
   // visibly red; the seal only records that the walk happened on this contract.
   'docs/social-journeys': ['^verdict: *(pass|limited — \\S)'],
-  // The demo story walks (docs/demo-content-goal.md): every fact of a tenant's story on screen.
+  // The demo story walks: every fact of a tenant's story on screen.
   'docs/demo-journeys': ['^verdict: *pass', '^story-facts: *pass', '^cross-links: *pass'],
-  // The runbook loop (docs/distillation-runbooks-goal.md R6): what each page shows, and what each role may do there.
+  // The runbook loop: what each page shows, and what each role may do there.
   'docs/runbooks-journeys': ['^verdict: *pass', '^shows: *pass', '^gating: *pass'],
-  // The Work tenant per role (docs/work-journeys-goal.md): surface, refusals and frames logs share these;
+  // The Work tenant per role: surface, refusals and frames logs share these;
   // validate-work-journeys.sh checks each kind's own fields.
   'docs/work-journeys': ['^surface: *\\S', '^role: *\\S', '^user: *\\S', '^url: *\\S', '^verdict: *pass', '^console errors: *0', '^layout: *pass', '^dom-audit: *0 failing'],
 };

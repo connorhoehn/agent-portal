@@ -63,7 +63,7 @@ export function parseWorkGraphQuery(raw: Record<string, unknown>): WorkGraphQuer
   return { day, timezone, window, v2: { windowStart, windowEnd, mode } };
 }
 
-/** The contract's `personId` slot carries the graph's subject (docs/activity-graph-migration.md §3). */
+/** The contract's `personId` slot carries the graph's subject. */
 export function subjectKey(subject: AnyWorkGraphSubject, tenant: WorkGraphTenant = 'orgiq'): string {
   // `workspace` is orgiq's; the pipelines workspace is its own subject, so one key never names both tenants' graphs.
   if (subject.kind === 'workspace') return tenant === 'pipelines' ? 'workspace:pipelines' : tenant === 'assessment' ? 'workspace:assessment' : tenant === 'social' ? 'workspace:social' : 'workspace';

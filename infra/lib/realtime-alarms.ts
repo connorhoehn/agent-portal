@@ -5,8 +5,8 @@ import * as sns from 'aws-cdk-lib/aws-sns';
 import type { Construct } from 'constructs';
 
 /**
- * Load alarms for the realtime stack (docs/realtime-capacity-100-calls-2026-10-01.md
- * §6, ranked change #9), off unless `--context realtimeAlarms=true`.
+ * Load alarms for the realtime stack
+ * (change #9), off unless `--context realtimeAlarms=true`.
  *
  * One SNS topic, `<prefix>-realtime-alarms`, minted by OrgIQ-MiddlewareService
  * (which every realtime stack deploys after) and addressed BY NAME everywhere

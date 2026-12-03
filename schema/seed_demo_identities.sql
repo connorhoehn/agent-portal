@@ -20,7 +20,7 @@ INSERT INTO app_users (id, display_name, email, person_id) VALUES
   ('u-vera',     'Vera Green',        'vera.green@orgiq.example',
      (SELECT id FROM people WHERE name = 'Vera Green' LIMIT 1)),
   ('u-hr',       'Helen Desai',       'helen.desai@orgiq.example', NULL),
-  -- Program operating model cast (docs/program-operating-model.md): a release
+  -- Program operating model cast: a release
   -- manager who grants SME budget envelopes, a program operator who runs the
   -- program surfaces, and SMEs who masquerade in and assign compute to work.
   ('u-release',  'Sienna Garcia',     'sienna.garcia@orgiq.example',
@@ -59,28 +59,28 @@ INSERT INTO app_users (id, display_name, email, person_id) VALUES
      (SELECT id FROM people WHERE id = 'p-052')),
   ('u-simone',   'Simone Chang',      'simone.chang@orgiq.example',
      (SELECT id FROM people WHERE id = 'p-051')),
-  -- Assessment tenant cast (docs/assessment-tenant.md Roles (Cedar)).
+  -- Assessment tenant cast (Roles (Cedar)).
   ('u-asha',     'Asha Nair',         'asha.nair@assessment.example', NULL),
   ('u-jonas',    'Jonas Lindqvist',   'jonas.lindqvist@assessment.example', NULL),
   ('u-farah',    'Farah Osei',        'farah.osei@assessment.example', NULL),
-  -- Social tenant cast (docs/social-tenant-design.md §4.1): one per role,
+  -- Social tenant cast: one per role,
   -- holding a grant only in social so their outbound walks start clean.
   ('u-mira',     'Mira Okafor',       'mira.okafor@social.example', NULL),
   ('u-lena',     'Lena Brandt',       'lena.brandt@social.example', NULL),
   ('u-sana',     'Sana Iqbal',        'sana.iqbal@social.example', NULL),
-  -- Pipelines tenant cast (docs/pipelines-tenant-goal.md §Cast): one per role,
+  -- Pipelines tenant cast: one per role,
   -- holding a grant only in pipelines.
   ('u-ines',     'Ines Moreau',       'ines.moreau@orgiq.example', NULL),
   ('u-kofi',     'Kofi Mensah',       'kofi.mensah@orgiq.example', NULL),
   ('u-dara',     'Dara Whitfield',    'dara.whitfield@orgiq.example', NULL),
   -- Not part of the pure cast above: the Communication-plane walker for
-  -- pipelines (docs/communication-plane-goal.md) — a pipelines author who also
+  -- pipelines — a pipelines author who also
   -- holds Social, so that tenant's plane has a granted user while u-ines/u-kofi/
   -- u-dara keep their pipelines-only outbound isolation walks.
   ('u-tomas',    'Tomás Ferreira',    'tomas.ferreira@orgiq.example', NULL),
   -- A Pipelines operator who also holds a Work role (ledger PL-1). No linked person.
   ('u-noor',     'Noor Haddad',       'noor.haddad@orgiq.example', NULL),
-  -- Access tenant cast (docs/access-tenant-goal.md §Cast): one per role,
+  -- Access tenant cast: one per role,
   -- holding a grant only in access. Their people rows (and Omar as Rhea's
   -- manager through people.manager_id) are seeded by access_schema.sql, which
   -- also re-links person_id when this file loaded before those rows existed.
@@ -158,7 +158,7 @@ INSERT INTO user_tenant_roles (user_id, tenant_id, role) VALUES
   -- The curated orgiq cast and the assessment cast join social as
   -- participants, so a channel can be embedded where they already work
   -- (design §4.1, E5). Since 2026-10-07 every orgiq cast member with a linked
-  -- person holds it too (the Communication plane, docs/communication-plane-goal.md,
+  -- person holds it too (the Communication plane,
   -- is the Social tenant seen from the host tenant; SMEs appear in its calls),
   -- and one pipelines author (u-tomas, outside the pure pipelines cast) so that
   -- tenant's plane has a granted walker. u-hr, u-ines, u-kofi, u-dara and the cookie-less demo identity hold no
@@ -200,7 +200,7 @@ INSERT INTO user_tenant_roles (user_id, tenant_id, role) VALUES
   ('u-noor',     'orgiq',    'member'),
 
   -- Access tenant: requester / approver / access-admin. Nobody decides a
-  -- request they submitted or benefit from (a route rule, docs/access-tenant-goal.md).
+  -- request they submitted or benefit from (a route rule).
   ('u-rhea',     'access',   'requester'),
   ('u-omar',     'access',   'approver'),
   ('u-priya',    'access',   'access-admin'),
@@ -208,7 +208,7 @@ INSERT INTO user_tenant_roles (user_id, tenant_id, role) VALUES
   -- Work's stewards decide the steward step of an access request themselves
   -- (lib/access/chain.ts): Rachel stewards Work roles (hr-admin), Vera owns
   -- Auth Migration. Without a deciding role in Access every steward step
-  -- escalated to Priya (docs/demo-content-audit.md, Access story-breaker 2).
+  -- escalated to Priya (Access story-breaker 2).
   ('u-vera',     'access',   'approver'),
   ('u-rachel',   'access',   'approver'),
 

@@ -1,4 +1,4 @@
-// The meeting that rides a call (docs/meeting-rooms-app-goal.md M3): raise
+// The meeting that rides a call: raise
 // hand, reactions, breakout rooms and room chat from realtime-modules
 // `useMeeting`, run by the library call host (ui-components 2.476
 // `CallHostProviderProps.meeting`). This file is the app's policy for it, as

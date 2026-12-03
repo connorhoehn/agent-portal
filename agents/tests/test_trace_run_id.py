@@ -1,12 +1,12 @@
 """The trace bundle carries the AG-UI run it belongs to (pipelines P1, rule 2).
 
-``docs/pipelines-tenant-goal.md`` §P1: every fleet invocation is a pipeline
+Every fleet invocation is a pipeline
 Run. ``RUN_STARTED`` opens it, each ``STEP_STARTED``/``STEP_FINISHED`` is a
 Step, each ``TOOL_CALL_START``…``TOOL_CALL_RESULT`` an attempt on that step, and
 the trace bundle — POSTed to ``/api/observability/harness/trace`` and echoed as
 ``ORGIQ_TRACE:`` — closes the run. None of that joins unless the bundle names
 the run: until this, the AG-UI run id and the trace's invocation uuid were
-disjoint (``docs/program-operating-model.md``, "Not built yet").
+disjoint.
 
 Two layers are pinned: ``TraceContext`` on its own (the recorder), and the
 supervisor's real streaming path driven through ``handle()`` (that the recorder

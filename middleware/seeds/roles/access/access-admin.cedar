@@ -1,8 +1,7 @@
 // Access admin: an approver plus the catalog, the separation-of-duties
 // policies, manual revoke / SoD override, and the tenant's users. No forbids
 // of its own — the top of the access role ladder, one step below the
-// cross-tenant admin. Scoped to the access tenant
-// (docs/access-tenant-goal.md §Cedar).
+// cross-tenant admin. Scoped to the access tenant.
 permit (
   principal,
   action in [

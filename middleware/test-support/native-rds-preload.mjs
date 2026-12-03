@@ -395,7 +395,7 @@ function value(field) {
 // typeHint, so Postgres refuses `uuid = text`. An untyped `$n` would let this
 // harness infer uuid and hide that, so every string bind is cast the way the
 // Data API types it. ORGIQ_NATIVE_RDS_UNTYPED=1 restores the old behaviour
-// for one release (DE-28, docs/deployment-enhancements/DE-28-bug-class-lint.md).
+// for one release (DE-28).
 const HINT_TYPES = { UUID: 'uuid', JSON: 'json', TIMESTAMP: 'timestamp', DATE: 'date', TIME: 'time', DECIMAL: 'numeric' };
 function castFor(parameter) {
   if (process.env.ORGIQ_NATIVE_RDS_UNTYPED === '1') return '';

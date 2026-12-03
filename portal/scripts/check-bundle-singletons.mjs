@@ -3,8 +3,7 @@
 // package. realtime-modules ships CommonJS, so without the editorStackAsEsm
 // plugin (vite.config.ts) the build pulled y-tiptap.cjs, @tiptap/core's
 // index.cjs and prosemirror-view's index.cjs beside the ESM copies ui-components
-// imports, and every collaborative canvas crashed on mount (DE-28 check 4,
-// docs/aws-deploy-open-items-2026-10-27.md item 2).
+// imports, and every collaborative canvas crashed on mount (DE-28 check 4)
 //
 // Build with sourcemaps first (`vite build --sourcemap`), then:
 //   node scripts/check-bundle-singletons.mjs [--dist dist] [--json]

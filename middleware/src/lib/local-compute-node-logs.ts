@@ -3,7 +3,7 @@
 // as opposed to `jobs/:jobId/log`, which carries one claimed run's stdout.
 //
 // This is the log for "what has this machine been doing between jobs" — the
-// exact gap docs/local-compute-presence.md's 2026-09-16 pairing story names:
+// exact gap 2026-09-16 pairing story names:
 // someone paired a laptop, walked away, and had no way to see it working (or
 // stuck, or erroring) short of being at its terminal. Sibling of
 // local-compute-logs.ts (the per-job log) and local-compute-fleet.ts

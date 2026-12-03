@@ -6,7 +6,7 @@
 //
 // With `graph`, the section leads with the activity/work graph for that
 // subject (components/work-graph/WorkGraphActivity.tsx — `useWorkGraph` into
-// ui-components' `WorkGraph`; docs/activity-graph-migration.md) and keeps the
+// ui-components' `WorkGraph`) and keeps the
 // channel's feed beneath it. The graph is a REST snapshot, so it renders
 // without a gateway; the feed and the graph's live refresh need one.
 // Without `graph`, nothing changes: no gateway, no section.

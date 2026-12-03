@@ -1,6 +1,6 @@
 /**
  * OrgIQ-Portal (lib/portal-stack.ts) and the ALB side of the CloudFront path
- * on OrgIQ-MiddlewareService and OrgIQ-Social (docs/social-calls-deploy-plan.md §10).
+ * on OrgIQ-MiddlewareService and OrgIQ-Social.
  *
  * Each assertion is a way the no-domain HTTPS path fails while every stack
  * reads healthy: a CloudFront error page swallowing an API 404, a prefix list

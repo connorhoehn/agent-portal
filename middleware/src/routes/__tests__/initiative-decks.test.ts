@@ -1,4 +1,4 @@
-// Orgiq initiative status decks (docs/agentic-flows-migration.md slice 6):
+// Orgiq initiative status decks:
 // every number on a slide equals the initiative's own rows, budget-tier
 // redaction per role, the authz matrix, CAS 409, download headers, narrative
 // fallback and mock reset. Open-mode authz over a seed-matrix stand-in, real mock fixtures.

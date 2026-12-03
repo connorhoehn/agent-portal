@@ -3,7 +3,7 @@
 //
 // The assessment Comments tab moved from the BFF's own Aurora thread
 // (`assessment_knowledge_comments`) to platform-api's document comments
-// (docs/assessment-documents-parity-plan.md, recommendation C). With the
+// (recommendation C). With the
 // social profile running, the BFF proxies to the real service. Without it,
 // these rows stand in, in the SAME shape — the item platform-api's
 // DocumentCommentRepository writes and `GET /api/documents/:id/comments`

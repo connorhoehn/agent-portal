@@ -18,7 +18,7 @@ import { isLocalMachineId, nodeIdOf } from './localMachines';
  * expressed as two kinds. Focusing a paired machine therefore opened a
  * terminal and sat there showing `error · Forbidden` and `pty` — a shell for a
  * computer that has no shell, which is exactly the "never offer an affordance
- * the machine can't back" rule in docs/local-compute-presence.md.
+ * the machine can't back" rule.
  *
  * The host cannot correct it from outside either: `useLabLayout()` hands back
  * its own layout instance rather than the lab's (measured — it reports zero

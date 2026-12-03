@@ -1,4 +1,4 @@
-// Index answers for the Answer tab (docs/user-search-goal.md U10, S1): the
+// Index answers for the Answer tab: the
 // people and decision questions the local data assistant (lib/local-answers)
 // does not cover — experts by skill, team members, collaborators, who decided,
 // open decisions, my open work, an initiative's people, what changed on an

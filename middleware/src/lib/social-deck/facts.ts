@@ -1,4 +1,4 @@
-// The facts half of a Social `/deck` (docs/agentic-flows-migration.md slice 5).
+// The facts half of a Social `/deck`.
 // Same rule as the assessment and pipeline decks: every count, name and date
 // on a slide is read from the conversation lines here, never written by the
 // model. The lines are what the CALLER may read (route: readChatLines — member,

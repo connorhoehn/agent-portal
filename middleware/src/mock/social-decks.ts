@@ -1,5 +1,5 @@
-// Social /deck decks under MOCK_AURORA (docs/agentic-flows-migration.md slice
-// 5). Rows mirror schema/social_deck_schema.sql. Seeded empty on purpose: a
+// Social /deck decks under MOCK_AURORA.
+// Rows mirror schema/social_deck_schema.sql. Seeded empty on purpose: a
 // deck's slides are counted from the requester's own conversation at build
 // time, so a seeded spec would be a second copy that could disagree with the
 // thread. POST /api/__mock/reset clears every deck.

@@ -1,6 +1,6 @@
 // Evidence coverage — one strip across the 17 dimensions saying what KIND of
-// evidence each verified level rests on (docs/assessment-ux-goal.md slice 4).
-// The three classes are the tenant's own vocabulary (docs/assessment-tenant.md):
+// evidence each verified level rests on.
+// The three classes are the tenant's own vocabulary:
 // attested = the team's word, documented = something written down, observed =
 // we looked ourselves. A team "verified to L3 on 14 of 17" reads very
 // differently when 12 of those 14 are attested, and nothing else on the

@@ -1,4 +1,4 @@
--- Assessment review decks (docs/assessment-deck-goal.md, "Storage").
+-- Assessment review decks.
 -- Additive; apply after assessment_schema.sql (FK on assessment_teams).
 -- Revisions are append-only: a save names its base, and the deck's
 -- head_revision_id is the compare-and-set anchor (providers/assessment-decks.ts

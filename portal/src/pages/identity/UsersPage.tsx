@@ -4,7 +4,7 @@
 // session routes), so this page is where tenant isolation is administered.
 //
 // A row opens the user as a page, `/admin/identity/users/:userId` (the users as
-// the list rail beside it, docs/layout-cascade.md "Records open as pages"): the
+// the list rail beside it): the
 // facts, the person link and the grant matrix, each with an explicit Save; a
 // grant change still confirms. Creating a user or tenant stays a header form.
 

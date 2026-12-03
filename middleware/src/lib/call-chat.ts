@@ -16,8 +16,8 @@
 // question the lead approved (the server's mark, `guestMaySee`): on every delivery here (a live message or update, the
 // history a join or a history request replays) and in `get`. Default-closed: a reader who cannot be told apart is read
 // as a guest whenever the frame holds anything not written by a person. Signed-in readers see what they saw before.
-// A meeting room's chat (`orgiq:huddle:<callId>~breakout~<roomId>`,
-// docs/meeting-rooms-app-goal.md decision 1) is the same call's huddle, scoped
+// A meeting room's chat (`orgiq:huddle:<callId>~breakout~<roomId>`)
+// is the same call's huddle, scoped
 // to the room: its members are the call's current members who are in that
 // room now (the meeting's own rule, `meetingRoom`), sends carry the same
 // contract, and the call's terminal cleanup finishes it with the huddle.

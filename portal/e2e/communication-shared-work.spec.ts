@@ -2,8 +2,8 @@ import { test, expect, type Browser, type Page } from '@playwright/test';
 import { openAs } from './realSession';
 import { chooseOption } from './selectOption';
 
-// Communication shaped by the user's org context, and the work people share
-// (docs/communication-plane-goal.md §1–§4, judge item 4). Against the shared
+// Communication shaped by the user's org context, and the work people share.
+// Against the shared
 // Tilt stack (PARITY_BASE_URL, default http://127.0.0.1:5183). No mock reset:
 // the walk posts one DM page reference, one deck to #general and one sharing
 // grant (which it stops again), and leaves the messages.

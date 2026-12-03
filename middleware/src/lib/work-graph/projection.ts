@@ -2,7 +2,7 @@
 // REST into the realtime-modules work-graph viewer contract (`/work-graph`),
 // so the library's `useWorkGraph` + ui-components' `WorkGraph` can render it.
 //
-// Design record: docs/activity-graph-migration.md. The short version:
+// Design record:. The short version:
 //
 //   - Nothing here is a second store. Every node is one source row the caller
 //     already read through the same provider the REST route uses (initiative,

@@ -3,7 +3,7 @@
 // title, a short extract and the time on the link; a refused or failed fetch
 // says why. A link can still be marked fetched by hand, or skipped. Trimmed from the source
 // app's FetchLinksStep.tsx: no upload dropzone or reject-reason menu here, just the
-// fetched/skipped PATCH the contract calls for (docs/assessment-tenant.md).
+// fetched/skipped PATCH the contract calls for.
 
 import { useEffect, useState } from 'react';
 import {

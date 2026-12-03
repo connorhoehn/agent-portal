@@ -1,6 +1,6 @@
 // GET /api/me/groups?kind= (routes/me-groups.ts, lib/mine.ts) — the ONE "mine"
 // reader behind the Communication plane's My initiatives / My teams / My
-// pipelines / My org teams (docs/communication-plane-goal.md §1.3–§1.4), mounted
+// pipelines / My org teams, mounted
 // as index.ts mounts it (session floor; the kind's tenant boundary and read
 // action inside). Pinned, per kind: own groups only; another tenant refused;
 // forged query/body ignored; unlinked → honest empty with the reason in

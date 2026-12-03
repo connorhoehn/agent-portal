@@ -1,5 +1,5 @@
 // /pipelines/approvals — every step waiting on a person, as event-catalog
-// `pipeline.approval.requested` (docs/pipelines-tenant-goal.md §P2): a job at
+// `pipeline.approval.requested`: a job at
 // review, a change the policy gates held, an agent's question. Read from
 // GET /api/pipelines/approvals. Approve / Reject (ApproveStep holders whose
 // role the step names — operator by default, design §8) post to

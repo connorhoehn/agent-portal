@@ -1,5 +1,5 @@
-// The Communication plane's per-viewer people data, as the BFF sends it
-// (docs/communication-plane-goal.md "Wire shapes (Lane A)"): Active now's
+// The Communication plane's per-viewer people data, as the BFF sends it:
+// Active now's
 // enrichment (GET /api/social/plane/active) and a person's shared-work
 // envelope (GET /api/social/plane/people/:userId/shared-work). Every field is
 // already filtered for this viewer on the server; this module only reads it

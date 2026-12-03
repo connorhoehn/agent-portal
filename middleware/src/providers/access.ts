@@ -1,4 +1,4 @@
-// The access tenant's store (docs/access-tenant-design.md §3) and the live
+// The access tenant's store and the live
 // directory its decisions are resolved against (decision A4).
 //
 // A0 runs on the mock: under MOCK_AURORA every read and write goes to the

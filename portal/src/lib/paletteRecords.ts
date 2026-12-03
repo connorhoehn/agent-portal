@@ -1,7 +1,7 @@
 // The command palette's record section (ui-components 2.457.0 `searchRecords`):
 // what ⌘K finds besides pages. Each tenant has one search endpoint: orgiq keeps
 // GET /api/search, the other four GET /api/<tenant>/search
-// (docs/user-search-goal.md S2/S3). Rows come back grouped by type, in the
+// (/S3). Rows come back grouped by type, in the
 // order the server ranked them, each with a chip label and a same-origin href.
 import type { PaletteRecord, PaletteRecordGroup, SearchPaletteRecords } from '@connorhoehn/ui-components';
 

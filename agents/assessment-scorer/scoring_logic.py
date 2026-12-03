@@ -117,7 +117,7 @@ _SOURCE_TYPE_CLASS: dict[str, str] = {
 
 _CONFIDENCE_BANDS = ("low", "moderate", "high")
 
-#: The rubric has six levels, 0..5 (docs/assessment-tenant.md). Mirrors
+#: The rubric has six levels, 0..5. Mirrors
 #: RUBRIC_MAX_LEVEL in middleware/src/providers/assessment.ts.
 RUBRIC_MAX_LEVEL = 5
 

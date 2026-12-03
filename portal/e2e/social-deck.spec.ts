@@ -1,7 +1,7 @@
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { openAs } from './realSession';
 
-// /deck in a Social channel (docs/agentic-flows-migration.md slice 5): a private
+// /deck in a Social channel: a private
 // run card, `--preview` that stores nothing until "Save deck", the saved deck in
 // the library PresentationEditor with presence for the conversation's members,
 // and an explicit "Post to conversation". Headless; run against the dev:mock

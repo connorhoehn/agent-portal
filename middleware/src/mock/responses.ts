@@ -30,7 +30,7 @@ function seedResponses(): MockResponse[] {
     // so any Observability record turned every question into the Observability
     // list. The Answer tab no longer reaches them for the people and decision
     // questions — routes/agents.ts answers those from the search index first
-    // (lib/search-index/answers.ts, docs/user-search-goal.md U10) — and the
+    // (lib/search-index/answers.ts) — and the
     // generic 'who' / 'find' / 'people' / 'top' keywords are gone, because
     // they put a canned org overview on any question that merely began with
     // "who" or "find". Direct callers (the agent harness, the drafter tests)
@@ -135,7 +135,7 @@ export const chatResponses = defineFixture<MockResponse>({
  * and offered a menu of topics as if it had looked. Nothing was searched: this
  * is the offline demo agent, and it matched no canned answer. So it runs no
  * tool, says so, and names the question forms that DO get a real answer — the
- * local data assistant's (lib/local-answers, docs/local-answers.md), which
+ * local data assistant's (lib/local-answers), which
  * answers before this agent is ever asked, and the canned demo topics above.
  */
 /**

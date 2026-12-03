@@ -1,7 +1,7 @@
 // Configuration — the certification target level. The cohort motions are not edited here (AT-7, audit AS-12):
 // the cohort chips, filters and the New team form read the MOTIONS constant, so the stored motions fed nothing.
 // Read-only for everyone except program-lead, who holds ManageAssessmentConfig
-// (docs/assessment-tenant.md "Roles (Cedar)" — changing the rubric target level is
+// (changing the rubric target level is
 // program-lead only; separation of duties from the assessor/lead-assessor roles that can
 // score and publish but not reconfigure the program).
 

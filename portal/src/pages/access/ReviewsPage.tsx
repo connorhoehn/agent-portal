@@ -1,5 +1,5 @@
-// /access/reviews — access review campaigns (docs/access-tenant-design.md A10,
-// lane A2): each certifies the standing grants of one workspace — its roles;
+// /access/reviews — access review campaigns:
+// each certifies the standing grants of one workspace — its roles;
 // initiative memberships and sprint envelopes are not covered (REVIEW_SCOPE). Read from
 // GET /api/access/reviews by every access role; the progress is counted by the
 // server over the items the viewer may see. An access admin

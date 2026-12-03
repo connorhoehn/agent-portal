@@ -1,5 +1,5 @@
-// Start a call with the people a page is about (docs/social-calls-plan.md
-// steps 5–6): an initiative's owner + SMEs (InitiativeCall.tsx), or the people
+// Start a call with the people a page is about:
+// an initiative's owner + SMEs (InitiativeCall.tsx), or the people
 // selected on Search (pages/search/SearchComposer.tsx).
 //
 // Who is rung: those people, mapped person → user by GET /api/roster/users

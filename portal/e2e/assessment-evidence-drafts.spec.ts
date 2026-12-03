@@ -2,7 +2,7 @@ import { loginAs } from './realSession';
 import { type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { test, expect } from './cdpTest';
 
-// Slice 8 of docs/agentic-flows-migration.md: "Summarize evidence" and "Draft
+// Slice 8 of and "Draft
 // follow-ups" on a team's dimension. The BFF, session, Cedar gates and the
 // durable flow-run store (mock fixture) are real; MOCK_AGENTCORE supplies the
 // deterministic drafter answer, which still passes the same validators.

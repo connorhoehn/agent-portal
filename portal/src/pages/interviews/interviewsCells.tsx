@@ -1,4 +1,4 @@
-// Cells the interviews tables share (docs/layout-cascade.md "Tables": one thing
+// Cells the interviews tables share (one thing
 // per cell, dates right-aligned, free text capped). A person is shown with
 // their portrait where the cast has one (lib/demoPortraits.json), else the
 // library's initials; candidates are records and carry no portrait.

@@ -1,4 +1,4 @@
-// Word tokens for the search projection's postings (docs/user-search-goal.md U3).
+// Word tokens for the search projection's postings.
 //
 // No trigrams, no SQL text search: a doc is posted under each word of its
 // title and text, each word's plural-stripped stem, and — for title words

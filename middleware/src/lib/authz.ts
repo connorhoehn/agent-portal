@@ -81,7 +81,7 @@ export const CAPABILITY_ACTIONS = [
   'VoiceNavigate',       // voice.ts — mint a voice navigator session (orgiq + social roles, docs/voice-navigator-spec.md §6)
   // Assessment tenant — routes/assessment.ts. Missing from this list, every
   // assessment control hid for every role: the portal's can() read undefined
-  // for actions the server never evaluated. See docs/assessment-tenant.md.
+  // for actions the server never evaluated.
   'ViewAssessment',         // reads: teams, dimensions, runs, knowledge, rollup
   'ScoreAssessment',        // intake, scores apply, feedback resolve/dismiss
   'ApproveException',       // N/A exception approve/deny — lead-assessor and up
@@ -91,8 +91,7 @@ export const CAPABILITY_ACTIONS = [
   'RunAssessmentAgent',     // POST /runs — launch/stop the scorer and drafter
   'ManageKnowledge',        // knowledge doc PUT/restore
   'ManageAssessmentConfig', // motions + target level — program-lead only
-  // Social tenant — routes/social.ts, seeds/roles/social/*.cedar
-  // (docs/social-tenant-design.md §4.1).
+  // Social tenant — routes/social.ts, seeds/roles/social/*.cedar.
   'ViewSocial',             // reads: every /api/social surface
   'PostMessage',            // post in a channel or DM
   'StartCall',              // start or join a call / room
@@ -100,16 +99,14 @@ export const CAPABILITY_ACTIONS = [
   'ManageTeams',            // curate teams — moderator and up
   'ManageRecordings',       // share, retain, delete recordings — moderator and up
   'ManageSocialConfig',     // tenant configuration — community-admin only
-  // Pipelines tenant — routes/pipelines.ts, seeds/roles/pipelines/*.cedar
-  // (docs/pipelines-tenant-goal.md §Cedar).
+  // Pipelines tenant — routes/pipelines.ts, seeds/roles/pipelines/*.cedar.
   'ViewPipelines',          // reads: runs, steps, artifacts, definitions
   'AuthorDefinition',       // write / version a definition — author only
   'RunPipeline',            // start a run (an author's dry-run included)
   'ApproveStep',            // decide a step waiting on a person — operator and up
   'CancelRun',              // cancel a run — operator and up
   'ManagePipelineConfig',   // tenant configuration — pipeline-admin only
-  // Access tenant — routes/access.ts, seeds/roles/access/*.cedar
-  // (docs/access-tenant-goal.md §Cedar).
+  // Access tenant — routes/access.ts, seeds/roles/access/*.cedar.
   'ViewAccess',             // reads: catalog, requests, policies, audit
   'RequestAccess',          // submit a request (for self; on behalf needs DecideAccess)
   'DecideAccess',           // approve / reject a step — approver and up

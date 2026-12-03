@@ -16,7 +16,7 @@
 // `fetch` and the clock are injectable so the provider is tested against a
 // fake GitHub (lib/__tests__/github-app-token.test.ts) with no network. The
 // private key never leaves this process; what the deploy machine must set up
-// is in docs/github-app-tokens-runbook.md.
+// is.
 
 import { createSign } from 'node:crypto';
 import {

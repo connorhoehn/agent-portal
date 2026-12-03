@@ -2,7 +2,7 @@ import { test, expect, type Browser, type Page } from '@playwright/test';
 import { openAs } from './realSession';
 import { chooseOption } from './selectOption';
 
-// Slice 7 (docs/agentic-flows-migration.md): a recorded call's transcript as the
+// Slice 7: a recorded call's transcript as the
 // source of `/summarize` and `/deck` in the call's direct message, through the
 // library's command argument menu, and the Recordings pane's Summarize action.
 // Headless; run against the dev:mock stack (MOCK_AURORA + MOCK_AGENTCORE) with

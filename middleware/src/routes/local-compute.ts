@@ -34,7 +34,7 @@
 // a session floor on this router would 401 every laptop's presence writes.
 // The browser routes each carry their own session/capability gate below.
 //
-// Design doc: docs/local-compute-presence.md. Durable nodes:
+// Design doc:. Durable nodes:
 // providers/local-compute.ts. Live sessions: lib/local-compute-fleet.ts.
 
 import { randomUUID } from 'node:crypto';
@@ -1216,7 +1216,7 @@ localComputeRouter.get(
   }),
 );
 
-// Slice 5 (docs/distillation-concept-audit-2026-09-16.md §2): the one join
+// Slice 5: the one join
 // key distillation and local-compute genuinely share is `repo` — the two
 // domains mint session/box ids from disjoint spaces, so a row-level join is
 // dishonest and only a repo-level one is real. This is the org-wide read

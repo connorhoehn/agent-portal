@@ -99,7 +99,7 @@ test('Design and Decisions: list-rail profiles and one content gutter', async ({
       await page.screenshot({ path: test.info().outputPath(path.includes('decisions') ? 'decisions.png' : 'initiatives.png') });
     }
     // Initiatives is the default 264px list rail; Decisions is a combined catalog,
-    // whose one rail is railWidth="ml" 320px (docs/layout-cascade.md rule 5, 2026-11-02).
+    // whose one rail is railWidth="ml" 320px.
     expect(dimensions[0].rail).toBeCloseTo(264, 0);
     await page.goto('/iq/decisions?nav=section');
     await expect(page.locator('[data-catalog-navigation="combined"]')).toBeVisible();

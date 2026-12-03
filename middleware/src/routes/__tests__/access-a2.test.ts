@@ -1,4 +1,4 @@
-// Lane A2 (docs/access-tenant-goal.md §A2), through the real cookie path with
+// Lane A2, through the real cookie path with
 // the access tenant's real Cedar files, the memory identity provider as the
 // directory and the registered access fixtures:
 //

@@ -1,5 +1,5 @@
 // The recording source for `/summarize --recording <id>` and
-// `/deck --from recording:<id>` (docs/agentic-flows-migration.md slice 7).
+// `/deck --from recording:<id>`.
 //
 // Authority, asked fresh on every call and never cached:
 //   1. the caller already passed `chatAccess(channel)` (grants + membership);

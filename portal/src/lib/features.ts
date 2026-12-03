@@ -10,22 +10,22 @@ export const ASSESSMENT_ENABLED =
   (import.meta as unknown as { env?: Record<string, string | undefined> })
     .env?.VITE_ENABLE_ASSESSMENT !== 'false';
 
-// SOCIAL_ENABLED — the third tenant (channels, DMs, calls, rooms; see
-// docs/social-tenant-design.md §4). ON by default like the others; set
+// SOCIAL_ENABLED — the third tenant (channels, DMs, calls, rooms).
+// ON by default like the others; set
 // VITE_ENABLE_SOCIAL=false to park its switcher tile, rail and /social tree.
 export const SOCIAL_ENABLED =
   (import.meta as unknown as { env?: Record<string, string | undefined> })
     .env?.VITE_ENABLE_SOCIAL !== 'false';
 
-// PIPELINES_ENABLED — the fourth tenant (definitions, runs, approvals; see
-// docs/social-tenant-design.md §5). ON by default; set
+// PIPELINES_ENABLED — the fourth tenant (definitions, runs, approvals).
+// ON by default; set
 // VITE_ENABLE_PIPELINES=false to park its tile, rail and /pipelines tree.
 export const PIPELINES_ENABLED =
   (import.meta as unknown as { env?: Record<string, string | undefined> })
     .env?.VITE_ENABLE_PIPELINES !== 'false';
 
-// ACCESS_ENABLED — the fifth tenant (access requests, approvals and governance;
-// see docs/access-tenant-design.md). ON by default; set VITE_ENABLE_ACCESS=false
+// ACCESS_ENABLED — the fifth tenant (access requests, approvals and governance).
+// ON by default; set VITE_ENABLE_ACCESS=false
 // to park its tile, rail and /access tree.
 export const ACCESS_ENABLED =
   (import.meta as unknown as { env?: Record<string, string | undefined> })

@@ -1,4 +1,4 @@
-// Run limits — storage (DE-37, docs/deployment-enhancements/DE-37-run-limits.md).
+// Run limits — storage (DE-37, docs/spend-map.md).
 //
 // The decision (which limit refuses, what the 429 says) is lib/run-limits.ts's
 // pure `decideRunLimits`, evaluated inside lib/spend-holds.ts `reserveSpend`

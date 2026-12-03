@@ -3,9 +3,9 @@
 // Ported from agentic-assessment-accelerator's
 // ui/src/components/knowledge/types.ts, plus the subset of
 // ui/src/components/confluence/types.ts the explorer itself reads
-// (ActivityRun, CommentListItem, TreeNode) — see docs/assessment-tenant.md
-// "The two layouts worth keeping -> Workspace page" and the source repo's
-// docs/knowledge-library.md for the contract this mirrors. Node ids stay
+// (ActivityRun, CommentListItem, TreeNode) —
+// and the source repo's
+// for the contract this mirrors. Node ids stay
 // namespaced exactly as the source defines them: `ec:` (enterprise-context
 // relative path), `prompt:` (filename under .claude/commands/), `rule:`
 // (`rule:CLAUDE.md`, the one guardrail doc), `page:` (a synced page id).
@@ -96,7 +96,7 @@ export interface KnowledgeDocVersion {
 
 // ─── Subset of confluence/types.ts the explorer's Views block + activity
 // bar read. Kept as a thin, source-faithful mirror even though this port's
-// domain model (docs/assessment-tenant.md) has no Comment entity of its
+// domain model has no Comment entity of its
 // own — see knowledgeFormat.ts for how KnowledgeExplorer uses these. ──────
 
 export type ActivityRunStatus = 'running' | 'completed' | 'failed';

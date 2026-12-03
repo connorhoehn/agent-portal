@@ -48,11 +48,11 @@ CREATE INDEX IF NOT EXISTS invocation_traces_embedding_idx
   ON observability.invocation_traces
   USING ivfflat (output_embedding vector_cosine_ops) WITH (lists = 100);
 
--- Pipelines P1 (docs/pipelines-tenant-goal.md): every fleet invocation is a
+-- Pipelines P1: every fleet invocation is a
 -- pipeline Run. The trace bundle now names the AG-UI run it closes — `runId`
 -- from RUN_STARTED, the id the middleware minted and the portal holds — so the
--- run and its trace finally share a key (they were disjoint before; see
--- docs/program-operating-model.md, "Not built yet"). `steps` is the run's
+-- run and its trace finally share a key (they were disjoint before).
+-- `steps` is the run's
 -- STEP_STARTED/STEP_FINISHED record, each with its TOOL_CALL_* attempts.
 -- `agui_run_id`, not `run_id`: that name is `test_runs`' primary key below.
 -- ADD COLUMN IF NOT EXISTS so an existing cluster converges on re-apply; the

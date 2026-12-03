@@ -1,5 +1,4 @@
 // Rooms, teams, recordings and the call log for the social tenant
-// (docs/social-tenant-design.md §4.2, §4.4, §4.5 — lane S2).
 //
 // They live in platform-api (+ DynamoDB): the BFF owns none of them. What the
 // BFF adds is what platform-api cannot know:

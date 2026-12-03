@@ -3,7 +3,7 @@ import { openAsClone } from './realSession';
 import { chooseOption } from './selectOption';
 import { fakeMeetingMedia } from './meetingMedia';
 
-// Meeting rooms on an initiative huddle (docs/meeting-rooms-app-goal.md E1),
+// Meeting rooms on an initiative huddle,
 // with three clones on Auth Migration: Vera Green (org-leader, the call's
 // caller and so its organizer, decision 3), Nora DaSilva (the participant)
 // and Rachel Kowalski (a third seat: Rooms needs three people, decision 4).

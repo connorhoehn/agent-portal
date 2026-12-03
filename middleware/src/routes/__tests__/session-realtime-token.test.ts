@@ -1,6 +1,5 @@
 // GET /api/session/realtime-token (routes/session.ts + lib/realtime-token.ts)
 // — the token bridge for the websocket-gateway and platform-api
-// (docs/social-calls-plan.md step 3).
 //
 // Pinned here:
 //   * 200 with a signed-in session: an HS256 JWT that VERIFIES with the

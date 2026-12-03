@@ -1,5 +1,5 @@
-// The Communication plane's org-context rail sections, as data
-// (docs/communication-plane-goal.md §1.3–§1.4): the host tenant's groups the
+// The Communication plane's org-context rail sections, as data:
+// the host tenant's groups the
 // signed-in user belongs to (My initiatives / My teams / My pipelines) and,
 // in orgiq, the org-graph teams of the linked person (My org teams). No React,
 // so `__tests__/planeRailModel.test.ts` runs under plain `node --test`.

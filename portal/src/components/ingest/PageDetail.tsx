@@ -1,6 +1,5 @@
 // One crawled page of a run, shown inside the run's record (`?page=<idx>` on
-// `/admin/ingest/history/:crawlId`) — never a modal (docs/layout-cascade.md,
-// "Records open as pages; selections stay put").
+// `/admin/ingest/history/:crawlId`) — never a modal.
 import { useEffect, useRef, useState } from 'react';
 import {
   T,

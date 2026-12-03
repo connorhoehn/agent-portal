@@ -1,6 +1,6 @@
 // The calls feature on the /ws gateway: the library's `calls()` configured
 // with this host's admission (lib/gateway/authority.ts `admitCall`) and the
-// missed-call producer (docs/social-tenant-design.md §3.4 row 6). The call-page
+// missed-call producer. The call-page
 // and huddle-chat runtimes that observe a call's lifecycle are composed in
 // lib/realtime-gateway.ts and reached here through accessors.
 //

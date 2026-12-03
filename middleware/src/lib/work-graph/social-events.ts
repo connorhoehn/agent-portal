@@ -1,5 +1,5 @@
 // What the social work graph hears from the places it cannot own: chat writes, the call
-// state store, deck saves, recording changes, membership. docs/activity-graph-migration.md §10.
+// state store, deck saves, recording changes, membership.
 //
 // This module imports nothing but the mock clock from the rest of the app, so the gateway-side seams (lib/call-pages.ts
 // wraps the call state store, lib/social-chat.ts the chat store) and the providers can emit without a

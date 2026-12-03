@@ -1,5 +1,5 @@
-// Question → query rewrite for the Work tenant (docs/user-search-goal.md U7,
-// the orgiq table): deterministic, pure, no model. It strips question
+// Question → query rewrite for the Work tenant
+// (the orgiq table): deterministic, pure, no model. It strips question
 // scaffolding ("who knows", "find the", "people with"), applies a small synonym
 // table (k8s → Kubernetes, OTel ↔ OpenTelemetry), binds "my / me / I" to the
 // signed-in person (U6 — the caller resolves the person), and names the

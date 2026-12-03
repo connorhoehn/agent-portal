@@ -12,7 +12,7 @@
 // the live repo — that comparison (today's count vs. the budget file) lives
 // in the shell script on purpose, so bumping the budget never requires a
 // matching source edit here. This suite only proves the matcher itself is
-// correct; `docs/route-test-coverage.md` states what it still cannot see.
+// correct states what it still cannot see.
 
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';

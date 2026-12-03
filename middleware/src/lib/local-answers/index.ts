@@ -1,6 +1,6 @@
 // The local data assistant: questions about the app's own program data,
 // answered from the same providers the pages read — no AgentCore, no Bedrock,
-// in dev:mock and against Aurora alike. See docs/local-answers.md.
+// in dev:mock and against Aurora alike.
 //
 // routes/agents.ts asks `answerLocally` FIRST for a read-agent invoke; null
 // means "not a local question" and the request falls through to the agent path

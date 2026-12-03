@@ -7,7 +7,7 @@ import { openAsClone } from './realSession';
 import { PARAM_ROUTES, resolveParam, staticInventory, type Tenant } from './route-inventory';
 import { scanRendered, type Hit } from '../../scripts/demo-content/rubric.mjs';
 
-// The demo-content probe (docs/demo-content-goal.md, docs/demo-content-audit.md).
+// The demo-content probe.
 //
 // Walks every main surface of every tenant as a fresh dev:mock CLONE of each
 // role's seed persona (openAsClone — never the persona itself), screenshots it,

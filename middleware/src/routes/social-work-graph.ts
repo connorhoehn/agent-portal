@@ -1,4 +1,4 @@
-// /api/social/work-graph — the social tenant's activity/work graph (docs/activity-graph-migration.md §10).
+// /api/social/work-graph — the social tenant's activity/work graph.
 //
 // Mounted by routes/social.ts at /work-graph, behind requireTenant('social') (index.ts), on the SAME snapshot
 // assembly (lib/work-graph/snapshot.ts), builder shape and live stream (lib/work-graph/stream.ts) as orgiq,

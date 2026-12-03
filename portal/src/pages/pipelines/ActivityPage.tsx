@@ -1,5 +1,5 @@
-// /pipelines/activity — the pipelines workspace activity graph, full page
-// (docs/activity-graph-migration.md §8). The counterpart of /iq/activity on the
+// /pipelines/activity — the pipelines workspace activity graph, full page.
+// The counterpart of /iq/activity on the
 // same projection, snapshot assembly and live stream: run definitions, runs and
 // their steps, approvals waiting on a person, run report decks and the agent
 // flows you asked for, with the people acting on them as participants.

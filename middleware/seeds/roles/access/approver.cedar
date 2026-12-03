@@ -2,7 +2,7 @@
 // for. Which steps those are is resolved live per request in the route
 // (routes/access.ts) — Cedar cannot see request rows, so "never your own
 // request" and "a step is decided once" are route rules with contract tests.
-// Scoped to the access tenant (docs/access-tenant-goal.md §Cedar).
+// Scoped to the access tenant.
 permit (
   principal,
   action in [

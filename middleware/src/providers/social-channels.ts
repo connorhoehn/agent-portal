@@ -1,4 +1,4 @@
-// The social tenant's channel directory (docs/social-tenant-design.md §4.4):
+// The social tenant's channel directory:
 // the name, description and privacy of each `social:ch:<slug>` channel.
 //
 // Aurora `social_channels` (schema/social_schema.sql) live; the registered

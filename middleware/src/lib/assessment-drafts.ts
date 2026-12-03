@@ -1,5 +1,5 @@
-// Assessment evidence summary and follow-up drafts (docs/agentic-flows-migration.md
-// slice 8). One dimension of one team, two draft kinds:
+// Assessment evidence summary and follow-up drafts.
+// One dimension of one team, two draft kinds:
 //   - assessment.evidence-summary: what the dimension's evidence shows, with
 //     verbatim source spans;
 //   - assessment.followup-drafts: questions that would close an open claim or

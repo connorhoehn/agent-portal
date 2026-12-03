@@ -1,5 +1,5 @@
 // /api/runs — the orgiq tenant's read of the run projection
-// (docs/pipelines-tenant-goal.md §"The vertical slice", decided there).
+// (decided there).
 //
 // An orgiq page cannot read /api/pipelines/* — that mount refuses every
 // session outside the pipelines tenant, by design. So the bot detail page (and,

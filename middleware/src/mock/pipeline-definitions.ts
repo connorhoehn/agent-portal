@@ -1,5 +1,5 @@
 // The pipelines tenant's own rows, offline — what schema/pipeline_schema.sql
-// stores (docs/pipelines-tenant-goal.md §P2).
+// stores.
 //
 // Three registered fixtures, so every write here is undone by
 // `POST /api/__mock/reset` and every page can be shown empty on request:

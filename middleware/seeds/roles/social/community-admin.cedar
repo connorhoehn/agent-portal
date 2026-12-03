@@ -1,7 +1,7 @@
 // Community admin: owns the social tenant end to end. Everything a moderator
 // can do, plus the tenant's configuration and its users. No forbids of its
 // own — the top of the social role ladder, one step below the cross-tenant
-// admin. Scoped to the social tenant (docs/social-tenant-design.md §4.1).
+// admin. Scoped to the social tenant.
 permit (
   principal,
   action in [

@@ -1,6 +1,6 @@
 -- assessment_schema.sql
 -- The third tenant's durable store: engineering-maturity assessments ported
--- from agentic-assessment-accelerator (docs/assessment-tenant.md). Mirrors the
+-- from agentic-assessment-accelerator. Mirrors the
 -- middleware mock's domain model (middleware/src/mock/assessment.ts) table for
 -- interface, so the Aurora path of providers/assessment.ts can replace
 -- `notMocked` without the wire shape moving. Standalone: no FK into the org
@@ -327,8 +327,8 @@ CREATE INDEX IF NOT EXISTS idx_assessment_document_proposals_document
 
 -- One-time import of a document's legacy comment thread
 -- (assessment_knowledge_comments + the reactions keyed to it) into
--- platform-api's document comments, where the Comments tab now reads
--- (docs/assessment-documents-parity-goal.md, Phase 4). A row here means the
+-- platform-api's document comments, where the Comments tab now reads.
+-- A row here means the
 -- document's thread has moved: the BFF writes it only after every legacy row
 -- is on platform-api under its ORIGINAL id, author and timestamp, and from
 -- then on the legacy comment write routes answer 409 instead of writing into

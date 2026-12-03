@@ -1,5 +1,5 @@
-// THE deck write rule — stated once, enforced once (docs/agentic-flows-migration.md,
-// "Deck write authority", decided 2026-10-06).
+// THE deck write rule — stated once, enforced once
+// (decided 2026-10-06).
 //
 //   A deck is writable (build, save, revise, share) by exactly the actor who may
 //   run that tenant's agent on the deck's subject:

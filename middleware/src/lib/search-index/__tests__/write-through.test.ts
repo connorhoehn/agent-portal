@@ -1,4 +1,4 @@
-// Update on write (docs/user-search-goal.md decision 1): a writer's change is
+// Update on write: a writer's change is
 // searchable on the next query without a rebuild, inside the partition it was
 // written to — a mock scope's write never reaches the shared world's index.
 jest.mock('../../../config.js', () => ({ config: { region: 'us-east-1', mock: { aurora: true, agentcore: true, guardrails: true, cloudwatch: true } } }));

@@ -1,8 +1,7 @@
 """Golden-set eval harness for the 8 OrgIQ Strands agents.
 
 Each agent has a golden set at ``agents/tests/golden/<agent-dir>.json`` — a
-handful of representative prompts plus grading criteria (see
-``docs/agent-eval-goal.md`` for the schema and the reasoning). This module
+handful of representative prompts plus grading criteria. This module
 grades a golden set in one of two modes:
 
 ``structural`` (default, free, offline, no AWS)

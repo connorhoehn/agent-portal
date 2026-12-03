@@ -1,5 +1,4 @@
 // /social/contacts — the people in this workspace, and who is here now
-// (docs/social-tenant-design.md §4.5, lane S2).
 //
 // The roster is the tenant's (`GET /api/social/people`: everyone holding a
 // social grant, from the identity store). Presence is the workspace's own
@@ -8,7 +7,7 @@
 // `PresenceAvatars`. From a person: Message opens (or reopens) your DM with
 // them; Call rings them into `social:dm:<ids>` through the shell's call host.
 // A row opens the person as a page, `/social/contacts/:userId`, the roster as
-// the list rail beside it (docs/layout-cascade.md "Records open as pages").
+// the list rail beside it.
 // Opening writes nothing: Message and Call are explicit buttons on the record.
 
 import {

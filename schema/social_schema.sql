@@ -1,4 +1,4 @@
--- The social tenant's middleware-owned tables (docs/social-tenant-design.md §4.4).
+-- The social tenant's middleware-owned tables.
 --
 -- Chat state itself — messages, membership, read receipts, the per-user
 -- conversations index — is NOT here: it lives in DynamoDB (chat-messages /
@@ -28,7 +28,7 @@ ALTER TABLE social_channels ADD COLUMN IF NOT EXISTS archived_at    TIMESTAMPTZ;
 ALTER TABLE social_channels ADD COLUMN IF NOT EXISTS archived_by    TEXT;
 ALTER TABLE social_channels ADD COLUMN IF NOT EXISTS archive_reason TEXT;
 
--- Context bindings (docs/social-tenant-design.md §4.4, §4.6 — lane E): a
+-- Context bindings: a
 -- `social:` channel attached to something in ANOTHER tenant — an orgiq
 -- initiative today (`initiative:p-auth-migration` → `social:ch:auth-migration`),
 -- an assessment document later. `tenant` is the CONTEXT's tenant, not

@@ -14,7 +14,7 @@
 // Three providers behind one interface:
 //
 //   github-app  lib/github-app-token.ts — the real thing. Needs the app id,
-//               the private key and GitHub; see docs/github-app-tokens-runbook.md.
+//               the private key and GitHub.
 //   pat         the stored connection credential, unchanged (legacy). The
 //               conservative default where no app is configured, so nothing
 //               that works today stops working; every mint still writes its

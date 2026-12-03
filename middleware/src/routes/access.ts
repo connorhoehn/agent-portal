@@ -1,5 +1,5 @@
-// /api/access — the access tenant's API (docs/access-tenant-design.md,
-// docs/access-tenant-goal.md §Routes; wire shapes docs/access-tenant-api.md).
+// /api/access — the access tenant's API
+// (wire shapes).
 //
 // Mounted in index.ts as `app.use('/api/access', requireTenant('access'), accessRouter)`.
 // Cedar gates each route (ViewAccess / RequestAccess / DecideAccess /
@@ -10,21 +10,21 @@
 // Who may decide a step is resolved live from the directory on every read and
 // decision (lib/access/chain.ts), never read off the request.
 //
-// Lane A1 (docs/access-tenant-goal.md §A1): the last approval provisions
+// Lane A1: the last approval provisions
 // (lib/access-provision.ts — setGrants / the contribution writer, the epoch
 // bump, `provisioned` → `active`); expiry is lib/access-expiry.ts; the bell
 // items go through lib/social-notify.ts `notifyAccessRequest`; the request's
 // thread `access:req:<id>` is admitted by the gateway under this file's read
 // rule (lib/access/thread.ts).
 //
-// Escalation timers and delegation (2026-10-14, docs/access-tenant-api.md
-// § "Escalation timers and delegation"): a step past its SLA escalates
+// Escalation timers and delegation (2026-10-14):
+// a step past its SLA escalates
 // (lib/access-escalation.ts) and every read resolves deciders at the step's
 // level; an approver hands their decisions to another approver for a window
 // (`/delegations`, lib/access/delegation.ts) and a delegate's decision records
 // whom it was made for.
 //
-// Lane A2 (docs/access-tenant-goal.md §A2): separation of duties is evaluated
+// Lane A2: separation of duties is evaluated
 // at submit (the 409 pre-check below) and again at provisioning against the
 // beneficiary's CURRENT grants (lib/access-provision.ts); a block there leaves
 // the request `approved` until an access admin records an override
@@ -72,7 +72,7 @@ const MIN_OVERRIDE_REASON = 20;
 const MAX_TITLE = 200;
 const MAX_TEXT = 2000;
 
-/** Refuse any body key outside `allowed` (docs/access-tenant-api.md: unknown keys are 400). */
+/** Refuse any body key outside `allowed` (unknown keys are 400). */
 export function bodyOf(req: Request, allowed: readonly string[]): Record<string, unknown> {
   const body = req.body;
   if (body !== undefined && (body === null || typeof body !== 'object' || Array.isArray(body))) throw new ValidationError('Body must be a JSON object');
@@ -878,7 +878,7 @@ export function ownRequestsFor(ctx: Ctx, itemId: string): AccessRequest[] {
     .map((r) => present(r, ctx, w));
 }
 
-// The request page's summary (docs/access-tenant-api.md "Request page"): the
+// The request page's summary: the
 // chain, the SoD verdict against the beneficiary and the expiry the submit
 // would produce, through the submit's own checks (`assessSubmission`), with
 // nothing written. Filing for someone the actor may not file for is the
@@ -1247,7 +1247,7 @@ accessRouter.post('/delegations/:id/end', requireAction('DecideAccess'), asyncHa
   res.json(presentDelegation(ended, ctx, now));
 }));
 
-// ─── configuration (docs/access-tenant-design.md A4, A6; §6) ─────────────────
+// ─── configuration ─────────────────
 //
 // What /access/configuration shows: the durations a request may ask for, who
 // stewards each kind of item (resolved live at decision time, lib/access/chain.ts),

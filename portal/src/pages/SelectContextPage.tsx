@@ -82,8 +82,8 @@ const ROLE_META: Record<string, { label: string; hint: string }> = {
 };
 
 /**
- * The curated cast — one identity per persona in the program operating model
- * (docs/program-operating-model.md), in the order you'd walk a demo. The seed
+ * The curated cast — one identity per persona in the program operating model,
+ * in the order you'd walk a demo. The seed
  * carries near-duplicates (three more SMEs, a second org-leader, a bare
  * hr-admin); those are still reachable behind "Show everyone", they just don't
  * earn a slot in the first screen.
@@ -98,7 +98,7 @@ const CURATED: Array<{ id: string; persona: string }> = [
   // The org leader the audits sign in as (docs/*-journeys/PROTOCOL.md); the
   // roster is curated, and she was missing from it.
   { id: 'u-vera', persona: 'Org leader — leaderboards, approvals, runbook proposals' },
-  // Assessment tenant cast — one per persona in docs/assessment-tenant.md.
+  // Assessment tenant cast — one per persona.
   // Without these the only way into the assessment product from this
   // picker was the cross-tenant operator, which proves nothing about what an
   // assessor, a lead or a program lead actually sees.
@@ -109,19 +109,19 @@ const CURATED: Array<{ id: string; persona: string }> = [
   { id: 'u-nora', persona: 'SME — spends a sprint envelope by assigning agents to work' },
   { id: 'u-rachel', persona: 'Program operator — identity, guardrails, governance' },
   { id: 'u-theo', persona: 'Member — the read-only floor: search and the org chart' },
-  // Social tenant cast — one per role (docs/social-tenant-design.md §4.1),
+  // Social tenant cast — one per role,
   // each holding a grant only in social.
   { id: 'u-mira', persona: 'Community admin — owns the social workspace, its configuration and users' },
   { id: 'u-lena', persona: 'Moderator — manages channels, teams and recordings' },
   { id: 'u-sana', persona: 'Participant — posts, messages and calls; moderates nothing' },
-  // Pipelines tenant cast — one per role (docs/pipelines-tenant-goal.md §Cast),
+  // Pipelines tenant cast — one per role,
   // each holding a grant only in pipelines.
   { id: 'u-ines', persona: 'Pipeline author — writes and dry-runs definitions, never approves them' },
   { id: 'u-kofi', persona: 'Pipeline operator — runs, approves and cancels, never writes a definition' },
   { id: 'u-dara', persona: 'Pipeline admin — an operator plus configuration and users' },
   // Also holds Social (the Communication-plane walker); outside the pure pipelines-only cast.
   { id: 'u-tomas', persona: 'Pipeline author with Social — writes definitions and joins the Communication plane' },
-  // Access tenant cast — one per role (docs/access-tenant-goal.md §Cast),
+  // Access tenant cast — one per role,
   // each holding a grant only in access.
   { id: 'u-rhea', persona: 'Requester — asks for roles and memberships, never decides them' },
   { id: 'u-omar', persona: "Approver — Rhea's manager; decides requests, never configures or grants by hand" },

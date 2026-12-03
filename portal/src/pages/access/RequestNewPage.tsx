@@ -1,4 +1,4 @@
-// /access/requests/new — the request form (docs/access-tenant-design.md §4.1),
+// /access/requests/new — the request form,
 // one page on the library's FormWizard: what (a searchable catalog picker,
 // preselected from `?item=`, and the person from `?for=`), why (≥20 characters), how long (the item's
 // default selected; standing asks for its own reason, A6) and — only when the

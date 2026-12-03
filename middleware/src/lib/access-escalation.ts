@@ -1,5 +1,4 @@
-// The access tenant's escalation timers (2026-10-14; docs/access-tenant-api.md
-// § "Escalation timers and delegation").
+// The access tenant's escalation timers (2026-10-14)
 //
 // Every ACCESS_ESCALATION_SWEEP_MS (default 60 s) it escalates each step that
 // has been the one awaiting a decision (status `current`) for longer than the

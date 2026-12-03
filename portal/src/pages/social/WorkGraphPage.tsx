@@ -1,5 +1,5 @@
-// /social/work-graph — the Social workspace activity graph, full page
-// (docs/activity-graph-migration.md §10). The counterpart of /iq/activity,
+// /social/work-graph — the Social workspace activity graph, full page.
+// The counterpart of /iq/activity,
 // /pipelines/activity and /assessment/activity on the same snapshot assembly,
 // v2 validation and live stream: the channels, DMs, teams and rooms the viewer
 // belongs to, their message threads, calls, recordings, decks and flow runs,

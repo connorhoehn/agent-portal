@@ -400,8 +400,7 @@ export async function pollOnce(): Promise<{ ingested: number; errors: number }> 
       // memory_event/guardrail_intervention child rows re-inserted on every
       // collision even though the parent row stayed correctly deduped.
       // insertTrace() now threads back whether it was a fresh insert (via
-      // `RETURNING invocation_id`), so this counting is finally live —
-      // see docs/research-poller-lease-2026-09-16.md.
+      // `RETURNING invocation_id`), so this counting is finally live.
       const result = await processTrace(bundle);
       if (result.inserted) ingested++;
       else if (result.sampled === false) sampledOut++;
@@ -501,8 +500,7 @@ export function startTracePoller(): void {
     // PRIMARY KEY and every writer hits `ON CONFLICT (invocation_id) DO
     // NOTHING` — but it wastes CloudWatch quota and, per trace, Bedrock spend
     // (Titan embed + Nova Pro judge) on every replica/Lambda race that loses.
-    // Full analysis, including why a bespoke lease is NOT recommended here,
-    // in docs/research-poller-lease-2026-09-16.md.
+    // Full analysis, including why a bespoke lease is NOT recommended here.
     if (_polling) return;
     _polling = true;
     pollOnce()

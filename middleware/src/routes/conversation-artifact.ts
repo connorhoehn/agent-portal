@@ -1,5 +1,5 @@
-// `/diagram` and `/doc` on a conversation (docs/agentic-flows-migration.md
-// slice 12). Two mounts of one handler set, like /summarize:
+// `/diagram` and `/doc` on a conversation.
+// Two mounts of one handler set, like /summarize:
 //
 //   Social channels, teams and DMs   /api/chat/commands/{diagram,doc}/...
 //   tenant discussions and huddles   /api/conversations/{diagram,doc}/...

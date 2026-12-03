@@ -135,7 +135,7 @@ export function SprintsLens({ view, lens }: { view: 'grid' | 'list'; lens: Sprin
   const personId = data?.personId ?? null;
   const totals = useMemo(() => sprintTotals(sprints), [sprints]);
   const needsAttention = useMemo(() => atRiskCount(sprints), [sprints]);
-  // The search shares the strip's row (docs/layout-cascade.md "Tables").
+  // The search shares the strip's row.
   const search = useRowSearch(sprints, (s) => [s.name, s.orgProjectName, s.stewardName, s.status].filter(Boolean).join(' '));
 
   // The detail tracks the live list — a refetch that drops the open sprint

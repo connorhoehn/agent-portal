@@ -8,7 +8,7 @@
 // was redirected into the very tree that had just refused them. The guard
 // denied, the fallback re-entered, the guard denied again: the URL never
 // moved and the page painted empty under the other product's breadcrumb.
-// (docs/assessment-journeys/isolation/DEFECTS.md #1.)
+// (#1.)
 //
 // So: this module is the only place that names a home route. Import it;
 // do not write a fourth answer.

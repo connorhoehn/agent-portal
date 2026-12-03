@@ -1,5 +1,5 @@
 // The social tenant's rooms, teams, recordings and call log under dev:mock
-// without a platform-api (docs/social-tenant-design.md §4.4–§4.5, lane S2).
+// without a platform-api.
 //
 // Live, all four live in platform-api + DynamoDB (`hangout-rooms`,
 // `hangout-room-members`, `teams`, `team-members`, `video-call-recordings`,

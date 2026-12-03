@@ -1,4 +1,4 @@
-// The ONE "mine" reader (docs/audit/2026-10-07-audit-plan.md D4).
+// The ONE "mine" reader.
 //
 // Five routes used to answer "the groups the signed-in user belongs to" in five
 // shapes — a bare project array, `{scope, personId, canSeeAll, sprints}`,

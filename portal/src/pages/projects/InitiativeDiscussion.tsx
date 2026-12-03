@@ -1,4 +1,4 @@
-// The initiative's Social channel (docs/social-tenant-design.md §4.6, lane E).
+// The initiative's Social channel (E).
 // The context key is `initiative:<id>` — the kind the BFF's bindings route maps
 // to the orgiq tenant. The page does not draw the binding: it names the context
 // and the bottom Social bar offers the bound channel as a tab (bind/unbind,

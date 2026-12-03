@@ -1,5 +1,5 @@
-// /access/configuration — durations, steward rules and sensitive items
-// (docs/access-tenant-design.md A4, A6; §6). access-admin only (rail, palette
+// /access/configuration — durations, steward rules and sensitive items.
+// access-admin only (rail, palette
 // and route agree). Read from GET /api/access/configuration. The durations on
 // offer and who stewards each kind of item are fixed by decisions A4 / A6 and
 // shown as facts; each catalog item's default duration and sensitive flag are

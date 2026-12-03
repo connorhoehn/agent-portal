@@ -1,5 +1,5 @@
-// Route <-> test coverage for POST /api/assessment/knowledge/presence (see
-// docs/assessment-journeys/stretch/realtime.md: presence never worked at all
+// Route <-> test coverage for POST /api/assessment/knowledge/presence
+// (presence never worked at all
 // because no client ever announced itself — this route is the announcement
 // half). Same harness as assessment-routes.test.ts: real router, real
 // assessmentBroker singleton; only config.js and role-registry.js are

@@ -1,7 +1,7 @@
 import { config } from '../config.js';
 import { archivedDeckHistoryFixture, initializeInitiativeDeckDurability, persistInitiativeDecks, trackInitiativeDeckCreation } from '../mock/initiative-deck-durability.js';
-// Orgiq initiative status decks — storage and orchestration
-// (docs/agentic-flows-migration.md, slice 6). Same shape as
+// Orgiq initiative status decks — storage and orchestration.
+// Same shape as
 // providers/pipeline-decks.ts, with `project_id` as the subject.
 //
 // Generation is synchronous: read the initiative's own rows (project, work

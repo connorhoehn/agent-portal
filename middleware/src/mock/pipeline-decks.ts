@@ -1,5 +1,5 @@
-// Pipeline run report decks under MOCK_AURORA (docs/agentic-flows-migration.md
-// slice 3). Rows mirror schema/pipeline_deck_schema.sql. Seeded empty on
+// Pipeline run report decks under MOCK_AURORA.
+// Rows mirror schema/pipeline_deck_schema.sql. Seeded empty on
 // purpose: a deck's slides are facts read from the run projection at
 // generation time, so a seeded spec would be a second copy of numbers that
 // could disagree with the run. POST /api/__mock/reset clears every deck.

@@ -1,4 +1,4 @@
-// /access/audit — the append-only trail (docs/access-tenant-design.md §4.4):
+// /access/audit — the append-only trail:
 // every request transition with its actor, before/after and reason, read from
 // GET /api/access/audit. The server decides the scope — an access admin sees
 // every event, anyone else the events of the requests they may open (the

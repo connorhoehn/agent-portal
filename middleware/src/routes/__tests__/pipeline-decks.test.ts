@@ -1,4 +1,4 @@
-// Pipeline run report decks (docs/agentic-flows-migration.md slice 3): every
+// Pipeline run report decks: every
 // number on a slide equals the run projection, the authz matrix over the
 // pipelines roles and other tenants, CAS 409, download headers, narrative
 // fallback, and mock reset.
@@ -245,7 +245,7 @@ describe('run report deck — revisions, preview, download', () => {
   });
 });
 
-// ─── Agent revise (docs/agentic-flows-migration.md slice 3 follow-up) ────────
+// ─── Agent revise (follow-up) ────────
 
 const settleRuns = async (): Promise<void> => { await Promise.all([...pendingFlowRuns]); };
 const makeDeck = async (app: ReturnType<typeof as>): Promise<{ deckId: string; revisionId: string; spec: DeckSpec }> => {

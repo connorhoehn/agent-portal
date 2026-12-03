@@ -1,5 +1,5 @@
 // GET /api/<tenant>/search?q=&limit=&type= for assessment, social, pipelines and
-// access (docs/user-search-goal.md S2). Each is mounted behind the tenant's own
+// access. Each is mounted behind the tenant's own
 // gate (index.ts), reads the tenant's SearchIndex partition, and answers the
 // palette's record section. The orgiq tenant keeps GET /api/search.
 import { Router } from 'express';
@@ -21,7 +21,7 @@ export function tenantSearchRouter(tenant: Exclude<IndexedTenant, 'orgiq'>): Rou
     const type = String(req.query['type'] ?? 'all');
     res.json(await searchTenant(tenant, resolveSession(req)!, { q, limit, type }));
   }));
-  // The same gate and projection answer a question as one fixed fact (docs/user-search-goal.md S4);
+  // The same gate and projection answer a question as one fixed fact;
   // `answer: null` means no intent recognised the question, never "no".
   router.get('/answer', asyncHandler(async (req, res) => {
     const q = String(req.query['q'] ?? '').trim();

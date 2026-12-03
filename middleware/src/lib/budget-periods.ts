@@ -1,8 +1,8 @@
-// Budget periods (DE-38, docs/deployment-enhancements/DE-38-budget-periods.md):
+// Budget periods (DE-38, docs/spend-map.md):
 // the ONE definition of "the current budget window" for every money reader.
 //
-// Before this module the app had three windows that nothing aligned
-// (docs/budget-system-analysis-2026-10-28.md §1): allocation spend was the
+// Before this module the app had three windows that nothing aligned:
+// allocation spend was the
 // calendar month, a sprint envelope burned over [starts_on, ends_on + 1), and
 // the maintenance floor read a trailing 30 days. Now an initiative's
 // allocation names its period, and every reader asks this module for it:

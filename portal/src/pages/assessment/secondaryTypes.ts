@@ -1,8 +1,8 @@
 // Wire shapes for the assessment tenant's SECONDARY pages (Submissions, Feedback,
 // Reports, Runs/Activity, Configuration). Mirrors the source app's
 // `agentic-assessment-accelerator/ui/src/components/{submissions,feedback,reports,runs,
-// configuration}/types.ts`, trimmed to what these five pages actually render — see
-// docs/assessment-tenant.md for the full domain model (Team, Assessment, DimensionScore,
+// configuration}/types.ts`, trimmed to what these five pages actually render —
+// for the full domain model (Team, Assessment, DimensionScore,
 // etc.), which lives in `./types.ts` and belongs to the primary Dashboard/Workspace pages.
 //
 // Deliberately a SEPARATE module from `./types.ts` — that file owns the certification
@@ -298,7 +298,7 @@ export interface AgentCommand {
   name: string;
   summary: string;
   /** The tool allowlist this command runs under. This list IS the security
-   * boundary (docs/assessment-tenant.md "Agentic support"), so it is always
+   * boundary, so it is always
    * shown, never hidden behind a tooltip or collapsed section. */
   allowed_tools: string[];
 }

@@ -1,4 +1,4 @@
-// One search for the four non-Work tenants (docs/user-search-goal.md S2, U7):
+// One search for the four non-Work tenants:
 // the question is rewritten deterministically (scaffolding out, the tenant's
 // phrase rules in, "my / me" bound to the reader), the projection is queried
 // through the SearchIndex, candidates are filtered by ACL and by the tenant's

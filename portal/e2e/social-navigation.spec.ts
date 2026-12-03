@@ -51,7 +51,7 @@ test('DM route stays DM-only with DMs first and permanent Active now despite sto
   await expect(rail.getByTestId('social-channels-read-status')).toHaveCount(0); await expect(rail.getByTestId('social-teams-read-status')).toHaveCount(0); await expect(rail.getByTestId('social-rooms-read-status')).toHaveCount(0);
   await page.screenshot({ path: test.info().outputPath('social-dms-only.png') }); expect(setup.errors).toEqual([]); expect(setup.mutations).toEqual([]);
 });
-// One section per route (the user, 2026-10-13; docs/rail-parity-goal.md decision 6): every Social conversation
+// One section per route (the user, 2026-10-13): every Social conversation
 // route draws the shelf, Active now and ONLY its own section caption. Calls and Recordings own no section.
 /** The rail's section captions as drawn (a heading whose whole text is the caption, an optional count after it). */
 async function railCaptions(rail: Locator): Promise<string[]> {

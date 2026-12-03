@@ -1,4 +1,4 @@
-// Calling people from a page, as data (docs/social-calls-plan.md steps 5–6).
+// Calling people from a page, as data.
 // Pure — no React, no library — so node --test covers who is rung, who cannot
 // be, why Start call is off, and where an accepted ring opens.
 //

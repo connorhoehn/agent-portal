@@ -1,5 +1,4 @@
 // /api/assessment/work-graph — the assessment tenant's activity/work graph
-// (docs/activity-graph-migration.md §9).
 //
 // Mounted by routes/assessment.ts at /work-graph, behind requireTenant('assessment'),
 // on the SAME snapshot assembly (lib/work-graph/snapshot.ts), builder shape and

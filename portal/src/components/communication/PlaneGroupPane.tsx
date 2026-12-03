@@ -1,5 +1,5 @@
-// One of the user's groups opened on the Communication plane
-// (docs/communication-plane-goal.md §1.3): an initiative (orgiq), a team
+// One of the user's groups opened on the Communication plane:
+// an initiative (orgiq), a team
 // (assessment) or a pipeline definition (pipelines) with no bound Social
 // channel. The content column shows the group's own page discussion — the same
 // chat family its page uses (`orgiq:initiative:<id>`, `assessment:team:<id>`,

@@ -1,5 +1,5 @@
 // /api/social/work-graph (routes/social-work-graph.ts) over the real social mock fixtures — the social
-// counterpart of assessment-work-graph.test.ts (docs/activity-graph-migration.md §10).
+// counterpart of assessment-work-graph.test.ts.
 //
 // Pinned:
 //   * honesty — every node is one row the /api/social and /api/chat routes serve to the same viewer

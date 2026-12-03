@@ -58,7 +58,7 @@ function pipelinesRevisionKey(session: Session): string {
   return `${session.sub}|${session.tenant}|${session.role}|${session.epoch}|${scope.all ? '*' : scope.tenants.join(',')}`;
 }
 
-/** The pipelines counterpart (docs/activity-graph-migration.md §8): the same assembly and v2 validation,
+/** The pipelines counterpart: the same assembly and v2 validation,
  * over the pipelines gates. Null when the run is unreadable or absent (the route's uniform 404). */
 export async function buildPipelinesViewerWorkGraph(source: Session | undefined, subject: PipelinesWorkGraphSubject, query: WorkGraphQuery): Promise<BuiltWorkGraph | null> {
   const viewer = await pipelinesWorkGraphViewer(source);
@@ -80,7 +80,7 @@ export async function buildPipelinesViewerWorkGraph(source: Session | undefined,
   return { snapshot, viewer };
 }
 
-/** The assessment counterpart (docs/activity-graph-migration.md §9). Null when the team is unreadable or absent (the route's uniform 404). */
+/** The assessment counterpart. Null when the team is unreadable or absent (the route's uniform 404). */
 export async function buildAssessmentViewerWorkGraph(source: Session | undefined, subject: AssessmentWorkGraphSubject, query: WorkGraphQuery): Promise<BuiltWorkGraph | null> {
   const viewer = await assessmentWorkGraphViewer(source);
   const rows = await loadAssessmentWorkGraphRows(subject, viewer.reads, query.window, viewer.session);
@@ -101,7 +101,7 @@ export async function buildAssessmentViewerWorkGraph(source: Session | undefined
   return { snapshot, viewer };
 }
 
-/** The social counterpart (docs/activity-graph-migration.md §10). Null when the conversation is not one the viewer belongs to (the route's uniform 404). */
+/** The social counterpart. Null when the conversation is not one the viewer belongs to (the route's uniform 404). */
 export async function buildSocialViewerWorkGraph(source: Session | undefined, subject: SocialWorkGraphSubject, query: WorkGraphQuery): Promise<BuiltWorkGraph | null> {
   const viewer = await socialWorkGraphViewer(source);
   const rows = await loadSocialWorkGraphRows(subject, viewer.reads, query.window, viewer.session);

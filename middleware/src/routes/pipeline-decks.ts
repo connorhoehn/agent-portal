@@ -1,6 +1,6 @@
 // Pipeline run report decks — mounted inside pipelinesRouter (behind
-// requireTenant('pipelines')) at /api/pipelines (docs/agentic-flows-migration.md
-// slice 3). Reads keep ViewPipelines; every write is decided by deckWriteAuthority
+// requireTenant('pipelines')) at /api/pipelines.
+// Reads keep ViewPipelines; every write is decided by deckWriteAuthority
 // alone (RunPipeline + current run read), no new Cedar action:
 //
 //   POST /runs/:id/decks                   deckWriteAuthority 201 { deckId, revisionId, narrative }

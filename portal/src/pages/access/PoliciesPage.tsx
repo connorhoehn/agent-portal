@@ -1,5 +1,5 @@
-// /access/policies — the separation-of-duties matrix (docs/access-tenant-design.md
-// A7, §4.4): two (workspace, role) pairs nobody may hold together, with the
+// /access/policies — the separation-of-duties matrix:
+// two (workspace, role) pairs nobody may hold together, with the
 // severity a conflict carries at submit. Read by every access role
 // (GET /api/access/policies); an access admin (ManageAccessPolicy) edits the
 // severity and reason on the policy's page, `/access/policies/:id` (the matrix
@@ -129,7 +129,7 @@ export default function PoliciesPage() {
         data-testid="access-policy-explorer"
       >
         {open && draft ? (
-          // The record on the app's one scale (docs/layout-cascade.md rule 3):
+          // The record on the app's one scale:
           // the page title stays the view's name ("Policies", 20/600, from the
           // frame's SectionHeader); the policy's own headline is the first
           // 14/600 section heading with its id as 12px meta, its facts 12px

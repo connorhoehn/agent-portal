@@ -135,7 +135,7 @@ export class AuthenticationStack extends cdk.Stack {
       { email: 'theo.chang@orgiq.example', name: 'Theo Chang' },
       { email: 'vera.green@orgiq.example', name: 'Vera Green' },
       { email: 'helen.desai@orgiq.example', name: 'Helen Desai' },
-      // Program operating model cast (docs/program-operating-model.md). Without
+      // Program operating model cast. Without
       // these, the release manager and the SMEs — the roles the model is built
       // around — could only reach the app through the dev-only picker, which
       // is disabled in production. Emails match schema/identity_schema.sql, so
@@ -148,23 +148,23 @@ export class AuthenticationStack extends cdk.Stack {
       { email: 'eli.garcia@orgiq.example', name: 'Eli Garcia' },
       { email: 'layla.hassan@orgiq.example', name: 'Layla Hassan' },
       { email: 'caleb.turner@orgiq.example', name: 'Caleb Turner' },
-      // Assessment tenant cast (docs/assessment-tenant.md) — the seed and the
+      // Assessment tenant cast — the seed and the
       // docs already named them; the pool did not, so they could reach the
       // app only through the dev-only picker.
       { email: 'asha.nair@assessment.example', name: 'Asha Nair' },
       { email: 'jonas.lindqvist@assessment.example', name: 'Jonas Lindqvist' },
       { email: 'farah.osei@assessment.example', name: 'Farah Osei' },
-      // Social tenant cast (docs/social-tenant-design.md §4.1).
+      // Social tenant cast.
       { email: 'mira.okafor@social.example', name: 'Mira Okafor' },
       { email: 'lena.brandt@social.example', name: 'Lena Brandt' },
       { email: 'sana.iqbal@social.example', name: 'Sana Iqbal' },
-      // Pipelines tenant cast (docs/pipelines-tenant-goal.md §Cast).
+      // Pipelines tenant cast.
       { email: 'ines.moreau@orgiq.example', name: 'Ines Moreau' },
       { email: 'kofi.mensah@orgiq.example', name: 'Kofi Mensah' },
       { email: 'dara.whitfield@orgiq.example', name: 'Dara Whitfield' },
       // Pipelines author who also holds Social — the Communication-plane walker, outside the pure cast.
       { email: 'tomas.ferreira@orgiq.example', name: 'Tomás Ferreira' },
-      // Access tenant cast (docs/access-tenant-goal.md §Cast).
+      // Access tenant cast.
       { email: 'rhea.castellanos@orgiq.example', name: 'Rhea Castellanos' },
       { email: 'omar.haddad@orgiq.example', name: 'Omar Haddad' },
       { email: 'priya.venkataraman@orgiq.example', name: 'Priya Venkataraman' },

@@ -1,4 +1,4 @@
-// Update on write (docs/user-search-goal.md, decision 1): every orgiq writer
+// Update on write: every orgiq writer
 // that changes a searchable record calls `noteSearchWrite` AFTER its source
 // commit, naming the records it changed. The record is re-read from its
 // provider (lib/search-index/orgiq.ts projectOrgiqRecord) and put — or removed

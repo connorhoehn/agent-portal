@@ -59,6 +59,14 @@ Environment variables for the run:
 | `API_PROXY_TARGET` | portal | probes `127.0.0.1:3001`, then `:3011` | Where `/api` is proxied. Set it when the middleware runs on another port, e.g. `PORT=3937` with `API_PROXY_TARGET=http://127.0.0.1:3937`. |
 | `BIND_HOST` | middleware, portal | `127.0.0.1` in dev | Interface to listen on. Both servers are loopback-only by default; set `BIND_HOST=0.0.0.0` on each to reach the portal from another device on your network; the middleware also needs `INSECURE_DEV_MODE_ALLOW_NETWORK_BIND=true` under the dev flag (the dev stack uses a permissive demo identity, so only do this on a network you trust). |
 
+### The social profile (calls and the document canvas)
+
+Calls and the live document canvas need a local realtime gateway, platform-api and the video service, which run as the `social` docker-compose profile. Clone `realtime-examples`, `platform-api` and `live-video-streaming` next to this checkout (the compose file builds from `../realtime-examples`, `..` and `../live-video-streaming`). The builds need GitHub SSH access (`ssh: default`) and a `GH_TOKEN` build secret; `realtime-examples` is private. Copy `.env.social.example` to `.env.social`, then start the profile with `node scripts/social-documents.mjs up` (not a bare `docker compose up`, which drops the document settings and ports) and run the middleware with `node scripts/social-documents.mjs middleware`.
+
+### Running against a deployed environment
+
+`npm run dev` (not `dev:mock`) reads `middleware/.env.aws`, the resource ids of a deployed stack. Generate it with `schema/dump-stack-outputs.sh` after a deploy; the script reads the outputs of every `OrgIQ-*` CloudFormation stack in the current AWS account and region, so run it with the deploying account's credentials.
+
 ## Former names
 
 This repository was called `aws-agentcore` (the checkout folder may still be). The Work tenant's code name is `orgiq`, which is why the middleware package is `@orgiq/middleware`, the health check reports `orgiq-middleware`, and `orgiq` appears throughout the code. They all mean the same thing as "Agent Portal"; the old names have not been mass-renamed.
@@ -127,7 +135,8 @@ The list of open work is [docs/ledger.md](docs/ledger.md). "History" means the d
 | [docs/milo-rebuild/REBUILD-PLAN.md](docs/milo-rebuild/REBUILD-PLAN.md) | The plan for rebuilding Milo's turn-taking, with its [review](docs/milo-rebuild/REBUILD-REVIEW.md), [probe](docs/milo-rebuild/REBUILD-PROBE.md), [model bake-off](docs/milo-rebuild/DECIDE-BAKEOFF.md) and [voice research](docs/milo-rebuild/VOICE-ASSISTANT-RESEARCH.md). | Plan and supporting research |
 | [docs/milo-rebuild/AUDIT-2026-11-19.md](docs/milo-rebuild/AUDIT-2026-11-19.md) | Audit of two days of work on Candidates, Milo and the voice gate. | History |
 | [docs/milo-rebuild/CODING-FILM-RESTART.md](docs/milo-rebuild/CODING-FILM-RESTART.md) | Why the coding interview film was redone; it supersedes the acceptance in the Film 5 report. | History |
-| [docs/milo-rebuild/FILM-7-CODING-REPORT.md](docs/milo-rebuild/FILM-7-CODING-REPORT.md) | Report on the coding interview film. The other `FILM-*` reports in that folder are earlier takes. | History |
+| [docs/milo-rebuild/FILM-7-CODING-REPORT.md](docs/milo-rebuild/FILM-7-CODING-REPORT.md) | Report on the coding interview film. The other `FILM-*` reports in that folder, except Film 8, are earlier takes. | History |
+| [docs/milo-rebuild/FILM-8-SYSTEM-DESIGN-REPORT.md](docs/milo-rebuild/FILM-8-SYSTEM-DESIGN-REPORT.md) | The system-design film revision after the owner's review of the coding demo. | History |
 | [docs/voice-navigator-spec.md](docs/voice-navigator-spec.md) | Design of the voice navigator. | Design record; built |
 | [docs/voice-navigator-gaps.md](docs/voice-navigator-gaps.md) | What was missing from the navigator on 8 November; section 4 now reads as a plan but is built. | History |
 | [docs/voice-tool-inventory.md](docs/voice-tool-inventory.md) | What the application can do and the tool catalogue that covers it (also `docs/voice-tool-inventory.json`). | Generated; recapture when routes change |
@@ -137,7 +146,11 @@ The list of open work is [docs/ledger.md](docs/ledger.md). "History" means the d
 | [docs/value-sweep-2026-11-11.md](docs/value-sweep-2026-11-11.md) | A sweep of the Work tenant for features one step from done. | History |
 | [docs/create-initiative-design.md](docs/create-initiative-design.md) | Creating an initiative by hand. | Design record; built |
 | [docs/microvm-runner-design.md](docs/microvm-runner-design.md) | Design for the runner that does one work item per session; section 16 is out of date. | Design record |
-| [docs/deck-builder-plan.md](docs/deck-builder-plan.md) | Plan for building presentations in the product. | Plan; nothing built |
+| [docs/deck-builder-plan.md](docs/deck-builder-plan.md) | Plan for building presentations in the product. | Design record; built |
+| [docs/deck-edit-operations.md](docs/deck-edit-operations.md) | The deck edit operations, report charts and templates the deck editor and voice code against. | Current |
+| [docs/deck-spike-report.md](docs/deck-spike-report.md) | The throwaway prototype that settled the deck plan's layout question. | History |
+| [docs/deck-tour-film-report.md](docs/deck-tour-film-report.md) | Report on the film of the deck builder edited in place. | History |
+| [docs/deck-voice-film-report.md](docs/deck-voice-film-report.md) | Report on the deck voice film (no live take; the voice key was rejected). | History |
 | [docs/ui-components-queue.md](docs/ui-components-queue.md) | Gaps found in the component library, each with the workaround used here. | Current |
 | [docs/ux-audit-ai-3d-storymaker-2026-11-08.md](docs/ux-audit-ai-3d-storymaker-2026-11-08.md) | Copy of a UX audit of the Studio project. | History |
 | [docs/design/README.md](docs/design/README.md) | The design reference sheet and mock-up prompts. | Current |

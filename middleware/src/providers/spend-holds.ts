@@ -1,4 +1,4 @@
-// Spend holds — storage (DE-34, docs/deployment-enhancements/DE-34-spend-holds.md).
+// Spend holds — storage (DE-34, docs/spend-map.md).
 //
 // A hold is the forecast's p75 written at dispatch and counted as spent by the
 // budget brakes until the ledger entry for the same (source, source_id) lands.

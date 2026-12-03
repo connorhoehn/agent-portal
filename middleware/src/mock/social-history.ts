@@ -116,7 +116,7 @@ export const HISTORY: readonly HistoryLine[] = [
   ['m04', 'moderators', 'u-mira', 100, 'Rota for next month is drafted. Lena, please check the Tuesday overlap.'],
   ['m05', 'moderators', 'u-lena', 99, 'Tuesday overlap is fine, I will cover the gap myself.'],
   // ── #auth-migration ──
-  // One timeline with the Work board (docs/demo-content-audit.md, the Work
+  // One timeline with the Work board (the Work
   // story): customer tenants leave the SAML shim one at a time; the ORDER is
   // the escalated decision d-cognito-cutover, which Vera raised and Sienna
   // (release manager) decides; the runbook story wi-auth-e2-s2 waits on it.

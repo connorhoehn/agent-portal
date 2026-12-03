@@ -620,7 +620,7 @@ test('gatewayOfflineHint is null only when the gateway is truly ready', () => {
   assert.equal(gatewayOfflineHint(false), 'Gateway offline — presence and co-editing via the BFF');
 });
 
-// ─── docSyncStatus / decideDocSaveGate (docs/assessment-journeys/stretch/realtime.md) ──
+// ─── docSyncStatus / decideDocSaveGate ──
 
 test('docSyncStatus is "synced" only when isGatewayReady would say so', () => {
   assert.equal(docSyncStatus('connected', 'client-123'), 'synced');

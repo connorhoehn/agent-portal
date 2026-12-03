@@ -323,7 +323,7 @@ app.use('/api/library/evals', requireTenant('orgiq'), requireSession('ViewLibrar
 app.use('/api/saved-searches', savedSearchesRouter);
 app.use('/api/graph', requireTenant('orgiq'), workDocumentsRouter);
 app.use('/api/graph', requireTenant('orgiq'), workItemsRouter);
-// The activity/work graph (docs/activity-graph-migration.md): each part is
+// The activity/work graph: each part is
 // re-decided per request with the REST read gates of the entity it draws.
 app.use('/api/work-graph', requireTenant('orgiq'), workGraphRouter);
 // The org roster + relationship graph is the org-chart surface: tenant-scoped
@@ -363,7 +363,7 @@ app.use('/api/interview-invite', interviewInviteRouter);
 // here would 401 that callback before the router ever saw the request.
 app.use('/api/assessment/search', requireTenant('assessment'), requireAction('ViewAssessment'), tenantSearchRouter('assessment'));
 app.use('/api/assessment', assessmentRouter);
-// The third and fourth tenants (docs/social-tenant-design.md §4, §5). Neither
+// The third and fourth tenants. Neither
 // has a machine callback, so the tenant gate sits at the mount: a session
 // parked in any other tenant is refused before a handler runs.
 // The cross-tenant half first (design E5, §4.6): context bindings and opening
@@ -423,7 +423,7 @@ if (meetingAssistantEnabled()) announceSinkSecret();
 app.use('/api/social', requireTenant('social'), socialRouter);
 app.use('/api/pipelines/search', requireTenant('pipelines'), requireAction('ViewPipelines'), tenantSearchRouter('pipelines'));
 app.use('/api/pipelines', requireTenant('pipelines'), pipelinesRouter);
-// The access tenant (docs/access-tenant-design.md): requests, approvals, SoD policies, audit.
+// The access tenant: requests, approvals, SoD policies, audit.
 // At the mount — no machine callback of its own; every route adds its Cedar action.
 app.use('/api/access/search', requireTenant('access'), requireAction('ViewAccess'), tenantSearchRouter('access'));
 app.use('/api/access', requireTenant('access'), accessRouter);
@@ -436,8 +436,8 @@ app.use('/api/interviews', requireTenant('interviews'), interviewsFlagGate, inte
 // itself to catalog items of the caller's current tenant.
 app.use('/api/access-requests', accessQuickRouter);
 // The orgiq read of the pipelines run projection — only runs whose
-// context.tenant is 'orgiq' (docs/pipelines-tenant-goal.md §"The vertical
-// slice"). The bot detail page reads its runs here, never /api/pipelines/*.
+// context.tenant is 'orgiq'.
+// The bot detail page reads its runs here, never /api/pipelines/*.
 // The frozen session brief + a work item's brief preview. Mounted BEFORE the
 // /api/runs facade (which would 401 a box's cookie-less read first) and with no
 // blanket gate: a box signs a lab envelope, a person needs ViewSessionBrief —
@@ -446,7 +446,7 @@ app.use('/api', sessionBriefsRouter);
 app.use('/api/runs', requireTenant('orgiq'), runsFacadeRouter);
 // One filtered page of run reports across every executor (the Runs list, routes/run-reports.ts): the façade's door.
 app.use('/api/run-reports', requireTenant('orgiq'), runReportsRouter);
-// Initiative status decks (docs/agentic-flows-migration.md slice 6); a deck built
+// Initiative status decks; a deck built
 // with budget figures is visible only at the budgets read tier (routes/initiative-decks.ts).
 app.use('/api/initiative-decks', requireTenant('orgiq'), initiativeDecksRouter);
 // Ingest — reading jobs/storage/crawl status is operational visibility that the

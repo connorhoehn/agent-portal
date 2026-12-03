@@ -1,4 +1,4 @@
-// The orgiq, pipelines AND assessment activity/work graphs on the client (docs/activity-graph-migration.md):
+// The orgiq, pipelines AND assessment activity/work graphs on the client:
 // the transport realtime-modules' `useWorkGraph` drives, and the pure mapping
 // from its `ClientWorkGraphState` onto ui-components' `WorkGraph` props.
 //

@@ -1,4 +1,4 @@
-// Assessment answers (docs/user-search-goal.md S4): aggregate and edge
+// Assessment answers: aggregate and edge
 // questions the team, feedback, submission and workspace-document rows answer
 // as one fixed fact — teams without a lead, who approved an exception, which
 // exceptions wait, which answered question says X, what is staged, which

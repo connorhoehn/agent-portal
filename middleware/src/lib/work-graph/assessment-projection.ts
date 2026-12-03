@@ -2,9 +2,9 @@
 // projection.ts (orgiq) and pipelines-projection.ts, over rows the
 // /api/assessment routes already serve — teams (the assessments), the
 // dimensions assessed, evidence, evidence/follow-up drafts, review decks, agent
-// runs and the viewer's own flow runs. docs/activity-graph-migration.md §9.
+// runs and the viewer's own flow runs.
 //
-//   - Nothing here is a second store: one node per source row, every status,
+//   here is a second store: one node per source row, every status,
 //     count and timestamp the row's own. Day membership is the library's rule.
 //   - Authorization happened before this function (lib/work-graph/authority.ts):
 //     the caller passes `reads`, decided per request from the reloaded session,

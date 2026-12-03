@@ -1,5 +1,5 @@
-// /social/channels and /social/channels/:slug — the tenant's channels
-// (docs/social-tenant-design.md §4.5). The page is the social chat workspace
+// /social/channels and /social/channels/:slug — the tenant's channels.
+// The page is the social chat workspace
 // (SocialChatWorkspace.tsx: the ConversationRail flush against the shell rail,
 // the open conversation beside it) opened on a channel; the route only picks
 // what the pane shows. The open channel is a SocialConversation once you are a

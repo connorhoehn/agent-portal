@@ -1,4 +1,4 @@
-// User budgets — /api/user-budgets (DE-54, docs/deployment-enhancements/DE-54-user-budgets.md)
+// User budgets — /api/user-budgets (DE-54, docs/spend-map.md)
 //
 // A monthly allocation and optional hard cap per app user, enforced on every
 // spend path by lib/spend-holds.ts `reserveSpend` (the third lock,

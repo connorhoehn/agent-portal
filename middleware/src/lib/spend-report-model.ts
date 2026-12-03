@@ -1,5 +1,5 @@
-// The spend report's arithmetic (docs/budget-system-analysis-2026-10-28.md §3
-// and §6 items 3 and 6; DE-53, DE-31's per-person view). Pure: no I/O, no
+// The spend report's arithmetic
+// (DE-53, DE-31's per-person view). Pure: no I/O, no
 // clock reads, so the mock and the Aurora readers derive every figure the same
 // way and a test can pin the instant.
 //

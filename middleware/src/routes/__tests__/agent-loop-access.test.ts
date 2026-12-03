@@ -1,5 +1,5 @@
 // GET /api/conversations/agent/waiting on an access request thread
-// (`access:req:<id>`, docs/access-tenant-design.md A8). Request threads carry
+// (`access:req:<id>`). Request threads carry
 // no agent, so nothing can wait there: a reader the thread's read rule admits
 // (lib/access/thread.ts) gets `{ runs: [] }` — the record page's generic poll
 // no longer logs a 400 — and anyone else the usual 403. The directory is the

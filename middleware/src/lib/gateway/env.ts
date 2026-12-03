@@ -48,7 +48,7 @@ export function publishProofMaxAgeMs(env: NodeJS.ProcessEnv = process.env): numb
 }
 
 /** on/off with a production-aware default: ON outside production, OFF in
- * production until a capacity run accepts it (docs/realtime-validation/2026-10-14/capacity-r6.md). */
+ * production until a capacity run accepts it. */
 function switchFlag(name: string, env: NodeJS.ProcessEnv): boolean {
   const raw = (env[name] ?? '').trim().toLowerCase();
   if (!raw) return env['NODE_ENV'] !== 'production';
@@ -98,7 +98,7 @@ function inboundBrakeOn(env: NodeJS.ProcessEnv): boolean {
  * REALTIME_INBOUND_BURST (default 2 × fps).
  *
  * Measured 2026-10-14 (headless Chromium against dev:mock, pipelines run
- * activity graph, docs/realtime-validation/2026-10-14/authority-cache.md):
+ * activity graph):
  * a cursor drag or hover sends 3.97 cursor frames/s (peak 5 in any 1 s, never
  * 2 in 100 ms); a 413 Hz synthetic pointer stream peaks at 8/s; page load
  * sends 7 frames (6 within 100 ms); typing sends one frame per 2.5 s. The

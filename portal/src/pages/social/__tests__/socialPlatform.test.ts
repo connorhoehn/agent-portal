@@ -1,6 +1,6 @@
 // Run with:  cd portal && node --test 'src/pages/social/__tests__/*.test.ts'
 //
-// The S2 pages' data (docs/social-tenant-design.md §4.3–§4.5): lobby and
+// The S2 pages' data: lobby and
 // channel names, the rooms-list adapter, the team tree, recordings, the call
 // log's rows and writer, and contacts with presence.
 

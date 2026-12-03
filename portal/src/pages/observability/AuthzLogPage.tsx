@@ -211,7 +211,7 @@ function AuthzLogPage() {
             )}
             {filtered.map((e, i) => (
               <TableRow key={i}>
-                {/* The cell stays system-ui (docs/layout-cascade.md "Tables");
+                {/* The cell stays system-ui;
                     an identifier is mono inside it, a time is tabular. */}
                 <TableTd
                   className="text-text-tertiary whitespace-nowrap"

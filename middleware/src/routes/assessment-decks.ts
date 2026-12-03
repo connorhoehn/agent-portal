@@ -1,6 +1,6 @@
 // Assessment review decks — mounted inside assessmentRouter (so behind its
 // requireTenant('assessment') gate) at /api/assessment. The API table and its
-// gates are docs/assessment-deck-goal.md's:
+// gates are:
 //
 //   POST /teams/:teamId/decks                 deckWriteAuthority  202 { deckId, runId }
 //   GET  /decks?teamId=                       ViewAssessment      DeckListItem[]

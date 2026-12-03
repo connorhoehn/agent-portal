@@ -1,4 +1,4 @@
-// The frame all three destinations share (docs/layout-cascade.md): the destination's list is a flush
+// The frame all three destinations share: the destination's list is a flush
 // list rail beside the section rail (ListRailLayout), the content column opens with the trail and the
 // title, then the record, and the collection command composer docks at the bottom of the column.
 // A record is a page at its own URL — never a drawer.

@@ -1,5 +1,5 @@
-// The ONE authority entry for the realtime gateway (docs/audit/2026-10-07-audit-plan.md
-// D12, the gateway split — docs/realtime-validation/2026-10-08/gateway-split.md).
+// The ONE authority entry for the realtime gateway
+// (the gateway split).
 //
 // The gateway is two things that used to share one file: the GATEWAY (socket
 // admission, routing, fan-out, leases — lib/realtime-gateway.ts and the feature
@@ -97,7 +97,7 @@ type GatewayFamily = Omit<TenantChannelFamily, 'channelResource'> & { channelRes
 const GATEWAY_FAMILY_TABLE: readonly GatewayFamily[] = TENANT_CHANNEL_FAMILIES
   .map(family => family.id === 'orgiq:deck' ? { ...family, channelResource: INITIATIVE_DECK } : family);
 
-// ── Meeting rooms (docs/meeting-rooms-app-goal.md, decisions 1–3) ────────────
+// ── Meeting rooms ────────────
 
 /**
  * A breakout room is named after its call: the media lobby

@@ -142,7 +142,7 @@ const authorization = new AuthorizationStack(app, stackId(environment, 'Authoriz
 //
 // `--context portalPublicUrl=https://<id>.cloudfront.net` (OrgIQ-Portal's
 // `PortalUrl` output) registers that origin's callback and sign-out URL too —
-// the no-domain HTTPS path (docs/social-calls-deploy-plan.md §10). A context
+// the no-domain HTTPS path. A context
 // value, not an import: this stack deploys long before OrgIQ-Portal exists.
 const portalPublicUrl = (app.node.tryGetContext('portalPublicUrl') as string | undefined)?.trim().replace(/\/+$/, '');
 if (portalPublicUrl !== undefined && !/^https:\/\/[^/\s]+$/.test(portalPublicUrl)) {
@@ -575,7 +575,7 @@ middlewareService.addDependency(agentCoreCapabilities);
 if (microvmRuntime) middlewareService.addDependency(microvmRuntime);
 
 // -------------------------------------------------------------------
-// Stacks 16-18: Social calls (docs/social-calls-deploy-plan.md). All opt-in —
+// Stacks 16-18: Social calls. All opt-in —
 // none is in the app unless its flag is set, so `deploy.sh`'s default fleet is
 // unchanged.
 //

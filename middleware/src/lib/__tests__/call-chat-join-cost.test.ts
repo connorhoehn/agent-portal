@@ -5,7 +5,7 @@ jest.mock('../authz.js', () => ({ isAllowed: jest.fn(async () => true) }));
 // What one join costs. On Aurora every authority read is a Data API round
 // trip, and the huddle chat's reconciliation is awaited inside the call
 // store's seat write, so its chain of reads was the ~10 s between Join and an
-// accepted call seat in AWS (docs/aws-deploy-open-items-2026-10-27.md item 1).
+// accepted call seat in AWS.
 // These pin the repeats that were removed, without dropping a check.
 import { InMemoryCallStateStore } from '@connorhoehn/realtime-modules/call';
 import { InMemoryChatStore } from '@connorhoehn/realtime-modules/chat';

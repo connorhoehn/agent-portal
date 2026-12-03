@@ -1,4 +1,4 @@
-// Work-sharing grants (docs/communication-plane-goal.md §3): the store, the
+// Work-sharing grants: the store, the
 // lifecycle and the per-viewer filter.
 //
 // A grant is realtime-modules' `WorkSharingGrant` (work-graph

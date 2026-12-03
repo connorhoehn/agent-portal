@@ -117,7 +117,7 @@ export default function LibraryPage() {
   const columns: DataTableColumn<LibraryAsset>[] = [
     {
       key: 'name', header: 'Asset', width: '44%', sortable: true,
-      // One line (docs/layout-cascade.md "Tables"): the mark, the name and a
+      // One line: the mark, the name and a
       // draft chip. The description is the cell's title and the asset detail;
       // the row itself is the control — DataTable rows with onRowClick are
       // focusable and open on Enter/Space, so no text Button sits in the cell.

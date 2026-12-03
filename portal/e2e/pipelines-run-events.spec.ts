@@ -1,7 +1,7 @@
 import { loginAs } from './realSession';
 import { test, expect } from './cdpTest';
 
-// Operator journey defect #1 (docs/pipelines-journeys/operator/DEFECTS.md):
+// Operator journey defect #1:
 // the run page's Events feed (the gateway's activity feed) must carry the
 // run's recorded history on load, and the Run header must follow a live status
 // frame without a reload. Real BFF + session; no mock reset (shared stack).

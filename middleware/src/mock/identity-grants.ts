@@ -4,7 +4,7 @@
 // providers/identity.ts keeps its seed mirror (FALLBACK_USERS) as the
 // directory when Aurora is unconfigured. A `setGrants` there used to throw, so
 // nothing offline could change a grant; the access tenant provisions through
-// `setGrants` (docs/access-tenant-design.md decision A2), so the mock needs
+// `setGrants`, so the mock needs
 // somewhere honest to write. One row per user whose grants were REPLACED,
 // holding the full replacement (setGrants is wholesale, like the SQL path:
 // DELETE every row for the user, INSERT the new set). A user with no row

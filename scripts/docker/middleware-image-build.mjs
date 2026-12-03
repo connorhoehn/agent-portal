@@ -2,7 +2,6 @@
 // Build and push the middleware image to OrgIQ-MiddlewareService's ECR repo —
 // ARM64, local `docker buildx`, never CodeBuild — the one command the deploy
 // runbook's "build + push the middleware image" step means
-// (docs/social-calls-deploy-plan.md §9 step 2, §10).
 //
 //   node scripts/docker/middleware-image-build.mjs --dry-run     # print, no git/Docker/AWS
 //   node scripts/docker/middleware-image-build.mjs               # HEAD's middleware/, pushed

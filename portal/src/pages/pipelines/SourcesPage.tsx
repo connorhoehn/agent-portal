@@ -1,6 +1,6 @@
 // /pipelines/agents, /pipelines/bots, /pipelines/commands — the three
-// producers, read-only (docs/social-tenant-design.md §5.3: "read-only views
-// of what each tenant registered"). Each lists that kind of definition from
+// producers, read-only.
+// Each lists that kind of definition from
 // GET /api/pipelines/definitions?kind=… — the fleet registry's agents, the
 // org's bots, the assessment worker's commands — with how often each ran; a
 // row opens its definition. Nothing here writes: bots are managed in the org

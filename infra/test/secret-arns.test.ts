@@ -1,5 +1,5 @@
 /**
- * DE-28 check 1 (docs/deployment-enhancements/DE-28-bug-class-lint.md): no
+ * DE-28 check 1: no
  * partial secret ARN reaches a task definition or an IAM policy, and no source
  * looks a secret up by a name that ends in six characters after a hyphen.
  */

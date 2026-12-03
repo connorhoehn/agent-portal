@@ -2,7 +2,7 @@
 // spaces — creating and archiving channels, curating teams, and deciding what
 // happens to call recordings. Tenant-wide configuration (retention, who may
 // start a room, integrations) stays the community admin's.
-// Scoped to the social tenant (docs/social-tenant-design.md §4.1).
+// Scoped to the social tenant.
 permit (
   principal,
   action in [

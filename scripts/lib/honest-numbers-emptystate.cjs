@@ -2,7 +2,7 @@
 'use strict';
 //
 // Class 3 scanner for scripts/validate-honest-numbers.sh: "a failed read
-// rendered as an empty one". See docs/research-honesty-checks-2026-09-16.md.
+// rendered as an empty one".
 //
 // Rule A (deliberately narrow — see the doc for the false-positive story):
 // flag a .tsx file that (a) calls useFetch(...) at least once, (b) renders a

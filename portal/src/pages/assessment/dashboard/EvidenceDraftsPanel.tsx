@@ -1,5 +1,5 @@
-// "Summarize evidence" and "Draft follow-ups" for the selected dimension
-// (docs/agentic-flows-migration.md slice 8). Results are the assessor's own
+// "Summarize evidence" and "Draft follow-ups" for the selected dimension.
+// Results are the assessor's own
 // DRAFTS shared by every assessor on the team (readers see them read-only; Revise… refines a ready draft, with a newer-version notice if a teammate did first): a summary is saved to the team's current round notes (AT-6, AS-37) or discarded; follow-up questions
 // become real follow-up rows only through "Add selected", which the server
 // authorizes as ScoreAssessment and writes from the stored draft. The levels

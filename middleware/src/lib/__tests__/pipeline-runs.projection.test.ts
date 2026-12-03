@@ -1,4 +1,4 @@
-// The projection property (docs/pipelines-tenant-goal.md §"The projection"):
+// The projection property:
 // every row of the six run-shaped tables' registered fixtures is named in
 // exactly one Run's context.sources[] — or, for an invocation_traces row with
 // no AG-UI run id and no linked parent (P1), counted in `unlinked` — every

@@ -1,5 +1,5 @@
-// The shell's one footer row (docs/design/initiative-huddle-shell-plan.md,
-// "Global footer"): Social entry, workspace presence and the Social-scoped
+// The shell's one footer row:
+// Social entry, workspace presence and the Social-scoped
 // activity bell on the left; while a huddle is on, the library's HuddleBar on
 // the right (with no call, FooterIdle: the page's huddle context, Huddle and
 // Message) — status dot, name, timer, people, bare mic/camera toggles, the

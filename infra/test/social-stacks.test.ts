@@ -1,5 +1,5 @@
 /**
- * The social-calls stacks (docs/social-calls-deploy-plan.md) and the
+ * The social-calls stacks and the
  * OrgIQ-MiddlewareService amendments they lean on.
  *
  * Every assertion here is a failure mode the plan names: an image repo that a

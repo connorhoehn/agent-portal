@@ -47,7 +47,7 @@ export interface HeadroomBarProps {
 
 export function HeadroomBar({ value, pct, detail, 'aria-label': ariaLabel }: HeadroomBarProps) {
   const clamped = pct == null ? null : Math.max(0, Math.min(100, pct));
-  // One line (docs/layout-cascade.md "Tables": 44px rows, the meter inline
+  // One line (44px rows, the meter inline
   // beside the value): the figure, then the bar; the denominator is the title.
   return (
     <Inline gap="sm" align="center" wrap={false} className="min-w-[96px]" title={detail}>

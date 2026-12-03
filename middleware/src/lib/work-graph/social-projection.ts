@@ -1,8 +1,8 @@
 // The social tenant's work graph: the same pure projection idea as projection.ts
 // (orgiq), pipelines-projection.ts and assessment-projection.ts, over rows the
-// /api/social routes and the chat workspace already serve. docs/activity-graph-migration.md §10.
+// /api/social routes and the chat workspace already serve.
 //
-//   - Nothing here is a second store: one node per source row. A message thread
+//   here is a second store: one node per source row. A message thread
 //     carries a COUNT, the first/last time and the people who posted — never a
 //     message's text. Titles of private conversations appear only because the
 //     caller already established the viewer belongs to them (sources.ts).

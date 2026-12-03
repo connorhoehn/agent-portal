@@ -1,4 +1,4 @@
-// `/agent <goal>` on a conversation (docs/agentic-flows-migration.md slice 10).
+// `/agent <goal>` on a conversation.
 // Two mounts of one handler set, like /summarize and /diagram:
 //
 //   Social channels, teams and DMs   /api/chat/commands/agent/...

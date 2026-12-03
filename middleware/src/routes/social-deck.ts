@@ -1,5 +1,5 @@
 // Social `/deck` — mounted at /api/chat (beside chatPinsRouter and the
-// /summarize router). docs/agentic-flows-migration.md slice 5. References:
+// /summarize router). References:
 // realtime-examples deckCommand.ts (the command) and platform-api
 // src/routes/chatCommands.ts:76-79 (member check before the run).
 //

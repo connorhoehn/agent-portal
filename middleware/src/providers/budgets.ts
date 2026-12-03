@@ -99,7 +99,7 @@ export interface BudgetRow {
    *  evidence sweeps). A subset of spentThisPeriodUsd, never additional to it.
    *  Read an allocation against this — only the remainder is available for new
    *  work, and a floor approaching the allocation means the initiative cannot
-   *  take anything on. See docs/program-operating-model.md. */
+   *  take anything on. */
   maintenanceUsd: number;
   /** Ledger mode only (SPEND_LEDGER=ledger): this period's attributed task
    *  attempts whose cost is unknown. Counted, never summed as $0 (DE-30). */

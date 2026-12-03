@@ -1,5 +1,5 @@
-// The footer's idle context group on pages with a realtime context
-// (docs/audit-loop/realtime-parity.md gap 3): an assessment team page, an
+// The footer's idle context group on pages with a realtime context:
+// an assessment team page, an
 // assessment document and a pipelines run name themselves in the footer,
 // with Huddle and Message enabled for a reader; Message lands in the page's
 // own conversation. An outsider (the orgiq façade of a run) gets Huddle

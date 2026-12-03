@@ -1,7 +1,7 @@
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { loginAs } from './realSession';
 
-// The assessment activity/work graph (docs/activity-graph-migration.md §9):
+// The assessment activity/work graph:
 // /assessment/activity is realtime-modules' useWorkGraph into ui-components'
 // WorkGraph, fed by GET /api/assessment/work-graph/workspace/graph and kept live
 // by the gateway's work-graph stream on `assessment:workgraph:workspace`. Real

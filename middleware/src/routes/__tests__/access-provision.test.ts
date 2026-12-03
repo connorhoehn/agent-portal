@@ -1,4 +1,4 @@
-// Lane A1 end to end (docs/access-tenant-goal.md §A1), through the real
+// Lane A1 end to end, through the real
 // cookie path: picker login, sessionMiddleware with the directory's grants
 // resolver, /api/session/*, and /api/access/* behind requireTenant('access')
 // with the Cedar decisions read off seeds/roles/access/*.cedar. The directory

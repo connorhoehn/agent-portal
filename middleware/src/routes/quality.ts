@@ -177,7 +177,7 @@ qualityRouter.post('/feedback', requireAction('LabelFeedback'), asyncHandler(asy
   // By RUN (pipelines P1). The Ask page holds the AG-UI run id of the answer
   // it just streamed, not the trace uuid — the two were disjoint until the
   // bundle began carrying `runId` (agui_run_id), which is what LabelFeedback
-  // was waiting on (docs/program-operating-model.md). A run resolves to its
+  // was waiting on. A run resolves to its
   // run's own trace — the earliest row with that run id, not a sub-agent's —
   // and only among the CALLER'S OWN runs: a run id is an opaque id the member
   // was handed on their own stream, and labelling by it must not reach anyone

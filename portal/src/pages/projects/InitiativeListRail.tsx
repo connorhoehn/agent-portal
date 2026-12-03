@@ -1,5 +1,5 @@
-// The Initiatives explorer column (v2, docs/design/initiative-v2-plan.md
-// R1–R7): "INITIATIVES 11" with ⋯ and «, "Find an initiative…" directly under
+// The Initiatives explorer column (v2):
+// "INITIATIVES 11" with ⋯ and «, "Find an initiative…" directly under
 // it, the scope list "All initiatives / My initiatives / Sprints", then status
 // groups ("IN PROGRESS … 9") of title-only rows, and a footer. There is no +:
 // nothing creates an initiative by hand (they come from ingestion), so a +

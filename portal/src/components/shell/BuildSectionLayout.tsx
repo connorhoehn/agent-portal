@@ -8,7 +8,7 @@ import { isBuildNavActive } from './buildNavigation';
 
 type SubNavProps = ComponentProps<typeof SubNavLayout>;
 
-/** A section page whose content has its own list (docs/layout-cascade.md rule 5). */
+/** A section page whose content has its own list. */
 export interface SectionListRail {
   /** The library list rail beside the section rail: caption, rows, footer. */
   rail: ListRail;
@@ -28,7 +28,7 @@ export interface SectionListRail {
 
 /** Keep the module menu beside its list and detail pages at every depth.
  *
- *  The section frame of docs/layout-cascade.md: the page is flush
+ *  The section frame of: the page is flush
  *  (`data-shell-flush` — no shell ring, no shell trail above the rail), the
  *  section rail sits against the primary rail, and the trail is the content
  *  column's first row, at the 24px gutter, with the page's own title under it.

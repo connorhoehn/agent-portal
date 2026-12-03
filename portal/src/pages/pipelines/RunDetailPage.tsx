@@ -1,5 +1,5 @@
 // /pipelines/runs/:id — one Run: its context, its Steps, its Artifacts and
-// its Events (docs/pipelines-tenant-goal.md §Pages). Reads
+// its Events. Reads
 // /api/pipelines/runs/:id(/steps|/events); the parts are shared with the orgiq
 // bot detail page (components/runs/PipelineRunParts.tsx), which reads the same
 // run through the /api/runs façade.
@@ -173,7 +173,7 @@ export default function RunDetailPage({ apiBase = '/api/pipelines/runs', listPat
           </DetailSection>
         )}
         {/* The discussion is the page's last section: its composer is the column's
-            last content, with nothing laid out below it (docs/layout-cascade.md). */}
+            last content, with nothing laid out below it. */}
         {realtime && (
           <DetailSection as="h2" title="Discussion" data-testid="pipeline-run-discussion">
             <PipelineDiscussion channel={runChannel(run.id)} focusTarget />

@@ -1,7 +1,7 @@
 -- Program operating model — sprints, SME budget grants, and cost-based
 -- estimation on work items.
 --
--- The frame (see docs/program-operating-model.md): one person owns each
+-- The frame: one person owns each
 -- initiative, SMEs attach across initiatives, and a release manager funds work
 -- by granting an SME a spend envelope for a sprint. Work is estimated in
 -- complexity (story points) and dollars (agent spend), never human hours.

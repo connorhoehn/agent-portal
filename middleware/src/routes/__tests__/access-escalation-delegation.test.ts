@@ -1,5 +1,4 @@
-// Escalation timers and delegation (2026-10-14; docs/access-tenant-api.md
-// § "Escalation timers and delegation"; docs/access-tenant-goal.md §A3),
+// Escalation timers and delegation (2026-10-14)
 // through the real cookie path with the access tenant's real Cedar files, the
 // memory identity provider as the directory and the registered fixtures:
 //

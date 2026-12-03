@@ -101,7 +101,7 @@ services:
   # checkouts (../realtime-examples, ../platform-api, ../live-video-streaming)
   # the same way realtime-examples' Tiltfile and docker-compose.local.yml do.
   # Nothing below starts without the profile, and every port binds loopback.
-  # Guide: docs/social-calls-local-stack.md. Variables: .env.social.example.
+  # Guide: README.md ("The social profile"). Variables: .env.social.example.
   # The app services default to SKIP_AUTH / LVS_AUTH_BYPASS — dev only. Calls
   # do not need either: platform-api verifies the OrgIQ realtime token and
   # calls the SFU with a service token (SOCIAL_PLATFORM_SKIP_AUTH=false,
@@ -217,8 +217,8 @@ services:
       - SERVICE_AUTH_SECRET=${SOCIAL_SERVICE_AUTH_SECRET:-local-dev-service-auth-secret-0123456789}
       - SERVICE_AUTH_SERVICE_ID=realtime-examples
       - HOME=/home/websocket
-      # Assessment document grants (docs/assessment-documents-parity-plan.md,
-      # Phase 0). Empty by default = unchanged behaviour: no grant verifier on
+      # Assessment document grants.
+      # Empty by default = unchanged behaviour: no grant verifier on
       # the gateway, open dev fixture auth on platform-api. `node
       # scripts/social-documents.mjs up` fills them with a local Ed25519 pair
       # whose private half only the middleware holds.
@@ -275,8 +275,8 @@ services:
       # fallback by default. A forged/expired OrgIQ token is refused (401)
       # even while SKIP_AUTH is on.
       - REALTIME_JWT_SECRET=${SOCIAL_REALTIME_JWT_SECRET:-orgiq-dev-realtime}
-      # Per-resource lobby admission (docs/social-calls-plan.md, "Lobby
-      # admission at platform-api"): every OrgIQ-token lobby also asks the
+      # Per-resource lobby admission:
+      # every OrgIQ-token lobby also asks the
       # BFF's POST /api/realtime/lobby-access with the caller's bearer, and
       # orgiq:/assessment:/social:/pipelines: lobbies refuse any other caller.
       # On here; platform-api's own default is off.
@@ -307,8 +307,8 @@ services:
       - LVS_WEBHOOK_SECRET=${SOCIAL_LVS_WEBHOOK_SECRET:-dev-lvs-webhook-secret}
       - LVS_WEBHOOK_BOOTSTRAP_URL=${SOCIAL_LVS_WEBHOOK_BOOTSTRAP_URL:-http://social-platform-api:3001/hooks/lvs/recording}
       - VIDEO_SESSION_STALE_MS=${SOCIAL_VIDEO_SESSION_STALE_MS:-}
-      # Assessment document grants (docs/assessment-documents-parity-plan.md,
-      # Phase 0). Empty by default = unchanged behaviour: no grant verifier on
+      # Assessment document grants.
+      # Empty by default = unchanged behaviour: no grant verifier on
       # the gateway, open dev fixture auth on platform-api. `node
       # scripts/social-documents.mjs up` fills them with a local Ed25519 pair
       # whose private half only the middleware holds.

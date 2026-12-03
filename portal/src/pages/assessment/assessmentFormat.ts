@@ -221,7 +221,7 @@ export interface RecommendationsResponse {
 
 // ─── Wire shape → page model ────────────────────────────────────────────────
 //
-// The middleware speaks the source app's vocabulary (docs/assessment-tenant.md):
+// The middleware speaks the source app's vocabulary:
 // `{dimension_id, title, kind, rank, rationale, story_command, certification,
 // existing_stories[{filename,…}]}`. The page's model above is richer — it was
 // written first, against a guessed shape, and every entry rendered as the
@@ -585,8 +585,8 @@ export interface NextAction {
 
 /**
  * The one thing that moves a team, computed from the same counts the row
- * shows — never re-derived by an agent, never a level promise
- * (docs/assessment-tenant.md, "Recommendations are computed"). Order of
+ * shows — never re-derived by an agent, never a level promise.
+ * Order of
  * precedence: nothing assessed yet → start intake; claims above verification
  * → close them (evidence asks are the cheapest step); open questions →
  * answer them; dimensions left → assess them; then the ladder's own step.
@@ -630,7 +630,7 @@ export function deskSummary(teams: TeamSummary[]): DeskSummary {
   };
 }
 
-// ─── Evidence coverage + rail tracks (docs/assessment-ux-goal.md slice 4) ───
+// ─── Evidence coverage + rail tracks ───
 
 /** The slice of a Dimension these helpers read — kept narrow so a test can
  *  hand in a literal. */

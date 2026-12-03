@@ -1,6 +1,5 @@
 /**
- * 100 simultaneous calls (docs/realtime-capacity-100-calls-2026-10-01.md,
- * "Ranked changes"; docs/social-calls-deploy-plan.md §11).
+ * 100 simultaneous calls
  *
  * Each block pins one ranked change: the SFU's Redis (one lobby, one session),
  * the one-task gateway (rings that reach the callee), the SFU's size and the

@@ -25,7 +25,7 @@
 // tape. Each act asserts its STORY beat against the UI and cross-checks the
 // director's milestones at GET /api/__mock/state — never markup.
 //
-// Run it (see docs/demos/computer-lab-demo.md):
+// Run it:
 //   cd portal && DEMO_SLOW_MS=0 DEMO_BEAT_MS=250 npx playwright test --config playwright.demo.config.ts   # fast pass
 //   cd portal && npx playwright test --config playwright.demo.config.ts                                  # the take
 

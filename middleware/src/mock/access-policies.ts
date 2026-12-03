@@ -1,4 +1,4 @@
-// Separation-of-duties policies (docs/access-tenant-design.md §3, decision A7).
+// Separation-of-duties policies.
 //
 // Live: `access_policies` (schema/access_schema.sql, additive, NOT applied to
 // Aurora). This registered fixture mirrors the seed row for row (parity entity

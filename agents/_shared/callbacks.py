@@ -62,7 +62,6 @@ By default the static header does NOT ride along: the middleware refuses the
 bare header unless it is run with ``SERVICE_AUTH_LEGACY_HEADERS=accept``, so
 the static secret stays off the wire. Set ``accept`` (or ``allow``) here only
 when talking to an older middleware build that knows nothing but the header.
-Rollout order: ``docs/agentcore-preview-surface.md`` §6a.
 
 Values are read live from ``os.environ`` on each call — an env lookup is far
 cheaper than the HTTP request it decorates, and reading live keeps tests and

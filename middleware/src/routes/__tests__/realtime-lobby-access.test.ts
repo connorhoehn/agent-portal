@@ -1,7 +1,7 @@
 // POST /api/realtime/lobby-access (routes/realtime-lobby-access.ts) — the
 // question platform-api asks before it opens a call lobby when
-// LOBBY_AUTHORITY_REQUIRED=true (docs/social-calls-plan.md, "Lobby admission
-// at platform-api"). Pinned: the answer is yes ONLY when the gateway's own
+// LOBBY_AUTHORITY_REQUIRED=true.
+// Pinned: the answer is yes ONLY when the gateway's own
 // fresh call admission (lobbyGuard + live-principal) admits the bearer; a
 // refused, forged, unlisted or stale lobby gets 403 and no allowance; a bad or
 // expired token is 401 before any directory read.

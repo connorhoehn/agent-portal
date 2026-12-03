@@ -1,4 +1,4 @@
-// Covers the stretch-proof finding (docs/assessment-journeys/stretch/agent-e2e.md):
+// Covers the stretch-proof finding:
 // a completed score-dimensions/process-self-assessment mock run used to write
 // a single-dimension "plausible placeholder" scoring log and never apply it,
 // leaving the scorecard at "Not yet assessed 0/17" forever.

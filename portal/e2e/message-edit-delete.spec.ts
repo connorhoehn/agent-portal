@@ -1,7 +1,7 @@
 import { test, expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { openAs, signIn } from './realSession';
 
-// Realtime parity gap 6 (docs/audit-loop/realtime-parity.md): message edit and
+// Realtime parity gap 6: message edit and
 // delete through the shared conversation panel. Two real pipelines sessions on
 // one run's discussion (BFF gateway on /ws): the author edits and the peer sees
 // the edited marker; the author deletes and the peer sees the placeholder; the

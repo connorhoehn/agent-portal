@@ -1,5 +1,5 @@
-// The question an `/agent` loop asks at an `approval` step (docs/agentic-flows-migration.md slice 10,
-// HITL). One drawing for the requester's own card and for another member's card: the requester and
+// The question an `/agent` loop asks at an `approval` step
+// (HITL). One drawing for the requester's own card and for another member's card: the requester and
 // an eligible second approver get Approve / Reject (with an optional reason that lands on the loop's
 // card); a reader sees the same question read-only and is told who can decide.
 

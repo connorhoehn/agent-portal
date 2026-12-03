@@ -1,5 +1,5 @@
-// Delegation of an approver's decisions (2026-10-14; docs/access-tenant-api.md
-// § "Escalation timers and delegation"). Pure functions over rows; the route
+// Delegation of an approver's decisions (2026-10-14).
+// Pure functions over rows; the route
 // (routes/access.ts) persists through providers/access.ts.
 //
 // An approver out of office hands their decisions to another eligible approver

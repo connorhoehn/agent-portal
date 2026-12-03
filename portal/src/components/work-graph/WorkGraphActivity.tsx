@@ -1,4 +1,4 @@
-// The orgiq and pipelines activity/work graphs (docs/activity-graph-migration.md):
+// The orgiq and pipelines activity/work graphs:
 // realtime-modules' `useWorkGraph` (snapshot + stream handshake) into
 // ui-components' `WorkGraph`, the way realtime-examples' ActiveWorkGraphPanel
 // composes them. The BFF projects initiatives, work items, bot runs, bots and

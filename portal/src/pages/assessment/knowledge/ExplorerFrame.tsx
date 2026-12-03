@@ -19,7 +19,7 @@ export function DocumentContextPanel({ id, children }: { id: PanelId; children: 
 export interface ExplorerFrameProps {
   /**
    * The rail. It draws its own caption (the concise stacked rail's
-   * "DOCUMENTS n" row, docs/rail-parity-goal.md), so the fold control is
+   * "DOCUMENTS n" row), so the fold control is
    * handed to it to sit with the caption's other actions.
    */
   rail: (controls: { foldRail: () => void }) => ReactNode;

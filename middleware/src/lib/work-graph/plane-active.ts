@@ -1,4 +1,4 @@
-// Active-now enrichment for the Communication plane (docs/communication-plane-goal.md §1.2):
+// Active-now enrichment for the Communication plane:
 // for the people in the shell's presence roster, what THIS viewer may know
 // about each — computed on the server from the same rows the Calls panes,
 // the work graph and the sharing store serve the same viewer:

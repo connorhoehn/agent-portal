@@ -1,5 +1,5 @@
-// Where the Social chat workspace reads and links (docs/social-tenant-design.md
-// §4.6 "Communication"). In the Social tenant it is `/api/social` and
+// Where the Social chat workspace reads and links.
+// In the Social tenant it is `/api/social` and
 // `/social/*`. Embedded as another tenant's Communication page it is the
 // grant-gated plane router (`/api/social/plane`, the SAME handlers behind the
 // caller's current Social grants) and that page's own routes, so the session

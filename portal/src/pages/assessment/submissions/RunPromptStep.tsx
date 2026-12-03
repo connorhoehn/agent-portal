@@ -1,7 +1,6 @@
 // Step 4 of the Submissions wizard: launch `process-self-assessment` for each committed
 // envelope and watch the run ledger for the result. Completion is the RECORD returned by
-// GET /runs/:id — never a self-reported "done" from the launch call itself
-// (docs/assessment-tenant.md, docs/agent-runs.md §1).
+// GET /runs/:id — never a self-reported "done" from the launch call itself.
 
 import { useEffect, useRef, useState } from 'react';
 import { Button, Card, Chip, Inline, MetaLine, Stack, StatusPill } from '@connorhoehn/ui-components/shared';

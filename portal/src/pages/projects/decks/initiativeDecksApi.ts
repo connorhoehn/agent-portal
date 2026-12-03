@@ -1,5 +1,5 @@
 // Typed client for the orgiq initiative status deck routes
-// (docs/agentic-flows-migration.md slice 6, all under /api/initiative-decks).
+// (all under /api/initiative-decks).
 // Pages and hooks never build these URLs themselves. Types and the error
 // classes are the assessment deck client's (same wire shapes); only the paths
 // and the `includesBudget` flag differ. Free of runtime React imports so

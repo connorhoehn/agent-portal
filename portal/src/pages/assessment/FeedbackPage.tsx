@@ -1,14 +1,14 @@
 // Feedback — the question queue. Every question exists because a dimension's
 // claimed level reaches further than verification does, or the evidence left
-// something unclear (docs/assessment-tenant.md). One row per question, the
+// something unclear. One row per question, the
 // dimension by name, and a row opens the question as a page
 // (`/assessment/feedback/:taskId`, the queue as the list rail beside it) that
 // puts the question next to what it is about: the two tracks, the evidence on
-// file, and the answer. Never a drawer (docs/layout-cascade.md rule 5).
+// file, and the answer. Never a drawer.
 //
 // It used to be one ~200px card per question — the same boilerplate sentence
 // twenty-five times under "Dim 4" — with the answer form pushing everything
-// below it down the page (docs/assessment-ux-goal.md, slice 2).
+// below it down the page.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Button,
