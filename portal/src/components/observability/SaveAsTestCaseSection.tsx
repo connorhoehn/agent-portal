@@ -1,4 +1,4 @@
-// SaveAsTestCaseModal — shared form for capturing an invocation as a
+// SaveAsTestCaseSection — shared form for capturing an invocation as a
 // regression test case in the harness. Since S-7 (SW-10) it is not a modal:
 // it renders in the page (the invocation's right-hand pane, or the drift
 // outlier's own expanded row) and returns nothing while closed.
@@ -36,7 +36,7 @@ export interface SaveAsTestCaseSource {
   response?: string;
 }
 
-interface SaveAsTestCaseModalProps {
+interface SaveAsTestCaseSectionProps {
   invocation: SaveAsTestCaseSource;
   isOpen: boolean;
   onClose: () => void;
@@ -54,12 +54,12 @@ function autoTestId(agentId: string): string {
   return `${agentId || 'agent'}-captured-${stamp}`;
 }
 
-export function SaveAsTestCaseModal({
+export function SaveAsTestCaseSection({
   invocation,
   isOpen,
   onClose,
   onSuccess,
-}: SaveAsTestCaseModalProps) {
+}: SaveAsTestCaseSectionProps) {
   const [testId, setTestId] = useState<string>(() => autoTestId(invocation.agentId));
   const [prompt, setPrompt] = useState<string>(invocation.prompt ?? '');
   const [templateId, setTemplateId] = useState<string>(invocation.templateId ?? '');
@@ -290,4 +290,4 @@ export function SaveAsTestCaseModal({
   );
 }
 
-export default SaveAsTestCaseModal;
+export default SaveAsTestCaseSection;

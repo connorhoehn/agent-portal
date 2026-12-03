@@ -39,7 +39,7 @@ import type { ToolCall } from '../../components/observability/ToolWaterfall';
 import { GuardrailRuleBadge } from '../../components/observability/GuardrailRuleBadge';
 import { UnavailableNotice } from '../../components/UnavailableNotice';
 import { readDegraded } from '../../lib/degraded';
-import { SaveAsTestCaseModal } from '../../components/observability/SaveAsTestCaseModal';
+import { SaveAsTestCaseSection } from '../../components/observability/SaveAsTestCaseSection';
 
 // The "invocation" payload is intentionally permissive — Agent A's backend
 // returns every column from invocation_traces, so we type the known fields
@@ -422,7 +422,7 @@ function InvocationDetailPage() {
         onTabChange={onTabChange}
         // Save as test case opens in the right-hand pane, not a modal (S-7, SW-10).
         aside={saveOpen ? (
-          <SaveAsTestCaseModal
+          <SaveAsTestCaseSection
             invocation={{
               invocationId,
               agentId: inv.agentId ?? '',

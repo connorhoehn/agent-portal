@@ -31,7 +31,7 @@ import {
 import { useFetch } from '../../hooks/useFetch';
 import { CostChip } from '../../components/observability/CostChip';
 import { PromptVersionChip } from '../../components/observability/PromptVersionChip';
-import { SaveAsTestCaseModal } from '../../components/observability/SaveAsTestCaseModal';
+import { SaveAsTestCaseSection } from '../../components/observability/SaveAsTestCaseSection';
 import { SmartEmptyState } from '../../components/observability/SmartEmptyState';
 import { UnavailableNotice } from '../../components/UnavailableNotice';
 import { firstDegraded, readDegraded } from '../../lib/degraded';
@@ -485,7 +485,7 @@ function DriftPage() {
                           <OutlierDetail outlier={o} onSave={setSaveSource} />
                           {/* Save as test case opens here, under the outlier it captures (S-7, SW-10). */}
                           {saveSource?.invocationId === o.invocationId && (
-                            <SaveAsTestCaseModal
+                            <SaveAsTestCaseSection
                               invocation={{
                                 invocationId: o.invocationId,
                                 agentId: o.agentId ?? '',

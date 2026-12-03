@@ -14,7 +14,7 @@
 import { useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { AssessorDesk } from './dashboard/AssessorDesk';
-import { NewTeamModal } from './dashboard/NewTeamModal';
+import { NewTeamSection } from './dashboard/NewTeamSection';
 import { TeamScorecard } from './dashboard/TeamScorecard';
 import { scorecardTabFromParam } from './dashboard/scorecardHeaderModel';
 import { useTeams } from './dashboard/useTeams';
@@ -70,7 +70,7 @@ function DashboardPage() {
       onSelectTeam={(id) => navigate(`/assessment/teams/${encodeURIComponent(id)}`)}
       onNewTeam={() => setNewTeamOpen(true)}
       newTeam={newTeamOpen ? (
-        <NewTeamModal
+        <NewTeamSection
           open={newTeamOpen}
           onClose={() => setNewTeamOpen(false)}
           onCreated={(team) => {

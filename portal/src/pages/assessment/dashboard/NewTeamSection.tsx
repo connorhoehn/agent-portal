@@ -26,7 +26,7 @@ export interface CreatedTeam {
   name: string;
 }
 
-export function NewTeamModal({ open, onClose, onCreated }: {
+export function NewTeamSection({ open, onClose, onCreated }: {
   open: boolean;
   onClose: () => void;
   onCreated: (team: CreatedTeam) => void;
