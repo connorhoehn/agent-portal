@@ -11,7 +11,7 @@ import {
   useSidePaneHost,
   type ListRail,
 } from '@connorhoehn/ui-components';
-import { Breadcrumbs, Divider, Modal, RailNavList, Stack, useRailFold, type BreadcrumbItem } from '@connorhoehn/ui-components/shared';
+import { Breadcrumbs, Button, Divider, RailNavList, Stack, useRailFold, type BreadcrumbItem } from '@connorhoehn/ui-components/shared';
 import { initiativeBreadcrumbs, initiativeListHref, type InitiativeCrumb } from './initiativeNavigation';
 import { useDialogueRailFold } from '../../components/shell/useDialogueRailFold';
 
@@ -73,7 +73,7 @@ export function InitiativesExplorer({
   // The work list is the section rail: it stays open on a deep page. When
   // space is short the shell folds the PRIMARY rail first
   // (the shell's rail rule, Layout.tsx); this list folds only on a
-  // phone-width window (the `narrow` modal) or by the reader's own «.
+  // phone-width window (the narrow form shows the list or the item) or by the reader's own «.
   const selectedItem = search.get('item');
   useEffect(() => {
     const media = window.matchMedia('(max-width: 767px)');
@@ -116,10 +116,12 @@ export function InitiativesExplorer({
             railCountStyle="plain"
             railTitle={focusedWork ? rail.title : 'Initiatives'}
             railCount={rail.count}
-            railActions={rail.actions}
+            railActions={focusedWork && narrow && mobileWorkOpen
+              ? <>{rail.actions}<Button variant="link" size="sm" onClick={() => setMobileWorkOpen(false)} data-testid="mobile-work-back">Back to the item</Button></>
+              : rail.actions}
             railLabel={focusedWork ? rail.label : 'initiatives'}
-            railCollapsed={folded || (focusedWork && narrow)}
-            onToggleRail={collapsible ? focusedWork && narrow ? () => setMobileWorkOpen(true) : toggle : undefined}
+            railCollapsed={folded && !(focusedWork && narrow)}
+            onToggleRail={collapsible && !(focusedWork && narrow) ? toggle : undefined}
             railHeader={focusedWork ? rail.header : navigationHeader}
             rail={rail.body}
             railFooter={rail.footer}
@@ -129,9 +131,12 @@ export function InitiativesExplorer({
             // An initiative is a record of the list rail: under 40rem of the frame's width (a phone, the huddle
             // pane squeezing the column) it fills the width under "All initiatives", which reopens the list,
             // rather than sitting at ~60px beside the full-width rail (walk, 9 November: the Docs tab). A focused
-            // work item keeps its split pane and its own narrow modal below.
+            // work item on a phone-width window shows either its work-item list or the item at the full
+            // width, never a modal over it (ledger S-7): the item's back control opens the list.
             {...(!focusedWork ? { narrow: { showing: 'record' as const, backLabel: 'All initiatives',
-              onBack: () => navigate(initiativeListHref(search, scope, lens === 'sprints')) } } : {})}
+              onBack: () => navigate(initiativeListHref(search, scope, lens === 'sprints')) } }
+              : narrow ? { narrow: { showing: mobileWorkOpen ? 'list' as const : 'record' as const, backLabel: 'Work items',
+                onBack: () => setMobileWorkOpen(true) } } : {})}
           >{children}</ExplorerLayout>
         ) : (
         // The list routes (All / My / Sprints) take the same single section
@@ -146,14 +151,6 @@ export function InitiativesExplorer({
           {children}
         </ListRailLayout>
         )}
-        {focusedWork && narrow && <Modal open={mobileWorkOpen} onClose={() => setMobileWorkOpen(false)}
-          title="Work items" maxWidth={480}>
-          <Stack gap="md" className="h-[70dvh] min-h-0" data-testid="mobile-work-navigation">
-            {rail.header}
-            <Stack gap="none" className="min-h-0 flex-1 overflow-y-auto">{rail.body}</Stack>
-            {rail.footer}
-          </Stack>
-        </Modal>}
       </Stack>
     </ViewportFillRegion>
   );
