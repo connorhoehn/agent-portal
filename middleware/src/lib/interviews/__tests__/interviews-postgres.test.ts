@@ -485,7 +485,9 @@ async function seedWorld(): Promise<void> {
         if (total['n'] === '0') empty.push(table);
       }
       // Only the tables no store here writes may be read empty (their rule is still checked in the catalog above).
-      expect(empty).toEqual(INTERVIEW_TABLES.filter((t) => ['interview_panel_notices', 'interview_recap_opens', 'interview_recap_attempts', 'interview_resumes', 'interview_consents'].includes(t))
+      expect(empty).toEqual(INTERVIEW_TABLES.filter((t) => ['interview_panel_notices', 'interview_recap_opens', 'interview_recap_attempts', 'interview_resumes', 'interview_consents',
+        // Added since this check was written; no store in this suite writes them yet.
+        'interview_board_snapshots', 'interview_private_notes', 'interview_scorecard_drafts'].includes(t))
         .filter((t) => empty.includes(t)));
       expect(INTERVIEW_TABLES.length - empty.length).toBeGreaterThanOrEqual(13);
       await expect(as('orgiq', `INSERT INTO interview_deletions (id, candidate_id, interview_ids, reason, requested_at, due_by, removed, left_behind, attempts, revision)
