@@ -3,7 +3,7 @@ import { NavLink, Outlet, useLocation } from 'react-router';
 import { type SubNavItem, activeNavItemClassName, inactiveNavItemClassName } from '@connorhoehn/ui-components/shared';
 import { BuildSectionLayout } from '../../components/shell/BuildSectionLayout';
 import { useFetch } from '../../hooks/useFetch';
-import { ObservabilityHelpButton } from './ObservabilityHelp';
+import { ObservabilityGuide, ObservabilityHelpButton } from './ObservabilityHelp';
 import { DemoDataMark, useDemoData } from '../../components/DemoDataMark';
 
 /** Every detail view's path segment — the list `showAll` opens for on arrival. */
@@ -38,6 +38,7 @@ function ObservabilityLayout() {
   // breadcrumb or a bookmark used to land on a rail with nothing lit.
   const { pathname } = useLocation();
   const demo = useDemoData();
+  const [helpOpen, setHelpOpen] = useState(false);
   const [showAll, setShowAll] = useState(
     () => DRILL_IN_PATHS.some((p) => pathname === `/admin/observability/${p}` || pathname.startsWith(`/admin/observability/${p}/`)),
   );
@@ -133,7 +134,7 @@ function ObservabilityLayout() {
       items={items}
       // Every page here reads fixtures on the mock except the Access log, which records real requests (ledger W-11, WB-52).
       // The mark sits on its own line under the title, so the help button stays on the title row (PL-3).
-      titleAction={<ObservabilityHelpButton />}
+      titleAction={<ObservabilityHelpButton open={helpOpen} onToggle={() => setHelpOpen((v) => !v)} />}
       {...(demo && !pathname.startsWith('/admin/observability/authz') ? { railHeader: <DemoDataMark /> } : {})}
       storageKey="obs"
       contentLabel="Health"
@@ -146,6 +147,7 @@ function ObservabilityLayout() {
         </NavLink>
       )}
     >
+      {helpOpen && <ObservabilityGuide onClose={() => setHelpOpen(false)} />}
       <Outlet />
     </BuildSectionLayout>
   );

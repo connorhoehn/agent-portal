@@ -5,10 +5,11 @@
 
 import { useState } from 'react';
 import {
+  Button,
   Card,
   IconButton,
   Inline,
-  Modal,
+  PageSection,
   SectionLabel,
   Stack, T,
 } from '@connorhoehn/ui-components/shared';
@@ -91,58 +92,57 @@ const GROUP_BLURB: Record<HelpEntry['group'], string> = {
 };
 
 /**
- * Small "?" button — placed in the rail header. Clicking opens the modal.
- * Renders nothing visible to the rail beyond a 22px circular button.
+ * Small "?" button — placed in the rail header. It opens the guide at the top
+ * of the content column (ObservabilityGuide), never a modal (ledger S-7).
  */
-export function ObservabilityHelpButton() {
-  const [open, setOpen] = useState(false);
-
+export function ObservabilityHelpButton({ open, onToggle }: { open: boolean; onToggle: () => void }) {
   return (
-    <>
-      <IconButton
-        onClick={() => setOpen(true)}
-        aria-label="What are these tabs?"
-        title="What are these tabs?"
-        variant="ghost"
-        size="sm"
-      >
-        ?
-      </IconButton>
-      <Modal
-        open={open}
-        onClose={() => setOpen(false)}
-        title="Observability guide"
-        maxWidth={960}
-      >
-        <T size="xs" as="div" className="text-text-tertiary mb-3">
-          Eighteen observability surfaces, grouped by what you're trying to do.
-        </T>
-        <Stack gap="md" className="overflow-y-auto">
-          {GROUP_ORDER.map((g) => {
-            const entries = ENTRIES.filter((e) => e.group === g);
-            return (
-              <Stack key={g} gap="sm" as="section">
-                <Inline gap="sm" align="baseline">
-                  <SectionLabel>{g}</SectionLabel>
-                  <T size="xs" className="text-text-tertiary italic">{GROUP_BLURB[g]}</T>
-                </Inline>
-                <Inline gap="sm" wrap align="start">
-                  {entries.map((e) => (
-                    <Card key={e.path} padding="sm" className="flex-1 min-w-[280px] bg-bg">
-                      <T weight="semibold" size="sm" as="div" className="text-text-primary mb-1">{e.label}</T>
-                      <Stack gap="xs">
-                        <KeyValue layout="row" labelWidth="w-auto" label="When" value={e.when} />
-                        <KeyValue layout="row" labelWidth="w-auto" label="Look at" value={e.look} />
-                      </Stack>
-                    </Card>
-                  ))}
-                </Inline>
-              </Stack>
-            );
-          })}
-        </Stack>
-      </Modal>
-    </>
+    <IconButton
+      onClick={onToggle}
+      aria-label="What are these tabs?"
+      aria-expanded={open}
+      title="What are these tabs?"
+      variant="ghost"
+      size="sm"
+    >
+      ?
+    </IconButton>
+  );
+}
+
+/** The guide to the eighteen surfaces, as a section above the open page. */
+export function ObservabilityGuide({ onClose }: { onClose: () => void }) {
+  return (
+    <PageSection size="sm" title="Observability guide" data-testid="observability-guide"
+      actions={<Button variant="ghost" size="sm" onClick={onClose}>Close</Button>}>
+    <T size="xs" as="div" className="text-text-tertiary mb-3">
+      Eighteen observability surfaces, grouped by what you're trying to do.
+    </T>
+    <Stack gap="md" className="overflow-y-auto">
+      {GROUP_ORDER.map((g) => {
+        const entries = ENTRIES.filter((e) => e.group === g);
+        return (
+          <Stack key={g} gap="sm" as="section">
+            <Inline gap="sm" align="baseline">
+              <SectionLabel>{g}</SectionLabel>
+              <T size="xs" className="text-text-tertiary italic">{GROUP_BLURB[g]}</T>
+            </Inline>
+            <Inline gap="sm" wrap align="start">
+              {entries.map((e) => (
+                <Card key={e.path} padding="sm" className="flex-1 min-w-[280px] bg-bg">
+                  <T weight="semibold" size="sm" as="div" className="text-text-primary mb-1">{e.label}</T>
+                  <Stack gap="xs">
+                    <KeyValue layout="row" labelWidth="w-auto" label="When" value={e.when} />
+                    <KeyValue layout="row" labelWidth="w-auto" label="Look at" value={e.look} />
+                  </Stack>
+                </Card>
+              ))}
+            </Inline>
+          </Stack>
+        );
+      })}
+    </Stack>
+    </PageSection>
   );
 }
 
@@ -151,5 +151,6 @@ export function ObservabilityHelpButton() {
  * that still imports `ObservabilityHelp`. Renders the button only.
  */
 export function ObservabilityHelp() {
-  return <ObservabilityHelpButton />;
+  const [open, setOpen] = useState(false);
+  return <ObservabilityHelpButton open={open} onToggle={() => setOpen((v) => !v)} />;
 }
