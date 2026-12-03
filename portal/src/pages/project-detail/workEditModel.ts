@@ -31,3 +31,21 @@ export function itemFieldReadOnly(o: {
     return o.readOnlyReason ?? ROLE_READ_ONLY_REASON;
   };
 }
+
+/**
+ * W-13 (WP-14): the statuses an item's status menu offers — its own and the moves the server allows from
+ * it (`ALLOWED_TRANSITIONS` in middleware/src/providers/work-items.ts). A done item is not offered
+ * Cancelled, which the server always refuses; it reopens to In progress.
+ */
+const NEXT_STATUSES: Readonly<Record<string, readonly string[]>> = {
+  open: ['in_progress', 'cancelled'],
+  in_progress: ['in_review', 'done', 'open', 'cancelled'],
+  in_review: ['in_progress', 'done', 'cancelled'],
+  done: ['in_progress'],
+  cancelled: ['open'],
+};
+export function statusChoices<T extends { value: string }>(current: string, options: readonly T[]): T[] {
+  const next = NEXT_STATUSES[current];
+  if (!next) return [...options];
+  return options.filter((o) => o.value === current || next.includes(o.value));
+}

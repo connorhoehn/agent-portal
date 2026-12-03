@@ -15,7 +15,7 @@
 // The composer is not here: it docks under the whole pane (the page's
 // InitiativeComposer), so the Overview and the item share one slot.
 
-import { itemFieldReadOnly, ROLE_READ_ONLY_REASON, type WorkEditGrant } from './workEditModel';
+import { itemFieldReadOnly, ROLE_READ_ONLY_REASON, statusChoices, type WorkEditGrant } from './workEditModel';
 import { WorkItemBriefPreview } from '../runbooks/WorkItemBriefPreview';
 import { useMemo, useState, type ReactNode } from 'react';
 import {
@@ -324,7 +324,7 @@ export function WorkItemDetail({
         <Chip size="sm" tone={item.type === 'bug' ? 'danger' : 'info'}>{item.type === 'bug' ? 'Bug' : 'Story'}</Chip>
         <WorkItemMetaBar
           layout="default"
-          status={{ value: item.status, options: STATUS_OPTIONS, readOnlyReason: fieldReadOnly('status'),
+          status={{ value: item.status, options: statusChoices(item.status, STATUS_OPTIONS), readOnlyReason: fieldReadOnly('status'),
             // W-4 (WP-21): Cancelled is asked in place, with a reason, before anything is written.
             onChange: value => (value === 'cancelled' ? askCancel() : onPatch({ status: value as WorkItem['status'] })) }}
           flags={itemFlags(item)}
