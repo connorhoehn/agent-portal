@@ -182,7 +182,7 @@ export async function listDataSourcesWithStatus(kbId: string): Promise<DataSourc
 // Trigger an ingestion job. Throws on error so the route can return 500.
 export async function startSync(kbId: string, dataSourceId: string): Promise<{ jobId: string }> {
   if (mockAws()) {
-    return { jobId: mockStartJob(dataSourceId, 'Manual sync from portal').jobId };
+    return { jobId: mockStartJob(dataSourceId, 'Synced by hand from the Knowledge page').jobId };
   }
   if (!kbId) throw new Error('KNOWLEDGE_BASE_ID not configured');
   const client = new BedrockAgentClient({ region: config.region });
@@ -190,7 +190,7 @@ export async function startSync(kbId: string, dataSourceId: string): Promise<{ j
     new StartIngestionJobCommand({
       knowledgeBaseId: kbId,
       dataSourceId,
-      description: `Manual sync from portal at ${new Date().toISOString()}`,
+      description: 'Synced by hand from the Knowledge page',
     }),
   );
   const jobId = resp.ingestionJob?.ingestionJobId;

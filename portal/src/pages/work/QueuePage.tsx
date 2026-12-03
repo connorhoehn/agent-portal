@@ -53,7 +53,7 @@ const JOB_FILTERS: Array<{ value: string; label: string; statuses: string[] }> =
   { value: 'queued',          label: 'Queued',          statuses: ['queued'] },
   { value: 'running',         label: 'Running',         statuses: ['running', 'claimed'] },
   { value: 'awaiting_review', label: 'Awaiting review', statuses: ['awaiting_review'] },
-  { value: 'failed',          label: 'Failed (DLQ)',    statuses: ['failed', 'cancelled'] },
+  { value: 'failed',          label: 'Failed',          statuses: ['failed', 'cancelled'] },
   { value: 'done',            label: 'Done',            statuses: ['done'] },
 ];
 

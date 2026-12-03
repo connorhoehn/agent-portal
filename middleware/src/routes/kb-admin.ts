@@ -688,7 +688,7 @@ kbAdminRouter.post('/:id/sync', asyncHandler(async (req, res) => {
   const body = (req.body ?? {}) as { description?: unknown };
   const description = typeof body.description === 'string'
     ? body.description
-    : `Manual sync from portal at ${new Date().toISOString()}`;
+    : 'Synced by hand from the Knowledge page';
 
   // Delegated to the provider rather than calling StartIngestionJob here, and
   // both halves of that mattered.

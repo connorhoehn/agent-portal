@@ -6,6 +6,7 @@ import {
 } from '@connorhoehn/ui-components/shared';
 import type { DataTableColumn } from '@connorhoehn/ui-components/shared';
 import { absoluteTime } from '../../lib/relativeTime';
+import { cronInWords } from '../../pages/bots/botsFormat';
 import { CRAWL_STATUS_TONE } from './types';
 import type { CrawlTarget } from './types';
 import { Toggle } from './ui';
@@ -30,10 +31,7 @@ export function TargetsTable({
       key: 'label',
       header: 'Label',
       render: (t) => (
-        <Inline gap="sm" align="center" wrap={false}>
-          <T as="span" size="sm" weight="semibold">{t.label}</T>
-          <T as="span" size="xs" tone="tertiary" className="font-mono" title={t.id}>{t.id.slice(0, 12)}…</T>
-        </Inline>
+        <T as="span" size="sm" weight="semibold" title={t.id}>{t.label}</T>
       ),
     },
     {
@@ -50,9 +48,9 @@ export function TargetsTable({
     },
     {
       key: 'cronExpr',
-      header: 'Cron',
+      header: 'Schedule',
       render: (t) => t.cronExpr
-        ? <T as="span" size="xs" tone="secondary" className="font-mono whitespace-nowrap">{t.cronExpr}</T>
+        ? <T as="span" size="xs" tone="secondary" className="whitespace-nowrap" title={t.cronExpr}>{cronInWords(t.cronExpr)}</T>
         : <T as="span" size="xs" tone="tertiary">on-demand</T>,
     },
     {

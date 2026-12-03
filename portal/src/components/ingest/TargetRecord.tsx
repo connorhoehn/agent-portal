@@ -21,6 +21,7 @@ import { absoluteTime, durationLabel } from '../../lib/relativeTime';
 import { sendJson, writeJson } from '../../lib/writeJson';
 import { toastError, toastSuccess } from '../../lib/toastStore';
 import { crawlRunHref } from '../../pages/ingest/ingestCommands';
+import { cronInWords } from '../../pages/bots/botsFormat';
 import { CRAWL_STATUS_TONE, durationOf, formatCost } from './types';
 import type { CrawlSession, CrawlTarget } from './types';
 import { TargetForm, type TargetDraft } from './TargetForm';
@@ -128,7 +129,7 @@ export function TargetRecord({
           { label: 'Max pages', value: String(target.maxPages) },
           { label: 'Same origin only', value: target.sameOriginOnly ? 'yes' : 'no' },
           { label: 'Include pattern', value: target.includePattern ?? 'none', mono: Boolean(target.includePattern), muted: !target.includePattern },
-          { label: 'Schedule', value: target.cronExpr ?? 'on-demand', mono: Boolean(target.cronExpr), muted: !target.cronExpr },
+          { label: 'Schedule', value: target.cronExpr ? `${cronInWords(target.cronExpr)} (${target.cronExpr})` : 'on-demand', muted: !target.cronExpr },
           { label: 'Next run', value: target.nextRunAt ? absoluteTime(target.nextRunAt) : '—', muted: !target.nextRunAt },
           { label: 'Last run', value: target.lastRunAt ? `${absoluteTime(target.lastRunAt)}${target.lastStatus ? ` · ${target.lastStatus}` : ''}` : 'never', muted: !target.lastRunAt },
           { label: 'Created', value: absoluteTime(target.createdAt) },

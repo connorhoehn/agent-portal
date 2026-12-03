@@ -30,6 +30,7 @@ import { TargetRecord } from '../../components/ingest/TargetRecord';
 import { NewTargetSection } from '../../components/ingest/NewTargetSection';
 import type { TargetDraft } from '../../components/ingest/NewTargetSection';
 import { StatusDot } from '../../components/ingest/ui';
+import { cronInWords } from '../bots/botsFormat';
 
 function CrawlTargetsPage() {
   const navigate = useNavigate();
@@ -121,7 +122,7 @@ function CrawlTargetsPage() {
         }))}
         rows={shownTargets.map(t => ({
           id: t.id, groupId: t.enabled ? 'enabled' : 'paused', title: t.label,
-          subline: `${t.mode} · ${t.cronExpr ?? 'on-demand'}${t.lastStatus ? ` · last ${t.lastStatus}` : ''}`,
+          subline: `${t.mode} · ${t.cronExpr ? cronInWords(t.cronExpr) : 'on-demand'}${t.lastStatus ? ` · last ${t.lastStatus}` : ''}`,
         }))}
         currentId={openId}
         onOpen={openTarget}
