@@ -19,7 +19,6 @@ import {
   Inline,
   IconButton,
   InlineAlert,
-  Modal,
   FormField,
   Textarea,
   PageHeader,
@@ -115,6 +114,35 @@ function RunACommandPanel({ onLaunched }: { onLaunched: () => void }) {
           options={teams.map((t) => ({ value: t.id, label: t.name }))}
         />
       </Inline>
+      {/* The chosen command is prepared here, above the command list (S-7, SW-10), not in a modal. */}
+      {preparing !== null && (
+        <PageSection size="sm" title={`Prepare ${preparing}`} className="mb-3" data-testid="assessment-prepare-command">
+          <Stack gap="md">
+            {needsSource && <FormField label="Source material" hint="Paste the document, transcript, or existing draft this command should use.">
+              {({ id }) => <Textarea id={id} rows={10} value={sourceText} onChange={e => setSourceText(e.target.value)} />}
+            </FormField>}
+            {preparing === 'score-dimensions' && <T>Scores the team's saved evidence against the assessment rubric.</T>}
+            {preparing === 'process-self-assessment' && <FormField label="Submission">
+              {({ id }) => <Select id={id} value={submissionId} placeholder="Choose a committed submission…"
+                onChange={e => setSubmissionId(e.target.value)} options={(submissions.data?.envelopes ?? [])
+                  .filter(e => e.team_id === teamId && e.status === 'committed')
+                  .map(e => ({ value: e.envelope_id, label: `${e.submitted_at} · ${e.envelope_id}` }))} />}
+            </FormField>}
+            {preparing === 'develop-jira-story' && <FormField label="Recommendation">
+              {({ id }) => <Select id={id} value={recommendationId} placeholder="Choose an improvement…"
+                onChange={e => setRecommendationId(e.target.value)} options={(recommendations.data?.recommendations ?? [])
+                  .map(r => ({ value: r.dimension_id, label: r.title }))} />}
+            </FormField>}
+            {(recommendations.error || submissions.error) && <InlineAlert tone="error">{recommendations.error ?? submissions.error}</InlineAlert>}
+            <Inline gap="sm" justify="end">
+              <Button variant="ghost" onClick={() => setPreparing(null)} disabled={launching !== null}>Cancel</Button>
+              <Button variant="primary" disabled={!validInput || launching !== null} onClick={() => preparing && void launch(preparing)}>
+                {launching ? 'Starting…' : 'Start run'}
+              </Button>
+            </Inline>
+          </Stack>
+        </PageSection>
+      )}
       {commands.length === 0 ? (
         <EmptyState title="No commands available" body="The agent command registry hasn't reported any commands yet." />
       ) : (
@@ -151,32 +179,6 @@ function RunACommandPanel({ onLaunched }: { onLaunched: () => void }) {
           ) : undefined}
         />
       )}
-      <Modal open={preparing !== null} onClose={() => setPreparing(null)} title={preparing ?? 'Prepare command'}
-        footer={<Inline gap="sm" justify="end">
-          <Button variant="ghost" onClick={() => setPreparing(null)} disabled={launching !== null}>Cancel</Button>
-          <Button variant="primary" disabled={!validInput || launching !== null} onClick={() => preparing && void launch(preparing)}>
-            {launching ? 'Starting…' : 'Start run'}
-          </Button>
-        </Inline>}>
-        <Stack gap="md">
-          {needsSource && <FormField label="Source material" hint="Paste the document, transcript, or existing draft this command should use.">
-            {({ id }) => <Textarea id={id} rows={10} value={sourceText} onChange={e => setSourceText(e.target.value)} />}
-          </FormField>}
-          {preparing === 'score-dimensions' && <T>Scores the team's saved evidence against the assessment rubric.</T>}
-          {preparing === 'process-self-assessment' && <FormField label="Submission">
-            {({ id }) => <Select id={id} value={submissionId} placeholder="Choose a committed submission…"
-              onChange={e => setSubmissionId(e.target.value)} options={(submissions.data?.envelopes ?? [])
-                .filter(e => e.team_id === teamId && e.status === 'committed')
-                .map(e => ({ value: e.envelope_id, label: `${e.submitted_at} · ${e.envelope_id}` }))} />}
-          </FormField>}
-          {preparing === 'develop-jira-story' && <FormField label="Recommendation">
-            {({ id }) => <Select id={id} value={recommendationId} placeholder="Choose an improvement…"
-              onChange={e => setRecommendationId(e.target.value)} options={(recommendations.data?.recommendations ?? [])
-                .map(r => ({ value: r.dimension_id, label: r.title }))} />}
-          </FormField>}
-          {(recommendations.error || submissions.error) && <InlineAlert tone="error">{recommendations.error ?? submissions.error}</InlineAlert>}
-        </Stack>
-      </Modal>
     </PageSection>
   );
 }
