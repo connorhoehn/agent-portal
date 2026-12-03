@@ -12,7 +12,7 @@ import { EMPTY_RAISE, raiseBody, raiseProblem, type RaiseForm } from './raiseDec
 
 export interface RaisePerson { personId: string; name: string }
 
-export function RaiseDecision({ initiativeId, people, ownerName, workItemId = null, onRaised, testId = 'raise-decision' }: {
+export function RaiseDecision({ initiativeId, people, ownerName, workItemId = null, onRaised, testId = 'raise-decision', byHand = false }: {
   initiativeId: string;
   /** Who may be named the decider: the initiative's owner and contributors. */
   people: RaisePerson[];
@@ -20,12 +20,16 @@ export function RaiseDecision({ initiativeId, people, ownerName, workItemId = nu
   workItemId?: string | null;
   onRaised: (id: string) => void;
   testId?: string;
+  /** W-16: in Work the agent raises decisions from an instruction; the form opens from a quiet "fill in by hand" link. */
+  byHand?: boolean;
 }) {
   const [form, setForm] = useState<RaiseForm | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   if (!form) {
-    return <Button size="sm" variant="secondary" onClick={() => setForm({ ...EMPTY_RAISE, options: ['', ''] })} data-testid={`${testId}-open`}>Raise a decision</Button>;
+    return <Button size="sm" variant={byHand ? 'link' : 'secondary'} onClick={() => setForm({ ...EMPTY_RAISE, options: ['', ''] })} data-testid={`${testId}-open`}>
+      {byHand ? 'Fill in a decision by hand' : 'Raise a decision'}
+    </Button>;
   }
   const set = (patch: Partial<RaiseForm>) => setForm({ ...form, ...patch });
   const problem = raiseProblem(form);

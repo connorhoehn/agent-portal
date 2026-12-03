@@ -584,6 +584,14 @@ function ProjectDetailPage() {
   const conversationPane = useSidePane();
   // The pane's tabs (Discussion | Details | Docs | a run's Log…): the library pane contract, `?pane=` / `?paneRecord=`.
   const paneControl = useInitiativePane(project?.id ?? null);
+  // W-16: Work is driven by an instruction, not a form. "New …" and the empty states put a sentence to finish in the
+  // composer (the item's composer on a work item, the initiative's otherwise); the forms stay behind a quiet
+  // "fill in by hand" link.
+  const askInComposer = (text: string) => {
+    if (current) { conversationPane.reveal(); setComposerSeed((prev) => ({ itemId: current.id, text, n: (prev?.n ?? 0) + 1 })); }
+    else pickAction(text);
+  };
+  const canStartSprint = capsReady && canDo('ManageSprints') && !offInitiative && project?.status !== 'closed';
   const [paneItemFocus, setPaneItemFocus] = useState<string | null>(null);
   useEffect(() => {
     if (!paneItemFocus || current?.id !== paneItemFocus) return;
@@ -701,9 +709,13 @@ function ProjectDetailPage() {
           ...(current ? [{ label: canDispatch ? 'Prepare job' : 'View job setup',
             'data-testid': 'work-item-prepare-job',
             onSelect: () => setPrepareJobRequest(previous => ({ itemId: current.id, revision: (previous?.revision ?? 0) + 1 })) }] : []),
-          ...(canEditWork && current ? [{ label: `New story in ${current.epicTitle}`, onSelect: () => setCreating({ parentId: current.epicId, parentTitle: current.epicTitle }) }] : []),
-          ...(canEditWork && !current && epics.length > 0 ? [{ label: epics.length === 1 ? `New story in ${epics[0]!.title}` : 'New story', 'data-testid': 'initiative-new-story', onSelect: newStory }] : []),
-          ...(canEditWork ? [{ label: 'New epic', onSelect: () => setCreating({ parentId: null, parentTitle: null }) }] : []),
+          // W-16: each "New …" prefills the instruction; the form is the quiet "fill in by hand" link on the page.
+          ...(canEditWork && current ? [{ label: `New story in ${current.epicTitle}`, onSelect: () => askInComposer(`Add a story to the ${current.epicTitle} epic for `) }] : []),
+          ...(canEditWork && !current && epics.length > 0 ? [{ label: epics.length === 1 ? `New story in ${epics[0]!.title}` : 'New story', 'data-testid': 'initiative-new-story',
+            onSelect: () => askInComposer(epics.length === 1 ? `Add a story to the ${epics[0]!.title} epic for ` : actionStarter('work_item.create_story') ?? 'Add a story to the … epic for ') }] : []),
+          ...(canEditWork ? [{ label: 'New epic', 'data-testid': 'initiative-new-epic-ask', onSelect: () => askInComposer(actionStarter('work_item.create_epic') ?? 'Add an epic called ') }] : []),
+          ...(canStartSprint ? [{ label: 'New sprint', 'data-testid': 'initiative-new-sprint-ask', onSelect: () => askInComposer(actionStarter('sprint.create') ?? 'Start a sprint called … for two weeks, goal ') }] : []),
+          ...(canEditWork ? [{ label: 'Change lead', 'data-testid': 'initiative-change-lead-ask', onSelect: () => askInComposer(actionStarter('initiative.set_owner') ?? 'Make … the lead') }] : []),
           { label: 'Initiative details', onSelect: () => paneControl.open('details') },
           { label: 'Workspace documents', onSelect: () => current ? setDetailTab('docs') : setTab('docs') },
           { label: 'Contributors', onSelect: () => setTab('contributors') },
@@ -921,8 +933,12 @@ function ProjectDetailPage() {
   };
   // A hand-made initiative starts with nothing: the first step is an epic, which then offers its first story.
   const noWorkYet = <Stack gap="sm" className="px-6 py-4">
-    <EmptyState title="No work yet" body="Work arrives when this initiative's documents are ingested, or start it by hand: add an epic, then its first story."
-      actionLabel="New epic" onAction={() => setCreating({ parentId: null, parentTitle: null })} actionTestId="initiative-new-epic" testId="initiative-no-work" />
+    <EmptyState title="No work yet" body="Work arrives when this initiative's documents are ingested, or ask the agent: name the first epic and it proposes it for you to apply."
+      actions={[
+        { label: 'Ask: add an epic', onClick: () => askInComposer(actionStarter('work_item.create_epic') ?? 'Add an epic called ') },
+        { label: 'Fill in by hand', variant: 'link', onClick: () => setCreating({ parentId: null, parentTitle: null }) },
+      ]}
+      actionTestId="initiative-new-epic" testId="initiative-no-work" />
   </Stack>;
   // WorkTableView does not contain its own width: a very long title grows the table past the pane and scrolls the
   // whole document sideways, so the table scrolls inside this wrapper instead.
@@ -981,7 +997,7 @@ function ProjectDetailPage() {
       onOpenEpic={() => setQuery(current.epicTitle)}
       onOpenDecisions={() => setTab('decisions')}
       raiseDecision={canRaiseDecision ? (
-        <RaiseDecision initiativeId={project.id} people={raisePeople} ownerName={project.ownerName ?? null} workItemId={current.id}
+        <RaiseDecision byHand initiativeId={project.id} people={raisePeople} ownerName={project.ownerName ?? null} workItemId={current.id}
           testId="item-raise-decision" onRaised={(decisionId) => { refreshDecisions(); paneControl.open('decision', decisionId); }} />
       ) : undefined}
       onDraftCriteria={() => {
@@ -990,6 +1006,8 @@ function ProjectDetailPage() {
       }}
       onAddContext={() => setBriefDialog('context')}
       onAddNote={() => setBriefDialog('note')}
+      onAskContext={() => askInComposer(`Link the … decision to ${current.title}`)}
+      onAskNote={() => askInComposer(`Note on the brief of ${current.title}: `)}
       briefForm={briefDialog === 'note' ? (
         <AddNoteForm key={current.id} itemTitle={current.title} onPost={postToThread} onClose={() => setBriefDialog(null)} />
       ) : briefDialog === 'context' ? (
@@ -1006,8 +1024,11 @@ function ProjectDetailPage() {
     />
   ) : wantedEmptyEpic ? (
     <Stack gap="sm" className="px-6 py-4">
-      <EmptyState title={wantedEmptyEpic.title} body="This epic has no stories yet."
-        {...(canEditWork ? { actionLabel: 'Add story', onAction: () => setCreating({ parentId: wantedEmptyEpic.id, parentTitle: wantedEmptyEpic.title }) } : {})}
+      <EmptyState title={wantedEmptyEpic.title} body={canEditWork ? 'This epic has no stories yet. Ask the agent for its first one.' : 'This epic has no stories yet.'}
+        {...(canEditWork ? { actions: [
+          { label: 'Ask: add a story', onClick: () => askInComposer(`Add a story to the ${wantedEmptyEpic.title} epic for `) },
+          { label: 'Fill in by hand', variant: 'link' as const, onClick: () => setCreating({ parentId: wantedEmptyEpic.id, parentTitle: wantedEmptyEpic.title }) },
+        ] } : {})}
         testId="initiative-empty-epic" />
     </Stack>
   ) : (
@@ -1089,11 +1110,25 @@ function ProjectDetailPage() {
           </PageSection>
         )}
         {onWork && (wantedItem ? workPane : workTree.length === 0 && canEditWork && treeRead && !workFailure ? noWorkYet : workTable)}
+        {/* W-16: new work is asked for in the composer (New epic / New story in the menu); the forms stay behind these quiet links. */}
+        {onWork && !wantedItem && canEditWork && workTree.length > 0 && !creating && (
+          <Inline gap="md" className="px-6 py-2" data-testid="work-by-hand">
+            <Button size="sm" variant="link" onClick={() => setCreating({ parentId: null, parentTitle: null })} data-testid="work-new-epic-by-hand">Fill in an epic by hand</Button>
+            {epics.length > 0 && <Button size="sm" variant="link" onClick={newStory} data-testid="work-new-story-by-hand">Fill in a story by hand</Button>}
+          </Inline>
+        )}
         {!onWork && tab !== 'overview' && tab !== 'activity' && (
           <Stack gap="md" className="px-6 pb-6 pt-4">
             {tab === 'decisions' && canRaiseDecision && (
-              <RaiseDecision initiativeId={project.id} people={raisePeople} ownerName={project.ownerName ?? null}
-                onRaised={(decisionId) => { refreshDecisions(); paneControl.open('decision', decisionId); }} />
+              <Inline gap="md" align="center">
+                {canDispatch && (decisions?.length ?? 0) > 0 && (
+                  <Button size="sm" variant="secondary" onClick={() => askInComposer(actionStarter('decision.raise') ?? 'Raise a decision on ')} data-testid="initiative-raise-decision-ask">
+                    Ask: raise a decision
+                  </Button>
+                )}
+                <RaiseDecision byHand initiativeId={project.id} people={raisePeople} ownerName={project.ownerName ?? null}
+                  onRaised={(decisionId) => { refreshDecisions(); paneControl.open('decision', decisionId); }} />
+              </Inline>
             )}
             {tab === 'decisions' && <DecisionQueue decisions={decisions ?? []} workItemKeys={workItemKeys} onOpen={(decisionId) => paneControl.open('decision', decisionId)} onAskToRaise={canDispatch ? () => pickAction(actionStarter('decision.raise') ?? 'Raise a decision on ') : undefined} />}
             {tab === 'docs' && <>

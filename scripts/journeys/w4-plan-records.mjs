@@ -162,11 +162,11 @@ try {
     return { ok, detail: notes.join('; ') };
   });
 
-  // S-7 (WP-12): New epic and New sprint open as sections of the page, not dialogs.
+  // S-7 (WP-12): New epic and New sprint open as sections of the page, not dialogs. W-16: the forms are reached by
+  // their quiet "fill in by hand" links (New epic in the menu now asks the agent).
   await step('W4.x', async () => {
-    const page = await open(vera, `/iq/projects/${INITIATIVE}`, (p) => p.getByTestId('initiative-header-menu-trigger'));
-    await page.getByTestId('initiative-header-menu-trigger').click();
-    await page.getByRole('menuitem', { name: 'New epic', exact: true }).click();
+    const page = await open(vera, `/iq/projects/${INITIATIVE}`, (p) => p.getByTestId('work-new-epic-by-hand'));
+    await page.getByTestId('work-new-epic-by-hand').click();
     const epic = page.getByTestId('initiative-new-work-section');
     await epic.waitFor({ timeout: 10_000 });
     const epicDialogs = await page.locator('[role="dialog"], [aria-modal="true"]').count();
@@ -174,8 +174,8 @@ try {
     await epic.getByRole('button', { name: /^Cancel/ }).click();
     const epicClosed = await epic.waitFor({ state: 'detached', timeout: 5_000 }).then(() => true, () => false);
     await page.close();
-    const lens = await open(vera, '/iq/projects?lens=sprints', (p) => p.getByRole('button', { name: '+ New sprint' }));
-    await lens.getByRole('button', { name: '+ New sprint' }).click();
+    const lens = await open(vera, '/iq/projects?lens=sprints', (p) => p.getByTestId('sprints-new-by-hand'));
+    await lens.getByTestId('sprints-new-by-hand').click();
     const sprint = lens.getByTestId('new-sprint-section');
     await sprint.waitFor({ timeout: 10_000 });
     const sprintDialogs = await lens.locator('[role="dialog"], [aria-modal="true"]').count();
@@ -190,7 +190,7 @@ try {
   // S-7 (WP-12): the "my envelope" stat opens its breakdown as a section under the stat line, not a drawer.
   // Only a caller who can dispatch has an envelope stat; anyone else has nothing to open, which is reported, not failed.
   await step('W4.y', async () => {
-    const lens = await open(vera, '/iq/projects?lens=sprints', (p) => p.getByRole('button', { name: '+ New sprint' }));
+    const lens = await open(vera, '/iq/projects?lens=sprints', (p) => p.getByTestId('sprints-new-by-hand'));
     const tile = lens.getByRole('button', { name: /envelope/i }).first();
     if (!(await tile.count())) { await lens.close(); return { ok: true, detail: 'no openable envelope stat for this persona on the mock (nothing to open)' }; }
     await tile.click();

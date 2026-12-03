@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PendingResults, SeenTurns, flushResults, parseClaim, parseTurns, privateSay, processTurns, resultBody, runnable, turnPollBaseMs, TURN_POLL_MS, TURN_POLL_HIDDEN_MS, type AssistantTurn, type ClaimResult } from '../meetingTurns.ts';
 import { runCallTool } from '../voice/runCore.ts';
-import { fakeFetch, route, toolContext } from '../voice/__tests__/voiceHarness.ts';
+import { fakeFetch, registryRoutes, route, toolContext } from '../voice/__tests__/voiceHarness.ts';
 
 const NOW = 1_000_000;
 const turn = (over: Partial<AssistantTurn> & { turnId: string }): AssistantTurn =>
@@ -114,16 +114,18 @@ test('runCallTool refuses navigation, malformed arguments, and a write tool offe
 test('a confirmed write runs through the voice planner and runner, and the result carries the line the card shows', async () => {
   const { fetch, log } = fakeFetch([
     route('GET', '/api/graph/projects', 200, [{ id: 'p-auth', name: 'Auth Migration' }]),
-    route('POST', '/api/graph/work-items', 200, { id: 'w-9', title: 'Login cookie bug' }),
+    // W-16: an unowned story is the initiative's record action, applied through the registry.
+    ...registryRoutes('p-auth'),
   ]);
   const ctx = toolContext({ fetch, results: undefined });
   const out = await runCallTool('create', { kind: 'work-item', fields: { title: 'Login cookie bug', initiative: 'Auth Migration' } }, ctx, { write: true });
   assert.equal(out.ok, true, JSON.stringify(out));
   assert.equal(typeof out.output!['say'], 'string');
-  assert.equal(log.filter((r) => r.method === 'POST' && r.url.includes('/api/graph/work-items')).length, 1);
+  const applied = () => log.filter((r) => r.method === 'POST' && r.url.endsWith('/api/graph/projects/p-auth/actions/apply')).length;
+  assert.equal(applied(), 1);
   // The same call again on the same ledger is not sent twice.
   await runCallTool('create', { kind: 'work-item', fields: { title: 'Login cookie bug', initiative: 'Auth Migration' } }, ctx, { write: true });
-  assert.equal(log.filter((r) => r.method === 'POST' && r.url.includes('/api/graph/work-items')).length, 1);
+  assert.equal(applied(), 1);
 });
 
 test('a turn is claimed first and runs the tool and kind the claim answered, not the list\'s', async () => {

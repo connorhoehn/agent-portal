@@ -166,7 +166,9 @@ export function SprintsLens({ view, lens }: { view: 'grid' | 'list'; lens: Sprin
       size="md"
       aria-label="Sprint filters"
       end={canManageSprints ? (
-        <Button size="sm" variant="primary" onClick={() => setNewSprintOpen(true)} disabled={newSprintOpen}>+ New sprint</Button>
+        // W-16: a sprint is started by instruction on its initiative ("Start a sprint called …" in the composer, or
+        // New sprint in its menu); this list keeps the form only as the quiet last resort.
+        <Button size="sm" variant="link" onClick={() => setNewSprintOpen(true)} disabled={newSprintOpen} data-testid="sprints-new-by-hand">Fill in a new sprint by hand</Button>
       ) : undefined}
     >
       {canRequestAll ? (

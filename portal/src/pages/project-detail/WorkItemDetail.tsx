@@ -157,6 +157,12 @@ export interface WorkItemDetailProps {
   onAddContext: () => void;
   /** "Add a note": write a planning note. */
   onAddNote: () => void;
+  /**
+   * W-16: put the instruction for a note or a linked decision in the composer. When given, the brief's row action asks
+   * the agent, and the form above opens from a quiet "by hand" link beside it.
+   */
+  onAskContext?: () => void;
+  onAskNote?: () => void;
   /** The open "Add a note" / "Add context" form, shown under the brief table (S-7: in the page, not a modal). */
   briefForm?: ReactNode;
   /** Reveal the persistent initiative dialogue, available to readers too. */
@@ -195,6 +201,8 @@ export function WorkItemDetail({
   onDraftCriteria,
   onAddContext,
   onAddNote,
+  onAskContext,
+  onAskNote,
   briefForm,
   onOpenDiscussion,
   onOpenBrief,
@@ -281,11 +289,14 @@ export function WorkItemDetail({
         onDraftCriteria();
       }
     } else if (row.id === 'decisions') {
-      onAddContext();
+      (onAskContext ?? onAddContext)();
     } else {
-      onAddNote();
+      (onAskNote ?? onAddNote)();
     }
   };
+  // W-16: the brief's own forms, behind the quiet link when the row action asks the agent.
+  const byHand = (row: BriefRow): (() => void) | null =>
+    row.id === 'decisions' && onAskContext ? onAddContext : row.id !== 'decisions' && row.id !== 'criteria' && onAskNote ? onAddNote : null;
 
   const briefItems: KeyValueItem[] = brief.rows.filter(row => row.id !== 'notes').map((row) => ({
     label: row.label,
@@ -299,11 +310,14 @@ export function WorkItemDetail({
                 <RowAction label="Write" disabledReason={null} onClick={() => setWritingCriteriaFor(item.id)} testId="brief-action-criteria-write" />
               )}
               <RowAction
-                label={row.action.label}
+                label={byHand(row) ? `Ask: ${row.action.label.toLowerCase()}` : row.action.label}
                 disabledReason={row.action.disabledReason}
                 onClick={() => onRowAction(row)}
                 testId={`brief-action-${row.id}`}
               />
+              {byHand(row) && (
+                <RowAction label="by hand" disabledReason={row.action.disabledReason} onClick={byHand(row)!} testId={`brief-action-${row.id}-by-hand`} />
+              )}
             </Inline>
           ),
         }
