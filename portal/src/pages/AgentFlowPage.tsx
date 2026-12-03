@@ -10,7 +10,7 @@ import { relativeTime } from '../lib/relativeTime';
 import { MarkerType, type Node, type Edge } from '@xyflow/react';
 import { Link, useSearchParams } from 'react-router';
 import {
-  Chip, DataTable, Drawer, EmptyState, Inline, InlineAlert, Input, SectionLabel,
+  Chip, CloseIcon, DataTable, EmptyState, IconButton, Inline, InlineAlert, Input, PageSection, SectionLabel, SplitPane,
   SegmentedControl, Stack, StatStrip, StatusDot, VisuallyHidden, type DataTableColumn, T,
 } from '@connorhoehn/ui-components/shared';
 import { useFetch } from '../hooks/useFetch';
@@ -400,28 +400,30 @@ function AgentFlowPage() {
         </InlineAlert>
       )}
 
-      {/* ── Canvas ── */}
+      {/* ── Canvas ── An agent's detail opens in a pane beside the canvas, never a drawer (ledger S-7). */}
       <Stack gap="none" className="relative min-h-0 flex-1">
-        {view === 'list' ? (
-          <FleetList rows={visibleRows} total={rows.length} query={fleetQuery} onQuery={setFleetQuery} />
-        ) : (
-        <AgentFlowFrame nodes={rfNodes} edges={rfEdges} onPaneClick={() => setSelectedId(null)} />
-        )}
-
-        {selectedMeta && (
-          <Drawer
-            open={selectedId != null}
-            onClose={() => setSelectedId(null)}
-            title={selectedMeta.display}
-            width={520}
-          >
-            <AgentDrawerBody
-              agentId={selectedId ?? ''}
-              meta={selectedMeta}
-              summary={selectedSummary}
-            />
-          </Drawer>
-        )}
+        <SplitPane
+          dividerLabel="Resize the agent detail"
+          defaultRatio={0.62}
+          minSecondaryPx={360}
+          primary={view === 'list' ? (
+            <FleetList rows={visibleRows} total={rows.length} query={fleetQuery} onQuery={setFleetQuery} />
+          ) : (
+            <AgentFlowFrame nodes={rfNodes} edges={rfEdges} onPaneClick={() => setSelectedId(null)} />
+          )}
+          secondary={selectedMeta && selectedId != null ? (
+            <Stack gap="none" className="min-h-0 overflow-y-auto border-l border-border p-4" data-testid="agent-flow-detail">
+              <PageSection size="sm" title={selectedMeta.display}
+                actions={<IconButton size="sm" variant="ghost" icon={<CloseIcon size={16} />} aria-label="Close the agent detail" onClick={() => setSelectedId(null)} />}>
+                <AgentDetailBody
+                  agentId={selectedId}
+                  meta={selectedMeta}
+                  summary={selectedSummary}
+                />
+              </PageSection>
+            </Stack>
+          ) : null}
+        />
       </Stack>
     </Stack>
   );
@@ -433,8 +435,8 @@ function AgentFlowPage() {
 /**
  * The whole fleet as a table — every runtime the control plane returned,
  * including the ones the hand-positioned diagram has no coordinates for. Rows
- * link to the agent's own page rather than opening the diagram's drawer,
- * because that drawer is keyed on the static catalog and has nothing to say
+ * link to the agent's own page rather than opening the diagram's detail,
+ * because that detail is keyed on the static catalog and has nothing to say
  * about an agent outside it.
  */
 function FleetList({
@@ -584,9 +586,9 @@ function FleetList({
   );
 }
 
-// ── Drawer body ───────────────────────────────────────────────────────────────
+// ── Detail body ───────────────────────────────────────────────────────────────
 
-function AgentDrawerBody({
+function AgentDetailBody({
   agentId,
   meta,
   summary,
@@ -645,7 +647,7 @@ function AgentDrawerBody({
       )}
 
       <Stack gap="sm" className="border-t border-border pt-2.5">
-        {/* The drawer is a summary; this is where the depth lives — prompt
+        {/* The detail is a summary; this is where the depth lives — prompt
             version in force, recent call timings, and the runtime's log.
             "View invocation history" used to point at /iq/invoke, which is the
             chat page: it answered a different question than the one being
