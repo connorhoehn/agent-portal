@@ -50,11 +50,14 @@ export async function hasColumns(table: string, columns: readonly string[]): Pro
     // into named placeholders — the same shape claimNextJobForWorker uses for
     // its kind allowlist. `table` and the placeholder names are ours; only the
     // values are bound.
+    // Only schemas on the search path count: those are the tables the unqualified
+    // statements that follow will reach. A same-named table in another schema (a
+    // restore, `observability`, a second app's) must not answer for this one.
     const params = columns.map((c, i) => ({ name: `c${i}`, value: { stringValue: c } }));
     const list = columns.map((_, i) => `:c${i}`).join(', ');
     const rows = await exec(
       `SELECT count(*)::int AS n FROM information_schema.columns
-        WHERE table_name = :t AND column_name IN (${list})`,
+        WHERE table_schema = ANY (current_schemas(false)) AND table_name = :t AND column_name IN (${list})`,
       [{ name: 't', value: { stringValue: table } }, ...params],
     );
     present = Number(rows[0]?.['n'] ?? 0) >= columns.length;
