@@ -30,7 +30,7 @@ import {
   type DetailPageTab,
 } from '@connorhoehn/ui-components/shared';
 import { CostChip } from '../../components/observability/CostChip';
-import { PromptVersionChip } from '../../components/observability/PromptVersionChip';
+import { PromptVersionChip, PromptVersionPanel } from '../../components/observability/PromptVersionChip';
 import { ModeChip } from '../../components/observability/ModeChip';
 import { TraceTree } from '../../components/observability/TraceTree';
 import type { TraceNode } from '../../components/observability/TraceTree';
@@ -203,6 +203,7 @@ function InvocationDetailPage() {
   }
 
   const [saveOpen, setSaveOpen] = useState(false);
+  const [promptOpen, setPromptOpen] = useState(false);
 
   if (!invocationId) {
     return (
@@ -386,7 +387,7 @@ function InvocationDetailPage() {
             )}
             {modeFromTemplate && <ModeChip mode={modeFromTemplate} />}
             <CostChip cost={totalCost} />
-            <PromptVersionChip promptVersion={inv.promptVersion ?? null} />
+            <PromptVersionChip promptVersion={inv.promptVersion ?? null} expanded={promptOpen} onToggle={() => setPromptOpen((v) => !v)} />
           </Inline>
         }
         meta={
@@ -421,8 +422,10 @@ function InvocationDetailPage() {
         {...(tab ? { activeTab: tab } : {})}
         onTabChange={onTabChange}
         // Save as test case opens in the right-hand pane, not a modal (S-7, SW-10).
-        aside={saveOpen ? (
-          <SaveAsTestCaseSection
+        // The prompt version's body opens in the same pane, above Save when both are open (S-7).
+        aside={saveOpen || (promptOpen && inv.promptVersion) ? (<Stack gap="md">
+          {promptOpen && inv.promptVersion && <PromptVersionPanel promptVersion={inv.promptVersion} onClose={() => setPromptOpen(false)} />}
+          {saveOpen && <SaveAsTestCaseSection
             invocation={{
               invocationId,
               agentId: inv.agentId ?? '',
@@ -435,8 +438,8 @@ function InvocationDetailPage() {
             onSuccess={(testId) =>
               toast(`Test case ${testId} saved. View in harness: /admin/observability/harness`, { type: 'success' })
             }
-          />
-        ) : undefined}
+          />}
+        </Stack>) : undefined}
       />
     </>
   );

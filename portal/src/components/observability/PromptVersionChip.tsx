@@ -11,7 +11,7 @@
 
 import { useEffect, useState } from 'react';
 import {
-  Button, Chip, CodeBlock, InlineAlert, MetaLine, Modal, SectionLabel, Stack,
+  Button, Chip, CloseIcon, CodeBlock, IconButton, Inline, InlineAlert, MetaLine, SectionLabel, Stack, T,
 } from '@connorhoehn/ui-components/shared';
 import { KeyValue } from '../KeyValue';
 import { absoluteTime } from '../../lib/relativeTime';
@@ -28,10 +28,16 @@ interface PromptVersionDetail {
 interface Props {
   promptVersion: string | null | undefined;
   size?: 'xs' | 'sm';
+  /**
+   * The prompt body opens in the page, never in a modal (S-7): the host draws
+   * PromptVersionPanel where it fits (a row expansion, the detail's aside) and
+   * the chip says whether it is open. Without onToggle the chip is a label.
+   */
+  expanded?: boolean;
+  onToggle?: () => void;
 }
 
-export function PromptVersionChip({ promptVersion, size = 'xs' }: Props) {
-  const [open, setOpen] = useState(false);
+export function PromptVersionChip({ promptVersion, size = 'xs', expanded = false, onToggle }: Props) {
 
   if (!promptVersion) {
     return (
@@ -44,34 +50,46 @@ export function PromptVersionChip({ promptVersion, size = 'xs' }: Props) {
   const short = promptVersion.length > 8 ? promptVersion.slice(0, 8) : promptVersion;
   const label = `p:${short}`;
 
+  const chip = (
+    <Chip tone="neutral" size={size} mono>
+      {label}
+    </Chip>
+  );
+  if (!onToggle) return chip;
+
+  // A ghost Button stripped to nothing so the Chip is the whole visual — the
+  // wrapper exists only to make the chip activatable, since Chip has no onClick.
   return (
-    <>
-      {/* A ghost Button stripped to nothing so the Chip is the whole visual —
-          the wrapper exists only to make the chip activatable, since Chip has
-          no onClick. */}
-      <Button
-        variant="ghost"
-        size="sm"
-        className="inline-flex p-0 m-0 border-none bg-transparent h-auto"
-        onClick={(e) => {
-          e.stopPropagation();
-          setOpen(true);
-        }}
-        title={`prompt version ${promptVersion} — click for details`}
-      >
-        <Chip tone="neutral" size={size} mono>
-          {label}
-        </Chip>
-      </Button>
-      <Modal
-        open={open}
-        onClose={() => setOpen(false)}
-        title="Prompt version"
-        maxWidth={520}
-      >
-        <PromptVersionBody promptVersion={promptVersion} />
-      </Modal>
-    </>
+    <Button
+      variant="ghost"
+      size="sm"
+      className="inline-flex p-0 m-0 border-none bg-transparent h-auto"
+      aria-expanded={expanded}
+      onClick={(e) => {
+        e.stopPropagation();
+        onToggle();
+      }}
+      title={`prompt version ${promptVersion} — ${expanded ? 'hide' : 'show'} its prompt`}
+      data-testid="prompt-version-chip"
+    >
+      {chip}
+    </Button>
+  );
+}
+
+/** The prompt version's details and body, drawn in the page under the chip that opened it. */
+export function PromptVersionPanel({ promptVersion, onClose, className }: { promptVersion: string; onClose: () => void; className?: string }) {
+  return (
+    <Stack as="section" aria-label="Prompt version" gap="sm" className={`min-w-0 rounded-lg border border-border bg-surface p-4${className ? ` ${className}` : ''}`}
+      onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); } }}
+      onClick={(e) => e.stopPropagation()}
+      data-testid="prompt-version-panel">
+      <Inline gap="sm" justify="between" align="center">
+        <T size="sm" weight="semibold">Prompt version</T>
+        <IconButton variant="ghost" size="sm" icon={<CloseIcon size={14} />} aria-label="Close prompt version" onClick={onClose} />
+      </Inline>
+      <PromptVersionBody promptVersion={promptVersion} />
+    </Stack>
   );
 }
 

@@ -7,7 +7,7 @@
 // `useFetch` hook, defensive parsing, EmptyState component, CostChip +
 // PromptVersionChip reused verbatim from Sprint 1.
 
-import { useMemo, useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import {
@@ -30,7 +30,7 @@ import {
 } from '@connorhoehn/ui-components/shared';
 import { useFetch } from '../../hooks/useFetch';
 import { CostChip } from '../../components/observability/CostChip';
-import { PromptVersionChip } from '../../components/observability/PromptVersionChip';
+import { PromptVersionChip, PromptVersionPanel } from '../../components/observability/PromptVersionChip';
 import { SmartEmptyState } from '../../components/observability/SmartEmptyState';
 import { UnavailableNotice } from '../../components/UnavailableNotice';
 import { readDegraded } from '../../lib/degraded';
@@ -202,6 +202,8 @@ function InvocationSearchPage() {
 
   // Working filter state (edited freely until Search pressed).
   const [draft, setDraft] = useState<FilterState>(initialFilters);
+  // The row whose prompt version is open under it (S-7: a row expansion, not a modal).
+  const [promptRow, setPromptRow] = useState<string | null>(null);
   // Applied filter state (only this drives the fetch URL — protects against
   // typing-as-you-go thrash). A deep link auto-applies so the researcher
   // lands on a filtered table without having to hit Search; a bare visit
@@ -465,8 +467,8 @@ function InvocationSearchPage() {
               </TableHead>
               <TableBody>
                 {rows.map((r) => (
+                  <Fragment key={r.invocationId}>
                   <TableRow
-                    key={r.invocationId}
                     onClick={() =>
                       navigate(`/admin/observability/invocations/${r.invocationId}`)
                     }
@@ -493,10 +495,20 @@ function InvocationSearchPage() {
                       <CostChip cost={r.totalCostUsd} />
                     </TableTd>
                     <TableTd className="whitespace-nowrap">
-                      <PromptVersionChip promptVersion={r.promptVersion} />
+                      <PromptVersionChip promptVersion={r.promptVersion} expanded={promptRow === r.invocationId}
+                        onToggle={() => setPromptRow((v) => (v === r.invocationId ? null : r.invocationId))} />
                     </TableTd>
                     <TableTd className="text-text-secondary whitespace-nowrap">{fmtDur(r.durationMs)}</TableTd>
                   </TableRow>
+                  {promptRow === r.invocationId && r.promptVersion && (
+                    <TableRow data-testid="invocation-prompt-version-row">
+                      <TableTd colSpan={8}>
+                        {/* Held to the visible width at the table's left edge: the row spans the table's scroll width. */}
+                        <PromptVersionPanel className="sticky left-0 w-[min(48rem,calc(100vw-24rem))]" promptVersion={r.promptVersion} onClose={() => setPromptRow(null)} />
+                      </TableTd>
+                    </TableRow>
+                  )}
+                  </Fragment>
                 ))}
               </TableBody>
             </Table>

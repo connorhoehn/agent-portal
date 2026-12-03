@@ -30,7 +30,7 @@ import {
 } from 'recharts';
 import { useFetch } from '../../hooks/useFetch';
 import { CostChip } from '../../components/observability/CostChip';
-import { PromptVersionChip } from '../../components/observability/PromptVersionChip';
+import { PromptVersionChip, PromptVersionPanel } from '../../components/observability/PromptVersionChip';
 import { SaveAsTestCaseSection } from '../../components/observability/SaveAsTestCaseSection';
 import { SmartEmptyState } from '../../components/observability/SmartEmptyState';
 import { UnavailableNotice } from '../../components/UnavailableNotice';
@@ -525,6 +525,7 @@ function OutlierDetail({
   onSave: (o: DriftOutlier) => void;
 }) {
   const [neighbors, setNeighbors] = useState<DriftNeighbor[] | null>(null);
+  const [promptOpen, setPromptOpen] = useState(false);
   useEffect(() => {
     let cancelled = false;
     setNeighbors(null);
@@ -553,8 +554,10 @@ function OutlierDetail({
             <T size="xs" tone="secondary">judge {fmt(outlier.judgeScore)}</T>
             <T tone="tertiary">·</T>
             <CostChip cost={outlier.totalCostUsd} />
-            <PromptVersionChip promptVersion={outlier.promptVersion} />
+            <PromptVersionChip promptVersion={outlier.promptVersion} expanded={promptOpen} onToggle={() => setPromptOpen((v) => !v)} />
           </Inline>
+          {/* The prompt body opens here, above the response, not in a modal (S-7). */}
+          {promptOpen && outlier.promptVersion && <Stack gap="none" className="mb-1.5"><PromptVersionPanel promptVersion={outlier.promptVersion} onClose={() => setPromptOpen(false)} /></Stack>}
           <CodeBlock code={outlier.responseSnippet} language="text" />
           {outlier.judgeRationale && (
             <T as="div" size="xs" tone="tertiary" className="mt-1.5 italic">
