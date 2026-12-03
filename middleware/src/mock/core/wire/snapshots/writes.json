@@ -1,6 +1,6 @@
 {
-  "capturedAt": "2026-12-02T23:18:33.362Z",
-  "serverHandlerSha": "e1b66194d4f0dd067ad34cff47ba590409cb528751e9d1645eade0bcdff7c2d0",
+  "capturedAt": "2026-12-02T23:40:07.076Z",
+  "serverHandlerSha": "51951fadce617ef161888242c4c64e300fb55f2d9d8c599f32f54faa383f65f4",
   "baseUrl": "http://127.0.0.1:3011",
   "policy": "middleware/src/mock/core/wire/write-policy.ts",
   "intercepted": [
@@ -513,6 +513,12 @@
         "reason": "No allowlist entry. A write is replayed only once someone has read its handler and written down why the six safety rules hold and where its body comes from. Until then this is a visible gap, which is the point."
       }
     },
+    "PATCH /api/social/settings": {
+      "refused": {
+        "rule": "unclassified",
+        "reason": "No allowlist entry. A write is replayed only once someone has read its handler and written down why the six safety rules hold and where its body comes from. Until then this is a visible gap, which is the point."
+      }
+    },
     "PATCH /api/social/teams/:teamId/me": {
       "refused": {
         "rule": "social-platform-not-verified",
@@ -683,7 +689,25 @@
         "justification"
       ]
     },
+    "POST /api/access/configuration/items": {
+      "refused": {
+        "rule": "unclassified",
+        "reason": "No allowlist entry. A write is replayed only once someone has read its handler and written down why the six safety rules hold and where its body comes from. Until then this is a visible gap, which is the point."
+      }
+    },
     "POST /api/access/configuration/items/:id/decide": {
+      "refused": {
+        "rule": "unclassified",
+        "reason": "No allowlist entry. A write is replayed only once someone has read its handler and written down why the six safety rules hold and where its body comes from. Until then this is a visible gap, which is the point."
+      }
+    },
+    "POST /api/access/configuration/items/:id/restore": {
+      "refused": {
+        "rule": "unclassified",
+        "reason": "No allowlist entry. A write is replayed only once someone has read its handler and written down why the six safety rules hold and where its body comes from. Until then this is a visible gap, which is the point."
+      }
+    },
+    "POST /api/access/configuration/items/:id/retire": {
       "refused": {
         "rule": "unclassified",
         "reason": "No allowlist entry. A write is replayed only once someone has read its handler and written down why the six safety rules hold and where its body comes from. Until then this is a visible gap, which is the point."
