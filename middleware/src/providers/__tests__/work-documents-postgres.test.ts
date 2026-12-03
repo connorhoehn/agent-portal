@@ -41,7 +41,7 @@ async function rows(statement: string, params: Parameters<typeof exec>[1] = []) 
   beforeAll(async () => {
     if (!container) throw new Error('ORGIQ_WORK_DOCUMENTS_POSTGRES_CONTAINER is required');
     const owned = execFileSync('docker', ['inspect', '--format', '{{index .Config.Labels "orgiq.validation"}}', container], { encoding: 'utf8' });
-    if (owned.trim() !== 'work-documents-postgres') throw new Error('Refusing a container without the dedicated acceptance label');
+    if (!['work-documents-postgres', 'real-stores'].includes(owned.trim())) throw new Error('Refusing a container without the dedicated acceptance label');
     await sql(`CREATE SCHEMA IF NOT EXISTS work_document_acceptance;
       ${parents}\n${migration}`);
     jest.mocked(exec).mockImplementation(rows);

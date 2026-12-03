@@ -200,7 +200,7 @@ async function seedWorld(): Promise<void> {
   beforeAll(async () => {
     if (!container) throw new Error('ORGIQ_INTERVIEWS_POSTGRES_CONTAINER is required');
     const owned = execFileSync(docker[0]!, [...docker.slice(1), 'inspect', '--format', '{{index .Config.Labels "orgiq.validation"}}', container], { encoding: 'utf8' });
-    if (owned.trim() !== 'interviews-postgres') throw new Error('Refusing a container without the dedicated acceptance label');
+    if (!['interviews-postgres', 'real-stores'].includes(owned.trim())) throw new Error('Refusing a container without the dedicated acceptance label');
     await psql(`DROP DATABASE IF EXISTS ${DB}; CREATE DATABASE ${DB};`, 'postgres');
     await psql('CREATE EXTENSION IF NOT EXISTS pgcrypto;');
     for (const file of SCHEMA_FILES) {

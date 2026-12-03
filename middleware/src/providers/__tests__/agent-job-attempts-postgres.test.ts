@@ -13,7 +13,11 @@ import { cancelJob, claimJob, claimNextJob, claimNextJobForWorker, completeJob, 
 
 const live = process.env['REAL_JOB_ATTEMPTS_POSTGRES'] === '1' ? describe : describe.skip;
 const command = promisify(execFile);
-const container = `orgiq-job-attempts-${randomUUID()}`;
+// ORGIQ_JOB_ATTEMPTS_POSTGRES_CONTAINER reuses a running, labelled container (scripts/test-real-stores.sh);
+// without it the suite starts and removes its own.
+const external = process.env['ORGIQ_JOB_ATTEMPTS_POSTGRES_CONTAINER'] ?? '';
+const container = external || `orgiq-job-attempts-${randomUUID()}`;
+const SCHEMA = 'job_attempts_acceptance';
 let created = false;
 async function docker(...args: string[]) {
   return (await command('docker', args, { timeout: 30000, maxBuffer: 4 * 1024 * 1024 })).stdout;
@@ -22,7 +26,7 @@ async function sql(statement: string): Promise<string> {
   return new Promise((resolve, reject) => {
     const child = execFile('docker', ['exec', '-i', container, 'psql', '-X', '-A', '-t', '-q', '-v', 'ON_ERROR_STOP=1', '-U', 'postgres', '-d', 'orgiq_validation'],
       { timeout: 10000, maxBuffer: 4 * 1024 * 1024 }, (error, stdout, stderr) => error ? reject(new Error(stderr || error.message)) : resolve(stdout));
-    child.stdin!.end(statement);
+    child.stdin!.end(`SET search_path TO ${SCHEMA}, public;\n${statement}`);
   });
 }
 async function run(statement: string, params: SqlParameter[] = []) {
@@ -41,14 +45,20 @@ async function run(statement: string, params: SqlParameter[] = []) {
 
 live('agent job attempts on PostgreSQL', () => {
   beforeAll(async () => {
-    await docker('run', '-d', '--name', container, '--label', 'orgiq.validation=job-attempts',
-      '-e', 'POSTGRES_HOST_AUTH_METHOD=trust', '-e', 'POSTGRES_DB=orgiq_validation', 'postgres:16-alpine');
-    created = true;
+    if (external) {
+      const owned = await docker('inspect', '--format', '{{index .Config.Labels "orgiq.validation"}}', container);
+      if (!['job-attempts', 'real-stores'].includes(owned.trim())) throw new Error('Refusing a container without the dedicated acceptance label');
+    } else {
+      await docker('run', '-d', '--name', container, '--label', 'orgiq.validation=job-attempts',
+        '-e', 'POSTGRES_HOST_AUTH_METHOD=trust', '-e', 'POSTGRES_DB=orgiq_validation', 'postgres:16-alpine');
+      created = true;
+    }
     const deadline = Date.now() + 15000;
     while (true) {
       try { await docker('exec', container, 'pg_isready', '-h', '127.0.0.1', '-U', 'postgres'); break; }
       catch (error) { if (Date.now() > deadline) throw error; await new Promise(resolve => setTimeout(resolve, 100)); }
     }
+    await sql(`DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE; CREATE SCHEMA ${SCHEMA};`);
     const schema = readFileSync('../schema/agentic_work_schema.sql', 'utf8');
     const start = schema.indexOf('CREATE TABLE IF NOT EXISTS agent_jobs');
     await sql(schema.slice(start, schema.indexOf('\n);', start) + 3));

@@ -154,7 +154,7 @@ const one = async (q: string) => (await rows(q))[0] ?? {};
   beforeAll(async () => {
     if (!container) throw new Error('ORGIQ_SPEND_HOLDS_POSTGRES_CONTAINER is required');
     const owned = execFileSync(docker[0]!, [...docker.slice(1), 'inspect', '--format', '{{index .Config.Labels "orgiq.validation"}}', container], { encoding: 'utf8' });
-    if (owned.trim() !== 'spend-holds-postgres') throw new Error('Refusing a container without the dedicated acceptance label');
+    if (!['spend-holds-postgres', 'real-stores'].includes(owned.trim())) throw new Error('Refusing a container without the dedicated acceptance label');
     await psql(`CREATE EXTENSION IF NOT EXISTS pgcrypto; DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE; CREATE SCHEMA ${SCHEMA}; SET search_path TO ${SCHEMA}, public;
       ${schema}
       ${moneySchema}`); // the DE-54/36/55 files twice: repeatable, so a re-apply must be a no-op

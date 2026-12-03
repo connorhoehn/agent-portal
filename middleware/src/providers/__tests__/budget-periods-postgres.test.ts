@@ -159,7 +159,7 @@ const ts = (v: unknown): number | null => {
   beforeAll(async () => {
     if (!container) throw new Error('ORGIQ_BUDGET_PERIODS_POSTGRES_CONTAINER is required');
     const owned = execFileSync(docker[0]!, [...docker.slice(1), 'inspect', '--format', '{{index .Config.Labels "orgiq.validation"}}', container], { encoding: 'utf8' });
-    if (owned.trim() !== 'budget-periods-postgres') throw new Error('Refusing a container without the dedicated acceptance label');
+    if (!['budget-periods-postgres', 'real-stores'].includes(owned.trim())) throw new Error('Refusing a container without the dedicated acceptance label');
     await psql(`CREATE EXTENSION IF NOT EXISTS pgcrypto; DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE; CREATE SCHEMA ${SCHEMA}; SET search_path TO ${SCHEMA}, public;
       ${base}`);
     jest.mocked(exec).mockImplementation(rows as never);

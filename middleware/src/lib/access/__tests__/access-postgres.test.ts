@@ -170,7 +170,7 @@ const reject = (requestId: string, step: number, actor: string) => run(DECIDE_ST
   beforeAll(async () => {
     if (!container) throw new Error('ORGIQ_ACCESS_POSTGRES_CONTAINER is required');
     const owned = execFileSync(docker[0]!, [...docker.slice(1), 'inspect', '--format', '{{index .Config.Labels "orgiq.validation"}}', container], { encoding: 'utf8' });
-    if (owned.trim() !== 'access-postgres') throw new Error('Refusing a container without the dedicated acceptance label');
+    if (!['access-postgres', 'real-stores'].includes(owned.trim())) throw new Error('Refusing a container without the dedicated acceptance label');
     await sql(`DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE; CREATE SCHEMA ${SCHEMA}; SET search_path TO ${SCHEMA}, public;\n${parents}\n${access}`);
   });
   beforeEach(async () => {

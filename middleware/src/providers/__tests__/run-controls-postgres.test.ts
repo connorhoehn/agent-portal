@@ -158,7 +158,7 @@ const one = async (q: string) => parseCsv(await psql(`${q};`))[0] ?? {};
   beforeAll(async () => {
     if (!container) throw new Error('ORGIQ_RUN_CONTROLS_POSTGRES_CONTAINER is required');
     const owned = execFileSync(docker[0]!, [...docker.slice(1), 'inspect', '--format', '{{index .Config.Labels "orgiq.validation"}}', container], { encoding: 'utf8' });
-    if (owned.trim() !== 'run-controls-postgres') throw new Error('Refusing a container without the dedicated acceptance label');
+    if (!['run-controls-postgres', 'real-stores'].includes(owned.trim())) throw new Error('Refusing a container without the dedicated acceptance label');
     await psql(`CREATE EXTENSION IF NOT EXISTS pgcrypto; DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE; CREATE SCHEMA ${SCHEMA}; SET search_path TO ${SCHEMA}, public;
       ${schema}
       ${controlsSchema}`);

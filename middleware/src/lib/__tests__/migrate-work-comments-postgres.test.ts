@@ -110,7 +110,7 @@ async function seedComments(n: number): Promise<void> {
   beforeAll(async () => {
     if (!container) throw new Error('ORGIQ_PAGE_THREAD_POSTGRES_CONTAINER is required');
     const owned = execFileSync(docker[0]!, [...docker.slice(1), 'inspect', '--format', '{{index .Config.Labels "orgiq.validation"}}', container], { encoding: 'utf8' });
-    if (owned.trim() !== 'page-thread-postgres') throw new Error('Refusing a container without the dedicated acceptance label');
+    if (!['page-thread-postgres', 'real-stores'].includes(owned.trim())) throw new Error('Refusing a container without the dedicated acceptance label');
     await sql(`DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE; CREATE SCHEMA ${SCHEMA}; SET search_path TO ${SCHEMA}, public;
       ${parents}\n${ledger}`);
     jest.mocked(exec).mockImplementation(rows as never);
