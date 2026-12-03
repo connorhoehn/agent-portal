@@ -11,7 +11,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import {
-  ArrowRightIcon, Button, Card, Chip, IconButton, Inline, Input, PageSection, ProgressBar, Stack,
+  ArrowRightIcon, Button, Card, Chip, FormField, IconButton, Inline, InlineAlert, Input, PageSection, ProgressBar, Stack,
   T, Table, TableBody, TableHead, TableRow, TableTd, TableTh,
 } from '@connorhoehn/ui-components/shared';
 import {
@@ -179,10 +179,10 @@ function HarnessHomePage() {
   const lastRun = runs[0] ?? null;
   const judgeModelId = lastRun?.judgeModelId ?? '—';
 
-  // ── run-now modal + active-run polling state ───────────────────────────────
-  const [modalOpen, setModalOpen] = useState(false);
-  const [modalLabel, setModalLabel] = useState('');
-  const [modalErr, setModalErr] = useState<string | null>(null);
+  // ── run-now section + active-run polling state ───────────────────────────────
+  const [runNowOpen, setRunNowOpen] = useState(false);
+  const [runNowLabel, setRunNowLabel] = useState('');
+  const [runNowErr, setRunNowErr] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   const [activeRunId, setActiveRunId] = useState<string | null>(null);
@@ -190,39 +190,39 @@ function HarnessHomePage() {
   const [activeDismissed, setActiveDismissed] = useState(false);
   const pollRef = useRef<number | null>(null);
 
-  function openModal() {
-    setModalLabel(defaultLabel());
-    setModalErr(null);
-    setModalOpen(true);
+  function openRunNow() {
+    setRunNowLabel(defaultLabel());
+    setRunNowErr(null);
+    setRunNowOpen(true);
   }
 
-  function closeModal() {
+  function closeRunNow() {
     if (submitting) return;
-    setModalOpen(false);
+    setRunNowOpen(false);
   }
 
   async function startRun() {
-    if (!modalLabel.trim()) {
-      setModalErr('Label is required.');
+    if (!runNowLabel.trim()) {
+      setRunNowErr('Label is required.');
       return;
     }
     setSubmitting(true);
-    setModalErr(null);
+    setRunNowErr(null);
     try {
       const res = await fetch('/api/observability/harness/runs', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
-        body: JSON.stringify({ label: modalLabel.trim() }),
+        body: JSON.stringify({ label: runNowLabel.trim() }),
       });
       if (!res.ok) {
         const txt = await res.text().catch(() => '');
-        setModalErr(`Failed to start run (${res.status}). ${txt.slice(0, 120)}`);
+        setRunNowErr(`Failed to start run (${res.status}). ${txt.slice(0, 120)}`);
         return;
       }
       const json = (await res.json()) as { runId?: string };
       if (!json.runId) {
-        setModalErr('Response missing runId.');
+        setRunNowErr('Response missing runId.');
         return;
       }
 
@@ -235,17 +235,17 @@ function HarnessHomePage() {
       );
       if (!exec.ok) {
         const body = (await exec.json().catch(() => ({}))) as { error?: string };
-        setModalErr(body.error ?? `Could not start the run (${exec.status}).`);
+        setRunNowErr(body.error ?? `Could not start the run (${exec.status}).`);
         return;
       }
 
       setActiveRunId(json.runId);
       setActiveStatus(null);
       setActiveDismissed(false);
-      setModalOpen(false);
+      setRunNowOpen(false);
       refreshRuns();
     } catch (e) {
-      setModalErr(e instanceof Error ? e.message : 'Network error');
+      setRunNowErr(e instanceof Error ? e.message : 'Network error');
     } finally {
       setSubmitting(false);
     }
@@ -324,7 +324,7 @@ function HarnessHomePage() {
           <Button
             variant="primary"
             size="sm"
-            onClick={openModal}
+            onClick={openRunNow}
             disabled={!!activeRunId && !activeDismissed}
           >
             Run now
@@ -343,6 +343,38 @@ function HarnessHomePage() {
           onRetry={refreshAll}
           className="mb-4"
         />
+      )}
+
+      {/* Run now opens here, at the top of the page, not in a modal (S-7, SW-10). */}
+      {runNowOpen && (
+        <PageSection size="sm" title="Start a new run" data-testid="harness-run-now-section">
+          <Stack gap="sm">
+            <FormField label="Label for this run">
+              {(wiring) => (
+                <Input
+                  {...wiring}
+                  autoFocus
+                  value={runNowLabel}
+                  onChange={(e) => setRunNowLabel(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') { e.preventDefault(); void startRun(); }
+                    if (e.key === 'Escape' && !submitting) { e.preventDefault(); closeRunNow(); }
+                  }}
+                  placeholder="manual@2026-01-01T12:00"
+                />
+              )}
+            </FormField>
+            {runNowErr && <InlineAlert tone="error">{runNowErr}</InlineAlert>}
+            <Inline gap="sm" justify="end">
+              <Button variant="secondary" size="sm" onClick={closeRunNow} disabled={submitting}>
+                Cancel
+              </Button>
+              <Button variant="primary" size="sm" onClick={startRun} disabled={submitting}>
+                {submitting ? 'Starting…' : 'Start'}
+              </Button>
+            </Inline>
+          </Stack>
+        </PageSection>
       )}
 
       {/* Header */}
@@ -588,40 +620,6 @@ function HarnessHomePage() {
         )}
       </Card>
 
-      {/* Run-now modal */}
-      {modalOpen && (
-        <Modal onClose={closeModal}>
-          <T as="p" role="heading" aria-level={3} size="sm" weight="semibold" className="mt-0 mb-3">
-            Start a new run
-          </T>
-          <Stack as="label" gap="xs" className="text-xs text-[var(--color-text-secondary)]">
-            Label for this run
-            <Input
-              autoFocus
-              value={modalLabel}
-              onChange={(e) => setModalLabel(e.target.value)}
-              placeholder="manual@2026-01-01T12:00"
-            />
-          </Stack>
-          {modalErr && (
-            <Stack
-              as="div"
-              gap="none"
-              className="text-xs mt-2.5 py-1.5 px-2.5 bg-[rgba(239,68,68,0.10)] border border-[var(--color-danger)] rounded-[4px] text-[var(--color-danger)]"
-            >
-              {modalErr}
-            </Stack>
-          )}
-          <Inline as="div" justify="end" gap="sm" className="mt-4">
-            <Button variant="secondary" size="sm" onClick={closeModal} disabled={submitting}>
-              Cancel
-            </Button>
-            <Button variant="primary" size="sm" onClick={startRun} disabled={submitting}>
-              {submitting ? 'Starting…' : 'Start'}
-            </Button>
-          </Inline>
-        </Modal>
-      )}
     </PageSection>
   );
 }
@@ -737,35 +735,6 @@ function ActiveRunBanner({
           dismiss
         </Button>
       )}
-    </Inline>
-  );
-}
-
-function Modal({
-  children,
-  onClose,
-}: {
-  children: React.ReactNode;
-  onClose: () => void;
-}) {
-  return (
-    <Inline
-      as="div"
-      align="center"
-      justify="center"
-      role="dialog"
-      aria-modal="true"
-      onClick={onClose}
-      className="fixed inset-0 bg-[rgba(0,0,0,0.4)] z-[1000]"
-    >
-      <Stack
-        as="div"
-        gap="none"
-        onClick={(e) => e.stopPropagation()}
-        className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-md py-5 px-5 min-w-[360px] max-w-[480px] shadow-[0_10px_30px_rgba(0,0,0,0.25)]"
-      >
-        {children}
-      </Stack>
     </Inline>
   );
 }

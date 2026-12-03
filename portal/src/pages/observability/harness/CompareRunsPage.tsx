@@ -22,7 +22,6 @@ import {
   CodeBlock,
   Inline,
   LoadingState,
-  Modal,
   PageSection,
   Stack,
   Table,
@@ -342,6 +341,11 @@ function CompareRunsPage() {
         </Card>
       )}
 
+      {/* The prompt-version diff opens here, under the changes it diffs, not in a modal (S-7, SW-10). */}
+      {diffEntry && (
+        <PromptDiffSection key={`${diffEntry.agentId}:${diffEntry.toVersion}`} entry={diffEntry} onClose={() => setDiffEntry(null)} />
+      )}
+
       {/* Regressions */}
       <ResultsSection
         title="Regressions"
@@ -403,10 +407,6 @@ function CompareRunsPage() {
         )}
       </Card>
 
-      {/* Prompt-version diff modal */}
-      {diffEntry && (
-        <PromptDiffModal entry={diffEntry} onClose={() => setDiffEntry(null)} />
-      )}
     </PageSection>
   );
 }
@@ -580,7 +580,7 @@ function ResponseDiff({ result }: { result: ComparedResult }) {
   );
 }
 
-function PromptDiffModal({
+function PromptDiffSection({
   entry,
   onClose,
 }: {
@@ -625,17 +625,18 @@ function PromptDiffModal({
   const title = `${entry.agentId}: p:${shortPv(entry.fromVersion)} → p:${shortPv(entry.toVersion)}`;
 
   return (
-    <Modal open onClose={onClose} title={title} maxWidth={1200} rawChildren>
+    <PageSection size="sm" title={title} data-testid="prompt-diff-section"
+      actions={<Button variant="ghost" size="sm" onClick={onClose}>Close</Button>}>
       {loading && <LoadingState label="Loading…" />}
 
       {err && (
-        <T as="div" size="xs" className="p-4 overflow-y-auto text-danger">
+        <T as="div" size="xs" className="text-danger">
           Could not load prompt versions: {err}
         </T>
       )}
 
       {!loading && !err && (
-        <Stack gap="md" className="text-xs p-4 overflow-y-auto">
+        <Stack gap="md" className="text-xs">
           <Inline gap="md" align="start">
             <Stack gap="xs" className="flex-1 min-w-0">
               <T as="div" size="xs" weight="semibold" className="text-text-tertiary tracking-wide">
@@ -652,7 +653,7 @@ function PromptDiffModal({
           </Inline>
         </Stack>
       )}
-    </Modal>
+    </PageSection>
   );
 }
 

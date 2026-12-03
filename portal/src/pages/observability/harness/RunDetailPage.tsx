@@ -15,7 +15,6 @@ import {
   CodeBlock,
   Inline,
   LoadingState,
-  Modal,
   PageSection,
   Select,
   Stack,
@@ -382,8 +381,9 @@ function RunDetailPage() {
         </Inline>
       </Card>
 
+      {/* Promotion opens here, under the run's header, not in a modal (S-7, SW-10). */}
       {promoteOpen && run.agentVersions && (
-        <PromoteModal
+        <PromoteSection
           agentVersions={run.agentVersions}
           onClose={() => setPromoteOpen(false)}
         />
@@ -694,7 +694,7 @@ function BaselinePicker({
 // Sprint 3 (M8) — list each agentId → promptVersion in agentVersions and let
 // the user promote any of them. Tracks per-agent state so the UI can show a
 // success chip immediately on click without a refetch.
-function PromoteModal({
+function PromoteSection({
   agentVersions,
   onClose,
 }: {
@@ -741,8 +741,9 @@ function PromoteModal({
   const entries = Object.entries(agentVersions).sort((a, b) => a[0].localeCompare(b[0]));
 
   return (
-    <Modal open onClose={onClose} title="Promote prompt versions" maxWidth={520} rawChildren>
-      <Stack gap="md" className="text-xs p-4 overflow-y-auto">
+    <PageSection size="sm" title="Promote prompt versions" data-testid="promote-section"
+      actions={<Button variant="ghost" size="sm" onClick={onClose}>Close</Button>}>
+      <Stack gap="md" className="text-xs">
         <Stack as="p" gap="none" className="mb-2 text-text-secondary">
           Mark these prompt versions as production-blessed. Promote per-agent so a
           partial decision (some agents OK, others still under review) stays clean.
@@ -786,7 +787,7 @@ function PromoteModal({
           })
         )}
       </Stack>
-    </Modal>
+    </PageSection>
   );
 }
 
