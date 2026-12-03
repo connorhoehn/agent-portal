@@ -376,10 +376,11 @@ async function main() {
       check(/labels session/.test(before), `no readable reason: "${before.slice(0, 200)}"`);
       await shots(page, 'l4-preview-before');
       await page.locator('[data-testid="pin-runbook"]').click();
-      const picker = page.locator('[role="dialog"]').last();
+      // S-7: the picker is a list in the page now, not a dialog; choosing a runbook pins it.
+      const picker = page.locator('[data-testid="pin-picker"]');
       await picker.waitFor({ state: 'visible', timeout: 10000 });
-      await picker.getByText(/new origin/i).first().click();
-      await picker.getByRole('button', { name: 'Pin', exact: true }).click();
+      check(await page.locator('[role="dialog"], [aria-modal="true"]').count() === 0, 'the runbook picker opened an overlay');
+      await picker.locator(`[data-testid="pin-option-${PINNED_RUNBOOK}"]`).click();
       await page.locator(`[data-testid="unpin-${PINNED_RUNBOOK}"]`).waitFor({ state: 'visible', timeout: 15000 });
       const rows = await offered.locator('[data-testid^="offered-rb-"]').evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')));
       check(rows[0] === `offered-${PINNED_RUNBOOK}`, `the pinned runbook is not first: ${JSON.stringify(rows)}`);
