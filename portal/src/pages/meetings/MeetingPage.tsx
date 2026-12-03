@@ -3,15 +3,15 @@
 // someone who was there is told when it was deleted or expired. The inviter can delete the meeting (minutes and transcript together)
 // from the header's menu. Failed minutes can be written again from the same menu, within the server's cap.
 // Layout: one meta line, "Needs you" (only when something waits on the viewer), a short summary, then the outcomes as tables
-// (Decisions, Action items, Proposals), and the transcript last, collapsed. A proposal row opens its detail in a drawer; someone who
+// (Decisions, Action items, Proposals), and the transcript last, collapsed. A proposal row opens its detail in the right-hand pane; someone who
 // still owes an answer is asked with the call's own deck prompt in the page's composer deck ("Answer" brings that proposal to the
 // front). A person a proposal names who was not in the call sees only the proposals. A consent that completes one runs it in the
 // executor's browser here (MeetingTurnRunner).
 import { useCallback, useMemo, useState, type MouseEvent, type ReactNode } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import {
-  Button, ChevronIcon, DataTable, DetailPage, DetailSection, Disclosure, Drawer, DropdownMenu, EmptyState, Inline, Link, LoadingState, MetaLine,
-  IconButton, MoreIcon, Prose, Stack, StatusPill, T,
+  Button, ChevronIcon, DataTable, DetailPage, DetailSection, Disclosure, DropdownMenu, EmptyState, Inline, Link, LoadingState, MetaLine,
+  CloseIcon, IconButton, MoreIcon, PageSection, Prose, Stack, StatusPill, T,
   type DataTableColumn, type DropdownMenuItem,
 } from '@connorhoehn/ui-components/shared';
 import type { ComposerPrompt } from '@connorhoehn/ui-components/social/rich-composer';
@@ -177,7 +177,8 @@ export default function MeetingPage() {
   // Portraits come with the meeting's people and with everyone a proposal names (the server reads both the same way); anyone else
   // draws initials.
   const people = [...(m?.attendees ?? []), ...proposals.flatMap((p) => [p.executor, ...p.named, ...p.responses])];
-  const drawer = <ProposalDrawer people={people} meetingInitiativeId={m?.initiativeId ?? null} p={detail} onClose={() => setDetailId(null)} onAsk={(p) => { setDetailId(null); ask(p); }} afterAct={refreshProposals} />;
+  // A proposal's detail opens in the page's right-hand pane, never a drawer (ledger S-7).
+  const aside = detail ? <ProposalDetail people={people} meetingInitiativeId={m?.initiativeId ?? null} p={detail} onClose={() => setDetailId(null)} onAsk={(p) => { setDetailId(null); ask(p); }} afterAct={refreshProposals} /> : undefined;
 
   // The proposals table: statement · what it does · status · people with their answers · the row's one action. Open ones first.
   const proposalColumns: DataTableColumn<ProposalView>[] = [
@@ -204,13 +205,12 @@ export default function MeetingPage() {
   if (!m && proposals.length) {
     return (
       <>
-        <DetailPage data-testid="meeting-page" title="Proposals from a meeting"
+        <DetailPage data-testid="meeting-page" title="Proposals from a meeting" aside={aside}
           meta={<MetaLine size="sm" items={['You were named in a proposal from this meeting, or asked to run it', 'Only the proposals that need you are shown']} />}>
           <Stack gap="md" className="pb-6">
             <DetailSection title="Proposals" as="h2" hint={String(proposals.length)} first>{proposalTable('meeting-proposals')}</DetailSection>
           </Stack>
         </DetailPage>
-        {drawer}
         {runner}
         {prompts.length > 0 && <CollectionCommandHost key="dialogue" adapter={adapter} prompts={prompts} />}
       </>
@@ -267,6 +267,7 @@ export default function MeetingPage() {
       <DetailPage
         data-testid="meeting-page"
         title={m.callName}
+        aside={aside}
         meta={(
           <Stack gap="xs">
             <MetaLine size="sm" data-testid="meeting-meta" items={[
@@ -346,7 +347,6 @@ export default function MeetingPage() {
         </Stack>
       </DetailPage>
 
-      {drawer}
       {runner}
       {prompts.length > 0 && <CollectionCommandHost key="dialogue" adapter={adapter} prompts={prompts} />}
     </>
@@ -365,25 +365,26 @@ function ProposalRowAction({ p, onAsk, onOpen }: { p: ProposalView; onAsk: (p: P
  * A proposal's detail, opened from its row: the lines Milo heard (the server sends them only to people who were in the call), what it
  * does, who it needs and what they answered (objection reasons included), how it ended with its link, and the quiet actions.
  */
-function ProposalDrawer({ p, people, meetingInitiativeId, onClose, onAsk, afterAct }: {
-  p: ProposalView | null; people: ReadonlyArray<{ name: string; avatarUrl?: string | null }>; meetingInitiativeId: string | null;
+function ProposalDetail({ p, people, meetingInitiativeId, onClose, onAsk, afterAct }: {
+  p: ProposalView; people: ReadonlyArray<{ name: string; avatarUrl?: string | null }>; meetingInitiativeId: string | null;
   onClose: () => void; onAsk: (p: ProposalView) => void; afterAct: () => void;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const act = (run: (callId: string) => Promise<string | null>) => {
-    if (!p?.callId || busy) return;
+    if (!p.callId || busy) return;
     setBusy(true); setError(null);
     void run(p.callId).then((why) => { setError(why); setBusy(false); afterAct(); });
   };
-  const href = p ? resultHref(p) : null;
-  const pill = p ? proposalPill(p) : null;
-  const withdraw = p && p.you.response !== null && isAnswerable(p);
-  const closing = p ? stateLine(p) : null;
-  const lines = p ? [recordsLine(p), p.state === 'open' ? needsLine(p) : null, blockedLine(p), expiryLine(p)].filter((l): l is string => !!l) : [];
+  const href = resultHref(p);
+  const pill = proposalPill(p);
+  const withdraw = p.you.response !== null && isAnswerable(p);
+  const closing = stateLine(p);
+  const lines = [recordsLine(p), p.state === 'open' ? needsLine(p) : null, blockedLine(p), expiryLine(p)].filter((l): l is string => !!l);
   return (
-    <Drawer open={!!p} onClose={() => { setError(null); onClose(); }} title={p?.statement ?? ''} subtitle={p ? eyebrowOf(p) : ''} width={440} data-testid="meeting-proposal-detail" closeTestId="meeting-proposal-detail-close">
-      {p && pill && (
+    <Stack gap="none" className="min-h-0 overflow-y-auto p-4" data-testid="meeting-proposal-detail">
+    <PageSection size="sm" title={p.statement} description={eyebrowOf(p)}
+      actions={<IconButton size="sm" variant="ghost" icon={<CloseIcon size={16} />} aria-label="Close the proposal" onClick={() => { setError(null); onClose(); }} data-testid="meeting-proposal-detail-close" />}>
         <Stack gap="md">
           <Inline gap="sm" align="center" wrap><StatusPill tone={pill.tone} label={pill.label} size="sm" /></Inline>
           <DetailSection title="What it does" first><OutcomeWords p={p} full meetingInitiativeId={meetingInitiativeId} />{lines.map((l, i) => <T key={i} size="sm" tone="secondary" wrap>{l}</T>)}</DetailSection>
@@ -420,7 +421,7 @@ function ProposalDrawer({ p, people, meetingInitiativeId, onClose, onAsk, afterA
           </Inline>
           {error && <T size="sm" tone="danger" wrap role="alert">{error}</T>}
         </Stack>
-      )}
-    </Drawer>
+    </PageSection>
+    </Stack>
   );
 }
