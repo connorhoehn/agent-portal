@@ -12,12 +12,12 @@
 // private room is listed to its creator and members only). A row opens the
 // room in the pane (`/social/rooms?room=<slug>`), where Join call is.
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo } from 'react';
 import * as hangoutRooms from '@connorhoehn/realtime-modules/client/hangout-rooms';
 import {
   createHangoutRoomRow, createHangoutRoomsSection, createWrappedHangoutRoomsList, NewHangoutRoomDialog,
 } from '@connorhoehn/ui-components/integrations/realtime';
-import { Button, LoadingState, Modal, Stack, T } from '@connorhoehn/ui-components/shared';
+import { Button, InlineAlert, LoadingState, Stack, T } from '@connorhoehn/ui-components/shared';
 import { writeJson } from '../../lib/writeJson';
 import { useSocialPlane } from './socialPlane';
 import { hangoutRoomsFrom, type SocialRoom, type SocialSource } from './socialPlatform';
@@ -40,21 +40,28 @@ export interface RoomsFetch {
 }
 
 /**
- * The library's NewHangoutRoomDialog for a ManageChannels holder. The host
- * gates its entry points; the fallback also handles authority changing while
- * a dialog is already open.
+ * The library's NewHangoutRoomDialog as a section in the page (ui-components 2.556.0,
+ * S-7 / SW-10): the workspace draws it at the top of its pane, never as a modal. The
+ * host gates its entry points; the fallback also handles authority changing while
+ * the form is already open, as a dismissible notice in the same place.
  */
-export function RoomCreateDialog({ open, onClose, mayCreate, createRoom, onCreated }: {
+export function RoomCreateForm({ open, onClose, mayCreate, createRoom, onCreated }: {
   open: boolean; onClose: () => void; mayCreate: boolean; createRoom: unknown; onCreated: (slug: string) => void;
 }) {
+  if (!open) return null;
   return mayCreate
-    ? <NewHangoutRoomDialog title="New hangout" submitLabel="Create hangout" open={open} onClose={onClose} onCreate={createRoom as never} onCreated={(room: { slug: string }) => onCreated(room.slug)} />
+    ? <NewHangoutRoomDialog variant="section" title="New hangout" submitLabel="Create hangout" open={open} onClose={onClose} onCreate={createRoom as never} onCreated={(room: { slug: string }) => onCreated(room.slug)} />
     : (
-      <Modal open={open} onClose={onClose} title="Rooms are opened by moderators" maxWidth={420}
-        footer={<Button variant="primary" size="sm" onClick={onClose}>OK</Button>}>
-        Anyone here can join a room. Opening a new one takes a moderator or a community admin — ask one in #general.
-      </Modal>
+      <InlineAlert tone="info" onDismiss={onClose} data-testid="social-room-create-refused">
+        Rooms are opened by moderators. Anyone here can join a room. Opening a new one takes a moderator or a community admin — ask one in #general.
+      </InlineAlert>
     );
+}
+
+/** The rooms wrapper owns its create flag; hand an open straight to the page's form and close the wrapper's. */
+function CreateHandOff({ onCreate, onClose }: { onCreate: () => void; onClose: () => void }) {
+  useEffect(() => { onClose(); onCreate(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  return null;
 }
 
 export function useRoomsModel(rooms: RoomsFetch) {
@@ -73,13 +80,14 @@ export function useRoomsModel(rooms: RoomsFetch) {
   }), [rooms.data, rooms.isLoading, rooms.error, rooms.refresh, api]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
-export default function SocialRoomsSection({ rooms, mayCreate, onOpen, onBrowse, collapsed, onToggleCollapse }: {
+export default function SocialRoomsSection({ rooms, mayCreate, onOpen, onBrowse, onCreate, collapsed, onToggleCollapse }: {
   rooms: RoomsFetch; mayCreate: boolean; onOpen: (slug: string) => void; onBrowse: () => void;
+  /** Opens the page's New hangout form (RoomCreateForm, in the workspace pane). */
+  onCreate: () => void;
   /** The rail's own heading and fold (ui-components 2.432.0): the host remembers it with the rail's other sections. */
   collapsed?: boolean; onToggleCollapse?: (next: boolean) => void;
 }) {
   const model = useRoomsModel(rooms);
-  const [emptyCreate, setEmptyCreate] = useState(false);
   // The wrapper's built-in create action is unconditional. Readers use the
   // same library header/rows without that action; authority stays in this adapter.
   // No CSS hiding and no creation control whose only outcome is a denial.
@@ -105,12 +113,11 @@ export default function SocialRoomsSection({ rooms, mayCreate, onOpen, onBrowse,
       onBrowseAll={onBrowse}
       renderEmpty={<>
         <RailSectionHeader label="Hangouts" count={0} collapsed={!!collapsed} onToggleCollapse={onToggleCollapse}
-          actions={[{ label: 'New hangout', onClick: () => setEmptyCreate(true) }]} />
+          actions={[{ label: 'New hangout', onClick: onCreate }]} />
         {!collapsed && <Stack gap="sm" className={RAIL_SECTION_CONTENT_INSET}><T size="sm" tone="secondary" wrap>No hangouts available yet. Create a hangout, then configure its rooms.</T></Stack>}
-        <RoomCreateDialog open={emptyCreate} onClose={() => setEmptyCreate(false)} mayCreate={mayCreate} createRoom={model.createRoom} onCreated={onOpen} />
       </>}
       renderCreateDialog={({ open, onClose }: { open: boolean; onClose: () => void }) => (
-        <RoomCreateDialog open={open} onClose={onClose} mayCreate={mayCreate} createRoom={model.createRoom} onCreated={onOpen} />
+        open ? <CreateHandOff onCreate={onCreate} onClose={onClose} /> : null
       )}
     />
     {rooms.data && rooms.error && !collapsed && <Stack gap="none" className={RAIL_SECTION_CONTENT_INSET}>

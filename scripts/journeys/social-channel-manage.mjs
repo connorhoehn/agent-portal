@@ -419,6 +419,35 @@ try {
   const teamLogged = await until(async () => (await miraPage2.getByTestId('social-moderation-log').getByText('Removed from the team').count()) > 0, 20_000);
   check('the moderation log lists the team removal', !!teamLogged);
 
+  // ── S-7 (SW-10): Create a channel and Create a team open in the page, not in a popover or dialog. ──
+  const dialogsOn = (page) => page.locator('[role="dialog"], [aria-modal="true"]').count();
+  const clickAction = async (page, testId) => {
+    const direct = page.getByTestId(testId).first();
+    if (await direct.isVisible().catch(() => false)) { await direct.click(); return; }
+    // A rail heading's actions may sit behind its ⋯ menu.
+    await direct.evaluate((el) => el.click());
+  };
+  await miraPage2.goto(`${PORTAL}/social/channels`, { waitUntil: 'domcontentloaded' });
+  await miraPage2.getByTestId('social-create-channel').first().waitFor({ state: 'attached', timeout: 20_000 });
+  await clickAction(miraPage2, 'social-create-channel');
+  const channelForm = miraPage2.getByTestId('social-create-channel-dialog-section');
+  const channelFormShown = await until(async () => channelForm.isVisible(), 10_000);
+  check('Create a channel opens as a section in the page, with no dialog', !!channelFormShown && (await dialogsOn(miraPage2)) === 0
+    && (await miraPage2.getByTestId('social-chat-pane').getByTestId('social-create-channel-dialog-section').count()) === 1);
+  await shot(miraPage2, '09a-create-channel-in-page');
+  await miraPage2.getByTestId('social-create-channel-dialog-cancel').click();
+  check('Cancel closes the channel form', !!(await until(async () => (await channelForm.count()) === 0, 5_000)));
+  await miraPage2.goto(`${PORTAL}/social/teams`, { waitUntil: 'domcontentloaded' });
+  await miraPage2.getByTestId('social-team-tree-create-team').first().waitFor({ state: 'attached', timeout: 20_000 });
+  await clickAction(miraPage2, 'social-team-tree-create-team');
+  const teamForm = miraPage2.getByTestId('social-create-team-dialog-section');
+  const teamFormShown = await until(async () => teamForm.isVisible(), 10_000);
+  check('Create a team opens as a section in the page, with no dialog', !!teamFormShown && (await dialogsOn(miraPage2)) === 0);
+  await shot(miraPage2, '09b-create-team-in-page');
+  await teamForm.press('Escape');
+  check('Escape closes the team form', !!(await until(async () => (await teamForm.count()) === 0, 5_000)));
+  await miraPage2.goto(`${PORTAL}/social/configuration`, { waitUntil: 'domcontentloaded' });
+
   // ── Configuration's first setting: who creates channels (CM-9). ──
   const lenaSets = (await lenaCtx.request.patch(`${PORTAL}/api/social/settings`, { data: { channelCreation: 'admins' } })).status();
   check('a moderator cannot change the setting (403)', lenaSets === 403, String(lenaSets));

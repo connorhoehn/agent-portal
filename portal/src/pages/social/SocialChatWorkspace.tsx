@@ -67,7 +67,7 @@ import { roomSummaryTargets } from './socialRoomSummary';
 import RoomPane from './RoomPane';
 import { useRoomDirectory } from './useRoomDirectory';
 import RoomDirectory from './RoomDirectory';
-import SocialRoomsSection, { RoomCreateDialog, useRoomsModel } from './SocialRoomsSection';
+import SocialRoomsSection, { RoomCreateForm, useRoomsModel } from './SocialRoomsSection';
 import {
   CHANNEL_PREFIX, DM_PREFIX, activeNow, railSectionsFor, channelHref, channelRailItems, dmCandidates, dmHref, dmPeers, dmRailItems, dmTitle,
   conversationRecordings, matchesRailFilter, mentionItems, messageHitRailItems, privacyForApi, slugFromChannel, socialInbox, withPresence,
@@ -374,8 +374,6 @@ export default function SocialChatWorkspace({ route, embedding }: { route: Socia
   const mounted = useRef(true);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   useEffect(() => { setBusy(false); setProblem(null); setPreferenceProblem(null); }, [teamScope]);
-  const channelAnchor = useRef<HTMLElement | null>(null);
-  const teamAnchor = useRef<HTMLElement | null>(null);
   const [creatingChannel, setCreatingChannel] = useState(false);
   const [creatingTeam, setCreatingTeam] = useState(false);
   const [adding, setAdding] = useState(false);
@@ -570,7 +568,7 @@ export default function SocialChatWorkspace({ route, embedding }: { route: Socia
           onLeaveTeam={(teamId) => { void teamMembership('DELETE', me, teamId); }}
           collapsed={rail.isFolded('Teams')}
           onToggleCollapse={(next) => rail.setFolded('Teams', next)}
-          {...(mayManageTeams ? { onCreateTeam: (trigger: HTMLElement) => { teamAnchor.current = trigger; setCreatingTeam(true); } } : {})}
+          {...(mayManageTeams ? { onCreateTeam: () => setCreatingTeam(true) } : {})}
           data-testid="social-team-tree"
         />
         {teamsFetch.error && !rail.isFolded('Teams') && <Stack gap="none" className={RAIL_SECTION_CONTENT_INSET}><SocialReadStatus source="Teams" read={teamsFetch} retry={teamsFetch.refresh} testId="social-teams-read-status" /></Stack>}
@@ -581,7 +579,7 @@ export default function SocialChatWorkspace({ route, embedding }: { route: Socia
       id: 'rooms', label: 'Hangouts',
       node: <SocialRoomsSection rooms={roomsFetch} mayCreate={mayCreateChannel}
         collapsed={rail.isFolded('Rooms')} onToggleCollapse={(next) => rail.setFolded('Rooms', next)}
-        onBrowse={() => navigate(`${base}/rooms`)}
+        onBrowse={() => navigate(`${base}/rooms`)} onCreate={() => setCreatingRoom(true)}
         onOpen={(slug) => navigate(`${base}/rooms?room=${encodeURIComponent(slug)}`)} />,
     },
   ];
@@ -639,7 +637,7 @@ export default function SocialChatWorkspace({ route, embedding }: { route: Socia
         ...(mayCreateTextChannel ? {
           Channels: [{
             label: 'Create a channel', icon: <PlusIcon size={12} />,
-            onClick: (trigger: HTMLElement) => { channelAnchor.current = trigger; setCreatingChannel(true); },
+            onClick: () => setCreatingChannel(true),
             'data-testid': 'social-create-channel',
           }],
         } : {}),
@@ -761,7 +759,7 @@ export default function SocialChatWorkspace({ route, embedding }: { route: Socia
             description={mayCreateTextChannel
               ? 'Channels are where a community talks in the open. None exist in this workspace yet — create the first one.'
               : 'Channels are where a community talks in the open. None exist in this workspace yet; a moderator can create one.'}
-            {...(mayCreateTextChannel ? { action: <Button variant="primary" size="sm" onClick={(e) => { channelAnchor.current = e.currentTarget; setCreatingChannel(true); }} data-testid="social-empty-create-channel">Create a channel</Button> } : {})} />
+            {...(mayCreateTextChannel ? { action: <Button variant="primary" size="sm" onClick={() => setCreatingChannel(true)} data-testid="social-empty-create-channel">Create a channel</Button> } : {})} />
           : <EmptyState align="start" title="Pick a channel" description="Choose a channel on the left to read it. A channel you are not in shows a Join button first." />;
       }
       if (!openChannel) return <EmptyState align="start" testId="social-channel-missing" title={`#${slug} is not available`} description="This channel does not exist, or it is private and you are not a member." />;
@@ -871,7 +869,7 @@ export default function SocialChatWorkspace({ route, embedding }: { route: Socia
         description={mayManageTeams
           ? 'A team groups people and their channels. Create one and add the people it is for.'
           : 'A team groups people and their channels. A moderator adds you to one.'}
-        {...(mayManageTeams ? { action: <Button variant="primary" size="sm" onClick={(e) => { teamAnchor.current = e.currentTarget; setCreatingTeam(true); }} data-testid="social-empty-create-team">New team</Button> } : {})} />;
+        {...(mayManageTeams ? { action: <Button variant="primary" size="sm" onClick={() => setCreatingTeam(true)} data-testid="social-empty-create-team">New team</Button> } : {})} />;
     }
     return <EmptyState align="start" title="Pick a channel" description="Choose a team's channel on the left to read it, or open a team's ⋯ menu to see who is on it." />;
   }
@@ -888,6 +886,26 @@ export default function SocialChatWorkspace({ route, embedding }: { route: Socia
     </>;
   }
 
+  /**
+   * Create a channel, team or hangout and add people to a team open in the page, at the top of the
+   * pane above the list or conversation (ui-components 2.556.0 section forms; S-7, audit SW-10):
+   * no popover or modal over the workspace. Cancel and Escape close them.
+   */
+  function forms() {
+    return <>
+      {creatingChannel && <CreateChannelDialog variant="section" open teamName="Social"
+        onCreate={createChannel} onClose={() => setCreatingChannel(false)} data-testid="social-create-channel-dialog" />}
+      {creatingTeam && <CreateTeamDialog variant="section" open onCreate={createTeam} onClose={() => setCreatingTeam(false)} data-testid="social-create-team-dialog" />}
+      <RoomCreateForm open={creatingRoom} onClose={() => setCreatingRoom(false)} mayCreate={mayCreateChannel}
+        createRoom={roomsModel.createRoom} onCreated={(slug) => navigate(`${base}/rooms?room=${encodeURIComponent(slug)}`)} />
+      {adding && <AddPeoplePicker variant="section" open onClose={() => setAdding(false)} title="Add people to the team"
+        candidates={candidates.map((c) => ({ userId: c.userId, displayName: c.displayName, ...(c.hint ? { subtitle: c.hint } : {}) }))}
+        searchPlaceholder="Find a person" emptyMessage="Everyone in this workspace is already on the team." busy={busy}
+        onAdd={async (ids) => { for (const id of ids) await teamMembership('POST', id); setAdding(false); }}
+        data-testid="social-team-candidates" />}
+    </>;
+  }
+
   // These panes render their own visible h1; shelf and picker states still need the workspace heading.
   const paneHasHeading = !shelf && !picking && (route === 'calls' || route === 'recordings'
     || (route === 'rooms' && !!roomsFetch.data && (!roomSlug || rooms.some(room => room.slug === roomSlug))));
@@ -900,7 +918,7 @@ export default function SocialChatWorkspace({ route, embedding }: { route: Socia
   // 9 November night: /iq/communication at 390 squeezed the conversation to one character wide).
   const paneOpen = !!shelf || picking || route === 'calls' || route === 'recordings' || route === 'rooms'
     || (route === 'dms' && !!lobby) || (route === 'channels' && !!slug) || (route === 'teams' && (!!teamChannel || !!managing))
-    || !!embedding?.pane;
+    || !!embedding?.pane || creatingChannel || creatingTeam || creatingRoom || adding;
   const [narrowList, setNarrowList] = useState(false);
   useEffect(() => { setNarrowList(false); }, [location.key]);
   const narrowBack = () => {
@@ -925,12 +943,14 @@ export default function SocialChatWorkspace({ route, embedding }: { route: Socia
       <Stack as="section" aria-label={PAGE_TITLE[route]} gap="sm" ref={headerDensity.contentRef} data-testid="social-chat-pane"
         className={`min-h-0 min-w-0 flex-1 overflow-hidden${conversationOpen ? ' [--ui-content-gutter:var(--ui-page-gutter,1.5rem)]' : ''}`}>
         {alerts()}
+        {forms()}
         {conversationPane()}
       </Stack>
     </SectionContent>
   ) : (
     <Stack as="section" aria-label={PAGE_TITLE[route]} gap="sm" className="min-h-0 min-w-0 flex-1 overflow-hidden" data-testid="social-chat-pane">
       {alerts()}
+      {forms()}
       {conversationPane()}
     </Stack>
   );
@@ -947,18 +967,6 @@ export default function SocialChatWorkspace({ route, embedding }: { route: Socia
           </ExplorerLayout>
         ) : <>{railNode}{paneNode}</>}
       </ViewportFillRegion>
-      {/* Always anchored to the control that opened them: centred, the
-          library's PopoverForm has no Escape (docs/ui-components-queue.md). */}
-      <CreateChannelDialog open={creatingChannel} teamName="Social" anchor={channelAnchor}
-        onCreate={createChannel} onClose={() => setCreatingChannel(false)} data-testid="social-create-channel-dialog" />
-      <RoomCreateDialog open={creatingRoom} onClose={() => setCreatingRoom(false)} mayCreate={mayCreateChannel}
-        createRoom={roomsModel.createRoom} onCreated={(slug) => navigate(`${base}/rooms?room=${encodeURIComponent(slug)}`)} />
-      <CreateTeamDialog open={creatingTeam} anchor={teamAnchor} onCreate={createTeam} onClose={() => setCreatingTeam(false)} data-testid="social-create-team-dialog" />
-      <AddPeoplePicker open={adding} onClose={() => setAdding(false)} title="Add people to the team"
-        candidates={candidates.map((c) => ({ userId: c.userId, displayName: c.displayName, ...(c.hint ? { subtitle: c.hint } : {}) }))}
-        searchPlaceholder="Find a person" emptyMessage="Everyone in this workspace is already on the team." busy={busy}
-        onAdd={async (ids) => { for (const id of ids) await teamMembership('POST', id); setAdding(false); }}
-        data-testid="social-team-candidates" />
     </Stack>
   );
 }
