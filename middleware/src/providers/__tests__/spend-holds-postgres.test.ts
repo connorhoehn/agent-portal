@@ -21,6 +21,7 @@ import { exec, withTransaction } from '../aurora.js';
 import { _resetColumnProbes } from '../column-probe.js';
 import { reserveSpend } from '../../lib/spend-holds.js';
 import { recordSpend } from '../spend-ledger.js';
+import { backfillSpendLedger } from '../../lib/backfill-spend-ledger.js';
 import { getBudget, upsertAllocation } from '../budgets.js';
 import { userSpendThisPeriod, upsertUserBudget } from '../user-budgets.js';
 
@@ -177,6 +178,8 @@ const one = async (q: string) => (await rows(q))[0] ?? {};
         VALUES ('00000000-0000-0000-0000-0000000000b1', 'nightly', 'story', 'x', 'p-alpha', 'amazon.nova-pro-v1:0', 'cron');
       INSERT INTO bot_runs (id, bot_id, trigger, status, cost_usd, started_at) VALUES
         ('00000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-0000000000b1', 'cron', 'done', 2.5, NOW());`);
+    // Budgets read the spend ledger by default (P-13): book the seeded bot runs into it.
+    await backfillSpendLedger({ dryRun: false });
   });
 
   it('20 parallel reserveSpend calls never hold more than allocated − spent', async () => {
@@ -313,6 +316,7 @@ const one = async (q: string) => (await rows(q))[0] ?? {};
     // Last month the cron bot spent $3 → auto reserve $3.30 (x1.1); this month it spent $2.50.
     await psql(`INSERT INTO bot_runs (id, bot_id, trigger, status, cost_usd, started_at) VALUES
       ('00000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-0000000000b1', 'cron', 'done', 3, date_trunc('month', NOW()) - INTERVAL '2 days')`);
+    await backfillSpendLedger({ dryRun: false });
     const row = (await getBudget('p-alpha'))!;
     expect(row).toMatchObject({ reserveSource: 'auto', reserveUsd: 3.3, floorSpentUsd: 2.5, discretionarySpentUsd: 0 });
     expect(row.discretionaryRemainingUsd).toBeCloseTo(10 - 3.3, 4);

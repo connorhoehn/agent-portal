@@ -21,6 +21,7 @@ import { exec, withTransaction } from '../aurora.js';
 import { _resetColumnProbes } from '../column-probe.js';
 import { reserveSpend } from '../../lib/spend-holds.js';
 import { getBudget, listBudgets, upsertAllocation } from '../budgets.js';
+import { backfillSpendLedger } from '../../lib/backfill-spend-ledger.js';
 import {
   budgetWindowsCteSql, currentPeriod, periodStartForSql, previousPeriod, withBudgetWindowsSql,
   type BudgetPeriod, type SprintSpan,
@@ -267,6 +268,7 @@ const ts = (v: unknown): number | null => {
         ${run(1, 15, `date_trunc('month', NOW()) - INTERVAL '10 days'`)},
         ${run(2, null, `date_trunc('month', NOW()) - INTERVAL '9 days'`)},
         ${run(3, 2, `NOW() - INTERVAL '1 second'`)};`);
+    await backfillSpendLedger({ dryRun: false }); // budgets read the spend ledger by default (P-13)
     const results = await Promise.all(Array.from({ length: 5 }, () => getBudget('p-alpha')));
     for (const r of results) expect(r).toMatchObject({ allocatedUsd: 40, carryInUsd: 10, effectiveAllocatedUsd: 50, spentThisPeriodUsd: 2 });
     await getBudget('p-alpha');
@@ -281,6 +283,7 @@ const ts = (v: unknown): number | null => {
     await world();
     await psql(`INSERT INTO initiative_budgets (org_project_id, allocated_usd, carry_over) VALUES ('p-alpha', 10, 'overspend');
       INSERT INTO bot_runs (id, bot_id, trigger, status, cost_usd, started_at) VALUES ${run(4, 14, `date_trunc('month', NOW()) - INTERVAL '3 days'`)};`);
+    await backfillSpendLedger({ dryRun: false }); // budgets read the spend ledger by default (P-13)
     const r = await reserveSpend({ initiativeId: 'p-alpha', actorId: null, source: 'box_task', sourceId: 'box-p:1', forecast: { costUsdP75: 7 }, expiresInMs: 60_000 });
     expect(r).toMatchObject({ kind: 'confirm', gate: 'allocation', allocation: { allocatedUsd: 6, carryInUsd: -4 } });
     await psql(`UPDATE initiative_budgets SET carry_over = 'none'`);
@@ -292,6 +295,7 @@ const ts = (v: unknown): number | null => {
     await world();
     await psql(`INSERT INTO initiative_budgets (org_project_id, allocated_usd) VALUES ('p-alpha', 10);
       INSERT INTO bot_runs (id, bot_id, trigger, status, cost_usd, started_at) VALUES ${run(5, 3, `NOW() - INTERVAL '1 second'`)};`);
+    await backfillSpendLedger({ dryRun: false }); // budgets read the spend ledger by default (P-13)
     const row = await upsertAllocation('p-alpha', 10, 'u-eli', { period: 'quarterly', carryOver: 'unspent' });
     expect(row).toMatchObject({ period: 'quarterly', carryOver: 'unspent', carryInUsd: 0 });
     expect(String(row!.periodKey)).toMatch(/^\d{4}-Q[1-4]$/);
@@ -309,6 +313,7 @@ const ts = (v: unknown): number | null => {
       INSERT INTO bot_runs (id, bot_id, trigger, status, cost_usd, started_at) VALUES
         ${run(6, 4, `date_trunc('month', NOW()) - INTERVAL '1 second'`)},
         ${run(7, 1.25, `date_trunc('month', NOW())`)};`);
+    await backfillSpendLedger({ dryRun: false }); // budgets read the spend ledger by default (P-13)
     const row = (await getBudget('p-alpha'))!;
     expect(row).toMatchObject({ period: 'monthly', spentThisPeriodUsd: 1.25, carryInUsd: 0, effectiveAllocatedUsd: 10 });
     const month = await one(`SELECT date_trunc('month', NOW()) AS m`);
