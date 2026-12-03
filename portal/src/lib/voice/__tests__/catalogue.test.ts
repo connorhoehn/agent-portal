@@ -151,3 +151,11 @@ test('G55: create kinds, their dock actions and field sets match the middleware;
   assert.ok(work.parameters.properties['focus'], 'queue_work takes focus');
   assert.match(work.description, /scope "this-page" builds it for the initiative in view, and focus carries what it should cover/);
 });
+
+test('W-13: the ingest pages open for the org leader as the ingest API reads for them, and stay closed to a member', () => {
+  const ingest = NAVIGATE_PAGE_IDS.filter((p) => p.id.startsWith('ingest-'));
+  assert.equal(ingest.length, 5);
+  for (const p of ingest) {
+    assert.deepEqual([...(p.roles ?? [])].sort(), ['hr-admin', 'org-leader'], p.id);
+  }
+});

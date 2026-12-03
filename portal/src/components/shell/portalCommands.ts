@@ -68,6 +68,8 @@ interface RecentRun {
 // and the matching RequireRole in App.tsx — the palette never offers a jump that bounces.
 const PLATFORM = ['org-leader', 'hr-admin'];
 const BUILD = ['hr-admin'];
+// W-13: the ingest pages read for the org leader too (writes stay ManageIngest).
+const INGEST_READERS = ['hr-admin', 'org-leader'];
 const BUDGETS = ['program-owner', 'org-leader', 'hr-admin'];   // ManageBudgets
 const BOTS = ['sme', 'program-owner', 'org-leader', 'hr-admin']; // ManageBots
 const CHANGES = ['program-owner', 'hr-admin', 'org-leader', 'sme']; // the queue, or its Policies tab
@@ -193,15 +195,15 @@ export const PAGES: readonly PageEntry[] = [
     keywords: ['architecture', 'agent', 'fleet', 'topology'] },
   { label: 'Knowledge',          hint: 'Sources, ingestion, and the knowledge bases agents retrieve from', path: '/admin/knowledge', tenant: 'admin', group: 'Operate', pageId: 'knowledge', roles: PLATFORM,
     keywords: ['knowledge', 'source', 'ingestion', 'kb', 'knowledge base'] },
-  { label: 'Ingest sources',     hint: 'What content is pulled in',           path: '/admin/ingest/crawl',                         tenant: 'admin',  group: 'Operate', pageId: 'ingest-sources', roles: BUILD,
+  { label: 'Ingest sources',     hint: 'What content is pulled in',           path: '/admin/ingest/crawl',                         tenant: 'admin',  group: 'Operate', pageId: 'ingest-sources', roles: INGEST_READERS,
     keywords: ['ingest', 'crawl', 'source'] },
-  { label: 'Ingest runs',        hint: 'What each pull did',                  path: '/admin/ingest/history',                       tenant: 'admin',  group: 'Operate', pageId: 'ingest-runs', roles: BUILD,
+  { label: 'Ingest runs',        hint: 'What each pull did',                  path: '/admin/ingest/history',                       tenant: 'admin',  group: 'Operate', pageId: 'ingest-runs', roles: INGEST_READERS,
     keywords: ['ingest', 'run', 'history'] },
-  { label: 'Ingest storage',     hint: 'Where documents land',                path: '/admin/ingest/storage',                       tenant: 'admin',  group: 'Operate', pageId: 'ingest-storage', roles: BUILD,
+  { label: 'Ingest storage',     hint: 'Where documents land',                path: '/admin/ingest/storage',                       tenant: 'admin',  group: 'Operate', pageId: 'ingest-storage', roles: INGEST_READERS,
     keywords: ['ingest', 'storage', 'document'] },
-  { label: 'KB sync',            hint: 'Storage → knowledge base',            path: '/admin/ingest/sources',                       tenant: 'admin',  group: 'Operate', pageId: 'ingest-kb-sync', roles: BUILD,
+  { label: 'KB sync',            hint: 'Storage → knowledge base',            path: '/admin/ingest/sources',                       tenant: 'admin',  group: 'Operate', pageId: 'ingest-kb-sync', roles: INGEST_READERS,
     keywords: ['kb', 'sync', 'knowledge base', 'ingest'] },
-  { label: 'Ingest schedule',    hint: 'How often it re-syncs',               path: '/admin/ingest/schedules',                     tenant: 'admin',  group: 'Operate', pageId: 'ingest-schedule', roles: BUILD,
+  { label: 'Ingest schedule',    hint: 'How often it re-syncs',               path: '/admin/ingest/schedules',                     tenant: 'admin',  group: 'Operate', pageId: 'ingest-schedule', roles: INGEST_READERS,
     keywords: ['ingest', 'schedule', 'resync'] },
   { label: 'Capabilities',       hint: 'Guardrails, browser, interpreter',    path: '/admin/capabilities',                         tenant: 'admin',  group: 'Operate', pageId: 'capabilities', roles: PLATFORM,
     keywords: ['capabilities', 'guardrail', 'browser', 'interpreter'] },

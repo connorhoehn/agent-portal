@@ -886,8 +886,10 @@ export function App() {
               (`?box=` from a work item's chip, `?machine=` from a voice link) keep working. */}
           <Route path="devbox" element={<ComputersRedirect />} />
 
+          {/* W-13: the org leader reads the ingest pages as the API lets them (reads for org-leader and hr-admin);
+              every write on them stays behind ManageIngest, which only the HR admin holds. */}
           <Route path="ingest" element={
-            <Gate roles={['hr-admin']}>
+            <Gate roles={['hr-admin', 'org-leader']}>
               <Page element={<IngestLayout />} />
             </Gate>
           }>

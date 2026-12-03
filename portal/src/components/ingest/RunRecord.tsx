@@ -21,6 +21,7 @@ import {
   type DataTableColumn,
 } from '@connorhoehn/ui-components/shared';
 import { useFetch } from '../../hooks/useFetch';
+import { useCapabilities } from '../../lib/capabilities';
 import { durationLabel } from '../../lib/relativeTime';
 import { RecordNotFound, UnavailableNotice } from '../UnavailableNotice';
 import {
@@ -60,6 +61,9 @@ export function RunRecord({
   onBack: () => void;
 }) {
   const [params, setParams] = useSearchParams();
+  // W-13: the org leader reads ingest runs too; starting a sync is a ManageIngest write (hr-admin).
+  const { can, ready } = useCapabilities();
+  const canSync = ready && can('ManageIngest');
   const [syncing, setSyncing] = useState(false);
   const [syncMsg, setSyncMsg] = useState<{ tone: 'ok' | 'err'; text: string } | null>(null);
 
@@ -127,14 +131,14 @@ export function RunRecord({
         description={`${session.mode} · ${session.startUrl}`}
         aside={(
           <Inline gap="sm" align="center" justify="end">
-            <Button
+            {canSync && <Button
               variant="primary" size="sm"
               onClick={() => void triggerKbSync()}
               disabled={syncing || !completed}
               title={completed ? undefined : 'Available after the crawl completes'}
             >
               {syncing ? 'Syncing…' : 'Trigger KB sync'}
-            </Button>
+            </Button>}
           </Inline>
         )}
         asideWidth={180}
