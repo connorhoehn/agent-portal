@@ -37,8 +37,12 @@ const ACCESS_THREAD = 'access:req:';
 
 export type { AccessCatalogRow, AccessPolicyRow, AccessEventRow, AccessRequestRow, AccessStepRow, AccessReviewRow, AccessReviewItemRow, AccessDelegationRow };
 
+/**
+ * Answered (503) when the access tenant has no store: it runs only on the mock
+ * plane (dev:mock) until its tables exist in a database (ledger P-23).
+ */
 export const ACCESS_STORE_UNAVAILABLE =
-  'The access tenant\'s tables are not applied on this cluster (schema/access_schema.sql, docs/access-tenant-goal.md lane E); only dev:mock serves it today';
+  'Access requests can\'t be made or reviewed on this server yet. Ask an administrator to grant the access you need directly.';
 
 function store(): void {
   if (!config.mock.aurora) throw new AppError(503, ACCESS_STORE_UNAVAILABLE);
