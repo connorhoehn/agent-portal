@@ -24,7 +24,8 @@ test('the narrow explorer wraps the pane whether or not the workspace is embedde
 
 test('the rail takes the full width at phone width in both forms, and a host view counts as open', () => {
   assert.match(src, /\{\.\.\.\(narrow \? \{ className: 'w-full border-r-0' \} : \{\}\)\}/);
-  assert.match(src, /\|\| !!embedding\?\.pane;/);
+  // A host view, and an open create or add form (S-7: they draw at the top of the pane), count as open.
+  assert.match(src, /\|\| !!embedding\?\.pane \|\| creatingChannel \|\| creatingTeam \|\| creatingRoom \|\| adding;/);
 });
 
 test('"All conversations" reaches the list: the back route is the bare section and its landing opens nothing at phone width', () => {
