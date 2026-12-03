@@ -1063,12 +1063,12 @@
     {
       "method": "GET",
       "path": "/api/assessment/work-graph/teams/:id/graph",
-      "source": "src/routes/assessment-work-graph.ts:33"
+      "source": "src/routes/assessment-work-graph.ts:32"
     },
     {
       "method": "GET",
       "path": "/api/assessment/work-graph/workspace/graph",
-      "source": "src/routes/assessment-work-graph.ts:40"
+      "source": "src/routes/assessment-work-graph.ts:39"
     },
     {
       "method": "GET",
@@ -3973,27 +3973,27 @@
     {
       "method": "GET",
       "path": "/api/pipelines/approvals",
-      "source": "src/routes/pipelines.ts:397"
+      "source": "src/routes/pipelines.ts:396"
     },
     {
       "method": "POST",
       "path": "/api/pipelines/approvals/:id/decide",
-      "source": "src/routes/pipelines.ts:403"
+      "source": "src/routes/pipelines.ts:402"
     },
     {
       "method": "GET",
       "path": "/api/pipelines/artifacts",
-      "source": "src/routes/pipelines.ts:236"
+      "source": "src/routes/pipelines.ts:235"
     },
     {
       "method": "GET",
       "path": "/api/pipelines/configuration",
-      "source": "src/routes/pipelines.ts:428"
+      "source": "src/routes/pipelines.ts:427"
     },
     {
       "method": "PUT",
       "path": "/api/pipelines/configuration",
-      "source": "src/routes/pipelines.ts:433"
+      "source": "src/routes/pipelines.ts:432"
     },
     {
       "method": "GET",
@@ -4068,47 +4068,47 @@
     {
       "method": "GET",
       "path": "/api/pipelines/definitions",
-      "source": "src/routes/pipelines.ts:307"
+      "source": "src/routes/pipelines.ts:306"
     },
     {
       "method": "GET",
       "path": "/api/pipelines/definitions/:id",
-      "source": "src/routes/pipelines.ts:315"
+      "source": "src/routes/pipelines.ts:314"
     },
     {
       "method": "PUT",
       "path": "/api/pipelines/definitions/:id/approvers",
-      "source": "src/routes/pipelines.ts:335"
+      "source": "src/routes/pipelines.ts:334"
     },
     {
       "method": "POST",
       "path": "/api/pipelines/definitions/:id/dry-run",
-      "source": "src/routes/pipelines.ts:346"
+      "source": "src/routes/pipelines.ts:345"
     },
     {
       "method": "GET",
       "path": "/api/pipelines/queues",
-      "source": "src/routes/pipelines.ts:59"
+      "source": "src/routes/pipelines.ts:58"
     },
     {
       "method": "GET",
       "path": "/api/pipelines/runbooks",
-      "source": "src/routes/pipelines.ts:386"
+      "source": "src/routes/pipelines.ts:385"
     },
     {
       "method": "GET",
       "path": "/api/pipelines/runs",
-      "source": "src/routes/pipelines.ts:232"
+      "source": "src/routes/pipelines.ts:231"
     },
     {
       "method": "GET",
       "path": "/api/pipelines/runs/:id",
-      "source": "src/routes/pipelines.ts:233"
+      "source": "src/routes/pipelines.ts:232"
     },
     {
       "method": "POST",
       "path": "/api/pipelines/runs/:id/cancel",
-      "source": "src/routes/pipelines.ts:419"
+      "source": "src/routes/pipelines.ts:418"
     },
     {
       "method": "POST",
@@ -4118,47 +4118,47 @@
     {
       "method": "GET",
       "path": "/api/pipelines/runs/:id/events",
-      "source": "src/routes/pipelines.ts:235"
-    },
-    {
-      "method": "GET",
-      "path": "/api/pipelines/runs/:id/steps",
       "source": "src/routes/pipelines.ts:234"
     },
     {
       "method": "GET",
+      "path": "/api/pipelines/runs/:id/steps",
+      "source": "src/routes/pipelines.ts:233"
+    },
+    {
+      "method": "GET",
       "path": "/api/pipelines/summary",
-      "source": "src/routes/pipelines.ts:72"
+      "source": "src/routes/pipelines.ts:71"
     },
     {
       "method": "GET",
       "path": "/api/pipelines/work-graph/runs/:id/graph",
-      "source": "src/routes/pipelines-work-graph.ts:32"
+      "source": "src/routes/pipelines-work-graph.ts:31"
     },
     {
       "method": "GET",
       "path": "/api/pipelines/work-graph/workspace/graph",
-      "source": "src/routes/pipelines-work-graph.ts:39"
+      "source": "src/routes/pipelines-work-graph.ts:38"
     },
     {
       "method": "POST",
       "path": "/api/realtime/call-seat",
-      "source": "src/routes/realtime-lobby-access.ts:42"
+      "source": "src/routes/realtime-lobby-access.ts:41"
     },
     {
       "method": "POST",
       "path": "/api/realtime/lobby-access",
-      "source": "src/routes/realtime-lobby-access.ts:68"
+      "source": "src/routes/realtime-lobby-access.ts:67"
     },
     {
       "method": "POST",
       "path": "/api/realtime/recording-access",
-      "source": "src/routes/realtime-lobby-access.ts:146"
+      "source": "src/routes/realtime-lobby-access.ts:145"
     },
     {
       "method": "POST",
       "path": "/api/realtime/recording-decision",
-      "source": "src/routes/realtime-lobby-access.ts:138"
+      "source": "src/routes/realtime-lobby-access.ts:137"
     },
     {
       "method": "GET",
