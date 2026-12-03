@@ -145,6 +145,7 @@ import { SqlDeletionStore } from '../retention/store-sql.js';
 import { SqlRecordStatements, REDACT_CANDIDATE_SQL, REDACT_STAGE_REASONS_SQL } from '../retention/records.js';
 import { REDACTED_CONTACT, REDACTED_REASON } from '../retention/rules.js';
 import { SqlAssistantStore } from '../../meeting-assistant/store-sql.js';
+import { MemoryAssistantStore, type AssistantStore } from '../../meeting-assistant/store.js';
 import { setAssistantStore } from '../../meeting-assistant/store-select.js';
 import { recordTranscript } from '../record/transcript.js';
 import { fixtureRegistry } from '../../../mock/core/index.js';
@@ -613,6 +614,91 @@ async function seedWorld(): Promise<void> {
     const [a, b] = await Promise.all([consents.saveConsent(write, 0), consents.saveConsent(write, 0)]);
     expect([a.ok, b.ok].filter(Boolean)).toHaveLength(1);
     expect((await consents.getConsent(c.interviewId))!.history).toHaveLength(1);
+  });
+
+  // CI-14: the meeting assistant's SQL store had only statement-text tests. The same script runs against the memory
+  // store (the behaviour the unit tests pin) and the SQL store on PostgreSQL, and both must answer alike.
+  describe('the meeting assistant SQL store against the memory store', () => {
+    const CALL = 'call-pg-parity';
+    const record = { callId: CALL, tenant: 'orgiq', lobby: 'orgiq:initiative:p-auth', initiativeId: 'p-auth', state: 'listening' as const,
+      invitedBy: 'u-vera', invitedAt: 1000, pausedBy: null, leftAt: null, leftBy: null, acked: ['u-vera'], attendees: ['u-vera'],
+      presentAtInvite: ['u-vera'], requests: 0, linesStored: 0, nextSeq: 1, pendingRequests: [] };
+    const line = (captionId: string, text: string, at: number, userId: string | null = 'u-vera') =>
+      ({ callId: CALL, userId, participantId: 'p1', speakerName: 'Vera', text, at, captionId });
+    const turn = (turnId: string, over: Record<string, unknown> = {}) => ({ turnId, callId: CALL, askedBy: 'u-vera',
+      tool: { name: 'search', args: { query: turnId } }, kind: 'read' as const, status: 'pending' as const, createdAt: 2000, expiresAt: 92_000, ...over });
+    const action = { callId: CALL, actionId: 'act-1', messageId: 'm1', askedBy: 'u-vera', toolName: 'create_work_item', argsDigest: 'sha256:ab',
+      status: 'waiting' as const, createdAt: 3000, decidedBy: null, decidedAt: null, resultText: null };
+    const minutes = { callId: CALL, tenant: 'orgiq', lobby: record.lobby, initiativeId: 'p-auth', callName: 'Auth sync', startedAt: 1000, endedAt: 60_000,
+      invitedBy: 'u-vera', attendees: ['u-vera', 'u-eli'], summary: 'Agreed the rollout.', decisions: ['Ship Friday'],
+      actionItems: [{ text: 'Write the runbook', ownerUserId: 'u-eli', ownerName: 'Eli' }], topics: ['rollout'], lineCount: 2, truncated: false,
+      writer: 'scripted' as const, createdAt: 61_000 };
+
+    async function script(st: AssistantStore): Promise<unknown[]> {
+      const out: unknown[] = [];
+      // The SQL row carries every column; the memory record leaves unset ones out. A null or an empty object is the same answer.
+      const bare = (v: unknown): unknown => Array.isArray(v) ? v.map(bare) : v && typeof v === 'object'
+        ? Object.fromEntries(Object.entries(v).filter(([, x]) => x !== null && !(x && typeof x === 'object' && !Array.isArray(x) && Object.keys(x).length === 0)).sort(([a], [b]) => a.localeCompare(b)).map(([k, x]) => [k, bare(x)]))
+        : v;
+      const keep = (v: unknown) => out.push(bare(JSON.parse(JSON.stringify(v ?? null))));
+      keep(await st.create(record));
+      keep((await st.create({ ...record, invitedBy: 'u-other' })).created);
+      keep(await st.ack(CALL, 'u-eli'));
+      keep(await st.attend(CALL, 'u-eli'));
+      keep(await st.appendLine(line('c1', 'first', 5000)));
+      keep(await st.appendLine(line('c1', 'first again', 5001)));
+      keep(await st.appendLine(line('c2', 'second', 6000, null)));
+      keep(await st.lines(CALL, 0, 10));
+      keep(await st.lines(CALL, 1, 10));
+      keep(await st.transition(CALL, { from: ['listening'], to: 'paused', by: 'u-vera', at: 7000 }));
+      keep(await st.transition(CALL, { from: ['listening'], to: 'left', by: 'u-vera', at: 7100 }));
+      keep(await st.transition(CALL, { from: ['paused'], to: 'listening', by: 'u-vera', at: 7200 }));
+      keep((await st.createTurn(turn('t-1'))).created);
+      keep((await st.createTurn(turn('t-1', { tool: { name: 'other', args: null } }))).created);
+      keep((await st.createTurn(turn('t-2', { askedBy: 'u-eli', kind: 'write', expiresAt: 3000 }))).created);
+      keep(await st.claimTurn(CALL, 't-1', { claimId: 'k1', claimedAt: 2500 }, 2500));
+      keep(await st.claimTurn(CALL, 't-1', { claimId: 'k2', claimedAt: 2600 }, 2600));
+      keep(await st.listTurns(CALL, { askedBy: 'u-eli' }));
+      keep(await st.moveTurn(CALL, 't-1', { from: ['pending', 'running'], to: 'done' }));
+      keep(await st.moveTurn(CALL, 't-1', { from: ['pending'], to: 'failed' }));
+      keep((await st.dueTurns(10_000, 10)).map((t) => t.turnId));
+      keep((await st.createAction(action)).created);
+      keep((await st.createAction({ ...action, messageId: 'm2' })).created);
+      keep(await st.decideAction(CALL, 'act-1', { from: ['waiting'], to: 'done', by: 'u-vera', at: 4000, resultText: 'Created W-9' }));
+      keep(await st.decideAction(CALL, 'act-1', { from: ['waiting'], to: 'declined', by: 'u-vera', at: 4100 }));
+      keep(await st.getAction(CALL, 'act-1'));
+      keep(await st.putMinutes(minutes));
+      keep(await st.getMinutes(CALL));
+      keep((await st.listMinutes({ tenant: 'orgiq', userId: 'u-eli', limit: 10 })).map((m) => m.callId));
+      keep((await st.listMinutes({ tenant: 'orgiq', userId: 'u-nobody', limit: 10 })).map((m) => m.callId));
+      keep((await st.listMinutes({ tenant: 'assessment', userId: 'u-eli', limit: 10 })).map((m) => m.callId));
+      keep(await st.tombstoneMinutes(CALL, 'u-vera', 70_000));
+      keep(await st.getMinutes(CALL));
+      keep(await st.sweepLines(5500));
+      keep(await st.lines(CALL, 0, 10));
+      keep(await st.get(CALL));
+      await st.purgeCall(CALL);
+      keep(await st.get(CALL));
+      return out;
+    }
+
+    it('answers every step of one call the way the memory store does', async () => {
+      await psql(`DELETE FROM meeting_assistants WHERE call_id = ${literal(CALL)};`);
+      const memory = await script(new MemoryAssistantStore());
+      const sql = await script(assistant);
+      // The minutes' retry bookkeeping is optional on the memory record; the table's column defaults stand for it.
+      const DEFAULTED: Record<string, unknown> = { attempts: 1, additions: 0, additionAttempts: 0, additionOwed: false, retryable: false };
+      const paths = (a: unknown, b: unknown, at: string): string[] => {
+        if (a && b && typeof a === 'object' && typeof b === 'object') {
+          const keys = [...new Set([...Object.keys(a), ...Object.keys(b)])];
+          return keys.filter((k) => !((b as Record<string, unknown>)[k] === undefined && k in DEFAULTED && (a as Record<string, unknown>)[k] === DEFAULTED[k]))
+            .flatMap((k) => paths((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k], `${at}.${k}`));
+        }
+        return JSON.stringify(a) === JSON.stringify(b) ? [] : [`${at}: sql ${JSON.stringify(a)} memory ${JSON.stringify(b)}`];
+      };
+      expect(sql.flatMap((value, step) => paths(value, memory[step], `step ${step}`))).toEqual([]);
+      expect(sql).toHaveLength(memory.length);
+    });
   });
 });
 
