@@ -4,7 +4,7 @@ import { RecordingActivityCard } from '@connorhoehn/ui-components/social';
 import { Button, Inline, InlineAlert, LoadingState, Stack, T } from '@connorhoehn/ui-components/shared';
 import { useSession } from '../../lib/auth';
 import { FileRefreshAction } from '../files/FileToolbar';
-import { createInitiativeRecordingsClient, readInitiativeRecordings, type RecordingPage } from '../../pages/projects/initiativeRecordingApi';
+import { createInitiativeRecordingsClient, isRecordingServiceOff, readInitiativeRecordings, type RecordingPage } from '../../pages/projects/initiativeRecordingApi';
 import { recordingIsProcessing, recordingProcessingLabel, recordingStage } from './recordingState';
 import { RecordingDetail } from './RecordingDetail';
 import { RecordingContentSearch } from './RecordingContentSearch';
@@ -44,6 +44,8 @@ function RecordingShelf({ lobby, subjectName, preview = false, documentSourceId,
   const allRows = [...new Map([...(read.value?.items ?? []), ...(older?.items ?? [])].map(row => [row.recordingId, row])).values()];
   const associated = documentSourceId ? allRows.filter(row => row.artifactContext?.tenant === 'assessment' && row.artifactContext.documentSourceId === documentSourceId) : allRows;
   const rows = preview ? associated.slice(0, 2) : associated;
+  // W-13 (WP-20): no recording service, no Recorded huddles block — not a configuration message.
+  if (isRecordingServiceOff(read.error)) return null;
   return <Stack gap="sm" className="min-w-0" data-testid={preview ? 'initiative-recordings-activity' : 'initiative-recordings'}>
     <Inline gap="sm" align="center" justify="between" wrap><T size="sm" weight="semibold">Recorded huddles</T>
       <Inline gap="sm">{preview ? <Button variant="link" size="sm" className="text-xs" onClick={() => onOpen(null)}>All recordings</Button>

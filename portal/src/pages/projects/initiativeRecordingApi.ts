@@ -8,6 +8,9 @@ import type { LVSRecording } from '@connorhoehn/realtime-modules/client/video';
 import type { RecordingListItem, TimedReaction, TranscriptSegment } from '@connorhoehn/ui-components/video';
 import { realtimeEndpoints, realtimeTokenSource, type RealtimeTokenSource } from '../../lib/realtimeToken.ts';
 
+import { RECORDING_SERVICE_OFF, isRecordingServiceOff } from './recordingServiceOff.ts';
+export { RECORDING_SERVICE_OFF, isRecordingServiceOff };
+
 export interface InitiativeRecording extends Pick<LVSRecording, 'recordingId' | 'startedAt'>,
   Partial<Pick<LVSRecording, 'endedAt' | 'durationMs' | 'participants'>> {
   lobbyName: string;
@@ -63,7 +66,7 @@ export function createInitiativeRecordingsClient(options: {
       const token = await source.get({ force: attempt > 0 });
       signal.throwIfAborted(); // An identity change while minting must not send the old bearer.
       const base = realtimeEndpoints(token, { platformApiUrl: options.platformApiUrl ?? env.VITE_PLATFORM_API_URL }).platformApiUrl;
-      if (!base) throw new Error('The call recording service is not configured.');
+      if (!base) throw new Error(RECORDING_SERVICE_OFF);
       const res = await doFetch(`${base.replace(/\/$/, '')}${path}`, {
         method, signal, cache: 'no-store', headers: { Authorization: `Bearer ${token.token}`, Accept: 'application/json' },
       });

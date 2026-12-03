@@ -4,6 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { NEW_FILE_DENIED_HINT, RECORDINGS_NEED_SOCIAL, holdsSocialRole, newFileChoices, newFileTrigger, readCanWrite, recordingsMode, recordingsNote, showNewFileHint } from '../initiativeFilesModel.ts';
+import { RECORDING_SERVICE_OFF } from '../recordingServiceOff.ts';
 
 test('a contributor without DispatchAgentRun sees Document and Whiteboard, never Presentation', () => {
   assert.deepEqual(newFileChoices({ capabilitiesReady: true, canWritePages: true, canDispatch: false }), ['document', 'whiteboard']);
@@ -46,7 +47,7 @@ test('a Social role reads recordings from any workspace (Sienna: orgiq member or
   assert.equal(mode, 'read');
   assert.equal(recordingsNote(mode, null), null, 'no "need the Social workspace" line for a Social participant');
   // A read that fails says why, in the same info line.
-  assert.equal(recordingsNote(mode, 'The call recording service is not configured.'), 'Recordings: The call recording service is not configured.');
+  assert.equal(recordingsNote(mode, 'The recordings read timed out.'), 'Recordings: The recordings read timed out.');
   assert.equal(recordingsNote('needs-social', null), RECORDINGS_NEED_SOCIAL);
   assert.equal(recordingsNote('pending', 'x'), null);
 });
@@ -54,4 +55,9 @@ test('a Social role reads recordings from any workspace (Sienna: orgiq member or
 test('only the route\'s literal `canWrite: true` opens the page choices', () => {
   assert.equal(readCanWrite({ projectId: 'p', documents: [], canWrite: true }), true);
   for (const body of [{ canWrite: 'true' }, { canWrite: 1 }, { documents: [] }, null, undefined, []]) assert.equal(readCanWrite(body), false, JSON.stringify(body));
+});
+
+test('W-13 (WP-20): no recording service means no recordings line, not a configuration message', () => {
+  assert.equal(recordingsNote('read', RECORDING_SERVICE_OFF), null);
+  assert.equal(recordingsNote('read', 'HTTP 500'), 'Recordings: HTTP 500');
 });

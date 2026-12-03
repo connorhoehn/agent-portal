@@ -13,6 +13,7 @@
 // /api/initiative-decks/projects/:id refuse on their own.
 
 import type { PageOffer } from '../../lib/voice/pageContext';
+import { isRecordingServiceOff } from './recordingServiceOff.ts';
 
 export type NewFileChoice = 'document' | 'whiteboard' | 'presentation';
 
@@ -78,12 +79,14 @@ export function recordingsMode(o: { capabilitiesReady: boolean; canViewSocial: b
 /**
  * The Docs tab's one info line about recordings: why there is no read
  * (RECORDINGS_NEED_SOCIAL), or, when the read was made and failed, the reason
- * it gave ("Recordings: The call recording service is not configured."), so
+ * it gave ("Recordings: HTTP 500"; a workspace with no recording service says nothing), so
  * a persona who may read them is never told to go to the Social workspace.
  * Null when there is nothing to say.
  */
 export function recordingsNote(mode: ReturnType<typeof recordingsMode>, readError: string | null): string | null {
   if (mode === 'needs-social') return RECORDINGS_NEED_SOCIAL;
-  if (mode === 'read' && readError) return `Recordings: ${readError}`;
+  // W-13 (WP-20): a workspace without the recording service has nothing to say about recordings; a
+  // configuration message is not a person's business.
+  if (mode === 'read' && readError && !isRecordingServiceOff(readError)) return `Recordings: ${readError}`;
   return null;
 }
