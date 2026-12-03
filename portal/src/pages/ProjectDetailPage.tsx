@@ -33,7 +33,6 @@ import {
   Inline,
   LoadingState,
   MoreIcon,
-  Modal,
   PageHeader,
   PageSection,
   SearchIcon,
@@ -1061,6 +1060,21 @@ function ProjectDetailPage() {
             </Stack>
           </Stack>
         )}
+        {/* New epic and New story open as a section at the top of the content, not a modal (S-7, WP-12). */}
+        {creating && (
+          <PageSection size="sm" className="px-6 pt-4" data-testid="initiative-new-work-section"
+            title={creating.parentTitle ? `New work in ${creating.parentTitle}` : creating.chooseEpic ? 'New story' : 'New epic'}>
+            <NewItemForm
+              defaultType={creating.parentId || creating.title ? 'story' : 'epic'}
+              typeOptions={creating.parentId || creating.title ? ['story', 'bug'] : ['epic']}
+              {...(creating.title ? { defaultTitle: creating.title } : {})}
+              {...(creating.chooseEpic ? { parentOptions: epics.map((e) => ({ id: e.id, title: e.title })) } : {})}
+              defaultParentId={creating.parentId}
+              onSave={(draft, parentId) => { createItem(parentId, draft); setCreating(null); }}
+              onCancel={() => setCreating(null)}
+            />
+          </PageSection>
+        )}
         {onWork && (wantedItem ? workPane : workTree.length === 0 && canEditWork && treeRead && !workFailure ? noWorkYet : workTable)}
         {!onWork && tab !== 'overview' && tab !== 'activity' && (
           <Stack gap="md" className="px-6 pb-6 pt-4">
@@ -1167,25 +1181,6 @@ function ProjectDetailPage() {
           </Stack>
         )}
       />
-
-      {creating && (
-        <Modal
-          open
-          onClose={() => setCreating(null)}
-          ariaLabel={creating.parentTitle ? `New work in ${creating.parentTitle}` : creating.chooseEpic ? 'New story' : 'New epic'}
-          maxWidth={560}
-        >
-          <NewItemForm
-            defaultType={creating.parentId || creating.title ? 'story' : 'epic'}
-            typeOptions={creating.parentId || creating.title ? ['story', 'bug'] : ['epic']}
-            {...(creating.title ? { defaultTitle: creating.title } : {})}
-            {...(creating.chooseEpic ? { parentOptions: epics.map((e) => ({ id: e.id, title: e.title })) } : {})}
-            defaultParentId={creating.parentId}
-            onSave={(draft, parentId) => { createItem(parentId, draft); setCreating(null); }}
-            onCancel={() => setCreating(null)}
-          />
-        </Modal>
-      )}
 
       {current && briefDialog === 'note' && (
         <AddNoteDialog

@@ -162,6 +162,31 @@ try {
     return { ok, detail: notes.join('; ') };
   });
 
+  // S-7 (WP-12): New epic and New sprint open as sections of the page, not dialogs.
+  await step('W4.x', async () => {
+    const page = await open(vera, `/iq/projects/${INITIATIVE}`, (p) => p.getByTestId('initiative-header-menu-trigger'));
+    await page.getByTestId('initiative-header-menu-trigger').click();
+    await page.getByRole('menuitem', { name: 'New epic', exact: true }).click();
+    const epic = page.getByTestId('initiative-new-work-section');
+    await epic.waitFor({ timeout: 10_000 });
+    const epicDialogs = await page.locator('[role="dialog"], [aria-modal="true"]').count();
+    const f1 = await shot(page, 'W4x-new-epic-in-page');
+    await epic.getByRole('button', { name: /^Cancel/ }).click();
+    const epicClosed = await epic.waitFor({ state: 'detached', timeout: 5_000 }).then(() => true, () => false);
+    await page.close();
+    const lens = await open(vera, '/iq/projects?lens=sprints', (p) => p.getByRole('button', { name: '+ New sprint' }));
+    await lens.getByRole('button', { name: '+ New sprint' }).click();
+    const sprint = lens.getByTestId('new-sprint-section');
+    await sprint.waitFor({ timeout: 10_000 });
+    const sprintDialogs = await lens.locator('[role="dialog"], [aria-modal="true"]').count();
+    const f2 = await shot(lens, 'W4x-new-sprint-in-page');
+    await sprint.getByRole('button', { name: 'Cancel' }).click();
+    const sprintClosed = await sprint.waitFor({ state: 'detached', timeout: 5_000 }).then(() => true, () => false);
+    await lens.close();
+    return { ok: epicDialogs === 0 && epicClosed && sprintDialogs === 0 && sprintClosed,
+      detail: `New epic: dialogs ${epicDialogs}, closed on Cancel ${epicClosed}; New sprint: dialogs ${sprintDialogs}, closed on Cancel ${sprintClosed}; ${f1}, ${f2}` };
+  });
+
   await step('W4.b', async () => {
     const page = await details(vera);
     await page.getByTestId('initiative-close-open').click();

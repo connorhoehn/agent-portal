@@ -8,7 +8,7 @@ import {
   Inline,
   InlineAlert,
   Input,
-  Modal,
+  PageSection,
   Select,
   Stack,
   Textarea,
@@ -64,17 +64,11 @@ export function NewSprintModal({ open, onClose, onCreated }: {
     onClose();
   }
 
+  // A section at the top of the Sprints lens (ledger S-7, WP-12), not a modal.
+  if (!open) return null;
+
   return (
-    <Modal open={open} onClose={onClose} title="New sprint" maxWidth={520}
-      footer={
-        <Inline gap="sm" justify="end">
-          <Button variant="ghost" onClick={onClose} disabled={busy}>Cancel</Button>
-          <Button variant="primary" onClick={() => void submit()} disabled={busy}>
-            {busy ? 'Creating…' : 'Create sprint'}
-          </Button>
-        </Inline>
-      }
-    >
+    <PageSection size="md" title="New sprint" data-testid="new-sprint-section">
       <Stack gap="md">
         {error ? <InlineAlert tone="error" onDismiss={() => setError(null)}>{error}</InlineAlert> : null}
 
@@ -156,7 +150,14 @@ export function NewSprintModal({ open, onClose, onCreated }: {
             />
           )}
         </FormField>
+
+        <Inline gap="sm" justify="end">
+          <Button variant="ghost" onClick={onClose} disabled={busy}>Cancel</Button>
+          <Button variant="primary" onClick={() => void submit()} disabled={busy}>
+            {busy ? 'Creating…' : 'Create sprint'}
+          </Button>
+        </Inline>
       </Stack>
-    </Modal>
+    </PageSection>
   );
 }

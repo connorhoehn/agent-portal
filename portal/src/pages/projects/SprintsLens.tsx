@@ -166,7 +166,7 @@ export function SprintsLens({ view, lens }: { view: 'grid' | 'list'; lens: Sprin
       size="md"
       aria-label="Sprint filters"
       end={canManageSprints ? (
-        <Button size="sm" variant="primary" onClick={() => setNewSprintOpen(true)}>+ New sprint</Button>
+        <Button size="sm" variant="primary" onClick={() => setNewSprintOpen(true)} disabled={newSprintOpen}>+ New sprint</Button>
       ) : undefined}
     >
       {canRequestAll ? (
