@@ -15,7 +15,6 @@ import {
   FilterChip,
   IconButton,
   Inline,
-  Modal,
   PageSection,
   PlayCircleIcon,
   SearchInput,
@@ -33,7 +32,7 @@ import { relativeTime } from '../../lib/relativeTime';
 import { UnavailableNotice } from '../../components/UnavailableNotice';
 import { toastError, toastPending, toastSuccess } from '../../lib/toastStore';
 import { sendJson, writeJson } from '../../lib/writeJson';
-import { AssignJobModal } from './AssignJobModal';
+import { AssignJobSection } from './AssignJobSection';
 import { JobRowActions } from './JobRowActions';
 import { CollectionCommandHost } from '../../components/collections/CollectionCommandHost';
 import { collectionCommandAdapter, resolveCollectionTarget } from '../../components/collections/collectionCommands';
@@ -290,7 +289,7 @@ export default function QueuePage() {
     },
     {
       key: 'title', header: 'Work item', sortable: true,
-      // Row click opens the assign dialog; the Assign action in the row's
+      // Row click opens the assign section; the Assign action in the row's
       // actions is its keyboard-reachable twin.
       render: (s) => (
         <T size="xs" className="font-medium text-text-primary truncate" title={s.title}>{s.title}</T>
@@ -331,15 +330,28 @@ export default function QueuePage() {
       actions={(
         <Inline gap="sm" align="center">
           <GraphUpdatesLink />
-          {canManage && <Button ref={newRunRef} size="sm" variant="primary" onClick={() => setComposing(true)}>New run</Button>}
+          {canManage && <Button ref={newRunRef} size="sm" variant="primary" onClick={() => setComposing(true)} disabled={composing}>New run</Button>}
         </Inline>
       )}
     >
-      <AssignJobModal
-        suggestion={assigning}
-        onClose={() => setAssigning(null)}
-        onQueued={(job) => { setAssigning(null); refreshJobs(); navigate(`/iq/work/${job.id}`); }}
-      />
+      {/* ── Freeform — for work that is not on any board; a section at the top of the page (S-7, WB-45), not a modal ── */}
+      {composing && (
+        <Stack gap="xs" className="mb-4" data-testid="new-run-section">
+          <TaskComposer
+            title="New run"
+            description="An idle computer picks it up within ~10 seconds and works in a microVM with a persistent workspace and git."
+            titlePlaceholder="Title — e.g. 'Document the Cedar policy migration'"
+            promptPlaceholder="What should the worker do?"
+            hint="Runs on the first idle computer · ⌘⏎"
+            submitLabel="Queue run"
+            busy={composerBusy}
+            onSubmit={({ title, prompt }) => void enqueueFreeform(title, prompt)}
+          />
+          <Inline gap="sm" justify="end">
+            <Button size="sm" variant="ghost" onClick={() => setComposing(false)} disabled={composerBusy}>Cancel</Button>
+          </Inline>
+        </Stack>
+      )}
 
       {/* ── Dispatched runs: live, and not on the queue below ── */}
       {dispatched.length > 0 && (
@@ -434,6 +446,11 @@ export default function QueuePage() {
       {/* ── Ready to assign — the initiatives' open work, short form ── */}
       {canManage && (
         <Stack gap="sm" align="start" className="mt-6">
+          <AssignJobSection
+            suggestion={assigning}
+            onClose={() => setAssigning(null)}
+            onQueued={(job) => { setAssigning(null); refreshJobs(); navigate(`/iq/work/${job.id}`); }}
+          />
           <Inline align="baseline" gap="sm">
             <T size="sm" className="font-semibold text-text-primary">Ready to assign</T>
             <T size="xs" className="text-text-tertiary">
@@ -476,27 +493,6 @@ export default function QueuePage() {
         </Stack>
       )}
 
-      {/* ── Freeform — for work that is not on any board ── */}
-      <Modal
-        open={composing}
-        onClose={() => { if (!composerBusy) setComposing(false); }}
-        ariaLabel="New run"
-        maxWidth={640}
-        cardClassName="p-0"
-        rawChildren
-      >
-        <TaskComposer
-          className="border-0"
-          title="New run"
-          description="An idle computer picks it up within ~10 seconds and works in a microVM with a persistent workspace and git."
-          titlePlaceholder="Title — e.g. 'Document the Cedar policy migration'"
-          promptPlaceholder="What should the worker do?"
-          hint="Runs on the first idle computer · ⌘⏎ · Esc to close"
-          submitLabel="Queue run"
-          busy={composerBusy}
-          onSubmit={({ title, prompt }) => void enqueueFreeform(title, prompt)}
-        />
-      </Modal>
     </PageSection>
   );
 }

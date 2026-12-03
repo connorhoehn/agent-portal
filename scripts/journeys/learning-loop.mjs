@@ -641,6 +641,16 @@ async function main() {
         throw new StepFailure(`no "${label}" entry in the Automate rail`);
       };
       check(/Queue/.test(await bodyText(page)) && !/Build › Automate › Runs/.test(await bodyText(page)), 'the queue page is not called Queue');
+      // S-7 (WB-45): New run opens in the page, not in a dialog, and Cancel closes it.
+      const newRun = page.getByRole('button', { name: 'New run', exact: true });
+      if (await newRun.count()) {
+        await newRun.first().click();
+        const section = page.getByTestId('new-run-section');
+        await section.waitFor({ timeout: 10000 });
+        check(await page.locator('[role="dialog"], [aria-modal="true"]').count() === 0, 'New run opened a dialog');
+        await section.getByRole('button', { name: 'Cancel' }).click();
+        await section.waitFor({ state: 'detached', timeout: 5000 });
+      }
       await (await railEntry('Runs')).click();
       await page.waitForURL(/\/iq\/runs\?executor=fleet/, { timeout: 10000 });
       await go(page, `/iq/projects/${PROJECT}?tab=agents`);

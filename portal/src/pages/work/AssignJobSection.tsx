@@ -1,13 +1,14 @@
 // The confirmation step between "this work item could use an agent" and a row
 // on the queue. Picking a suggestion used to fill a composer somewhere else on
-// the page and quietly wait; now the choice opens this modal, which says
+// the page and quietly wait; now the choice opens this section, at the top of
+// "Ready to assign" (ledger S-7, WB-45: not a modal), which says
 // exactly what will run — the item, the initiative it moves, the complexity
 // and dollar estimate, and the mission the agent will be handed — and queues
 // it on explicit confirmation only.
 
 import { useState } from 'react';
 import {
-  Button, Card, Chip, DetailSection, Divider, Inline, Modal, Stack,
+  Button, Card, Chip, DetailSection, Divider, Inline, PageSection, Stack,
 } from '@connorhoehn/ui-components/shared';
 import { KeyValue } from '../../components/KeyValue';
 import { sendJson } from '../../lib/writeJson';
@@ -18,7 +19,7 @@ import {
   type Job, type WorkSuggestion,
 } from './workShared';
 
-export function AssignJobModal({ suggestion, onClose, onQueued }: {
+export function AssignJobSection({ suggestion, onClose, onQueued }: {
   suggestion: WorkSuggestion | null;
   onClose: () => void;
   onQueued: (job: Job) => void;
@@ -46,22 +47,15 @@ export function AssignJobModal({ suggestion, onClose, onQueued }: {
     }
   }
 
+  if (!s) return null;
+
   return (
-    <Modal
-      open={s != null}
-      onClose={onClose}
+    <PageSection
+      size="sm"
       title="Queue this for an agent"
-      maxWidth={560}
-      footer={
-        <>
-          <Button variant="secondary" onClick={onClose} disabled={busy}>Cancel</Button>
-          <Button variant="primary" onClick={() => void confirm()} disabled={busy}>
-            {busy ? 'Queueing…' : 'Queue job'}
-          </Button>
-        </>
-      }
+      className="w-full"
+      data-testid="assign-job-section"
     >
-      {s && (
         <Stack gap="xs">
           <Inline align="center" gap="sm" className="pb-2">
             <Chip tone={SUGGESTION_TONE[s.kind]} size="sm">{SUGGESTION_LABEL[s.kind]}</Chip>
@@ -94,8 +88,13 @@ export function AssignJobModal({ suggestion, onClose, onQueued }: {
           <T size="xs" className="text-text-tertiary">
             Anything the agent produces still passes review before it ships.
           </T>
+          <Inline gap="sm" justify="end" className="pt-2">
+            <Button size="sm" variant="secondary" onClick={onClose} disabled={busy}>Cancel</Button>
+            <Button size="sm" variant="primary" onClick={() => void confirm()} disabled={busy}>
+              {busy ? 'Queueing…' : 'Queue job'}
+            </Button>
+          </Inline>
         </Stack>
-      )}
-    </Modal>
+    </PageSection>
   );
 }
