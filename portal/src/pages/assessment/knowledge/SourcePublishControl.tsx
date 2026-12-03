@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { Button, DiffViewer, Inline, InlineAlert, LoadingState, Modal, Stack } from '@connorhoehn/ui-components/shared';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Button, DiffViewer, Inline, InlineAlert, LoadingState, PageSection, Stack } from '@connorhoehn/ui-components/shared';
 import { sendJson } from '../../../lib/writeJson';
 
 interface SourcePreview {
@@ -16,9 +16,14 @@ function unifiedDiff(preview: SourcePreview): string {
 }
 
 /** The source service projects durable canvas bytes; the browser never supplies publish content. */
-export function SourcePublishControl({ sourceId, disabled, changeSequence, onPublished }: {
+/**
+ * Review & publish: the button for the document's workflow actions, and the
+ * review (the diff against the source) as a section under the document's
+ * header — never a modal (ledger S-7, AS-13). The host places both.
+ */
+export function useSourcePublishControl({ sourceId, disabled, changeSequence, onPublished }: {
   sourceId: string; disabled: boolean; changeSequence: number; onPublished: () => void;
-}) {
+}): { button: ReactNode; panel: ReactNode } {
   const [open, setOpen] = useState(false);
   const [preview, setPreview] = useState<SourcePreview | null>(null);
   const [previewSequence, setPreviewSequence] = useState<number | null>(null);
@@ -53,25 +58,24 @@ export function SourcePublishControl({ sourceId, disabled, changeSequence, onPub
     } catch (cause) { if (mounted.current) setError(cause instanceof Error ? cause.message : 'The source could not be published.'); }
     finally { if (mounted.current) setPending(null); }
   }
-  return <>
-    <Button size="sm" variant="secondary" disabled={disabled || !!pending} onClick={() => void review()}>Review &amp; publish</Button>
-    <Modal open={open} onClose={() => { if (!pending) setOpen(false); }} title={result?.published ? 'Published to source' : 'Review source changes'}
-      footer={<Inline gap="sm">
-        <Button size="sm" variant="ghost" disabled={!!pending} onClick={() => setOpen(false)}>{result ? 'Close' : 'Cancel'}</Button>
-        {!result && <Button size="sm" variant="secondary" disabled={disabled || !!pending} onClick={() => void review()}>Refresh preview</Button>}
-        {!result && <Button size="sm" variant="primary" disabled={disabled || !!pending || !preview?.has_changes || stale} onClick={() => void publish()}>{pending === 'publish' ? 'Publishing…' : 'Publish to source'}</Button>}
-      </Inline>}>
-      <Stack gap="md">
-        {error && <InlineAlert tone="error">{error}</InlineAlert>}
-        {pending === 'preview' && <LoadingState label="Comparing saved draft with source…" />}
-        {result ? <InlineAlert tone={result.reconciliation_needed ? 'warning' : 'success'}>{result.warning ?? result.summary}</InlineAlert> : preview && <>
-          {stale && <InlineAlert tone="warning">The document changed after this preview. Refresh it before publishing.</InlineAlert>}
-          {!preview.has_changes ? <InlineAlert tone="info">The saved draft matches the source.</InlineAlert> : <>
-            <Inline gap="sm">{preview.added} added · {preview.removed} removed</Inline>
-            <DiffViewer diff={unifiedDiff(preview)} maxLinesPerFile={1000} />
-          </>}
+  const button = <Button size="sm" variant="secondary" disabled={disabled || !!pending || open} onClick={() => void review()}>Review &amp; publish</Button>;
+  const panel = open ? <PageSection size="sm" title={result?.published ? 'Published to source' : 'Review source changes'} data-testid="source-publish-section"
+    actions={<Inline gap="sm">
+      <Button size="sm" variant="ghost" disabled={!!pending} onClick={() => setOpen(false)}>{result ? 'Close' : 'Cancel'}</Button>
+      {!result && <Button size="sm" variant="secondary" disabled={disabled || !!pending} onClick={() => void review()}>Refresh preview</Button>}
+      {!result && <Button size="sm" variant="primary" disabled={disabled || !!pending || !preview?.has_changes || stale} onClick={() => void publish()}>{pending === 'publish' ? 'Publishing…' : 'Publish to source'}</Button>}
+    </Inline>}>
+    <Stack gap="md">
+      {error && <InlineAlert tone="error">{error}</InlineAlert>}
+      {pending === 'preview' && <LoadingState label="Comparing saved draft with source…" />}
+      {result ? <InlineAlert tone={result.reconciliation_needed ? 'warning' : 'success'}>{result.warning ?? result.summary}</InlineAlert> : preview && <>
+        {stale && <InlineAlert tone="warning">The document changed after this preview. Refresh it before publishing.</InlineAlert>}
+        {!preview.has_changes ? <InlineAlert tone="info">The saved draft matches the source.</InlineAlert> : <>
+          <Inline gap="sm">{preview.added} added · {preview.removed} removed</Inline>
+          <DiffViewer diff={unifiedDiff(preview)} maxLinesPerFile={1000} />
         </>}
-      </Stack>
-    </Modal>
-  </>;
+      </>}
+    </Stack>
+  </PageSection> : null;
+  return { button, panel };
 }

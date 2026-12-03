@@ -30,7 +30,7 @@ import { useCanvasParticipants } from './useCanvasParticipants';
 import { useDocumentCall } from './useDocumentCall';
 import { useCanvasRecovery } from './useCanvasRecovery';
 import { useDocumentWorkflow } from './useDocumentWorkflow';
-import { SourcePublishControl } from './SourcePublishControl';
+import { useSourcePublishControl } from './SourcePublishControl';
 import { DocumentHistory } from './DocumentHistory';
 import { DocumentReviews } from './DocumentReviews';
 import { DocumentChatPanel, DocumentComposerDock, useDocumentConversation } from './DocumentConversation';
@@ -279,6 +279,9 @@ function ConnectedCanvas({ grant, mode, sourceConfigured, accessValid, userId, t
     finally { setImagePending(false); }
   };
   const sourceDraft = grant.sourceId.startsWith('page:') || !!grant.sourceParentId;
+  const mayPublishSource = sourceConfigured && sourceDraft && capabilities.ready && capabilities.can('ManageKnowledge');
+  const sourcePublish = useSourcePublishControl({ sourceId: grant.sourceId,
+    disabled: !canEdit || !doc.synced || !online || doc.pendingUpdateCount > 0, changeSequence, onPublished });
   const promptDraft = mode === 'prompts' || grant.sourceId.startsWith('prompt:');
   // A synced page or a prompt is edited as a draft, and its first change
   // starts that draft: the chip turns to "Local draft" on the first local edit
@@ -333,11 +336,11 @@ function ConnectedCanvas({ grant, mode, sourceConfigured, accessValid, userId, t
       <Chip size="xs" tone="neutral" data-testid="document-draft-chip">{(sourceDraft || promptDraft) && drafting ? 'Local draft' : CLASSIFICATION_LABEL[grant.classification] ?? grant.classification}</Chip>
       {margin.commentButton}
       {workflow.data?.canClaimOwnership && <Button size="sm" variant="secondary" disabled={workflow.busy || !accessValid} onClick={workflow.claim}>Take ownership</Button>}
-      {sourceConfigured && sourceDraft && capabilities.ready && capabilities.can('ManageKnowledge') && <SourcePublishControl sourceId={grant.sourceId}
-        disabled={!canEdit || !doc.synced || !online || doc.pendingUpdateCount > 0} changeSequence={changeSequence} onPublished={onPublished} />}
+      {mayPublishSource && sourcePublish.button}
     </Inline>} />;
   const notices = <>
     {accessNotice}
+    {mayPublishSource && sourcePublish.panel}
     <WorkspaceDocumentHeaderNotices lifecycleError={workflow.error} onDismissLifecycleError={workflow.clearError} canClaimOwnership={!!workflow.data?.canClaimOwnership} />
     {workflow.unavailable && grant.canEdit && <InlineAlert tone="warning"><Inline gap="sm" wrap>
       Document workflow is unavailable. Editing is paused until its current state can be checked.

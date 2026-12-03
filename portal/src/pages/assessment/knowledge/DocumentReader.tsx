@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Button, Drawer, MarkdownView, Stack, Toolbar } from '@connorhoehn/ui-components/shared';
+import { Button, MarkdownView, PageSection, Stack, Toolbar } from '@connorhoehn/ui-components/shared';
 import { DocumentContextPanel, useDocumentContext } from './ExplorerFrame';
 import { DocumentOutline, DocumentStatusBar, type OutlineEntry } from '@connorhoehn/ui-components/doc-editor';
 
@@ -34,15 +34,17 @@ export function DocumentReader({ markdown, reactions }: { markdown: string; reac
   return <Stack gap="md" className="min-w-0">
     <Toolbar aria-label="Reading tools" end={<Button variant="ghost" size="sm" aria-pressed={wide} onClick={() => setWide((value) => !value)}>{wide ? 'Reading width' : 'Full width'}</Button>}>
       {reactions}
-      <Button variant="ghost" size="sm" onClick={() => context ? context.open('outline') : setOutlineOpen(true)}>On this page</Button>
+      <Button variant="ghost" size="sm" onClick={() => context ? context.open('outline') : setOutlineOpen((value) => !value)}>On this page</Button>
     </Toolbar>
+    {/* Without the document's context column, the outline opens here, above the text, never in a drawer (ledger S-7, AS-13). */}
+    {outlineOpen && !context && <PageSection size="sm" title="On this page" data-testid="document-reader-outline"
+      actions={<Button variant="ghost" size="sm" onClick={() => setOutlineOpen(false)}>Close</Button>}>
+      {outline}
+    </PageSection>}
     <Stack ref={root} role="document" aria-label="Document content" className={wide ? 'min-w-0' : 'mx-auto w-full max-w-3xl'}>
       <MarkdownView markdown={markdown} className="doc-markdown" />
     </Stack>
     <DocumentStatusBar wordCount={wordCount} />
     <DocumentContextPanel id="outline">{outline}</DocumentContextPanel>
-    <Drawer open={outlineOpen} onClose={() => setOutlineOpen(false)} title="On this page" width={320}>
-      {outline}
-    </Drawer>
   </Stack>;
 }
