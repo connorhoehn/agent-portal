@@ -26,7 +26,7 @@ import { toastError, toastPending, toastSuccess } from '../../lib/toastStore';
 import { writeJson } from '../../lib/writeJson';
 import { isLive } from '../local-compute/localComputeFormat';
 import { LocalMachineDetail } from '../local-compute/LocalMachineDetail';
-import { PairMachineDialog } from '../local-compute/PairMachineDialog';
+import { PairMachineSection } from '../local-compute/PairMachineSection';
 import { RunLog } from '../local-compute/RunLog';
 import { useLocalComputeStream } from '../local-compute/useLocalComputeStream';
 import type { ComputeNode, RunRow } from '../local-compute/localComputeTypes';
@@ -228,7 +228,7 @@ export default function ComputersPage() {
   const headerActions = (
     <Inline gap="xs" align="center">
       <Button size="sm" variant="link" onClick={() => navigate(runsListHref({ executor: 'local' }))} data-testid="local-runs-link">Runs on your machines</Button>
-      {canPair && <Button size="sm" variant="secondary" onClick={() => setPairOpen(true)}>Pair a machine</Button>}
+      {canPair && <Button size="sm" variant="secondary" onClick={() => setPairOpen(true)} disabled={pairOpen}>Pair a machine</Button>}
       {canDriveLab && <Button size="sm" variant="primary" disabled={starting} onClick={() => { void startLab(); }}>{starting ? 'Starting…' : 'Start a lab machine'}</Button>}
     </Inline>
   );
@@ -250,12 +250,13 @@ export default function ComputersPage() {
           )}
           {labError && <InlineAlert tone="warning">The lab's machines could not be read ({labError}); the list below shows your paired machines only.</InlineAlert>}
           {acceptError && <Banner variant="error">{acceptError}</Banner>}
+          <PairMachineSection open={pairOpen} onClose={() => setPairOpen(false)} onPaired={() => { void refreshNodes(); }} />
 
           {nothingAtAll ? (
             <EmptyState
               title="No computers yet"
               description={canPair
-                ? 'Pair a machine and it appears here; the dialog gives you a code and the command to run on it.'
+                ? 'Pair a machine and it appears here; this page gives you a code and the command to run on it.'
                 : 'Pairing a machine needs machine-pairing access; ask a platform operator to pair one for you.'}
               {...(canPair ? { actionLabel: 'Pair a machine', onAction: () => setPairOpen(true) } : {})}
             />
@@ -325,7 +326,6 @@ export default function ComputersPage() {
         <CollectionCommandHost adapter={adapter} />
       </Stack>
 
-      <PairMachineDialog open={pairOpen} onClose={() => setPairOpen(false)} onPaired={() => { void refreshNodes(); }} />
       <ConfirmDialog
         open={unpairTarget !== null}
         tone="destructive"

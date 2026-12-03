@@ -6,19 +6,19 @@
 // first-time user was told about a door that was not on the page. The
 // middleware has had `POST /api/local-compute/pair/start` all along.
 //
-// One dialog: mint a code, show the exact command to run on the machine,
+// One section of the page: mint a code, show the exact command to run on the machine,
 // say how long the code lasts and what happens next. The page polls
 // `/nodes` every 15s, so a claimed machine shows up on its own.
 import { useEffect, useRef, useState } from 'react';
 import {
-  Banner, Button, Chip, CodeBlock, Inline, LoadingState, MetaLine, Modal, SectionLabel, Stack, useToastOptional,
+  Banner, Button, Chip, CodeBlock, DetailSection, Inline, LoadingState, MetaLine, SectionLabel, Stack, useToastOptional,
 } from '@connorhoehn/ui-components/shared';
 import { writeJson } from '../../lib/writeJson';
 
 interface PairStatus { claimed: boolean; claimedAt: string | null; nodeId: string | null; expiresAt: string }
 interface NodeLite { id: string; label: string; presence: { status: 'connected' | 'stale' | 'offline' } }
 
-/** While the dialog is open it watches for the two things the person is
+/** While the section is open it watches for the two things the person is
  *  waiting on — the claim, then the worker — so it can advance itself
  *  instead of sitting on a code until someone closes it by hand. */
 const WATCH_MS = 2_500;
@@ -56,12 +56,12 @@ const COMMAND_BLOCK_CLASS = '[&_pre]:pr-16 [&_pre]:whitespace-pre-wrap [&_pre]:[
 /** The worker command, verbatim from tools/local-compute-worker.mjs's header. */
 export const WORKER_COMMAND = 'node tools/local-compute-worker.mjs';
 
-export function PairMachineDialog({ open, onClose, onPaired }: { open: boolean; onClose: () => void; onPaired?: () => void }) {
+export function PairMachineSection({ open, onClose, onPaired }: { open: boolean; onClose: () => void; onPaired?: () => void }) {
   const [pairing, setPairing] = useState<Pairing | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [minting, setMinting] = useState(false);
   // Step state: minted → claimed (a machine took the code) → connected (its
-  // worker announced), at which point the dialog closes itself.
+  // worker announced), at which point the section closes itself.
   const [claimed, setClaimed] = useState<{ nodeId: string | null; label: string | null; at: number } | null>(null);
   // The presence the matched node is REPORTING while we wait. The dialog was
   // already reading it to decide whether to close, then throwing it away — so
@@ -178,22 +178,19 @@ export function PairMachineDialog({ open, onClose, onPaired }: { open: boolean; 
     return () => window.clearInterval(id);
   }, [open, claimed]);
 
+  if (!open) return null;
+
+  // A section of the Computers page above the list (ledger S-7, SW-10), not a modal.
   return (
-    <Modal
-      open={open}
-      onClose={onClose}
+    <DetailSection
+      data-testid="pair-machine-section"
       title="Pair a machine"
-      maxWidth={680}
-      footer={(
+      actions={(
         <Inline gap="sm" className="justify-end">
           <Button variant="secondary" size="sm" onClick={() => { void mint(); }} disabled={minting || Boolean(claimed)}>
             New code
           </Button>
-          {/* The dialog's initial focus. Without a `data-autofocus` the Modal
-              focuses its first control, which was "New code" — and opening
-              the dialog mints a code, which disables that button a moment
-              later, so focus fell to <body>. Done never disables. */}
-          <Button variant="primary" size="sm" onClick={onClose} data-autofocus>Done</Button>
+          <Button variant="primary" size="sm" onClick={onClose}>Done</Button>
         </Inline>
       )}
     >
@@ -214,7 +211,7 @@ export function PairMachineDialog({ open, onClose, onPaired }: { open: boolean; 
               size="xs"
               items={[
                 `Code expires in ${minutesLeft(pairing.expiresAt)} min and is single-use — mint a new one if it lapses`,
-                'It pairs, then starts polling — this dialog moves on by itself the moment the machine reports in',
+                'It pairs, then starts polling — this section moves on by itself the moment the machine reports in',
               ]}
             />
             {/* Pairing registers the machine and nothing more: it shows as
@@ -236,7 +233,7 @@ export function PairMachineDialog({ open, onClose, onPaired }: { open: boolean; 
               items={[
                 'The worker reads the token pairing wrote, announces the models and job kinds it can run, and heartbeats — that is what turns the row from offline to connected',
                 'It announces as soon as it starts, whether or not “Accepting work” is on — being present and taking jobs are separate',
-                'This dialog closes itself the moment the machine reports in; switch on “Accepting work” in the row afterwards',
+                'This section closes itself the moment the machine reports in; switch on “Accepting work” in the row afterwards',
                 'JOB_KINDS and LOCAL_MODELS env vars narrow what it advertises',
               ]}
             />
@@ -268,6 +265,6 @@ export function PairMachineDialog({ open, onClose, onPaired }: { open: boolean; 
           </Stack>
         )}
       </Stack>
-    </Modal>
+    </DetailSection>
   );
 }

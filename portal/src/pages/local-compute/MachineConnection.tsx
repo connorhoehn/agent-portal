@@ -31,7 +31,7 @@ import {
 import { KeyValue } from '../../components/KeyValue';
 import { absoluteTime } from '../../lib/relativeTime';
 import { elapsedLabel, isLive, when, type JobStatus } from './localComputeFormat';
-import { WORKER_COMMAND } from './PairMachineDialog';
+import { WORKER_COMMAND } from './PairMachineSection';
 
 export interface MachineMetrics {
   loadAvg1?: number;
