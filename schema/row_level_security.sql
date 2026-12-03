@@ -129,6 +129,8 @@ BEGIN
       ('flow_runs',                    'public.app_tenant_visible(tenant)'),
       ('knowledge_bases',              'public.app_tenant_visible(tenant)'),
       ('social_channels',              'public.app_tenant_visible(tenant)'),
+      ('social_moderation_log',        'public.app_tenant_visible(tenant)'),
+      ('social_settings',              'public.app_tenant_visible(tenant)'),
       ('access_catalog_items',         'public.app_tenant_visible(tenant)'),
       ('access_reviews',               'public.app_tenant_visible(tenant)'),
       ('access_review_items',          'public.app_tenant_visible(tenant)'),
