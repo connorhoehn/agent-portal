@@ -24,7 +24,7 @@
 // to the scorecard that is now due. Anyone without a seat reads the not-found page.
 import { PAD_CONFIRM_POLL_MS, answerPadConfirm, readPadConfirm, type PadConfirmWaiting } from '../../lib/interviewsMilo';
 import { canMarkNotHeld } from '../../lib/interviewsCancel';
-import { RoundCloseDialog } from './RoundCloseDialog';
+import { RoundCloseSection } from './RoundCloseSection';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { AccessNotice, Button, ChatComposer, Chip, Disclosure, EmptyState, Inline, KeyValue, LoadingState, PageHeader, PageSection, Stack, T, Tabs } from '@connorhoehn/ui-components/shared';
@@ -269,12 +269,15 @@ function InterviewRoom({ id }: { id: string }) {
 
   return <Stack gap="none" className="h-full min-h-0 min-w-0 flex-1" data-testid="interview-room" data-room-live={drawn ? 'true' : 'false'}>
     {polling && <InterviewHintListener interviewId={id} onHint={onHint} />}
+    {/* "Did not take place" is asked at the top of the room, not in a modal (S-7, CA-12). */}
+    {notHeld && <Stack gap="none" className="shrink-0 px-[var(--ui-page-gutter,1.5rem)] pt-3">
+      <RoundCloseSection round={room} mode="not-held" onClose={() => setNotHeld(false)} onDone={() => { void closedNotHeld(); }} />
+    </Stack>}
     <RoomWorkspace room={room} here={call.here} joined={joined} live={call.live} admission={admission} off={offForFact(consents.error ? null : consents.data?.off)}
       onBack={() => navigate(MY_INTERVIEWS_HREF)} lost={lost.loss ? callLossWords(room.seat === 'lead' ? 'lead' : 'panel') : null} onRestart={lost.restart}
       miloLine={lost.loss ? miloLostLine(lostMilo.view, room.seat) : null} onBoardCheckpoints={setBoardCheckpoints}
       folded={drawn} onNotHeld={() => setNotHeld(true)}
       callsOff={callsOff && !call.live} onStartWithoutCall={() => { void startWithoutCall(); }} startError={startError} />
-    <RoundCloseDialog round={notHeld ? room : null} mode={notHeld ? 'not-held' : null} onClose={() => setNotHeld(false)} onDone={() => { void closedNotHeld(); }} />
     {drawn && callMode !== 'docked' && <RoomCallGallery mode={callMode} onMode={setCallMode} positionKey="interviews.room.call-gallery.position.v2"
       count={callCounts(host?.call.call ?? null).joined} recordingNote={host?.recordingNote ?? null} testId="interview-room-gallery" />}
     {drawn && callMode === 'docked' && <RoomCallDockedPane onMode={setCallMode} recordingNote={host?.recordingNote ?? null} paneId="interview-room-call" testId="interview-room-stage" />}

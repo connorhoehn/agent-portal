@@ -1,7 +1,8 @@
-// The dialog behind a round's Cancel, "Did not take place" and the recruiter's End (lib/interviewsCancel.ts; gap audit
+// The question behind a round's Cancel, "Did not take place" and the recruiter's End (lib/interviewsCancel.ts; gap audit
 // 2026-11-20 §1), and the menu items that open it. One component so the profile's rounds table, the upcoming list and
-// the room ask the same question the same way. The server decides; a refusal is shown in the dialog.
-import { Button, ConfirmButton, ConfirmDialog, FormField, Inline, InlineAlert, Input, RadioGroup, Stack, T, Textarea, type DropdownMenuItem } from '@connorhoehn/ui-components/shared';
+// the room ask the same question the same way. It is asked in the page, above the rounds it is about (S-7, audit
+// CA-12), never in a modal. The server decides; a refusal is shown in the section.
+import { Button, ConfirmButton, FormField, Inline, InlineAlert, Input, RadioGroup, Stack, T, Textarea, type DropdownMenuItem } from '@connorhoehn/ui-components/shared';
 import { useEffect, useState } from 'react';
 import type { InterviewRow } from '../../lib/interviews';
 import {
@@ -29,7 +30,7 @@ const BODIES: Record<RoundCloseMode, string> = {
 };
 const CONFIRMS: Record<RoundCloseMode, string> = { cancel: 'Cancel round', 'not-held': 'Mark as not held', end: 'End interview' };
 
-export function RoundCloseDialog({ round, mode, onClose, onDone }: {
+export function RoundCloseSection({ round, mode, onClose, onDone }: {
   round: Round | null;
   mode: RoundCloseMode | null;
   onClose: () => void;
@@ -56,30 +57,35 @@ export function RoundCloseDialog({ round, mode, onClose, onDone }: {
   };
 
   return (
-    <ConfirmDialog open onCancel={onClose} onConfirm={() => { void confirm(); }} tone={mode === 'end' ? 'caution' : 'destructive'}
-      title={TITLES[mode]} confirmLabel={CONFIRMS[mode]} cancelLabel="Keep it" confirmDisabled={busy || !!problem}>
-      <Stack gap="sm" data-testid="interviews-round-close-dialog">
-        <T size="sm" tone="secondary" wrap>{`${round.round.name}. ${BODIES[mode]}`}</T>
-        {mode === 'cancel' && (
-          <RadioGroup<CancelPick> name="cancel-reason" value={cancelReason} onChange={setCancelReason} options={[...CANCEL_OPTIONS]} data-testid="interviews-round-cancel-reason" />
-        )}
-        {mode === 'not-held' && (
-          <RadioGroup<NotHeldPick> name="not-held-reason" value={notHeldReason} onChange={setNotHeldReason} options={[...NOT_HELD_OPTIONS]} data-testid="interviews-round-not-held-reason" />
-        )}
-        {mode !== 'end' && (
-          <FormField label="Note" hint={`Optional, up to ${CANCEL_NOTE_MAX} characters. The interviewers read it.`} error={problem ?? undefined}>
-            {({ labelId: _labelId, ...w }) => <Textarea {...w} minRows={2} autoResize value={note} onChange={(e) => setNote(e.target.value)} data-testid="interviews-round-close-note" />}
-          </FormField>
-        )}
-        {error && <InlineAlert tone="error" data-testid="interviews-round-close-error">{error}</InlineAlert>}
-      </Stack>
-    </ConfirmDialog>
+    <Stack as="section" aria-label={TITLES[mode]} gap="sm" className="rounded-lg border border-border bg-surface p-4"
+      onKeyDown={(e) => { if (e.key === 'Escape' && !busy) { e.stopPropagation(); onClose(); } }}
+      data-testid="interviews-round-close-dialog" data-variant="section">
+      <T size="sm" weight="semibold">{TITLES[mode]}</T>
+      <T size="sm" tone="secondary" wrap>{`${round.round.name}. ${BODIES[mode]}`}</T>
+      {mode === 'cancel' && (
+        <RadioGroup<CancelPick> name="cancel-reason" value={cancelReason} onChange={setCancelReason} options={[...CANCEL_OPTIONS]} data-testid="interviews-round-cancel-reason" />
+      )}
+      {mode === 'not-held' && (
+        <RadioGroup<NotHeldPick> name="not-held-reason" value={notHeldReason} onChange={setNotHeldReason} options={[...NOT_HELD_OPTIONS]} data-testid="interviews-round-not-held-reason" />
+      )}
+      {mode !== 'end' && (
+        <FormField label="Note" hint={`Optional, up to ${CANCEL_NOTE_MAX} characters. The interviewers read it.`} error={problem ?? undefined}>
+          {({ labelId: _labelId, ...w }) => <Textarea {...w} minRows={2} autoResize value={note} onChange={(e) => setNote(e.target.value)} data-testid="interviews-round-close-note" />}
+        </FormField>
+      )}
+      {error && <InlineAlert tone="error" data-testid="interviews-round-close-error">{error}</InlineAlert>}
+      <Inline gap="xs" justify="end" align="center">
+        <Button size="sm" variant="ghost" disabled={busy} onClick={onClose} data-testid="interviews-round-close-keep">Keep it</Button>
+        <Button size="sm" variant={mode === 'end' ? 'primary' : 'danger-solid'} disabled={busy || !!problem}
+          onClick={() => { void confirm(); }} data-testid="interviews-round-close-confirm">{busy ? 'Working…' : CONFIRMS[mode]}</Button>
+      </Inline>
+    </Stack>
   );
 }
 
 /**
  * "Did not take place", asked in place (ledger C-1): a line under the round's row on My interviews with its reason,
- * an optional note and a confirmation, no dialog. The same server call and wording as the dialog above.
+ * an optional note and a confirmation, no dialog. The same server call and wording as the section above.
  */
 export function RoundNotHeldInline({ round, onCancel, onDone }: {
   round: Round;

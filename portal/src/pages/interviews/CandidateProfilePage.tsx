@@ -29,7 +29,7 @@ import type { ComposerPrompt } from '@connorhoehn/ui-components/social/rich-comp
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { canAssignAgain, canWithdraw, cancelledLine, withdrawApplication } from '../../lib/interviewsCancel';
-import { RoundCloseDialog, roundCloseItems, type RoundCloseMode } from './RoundCloseDialog';
+import { RoundCloseSection, roundCloseItems, type RoundCloseMode } from './RoundCloseSection';
 import { StageMoveAction } from './StageMoveDialog';
 import { CollectionRecordFrame } from '../../components/collections/CollectionRecordFrame';
 import { CollectionCommandHost } from '../../components/collections/CollectionCommandHost';
@@ -319,7 +319,7 @@ function StageSection({ app, several, candidateId, manages, onChanged }: { app: 
 /**
  * A round that lost an interviewer (declined, or a seat declined) needs a new one: that stays a button. A cancelled
  * round offers "Assign again" as a button (gap audit 2026-11-20 §1). Every other move sits in the row's menu: Reassign,
- * and the recruiter's End, "Did not take place" and Cancel (RoundCloseDialog), or the lead's "Did not take place".
+ * and the recruiter's End, "Did not take place" and Cancel (RoundCloseSection), or the lead's "Did not take place".
  */
 function RoundActions({ round: r, candidateId, applicationId, manages, viewerId, onClose, onChanged, takesNew = true }: {
   round: ProfileRound; candidateId: string; applicationId: string; manages: boolean; viewerId: string; /** false on a paused or closed opening (C-33, CA-24) */ takesNew?: boolean; onClose: (r: ProfileRound, mode: RoundCloseMode) => void; onChanged: () => void;
@@ -360,6 +360,8 @@ function RoundsSection({ app, several, candidateId, assigns, viewerId, onChanged
         <Button size="sm" variant="secondary" data-testid="interviews-profile-assign"
           onClick={() => navigate(assignHref(candidateId, { application: app.applicationId }))}>Assign a round</Button>
       ) : undefined}>
+      {/* Asked above the rounds, not in a modal (S-7, CA-12). */}
+      <RoundCloseSection round={closing?.round ?? null} mode={closing?.mode ?? null} onClose={() => setClosing(null)} onDone={onChanged} />
       <DataTable narrow rowHeight="content" data-testid="interviews-profile-rounds" aria-label="Rounds" data={rounds}
         columns={rounds.some((r) => declineLines(r).length > 0) ? ROUND_COLUMNS : ROUND_COLUMNS.filter((c) => c.key !== 'declined')}
         keyField={(r) => r.id} staticRows="Each round with its status and result; its record opens from the Record column" emptyMessage="No round has been assigned yet."
@@ -367,7 +369,6 @@ function RoundsSection({ app, several, candidateId, assigns, viewerId, onChanged
           rowActionsHeader: 'Actions', rowActionsHeaderHidden: true,
           rowActions: (r: ProfileRound) => <RoundActions round={r} candidateId={candidateId} applicationId={app.applicationId} manages={assigns} takesNew={openingTakesWork(app.opening.state)} viewerId={viewerId} onClose={(round, mode) => setClosing({ round, mode })} onChanged={onChanged} />,
         } : {})} />
-      <RoundCloseDialog round={closing?.round ?? null} mode={closing?.mode ?? null} onClose={() => setClosing(null)} onDone={onChanged} />
     </DetailSection>
   );
 }

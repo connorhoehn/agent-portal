@@ -45,7 +45,7 @@ import {
   shouldReaskNotice, type PanelNotice, type PanelNoticeStatus,
 } from '../../lib/interviewsAssign';
 import { PersonCell } from './interviewsCells';
-import { RoundNotHeldInline } from './RoundCloseDialog';
+import { RoundNotHeldInline } from './RoundCloseSection';
 import { canRecordNotHeld } from '../../lib/interviewsCancel';
 import { interviewsCollectionAdapter } from './interviewsCollectionCommands';
 

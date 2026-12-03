@@ -10,7 +10,7 @@
 import { DateTimeField } from '@connorhoehn/ui-components';
 import type { ComposerPrompt } from '@connorhoehn/ui-components/social/rich-composer';
 import { Button, Chip, CollectionToolbar, CopyIdButton, DataTable, DropdownMenu, Inline, Stack, T, type DataTableColumn, type DropdownMenuItem } from '@connorhoehn/ui-components/shared';
-import { RoundCloseDialog, roundCloseItems, type RoundCloseMode } from './RoundCloseDialog';
+import { RoundCloseSection, roundCloseItems, type RoundCloseMode } from './RoundCloseSection';
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { CollectionCommandHost } from '../../components/collections/CollectionCommandHost';
@@ -99,7 +99,7 @@ function RowActions({ row, joinedId, override, busy, onJoin, onSetTime, onClearT
   row: InterviewRow; joinedId: string | null; override: InviteStatus | undefined; busy: boolean; onJoin(): void; onSetTime(): void; onClearTime(): void; onMake(status: InviteStatus | null): void; onRevoke(): void;
   /** Ledger C-6: clears the candidate's "can't make this time"; null when the reader may not. */
   onClearCantMake: (() => void) | null;
-  /** End, "Did not take place" and Cancel (RoundCloseDialog roundCloseItems), last in the menu. */
+  /** End, "Did not take place" and Cancel (RoundCloseSection roundCloseItems), last in the menu. */
   closeItems: DropdownMenuItem[];
 }) {
   const timeable = isTimeable(row.state);
@@ -298,6 +298,8 @@ function UpcomingWorkspace() {
               <Button size="sm" variant="ghost" onClick={() => setEditing(null)}>Cancel</Button>
             </Inline>
           )}
+          {/* Cancel, "Did not take place" and End are asked above the table, not in a modal (S-7, CA-12). */}
+          <RoundCloseSection round={closing?.round ?? null} mode={closing?.mode ?? null} onClose={() => setClosing(null)} onDone={refresh} />
           {error ? (
             <UnavailableNotice error={error} what="the rounds" source="Rounds are read from the interviews assigned in this tenant" onRetry={refresh} />
           ) : (
@@ -322,7 +324,6 @@ function UpcomingWorkspace() {
             />
           )}
         </Stack>
-        <RoundCloseDialog round={closing?.round ?? null} mode={closing?.mode ?? null} onClose={() => setClosing(null)} onDone={refresh} />
         <CollectionCommandHost adapter={adapter} prompts={prompts} />
       </Stack>
     </CollectionCommandPage>

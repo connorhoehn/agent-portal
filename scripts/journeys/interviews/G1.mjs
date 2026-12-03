@@ -51,6 +51,9 @@ export default async function run(ctx) {
   const save = () => fs.writeFileSync(path.join(out, 'G1-facts.json'), JSON.stringify(facts, null, 2));
 
   const dialogOf = (page) => page.locator('[role="dialog"], [role="alertdialog"]').last();
+  // Round close is asked in the page (S-7, CA-12): its section, and no dialog on the page.
+  const closeSection = (page) => page.getByTestId('interviews-round-close-dialog');
+  const noDialog = async (page) => (await page.locator('[role="dialog"], [role="alertdialog"], [aria-modal="true"]').count()) === 0;
   const roundRow = (page, text) => page.getByTestId('interviews-profile-rounds').locator('tr', { hasText: text }).first();
   const profileOf = async (ctxt, cand) => {
     const page = await ctxt.newPage();
@@ -186,8 +189,9 @@ export default async function run(ctx) {
     const radios = await page.getByTestId('interviews-round-cancel-reason').getByRole('radio').count();
     const noteBox = await page.getByTestId('interviews-round-close-note').count();
     const dlg = await snap(page, 'G1a-cancel-dialog', [1440, 900], 'interviews-round-close-dialog');
+    const inPageA = await noDialog(page) && (await closeSection(page).getAttribute('data-variant')) === 'section';
     await page.getByTestId('interviews-round-close-note').fill('The panel is not free that day.');
-    await dialogOf(page).getByRole('button', { name: 'Cancel round' }).click();
+    await closeSection(page).getByRole('button', { name: 'Cancel round' }).click();
     await page.getByTestId('interviews-round-close-dialog').waitFor({ state: 'detached', timeout: 20_000 });
     await page.waitForTimeout(800);
     const rowText = (await roundRow(page, 'Cancelled').innerText().catch(() => '')).replace(/\s+/g, ' ');
@@ -197,8 +201,8 @@ export default async function run(ctx) {
     const aShot = await snap(page, 'G1a-assign-again', [1440], 'interviews-profile-rounds');
     const apiRound = (await allRounds(gretaA)).find((r) => r.id === I.nadiaDesign);
     await page.close();
-    const ok = radios >= 2 && noteBox === 1 && /Cancelled/.test(rowText) && again >= 1 && apiRound?.state === 'cancelled' && !!why1;
-    return { ok, detail: `menu ${fmt(menu)}; ${radios} reason radios, ${noteBox} note box; dialog ${fmt(dlg)}; row after: "${rowText.slice(0, 140)}"; reason line "${why1.slice(0, 120)}"; ${again} Assign again button(s); api state ${apiRound?.state}; row ${fmt(after)} / ${fmt(aShot)}` };
+    const ok = inPageA && radios >= 2 && noteBox === 1 && /Cancelled/.test(rowText) && again >= 1 && apiRound?.state === 'cancelled' && !!why1;
+    return { ok, detail: `${inPageA ? 'asked in the page, no dialog' : 'NOT in the page'}; menu ${fmt(menu)}; ${radios} reason radios, ${noteBox} note box; dialog ${fmt(dlg)}; row after: "${rowText.slice(0, 140)}"; reason line "${why1.slice(0, 120)}"; ${again} Assign again button(s); api state ${apiRound?.state}; row ${fmt(after)} / ${fmt(aShot)}` };
   });
 
   // ── G1b: did not take place ─────────────────────────────────────────────────────────────────────────────
@@ -223,14 +227,15 @@ export default async function run(ctx) {
     const radios = await page.getByTestId('interviews-round-not-held-reason').getByRole('radio').count();
     const dlg = await snap(page, 'G1b-not-held-dialog', [1440], 'interviews-round-close-dialog');
     await page.getByTestId('interviews-round-close-note').fill('Nobody joined.');
-    await dialogOf(page).getByRole('button', { name: 'Mark as not held' }).click();
+    const inPageB = await noDialog(page);
+    await closeSection(page).getByRole('button', { name: 'Mark as not held' }).click();
     await page.getByTestId('interviews-round-close-dialog').waitFor({ state: 'detached', timeout: 20_000 });
     await page.waitForTimeout(800);
     const after = await snap(page, 'G1b-not-held-result', [1440], 'interviews-profile-rounds');
     const apiRound = (await allRounds(gretaA)).find((r) => r.id === I.aikoCoding);
     const rowText = (await page.getByTestId('interviews-profile-rounds').innerText()).replace(/\s+/g, ' ');
     await page.close();
-    return { ok: !!apiRound && apiRound.state !== 'ready', detail: `clock offset ${moved.offsetMs ?? moved.status}; ${radios} reason radios; dialog ${fmt(dlg)}; api state ${apiRound?.state}; table "${rowText.slice(0, 200)}"; ${fmt(after)}` };
+    return { ok: inPageB && !!apiRound && apiRound.state !== 'ready', detail: `${inPageB ? 'asked in the page, no dialog' : 'NOT in the page'}; clock offset ${moved.offsetMs ?? moved.status}; ${radios} reason radios; dialog ${fmt(dlg)}; api state ${apiRound?.state}; table "${rowText.slice(0, 200)}"; ${fmt(after)}` };
   });
 
   // ── G1b2: the lead records it from My interviews (ledger C-1) ─────────────────────────────────────────

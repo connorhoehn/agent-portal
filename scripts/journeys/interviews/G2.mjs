@@ -394,10 +394,11 @@ export default async function run(ctx) {
     } catch (e) { await snap(page, 'G2h-stuck', [900], null); return { ok: false, detail: `stuck ${stage.at}: ${why(e)}; rounds table "${rowsText.slice(0, 260)}"` }; }
     await seen(page, 'interviews-round-close-dialog');
     await page.getByTestId('interviews-round-close-note').fill('The panel is not free that day.');
-    const dlgBtn = page.locator('[role="dialog"], [role="alertdialog"]').last().getByRole('button', { name: 'Cancel round' });
+    // Asked in the page above the rounds (S-7, CA-12), not in a dialog.
+    const dlgBtn = page.getByTestId('interviews-round-close-dialog').getByRole('button', { name: 'Cancel round' });
     try { await dlgBtn.click({ timeout: 8000 }); } catch (e) {
       await snap(page, 'G2h-dialog-stuck', [900], null);
-      return { ok: false, detail: `the dialog's "Cancel round" would not click: ${why(e)}; dialog says "${squash(await page.locator('[role="dialog"], [role="alertdialog"]').last().innerText().catch(() => '')).slice(0, 300)}"` };
+      return { ok: false, detail: `the section's "Cancel round" would not click: ${why(e)}; section says "${squash(await page.getByTestId('interviews-round-close-dialog').innerText().catch(() => '')).slice(0, 300)}"` };
     }
     await page.getByTestId('interviews-round-close-dialog').waitFor({ state: 'detached', timeout: 20_000 });
     await page.waitForTimeout(800);
