@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import {
   Banner,
   Button,
@@ -13,7 +13,6 @@ import {
   Input,
   LoadingState,
   MetaLine,
-  Modal,
   PageSection,
   SectionLabel,
   Select,
@@ -348,7 +347,8 @@ function GuardrailsPage() {
               </TableHead>
               <TableBody>
                 {guardrail.deniedTopics.map(topic => (
-                  <TableRow key={topic.name} data-testid={`topic-row-${topic.name}`}>
+                  <Fragment key={topic.name}>
+                  <TableRow data-testid={`topic-row-${topic.name}`}>
                     <TableTd className="whitespace-nowrap">{topic.name}</TableTd>
                     <TableTd className="max-w-[360px] truncate text-text-secondary" title={topic.definition}>
                       {topic.definition}
@@ -392,48 +392,48 @@ function GuardrailsPage() {
                       )}
                     </TableTd>
                   </TableRow>
+                  {/* The definition is edited in the topic's own row (S-7, SW-10), not in a modal. */}
+                  {editing?.name === topic.name && (
+                    <TableRow data-testid="topic-edit-row">
+                      <TableTd colSpan={4}>
+                        <Stack gap="sm">
+                          <FormField label={`Edit definition — ${topic.name}`} hint="Natural-language description used by the model.">
+                            {({ labelId: _labelId, ...p }) => (
+                              <Textarea
+                                {...p}
+                                value={editingDef}
+                                onChange={e => setEditingDef(e.target.value)}
+                                rows={5}
+                                autoFocus
+                                data-testid="topic-edit-definition"
+                              />
+                            )}
+                          </FormField>
+                          <Inline gap="sm" justify="end">
+                            <Button variant="ghost" size="sm" onClick={() => setEditing(null)} disabled={savingEdit}>
+                              Cancel
+                            </Button>
+                            <Button
+                              variant="primary"
+                              size="sm"
+                              onClick={saveEdit}
+                              disabled={savingEdit || !editingDef.trim()}
+                              data-testid="topic-edit-save"
+                            >
+                              {savingEdit ? 'Saving…' : 'Save'}
+                            </Button>
+                          </Inline>
+                        </Stack>
+                      </TableTd>
+                    </TableRow>
+                  )}
+                  </Fragment>
                 ))}
               </TableBody>
             </Table>
           </Card>
         </PageSection>
       </Stack>
-
-      {/* Edit topic definition modal */}
-      <Modal
-        open={editing !== null}
-        onClose={() => (savingEdit ? undefined : setEditing(null))}
-        title={editing ? `Edit definition — ${editing.name}` : 'Edit topic'}
-        maxWidth={520}
-        footer={
-          <Inline gap="sm" justify="end">
-            <Button variant="ghost" size="sm" onClick={() => setEditing(null)} disabled={savingEdit}>
-              Cancel
-            </Button>
-            <Button
-              variant="primary"
-              size="sm"
-              onClick={saveEdit}
-              disabled={savingEdit || !editingDef.trim()}
-              data-testid="topic-edit-save"
-            >
-              {savingEdit ? 'Saving…' : 'Save'}
-            </Button>
-          </Inline>
-        }
-      >
-        <FormField label="Definition" hint="Natural-language description used by the model.">
-          {({ labelId: _labelId, ...p }) => (
-            <Textarea
-              {...p}
-              value={editingDef}
-              onChange={e => setEditingDef(e.target.value)}
-              rows={5}
-              data-testid="topic-edit-definition"
-            />
-          )}
-        </FormField>
-      </Modal>
 
       {/* Delete confirmation */}
       <ConfirmDialog
