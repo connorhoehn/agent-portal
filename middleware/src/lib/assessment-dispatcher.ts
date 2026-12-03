@@ -4,6 +4,7 @@ import * as A from '../providers/assessment-aurora.js';
 import { completeRun } from '../providers/assessment.js';
 import { DECK_COMMANDS } from './assessment-run-input.js';
 import { assessmentBroker } from './assessment-broker.js';
+import { holdAgentInvoke, recordAgentInvoke, releaseAgentInvokeHold, usageFromEvent } from './agent-invoke-spend.js';
 import type * as M from '../mock/assessment.js';
 
 const SCORE_COMMANDS = new Set(['score-dimensions', 'process-self-assessment']);
@@ -63,12 +64,39 @@ export async function dispatchAssessmentRuns(): Promise<void> {
 
 export async function executeClaim(claimed: NonNullable<Awaited<ReturnType<typeof A.claimAssessmentRun>>>): Promise<void> {
   const { run, dispatch } = claimed;
+  // Money (ledger P-12). The agent run is held against the launcher's budget
+  // before dispatch, at the same prior every agent invoke is held at
+  // (agentInvokeForecast). A refusal fails the run with its reason in plain
+  // words and calls nothing. An agent that answered is booked (which settles
+  // the hold), even when its output is then rejected or the run was stopped
+  // meanwhile: the tokens were spent. An agent that never answered releases it.
+  const actorId = assessmentRunActor(claimed);
+  const sourceId = `assessment-run-${run.id}`;
+  let held: Awaited<ReturnType<typeof holdAgentInvoke>>;
   try {
-    const result = await agentcore.invokeAgent(dispatch.agentId, {
-      message: `Execute assessment command ${run.command}`,
-      structuredInput: { ...dispatch.payload, run_id: run.id },
-      timeoutMs: 15 * 60_000,
-    });
+    held = await holdAgentInvoke({ actorId, initiativeId: null, sourceId });
+  } catch (error) {
+    // A hold that cannot be judged is not a hold: nothing is dispatched.
+    held = { kind: 'refused', reason: `the spend check failed (${error instanceof Error ? error.message : 'unknown error'})` };
+  }
+  if (held.kind !== 'held') {
+    await completeRun(run.id, { status: 'failed', error: assessmentSpendRefusal(held.reason) });
+    return;
+  }
+  try {
+    let result: Awaited<ReturnType<typeof agentcore.invokeAgent>>;
+    try {
+      result = await agentcore.invokeAgent(dispatch.agentId, {
+        message: `Execute assessment command ${run.command}`,
+        structuredInput: { ...dispatch.payload, run_id: run.id },
+        timeoutMs: 15 * 60_000,
+      });
+    } catch (error) {
+      await releaseAgentInvokeHold(held.holdId).catch(() => undefined);
+      throw error;
+    }
+    await recordAgentInvoke({ sourceId, actorId, initiativeId: null,
+      feature: `assessment:${run.command}`, usage: usageFromEvent(result.raw) });
     if (result.raw && typeof result.raw === 'object' && 'error' in result.raw) {
       throw new Error(String(result.raw.error));
     }
@@ -85,6 +113,17 @@ export async function executeClaim(claimed: NonNullable<Awaited<ReturnType<typeo
     await completeRun(run.id, { status: 'failed', error: reason });
   }
 }
+
+/** Who an assessment run charges: its launcher, else the session the dispatch was built from. */
+export function assessmentRunActor(claimed: NonNullable<Awaited<ReturnType<typeof A.claimAssessmentRun>>>): string | null {
+  const auth = claimed.dispatch.payload['auth'];
+  const sub = auth && typeof auth === 'object' ? (auth as Record<string, unknown>)['sub'] : null;
+  return claimed.run.launched_by ?? (typeof sub === 'string' && sub ? sub : null);
+}
+
+/** The run's error when its spend is refused: what the record page shows. */
+export const assessmentSpendRefusal = (reason: string): string =>
+  `This run did not start because its spend was refused: ${reason}`;
 
 export function startAssessmentDispatcher(): void {
   if (timer || config.mock.aurora || config.mock.agentcore || process.env['DEV_OFFLINE'] === 'true') return;
