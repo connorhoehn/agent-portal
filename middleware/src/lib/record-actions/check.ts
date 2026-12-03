@@ -47,7 +47,14 @@ async function namesFor(def: ActionDef, args: Rec, initiativeId: string): Promis
     const item = await (await import('../../providers/work-items.js')).getWorkItem(target.id);
     if (!item || item.projectId !== initiativeId) return `no work item ${target.id} on this initiative`;
     if (def.name === 'work_item.create_story' && item.type !== 'epic') return `${target.id} is not an epic; a story goes under an epic`;
-    return { workItem: { id: item.id, title: item.title, type: item.type, projectId: item.projectId } };
+    const names: RecordNames = { workItem: { id: item.id, title: item.title, type: item.type, projectId: item.projectId } };
+    if (def.name === 'work_item.link_decision') {
+      // W-16: the decision linked as context must be one of this initiative's.
+      const decision = await (await import('../../providers/decisions.js')).getDecision(String(args['decisionId']));
+      if (!decision || decision.projectId !== initiativeId) return `no decision ${String(args['decisionId'])} on this initiative`;
+      names.other = { id: decision.id, title: decision.topic };
+    }
+    return names;
   }
   if (target.type === 'decision') {
     const decision = await (await import('../../providers/decisions.js')).getDecision(target.id);
@@ -57,7 +64,14 @@ async function namesFor(def: ActionDef, args: Rec, initiativeId: string): Promis
   }
   if (target.id !== initiativeId) return 'only this initiative can be changed from its page';
   const project = await (await import('../../providers/projects.js')).getProject(initiativeId);
-  return project ? { initiative: { id: initiativeId, name: project.name } } : 'no such initiative';
+  if (!project) return 'no such initiative';
+  if (def.name === 'initiative.set_owner') {
+    // W-16: the lead is one of the initiative's own people, as the owner control offers them.
+    const person = project.contributors.find((c) => c.personId === args['ownerId']);
+    if (!person) return `${String(args['ownerId'])} is not one of this initiative's people`;
+    return { initiative: { id: initiativeId, name: project.name }, other: { id: person.personId, title: person.name } };
+  }
+  return { initiative: { id: initiativeId, name: project.name } };
 }
 
 /** Keep the operations that name a registered action, with valid arguments, on a record of this initiative. */
@@ -80,10 +94,12 @@ export async function checkOperations(raw: unknown, initiativeId: string): Promi
     const names = await namesFor(def, parsed.value, initiativeId);
     if (typeof names === 'string') { dropped.push({ n, action: def.name, reason: names }); continue; }
     const target = def.target(parsed.value, initiativeId);
-    const title = names.workItem?.title ?? names.decision?.title ?? names.initiative?.name ?? String(parsed.value['statement'] ?? '');
+    const created = parsed.value['statement'] ?? parsed.value['title'] ?? parsed.value['name'];
+    const title = def.creates && created != null ? String(created)
+      : names.workItem?.title ?? names.decision?.title ?? names.initiative?.name ?? String(created ?? '');
     operations.push({
       n, action: def.name, args: parsed.value, line: def.line(parsed.value, names),
-      record: { type: def.record, id: def.name === 'work_item.create_story' ? null : target?.id ?? null, title },
+      record: { type: def.record, id: def.creates ? null : target?.id ?? null, title },
       ...(missing ? { needsReason: missing } : {}),
     });
   }
@@ -112,7 +128,9 @@ const DOING: Record<string, string> = {
   'work_item.set_description': 'change this work item', 'work_item.set_labels': 'change this work item', 'work_item.set_assignee': 'change this work item',
   'work_item.create_story': 'add work to this initiative', 'decision.raise': 'raise decisions here', 'decision.decide': 'decide this decision',
   'decision.reopen': 'reopen this decision', 'initiative.rename': 'rename this initiative', 'initiative.close': 'close this initiative',
-  'initiative.reopen': 'reopen this initiative',
+  'initiative.reopen': 'reopen this initiative', 'work_item.create_epic': 'add work to this initiative',
+  'work_item.add_note': 'add notes on this initiative', 'work_item.link_decision': 'change this work item\'s brief',
+  'sprint.create': 'start sprints on this initiative', 'initiative.set_owner': 'change this initiative\'s lead',
 };
 const FIELD: Record<string, string> = {
   'work_item.set_status': 'status', 'work_item.set_priority': 'priority', 'work_item.set_title': 'title',
@@ -137,6 +155,20 @@ export async function mayApply(session: Session | null, op: CheckedOperation, in
     const { itemEditAllowed } = await import('../work-item-edit.js');
     const c = capture();
     return await itemEditAllowed({ session }, c.res, item, [field]) ? null : no(c.out.body);
+  }
+  if (op.action === 'sprint.create') {
+    // The sprint route's own checks: ManageSprints, then requireInitiativeSteward (stewardsInitiative).
+    if (!await isAllowed(session, 'ManageSprints')) return no();
+    const { stewardsInitiative } = await import('../initiative-scope.js');
+    return await stewardsInitiative(session, initiativeId) ? null : 'You can only start sprints on initiatives you own or contribute to.';
+  }
+  if (op.action === 'work_item.add_note' || op.action === 'work_item.link_decision' || op.action === 'work_item.create_epic' || op.action === 'initiative.set_owner') {
+    // The route's gate (ViewWorkItems for a note, DispatchAgentRun for the rest), then its requireInitiativeScope.
+    if (!await isAllowed(session, op.action === 'work_item.add_note' ? 'ViewWorkItems' : 'DispatchAgentRun')) return no();
+    const { requireInitiativeScope } = await import('../initiative-scope.js');
+    const c = capture();
+    const scope = { 'work_item.add_note': 'comment', 'work_item.link_decision': 'link decisions', 'work_item.create_epic': 'create work', 'initiative.set_owner': 'change the owner of' }[op.action];
+    return await requireInitiativeScope({ session }, c.res, initiativeId, { action: scope }) ? null : no(c.out.body);
   }
   if (op.action === 'work_item.create_story' || op.action === 'decision.raise') {
     if (!await isAllowed(session, op.action === 'decision.raise' ? 'RaiseDecision' : 'DispatchAgentRun')) return no();
@@ -185,7 +217,9 @@ export async function applyOperations(req: Request, ops: CheckedOperation[], ini
     const answer = await dispatchAs(req, call);
     const ok = answer.status >= 200 && answer.status < 300;
     const body = isObj(answer.body) ? answer.body : null;
-    const recordId = op.action === 'work_item.create_story' || op.action === 'decision.raise' ? (typeof body?.['id'] === 'string' ? body['id'] : null) : op.record.id;
+    const recordId = def.creates
+      ? (def.recordIdFrom ? def.recordIdFrom(body) : typeof body?.['id'] === 'string' ? body['id'] : null)
+      : op.record.id;
     out.push({ n: op.n, action: op.action, line: op.line, ok, recordId, said: ok ? 'Done.' : plainRefusal(body, session, DOING[op.action] ?? 'do that') });
   }
   await noteWorkItemHistory(session, ops, out);
@@ -196,9 +230,12 @@ export async function applyOperations(req: Request, ops: CheckedOperation[], ini
 async function noteWorkItemHistory(session: Session | null, ops: CheckedOperation[], applied: AppliedOperation[]): Promise<void> {
   const byItem = new Map<string, string[]>();
   for (const a of applied) {
-    if (!a.ok || !a.action.startsWith('work_item.') || !a.recordId) continue;
+    // A note is its own record in the item's thread; it needs no second line saying so.
+    if (!a.ok || !a.action.startsWith('work_item.') || !a.recordId || a.action === 'work_item.add_note') continue;
     const op = ops.find((o) => o.n === a.n)!;
     const words = a.action === 'work_item.create_story' ? 'created this story'
+      : a.action === 'work_item.create_epic' ? 'created this epic'
+      : a.action === 'work_item.link_decision' ? 'added a decision to its brief as context'
       : a.action === 'work_item.set_status' ? `moved it to ${statusWords(String(op.args['status']))}`
         : a.action === 'work_item.set_priority' ? `set its priority to ${String(op.args['priority'])}`
           : op.line.split(' on ')[0]!.toLowerCase();

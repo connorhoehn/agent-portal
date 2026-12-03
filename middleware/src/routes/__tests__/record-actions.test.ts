@@ -61,12 +61,13 @@ describe('the registry', () => {
   it('names, for every action, its record, its schema, the check it reuses and the route it applies through', () => {
     expect(RECORD_ACTIONS.map((a) => a.name)).toEqual([
       'work_item.set_status', 'work_item.set_priority', 'work_item.set_title', 'work_item.set_description', 'work_item.set_labels',
-      'work_item.set_assignee', 'work_item.create_story', 'decision.raise', 'decision.decide', 'decision.reopen',
-      'initiative.rename', 'initiative.close', 'initiative.reopen',
+      'work_item.set_assignee', 'work_item.create_story', 'work_item.create_epic', 'work_item.add_note', 'work_item.link_decision',
+      'sprint.create', 'decision.raise', 'decision.decide', 'decision.reopen',
+      'initiative.rename', 'initiative.close', 'initiative.reopen', 'initiative.set_owner',
     ]);
     for (const a of RECORD_ACTIONS) {
       expect(a.authority).toMatch(/\(lib\/[a-z-]+\.ts\)/);
-      expect(a.route).toMatch(/^(PATCH|POST) \/api\/graph\//);
+      expect(a.route).toMatch(/^(PATCH|POST|PUT) \/api\/(graph|sprints)\b/);
     }
     expect(actionCatalogue('decision').map((a) => a.label)).toEqual(['Raise a decision', 'Decide a decision', 'Reopen a decision']);
   });
@@ -335,5 +336,108 @@ describe('a typed proposal (the voice)', () => {
   it('refuses a body with both an instruction and operations, or neither', async () => {
     expect((await request(vera()).post(`/api/graph/projects/${INIT}/actions/proposal`).send({ instruction: 'x', operations: [] })).status).toBe(400);
     expect((await typed(vera(), [])).status).toBe(400);
+  });
+});
+
+// Ledger W-16: everything a Work form made can be asked for in a short instruction, proposed as a card and
+// applied through the form's own route as the person.
+describe('W-16: creating by instruction', () => {
+  const RECORDS = {
+    initiative: { id: INIT, name: 'Auth Migration' }, today: '2026-12-07',
+    items: [
+      { id: 'wi-auth-e1', title: 'Cognito consolidation', type: 'epic' },
+      { id: 'wi-auth-e2', title: 'Legacy SSO decommission', type: 'epic' },
+      { id: BUG, title: 'Logout leaves the legacy shim cookie alive', type: 'bug' },
+    ],
+    decisions: [{ id: 'd-cognito-cutover', topic: 'Cutover order for legacy SSO tenants' }],
+    people: [{ personId: 'p-002', name: 'Vera Green' }, { personId: 'p-004', name: 'Nora DaSilva' }],
+  };
+  const map = (t: string) => { expect(looksLikeInstruction(t)).toBe(true); return mapRequest(t, RECORDS).operations; };
+
+  it('the mock maps each create\'s phrasings, the looser ones included', () => {
+    expect(map('Start a sprint called Cutover wave 1 from 2026-12-07 to 2026-12-18, goal move the first three tenants'))
+      .toEqual([{ action: 'sprint.create', args: { name: 'Cutover wave 1', startsOn: '2026-12-07', endsOn: '2026-12-18', goal: 'move the first three tenants' } }]);
+    expect(map('kick off a new sprint Hardening for three weeks')).toEqual([{ action: 'sprint.create', args: { name: 'Hardening', startsOn: '2026-12-07', endsOn: '2026-12-27' } }]);
+    expect(map('new sprint: Wave 2')).toEqual([{ action: 'sprint.create', args: { name: 'Wave 2', startsOn: '2026-12-07', endsOn: '2026-12-20' } }]);
+    expect(map('Add an epic called Session hardening')).toEqual([{ action: 'work_item.create_epic', args: { title: 'Session hardening' } }]);
+    expect(map('create epic: Audit logging')).toEqual([{ action: 'work_item.create_epic', args: { title: 'Audit logging' } }]);
+    expect(map('Add a story to the Cognito epic for Rotate the JWKS cache')).toEqual([{ action: 'work_item.create_story', args: { epicId: 'wi-auth-e1', title: 'Rotate the JWKS cache' } }]);
+    expect(map('add a story called Remember me under the legacy SSO epic')).toEqual([{ action: 'work_item.create_story', args: { epicId: 'wi-auth-e2', title: 'Remember me' } }]);
+    expect(map('add a story Login audit trail')).toEqual([{ action: 'work_item.create_story', args: { title: 'Login audit trail' } }]);
+    expect(map('Note on the brief of the logout cookie bug: repro needs a warm session')).toEqual([{ action: 'work_item.add_note', args: { workItemId: BUG, text: 'repro needs a warm session' } }]);
+    expect(map('add a note to the shim cookie bug, saying check the edge cache too')).toEqual([{ action: 'work_item.add_note', args: { workItemId: BUG, text: 'check the edge cache too' } }]);
+    expect(map('Link the cutover order decision to the logout cookie bug')).toEqual([{ action: 'work_item.link_decision', args: { workItemId: BUG, decisionId: 'd-cognito-cutover' } }]);
+    expect(map('add the tenant cutover decision as context on the shim cookie bug')).toEqual([{ action: 'work_item.link_decision', args: { workItemId: BUG, decisionId: 'd-cognito-cutover' } }]);
+    expect(map('Make Nora the lead')).toEqual([{ action: 'initiative.set_owner', args: { ownerId: 'p-004' } }]);
+    expect(map('change the lead to Vera Green')).toEqual([{ action: 'initiative.set_owner', args: { ownerId: 'p-002' } }]);
+    expect(map('hand the initiative over to Nora')).toEqual([{ action: 'initiative.set_owner', args: { ownerId: 'p-004' } }]);
+    expect(map('We need to decide on the session lifetime')).toEqual([{ action: 'decision.raise', args: { statement: 'the session lifetime', options: [] } }]);
+    expect(map('ask for a decision about the shim, with options delete or keep')).toEqual([{ action: 'decision.raise', args: { statement: 'the shim', options: ['delete', 'keep'] } }]);
+    // What it cannot place proposes nothing rather than guessing.
+    expect(map('Make Zed the lead')).toEqual([]);
+    expect(map('Add a story to the payments epic for Something')).toEqual([]);
+  });
+
+  it('proposes each create as a card line, naming no record yet, and changes nothing', async () => {
+    const before = (await import('../../providers/work-items.js')).getProjectWorkItems;
+    const count = (await before(INIT)).length;
+    const res = await propose(vera(), 'Add an epic called Session hardening');
+    expect(res.body).toMatchObject({ kind: 'proposal', operations: [{ action: 'work_item.create_epic', line: 'Add epic "Session hardening"', record: { type: 'work_item', id: null, title: 'Session hardening' } }] });
+    expect(res.body.operations[0].refusal).toBeUndefined();
+    const lead = await propose(vera(), 'Make Nora the lead');
+    expect(lead.body.operations[0]).toMatchObject({ action: 'initiative.set_owner', line: 'Make Nora DaSilva the lead of "Auth Migration"' });
+    const link = await propose(vera(), 'Link the cutover order decision to the logout cookie bug');
+    expect(link.body.operations[0].line).toBe('Add the decision "Cutover order for legacy SSO tenants" as context on bug "Logout leaves the legacy shim cookie alive"');
+    expect((await before(INIT)).length).toBe(count);
+  });
+
+  it('refuses a member on no initiative in plain words, and Apply through the route changes nothing', async () => {
+    const res = await propose(theo(), 'Add an epic called Not mine');
+    expect(res.body.operations[0].refusal).toMatch(/\S/);
+    const sprint = await apply(theo(), [{ action: 'sprint.create', args: { name: 'Not mine', startsOn: '2026-12-07', endsOn: '2026-12-18' } }]);
+    expect(sprint.body.results[0].ok).toBe(false);
+    const lead = await apply(theo(), [{ action: 'initiative.set_owner', args: { ownerId: 'p-004' } }]);
+    expect(lead.body.results[0].ok).toBe(false);
+    const { getProject } = await import('../../providers/projects.js');
+    expect((await getProject(INIT))?.ownerId).toBe('p-002');
+  });
+
+  it('drops a lead who is not one of the initiative\'s people and a decision from another initiative', async () => {
+    const res = await apply(vera(), [
+      { action: 'initiative.set_owner', args: { ownerId: 'p-090' } },
+      { action: 'work_item.link_decision', args: { workItemId: BUG, decisionId: 'd-nova' } },
+    ]);
+    expect(res.body.results).toEqual([]);
+    expect(res.body.dropped.map((d: { reason: string }) => d.reason)).toEqual([
+      'p-090 is not one of this initiative\'s people', 'no decision d-nova on this initiative',
+    ]);
+  });
+
+  it('applies each create through its own route as the person, and the new record is there', async () => {
+    const { getProjectWorkItems } = await import('../../providers/work-items.js') as unknown as {
+      getProjectWorkItems: (id: string) => Promise<Array<{ id: string; title: string; type: string; parentId: string | null }>>;
+    };
+    const applied = await apply(vera(), [
+      { action: 'work_item.create_epic', args: { title: 'Session hardening' } },
+      { action: 'work_item.create_story', args: { title: 'Login audit trail' } },
+      { action: 'work_item.create_story', args: { epicId: 'wi-auth-e1', title: 'Rotate the JWKS cache' } },
+      { action: 'work_item.add_note', args: { workItemId: BUG, text: 'repro needs a warm session' } },
+      { action: 'work_item.link_decision', args: { workItemId: BUG, decisionId: 'd-legacy-auth' } },
+      { action: 'sprint.create', args: { name: 'Cutover wave 1', startsOn: '2026-12-07', endsOn: '2026-12-18', goal: 'first three tenants' } },
+      { action: 'initiative.set_owner', args: { ownerId: 'p-004' } },
+    ]);
+    expect(applied.body.results.map((r: { ok: boolean; said: string }) => r.said)).toEqual(Array(7).fill('Done.'));
+    const [epic, story, under, , , sprint] = applied.body.results as Array<{ recordId: string }>;
+    const items = await getProjectWorkItems(INIT);
+    expect(items.find((i) => i.id === epic!.recordId)).toMatchObject({ type: 'epic', title: 'Session hardening', parentId: null });
+    expect(items.find((i) => i.id === story!.recordId)).toMatchObject({ type: 'story', title: 'Login audit trail', parentId: null });
+    expect(items.find((i) => i.id === under!.recordId)).toMatchObject({ type: 'story', parentId: 'wi-auth-e1' });
+    expect(JSON.stringify(await listWorkItemComments(BUG))).toMatch(/repro needs a warm session/);
+    expect(sprint!.recordId).toMatch(/\S/);
+    const { getSprint } = await import('../../providers/sprints.js');
+    expect(await getSprint(sprint!.recordId)).toMatchObject({ name: 'Cutover wave 1' });
+    const { getProject } = await import('../../providers/projects.js');
+    expect((await getProject(INIT))?.ownerId).toBe('p-004');
+    expect(decisionRows.rows().find((d) => d.id === 'd-legacy-auth')!.workItemId).toBe(BUG);
   });
 });

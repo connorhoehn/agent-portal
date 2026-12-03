@@ -567,7 +567,7 @@ export const V2_RULES = [
   [/^(PUT|PATCH|DELETE) \/api\/graph\/projects\/:[^/]+\/workspace-documents|^(POST|PUT|PATCH|DELETE) \/api\/graph\/documents/, 'never', null, 'document content'],
   // Ledger CO-2: the initiative's typed record actions. The composer proposes and applies them; each applied
   // operation goes through the route above it already has (work items, decisions, PATCH /projects/:id).
-  [/^POST \/api\/graph\/projects\/:[^/]+\/actions\/(proposal|apply)$/, 'not-yet', 'update', 'the record-action registry (CO-2): the agent pane and the voice propose and apply here; the voice\'s update reaches it by its mapsTo'],
+  [/^POST \/api\/graph\/projects\/:[^/]+\/actions\/(proposal|apply)$/, 'not-yet', 'update', 'the record-action registry (CO-2, W-16): the agent pane and the voice propose and apply here; the voice\'s update (status, owner) and create (epic, unowned story, sprint) reach it by their mapsTo'],
   [/^POST \/api\/graph\/projects\/:[^/]+\/actions\/proposals\/:[^/]+\/discard$/, 'never', null, 'discarding a kept proposal is the person clicking Discard on its card (or saying cancel to the voice card, which only closes it)'],
   [/^PATCH \/api\/graph\/projects\/:[^/]+(\/contributors\/:[^/]+)?$/, 'never', null, 'initiative governance edits'],
   [/^POST \/api\/graph\/projects$/, 'never', null, 'creating an initiative is a form on the page (CreateInitiative)'],
@@ -581,7 +581,7 @@ export const V2_RULES = [
   [/^(GET \/api\/calls\/:[^/]+\/assistant\/proposals|POST \/api\/calls\/:[^/]+\/assistant\/proposals\/:[^/]+\/(response|raise-again))$/, 'never', null, 'consent to a meeting proposal is a person clicking Consent, Object or Not a decision in their own deck, and raising a blocked one again is a click on its card; the server counts only those clicks (two people, every named person and the executor, no open objection), and a spoken yes or a voice session answering for someone would be exactly the consent the rule refuses'],
   [/^PUT \/api\/calls\/:[^/]+\/chat\/reads$/, 'never', null, 'a call chat read position moves when its tab is on screen (the unread bubble), never by voice'],
   [/^POST \/api\/calls\/:[^/]+\/assistant\/actions\/:[^/]+\/decision$/, 'never', null, 'a confirmation is the asking person clicking Confirm or Decline on the card in the call chat; the server accepts it only from the person the action was offered to, and a spoken yes confirms nothing (design decision 5)'],
-  [/^POST \/api\/sprints$/, 'not-yet', 'create', 'sprint (ManageSprints)'],
+  [/^POST \/api\/sprints$/, 'not-yet', 'create', 'sprint (ManageSprints); the voice\'s create reaches it through the record-action registry\'s sprint.create (W-16)'],
   [/^PATCH \/api\/sprints\/:id$/, 'not-yet', 'update', 'edit, start or complete a sprint (ManageSprints, ledger W-4)'],
   [/^(PATCH|DELETE) \/api\/sprints\/:[^/]+\/items/, 'not-yet', 'update', 'move work between sprints (ManageSprints)'],
   [/^POST \/api\/designs\/:[^/]+\/(answer|signoff)$/, 'not-yet', 'decide', 'a design question or sign-off (DispatchAgentRun)'],

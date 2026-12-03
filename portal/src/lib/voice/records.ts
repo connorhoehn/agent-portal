@@ -623,6 +623,15 @@ async function planCreateKind(kind: string, f: Rec, ctx: ToolContext): Promise<{
         owner = found.who;
       }
       const body = { projectId: where.id, type, title, priority: 'medium', ...(owner ? { assigneeId: owner.personId } : {}) };
+      // W-16: an epic, or a story with no owner said, is the initiative's record action (the same registry the
+      // composer proposes from); a bug or an owned story keeps the form's route, which the registry does not carry.
+      if (type === 'epic' || (type === 'story' && !owner)) {
+        const checked = await registryCheck(ctx, where.id, type === 'epic'
+          ? { action: 'work_item.create_epic', args: { title } } : { action: 'work_item.create_story', args: { title, priority: 'medium' } });
+        if ('result' in checked) return checked;
+        return card(`Create ${type === 'epic' ? 'an' : 'a'} ${type} on ${where.title}`, [`"${title}"`, type === 'epic' ? 'It starts open.' : 'Priority medium; it starts open.'],
+          { key: `POST ${checked.send.url} ${JSON.stringify(checked.send.body)}`, send: checked.send, done: `Created the ${type} "${title}" on ${where.title}`, result: { kind: 'work-item', title }, href: `/iq/projects/${enc(where.id)}`, registry: true });
+      }
       return card(`Create a ${type} on ${where.title}`, [`"${body.title}"`, owner ? `Priority medium; it starts open, owned by ${owner.name}.` : 'Priority medium; it starts open.'],
         { key: `POST /api/graph/work-items ${JSON.stringify(body)}`, send: { method: 'POST', url: '/api/graph/work-items', body }, done: `Created the ${type} "${body.title}" on ${where.title}`, result: { kind: 'work-item', title: body.title }, href: `/iq/projects/${enc(where.id)}` });
     }
@@ -647,8 +656,11 @@ async function planCreateKind(kind: string, f: Rec, ctx: ToolContext): Promise<{
       const found = await findByName(ctx, 'initiative', String(f['initiative']));
       if ('result' in found) return found;
       const body = { initiativeId: found.row.id, name: String(f['name']).trim(), startsOn, endsOn };
+      // W-16: the sprint is the initiative's record action, checked and applied through the registry.
+      const checked = await registryCheck(ctx, found.row.id, { action: 'sprint.create', args: { name: body.name, startsOn, endsOn } });
+      if ('result' in checked) return checked;
       return card(`Start the sprint "${body.name}" on ${found.row.title}`, [`${startsOn} to ${endsOn}; it starts planned.`],
-        { key: `POST /api/sprints ${JSON.stringify(body)}`, send: { method: 'POST', url: '/api/sprints', body }, done: `Created the sprint "${body.name}"`, result: { kind: 'sprint', name: body.name }, href: '/iq/projects?lens=sprints' });
+        { key: `POST ${checked.send.url} ${JSON.stringify(checked.send.body)}`, send: checked.send, done: `Created the sprint "${body.name}"`, result: { kind: 'sprint', name: body.name }, href: '/iq/projects?lens=sprints', registry: true });
     }
     case 'document':
     case 'whiteboard': {

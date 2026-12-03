@@ -13,6 +13,8 @@
 // `{ action, args }`; checkOperations drops anything that is not a registered
 // action with valid arguments on a record of this initiative.
 
+import { randomUUID } from 'node:crypto';
+
 export type RecordType = 'work_item' | 'decision' | 'initiative';
 
 export const WORK_ITEM_STATUSES = ['open', 'in_progress', 'in_review', 'done', 'cancelled'] as const;
@@ -29,8 +31,8 @@ type Checked<T> = { ok: true; value: T } | { ok: false; error: string };
 
 /** The route an action applies through: which router, and the request it sends there as the person. */
 export interface RouteCall {
-  router: 'work-items' | 'decisions' | 'projects';
-  method: 'POST' | 'PATCH';
+  router: 'work-items' | 'decisions' | 'projects' | 'sprints';
+  method: 'POST' | 'PATCH' | 'PUT';
   path: string;
   body: Rec;
 }
@@ -40,6 +42,8 @@ export interface RecordNames {
   workItem?: { id: string; title: string; type: string; projectId: string };
   decision?: { id: string; title: string; projectId: string; options?: Array<{ id: string; label: string }> };
   initiative?: { id: string; name: string };
+  /** W-16: the second record an action names (a decision linked to a work item, the person made lead). */
+  other?: { id: string; title: string };
 }
 
 export interface ActionDef<A extends Rec = Rec> {
@@ -59,6 +63,12 @@ export interface ActionDef<A extends Rec = Rec> {
    * Apply refuses it until it is filled (CO-2 slice 2).
    */
   needsReason?: { field: string; ask: string; when?: (args: Rec) => boolean };
+  /**
+   * W-16: the action makes a new record. The card has no existing record to name, and Apply reads the new
+   * record's id from the route's answer (`recordIdFrom`, else its `id`).
+   */
+  creates?: true;
+  recordIdFrom?: (body: Rec | null) => string | null;
   parse(args: Rec): Checked<A>;
   /** The record id the action touches, when it touches an existing one. */
   target(args: A, initiativeId: string): { type: RecordType; id: string } | null;
@@ -162,30 +172,114 @@ export const RECORD_ACTIONS: readonly ActionDef[] = [
   itemField('work_item.set_assignee', 'assigneeId', 'Assign a work item', 'a person id on the initiative, or null to unassign',
     personOrNull, (v) => v === null ? 'Unassign' : `Assign to ${v}`),
   {
-    name: 'work_item.create_story', record: 'work_item', label: 'Add a story under an epic',
-    schema: { epicId: 'the epic\'s work item id', title: 'the story title', priority: `optional, one of ${WORK_ITEM_PRIORITIES.join(', ')}` },
+    // W-16: a story goes under an epic, or straight under the initiative when no epic is named.
+    name: 'work_item.create_story', record: 'work_item', label: 'Add a story', creates: true,
+    schema: { epicId: 'optional: the epic\'s work item id (left out, the story sits under the initiative)', title: 'the story title', priority: `optional, one of ${WORK_ITEM_PRIORITIES.join(', ')}` },
     authority: 'requireInitiativeScope (lib/initiative-scope.ts) behind DispatchAgentRun, and refuseIfClosed',
     route: 'POST /api/graph/work-items',
     parse(args) {
       const stray = only(args, ['epicId', 'title', 'priority']);
       if (stray) return { ok: false, error: stray };
-      const epic = id(args['epicId'], 'epicId');
-      if (!epic.ok) return epic;
+      const epic = args['epicId'] == null ? null : id(args['epicId'], 'epicId');
+      if (epic && !epic.ok) return epic;
       const title = text('title', TITLE_MAX)(args['title']);
       if (!title.ok) return title;
       const priority = args['priority'] === undefined ? null : oneOf(WORK_ITEM_PRIORITIES, 'priority')(args['priority']);
       if (priority && !priority.ok) return priority;
-      return { ok: true, value: { epicId: epic.value, title: title.value as string, ...(priority?.ok ? { priority: priority.value } : {}) } };
+      return { ok: true, value: { ...(epic?.ok ? { epicId: epic.value } : {}), title: title.value as string, ...(priority?.ok ? { priority: priority.value } : {}) } };
     },
-    target: (a) => ({ type: 'work_item', id: String(a['epicId']) }),
-    line: (a, n) => `Add story ${q(String(a['title']))} under ${itemName(n, String(a['epicId']))}`,
+    target: (a) => (a['epicId'] ? { type: 'work_item', id: String(a['epicId']) } : null),
+    line: (a, n) => `Add story ${q(String(a['title']))} ${a['epicId'] ? `under ${itemName(n, String(a['epicId']))}` : 'to the initiative'}`,
     call: (a, initiativeId) => ({
       router: 'work-items', method: 'POST', path: '/work-items',
-      body: { projectId: initiativeId, type: 'story', title: a['title'], parentId: a['epicId'], ...(a['priority'] ? { priority: a['priority'] } : {}) },
+      body: { projectId: initiativeId, type: 'story', title: a['title'], ...(a['epicId'] ? { parentId: a['epicId'] } : {}), ...(a['priority'] ? { priority: a['priority'] } : {}) },
     }),
   },
   {
-    name: 'decision.raise', record: 'decision', label: 'Raise a decision',
+    name: 'work_item.create_epic', record: 'work_item', label: 'Add an epic', creates: true,
+    schema: { title: 'the epic title' },
+    authority: 'requireInitiativeScope (lib/initiative-scope.ts) behind DispatchAgentRun, and refuseIfClosed',
+    route: 'POST /api/graph/work-items',
+    parse(args) {
+      const stray = only(args, ['title']);
+      if (stray) return { ok: false, error: stray };
+      const title = text('title', TITLE_MAX)(args['title']);
+      return title.ok ? { ok: true, value: { title: title.value as string } } : title;
+    },
+    target: () => null,
+    line: (a) => `Add epic ${q(String(a['title']))}`,
+    call: (a, initiativeId) => ({ router: 'work-items', method: 'POST', path: '/work-items', body: { projectId: initiativeId, type: 'epic', title: a['title'] } }),
+  },
+  {
+    // W-16: the brief's "Add a note" — a planning note on the item's discussion, as the form posts it.
+    name: 'work_item.add_note', record: 'work_item', label: 'Add a note to a work item\'s brief',
+    schema: { workItemId: 'the work item id', text: 'the note' },
+    authority: 'requireInitiativeScope (lib/initiative-scope.ts) behind ViewWorkItems: the initiative\'s people in any role',
+    route: 'POST /api/graph/projects/:id/discussion/comments',
+    parse(args) {
+      const stray = only(args, ['workItemId', 'text']);
+      if (stray) return { ok: false, error: stray };
+      const wid = id(args['workItemId'], 'workItemId');
+      if (!wid.ok) return wid;
+      const note = text('text', TEXT_MAX)(args['text']);
+      return note.ok ? { ok: true, value: { workItemId: wid.value, text: note.value as string } } : note;
+    },
+    target: (a) => ({ type: 'work_item', id: a.workItemId as string }),
+    line: (a, n) => `Note on the brief of ${itemName(n, String(a['workItemId']))}: ${q(String(a['text']))}`,
+    call: (a, initiativeId) => ({
+      router: 'work-items', method: 'POST', path: `/projects/${encodeURIComponent(initiativeId)}/discussion/comments`,
+      body: { body: a['text'], workItemId: a['workItemId'], clientDeliveryId: randomUUID() },
+    }),
+  },
+  {
+    // W-16: the brief's "Add context" — link one of the initiative's decisions to the item.
+    name: 'work_item.link_decision', record: 'work_item', label: 'Add a decision to a work item\'s brief as context',
+    schema: { workItemId: 'the work item id', decisionId: 'the decision id, on this initiative' },
+    authority: 'itemInScope: requireInitiativeScope (lib/initiative-scope.ts) behind DispatchAgentRun',
+    route: 'PUT /api/graph/work-items/:id/decisions/:decisionId',
+    parse(args) {
+      const stray = only(args, ['workItemId', 'decisionId']);
+      if (stray) return { ok: false, error: stray };
+      const wid = id(args['workItemId'], 'workItemId');
+      if (!wid.ok) return wid;
+      const did = id(args['decisionId'], 'decisionId');
+      return did.ok ? { ok: true, value: { workItemId: wid.value, decisionId: did.value } } : did;
+    },
+    target: (a) => ({ type: 'work_item', id: a.workItemId as string }),
+    line: (a, n) => `Add the decision ${n.other ? q(n.other.title) : String(a['decisionId'])} as context on ${itemName(n, String(a['workItemId']))}`,
+    call: (a) => ({ router: 'work-items', method: 'PUT', path: `/work-items/${encodeURIComponent(String(a['workItemId']))}/decisions/${encodeURIComponent(String(a['decisionId']))}`, body: {} }),
+  },
+  {
+    // W-16: a sprint on this initiative, as "New sprint" opens it.
+    name: 'sprint.create', record: 'initiative', label: 'Start a sprint', creates: true,
+    schema: { name: 'the sprint name', startsOn: 'first day, YYYY-MM-DD', endsOn: 'last day, YYYY-MM-DD, after startsOn', goal: 'optional: the sprint goal' },
+    authority: 'requireInitiativeSteward: stewardsInitiative (lib/initiative-scope.ts) behind ManageSprints, and refuseIfClosed',
+    route: 'POST /api/sprints',
+    parse(args) {
+      const stray = only(args, ['name', 'startsOn', 'endsOn', 'goal']);
+      if (stray) return { ok: false, error: stray };
+      const name = text('name', 120)(args['name']);
+      if (!name.ok) return name;
+      const day = (v: unknown) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v));
+      if (!day(args['startsOn']) || !day(args['endsOn'])) return { ok: false, error: 'startsOn and endsOn must be calendar dates (YYYY-MM-DD)' };
+      if (Date.parse(String(args['endsOn'])) <= Date.parse(String(args['startsOn']))) return { ok: false, error: 'endsOn must be after startsOn' };
+      const goal = args['goal'] == null ? null : text('goal', TEXT_MAX)(args['goal']);
+      if (goal && !goal.ok) return goal;
+      return { ok: true, value: { name: name.value as string, startsOn: String(args['startsOn']), endsOn: String(args['endsOn']), ...(goal?.ok && goal.value ? { goal: goal.value } : {}) } };
+    },
+    target: () => null,
+    line: (a) => `Start sprint ${q(String(a['name']))}, ${String(a['startsOn'])} to ${String(a['endsOn'])}${a['goal'] ? `, goal ${q(String(a['goal']))}` : ''}`,
+    call: (a, initiativeId) => ({
+      router: 'sprints', method: 'POST', path: '/',
+      body: { initiativeId, name: a['name'], startsOn: a['startsOn'], endsOn: a['endsOn'], ...(a['goal'] ? { goal: a['goal'] } : {}) },
+    }),
+    recordIdFrom: (body) => {
+      const sprint = body?.['sprint'] as Rec | undefined;
+      return typeof sprint?.['id'] === 'string' ? sprint['id'] : null;
+    },
+  },
+  {
+    name: 'decision.raise', record: 'decision', label: 'Raise a decision', creates: true,
     schema: { statement: 'what is to be decided', options: 'none, or two to six answers', context: 'optional background' },
     authority: 'requireInitiativeScope (lib/initiative-scope.ts) behind RaiseDecision',
     route: 'POST /api/graph/decisions',
@@ -298,6 +392,22 @@ export const RECORD_ACTIONS: readonly ActionDef[] = [
     target: (_a, initiativeId) => ({ type: 'initiative', id: initiativeId }),
     line: (_a, n) => `Reopen the initiative${n.initiative ? ` ${q(n.initiative.name)}` : ''}`,
     call: (a, initiativeId) => ({ router: 'projects', method: 'PATCH', path: `/${encodeURIComponent(initiativeId)}`, body: { status: 'open', ...(a['reason'] ? { reason: a['reason'] } : {}) } }),
+  },
+  {
+    // W-16: "change lead" — the initiative's owner, as the header's owner control sets it.
+    name: 'initiative.set_owner', record: 'initiative', label: 'Change the initiative\'s lead',
+    schema: { ownerId: 'a person id among the initiative\'s people' },
+    authority: 'requireInitiativeScope (lib/initiative-scope.ts) behind DispatchAgentRun',
+    route: 'PATCH /api/graph/projects/:id',
+    parse(args) {
+      const stray = only(args, ['ownerId']);
+      if (stray) return { ok: false, error: stray };
+      const pid = id(args['ownerId'], 'ownerId');
+      return pid.ok ? { ok: true, value: { ownerId: pid.value } } : pid;
+    },
+    target: (_a, initiativeId) => ({ type: 'initiative', id: initiativeId }),
+    line: (a, n) => `Make ${n.other ? n.other.title : String(a['ownerId'])} the lead${n.initiative ? ` of ${q(n.initiative.name)}` : ''}`,
+    call: (a, initiativeId) => ({ router: 'projects', method: 'PATCH', path: `/${encodeURIComponent(initiativeId)}`, body: { ownerId: a['ownerId'] } }),
   },
 ] as ActionDef[];
 

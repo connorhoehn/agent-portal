@@ -109,6 +109,33 @@ test('create: "a bug for Nora" files it owned by the initiative\'s own contribut
   assert.deepEqual(writes(l2), []);
 });
 
+// W-16: an epic, an unowned story and a sprint said aloud are the initiative's record actions: the registry checks
+// them before the card, and its apply makes them after the confirm, through the forms' own routes.
+test('create by voice: an epic, a story and a sprint go through the record-action registry (W-16); a refusal is said first', async () => {
+  const projects = route('GET', '/api/graph/projects', 200, [{ id: P, name: 'Auth Migration', status: 'active' }]);
+  const { ctx, log } = ctxFor({ extra: [projects] });
+  const epic = await plan('create', { kind: 'work-item', fields: { title: 'Session hardening', type: 'epic' } }, ctx);
+  assert.equal(epic.card!.title, 'Create an epic on Auth Migration', JSON.stringify(epic.result));
+  assert.equal((await epic.run()).outcome, 'done');
+  const story = await plan('create', { kind: 'work-item', fields: { title: 'Login audit trail' } }, ctx);
+  assert.equal((await story.run()).outcome, 'done');
+  const sprint = await plan('create', { kind: 'sprint', fields: { initiative: 'Auth Migration', name: 'Cutover wave 1', startsOn: '2026-12-07', endsOn: '2026-12-18' } }, ctx);
+  assert.ok(sprint.card, JSON.stringify(sprint.result));
+  assert.equal(sprint.card!.title, 'Start the sprint "Cutover wave 1" on Auth Migration');
+  assert.equal((await sprint.run()).outcome, 'done');
+  const apply = `/api/graph/projects/${P}/actions/apply`;
+  assert.deepEqual(writes(log), [
+    ['POST', apply, { operations: [{ action: 'work_item.create_epic', args: { title: 'Session hardening' } }] }],
+    ['POST', apply, { operations: [{ action: 'work_item.create_story', args: { title: 'Login audit trail', priority: 'medium' } }] }],
+    ['POST', apply, { operations: [{ action: 'sprint.create', args: { name: 'Cutover wave 1', startsOn: '2026-12-07', endsOn: '2026-12-18' } }] }],
+  ]);
+  const { fetch, log: l2 } = fakeFetch([...registryRoutes(P, { refusal: 'You can only start sprints on initiatives you own or contribute to.' }), ...routes([projects])]);
+  const refused = await plan('create', { kind: 'sprint', fields: { initiative: 'Auth Migration', name: 'x', startsOn: '2026-12-07', endsOn: '2026-12-18' } },
+    toolContext({ fetch, results: new ResultMemory(), page: () => AUTH_PAGE, userName: 'Theo Chang', jobs: { track: () => {} } }));
+  assert.match(String(refused.result!.output['reason']), /only start sprints/);
+  assert.deepEqual(writes(l2), []);
+});
+
 test('get: a work item\'s brief is one terse line; its criteria and history come back count first, history newest first', async () => {
   const { ctx } = ctxFor({ extra: [
     route('GET', '/api/graph/work-items/wi-auth-e2-b3/criteria', 200, { criteria: [{ id: 'c1', text: 'Logout clears the shim cookie', done: true }, { id: 'c2', text: 'A test proves it', done: false }] }),

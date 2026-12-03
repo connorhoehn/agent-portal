@@ -79,7 +79,7 @@ async function draft(instruction: string, records: MapperRecords, session: Sessi
         message: `Execute command ${PROPOSE_MODE}`,
         structuredInput: {
           mode: PROPOSE_MODE, instruction, maxOperations: MAX_RECORD_OPERATIONS,
-          initiative: records.initiative, workItems: records.items, actions: actionCatalogue(),
+          initiative: records.initiative, workItems: records.items, decisions: records.decisions, people: records.people, actions: actionCatalogue(),
           answer: '{ "reply": string, "operations": [{ "action": one of actions[].name, "args": per that action\'s schema }] }',
           auth: { tenant: 'orgiq', sub: session.sub },
         },
@@ -101,8 +101,14 @@ async function draft(instruction: string, records: MapperRecords, session: Sessi
 async function recordsOf(initiativeId: string): Promise<MapperRecords | null> {
   const project = await (await import('../../providers/projects.js')).getProject(initiativeId);
   if (!project) return null;
-  const items = await (await import('../../providers/work-items.js')).getProjectWorkItems(initiativeId);
-  return { initiative: { id: initiativeId, name: project.name }, items: items.map((i) => ({ id: i.id, title: i.title, type: i.type, priority: i.priority })) };
+  const workItems = await import('../../providers/work-items.js');
+  const items = await workItems.getProjectWorkItems(initiativeId);
+  // W-16: the decisions a brief can take as context, and the people one of whom can be made lead.
+  const decisions = await workItems.getProjectDecisions(initiativeId).catch(() => []);
+  return {
+    initiative: { id: initiativeId, name: project.name }, items: items.map((i) => ({ id: i.id, title: i.title, type: i.type, priority: i.priority })),
+    decisions: decisions.map((d) => ({ id: d.id, topic: d.topic })), people: project.contributors.map((c) => ({ personId: c.personId, name: c.name })),
+  };
 }
 
 /** Answer one request. Nothing is written. */
