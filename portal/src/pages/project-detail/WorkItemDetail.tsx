@@ -157,6 +157,8 @@ export interface WorkItemDetailProps {
   onAddContext: () => void;
   /** "Add a note": write a planning note. */
   onAddNote: () => void;
+  /** The open "Add a note" / "Add context" form, shown under the brief table (S-7: in the page, not a modal). */
+  briefForm?: ReactNode;
   /** Reveal the persistent initiative dialogue, available to readers too. */
   onOpenDiscussion: () => void;
   onOpenBrief: () => void;
@@ -193,6 +195,7 @@ export function WorkItemDetail({
   onDraftCriteria,
   onAddContext,
   onAddNote,
+  briefForm,
   onOpenDiscussion,
   onOpenBrief,
   briefOpen = false,
@@ -461,6 +464,7 @@ export function WorkItemDetail({
                 <KeyValue layout="row" divided responsive labelWidth="w-52" items={briefItems} aria-label={BRIEF_TITLE} />
               </DetailSection>
             )}
+            {briefForm}
             <WorkItemBriefPreview open={briefOpen} onToggle={onOpenBrief} workItemId={item.id} />
           </>
         )}

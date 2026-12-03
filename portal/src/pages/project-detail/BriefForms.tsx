@@ -3,15 +3,17 @@
 // initiative's decisions to the item (PUT /api/graph/work-items/:id/decisions/
 // :decisionId, M4). Both sit behind the board's write gate; the Brief only
 // offers them to a role that holds it, and the server refuses anyone else.
+// Each opens as a section of the Brief tab under the brief table (ledger S-7,
+// SW-10), never a modal.
 
 import { useState } from 'react';
 import { ActionRowList } from '@connorhoehn/ui-components';
-import { Button, FormField, Inline, Modal, Stack, T, Textarea } from '@connorhoehn/ui-components/shared';
+import { Button, DetailSection, FormField, Inline, Stack, T, Textarea } from '@connorhoehn/ui-components/shared';
 import { sendJson } from '../../lib/writeJson';
 import { surfaceWriteError } from './writeJson';
 import type { ProjectDecision } from './types';
 
-export function AddNoteDialog({ itemTitle, onPost, onClose }: {
+export function AddNoteForm({ itemTitle, onPost, onClose }: {
   itemTitle: string;
   /** Resolves true once the server has the note. */
   onPost: (text: string) => Promise<boolean>;
@@ -27,20 +29,8 @@ export function AddNoteDialog({ itemTitle, onPost, onClose }: {
     if (ok) onClose();
   };
   return (
-    <Modal
-      open
-      onClose={onClose}
-      title="Add a planning note"
-      maxWidth={560}
-      footer={(
-        <Inline gap="sm" justify="end">
-          <Button variant="secondary" onClick={onClose}>Cancel</Button>
-          <Button variant="primary" onClick={() => { void submit(); }} disabled={!text.trim() || busy} data-testid="add-note-save">
-            {busy ? 'Saving…' : 'Add note'}
-          </Button>
-        </Inline>
-      )}
-    >
+    <DetailSection title="Add a planning note" data-testid="add-note-section">
+      <Stack gap="sm">
       <FormField label="Note" hint={`Posted to the discussion on "${itemTitle}".`}>
         {(wiring) => (
           <Textarea
@@ -55,7 +45,14 @@ export function AddNoteDialog({ itemTitle, onPost, onClose }: {
           />
         )}
       </FormField>
-    </Modal>
+      <Inline gap="sm" justify="end">
+        <Button size="sm" variant="secondary" onClick={onClose}>Cancel</Button>
+        <Button size="sm" variant="primary" onClick={() => { void submit(); }} disabled={!text.trim() || busy} data-testid="add-note-save">
+          {busy ? 'Saving…' : 'Add note'}
+        </Button>
+      </Inline>
+      </Stack>
+    </DetailSection>
   );
 }
 
@@ -63,7 +60,7 @@ const STATUS_WORD: Record<string, string> = {
   escalated: 'Escalated', open: 'Open', resolved: 'Resolved', rejected: 'Rejected',
 };
 
-export function LinkDecisionDialog({ itemId, itemTitle, decisions, onLinked, onClose }: {
+export function LinkDecisionForm({ itemId, itemTitle, decisions, onLinked, onClose }: {
   itemId: string;
   itemTitle: string;
   /** Every decision on the initiative. */
@@ -91,7 +88,11 @@ export function LinkDecisionDialog({ itemId, itemTitle, decisions, onLinked, onC
   };
 
   return (
-    <Modal open onClose={onClose} title="Add context" maxWidth={640}>
+    <DetailSection
+      title="Add context"
+      data-testid="link-decision-section"
+      actions={<Button size="sm" variant="ghost" onClick={onClose}>Cancel</Button>}
+    >
       <Stack gap="md">
         <T as="p" className="text-text-secondary">
           {`Link a decision "${itemTitle}" depends on.`}
@@ -112,6 +113,6 @@ export function LinkDecisionDialog({ itemId, itemTitle, decisions, onLinked, onC
           data-testid="link-decision-list"
         />
       </Stack>
-    </Modal>
+    </DetailSection>
   );
 }

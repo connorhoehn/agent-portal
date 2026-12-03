@@ -68,7 +68,7 @@ import { toastError } from '../lib/toastStore';
 import { useUrlState } from '../lib/useUrlState';
 import { HttpError, sendJson } from '../lib/writeJson';
 import type { BotRun } from './bots/BotsPage';
-import { AddNoteDialog, LinkDecisionDialog } from './project-detail/BriefDialogs';
+import { AddNoteForm, LinkDecisionForm } from './project-detail/BriefForms';
 import { briefFacts } from './project-detail/briefModel';
 import { workflowPrompt, type ComposerSetup, type ComposerSubject } from './project-detail/composerPrompts';
 import { ContributorsTable } from './project-detail/ContributorsTable';
@@ -989,6 +989,18 @@ function ProjectDetailPage() {
       }}
       onAddContext={() => setBriefDialog('context')}
       onAddNote={() => setBriefDialog('note')}
+      briefForm={briefDialog === 'note' ? (
+        <AddNoteForm key={current.id} itemTitle={current.title} onPost={postToThread} onClose={() => setBriefDialog(null)} />
+      ) : briefDialog === 'context' ? (
+        <LinkDecisionForm
+          key={current.id}
+          itemId={current.id}
+          itemTitle={current.title}
+          decisions={decisions ?? []}
+          onLinked={refreshDecisions}
+          onClose={() => setBriefDialog(null)}
+        />
+      ) : undefined}
       onOpenDiscussion={() => paneControl.open('discussion')}
     />
   ) : wantedEmptyEpic ? (
@@ -1182,22 +1194,6 @@ function ProjectDetailPage() {
         )}
       />
 
-      {current && briefDialog === 'note' && (
-        <AddNoteDialog
-          itemTitle={current.title}
-          onPost={postToThread}
-          onClose={() => setBriefDialog(null)}
-        />
-      )}
-      {current && briefDialog === 'context' && (
-        <LinkDecisionDialog
-          itemId={current.id}
-          itemTitle={current.title}
-          decisions={decisions ?? []}
-          onLinked={refreshDecisions}
-          onClose={() => setBriefDialog(null)}
-        />
-      )}
 
     </>
   );
