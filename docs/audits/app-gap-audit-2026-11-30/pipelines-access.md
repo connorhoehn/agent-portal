@@ -114,6 +114,7 @@ Both tenants are on by default: `VITE_ENABLE_PIPELINES` and `VITE_ENABLE_ACCESS`
 - Why: items come from `middleware/src/mock/access-catalog.ts`; the API has `GET /catalog` and `PUT /policies/:id` only (`middleware/src/routes/access.ts:280`, `:1043`).
 - Fix: derive role items from `tenants/manifest.json` for governed tenants, and add item and policy create. Size M. Repo: middleware, portal
 - Ledger: new
+- Fixed: 2 Dec 2026, `e7bdb2a92`. Access admins add, retire and restore catalog items (sensitive adds need a second admin); a policy can be marked no override (sod-004 seeded as blocking with no override).
 
 #### PA-10: Access notifications show raw request ids and ISO timestamps
 - Severity: minor
