@@ -36,7 +36,7 @@ import { ScopeHeader } from '@connorhoehn/ui-components';
 import { useShellBreadcrumbItems } from '../../../components/shell/Breadcrumbs';
 import { ExplorerFrame } from './ExplorerFrame';
 import { RenameNodeForm } from './RenameNodeForm';
-import { NewDraftDialog, type DraftDestination } from './NewDraftDialog';
+import { NewDraftForm, type DraftDestination } from './NewDraftForm';
 import { useAssessmentEvents } from './useAssessmentEvents';
 import {
   MODE_LABEL,
@@ -262,7 +262,10 @@ function KnowledgeExplorerContent({ mode }: KnowledgeExplorerProps) {
   const rail = ({ foldRail }: { foldRail: () => void }) => (
     <>
       <DocumentRail
-        editor={<RenameNodeForm node={renaming} onClose={() => setRenaming(null)} onSubmit={handleRename} />}
+        editor={<>
+          <RenameNodeForm node={renaming} onClose={() => setRenaming(null)} onSubmit={handleRename} />
+          <NewDraftForm destination={creating} onClose={() => setCreating(null)} onCreated={id => { treeFetch.refresh(); handleSelectNode(id); }} />
+        </>}
         title={mode === 'workspace' ? 'Documents' : modeLabel}
         count={documentTotal}
         actions={captionActions(foldRail)}
@@ -349,7 +352,6 @@ function KnowledgeExplorerContent({ mode }: KnowledgeExplorerProps) {
           states retain the workspace heading when no document is open. */}
       {!libraryOpen && !(view.kind === 'node' && selectedNode && isPage && selectedNode.viewable !== false)
         && <VisuallyHidden as="h1">{modeLabel}</VisuallyHidden>}
-      <NewDraftDialog destination={creating} onClose={() => setCreating(null)} onCreated={id => { treeFetch.refresh(); handleSelectNode(id); }} />
 
       {libraryOpen && <DocumentLibrary key={presentationsOpen ? 'presentations' : 'library'} sections={sections} files={files} onSelect={handleSelectNode} onOpenFile={openPresentation}
             title={presentationsOpen ? 'Presentations' : 'All documents & files'} initialType={presentationsOpen ? 'Presentation' : undefined}

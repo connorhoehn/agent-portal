@@ -29,7 +29,7 @@ import { usePresence } from '@connorhoehn/realtime-modules/client';
 import { relativeTime } from '../../../lib/relativeTime';
 import { useCapabilities } from '../../../lib/capabilities';
 import { sendJson } from '../../../lib/writeJson';
-import type { DraftDestination } from './NewDraftDialog';
+import type { DraftDestination } from './NewDraftForm';
 import {
   channelForSection,
   compactAge,
