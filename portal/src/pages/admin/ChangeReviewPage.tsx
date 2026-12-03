@@ -45,6 +45,7 @@ import { sendJson } from '../../lib/writeJson';
 import { STATUS_TONE, STATUS_LABEL, changeActionGate, changeLockText } from './changesFormat';
 import { runHref } from '../iq/runRows';
 import { KeyValue } from '../../components/KeyValue';
+import { modelLabelFor } from '../budgets/budgetsFormat';
 
 type Verdict = 'approve' | 'request_changes' | 'reject';
 interface Review {
@@ -129,7 +130,7 @@ export default function ChangeReviewPage() {
           ...(f.line != null ? { line: f.line } : {}),
           severity: severityOf(f.severity),
           note: f.note,
-          author: `reviewer · ${r.model ?? r.reviewer}`,
+          author: `reviewer · ${r.model ? modelLabelFor(r.model) : r.reviewer}`,
         })));
   }, [c]);
 
@@ -160,7 +161,7 @@ export default function ChangeReviewPage() {
       <Card padding="md">
         <Stack gap="xs">
           <SectionLabel>Authorship</SectionLabel>
-          <KeyValue layout="row" labelWidth="w-[72px]" label="Written by" value={c.model ?? 'unknown model'} />
+          <KeyValue layout="row" labelWidth="w-[72px]" label="Written by" value={c.model ? modelLabelFor(c.model) : 'unknown model'} />
           {c.runId && (
             <KeyValue layout="row" labelWidth="w-[72px]" label="Run">
               <Link
@@ -201,7 +202,7 @@ export default function ChangeReviewPage() {
               <Stack key={r.id} gap="none">
                 <Inline gap="xs" align="baseline">
                   <Chip tone={VERDICT_TONE[r.verdict]} size="xs">{VERDICT_LABEL[r.verdict]}</Chip>
-                  <T as="span" size="xs" tone="tertiary">{r.model ?? r.reviewer}</T>
+                  <T as="span" size="xs" tone="tertiary" title={r.model ?? undefined}>{r.model ? modelLabelFor(r.model) : r.reviewer}</T>
                 </Inline>
                 {r.summary && (
                   <T as="span" size="xs" tone="secondary">{r.summary}</T>

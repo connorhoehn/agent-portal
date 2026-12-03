@@ -45,6 +45,7 @@ import { PolicyEditor } from '../../components/sdlc/PolicyEditor';
 import { CollectionCommandPage } from '../../components/collections/CollectionCommandPage';
 import { CollectionCommandHost } from '../../components/collections/CollectionCommandHost';
 import { changesCommandAdapter, matchesChange } from './changesCommands';
+import { modelLabelFor } from '../budgets/budgetsFormat';
 
 type Verdict = 'approve' | 'request_changes' | 'reject';
 interface Review {
@@ -316,7 +317,7 @@ function ChangeCard({ change: c, busy, act, superseded }: {
           size="xs"
           items={[
             `${c.filesChanged} ${c.filesChanged === 1 ? 'file' : 'files'}`,
-            c.model ?? 'unknown model',
+            c.model ? modelLabelFor(c.model) : 'unknown model',
             relativeTime(c.createdAt),
             // The run that wrote this change — its run page, so a reviewer can
             // read what the agent was asked before judging what it did.
@@ -367,7 +368,7 @@ function ChangeCard({ change: c, busy, act, superseded }: {
             <Stack gap="xs">
               <Inline gap="xs" align="baseline">
                 <Chip tone={VERDICT_TONE[review.verdict]} size="xs">Reviewer {VERDICT_LABEL[review.verdict]}</Chip>
-                <T as="span" size="xs" tone="tertiary">{review.model ?? 'model'}</T>
+                <T as="span" size="xs" tone="tertiary">{review.model ? modelLabelFor(review.model) : 'model'}</T>
               </Inline>
               {review.summary && (
                 <T as="span" size="xs" tone="secondary">{review.summary}</T>
