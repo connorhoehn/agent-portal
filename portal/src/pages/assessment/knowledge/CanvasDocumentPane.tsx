@@ -341,6 +341,7 @@ function ConnectedCanvas({ grant, mode, sourceConfigured, accessValid, userId, t
   const notices = <>
     {accessNotice}
     {mayPublishSource && sourcePublish.panel}
+    {margin.composer}
     <WorkspaceDocumentHeaderNotices lifecycleError={workflow.error} onDismissLifecycleError={workflow.clearError} canClaimOwnership={!!workflow.data?.canClaimOwnership} />
     {workflow.unavailable && grant.canEdit && <InlineAlert tone="warning"><Inline gap="sm" wrap>
       Document workflow is unavailable. Editing is paused until its current state can be checked.
@@ -390,7 +391,6 @@ function ConnectedCanvas({ grant, mode, sourceConfigured, accessValid, userId, t
       onStopFollow={people.stopFollowing} appearance="bar" data-testid="document-follow-bar" /> } : {})}
     onEditorReady={editor => { editorRef.current = editor as Editor | null; setOutlineEditor(editor as Parameters<typeof useDocumentOutline>[0]); publishDocumentEditor(grant.sourceId, editor); }} />
     <DocumentContextPanel id="outline"><DocumentOutline entries={outline.entries} activeId={outline.activeId} onSelect={outline.goTo} /></DocumentContextPanel>
-    {margin.composer}
     <ConfirmDialog open={confirmRecovery} onCancel={() => setConfirmRecovery(false)} title="Recover earlier changes?" tone="caution"
       body="This explicitly merges the recovered document with the current version. It can bring back content removed by a version restore. Download the recovery first if you want to keep a separate copy."
       confirmLabel="Recover changes" onConfirm={() => {

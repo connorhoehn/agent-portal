@@ -16,7 +16,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { CommentThreadNode, type GutterItem } from '@connorhoehn/ui-components/doc-editor';
-import { Button, InlineAlert, Modal, Stack, Textarea, Inline, T } from '@connorhoehn/ui-components/shared';
+import { Button, InlineAlert, PageSection, Stack, Textarea, Inline, T } from '@connorhoehn/ui-components/shared';
 import { CommentHighlight, createAnchor, plainRangeFromPm, pmRangesFromPlain, resolveAnchor, isCanvasAnchor, type CanvasAnchor, type CommentHighlightRef } from '@connorhoehn/realtime-modules/adapters/tiptap';
 import { CANVAS_BODY_KEY } from '@connorhoehn/realtime-modules/client';
 import type { Editor } from '@tiptap/react';
@@ -183,18 +183,22 @@ export function useCanvasComments({ editor, ydoc, comments, canComment }: {
     ? <Button size="sm" variant="secondary" disabled={!selectable} onClick={startComment}
       title={selectable ? 'Comment on the selected text' : 'Select text on the page to comment on it'} data-testid="canvas-comment-button">Comment</Button>
     : null;
-  const composer: ReactNode = <Modal open={!!draftAnchor} onClose={() => { if (!comments.pending) setDraftAnchor(null); }} title="Comment on selection">
+  // The composer is a section under the document's header, never a modal (ledger S-7, AS-13).
+  const composer: ReactNode = draftAnchor ? <PageSection size="sm" title="Comment on selection">
     <Stack gap="sm" data-testid="canvas-comment-composer">
       {anchorError && <InlineAlert tone="error">{anchorError}</InlineAlert>}
       <T size="sm" className="text-text-secondary">{`“${draftAnchor?.quote ?? ''}”`}</T>
       <Textarea value={draft} onChange={event => setDraft(event.target.value)} rows={3} autoFocus aria-label="Comment" placeholder="Add a comment…"
-        onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); void submit(); } }} />
+        onKeyDown={event => {
+          if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); void submit(); }
+          if (event.key === 'Escape' && !comments.pending) { event.preventDefault(); setDraftAnchor(null); }
+        }} />
       <Inline gap="sm" justify="end">
         <Button size="sm" variant="ghost" onClick={() => setDraftAnchor(null)}>Cancel</Button>
         <Button size="sm" variant="primary" disabled={!draft.trim() || comments.pending} onClick={() => void submit()}>{comments.pending ? 'Posting…' : 'Comment'}</Button>
       </Inline>
     </Stack>
-  </Modal>;
+  </PageSection> : null;
 
   return {
     gutterItems, commentButton, composer,
