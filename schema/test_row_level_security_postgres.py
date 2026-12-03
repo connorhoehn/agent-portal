@@ -59,7 +59,7 @@ class RowLevelSecurityPostgresTests(unittest.TestCase):
             raise RuntimeError('ORGIQ_RLS_POSTGRES_CONTAINER is required')
         label = subprocess.run(DOCKER + ['inspect', '--format', '{{index .Config.Labels "orgiq.validation"}}', CONTAINER],
                                capture_output=True, text=True, check=True).stdout.strip()
-        if label != 'rls':
+        if label not in ('rls', 'real-stores'):
             raise RuntimeError('Refusing a container without the dedicated acceptance label orgiq.validation=rls')
         cls.db = f'rls_{uuid.uuid4().hex[:10]}'
         psql('postgres', f'CREATE DATABASE {cls.db}')

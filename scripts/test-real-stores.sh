@@ -14,6 +14,9 @@
 # loads the schema files it needs (from schema/) into its own schema or database and
 # resets it first, so a re-run on the same container starts clean.
 #
+# Python: set PYTHON to a 3.10+ interpreter (macOS python3 is 3.9 and cannot import the
+# agents), e.g. PYTHON=.venv-synth/bin/python.
+#
 # Not run here: the interviews real-Docker suite (REAL_DOCKER_RUNS, it starts sandbox
 # containers of its own) and the recording-search acceptance (it needs a live URL).
 #
@@ -98,6 +101,36 @@ for entry in "${SUITES[@]}"; do
   if [[ $code -eq 0 ]]; then status=PASS; else status=FAIL; FAILED=$((FAILED + 1)); fi
   if grep -qE 'skipped' <<<"$counts" && ! grep -qE 'passed|failed' <<<"$counts"; then status=SKIPPED; FAILED=$((FAILED + 1)); fi
   line="$(printf '%-8s %-60s %s' "$status" "$file" "$counts")"
+  SUMMARY+=("$line")
+  echo "$line"
+done
+
+# The two Python suites on the same container: the migration runner (DE-20) and the
+# row-level-security proof. They need Python 3.10 or newer ($PYTHON, default python3;
+# the repo's .venv-synth is 3.11). Each creates and drops its own database.
+PY_SUITES=(
+  "test_migrate_postgres MIGRATE"
+  "test_row_level_security_postgres RLS"
+)
+PYTHON="${PYTHON:-python3}"
+cd "$ROOT/schema"
+for entry in "${PY_SUITES[@]}"; do
+  read -r mod key <<<"$entry"
+  [[ -z "$FILTER" || "$mod" == *"$FILTER"* ]] || continue
+  log="$LOG_DIR/$mod.log"
+  if ! "$PYTHON" -c 'import sys; sys.exit(sys.version_info < (3, 10))' 2>/dev/null; then
+    line="$(printf '%-8s %-60s %s' SKIPPED "schema/$mod.py" "needs Python 3.10+: set PYTHON")"
+    FAILED=$((FAILED + 1))
+  else
+    set +e
+    env PYTHONPATH="$ROOT" "REAL_${key}_POSTGRES=1" "ORGIQ_${key}_POSTGRES_CONTAINER=$NAME" ORGIQ_DOCKER="${ORGIQ_DOCKER:-docker}" \
+      "$PYTHON" -m unittest "$mod" >"$log" 2>&1
+    code=$?
+    set -e
+    counts="$(grep -E '^(Ran|OK|FAILED)' "$log" | tr '\n' ' ')"
+    if [[ $code -eq 0 ]]; then status=PASS; else status=FAIL; FAILED=$((FAILED + 1)); fi
+    line="$(printf '%-8s %-60s %s' "$status" "schema/$mod.py" "$counts")"
+  fi
   SUMMARY+=("$line")
   echo "$line"
 done
