@@ -187,6 +187,23 @@ try {
       detail: `New epic: dialogs ${epicDialogs}, closed on Cancel ${epicClosed}; New sprint: dialogs ${sprintDialogs}, closed on Cancel ${sprintClosed}; ${f1}, ${f2}` };
   });
 
+  // S-7 (WP-12): the "my envelope" stat opens its breakdown as a section under the stat line, not a drawer.
+  // Only a caller who can dispatch has an envelope stat; anyone else has nothing to open, which is reported, not failed.
+  await step('W4.y', async () => {
+    const lens = await open(vera, '/iq/projects?lens=sprints', (p) => p.getByRole('button', { name: '+ New sprint' }));
+    const tile = lens.getByRole('button', { name: /envelope/i }).first();
+    if (!(await tile.count())) { await lens.close(); return { ok: true, detail: 'no openable envelope stat for this persona on the mock (nothing to open)' }; }
+    await tile.click();
+    const section = lens.getByTestId('envelope-section');
+    const shown = await section.waitFor({ timeout: 10_000 }).then(() => true, () => false);
+    const dialogs = await lens.locator('[role="dialog"], [aria-modal="true"]').count();
+    const f = await shot(lens, 'W4y-envelope-in-page');
+    await lens.getByRole('button', { name: 'Close', exact: true }).first().click();
+    const closed = await section.waitFor({ state: 'detached', timeout: 5_000 }).then(() => true, () => false);
+    await lens.close();
+    return { ok: shown && dialogs === 0 && closed, detail: `envelope section shown ${shown}, dialogs ${dialogs}, closed ${closed}; ${f}` };
+  });
+
   await step('W4.b', async () => {
     const page = await details(vera);
     await page.getByTestId('initiative-close-open').click();
