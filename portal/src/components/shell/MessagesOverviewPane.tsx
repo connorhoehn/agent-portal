@@ -1,8 +1,11 @@
 // A read-only conversation overview. Posting belongs to the Social workspace;
-// this dialog never mounts a composer or creates a conversation.
+// this pane never mounts a composer or creates a conversation. It opens in the
+// shell's right pane beside the page (S-7, audit CM-26), never as a modal: the
+// footer's Social control fills HuddleChatSplit's `after` slot through
+// EmbeddedSocial's pane target.
 import { useEffect, useMemo, useState } from 'react';
-import { ConversationList, type ConversationItem } from '@connorhoehn/ui-components/social';
-import { Avatar, Button, ChatIcon, CloseIcon, ExternalLinkIcon, IconButton, Inline, Modal, Stack, T } from '@connorhoehn/ui-components/shared';
+import { ChatSidePanelFrame, ConversationList, type ConversationItem } from '@connorhoehn/ui-components/social';
+import { Avatar, Button, ChatIcon, ExternalLinkIcon, Inline, Stack, T } from '@connorhoehn/ui-components/shared';
 import { relativeTime } from '../../lib/relativeTime';
 
 export interface ConversationPreview {
@@ -14,7 +17,7 @@ export interface ConversationPreview {
   unread: number;
 }
 
-export function MessagesOverviewDialog({ open, onClose, title, context, conversations, loading, error, onOpenSocial, socialLabel = 'Open Social', accessHint, onRefresh, preferredId = null, testId }: {
+export function MessagesOverviewPane({ open, onClose, title, context, conversations, loading, error, onOpenSocial, socialLabel = 'Open Social', accessHint, onRefresh, preferredId = null, testId }: {
   open: boolean;
   onClose(): void;
   title: string;
@@ -41,27 +44,22 @@ export function MessagesOverviewDialog({ open, onClose, title, context, conversa
     ...(row.at ? { lastMessageAt: row.at } : {}),
     unreadCount: row.unread,
   })), [conversations]);
-  return <Modal open={open} onClose={onClose} ariaLabel="Conversation overview" maxWidth={800}
-    rawChildren cardClassName="!p-0 overflow-hidden"
-    backdropTestId={`${testId}-backdrop`}
-    backdropStyle={{ background: 'radial-gradient(ellipse at 22% 90%, color-mix(in srgb, var(--color-primary) 22%, transparent), transparent 65%), rgba(15, 23, 42, 0.3)', backdropFilter: 'blur(5px)' }}>
-    <Stack gap="none" data-testid={testId}>
-      <Inline gap="sm" justify="between" align="center" className="px-5 py-3">
-        <T size="sm" weight="semibold">Messages</T>
-        <IconButton variant="ghost" size="sm" icon={<CloseIcon size={16} />} aria-label="Close conversation overview" onClick={onClose} />
-      </Inline>
+  if (!open) return null;
+  return <ChatSidePanelFrame title="Messages" subtitle={`${title} · Conversation overview`} onClose={onClose}
+    closeLabel="Close conversation overview" className="min-h-0 flex-1 border-l border-border bg-surface" data-testid={`${testId}-frame`}>
+    <Stack gap="none" className="min-h-0 flex-1 overflow-y-auto" role="region" aria-label="Conversation overview" data-testid={testId}>
       <Stack gap="xs" className="messages-overview-sky border-b border-border px-5 py-4">
-        <Inline gap="sm" justify="between" align="center"><T size="xs" weight="semibold" tone="secondary">{title} · Conversation overview</T>
+        <Inline gap="sm" justify="end" align="center">
           {onRefresh && <Button variant="link" size="sm" className="text-xs" onClick={onRefresh} disabled={loading} data-testid="embedded-social-refresh">Refresh</Button>}
         </Inline>
         <T size="sm" tone="secondary" wrap>Catch up here. Open Social to join the conversation.</T>
         {context && <Inline gap="xs" className="mt-1"><ChatIcon size={13} /><T size="xs" weight="medium" wrap>{context}</T></Inline>}
       </Stack>
       {error && <T role="status" size="xs" tone="secondary" wrap className="px-5 pt-3">{error}</T>}
-      {selected ? <Inline gap="none" align="stretch" wrap className="min-h-0">
+      {selected ? <Stack gap="none" className="min-h-0">
         {/* The library conversation list owns the rows, their selection and
             keyboard behaviour; each preview is a one-peer row named for it. */}
-        <Stack gap="none" className="max-h-80 w-full overflow-y-auto border-b border-border sm:w-[260px] sm:border-b-0 sm:border-r" aria-label="Conversations">
+        <Stack gap="none" className="max-h-80 w-full overflow-y-auto border-b border-border" aria-label="Conversations">
           <ConversationList items={items} activeChannel={selected.id} onSelect={setSelectedId}
             emptyLabel="No recent conversations" data-testid={`${testId}-list`} />
         </Stack>
@@ -73,7 +71,7 @@ export function MessagesOverviewDialog({ open, onClose, title, context, conversa
           </Stack>
           <T size="xs" tone="secondary" wrap>This is a preview. Replies and the full conversation live in Social.</T>
         </Stack>
-      </Inline> : <Stack gap="xs" className="px-5 py-7" data-testid={`${testId}-empty`}>
+      </Stack> : <Stack gap="xs" className="px-5 py-7" data-testid={`${testId}-empty`}>
         <T size="sm" weight="semibold">{loading ? 'Loading conversations…' : error ? 'Conversations are unavailable' : 'No recent conversations'}</T>
         <T size="sm" tone="secondary" wrap>{error ? 'Try opening the workspace again.' : 'Your recent conversations will appear here. Use Social to find people and participate.'}</T>
       </Stack>}
@@ -90,5 +88,5 @@ export function MessagesOverviewDialog({ open, onClose, title, context, conversa
         </Button>
       </Inline>
     </Stack>
-  </Modal>;
+  </ChatSidePanelFrame>;
 }

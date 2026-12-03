@@ -17,7 +17,9 @@ import { communicationUnread, communicationUnreadCount } from '../../lib/communi
 import { presenceAvatarUsers } from '../../pages/assessment/knowledge/knowledgeFormat';
 import SocialConversation from '../../pages/social/SocialConversation';
 import { TenantPresenceAnnouncement } from './TenantDirectMessages';
-import { MessagesOverviewDialog, type ConversationPreview } from './MessagesOverviewDialog';
+import { createPortal } from 'react-dom';
+import { MessagesOverviewPane, type ConversationPreview } from './MessagesOverviewPane';
+import { MessagesPaneSlotProvider, useMessagesPaneSlot } from './messagesPaneSlot';
 import { showSocialTenantDoor, socialActivityPath, socialEntryTarget } from './socialEntryModel';
 import { SOCIAL_PRESENCE_CHANNEL, namesFrom } from '../../pages/social/socialPlatform';
 import { dmTitle, socialInbox, type SocialPerson, type SocialDm } from '../../pages/social/socialChat';
@@ -238,7 +240,7 @@ export function EmbeddedSocialProvider({ children }: { children: ReactNode }) {
     {thread ?? <EmptyState title={pageBound ? 'Not a member of this channel' : 'No channel bound'}
       description={pageBound ? 'Join the channel in Social to read and post here.' : 'Bind a Social channel to give this page a discussion.'} />}
   </Stack>;
-  return <EmbeddedSocialContext.Provider value={value}>
+  return <EmbeddedSocialContext.Provider value={value}><MessagesPaneSlotProvider open={!!eligible && !!current && state.open}>
     {children}
     {transportReady && <ShellSocialPresence key={authority} onPeople={setPresent} onControls={setPresenceControls} />}
     {current && tokenMatches && snapshot && selectedDm && state.selected
@@ -261,7 +263,7 @@ export function EmbeddedSocialProvider({ children }: { children: ReactNode }) {
         onLatestMessage={setPageLatest} renderSurface={thread => pageView ? panel(pagePane(thread)) : null} />
       : pageView ? panel(pagePane(pageClaimed ? <EmptyState title={`${pageChannel.label ?? 'This channel'} is this page's discussion`}
         description="Read and post in the Discussion pane beside the page." /> : undefined)) : null}
-  </EmbeddedSocialContext.Provider>;
+  </MessagesPaneSlotProvider></EmbeddedSocialContext.Provider>;
 }
 
 /**
@@ -347,7 +349,8 @@ function EmbeddedSocialPanel({ refresh, latest, pageView }: {
 }) {
   const social = useEmbeddedSocial();
   const { session, enterContext } = useSession();
-  if (!social?.available) return null;
+  const slot = useMessagesPaneSlot();
+  if (!social?.available || !slot.target) return null;
   const { state, controller } = social, snapshot = state.snapshot;
   const binding = social.pageChannel.data?.binding;
   const conversations: ConversationPreview[] = (snapshot?.conversations ?? []).map(dm => ({
@@ -356,7 +359,7 @@ function EmbeddedSocialPanel({ refresh, latest, pageView }: {
   }));
   if (binding && social.pageChannel.data?.joined) conversations.unshift({ id: binding.channel,
     title: social.pageChannel.label ?? binding.name, preview: latest, at: null, unread: 0 });
-  return <MessagesOverviewDialog key={state.scopeKey} open={state.open} onClose={() => controller.closeMessage()}
+  return createPortal(<MessagesOverviewPane key={state.scopeKey} open={state.open} onClose={() => controller.closeMessage()}
     title="Social" {...(social.pageChannel.label ? { context: social.pageChannel.label } : {})}
     preferredId={pageView ? binding?.channel ?? null : state.selected}
     conversations={conversations} loading={state.loading} error={state.error ?? social.unavailableReason}
@@ -367,5 +370,5 @@ function EmbeddedSocialPanel({ refresh, latest, pageView }: {
         : id?.startsWith('social:ch:') ? `/social/channels/${encodeURIComponent(id.slice('social:ch:'.length))}` : '/social/channels';
       await enterContext('social', role, path);
       controller.closeMessage();
-    }} testId="embedded-social-panel" />;
+    }} testId="embedded-social-panel" />, slot.target);
 }

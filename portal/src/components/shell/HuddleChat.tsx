@@ -44,6 +44,7 @@ import { HuddleDraftMemory, type SavedHuddleDraft } from '../../lib/huddleDraftM
 import { useAssistantRosterEntry } from './MeetingAssistantBar';
 import { useMeetingAssistant } from '../../lib/meetingAssistant';
 import { oneErasedLine } from './erasedLines';
+import { useMessagesPaneSlot } from './messagesPaneSlot';
 import { LiveTranscript } from './LiveTranscript';
 import { setLiveTranscript, useLiveTranscriptOn } from '../../lib/liveTranscript';
 
@@ -660,6 +661,7 @@ export function HuddleChatSplit({ children }: { children: ReactNode }) {
   const media = useCallMediaPanel();
   const pageHoldsMedia = useCallBlockPageClaimed();
   const pane = useSidePaneHost();
+  const messages = useMessagesPaneSlot();
   // The shell's auxiliary chat must honor the same measured fit policy as
   // registered panes. Message reopens it as a floating panel on narrow screens.
   useEffect(() => {
@@ -701,7 +703,12 @@ export function HuddleChatSplit({ children }: { children: ReactNode }) {
     : null;
   // The meeting's Rooms or People pane (CallMeeting.tsx) stacks under the media.
   const meetingPane = <MeetingPane />;
-  return <SidePaneSplit before={mediaPanel || meetingOpen ? <>{mediaPanel}{meetingPane}</> : null} after={chatPane} paneTestId="page-conversation-pane"
+  // The footer's Messages overview (EmbeddedSocial, S-7 / CM-26) opens here, beside the page, not over it.
+  const messagesHost = messages.open
+    ? <Stack gap="none" className="min-h-0 flex-1" ref={messages.setTarget} data-testid="shell-messages-pane">{null}</Stack>
+    : null;
+  return <SidePaneSplit before={mediaPanel || meetingOpen ? <>{mediaPanel}{meetingPane}</> : null}
+      after={chatPane || messagesHost ? <>{chatPane}{messagesHost}</> : null} paneTestId="page-conversation-pane"
       dividerLabel="Resize page and conversation" data-testid="shell-split">{children}</SidePaneSplit>;
 }
 
