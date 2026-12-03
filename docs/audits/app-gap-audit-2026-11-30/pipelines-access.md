@@ -206,6 +206,7 @@ Both tenants are on by default: `VITE_ENABLE_PIPELINES` and `VITE_ENABLE_ACCESS`
 - Why: the documents were removed and the comments were not.
 - Fix: restore short design notes or strip the references; refresh the registry text. Size S. Repo: portal, middleware
 - Ledger: new
+- Fixed: 2 Dec 2026, `9c548d729`. Removed-document citations stripped or repointed (911 across 573 files), the user-visible error rewritten, a check added to check-links, README/SECURITY/k8s corrected, next-steps.md trimmed with a current-status header.
 
 #### PA-19: Seen in passing in the shared shell (another lane owns it)
 - Severity: minor

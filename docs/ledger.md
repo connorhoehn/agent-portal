@@ -13,7 +13,7 @@ Keeping it: when a row is done, delete it and name the row id in the commit mess
 - **What is left is mostly large:** the agent acts on an initiative but nowhere else (CO-2), records cannot be managed after they are made (W-4, S-2), Pipelines is read-only (PL-2), several features cannot leave the mock (P-23), and Milo's rebuild is half landed (M-1 to M-3).
 - **Dependencies are level:** every repository released and pinned forward on 1 December, and the portal pins the current release of each.
 - **Not re-checked since 27 November:** the two side worktrees (B-3, B-4) and Actions on the private repositories (CI-1).
-- **78 rows are open:** platform and money 15, Candidates 11, Milo 10, Social and the shell 8, dependency repositories 8, meeting assistant 6, CI 5, the agent composer 5, branches 4, Work 4, Assessment 3, Pipelines 3, voice 3, UI library 3, Access 2, documents 2, planned 1.
+- **76 rows are open:** platform and money 15, Candidates 11, Milo 10, Social and the shell 8, dependency repositories 8, meeting assistant 6, CI 5, the agent composer 5, branches 4, Work 4, Assessment 3, Pipelines 3, voice 3, UI library 3, Access 2, documents 2, planned 1.
 
 ## Closed since the first sweep
 
@@ -237,8 +237,6 @@ On 1 December every repository released its unreleased work and pinned the other
 
 | Id | Item | Evidence | Status | Next action | Size |
 |---|---|---|---|---|---|
-| H-1 | `docs/next-steps.md` is 1,101 lines of dated narrative with open items buried between closed ones. Its status table describes 6 November; it says CI is green, that the access tenant is unfinished and that the microVM runner has never run in the cloud. It has no Milo section. | `docs/next-steps.md:7-18`, `:20-45`, `:74`, `:455` | Partly (it now points here) | Strike the stale lines as their rows here are closed; keep section 9 as the decision record | S |
-| H-4 | 99 removed documents are still cited in the code (758 references), one of them in an error a user sees; the README and several comments describe things that are no longer true. | Audit EH-7, EH-10, EH-33 to EH-37, PA-18; `scripts/docs/removed-docs.txt` | Open | Fix the user-visible error first; strip the other references as files are touched | M |
 
 ## Planned work
 

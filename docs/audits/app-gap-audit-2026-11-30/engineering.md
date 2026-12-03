@@ -97,6 +97,7 @@ Everything here was read, not run: no store, deploy, install or suite was exerci
 - Fix: restore the few design documents the code leans on most (the six above cover 326 references), and strip or rewrite the pointers to the rest in one scripted pass. Size M. Repo: portal, middleware
 - Ledger: new
 - Verified: corrected, and lowered from major. 127 distinct documents are cited in those folders; 99 are not in the repository, across 758 references. This is a known baseline: `scripts/docs/removed-docs.txt` lists 104 removed documents, and `scripts/docs/check-links.mjs` fails CI on any new dead reference or any growth of the list (`.github/workflows/ci.yml:65-70`). The user-visible error text is the part worth fixing first.
+- Fixed: 2 Dec 2026, `9c548d729`. Removed-document citations stripped or repointed (911 across 573 files), the user-visible error rewritten, a check added to check-links, README/SECURITY/k8s corrected, next-steps.md trimmed with a current-status header.
 
 #### EH-8: There is no deploy runbook, and a first deploy depends on steps written only in code comments
 - Severity: major
@@ -127,6 +128,7 @@ Everything here was read, not run: no store, deploy, install or suite was exerci
 - Fix: a short section in the README: which repositories to clone where, which access each needs, the start command, and which features (calls, the document canvas) need it. Size S. Repo: other (README)
 - Ledger: new (D-4 is about stale images on this machine)
 - Verified: confirmed by an independent re-read of the cited code. Lowered from major: it is an optional profile whose start command can be found by search.
+- Fixed: 2 Dec 2026, `9c548d729`. Removed-document citations stripped or repointed (911 across 573 files), the user-visible error rewritten, a check added to check-links, README/SECURITY/k8s corrected, next-steps.md trimmed with a current-status header.
 
 #### EH-11: Ten Postgres real-store suites (about 100 tests, nine opt-in variables) have never run in CI, including the spend ledger, holds, budget periods, run controls, access and interviews stores
 - Severity: major
@@ -359,6 +361,7 @@ Everything here was read, not run: no store, deploy, install or suite was exerci
 - Fix: one paragraph in the README or `infra/README.md`. Size S. Repo: other (README)
 - Ledger: new
 - Verified: corrected on a detail. `docs/next-steps.md:154` does name the file, in a security note, but nothing says how to generate it; the script hard-codes the `OrgIQ` prefix (`schema/dump-stack-outputs.sh:25`) and ignores `stackPrefix`, which agrees with the only environment today (`infra/environments/lab.json:6`).
+- Fixed: 2 Dec 2026, `9c548d729`. Removed-document citations stripped or repointed (911 across 573 files), the user-visible error rewritten, a check added to check-links, README/SECURITY/k8s corrected, next-steps.md trimmed with a current-status header.
 
 #### EH-34: The README's map of documents calls the deck builder unbuilt and omits five documents
 - Severity: minor
@@ -369,6 +372,7 @@ Everything here was read, not run: no store, deploy, install or suite was exerci
 - Fix: update the two rows and add the five documents. Size S. Repo: other (README)
 - Ledger: new
 - Verified: confirmed by an independent re-read of the cited code.
+- Fixed: 2 Dec 2026, `9c548d729`. Removed-document citations stripped or repointed (911 across 573 files), the user-visible error rewritten, a check added to check-links, README/SECURITY/k8s corrected, next-steps.md trimmed with a current-status header.
 
 #### EH-35: Most of the middleware's configuration is documented nowhere
 - Severity: minor
@@ -379,6 +383,7 @@ Everything here was read, not run: no store, deploy, install or suite was exerci
 - Fix: generate a reference table of variables (name, default, owner module) from the code, the way the voice inventory is generated. Size M. Repo: middleware
 - Ledger: new
 - Verified: corrected. A re-count gives 266 names by the stated method and about 300 with the other reader helpers, of which 229 and about 252 are undocumented, so the share (about 85%) holds. At least ten throws name an unset variable, not two, and start-up has a second, undocumented gate, the runtime profile (`middleware/src/index.ts:236-244`).
+- Fixed: 2 Dec 2026, `9c548d729`. Removed-document citations stripped or repointed (911 across 573 files), the user-visible error rewritten, a check added to check-links, README/SECURITY/k8s corrected, next-steps.md trimmed with a current-status header.
 
 #### EH-36: `k8s/` is not a deploy path
 - Severity: minor
@@ -389,6 +394,7 @@ Everything here was read, not run: no store, deploy, install or suite was exerci
 - Fix: mark `k8s/` as an unfinished sketch in a README there, or delete it; say where the cloud gateway's manifests live (realtime-examples' Helm chart, inferred). Size S. Repo: other
 - Ledger: P-7 covers the `REPLACE_ME` values only; the rest is new
 - Verified: confirmed by an independent re-read of the cited code.
+- Fixed: 2 Dec 2026, `9c548d729`. Removed-document citations stripped or repointed (911 across 573 files), the user-visible error rewritten, a check added to check-links, README/SECURITY/k8s corrected, next-steps.md trimmed with a current-status header.
 
 #### EH-37: `SECURITY.md` says the project is deployed nowhere and that the flag stops start-up
 - Severity: minor
@@ -398,6 +404,7 @@ Everything here was read, not run: no store, deploy, install or suite was exerci
 - Fix: "A lab environment is deployed from another machine; no production instance exists", and "ignored in production". Size S. Repo: other
 - Ledger: new (P-1 is the deploy state itself)
 - Verified: confirmed by an independent re-read of the cited code.
+- Fixed: 2 Dec 2026, `9c548d729`. Removed-document citations stripped or repointed (911 across 573 files), the user-visible error rewritten, a check added to check-links, README/SECURITY/k8s corrected, next-steps.md trimmed with a current-status header.
 
 #### EH-38: 41 routed pages have no unit test, spec or journey that names them, and the access tenant has one behaviour spec
 - Severity: minor
