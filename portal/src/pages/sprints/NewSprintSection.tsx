@@ -24,7 +24,7 @@ const EMPTY_FORM: NewSprintForm = {
   initiativeId: '', name: '', startsOn: '', endsOn: '', stewardPersonId: '', goal: '', status: 'planned',
 };
 
-export function NewSprintModal({ open, onClose, onCreated }: {
+export function NewSprintSection({ open, onClose, onCreated }: {
   open: boolean; onClose: () => void; onCreated: (created: Sprint) => void;
 }) {
   const [form, setForm] = useState<NewSprintForm>(EMPTY_FORM);

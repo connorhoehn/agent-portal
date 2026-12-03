@@ -30,8 +30,8 @@ import { useUrlState } from '../../lib/useUrlState';
 import { UnavailableNotice } from '../../components/UnavailableNotice';
 import { useSession } from '../../lib/auth';
 import { useCapabilities } from '../../lib/capabilities';
-import { EnvelopeDrawer } from '../sprints/EnvelopeDrawer';
-import { NewSprintModal } from '../sprints/NewSprintModal';
+import { EnvelopeSection } from '../sprints/EnvelopeSection';
+import { NewSprintSection } from '../sprints/NewSprintSection';
 import { SprintCard } from '../sprints/SprintCard';
 import { SprintDetail } from '../sprints/SprintDetail';
 import { SprintTable } from '../sprints/SprintTable';
@@ -205,14 +205,7 @@ export function SprintsLens({ view, lens }: { view: 'grid' | 'list'; lens: Sprin
 
   return (
     <Stack gap="md">
-      <NewSprintModal open={newSprintOpen} onClose={() => setNewSprintOpen(false)} onCreated={onCreated} />
-
-      {/* The per-envelope breakdown behind the "My envelope" tile. */}
-      <EnvelopeDrawer
-        open={envelopesOpen}
-        onClose={() => setEnvelopesOpen(false)}
-        data={envelopeData}
-      />
+      <NewSprintSection open={newSprintOpen} onClose={() => setNewSprintOpen(false)} onCreated={onCreated} />
 
       {/* One line of prose stats, as the initiative detail page draws them.
           The KPI-card strip gave each cluster ~140px of a 708px pane at
@@ -273,6 +266,14 @@ export function SprintsLens({ view, lens }: { view: 'grid' | 'list'; lens: Sprin
         />
       )}
       </Inline>
+
+      {/* The per-envelope breakdown behind the "My envelope" tile, a section
+          under the stat line rather than a drawer (S-7, WP-12). */}
+      {!open && <EnvelopeSection
+        open={envelopesOpen}
+        onClose={() => setEnvelopesOpen(false)}
+        data={envelopeData}
+      />}
 
       {open ? (
         <SprintDetail

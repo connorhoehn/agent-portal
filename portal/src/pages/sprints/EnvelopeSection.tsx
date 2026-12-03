@@ -1,7 +1,8 @@
 // "What is left of my sprint envelope", per envelope.
 //
-// Opens from the Envelope tile on the sprints lens. A drawer rather than a
-// block on the page for the reason the lens itself exists: the list is the
+// Opens from the Envelope tile on the sprints lens, as a section under the
+// stat line, above the sprint table (ledger S-7, WP-12: never a drawer). It is
+// closed by default for the reason the lens itself exists: the list is the
 // page, and a second stack of money cards above it would push the first sprint
 // row below the fold. One reader in ten needs the breakdown; all ten need the
 // headline, which the tile already carries.
@@ -12,11 +13,12 @@
 // say — see lib/envelopeFormat.ts.
 
 import {
+  Button,
   Chip,
   DataTable,
-  Drawer,
   EmptyState,
   InlineAlert,
+  PageSection,
   Stack, T,
 } from '@connorhoehn/ui-components/shared';
 import type { DataTableColumn } from '@connorhoehn/ui-components/shared';
@@ -69,7 +71,7 @@ const COLUMNS: DataTableColumn<EnvelopeRow>[] = [
   },
 ];
 
-export function EnvelopeDrawer({ open, onClose, data }: {
+export function EnvelopeSection({ open, onClose, data }: {
   open: boolean; onClose: () => void; data: EnvelopesResponse | null;
 }) {
   const rows = data?.envelopes ?? [];
@@ -80,15 +82,15 @@ export function EnvelopeDrawer({ open, onClose, data }: {
   const unresolved = data != null && !data.resolved;
   const reason = data?.reason ?? 'Your sprint envelopes could not be resolved.';
 
+  if (!open) return null;
   return (
-    <Drawer
-      open={open}
-      onClose={onClose}
+    <PageSection
+      size="sm"
       title="Your sprint envelopes"
-      subtitle="What a release manager reserved for you, and what a dispatch is judged against."
-      width={860}
+      description="What a release manager reserved for you, and what a dispatch is judged against."
+      actions={<Button variant="ghost" size="sm" onClick={onClose}>Close</Button>}
     >
-      <Stack gap="md">
+      <Stack gap="md" data-testid="envelope-section">
         {unresolved ? (
           // Not "you hold none" — nothing could be resolved at all. The server
           // writes its reason as a lowercase clause meant to follow a colon.
@@ -127,6 +129,6 @@ export function EnvelopeDrawer({ open, onClose, data }: {
           />
         )}
       </Stack>
-    </Drawer>
+    </PageSection>
   );
 }
