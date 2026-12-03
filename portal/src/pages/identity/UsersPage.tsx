@@ -13,7 +13,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import {
   Button, Card, Checkbox, Chip, CollectionToolbar, ConfirmDialog, DataTable, DetailHeader,
-  DetailSection, Drawer, FormField, IconButton, Inline, InlineAlert, Input, KeyValue, LoadingState,
+  DetailSection, FormField, IconButton, Inline, InlineAlert, Input, KeyValue, LoadingState,
   PageSection, PersonIcon, SectionLabel, Stack, StatStrip, T,
 } from '@connorhoehn/ui-components/shared';
 import type { DataTableColumn } from '@connorhoehn/ui-components/shared';
@@ -233,11 +233,43 @@ function UsersPage() {
       description="Login-able identities and their per-tenant role grants. A user with no grant in a tenant cannot switch into it."
       actions={canManage ? (
         <Inline gap="xs">
-          <Button size="sm" variant="secondary" onClick={() => setShowNewTenant(true)}>+ Tenant</Button>
-          <Button size="sm" onClick={() => setShowNewUser(true)}>+ User</Button>
+          <Button size="sm" variant="secondary" onClick={() => setShowNewTenant(true)} disabled={showNewTenant}>+ Tenant</Button>
+          <Button size="sm" onClick={() => setShowNewUser(true)} disabled={showNewUser}>+ User</Button>
         </Inline>
       ) : undefined}
     >
+      {/* New tenant and New user open here, above the table (S-7), not in drawers. */}
+      {showNewTenant && (
+        <PageSection size="sm" title="New tenant" className="mb-4" data-testid="users-new-tenant-section">
+          <NewTenantForm
+            busy={busy}
+            error={error}
+            onCancel={() => setShowNewTenant(false)}
+            onSubmit={(id, name) => run(async () => {
+              await sendJson('/api/identity/tenants', 'POST', { id, displayName: name });
+              setShowNewTenant(false);
+              load();
+            })}
+          />
+        </PageSection>
+      )}
+
+      {showNewUser && (
+        <PageSection size="sm" title="New user" className="mb-4" data-testid="users-new-user-section">
+          <NewUserForm
+            busy={busy}
+            tenants={tenants}
+            rolesForTenant={rolesForTenant}
+            onCancel={() => setShowNewUser(false)}
+            onSubmit={(input) => run(async () => {
+              await sendJson('/api/identity/users', 'POST', input);
+              setShowNewUser(false);
+              load();
+            })}
+          />
+        </PageSection>
+      )}
+
       {(error ?? degraded) && (
         <UnavailableNotice
           error={(error ?? degraded)!}
@@ -303,41 +335,6 @@ function UsersPage() {
         </Stack>
       )}
 
-      <Drawer
-        open={showNewTenant}
-        onClose={() => setShowNewTenant(false)}
-        title="New tenant"
-      >
-        <NewTenantForm
-          busy={busy}
-          error={error}
-          onCancel={() => setShowNewTenant(false)}
-          onSubmit={(id, name) => run(async () => {
-            await sendJson('/api/identity/tenants', 'POST', { id, displayName: name });
-            setShowNewTenant(false);
-            load();
-          })}
-        />
-      </Drawer>
-
-      <Drawer
-        open={showNewUser}
-        onClose={() => setShowNewUser(false)}
-        title="New user"
-        width={560}
-      >
-        <NewUserForm
-          busy={busy}
-          tenants={tenants}
-          rolesForTenant={rolesForTenant}
-          onCancel={() => setShowNewUser(false)}
-          onSubmit={(input) => run(async () => {
-            await sendJson('/api/identity/users', 'POST', input);
-            setShowNewUser(false);
-            load();
-          })}
-        />
-      </Drawer>
 
     </PageSection>
   );
@@ -481,7 +478,7 @@ function TenantGrantsCard({ tenant, roles, checked, onToggle }: {
 
 function NewTenantForm({ busy, error, onCancel, onSubmit }: {
   busy: boolean;
-  /** The server's own refusal, shown INSIDE the drawer — a page-level alert
+  /** The server's own refusal, shown INSIDE the form section — a page-level alert
    *  sits behind it where the reader cannot see it. */
   error: string | null;
   onCancel: () => void;
