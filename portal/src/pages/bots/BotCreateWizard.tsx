@@ -1,6 +1,7 @@
-// BotCreateWizard — five steps to a standing mission, on the KBCreateWizard
-// pattern: library Modal, per-step validation with touched sets, a step
-// indicator bar, deferred reset on close, and errors as an in-modal banner.
+// BotCreateWizard — five steps to a standing mission: a section of the Bots
+// page above the table (ledger S-7, WB-28), not a modal; per-step validation
+// with touched sets, a step indicator bar, deferred reset on close, and errors
+// as a banner inside the section.
 //
 // The template shapes the outcome contract; the mission is WRITTEN, not
 // picked — a recurring "tech-debt hunter" is a Bug-template bot with a written
@@ -22,7 +23,7 @@ import {
   Input,
   MetaLine,
   SectionLabel,
-  Modal,
+  PageSection,
   RadioGroup,
   Select,
   SelectableCard,
@@ -314,17 +315,13 @@ export function BotCreateWizard({ open, onClose }: BotCreateWizardProps) {
     </>
   );
 
+  if (!open) return null;
+
   return (
-    <Modal
-      open={open}
-      onClose={onClose}
+    <PageSection
+      size="md"
+      data-testid="bot-create-section"
       title={createdBot ? `${createdBot.name} is live` : `New bot — Step ${step} of 5 — ${STEP_LABELS[step - 1]}`}
-      maxWidth={560}
-      // maxWidth alone doesn't constrain the library card (and its default is
-      // hard-coded white) — cardStyle merges over the card container, so
-      // this is what actually makes the modal ~560px and theme-correct.
-      cardStyle={{ maxWidth: 560, width: '100%', background: 'var(--color-surface)' }}
-      footer={footer}
     >
       <WorkflowStepper steps={stepperSteps} />
 
@@ -687,7 +684,8 @@ export function BotCreateWizard({ open, onClose }: BotCreateWizardProps) {
       {submitError && (
         <Banner variant="error" className="mt-2.5">{submitError}</Banner>
       )}
-    </Modal>
+      <Inline gap="sm" justify="end" className="mt-4">{footer}</Inline>
+    </PageSection>
   );
 }
 

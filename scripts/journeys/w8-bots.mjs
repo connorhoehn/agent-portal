@@ -268,6 +268,24 @@ try {
       detail: `stored name "${stored?.name}" initiative ${stored?.orgProjectId === to.id}; header reads it ${header}; recorded ${recorded}; ${editing}, ${file}`,
     };
   });
+  // S-7 (WB-28): "+ New bot" opens the wizard as a section of the page above the roster, not a modal.
+  await step('W8.h New bot opens in the page, not in a dialog, and Cancel closes it', async () => {
+    await page.goto(`${portal}/admin/bots`, { waitUntil: 'domcontentloaded' });
+    await page.getByTestId('bots-table').waitFor({ timeout: 40_000 });
+    await page.getByRole('button', { name: '+ New bot' }).first().click();
+    const section = page.getByTestId('bot-create-section');
+    await section.waitFor({ timeout: 10_000 });
+    const heading = (await section.getByRole('heading').first().innerText()).trim();
+    const dialogs = await page.locator('[role="dialog"], [aria-modal="true"]').count();
+    const tableToo = await page.getByTestId('bots-table').isVisible();
+    const file = await shot(page, 'W8h-new-bot-in-page');
+    await section.getByRole('button', { name: 'Cancel' }).click();
+    const closed = await section.waitFor({ state: 'detached', timeout: 5_000 }).then(() => true, () => false);
+    return {
+      ok: /^New bot — Step 1 of 5/.test(heading) && dialogs === 0 && tableToo && closed,
+      detail: `heading "${heading}"; dialogs ${dialogs}; table visible ${tableToo}; closed on Cancel ${closed}; ${file}`,
+    };
+  });
   await page.close();
 } finally {
   await browser.close();

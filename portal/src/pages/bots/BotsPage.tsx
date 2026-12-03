@@ -352,7 +352,7 @@ export default function BotsPage() {
       title="Bots"
       description="Every bot and scheduled automation: a written mission pointed at a codebase or an initiative, on a schedule or on demand, with every change still reviewed."
       headerActions={canManage ? (
-        <Button variant="primary" size="sm" onClick={() => setWizardOpen(true)}>+ New bot</Button>
+        <Button variant="primary" size="sm" onClick={() => setWizardOpen(true)} disabled={wizardOpen}>+ New bot</Button>
       ) : undefined}
     >
       <Stack gap="none" className="min-h-0 min-w-0 flex-1">
@@ -365,6 +365,9 @@ export default function BotsPage() {
           onRetry={refresh}
         />
       )}
+
+      {/* New bot opens here, above the roster (S-7, WB-28), not in a modal. */}
+      <BotCreateWizard open={wizardOpen} onClose={() => { setWizardOpen(false); refresh(); }} />
 
       {!failure && isLoading && bots.length === 0 ? (
         <LoadingState label="Loading bots…" />
@@ -429,7 +432,6 @@ export default function BotsPage() {
         </>
       )}
 
-      <BotCreateWizard open={wizardOpen} onClose={() => { setWizardOpen(false); refresh(); }} />
       </Stack>
       <CollectionCommandHost adapter={adapter} />
       </Stack>
