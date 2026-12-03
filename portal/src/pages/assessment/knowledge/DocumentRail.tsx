@@ -12,10 +12,11 @@ import {
   Button,
   DropdownMenu,
   FormField,
+  Inline,
   InlineAlert,
-  Modal,
   MoreIcon,
   PresenceAvatars,
+  RailSection,
   Select,
   Stack,
   StackedRail,
@@ -46,7 +47,7 @@ import {
   type RailDropPosition,
 } from './knowledgeFormat';
 import type { AssessmentSSEEvent, KnowledgeNode, KnowledgeSection } from './types';
-import { ShareDocumentDialog } from './ShareDocumentDialog';
+import { ShareDocumentSection } from './ShareDocumentSection';
 
 export type QuickView = 'recent' | 'shared';
 export const ACTIVITY_ID = (sectionKey: string) => `${sectionKey}::activity`;
@@ -462,6 +463,21 @@ export function DocumentRail(props: DocumentRailProps) {
 
   return <Stack gap="none" className="document-sidebar min-w-0 pb-3" onKeyDown={onKeyDown} onDoubleClick={onDoubleClick}>
     {props.editor}
+    <ShareDocumentSection document={sharing} onClose={() => setSharing(null)} />
+    {moving && <Stack gap="none" className="px-2.5 pt-2" data-testid="move-document-section">
+      {/* The row's Move to… opens here, at the top of the rail, never in a modal (ledger S-7, AS-13). */}
+      <RailSection title={`Move ${moving.title}`} variant="plain">
+        <Stack gap="sm">
+          <FormField label="Destination">{wiring => <Select {...wiring} aria-label="Move destination" options={destinations} placeholder="Choose a parent" value={moveParent} onChange={event => setMoveParent(event.target.value)} />}</FormField>
+          <T className="text-text-secondary">The document and its children move together within their source.</T>
+          {moveError && <InlineAlert tone="error">{moveError}</InlineAlert>}
+          <Inline gap="sm" justify="end">
+            <Button variant="ghost" size="sm" disabled={moveBusy} onClick={() => setMoving(null)}>Cancel</Button>
+            <Button variant="primary" size="sm" disabled={moveBusy || !destinations.some(item => item.value === moveParent)} onClick={() => void submitMove()}>{moveBusy ? 'Moving…' : 'Move here'}</Button>
+          </Inline>
+        </Stack>
+      </RailSection>
+    </Stack>}
     {draggedTitle && <T role="status" className="px-3 py-2 text-text-secondary">Moving {draggedTitle}. Drop between rows to reorder, or on a page or folder to nest.</T>}
     <StackedRail title={props.title} count={props.count} actions={props.actions} aria-label="Documents" currentStyle="tint"
       selectedId={selected} groups={groups} className={DROP_INDICATOR} data-testid={RAIL} />
@@ -469,18 +485,6 @@ export function DocumentRail(props: DocumentRailProps) {
     {failures.map(failure => <Stack key={failure.key} gap="none" className="px-2.5 pt-2">
       <Banner variant={failure.variant} onDismiss={() => pulls.dismiss(failure.key)} data-testid={`section-pull-notice-${failure.key}`}>{failure.text}</Banner>
     </Stack>)}
-    <ShareDocumentDialog document={sharing} onClose={() => setSharing(null)} />
-    <Modal open={!!moving} onClose={() => { if (!moveBusy) setMoving(null); }} title={`Move ${moving?.title ?? 'document'}`} maxWidth={460}
-      backdropTestId="move-document-dialog" footer={<>
-        <Button variant="ghost" disabled={moveBusy} onClick={() => setMoving(null)}>Cancel</Button>
-        <Button variant="primary" disabled={moveBusy || !destinations.some(item => item.value === moveParent)} onClick={() => void submitMove()}>{moveBusy ? 'Moving…' : 'Move here'}</Button>
-      </>}>
-      <Stack gap="md">
-        <FormField label="Destination">{wiring => <Select {...wiring} aria-label="Move destination" options={destinations} placeholder="Choose a parent" value={moveParent} onChange={event => setMoveParent(event.target.value)} />}</FormField>
-        <T className="text-text-secondary">The document and its children move together within their source.</T>
-        {moveError && <InlineAlert tone="error">{moveError}</InlineAlert>}
-      </Stack>
-    </Modal>
   </Stack>;
 }
 
