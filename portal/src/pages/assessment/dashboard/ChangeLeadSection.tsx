@@ -5,10 +5,11 @@
 // changed the team is shown here.
 
 import { useState } from 'react';
-import { Button, FormField, Inline, InlineAlert, Input, Stack, T } from '@connorhoehn/ui-components/shared';
+import { Button, FormField, Inline, InlineAlert, PersonPicker, Stack, T } from '@connorhoehn/ui-components/shared';
 import { toastError, toastSuccess } from '../../../lib/toastStore';
 import { HttpError, sendJson } from '../../../lib/writeJson';
 import { leadSaveBody } from './scorecardLive';
+import { useLeadCandidates } from './leadCandidates';
 
 interface ChangeLeadSectionProps {
   teamId: string;
@@ -21,7 +22,11 @@ interface ChangeLeadSectionProps {
 }
 
 export function ChangeLeadSection({ teamId, currentLead, version, onClose, onChanged }: ChangeLeadSectionProps) {
-  const [lead, setLead] = useState(currentLead);
+  const candidates = useLeadCandidates();
+  const [pickedId, setPickedId] = useState<string | null>(null);
+  // Until someone is picked, the current lead (found by name) is selected.
+  const value = pickedId ?? candidates.idFor(currentLead);
+  const lead = pickedId ? candidates.nameFor(pickedId) : currentLead;
   const [busy, setBusy] = useState(false);
   const [conflict, setConflict] = useState<string | null>(null);
   const [editingFrom, setEditingFrom] = useState<string | undefined>(version);
@@ -52,14 +57,15 @@ export function ChangeLeadSection({ teamId, currentLead, version, onClose, onCha
       <T size="sm" weight="semibold">Change assessment lead</T>
       {conflict && <InlineAlert tone="warning" data-testid="lead-save-conflict">{conflict}</InlineAlert>}
       <Inline gap="sm" align="end" wrap>
-        <FormField label="Assessment lead">
-          {({ id }) => (
-            <Input id={id} value={lead} placeholder="e.g. Dana Ko" autoFocus data-testid="team-change-lead-input"
-              onChange={(e) => setLead(e.target.value)}
-              onKeyDown={(e) => { if (e.key === 'Enter' && !busy) void save(); if (e.key === 'Escape') onClose(); }} />
+        <FormField label="Assessment lead"
+          hint={currentLead && !candidates.idFor(currentLead) && !candidates.loading ? `${currentLead} is not one of this tenant's people; pick who leads now.` : undefined}>
+          {(w) => (
+            <PersonPicker {...w} size="sm" value={value} people={candidates.people} loading={candidates.loading}
+              onChange={(id) => setPickedId(id)} placeholder="Search people" emptyMessage="Nobody in this tenant matches"
+              data-testid="team-change-lead-input" />
           )}
         </FormField>
-        <Button variant="primary" size="sm" onClick={() => void save()} disabled={busy || !lead.trim()} data-testid="team-change-lead-save">
+        <Button variant="primary" size="sm" onClick={() => void save()} disabled={busy || !lead.trim() || lead === currentLead} data-testid="team-change-lead-save">
           {busy ? 'Saving…' : 'Save'}
         </Button>
         <Button variant="ghost" size="sm" onClick={onClose} disabled={busy}>Cancel</Button>

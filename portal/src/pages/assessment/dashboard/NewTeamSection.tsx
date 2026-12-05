@@ -11,6 +11,7 @@ import {
   InlineAlert,
   Input,
   PageSection,
+  PersonPicker,
   Select,
   Stack,
 } from '@connorhoehn/ui-components/shared';
@@ -18,6 +19,7 @@ import { toastError, toastSuccess } from '../../../lib/toastStore';
 import { sendJson } from '../../../lib/writeJson';
 import { validateNewTeamForm, type NewTeamFormState } from '../assessmentFormat';
 import { MOTIONS, type Cohort } from '../types';
+import { useLeadCandidates } from './leadCandidates';
 
 const EMPTY_FORM: NewTeamFormState = { name: '', cohort: '', assessment_lead: '' };
 
@@ -34,6 +36,7 @@ export function NewTeamSection({ open, onClose, onCreated }: {
   const [form, setForm] = useState<NewTeamFormState>(EMPTY_FORM);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const candidates = useLeadCandidates(open);
 
   useEffect(() => { if (open) { setForm(EMPTY_FORM); setError(null); } }, [open]);
 
@@ -90,12 +93,16 @@ export function NewTeamSection({ open, onClose, onCreated }: {
         </FormField>
 
         <FormField label="Assessment lead" hint="Optional — can be set later from the scorecard's Actions menu">
-          {({ id }) => (
-            <Input
-              id={id}
-              value={form.assessment_lead}
-              placeholder="e.g. Dana Ko"
-              onChange={(e) => set({ assessment_lead: e.target.value })}
+          {(w) => (
+            <PersonPicker
+              {...w}
+              size="sm"
+              value={candidates.idFor(form.assessment_lead)}
+              people={candidates.people}
+              loading={candidates.loading}
+              placeholder="Search people"
+              emptyMessage="Nobody in this tenant matches"
+              onChange={(pid) => set({ assessment_lead: candidates.nameFor(pid) })}
             />
           )}
         </FormField>
