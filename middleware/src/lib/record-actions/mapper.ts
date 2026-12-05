@@ -22,6 +22,7 @@
 //   link the <decision> decision to <item>;  add the <decision> decision as context on <item>
 //   make <person> the lead|owner;  change the lead to <person>;  hand the initiative to <person>
 //   we need to decide on <statement>;  ask for a decision on <statement>
+//   reopen the <decision> decision [because <reason>];  reopen the decision on <topic>[, <reason>]  (CO-2)
 // A cancel or a close without a reason is still proposed: the card asks for it.
 
 import { WORK_ITEM_PRIORITIES } from './registry.js';
@@ -207,6 +208,14 @@ function mapCreate(t: string, records: MapperRecords): { reply: string; operatio
   if (note) {
     const item = itemNamed(note[1]!, records.items);
     return item ? one('Here is the note for the brief.', 'work_item.add_note', { workItemId: item.id, text: unquote(note[2]!) }) : none;
+  }
+
+  // CO-2: "reopen the session lifetime decision because …", "reopen the decision on … , …". Without a reason the card asks.
+  const reopen = /^(?:please\s+)?reopen\s+(?:the\s+)?(?:decision\s+(?:on|about)\s+(.+?)|(.+?)\s+decision)(?:\s*(?:,|—|\s-\s|\bbecause\b|:)\s*(.+))?$/i.exec(t);
+  if (reopen && !/^(?:the |this )?initiative$/i.test((reopen[1] ?? reopen[2])!.trim())) {
+    const decision = decisionNamed((reopen[1] ?? reopen[2])!, records.decisions);
+    const reason = reopen[3] ? unquote(reopen[3]) : '';
+    return decision ? one(reason ? 'Here is the decision to reopen.' : 'Here is the decision to reopen. Say why before you apply it.', 'decision.reopen', { decisionId: decision.id, ...(reason ? { reason } : {}) }) : none;
   }
 
   const link = /\b(?:link|attach|connect)\s+(?:the\s+)?(?:decision\s+(?:on\s+)?)?(.+?)(?:\s+decision)?\s+(?:to|with|on)\s+(?:the brief (?:of|on|for)\s+)?(.+)$/i.exec(t)

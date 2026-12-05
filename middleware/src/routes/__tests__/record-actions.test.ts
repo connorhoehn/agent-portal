@@ -235,6 +235,17 @@ describe('a cancel, a close and a decision reopen can be asked (CO-2 slice 2)', 
     ]);
     expect(mapRequest('Close the initiative', records).operations).toEqual([{ action: 'initiative.close', args: {} }]);
   });
+  it('the mapper reopens a decision by its topic, with or without the reason', () => {
+    const records = { initiative: { id: INIT, name: 'Auth Migration' }, items: [], decisions: [{ id: 'd-ttl', topic: 'Session lifetime' }, { id: 'd-auth', topic: 'Sunset legacy auth service' }] };
+    expect(looksLikeInstruction('Reopen the session lifetime decision because security wants 4 hours')).toBe(true);
+    expect(mapRequest('Reopen the session lifetime decision because security wants 4 hours', records).operations).toEqual([
+      { action: 'decision.reopen', args: { decisionId: 'd-ttl', reason: 'security wants 4 hours' } },
+    ]);
+    expect(mapRequest('Reopen the decision on the legacy auth service', records).operations).toEqual([
+      { action: 'decision.reopen', args: { decisionId: 'd-auth' } },
+    ]);
+    expect(mapRequest('Reopen the initiative', records).operations).toEqual([{ action: 'initiative.reopen', args: {} }]);
+  });
   it('a cancel with a reason is proposed and applies', async () => {
     const res = await propose(vera(), 'Cancel the cutover runbook story, it duplicates the SSO one');
     expect(res.body.kind).toBe('proposal');
