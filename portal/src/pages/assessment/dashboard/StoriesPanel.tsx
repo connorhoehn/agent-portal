@@ -7,7 +7,7 @@
 
 import { useState } from 'react';
 import {
-  Button, CardHeader, CodeBlock, Card, Chip, CollapsibleSection, EmptyState, Inline, InlineAlert, LoadingState, MetaLine, SectionLabel, Stack,
+  Button, CardHeader, CodeBlock, Card, Chip, CollapsibleSection, EmptyState, Inline, InlineAlert, LoadingState, MetaLine, SectionLabel, Stack, T,
 } from '@connorhoehn/ui-components/shared';
 import { Markdown } from '../../../components/Markdown';
 import { useCapabilities } from '../../../lib/capabilities';
@@ -102,7 +102,7 @@ export function StoryCard({ story, teamId, onChanged }: { story: Story; teamId: 
       <Inline justify="between" align="start" wrap gap="sm">
         <Stack gap="none" className="min-w-0">
           <SectionLabel>{dimension ?? 'Not tied to a dimension'}</SectionLabel>
-          <strong className="mt-0.5 block text-sm font-bold leading-tight text-text-primary" data-testid="story-title">{story.title}</strong>
+          <T as="div" size="sm" weight="bold" className="mt-0.5 leading-tight" data-testid="story-title">{story.title}</T>
         </Stack>
         <Inline gap="sm" align="center" className="shrink-0">
           {story.jira_key && <Chip size="xs" mono>{story.jira_key}</Chip>}

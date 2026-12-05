@@ -94,7 +94,7 @@ function CertificationStatement({ dimension }: { dimension: Dimension }) {
     <Stack gap="xs">
       <Inline gap="sm" align="center" wrap>
         <LevelBadge level={cert.verified_level} size="sm" />
-        {statement && <strong className="text-sm font-semibold text-text-primary">{statement}</strong>}
+        {statement && <T size="sm" weight="semibold">{statement}</T>}
       </Inline>
       {(basisLine || toVerifyHigher) && (
         <Stack gap="none" className="text-xs leading-relaxed text-text-secondary">

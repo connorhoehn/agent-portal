@@ -20,6 +20,7 @@ import {
   MetaLine,
   SectionLabel,
   Stack,
+  T,
   type ChipTone,
 } from '@connorhoehn/ui-components/shared';
 import { useFetch } from '../../../hooks/useFetch';
@@ -150,7 +151,7 @@ function RecommendationCard({ rec, teamId }: { rec: Recommendation; teamId: stri
       <Inline justify="between" align="start" wrap gap="sm">
         <Stack gap="none" className="min-w-0">
           <SectionLabel>Dimension {rec.dimension_id}</SectionLabel>
-          <strong className="mt-0.5 block text-sm font-bold leading-tight text-text-primary">{rec.dimension_title}</strong>
+          <T as="div" size="sm" weight="bold" className="mt-0.5 leading-tight">{rec.dimension_title}</T>
         </Stack>
         <KindChip kind={rec.kind} />
       </Inline>
@@ -161,7 +162,7 @@ function RecommendationCard({ rec, teamId }: { rec: Recommendation; teamId: stri
         {cert && <LevelBadge level={cert.verified_level} size="xs" />}
         {statement && <MetaLine items={[statement]} size="xs" tone="secondary" />}
         {rec.team_flagged_priority && (
-          <strong className="text-xs font-semibold text-text-secondary">The team asked us to look at this one</strong>
+          <T size="xs" weight="semibold" tone="secondary">The team asked us to look at this one</T>
         )}
       </Inline>
 
@@ -222,7 +223,7 @@ function UnassessedGroup({ recs }: { recs: Recommendation[] }) {
     <Card padding="md" className="border-l-4 border-l-border">
       <Inline justify="between" align="start" wrap gap="sm">
         <Stack gap="none" className="min-w-0">
-          <strong className="text-sm font-bold leading-tight text-text-primary">{unassessedGroupHeading(recs.length)}</strong>
+          <T size="sm" weight="bold" className="leading-tight">{unassessedGroupHeading(recs.length)}</T>
           <Stack gap="none" className="mt-1 text-sm leading-relaxed text-text-secondary">
             There is not enough on file yet to say anything about{' '}
             {recs.length === 1 ? 'this dimension' : 'these dimensions'}. Answering the questions is what would let an
@@ -239,7 +240,7 @@ function UnassessedGroup({ recs }: { recs: Recommendation[] }) {
         <Stack gap="md" className="px-4 py-3">
           {recs.map((rec) => (
             <Stack key={`${rec.dimension_id}-${rec.rank}`} gap="none">
-              <strong className="text-sm font-semibold text-text-primary">Dimension {rec.dimension_id} — {rec.dimension_title}</strong>
+              <T size="sm" weight="semibold">Dimension {rec.dimension_id} — {rec.dimension_title}</T>
               <Stack gap="none" className="mt-0.5 text-sm text-text-secondary">{rec.headline}</Stack>
             </Stack>
           ))}
