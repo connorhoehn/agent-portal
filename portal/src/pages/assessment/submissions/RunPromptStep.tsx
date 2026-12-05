@@ -4,7 +4,8 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { Button, Card, Chip, Inline, MetaLine, Stack, StatusPill } from '@connorhoehn/ui-components/shared';
-import { applyRunEvent, launchResponseMessage, RUN_STATUS_PILL_STATE } from '../secondaryFormat';
+import { applyRunEvent, launchResponseMessage, RUN_STATUS_PILL_STATE, submissionLabel } from '../secondaryFormat';
+import { useTeams } from '../dashboard/useTeams';
 import { useAssessmentEvents } from '../knowledge/useAssessmentEvents';
 import { RecordLink } from '../../decisions/RecordLink';
 import type { CommitResponse, RunRecord, RunStatus } from '../secondaryTypes';
@@ -41,6 +42,8 @@ export function RunCard({ teamId, envelopeId, initialRun = null, onSettled, bare
 }) {
   const { can, ready } = useCapabilities();
   const canRun = ready && can('RunAssessmentAgent');
+  const { teams } = useTeams(!bare);
+  const teamName = teams.find((t) => t.id === teamId)?.name ?? teamId;
 
   const [run, setRun] = useState<RunRecord | null>(initialRun);
   useEffect(() => { if (initialRun) setRun((prev) => prev ?? initialRun); }, [initialRun]);
@@ -106,7 +109,7 @@ export function RunCard({ teamId, envelopeId, initialRun = null, onSettled, bare
         toastError(null, 'Run not started', outcome.message);
         return;
       }
-      toastSuccess(null, 'Run started', `Processing ${envelopeId}.`);
+      toastSuccess(null, 'Run started', `Processing ${teamName}'s ${submissionLabel(envelopeId).toLowerCase()}.`);
       setRun({
         id: body.run_id,
         command: COMMAND,
@@ -132,8 +135,8 @@ export function RunCard({ teamId, envelopeId, initialRun = null, onSettled, bare
   return (
     <Card padding="md" data-testid="submission-run-card" data-status={status ?? 'none'}>
       <Inline align="center" gap="sm" className="mb-2">
-        {!bare && <Chip tone="neutral">{teamId}</Chip>}
-        {!bare && <MetaLine size="xs" items={[envelopeId]} />}
+        {!bare && <Chip tone="neutral">{teamName}</Chip>}
+        {!bare && <MetaLine size="xs" items={[submissionLabel(envelopeId)]} />}
         {status && <StatusPill state={RUN_STATUS_PILL_STATE[status]} label={RUN_STATE_LABEL[status]} size="sm" />}
       </Inline>
 

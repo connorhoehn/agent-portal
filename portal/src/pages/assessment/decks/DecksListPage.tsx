@@ -6,6 +6,7 @@ import { Button, DataTable, ErrorState, PageHeader, Stack, StatStrip } from '@co
 import { useCapabilities } from '../../../lib/capabilities';
 import { formatRelativeTime } from '../secondaryFormat';
 import { deckPaths, listDecks, type DeckSummary } from './decksApi';
+import { useTeams } from '../dashboard/useTeams';
 
 function DecksListPage() {
   const navigate = useNavigate();
@@ -15,6 +16,9 @@ function DecksListPage() {
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
   const { can } = useCapabilities();
+  // Team names, not ids (AT-8): a deck row and the narrowed header name the team.
+  const { teams } = useTeams();
+  const teamName = (id: string) => teams.find((t) => t.id === id)?.name ?? id;
 
   useEffect(() => {
     const ctl = new AbortController();
@@ -27,7 +31,7 @@ function DecksListPage() {
 
   return (
     <Stack gap="md">
-      <PageHeader title="Review decks" description={teamId ? `Team ${teamId}` : 'PowerPoint reviews of each team’s assessment'}
+      <PageHeader title="Review decks" description={teamId ? teamName(teamId) : 'PowerPoint reviews of each team’s assessment'}
         actions={can('RunAssessmentAgent') ? <Button size="sm" variant="primary" onClick={() => navigate(deckPaths.newPage(teamId))} data-testid="assessment-deck-new-open">New review deck</Button> : undefined} />
       {!error && decks && (
         <StatStrip
@@ -52,7 +56,7 @@ function DecksListPage() {
           onRowClick={(d) => navigate(`/assessment/decks/${encodeURIComponent(d.id)}`)}
           columns={[
             { key: 'title', header: 'Deck', render: (d) => d.title },
-            { key: 'team', header: 'Team', render: (d) => d.teamId },
+            { key: 'team', header: 'Team', render: (d) => teamName(d.teamId) },
             { key: 'version', header: 'Latest', render: (d) => d.latestRevision?.label ?? '—' },
             { key: 'updated', header: 'Updated', numeric: true, render: (d) => formatRelativeTime(d.updatedAt) },
           ]}

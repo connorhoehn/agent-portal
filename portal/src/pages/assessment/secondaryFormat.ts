@@ -102,6 +102,43 @@ export function formatRelativeTime(iso: string | null | undefined): string {
   return `${Math.floor(hours / 24)}d ago`;
 }
 
+/** Wall-clock ms (as UTC) for a submission's "Completion time", or NaN.
+ *
+ * The forms export writes it as `M/D/YY H:MM` or `M/D/YYYY H:MM[:SS]` (seen
+ * both ways in one list, AT-8), and the API may carry an ISO/Postgres stamp.
+ * The export is US-ordered (month first); only when the first number cannot be
+ * a month (> 12) is it read day first. The time has no zone, so it is kept as
+ * the wall clock it was written in: built with Date.UTC and shown in UTC, never
+ * shifted a day by the viewer's zone (the AS-6 trap). */
+export function parseCompletionTime(raw: string | null | undefined): number {
+  const text = raw?.trim();
+  if (!text) return NaN;
+  const m = /^(\d{1,2})\/(\d{1,2})\/(\d{2}|\d{4})(?:[ ,T]+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM)?)?$/i.exec(text);
+  if (!m) return pgTimestampMs(text);
+  let [a, b] = [Number(m[1]), Number(m[2])];
+  if (a > 12) [a, b] = [b, a];
+  const year = m[3].length === 2 ? 2000 + Number(m[3]) : Number(m[3]);
+  let hour = m[4] ? Number(m[4]) : 0;
+  const ampm = m[7]?.toUpperCase();
+  if (ampm === 'PM' && hour < 12) hour += 12;
+  if (ampm === 'AM' && hour === 12) hour = 0;
+  if (a < 1 || a > 12 || b < 1 || b > 31 || hour > 23) return NaN;
+  return Date.UTC(year, a - 1, b, hour, m[5] ? Number(m[5]) : 0, m[6] ? Number(m[6]) : 0);
+}
+
+const RECEIVED_FORMAT = new Intl.DateTimeFormat('en-US', {
+  month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'UTC',
+});
+
+/** One format for every received time: "Nov 26, 2026, 13:43". A string that
+ * does not parse is shown as written rather than hidden; empty is "—". */
+export function formatReceived(raw: string | null | undefined): string {
+  const text = raw?.trim();
+  if (!text) return '—';
+  const ms = parseCompletionTime(text);
+  return Number.isNaN(ms) ? text : RECEIVED_FORMAT.format(ms);
+}
+
 /** "4m 07s" between two timestamps, or "—" while there is no finish time yet
  * (or either timestamp fails to parse). Never claims a duration that wasn't measured. */
 export function formatDuration(startedAt: string | null | undefined, finishedAt: string | null | undefined): string {
@@ -130,6 +167,12 @@ export function revisionNumber(envelopeId: string): number {
 export function revisionLabel(envelopeId: string): string {
   const n = revisionNumber(envelopeId);
   return n === 1 ? 'original' : `r${n}`;
+}
+
+/** A submission named for people (AT-8): "Original submission" or "Revision 3", never its envelope id. */
+export function submissionLabel(envelopeId: string): string {
+  const n = revisionNumber(envelopeId);
+  return n === 1 ? 'Original submission' : `Revision ${n}`;
 }
 
 /**

@@ -5,7 +5,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { Button, Checkbox, Chip, DataTable, InlineAlert, MetaLine, Select, Stack, T, Toolbar, ToolbarGroup, ToolbarLabel } from '@connorhoehn/ui-components/shared';
-import { formatRelativeTime, resolveRowStatusDisplay } from '../secondaryFormat';
+import { formatReceived, resolveRowStatusDisplay } from '../secondaryFormat';
 import type { CommitResponse, CommitSelection, ParsedRow, ParseResponse, TeamOption } from '../secondaryTypes';
 import { useCapabilities } from '../../../lib/capabilities';
 import { toastError } from '../../../lib/toastStore';
@@ -154,7 +154,7 @@ export default function PreviewStep({ parse, onCommitted, onBack }: PreviewStepP
             header: 'Submitter',
             render: (row) => <T size="sm" title={row.submitter_email}>{row.submitter_name}</T>,
           },
-          { key: 'submitted_at', header: 'Submitted', numeric: true, render: (row) => formatRelativeTime(row.submitted_at) },
+          { key: 'submitted_at', header: 'Submitted', numeric: true, render: (row) => formatReceived(row.submitted_at) },
           { key: 'dimensions', header: 'Dimensions', numeric: true, render: (row) => `${row.dimensions_informed} informed` },
           { key: 'links', header: 'Links', numeric: true, render: (row) => `${row.links.length} link${row.links.length === 1 ? '' : 's'}` },
         ]}

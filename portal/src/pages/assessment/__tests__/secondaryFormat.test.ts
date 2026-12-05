@@ -557,3 +557,25 @@ test('latestRunFor picks the newest processing run of this submission', () => {
   assert.equal(latestRunFor(runs, 'sub-1')?.id, 'c');
   assert.equal(latestRunFor(runs, 'sub-9'), null);
 });
+
+// AT-8 (audit AS-18, AS-22): one received-time format, whichever way the export wrote it.
+import { formatReceived, parseCompletionTime, submissionLabel } from '../secondaryFormat.ts';
+
+test('formatReceived: two-digit and four-digit years read the same way, wall clock kept', () => {
+  assert.equal(formatReceived('11/26/26 13:43'), 'Nov 26, 2026, 13:43');
+  assert.equal(formatReceived('11/29/2026 11:02'), 'Nov 29, 2026, 11:02');
+  assert.equal(formatReceived('8/28/2026 10:15:07'), 'Aug 28, 2026, 10:15');
+  assert.equal(formatReceived('3/4/2026 1:05 PM'), 'Mar 4, 2026, 13:05');
+});
+
+test('formatReceived: day-first only when the first number cannot be a month; junk shown as written', () => {
+  assert.equal(formatReceived('26/11/2026 09:00'), 'Nov 26, 2026, 09:00');
+  assert.equal(formatReceived('2026-11-26T13:43:00Z'), 'Nov 26, 2026, 13:43');
+  assert.equal(formatReceived('last Tuesday'), 'last Tuesday');
+  assert.equal(formatReceived(''), '—');
+  assert.ok(Number.isNaN(parseCompletionTime('13/13/2026')));
+});
+
+test('submissionLabel names a revision, never its envelope id', () => {
+  assert.equal(submissionLabel('sub-20261129T101500Z-form41-pat-rivera'), 'Original submission');
+});

@@ -10,7 +10,8 @@ import {
   Button, Card, CardHeader, CheckIcon, Chip, CloseIcon, DataTable, DownloadIcon, ExternalLinkIcon, IconButton, InlineAlert, Inline, Stack, T,
 } from '@connorhoehn/ui-components/shared';
 import type { CommitLinkRow, CommitResponse, LinkStatus } from '../secondaryTypes';
-import { collectedLine, linkAddress, linksStepComplete, pendingLinksBanner } from '../secondaryFormat';
+import { collectedLine, linkAddress, linksStepComplete, pendingLinksBanner, submissionLabel } from '../secondaryFormat';
+import { useTeams } from '../dashboard/useTeams';
 import { lifecycleDate } from '../dashboard/teamLifecycleModel';
 import { useCapabilities } from '../../../lib/capabilities';
 
@@ -37,6 +38,8 @@ export default function FetchLinksStep({ commit, onCompletionChange, hideSubmiss
   const initial = new Map<string, LinkStatus>();
   commit.results.forEach((r) => r.links.forEach((l) => initial.set(`${r.envelope_id}::${l.url}`, l.status)));
   const [statuses, setStatuses] = useState<Map<string, LinkStatus>>(initial);
+  const { teams } = useTeams(!hideSubmissionHeader);
+  const teamName = (id: string) => teams.find((t) => t.id === id)?.name ?? id;
   const [errors, setErrors] = useState<Map<string, string>>(new Map());
   // AT-6 (AS-31): what the server collected per link, as each fetch answers.
   const [captured, setCaptured] = useState<Map<string, CommitLinkRow>>(new Map());
@@ -141,7 +144,7 @@ export default function FetchLinksStep({ commit, onCompletionChange, hideSubmiss
 
       {commit.results.map((result) => (
         <Card key={result.envelope_id} padding="md">
-          {!hideSubmissionHeader && <CardHeader title={result.team_id} subtitle={result.envelope_id} />}
+          {!hideSubmissionHeader && <CardHeader title={teamName(result.team_id)} subtitle={submissionLabel(result.envelope_id)} />}
           <DataTable<CommitLink>
             data={result.links}
             keyField={(link) => `${result.envelope_id}::${link.url}`}

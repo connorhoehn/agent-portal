@@ -54,7 +54,7 @@ import { useRowSearch } from '../../hooks/useRowSearch';
 import { toastError, toastSuccess } from '../../lib/toastStore';
 import { sendJson } from '../../lib/writeJson';
 import { useTeams } from './dashboard/useTeams';
-import { envelopesToListItems, formatRelativeTime, groupSubmissions, latestRunFor, revisionLabel } from './secondaryFormat';
+import { envelopesToListItems, formatReceived, formatRelativeTime, groupSubmissions, latestRunFor, revisionLabel } from './secondaryFormat';
 import type { CommitLinkRow, CommitResponse, ParseResponse, RunRecord, SubmissionRevisionGroup, SubmissionsListResponse } from './secondaryTypes';
 import DropStep from './submissions/DropStep';
 import PreviewStep from './submissions/PreviewStep';
@@ -171,8 +171,7 @@ function SubmissionRecord({ group, canManage, onDelete, onProcessed }: {
             { label: 'Team', value: group.teamName },
             { label: 'Submitted as', value: group.submittedTeamName ?? group.teamName, muted: !group.submittedTeamName },
             { label: 'Submitter', value: group.current.submitter_name || 'Not recorded', muted: !group.current.submitter_name },
-            // The export's own "Completion time" string, verbatim (see the list's Received column).
-            { label: 'Received', value: group.current.submitted_at?.trim() || 'Not recorded', muted: !group.current.submitted_at?.trim() },
+            { label: 'Received', value: group.current.submitted_at?.trim() ? formatReceived(group.current.submitted_at) : 'Not recorded', muted: !group.current.submitted_at?.trim() },
             { label: 'Links fetched', value: `${fetched} of ${group.current.links_total}` },
             { label: 'Envelope', value: group.current.envelope_id, mono: true },
           ]}
@@ -515,7 +514,7 @@ export default function SubmissionsPage() {
             <IconButton
               size="sm"
               icon={<TrashIcon />}
-              aria-label={`Delete ${g.current.envelope_id}`}
+              aria-label={`Delete ${g.teamName}'s submission`}
               title="Delete submission"
               onClick={() => setConfirmingDelete(g)}
             />
@@ -566,19 +565,10 @@ export default function SubmissionsPage() {
               key: 'received',
               header: 'Received',
               numeric: true,
-              // Rendered VERBATIM, not parsed. `submitted_at` is the export's
-              // own "Completion time" string carried through untouched — the
-              // source project declares it `submitted_at: str = ""  # from the
-              // export's Completion time` and prints it as-is. Running it
-              // through the Postgres timestamp parser produced NaN on every
-              // row, so this column showed "—" for every submission while the
-              // value sat in the payload.
-              //
-              // Not parsed here either, deliberately: "8/28/2026 10:15" is
-              // ambiguous between M/D and D/M, and guessing a locale to render
-              // a nicer "3w ago" would invent precision the field does not
-              // have. Empty stays an em dash — that IS unknown.
-              render: (g) => g.current.submitted_at?.trim() || '—',
+              // The export's "Completion time" arrives as M/D/YY or M/D/YYYY
+              // (both in one list); parsed once and shown in one format, the
+              // wall clock kept as written (secondaryFormat.formatReceived).
+              render: (g) => formatReceived(g.current.submitted_at),
             },
             {
               key: 'links',
