@@ -2633,7 +2633,7 @@
     {
       "method": "GET",
       "path": "/api/interview-invite/admission",
-      "source": "src/routes/interview-invite.ts:249"
+      "source": "src/routes/interview-invite.ts:250"
     },
     {
       "method": "GET",
@@ -2648,12 +2648,12 @@
     {
       "method": "POST",
       "path": "/api/interview-invite/cant-make",
-      "source": "src/routes/interview-invite.ts:286"
+      "source": "src/routes/interview-invite.ts:289"
     },
     {
       "method": "GET",
       "path": "/api/interview-invite/captions",
-      "source": "src/routes/interview-invite.ts:318"
+      "source": "src/routes/interview-invite.ts:321"
     },
     {
       "method": "GET",
@@ -2668,17 +2668,17 @@
     {
       "method": "POST",
       "path": "/api/interview-invite/exchange",
-      "source": "src/routes/interview-invite.ts:125"
+      "source": "src/routes/interview-invite.ts:126"
     },
     {
       "method": "GET",
       "path": "/api/interview-invite/interview",
-      "source": "src/routes/interview-invite.ts:180"
+      "source": "src/routes/interview-invite.ts:181"
     },
     {
       "method": "POST",
       "path": "/api/interview-invite/knock",
-      "source": "src/routes/interview-invite.ts:219"
+      "source": "src/routes/interview-invite.ts:220"
     },
     {
       "method": "POST",
@@ -2708,17 +2708,17 @@
     {
       "method": "GET",
       "path": "/api/interview-invite/realtime-token",
-      "source": "src/routes/interview-invite.ts:201"
+      "source": "src/routes/interview-invite.ts:202"
     },
     {
       "method": "POST",
       "path": "/api/interview-invite/reclaim",
-      "source": "src/routes/interview-invite.ts:159"
+      "source": "src/routes/interview-invite.ts:160"
     },
     {
       "method": "GET",
       "path": "/api/interview-invite/room",
-      "source": "src/routes/interview-invite.ts:262"
+      "source": "src/routes/interview-invite.ts:263"
     },
     {
       "method": "GET",
