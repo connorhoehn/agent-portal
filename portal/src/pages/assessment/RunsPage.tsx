@@ -25,6 +25,7 @@ import {
   Stack,
   PageSection,
   PlayCircleIcon,
+  ExternalLinkIcon,
   Select,
   StatusPill,
   T,
@@ -42,13 +43,18 @@ import { useCapabilities } from '../../lib/capabilities';
 import { toastError, toastSuccess } from '../../lib/toastStore';
 import { commandTitle, runTitle } from './assessmentFormat';
 import { useTeams } from './dashboard/useTeams';
+import { deckPaths } from './decks/decksApi';
 import { useAssessmentEvents } from './knowledge/useAssessmentEvents';
 import { applyRunEvent, formatDuration, formatRelativeTime, launchResponseMessage, RUN_STATUS_PILL_STATE } from './secondaryFormat';
 import type { AgentCommand, AgentCommandsResponse, RunRecord, RunsListResponse, SubmissionsListResponse } from './secondaryTypes';
 
+/** Review-deck commands run from the deck pages, never from this list (the provider answers 400 here). */
+const isDeckCommand = (name: string) => name.endsWith('-review-deck');
+
 function RunACommandPanel({ onLaunched }: { onLaunched: () => void }) {
   const { can, ready } = useCapabilities();
   const canRun = ready && can('RunAssessmentAgent');
+  const navigate = useNavigate();
 
   const { data: commandsResp } = useFetch<AgentCommandsResponse>('/api/assessment/agent/commands');
   const commands = commandsResp?.commands ?? [];
@@ -167,7 +173,17 @@ function RunACommandPanel({ onLaunched }: { onLaunched: () => void }) {
               ),
             },
           ]}
-          rowActions={canRun ? (cmd) => (
+          rowActions={canRun ? (cmd) => (isDeckCommand(cmd.name) ? (
+            // AT-8 (audit AS-20): a review-deck command is launched from the
+            // deck pages (the server refuses it here), so its row goes there.
+            <IconButton
+              size="sm"
+              icon={<ExternalLinkIcon />}
+              aria-label={cmd.name === 'draft-review-deck' ? 'Open New review deck' : 'Open Review decks'}
+              title={cmd.name === 'draft-review-deck' ? 'Drafted from New review deck' : 'Revised from a deck\'s own page'}
+              onClick={() => navigate(cmd.name === 'draft-review-deck' ? deckPaths.newPage(teamId || undefined) : `/assessment/decks${teamId ? `?teamId=${encodeURIComponent(teamId)}` : ''}`)}
+            />
+          ) : (
             <IconButton
               size="sm"
               icon={<PlayCircleIcon />}
@@ -176,7 +192,7 @@ function RunACommandPanel({ onLaunched }: { onLaunched: () => void }) {
               disabled={!teamId || launching === cmd.name}
               onClick={() => { setPreparing(cmd.name); setSourceText(''); setSubmissionId(''); setRecommendationId(''); }}
             />
-          ) : undefined}
+          )) : undefined}
         />
       )}
     </PageSection>
