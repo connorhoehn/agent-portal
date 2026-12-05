@@ -7,9 +7,13 @@
 import {
   Button, ConfirmButton, EditableHeading, FormField, Inline, InlineAlert, Stack, Textarea,
 } from '@connorhoehn/ui-components/shared';
+import { InlineEditableText } from '@connorhoehn/ui-components';
 import { useState } from 'react';
 import { writeJson } from '../../lib/writeJson';
 import { channelLabel, type SocialChannel } from './socialChat';
+
+/** The server's limit on a channel description (middleware routes/social.ts DESCRIPTION_MAX). */
+const DESCRIPTION_MAX = 280;
 
 export interface ChannelManageStripProps {
   channel: SocialChannel;
@@ -41,7 +45,8 @@ export function ChannelManageStrip({ channel, api, nameOf, editing, onDone, onCh
     return (
       <Stack gap="xs" data-testid="social-channel-archived">
         <InlineAlert tone="info">
-          {`Archived by ${nameOf(channel.archivedBy ?? '')}${channel.archiveReason ? `: ${channel.archiveReason}` : ''}. It is read-only; its members can still read it.`}
+          {/* Who and why only: the composer says it is read-only (socialChat.ts ARCHIVED_READ_ONLY), so the sentence appears once (ledger S-2). */}
+          {`Archived by ${nameOf(channel.archivedBy ?? '')}${channel.archiveReason ? `: ${channel.archiveReason}` : ''}.`}
         </InlineAlert>
         {channel.mayManage && (
           <Inline gap="sm">
@@ -59,7 +64,9 @@ export function ChannelManageStrip({ channel, api, nameOf, editing, onDone, onCh
       <EditableHeading as="span" value={channel.name} editLabel="Rename channel"
         onCommit={(next) => { if (next.trim() && next.trim() !== channel.name) void send('', 'PATCH', { name: next.trim() }); }}
         data-testid="social-channel-rename" />
-      <EditableHeading as="span" value={channel.description ?? ''} placeholder="Add a description" editLabel="Edit description"
+      {/* The description is body text, not a second heading (ledger S-2); it may be cleared. */}
+      <InlineEditableText label="Channel description" tone="muted" multiline rows={2} maxLength={DESCRIPTION_MAX}
+        value={channel.description ?? ''} placeholder="Add a description"
         onCommit={(next) => { if (next.trim() !== (channel.description ?? '')) void send('', 'PATCH', { description: next.trim() }); }}
         data-testid="social-channel-describe" />
       <FormField label="Archive this channel" hint="Archived, it is read-only and moves to the Archived group; its members can still read it, and it can be restored. Say why.">

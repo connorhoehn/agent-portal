@@ -73,7 +73,7 @@ import {
   conversationRecordings, matchesRailFilter, mentionItems, messageHitRailItems, privacyForApi, slugFromChannel, socialInbox, withPresence,
   MESSAGE_HITS_SECTION, MESSAGE_SEARCH_MIN,
   type SocialActivePerson, type SocialChannel, type SocialDm, type SocialPeer, type SocialPerson, type SocialSearchHit,
-  archivedChannelRailItems, channelLabel, channelPlaceholder,
+  ARCHIVED_READ_ONLY, archivedChannelRailItems, channelLabel, channelPlaceholder,
 } from './socialChat';
 import { createDebouncer } from '../../hooks/debounce';
 import type { SharedWorkMessage } from './SharedWorkView';
@@ -766,7 +766,7 @@ export default function SocialChatWorkspace({ route, embedding }: { route: Socia
       if (openChannel.joined) {
         const archived = !!openChannel.archivedAt;
         return <SocialConversation focusTarget focusMessageId={landingMessage} key={openChannel.channel} socialApi={api} channel={openChannel.channel} name={channelLabel(openChannel)} maySend={mayPost && !archived}
-          {...(archived ? {} : { onMessages: markChannelRead })}
+          {...(archived ? { readOnlyReason: ARCHIVED_READ_ONLY } : { onMessages: markChannelRead })}
           belowHeader={<><ChannelManageStrip channel={openChannel} api={api} nameOf={nameOf} editing={editingChannel === openChannel.slug}
             onDone={() => setEditingChannel(null)} onChanged={channelsFetch.refresh} />
             {membersOf === openChannel.slug && <ChannelMembersPane key={openChannel.slug} channel={openChannel} api={api} me={me} people={roster}

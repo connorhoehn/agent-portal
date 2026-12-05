@@ -58,7 +58,7 @@ import { WorkGraphActivity } from '../../components/work-graph/WorkGraphActivity
 import ConversationArtifactCard from '../../components/chat/ConversationArtifactCard';
 import { artifactFile, artifactKindOf, socialArtifactApi, type ArtifactCommandName, type ArtifactResult, type PostedArtifact } from '../../components/chat/conversationArtifact';
 import { socialChatCommands } from '../../components/chat/chatCommandRegistry';
-import { conversationCommands } from './socialConversationModel';
+import { channelNoticeLine, conversationCommands } from './socialConversationModel';
 import { socialAgentApi } from '../../components/chat/conversationAgent';
 import { useCallBlock } from '../../lib/conversationCall';
 import { useChannelModeration } from './useChannelModeration';
@@ -118,6 +118,8 @@ export interface SocialConversationProps {
   /** Current BFF authority can make an otherwise connected chat read-only. */
   /** Whether THIS reader may post here, from the host's capabilities (PostMessage) or the server's answer — never assumed; absent means no. */
   maySend?: boolean;
+  /** Why this reader may not post, in the page's own words (an archived channel says so here, once, ledger S-2). */
+  readOnlyReason?: string | null;
   onRuntimeChange?: (runtime: EmbeddedSocialTransport) => void | (() => void);
   onSendText?: (text: string) => Promise<boolean>;
   declaredViews?: readonly ConversationFeature[];
@@ -191,7 +193,7 @@ export default function SocialConversation(props: SocialConversationProps) {
 function SocialConversationInner({
   channel, name, description, online, avatarUrl, menu, headerActions, belowHeader, onStartCall, callInProgress, recordings, onOpenRecording,
   view, onViewChange, userId, displayName, nameOf, placeholder, onMessages, onLatestMessage,
-  renderSurface, socialApi, draft, onDraftChange, maySend = false, onRuntimeChange, onSendText, declaredViews, autoRun, onAutoRunDone, focusTarget = false, focusMessageId = null, onToggleGraph, graphOpen = false, graphLabel = 'Work graph', headingLevel, renderGraph, compactCallDock = false,
+  renderSurface, socialApi, draft, onDraftChange, maySend = false, readOnlyReason = null, onRuntimeChange, onSendText, declaredViews, autoRun, onAutoRunDone, focusTarget = false, focusMessageId = null, onToggleGraph, graphOpen = false, graphLabel = 'Work graph', headingLevel, renderGraph, compactCallDock = false,
 }: SocialConversationProps) {
   const chat = useChat(channel);
   // While this conversation holds the shell's call: the call bar and tiles above the input.
@@ -229,7 +231,7 @@ function SocialConversationInner({
   const ready = maySend && connected && joined?.channel === channel && joined.epoch === sessionEpoch;
   const unavailableReason = connected ? 'This conversation is connecting. Wait until chat is ready before sending.' : OFFLINE_REASON;
   // Why Send is off (ui-components 2.515.6): read-only here, or the socket is not up (yet).
-  const submitDisabledReason = conversationSubmitReason({ destinationChosen: true, maySend, connected: ready, offlineReason: unavailableReason });
+  const submitDisabledReason = conversationSubmitReason({ destinationChosen: true, maySend, readOnlyReason: maySend ? null : readOnlyReason, connected: ready, offlineReason: unavailableReason });
   const sendScope = useRef(new AbortController());
   useEffect(() => {
     const controller = new AbortController(); sendScope.current = controller;
@@ -424,6 +426,7 @@ function SocialConversationInner({
             return page && typeof message.id === 'string' && channel.startsWith('social:dm:')
               ? <DmPageReference channel={channel} messageId={message.id} page={page} /> : null;
           }}
+          renderSystemMessage={channelNoticeLine}
           fill flushComposer showHeader={false} disabled={!ready} onReply={quote.start} typingUsers={threadChat.typingUsers}
           threaded={!channel.startsWith('social:dm:')} readReceipts={receipts.receipts} readReceiptsEnabled={receipts.enabled} {...(unreadFrom ? { unreadFrom } : {})}
           composer={<ConversationComposer channel={channel} chat={threadChat} context={{ kind: 'conversation', id: channel, title: name }}

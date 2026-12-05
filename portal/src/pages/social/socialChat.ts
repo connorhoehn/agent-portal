@@ -44,6 +44,9 @@ export function channelLabel(c: Pick<SocialChannel, 'slug' | 'handle'>): string 
 }
 
 /** The composer's placeholder: the channel by its current name, never the slug it was created with (S-2). */
+/** Why an archived channel's composer is off: the one place it says it is read-only (ledger S-2). */
+export const ARCHIVED_READ_ONLY = 'This channel is archived. Its members can still read it; nobody can post until it is restored.';
+
 export function channelPlaceholder(c: Pick<SocialChannel, 'slug' | 'handle'>): string {
   return `Message ${channelLabel(c)}`;
 }

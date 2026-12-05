@@ -7,7 +7,14 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { ChannelFileItem } from '@connorhoehn/ui-components/social';
 
 interface WireFile { id: string; name: string; size: number; contentType: string; url: string; uploaderName: string; sentAt: string }
-interface ChatMessageLike { id?: string; attachments?: ReadonlyArray<{ id?: string; url?: string }> }
+interface ChatMessageLike {
+  id?: string;
+  attachments?: ReadonlyArray<{ id?: string; url?: string }>;
+  /** The realtime-modules shape carries its files here, not in `attachments`. */
+  metadata?: Record<string, unknown>;
+  /** Set when the author or a moderator removed it: its files go with it. */
+  deletedAt?: string;
+}
 
 export interface ChannelFilesState { files: ChannelFileItem[]; isLoading: boolean; error: string | null; refresh: () => void }
 
@@ -17,13 +24,29 @@ export function messageIdForFile(messages: readonly ChatMessageLike[], file: Pic
   return hit?.id ?? '';
 }
 
+/**
+ * When the file list must be fetched again: a new message (it may carry a file),
+ * a file on one, or a message removed, which takes its files with it (ledger S-2:
+ * a removed file left the tab and its count stale, because a removal keeps the
+ * thread's length and the hook only counted `attachments`, which the realtime
+ * shape does not set).
+ */
+export function filesRefetchKey(messages: readonly ChatMessageLike[]): string {
+  let files = 0; let removed = 0;
+  for (const m of messages) {
+    const inMeta = m.metadata?.['attachments'];
+    files += (m.attachments?.length ?? 0) + (Array.isArray(inMeta) ? inMeta.length : 0);
+    if (m.deletedAt) removed += 1;
+  }
+  return `${messages.length}:${files}:${removed}`;
+}
+
 export function useChannelFiles(channel: string | null, active: boolean, messages: readonly ChatMessageLike[] = []): ChannelFilesState {
   const [rows, setRows] = useState<{ channel: string; files: WireFile[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setLoading] = useState(false);
   const [tick, setTick] = useState(0);
-  // A new message may carry a file (its attachments, or its metadata, may not be mapped here), so any new message refetches.
-  const attached = messages.length * 1000 + messages.reduce((n, m) => n + (m.attachments?.length ?? 0), 0);
+  const attached = filesRefetchKey(messages);
   useEffect(() => {
     if (!channel || !active) return;
     const ctl = new AbortController();
