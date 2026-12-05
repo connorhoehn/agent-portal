@@ -14,13 +14,15 @@
 import { ofTotal } from '../../../lib/plural.ts';
 import { hasOpenClaim, highestVerifiedLevel, type Dimension, type TeamCertification } from '../types.ts';
 
-/** The scorecard's tabs. Discussion is not one: it is the right pane. */
+/** The scorecard's tabs. Discussion is not one: it is the right pane. Labels are
+ * one word where they can be, so the strip fits beside the open discussion pane
+ * at 1440 (AT-8, audit AS-21: it was cut at "Evidence & Inta"). */
 export type ScorecardTab = 'scorecard' | 'plan' | 'stories' | 'evidence' | 'rounds' | 'documents' | 'activity';
 export const SCORECARD_TABS: readonly { id: ScorecardTab; label: string }[] = [
   { id: 'scorecard', label: 'Certification' },
-  { id: 'plan', label: 'Improvement Plan' },
+  { id: 'plan', label: 'Plan' },
   { id: 'stories', label: 'Stories' },
-  { id: 'evidence', label: 'Evidence & Intake' },
+  { id: 'evidence', label: 'Evidence' },
   { id: 'rounds', label: 'Rounds & reports' },
   { id: 'documents', label: 'Documents' },
   { id: 'activity', label: 'Work graph' },

@@ -29,7 +29,7 @@ fs.mkdirSync(out,{recursive:true});
   await row('3').focus();await page.keyboard.press('Enter');await expect(row('3')).toHaveAttribute('aria-selected','true');
   await page.keyboard.press('ArrowDown');await expect(row('4')).toHaveAttribute('aria-selected','true');
   const tabs=[];
-  for(const name of ['Improvement Plan','Stories','Evidence & Intake','Documents','Certification']){
+  for(const name of ['Plan','Stories','Evidence','Documents','Certification']){
    phase=name;await page.getByRole('tab',{name,exact:true}).click();
    await expect(page.getByRole('tab',{name,exact:true})).toHaveAttribute('aria-selected','true');
    tabs.push({name,url:page.url()});

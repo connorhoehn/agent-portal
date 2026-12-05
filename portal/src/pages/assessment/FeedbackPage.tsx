@@ -407,7 +407,7 @@ export default function FeedbackPage() {
               key: 'owner_name', header: 'Owner', sortable: true,
               render: (t) => <T size="sm" className="block max-w-[11rem] truncate" title={t.owner_name ?? undefined} weight={t.mine ? 'medium' : undefined}>{t.owner_name ?? '—'}</T>,
             },
-            { key: 'created_at', header: 'Raised', sortable: true, numeric: true, render: (t) => <T size="sm" className="justify-end" title={t.source ? `source: ${t.source}` : undefined}>{formatRelativeTime(t.created_at)}</T> },
+            { key: 'created_at', header: 'Raised', sortable: true, numeric: true, minWidth: '5.5rem', render: (t) => <T size="sm" className="justify-end whitespace-nowrap" title={t.source ? `source: ${t.source}` : undefined}>{formatRelativeTime(t.created_at)}</T> },
             // Status earns its width only when the rows can disagree. Under
             // the default OPEN filter every row is open and the column just
             // restated the filter, so it was removed — but under All

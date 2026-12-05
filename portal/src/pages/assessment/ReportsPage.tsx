@@ -63,7 +63,7 @@ function dimensionColumns(index: ReturnType<typeof useHeatmapIndex>['index']): H
 }
 
 function HeatmapCell({ dim }: { dim: HeatmapDimension | undefined }) {
-  if (!dim) return <TableTd className="text-center" data-verified="" data-claimed="">—</TableTd>;
+  if (!dim) return <TableTd className="text-center px-1.5" data-verified="" data-claimed="">—</TableTd>;
   const cert = dim.certification;
   const verified = cert?.verified_level ?? dim.current_level;
   const claimed = cert?.claimed_level ?? null;
@@ -76,7 +76,7 @@ function HeatmapCell({ dim }: { dim: HeatmapDimension | undefined }) {
   ].filter(Boolean).join(' · ');
   return (
     <TableTd
-      className="text-center whitespace-nowrap"
+      className="text-center whitespace-nowrap px-1.5"
       title={title}
       data-verified={dim.is_na ? 'na' : verified ?? ''}
       data-claimed={claimed ?? ''}
@@ -116,9 +116,11 @@ function MaturityHeatmap({ teams, onSelectTeam, filtered = false }: { teams: Tea
       <Table data-testid="maturity-heatmap">
         <TableHead>
           <TableRow>
-            <TableTh scope="col">Team</TableTh>
+            {/* AT-8 (audit AS-21): the team stays in view while the grid scrolls,
+                and the dimension cells are narrow, so all seventeen fit at 1440. */}
+            <TableTh scope="col" className="sticky left-0 z-10 bg-surface">Team</TableTh>
             {columns.map((d) => (
-              <TableTh key={d.id} scope="col" className="text-center" title={d.title} abbr={d.title}>
+              <TableTh key={d.id} scope="col" className="text-center px-1.5" title={d.title} abbr={d.title}>
                 {d.id.padStart(2, '0')}
               </TableTh>
             ))}
@@ -131,7 +133,7 @@ function MaturityHeatmap({ teams, onSelectTeam, filtered = false }: { teams: Tea
             const top = highestVerifiedLevel(t.certification);
             return (
               <TableRow key={t.id} clickable onClick={() => onSelectTeam(t.id)}>
-                <TableTd className="whitespace-nowrap" title={`${t.id} · ${motionFor(t.cohort).title}`}>
+                <TableTd className="whitespace-nowrap sticky left-0 z-10 bg-surface" title={motionFor(t.cohort).title}>
                   <T size="sm" weight="semibold">{t.name}</T>
                 </TableTd>
                 {columns.map((d) => <HeatmapCell key={d.id} dim={dims?.get(d.id)} />)}

@@ -61,7 +61,7 @@ test('TEAM-005 dimension rail is readable and retains grouped keyboard navigatio
   const first = page.getByTestId('dimension-rail-row-open-1'), second = page.getByTestId('dimension-rail-row-open-2');
   await first.focus(); await first.press('ArrowDown'); await expect(second).toBeFocused(); await second.press('Enter');
   await expect(page.getByTestId('dimension-rail-row-2')).toHaveAttribute('aria-current', 'true');
-  await page.getByRole('tab', { name: 'Improvement Plan', exact: true }).click();
+  await page.getByRole('tab', { name: 'Plan', exact: true }).click();
   await expect(rail).not.toBeVisible();
   await expect(page.getByTestId('page-header')).toHaveCount(1);
   await page.getByRole('tab', { name: 'Certification', exact: true }).click();
