@@ -172,7 +172,8 @@ const KIT: OpeningKit = {
   competencies: [{ id: 'ownership', name: 'Ownership', lookFor: 'Finishes what they start.', anchors: { 1: 'a', 2: 'b', 3: 'c', 4: 'd' } }],
   questions: [{ id: 'q-own', prompt: 'Tell me about something you saw through.', followUps: ['What nearly stopped it?'], competencyId: 'ownership', roundType: 'behavioural' }],
 };
-const NEW: Parameters<InterviewsStore['createOpening']>[0] = { ...DETAILS, id: 'op-data', recruiterId: 'u-greta', openedAt: '2026-11-16T09:30:00.000Z', kit: KIT };
+// Dated now: the fixture's openings are dated relative to today, so a fixed date falls behind them over time.
+const NEW: Parameters<InterviewsStore['createOpening']>[0] = { ...DETAILS, id: 'op-data', recruiterId: 'u-greta', openedAt: new Date().toISOString(), kit: KIT };
 
 describe.each([
   ['memory', () => new MemoryInterviewsStore() as InterviewsStore],
