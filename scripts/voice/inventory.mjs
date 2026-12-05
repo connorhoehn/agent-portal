@@ -669,6 +669,7 @@ export const V2_RULES = [
   [/^POST \/api\/assessment\/submissions\/:[^/]+\/:[^/]+\/links\/fetch$/, 'never', null, 'the server fetches a submission\'s linked page through the public-web guard (AT-6): a step of submission intake, which is form work'],
   [/^POST \/api\/assessment\/teams\/:[^/]+\/stories\/:[^/]+\/(accept|discard|revise)$/, 'not-yet', 'decide', 'a drafted story is accepted, revised or discarded on its card (AT-6): accept and discard are a lead\'s (PublishReport), revise is ScoreAssessment; a voice decide can come with the story tools'],
   [/^POST \/api\/assessment\/teams\/:[^/]+\/(publications|rounds)$/, 'never', null, 'publishing a team\'s result, signing its round off and starting the next round are a lead\'s act on the team page with a note or a reason (AT-2), never by voice'],
+  [/^POST \/api\/assessment\/teams\/:[^/]+\/rounds\/current\/confirmations$/, 'not-yet', 'decide', 'confirming that an earlier round\'s evidence still holds is the assessor\'s act on the Evidence tab (ScoreAssessment, AT-8); a voice decide can come with the evidence tools'],
   [/^GET \/api\/assessment\/teams\/archived$|^POST \/api\/assessment\/teams\/:[^/]+\/restore$/, 'never', null, 'archived teams and restoring one are a lead\'s act on the desk\'s Archived filter (ManageTeamLifecycle, AT-3), never by voice'],
   [/^POST \/api\/assessment\/canvas$/, 'never', null, 'canvas render'],
   // Interviews

@@ -377,7 +377,7 @@ export function TeamScorecard({ teamId, tab, onTabChange, revealDiscussion = fal
 
       {visited.has('evidence') && (
         <Stack hidden={tab !== 'evidence'} className="min-h-0 flex-1 overflow-y-auto px-6 pt-4 pb-6">
-          <EvidenceIntake teamId={team.id} round={team.round} />
+          <EvidenceIntake teamId={team.id} round={team.round} onRoundChanged={refresh} />
         </Stack>
       )}
 

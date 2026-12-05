@@ -176,6 +176,50 @@ describe('the next round is a lead\'s explicit act with a reason', () => {
   });
 });
 
+// AT-8: a new round counts only what was captured after it opened; an earlier
+// entry that still holds is confirmed by a person and counts again, without
+// being recorded again.
+describe('confirming an earlier round\'s evidence carries it forward', () => {
+  const ROUNDS = (team: string) => `/api/assessment/teams/${team}/rounds`;
+  const CONFIRM = (team: string) => `/api/assessment/teams/${team}/rounds/current/confirmations`;
+  const earliest = async (team: string) => {
+    const ledger = await request(buildApp(ASSESSOR)).get(`/api/assessment/teams/${team}/provenance`);
+    const items = ledger.body.items as Array<{ provenance_id: string; captured_at: string; evidence_count: number }>;
+    return items.filter((i) => i.evidence_count > 0).sort((a, b) => a.captured_at.localeCompare(b.captured_at))[0]!;
+  };
+
+  it('refuses in round 1, where nothing came before', async () => {
+    const entry = await earliest('TEAM-002');
+    const res = await request(buildApp(ASSESSOR)).post(CONFIRM('TEAM-002')).send({ provenance_id: entry.provenance_id });
+    expect(res.status).toBe(409);
+    expect(res.body.error).toMatch(/first round/);
+  });
+
+  it('records who confirmed it on the round, once, and the round\'s result counts it', async () => {
+    const entry = await earliest('TEAM-002');
+    expect((await request(buildApp(LEAD)).post(ROUNDS('TEAM-002')).send({ reason: 'Quarterly re-assessment' })).status).toBe(201);
+    const counted = async () => {
+      const pub = await request(buildApp(LEAD)).post(PUB('TEAM-002')).send({});
+      return (pub.body.publication.dimensions as Array<{ evidence_counted: number }>).reduce((n, d) => n + d.evidence_counted, 0);
+    };
+    const before = await counted();
+    const res = await request(buildApp(ASSESSOR)).post(CONFIRM('TEAM-002')).send({ provenance_id: entry.provenance_id });
+    expect(res.status).toBe(201);
+    expect(res.body.confirmation).toMatchObject({ provenance_id: entry.provenance_id, confirmed_by: 'Asha Nair' });
+    expect(M.findTeam('TEAM-002')!.current_round!.confirmed).toHaveLength(1);
+    const again = await request(buildApp(ASSESSOR)).post(CONFIRM('TEAM-002')).send({ provenance_id: entry.provenance_id });
+    expect(again.status).toBe(201);
+    expect(M.findTeam('TEAM-002')!.current_round!.confirmed).toHaveLength(1);
+    expect(await counted()).toBe(before + entry.evidence_count);
+  });
+
+  it('refuses an entry the ledger does not hold, and a missing id', async () => {
+    expect((await request(buildApp(LEAD)).post(ROUNDS('TEAM-002')).send({ reason: 'again' })).status).toBe(201);
+    expect((await request(buildApp(ASSESSOR)).post(CONFIRM('TEAM-002')).send({ provenance_id: 'PROV-nope' })).status).toBe(404);
+    expect((await request(buildApp(ASSESSOR)).post(CONFIRM('TEAM-002')).send({})).status).toBe(400);
+  });
+});
+
 // AT-2 leftovers: every writer of a team's result passes the one lock check
 // (provider.assertRoundsOpen), whichever route or run reaches it.
 describe('every writer of a locked round is refused', () => {

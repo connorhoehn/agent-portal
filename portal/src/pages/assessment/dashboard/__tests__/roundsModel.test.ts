@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { evidenceRound, frozenLevel, isLocked, publishConfirmLine, roundChipLabel, roundLine } from '../roundsModel.ts';
+import { evidenceRound, mayConfirmForRound, frozenLevel, isLocked, publishConfirmLine, roundChipLabel, roundLine } from '../roundsModel.ts';
 
 const open = { number: 2, opened_at: '2026-12-02T10:00:00Z', opened_by: 'Jonas Lindqvist', reason: 'Quarterly re-assessment', signed_off_at: null, signed_off_by: null };
 const locked = { ...open, number: 1, reason: null, signed_off_at: '2026-12-01T10:00:00Z', signed_off_by: 'Jonas Lindqvist' };
@@ -42,11 +42,27 @@ describe('evidenceRound (AT-2): which round a piece of evidence is from', () => 
   });
   it('says evidence from before the round opened does not count this round', () => {
     assert.deepEqual(evidenceRound('2026-11-20T09:00:00Z', open), {
-      label: 'Before round 2', counts: false, note: 'Not counted in round 2 until it is recorded again.',
+      label: 'Before round 2', counts: false, note: 'Not counted in round 2 until someone confirms it still holds.',
     });
   });
   it('counts everything in round 1, and with no round known', () => {
     assert.equal(evidenceRound('2020-01-01T00:00:00Z', locked).label, 'Round 1');
     assert.equal(evidenceRound('2020-01-01T00:00:00Z', undefined).label, 'Round 1');
+  });
+});
+
+describe('confirming earlier evidence (AT-8)', () => {
+  const confirmed = { ...open, confirmed: [{ provenance_id: 'PROV-a', confirmed_by: 'Asha Nair', confirmed_at: '2026-12-03T10:00:00Z' }] };
+  it('counts a confirmed earlier entry in this round and says who carried it', () => {
+    const r = evidenceRound('2026-11-20T09:00:00Z', confirmed, 'PROV-a');
+    assert.equal(r.counts, true);
+    assert.equal(r.label, 'Round 2');
+    assert.match(r.note ?? '', /confirmed by Asha Nair/);
+  });
+  it('offers Confirm only for an earlier, unconfirmed entry on an open round', () => {
+    assert.equal(mayConfirmForRound('2026-11-20T09:00:00Z', confirmed, 'PROV-b'), true);
+    assert.equal(mayConfirmForRound('2026-11-20T09:00:00Z', confirmed, 'PROV-a'), false);
+    assert.equal(mayConfirmForRound('2026-12-02T11:00:00Z', confirmed, 'PROV-b'), false);
+    assert.equal(mayConfirmForRound('2026-11-20T09:00:00Z', { ...confirmed, signed_off_at: '2026-12-04T00:00:00Z' }, 'PROV-b'), false);
   });
 });

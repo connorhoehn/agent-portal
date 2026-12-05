@@ -13,6 +13,8 @@ import {
   DataTable,
   FileUploadDrop,
   FormField,
+  IconButton,
+  CheckIcon,
   Inline,
   Input,
   MetaLine,
@@ -28,13 +30,15 @@ import { sendJson } from '../../../lib/writeJson';
 import { useCapabilities } from '../../../lib/capabilities';
 import { useOptionalSession } from '../../../lib/auth';
 import { fmtDate, type AssessmentRound, type ProvenanceLedgerResponse, type SourceType } from '../types';
-import { evidenceRound } from './roundsModel';
+import { evidenceRound, mayConfirmForRound } from './roundsModel';
 import { useTeamDetail } from './useTeamDetail';
 
 interface EvidenceIntakeProps {
   teamId: string;
   /** AT-2: the team's current round, to say which round each entry is from. */
   round?: AssessmentRound;
+  /** AT-8: a confirmation changed the round (it lives on the team): refetch the team. */
+  onRoundChanged?: () => void;
 }
 
 type LedgerItem = ProvenanceLedgerResponse['items'][number];
@@ -264,7 +268,7 @@ const roundColumn = (round: AssessmentRound | undefined): DataTableColumn<Ledger
   key: 'round',
   header: 'Round',
   render: (item) => {
-    const r = evidenceRound(item.captured_at, round);
+    const r = evidenceRound(item.captured_at, round, item.provenance_id);
     return (
       <Stack gap="none" align="start" data-testid="evidence-round" data-counts={r.counts ? 'yes' : 'no'}>
         <Chip size="xs" tone={r.counts ? 'neutral' : 'warning'}>{r.label}</Chip>
@@ -273,6 +277,15 @@ const roundColumn = (round: AssessmentRound | undefined): DataTableColumn<Ledger
     );
   },
 });
+
+/** Where a web source lives, for its second line; null for an upload, a
+ * transcript or a note, whose URI is an internal capture path (team and
+ * evidence ids) and whose name already says what it is. */
+function sourcePlace(uri: string): string | null {
+  if (/^https?:\/\//.test(uri)) return uri;
+  if (uri.startsWith('confluence://')) return `Confluence · ${uri.slice('confluence://'.length)}`;
+  return null;
+}
 
 const LEDGER_COLUMNS: DataTableColumn<LedgerItem>[] = [
   {
@@ -283,7 +296,19 @@ const LEDGER_COLUMNS: DataTableColumn<LedgerItem>[] = [
   {
     key: 'name',
     header: 'Item',
-    render: (item) => <T size="sm" weight="medium">{item.name}</T>,
+    // AT-8: the source is the item's second line, and only when it is a place
+    // a person can recognise (a web page). A note's `touchpoint://TEAM-…/EV-…`
+    // is an internal id, so it is not shown; the separate Path column of raw
+    // URIs made the ledger scroll sideways.
+    render: (item) => {
+      const path = sourcePlace(item.source_uri);
+      return (
+        <Stack gap="none" className="min-w-0">
+          <T size="sm" weight="medium">{item.name}</T>
+          {path && <T size="xs" tone="tertiary" className="block max-w-[24rem] truncate" title={path}>{path}</T>}
+        </Stack>
+      );
+    },
   },
   {
     key: 'captured_at',
@@ -308,14 +333,26 @@ const LEDGER_COLUMNS: DataTableColumn<LedgerItem>[] = [
       </>
     ),
   },
-  {
-    key: 'source_uri',
-    header: 'Path',
-    render: (item) => <Chip size="xs" mono tone="neutral" title={item.source_uri}>{item.source_uri}</Chip>,
-  },
 ];
 
-export function EvidenceIntake({ teamId, round }: EvidenceIntakeProps) {
+export function EvidenceIntake({ teamId, round, onRoundChanged }: EvidenceIntakeProps) {
+  const { can } = useCapabilities();
+  const mayScore = can('ScoreAssessment');
+  const [confirming, setConfirming] = useState<string | null>(null);
+  // AT-8: an earlier round's entry is carried into this round by the person
+  // confirming it still holds, not by recording it again.
+  async function confirmForRound(item: LedgerItem) {
+    setConfirming(item.provenance_id);
+    try {
+      await sendJson(`/api/assessment/teams/${encodeURIComponent(teamId)}/rounds/current/confirmations`, 'POST', { provenance_id: item.provenance_id });
+      toastSuccess(null, `Confirmed for round ${round?.number ?? ''}`.trim(), `${item.name} counts in this round.`);
+      onRoundChanged?.();
+    } catch (err) {
+      toastError(null, 'Could not confirm', (err as Error).message);
+    } finally {
+      setConfirming(null);
+    }
+  }
   const { data, isLoading, error, refresh } = useFetch<ProvenanceLedgerResponse>(
     `/api/assessment/teams/${encodeURIComponent(teamId)}/provenance`,
   );
@@ -371,6 +408,17 @@ export function EvidenceIntake({ teamId, round }: EvidenceIntakeProps) {
             // keeps a long history navigable instead of growing the page
             // without bound.
             pageSize={25}
+            rowActions={mayScore ? (item) => (mayConfirmForRound(item.captured_at, round, item.provenance_id) ? (
+              <IconButton
+                size="sm"
+                icon={<CheckIcon />}
+                aria-label={`Confirm ${item.name} still holds for round ${round?.number}`}
+                title={`Still holds: count it in round ${round?.number}`}
+                disabled={confirming !== null}
+                onClick={() => void confirmForRound(item)}
+                data-testid="evidence-confirm-round"
+              />
+            ) : null) : undefined}
           />
         )}
       </Card>

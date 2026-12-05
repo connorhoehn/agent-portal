@@ -3152,6 +3152,17 @@ export interface AssessmentRound {
   reason: string | null;
   signed_off_at: string | null;
   signed_off_by: string | null;
+  /** AT-8: earlier rounds' evidence a person confirmed for this round, by
+   * ledger entry (provenance id). Confirmed evidence counts in this round as
+   * if recorded again. Absent while nothing has been confirmed. */
+  confirmed?: RoundConfirmation[];
+}
+
+/** AT-8: one earlier ledger entry carried into a round, by whom and when. */
+export interface RoundConfirmation {
+  provenance_id: string;
+  confirmed_by: string;
+  confirmed_at: string;
 }
 
 /** One dimension as a publication froze it. */

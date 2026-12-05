@@ -13,7 +13,7 @@ import { config } from '../config.js';
 import { clock } from '../mock/core/index.js';
 import * as M from '../mock/assessment.js';
 import * as A from './assessment-aurora.js';
-import { assertRoundsOpen, dimensionCertification, listRuns, resetAssessment, type ResetOutcome, type TeamActor } from './assessment.js';
+import { assertRoundsOpen, dimensionCertification, getProvenance, listRuns, resetAssessment, type ResetOutcome, type TeamActor } from './assessment.js';
 
 /** The round a team is in now; a team that never started another is in round 1, opened when it was created. */
 export function currentRound(team: M.MockTeam): M.AssessmentRound {
@@ -61,7 +61,9 @@ export async function lockedRefusal(id: string): Promise<string | null> {
 /** What the team's result is right now, as a publication freezes it. */
 function snapshot(team: M.MockTeam, dims: Record<string, M.MockDimensionScore>, target: number): Pick<M.TeamPublication, 'dimensions' | 'exceptions' | 'target_level'> {
   const round = currentRound(team);
-  const inRound = (e: M.Evidence) => !e.withdrawn_at && (round.number === 1 || e.captured_at >= round.opened_at);
+  const confirmed = new Set((round.confirmed ?? []).map((c) => c.provenance_id));
+  const inRound = (e: M.Evidence) => !e.withdrawn_at
+    && (round.number === 1 || e.captured_at >= round.opened_at || confirmed.has(e.source_ref));
   return {
     target_level: target,
     dimensions: M.DIMENSION_IDS.map((d): M.PublicationDimension => {
@@ -225,6 +227,43 @@ export async function startNextRound(id: string, actor: TeamActor, reasonRaw: un
   }
   if (!outcome) return { ok: false, status: 404, reason: `team ${id} not found` };
   return { ok: true, round: next, outcome, closed };
+}
+
+export type ConfirmEvidenceResult =
+  | { ok: true; round: M.AssessmentRound; confirmation: M.RoundConfirmation }
+  | { ok: false; status: number; reason: string };
+
+/**
+ * AT-8: carry one earlier round's ledger entry into the current round. A new
+ * round counts only what is captured after it opened; evidence that still
+ * holds is confirmed here by a person, under their own session, rather than
+ * recorded again. The confirmation is kept on the round (who, when), so the
+ * round's publication counts it and the ledger says who carried it. Refused on
+ * a signed-off round, in round 1 (nothing came before), for an entry that
+ * already counts, and for one the ledger does not hold. Confirming twice is
+ * the first confirmation, unchanged.
+ */
+export async function confirmEarlierEvidence(id: string, actor: TeamActor, provenanceRaw: unknown): Promise<ConfirmEvidenceResult> {
+  const provenanceId = typeof provenanceRaw === 'string' ? provenanceRaw.trim() : '';
+  if (!provenanceId) return { ok: false, status: 400, reason: 'Say which ledger entry to confirm (provenance_id).' };
+  const team = await readTeam(id);
+  if (!team) return { ok: false, status: 404, reason: `team ${id} not found` };
+  const round = currentRound(team);
+  if (round.signed_off_at) return { ok: false, status: 409, reason: lockedSentence(team, round) };
+  if (round.number === 1) return { ok: false, status: 409, reason: `${team.name} is in its first round, so there is no earlier evidence to confirm.` };
+  const ledger = await getProvenance(id);
+  const entry = ledger?.items.find((i) => i.provenance_id === provenanceId);
+  if (!entry) return { ok: false, status: 404, reason: 'No such entry in this team\'s evidence ledger.' };
+  if (entry.captured_at >= round.opened_at) {
+    return { ok: false, status: 409, reason: `This evidence was recorded in round ${round.number}, so it already counts.` };
+  }
+  const existing = round.confirmed?.find((c) => c.provenance_id === provenanceId);
+  if (existing) return { ok: true, round, confirmation: existing };
+  const confirmation: M.RoundConfirmation = { provenance_id: provenanceId, confirmed_by: actor.name, confirmed_at: clock.nowIso() };
+  const next: M.AssessmentRound = { ...round, confirmed: [...(round.confirmed ?? []), confirmation] };
+  if (config.mock.aurora) team.current_round = next;
+  else await A.setCurrentRound(id, next);
+  return { ok: true, round: next, confirmation };
 }
 
 /** AT-2: each live team's newest publication, by team id (the Reports page's "last published"). */

@@ -479,6 +479,17 @@ assessmentRouter.post('/teams/:id/rounds', lifecycleGate, asyncHandler(async (re
   await startRound(req, res, id, (req.body as { reason?: unknown } | undefined)?.reason);
 }));
 
+// AT-8: confirm an earlier round's evidence for the round being assessed now:
+// the person who scores carries it forward, under their own session, instead
+// of recording it again. Kept on the round with who and when.
+assessmentRouter.post('/teams/:id/rounds/current/confirmations', scoreGate, asyncHandler(async (req, res) => {
+  const id = requireTeamId(req.params['id']);
+  const result = await rounds.confirmEarlierEvidence(id, teamActor(req), (req.body as { provenance_id?: unknown } | undefined)?.provenance_id);
+  if (!result.ok) { refuse(res, result); return; }
+  await teamChanged(req, id, 'round');
+  res.status(201).json({ ok: true, round: result.round, confirmation: result.confirmation });
+}));
+
 assessmentRouter.get('/teams/:id', viewGate, asyncHandler(async (req, res) => {
   const id = requireTeamId(req.params['id']);
   const detail = await provider.getTeamDetail(id);

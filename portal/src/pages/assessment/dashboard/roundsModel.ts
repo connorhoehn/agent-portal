@@ -30,9 +30,25 @@ export function isLocked(round: AssessmentRound | undefined): boolean {
  * before does not count in this round's publications until it is recorded
  * again (the server's snapshot uses the same rule).
  */
-export function evidenceRound(capturedAt: string, round: AssessmentRound | undefined): { label: string; counts: boolean; note: string | null } {
+/**
+ * Which round a ledger entry counts in. A new round counts what was captured
+ * after it opened, and an earlier entry once a person has confirmed it still
+ * holds (AT-8: confirming carries it forward instead of recording it again).
+ */
+export function evidenceRound(
+  capturedAt: string, round: AssessmentRound | undefined, provenanceId?: string,
+): { label: string; counts: boolean; note: string | null } {
   if (!round || round.number === 1 || capturedAt >= round.opened_at) return { label: `Round ${round?.number ?? 1}`, counts: true, note: null };
-  return { label: `Before round ${round.number}`, counts: false, note: `Not counted in round ${round.number} until it is recorded again.` };
+  const confirmed = provenanceId ? round.confirmed?.find((c) => c.provenance_id === provenanceId) : undefined;
+  if (confirmed) {
+    return { label: `Round ${round.number}`, counts: true, note: `Carried from an earlier round; confirmed by ${confirmed.confirmed_by}, ${lifecycleDate(confirmed.confirmed_at)}.` };
+  }
+  return { label: `Before round ${round.number}`, counts: false, note: `Not counted in round ${round.number} until someone confirms it still holds.` };
+}
+
+/** AT-8: an earlier entry may be confirmed for the round while the round is open and the entry does not count yet. */
+export function mayConfirmForRound(capturedAt: string, round: AssessmentRound | undefined, provenanceId: string): boolean {
+  return !!round && !round.signed_off_at && !evidenceRound(capturedAt, round, provenanceId).counts;
 }
 
 export const PUBLICATION_KIND_LABELS: Record<TeamPublication['kind'], string> = {

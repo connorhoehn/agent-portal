@@ -1,7 +1,7 @@
 {
-  "capturedAt": "2026-12-03T02:55:40.605Z",
-  "serverHandlerSha": "acbe45c3a91cca6001ae377a2edc917e37ff2190702d745d7eba4619ecff4d89",
-  "baseUrl": "http://127.0.0.1:3011",
+  "capturedAt": "2026-12-05T16:57:51.464Z",
+  "serverHandlerSha": "4a9d594bf8c94fcd7bd88fc32929d6da417ab561ba18236af6c6efdd74c1c0c0",
+  "baseUrl": "http://127.0.0.1:3973",
   "policy": "middleware/src/mock/core/wire/write-policy.ts",
   "intercepted": [
     "agentcore",
@@ -1525,6 +1525,18 @@
       },
       "sent": [
         "reason"
+      ]
+    },
+    "POST /api/assessment/teams/:id/rounds/current/confirmations": {
+      "persona": "assessment/admin",
+      "status": 409,
+      "shape": {
+        "$": "object",
+        "error": "string"
+      },
+      "values": {},
+      "sent": [
+        "provenance_id"
       ]
     },
     "POST /api/assessment/teams/:id/scores/apply": {

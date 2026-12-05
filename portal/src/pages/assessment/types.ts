@@ -285,6 +285,8 @@ export interface AssessmentRound {
   reason: string | null;
   signed_off_at: string | null;
   signed_off_by: string | null;
+  /** AT-8: earlier ledger entries a person confirmed for this round (they count in it). */
+  confirmed?: Array<{ provenance_id: string; confirmed_by: string; confirmed_at: string }>;
 }
 
 /** AT-2: a published report with the result it published (never changes after). */

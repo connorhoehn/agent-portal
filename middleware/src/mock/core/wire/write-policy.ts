@@ -989,6 +989,14 @@ export const WRITE_SPECS: readonly WriteSpec[] = [
     build: ok({ reason: 'wire capture' }),
   },
   {
+    route: 'POST /api/assessment/teams/:id/rounds/current/confirmations',
+    persona: 'assessment/admin',
+    safe: 'AT-8: appends one confirmation (provenance id, who, when) to the round on one row of the registered `assessment-teams` fixture; reset restores it. A team in its first round answers 409 by name ("no earlier evidence"), which is the real shape pinned when the capture reaches one. No AWS, no timer.',
+    bodyFrom: 'routes/assessment.ts: `{ provenance_id }` (required).',
+    build: ok({ provenance_id: 'PROV-wire-capture' }),
+    alsoAccept: [404, 409],
+  },
+  {
     route: 'DELETE /api/assessment/teams/:id',
     persona: 'assessment/admin',
     safe: 'Archives (AT-3): stamps `archived_at` on one row of the registered `assessment-teams` fixture and deletes nothing; reset clears it. The lead\'s bell item goes to the notification sink, which the harness does not attach. No AWS, no timer.',
