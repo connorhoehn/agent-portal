@@ -101,9 +101,10 @@ export function InitiativeRail({
     15_000,
   );
   // A bot run's outcome is its run report's: joined by the queue job id, which is the report's run ref. The read is
-  // gated to the roles that read run reports, so for anyone else it fails quietly and the table keeps its own status.
+  // gated to the roles that read run reports (the ones holding ManageBots), so it is not asked for anyone else, whose
+  // table keeps its own status; asking would only log a 403 in a member's console.
   const reportsRead = useFetch<{ reports: RunReportRow[] }>(
-    initiativeId ? `/api/run-reports?initiative=${encodeURIComponent(initiativeId)}&limit=200` : null, 15_000,
+    initiativeId && canManageBots ? `/api/run-reports?initiative=${encodeURIComponent(initiativeId)}&limit=200` : null, 15_000,
   );
   const reportByJob = useMemo(
     () => reportsByRunRef(reportsRead.error ? [] : reportsRead.data?.reports ?? []),
