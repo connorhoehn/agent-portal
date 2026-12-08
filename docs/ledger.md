@@ -42,7 +42,7 @@ The owner asked for these to be decided rather than held for review. Each is rec
 
 1. **The rows in flight** (7 December): W-16 needs only the demo film re-run, which needs live Milo. Run both learning-loop walks (`journey:learning-loop`, `journey:value-sweep`) before pushing any change to runbooks, runs or the mock's run seed: the merge check does not run them, and four regressions reached `main` on 1 December that way. After a library bump, run walks on a port that has no Vite cache yet (`portal/node_modules/.vite-journey-<port>`): a walk on a reused port serves the old library and fails for no reason, as two did on 2 December.
 2. **The larger packages,** in the order the owner's way of working needs them: typed actions for the composer (CO-2), then phone width (S-8, with the library batch U-4).
-3. **Milo (M-1, M-3).** The audio gate, then the phase-1 deletion, which also stops paying for the unused speech-to-speech session. The turn owner has been the default since 7 December.
+3. **Milo (M-1, M-4, then M-6).** The audio gate, the quiet-wait decision M-4 leaves, then phase 2. Phase 1 is done (8 December): interviews run only on the turn owner and no longer pay for a speech-to-speech session.
 4. **Proof against real things.** A real gateway for the panel member's admit (C-1).
 
 ### Needs the owner
