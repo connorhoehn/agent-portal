@@ -25,8 +25,8 @@
 import { useChat, useChatReadReceipts, useGatewayOptional, useReactions } from '@connorhoehn/realtime-modules/client';
 import { useNavigate } from 'react-router';
 import { WrappedChatPanel, type WrappedChatPanelProps } from '@connorhoehn/ui-components/integrations/realtime';
-import { useAttachmentOpener } from '../../hooks/useAttachmentOpener';
-import { AttachmentViewer } from './AttachmentViewer';
+import { attachmentViewerProps, useAttachmentOpener } from '../../hooks/useAttachmentOpener';
+import { AttachmentImageViewer } from '@connorhoehn/ui-components/social';
 import { documentRecordHref } from '../../lib/workDocuments';
 import { Button, EmptyState, Inline, InlineAlert, LoadingState, LockIcon, Stack, T } from '@connorhoehn/ui-components/shared';
 import { ThreadInputHandoff, useThreadInput, type ConversationComposerProps } from '@connorhoehn/ui-components/social/rich-composer';
@@ -289,7 +289,7 @@ export function ConversationThread({ conversation, title, readOnlyReason = null,
   return (
     <Stack gap="sm" className={fill ? 'min-h-0 flex-1' : 'min-h-[16rem]'} data-testid={testId}>
       {/* A shared file opens (S-3, CM-23): an image here in the page, anything else downloads. */}
-      <AttachmentViewer opener={opener} src={opener.viewing ? srcFor(opener.viewing.attachment as Parameters<typeof srcFor>[0]) : null} />
+      <AttachmentImageViewer {...attachmentViewerProps(opener, opener.viewing ? srcFor(opener.viewing.attachment as Parameters<typeof srcFor>[0]) : null)} />
       {notices && !connected && !noMessages && <InlineAlert tone="warning" {...(testId ? { 'data-testid': `${testId}-offline` } : {})}>{OFFLINE_REASON}</InlineAlert>}
       {notices && connected && !readPending && !readError && !canWrite && <Inline gap="sm" align="start" wrap={false}
         className="mx-4 mt-3 rounded-lg border border-border bg-surface-muted px-3 py-2" role="status"

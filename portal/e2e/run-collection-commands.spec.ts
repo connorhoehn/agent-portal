@@ -53,8 +53,10 @@ test('cancellation requires confirmation and reaches only the selected existing 
   await page.goto('/pipelines/runs');
   await expect(page.getByTestId('pipelines-runs-table')).toContainText(run.context.title);
   await command(page, 'cancel job:command-test');
-  const dialog = page.getByRole('dialog', { name: 'Cancel this run?' });
-  await expect(dialog).toBeVisible();
+  // The proposal waits in the layout above the input, never a modal (U-4).
+  const dialog = page.getByTestId('collection-command-confirm');
+  await expect(dialog).toContainText('Cancel this run?');
+  await expect(page.locator('[role="dialog"][aria-modal="true"]')).toHaveCount(0);
   expect(cancellations).toEqual([]);
   await dialog.getByRole('button', { name: 'Keep it', exact: true }).click();
   await expect(dialog).toBeHidden();

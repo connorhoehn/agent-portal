@@ -506,7 +506,8 @@ function ResumeSection({ candidateId, manages, state }: { candidateId: string; m
               )}
               {/* Replace is a header action; the drop zone shows only when asked, so the document sits at the top (CA-34). */}
               {(!resume || replacing) && <FileUploadDrop accept=".pdf" maxSize={RESUME_MAX_BYTES} disabled={busy} data-testid="interviews-resume-upload"
-                label={busy ? 'Uploading…' : resume ? 'Replace: drop a PDF here, or click to choose' : 'Upload a résumé: drop a PDF here, or click to choose'}
+                compact={!!resume} hint={`A PDF, up to ${Math.round(RESUME_MAX_BYTES / (1024 * 1024))} MB`}
+                label={busy ? 'Uploading…' : resume ? 'Replace the résumé: drop it here, or click to choose' : 'Upload a résumé: drop it here, or click to choose'}
                 onFiles={(files) => void send(files)} onError={setProblem} />}
               {problem && <T size="sm" tone="danger" role="alert" data-testid="interviews-resume-problem">{problem}</T>}
             </Stack>

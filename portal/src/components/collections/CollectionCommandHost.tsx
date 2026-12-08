@@ -3,7 +3,8 @@
 // proposed mutation before the user confirms that specific operation.
 import { Fragment, useRef, useState } from 'react';
 import { ColumnDock } from '@connorhoehn/ui-components';
-import { ConfirmDialog, IconButton, InlinePopover, InfoIcon, Stack, T, Tooltip } from '@connorhoehn/ui-components/shared';
+import { IconButton, InlinePopover, InfoIcon, Stack, T, Tooltip } from '@connorhoehn/ui-components/shared';
+import { VoiceConfirmCard } from '@connorhoehn/ui-components/voice';
 import type { ComposerPrompt } from '@connorhoehn/ui-components/social/rich-composer';
 import { ConversationComposer } from '../../lib/conversationComposer';
 import { useSession } from '../../lib/auth';
@@ -87,6 +88,17 @@ export function CollectionCommandHost({ adapter, disabled = false, disabledReaso
   // Why Apply is off (ui-components 2.515.6); an empty box and a running command say nothing.
   const submitDisabledReason = collectionSubmitReason({ disabled, disabledReason, confirming: !!pending, commandCount: adapter.examples.length });
   return <Dock><Stack gap="none" className="shrink-0 min-w-0" data-testid="collection-command-host" data-collection-command={adapter.id} data-does={words.does}>
+    {/* The proposal waits in the layout, above the input it came from (U-4): never a modal over the table. */}
+    {pending && <VoiceConfirmCard tone="destructive" className="mx-[var(--ui-page-gutter)] mb-2" data-testid="collection-command-confirm"
+      pending={{ title: pending.title, detail: pending.body, confirmLabel: pending.label, cancelLabel: 'Keep it', hideDecisionToggle: true, clickOnly: true,
+        onCancel: () => { setPending(undefined); setNotice({ text: 'Operation dismissed. Nothing was changed.', tone: 'info' }); },
+        onConfirm: () => {
+          if (locked.current) return;
+          const action = pending; setPending(undefined); locked.current = true; setBusy(true);
+          void action.confirm().then(text => setNotice({ text, tone: 'info' }), error => setNotice({
+            text: error instanceof Error ? error.message : 'The operation failed.', tone: 'danger',
+          })).finally(() => { locked.current = false; setBusy(false); });
+        } }} />}
     <ConversationComposer channel={null} context={{ kind: 'document', id: adapter.id, title: `${words.chip} · ${adapter.label}` }}
       capabilities={{ maySend: false, agent: { allowed: true } }} defaultMode="agent" mode="agent"
       offModes={{ chat: 'This input controls the table; it does not post to a conversation', terminal: 'This table has no terminal' }}
@@ -114,15 +126,5 @@ export function CollectionCommandHost({ adapter, disabled = false, disabledReaso
           </Stack>
         </InlinePopover></>}
       status={notice ? { text: notice.text, tone: notice.tone, ...(notice.tone === 'danger' ? { wrap: true } : {}), onDismiss: () => { if (notice.answer) adapter.showAnswer?.(null); setNotice(null); }, 'data-testid': notice.answer ? 'collection-command-answer' : 'collection-command-result' } : null} />
-    <ConfirmDialog open={!!pending} title={pending?.title ?? 'Confirm operation'} body={pending?.body ?? ''}
-      confirmLabel={pending?.label ?? 'Confirm'} cancelLabel="Keep it" tone="destructive"
-      onCancel={() => { setPending(undefined); setNotice({ text: 'Operation dismissed. Nothing was changed.', tone: 'info' }); }}
-      onConfirm={() => {
-        if (!pending || locked.current) return;
-        const action = pending; setPending(undefined); locked.current = true; setBusy(true);
-        void action.confirm().then(text => setNotice({ text, tone: 'info' }), error => setNotice({
-          text: error instanceof Error ? error.message : 'The operation failed.', tone: 'danger',
-        })).finally(() => { locked.current = false; setBusy(false); });
-      }} />
   </Stack></Dock>;
 }

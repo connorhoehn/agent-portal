@@ -43,8 +43,8 @@ import type { ContextComposerProps } from '@connorhoehn/ui-components/social/ric
 import type { CallPageDescriptor } from '../../lib/callPages';
 import { readDmPageDescriptor } from '../../lib/dmPageReferences';
 import { useChannelFiles } from '../../hooks/useChannelFiles';
-import { useAttachmentOpener } from '../../hooks/useAttachmentOpener';
-import { AttachmentViewer } from '../../components/chat/AttachmentViewer';
+import { attachmentViewerProps, useAttachmentOpener } from '../../hooks/useAttachmentOpener';
+import { AttachmentImageViewer } from '@connorhoehn/ui-components/social';
 import { useChatPins } from '../../components/chat/useChatPins';
 import { useChatForward } from '../../components/chat/useChatForward';
 import { useMentionCandidates } from '../../components/chat/useMentionCandidates';
@@ -392,7 +392,7 @@ function SocialConversationInner({
         headerClassName="px-[var(--ui-content-gutter,1rem)] py-2"
         // A call running in this conversation, for every member, under its header (ledger S-4).
         belowHeader={<Stack gap="none" className="px-[var(--ui-content-gutter,1rem)] empty:hidden">{belowHeader}<LiveCallStrip lobbyName={channel} />
-          <AttachmentViewer opener={opener} src={opener.viewing ? attachments.srcFor(opener.viewing.attachment as Parameters<typeof attachments.srcFor>[0]) : null}
+          <AttachmentImageViewer {...attachmentViewerProps(opener, opener.viewing ? attachments.srcFor(opener.viewing.attachment as Parameters<typeof attachments.srcFor>[0]) : null)}
             onGoToMessage={id => { void pinState.jump(id); }} /></Stack>}
         name={name}
         headingLevel={headingLevel}

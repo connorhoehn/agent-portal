@@ -61,3 +61,16 @@ export function useAttachmentOpener(): AttachmentOpener {
   }, [download]);
   return { viewing, error, open, download, close: useCallback(() => setViewing(null), []), dismissError: useCallback(() => setError(null), []) };
 }
+
+/** The library viewer's props for this opener (ui-components `AttachmentImageViewer`, 2.559.0): the image, its source, the refusal and the actions. */
+export function attachmentViewerProps(opener: AttachmentOpener, src: string | null | undefined) {
+  const { viewing, error } = opener;
+  return {
+    image: viewing ? { name: viewing.attachment.name, messageId: viewing.messageId } : null,
+    src: src ?? null,
+    error: error ?? null,
+    onDismissError: opener.dismissError,
+    onClose: opener.close,
+    ...(viewing ? { onDownload: () => { void opener.download(viewing.attachment); } } : {}),
+  };
+}

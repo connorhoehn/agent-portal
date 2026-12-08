@@ -72,8 +72,9 @@ export default function DecisionsPage() {
 
   const columns: DataTableColumn<DecisionSummary>[] = [
     {
-      key: 'topic', header: 'Decision', sortable: true,
-      render: (d) => <RecordLink to={href(d.id, search)} className="block max-w-[13rem] truncate" title={d.topic}>{d.topic}</RecordLink>,
+      // Two lines, then the clamp (DataTable `wrap: 'two-lines'`, U-4): a decision's title is the row's name.
+      key: 'topic', header: 'Decision', sortable: true, truncate: true, wrap: 'two-lines',
+      render: (d) => <RecordLink to={href(d.id, search)} title={d.topic}>{d.topic}</RecordLink>,
     },
     {
       // The date and the secondary columns give way as the table narrows (DataTable `responsiveColumns`,

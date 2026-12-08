@@ -919,6 +919,9 @@ function InvokePage({ renderWorkspace, renderAnswerEvidence, contextRefs = [], a
       <Stack gap="none" className="h-full min-h-0 bg-surface" data-shell-flush>
         <SubNavLayout
           title="Ask"
+          // Phone width (S-8): the sessions become one row of links above the conversation, and New session stays at its end.
+          narrow
+          stripActions={<Button size="sm" variant="ghost" onClick={startNewSession} data-testid="invoke-strip-new-session">New session</Button>}
           storageKey="ask-sessions"
           railLabel="Ask navigation"
           contentAs="section"
