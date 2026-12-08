@@ -3,7 +3,7 @@
 // Four sections:
 //   1. Header strip with totals + window picker.
 //   2. RPS-over-time stacked AreaChart (Recharts).
-//   3. 7×24 hour-of-week heatmap (composed frame — see TrafficHeatmapFrame.tsx).
+//   3. 7×24 hour-of-week heatmap (the library's Heatmap).
 //   4. Top users table (link to invocation search filtered by user).
 //   5. Per-agent operational summary (RPS / P50 / P99 / err / cost chips).
 //
@@ -16,7 +16,7 @@
 import { useMemo } from 'react';
 import { Link } from 'react-router';
 import {
-  Card, CardHeader, Chip, PageSection, Stack, StatStrip, Table, TableBody, TableHead, TableRow, TableTh, TableTd, T,
+  Card, CardHeader, Chip, Heatmap, PageSection, Stack, StatStrip, Table, TableBody, TableHead, TableRow, TableTh, TableTd, T,
 } from '@connorhoehn/ui-components/shared';
 import {
   AreaChart,
@@ -32,7 +32,7 @@ import { useFetch } from '../../hooks/useFetch';
 import { SmartEmptyState } from '../../components/observability/SmartEmptyState';
 import { UnavailableNotice } from '../../components/UnavailableNotice';
 import { firstDegraded, readDegraded } from '../../lib/degraded';
-import { TrafficHeatmapFrame } from './TrafficHeatmapFrame';
+import { plural } from '../../lib/plural';
 import { RowEmpty } from './ReadState';
 import { normalizePgTimestamp, parsePgTimestamp } from '../../lib/pgTimestamp';
 import { WindowPicker, useWindowUrlState } from './WindowPicker';
@@ -120,6 +120,8 @@ const colorFor = (idx: number) => AGENT_COLORS[idx % AGENT_COLORS.length];
 
 // Mon-first day-of-week labels. Postgres' dow uses Sun=0..Sat=6 — we re-order
 // rows to Mon..Sun because that's how everyone reads a workweek heatmap.
+const DOW_LABELS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const HOUR_COLUMNS = Array.from({ length: 24 }, (_, h) => String(h));
 const POSTGRES_TO_MON_FIRST = [6, 0, 1, 2, 3, 4, 5]; // dow=0(Sun)→row 6, dow=1(Mon)→row 0, ...
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
@@ -418,7 +420,10 @@ function TrafficPage() {
         {heatmapGrid.max === 0 ? (
           <RowEmpty text="No traffic recorded over the last 7 days." degraded={trafficDegraded} />
         ) : (
-          <TrafficHeatmapFrame grid={heatmapGrid.grid} max={heatmapGrid.max} />
+          <Heatmap rows={heatmapGrid.grid.map((values, d) => ({ label: DOW_LABELS[d]!, values }))} columns={HOUR_COLUMNS}
+            max={heatmapGrid.max} columnLabelEvery={3} caption="Invocations by day of week and hour, last 7 days"
+            cellLabel={(day, hour, count) => `${day} ${hour.padStart(2, '0')}:00, ${plural(count, 'invocation')}`}
+            data-testid="traffic-heatmap" />
         )}
       </Card>
 
