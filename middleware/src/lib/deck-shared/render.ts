@@ -31,7 +31,7 @@ import type { DeckImageSet } from './assets.js';
 import { ByteLru } from './byte-lru.js';
 
 /** The installed engine (realtime-modules) version; part of every cache key. A test holds it to the installed package. */
-export const DECK_ENGINE_VERSION = '0.161.0';
+export const DECK_ENGINE_VERSION = '0.162.0';
 
 /** How long one render may take before the request is answered 503. */
 export const DECK_RENDER_BUDGET_MS = 20_000;
