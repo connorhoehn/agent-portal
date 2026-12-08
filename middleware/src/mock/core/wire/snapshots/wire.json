@@ -1,7 +1,7 @@
 {
-  "capturedAt": "2026-12-08T18:39:43.828Z",
-  "serverHandlerSha": "3291b1538c4da6d7eef9a5c83aa5608e2aa108c90d0f111a77f3622a0b348353",
-  "baseUrl": "http://127.0.0.1:3982",
+  "capturedAt": "2026-12-08T19:26:02.895Z",
+  "serverHandlerSha": "51d48d3f792a2be297245aaa41a6ca1039c73a168395204c46df3ca79718c618",
+  "baseUrl": "http://127.0.0.1:3983",
   "personas": [
     "orgiq/admin",
     "assessment/admin",
@@ -4247,12 +4247,12 @@
         "boxes[].status": "string",
         "boxes[].stopsInMs": "number",
         "boxes[].taskMsLeft": "number",
-        "boxes[].taskStartedAt": "string",
         "boxes[].tokensUsed": "number"
       },
       "values": {
         "boxes[].status": [
           "idle",
+          "provisioning",
           "running",
           "waiting"
         ]
@@ -10219,6 +10219,17 @@
         "defaultApproverRole": "string",
         "updatedBy": "string",
         "updatedByName": "string"
+      },
+      "values": {}
+    },
+    "GET /api/pipelines/decisions": {
+      "persona": "orgiq/admin",
+      "status": 200,
+      "shape": {
+        "$": "object",
+        "decisions": "array",
+        "total": "number",
+        "unavailable": "array"
       },
       "values": {}
     },
