@@ -182,8 +182,9 @@ describe('a read in the call chat', () => {
     const { claimId } = (await post(`turns/${turn.turnId}/claim`, 'alice')).body;
     await post(`turns/${turn.turnId}/result`, 'alice', { claimId, ok: true, output: { say: 'You have spent 3 dollars of 40.', spent: 3 } });
     await until(() => notified.some((n) => n.input.type === 'assistant-private-reply'));
-    // Audit B2: the call chat gets none of the answer; on the turn owner it is never said either.
-    expect((await assistantRows('assistant-reply')).map((m) => m.message)).toEqual([]);
+    // Audit B2: the call chat gets none of the answer, only that Alice was answered; on the turn owner it is never said either.
+    await until(async () => (await assistantRows('assistant-reply')).length > 0);
+    expect((await assistantRows('assistant-reply')).map((m) => m.message)).toEqual(['Answered privately for Alice Ames.']);
     expect((await chat()).map((m) => m.message).join('\n')).not.toContain('3 dollars');
     expect(notified.filter((n) => n.input.type === 'assistant-private-reply').map((n) => n.userId)).toEqual(['alice']);
   });

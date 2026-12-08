@@ -310,7 +310,8 @@ describe('a spoken request on the turn owner', () => {
     await until(() => mockPosts.privates.length === 1);
     expect(mockPosts.privates).toEqual([{ userId: BOB, text: 'You have spent 12 dollars.' }]);
     await flush();
-    expect(mockPosts.replies).toEqual([]);
+    // The call sees only that Bob was answered, never what (decision 6).
+    expect(mockPosts.replies).toEqual([{ text: 'Answered privately for Bob.', askedBy: BOB, askedByName: 'Bob' }]);
     expect(sent).toEqual([]);
   });
 
@@ -337,7 +338,8 @@ describe('a spoken request on the turn owner', () => {
     await submitClaimed(CALL, turn.turnId, BOB, { ok: true, output: { rows: [{ title: 'Quiet secret plan' }], say: 'You have one unread message about the quiet plan.' } });
     await until(() => mockPosts.privates.length === 1);
     expect(mockPosts.privates).toEqual([{ userId: BOB, text: 'You have one unread message about the quiet plan.' }]);
-    expect(mockPosts.replies).toEqual([]);
+    await flush();
+    expect(mockPosts.replies.map((r) => r.text)).toEqual(['Answered privately for Bob.']);
     ask(ALICE, 'Milo, list the initiatives.', { name: 'list', args: { kind: 'initiative' } });
     expect((await turnOf(ALICE)).kind).toBe('read');
   });

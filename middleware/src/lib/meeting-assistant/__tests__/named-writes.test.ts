@@ -141,11 +141,12 @@ describe('a write that names another person', () => {
     expect(JSON.stringify(mockSent[0]!.input)).not.toMatch(/cutover|runbook|Alice|Dana|Bob|p-/i);
   });
 
-  it('a name that matches nobody, or several people, is refused: no proposal, no card', async () => {
+  it('a name that matches nobody, or several people, is refused and counted: no proposal, no card', async () => {
     await say(ALICE, 'Milo, create a work item for the cutover runbook and assign it to Zed', createItem('the cutover runbook', 'Zed'));
     await say(ALICE, 'Milo, create a work item for the release notes and assign it to Dan', createItem('the release notes', 'Dan'));
     expect(await proposals()).toEqual([]);
     expect(mockPosts.actions).toEqual([]);
+    expect(sessionOf((await store.get(CALL))!).refusedCalls).toBe(2);
   });
 });
 

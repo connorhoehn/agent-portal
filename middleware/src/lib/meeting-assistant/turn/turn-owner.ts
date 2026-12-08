@@ -82,6 +82,11 @@ export interface TurnOwnerDeps {
   voiceOn?: () => boolean;
   decide?: DecideDeps;
   act?: ActDeps;
+  /**
+   * May this sentence be decided at all (the call's request cap, ledger M-6)? Checked before Decide, so a call past its cap spends
+   * nothing on any sentence, catalogue tool or not. False: the turn ends quietly (the caller posts the cap notice). Absent: yes.
+   */
+  admit?: (who: string) => Promise<boolean>;
   /** A person's line to store: never Milo's echo, never a second lane's copy. */
   onLine?: (l: StoredLine) => void;
   nameOf?: (userId: string) => Promise<string>;
@@ -417,6 +422,8 @@ export class TurnOwner implements HandsfreeRun {
 
   private async run(turn: Turn, recent: HeardLine[]): Promise<void> {
     const { call, policy } = this.deps;
+    if (this.deps.admit && !(await this.deps.admit(turn.who))) { this.trace('turn.over-cap', {}); return; }
+    if (turn.dead || this.closed) return;
     const decision = await decide({ call, policy, sentence: turn.sentence, recent, lastAction: this.lastAction }, this.deps.decide);
     await this.quietAfter(turn); // an onset in this wait suspends the turn, and the next sentence merges with it
     await this.settled(turn);

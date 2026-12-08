@@ -813,6 +813,8 @@ export class AssistantRuntime {
       onPause: (by) => quietly(moved('paused', by)),
       onLeave: (by) => quietly(moved('left', by)),
       act: { runCatalogue: (_c, by, name, args) => this.runCatalogueTurn(run, by, name, args) },
+      // The request cap stops every turn before Decide is paid for, not only a catalogue tool's (ledger M-6, seam 6).
+      admit: async () => !(await this.pastRequestCap(callId)),
       trace: (event, data) => trace(event, data as Parameters<typeof trace>[1]),
     });
     owner.on('state', () => { void this.pushFloor(run); });
@@ -1090,15 +1092,20 @@ export class AssistantRuntime {
   private async noticeRequestCap(callId: string): Promise<boolean> {
     const record = await this.store.get(callId);
     if (!record) return false;
-    if (periodRequests(record) > assistantLimits().maxRequests) {
-      if (!sessionOf(record).limitNoticed) {
-        await this.store.patchSession(callId, { limitNoticed: true });
-        await postNoticeQuietly(callId, requestLimitNotice(periodOf(record)));
-      }
-      return true;
-    }
+    if (await this.pastRequestCap(callId, record)) return true;
     if (periodRequests(record) === assistantLimits().maxRequests - REQUESTS_WARNING_LEFT) await postNoticeQuietly(callId, requestsLeftNotice(periodOf(record)));
     return false;
+  }
+
+  /** Is the call past its request cap this period? Past it, the cap notice is posted once (no "requests left" warning here). */
+  private async pastRequestCap(callId: string, known?: AssistantRecord): Promise<boolean> {
+    const record = known ?? await this.store.get(callId);
+    if (!record || periodRequests(record) <= assistantLimits().maxRequests) return false;
+    if (!sessionOf(record).limitNoticed) {
+      await this.store.patchSession(callId, { limitNoticed: true });
+      await postNoticeQuietly(callId, requestLimitNotice(periodOf(record)));
+    }
+    return true;
   }
 
   // -------------------------------------------------------------------------------------------------------------
@@ -1148,7 +1155,7 @@ export class AssistantRuntime {
     const { callId } = run.ctx;
     const record = await this.store.get(callId);
     if (!record || record.state !== 'listening' || !canSpeakOnRecord(record, asker)) return null;
-    if (periodRequests(record) > assistantLimits().maxRequests) { await this.noticeRequestCap(callId); return null; }
+    if (await this.pastRequestCap(callId, record)) return null;
     if (Buffer.byteLength(JSON.stringify(args)) > MAX_ARGS_BYTES) return null;
     const kind = classifyCall(name, args);
     if (!kind) return null;
@@ -1158,7 +1165,8 @@ export class AssistantRuntime {
       if (said === null) return null;
       if (said.length) {
         const found = await resolvePeople(said, asker, await this.rosterOf(record), this.deps.directory ?? defaultDirectory);
-        if (!found.ok) return null;
+        // Nobody, or more than one person, by that name: refused, and counted like any refused call (ledger M-6, seam 7).
+        if (!found.ok) { await this.store.bumpRefused(callId); return null; }
         if (found.others.length) return this.proposeNamedFor(run, asker, name, args, found.others);
       }
     }
@@ -1275,6 +1283,7 @@ export class AssistantRuntime {
     if (turn.kind === 'private-read') {
       // Decision 6, audit B2: the asker gets their own sentence privately; the call sees only that it was answered, never what.
       await postPrivately(callId, userId, { text: result.ok ? (say || PRIVATE_FALLBACK) : PRIVATE_FAILED }).catch(() => false);
+      if (result.ok) await postReply(callId, { text: privatelyAnswered(await nameOf(userId)), askedBy: userId, askedByName: await nameOf(userId) }).catch(() => null);
       ownerWait?.(null);
       return { turn: moved };
     }
@@ -1345,7 +1354,7 @@ export class AssistantRuntime {
    */
   private async checkHearing(run: CallRun, now: number): Promise<void> {
     const callId = run.ctx.callId;
-    if (!run.session || run.session.kind === 'scripted' || !this.deps.audio || run.speech.speakingAt(now)) { run.watchFrom = now; return; }
+    if (!run.session || !this.deps.audio || run.speech.speakingAt(now)) { run.watchFrom = now; return; }
     const audioDue = now - Math.max(run.heardAt, run.watchFrom) >= DEAF_AFTER_MS;
     const transcriptsDue = now - Math.max(run.transcribedAt, run.watchFrom) >= DEAF_AFTER_MS
       && voicedSince(run.timeline, now - DEAF_AFTER_MS - run.sessionStartedAt) >= DEAF_VOICED_MS;

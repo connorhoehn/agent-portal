@@ -52,6 +52,7 @@ import { FakeListening, type FakeClock } from './handsfree-fakes.js';
 import { TurnOwner } from '../turn/turn-owner.js';
 import { _setTextFetch } from '../../voice/openai-text.js';
 import type { SpokenLine } from '../turn/types.js';
+import { NO_WORDS_NOTICE } from '../chat-types.js';
 
 const CALL = 'call-1';
 const ALICE = 'u-alice', BOB = 'u-bob', CAROL = 'u-carol';
@@ -278,7 +279,7 @@ describe('Work on the turn owner (the default policy, catalogue tools in the ask
     await until(() => mockPosts.privates.length === 1);
     expect(mockPosts.privates).toEqual([{ userId: BOB, text: 'You have 40 dollars left this month.' }]);
     await flush();
-    expect(mockPosts.replies).toEqual([]);
+    expect(mockPosts.replies).toEqual([{ text: 'Answered privately for Bob.', askedBy: BOB, askedByName: 'Bob' }]);
     expect(sent).toEqual([]);
   });
 
@@ -291,5 +292,48 @@ describe('Work on the turn owner (the default policy, catalogue tools in the ask
     expect(await runtime.turnsFor(CALL, ALICE)).toEqual([]);
     expect(mockPosts.replies).toEqual([]);
     expect(await miloLines()).toEqual([]);
+  });
+});
+
+describe('the turn owner\'s guards (ledger M-6: the request cap and the deaf watch)', () => {
+  let decides = 0;
+  const savedKey = process.env['OPENAI_API_KEY'];
+  const savedMax = process.env['MEETING_ASSISTANT_MAX_REQUESTS'];
+  beforeEach(() => {
+    decides = 0;
+    process.env['OPENAI_API_KEY'] = 'test-key';
+    _setTextFetch(async () => { decides += 1; return { status: 200, text: async () => JSON.stringify({ output: [{ type: 'function_call', name: 'search', arguments: '{"query":"login"}' }] }) }; });
+  });
+  afterEach(() => {
+    _setTextFetch(null);
+    if (savedKey === undefined) delete process.env['OPENAI_API_KEY']; else process.env['OPENAI_API_KEY'] = savedKey;
+    if (savedMax === undefined) delete process.env['MEETING_ASSISTANT_MAX_REQUESTS']; else process.env['MEETING_ASSISTANT_MAX_REQUESTS'] = savedMax;
+  });
+
+  it('past the request cap no sentence is decided (nothing paid for), and the cap is said once', async () => {
+    process.env['MEETING_ASSISTANT_MAX_REQUESTS'] = '1';
+    const asked = { askedBy: ALICE, text: 'Milo, earlier.', lines: [], startedAt: now, endedAt: now };
+    await store.addRequest(CALL, { id: 'r1', ...asked }); await store.addRequest(CALL, { id: 'r2', ...asked });
+    await boot();
+    now += 5_000;
+    listening!.emit('sentence', { userId: ALICE, sentenceId: 's1', text: 'Milo, find the work items about login.', startMs: 0, endMs: 1200, named: true });
+    listening!.emit('sentence', { userId: BOB, sentenceId: 's2', text: 'Milo, what time is it?', startMs: 2000, endMs: 3000, named: true });
+    for (let i = 0; i < 20; i += 1) { await new Promise<void>((r) => setTimeout(r, 20)); await flush(); }
+    expect(decides).toBe(0);
+    expect(await runtime.turnsFor(CALL, ALICE)).toEqual([]);
+    expect(mockPosts.notices.filter((n) => /reached its limit of 1 requests/.test(n))).toHaveLength(1);
+  });
+
+  it('a minute of voices and no words from them: Milo says so once and opens a fresh turn owner', async () => {
+    seats = [{ userId: ALICE, active: true }];
+    await boot();
+    const first = runtime.sessionOf(CALL);
+    // A minute of Alice's voice reaches the listening side, and not one line comes back from it.
+    audioTap.sink!.placed!(ALICE, Buffer.alloc(24_000 * 2 * 61, 0x40), 0);
+    now += 61_000;
+    await runtime.tick();
+    expect(mockPosts.notices).toEqual([NO_WORDS_NOTICE]);
+    expect(runtime.sessionOf(CALL)).toBeInstanceOf(OwnerSession);
+    expect(runtime.sessionOf(CALL)).not.toBe(first);
   });
 });
