@@ -619,6 +619,8 @@ export const V2_RULES = [
   [/^(POST|DELETE) \/api\/social\/(plane\/)?teams\/:[^/]+\/members/, 'never', null, 'adding or removing other people'],
   [/^PATCH \/api\/social\/(plane\/)?rooms\/:[^/]+$/, 'never', null, 'room settings'],
   [/^DELETE \/api\/social\/(plane\/)?recordings\/:[^/]+$/, 'never', null, 'destructive'],
+  [/^(POST|DELETE) \/api\/social\/(plane\/)?recordings\/:[^/]+\/shares(\/:[^/]+)?$/, 'never', null, 'a guest link hands a recording to someone outside, and revoking one is its pair: both stay the recording page\'s (S-12)'],
+  [/^POST \/api\/recording-share\//, 'n/a', null, 'the guest\'s door to one shared recording, not a staff route (S-12)'],
   // Creating a share is message's attach (G24, behind its card); stopping, pausing or expiring one stays the page's.
   [/^POST \/api\/social\/plane\/work-sharing\/:[^/]+\/transition$/, 'never', null, 'work-sharing transitions are the page\'s'],
   [/^POST \/api\/chat\/pins$/, 'not-yet', 'update', 'pin a message'],

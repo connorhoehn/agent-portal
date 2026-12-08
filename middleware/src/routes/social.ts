@@ -43,6 +43,9 @@
 //   GET    /recordings/:recordingId/playback  what there is to play
 //   GET    /recordings/:recordingId/transcript  speech segments (ViewSocial; same authority as playback)
 //   DELETE /recordings/:recordingId         delete (ManageRecordings; whoever started it)
+//   GET    /recordings/:recordingId/shares  its live guest links (ManageRecordings; on the call), S-12
+//   POST   /recordings/:recordingId/shares {days}  mint a guest link (ManageRecordings; on the call; not masquerading)
+//   DELETE /recordings/:recordingId/shares/:shareId  revoke one (ManageRecordings; on the call)
 //   GET    /calls                           your call log, social: lobbies only
 //
 // Messages are never written here: they go over the gateway (`/ws`, `useChat`),
@@ -60,6 +63,10 @@ import { notifySocialTeamRemoval, resolveConversationItems } from '../lib/social
 import { clock } from '../mock/core/index.js';
 import { unreadFor } from '../mock/social-channels.js';
 import { listModeration, recordModeration, type SocialModerationRow } from '../providers/social-moderation.js';
+import {
+  createShare, DEFAULT_SHARE_DAYS, MAX_LIVE_SHARES, revokeShare, SHARE_DAYS, shareLive, sharesForRecording, type SocialRecordingShareRow,
+} from '../providers/social-recording-shares.js';
+import { recordingFor, recordingTitle } from '../lib/recording-share-view.js';
 import { CHANNEL_CREATION_VALUES, readSocialSettings, writeChannelCreation, type ChannelCreation } from '../providers/social-settings.js';
 import { MODERATION_REASON_MAX, moderatesChannel, moderatorOf, removeAsModerator } from '../lib/social-moderation.js';
 import { createChannel, DuplicateChannelError, getChannel, listChannels, setChannelArchived, updateChannel, type SocialChannelPrivacy, type SocialChannelRow } from '../providers/social-channels.js';
@@ -582,10 +589,13 @@ async function moderationView(row: SocialModerationRow, names: Map<string, strin
   const slug = slugForChannel(row.channel);
   const where = kind === 'team-member-removed' ? (knownTeamName(row.detail ?? '') ?? 'a team')
     : kind === 'setting-changed' ? 'This workspace'
+    : kind === 'recording-shared' || kind === 'recording-share-revoked' ? (row.detail || 'A recording')
     : slug ? `#${slugify((await getChannel(slug))?.name ?? '') || slug}` : row.channel;
   return { id: row.id, kind, channel: row.channel, slug, where, messageId: row.messageId,
     authorId: row.authorId, authorName: names.get(row.authorId) ?? row.authorId,
-    subjectName: kind === 'setting-changed' ? (row.detail ?? '') : names.get(row.authorId) ?? row.authorId,
+    subjectName: kind === 'setting-changed' ? (row.detail ?? '')
+      : kind === 'recording-shared' ? 'A guest link' : kind === 'recording-share-revoked' ? `A guest link shared by ${names.get(row.authorId) ?? 'someone'}`
+      : names.get(row.authorId) ?? row.authorId,
     moderatorId: row.moderatorId, moderatorName: names.get(row.moderatorId) ?? row.moderatorId,
     removedAt: row.removedAt, reason: row.reason };
 }
@@ -883,6 +893,67 @@ socialRouter.get('/recordings/:recordingId/playback', socialGate('ViewSocial'), 
 socialRouter.get('/recordings/:recordingId/transcript', socialGate('ViewSocial'), socialHandler('get /recordings/:recordingId/transcript', asyncHandler(async (req, res) => {
   const transcript = await recordingTranscript(sessionOf(req), String(req.params['recordingId']));
   res.status(transcript.status === 'ready' ? 200 : 202).json(transcript);
+})));
+
+// ── Guest links to one recording (ledger S-12, audit AU-12) ──
+// A link opens one recording and its transcript for someone with no account (routes/recording-share.ts, the page
+// /shared/recording#<token>). Minting, listing and revoking are ManageRecordings, on a recording the caller was on.
+// The token is shown once, in the mint's answer; the list never carries it. Each mint and revoke is a row in the
+// Social moderation log, so a Social admin reads who shared what and who withdrew it.
+export const RECORDING_SHARE_PATH = '/shared/recording';
+
+function shareView(row: SocialRecordingShareRow, names: Map<string, string>) {
+  return { id: row.id, createdAt: row.createdAt, createdByName: names.get(row.createdBy) ?? 'Someone', expiresAt: row.expiresAt,
+    openCount: row.openCount, lastOpenedAt: row.lastOpenedAt };
+}
+
+async function sharedRecording(req: Request) {
+  const session = req.session!;
+  const recordingId = String(req.params['recordingId']);
+  const row = await recordingFor(session, recordingId);
+  if (!row) throw new NotFoundError(`no recording ${recordingId}`);
+  return { session, row };
+}
+
+socialRouter.get('/recordings/:recordingId/shares', socialGate('ManageRecordings'), socialHandler('get /recordings/:recordingId/shares', asyncHandler(async (req, res) => {
+  const { row } = await sharedRecording(req);
+  const names = await displayNames();
+  res.json({ shares: (await sharesForRecording(row.recordingId)).filter((s) => shareLive(s)).map((s) => shareView(s, names)) });
+})));
+
+socialRouter.post('/recordings/:recordingId/shares', socialGate('ManageRecordings'), socialHandler('post /recordings/:recordingId/shares', asyncHandler(async (req, res) => {
+  const { session, row } = await sharedRecording(req);
+  // A guest reads as the person who shared, so a link is never minted under someone else's name.
+  if (session.act) throw new AppError(403, 'Stop viewing as someone else to share a recording.');
+  const days = (req.body as { days?: unknown } | undefined)?.days ?? DEFAULT_SHARE_DAYS;
+  if (typeof days !== 'number' || !(SHARE_DAYS as readonly number[]).includes(days)) throw new ValidationError(`days is one of ${SHARE_DAYS.join(', ')}`);
+  if (row.stage === 'failed') throw new AppError(409, 'This recording failed to save, so there is nothing to share.');
+  const now = clock.now().getTime();
+  const recordingEnds = row.expiresAt ? Date.parse(row.expiresAt) : Infinity;
+  if (recordingEnds <= now) throw new AppError(409, 'This recording has expired.');
+  const live = (await sharesForRecording(row.recordingId)).filter((s) => shareLive(s));
+  if (live.length >= MAX_LIVE_SHARES) throw new AppError(409, `This recording already has ${MAX_LIVE_SHARES} live links. Revoke one first.`);
+  const expiresAt = new Date(Math.min(now + days * 86_400_000, recordingEnds)).toISOString();
+  const { row: share, token } = await createShare({ recordingId: row.recordingId, createdBy: session.sub, expiresAt });
+  const title = await recordingTitle(session, row);
+  await recordModeration({ channel: `social:recording:${row.recordingId}`, messageId: share.id, authorId: session.sub, moderatorId: session.sub,
+    reason: '', kind: 'recording-shared', detail: title });
+  const names = await displayNames();
+  res.status(201).json({ share: shareView(share, names), link: `${RECORDING_SHARE_PATH}#${token}` });
+})));
+
+socialRouter.delete('/recordings/:recordingId/shares/:shareId', socialGate('ManageRecordings'), socialHandler('delete /recordings/:recordingId/shares/:shareId', asyncHandler(async (req, res) => {
+  const { session, row } = await sharedRecording(req);
+  const before = (await sharesForRecording(row.recordingId)).find((s) => s.id === String(req.params['shareId']));
+  if (!before) throw new NotFoundError('no such link');
+  const share = await revokeShare(row.recordingId, before.id, session.sub);
+  if (!share) throw new NotFoundError('no such link');
+  if (!before.revokedAt) {
+    await recordModeration({ channel: `social:recording:${row.recordingId}`, messageId: share.id, authorId: before.createdBy, moderatorId: session.sub,
+      reason: '', kind: 'recording-share-revoked', detail: await recordingTitle(session, row) });
+  }
+  const names = await displayNames();
+  res.json({ share: shareView(share, names) });
 })));
 
 socialRouter.delete('/recordings/:recordingId', socialGate('ManageRecordings'), socialHandler('delete /recordings/:recordingId', asyncHandler(async (req, res) => {

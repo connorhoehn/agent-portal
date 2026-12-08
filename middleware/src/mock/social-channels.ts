@@ -271,7 +271,7 @@ export interface SocialModerationRow {
   detail?: string | null;
 }
 
-export type SocialModerationKind = 'message-removed' | 'team-member-removed' | 'setting-changed';
+export type SocialModerationKind = 'message-removed' | 'team-member-removed' | 'setting-changed' | 'recording-shared' | 'recording-share-revoked';
 
 export const socialModerationLogFixture = defineFixture<SocialModerationRow>({
   key: 'social.moderation-log',

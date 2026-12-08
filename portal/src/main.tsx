@@ -7,6 +7,7 @@ import { App } from './App';
 import { SessionProvider } from './lib/auth';
 import { initTheme } from './lib/preferences';
 import { guestTitle, isGuestPath } from './pages/join/guestPath';
+import { isSharedRecordingPath, sharedRecordingTitle } from './pages/shared/sharedRecordingPath';
 import './app.css';
 import './animations.css';
 
@@ -20,12 +21,19 @@ initTheme();
 const JoinPage = lazy(() => import('./pages/JoinPage'));
 const guest = isGuestPath(window.location.pathname);
 if (guest) document.title = guestTitle(null);
+// A shared recording's page (/shared/recording#<token>, row S-12) is the same kind of door: someone outside opens
+// one recording with no account, so nothing of the app mounts (pages/shared/SharedRecordingPage.tsx).
+const SharedRecordingPage = lazy(() => import('./pages/shared/SharedRecordingPage'));
+const sharedRecording = isSharedRecordingPath(window.location.pathname);
+if (sharedRecording) document.title = sharedRecordingTitle(null);
 
 createRoot(document.getElementById('root')!).render(
   <DensityProvider density="compact">
     <ToastProvider>
       {guest ? (
         <Suspense fallback={null}><JoinPage /></Suspense>
+      ) : sharedRecording ? (
+        <Suspense fallback={null}><SharedRecordingPage /></Suspense>
       ) : (
       <BrowserRouter>
         <SessionProvider>

@@ -1,7 +1,7 @@
 {
-  "capturedAt": "2026-12-08T13:37:26.565Z",
-  "serverHandlerSha": "39710d3317a347474dc80fbf09964510566ee875e8667dd0fdd738c3be3c6a02",
-  "baseUrl": "http://127.0.0.1:3986",
+  "capturedAt": "2026-12-08T14:05:54.320Z",
+  "serverHandlerSha": "0c90e9d44bdd2ef1ac0c6b17d8650563d192882674fe4cc4a560ae93df878fe1",
+  "baseUrl": "http://127.0.0.1:3983",
   "personas": [
     "orgiq/admin",
     "assessment/admin",
@@ -9201,7 +9201,7 @@
         "points[].bucketStart": "string",
         "points[].count": "number",
         "points[].driftP95": "number",
-        "points[].judgeP50": "number",
+        "points[].judgeP50": "null|number",
         "windowHours": "number"
       },
       "values": {}
@@ -13389,6 +13389,9 @@
     "GET /api/social/plane/recordings/:recordingId/playback": {
       "skipped": "no value found for :recordingId under /api/social/plane/recordings (orgiq/admin); no value found for :recordingId under /api/social/plane/recordings (assessment/admin); no value found for :recordingId under /api/social/plane/recordings (anonymous)"
     },
+    "GET /api/social/plane/recordings/:recordingId/shares": {
+      "skipped": "no value found for :recordingId under /api/social/plane/recordings (orgiq/admin); no value found for :recordingId under /api/social/plane/recordings (assessment/admin); no value found for :recordingId under /api/social/plane/recordings (anonymous)"
+    },
     "GET /api/social/plane/recordings/:recordingId/transcript": {
       "skipped": "no value found for :recordingId under /api/social/plane/recordings (orgiq/admin); no value found for :recordingId under /api/social/plane/recordings (assessment/admin); no value found for :recordingId under /api/social/plane/recordings (anonymous)"
     },
@@ -13538,6 +13541,9 @@
       "values": {}
     },
     "GET /api/social/recordings/:recordingId/playback": {
+      "skipped": "no value found for :recordingId under /api/social/recordings (orgiq/admin); no value found for :recordingId under /api/social/recordings (assessment/admin); no value found for :recordingId under /api/social/recordings (anonymous)"
+    },
+    "GET /api/social/recordings/:recordingId/shares": {
       "skipped": "no value found for :recordingId under /api/social/recordings (orgiq/admin); no value found for :recordingId under /api/social/recordings (assessment/admin); no value found for :recordingId under /api/social/recordings (anonymous)"
     },
     "GET /api/social/recordings/:recordingId/transcript": {

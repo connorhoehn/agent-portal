@@ -7,12 +7,13 @@
 import { randomUUID } from 'node:crypto';
 import { config } from '../config.js';
 import { clock } from '../mock/core/index.js';
-import { socialModerationLogFixture, type SocialModerationRow } from '../mock/social-channels.js';
+import { socialModerationLogFixture, type SocialModerationKind, type SocialModerationRow } from '../mock/social-channels.js';
 import { exec } from './aurora.js';
 
 export type { SocialModerationRow };
 export type { SocialModerationKind } from '../mock/social-channels.js';
 
+const KINDS: ReadonlySet<string> = new Set<SocialModerationKind>(['message-removed', 'team-member-removed', 'setting-changed', 'recording-shared', 'recording-share-revoked']);
 const str = (name: string, value: string) => ({ name, value: { stringValue: value } });
 const COLUMNS = `id, channel, message_id, author_id, moderator_id, removed_at::text AS removed_at, reason, kind, detail`;
 
@@ -34,7 +35,7 @@ function fromRow(row: Record<string, unknown>): SocialModerationRow {
     moderatorId: String(row['moderator_id']),
     removedAt: utcIso(row['removed_at']),
     reason: String(row['reason'] ?? ''),
-    kind: (row['kind'] === 'team-member-removed' || row['kind'] === 'setting-changed') ? row['kind'] : 'message-removed',
+    kind: KINDS.has(String(row['kind'])) ? row['kind'] as SocialModerationKind : 'message-removed',
     detail: row['detail'] == null ? null : String(row['detail']),
   };
 }

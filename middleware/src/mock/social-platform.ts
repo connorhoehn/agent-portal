@@ -195,6 +195,30 @@ const seg = (atMin: number, speakerId: string, speakerLabel: string, text: strin
   ({ startMs: Math.round(atMin * MIN), endMs: Math.round(atMin * MIN) + secs * 1000, speakerId, speakerLabel, text, ...(kind ? { kind } : {}) });
 
 /** One transcript per seeded recording (`transcript.json`, served by `GET /api/recordings/:id/transcript`). */
+/**
+ * A guest link to one recording (ledger S-12): only the token's hash is kept; revoking sets `revokedAt`, so the
+ * row stays as the record of who shared and who revoked (live: Postgres `social_recording_shares`;
+ * providers/social-recording-shares.ts).
+ */
+export interface SocialRecordingShareRow {
+  tenant: 'social';
+  id: string;
+  recordingId: string;
+  tokenHash: string;
+  createdBy: string;
+  createdAt: string;
+  expiresAt: string;
+  revokedAt: string | null;
+  revokedBy: string | null;
+  openCount: number;
+  lastOpenedAt: string | null;
+}
+
+export const socialRecordingSharesFixture = defineFixture<SocialRecordingShareRow>({
+  key: 'social.recording-shares',
+  scenarios: { default: () => [], empty: () => [] },
+});
+
 export const socialRecordingTranscriptsFixture = defineFixture<SocialRecordingTranscriptRow>({
   key: 'social.recording-transcripts',
   scenarios: {

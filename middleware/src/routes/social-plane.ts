@@ -37,6 +37,7 @@
 //   DELETE /teams/:teamId/members/:userId   leave (ViewSocial) or remove someone (ManageTeams)
 //   GET    /recordings[/:id/playback|/transcript]                                              (ViewSocial)
 //   DELETE /recordings/:id                                                                       (ManageRecordings)
+//   GET|POST /recordings/:id/shares   DELETE /recordings/:id/shares/:shareId  guest links, S-12   (ManageRecordings)
 //   GET    /calls                           your Social call log                               (ViewSocial)
 //   GET    /search?q=&type=&limit=          the Social index, as GET /api/social/search answers (ViewSocial)
 //   GET    /conversations/:id/shared-work   what was shared into a conversation you are in     (ViewSocial)
@@ -148,6 +149,9 @@ socialPlaneRouter.get('/recordings', socialGate('ViewSocial'), handler('get /rec
 socialPlaneRouter.get('/recordings/:recordingId/playback', socialGate('ViewSocial'), handler('get /recordings/:recordingId/playback'));
 socialPlaneRouter.get('/recordings/:recordingId/transcript', socialGate('ViewSocial'), handler('get /recordings/:recordingId/transcript'));
 socialPlaneRouter.delete('/recordings/:recordingId', socialGate('ManageRecordings'), handler('delete /recordings/:recordingId'));
+socialPlaneRouter.get('/recordings/:recordingId/shares', socialGate('ManageRecordings'), handler('get /recordings/:recordingId/shares'));
+socialPlaneRouter.post('/recordings/:recordingId/shares', socialGate('ManageRecordings'), handler('post /recordings/:recordingId/shares'));
+socialPlaneRouter.delete('/recordings/:recordingId/shares/:shareId', socialGate('ManageRecordings'), handler('delete /recordings/:recordingId/shares/:shareId'));
 socialPlaneRouter.get('/calls', socialGate('ViewSocial'), handler('get /calls'));
 socialPlaneRouter.get('/conversations/:id/shared-work', socialGate('ViewSocial'), handler('get /conversations/:id/shared-work'));
 // The Social index (voice `activity`, G6): the tenant mount's own router behind the same gate. Its visibility rule

@@ -72,6 +72,7 @@ import { interviewsFlagGate, interviewsRouter } from './routes/interviews.js';
 import { INTERVIEWS_LARGE_JSON } from './routes/interviews/body-limits.js';
 import { jsonBody } from './lib/json-body.js';
 import { interviewInviteRouter } from './routes/interview-invite.js';
+import { recordingShareRouter } from './routes/recording-share.js';
 import { runsFacadeRouter } from './routes/runs.js';
 import { runReportsRouter } from './routes/run-reports.js';
 import { initiativeDecksRouter } from './routes/initiative-decks.js';
@@ -357,6 +358,9 @@ app.use('/api/drop', dropRouter);
 // The candidate's door (row I2.1): the invite exchange and the guest's own interview, ungated by any
 // staff guard because a guest holds no session. requireGuest (lib/interviews/invite/guest.ts) is its gate.
 app.use('/api/interview-invite', interviewInviteRouter);
+// A guest's view of one shared Social recording (ledger S-12): no session, the link's token in the body is the
+// whole authority, re-checked against the sharer's current grants on every read (routes/recording-share.ts).
+app.use('/api/recording-share', recordingShareRouter);
 // Assessment — tenant-guarded, but NOT at the mount: assessmentRouter applies
 // requireTenant('assessment') itself so it can exempt the agent-facing
 // POST /runs/:runId/complete callback (sessionless, self-gated by a service

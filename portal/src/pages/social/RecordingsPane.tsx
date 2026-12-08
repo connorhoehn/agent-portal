@@ -7,9 +7,10 @@
 // tenant. Playing one asks the BFF for what there is to play
 // (`/recordings/:id/playback` → platform-api's playback-token route: the
 // composed file's URL, or a plain "nothing yet"). Delete is ManageRecordings,
-// Cedar-gated at the BFF (no share link until a guest page serves one: S-3,
-// AU-12); platform-api adds its own rule on
-// top — only whoever started a recording deletes it.
+// Cedar-gated at the BFF; platform-api adds its own rule on top — only whoever
+// started a recording deletes it. Guest links (ManageRecordings, S-12) sit
+// beside the open recording: make one, see the live ones, revoke any
+// (RecordingGuestLinks; the guest's page is pages/SharedRecordingPage.tsx).
 //
 // The list and the player are the library's `RecordingList` + `RecordingPlayer`.
 
@@ -22,6 +23,7 @@ import {
 import { useFetch } from '../../hooks/useFetch';
 import { writeJson } from '../../lib/writeJson';
 import RoomRecordingSummary from './RoomRecordingSummary';
+import RecordingGuestLinks from './RecordingGuestLinks';
 import { useSocialPlane } from './socialPlane';
 import { isRoomLobby, roomSummarizeText, type RoomSummaryTarget } from './socialRoomSummary';
 import { socialSummarizeApi } from './socialSummarize';
@@ -154,6 +156,7 @@ export default function RecordingsPane({ me, nameOf, rooms, mayManage, postTarge
                 { label: 'Started by', value: selected.startedBy ? nameOf(selected.startedBy) : '—' },
                 { label: 'Expires', value: selected.expiresAt ? new Date(selected.expiresAt).toLocaleDateString() : 'Never' },
               ]} data-testid="social-recording-facts" />
+              {mayManage && selected.stage !== 'failed' && <RecordingGuestLinks key={selected.recordingId} api={api} recordingId={selected.recordingId} />}
             </Stack>
           )}
         </Inline>

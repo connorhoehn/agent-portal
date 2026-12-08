@@ -75,3 +75,23 @@ CREATE TABLE IF NOT EXISTS social_settings (
   updated_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
   PRIMARY KEY (tenant, key)
 );
+
+-- A guest link to one recording (ledger S-12, audit AU-12). Only the token's
+-- SHA-256 is kept; revoking sets revoked_at, never deletes, so each row is also
+-- the record of who shared, who revoked and how often it was opened.
+CREATE TABLE IF NOT EXISTS social_recording_shares (
+  tenant          TEXT        NOT NULL DEFAULT 'social',
+  id              TEXT        NOT NULL,
+  recording_id    TEXT        NOT NULL,
+  token_hash      TEXT        NOT NULL,
+  created_by      TEXT        NOT NULL,
+  created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+  expires_at      TIMESTAMPTZ NOT NULL,
+  revoked_at      TIMESTAMPTZ,
+  revoked_by      TEXT,
+  open_count      INTEGER     NOT NULL DEFAULT 0,
+  last_opened_at  TIMESTAMPTZ,
+  PRIMARY KEY (tenant, id)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS social_recording_shares_token ON social_recording_shares (token_hash);
+CREATE INDEX IF NOT EXISTS social_recording_shares_recording ON social_recording_shares (tenant, recording_id, created_at DESC);

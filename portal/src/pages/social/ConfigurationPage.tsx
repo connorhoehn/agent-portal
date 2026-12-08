@@ -29,10 +29,11 @@ import { roleLabel, type SocialSource } from './socialPlatform';
 interface Summary { tenant: string; members: { total: number; byRole: Record<string, number> } }
 
 /** One moderation act (`GET /api/social/moderation`, Social admins): never a removed message's text. */
-type ModerationKind = 'message-removed' | 'team-member-removed' | 'setting-changed';
+type ModerationKind = 'message-removed' | 'team-member-removed' | 'setting-changed' | 'recording-shared' | 'recording-share-revoked';
 interface Removal { id: string; kind?: ModerationKind; where: string; subjectName: string; moderatorName: string; removedAt: string; reason: string }
 const KIND_LABEL: Record<ModerationKind, string> = {
   'message-removed': 'Removed a message', 'team-member-removed': 'Removed from the team', 'setting-changed': 'Changed a setting',
+  'recording-shared': 'Shared a recording', 'recording-share-revoked': 'Revoked a recording link',
 };
 const REMOVAL_COLUMNS: DataTableColumn<Removal>[] = [
   { key: 'removedAt', header: 'When', width: '180px', render: (r) => new Date(r.removedAt).toLocaleString() },
