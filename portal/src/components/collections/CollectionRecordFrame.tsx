@@ -13,7 +13,7 @@ import {
   type GroupedListGroup, type GroupedListRow,
 } from '@connorhoehn/ui-components/shared';
 import type { ReactNode } from 'react';
-import { SectionHeader } from '../shell/SectionContent';
+import { SectionHeader, type SectionHeaderProps } from '../shell/SectionContent';
 import { useShellBreadcrumbItems } from '../shell/Breadcrumbs';
 
 export interface CollectionRecordFrameProps {
@@ -74,12 +74,24 @@ export interface CollectionRecordFrameProps {
    * control (`backLabel`, default "All <listLabel>") that calls `onBack`.
    */
   narrow?: { onBack: () => void; backLabel?: string };
+  /**
+   * The full-height form (library `ListRailLayout fill`): for a record with
+   * scrollers of its own (a full-height list beside a record with tabs and a
+   * docked composer). The record column stops scrolling and `children` — one
+   * element — fills it under the title band, with no reading gutter; the
+   * record lays out its own. `conversation` is not drawn in this form.
+   */
+  fill?: boolean;
+  /** The record's own title band folded into the frame's (`SectionHeader titleBand`). */
+  titleBand?: SectionHeaderProps['titleBand'];
+  /** The title band's density (`useHeaderDensity().headerProps`). */
+  headerDensity?: Pick<SectionHeaderProps, 'density' | 'collapsed' | 'onToggleCollapsed'>;
   'data-testid'?: string;
 }
 
 export function CollectionRecordFrame({
   title, description, badge, listTitle, listLabel, count, search, filter, empty, actions, groups, rows, currentId, onOpen,
-  loading = false, error = null, onRetry, footer, children, conversation, railType = 'rail', countStyle, narrow, 'data-testid': testId,
+  loading = false, error = null, onRetry, footer, children, conversation, railType = 'rail', countStyle, narrow, fill = false, titleBand, headerDensity, 'data-testid': testId,
 }: CollectionRecordFrameProps) {
   const trail = useShellBreadcrumbItems();
   const body = error ? <ErrorState title={`Couldn't load ${listLabel}`} description={error} {...(onRetry ? { actionLabel: 'Retry', onAction: onRetry } : {})} />
@@ -92,7 +104,8 @@ export function CollectionRecordFrame({
     <ViewportFillRegion bottomGap={0} {...(testId ? { 'data-testid': testId } : {})}>
       <Stack gap="none" className="h-full min-h-0 min-w-0 bg-surface" data-shell-flush>
         <ListRailLayout
-          header={<SectionHeader breadcrumbs={trail} title={title} {...(description ? { description } : {})} {...(badge ? { badge } : {})} {...(actions ? { actions } : {})} />}
+          header={<SectionHeader breadcrumbs={trail} title={title} {...(description ? { description } : {})} {...(badge ? { badge } : {})} {...(actions ? { actions } : {})}
+            {...(titleBand ? { titleBand } : {})} {...headerDensity} />}
           list={{
             // The app rail's 14/600 group headings already carry their counts; a 12px
             // caption above them would be a second heading size in one rail.
@@ -107,9 +120,12 @@ export function CollectionRecordFrame({
           {...(footer != null ? { footer } : {})}
           {...(countStyle ? { countStyle } : {})}
           {...(narrow ? { narrow: { showing: currentId ? 'record' as const : 'list' as const, onBack: narrow.onBack, backLabel: narrow.backLabel ?? `All ${listLabel}` } } : {})}
+          {...(fill ? { fill: true } : {})}
         >
-          <Stack gap="md" className="w-full min-w-0 px-[var(--ui-page-gutter)] pb-[var(--ui-page-gutter)]">{children}</Stack>
-          {conversation}
+          {fill ? children : <>
+            <Stack gap="md" className="w-full min-w-0 px-[var(--ui-page-gutter)] pb-[var(--ui-page-gutter)]">{children}</Stack>
+            {conversation}
+          </>}
         </ListRailLayout>
       </Stack>
     </ViewportFillRegion>

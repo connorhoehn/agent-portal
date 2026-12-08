@@ -13,7 +13,7 @@
 // DimensionDetailHeader.tsx and docs/ui-components-queue.md) — everything
 // else here is composed from Stack/Inline/Card/DetailSection/Chip.
 
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link as RouterLink, useNavigate } from 'react-router';
 import { ExplorerLayout } from '@connorhoehn/ui-components';
 import {
@@ -361,8 +361,6 @@ interface DimensionMasterDetailProps {
   active: boolean;
   /** The team's Discussion (the page's one runtime, shared with the right pane's thread). */
   conversation: ConversationRuntime | null;
-  /** The team overview belongs above the detail, alongside the full-height rail. */
-  header?: ReactNode;
 }
 
 /**
@@ -473,7 +471,7 @@ function DimensionFooter({ teamId, teamName, dimension, onChanged, cardsShownEls
   );
 }
 
-export function DimensionMasterDetail({ dimensions, selectedId, onSelect, teamId, teamName, onChanged, active, conversation, header }: DimensionMasterDetailProps) {
+export function DimensionMasterDetail({ dimensions, selectedId, onSelect, teamId, teamName, onChanged, active, conversation }: DimensionMasterDetailProps) {
   const [onlyClaims, setOnlyClaims] = useState(false);
   const filtered = filterRailDimensions(dimensions, onlyClaims);
   const fallbackId = filtered.length > 0 ? filtered[0].id : null;
@@ -512,7 +510,6 @@ export function DimensionMasterDetail({ dimensions, selectedId, onSelect, teamId
           exceptions={exceptionData?.exceptions ?? []} />
       )}
       panePadding="none"
-      paneHeader={header}
       paneFooter={effective ? (
         <DimensionFooter key={effective.id} teamId={teamId} teamName={teamName} dimension={effective} onChanged={onChanged}
           cardsShownElsewhere={tab === 'progress'} command={command} active={active} conversation={conversation}

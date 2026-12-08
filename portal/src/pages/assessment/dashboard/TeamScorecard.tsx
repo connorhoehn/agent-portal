@@ -4,8 +4,14 @@
 // expanded plan entries, and intake form state survive round-trips between
 // tabs — exactly the source's TeamScorecard.tsx behaviour.
 //
+// The page is the portal's record frame in its full-height form
+// (`CollectionRecordFrame fill`, S-13): the teams are its list rail, grouped
+// by motion; the trail comes first; the scorecard's header is folded into the
+// frame's title band; and the dimension list, the record with its tabs and the
+// docked composer keep their own scrollers in the column under it.
+//
 // The header (the user, 2026-10-07: "get things into rows together so I can
-// have more space for the content and then the chat") is the library
+// have more space for the content and then the chat") is the frame's library
 // `PageHeader`: row 1 the title, the cohort pill, status · updated, the info
 // card, the collapse chevron and the actions; row 2 (comfortable only) the
 // coverage as ONE `StatStrip variant="line" size="sm"` — the verified level
@@ -30,7 +36,7 @@
 // content column instead.
 
 import { useCrumbLabel } from '../../../lib/crumbLabels';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { SidePane, useSidePane } from '@connorhoehn/ui-components';
 import {
@@ -38,7 +44,6 @@ import {
   Button,
   Chip,
   MetaLine,
-  PageSection,
   DropdownMenu,
   T,
   ErrorState,
@@ -47,7 +52,6 @@ import {
   Link,
   LoadingState,
   DetailSection,
-  PageHeader,
   Stack,
   StatStrip,
   WorkflowStepper,
@@ -58,7 +62,7 @@ import { usePageHuddleComposer } from '../../../components/shell/HuddleComposerD
 import { ConversationPaneBody, useConversationPane } from '../../../components/shell/ConversationPane';
 import { WorkGraphActivity } from '../../../components/work-graph/WorkGraphActivity';
 import { ASSESSMENT_WORK_GRAPH_KIND_LABELS } from '../../../lib/workGraph';
-import { useShellBreadcrumbItems } from '../../../components/shell/Breadcrumbs';
+import { CollectionRecordFrame } from '../../../components/collections/CollectionRecordFrame';
 import { Can, WithholdActions, useCapabilities, type Action } from '../../../lib/capabilities';
 import { ConversationOwner, ConversationThread, type ConversationRuntime } from '../../../components/chat/ConversationThread';
 import { ConversationComposer } from '../../../lib/conversationComposer';
@@ -82,7 +86,8 @@ import { RoundsPanel } from './RoundsPanel';
 import { roundChipLabel, roundLine, isLocked } from './roundsModel';
 import { useScorecardLive, useTeamDetail } from './useTeamDetail';
 import { SCORECARD_TABS, scorecardFacts, type ScorecardTab } from './scorecardHeaderModel';
-import { fmtDate, teamCertificationHeadline, teamCertificationSubline } from '../types';
+import { useTeams } from './useTeams';
+import { MOTIONS, fmtDate, teamCertificationHeadline, teamCertificationSubline } from '../types';
 import { formatTeamStatus } from '../assessmentFormat';
 import { relativeTime } from '../../../lib/relativeTime';
 
@@ -130,10 +135,18 @@ export function TeamScorecard({ teamId, tab, onTabChange, revealDiscussion = fal
   // comfortable header. The chevron is remembered per device.
   const headerDensity = useHeaderDensity({ contentKind: tab === 'activity' ? 'graph' : 'detail', headerId: 'assessment-scorecard' });
   const compact = headerDensity.headerProps.density === 'compact';
+  // The teams, as the frame's list rail: grouped by motion, the desk's one filter.
+  const roster = useTeams();
+  const [query, setQuery] = useState('');
+  const railTeams = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return q ? roster.teams.filter((t) => t.name.toLowerCase().includes(q) || t.assessment_lead.toLowerCase().includes(q)) : roster.teams;
+  }, [roster.teams, query]);
+  const refreshAll = () => { refresh(); roster.refresh(); };
   const { can } = useCapabilities();
   const mayRead = can('ViewAssessment');
   // AT-8 (AS-17): the name and cohort edit in place for whoever may score (PATCH /teams/:id).
-  const identity = useTeamIdentityEdit(data?.team ?? null, can('ScoreAssessment'), refresh);
+  const identity = useTeamIdentityEdit(data?.team ?? null, can('ScoreAssessment'), refreshAll);
   const loaded = !!data && !isLoading && !notFound && !isError;
   const channel = loaded ? teamChannel(data.team.id) : null;
   // The right pane is the thread; its one input is in the content column — the
@@ -141,7 +154,6 @@ export function TeamScorecard({ teamId, tab, onTabChange, revealDiscussion = fal
   const sidePane = useSidePane();
   const conversationPane = useConversationPane({ enabled: loaded });
   const huddleComposer = usePageHuddleComposer();
-  const breadcrumbs = useShellBreadcrumbItems();
   const teamComposerShown = tab !== 'scorecard';
   // The team's huddle: its lobby is the team's channel (the footer's Huddle walks into it);
   // the team composer carries its call block off Certification.
@@ -171,23 +183,50 @@ export function TeamScorecard({ teamId, tab, onTabChange, revealDiscussion = fal
 
   // The trail reads the team, not TEAM-001 (before the early returns: a hook).
   useCrumbLabel(teamId, data?.team.name ?? null);
-  if (isLoading) return <LoadingState label="Loading certification…" />;
+
+  // The record frame in its full-height form: the teams as the list rail, the
+  // scorecard's own title band folded into the frame's (trail first), and the
+  // record — dimension list, record with tabs, docked composer — keeping its own scrollers.
+  const frame = (record: ReactNode, extra: Partial<Parameters<typeof CollectionRecordFrame>[0]> = {}) => (
+    <CollectionRecordFrame
+      fill
+      title="Teams"
+      listTitle="Teams"
+      listLabel="teams"
+      {...(roster.teams.length || !roster.isLoading ? { count: railTeams.length } : {})}
+      search={{ value: query, onChange: setQuery, placeholder: 'Find a team' }}
+      groups={MOTIONS.map((m) => ({ id: m.cohort, title: m.title, count: railTeams.filter((t) => t.cohort === m.cohort).length }))}
+      rows={railTeams.map((t) => ({ id: t.id, groupId: t.cohort, title: t.name, subline: [formatTeamStatus(t.status), t.assessment_lead || 'No lead'].join(' · ') }))}
+      currentId={teamId}
+      onOpen={(next) => navigate(`/assessment/teams/${encodeURIComponent(next)}`)}
+      loading={roster.isLoading}
+      error={roster.isError && roster.teams.length === 0 ? 'The assessment API may be unavailable.' : null}
+      onRetry={roster.refresh}
+      railType="app"
+      narrow={{ onBack: () => navigate('/assessment/teams'), backLabel: 'All teams' }}
+      data-testid="assessment-team-record"
+      {...extra}
+    >
+      {record}
+    </CollectionRecordFrame>
+  );
+  const plain = (node: ReactNode) => frame(<Stack gap="md" className="h-full min-h-0 overflow-y-auto px-6 pb-6">{node}</Stack>);
+
+  if (isLoading) return plain(<LoadingState label="Loading certification…" />);
   // A 404 is a wrong id (typed, stale link, deleted team) — say so and offer
   // the way back, rather than the outage copy a real failure gets below.
   if (notFound) {
-    return (
-      <PageSection title={`No team ${teamId ?? ''}`.trim()}>
-        <ErrorState title="Team not found" body="There is no team with this id. It may have been deleted, or the link is out of date."
-          actionLabel="Back to the dashboard" onAction={() => navigate('/assessment/teams')} />
-      </PageSection>
+    return plain(
+      <ErrorState title="Team not found" body={`There is no team ${teamId}. It may have been deleted, or the link is out of date.`}
+        actionLabel="Back to the dashboard" onAction={() => navigate('/assessment/teams')} />,
     );
   }
   if (isError || !data) {
-    return (
+    return plain(
       <ErrorState
         title="Couldn't load this team's certification"
         body="The assessment API may be unavailable — try refreshing."
-      />
+      />,
     );
   }
 
@@ -211,15 +250,10 @@ export function TeamScorecard({ teamId, tab, onTabChange, revealDiscussion = fal
     />
   );
 
-  const header = (
-      <Stack gap="none" className="shrink-0 min-w-0 px-6">
-      <PageHeader
-        {...headerDensity.headerProps}
-        breadcrumbs={breadcrumbs}
-        title={team.name}
-        onTitleChange={identity.onTitleChange}
-        titleEditLabel="Team name"
-        badge={
+  // The scorecard's title band, folded into the frame's: the team's name
+  // (renamed in place), the cohort pill, status · updated and the round; the
+  // info card; the actions; row 2 (comfortable only) the facts; then the tabs.
+  const badge = (
           <Inline gap="sm" align="center" wrap={false} className="min-w-0">
             {identity.cohortPill}
             <T size="xs" tone="secondary" className="truncate" title={`Updated ${fmtDate(team.updated_at)}`} data-testid="scorecard-status">{statusLine}</T>
@@ -234,11 +268,11 @@ export function TeamScorecard({ teamId, tab, onTabChange, revealDiscussion = fal
               </Chip>
             )}
           </Inline>
-        }
-        // The why behind the row: the certification sentences, the workflow
+  );
+  // The why behind the row: the certification sentences, the workflow
         // and the evidence coverage (the retired coverage bar), and in compact
         // density the facts the row no longer shows.
-        info={
+  const info = (
           <HeaderDescriptionInfo
             title={team.name}
             width="xl"
@@ -259,8 +293,8 @@ export function TeamScorecard({ teamId, tab, onTabChange, revealDiscussion = fal
               </Stack>
             }
           />
-        }
-        actions={
+  );
+  const actions = (
           <Inline gap="sm" align="center" wrap>
             <Button variant="secondary" size="sm" onClick={() => setDetailsOpen((v) => !v)} aria-expanded={detailsOpen}>Team details</Button>
             <DropdownMenu trigger="Review" triggerClassName="text-xs px-2.5 py-1" triggerLabel="Assessment review actions" align="end" sections={[{ items: [
@@ -283,13 +317,11 @@ export function TeamScorecard({ teamId, tab, onTabChange, revealDiscussion = fal
               onArchive={() => { setLeadEditing(false); setArchiving(true); }}
             />
           </Inline>
-        }
-        // Row 2, comfortable only: the coverage in one line.
-        meta={facts}
-        tabs={[...SCORECARD_TABS]}
-        activeTab={tab}
-        onTabChange={(id) => onTabChange(id as ScorecardTab)}
-      />
+  );
+
+  // Under the title band, over the record: the sections the header's actions open, and the notices.
+  const under = (
+      <Stack gap="none" className="shrink-0 min-w-0">
       {/* AT-10: Change lead is edited here, under the header, not in a dialog. */}
       {leadEditing && (
         <ChangeLeadSection teamId={team.id} currentLead={team.assessment_lead} version={team.updated_at}
@@ -354,18 +386,38 @@ export function TeamScorecard({ teamId, tab, onTabChange, revealDiscussion = fal
       </Stack>
   );
 
+  // Off Certification, the team discussion's one composer, docked at the
+  // bottom of the content column (the pane beside it is the thread).
+  const teamComposer = teamComposerShown && channel && conversation ? (
+    <Stack gap="none" className="shrink-0 pt-2" data-testid="team-discussion-composer-dock">
+      <ConversationComposer key={huddleComposer.editorKey} channel={channel} chat={conversation.chat} context={{ kind: 'conversation', id: team.id, title: team.name }}
+        capabilities={{ maySend: mayRead, readOnlyReason: READER_REASON }} label="Team discussion composer"
+        offline={conversation.connected ? null : 'The realtime gateway is not connected, so the discussion is unavailable.'}
+        identity={{ userId: conversation.userId, displayName: conversation.displayName }} reply={conversation.quote}
+        commands={conversation.commands} callBlock={teamBlock} modePlaceholders={{ chat: 'Message the team discussion…' }}
+        recipients={[
+          { id: 'discussion', label: 'Team discussion', channel,
+            send: out => { conversation.chat.sendMessage(out.text, out.metadata); return true; } },
+          ...(huddleComposer.recipient ? [huddleComposer.recipient] : []),
+        ]}
+        {...huddleComposer.composerProps}
+        claim={{ label: 'the team composer', enabled: teamComposerShown }}
+        answersFocus={mayRead} onReveal={() => sidePane.reveal()}
+        data-testid="team-discussion-composer" />
+    </Stack>
+  ) : null;
+
   return (
-    // Certification owns its header inside the detail column, so expanding
-    // the overview never pushes the dimensions rail below the top toolbar.
     <WithholdActions actions={locked ? LOCKED_ACTIONS : []}>
-    <Stack gap="none" className="h-full min-h-0 min-w-0 bg-surface" data-shell-flush ref={headerDensity.contentRef}>
-      {tab !== 'scorecard' && header}
+    {frame(
+    <Stack gap="none" className="h-full min-h-0 min-w-0" ref={headerDensity.contentRef}>
+      {under}
 
       {/* Every pane stays mounted once visited — toggled with `hidden`, not
           unmounted — so selection/form state in each survives switching tabs. */}
       <Stack hidden={tab !== 'scorecard'} gap="none" className="flex-1 min-h-0">
         <DimensionMasterDetail dimensions={dimensions} selectedId={selectedDimId} onSelect={setSelectedDimId} teamId={team.id} teamName={team.name}
-          onChanged={refresh} active={tab === 'scorecard'} conversation={conversation} header={tab === 'scorecard' ? header : undefined} />
+          onChanged={refreshAll} active={tab === 'scorecard'} conversation={conversation} />
       </Stack>
 
       {visited.has('plan') && (
@@ -405,27 +457,7 @@ export function TeamScorecard({ teamId, tab, onTabChange, revealDiscussion = fal
         </Stack>
       )}
 
-      {/* Off Certification, the team discussion's one composer, docked at the
-          bottom of the content column (the pane beside it is the thread). */}
       {channel && <ConversationOwner key={channel} channel={channel} maySend={mayRead} onChange={setConversation} />}
-      {teamComposerShown && channel && conversation && (
-        <Stack gap="none" className="shrink-0 pt-2" data-testid="team-discussion-composer-dock">
-          <ConversationComposer key={huddleComposer.editorKey} channel={channel} chat={conversation.chat} context={{ kind: 'conversation', id: team.id, title: team.name }}
-            capabilities={{ maySend: mayRead, readOnlyReason: READER_REASON }} label="Team discussion composer"
-            offline={conversation.connected ? null : 'The realtime gateway is not connected, so the discussion is unavailable.'}
-            identity={{ userId: conversation.userId, displayName: conversation.displayName }} reply={conversation.quote}
-            commands={conversation.commands} callBlock={teamBlock} modePlaceholders={{ chat: 'Message the team discussion…' }}
-            recipients={[
-              { id: 'discussion', label: 'Team discussion', channel,
-                send: out => { conversation.chat.sendMessage(out.text, out.metadata); return true; } },
-              ...(huddleComposer.recipient ? [huddleComposer.recipient] : []),
-            ]}
-            {...huddleComposer.composerProps}
-            claim={{ label: 'the team composer', enabled: teamComposerShown }}
-            answersFocus={mayRead} onReveal={() => sidePane.reveal()}
-            data-testid="team-discussion-composer" />
-        </Stack>
-      )}
 
       {/* The right pane (the shell's fourth column, the library SidePane):
           the team discussion with its Chat / Pinned / Files / Calls views. */}
@@ -438,8 +470,20 @@ export function TeamScorecard({ teamId, tab, onTabChange, revealDiscussion = fal
         </Stack>
         </ConversationPaneBody>
       </SidePane>
-
-    </Stack>
+    </Stack>,
+    {
+      title: team.name,
+      badge,
+      actions,
+      titleBand: {
+        onTitleChange: identity.onTitleChange, titleEditLabel: 'Team name', info,
+        // Row 2, comfortable only: the coverage in one line.
+        meta: facts,
+        tabs: [...SCORECARD_TABS], activeTab: tab, onTabChange: (id: string) => onTabChange(id as ScorecardTab),
+      },
+      headerDensity: headerDensity.headerProps,
+      ...(teamComposer ? { footer: teamComposer } : {}),
+    })}
     </WithholdActions>
   );
 }

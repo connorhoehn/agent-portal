@@ -31,6 +31,10 @@ export interface SectionHeaderProps {
   density?: Density;
   collapsed?: boolean;
   onToggleCollapsed?: () => void;
+  /** A record's own title band, folded into this one (a record frame in its
+   *  full-height form): the title edited in place, the info card, the facts
+   *  row and the record's tabs, drawn by the same library `PageHeader`. */
+  titleBand?: Pick<ComponentProps<typeof PageHeader>, 'onTitleChange' | 'titleEditLabel' | 'info' | 'meta' | 'tabs' | 'activeTab' | 'onTabChange'>;
   /** A conversation owns its header/message gutters and full-width dock. */
   inset?: 'page' | 'conversation';
 }
@@ -40,7 +44,7 @@ export interface SectionHeaderProps {
  * content column's first rows, on a flush page and (as `ListRailLayout`'s
  * `header`) right of a page's list rail.
  */
-export function SectionHeader({ breadcrumbs, controls, link, title, description, badge, actions, density, collapsed = false, onToggleCollapsed }: SectionHeaderProps) {
+export function SectionHeader({ breadcrumbs, controls, link, title, description, badge, actions, density, collapsed = false, onToggleCollapsed, titleBand }: SectionHeaderProps) {
   const hangs = !!(controls || link);
   const compact = density === 'compact';
   return (
@@ -63,6 +67,7 @@ export function SectionHeader({ breadcrumbs, controls, link, title, description,
           {...(description ? { description } : {})}
           {...(badge ? { badge } : {})}
           {...(actions ? { actions } : {})}
+          {...titleBand}
         />
       </Stack>}
     </>

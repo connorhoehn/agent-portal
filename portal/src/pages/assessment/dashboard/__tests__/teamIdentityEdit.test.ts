@@ -16,6 +16,7 @@ test('a rename or cohort change sends only what changed, with the version it rea
 
 test('the scorecard header wires the in-place edit, not a form', () => {
   const src = fs.readFileSync(new URL('../TeamScorecard.tsx', import.meta.url), 'utf8');
-  assert.match(src, /onTitleChange=\{identity\.onTitleChange\}/);
+  // S-13: the header is the record frame's title band (`titleBand`), so the edit is passed as a prop object.
+  assert.match(src, /onTitleChange: identity\.onTitleChange/);
   assert.match(src, /\{identity\.cohortPill\}/);
 });
