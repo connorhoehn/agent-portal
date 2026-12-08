@@ -94,7 +94,7 @@ interface WorkSummary {
 }
 
 type Tenant = 'orgiq' | 'assessment' | 'social' | 'pipelines' | 'access' | 'interviews' | 'admin';
-type NavItem = { path: string; label: string; requireRoles?: string[]; /** Also listed for a hiring manager who holds interviewer seats (row C-7). */ seatHolders?: boolean; tenant: Tenant | 'universal'; group?: string; /** Listed only while the server advertises the meeting assistant. */ needsMeetingAssistant?: boolean };
+type NavItem = { path: string; label: string; requireRoles?: string[]; /** Also listed for a hiring manager who holds interviewer seats (row C-7). */ seatHolders?: boolean; tenant: Tenant | 'universal'; group?: string; /** Listed only while the server advertises the meeting assistant. */ needsMeetingAssistant?: boolean; /** Hidden once GET /api/session/person says the account is linked to no person (W-13, WP-17). */ needsPersonLink?: boolean };
 
 // The app is an SDLC agent platform first — agents that link codebases, run in
 // computers, and deliver reviewed changes. The rail IS the SDLC, phase by
@@ -131,7 +131,8 @@ const NAV_ITEMS: NavItem[] = [
   // sibling item — a sprint is one initiative's iteration.
   { path: '/iq/projects',   label: 'Initiatives', tenant: 'orgiq',     group: 'Plan' },
   // Your own open work across every initiative: a flat table, so no section rail.
-  { path: '/iq/my-work',    label: 'My work',     tenant: 'orgiq',     group: 'Plan' },
+  // An account linked to no person has no work to list, so the item is hidden for it (W-13, WP-17).
+  { path: '/iq/my-work',    label: 'My work',     tenant: 'orgiq',     group: 'Plan', needsPersonLink: true },
   { path: '/iq/decisions',  label: 'Decisions',   tenant: 'orgiq',     group: 'Plan' },
   // ONE Build door for the whole agentic loop. "Automate" opens on the
   // overview; its sub-rail carries Queue, Findings (DLQ), Bots and Changes —
@@ -363,6 +364,9 @@ function ShellLayout() {
   const orgiqPolls = useOrgiqShellPolls();
   const { data: work, error: workError } = useFetch<WorkSummary>(
     orgiqPolls ? '/api/work/summary' : null, 15_000);
+  // Whether the account is linked to an org-graph person: My work is hidden for one that is not. Shared with
+  // the other readers of the same endpoint; until it answers the item stays listed.
+  const { data: personLink } = useFetch<{ linked: boolean }>(orgiqPolls ? '/api/session/person' : null, 120_000, { share: true });
   useRefreshSessionOnDeny(workError);
   // Open runbook proposals this person may decide: only a role that holds the review capability asks.
   const { can: canDo } = useCapabilities();
@@ -449,6 +453,7 @@ function ShellLayout() {
   // offered by the ⌘K palette and voice `open` with the switch as its hint (lib/pageAccess.ts), never here.
   const navItems = NAV_ITEMS.filter((item) => {
     if (item.needsMeetingAssistant && !meetingsAdvertised(session)) return false;
+    if (item.needsPersonLink && personLink?.linked === false) return false;
     if (item.tenant !== 'universal' && item.tenant !== 'admin' && !tenantEnabled(item.tenant)) return false;
     if (item.tenant === 'universal') return true;
     if (session?.role === 'admin') return item.tenant === session?.tenant;

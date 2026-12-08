@@ -197,13 +197,14 @@ export function summarizeEnvelopes(input: EnvelopeSummaryInput): EnvelopeSummary
     return { kind: 'loading', value: '…', hint: 'reading your envelopes', count: 0, openable: false };
   }
 
+  // W-13 (WP-17): an account linked to no person holds no envelope at all, so the strip shows no tile for it.
+  if (!data.resolved && data.personId == null) return null;
+
   if (!data.resolved) {
     // Openable: the reason is a sentence, and a tile hint is one clipped line.
     // The breakdown behind it is where a sentence fits.
-    // W-13 (WP-17): an account with no person behind it holds no envelope at all; "not linked" says why, where
-    // "unknown" read like missing data.
     return {
-      kind: 'unresolved', value: data.personId == null ? 'not linked' : 'unknown', count: 0, openable: true,
+      kind: 'unresolved', value: 'unknown', count: 0, openable: true,
       hint: data.reason ?? 'your sprint envelopes could not be resolved',
     };
   }

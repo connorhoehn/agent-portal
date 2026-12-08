@@ -177,17 +177,24 @@ test('empty and unresolved are different states with different copy', () => {
   // line — the breakdown behind it is where the sentence fits.
   assert.equal(empty.openable, true);
 
-  const unresolved = summarizeEnvelopes({
+  // W-13 (WP-17): an account linked to no person holds no envelope, so there is no tile at all.
+  const unlinked = summarizeEnvelopes({
     ...summaryArgs,
     role: 'admin',
     data: {
       personId: null, resolved: false, attributionAvailable: null, envelopes: [],
       reason: 'this account is not linked to a person in the org graph, so it holds no sprint envelopes',
     },
+  });
+  assert.equal(unlinked, null);
+
+  const unresolved = summarizeEnvelopes({
+    ...summaryArgs,
+    role: 'admin',
+    data: { personId: 'p-002', resolved: false, attributionAvailable: null, envelopes: [], reason: 'spend attribution is unavailable' },
   })!;
   assert.equal(unresolved.kind, 'unresolved');
-  assert.equal(unresolved.value, 'not linked');
-  assert.match(unresolved.hint, /not linked to a person/);
+  assert.equal(unresolved.value, 'unknown');
   assert.notEqual(unresolved.value, empty.value);
 });
 
