@@ -5,7 +5,7 @@
 //     (`interviews:interview:<id>`, C1) the way an initiative page binds its huddle (`useCallBlock(…, { bind })`),
 //     so the footer's start, the pre-join device check, the tiles and the HuddleBar run it unchanged.
 //   - the room, full width: the header line (candidate · round · length, the candidate's status) and the library's
-//     tabs filling the page. Technical: Board or Pad, Provided design (a board round with an answer key), Questions,
+//     tabs filling the page. Technical: Board or Pad, Provided design (a board round with an answer key) or Reference solution (a pad round's), Questions,
 //     Milo, Chat, Details. Behavioural: Plan, Milo, Chat, Details. Details holds the round's facts. Milo is Milo's
 //     notes, the lead's private question and the live transcript (rows I3.6, I3.7). The footer's Message opens Chat.
 //   - the tiles: while the call is drawn, the library's `CallBlock` (`placement="pane"`: tiles only, the footer's bar
@@ -50,7 +50,8 @@ import { PadTab } from './room/PadTab';
 import { NotesTab } from './room/NotesTab';
 import { BoardTab } from './room/BoardTab';
 import { ProvidedDesignTab } from './room/ProvidedDesignTab';
-import { answerKeyQuestions } from '../../lib/interviewsAnswerKey';
+import { ReferenceSolutionTab } from './room/ReferenceSolutionTab';
+import { answerKeyQuestions, solutionQuestions } from '../../lib/interviewsAnswerKey';
 import { flushBoardWithin, surfaceOf, type BoardCheckpoints } from '../../lib/interviewsBoard';
 import { useInterviewCallLoss } from '../../lib/useInterviewCallLoss';
 import { useMeetingAssistant } from '../../lib/meetingAssistant';
@@ -345,7 +346,8 @@ function RoomWorkspace({ room, here, joined, live, admission, mayAdmit = false, 
   }, [here, chat?.focusRequest]); // eslint-disable-line react-hooks/exhaustive-deps
   const milo = useMiloPane(room);
   const surface = surfaceOf(room.round);
-  const design = surface === 'board' && answerKeyQuestions(room.questions).length > 0;
+  // The interviewers' key for the round's surface: a board round's provided design, a pad round's reference solution (row C-8).
+  const design = surface === 'board' ? answerKeyQuestions(room.questions).length > 0 : surface === 'pad' && solutionQuestions(room.questions).length > 0;
   const plainTabs = useMemo(() => roomTabs(type, surface, design), [type, surface, design]);
   const tabs = useMemo(() => withUnreadBadges(plainTabs, here ? { chat: unread.chat, milo: unread.milo } : {}), [plainTabs, here, unread.chat, unread.milo]);
   const open = OPEN_STATES.has(room.state);
@@ -417,7 +419,7 @@ function RoomWorkspace({ room, here, joined, live, admission, mayAdmit = false, 
       // Full-bleed: the surface's own toolbar row carries the page's inset and the canvas or editor takes the rest.
       ? (surface === 'board' ? null : <Stack gap="none" className="min-h-0 flex-1" data-testid="interview-room-tab-pad"><PadTab room={room} /></Stack>)
       : tab === 'design'
-      ? <ProvidedDesignTab room={room} onRevealed={() => setTab('pad')} inset={inset} />
+      ? (surface === 'pad' ? <ReferenceSolutionTab room={room} inset={inset} /> : <ProvidedDesignTab room={room} onRevealed={() => setTab('pad')} inset={inset} />)
       : <Stack gap="lg" className={`min-h-0 flex-1 overflow-y-auto py-4 ${inset}`} data-testid={`interview-room-tab-${tab}`}>
         {(tab === 'questions' || tab === 'plan') && room.round.intro && <PageSection size="sm" title="Read to the candidate" data-testid="interview-room-intro">
           <T size="sm" wrap>{room.round.intro}</T>

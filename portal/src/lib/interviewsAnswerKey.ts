@@ -5,13 +5,18 @@
 // there, then acks (POST .../board/reveal/shown), which the server logs once per question; what was revealed is read
 // from the server (GET .../board/reveals), so a reload or a second tab says so too. The scorecard turns the red flags into the lead's checklist (never scored).
 import type { KitBoard } from './interviewsBoard.ts';
+import type { KitExpectedValue } from './interviewsKit.ts';
 import { sceneBounds } from './interviewsBoard.ts';
 import { INTERVIEWS_API } from './interviews.ts';
 
 export type RedFlagGroup = 'over-engineering' | 'responsibility' | 'naming' | 'other';
 export interface KitRedFlag { group: RedFlagGroup; text: string }
 export interface KitDesignQuestion { text: string; answer?: string; enhancement?: true }
-export interface AnswerKey { providedDesign?: KitBoard; designQuestions?: KitDesignQuestion[]; redFlags?: KitRedFlag[] }
+export interface AnswerKey {
+  providedDesign?: KitBoard; designQuestions?: KitDesignQuestion[]; redFlags?: KitRedFlag[];
+  /** A coding question's reference solution and expected values (row C-8): the room's "Reference solution" tab. */
+  referenceSolution?: string; expectedValues?: KitExpectedValue[];
+}
 
 /** The groups in the server's order (types.ts RED_FLAG_GROUPS), as headed on the tab and the scorecard. */
 export const RED_FLAG_GROUP_LABELS: Readonly<Record<RedFlagGroup, string>> = {
@@ -22,6 +27,11 @@ export const RED_FLAG_GROUP_LABELS: Readonly<Record<RedFlagGroup, string>> = {
 export function answerKeyQuestions<Q extends { answerKey?: AnswerKey }>(questions: readonly Q[]): Array<Q & { answerKey: AnswerKey }> {
   return questions.filter((q): q is Q & { answerKey: AnswerKey } => !!q.answerKey
     && (!!q.answerKey.providedDesign || !!q.answerKey.designQuestions?.length || !!q.answerKey.redFlags?.length));
+}
+
+/** The coding questions whose answer key carries a reference solution or expected values (a pad round's "Reference solution" tab). */
+export function solutionQuestions<Q extends { answerKey?: AnswerKey }>(questions: readonly Q[]): Array<Q & { answerKey: AnswerKey }> {
+  return questions.filter((q): q is Q & { answerKey: AnswerKey } => !!q.answerKey && (!!q.answerKey.referenceSolution?.trim() || !!q.answerKey.expectedValues?.length));
 }
 
 /** The red flags by group, in the groups' order; a group with none is left out. */

@@ -471,9 +471,15 @@ export function roomTabIds(type: RoundType, design = false): RoomTabId[] {
   // Notes (gap audit 2026-11-20 §5): the viewer's own private notes on the round, after Milo's.
   return type === 'technical' ? ['pad', ...(design ? ['design' as const] : []), 'questions', 'milo', 'notes', 'chat', 'details'] : ['plan', 'milo', 'notes', 'chat', 'details'];
 }
-/** The tab row; a board round's `pad` tab holds the whiteboard and says so (WHITEBOARD-PLAN step 1). */
+/**
+ * The tab row; a board round's `pad` tab holds the whiteboard and says so (WHITEBOARD-PLAN step 1). `answerKey`: the round's
+ * questions carry the key for its surface (a board round's provided design, a pad round's reference solution, row C-8), shown
+ * on the `design` tab, named for what it holds.
+ */
 export const roomTabs = (type: RoundType, surface?: RoundSurface | null, answerKey = false): Array<{ id: RoomTabId; label: string }> =>
-  roomTabIds(type, surface === 'board' && answerKey).map((id) => ({ id, label: id === 'pad' && surface === 'board' ? 'Board' : TAB_LABELS[id] }));
+  roomTabIds(type, (surface === 'board' || surface === 'pad') && answerKey).map((id) => ({
+    id, label: id === 'pad' && surface === 'board' ? 'Board' : id === 'design' && surface === 'pad' ? 'Reference solution' : TAB_LABELS[id],
+  }));
 export const defaultRoomTab = (type: RoundType): RoomTabId => (type === 'technical' ? 'pad' : 'plan');
 /** The footer's Message opens the pane on its chat tab (never a second pane). */
 export const ROOM_MESSAGE_TAB: RoomTabId = 'chat';

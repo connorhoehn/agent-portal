@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  RED_FLAG_GROUP_LABELS, ackReveal, readoutFlags, answerKeyQuestions, loadReveals, onBoardReveal, onReveals, placeBeside, queueBoardReveal, takeBoardReveal, wasRevealed, redFlagGroups, revealPath, revealProvidedDesign, seenFlagsOf, toggleSeenFlag,
+  RED_FLAG_GROUP_LABELS, ackReveal, readoutFlags, answerKeyQuestions, loadReveals, onBoardReveal, onReveals, placeBeside, queueBoardReveal, takeBoardReveal, wasRevealed, redFlagGroups, revealPath, revealProvidedDesign, seenFlagsOf, solutionQuestions, toggleSeenFlag,
 } from '../interviewsAnswerKey.ts';
 import { roomTabOf, roomTabs } from '../interviewsRoom.ts';
 import * as server from '../../../../middleware/src/lib/interviews/types.ts';
@@ -11,10 +11,11 @@ import { TWITTER_RED_FLAGS } from '../../../../middleware/src/mock/interviews-de
 
 const key = { providedDesign: { name: 'Provided design', elements: [{ id: 'pd-a', type: 'rectangle', x: 0, y: 10, width: 100, height: 50 }] }, redFlags: TWITTER_RED_FLAGS };
 
-test('a board round with an answer key gets a "Provided design" tab after the board; a pad round, or none, does not', () => {
+test('a board round with an answer key gets a "Provided design" tab after the board; a pad round with a reference solution gets one named for it', () => {
   assert.deepEqual(roomTabs('technical', 'board', true).map((t) => t.label), ['Board', 'Provided design', 'Questions', 'Milo', 'Notes', 'Chat', 'Details']);
   assert.deepEqual(roomTabs('technical', 'board').map((t) => t.label), ['Board', 'Questions', 'Milo', 'Notes', 'Chat', 'Details']);
-  assert.deepEqual(roomTabs('technical', 'pad', true).map((t) => t.label), ['Pad', 'Questions', 'Milo', 'Notes', 'Chat', 'Details']);
+  assert.deepEqual(roomTabs('technical', 'pad', true).map((t) => t.label), ['Pad', 'Reference solution', 'Questions', 'Milo', 'Notes', 'Chat', 'Details']);
+  assert.deepEqual(roomTabs('technical', 'pad').map((t) => t.label), ['Pad', 'Questions', 'Milo', 'Notes', 'Chat', 'Details']);
   assert.equal(roomTabOf('technical', 'design', 'pad', true), 'design');
   assert.equal(roomTabOf('technical', 'design', 'pad'), 'pad');
   const qs = [{ id: 'q1' }, { id: 'q2', answerKey: key }, { id: 'q3', answerKey: {} }];
@@ -99,4 +100,15 @@ test('a submitted scorecard\'s red flags read out by the kit\'s groups, and a st
   ]);
   assert.deepEqual(readoutFlags(['Only stored'], undefined), [{ group: 'other', text: 'Only stored' }]);
   assert.deepEqual(readoutFlags(undefined, kit), []);
+});
+
+test('a pad round\'s "Reference solution" tab lists the coding questions whose key has a solution or expected values (row C-8)', () => {
+  const qs = [
+    { id: 'a', answerKey: { referenceSolution: 'def f(): return 1' } },
+    { id: 'b', answerKey: { expectedValues: [{ input: '[1]', output: '1' }] } },
+    { id: 'c', answerKey: { referenceSolution: '   ' } },
+    { id: 'd' },
+    { id: 'e', answerKey: { redFlags: [{ group: 'other' as const, text: 'x' }] } },
+  ];
+  assert.deepEqual(solutionQuestions(qs).map((q) => q.id), ['a', 'b']);
 });
