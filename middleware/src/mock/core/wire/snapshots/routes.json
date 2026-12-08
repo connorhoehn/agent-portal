@@ -2348,7 +2348,7 @@
     {
       "method": "GET",
       "path": "/api/health",
-      "source": "src/index.ts:271"
+      "source": "src/index.ts:273"
     },
     {
       "method": "GET",
@@ -5383,7 +5383,7 @@
     {
       "method": "GET",
       "path": "/health",
-      "source": "src/index.ts:270"
+      "source": "src/index.ts:272"
     },
     {
       "method": "DELETE",
@@ -5468,7 +5468,7 @@
     {
       "method": "GET",
       "path": "/livez",
-      "source": "src/index.ts:272"
+      "source": "src/index.ts:274"
     }
   ],
   "unresolved": []

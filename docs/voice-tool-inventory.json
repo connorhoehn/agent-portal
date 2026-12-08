@@ -11,21 +11,21 @@
   "pages": "portal/src/components/shell/portalCommands.ts",
   "catalogue": "middleware/src/lib/voice/catalogue.ts",
   "out": "docs/voice-tool-inventory.json",
-  "capturedAt": "2026-12-08T14:06:06.136Z",
-  "serverHandlerSha": "0c90e9d44bdd2ef1ac0c6b17d8650563d192882674fe4cc4a560ae93df878fe1"
+  "capturedAt": "2026-12-08T15:09:03.124Z",
+  "serverHandlerSha": "995d8aa13768a8905c1be74c7df3a8727de14bf7e9df77647dc00fe882bbd5b1"
  },
  "summary": {
   "routes": 1104,
   "routesInSnapshot": 1094,
   "snapshotDuplicates": 0,
   "routesDeclaredNotInSnapshot": 10,
-  "pages": 118,
+  "pages": 122,
   "byKind": {
    "dev": 15,
    "read": 545,
    "write": 506,
    "internal": 38,
-   "navigate": 118
+   "navigate": 122
   },
   "byFamily": {
    "dev": {
@@ -364,15 +364,15 @@
     }
    },
    "navigate": {
-    "total": 118,
+    "total": 122,
     "read": 0,
     "write": 0,
-    "navigate": 118,
+    "navigate": 122,
     "internal": 0,
     "dev": 0,
-    "covered": 118,
+    "covered": 122,
     "v2": {
-     "open": 118
+     "open": 122
     }
    }
   },
@@ -392,8 +392,8 @@
   "coveredRoutes": 248,
   "coveredReads": 168,
   "coveredWrites": 80,
-  "coveredPages": 118,
-  "pagesWithPageId": 118,
+  "coveredPages": 122,
+  "pagesWithPageId": 122,
   "v1Tools": 16,
   "serverTools": 14,
   "v2Tools": 15,
@@ -840,14 +840,14 @@
   "missingFromSnapshot": [
    "GET /api/social/plane/search (src/routes/tenant-search.ts:159)",
    "GET /api/social/plane/search/answer (src/routes/tenant-search.ts:159)",
-   "GET /api/assessment/search (src/index.ts:369)",
-   "GET /api/assessment/search/answer (src/index.ts:369)",
-   "GET /api/social/search (src/index.ts:384)",
-   "GET /api/social/search/answer (src/index.ts:384)",
-   "GET /api/pipelines/search (src/index.ts:429)",
-   "GET /api/pipelines/search/answer (src/index.ts:429)",
-   "GET /api/access/search (src/index.ts:433)",
-   "GET /api/access/search/answer (src/index.ts:433)"
+   "GET /api/assessment/search (src/index.ts:371)",
+   "GET /api/assessment/search/answer (src/index.ts:371)",
+   "GET /api/social/search (src/index.ts:386)",
+   "GET /api/social/search/answer (src/index.ts:386)",
+   "GET /api/pipelines/search (src/index.ts:431)",
+   "GET /api/pipelines/search/answer (src/index.ts:431)",
+   "GET /api/access/search (src/index.ts:435)",
+   "GET /api/access/search/answer (src/index.ts:435)"
   ],
   "unresolvedGateNames": [
    "requireAgentTenant",
@@ -1115,7 +1115,8 @@
    "ManageRecordings",
    "ManageSocialConfig",
    "ManageUsers",
-   "VoiceNavigate"
+   "VoiceNavigate",
+   "InviteMeetingAssistant"
   ],
   "social/moderator": [
    "ViewSocial",
@@ -1124,13 +1125,15 @@
    "ManageChannels",
    "ManageTeams",
    "ManageRecordings",
-   "VoiceNavigate"
+   "VoiceNavigate",
+   "InviteMeetingAssistant"
   ],
   "social/participant": [
    "ViewSocial",
    "PostMessage",
    "StartCall",
-   "VoiceNavigate"
+   "VoiceNavigate",
+   "InviteMeetingAssistant"
   ]
  },
  "tenants": [
@@ -1227,7 +1230,7 @@
    ],
    "mapsTo": "useNavigate() to the palette entry's path, the kept row's href, or the kind's href built from a typed ref; a name through the kind's list read (list's routes)",
    "routes": [],
-   "line": 738
+   "line": 742
   },
   {
    "name": "search",
@@ -1290,7 +1293,7 @@
      "path": "/api/interviews/search/answer"
     }
    ],
-   "line": 760
+   "line": 764
   },
   {
    "name": "list",
@@ -1545,7 +1548,7 @@
      "path": "/api/initiative-decks/:id/chart-reports"
     }
    ],
-   "line": 778
+   "line": 782
   },
   {
    "name": "get",
@@ -1788,7 +1791,7 @@
      "path": "/api/access/reviews/:id"
     }
    ],
-   "line": 801
+   "line": 805
   },
   {
    "name": "computer",
@@ -1847,7 +1850,7 @@
      "path": "/api/local-compute/nodes/:nodeId/work"
     }
    ],
-   "line": 814
+   "line": 818
   },
   {
    "name": "summary",
@@ -1970,7 +1973,7 @@
      "path": "/api/access/summary"
     }
    ],
-   "line": 838
+   "line": 842
   },
   {
    "name": "budget",
@@ -2025,7 +2028,7 @@
      "path": "/api/observability/cost/summary"
     }
    ],
-   "line": 852
+   "line": 856
   },
   {
    "name": "activity",
@@ -2054,7 +2057,7 @@
      "path": "/api/search"
     }
    ],
-   "line": 869
+   "line": 873
   },
   {
    "name": "message",
@@ -2085,7 +2088,7 @@
      "path": "/api/social/plane/work-sharing"
     }
    ],
-   "line": 883
+   "line": 887
   },
   {
    "name": "call",
@@ -2116,7 +2119,7 @@
      "path": "/api/social/plane/search"
     }
    ],
-   "line": 900
+   "line": 904
   },
   {
    "name": "set_status",
@@ -2132,7 +2135,7 @@
    ],
    "mapsTo": "usePresence('<tenant>:lobby') (the shell's tenant lobby, manifest presenceLobby) then usePresence('social:lobby') with a Social grant: setStatus(status) and updateMetadata({ statusMessage })",
    "routes": [],
-   "line": 916
+   "line": 920
   },
   {
    "name": "queue_work",
@@ -2349,7 +2352,7 @@
      "path": "/api/pipelines/runs/:id/events"
     }
    ],
-   "line": 928
+   "line": 932
   },
   {
    "name": "decide",
@@ -2466,7 +2469,7 @@
      "path": "/api/assessment/drafts/:runId/discard"
     }
    ],
-   "line": 951
+   "line": 955
   },
   {
    "name": "create",
@@ -2574,7 +2577,7 @@
      "path": "/api/graph/decisions"
     }
    ],
-   "line": 968
+   "line": 972
   },
   {
    "name": "update",
@@ -2760,7 +2763,7 @@
      "path": "/api/chat/decks/:id/operations"
     }
    ],
-   "line": 1014
+   "line": 1018
   },
   {
    "name": "access_request_status",
@@ -2791,7 +2794,7 @@
      "path": "/api/access/approvals"
     }
    ],
-   "line": 1064
+   "line": 1068
   }
  ],
  "serverTools": [
@@ -3526,6 +3529,13 @@
    ]
   },
   {
+   "id": "system-logging",
+   "path": "/assessment/logging",
+   "tenants": [
+    "assessment"
+   ]
+  },
+  {
    "id": "channels",
    "path": "/social/channels",
    "tenants": [
@@ -3582,6 +3592,13 @@
    ]
   },
   {
+   "id": "meetings",
+   "path": "/social/meetings",
+   "tenants": [
+    "social"
+   ]
+  },
+  {
    "id": "work-graph",
    "path": "/social/work-graph",
    "tenants": [
@@ -3598,6 +3615,13 @@
   {
    "id": "social-configuration",
    "path": "/social/configuration",
+   "tenants": [
+    "social"
+   ]
+  },
+  {
+   "id": "system-logging",
+   "path": "/social/logging",
    "tenants": [
     "social"
    ]
@@ -3766,6 +3790,13 @@
   {
    "id": "access-configuration",
    "path": "/access/configuration",
+   "tenants": [
+    "access"
+   ]
+  },
+  {
+   "id": "system-logging",
+   "path": "/access/logging",
    "tenants": [
     "access"
    ]
@@ -5439,14 +5470,14 @@
   {"method":"GET","path":"/api/budgets/grants","source":"src/routes/budgets.ts:132","declaredAt":"src/routes/budgets.ts:132","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"read","family":"budgets","cedarAction":"ManageBudgets","actions":[],"readRoles":["org-leader","hr-admin","program-owner"],"readElseAction":"ManageBudgets","holders":["orgiq/hr-admin","orgiq/org-leader","orgiq/program-owner"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"budget","note":"the budgets read tier"}},
   {"method":"PUT","path":"/api/budgets/learning","source":"src/routes/budgets.ts:103","declaredAt":"src/routes/budgets.ts:103","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"write","family":"budgets","cedarAction":"ManageBudgets","actions":["ManageBudgets"],"holders":["orgiq/hr-admin","orgiq/org-leader","orgiq/program-owner"],"writePolicy":"skipped","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"allocations, caps, grants, kill switches, policy profiles"}},
   {"method":"GET","path":"/api/budgets/lines","source":"src/routes/budgets.ts:78","declaredAt":"src/routes/budgets.ts:78","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"read","family":"budgets","cedarAction":"ManageBudgets","actions":[],"readRoles":["org-leader","hr-admin","program-owner"],"readElseAction":"ManageBudgets","holders":["orgiq/hr-admin","orgiq/org-leader","orgiq/program-owner"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"budget","note":"the budgets read tier"}},
-  {"method":"GET","path":"/api/calls","source":"src/routes/page-calls.ts:42","declaredAt":"src/routes/page-calls.ts:42","stale":false,"snapshot":true,"tenants":["any"],"kind":"read","family":"social.calls","cedarAction":null,"actions":[],"floor":["ReadPageCalls"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"list","note":"a collection"}},
+  {"method":"GET","path":"/api/calls","source":"src/routes/page-calls.ts:43","declaredAt":"src/routes/page-calls.ts:43","stale":false,"snapshot":true,"tenants":["any"],"kind":"read","family":"social.calls","cedarAction":null,"actions":[],"floor":["ReadPageCalls"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"list","note":"a collection"}},
   {"method":"POST","path":"/api/calls/:callId/assistant/ack","source":"src/routes/meeting-assistant.ts:607","declaredAt":"src/routes/meeting-assistant.ts:607","stale":false,"snapshot":true,"tenants":["any"],"kind":"write","family":"social.calls","cedarAction":null,"actions":[],"unresolvedGates":["flagGate","staffTenantGate","callTenantAgrees","refuseMasquerade"],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"the meeting assistant is run from the call bar and its own words; a voice session is one person, and invite, extend (it holds money against the inviter), pause, dismiss, the voice switch (Milo speaking aloud to the whole call, a notice is posted) and the transcription acknowledgement are consent acts a person makes with a click (InviteMeetingAssistant)"}},
   {"method":"POST","path":"/api/calls/:callId/assistant/actions/:actionId/decision","source":"src/routes/meeting-assistant.ts:677","declaredAt":"src/routes/meeting-assistant.ts:677","stale":false,"snapshot":true,"tenants":["any"],"kind":"write","family":"social.calls","cedarAction":null,"actions":[],"unresolvedGates":["flagGate","staffTenantGate","callTenantAgrees","refuseMasquerade"],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"a confirmation is the asking person clicking Confirm or Decline on the card in the call chat; the server accepts it only from the person the action was offered to, and a spoken yes confirms nothing (design decision 5)"}},
   {"method":"POST","path":"/api/calls/:callId/assistant/dismiss","source":"src/routes/meeting-assistant.ts:605","declaredAt":"src/routes/meeting-assistant.ts:605","stale":false,"snapshot":true,"tenants":["any"],"kind":"write","family":"social.calls","cedarAction":null,"actions":[],"unresolvedGates":["move","flagGate","staffTenantGate","callTenantAgrees","refuseMasquerade"],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"the meeting assistant is run from the call bar and its own words; a voice session is one person, and invite, extend (it holds money against the inviter), pause, dismiss, the voice switch (Milo speaking aloud to the whole call, a notice is posted) and the transcription acknowledgement are consent acts a person makes with a click (InviteMeetingAssistant)"}},
-  {"method":"POST","path":"/api/calls/:callId/assistant/extend","source":"src/routes/meeting-assistant.ts:659","declaredAt":"src/routes/meeting-assistant.ts:659","stale":false,"snapshot":true,"tenants":["any"],"kind":"write","family":"social.calls","cedarAction":"InviteMeetingAssistant","actions":["InviteMeetingAssistant"],"unresolvedGates":["flagGate","staffTenantGate","callTenantAgrees","refuseMasquerade"],"holders":["interviews/interviewer","orgiq/hr-admin","orgiq/member","orgiq/org-leader","orgiq/program-owner","orgiq/sme"],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"the meeting assistant is run from the call bar and its own words; a voice session is one person, and invite, extend (it holds money against the inviter), pause, dismiss, the voice switch (Milo speaking aloud to the whole call, a notice is posted) and the transcription acknowledgement are consent acts a person makes with a click (InviteMeetingAssistant)"}},
+  {"method":"POST","path":"/api/calls/:callId/assistant/extend","source":"src/routes/meeting-assistant.ts:659","declaredAt":"src/routes/meeting-assistant.ts:659","stale":false,"snapshot":true,"tenants":["any"],"kind":"write","family":"social.calls","cedarAction":"InviteMeetingAssistant","actions":["InviteMeetingAssistant"],"unresolvedGates":["flagGate","staffTenantGate","callTenantAgrees","refuseMasquerade"],"holders":["interviews/interviewer","orgiq/hr-admin","orgiq/member","orgiq/org-leader","orgiq/program-owner","orgiq/sme","social/community-admin","social/moderator","social/participant"],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"the meeting assistant is run from the call bar and its own words; a voice session is one person, and invite, extend (it holds money against the inviter), pause, dismiss, the voice switch (Milo speaking aloud to the whole call, a notice is posted) and the transcription acknowledgement are consent acts a person makes with a click (InviteMeetingAssistant)"}},
   {"method":"GET","path":"/api/calls/:callId/assistant/floor","source":"src/routes/meeting-assistant.ts:961","declaredAt":"src/routes/meeting-assistant.ts:961","stale":false,"snapshot":true,"tenants":["any"],"kind":"read","family":"social.calls","cedarAction":null,"actions":[],"unresolvedGates":["flagGate","staffTenantGate","callTenantAgrees","refuseMasquerade"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"the meeting assistant is run from the call bar and its own words; a voice session is one person, and invite, extend (it holds money against the inviter), pause, dismiss, the voice switch (Milo speaking aloud to the whole call, a notice is posted) and the transcription acknowledgement are consent acts a person makes with a click (InviteMeetingAssistant)"}},
   {"method":"POST","path":"/api/calls/:callId/assistant/hold/:action","source":"src/routes/meeting-assistant.ts:952","declaredAt":"src/routes/meeting-assistant.ts:952","stale":false,"snapshot":true,"tenants":["any"],"kind":"write","family":"social.calls","cedarAction":null,"actions":[],"unresolvedGates":["flagGate","staffTenantGate","callTenantAgrees","refuseMasquerade"],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"the hold button routes the holder's own microphone to Milo while they hold it (hands-free); it is the person's press, and a voice session pressing it would route someone's audio without their hand on it"}},
-  {"method":"POST","path":"/api/calls/:callId/assistant/invite","source":"src/routes/meeting-assistant.ts:292","declaredAt":"src/routes/meeting-assistant.ts:292","stale":false,"snapshot":true,"tenants":["any"],"kind":"write","family":"social.calls","cedarAction":"InviteMeetingAssistant","actions":["InviteMeetingAssistant"],"unresolvedGates":["flagGate","staffTenantGate","callTenantAgrees","refuseMasquerade"],"holders":["interviews/interviewer","orgiq/hr-admin","orgiq/member","orgiq/org-leader","orgiq/program-owner","orgiq/sme"],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"the meeting assistant is run from the call bar and its own words; a voice session is one person, and invite, extend (it holds money against the inviter), pause, dismiss, the voice switch (Milo speaking aloud to the whole call, a notice is posted) and the transcription acknowledgement are consent acts a person makes with a click (InviteMeetingAssistant)"}},
+  {"method":"POST","path":"/api/calls/:callId/assistant/invite","source":"src/routes/meeting-assistant.ts:292","declaredAt":"src/routes/meeting-assistant.ts:292","stale":false,"snapshot":true,"tenants":["any"],"kind":"write","family":"social.calls","cedarAction":"InviteMeetingAssistant","actions":["InviteMeetingAssistant"],"unresolvedGates":["flagGate","staffTenantGate","callTenantAgrees","refuseMasquerade"],"holders":["interviews/interviewer","orgiq/hr-admin","orgiq/member","orgiq/org-leader","orgiq/program-owner","orgiq/sme","social/community-admin","social/moderator","social/participant"],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"the meeting assistant is run from the call bar and its own words; a voice session is one person, and invite, extend (it holds money against the inviter), pause, dismiss, the voice switch (Milo speaking aloud to the whole call, a notice is posted) and the transcription acknowledgement are consent acts a person makes with a click (InviteMeetingAssistant)"}},
   {"method":"DELETE","path":"/api/calls/:callId/assistant/minutes","source":"src/routes/meeting-assistant.ts:1218","declaredAt":"src/routes/meeting-assistant.ts:1218","stale":false,"snapshot":true,"tenants":["any"],"kind":"write","family":"social.calls","cedarAction":null,"actions":[],"unresolvedGates":["refuseMasqueradeRead","flagGate","staffTenantGate","callTenantAgrees","refuseMasquerade"],"writePolicy":"refused:destructive","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"the minutes a meeting assistant left are the attendees' own record: reading them is the meeting page, and deleting them (minutes and transcript, with a tombstone) is the inviter's own click on a confirm step; neither is something a voice session may do for anyone, and the attendee-only rule answers 404 to everyone else"}},
   {"method":"GET","path":"/api/calls/:callId/assistant/minutes","source":"src/routes/meeting-assistant.ts:1090","declaredAt":"src/routes/meeting-assistant.ts:1090","stale":false,"snapshot":true,"tenants":["any"],"kind":"read","family":"social.calls","cedarAction":null,"actions":[],"unresolvedGates":["refuseMasqueradeRead","flagGate","staffTenantGate","callTenantAgrees","refuseMasquerade"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"the minutes a meeting assistant left are the attendees' own record: reading them is the meeting page, and deleting them (minutes and transcript, with a tombstone) is the inviter's own click on a confirm step; neither is something a voice session may do for anyone, and the attendee-only rule answers 404 to everyone else"}},
   {"method":"POST","path":"/api/calls/:callId/assistant/minutes/action-items/:index/work-item","source":"src/routes/meeting-assistant.ts:1150","declaredAt":"src/routes/meeting-assistant.ts:1150","stale":false,"snapshot":true,"tenants":["any"],"kind":"write","family":"social.calls","cedarAction":"DispatchAgentRun","actions":["DispatchAgentRun"],"unresolvedGates":["refuseMasqueradeRead","flagGate","staffTenantGate","callTenantAgrees","refuseMasquerade"],"holders":["orgiq/hr-admin","orgiq/org-leader","orgiq/program-owner","orgiq/sme"],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"making the work item for an action item of a meeting's minutes is an attendee's click on the meeting page, recorded once on that item; a voice session creates work items with its own create tool"}},
@@ -5463,15 +5494,15 @@
   {"method":"GET","path":"/api/calls/:callId/assistant/turns","source":"src/routes/meeting-assistant.ts:722","declaredAt":"src/routes/meeting-assistant.ts:722","stale":false,"snapshot":true,"tenants":["any"],"kind":"read","family":"social.calls","cedarAction":null,"actions":[],"unresolvedGates":["flagGate","staffTenantGate","callTenantAgrees","refuseMasquerade"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"the exchange between the meeting assistant and the asking person's own browser: the server lists the tool calls made for that person, lets one browser claim a turn before running it, and takes the result that browser ran (never anyone else's); it is the transport of a tool call, not a tool of its own"}},
   {"method":"POST","path":"/api/calls/:callId/assistant/turns/:turnId/claim","source":"src/routes/meeting-assistant.ts:738","declaredAt":"src/routes/meeting-assistant.ts:738","stale":false,"snapshot":true,"tenants":["any"],"kind":"write","family":"social.calls","cedarAction":null,"actions":[],"unresolvedGates":["flagGate","staffTenantGate","callTenantAgrees","refuseMasquerade"],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"the exchange between the meeting assistant and the asking person's own browser: the server lists the tool calls made for that person, lets one browser claim a turn before running it, and takes the result that browser ran (never anyone else's); it is the transport of a tool call, not a tool of its own"}},
   {"method":"POST","path":"/api/calls/:callId/assistant/turns/:turnId/result","source":"src/routes/meeting-assistant.ts:750","declaredAt":"src/routes/meeting-assistant.ts:750","stale":false,"snapshot":true,"tenants":["any"],"kind":"write","family":"social.calls","cedarAction":null,"actions":[],"unresolvedGates":["flagGate","staffTenantGate","callTenantAgrees","refuseMasquerade"],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"the exchange between the meeting assistant and the asking person's own browser: the server lists the tool calls made for that person, lets one browser claim a turn before running it, and takes the result that browser ran (never anyone else's); it is the transport of a tool call, not a tool of its own"}},
-  {"method":"POST","path":"/api/calls/:callId/assistant/voice","source":"src/routes/meeting-assistant.ts:619","declaredAt":"src/routes/meeting-assistant.ts:619","stale":false,"snapshot":true,"tenants":["any"],"kind":"write","family":"social.calls","cedarAction":"InviteMeetingAssistant","actions":["InviteMeetingAssistant"],"unresolvedGates":["flagGate","staffTenantGate","callTenantAgrees","refuseMasquerade"],"holders":["interviews/interviewer","orgiq/hr-admin","orgiq/member","orgiq/org-leader","orgiq/program-owner","orgiq/sme"],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"the meeting assistant is run from the call bar and its own words; a voice session is one person, and invite, extend (it holds money against the inviter), pause, dismiss, the voice switch (Milo speaking aloud to the whole call, a notice is posted) and the transcription acknowledgement are consent acts a person makes with a click (InviteMeetingAssistant)"}},
+  {"method":"POST","path":"/api/calls/:callId/assistant/voice","source":"src/routes/meeting-assistant.ts:619","declaredAt":"src/routes/meeting-assistant.ts:619","stale":false,"snapshot":true,"tenants":["any"],"kind":"write","family":"social.calls","cedarAction":"InviteMeetingAssistant","actions":["InviteMeetingAssistant"],"unresolvedGates":["flagGate","staffTenantGate","callTenantAgrees","refuseMasquerade"],"holders":["interviews/interviewer","orgiq/hr-admin","orgiq/member","orgiq/org-leader","orgiq/program-owner","orgiq/sme","social/community-admin","social/moderator","social/participant"],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"the meeting assistant is run from the call bar and its own words; a voice session is one person, and invite, extend (it holds money against the inviter), pause, dismiss, the voice switch (Milo speaking aloud to the whole call, a notice is posted) and the transcription acknowledgement are consent acts a person makes with a click (InviteMeetingAssistant)"}},
   {"method":"GET","path":"/api/calls/:callId/chat","source":"src/routes/call-chat.ts:25","declaredAt":"src/routes/call-chat.ts:25","stale":false,"snapshot":true,"tenants":["any"],"kind":"read","family":"social.calls","cedarAction":null,"actions":[],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"get","note":"one record"}},
   {"method":"GET","path":"/api/calls/:callId/chat/reads","source":"src/routes/call-chat.ts:35","declaredAt":"src/routes/call-chat.ts:35","stale":false,"snapshot":true,"tenants":["any"],"kind":"read","family":"social.calls","cedarAction":null,"actions":[],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"get","note":"one record"}},
   {"method":"PUT","path":"/api/calls/:callId/chat/reads","source":"src/routes/call-chat.ts:38","declaredAt":"src/routes/call-chat.ts:38","stale":false,"snapshot":true,"tenants":["any"],"kind":"write","family":"social.calls","cedarAction":null,"actions":[],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"a call chat read position moves when its tab is on screen (the unread bubble), never by voice"}},
   {"method":"DELETE","path":"/api/calls/:callId/page","source":"src/routes/call-pages.ts:52","declaredAt":"src/routes/call-pages.ts:52","stale":false,"snapshot":true,"tenants":["any"],"kind":"write","family":"social.calls","cedarAction":null,"actions":[],"writePolicy":"refused:destructive","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"page sharing is the live call's own control"}},
   {"method":"GET","path":"/api/calls/:callId/page","source":"src/routes/call-pages.ts:34","declaredAt":"src/routes/call-pages.ts:34","stale":false,"snapshot":true,"tenants":["any"],"kind":"read","family":"social.calls","cedarAction":null,"actions":[],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"get","note":"one record"}},
   {"method":"PUT","path":"/api/calls/:callId/page","source":"src/routes/call-pages.ts:51","declaredAt":"src/routes/call-pages.ts:51","stale":false,"snapshot":true,"tenants":["any"],"kind":"write","family":"social.calls","cedarAction":null,"actions":[],"writePolicy":"refused:active-call-state","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"page sharing is the live call's own control"}},
-  {"method":"GET","path":"/api/calls/live","source":"src/routes/page-calls.ts:97","declaredAt":"src/routes/page-calls.ts:97","stale":false,"snapshot":true,"tenants":["any"],"kind":"read","family":"social.calls","cedarAction":null,"actions":[],"floor":["ReadLiveCalls"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"list","note":"a collection"}},
-  {"method":"GET","path":"/api/calls/tenant","source":"src/routes/page-calls.ts:58","declaredAt":"src/routes/page-calls.ts:58","stale":false,"snapshot":true,"tenants":["any"],"kind":"read","family":"social.calls","cedarAction":null,"actions":[],"floor":["ReadPageCalls"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"list","note":"a collection"}},
+  {"method":"GET","path":"/api/calls/live","source":"src/routes/page-calls.ts:98","declaredAt":"src/routes/page-calls.ts:98","stale":false,"snapshot":true,"tenants":["any"],"kind":"read","family":"social.calls","cedarAction":null,"actions":[],"floor":["ReadLiveCalls"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"list","note":"a collection"}},
+  {"method":"GET","path":"/api/calls/tenant","source":"src/routes/page-calls.ts:59","declaredAt":"src/routes/page-calls.ts:59","stale":false,"snapshot":true,"tenants":["any"],"kind":"read","family":"social.calls","cedarAction":null,"actions":[],"floor":["ReadPageCalls"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"list","note":"a collection"}},
   {"method":"GET","path":"/api/capabilities/browser-sessions","source":"src/routes/capabilities.ts:162","declaredAt":"src/routes/capabilities.ts:162","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"read","family":"observability","cedarAction":null,"actions":[],"floor":["ViewCapabilities"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"operator consoles, agent-facing reads and leadership data: the page, not the voice"}},
   {"method":"POST","path":"/api/capabilities/browser-sessions","source":"src/routes/capabilities.ts:174","declaredAt":"src/routes/capabilities.ts:174","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"write","family":"observability","cedarAction":null,"actions":[],"floor":["ViewCapabilities"],"writePolicy":"skipped","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"canary, judges, pointers, guardrails, browser and interpreter sessions, agent invoke"}},
   {"method":"DELETE","path":"/api/capabilities/browser-sessions/:sessionId","source":"src/routes/capabilities.ts:211","declaredAt":"src/routes/capabilities.ts:211","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"write","family":"observability","cedarAction":null,"actions":[],"floor":["ViewCapabilities"],"writePolicy":"refused:destructive","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"canary, judges, pointers, guardrails, browser and interpreter sessions, agent invoke"}},
@@ -5655,7 +5686,7 @@
   {"method":"PUT","path":"/api/graph/work-items/:id/documents/:documentId","source":"src/routes/work-documents.ts:144","declaredAt":"src/routes/work-documents.ts:144","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"write","family":"documents","cedarAction":null,"actions":[],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"acceptance criteria, decisions, document links and runbook pins are edited on the item"}},
   {"method":"GET","path":"/api/graph/work-items/:id/documents/candidates","source":"src/routes/work-documents.ts:135","declaredAt":"src/routes/work-documents.ts:135","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"read","family":"documents","cedarAction":null,"actions":[],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"get","note":"one record"}},
   {"method":"PUT","path":"/api/graph/work-items/:id/runbook-pins","source":"src/routes/work-items.ts:986","declaredAt":"src/routes/work-items.ts:986","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"write","family":"work","cedarAction":"DispatchAgentRun","actions":["DispatchAgentRun"],"holders":["orgiq/hr-admin","orgiq/org-leader","orgiq/program-owner","orgiq/sme"],"writePolicy":"skipped","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"acceptance criteria, decisions, document links and runbook pins are edited on the item"}},
-  {"method":"GET","path":"/api/health","source":"src/index.ts:271","declaredAt":"src/index.ts:271","stale":false,"snapshot":true,"tenants":["any"],"kind":"internal","family":"health","cedarAction":null,"actions":[],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"n/a","tool":null,"note":"internal"}},
+  {"method":"GET","path":"/api/health","source":"src/index.ts:273","declaredAt":"src/index.ts:273","stale":false,"snapshot":true,"tenants":["any"],"kind":"internal","family":"health","cedarAction":null,"actions":[],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"n/a","tool":null,"note":"internal"}},
   {"method":"GET","path":"/api/identity/policies","source":"src/routes/identity.ts:369","declaredAt":"src/routes/identity.ts:369","stale":false,"snapshot":true,"tenants":["any"],"kind":"read","family":"identity","cedarAction":"ViewIdentityAdmin","actions":["ViewIdentityAdmin"],"holders":["orgiq/hr-admin"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"users, grants, Cedar policies and schema"}},
   {"method":"POST","path":"/api/identity/policies","source":"src/routes/identity.ts:387","declaredAt":"src/routes/identity.ts:387","stale":false,"snapshot":true,"tenants":["any"],"kind":"write","family":"identity","cedarAction":"ViewIdentityAdmin","actions":["ViewIdentityAdmin","EditPolicy"],"holders":["orgiq/hr-admin"],"writePolicy":"skipped","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"users, grants, Cedar policies and schema"}},
   {"method":"DELETE","path":"/api/identity/policies/:id","source":"src/routes/identity.ts:429","declaredAt":"src/routes/identity.ts:429","stale":false,"snapshot":true,"tenants":["any"],"kind":"write","family":"identity","cedarAction":"ViewIdentityAdmin","actions":["ViewIdentityAdmin","EditPolicy"],"holders":["orgiq/hr-admin"],"writePolicy":"refused:destructive","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"users, grants, Cedar policies and schema"}},
@@ -6224,13 +6255,13 @@
   {"method":"PUT","path":"/api/user-budgets/:userId","source":"src/routes/user-budgets.ts:86","declaredAt":"src/routes/user-budgets.ts:86","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"write","family":"budgets","cedarAction":"ManageBudgets","actions":["ManageBudgets"],"holders":["orgiq/hr-admin","orgiq/org-leader","orgiq/program-owner"],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"allocations, caps, grants, kill switches, policy profiles"}},
   {"method":"DELETE","path":"/api/voice/mock-script","source":"src/routes/voice.ts:639","declaredAt":"src/routes/voice.ts:639","stale":false,"snapshot":true,"tenants":["any"],"kind":"write","family":"voice","cedarAction":null,"actions":[],"floor":["VoiceNavigate"],"writePolicy":"refused:destructive","pageId":null,"coveredBy":[],"v2":{"decision":"n/a","tool":null,"note":"the dock's own mint, events and close"}},
   {"method":"PUT","path":"/api/voice/mock-script","source":"src/routes/voice.ts:627","declaredAt":"src/routes/voice.ts:627","stale":false,"snapshot":true,"tenants":["any"],"kind":"write","family":"voice","cedarAction":null,"actions":[],"floor":["VoiceNavigate"],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":[],"v2":{"decision":"n/a","tool":null,"note":"the dock's own mint, events and close"}},
-  {"method":"GET","path":"/api/voice/sessions","source":"src/routes/voice-log.ts:91","declaredAt":"src/routes/voice-log.ts:91","stale":false,"snapshot":true,"tenants":["any"],"kind":"read","family":"voice","cedarAction":null,"actions":[],"floor":["VoiceNavigate"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"reading your own voice session log (list, one, latest, export) is a debugging read: the page or curl, never by voice"}},
+  {"method":"GET","path":"/api/voice/sessions","source":"src/routes/voice-log.ts:98","declaredAt":"src/routes/voice-log.ts:98","stale":false,"snapshot":true,"tenants":["any"],"kind":"read","family":"voice","cedarAction":null,"actions":[],"floor":["VoiceNavigate"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"reading your own voice session log (list, one, latest, export) is a debugging read: the page or curl, never by voice"}},
   {"method":"POST","path":"/api/voice/sessions","source":"src/routes/voice.ts:240","declaredAt":"src/routes/voice.ts:240","stale":false,"snapshot":true,"tenants":["any"],"kind":"write","family":"voice","cedarAction":"VoiceNavigate","actions":[],"floor":["VoiceNavigate"],"bodyActions":["VoiceNavigate"],"holders":["access/access-admin","access/approver","access/requester","assessment/assessor","assessment/lead-assessor","assessment/program-lead","orgiq/hr-admin","orgiq/member","orgiq/org-leader","orgiq/program-owner","orgiq/sme","pipelines/author","pipelines/operator","pipelines/pipeline-admin","social/community-admin","social/moderator","social/participant"],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":[],"v2":{"decision":"n/a","tool":null,"note":"the dock's own mint, events and close"}},
-  {"method":"GET","path":"/api/voice/sessions/:id","source":"src/routes/voice-log.ts:114","declaredAt":"src/routes/voice-log.ts:114","stale":false,"snapshot":true,"tenants":["any"],"kind":"read","family":"voice","cedarAction":null,"actions":[],"floor":["VoiceNavigate"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"reading your own voice session log (list, one, latest, export) is a debugging read: the page or curl, never by voice"}},
+  {"method":"GET","path":"/api/voice/sessions/:id","source":"src/routes/voice-log.ts:121","declaredAt":"src/routes/voice-log.ts:121","stale":false,"snapshot":true,"tenants":["any"],"kind":"read","family":"voice","cedarAction":null,"actions":[],"floor":["VoiceNavigate"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"reading your own voice session log (list, one, latest, export) is a debugging read: the page or curl, never by voice"}},
   {"method":"POST","path":"/api/voice/sessions/:id/close","source":"src/routes/voice.ts:532","declaredAt":"src/routes/voice.ts:532","stale":false,"snapshot":true,"tenants":["any"],"kind":"write","family":"voice","cedarAction":null,"actions":[],"floor":["VoiceNavigate"],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":[],"v2":{"decision":"n/a","tool":null,"note":"the dock's own mint, events and close"}},
   {"method":"POST","path":"/api/voice/sessions/:id/events","source":"src/routes/voice.ts:465","declaredAt":"src/routes/voice.ts:465","stale":false,"snapshot":true,"tenants":["any"],"kind":"write","family":"voice","cedarAction":null,"actions":[],"floor":["VoiceNavigate"],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":[],"v2":{"decision":"n/a","tool":null,"note":"the dock's own mint, events and close"}},
-  {"method":"GET","path":"/api/voice/sessions/:id/export","source":"src/routes/voice-log.ts:120","declaredAt":"src/routes/voice-log.ts:120","stale":false,"snapshot":true,"tenants":["any"],"kind":"read","family":"voice","cedarAction":null,"actions":[],"floor":["VoiceNavigate"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"reading your own voice session log (list, one, latest, export) is a debugging read: the page or curl, never by voice"}},
-  {"method":"GET","path":"/api/voice/sessions/latest","source":"src/routes/voice-log.ts:107","declaredAt":"src/routes/voice-log.ts:107","stale":false,"snapshot":true,"tenants":["any"],"kind":"read","family":"voice","cedarAction":null,"actions":[],"floor":["VoiceNavigate"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"reading your own voice session log (list, one, latest, export) is a debugging read: the page or curl, never by voice"}},
+  {"method":"GET","path":"/api/voice/sessions/:id/export","source":"src/routes/voice-log.ts:127","declaredAt":"src/routes/voice-log.ts:127","stale":false,"snapshot":true,"tenants":["any"],"kind":"read","family":"voice","cedarAction":null,"actions":[],"floor":["VoiceNavigate"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"reading your own voice session log (list, one, latest, export) is a debugging read: the page or curl, never by voice"}},
+  {"method":"GET","path":"/api/voice/sessions/latest","source":"src/routes/voice-log.ts:114","declaredAt":"src/routes/voice-log.ts:114","stale":false,"snapshot":true,"tenants":["any"],"kind":"read","family":"voice","cedarAction":null,"actions":[],"floor":["VoiceNavigate"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"reading your own voice session log (list, one, latest, export) is a debugging read: the page or curl, never by voice"}},
   {"method":"GET","path":"/api/voice/settings","source":"src/routes/voice.ts:192","declaredAt":"src/routes/voice.ts:192","stale":false,"snapshot":true,"tenants":["any"],"kind":"read","family":"voice","cedarAction":null,"actions":[],"floor":["VoiceNavigate"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"n/a","tool":null,"note":"the dock's own mint, events and close"}},
   {"method":"PUT","path":"/api/voice/settings","source":"src/routes/voice.ts:197","declaredAt":"src/routes/voice.ts:197","stale":false,"snapshot":true,"tenants":["any"],"kind":"write","family":"voice","cedarAction":null,"actions":[],"floor":["VoiceNavigate"],"writePolicy":"skipped","pageId":null,"coveredBy":[],"v2":{"decision":"n/a","tool":null,"note":"the dock's own mint, events and close"}},
   {"method":"GET","path":"/api/work-graph/initiatives/:id/graph","source":"src/routes/work-graph.ts:37","declaredAt":"src/routes/work-graph.ts:37","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"read","family":"work","cedarAction":null,"actions":[],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"get","note":"one record"}},
@@ -6262,7 +6293,7 @@
   {"method":"GET","path":"/api/work/sweeps/jobs/:id","source":"src/routes/work.ts:552","declaredAt":"src/routes/work.ts:552","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"read","family":"bots","cedarAction":null,"actions":[],"floor":["ViewWork"],"writePolicy":null,"pageId":null,"coveredBy":["queue_work"],"v2":{"decision":"read","tool":"queue_work","note":"mapsTo"}},
   {"method":"POST","path":"/api/work/sweeps/run","source":"src/routes/work.ts:520","declaredAt":"src/routes/work.ts:520","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"write","family":"bots","cedarAction":null,"actions":[],"floor":["RunSweeps","ViewWork"],"unresolvedGates":["forBackground"],"writePolicy":"skipped","pageId":null,"coveredBy":["queue_work"],"v2":{"decision":"confirm","tool":"queue_work","note":"mapsTo"}},
   {"method":"GET","path":"/api/work/sweeps/runs","source":"src/routes/work.ts:577","declaredAt":"src/routes/work.ts:577","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"read","family":"bots","cedarAction":"ManageBots","actions":[],"readRoles":["org-leader","hr-admin","program-owner"],"readElseAction":"ManageBots","floor":["ViewWork"],"holders":["orgiq/hr-admin","orgiq/org-leader","orgiq/program-owner","orgiq/sme"],"writePolicy":null,"pageId":null,"coveredBy":["summary"],"v2":{"decision":"read","tool":"summary","note":"mapsTo"}},
-  {"method":"GET","path":"/health","source":"src/index.ts:270","declaredAt":"src/index.ts:270","stale":false,"snapshot":true,"tenants":["any"],"kind":"internal","family":"health","cedarAction":null,"actions":[],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"n/a","tool":null,"note":"internal"}},
+  {"method":"GET","path":"/health","source":"src/index.ts:272","declaredAt":"src/index.ts:272","stale":false,"snapshot":true,"tenants":["any"],"kind":"internal","family":"health","cedarAction":null,"actions":[],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"n/a","tool":null,"note":"internal"}},
   {"method":"DELETE","path":"/internal/devbox/:sessionId","source":"src/routes/internal-devbox.ts:382","declaredAt":"src/routes/internal-devbox.ts:382","stale":false,"snapshot":true,"tenants":["any"],"kind":"internal","family":"compute","cedarAction":null,"actions":[],"writePolicy":"refused:destructive","pageId":null,"coveredBy":[],"v2":{"decision":"n/a","tool":null,"note":"internal"}},
   {"method":"GET","path":"/internal/devbox/:sessionId/files","source":"src/routes/internal-devbox.ts:331","declaredAt":"src/routes/internal-devbox.ts:331","stale":false,"snapshot":true,"tenants":["any"],"kind":"internal","family":"compute","cedarAction":null,"actions":[],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"n/a","tool":null,"note":"internal"}},
   {"method":"GET","path":"/internal/devbox/:sessionId/files/:fileId","source":"src/routes/internal-devbox.ts:353","declaredAt":"src/routes/internal-devbox.ts:353","stale":false,"snapshot":true,"tenants":["any"],"kind":"internal","family":"compute","cedarAction":null,"actions":[],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"n/a","tool":null,"note":"internal"}},
@@ -6279,17 +6310,17 @@
   {"method":"POST","path":"/internal/work-graph/compute-capabilities/open","source":"src/routes/internal-work-graph-compute.ts:114","declaredAt":"src/routes/internal-work-graph-compute.ts:114","stale":false,"snapshot":true,"tenants":["any"],"kind":"internal","family":"compute","cedarAction":null,"actions":[],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":[],"v2":{"decision":"n/a","tool":null,"note":"internal"}},
   {"method":"POST","path":"/internal/work-graph/compute-capabilities/revalidate","source":"src/routes/internal-work-graph-compute.ts:165","declaredAt":"src/routes/internal-work-graph-compute.ts:165","stale":false,"snapshot":true,"tenants":["any"],"kind":"internal","family":"compute","cedarAction":null,"actions":[],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":[],"v2":{"decision":"n/a","tool":null,"note":"internal"}},
   {"method":"POST","path":"/internal/work-graph/compute-capabilities/use","source":"src/routes/internal-work-graph-compute.ts:173","declaredAt":"src/routes/internal-work-graph-compute.ts:173","stale":false,"snapshot":true,"tenants":["any"],"kind":"internal","family":"compute","cedarAction":null,"actions":[],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":[],"v2":{"decision":"n/a","tool":null,"note":"internal"}},
-  {"method":"GET","path":"/livez","source":"src/index.ts:272","declaredAt":"src/index.ts:272","stale":false,"snapshot":true,"tenants":["any"],"kind":"internal","family":"health","cedarAction":null,"actions":[],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"n/a","tool":null,"note":"internal"}},
+  {"method":"GET","path":"/livez","source":"src/index.ts:274","declaredAt":"src/index.ts:274","stale":false,"snapshot":true,"tenants":["any"],"kind":"internal","family":"health","cedarAction":null,"actions":[],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"n/a","tool":null,"note":"internal"}},
   {"method":"GET","path":"/api/social/plane/search","source":"src/routes/tenant-search.ts:159","declaredAt":"src/routes/tenant-search.ts:159","stale":false,"snapshot":false,"tenants":["orgiq","assessment","pipelines"],"kind":"read","family":"search","cedarAction":"ViewSocial","actions":["ViewSocial"],"socialGate":true,"holders":["social/community-admin","social/moderator","social/participant"],"writePolicy":null,"pageId":null,"coveredBy":["activity","call"],"v2":{"decision":"read","tool":"activity","note":"mapsTo"}},
   {"method":"GET","path":"/api/social/plane/search/answer","source":"src/routes/tenant-search.ts:159","declaredAt":"src/routes/tenant-search.ts:159","stale":false,"snapshot":false,"tenants":["orgiq","assessment","pipelines"],"kind":"read","family":"search","cedarAction":"ViewSocial","actions":["ViewSocial"],"socialGate":true,"holders":["social/community-admin","social/moderator","social/participant"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"search","note":"the tenant index"}},
-  {"method":"GET","path":"/api/assessment/search","source":"src/index.ts:369","declaredAt":"src/index.ts:369","stale":false,"snapshot":false,"tenants":["assessment"],"kind":"read","family":"search","cedarAction":"ViewAssessment","actions":["ViewAssessment"],"holders":["assessment/assessor","assessment/lead-assessor","assessment/program-lead"],"writePolicy":null,"pageId":null,"coveredBy":["search"],"v2":{"decision":"read","tool":"search","note":"mapsTo"}},
-  {"method":"GET","path":"/api/assessment/search/answer","source":"src/index.ts:369","declaredAt":"src/index.ts:369","stale":false,"snapshot":false,"tenants":["assessment"],"kind":"read","family":"search","cedarAction":"ViewAssessment","actions":["ViewAssessment"],"holders":["assessment/assessor","assessment/lead-assessor","assessment/program-lead"],"writePolicy":null,"pageId":null,"coveredBy":["search"],"v2":{"decision":"read","tool":"search","note":"mapsTo"}},
-  {"method":"GET","path":"/api/social/search","source":"src/index.ts:384","declaredAt":"src/index.ts:384","stale":false,"snapshot":false,"tenants":["social"],"kind":"read","family":"search","cedarAction":"ViewSocial","actions":["ViewSocial"],"socialGate":true,"holders":["social/community-admin","social/moderator","social/participant"],"writePolicy":null,"pageId":null,"coveredBy":["search","activity","call"],"v2":{"decision":"read","tool":"search","note":"mapsTo"}},
-  {"method":"GET","path":"/api/social/search/answer","source":"src/index.ts:384","declaredAt":"src/index.ts:384","stale":false,"snapshot":false,"tenants":["social"],"kind":"read","family":"search","cedarAction":"ViewSocial","actions":["ViewSocial"],"socialGate":true,"holders":["social/community-admin","social/moderator","social/participant"],"writePolicy":null,"pageId":null,"coveredBy":["search"],"v2":{"decision":"read","tool":"search","note":"mapsTo"}},
-  {"method":"GET","path":"/api/pipelines/search","source":"src/index.ts:429","declaredAt":"src/index.ts:429","stale":false,"snapshot":false,"tenants":["pipelines"],"kind":"read","family":"search","cedarAction":"ViewPipelines","actions":["ViewPipelines"],"holders":["pipelines/author","pipelines/operator","pipelines/pipeline-admin"],"writePolicy":null,"pageId":null,"coveredBy":["search"],"v2":{"decision":"read","tool":"search","note":"mapsTo"}},
-  {"method":"GET","path":"/api/pipelines/search/answer","source":"src/index.ts:429","declaredAt":"src/index.ts:429","stale":false,"snapshot":false,"tenants":["pipelines"],"kind":"read","family":"search","cedarAction":"ViewPipelines","actions":["ViewPipelines"],"holders":["pipelines/author","pipelines/operator","pipelines/pipeline-admin"],"writePolicy":null,"pageId":null,"coveredBy":["search"],"v2":{"decision":"read","tool":"search","note":"mapsTo"}},
-  {"method":"GET","path":"/api/access/search","source":"src/index.ts:433","declaredAt":"src/index.ts:433","stale":false,"snapshot":false,"tenants":["access"],"kind":"read","family":"search","cedarAction":"ViewAccess","actions":["ViewAccess"],"holders":["access/access-admin","access/approver","access/requester"],"writePolicy":null,"pageId":null,"coveredBy":["search"],"v2":{"decision":"read","tool":"search","note":"mapsTo"}},
-  {"method":"GET","path":"/api/access/search/answer","source":"src/index.ts:433","declaredAt":"src/index.ts:433","stale":false,"snapshot":false,"tenants":["access"],"kind":"read","family":"search","cedarAction":"ViewAccess","actions":["ViewAccess"],"holders":["access/access-admin","access/approver","access/requester"],"writePolicy":null,"pageId":null,"coveredBy":["search"],"v2":{"decision":"read","tool":"search","note":"mapsTo"}},
+  {"method":"GET","path":"/api/assessment/search","source":"src/index.ts:371","declaredAt":"src/index.ts:371","stale":false,"snapshot":false,"tenants":["assessment"],"kind":"read","family":"search","cedarAction":"ViewAssessment","actions":["ViewAssessment"],"holders":["assessment/assessor","assessment/lead-assessor","assessment/program-lead"],"writePolicy":null,"pageId":null,"coveredBy":["search"],"v2":{"decision":"read","tool":"search","note":"mapsTo"}},
+  {"method":"GET","path":"/api/assessment/search/answer","source":"src/index.ts:371","declaredAt":"src/index.ts:371","stale":false,"snapshot":false,"tenants":["assessment"],"kind":"read","family":"search","cedarAction":"ViewAssessment","actions":["ViewAssessment"],"holders":["assessment/assessor","assessment/lead-assessor","assessment/program-lead"],"writePolicy":null,"pageId":null,"coveredBy":["search"],"v2":{"decision":"read","tool":"search","note":"mapsTo"}},
+  {"method":"GET","path":"/api/social/search","source":"src/index.ts:386","declaredAt":"src/index.ts:386","stale":false,"snapshot":false,"tenants":["social"],"kind":"read","family":"search","cedarAction":"ViewSocial","actions":["ViewSocial"],"socialGate":true,"holders":["social/community-admin","social/moderator","social/participant"],"writePolicy":null,"pageId":null,"coveredBy":["search","activity","call"],"v2":{"decision":"read","tool":"search","note":"mapsTo"}},
+  {"method":"GET","path":"/api/social/search/answer","source":"src/index.ts:386","declaredAt":"src/index.ts:386","stale":false,"snapshot":false,"tenants":["social"],"kind":"read","family":"search","cedarAction":"ViewSocial","actions":["ViewSocial"],"socialGate":true,"holders":["social/community-admin","social/moderator","social/participant"],"writePolicy":null,"pageId":null,"coveredBy":["search"],"v2":{"decision":"read","tool":"search","note":"mapsTo"}},
+  {"method":"GET","path":"/api/pipelines/search","source":"src/index.ts:431","declaredAt":"src/index.ts:431","stale":false,"snapshot":false,"tenants":["pipelines"],"kind":"read","family":"search","cedarAction":"ViewPipelines","actions":["ViewPipelines"],"holders":["pipelines/author","pipelines/operator","pipelines/pipeline-admin"],"writePolicy":null,"pageId":null,"coveredBy":["search"],"v2":{"decision":"read","tool":"search","note":"mapsTo"}},
+  {"method":"GET","path":"/api/pipelines/search/answer","source":"src/index.ts:431","declaredAt":"src/index.ts:431","stale":false,"snapshot":false,"tenants":["pipelines"],"kind":"read","family":"search","cedarAction":"ViewPipelines","actions":["ViewPipelines"],"holders":["pipelines/author","pipelines/operator","pipelines/pipeline-admin"],"writePolicy":null,"pageId":null,"coveredBy":["search"],"v2":{"decision":"read","tool":"search","note":"mapsTo"}},
+  {"method":"GET","path":"/api/access/search","source":"src/index.ts:435","declaredAt":"src/index.ts:435","stale":false,"snapshot":false,"tenants":["access"],"kind":"read","family":"search","cedarAction":"ViewAccess","actions":["ViewAccess"],"holders":["access/access-admin","access/approver","access/requester"],"writePolicy":null,"pageId":null,"coveredBy":["search"],"v2":{"decision":"read","tool":"search","note":"mapsTo"}},
+  {"method":"GET","path":"/api/access/search/answer","source":"src/index.ts:435","declaredAt":"src/index.ts:435","stale":false,"snapshot":false,"tenants":["access"],"kind":"read","family":"search","cedarAction":"ViewAccess","actions":["ViewAccess"],"holders":["access/access-admin","access/approver","access/requester"],"writePolicy":null,"pageId":null,"coveredBy":["search"],"v2":{"decision":"read","tool":"search","note":"mapsTo"}},
   {"method":"PAGE","path":"/iq/work","source":"portal/src/components/shell/portalCommands.ts:114","tenants":["orgiq"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Automate","group":"Build","roles":null,"pageId":"automate","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
   {"method":"PAGE","path":"/iq/work/changes","source":"portal/src/components/shell/portalCommands.ts:117","tenants":["orgiq"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Graph updates","group":"Build","roles":null,"pageId":"graph-updates","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
   {"method":"PAGE","path":"/iq/work/queue","source":"portal/src/components/shell/portalCommands.ts:119","tenants":["orgiq"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Work Queue","group":"Build","roles":null,"pageId":"work-queue","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
@@ -6368,45 +6399,49 @@
   {"method":"PAGE","path":"/assessment/rubric","source":"portal/src/components/shell/portalCommands.ts:277","tenants":["assessment"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Rubric","group":"Informatics","roles":null,"pageId":"rubric","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
   {"method":"PAGE","path":"/assessment/runs","source":"portal/src/components/shell/portalCommands.ts:279","tenants":["assessment"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Runs","group":"System","roles":null,"pageId":"runs","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
   {"method":"PAGE","path":"/assessment/configuration","source":"portal/src/components/shell/portalCommands.ts:281","tenants":["assessment"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Configuration","group":"System","roles":["assessor","lead-assessor","program-lead"],"pageId":"assessment-configuration","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
-  {"method":"PAGE","path":"/social/channels","source":"portal/src/components/shell/portalCommands.ts:285","tenants":["social"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Channels","group":"Talk","roles":null,"pageId":"channels","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
-  {"method":"PAGE","path":"/social/dms","source":"portal/src/components/shell/portalCommands.ts:290","tenants":["social"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Direct messages","group":"Talk","roles":null,"pageId":"direct-messages","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
-  {"method":"PAGE","path":"/social/calls","source":"portal/src/components/shell/portalCommands.ts:292","tenants":["social"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Calls","group":"Meet","roles":null,"pageId":"calls","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
-  {"method":"PAGE","path":"/social/rooms","source":"portal/src/components/shell/portalCommands.ts:294","tenants":["social"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Hangouts","group":"Meet","roles":null,"pageId":"hangouts","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
-  {"method":"PAGE","path":"/social/contacts","source":"portal/src/components/shell/portalCommands.ts:296","tenants":["social"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Contacts","group":"People","roles":null,"pageId":"contacts","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
-  {"method":"PAGE","path":"/social/teams","source":"portal/src/components/shell/portalCommands.ts:298","tenants":["social"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Teams","group":"People","roles":null,"pageId":"teams","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
-  {"method":"PAGE","path":"/social/profile","source":"portal/src/components/shell/portalCommands.ts:300","tenants":["social"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Profile","group":"People","roles":null,"pageId":"profile","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
-  {"method":"PAGE","path":"/social/recordings","source":"portal/src/components/shell/portalCommands.ts:302","tenants":["social"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Recordings","group":"Library","roles":null,"pageId":"recordings","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
-  {"method":"PAGE","path":"/social/work-graph","source":"portal/src/components/shell/portalCommands.ts:304","tenants":["social"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Work graph","group":"Library","roles":null,"pageId":"work-graph","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
-  {"method":"PAGE","path":"/social/decks/new","source":"portal/src/components/shell/portalCommands.ts:306","tenants":["social"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"New deck","group":"Library","roles":null,"pageId":"deck-templates","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
-  {"method":"PAGE","path":"/social/configuration","source":"portal/src/components/shell/portalCommands.ts:308","tenants":["social"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Configuration","group":"System","roles":null,"pageId":"social-configuration","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
-  {"method":"PAGE","path":"/pipelines/definitions","source":"portal/src/components/shell/portalCommands.ts:310","tenants":["pipelines"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Definitions","group":"Catalog","roles":null,"pageId":"definitions","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
-  {"method":"PAGE","path":"/pipelines/workflows","source":"portal/src/components/shell/portalCommands.ts:315","tenants":["pipelines"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Workflows","group":"Catalog","roles":null,"pageId":"workflows","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
-  {"method":"PAGE","path":"/pipelines/queues","source":"portal/src/components/shell/portalCommands.ts:317","tenants":["pipelines"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Queues","group":"Runs","roles":null,"pageId":"queues","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
-  {"method":"PAGE","path":"/pipelines/runs","source":"portal/src/components/shell/portalCommands.ts:318","tenants":["pipelines"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Runs","group":"Runs","roles":null,"pageId":"runs","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
-  {"method":"PAGE","path":"/pipelines/activity","source":"portal/src/components/shell/portalCommands.ts:320","tenants":["pipelines"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Work graph","group":"Runs","roles":null,"pageId":"work-graph","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
-  {"method":"PAGE","path":"/pipelines/approvals","source":"portal/src/components/shell/portalCommands.ts:322","tenants":["pipelines"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Approvals","group":"Runs","roles":null,"pageId":"approvals","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
-  {"method":"PAGE","path":"/pipelines/artifacts","source":"portal/src/components/shell/portalCommands.ts:324","tenants":["pipelines"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Artifacts","group":"Runs","roles":null,"pageId":"artifacts","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
-  {"method":"PAGE","path":"/pipelines/decks","source":"portal/src/components/shell/portalCommands.ts:326","tenants":["pipelines"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Run reports","group":"Runs","roles":null,"pageId":"run-reports","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
-  {"method":"PAGE","path":"/pipelines/decks/new","source":"portal/src/components/shell/portalCommands.ts:328","tenants":["pipelines"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"New run report","group":"Runs","roles":null,"pageId":"deck-templates","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
-  {"method":"PAGE","path":"/pipelines/agents","source":"portal/src/components/shell/portalCommands.ts:330","tenants":["pipelines"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Agents","group":"Sources","roles":null,"pageId":"agents","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
-  {"method":"PAGE","path":"/pipelines/bots","source":"portal/src/components/shell/portalCommands.ts:332","tenants":["pipelines"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Bots","group":"Sources","roles":null,"pageId":"bots","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
-  {"method":"PAGE","path":"/pipelines/commands","source":"portal/src/components/shell/portalCommands.ts:334","tenants":["pipelines"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Commands","group":"Sources","roles":null,"pageId":"commands","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
-  {"method":"PAGE","path":"/pipelines/configuration","source":"portal/src/components/shell/portalCommands.ts:336","tenants":["pipelines"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Configuration","group":"System","roles":["pipeline-admin"],"pageId":"pipelines-configuration","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
-  {"method":"PAGE","path":"/pipelines/logging","source":"portal/src/components/shell/portalCommands.ts:339","tenants":["pipelines"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Logging","group":"System","roles":null,"pageId":"system-logging","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
-  {"method":"PAGE","path":"/access/catalog","source":"portal/src/components/shell/portalCommands.ts:341","tenants":["access"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Catalog","group":"Request","roles":null,"pageId":"catalog","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
-  {"method":"PAGE","path":"/access/requests","source":"portal/src/components/shell/portalCommands.ts:347","tenants":["access"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Requests","group":"Request","roles":null,"pageId":"requests","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
-  {"method":"PAGE","path":"/access/requests?status=open","source":"portal/src/components/shell/portalCommands.ts:349","tenants":["access"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Open requests","group":"Request","roles":null,"pageId":"open-requests","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
-  {"method":"PAGE","path":"/access/requests/new","source":"portal/src/components/shell/portalCommands.ts:351","tenants":["access"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"New request","group":"Request","roles":null,"pageId":"new-request","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
-  {"method":"PAGE","path":"/access/approvals","source":"portal/src/components/shell/portalCommands.ts:353","tenants":["access"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Approvals","group":"Approve","roles":["approver"],"pageId":"approvals","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
-  {"method":"PAGE","path":"/access/policies","source":"portal/src/components/shell/portalCommands.ts:355","tenants":["access"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Policies","group":"Govern","roles":null,"pageId":"policies","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
-  {"method":"PAGE","path":"/access/reviews","source":"portal/src/components/shell/portalCommands.ts:357","tenants":["access"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Reviews","group":"Govern","roles":null,"pageId":"reviews","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
-  {"method":"PAGE","path":"/access/reviews?status=open","source":"portal/src/components/shell/portalCommands.ts:359","tenants":["access"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Open reviews","group":"Govern","roles":null,"pageId":"open-reviews","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
-  {"method":"PAGE","path":"/access/audit","source":"portal/src/components/shell/portalCommands.ts:361","tenants":["access"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Audit","group":"Govern","roles":null,"pageId":"audit","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
-  {"method":"PAGE","path":"/access/configuration","source":"portal/src/components/shell/portalCommands.ts:363","tenants":["access"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Configuration","group":"System","roles":["access-admin"],"pageId":"access-configuration","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
-  {"method":"PAGE","path":"/access/settings","source":"portal/src/components/shell/portalCommands.ts:365","tenants":["access"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Delegation","group":"System","roles":null,"pageId":"access-settings","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
-  {"method":"PAGE","path":"/interviews/candidates","source":"portal/src/components/shell/portalCommands.ts:367","tenants":["interviews"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Candidates","group":"Hire","roles":["recruiter"],"pageId":"candidates","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
-  {"method":"PAGE","path":"/interviews/my-openings","source":"portal/src/components/shell/portalCommands.ts:371","tenants":["interviews"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"My openings","group":"Hire","roles":["hiring-manager"],"pageId":"my-openings","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
-  {"method":"PAGE","path":"/interviews/my-interviews","source":"portal/src/components/shell/portalCommands.ts:373","tenants":["interviews"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"My interviews","group":"Interview","roles":["interviewer"],"pageId":"my-interviews","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
-  {"method":"PAGE","path":"/interviews/upcoming","source":"portal/src/components/shell/portalCommands.ts:375","tenants":["interviews"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Upcoming","group":"Hire","roles":["recruiter"],"pageId":"upcoming","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}}
+  {"method":"PAGE","path":"/assessment/logging","source":"portal/src/components/shell/portalCommands.ts:285","tenants":["assessment"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Logging","group":"System","roles":null,"pageId":"system-logging","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
+  {"method":"PAGE","path":"/social/channels","source":"portal/src/components/shell/portalCommands.ts:287","tenants":["social"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Channels","group":"Talk","roles":null,"pageId":"channels","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
+  {"method":"PAGE","path":"/social/dms","source":"portal/src/components/shell/portalCommands.ts:292","tenants":["social"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Direct messages","group":"Talk","roles":null,"pageId":"direct-messages","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
+  {"method":"PAGE","path":"/social/calls","source":"portal/src/components/shell/portalCommands.ts:294","tenants":["social"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Calls","group":"Meet","roles":null,"pageId":"calls","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
+  {"method":"PAGE","path":"/social/rooms","source":"portal/src/components/shell/portalCommands.ts:296","tenants":["social"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Hangouts","group":"Meet","roles":null,"pageId":"hangouts","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
+  {"method":"PAGE","path":"/social/contacts","source":"portal/src/components/shell/portalCommands.ts:298","tenants":["social"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Contacts","group":"People","roles":null,"pageId":"contacts","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
+  {"method":"PAGE","path":"/social/teams","source":"portal/src/components/shell/portalCommands.ts:300","tenants":["social"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Teams","group":"People","roles":null,"pageId":"teams","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
+  {"method":"PAGE","path":"/social/profile","source":"portal/src/components/shell/portalCommands.ts:302","tenants":["social"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Profile","group":"People","roles":null,"pageId":"profile","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
+  {"method":"PAGE","path":"/social/recordings","source":"portal/src/components/shell/portalCommands.ts:304","tenants":["social"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Recordings","group":"Library","roles":null,"pageId":"recordings","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
+  {"method":"PAGE","path":"/social/meetings","source":"portal/src/components/shell/portalCommands.ts:306","tenants":["social"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Meetings","group":"Library","roles":null,"pageId":"meetings","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
+  {"method":"PAGE","path":"/social/work-graph","source":"portal/src/components/shell/portalCommands.ts:308","tenants":["social"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Work graph","group":"Library","roles":null,"pageId":"work-graph","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
+  {"method":"PAGE","path":"/social/decks/new","source":"portal/src/components/shell/portalCommands.ts:310","tenants":["social"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"New deck","group":"Library","roles":null,"pageId":"deck-templates","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
+  {"method":"PAGE","path":"/social/configuration","source":"portal/src/components/shell/portalCommands.ts:312","tenants":["social"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Configuration","group":"System","roles":null,"pageId":"social-configuration","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
+  {"method":"PAGE","path":"/social/logging","source":"portal/src/components/shell/portalCommands.ts:314","tenants":["social"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Logging","group":"System","roles":null,"pageId":"system-logging","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
+  {"method":"PAGE","path":"/pipelines/definitions","source":"portal/src/components/shell/portalCommands.ts:316","tenants":["pipelines"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Definitions","group":"Catalog","roles":null,"pageId":"definitions","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
+  {"method":"PAGE","path":"/pipelines/workflows","source":"portal/src/components/shell/portalCommands.ts:321","tenants":["pipelines"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Workflows","group":"Catalog","roles":null,"pageId":"workflows","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
+  {"method":"PAGE","path":"/pipelines/queues","source":"portal/src/components/shell/portalCommands.ts:323","tenants":["pipelines"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Queues","group":"Runs","roles":null,"pageId":"queues","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
+  {"method":"PAGE","path":"/pipelines/runs","source":"portal/src/components/shell/portalCommands.ts:324","tenants":["pipelines"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Runs","group":"Runs","roles":null,"pageId":"runs","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
+  {"method":"PAGE","path":"/pipelines/activity","source":"portal/src/components/shell/portalCommands.ts:326","tenants":["pipelines"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Work graph","group":"Runs","roles":null,"pageId":"work-graph","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
+  {"method":"PAGE","path":"/pipelines/approvals","source":"portal/src/components/shell/portalCommands.ts:328","tenants":["pipelines"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Approvals","group":"Runs","roles":null,"pageId":"approvals","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
+  {"method":"PAGE","path":"/pipelines/artifacts","source":"portal/src/components/shell/portalCommands.ts:330","tenants":["pipelines"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Artifacts","group":"Runs","roles":null,"pageId":"artifacts","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
+  {"method":"PAGE","path":"/pipelines/decks","source":"portal/src/components/shell/portalCommands.ts:332","tenants":["pipelines"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Run reports","group":"Runs","roles":null,"pageId":"run-reports","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
+  {"method":"PAGE","path":"/pipelines/decks/new","source":"portal/src/components/shell/portalCommands.ts:334","tenants":["pipelines"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"New run report","group":"Runs","roles":null,"pageId":"deck-templates","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
+  {"method":"PAGE","path":"/pipelines/agents","source":"portal/src/components/shell/portalCommands.ts:336","tenants":["pipelines"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Agents","group":"Sources","roles":null,"pageId":"agents","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
+  {"method":"PAGE","path":"/pipelines/bots","source":"portal/src/components/shell/portalCommands.ts:338","tenants":["pipelines"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Bots","group":"Sources","roles":null,"pageId":"bots","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
+  {"method":"PAGE","path":"/pipelines/commands","source":"portal/src/components/shell/portalCommands.ts:340","tenants":["pipelines"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Commands","group":"Sources","roles":null,"pageId":"commands","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
+  {"method":"PAGE","path":"/pipelines/configuration","source":"portal/src/components/shell/portalCommands.ts:342","tenants":["pipelines"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Configuration","group":"System","roles":["pipeline-admin"],"pageId":"pipelines-configuration","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
+  {"method":"PAGE","path":"/pipelines/logging","source":"portal/src/components/shell/portalCommands.ts:345","tenants":["pipelines"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Logging","group":"System","roles":null,"pageId":"system-logging","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
+  {"method":"PAGE","path":"/access/catalog","source":"portal/src/components/shell/portalCommands.ts:347","tenants":["access"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Catalog","group":"Request","roles":null,"pageId":"catalog","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
+  {"method":"PAGE","path":"/access/requests","source":"portal/src/components/shell/portalCommands.ts:353","tenants":["access"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Requests","group":"Request","roles":null,"pageId":"requests","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
+  {"method":"PAGE","path":"/access/requests?status=open","source":"portal/src/components/shell/portalCommands.ts:355","tenants":["access"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Open requests","group":"Request","roles":null,"pageId":"open-requests","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
+  {"method":"PAGE","path":"/access/requests/new","source":"portal/src/components/shell/portalCommands.ts:357","tenants":["access"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"New request","group":"Request","roles":null,"pageId":"new-request","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
+  {"method":"PAGE","path":"/access/approvals","source":"portal/src/components/shell/portalCommands.ts:359","tenants":["access"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Approvals","group":"Approve","roles":["approver"],"pageId":"approvals","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
+  {"method":"PAGE","path":"/access/policies","source":"portal/src/components/shell/portalCommands.ts:361","tenants":["access"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Policies","group":"Govern","roles":null,"pageId":"policies","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
+  {"method":"PAGE","path":"/access/reviews","source":"portal/src/components/shell/portalCommands.ts:363","tenants":["access"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Reviews","group":"Govern","roles":null,"pageId":"reviews","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
+  {"method":"PAGE","path":"/access/reviews?status=open","source":"portal/src/components/shell/portalCommands.ts:365","tenants":["access"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Open reviews","group":"Govern","roles":null,"pageId":"open-reviews","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
+  {"method":"PAGE","path":"/access/audit","source":"portal/src/components/shell/portalCommands.ts:367","tenants":["access"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Audit","group":"Govern","roles":null,"pageId":"audit","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
+  {"method":"PAGE","path":"/access/configuration","source":"portal/src/components/shell/portalCommands.ts:369","tenants":["access"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Configuration","group":"System","roles":["access-admin"],"pageId":"access-configuration","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
+  {"method":"PAGE","path":"/access/logging","source":"portal/src/components/shell/portalCommands.ts:371","tenants":["access"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Logging","group":"System","roles":null,"pageId":"system-logging","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
+  {"method":"PAGE","path":"/access/settings","source":"portal/src/components/shell/portalCommands.ts:373","tenants":["access"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Delegation","group":"System","roles":null,"pageId":"access-settings","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
+  {"method":"PAGE","path":"/interviews/candidates","source":"portal/src/components/shell/portalCommands.ts:375","tenants":["interviews"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Candidates","group":"Hire","roles":["recruiter"],"pageId":"candidates","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
+  {"method":"PAGE","path":"/interviews/my-openings","source":"portal/src/components/shell/portalCommands.ts:379","tenants":["interviews"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"My openings","group":"Hire","roles":["hiring-manager"],"pageId":"my-openings","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
+  {"method":"PAGE","path":"/interviews/my-interviews","source":"portal/src/components/shell/portalCommands.ts:381","tenants":["interviews"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"My interviews","group":"Interview","roles":["interviewer"],"pageId":"my-interviews","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
+  {"method":"PAGE","path":"/interviews/upcoming","source":"portal/src/components/shell/portalCommands.ts:383","tenants":["interviews"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Upcoming","group":"Hire","roles":["recruiter"],"pageId":"upcoming","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}}
  ]
 }
