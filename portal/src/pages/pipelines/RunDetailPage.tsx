@@ -15,16 +15,19 @@
 // active pipelines tenant, and the run existing now). The footer reads
 // "<run> huddle"; Huddle opens the run's call, Message focuses the Discussion.
 
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
-import { IconButton, Tooltip, CloseIcon, Button, ConfirmDialog, DetailSection, EmptyState, Inline, InlineAlert, LoadingState, MetaLine, PageHeader, PlayCircleIcon, Stack, Tabs, useHeaderDensity } from '@connorhoehn/ui-components/shared';
+import { Button, ConfirmButton, DetailSection, EmptyState, Inline, InlineAlert, LoadingState, MetaLine, PlayCircleIcon, Stack, Tabs } from '@connorhoehn/ui-components/shared';
+import { CollectionRecordFrame } from '../../components/collections/CollectionRecordFrame';
+import { useFetch } from '../../hooks/useFetch';
+import { relativeTime } from '../../lib/relativeTime';
 import { UnavailableNotice } from '../../components/UnavailableNotice';
 import { useCapabilities } from '../../lib/capabilities';
 import { writeJson } from '../../lib/writeJson';
 import { isTerminalRun } from './runActions';
 import { RERUN_PATH, useDryRun } from './useDryRun';
 import { RESTARTED_WHERE, canRerun, definitionHref } from '../../lib/pipelineDefinitions';
-import { runHref, type DefinitionKind } from '../../lib/pipelineRuns';
+import { kindLabel, runHref, runStatusChip, runsQuery, type DefinitionKind, type RunListResponse } from '../../lib/pipelineRuns';
 import { useGatewayOptional } from '@connorhoehn/realtime-modules/client';
 import { PipelineDiscussion, PipelinePresence } from './PipelineRealtime';
 import { useCallBlock } from '../../lib/conversationCall';
@@ -37,7 +40,7 @@ import { eventsSource, runChannel } from './pipelinesRealtime';
 import { useCrumbLabel } from '../../lib/crumbLabels';
 import { RunTimeline } from '../../components/runs/RunTimeline';
 import {
-  PipelineRunArtifacts, PipelineRunSteps, PipelineRunSummary, usePipelineRun,
+  PipelineRunArtifacts, PipelineRunStatusChip, PipelineRunSteps, PipelineRunSummary, usePipelineRun,
 } from '../../components/runs/PipelineRunParts';
 
 export interface RunDetailPageProps {
@@ -58,10 +61,8 @@ export default function RunDetailPage({ apiBase = '/api/pipelines/runs', listPat
   const [searchParams, setSearchParams] = useSearchParams();
   const onActivity = searchParams.get('tab') === 'activity' && realtime;
   const setRunTab = (next: string) => setSearchParams(prev => { const p = new URLSearchParams(prev); if (next === 'activity') p.set('tab', next); else p.delete('tab'); return p; });
-  const [confirming, setConfirming] = useState(false);
   const [cancelError, setCancelError] = useState<string | null>(null);
   const [cancelling, setCancelling] = useState(false);
-  const back = { label: 'Runs', to: listPath, onClick: (e: { preventDefault: () => void }) => { e.preventDefault(); navigate(listPath); } };
   const runId = id ?? null;
   const { run, artifacts, steps, error, loading, eventsUrl, refresh } = usePipelineRun(apiBase, runId);
   // PL-2: a failed or cancelled workflow dry-run is re-run here; the new run opens in its place.
@@ -69,8 +70,27 @@ export default function RunDetailPage({ apiBase = '/api/pipelines/runs', listPat
   // The event stream is the gateway's while it is connected; the BFF's SSE is the offline fallback only.
   const live = eventsSource(useGatewayOptional()?.connectionState) === 'gateway';
   const recorded = useMemo(() => (run ? recordedRunActivity(run, steps) : []), [run, steps]);
-  // Both views share header geometry so switching tabs does not shift content.
-  const headerDensity = useHeaderDensity({ contentKind: 'graph', headerId: 'pipelines-run' });
+  // The runs list as the flush rail beside the record (ledger S-13, the one record frame): the list's 200 latest
+  // runs grouped by status, found by title; a row reopens a run in place.
+  const [query, setQuery] = useState('');
+  const list = useFetch<RunListResponse>(`${apiBase}${runsQuery({ limit: 200 })}`, 30_000);
+  const listed = (list.data?.runs ?? []).filter((r) => !query.trim() || r.context.title.toLowerCase().includes(query.trim().toLowerCase()));
+  const statuses = [...new Set(listed.map((r) => r.status))];
+  const frame = (record: ReactNode, extra: { badge?: ReactNode; actions?: ReactNode; conversation?: ReactNode } = {}) => (
+    <CollectionRecordFrame
+      title="Runs" description={run?.context.title ?? 'One run: its context, its steps, what it produced and its events.'}
+      listTitle="Runs" listLabel="runs" {...(list.data ? { count: listed.length } : {})}
+      search={{ value: query, onChange: setQuery, placeholder: 'Find a run' }}
+      groups={statuses.map((st) => ({ id: st, title: runStatusChip(st).label, count: listed.filter((r) => r.status === st).length }))}
+      rows={listed.map((r) => ({ id: r.id, groupId: r.status, title: r.context.title,
+        subline: [kindLabel(r.context.kind), r.startedAt ? relativeTime(r.startedAt) : null].filter(Boolean).join(' · ') }))}
+      currentId={runId} onOpen={(next) => navigate(runHref(listPath, next))}
+      loading={list.isLoading && !list.data} error={list.error} onRetry={list.refresh}
+      narrow={{ onBack: () => navigate(listPath), backLabel: 'All runs' }}
+      railType="app" data-testid="pipeline-run-frame" {...extra}>
+      {record}
+    </CollectionRecordFrame>
+  );
   // The trail reads the run's title once it loads, not "Runs › Runs".
   useCrumbLabel(id, run?.context.title);
   // The run's huddle: its lobby is the run's channel; the footer's Huddle walks into it.
@@ -79,23 +99,21 @@ export default function RunDetailPage({ apiBase = '/api/pipelines/runs', listPat
 
   if (error && !run) {
     const notFound = /404|not found|No run/i.test(error);
-    return (
+    return frame(
       <Stack gap="md" data-testid="pipeline-run-missing">
-        <PageHeader title="Run" back={back} />
         {notFound ? (
           <EmptyState align="start" title="Run not found" description={`No run with id ${runId ?? ''} — it may belong to a source that was pruned.`} />
         ) : (
           <UnavailableNotice error={error} what="this run" source="Runs are projected from the jobs, bot runs and commands tables" onRetry={refresh} />
         )}
-      </Stack>
+      </Stack>,
     );
   }
-  if (!run) return <LoadingState label={loading ? 'Loading run…' : 'Loading…'} />;
+  if (!run) return frame(<LoadingState label={loading ? 'Loading run…' : 'Loading…'} />);
 
   // Absent (not disabled) for a role without CancelRun, and for a finished run.
   const canCancel = cancelable && can('CancelRun') && !isTerminalRun(run.status);
   const cancel = async () => {
-    setConfirming(false);
     setCancelling(true);
     setCancelError(null);
     const res = await writeJson<{ status: string }>(`${apiBase}/${encodeURIComponent(run.id)}/cancel`, 'POST');
@@ -104,35 +122,21 @@ export default function RunDetailPage({ apiBase = '/api/pipelines/runs', listPat
     refresh();
   };
 
-  return (
-    <Stack gap="md" className="h-full min-h-0">
-      <PageHeader
-        {...headerDensity.headerProps}
-        title="Run"
-        description="One run: its context, its steps, what it produced and its events."
-        back={back}
-        {...((canCancel || realtime) ? {
-          actions: (
-            <Inline gap="sm" align="center">
-              {realtime && <PipelinePresence channel={runChannel(run.id)} />}
-              {canCancel && (
-                <Tooltip content="Cancel run"><IconButton size="sm" aria-label="Cancel run" icon={<CloseIcon />} data-testid="pipeline-run-cancel" disabled={cancelling} onClick={() => setConfirming(true)} /></Tooltip>
-              )}
-            </Inline>
-          ),
-        } : {})}
-      />
+  const actions = (canCancel || realtime) ? (
+    <Inline gap="sm" align="center">
+      {realtime && <PipelinePresence channel={runChannel(run.id)} />}
+      {canCancel && (
+        // Confirmed in place, never a modal: it goes through the run's source, a queued or claimed job or a running
+        // assessment command; anything else is stopped where it runs, and the ledger says so.
+        <ConfirmButton size="sm" variant="secondary" tone="destructive" label="Cancel run" question="Cancel this run?" confirmLabel="Cancel run" cancelLabel="Keep it"
+          busy={cancelling} onConfirm={cancel} data-testid="pipeline-run-cancel" />
+      )}
+    </Inline>
+  ) : undefined;
+
+  return frame(
+    <>
       {cancelError && <InlineAlert tone="error" onDismiss={() => setCancelError(null)}>{cancelError}</InlineAlert>}
-      <ConfirmDialog
-        open={confirming}
-        title="Cancel this run?"
-        body={`${run.context.title} is cancelled through its source — a queued or claimed job, or a running assessment command. Anything else is stopped where it runs, and the ledger will say so.`}
-        confirmLabel="Cancel run"
-        cancelLabel="Keep it"
-        tone="destructive"
-        onConfirm={() => { void cancel(); }}
-        onCancel={() => setConfirming(false)}
-      />
       {realtime && (
         // shrink-0: the tab strip clips its own overflow, so as a flex child of this h-full column it was squeezed to 1px
         // (the tabs existed but could not be seen or clicked) whenever the sections below were taller than the pane.
@@ -145,7 +149,7 @@ export default function RunDetailPage({ apiBase = '/api/pipelines/runs', listPat
           the same projection and stream as /pipelines/activity, scoped to this run. Pipelines door only.
           Its own tab, full height — the same pattern as the initiative and the team scorecard. */}
       {onActivity && (
-        <Stack gap="none" className="flex-1 min-h-0" data-testid="pipeline-run-activity">
+        <Stack gap="none" className="h-[calc(100vh-14rem)] min-h-[24rem]" data-testid="pipeline-run-activity">
           <WorkGraphActivity subject={{ kind: 'run', id: run.id }} cursorChannel={runChannel(run.id)} title={run.context.title} mode="full" className="h-full min-h-0 w-full" />
         </Stack>
       )}
@@ -206,15 +210,19 @@ export default function RunDetailPage({ apiBase = '/api/pipelines/runs', listPat
             />
           </DetailSection>
         )}
-        {/* The discussion is the page's last section: its composer is the column's
-            last content, with nothing laid out below it. */}
-        {realtime && (
-          <DetailSection as="h2" title="Discussion" data-testid="pipeline-run-discussion">
-            <PipelineDiscussion channel={runChannel(run.id)} focusTarget />
-          </DetailSection>
-        )}
         </Stack>
       )}
-    </Stack>
+    </>,
+    {
+      badge: <PipelineRunStatusChip status={run.status} />,
+      ...(actions ? { actions } : {}),
+      // The run's discussion is the record's conversation, at the column's full width after the record, so its
+      // composer is the column's last content with nothing laid out below it.
+      ...(realtime && !onActivity ? { conversation: (
+        <DetailSection as="h2" title="Discussion" data-testid="pipeline-run-discussion">
+          <PipelineDiscussion channel={runChannel(run.id)} focusTarget />
+        </DetailSection>
+      ) } : {}),
+    },
   );
 }
