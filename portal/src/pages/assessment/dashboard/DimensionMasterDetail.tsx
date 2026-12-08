@@ -31,6 +31,7 @@ import {
   Tabs,
   useRailFold,
   useToast,
+  useViewportWidth,
   type TabItem,
 } from '@connorhoehn/ui-components/shared';
 import { isOpenFollowUp } from '../assessmentFormat';
@@ -478,6 +479,9 @@ export function DimensionMasterDetail({ dimensions, selectedId, onSelect, teamId
   const effectiveId = filtered.some((dimension) => dimension.id === selectedId) ? selectedId : fallbackId;
   // The rail folds to a strip (the library rail fold, remembered per device and band).
   const fold = useRailFold({ storageKey: 'assessment.dimension-rail' });
+  // A drag handle beside the rail turns off ExplorerLayout's narrow form, so under 40rem the rail and the dimension stack
+  // instead of squeezing the detail and its docked composer into a sliver (S-13 walk at 390).
+  const narrow = useViewportWidth() < 640;
   // AT-9: the team's N/A requests mark their rows in the list; refetched
   // whenever the pane reports a change (a request or a decision).
   const { data: exceptionData, refresh: refreshExceptions } = useFetch<{ exceptions: TeamException[] }>(
@@ -494,7 +498,7 @@ export function DimensionMasterDetail({ dimensions, selectedId, onSelect, teamId
     <ExplorerLayout
       className="assessment-dimension-layout min-h-0 flex-1"
       railWidth="lg"
-      railResize={{ minPx: 300, maxPx: 560, storageKey: 'assessment.dimension-rail.width' }}
+      {...(narrow ? {} : { railResize: { minPx: 300, maxPx: 560, storageKey: 'assessment.dimension-rail.width' } })}
       railTitle="Dimensions"
       railHeading="compact"
       railCount={filtered.length}
