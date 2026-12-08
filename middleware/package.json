@@ -18,6 +18,7 @@
     "milo-judge": "tsx ../scripts/milo-judge/judge.mts",
     "milo-judge:bakeoff": "tsx ../scripts/milo-judge/bakeoff.mts",
     "milo-judge:offline": "tsx ../scripts/milo-judge/judge.mts --rig scripted",
+    "milo-judge:latency": "tsx ../scripts/milo-judge/latency.mts",
     "milo-judge:test": "tsx --test ../scripts/milo-judge/judge.test.mts",
     "voice-gate:scripted": "tsx --test ../scripts/voice-harness/gate.test.mts",
     "voice-gate": "tsx ../scripts/voice-harness/gate.mts"

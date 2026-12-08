@@ -166,6 +166,8 @@ async function bindOwner(mod: { TurnOwner: new (deps: TurnOwnerDeps) => TurnOwne
     call: tenant.call,
     policy: tenant.policy,
     clock: { nowMs: () => clock.rel(), setTimeout: (fn, ms) => clock.setTimeout(fn, ms), clearTimeout: (h) => clock.clearTimeout(h as number) },
+    // Offline sweeps only (latency.mts --quiet-after): the turn owner's quiet wait after a finished sentence. Unset: the product's.
+    ...(Number(process.env.MILO_JUDGE_QUIET_AFTER_MS) > 0 ? { quietAfterMs: Number(process.env.MILO_JUDGE_QUIET_AFTER_MS) } : {}),
     relay: { push: () => { if (newLine) { audioStartsMs.push(clock.rel()); newLine = false; } }, clear: () => {} },
     voice: {
       id: 'tone', sampleRate: 24_000,

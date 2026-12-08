@@ -257,3 +257,11 @@ test('turn owner on the registered interviews policy: a follow-up without the na
     assert.deepEqual(scoreScenario(s, out).problems, [], s.id);
   }
 });
+
+test('latency.mts: a reply\'s gap counts from the last sentence final before its audio; quantiles are nearest-rank', async () => {
+  const { gapsOf, quantile } = await import('./latency.mts');
+  const s = { id: 'x', events: [{ atMs: 1000, kind: 'sentence', who: 'a', text: 'hi' }, { atMs: 1500, kind: 'onset', who: 'a' }, { atMs: 4000, kind: 'sentence', who: 'a', text: 'Milo?' }] } as unknown as Parameters<typeof gapsOf>[0];
+  assert.deepEqual(gapsOf(s, [3000, 6000, 500]).map((g) => g.gapMs), [2000, 2000]);
+  assert.equal(quantile([1, 2, 3, 4], 0.5), 2);
+  assert.equal(quantile([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], 0.9), 9);
+});
