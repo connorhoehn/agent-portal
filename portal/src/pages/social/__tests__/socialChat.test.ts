@@ -93,6 +93,16 @@ test('the DM rail carries each unread count, and none on the conversation being 
   assert.equal(rows.find((r) => r.channel === 'social:dm:u-mira:u-sana')?.unreadCount, undefined);
 });
 
+test('a muted DM row says so to the rail (S-10); an unmuted one carries no flag', () => {
+  const dms = [
+    { channel: 'social:dm:u-lena:u-sana', peers: [{ userId: 'u-lena', displayName: 'Lena Brandt' }], lastMessageAt: '2026-09-29T10:00:00Z', lastMessagePreview: 'hi', lastMessageUserId: 'u-lena', unreadCount: 0, muted: true },
+    { channel: 'social:dm:u-mira:u-sana', peers: [{ userId: 'u-mira', displayName: 'Mira Okafor' }], lastMessageAt: '2026-09-29T09:00:00Z', lastMessagePreview: 'yo', lastMessageUserId: 'u-mira', unreadCount: 0 },
+  ];
+  const rows = dmRailItems(dms, null, 'u-sana', []);
+  assert.equal(rows.find((r) => r.channel === 'social:dm:u-lena:u-sana')?.muted, true);
+  assert.equal('muted' in rows.find((r) => r.channel === 'social:dm:u-mira:u-sana')!, false);
+});
+
 // ── The chat rail's extras (SocialChatWorkspace) ────────────────────────────
 
 test('DM rows carry a presence dot; channel rows none', () => {

@@ -95,6 +95,8 @@ export interface SocialRailItem {
   unreadCount?: number;
   /** A call is running in this conversation (the library draws "Live" on the row). */
   live?: boolean;
+  /** You muted it (S-10): the row's name ends ", muted" for a screen reader and an unread row is not bold. */
+  muted?: boolean;
 }
 
 export const CHANNEL_PREFIX = 'social:ch:';
@@ -189,6 +191,7 @@ export function dmRailItem(dm: SocialDm): SocialRailItem {
     ...(preview !== undefined ? { lastMessagePreview: preview } : {}),
     ...(at !== undefined ? { lastMessageAt: at } : {}),
     ...(dm.unreadCount ? { unreadCount: dm.unreadCount } : {}),
+    ...(dm.muted ? { muted: true } : {}),
   };
 }
 
