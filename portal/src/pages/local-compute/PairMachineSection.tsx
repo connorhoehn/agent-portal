@@ -197,7 +197,11 @@ export function PairMachineSection({ open, onClose, onPaired }: { open: boolean;
       <Stack gap="md">
         <MetaLine
           size="sm"
-          items={['Run this on the machine you want in the fleet. It claims the code with its own token; the token is written to ~/.claude-mem/orgiq-presence.json and shown nowhere else.']}
+          // W-13 (WB-55): what the machine needs before the command will work, and what a second pairing replaces.
+          items={[
+            'Run this on the machine you want in the fleet, from a checkout of this repository. It needs Node 20.19 or newer and the claude command signed in; the worker does not check either.',
+            'It claims the code with its own token, written to ~/.claude-mem/orgiq-presence.json and shown nowhere else. Pairing again on the same computer replaces that token, so the earlier pairing stops working.',
+          ]}
         />
         {error && <Banner variant="error">{error}</Banner>}
         {!pairing && !error && <LoadingState label="Minting a pairing code…" />}
