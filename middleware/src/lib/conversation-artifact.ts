@@ -24,6 +24,7 @@
 // Differences, on purpose: here both are PRIVATE run cards over the readable
 // transcript, and nothing is stored or posted without an explicit act.
 
+import { draftedDiagram, draftedPage } from '../mock/conversation-drafts.js';
 import { config } from '../config.js';
 import { agentcore } from '../providers/index.js';
 import {
@@ -31,7 +32,7 @@ import {
   type FlowExecutionContext, type FlowRunRow, type FlowRunStep,
 } from './flow-runs/index.js';
 import {
-  MAX_ACTIVE_RUNS_PER_USER, RUN_TTL_MS, MAX_SPANS, MAX_CONTENT, transcriptText,
+  MAX_ACTIVE_RUNS_PER_USER, RUN_TTL_MS, MAX_SPANS, MAX_CONTENT, transcriptText, leadSentence, peopleList,
   type SummarizeSpan, type TranscriptLine,
 } from './conversation-summarize.js';
 
@@ -130,35 +131,40 @@ const pick = (lines: readonly TranscriptLine[], max: number): TranscriptLine[] =
   return [...new Set(Array.from({ length: max }, (_, i) => Math.round((i * (lines.length - 1)) / (max - 1))))].map(i => lines[i]!);
 };
 
-/** Model-free diagram: the topic, then up to six messages in order, each a node; labels clip the message verbatim. */
+/** A diagram label: a lead sentence cut at a word, about 48 characters. */
+const shortStep = (text: string): string => {
+  const lead = leadSentence(text, 48);
+  return lead.length < text.length && !/[.?!]$/.test(lead) ? `${lead}…` : lead;
+};
+
+/** Model-free diagram: the topic, then up to six messages in order, each a node labelled by who said it and its lead. */
 export function diagramDigest(lines: readonly TranscriptLine[], title: string): { summary: string; content: string; format: 'drawio'; source_spans: string[] } {
   const picks = pick(lines, 6);
   const cells = [`<mxCell id="0"/>`, `<mxCell id="1" parent="0"/>`,
     `<mxCell id="topic" value="${escapeXml(plainLabel(title, 80) || 'Conversation')}" style="rounded=1;" vertex="1" parent="1"><mxGeometry x="40" y="20" width="200" height="50" as="geometry"/></mxCell>`];
   picks.forEach((l, i) => {
-    cells.push(`<mxCell id="m${i}" value="${escapeXml(plainLabel(`${l.author}: ${clip(l.text, 70)}`, 110))}" style="rounded=1;" vertex="1" parent="1"><mxGeometry x="40" y="${110 + i * 90}" width="320" height="60" as="geometry"/></mxCell>`);
+    cells.push(`<mxCell id="m${i}" value="${escapeXml(plainLabel(`${l.author.split(' ')[0] || l.author}: ${shortStep(l.text)}`, 110))}" style="rounded=1;" vertex="1" parent="1"><mxGeometry x="40" y="${110 + i * 90}" width="320" height="60" as="geometry"/></mxCell>`);
     cells.push(`<mxCell id="e${i}" edge="1" parent="1" source="${i === 0 ? 'topic' : `m${i - 1}`}" target="m${i}"><mxGeometry relative="1" as="geometry"/></mxCell>`);
   });
   return {
-    summary: `A flow of ${picks.length} message${picks.length === 1 ? '' : 's'} from the thread, in order.`,
+    summary: `The thread in ${picks.length} step${picks.length === 1 ? '' : 's'}, in the order ${peopleList(picks)} said them.`,
     content: `<mxGraphModel><root>${cells.join('')}</root></mxGraphModel>`,
     format: 'drawio',
-    source_spans: picks.map(l => clip(l.text, 70)),
+    source_spans: [...new Set(picks.map(l => leadSentence(l.text)))],
   };
 }
 
-/** Model-free page draft: what the thread says, quoted, kept apart from anything proposed. */
+/** Model-free page draft: the topic, then what the thread says, each point attributed and quoted verbatim. */
 export function pageDigest(lines: readonly TranscriptLine[], title: string): { summary: string; content: string; format: 'markdown'; source_spans: string[] } {
-  const picks = pick(lines, 8);
-  const quotes = picks.map(l => ({ author: l.author, text: clip(l.text, 200) }));
-  const people = new Set(lines.map(l => l.author));
-  const summary = `${lines.length} message${lines.length === 1 ? '' : 's'} from ${people.size} ${people.size === 1 ? 'person' : 'people'}.`;
+  const picks = pick(lines, 6);
+  const points = picks.map(l => ({ who: l.author.split(' ')[0] || l.author, text: leadSentence(l.text, 200) }));
+  const summary = `${title}: what ${peopleList(lines)} said, in order.`;
   return {
     summary,
-    content: [`# ${title}`, '', '## From the conversation', summary, '', ...quotes.map(q => `- ${q.author}: "${q.text}"`), '',
-      '## To decide', 'Nothing is proposed here; add decisions and next steps once the page is saved.'].join('\n'),
+    content: [`# ${title}`, '', `Drawn from ${lines.length} message${lines.length === 1 ? '' : 's'} in this conversation.`, '',
+      '## What the thread says', ...points.map(p => `- **${p.who}:** ${p.text}`)].join('\n'),
     format: 'markdown',
-    source_spans: quotes.map(q => q.text),
+    source_spans: [...new Set(points.map(p => p.text))],
   };
 }
 
@@ -237,7 +243,11 @@ export interface ArtifactFlow {
 
 async function draft(spec: ArtifactFlowSpec, run: FlowRunRow, lines: readonly TranscriptLine[], title: string, topic: string): Promise<{ envelope: unknown; unavailable?: string }> {
   const digest = spec.command === 'diagram' ? diagramDigest : pageDigest;
-  if (config.mock.agentcore) return { envelope: digest(lines, title) };
+  if (config.mock.agentcore) {
+    // A seeded conversation answers with what a drafter would write (mock/conversation-drafts.ts, ledger CO-7).
+    const drafted = spec.command === 'diagram' ? draftedDiagram(run.scope, lines, title) : draftedPage(run.scope, lines, title, topic);
+    return { envelope: drafted ?? digest(lines, title) };
+  }
   const mode = ARTIFACT_MODE[spec.command];
   try {
     const out = await agentcore.invokeAgent(ARTIFACT_AGENT_ID, {

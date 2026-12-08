@@ -83,15 +83,15 @@ describe('/agent document:create + meeting:create in Social', () => {
     expect(got.steps.map((s: { status: string }) => s.status)).toEqual(['completed', 'completed']);
     const doc = stepOf(got, 0).link!; const room = stepOf(got, 1).link!;
     expect(doc).toMatchObject({ kind: 'document', href: expect.stringMatching(/^\/api\/uploads\/[0-9a-f-]{36}$/) });
-    expect(room).toMatchObject({ kind: 'room', href: '/social/rooms?room=meeting-plan-the-kickoff', lobbyName: 'social:room:meeting-plan-the-kickoff' });
+    expect(room).toMatchObject({ kind: 'room', href: '/social/rooms?room=meeting-kickoff', lobbyName: 'social:room:meeting-kickoff' });
     // The file is in the conversation's upload store, owned by the requester, with the planner's body.
     const row = gatewayUploadsFixture.rows().find(r => doc.href!.endsWith(r.uploadId))!;
-    expect(row).toMatchObject({ channel: CHANNEL, uploader: 'u-sana', status: 'completed', contentType: 'text/markdown', filename: 'Notes plan the kickoff.md' });
+    expect(row).toMatchObject({ channel: CHANNEL, uploader: 'u-sana', status: 'completed', contentType: 'text/markdown', filename: 'Notes Kickoff.md' });
     const chunks: Buffer[] = [];
     for await (const chunk of gatewayUploadBackend().blobStore.createReadStream(row.uploadId)!) chunks.push(Buffer.from(chunk as Buffer));
     expect(Buffer.concat(chunks).toString('utf8')).toContain('## Agenda');
     // The room is the "New room" path's: org-visible, created by the requester.
-    expect(socialRoomsFixture.rows().find(r => r.slug === 'meeting-plan-the-kickoff')).toMatchObject({ name: 'Meeting: plan the kickoff', createdBy: 'u-sana', visibility: 'org' });
+    expect(socialRoomsFixture.rows().find(r => r.slug === 'meeting-kickoff')).toMatchObject({ name: 'Meeting: Kickoff', createdBy: 'u-sana', visibility: 'org' });
   });
 
   it('a requester without ManageChannels is refused at the room step: the document stands, the loop stops with the reason', async () => {
@@ -101,7 +101,7 @@ describe('/agent document:create + meeting:create in Social', () => {
     const got = (await status('u-sana', started.body.runId)).body;
     expect(got).toMatchObject({ stage: 'stopped', phase: 'failed', error: expect.stringContaining('Step 2 stopped the loop: 403') });
     expect(got.steps.map((s: { status: string }) => s.status)).toEqual(['completed', 'failed']);
-    expect(socialRoomsFixture.rows().some(r => r.slug === 'meeting-plan-the-kickoff')).toBe(false);
+    expect(socialRoomsFixture.rows().some(r => r.slug === 'meeting-kickoff')).toBe(false);
   });
 
   it('a member who lost the posting right before Approve is refused 403 there, and nothing is created', async () => {
@@ -110,7 +110,7 @@ describe('/agent document:create + meeting:create in Social', () => {
     expect((await approve('u-sana', started.body.runId)).status).toBe(403);
     expect((await status('u-sana', started.body.runId)).body.stage).toBe('awaiting-approval');
     expect(gatewayUploadsFixture.rows()).toHaveLength(0);
-    expect(socialRoomsFixture.rows().some(r => r.slug === 'meeting-plan-the-kickoff')).toBe(false);
+    expect(socialRoomsFixture.rows().some(r => r.slug === 'meeting-kickoff')).toBe(false);
   });
 
   it('a removed member fails closed at the step and creates nothing', async () => {

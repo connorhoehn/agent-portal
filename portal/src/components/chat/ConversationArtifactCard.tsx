@@ -37,7 +37,13 @@ export interface ConversationArtifactCardProps {
 }
 
 /** The graph draws a short label so neighbours do not overlap; the full text is the node's hover title and the outline below it. */
-const shortLabel = (label: string): string => (label.length > 14 ? `${label.slice(0, 13)}…` : label);
+// A node's label in the graph: whole words up to about 18 characters (the outline below carries the full step).
+const shortLabel = (label: string): string => {
+  if (label.length <= 18) return label;
+  const cut = label.slice(0, 18);
+  const at = cut.lastIndexOf(' ');
+  return `${(at > 6 ? cut.slice(0, at) : cut).replace(/[,:;]$/, '')}…`;
+};
 
 export default function ConversationArtifactCard({ runId, instruction, requestedBy, api, send, onDismiss, testIdPrefix = 'conversation-artifact', bare = false }: ConversationArtifactCardProps) {
   const [actionError, setActionError] = useState<string | null>(null);
@@ -72,7 +78,7 @@ export default function ConversationArtifactCard({ runId, instruction, requested
           <Stack gap="sm" data-testid={`${testIdPrefix}-result`}>
             {result.command === 'diagram'
               ? <>
-                <NodeGraph nodes={result.nodes.map(node => ({ id: node.id, label: shortLabel(node.label), sublabel: node.label }))} edges={result.edges}
+                <NodeGraph nodes={result.nodes.map(node => ({ id: node.id, label: shortLabel(node.label), sublabel: node.label, ...(node.id === 'topic' ? { group: 'center' } : {}) }))} edges={result.edges}
                   height={240} data-testid={`${testIdPrefix}-graph`} />
                 <MarkdownView markdown={result.nodes.map((node, i) => `${i + 1}. ${node.label}`).join('\n')} scale="sm" data-testid={`${testIdPrefix}-outline`} />
               </>

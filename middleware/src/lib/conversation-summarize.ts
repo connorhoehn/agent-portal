@@ -29,6 +29,7 @@
 // guard is the only change needed later), and its refusal lands as the
 // deterministic digest with `unavailable` naming why — the decks' rule.
 
+import { draftedSummary } from '../mock/conversation-drafts.js';
 import type { ChatMessage } from '@connorhoehn/realtime-modules/chat';
 import { config } from '../config.js';
 import { agentcore } from '../providers/index.js';
@@ -100,14 +101,32 @@ export function transcriptText(lines: readonly TranscriptLine[], fence: Fence = 
 
 const clip = (s: string, n: number): string => (s.length > n ? s.slice(0, n) : s);
 
-/** Deterministic, model-free digest: facts counted from the lines, quotes verbatim. */
+/**
+ * The first sentence of a message, verbatim (so it passes the quote check), with a leading @mention dropped;
+ * a long one is cut at a word, never mid-word. Ledger CO-7: the digest no longer quotes whole messages.
+ */
+export function leadSentence(text: string, max = 160): string {
+  const t = text.replace(/^(@[A-Z][\w'-]*(?: [A-Z][\w'-]*)?[,:]?\s+)+/, '').trim() || text.trim();
+  const end = t.search(/[.?!](\s|$)/);
+  const first = end >= 0 ? t.slice(0, end + 1) : t;
+  if (first.length <= max) return first;
+  const cut = first.slice(0, max);
+  return cut.slice(0, Math.max(cut.lastIndexOf(' '), 1)).replace(/[,;:]$/, '');
+}
+
+/** "Mira", "Mira and Theo", "Mira, Theo and Lena" — first names, in the order they spoke. */
+export function peopleList(lines: readonly TranscriptLine[]): string {
+  const names = [...new Set(lines.map(l => l.author.split(' ')[0] || l.author))];
+  return names.length <= 1 ? (names[0] ?? 'nobody') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+}
+
+/** Deterministic, model-free digest: who spoke, then each picked message's lead sentence, verbatim. */
 export function digestEnvelope(lines: readonly TranscriptLine[]): { summary: string; content: string; format: 'markdown'; source_spans: string[] } {
-  const people = new Set(lines.map(l => l.author));
   const picks = [...new Set([0, Math.floor((lines.length - 1) / 2), lines.length - 1])].filter(i => i >= 0).map(i => lines[i]!);
-  const quotes = picks.map(l => ({ author: l.author, text: clip(l.text, 200) }));
-  const summary = `${lines.length} message${lines.length === 1 ? '' : 's'} from ${people.size} ${people.size === 1 ? 'person' : 'people'}.`;
-  const content = ['## Summary', summary, '', '## Highlights', ...quotes.map(q => `- ${q.author}: "${q.text}"`)].join('\n');
-  return { summary, content, format: 'markdown', source_spans: quotes.map(q => q.text) };
+  const quotes = picks.map(l => ({ who: l.author.split(' ')[0] || l.author, text: leadSentence(l.text) }));
+  const summary = `${lines.length} message${lines.length === 1 ? '' : 's'} from ${peopleList(lines)}.`;
+  const content = ['## Summary', summary, '', '## Key points', ...quotes.map(q => `- **${q.who}:** ${q.text}`)].join('\n');
+  return { summary, content, format: 'markdown', source_spans: [...new Set(quotes.map(q => q.text))] };
 }
 
 /**
@@ -202,7 +221,8 @@ async function draft(spec: SummarizeFlowSpec, run: FlowRunRow, lines: readonly T
   if (config.mock.agentcore) {
     // No runtime is called, so nothing is spent: the start's hold goes back.
     await releaseAgentInvokeHold(holdIdOf(run));
-    return { envelope: digestEnvelope(lines) };
+    // A seeded conversation answers with what a drafter would write (mock/conversation-drafts.ts, ledger CO-7).
+    return { envelope: draftedSummary(run.scope, lines) ?? digestEnvelope(lines) };
   }
   // The ledger row for this run's drafter call (work item 16), keyed by the
   // run id the start's hold was bound to, so writing it settles that hold. A

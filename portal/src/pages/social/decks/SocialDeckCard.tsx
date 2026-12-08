@@ -17,6 +17,7 @@ import {
   MAX_POLLS, canSave, deckRunStatusOf, fetchDeckStatus, isTerminal, narrativeNotice, pollDelayMs, saveDeckRun, savedDeckId, socialDeckPaths,
   type DeckRunStatus,
 } from './socialDecksApi';
+import { chatDeckWarnings } from '../../../components/chat/deckWarnings';
 
 export interface SocialDeckCardProps {
   runId: string;
@@ -84,7 +85,7 @@ export default function SocialDeckCard({ runId, instruction, requestedBy, onPost
           {...(status ? { status: deckRunStatusOf(status) } : {})} defaultExpanded data-testid="social-deck-run" />
         {error && <InlineAlert tone="error" data-testid="social-deck-error">{error}</InlineAlert>}
         {notice && <InlineAlert tone="info" data-testid="social-deck-narrative">{notice}</InlineAlert>}
-        {status?.result?.warnings.map((warning) => <InlineAlert key={warning} tone="warning">{warning}</InlineAlert>)}
+        {chatDeckWarnings(status?.result?.warnings ?? []).map((warning) => <InlineAlert key={warning} tone="warning">{warning}</InlineAlert>)}
         {revision && status?.phase === 'completed' && (
           <PresentationView
             title={status.result?.title ?? 'Conversation deck'}

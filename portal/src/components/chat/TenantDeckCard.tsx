@@ -13,6 +13,7 @@ import { Button, Card, InlineAlert, Inline, Stack, T } from '@connorhoehn/ui-com
 import { ImageThumbnail } from '@connorhoehn/ui-components';
 import type { DeckPreviewResult } from '../decks/deckApi';
 import { tenantDeckAdapterOf } from './tenantDeck';
+import { chatDeckWarnings } from './deckWarnings';
 
 export interface TenantDeckCardProps {
   deckId: string;
@@ -81,7 +82,7 @@ export default function TenantDeckCard({ deckId, channel, instruction, notice = 
       {!loaded && !error && <T size="sm" tone="secondary" data-testid="tenant-deck-loading">Loading the {adapter.noun}…</T>}
       {error && <InlineAlert tone="error" data-testid="tenant-deck-error">{error}</InlineAlert>}
       {notice && <InlineAlert tone="info" data-testid="tenant-deck-narrative">{notice}</InlineAlert>}
-      {loaded?.warnings.map(warning => <InlineAlert key={warning} tone="warning">{warning}</InlineAlert>)}
+      {chatDeckWarnings(loaded?.warnings ?? []).map(warning => <InlineAlert key={warning} tone="warning">{warning}</InlineAlert>)}
       {revision && loaded && (
         <PresentationView title={loaded.title} subtitle={`Saved ${adapter.noun}`} revisions={[revision]} revisionId={revision.id}
           onRevisionChange={() => undefined} slideIndex={slideIndex} onSlideChange={setSlideIndex} maxSlideWidth={560} data-testid="tenant-deck-view" />

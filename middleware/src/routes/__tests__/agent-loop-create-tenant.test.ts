@@ -90,10 +90,10 @@ describe('assessment: document:create is the Documents tab\'s New, meeting:creat
     expect(docStep.link).toMatchObject({ kind: 'document', href: expect.stringMatching(/^\/assessment\/workspace\?doc=draft%3A[0-9a-f-]{36}$/) });
     const id = decodeURIComponent(docStep.link.href.split('doc=')[1]);
     const doc = knowledgeDocs().find(d => d.id === id)!;
-    expect(doc).toMatchObject({ title: 'Notes: plan the kickoff', editable: true });
+    expect(doc).toMatchObject({ title: 'Notes: Kickoff', editable: true });
     expect(doc.markdown).toContain('## Agenda');
     expect(knowledgeSections().find(s => s.key === 'workspace_drafts')!.nodes.some(n => n.id === id)).toBe(true);
-    expect(meetStep.link).toEqual({ kind: 'huddle', label: 'Meeting: plan the kickoff', lobbyName: DOC });
+    expect(meetStep.link).toEqual({ kind: 'huddle', label: 'Meeting: Kickoff', lobbyName: DOC });
     expect(flowRunsFixture.rows().map(r => r.kind)).toEqual(['assessment.agent']);
   });
 
@@ -104,20 +104,20 @@ describe('assessment: document:create is the Documents tab\'s New, meeting:creat
     const got = (await status(vic, started.body.runId)).body;
     expect(got).toMatchObject({ stage: 'stopped', error: expect.stringContaining('Step 1 stopped the loop: 403') });
     expect(got.steps.map((s: { status: string }) => s.status)).toEqual(['failed', 'pending']);
-    expect(knowledgeDocs().some(d => d.title === 'Notes: plan the kickoff')).toBe(false);
+    expect(knowledgeDocs().some(d => d.title === 'Notes: Kickoff')).toBe(false);
   });
 
   it('access revoked after the plan is refused 403 at Approve, and nothing is created', async () => {
     const started = await start(ana, DOC, 'plan the kickoff'); await settle();
     users.get('ana')!.grants = {};
     expect((await approve(ana, started.body.runId)).status).toBe(403);
-    expect(knowledgeDocs().some(d => d.title === 'Notes: plan the kickoff')).toBe(false);
+    expect(knowledgeDocs().some(d => d.title === 'Notes: Kickoff')).toBe(false);
   });
 
   it('the run is the requester\'s alone: another assessor gets 404 and creates nothing', async () => {
     const started = await start(ana, DOC, 'plan the kickoff'); await settle();
     expect((await approve('zed/assessment/assessor', started.body.runId)).status).toBe(404);
-    expect(knowledgeDocs().some(d => d.title === 'Notes: plan the kickoff')).toBe(false);
+    expect(knowledgeDocs().some(d => d.title === 'Notes: Kickoff')).toBe(false);
   });
 
   it('a cross-tenant caller cannot start a plan on the document conversation', async () => {
@@ -134,7 +134,7 @@ describe('orgiq and pipelines: only what exists is offered, and the steps refuse
     await approve(olu, started.body.runId); await settle();
     const got = (await status(olu, started.body.runId)).body;
     expect(got).toMatchObject({ stage: 'done' });
-    expect(got.steps[0].link).toEqual({ kind: 'huddle', label: 'Meeting: plan the kickoff', lobbyName: INIT });
+    expect(got.steps[0].link).toEqual({ kind: 'huddle', label: 'Meeting: Kickoff', lobbyName: INIT });
   });
 
   it('a pipelines definition offers neither kind: the kickoff plan falls back to the one-step plan', async () => {

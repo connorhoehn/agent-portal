@@ -80,7 +80,8 @@ setStepDispatcher(async (session, tenant, channel, step): Promise<StepStart | St
     case 'deck':
       // Only Social has /deck. A preview stores nothing: the card offers Save.
       if (!social) throw new AppError(400, 'Decks are not available in this conversation');
-      return { kind: 'deck', runId: (await beginSocialDeck(req, channel, `${topicOf(step)} --preview`)).id };
+      // No subject of its own ("make a deck from the thread"): the deck takes the conversation's name.
+      return { kind: 'deck', runId: (await beginSocialDeck(req, channel, `${step.instruction ? topicOf(step) : ''} --preview`.trim())).id };
     case 'document:create':
       return createDocumentStep(req, session, tenant, channel, step);
     case 'meeting:create':
