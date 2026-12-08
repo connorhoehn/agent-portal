@@ -3113,7 +3113,7 @@
     {
       "method": "PUT",
       "path": "/api/interviews/interviews/:id/time",
-      "source": "src/routes/interviews/assignments.ts:225"
+      "source": "src/routes/interviews/assignments.ts:226"
     },
     {
       "method": "GET",

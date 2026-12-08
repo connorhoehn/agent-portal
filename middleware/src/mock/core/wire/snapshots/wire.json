@@ -1,7 +1,7 @@
 {
-  "capturedAt": "2026-12-08T04:26:20.699Z",
-  "serverHandlerSha": "6b4f708b1208ccc2f82134826c20c885832ce5d733c87beeaa58345eac386afe",
-  "baseUrl": "http://127.0.0.1:3984",
+  "capturedAt": "2026-12-08T05:22:27.570Z",
+  "serverHandlerSha": "7eaf4f2686c289f440819a1938b3f27ee5274896e1c12f868dd7392c9216d26d",
+  "baseUrl": "http://127.0.0.1:3985",
   "personas": [
     "orgiq/admin",
     "assessment/admin",
@@ -683,10 +683,13 @@
         "kbs[].createdAt": "string",
         "kbs[].dataSourceId": "null|string",
         "kbs[].description": "string",
+        "kbs[].docCount": "number",
         "kbs[].embeddingModel": "string",
         "kbs[].errorMessage": "null",
         "kbs[].id": "string",
         "kbs[].kbServiceRoleArn": "null",
+        "kbs[].lastSyncAt": "null|string",
+        "kbs[].lastSyncStatus": "null|string",
         "kbs[].maxTokens": "number",
         "kbs[].name": "string",
         "kbs[].purpose": "string",
@@ -3341,7 +3344,8 @@
       "values": {
         "sessions[].status": [
           "ACTIVE",
-          "IDLE"
+          "IDLE",
+          "TERMINATED"
         ]
       }
     },
@@ -4217,12 +4221,12 @@
         "boxes[].status": "string",
         "boxes[].stopsInMs": "number",
         "boxes[].taskMsLeft": "number",
-        "boxes[].taskStartedAt": "string",
         "boxes[].tokensUsed": "number"
       },
       "values": {
         "boxes[].status": [
           "idle",
+          "provisioning",
           "running",
           "waiting"
         ]
@@ -7312,6 +7316,9 @@
     "GET /api/interviews/candidates/:id/deletions": {
       "skipped": "HTTP 404 (orgiq/admin); HTTP 404 (assessment/admin); no value found for :id under /api/interviews/candidates (anonymous)"
     },
+    "GET /api/interviews/candidates/:id/export": {
+      "skipped": "HTTP 404 (orgiq/admin); HTTP 404 (assessment/admin); no value found for :id under /api/interviews/candidates (anonymous)"
+    },
     "GET /api/interviews/candidates/:id/resume": {
       "persona": "orgiq/admin",
       "status": 200,
@@ -8640,7 +8647,20 @@
       "status": 200,
       "shape": {
         "$": "object",
-        "entries": "array"
+        "entries": "array",
+        "entries[]": "object",
+        "entries[].agent": "string",
+        "entries[].durationGuess": "number",
+        "entries[].inputTokens": "number",
+        "entries[].intervened": "boolean",
+        "entries[].interventions": "array",
+        "entries[].modelId": "string",
+        "entries[].operation": "string",
+        "entries[].outputTokens": "number",
+        "entries[].promptSnippet": "string",
+        "entries[].requestId": "string",
+        "entries[].responseSnippet": "string",
+        "entries[].timestamp": "string"
       },
       "values": {}
     },
@@ -8799,9 +8819,35 @@
       "status": 200,
       "shape": {
         "$": "object",
-        "events": "array"
+        "events": "array",
+        "events[]": "object",
+        "events[].detail": "object",
+        "events[].detail.agentName": "string",
+        "events[].detail.codeSnippet": "string",
+        "events[].detail.language": "string",
+        "events[].detail.outputSnippet": "string",
+        "events[].detail.pageTitle": "string",
+        "events[].detail.url": "string",
+        "events[].durationMs": "number",
+        "events[].error": "string",
+        "events[].id": "string",
+        "events[].kind": "string",
+        "events[].ok": "boolean",
+        "events[].sessionId": "string",
+        "events[].startedAt": "string",
+        "events[].tenant": "string",
+        "events[].userId": "null"
       },
-      "values": {}
+      "values": {
+        "events[].kind": [
+          "browser_launch",
+          "browser_navigate",
+          "code_execute"
+        ],
+        "events[].tenant": [
+          "orgiq"
+        ]
+      }
     },
     "GET /api/observability/cost/a2a-overhead": {
       "persona": "orgiq/admin",
@@ -9692,6 +9738,13 @@
         "invocations[].id": "string",
         "invocations[].promptSnippet": "string",
         "invocations[].responseSnippet": "string",
+        "invocations[].sandboxExecutions": "array",
+        "invocations[].sandboxExecutions[]": "object",
+        "invocations[].sandboxExecutions[].code": "string",
+        "invocations[].sandboxExecutions[].durationMs": "number",
+        "invocations[].sandboxExecutions[].output": "string",
+        "invocations[].sandboxExecutions[].sessionId": "string",
+        "invocations[].sandboxExecutions[].timestamp": "string",
         "invocations[].startedAt": "string"
       },
       "values": {}
@@ -14653,11 +14706,14 @@
         "bar",
         "blocked",
         "bot",
+        "browser_launch",
+        "browser_navigate",
         "capability",
         "change",
         "chart",
         "clarification",
         "close_claim",
+        "code_execute",
         "comment",
         "confluence",
         "convention",
@@ -14899,6 +14955,7 @@
         "REJECTED",
         "RESOLVED",
         "SCORED",
+        "TERMINATED",
         "active",
         "alive",
         "applied",
