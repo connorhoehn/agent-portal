@@ -138,13 +138,12 @@ export function buildInitiativeDeckFacts(src: InitiativeDeckSource, options: { t
         focusItemsDone: focus.doneItemCount, focusItems: focus.itemCount, focusPointsDone: focus.pointsDone, focusPointsTotal: focus.pointsTotal,
       } : {}),
     };
+    // Three lines, so the objective and the drafter's prose fit under them: six one-figure lines
+    // made a new deck's second slide open on an overflow (audit AG-30).
     const factBullets = [
       `Owner: ${project.ownerName ?? 'not assigned'}${project.sponsorName ? ` · Sponsor: ${project.sponsorName}` : ''}`,
-      `Work items: ${items.length} total · ${open.length} open · ${byStatus('done').length} done`,
-      `Story points: ${pointsDone} of ${pointsTotal} done`,
-      `Estimated cost of open work: ${money(openEstimate)}`,
-      `Sprints: ${sprints.length}`,
-      `Open decisions: ${openDecisions.length}`,
+      `Work items: ${items.length} total · ${open.length} open · ${byStatus('done').length} done · ${pointsDone} of ${pointsTotal} points done`,
+      `Open work estimated at ${money(openEstimate)} · ${plural(sprints.length, 'sprint')} · ${plural(openDecisions.length, 'open decision')}`,
     ];
     const blocked = open.filter((i) => i.blockedReason?.trim());
     slides.push(makePlan({
@@ -153,7 +152,8 @@ export function buildInitiativeDeckFacts(src: InitiativeDeckSource, options: { t
         { id: `initiative:${project.id}:summary`, text: project.summary },
         ...blocked.map((i) => ({ id: `work:${i.id}:blocked`, text: `${i.title}: ${i.blockedReason}` })),
       ]).slice(0, 6),
-      prose: 'bullets', maxProse: MAX_BULLETS_PER_SLIDE - factBullets.length, factBullets,
+      // Two lines of prose: the objective, then where it stands or what blocks it.
+      prose: 'bullets', maxProse: 2, factBullets,
       templateProse: [clip(project.summary?.trim() || `${project.name} is ${project.status ?? 'in flight'}.`)],
     }, { id: 'summary', layout: 'bullets', title: 'Summary', sources: [initSrc, boardSrc] }));
   }

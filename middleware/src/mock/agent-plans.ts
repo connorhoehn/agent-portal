@@ -68,6 +68,23 @@ export function subjectOf(goal: string): string {
   return out;
 }
 
+// What a plan step can do, by the words a goal uses for it. A clause with none of these is work no step kind
+// covers (assigning, scheduling, changing a record), and the plan says so rather than dropping it (audit AG-13).
+const COVERED = /\b(summar|wrap(?:ping)? up|recap|deck|slides?|present|diagram|draw|flow|map|page|doc|document|write[- ]?up|notes?|meeting|huddle|kickoff|call|approv|confirm|check with|careful|draft|reply|answer|post)/i;
+const NOT_AN_ACTION = /^(a|an|the|this|that|its|their|our|my|some|any|all|both|each|every|of|on|in|for|from|with|about|to)\b/i;
+
+/**
+ * The parts of `goal` no plan step can do: "/agent wrap up this thread and assign the runbook review to Simone"
+ * → ["assign the runbook review to Simone"]. A clause counts when it reads as an action of two words or more,
+ * so "summarize the risks and decisions" leaves nothing out.
+ */
+export function leftOutOf(goal: string): string[] {
+  return goal.replace(/^\/agent\s+/i, '').replace(/\s+/g, ' ').trim()
+    .split(/\s*(?:[,;]|\band then\b|\bthen\b|\band\b|\balso\b)\s*/i)
+    .map(c => c.trim().replace(/[?.!]+$/, ''))
+    .filter(c => c.split(' ').length >= 2 && !NOT_AN_ACTION.test(c) && !COVERED.test(c));
+}
+
 /** The plan template for `goal` (selector: never a stored number). */
 export function mockPlanFor(goal: string): Omit<MockPlanRow, 'id' | 'keywords'> {
   const rows = agentPlansFixture.rows();
@@ -87,7 +104,11 @@ export function mockPlanFor(goal: string): Omit<MockPlanRow, 'id' | 'keywords'> 
       .replace(/\{subject\}/g, about)
       .replace(/\{Subject\}/g, about.charAt(0).toUpperCase() + about.slice(1));
   };
-  return { summary: row.summary, steps: structuredClone(row.steps).map(step => ({
+  const left = leftOutOf(goal).map(c => `“${c.slice(0, 80)}”`);
+  const summary = left.length
+    ? `${row.summary} Not in this plan: ${left.join(' and ')}. No step can do ${left.length === 1 ? 'that' : 'those'}, so ${left.length === 1 ? 'it stays' : 'they stay'} with you.`
+    : row.summary;
+  return { summary, steps: structuredClone(row.steps).map(step => ({
     ...step, title: named(step.title, step.kind), instruction: named(step.instruction, step.kind), ...(step.body ? { body: named(step.body, step.kind) } : {}),
   })) };
 }

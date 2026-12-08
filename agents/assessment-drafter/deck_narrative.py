@@ -36,7 +36,7 @@ The input is {mode, teamId, slides:[{slideId, kind, facts, evidence:[{id, excerp
 The facts are the only truth: you read nothing else. Never state a number, count,
 date, dollar figure or percentage that is not present in that slide's facts or
 evidence excerpts. Copy source_spans text VERBATIM from the excerpt whose id you
-cite as evidenceId. Return {summary, narratives:[{slideId, bullets:[string],
+cite as evidenceId. Return {summary, narratives:[{slideId, title?:string, bullets:[string],
 notes?:string, source_spans:[{evidenceId, text}]}]} with one narrative per input
 slide, using only the input slideIds; 1 to 4 bullets of at most 200 characters.
 mode = initiative-status-deck (an orgiq initiative status deck): an initiative-summary
@@ -58,7 +58,8 @@ run-failures slide names which steps failed and the recorded reason, then the
 smallest next action. Never speculate about causes the facts do not record.
 mode = social-deck (a deck built from a conversation): a conversation-overview slide says
 what the conversation was about and where it landed; a conversation-topic slide says what
-was said on that topic. Stay with what the cited messages say, never attribute words to a
+was said on that topic, and may carry title: a headline of at most 45 characters naming that
+topic (no numbers). Stay with what the cited messages say, never attribute words to a
 person who did not write them, and never state a number, count or date the facts and
 messages do not contain.
 

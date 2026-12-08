@@ -19,9 +19,10 @@ import { config } from '../config.js';
 import { agentcore } from '../providers/index.js';
 import { previewSpec, saveGeneratedDeck } from '../providers/social-decks.js';
 import { validateDeckSpec, type DeckSpec } from '@connorhoehn/realtime-modules/deck';
-import { mergeDraft, mockDraftResult } from './deck-shared/narrative.js';
+import { mergeDraft } from './deck-shared/narrative.js';
 import { SOCIAL_DECK_MODE, narrativeModeAllowed } from './deck-shared/narrative-modes.js';
-import { buildConversationDeckFacts, buildConversationDraftInput, type DeckPageFact } from './social-deck/facts.js';
+import { buildConversationDeckFacts, buildConversationDraftInput, citeQuoted, type DeckPageFact } from './social-deck/facts.js';
+import { draftedDeckResult } from '../mock/conversation-deck-drafts.js';
 import { flowRunStore, kickFlowRun, registerFlowExecutor, type FlowExecutionContext, type FlowRunRow, type FlowRunStep } from './flow-runs/index.js';
 import type { TranscriptLine } from './social-summarize.js';
 import { RECORDING_SOURCE_PREFIX } from './recording-transcript.js';
@@ -112,10 +113,11 @@ export async function startDeckRun(input: { userId: string; channel: string } & 
 }
 
 /** Nova prose for the narrative slides, or the reason it was not used. */
-async function draftNarrative(runId: string, input: ReturnType<typeof buildConversationDraftInput>, facts: ReturnType<typeof buildConversationDeckFacts>, sub: string): Promise<{ result?: unknown; unavailable?: string }> {
+async function draftNarrative(runId: string, channel: string, input: ReturnType<typeof buildConversationDraftInput>, facts: ReturnType<typeof buildConversationDeckFacts>, sub: string): Promise<{ result?: unknown; unavailable?: string }> {
   if (!input.slides.length) return { unavailable: 'no slide has messages to narrate' };
   if (!narrativeModeAllowed(DECK_MODE, DECK_TENANT)) return { unavailable: `forbidden: ${DECK_MODE} is not a ${DECK_TENANT} mode` };
-  if (config.mock.agentcore) return { result: mockDraftResult(input, facts) };
+  // Offline: the authored narrative of a seeded conversation (mock/conversation-deck-drafts.ts), else the template's.
+  if (config.mock.agentcore) return { result: draftedDeckResult(channel, input, facts) };
   if (process.env['DEV_OFFLINE'] === 'true') return { unavailable: 'the drafter agent is offline' };
   try {
     // Money (ledger P-12): held before the call, booked after. A conversation names no
@@ -144,8 +146,9 @@ export async function deckExecutor(ctx: FlowExecutionContext): Promise<{ result:
   if (lines.length === 0 && pages.length === 0) throw new Error('There is nothing you can read to build a deck from.');
   let steps = withStatus(run.progress.length ? run.progress : INITIAL_STEPS, 'outline', 'running');
   await ctx.report(steps);
+  const conversationName = input.conversationName || conversationLabel(run.scope);
   const facts = buildConversationDeckFacts({
-    runId: run.id, title: input.title || 'Conversation deck', conversationName: input.conversationName || conversationLabel(run.scope), lines, pages,
+    runId: run.id, title: input.title || 'Conversation deck', conversationName, lines, pages,
   });
   steps = withStatus(withStatus(steps, 'outline', 'completed'), 'narrative', 'running');
   await ctx.report(steps);
@@ -155,12 +158,12 @@ export async function deckExecutor(ctx: FlowExecutionContext): Promise<{ result:
   let spec = facts.spec;
   let narrative: DeckNarrativeOutcome = { status: 'none', templatedSlideIds: [] };
   if (narrated.length) {
-    const drafted = await draftNarrative(run.id, draftInput, facts, run.requestedBy);
+    const drafted = await draftNarrative(run.id, run.scope, draftInput, facts, run.requestedBy);
     if (drafted.unavailable !== undefined) {
       narrative = { status: 'unavailable', templatedSlideIds: narrated, reason: drafted.unavailable };
     } else {
       const merged = mergeDraft(facts, drafted.result);
-      spec = merged.spec;
+      spec = citeQuoted(merged.spec, lines, conversationName, merged.cited);
       const templated = merged.templated.filter(id => narrated.includes(id));
       narrative = { status: templated.length === 0 ? 'applied' : templated.length === narrated.length ? 'fallback' : 'partial', templatedSlideIds: templated };
     }

@@ -32,6 +32,9 @@ instruction; use it only BEFORE a step that posts, creates a document or room, o
 instruction at most 200, acceptance is one checkable sentence (at most 240) saying what must
 be true for the step to count as done. Never invent a step kind, never ask for credentials,
 cloud boxes or code execution, never use a kind that is not in allowed_kinds, and never plan more than 6 steps.
+When part of the goal is work no allowed kind can do (assigning work to someone, changing a record,
+emailing), do not drop it silently: end summary with "Not in this plan: <that part>. No step can do
+that, so it stays with you."
 '''
 
 

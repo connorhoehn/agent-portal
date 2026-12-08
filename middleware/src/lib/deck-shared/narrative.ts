@@ -22,14 +22,18 @@
 //     and slides outside the requested slideId keep the base revision's slide.
 
 import {
-  MAX_BULLET_CHARS, MAX_NOTES_CHARS, validateDeckSpec,
+  MAX_BULLET_CHARS, MAX_NOTES_CHARS, MAX_TITLE_CHARS, validateDeckSpec,
   type DeckSlide, type DeckSpec,
 } from '@connorhoehn/realtime-modules/deck';
 import { checkConstraints, parseConstraints, plainText } from '@connorhoehn/realtime-modules/deck';
 import { NARRATIVE_KINDS, clip, slideWithProse, type DeckEvidence, type DeckFacts, type FactValue, type SlidePlan } from './plan.js';
 
 export interface SourceSpan { evidenceId: string; text: string }
-export interface DeckNarrative { slideId: string; bullets: string[]; notes?: string; source_spans: SourceSpan[] }
+/**
+ * `title` is optional: a short headline for a slide whose template title only
+ * numbers it (a Social deck's "Discussion 2"). The title slide keeps its own.
+ */
+export interface DeckNarrative { slideId: string; title?: string; bullets: string[]; notes?: string; source_spans: SourceSpan[] }
 
 export interface DraftDeckInput {
   teamId: string;
@@ -107,6 +111,8 @@ export function acceptNarrative(raw: unknown, plan: SlidePlan): DeckNarrative | 
   if (bullets.some((b) => typeof b !== 'string' || !b.trim() || b.replace(/\s+/g, ' ').trim().length > MAX_BULLET_CHARS)) return null;
   const notes = raw['notes'];
   if (notes !== undefined && (typeof notes !== 'string' || notes.length > MAX_NOTES_CHARS)) return null;
+  const title = raw['title'];
+  if (title !== undefined && (typeof title !== 'string' || !title.trim() || title.trim().length > MAX_TITLE_CHARS)) return null;
   const spans = raw['source_spans'];
   if (!Array.isArray(spans) || spans.length === 0) return null;
   const excerpts = new Map(plan.evidence.map((e) => [e.id, e.excerpt]));
@@ -116,9 +122,10 @@ export function acceptNarrative(raw: unknown, plan: SlidePlan): DeckNarrative | 
     if (excerpt === undefined || !excerpt.includes(span['text'])) return null;
   }
   const allowed = `${JSON.stringify(plan.facts)} ${plan.evidence.map((e) => e.excerpt).join(' ')}`;
-  if (!numbersGrounded(`${(bullets as string[]).join(' ')} ${typeof notes === 'string' ? notes : ''}`, allowed)) return null;
+  if (!numbersGrounded(`${(bullets as string[]).join(' ')} ${typeof notes === 'string' ? notes : ''} ${typeof title === 'string' ? title : ''}`, allowed)) return null;
   return {
     slideId: plan.slideId,
+    ...(typeof title === 'string' && plan.kind !== 'title' && !plan.kind.endsWith('-title') ? { title: title.trim() } : {}),
     bullets: (bullets as string[]).map((b) => b.replace(/\s+/g, ' ').trim()),
     ...(typeof notes === 'string' && notes.trim() ? { notes: notes.trim() } : {}),
     source_spans: (spans as Array<Record<string, string>>).map((s) => ({ evidenceId: s['evidenceId']!, text: s['text']! })),
@@ -130,6 +137,8 @@ export interface DraftMerge {
   /** Slides whose narrative was refused (or missing) and kept the template. */
   templated: string[];
   summary: string;
+  /** Per narrated slide, the evidence ids its accepted prose quoted (its source_spans), in order. */
+  cited: Record<string, string[]>;
 }
 
 /**
@@ -142,6 +151,7 @@ export function mergeDraft(facts: DeckFacts, result: unknown, opts: { previous?:
   const agentFallbacks = new Set(Array.isArray(value['fallbackSlideIds']) ? value['fallbackSlideIds'].filter((x): x is string => typeof x === 'string') : []);
   const locked = new Set(opts.locked ?? []);
   const templated: string[] = [];
+  const cited: Record<string, string[]> = {};
   const slides = facts.slides.map((plan) => {
     if (locked.has(plan.slideId)) {
       const kept = opts.previous?.slides.find((s) => s.id === plan.slideId);
@@ -151,11 +161,12 @@ export function mergeDraft(facts: DeckFacts, result: unknown, opts: { previous?:
     const raw = narratives.find((n) => isRecord(n) && n['slideId'] === plan.slideId);
     const accepted = agentFallbacks.has(plan.slideId) ? null : acceptNarrative(raw, plan);
     if (!accepted) { templated.push(plan.slideId); return plan.base; }
-    return slideWithProse(plan, accepted.bullets, accepted.notes ?? plan.templateNotes);
+    cited[plan.slideId] = [...new Set(accepted.source_spans.map((s) => s.evidenceId))];
+    return slideWithProse(plan, accepted.bullets, accepted.notes ?? plan.templateNotes, accepted.title);
   });
   const summary = typeof value['summary'] === 'string' && value['summary'].trim()
     ? clip(value['summary'], 800) : 'Review deck drafted from the assessment record.';
-  return { spec: { ...facts.spec, slides }, templated, summary };
+  return { spec: { ...facts.spec, slides }, templated, summary, cited };
 }
 
 /**
@@ -261,9 +272,11 @@ export function mockDraftResult(input: DraftDeckInput, facts: DeckFacts): Record
     if (!plan || !first) { fallbackSlideIds.push(slide.slideId); continue; }
     const span = spanOf(first.excerpt);
     const quote = clip(`Evidence on file: “${span}”`);
+    // A template line that already quotes the excerpt (an initiative's objective) is not quoted twice.
+    const quoted = plan.templateProse.some((t) => t.includes(span.slice(0, 60)));
     narratives.push({
       slideId: slide.slideId,
-      bullets: [...plan.templateProse.slice(0, Math.max(0, plan.maxProse - 1)), quote].slice(0, plan.maxProse),
+      bullets: quoted ? plan.templateProse.slice(0, plan.maxProse) : [...plan.templateProse.slice(0, Math.max(0, plan.maxProse - 1)), quote].slice(0, plan.maxProse),
       notes: `Drafted offline from ${slide.evidence.length === 1 ? 'one evidence excerpt' : 'the supplied evidence excerpts'}.`,
       source_spans: [{ evidenceId: first.id, text: span }],
     });

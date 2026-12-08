@@ -109,11 +109,9 @@ describe('initiative status deck — facts equal the initiative data', () => {
     const decisions = await getProjectDecisions(PID);
 
     const summary = slideText(spec, 'summary');
-    expect(summary).toContain(`Work items: ${items.length} total · ${open.length} open · ${done.length} done`);
-    expect(summary).toContain(`Story points: ${pts(done)} of ${pts(items.filter((i) => i.status !== 'cancelled'))} done`);
-    expect(summary).toContain(`Estimated cost of open work: ${money(est)}`);
-    expect(summary).toContain(`Sprints: ${sprints.length}`);
-    expect(summary).toContain(`Open decisions: ${decisions.filter((d) => d.status === 'open' || d.status === 'escalated').length}`);
+    const count = (k: number, one: string) => `${k} ${k === 1 ? one : `${one}s`}`;
+    expect(summary).toContain(`Work items: ${items.length} total · ${open.length} open · ${done.length} done · ${pts(done)} of ${pts(items.filter((i) => i.status !== 'cancelled'))} points done`);
+    expect(summary).toContain(`Open work estimated at ${money(est)} · ${count(sprints.length, 'sprint')} · ${count(decisions.filter((d) => d.status === 'open' || d.status === 'escalated').length, 'open decision')}`);
 
     const chart = spec.slides.find((s) => s.id === 'work-status')!.chart!;
     expect(chart.series[0]!.values).toEqual(['open', 'in_progress', 'in_review', 'done', 'cancelled'].map((st) => items.filter((i) => i.status === st).length));
