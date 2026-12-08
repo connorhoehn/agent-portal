@@ -74,12 +74,14 @@ services:
       - PORT=3001
       # Durable local stores (ledger P-23), off by default: point these at a
       # DynamoDB-wire emulator (DynamoDB Local or the managed-nosql-store, e.g.
-      # http://host.docker.internal:8000) and runbooks, run reports and Access
-      # requests survive a restart. Empty means the mock's in-memory rows.
+      # http://host.docker.internal:8000) and runbooks, run reports, Access
+      # requests and design reviews survive a restart. Empty means the mock's in-memory rows.
       - RUNBOOK_DYNAMODB_ENDPOINT=${RUNBOOK_DYNAMODB_ENDPOINT:-}
       - RUNBOOK_TABLE=${RUNBOOK_TABLE:-}
       - ACCESS_DYNAMODB_ENDPOINT=${ACCESS_DYNAMODB_ENDPOINT:-}
       - ACCESS_TABLE=${ACCESS_TABLE:-}
+      - DESIGN_REVIEW_DYNAMODB_ENDPOINT=${DESIGN_REVIEW_DYNAMODB_ENDPOINT:-}
+      - DESIGN_REVIEW_TABLE=${DESIGN_REVIEW_TABLE:-}
     restart: unless-stopped
     networks:
       - orgiq-network

@@ -22,7 +22,9 @@ module.exports = {
   setupFilesAfterEnv: ['<rootDir>/src/test-support/jest-shared-server.ts',
     ...(process.env.ACCESS_CONTRACT_STORE ? ['<rootDir>/src/test-support/access-store-contract.ts'] : []),
     // RUNBOOK_CONTRACT_STORE=memory|dynamo does the same for runbooks and run reports.
-    ...(process.env.RUNBOOK_CONTRACT_STORE ? ['<rootDir>/src/test-support/runbook-store-contract.ts'] : [])],
+    ...(process.env.RUNBOOK_CONTRACT_STORE ? ['<rootDir>/src/test-support/runbook-store-contract.ts'] : []),
+    // DESIGN_REVIEW_CONTRACT_STORE=memory|dynamo does the same for design reviews.
+    ...(process.env.DESIGN_REVIEW_CONTRACT_STORE ? ['<rootDir>/src/test-support/design-review-store-contract.ts'] : [])],
   roots: ['<rootDir>/src'],
   testMatch: ['**/__tests__/**/*.test.ts'],
   transform: {

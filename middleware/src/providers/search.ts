@@ -379,7 +379,7 @@ export async function resolveSearchRecords(principal: PrincipalRef, refs: Search
     }
     if (ref.type === 'decision') {
       const d = await getDecision(ref.id);
-      if (!d) { const design = await getDesignThread(ref.id); return design?.status === 'approved' ? designRecord(design) : null; }
+      if (!d) { const design = await getDesignThread(ref.id).catch(() => null); return design?.status === 'approved' ? designRecord(design) : null; }
       return d ? { ...ref, title: d.topic, description: d.summary ?? undefined, status: d.status, href: `/iq/decisions/${enc(d.id)}` } : null;
     }
     if (ref.type === 'knowledge') { const k = await getRunbookSearchEntry(ref.id); return k ? knowledgeRecord(k) : null; }
@@ -421,7 +421,7 @@ export async function resolveSearchContext(principal: PrincipalRef, refs: Search
       const d = await getDecision(record.id);
       if (d?.projectId) link({ type: 'initiative', id: d.projectId }, record, 'decision');
       if (!d) {
-        const design = await getDesignThread(record.id);
+        const design = await getDesignThread(record.id).catch(() => null);
         if (design?.status === 'approved') {
           link({ type: 'initiative', id: design.orgProjectId }, record, 'approved decision');
           design.dependsOn.forEach(id => link({ type: 'decision', id }, record, 'required by'));

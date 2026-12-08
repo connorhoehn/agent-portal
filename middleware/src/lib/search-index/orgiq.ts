@@ -381,7 +381,7 @@ export async function projectOrgiqRecord(tenant: string, type: OrgiqDocType, id:
     case 'decision': {
       const d = await getDecision(id);
       if (d) return decisionDoc(tenant, d);
-      const design = await getDesignThread(id);
+      const design = await getDesignThread(id).catch(() => null);
       return design?.status === 'approved' ? designDoc(tenant, design) : null;
     }
     case 'knowledge': {

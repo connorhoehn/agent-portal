@@ -8,14 +8,16 @@
 // becomes a GATED INPUT — a review that depends on it cannot be approved
 // while it is not.
 //
-// Aurora tables in schema/design_reviews_schema.sql; the mock mirrors three
-// canonical threads (approved / awaiting input / gated) so the whole loop is
-// demoable offline. Mock writes mutate in-memory state so answer → agent
-// revision → sign-off → KB sync all actually happen in a dev session.
+// The reviews live in a DesignReviewStore (lib/design-reviews/store.ts): the
+// mock's three canonical threads (approved / awaiting input / gated) by
+// default, a DynamoDB-wire table when DESIGN_REVIEW_TABLE is set, and a 503 off
+// the mock with neither (ledger P-23). Every write reads a review, changes a
+// copy and puts it back at the revision it read, so answer → agent revision →
+// sign-off → KB sync happen the same way on either store.
 
 import { noteSearchWrite } from '../lib/search-index/writes.js';
-import { config } from '../config.js';
-import { designReviewDocs, type DesignReviewDoc } from '../mock/design-reviews.js';
+import { designReviewStore } from '../lib/design-reviews/store.js';
+import type { DesignReviewDoc } from '../mock/design-reviews.js';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -126,32 +128,24 @@ export function tallySignoffs(signoffs: DesignSignoff[]): {
   return { approvals, rejections, approved: rejections === 0 && approvals >= APPROVALS_REQUIRED };
 }
 
-// ─── Mock state ──────────────────────────────────────────────────────────────
+// ─── Provider ────────────────────────────────────────────────────────────────
 //
-// The rows live in src/mock/design-reviews.ts, on the fixture floor: timestamps
-// resolve when the fixture is first read rather than when this module loaded,
-// and `empty` is reachable through the mock control plane instead of by
-// deleting rows out of shared state.
-//
-// `rows()` hands back the LIVE array, so answering a question and signing off
-// still mutate what the next GET returns — the loop is walkable offline, and
-// `POST /api/__mock/reset` puts the seed back.
+// The mock's rows live in src/mock/design-reviews.ts, on the fixture floor:
+// timestamps resolve when the fixture is first read, `empty` is reachable
+// through the mock control plane, and `POST /api/__mock/reset` puts the seed
+// back. A durable table keeps its writes across restarts instead.
 
-let postSeq = 100;
-
-const docs = (): DesignReviewDoc[] => designReviewDocs.rows();
-
-/** A post created during a session, as opposed to a seeded one. */
+/** A post created during a session. Its id follows the thread's highest, so it stays unique across restarts. */
 function newPost(
+  doc: DesignReviewDoc,
   over: Partial<DesignPost> & Pick<DesignPost, 'authorKind' | 'authorName' | 'kind' | 'body'>,
 ): DesignPost {
+  const highest = doc.posts.reduce((n, p) => Math.max(n, Number(/^dp-(\d+)$/.exec(p.id)?.[1] ?? 0)), 100);
   return {
-    id: `dp-${++postSeq}`, resolvedBy: null, artifact: null,
+    id: `dp-${highest + 1}`, resolvedBy: null, artifact: null,
     createdAt: new Date().toISOString(), ...over,
   };
 }
-
-// ─── Provider ────────────────────────────────────────────────────────────────
 
 function openQuestions(doc: DesignReviewDoc): number {
   return doc.posts.filter((p) => p.kind === 'question' && p.resolvedBy == null).length;
@@ -168,11 +162,19 @@ function toReview(doc: DesignReviewDoc): DesignReview {
   };
 }
 
+async function allDocs(): Promise<DesignReviewDoc[]> {
+  return (await designReviewStore().list()).map((r) => r.doc);
+}
+
+function threadOf(doc: DesignReviewDoc, all: readonly DesignReviewDoc[]): DesignThread {
+  const gates = all
+    .filter((d) => d.dependsOn.includes(doc.id))
+    .map((d) => ({ id: d.id, title: d.title, status: d.status }));
+  return { ...toReview(doc), posts: doc.posts, gates };
+}
+
 export async function listDesignReviews(opts: { orgProjectId?: string; status?: string } = {}): Promise<DesignReview[]> {
-  // Aurora path: schema/design_reviews_schema.sql — not yet wired; mock-first
-  // like the rest of the Design phase. void config to keep the shape honest.
-  void config;
-  let matching = docs().slice();
+  let matching = await allDocs();
   if (opts.orgProjectId) matching = matching.filter((d) => d.orgProjectId === opts.orgProjectId);
   if (opts.status) matching = matching.filter((d) => d.status === opts.status);
   return matching
@@ -181,29 +183,28 @@ export async function listDesignReviews(opts: { orgProjectId?: string; status?: 
 }
 
 export async function getDesignThread(id: string): Promise<DesignThread | null> {
-  const doc = docs().find((d) => d.id === id);
-  if (!doc) return null;
-  const gates = docs()
-    .filter((d) => d.dependsOn.includes(id))
-    .map((d) => ({ id: d.id, title: d.title, status: d.status }));
-  return { ...toReview(doc), posts: doc.posts, gates };
+  const all = await allDocs();
+  const doc = all.find((d) => d.id === id);
+  return doc ? threadOf(doc, all) : null;
 }
 
 /**
  * A person answers an open agent question. The loop then CONTINUES: the agent
  * that asked posts a revision incorporating the answer, and — once nothing is
- * open — the thread advances to `proposed`, ready for sign-off. In the mock
- * the revision is synchronous; on Aurora it will be an enqueued agent job.
+ * open — the thread advances to `proposed`, ready for sign-off. The revision is
+ * synchronous here; a real agent's would be an enqueued job.
  */
 export async function answerQuestion(
   id: string, questionPostId: string, body: string, byName: string, avatarUrl?: string | null, authorId?: string,
 ): Promise<DesignThread | null> {
-  const doc = docs().find((d) => d.id === id);
-  if (!doc) return null;
+  const store = designReviewStore();
+  const read = await store.get(id);
+  if (!read) return null;
+  const doc = read.doc;
   const q = doc.posts.find((p) => p.id === questionPostId && p.kind === 'question');
   if (!q || q.resolvedBy != null) return null;
 
-  const answer = newPost({
+  const answer = newPost(doc, {
     authorKind: 'human', authorName: byName, authorId, avatarUrl, kind: 'answer', body,
     createdAt: new Date().toISOString(),
   });
@@ -211,13 +212,13 @@ export async function answerQuestion(
   doc.posts.push(answer);
 
   // The agent keeps going: it folds the answer into a revision.
-  doc.posts.push(newPost({
+  doc.posts.push(newPost(doc, {
     authorKind: q.authorKind, authorName: q.authorName, authorId: q.authorId, avatarUrl: q.avatarUrl, kind: 'revision',
     createdAt: new Date().toISOString(),
     body: `Revised with the answer above: ${body.length > 120 ? body.slice(0, 117) + '…' : body} — plan updated accordingly. Ready for a decision once the stewards agree.`,
   }));
   if (openQuestions(doc) === 0) {
-    doc.posts.push(newPost({
+    doc.posts.push(newPost(doc, {
       authorKind: q.authorKind, authorName: q.authorName, authorId: q.authorId, avatarUrl: q.avatarUrl, kind: 'decision',
       createdAt: new Date().toISOString(),
       body: 'Decision proposed on the basis of the resolved questions above. Sign-offs from two stewards approve it and log it to the knowledge base.',
@@ -231,7 +232,8 @@ export async function answerQuestion(
     doc.summary = `${stem.replace(/\s+$/, '')} Intent resolved by ${byName}: ${gist}`;
   }
   doc.updatedAt = new Date().toISOString();
-  return getDesignThread(id);
+  await store.put(doc, read.rev);
+  return threadOf(doc, (await allDocs()).map((d) => (d.id === doc.id ? doc : d)));
 }
 
 /**
@@ -242,14 +244,16 @@ export async function answerQuestion(
 export async function signoffDesign(
   id: string, decision: 'approve' | 'reject', byName: string, role: string, avatarUrl?: string | null, signerId?: string,
 ): Promise<{ thread: DesignThread; error?: never } | { thread?: never; error: string; blockingId?: string } | null> {
-  const doc = docs().find((d) => d.id === id);
-  if (!doc) return null;
+  const store = designReviewStore();
+  const read = await store.get(id);
+  if (!read) return null;
+  const doc = read.doc;
 
   if (decision === 'approve') {
     const gate = decideApproval(
       { status: doc.status, openQuestions: openQuestions(doc), dependsOn: doc.dependsOn },
       doc.posts.some((p) => p.kind === 'decision'),
-      new Map(docs().map((d) => [d.id, d.status])),
+      new Map((await allDocs()).map((d) => [d.id, d.status])),
     );
     if (!gate.ok) return { error: gate.reason, ...(gate.blockingId ? { blockingId: gate.blockingId } : {}) };
   }
@@ -262,13 +266,14 @@ export async function signoffDesign(
     doc.status = 'rejected';
   } else if (tally.approved) {
     doc.status = 'approved';
-    // The ADR is logged: on Aurora this writes a documents row + KB sync job;
-    // the mock flips the flag the thread displays.
+    // The ADR is logged: a durable deployment adds a documents row + KB sync
+    // job here; the flag is what the thread displays.
     doc.kbSynced = true;
   }
   doc.updatedAt = new Date().toISOString();
-  const thread = await getDesignThread(id);
+  await store.put(doc, read.rev);
+  const thread = threadOf(doc, (await allDocs()).map((d) => (d.id === doc.id ? doc : d)));
   // An approval makes the design a searchable decision (lib/search-index); any signoff may change its status.
   await noteSearchWrite({ type: 'decision', id });
-  return thread ? { thread } : null;
+  return { thread };
 }

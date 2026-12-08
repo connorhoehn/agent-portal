@@ -71,6 +71,7 @@ import { accessQuickRouter } from './routes/access-requests-quick.js';
 import { settleAccessReply } from './lib/access/settle-reply.js';
 import { initAccessStore } from './lib/access/tables.js';
 import { initRunbookStores } from './lib/runbooks/store-init.js';
+import { initDesignReviewStore } from './lib/design-reviews/store-init.js';
 import { interviewsFlagGate, interviewsRouter } from './routes/interviews.js';
 import { INTERVIEWS_LARGE_JSON } from './routes/interviews/body-limits.js';
 import { jsonBody } from './lib/json-body.js';
@@ -769,6 +770,8 @@ const gatewayOn = realtimeGatewayEnabled();
 await initAccessStore();
 // P-23: create (local emulator) and, on the mock plane, seed an empty runbook table (RUNBOOK_DYNAMODB_ENDPOINT / RUNBOOK_TABLE); never fails the boot.
 await initRunbookStores();
+// Design reviews: the same shape (ledger P-23): a durable table when DESIGN_REVIEW_TABLE is set, 503 off the mock with none.
+await initDesignReviewStore();
 const nodeLeases = new LeaseGroup({ logger: console });
 const gatewayHandle = gatewayOn ? await startRealtimeGateway(server, { leaseGroup: nodeLeases }) : null;
 if (mockRestartSnapshot()) { await fleetInitialization; assertMockRestartIdleDirectors(getDemoState()); completeMockRestartReplay(); }

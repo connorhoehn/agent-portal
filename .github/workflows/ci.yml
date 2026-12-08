@@ -91,13 +91,14 @@ jobs:
           node ../scripts/check-sensitive-values.mjs
       - name: Durable stores against DynamoDB Local
         if: matrix.shard == 1
-        # The runbook/run-report and Access suites with every store call answered by a real
+        # The runbook/run-report, Access and design review suites with every store call answered by a real
         # DynamoDB table and the table read back after each test (test-support/*-store-contract.ts).
         env:
           JEST_MAX_WORKERS: '3'
         run: |
           RUNBOOK_CONTRACT_STORE=dynamo RUNBOOK_DYNAMODB_ENDPOINT=http://127.0.0.1:8000 npm test -- 'runbook|run-report|brief|learning|obstacle|debrief'
           ACCESS_CONTRACT_STORE=dynamo ACCESS_DYNAMODB_ENDPOINT=http://127.0.0.1:8000 npm test -- access
+          DESIGN_REVIEW_CONTRACT_STORE=dynamo DESIGN_REVIEW_DYNAMODB_ENDPOINT=http://127.0.0.1:8000 npm test -- 'design-review|search.test'
       - name: Test
         env:
           # 25% of a hosted runner is one worker and the suite overran 45 minutes.
