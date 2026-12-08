@@ -49,6 +49,8 @@ app.use('/api/calls/:callId/assistant', meetingAssistantRouter); app.use(errorHa
 const ctx = (s: Session) => ({ userId: s.sub, org: s.tenant, role: s.role, displayName: s.sub, epoch: s.epoch ?? 0, sessionIat: s.iat });
 const url = (path: string) => `/api/calls/${CALL}/assistant/${path}`;
 const post = (path: string, user = 'alice', body: object = {}) => request(app).post(url(path)).set('x-user', user).send(body);
+// The hold route, called by its own path (the route-coverage scan reads it there).
+const hold = (action: string, user = 'alice') => request(app).post(`/api/calls/${CALL}/assistant/hold/${action}`).set('x-user', user).send({});
 const get = (path: string, user = 'alice') => request(app).get(url(path)).set('x-user', user);
 const inject = (body: object) => request(app).post(`/api/dev/calls/${CALL}/transcript-lines`).send(body);
 const chat = async () => (await chatStore.listMessages(CHANNEL, 100));
@@ -124,7 +126,7 @@ describe('the hold button', () => {
     listens = false;
     await post('invite');
     expect((await get('state')).body).toMatchObject({ mayHold: false });
-    expect((await post('hold/press')).status).toBe(409);
+    expect((await hold('press')).status).toBe(409);
     expect((await get('floor', 'bob')).body).toEqual({ callId: CALL, handsfree: false, floor: null });
   });
 
@@ -133,16 +135,16 @@ describe('the hold button', () => {
     const { run, calls } = fakeRun();
     jest.spyOn(assistantRuntime(), 'handsfreeRun').mockReturnValue(run);
     expect((await get('state')).body).toMatchObject({ mayHold: true });
-    const pressed = await post('hold/press');
+    const pressed = await hold('press');
     expect(pressed.status).toBe(200);
     expect(pressed.body).toMatchObject({ holding: true, floor: { userId: 'alice', name: 'Alice Ames', via: 'hold' } });
     expect((await get('floor', 'bob')).body.floor).toMatchObject({ userId: 'alice', name: 'Alice Ames', phase: 'routing' });
-    const busy = await post('hold/press', 'bob');
+    const busy = await hold('press', 'bob');
     expect(busy.status).toBe(409); expect(busy.body).toMatchObject({ code: 'BUSY', floor: { name: 'Alice Ames' } });
-    expect((await post('hold/release', 'alice')).body).toMatchObject({ holding: false, floor: { phase: 'answering' } });
-    expect((await post('hold/cancel', 'alice')).body).toMatchObject({ floor: null });
+    expect((await hold('release', 'alice')).body).toMatchObject({ holding: false, floor: { phase: 'answering' } });
+    expect((await hold('cancel', 'alice')).body).toMatchObject({ floor: null });
     expect(calls).toEqual(['press:alice', 'press:bob', 'release:alice', 'cancel:alice']);
-    expect((await post('hold/grab')).status).toBe(404);
+    expect((await hold('grab')).status).toBe(404);
   });
 
   it('someone who has not acknowledged gets no button; nobody without a seat reads the floor or holds', async () => {
@@ -151,6 +153,6 @@ describe('the hold button', () => {
     expect((await get('state', 'bob')).body).toMatchObject({ mayHold: false });
     sessions.set('dave', mk('dave'));
     expect((await get('floor', 'dave')).status).toBeGreaterThanOrEqual(403);
-    expect((await post('hold/press', 'dave')).status).toBeGreaterThanOrEqual(403);
+    expect((await hold('press', 'dave')).status).toBeGreaterThanOrEqual(403);
   });
 });

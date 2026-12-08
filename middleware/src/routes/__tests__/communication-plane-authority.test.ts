@@ -770,3 +770,105 @@ describe('GET /conversations/:id/shared-work — owner, audience, outsider, hist
   });
   const person_ = (body: ActiveBody, id: string) => body.people.find(p => p.userId === id);
 });
+
+// Managing a channel from the plane (ledger CI-9): the router gate is ViewSocial,
+// so every write below rests on the shared handler's own rule — the channel's
+// owner (or a Social admin) changes it; a member, a non-member and a session with
+// no Social grant are refused, and the owner keeps the tenant they stand in.
+describe('channel admin writes on the plane', () => {
+  const SLUG = 'plane-admin';
+  const post = (path: string, user: string, body: object = {}) => request(app).post(`${P}${path}`).set('x-user', user).send(body);
+  beforeEach(async () => {
+    await createChannel({ slug: SLUG, name: SLUG, description: null, privacy: 'public', createdBy: 'u-vera' }).catch(() => undefined);
+    await setChannelArchived(SLUG, null);
+    for (const [userId, role] of [['u-vera', 'owner'], ['u-theo', 'member']] as const) {
+      await chat.membershipStore.putMember({ channel: `social:ch:${SLUG}`, userId, role, addedBy: 'u-vera',
+        addedAt: '2026-10-01T00:00:00.000Z', historyFrom: null, removedAt: null });
+    }
+  });
+  const memberRoles = (body: { members: Array<{ userId: string; role: string }> }) => body.members.map(m => [m.userId, m.role]);
+
+  it('only the owner re-describes the channel; a member and a grantless session are refused', async () => {
+    expect((await request(app).patch(`${P}/channels/${SLUG}`).set('x-user', 'u-theo').send({ description: 'theirs' })).status).toBe(403);
+    expect((await request(app).patch(`${P}/channels/${SLUG}`).set('x-user', 'u-eli').send({ description: 'theirs' })).status).toBe(403);
+    expect((await request(app).patch(`${P}/channels/${SLUG}`).set('x-user', 'u-vera').send({})).status).toBe(400);
+    const res = await request(app).patch(`${P}/channels/${SLUG}`).set('x-user', 'u-vera').send({ description: 'Where the plane is run' });
+    expect(res.status).toBe(200);
+    expect(res.body.channel).toMatchObject({ slug: SLUG, description: 'Where the plane is run', role: 'owner' });
+    expect(sessions.get('u-vera')!.tenant).toBe('orgiq');
+    await request(app).patch(`${P}/channels/${SLUG}`).set('x-user', 'u-vera').send({ description: null });
+  });
+
+  it('archive takes a reason and closes the channel to edits; restore reopens it; both are the owner’s alone', async () => {
+    expect((await post(`/channels/${SLUG}/archive`, 'u-theo', { reason: 'not mine to close' })).status).toBe(403);
+    expect((await post(`/channels/${SLUG}/archive`, 'u-vera', {})).status).toBe(400);
+    const archived = await post(`/channels/${SLUG}/archive`, 'u-vera', { reason: 'The migration shipped' });
+    expect(archived.status).toBe(200);
+    expect(archived.body.channel).toMatchObject({ archivedBy: 'u-vera' });
+    expect(archived.body.channel.archivedAt).toEqual(expect.any(String));
+    expect((await request(app).patch(`${P}/channels/${SLUG}`).set('x-user', 'u-vera').send({ description: 'late' })).status).toBe(409);
+    expect((await post(`/channels/${SLUG}/restore`, 'u-theo')).status).toBe(403);
+    expect((await post(`/channels/${SLUG}/restore`, 'u-eli')).status).toBe(403);
+    const restored = await post(`/channels/${SLUG}/restore`, 'u-vera');
+    expect(restored.status).toBe(200);
+    expect(restored.body.channel.archivedAt).toBeNull();
+  });
+
+  it('the owner adds and removes members and hands ownership on; a member cannot do any of it', async () => {
+    expect((await post(`/channels/${SLUG}/members`, 'u-theo', { userIds: ['u-sana'] })).status).toBe(403);
+    expect((await post(`/channels/${SLUG}/members`, 'u-vera', { userIds: ['u-nobody'] })).status).toBe(400);
+    const added = await post(`/channels/${SLUG}/members`, 'u-vera', { userIds: ['u-sana'] });
+    expect(added.status).toBe(200);
+    expect(memberRoles(added.body)).toEqual(expect.arrayContaining([['u-vera', 'owner'], ['u-sana', 'member'], ['u-theo', 'member']]));
+    expect((await request(app).delete(`${P}/channels/${SLUG}/members/u-sana`).set('x-user', 'u-theo')).status).toBe(403);
+    const removed = await request(app).delete(`${P}/channels/${SLUG}/members/u-sana`).set('x-user', 'u-vera');
+    expect(removed.status).toBe(200);
+    expect(memberRoles(removed.body).map(r => r[0])).not.toContain('u-sana');
+    // The only owner cannot be removed while others remain.
+    expect((await request(app).delete(`${P}/channels/${SLUG}/members/u-vera`).set('x-user', 'u-vera')).status).toBe(409);
+    expect((await post(`/channels/${SLUG}/owner`, 'u-theo', { userId: 'u-theo' })).status).toBe(403);
+    expect((await post(`/channels/${SLUG}/owner`, 'u-vera', { userId: 'u-sana' })).status).toBe(400);
+    const handed = await post(`/channels/${SLUG}/owner`, 'u-vera', { userId: 'u-theo' });
+    expect(handed.status).toBe(200);
+    expect(memberRoles(handed.body)).toEqual(expect.arrayContaining([['u-theo', 'owner'], ['u-vera', 'member']]));
+  });
+
+  it('the owner removes a member’s message with a reason; only the author and the owner read that reason', async () => {
+    const { postThreadMessage } = await import('../../lib/social-chat.js');
+    const { setNotificationSink } = await import('../../lib/social-notify.js');
+    const sent: string[] = [];
+    setNotificationSink({ notifyUser: async (userId) => { sent.push(userId); return {}; } });
+    try {
+      await postThreadMessage({ id: 'plane-admin-msg-1', clientId: 'rest', channel: `social:ch:${SLUG}`, userId: 'u-theo', message: 'billing export attached',
+        timestamp: '2026-10-02T09:00:00.000Z', metadata: { displayName: 'Theo' } });
+      expect((await post(`/channels/${SLUG}/messages/plane-admin-msg-1/remove`, 'u-sana', { reason: 'off-topic' })).status).toBe(403);
+      expect((await post(`/channels/${SLUG}/messages/plane-admin-msg-1/remove`, 'u-vera', {})).status).toBe(400);
+      const res = await post(`/channels/${SLUG}/messages/plane-admin-msg-1/remove`, 'u-vera', { reason: 'Exports go to the finance channel' });
+      expect(res.status).toBe(200);
+      expect(res.body.removal).toMatchObject({ messageId: 'plane-admin-msg-1', authorId: 'u-theo', moderatorId: 'u-vera', reason: 'Exports go to the finance channel' });
+      expect(sent).toEqual(['u-theo']);
+      const reasons = async (user: string) => (await get(`${P}/channels/${SLUG}/removals`, user)).body.removals.map((r: { messageId: string }) => r.messageId);
+      expect(await reasons('u-theo')).toContain('plane-admin-msg-1');
+      expect(await reasons('u-vera')).toContain('plane-admin-msg-1');
+      expect(await reasons('u-sana')).not.toContain('plane-admin-msg-1');
+      expect((await get(`${P}/channels/${SLUG}/removals`, 'u-eli')).status).toBe(403);
+    } finally { setNotificationSink(null); }
+  });
+
+  it('marking a channel read is a member’s own; a non-member is told the channel is not theirs', async () => {
+    const res = await post(`/channels/${SLUG}/read`, 'u-theo');
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ channel: `social:ch:${SLUG}`, readAt: expect.any(String) });
+    expect((await post(`/channels/${SLUG}/read`, 'u-sana')).status).toBe(404);
+    expect((await post(`/channels/${SLUG}/read`, 'u-eli')).status).toBe(403);
+  });
+
+  it('resolve names a channel the caller can see, refuses a bad kind, and refuses a grantless session', async () => {
+    const res = await get(`${P}/resolve?kind=channel&name=${SLUG}`, 'u-sana');
+    expect(res.status).toBe(200);
+    expect(res.body.match).toMatchObject({ id: SLUG, channel: `social:ch:${SLUG}`, joined: false });
+    expect((await get(`${P}/resolve?kind=channel&name=plane-private`, 'u-sana')).body.match?.id).not.toBe('plane-private');
+    expect((await get(`${P}/resolve?kind=planet&name=x`, 'u-sana')).status).toBe(400);
+    expect((await get(`${P}/resolve?kind=channel&name=${SLUG}`, 'u-eli')).status).toBe(403);
+  });
+});

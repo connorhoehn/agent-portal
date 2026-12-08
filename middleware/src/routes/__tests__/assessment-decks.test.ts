@@ -279,3 +279,39 @@ describe('assessment deck — from a template and by edit operations', () => {
     expect((await ops(app)).status).toBe(201);
   });
 });
+
+// The template gallery, the composer's proposal and the chart picker on the assessment mount (ledger CI-9).
+describe('assessment deck — templates, a checked proposal and the chart reports', () => {
+  const outsider = () => appAs({ role: 'sme' as Session['role'], tenant: 'orgiq', sub: 'u-sme' });
+
+  it('any assessment reader lists the templates and reads one in the assessment style; another tenant is refused', async () => {
+    const app = as('assessment-reader');
+    const list = await request(app).get('/api/assessment/deck-templates');
+    expect(list.status).toBe(200);
+    expect(list.body.templates.map((t: { id: string }) => t.id)).toEqual(DECK_TEMPLATES.map((t) => t.id));
+    const one = await request(app).get('/api/assessment/deck-templates/review');
+    expect(one.status).toBe(200);
+    expect(one.body.spec.theme).toEqual({ ref: 'assessment-editorial' });
+    expect((await request(app).get('/api/assessment/deck-templates/nope')).status).toBe(404);
+    expect((await request(outsider()).get('/api/assessment/deck-templates')).status).toBe(403);
+    expect((await request(outsider()).get('/api/assessment/deck-templates/review')).status).toBe(403);
+  });
+
+  it('an assessor gets a checked proposal that saves nothing; a reader may not propose; chart reports follow the read rule', async () => {
+    const app = as('assessor');
+    const made = await request(app).post('/api/assessment/teams/TEAM-002/decks').send({ templateId: 'review' });
+    expect(made.status).toBe(201);
+    const propose = (who: express.Express) => request(who).post(`/api/assessment/decks/${made.body.deckId}/operations/proposal`)
+      .send({ baseRevisionId: made.body.revisionId, instruction: 'remove slide 2' });
+    expect((await propose(as('assessment-reader'))).status).toBe(403);
+    const res = await propose(app);
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ baseRevisionId: made.body.revisionId, destructive: true, operations: [{ op: 'remove_slide' }] });
+    // Checked, never saved: the deck's head is still the one it was made with.
+    expect((await request(app).get(`/api/assessment/decks/${made.body.deckId}`)).body.activeRevisionId).toBe(made.body.revisionId);
+    const reports = await request(as('assessment-reader')).get(`/api/assessment/decks/${made.body.deckId}/chart-reports`);
+    expect(reports.status).toBe(200);
+    expect(Array.isArray(reports.body.reports)).toBe(true);
+    expect((await request(outsider()).get(`/api/assessment/decks/${made.body.deckId}/chart-reports`)).status).toBe(403);
+  });
+});

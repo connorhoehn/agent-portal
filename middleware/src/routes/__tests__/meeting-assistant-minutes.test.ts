@@ -422,7 +422,7 @@ describe('writing failed minutes again', () => {
     setMinutesSpend({ reserve: async () => ({ ok: true, holdId: 'h1' }), release: async () => undefined, record: async () => undefined });
     await talk(); await finish();
   });
-  const rewrite = (user = 'alice') => request(app).post(url('minutes/rewrite')).set('x-user', user).send({});
+  const rewrite = (user = 'alice') => request(app).post(`/api/calls/${CALL}/assistant/minutes/rewrite`).set('x-user', user).send({});
 
   it('the sweep tries again until three runs were made in all, then stops', async () => {
     const { retryFailedMinutes } = await import('../../lib/meeting-assistant/minutes-service.js');
@@ -507,7 +507,7 @@ describe('what the meeting page is told', () => {
 
 describe('a work item made from the meeting page', () => {
   const CW = 'call-wi';
-  const make = (index: number, user = 'alice') => request(app).post(url(`minutes/action-items/${index}/work-item`, CW)).set('x-user', user).send({});
+  const make = (index: number, user = 'alice') => request(app).post(`/api/calls/${CW}/assistant/minutes/action-items/${index}/work-item`).set('x-user', user).send({});
   const items = async (user = 'alice') => (await request(app).get(url('minutes', CW)).set('x-user', user)).body.actionItems as Array<{ text: string; workItemCreated: boolean; workItemHref: string | null }>;
   beforeEach(async () => {
     const store = assistantStore();

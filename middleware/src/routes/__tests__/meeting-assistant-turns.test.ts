@@ -55,6 +55,9 @@ app.use('/api/calls/:callId/assistant', meetingAssistantRouter); app.use(errorHa
 const ctx = (s: Session) => ({ userId: s.sub, org: s.tenant, role: s.role, displayName: s.sub, epoch: s.epoch ?? 0, sessionIat: s.iat });
 const url = (path: string) => `/api/calls/${CALL}/assistant/${path}`;
 const post = (path: string, user = 'alice', body: object = {}) => request(app).post(url(path)).set('x-user', user).send(body);
+// The turn routes, called by their own paths (the route-coverage scan reads them there).
+const claimTurn = (id: string, user: string) => request(app).post(`/api/calls/${CALL}/assistant/turns/${id}/claim`).set('x-user', user).send({});
+const turnResult = (id: string, user: string, body: object) => request(app).post(`/api/calls/${CALL}/assistant/turns/${id}/result`).set('x-user', user).send(body);
 const get = (path: string, user = 'alice') => request(app).get(url(path)).set('x-user', user);
 const chat = async () => (await chatStore.listMessages(CHANNEL, 100));
 const flush = async () => { for (let i = 0; i < 8; i += 1) await new Promise<void>((r) => setImmediate(r)); };
@@ -148,25 +151,25 @@ describe('a read in the call chat', () => {
     expect((await get('state', 'alice')).body).toMatchObject({ openRequests: [{ askerName: 'Bob Baker', kind: 'lookup' }], waitingActions: [], hearing: 'ok' });
     expect(JSON.stringify((await get('state', 'alice')).body.openRequests)).not.toContain('Kubernetes');
     const id = mine[0].turnId;
-    expect((await post(`turns/${id}/claim`, 'alice')).status).toBe(404);
-    expect((await post(`turns/${id}/claim`, 'carol')).status).toBe(404);
-    expect((await post(`turns/${id}/result`, 'alice', { claimId: 'aaaaaaaaaaaaaaaa', ok: true, output: { rows: [] } })).status).toBe(404);
-    expect((await post(`turns/${id}/result`, 'carol', { claimId: 'aaaaaaaaaaaaaaaa', ok: true, output: { rows: [] } })).status).toBe(404);
-    const claimed = await post(`turns/${id}/claim`, 'bob');
+    expect((await claimTurn(id, 'alice')).status).toBe(404);
+    expect((await claimTurn(id, 'carol')).status).toBe(404);
+    expect((await turnResult(id, 'alice', { claimId: 'aaaaaaaaaaaaaaaa', ok: true, output: { rows: [] } })).status).toBe(404);
+    expect((await turnResult(id, 'carol', { claimId: 'aaaaaaaaaaaaaaaa', ok: true, output: { rows: [] } })).status).toBe(404);
+    const claimed = await claimTurn(id, 'bob');
     expect(claimed.status).toBe(200);
     expect(claimed.body).toEqual({ turnId: id, claimId: expect.stringMatching(/^[0-9a-f]{24}$/), tool: { name: 'search', args: { query: 'the Kubernetes experts' } }, kind: 'read', expiresAt: expect.any(Number) });
     const claimId = claimed.body.claimId;
-    expect((await post(`turns/${id}/claim`, 'bob')).status).toBe(409);               // one claim per turn
+    expect((await claimTurn(id, 'bob')).status).toBe(409);               // one claim per turn
     expect((await get('turns?mine=1', 'bob')).body.turns).toEqual([]);                // a claimed turn is not listed again
     expect((await get('state', 'alice')).body.openRequests).toEqual([{ askerName: 'Bob Baker', kind: 'lookup' }]); // claimed, still working
-    expect((await post(`turns/${id}/result`, 'bob', { ok: true, output: {} })).status).toBe(400);                           // no claim id
-    expect((await post(`turns/${id}/result`, 'bob', { claimId: 'bbbbbbbbbbbbbbbb', ok: true, output: {} })).status).toBe(409); // not the claim
-    expect((await post(`turns/${id}/result`, 'bob', { claimId, ok: 'yes' })).status).toBe(400);
-    expect((await post(`turns/${id}/result`, 'bob', { claimId, ok: true, output: { blob: 'x'.repeat(17 * 1024) } })).status).toBe(413);
-    const done = await post(`turns/${id}/result`, 'bob', { claimId, ok: true, output: { say: 'Two people know Kubernetes well.', rows: [{ title: 'RAW-DATA-ROW' }] } });
+    expect((await turnResult(id, 'bob', { ok: true, output: {} })).status).toBe(400);                           // no claim id
+    expect((await turnResult(id, 'bob', { claimId: 'bbbbbbbbbbbbbbbb', ok: true, output: {} })).status).toBe(409); // not the claim
+    expect((await turnResult(id, 'bob', { claimId, ok: 'yes' })).status).toBe(400);
+    expect((await turnResult(id, 'bob', { claimId, ok: true, output: { blob: 'x'.repeat(17 * 1024) } })).status).toBe(413);
+    const done = await turnResult(id, 'bob', { claimId, ok: true, output: { say: 'Two people know Kubernetes well.', rows: [{ title: 'RAW-DATA-ROW' }] } });
     expect(done.status).toBe(200); expect(done.body).toEqual({ turnId: id, status: 'done' });
     await until(async () => (await assistantRows('assistant-reply')).length > 0);
-    expect((await post(`turns/${id}/result`, 'bob', { claimId, ok: true, output: {} })).status).toBe(409);
+    expect((await turnResult(id, 'bob', { claimId, ok: true, output: {} })).status).toBe(409);
     expect((await chat()).map((m) => m.message).join('\n')).not.toContain('RAW-DATA-ROW');
     expect((await assistantRows('assistant-reply')).map((m) => m.message)).toEqual(['Two people know Kubernetes well.']);
     expect((await get('state', 'alice')).body.openRequests).toEqual([]);

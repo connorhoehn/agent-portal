@@ -47,7 +47,7 @@ const ctx = (s: Session) => ({ userId: s.sub, org: s.tenant, role: s.role, displ
 const url = (path: string, call = CALL) => `/api/calls/${call}/assistant/${path}`;
 const post = (path: string, user = 'alice', body: object = {}) => request(app).post(url(path)).set('x-user', user).send(body);
 const dev = (body: object) => request(app).post(`/api/dev/calls/${CALL}/assistant-messages`).send(body);
-const decide = (actionId: string, decision: unknown, user = 'alice') => post(`actions/${actionId}/decision`, user, { decision });
+const decide = (actionId: string, decision: unknown, user = 'alice') => request(app).post(`/api/calls/${CALL}/assistant/actions/${actionId}/decision`).set('x-user', user).send({ decision });
 const chat = async () => (await chatStore.listMessages(CHANNEL, 100));
 const texts = async () => (await chat()).map((m) => m.message);
 const ACTION = { kind: 'action', actionId: 'act-1', askedBy: 'alice', askedByName: 'Alice', summary: 'Create work item "Login cookie bug"', detail: ['Assignee: Priya'], tool: { name: 'create_work_item', argsDigest: 'sha256:ab' } };

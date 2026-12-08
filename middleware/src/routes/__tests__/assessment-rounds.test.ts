@@ -90,9 +90,13 @@ describe('a publication is stored with its snapshot and never changes', () => {
 
     // Scoring moves afterwards: the stored publication does not.
     M.scoresFor('TEAM-002')!['1']!.current_level = before.level === 4 ? 1 : 4;
-    const again = await request(app).get(`${PUB('TEAM-002')}/${pub.id}`);
+    const again = await request(app).get(`/api/assessment/teams/TEAM-002/publications/${pub.id}`);
     expect(again.status).toBe(200);
     expect(again.body.dimensions.find((d: { dimension_id: string }) => d.dimension_id === '1')).toEqual(before);
+    // An assessor reads it too; a role without ViewAssessment does not; another team's id is not this team's.
+    expect((await request(buildApp(ASSESSOR)).get(`/api/assessment/teams/TEAM-002/publications/${pub.id}`)).status).toBe(200);
+    expect((await request(buildApp({ role: 'member', sub: 'u-out' })).get(`/api/assessment/teams/TEAM-002/publications/${pub.id}`)).status).toBe(403);
+    expect((await request(app).get(`/api/assessment/teams/TEAM-001/publications/${pub.id}`)).status).toBe(404);
   });
 
   it('lets an assessor read the history', async () => {
@@ -378,5 +382,49 @@ describe('the portfolio report is stored', () => {
 
   it('refuses an assessor', async () => {
     expect((await request(buildApp(ASSESSOR)).post('/api/assessment/reports/publish').send({})).status).toBe(403);
+  });
+});
+
+// A drafted story (ledger CI-9): a lead accepts or discards it (PublishReport); an assessor revises it (ScoreAssessment).
+describe('a drafted story is decided by a lead and revised by an assessor', () => {
+  const STORY = '/api/assessment/teams/TEAM-001/stories/story-dim1-ci-evidence.md';
+  const story = () => M.storiesFor('TEAM-001').find((s) => s.filename === 'story-dim1-ci-evidence.md')!;
+
+  it('accept: an assessor is refused, a lead records who and when, and a second decision is a conflict', async () => {
+    expect((await request(buildApp(ASSESSOR)).post('/api/assessment/teams/TEAM-001/stories/story-dim1-ci-evidence.md/accept').send({})).status).toBe(403);
+    expect(story().review_state).toBe('draft');
+    const res = await request(buildApp(LEAD)).post('/api/assessment/teams/TEAM-001/stories/story-dim1-ci-evidence.md/accept').send({});
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ review_state: 'accepted', decided_by: 'u-jonas', decided_by_name: 'Jonas Lindqvist', discard_reason: null });
+    expect(story().review_state).toBe('accepted');
+    const again = await request(buildApp(LEAD)).post('/api/assessment/teams/TEAM-001/stories/story-dim1-ci-evidence.md/discard').send({ reason: 'changed my mind' });
+    expect(again.status).toBe(409);
+    expect(again.body.error).toMatch(/already accepted by Jonas Lindqvist/);
+    expect((await request(buildApp(LEAD)).post('/api/assessment/teams/TEAM-001/stories/no-such.md/accept').send({})).status).toBe(404);
+  });
+
+  it('discard: needs a reason, keeps it with the lead, and an assessor cannot', async () => {
+    expect((await request(buildApp(ASSESSOR)).post('/api/assessment/teams/TEAM-001/stories/story-dim1-ci-evidence.md/discard').send({ reason: 'not useful' })).status).toBe(403);
+    expect((await request(buildApp(LEAD)).post('/api/assessment/teams/TEAM-001/stories/story-dim1-ci-evidence.md/discard').send({})).status).toBe(400);
+    const res = await request(buildApp(LEAD)).post('/api/assessment/teams/TEAM-001/stories/story-dim1-ci-evidence.md/discard').send({ reason: 'The pipeline history already closes it' });
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ review_state: 'discarded', decided_by: 'u-jonas', discard_reason: 'The pipeline history already closes it' });
+    // The text stays readable after a discard.
+    expect((await request(buildApp(ASSESSOR)).get(STORY)).body.markdown).toBe(story().markdown);
+  });
+
+  it('revise: an assessor edits it in place and the old text is kept; a role without ScoreAssessment cannot; a decided story cannot be revised', async () => {
+    const before = story().markdown;
+    expect((await request(buildApp({ role: 'member', sub: 'u-out' })).post('/api/assessment/teams/TEAM-001/stories/story-dim1-ci-evidence.md/revise').send({ markdown: 'x' })).status).toBe(403);
+    expect((await request(buildApp(ASSESSOR)).post('/api/assessment/teams/TEAM-001/stories/story-dim1-ci-evidence.md/revise').send({})).status).toBe(400);
+    const res = await request(buildApp(ASSESSOR)).post('/api/assessment/teams/TEAM-001/stories/story-dim1-ci-evidence.md/revise')
+      .send({ markdown: '## Close the claim\n\nAsk for branch-protection settings on both repositories.' });
+    expect(res.status).toBe(200);
+    expect(res.body.markdown).toContain('branch-protection settings on both repositories');
+    expect(res.body.revisions).toEqual([expect.objectContaining({ markdown: before, revised_by: 'u-asha', revised_by_name: 'Asha Nair', instruction: null })]);
+    // The same text again changes nothing.
+    expect((await request(buildApp(ASSESSOR)).post('/api/assessment/teams/TEAM-001/stories/story-dim1-ci-evidence.md/revise').send({ markdown: res.body.markdown })).status).toBe(409);
+    await request(buildApp(LEAD)).post('/api/assessment/teams/TEAM-001/stories/story-dim1-ci-evidence.md/accept').send({});
+    expect((await request(buildApp(ASSESSOR)).post('/api/assessment/teams/TEAM-001/stories/story-dim1-ci-evidence.md/revise').send({ markdown: 'later' })).status).toBe(409);
   });
 });

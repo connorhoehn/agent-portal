@@ -542,3 +542,37 @@ describe('social deck — from a template and by edit operations', () => {
     expect((await request(app).get(`/api/chat/decks/${made.body.deckId}/chart-reports`).set(await auth('u-sana'))).body).toEqual({ reports: [] });
   });
 });
+
+// The gallery and the composer's proposal on the chat mount (ledger CI-9).
+describe('social deck — template reads, the layout gallery and a checked proposal', () => {
+  it('a Social reader reads a template and the layouts; without ViewSocial both are refused', async () => {
+    const one = await request(app).get('/api/chat/deck-templates/proposal').set(await auth('u-sana'));
+    expect(one.status).toBe(200);
+    expect(one.body.spec.slides.length).toBeGreaterThan(0);
+    expect((await request(app).get('/api/chat/deck-templates/nope').set(await auth('u-sana'))).status).toBe(404);
+    const layouts = await request(app).get('/api/chat/deck-layouts').set(await auth('u-sana'));
+    expect(layouts.status).toBe(200);
+    expect(layouts.body.layouts.length).toBeGreaterThan(0);
+    const noView = jest.spyOn(authz, 'isAllowed').mockImplementation(async (_p, action) => action !== 'ViewSocial');
+    try {
+      expect((await request(app).get('/api/chat/deck-templates/proposal').set(await auth('u-sana'))).status).toBe(403);
+      expect((await request(app).get('/api/chat/deck-layouts').set(await auth('u-sana'))).status).toBe(403);
+    } finally { noView.mockRestore(); }
+  });
+
+  // A conversation deck is edited by its members who may post (the save rule); proposing asks the same.
+  it('a member who may post gets a checked proposal that saves nothing; one who may not post, or is not in the channel, is refused', async () => {
+    const made = await request(app).post('/api/chat/decks').set(await auth('u-sana')).send({ channel: CHANNEL, templateId: 'proposal', title: 'Van lease' });
+    expect(made.status).toBe(201);
+    const body = { baseRevisionId: made.body.revisionId, instruction: 'remove slide 2' };
+    const readOnly = jest.spyOn(authz, 'isAllowed').mockImplementation(async (_p, action) => action !== 'PostMessage');
+    try {
+      expect((await request(app).post(`/api/chat/decks/${made.body.deckId}/operations/proposal`).set(await auth('u-theo')).send(body)).status).toBe(403);
+    } finally { readOnly.mockRestore(); }
+    expect((await request(app).post(`/api/chat/decks/${made.body.deckId}/operations/proposal`).set(await auth('u-outsider')).send(body)).status).toBeGreaterThanOrEqual(403);
+    const res = await request(app).post(`/api/chat/decks/${made.body.deckId}/operations/proposal`).set(await auth('u-sana')).send(body);
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ baseRevisionId: made.body.revisionId, destructive: true, operations: [{ op: 'remove_slide' }] });
+    expect((await request(app).get(`/api/chat/decks/${made.body.deckId}`).set(await auth('u-sana'))).body.activeRevisionId).toBe(made.body.revisionId);
+  });
+});

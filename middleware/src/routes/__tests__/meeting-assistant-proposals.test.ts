@@ -50,9 +50,13 @@ app.use('/api/calls/:callId/assistant', meetingAssistantRouter); app.use(errorHa
 const ctx = (s: Session) => ({ userId: s.sub, org: s.tenant, role: s.role, displayName: s.sub, epoch: s.epoch ?? 0, sessionIat: s.iat });
 const url = (path: string) => `/api/calls/${CALL}/assistant/${path}`;
 const post = (path: string, user: string, body: object = {}) => request(app).post(url(path)).set('x-user', user).send(body);
+// The turn routes, called by their own paths (the route-coverage scan reads them there).
+const claimTurn = (id: string, user: string) => request(app).post(`/api/calls/${CALL}/assistant/turns/${id}/claim`).set('x-user', user).send({});
+const turnResult = (id: string, user: string, body: object) => request(app).post(`/api/calls/${CALL}/assistant/turns/${id}/result`).set('x-user', user).send(body);
 const get = (path: string, user: string) => request(app).get(url(path)).set('x-user', user);
 const propose = (body: object = {}) => request(app).post(`/api/dev/calls/${CALL}/assistant-proposals`).send({ id: 'p-1', statement: 'Cut over the smallest tenants first', outcome: { kind: 'decision' }, executor: 'priya', ...body });
-const respond = (user: string, response: string, reason?: string, id = 'p-1') => post(`proposals/${id}/response`, user, { response, ...(reason !== undefined ? { reason } : {}) });
+const raiseAgain = (user: string, id = 'p-1') => request(app).post(`/api/calls/${CALL}/assistant/proposals/${id}/raise-again`).set('x-user', user).send({});
+const respond = (user: string, response: string, reason?: string, id = 'p-1') => request(app).post(`/api/calls/${CALL}/assistant/proposals/${id}/response`).set('x-user', user).send({ response, ...(reason !== undefined ? { reason } : {}) });
 
 
 // Milo runs on the turn owner (every policy has the turn contract); its listening side is a fake, so nothing is heard but what a test
@@ -268,10 +272,10 @@ describe('a late consent on the meeting page', () => {
     expect(mine.body.turns).toHaveLength(1);
     const turnId = mine.body.turns[0].turnId as string;
     expect((await get('turns?mine=1', 'sam')).body.turns).toEqual([]);
-    const claim = await post(`turns/${turnId}/claim`, 'dave');
+    const claim = await claimTurn(turnId, 'dave');
     expect(claim.status).toBe(200);
     expect(claim.body.tool).toEqual({ name: 'create', args: TOOL.args });
-    const done = await post(`turns/${turnId}/result`, 'dave', { claimId: claim.body.claimId, ok: true, output: { say: 'Created the work item Cutover runbook.' } });
+    const done = await turnResult(turnId, 'dave', { claimId: claim.body.claimId, ok: true, output: { say: 'Created the work item Cutover runbook.' } });
     expect(done.status).toBe(200);
     const [p] = (await get('proposals', 'dave')).body.proposals;
     expect(p).toMatchObject({ state: 'done', run: { by: { userId: 'dave' }, title: 'Created the work item Cutover runbook.' } });
@@ -361,13 +365,13 @@ describe('the consent workflow repairs', () => {
     await respond('lee', 'object', 'Out next week');
     const [blocked] = (await get('proposals', 'priya')).body.proposals;
     expect(blocked).toMatchObject({ state: 'objected', you: { canRaiseAgain: true } });
-    const raised = await post('proposals/p-1/raise-again', 'priya');
+    const raised = await raiseAgain('priya');
     expect(raised.status).toBe(200);
     expect(raised.body).toMatchObject({ state: 'open', statement: 'Cut over the smallest tenants first', responses: [] });
     expect(raised.body.id).not.toBe('p-1');
     const list = (await get('proposals', 'priya')).body.proposals;
     expect(list.find((x: { id: string }) => x.id === 'p-1')).toMatchObject({ state: 'dismissed', run: { raisedAs: raised.body.id } });
-    expect((await post('proposals/p-1/raise-again', 'priya')).status).toBe(409);
-    expect((await post('proposals/p-1/raise-again', 'erin')).status).toBe(404);
+    expect((await raiseAgain('priya')).status).toBe(409);
+    expect((await raiseAgain('erin')).status).toBe(404);
   });
 });

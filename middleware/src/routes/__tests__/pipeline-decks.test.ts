@@ -525,3 +525,34 @@ describe('run report deck — from a template and by edit operations', () => {
     expect((await request(app).get(`/api/pipelines/decks/${made.body.deckId}/chart-reports`)).body).toEqual({ reports: [] });
   });
 });
+
+// The gallery and the composer's proposal on the pipelines mount (ledger CI-9).
+describe('run report deck — template reads, the layout gallery and a checked proposal', () => {
+  it('any pipelines reader reads a template and the layouts; another tenant is refused', async () => {
+    const reader = as('pipeline-reader');
+    const one = await request(reader).get('/api/pipelines/deck-templates/run-report');
+    expect(one.status).toBe(200);
+    expect(one.body.spec.slides.length).toBeGreaterThan(0);
+    expect((await request(reader).get('/api/pipelines/deck-templates/nope')).status).toBe(404);
+    const layouts = await request(reader).get('/api/pipelines/deck-layouts');
+    expect(layouts.status).toBe(200);
+    expect(layouts.body.layouts).toHaveLength(SLIDE_LAYOUTS.length);
+    const other = appAs({ role: 'member' as Session['role'], tenant: 'orgiq', sub: 'u-member' });
+    expect((await request(other).get('/api/pipelines/deck-templates/run-report')).status).toBe(403);
+    expect((await request(other).get('/api/pipelines/deck-layouts')).status).toBe(403);
+  });
+
+  it('a run operator gets a checked proposal that saves nothing; a reader may not propose', async () => {
+    const runId = await pickRun();
+    const app = as('operator');
+    const made = await request(app).post(`/api/pipelines/runs/${encodeURIComponent(runId)}/decks`).send({ templateId: 'run-report' });
+    expect(made.status).toBe(201);
+    const propose = (who: express.Express) => request(who).post(`/api/pipelines/decks/${made.body.deckId}/operations/proposal`)
+      .send({ baseRevisionId: made.body.revisionId, instruction: 'remove slide 2' });
+    expect((await propose(as('pipeline-reader'))).status).toBe(403);
+    const res = await propose(app);
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ baseRevisionId: made.body.revisionId, destructive: true, operations: [{ op: 'remove_slide' }] });
+    expect((await request(app).get(`/api/pipelines/decks/${made.body.deckId}`)).body.activeRevisionId).toBe(made.body.revisionId);
+  });
+});
