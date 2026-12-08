@@ -25,6 +25,8 @@ jest.mock('../../providers/prompt-library.js', () => ({
   AssetNotFound: class AssetNotFound extends Error {},
 }));
 // The gate is Cedar's (ManageCanary); here it lets every request through, so what is pinned is the route's own checks.
+// The real gates (for /actions below) read config; a mock config keeps the store off.
+jest.mock('../../config.js', () => ({ config: { auth: { policyStoreId: undefined, cognito: null }, cognito: { portalOrigin: '' }, mock: { aurora: true } } }));
 jest.mock('../../lib/authz.js', () => ({ requireAction: () => (_req: unknown, _res: unknown, next: () => void) => next() }));
 
 import express from 'express';
@@ -230,5 +232,31 @@ describe('the composer: proposal, then apply', () => {
     getMock.mockResolvedValue(asset());
     const res = await request(buildApp()).post('/api/library/asset-1/actions/apply').send({ operations: [{ action: 'work_item.set_status', args: {} }] });
     expect(res.status).toBe(400);
+  });
+});
+
+// GET /api/library/actions (ledger CI-9): the composer's registry section, behind the mount's
+// own gates as index.ts mounts them (an orgiq session; another tenant and no session are refused).
+describe('GET /api/library/actions', () => {
+  const { requireTenant, requireSession } = jest.requireActual('../../lib/authz.js') as typeof import('../../lib/authz.js');
+  const mounted = (session: Record<string, unknown> | null) => {
+    const app = express();
+    app.use((req, _res, next) => {
+      if (session) (req as unknown as { session: unknown }).session = { iat: 0, grants: {}, ...session };
+      else (req as unknown as { sessionInvalid: boolean }).sessionInvalid = true; // a rejected credential (no demo fallback)
+      next();
+    });
+    app.use('/api/library', requireTenant('orgiq'), requireSession('ViewLibrary'), libraryRouter);
+    app.use(errorHandler);
+    return app;
+  };
+
+  it('an orgiq session reads the action catalogue; another tenant and a rejected credential are refused', async () => {
+    const res = await request(mounted({ sub: 'u-member', role: 'member', tenant: 'orgiq' })).get('/api/library/actions');
+    expect(res.status).toBe(200);
+    expect(Array.isArray(res.body.actions)).toBe(true);
+    expect(res.body.actions.length).toBeGreaterThan(0);
+    expect((await request(mounted({ sub: 'u-asha', role: 'assessor', tenant: 'assessment' })).get('/api/library/actions')).status).toBe(403);
+    expect((await request(mounted(null)).get('/api/library/actions')).status).toBe(401);
   });
 });

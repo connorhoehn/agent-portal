@@ -748,3 +748,25 @@ describe('POST /changes/:id/deliver', () => {
     expect(res.body.error).toBe('change is not approved');
   });
 });
+
+// One stored policy-set version and the loosening-proposal queue, over HTTP (ledger CI-9).
+describe('policy-set versions and loosening proposals', () => {
+  it('a reader opens one stored version; an unknown version is 404; a member is refused', async () => {
+    const v = await request(buildApp(SME)).get('/api/sdlc/policy-sets/org/versions/1');
+    expect(v.status).toBe(200);
+    expect(v.body.set).toMatchObject({ version: 1 });
+    expect(Array.isArray(v.body.set.policies)).toBe(true);
+    expect((await request(buildApp(SME)).get('/api/sdlc/policy-sets/org/versions/999')).status).toBe(404);
+    expect((await request(buildApp(MEMBER)).get('/api/sdlc/policy-sets/org/versions/1')).status).toBe(403);
+  });
+
+  it('a loosening an org-leader asks for waits in the proposal queue the org-leader reads; a member cannot read it', async () => {
+    const large = (await latestPolicySet('org'))!.policies.find((p) => p.kind === 'max_files')!;
+    const proposal = await request(buildApp(LEADER)).post('/api/sdlc/policies').send({ ...large, config: { max: 400 } });
+    expect(proposal.status).toBe(202);
+    const queue = await request(buildApp(LEADER)).get('/api/sdlc/policy-proposals?status=pending');
+    expect(queue.status).toBe(200);
+    expect(queue.body.proposals.map((p: { id: string }) => p.id)).toContain(proposal.body.proposal.id);
+    expect((await request(buildApp(MEMBER)).get('/api/sdlc/policy-proposals')).status).toBe(403);
+  });
+});

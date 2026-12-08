@@ -307,3 +307,24 @@ it('stores a reference-only huddle send with a blank body, never invented text, 
   expect(typeof huddleSendInput({ message: '', metadata: { clientDeliveryId: 'd-2', pageReference: { ...page, href: 'https://evil.invalid' } } })).toBe('string');
   expect(huddleSendInput({ message: '', metadata: { clientDeliveryId: 'd-2' } })).toMatchObject({ text: '', page: null });
 });
+
+// The call chat's read positions (ledger CI-9): each person's own, only for someone in the call.
+describe('call chat read positions', () => {
+  it('a member moves their own position and reads it back; another member sees only theirs; a bad tab or an outsider is refused', async () => {
+    const at = new Date(clock).toISOString();
+    const marked = await request(app).put('/api/calls/call-1/chat/reads').set('x-user', 'alice').send({ tab: 'chat', readAt: at });
+    expect(marked.status).toBe(200);
+    expect(marked.body).toMatchObject({ callId: 'call-1', reads: { chat: expect.objectContaining({ readAt: at }) } });
+    const mine = await request(app).get('/api/calls/call-1/chat/reads').set('x-user', 'alice');
+    expect(mine.status).toBe(200);
+    expect(mine.body.reads.chat).toMatchObject({ readAt: at });
+    expect((await request(app).get('/api/calls/call-1/chat/reads').set('x-user', 'bob')).body.reads).toEqual({ chat: null, milo: null });
+    expect((await request(app).put('/api/calls/call-1/chat/reads').set('x-user', 'alice').send({ tab: 'nope', readAt: at })).status).toBe(400);
+    // Dave is a real person in the directory, just not in this call.
+    sessions.set('dave', { ...base, sub: 'dave', name: 'dave' });
+    users.set('dave', { id: 'dave', displayName: 'dave Directory', email: null, personId: null, epoch: 0, grants: structuredClone(base.grants) });
+    expect((await request(app).get('/api/calls/call-1/chat/reads').set('x-user', 'dave')).status).toBeGreaterThanOrEqual(403);
+    expect((await request(app).put('/api/calls/call-1/chat/reads').set('x-user', 'dave').send({ tab: 'chat', readAt: at })).status).toBeGreaterThanOrEqual(403);
+    expect((await request(app).get('/api/calls/call-1/chat/reads').set('x-user', 'alice')).body.reads.chat).toMatchObject({ readAt: at });
+  });
+});
