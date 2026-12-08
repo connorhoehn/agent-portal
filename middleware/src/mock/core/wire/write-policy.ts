@@ -1629,7 +1629,7 @@ export const WRITE_SPECS: readonly WriteSpec[] = [
   {
     route: 'POST /api/library/evals/:assetId/run',
     persona: 'orgiq/admin',
-    safe: 'Scoring is a local deterministic simulation — no model. The one Aurora write is best-effort and swallowed. The run row is appended, never a seeded one changed.',
+    safe: 'Scoring is a local deterministic simulation — no model, no Aurora write; the run is marked simulated and never counts toward release. The run row is appended, never a seeded one changed.',
     bodyFrom: 'routes/prompt-evals.ts: `version` is any non-empty string (free text, not a wire value).',
     build: async (ctx) => ({ version: ctx.label() }),
   },

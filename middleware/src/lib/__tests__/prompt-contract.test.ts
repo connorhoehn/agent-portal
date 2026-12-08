@@ -124,11 +124,11 @@ describe('renderPrompt — the trust boundary', () => {
 
 describe('decideDeploy — ceremony scales with blast radius', () => {
   const clean = contract({ tier: 'internal', variables: [v({ name: 'a' })] });
-  const ok = { hasOwner: true, evalPassRate: 0.95, signoffs: 0 };
+  const ok = { hasOwner: true, evalPassRate: 0.95, signoffs: 0, evalSource: 'model' as const };
 
   it('lets a sandbox asset through with nothing at all', () => {
     expect(decideDeploy(contract({ tier: 'sandbox' }), '{{anything}}',
-      { hasOwner: false, evalPassRate: null, signoffs: 0 }).ok).toBe(true);
+      { hasOwner: false, evalPassRate: null, signoffs: 0, evalSource: 'simulated' }).ok).toBe(true);
   });
 
   it('refuses any non-sandbox asset with undeclared variables', () => {
@@ -153,6 +153,25 @@ describe('decideDeploy — ceremony scales with blast radius', () => {
     const guarded = { ...ep, guardrailId: 'gr-1' };
     expect(decideDeploy(guarded, '{{a}}', { ...ok, signoffs: 1 }).ok).toBe(false);
     expect(decideDeploy(guarded, '{{a}}', { ...ok, signoffs: 2 }).ok).toBe(true);
+  });
+});
+
+describe('decideDeploy — only a real eval releases (ledger P-23)', () => {
+  const clean = contract({ tier: 'internal', variables: [v({ name: 'a' })] });
+  const ok = { hasOwner: true, evalPassRate: 0.95, signoffs: 2, evalSource: 'model' as const };
+
+  it('refuses a green pass rate that came from simulated outputs, and says so', () => {
+    const d = decideDeploy(clean, '{{a}}', { ...ok, evalSource: 'simulated' });
+    expect(d.ok).toBe(false);
+    if (!d.ok) expect(d.reason).toMatch(/simulated/);
+    const ep = decideDeploy({ ...contract({ tier: 'endpoint', variables: [v({ name: 'a' })] }), guardrailId: 'gr-1' }, '{{a}}', { ...ok, evalSource: 'simulated' });
+    expect(ep.ok).toBe(false);
+  });
+
+  it('with no eval runner on the server, says so instead of passing or asking for a run it cannot do', () => {
+    const d = decideDeploy(clean, '{{a}}', { ...ok, evalSource: 'none' });
+    expect(d.ok).toBe(false);
+    if (!d.ok) expect(d.reason).toMatch(/no eval runner/);
   });
 });
 

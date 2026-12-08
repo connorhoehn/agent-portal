@@ -15,8 +15,8 @@
 // shortcut here — it is the point. An eval suite that returns a different
 // verdict on every run cannot be trusted to gate anything, mock or real.
 
-import type { SqlParameter } from '@aws-sdk/client-rds-data';
-import { exec } from './aurora.js';
+import { AppError } from '../lib/async-handler.js';
+import type { EvalSource } from '../lib/prompt-contract.js';
 import { config } from '../config.js';
 // Every stamp through the one clock, so a run is pinnable under freezeClock.
 import { clock } from '../mock/core/index.js';
@@ -65,6 +65,10 @@ export interface EvalRun {
   total: number;
   passed: number;
   results: EvalCaseResult[];
+  /** True when the outputs came from the deterministic simulator below, not the
+   *  model. Every run is simulated today; a simulated rate never releases a
+   *  version (decideDeploy). */
+  simulated: boolean;
 }
 
 // ─── Pure: assertion checking ────────────────────────────────────────────────
@@ -216,6 +220,28 @@ function simulateOutput(assetId: string, vars: Record<string, string>): string {
   }
 }
 
+// ─── Where evals can run ─────────────────────────────────────────────────────
+//
+// Ledger P-23: evals were simulated in every environment while their pass rate
+// gated a prompt's release, and off the mock a simulated run wrote its rate into
+// the column the promotion gate reads. Now the source is named. On the mock the
+// simulator runs, and every run says it is simulated; off the mock there is no
+// real runner yet (the plan: outputs from a Nova call), so the eval set, its
+// runs and Run evals answer 503 saying so, rather than serving the mock's cases
+// or a made-up pass rate.
+
+export const EVALS_UNAVAILABLE =
+  'This server has no eval runner yet. Evals here would only grade simulated outputs, which cannot vouch for a prompt, so eval sets and runs are not available.';
+
+/** 'simulated' on the mock plane; 'none' off it until a real model runner exists. */
+export function evalSource(): EvalSource {
+  return config.mock.aurora ? 'simulated' : 'none';
+}
+
+function requireEvalRunner(): void {
+  if (evalSource() === 'none') throw new AppError(503, EVALS_UNAVAILABLE);
+}
+
 // ─── Mock eval sets and the run store ────────────────────────────────────────
 //
 // Both live in mock/prompt-evals.ts, behind registered fixtures, so a run is
@@ -223,40 +249,33 @@ function simulateOutput(assetId: string, vars: Record<string, string>): string {
 // no eval set (`{"scenario":"empty","fixture":"prompt-eval-cases"}`) instead of
 // deleting one.
 
-function p(name: string, value: string): SqlParameter {
-  return { name, value: { stringValue: value } };
-}
-function pn(name: string, value: number | null): SqlParameter {
-  return value === null ? { name, value: { isNull: true } } : { name, value: { doubleValue: value } };
-}
-
 /** An asset's cases — a selector over the one flat corpus, not a map lookup. */
 export async function listEvalSets(assetId: string): Promise<EvalCase[]> {
+  requireEvalRunner();
   return promptEvalCases.rows().filter((c) => c.assetId === assetId);
 }
 
 export async function listRuns(assetId: string): Promise<EvalRun[]> {
+  requireEvalRunner();
   return promptEvalRuns.rows()
     .filter((r) => r.assetId === assetId)
     .sort((a, b) => b.ranAt.localeCompare(a.ranAt));
 }
 
 export async function getEvalRun(runId: string): Promise<EvalRun | null> {
+  requireEvalRunner();
   return promptEvalRuns.rows().find((r) => r.id === runId) ?? null;
 }
 
 /**
- * Run an asset's eval set and record the result.
- *
- * The pass rate is written to `observability.prompt_version_meta` so
- * `decideDeploy` (prompt-contract.ts) reads a real number instead of the
- * permanent `null` that made the gate unsatisfiable. That write is
- * best-effort: it is wrapped so a mock/offline run still returns its result
- * to the caller — the eval itself is the source of truth, the column is a
- * cache decideDeploy happens to read, and losing the cache write must never
- * lose the run.
+ * Run an asset's eval set on the simulator and record the result, marked
+ * simulated. The pass rate is shown on the asset, but never written to the
+ * column the promotion gate reads and never counted by decideDeploy: it grades
+ * the eval machinery, not the prompt. Off the mock there is no runner, so this
+ * answers 503 instead of inventing a rate.
  */
 export async function runEvals(assetId: string, version: string, ranBy: string): Promise<EvalRun> {
+  requireEvalRunner();
   const cases = promptEvalCases.rows().filter((c) => c.assetId === assetId);
   const results: EvalCaseResult[] = cases.map((c) => {
     const output = simulateOutput(assetId, c.variables);
@@ -269,29 +288,8 @@ export async function runEvals(assetId: string, version: string, ranBy: string):
     id: nextMockEvalRunId(assetId),
     assetId, version, ranAt: clock.nowIso(), ranBy,
     passRate: rate, total: results.length, passed: results.filter((r) => r.passed).length,
-    results,
+    results, simulated: true,
   };
   promptEvalRuns.rows().unshift(run);
-
-  // The run itself is already fixture-backed; only this cache write reaches
-  // Aurora, and it was reaching it offline too — the Data API call was made,
-  // failed, and was swallowed by the catch below. Naming the offline case is
-  // what turns "the write threw and we ignored it" into "there is no column to
-  // cache into here", and it stops a dev:mock run paying a Data API round trip
-  // per eval. `decideDeploy` reads `run.passRate` in this world.
-  if (config.mock.aurora) return run;
-
-  try {
-    await exec(
-      `UPDATE observability.prompt_version_meta
-       SET eval_pass_rate = :rate
-       WHERE prompt_id = :assetId AND version = :version`,
-      [pn('rate', rate), p('assetId', assetId), p('version', version)],
-    );
-  } catch {
-    // Aurora unreachable (mock mode, offline dev) — the run above already
-    // happened and is what the caller and the tests depend on.
-  }
-
   return run;
 }

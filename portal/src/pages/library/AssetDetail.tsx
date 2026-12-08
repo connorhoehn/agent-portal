@@ -176,9 +176,11 @@ export function AssetDetail({ id, onOpenAsset, onBack, canAuthor = false, onChan
         <Stack gap="sm">
           <div>
             <T size="xs" as="div" className="mb-1 text-text-tertiary">
-              Eval pass rate — {evalLabel(a.evalPassRate)}
+              Eval pass rate — {evalLabel(a.evalPassRate, readiness.checks.evalSource)}
             </T>
-            {a.evalPassRate != null ? (
+            {readiness.checks.evalSource === 'none' ? (
+              <InlinePlaceholder>This server has no eval runner, so no pass rate can vouch for a version above the sandbox tier.</InlinePlaceholder>
+            ) : a.evalPassRate != null ? (
               <ProgressBar
                 value={Math.round(a.evalPassRate * 100)}
                 max={100}

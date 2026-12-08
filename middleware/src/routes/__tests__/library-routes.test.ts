@@ -120,9 +120,12 @@ describe('GET /api/library/:id', () => {
     expect(res.status).toBe(200);
     expect(Object.keys(res.body).sort()).toEqual(['asset', 'readiness', 'related']);
     expect(Object.keys(res.body.readiness.checks).sort()).toEqual([
-      'contractComplete', 'evalPassRate', 'evaluated', 'guardrailBound', 'hasOwner', 'signoffs', 'undeclared',
+      'contractComplete', 'evalPassRate', 'evalSource', 'evaluated', 'guardrailBound', 'hasOwner', 'signoffs', 'undeclared',
     ]);
-    expect(res.body.readiness.ok).toBe(true);
+    // Every other check is met, but on the mock the 95% came from simulated outputs, so it releases nothing (ledger P-23).
+    expect(res.body.readiness.ok).toBe(false);
+    expect(res.body.readiness.reason).toMatch(/simulated/);
+    expect(res.body.readiness.checks.evalSource).toBe('simulated');
     expect(res.body.readiness.tier).toBe('endpoint');
     expect(res.body.readiness.checks).toMatchObject({
       contractComplete: true, undeclared: [], hasOwner: true,

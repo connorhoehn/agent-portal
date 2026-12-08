@@ -34,6 +34,8 @@ export interface EvalRun {
   total: number;
   passed: number;
   results: EvalCaseResult[];
+  /** The outputs came from the server's simulator, not the model; such a run never releases a version. */
+  simulated?: boolean;
 }
 
 /** Mirrors evalLabel() in libraryFormat.ts, but "no runs yet" is a more

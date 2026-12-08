@@ -8,9 +8,10 @@ jest.mock('../../config.js', () => ({ config: { region: 'us-east-1', mock: { aur
 jest.mock('../aurora.js', () => ({ exec: jest.fn().mockRejectedValue(new Error('no aurora in tests')) }));
 
 import { exec } from '../aurora.js';
+import { config } from '../../config.js';
 import {
   checkAssertion, scoreCase, passRate, gateVerdict, runEvals, listEvalSets, listRuns, getEvalRun,
-  type Assertion, type EvalCaseResult,
+  evalSource, EVALS_UNAVAILABLE, type Assertion, type EvalCaseResult,
 } from '../prompt-evals.js';
 
 describe('checkAssertion', () => {
@@ -182,5 +183,29 @@ describe('runEvals — the mock flow end-to-end', () => {
     expect(runs[0]?.id).toBe(second.id);
     expect(runs.some((r) => r.id === first.id)).toBe(true);
     expect(await getEvalRun(second.id)).toEqual(second);
+  });
+});
+
+describe('the eval source is named (ledger P-23)', () => {
+  it('every run on the mock says it is simulated, and none reaches the column the promotion gate reads', async () => {
+    expect(evalSource()).toBe('simulated');
+    const run = await runEvals('lib-csrf-check', '1', 'Ana');
+    expect(run.simulated).toBe(true);
+    expect(exec).not.toHaveBeenCalled();
+  });
+
+  it('off the mock there is no runner: the eval set, its runs and a new run answer 503 instead of the mock\'s cases', async () => {
+    const mock = (config as { mock: { aurora: boolean } }).mock;
+    mock.aurora = false;
+    try {
+      expect(evalSource()).toBe('none');
+      await expect(listEvalSets('lib-csrf-check')).rejects.toMatchObject({ status: 503, message: EVALS_UNAVAILABLE });
+      await expect(listRuns('lib-csrf-check')).rejects.toMatchObject({ status: 503 });
+      await expect(getEvalRun('anything')).rejects.toMatchObject({ status: 503 });
+      await expect(runEvals('lib-csrf-check', '1', 'Ana')).rejects.toMatchObject({ status: 503 });
+      expect(exec).not.toHaveBeenCalled();
+    } finally {
+      mock.aurora = true;
+    }
   });
 });

@@ -53,6 +53,8 @@ export interface ReadinessChecks {
   hasOwner: boolean;
   evaluated: boolean;
   evalPassRate: number | null;
+  /** Where the pass rate came from: only `model` counts toward release. */
+  evalSource?: 'model' | 'simulated' | 'none';
   guardrailBound: boolean;
   signoffs: number;
 }

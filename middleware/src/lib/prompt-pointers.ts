@@ -9,6 +9,7 @@
 // they return data and never touch AWS. Offline (`config.mock.agentcore` /
 // `config.mock.aurora`) the IO goes to `mock/prompt-pointers.ts`.
 
+import { evalSource } from '../providers/prompt-evals.js';
 import {
   SSMClient, GetParametersCommand, PutParameterCommand, DeleteParameterCommand,
 } from '@aws-sdk/client-ssm';
@@ -230,5 +231,11 @@ export async function runPromotionGate(promptId: string, version: string): Promi
   if (evalPassRate != null && evalPassRate < EVAL_FLOOR) {
     return { passed: false, reason: `eval pass rate ${Math.round(evalPassRate * 100)}% is below the ${Math.round(EVAL_FLOOR * 100)}% bar`, evalPassRate };
   }
-  return { passed: true, reason: evalPassRate == null ? 'structural checks passed; no eval rate recorded' : `eval pass rate ${Math.round(evalPassRate * 100)}%`, evalPassRate };
+  if (evalPassRate == null) return { passed: true, reason: 'structural checks passed; no eval rate recorded', evalPassRate };
+  // Ledger P-23: only a real eval run vouches for a version. A recorded rate from
+  // anything else (the simulator, or an older simulated run's write) is not cited as the reason it passed.
+  if (evalSource() !== 'model') {
+    return { passed: true, reason: `structural checks passed; the recorded ${Math.round(evalPassRate * 100)}% eval rate is not from a real eval run, so it was not counted`, evalPassRate };
+  }
+  return { passed: true, reason: `eval pass rate ${Math.round(evalPassRate * 100)}%`, evalPassRate };
 }

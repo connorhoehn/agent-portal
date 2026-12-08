@@ -266,10 +266,19 @@ export type DeployDecision = { ok: true } | DeployRefusal;
  * fed untrusted text — also needs a bound guardrail and a fully typed
  * contract. Enforced here rather than remembered by a reviewer.
  */
+/** Where an eval pass rate came from: the real model, the mock's deterministic simulator, or nowhere (no runner on this server). */
+export type EvalSource = 'model' | 'simulated' | 'none';
+
 export function decideDeploy(
   contract: PromptContract,
   template: string,
-  ctx: { hasOwner: boolean; evalPassRate: number | null; signoffs: number },
+  ctx: {
+    hasOwner: boolean; evalPassRate: number | null; signoffs: number;
+    /** Where the pass rate came from (prompt-evals.ts evalSource): only a run of
+     *  the real model vouches for a version. A simulated run's rate grades the
+     *  eval machinery, not the prompt, so it never releases one (ledger P-23). */
+    evalSource: EvalSource;
+  },
 ): DeployDecision {
   const drift = contractDrift(template, contract);
   if (contract.tier === 'sandbox') return { ok: true };
@@ -278,7 +287,13 @@ export function decideDeploy(
     return { ok: false, reason: `undeclared variables would render as untrusted: ${drift.undeclared.join(', ')}` };
   }
   if (!ctx.hasOwner) return { ok: false, reason: 'no owner — an internal or endpoint asset needs someone accountable' };
+  if (ctx.evalSource === 'none') {
+    return { ok: false, reason: 'this server has no eval runner, so no pass rate can vouch for this version' };
+  }
   if (ctx.evalPassRate == null) return { ok: false, reason: 'no eval baseline — run this asset\'s eval set first' };
+  if (ctx.evalSource === 'simulated') {
+    return { ok: false, reason: 'the eval pass rate comes from simulated outputs, not the model, so it cannot release this version' };
+  }
   if (ctx.evalPassRate < 0.8) {
     return { ok: false, reason: `eval pass rate ${Math.round(ctx.evalPassRate * 100)}% is below the 80% bar` };
   }

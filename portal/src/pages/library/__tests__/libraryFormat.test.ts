@@ -88,3 +88,15 @@ test('libraryEmptyKind distinguishes a filtered-to-zero result from a genuinely 
   assert.equal(libraryEmptyKind(true, 0), 'filtered');
   assert.equal(libraryEmptyKind(false, 0), 'catalog-empty');
 });
+
+test('a simulated or runner-less pass rate is shown for what it is and never meets the eval row (ledger P-23)', () => {
+  const simulated = readinessRows({ tier: 'internal', checks: { ...checks, evalPassRate: 0.95, evalSource: 'simulated' } });
+  const sim = simulated.find((r) => r.label.startsWith('Eval'))!;
+  assert.equal(sim.met, false);
+  assert.match(sim.detail ?? '', /95% on simulated outputs/);
+  const none = readinessRows({ tier: 'internal', checks: { ...checks, evalPassRate: 0.95, evalSource: 'none' } }).find((r) => r.label.startsWith('Eval'))!;
+  assert.equal(none.met, false);
+  assert.equal(none.detail, 'no eval runner on this server');
+  const real = readinessRows({ tier: 'internal', checks: { ...checks, evalPassRate: 0.95, evalSource: 'model' } }).find((r) => r.label.startsWith('Eval'))!;
+  assert.equal(real.met, true);
+});

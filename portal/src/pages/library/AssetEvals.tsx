@@ -54,7 +54,7 @@ export function AssetEvals({ assetId, version }: { assetId: string; version: str
       setBusy(false);
       return;
     }
-    toastSuccess(tid, 'Eval run complete', `${formatPassRate(res.data.passRate)} — ${res.data.passed}/${res.data.total} passed`);
+    toastSuccess(tid, 'Eval run complete', `${formatPassRate(res.data.passRate)} — ${res.data.passed}/${res.data.total} passed${res.data.simulated ? ' on simulated outputs' : ''}`);
     refreshRuns();
     setBusy(false);
   }
@@ -91,7 +91,7 @@ export function AssetEvals({ assetId, version }: { assetId: string; version: str
 
       <DetailSection
         title="Latest run"
-        hint={runsLoading ? undefined : (latest ? `ran by ${latest.ranBy} on v${latest.version}` : undefined)}
+        hint={runsLoading ? undefined : (latest ? `ran by ${latest.ranBy} on v${latest.version}${latest.simulated ? ' · simulated outputs, not the model' : ''}` : undefined)}
         actions={
           canRun ? (
             <Inline gap="xs" align="center" wrap={false} className="min-w-0">
@@ -115,9 +115,12 @@ export function AssetEvals({ assetId, version }: { assetId: string; version: str
         ) : (
           <Stack gap="sm">
             <div>
-              <T size="xs" as="div" className="mb-1 text-text-tertiary">
-                Pass rate — {formatPassRate(rate)} ({latest.passed}/{latest.total})
-              </T>
+              <Inline gap="xs" align="center" wrap={false} className="mb-1">
+                <T size="xs" className="text-text-tertiary">
+                  Pass rate — {formatPassRate(rate)} ({latest.passed}/{latest.total})
+                </T>
+                {latest.simulated && <Chip tone="warning" size="xs" title="These outputs came from a simulator, not the model, so this rate cannot release a version">simulated</Chip>}
+              </Inline>
               <ProgressBar
                 value={Math.round((rate ?? 0) * 100)}
                 max={100}

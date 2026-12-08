@@ -19,6 +19,7 @@ import {
 } from '../lib/record-actions/library-actions.js';
 import { dispatchInto } from '../lib/record-actions/dispatch.js';
 import { decideDeploy, contractDrift } from '../lib/prompt-contract.js';
+import { evalSource } from '../providers/prompt-evals.js';
 
 export const libraryRouter: Router = Router();
 
@@ -61,6 +62,7 @@ libraryRouter.get('/:id', asyncHandler(async (req, res) => {
     hasOwner: asset.ownerName != null,
     evalPassRate: asset.evalPassRate,
     signoffs: asset.signoffs,
+    evalSource: evalSource(),
   });
   const drift = contractDrift(asset.template, effective);
 
@@ -78,6 +80,8 @@ libraryRouter.get('/:id', asyncHandler(async (req, res) => {
         hasOwner: asset.ownerName != null,
         evaluated: asset.evalPassRate != null,
         evalPassRate: asset.evalPassRate,
+        // 'simulated' on the mock, 'none' off it until a real runner exists; only 'model' counts toward release.
+        evalSource: evalSource(),
         guardrailBound: Boolean(effective.guardrailId),
         signoffs: asset.signoffs,
       },

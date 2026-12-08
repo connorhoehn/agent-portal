@@ -70,8 +70,18 @@ export function usageLine(a: LibraryAsset): string {
   return a.usedBy.length <= 2 ? a.usedBy.join(', ') : `${a.usedBy[0]} +${a.usedBy.length - 1} more`;
 }
 
-export function evalLabel(rate: number | null): string {
-  return rate == null ? 'never evaluated' : `${Math.round(rate * 100)}%`;
+export function evalLabel(rate: number | null, source: 'model' | 'simulated' | 'none' = 'model'): string {
+  if (source === 'none') return 'no eval runner on this server';
+  if (rate == null) return 'never evaluated';
+  return source === 'simulated' ? `${Math.round(rate * 100)}% (simulated)` : `${Math.round(rate * 100)}%`;
+}
+
+/** The readiness row's detail: a simulated or runner-less rate says why it cannot count. */
+export function evalBaselineDetail(rate: number | null, source: 'model' | 'simulated' | 'none'): string {
+  if (source === 'none') return 'no eval runner on this server';
+  if (rate == null) return 'never evaluated';
+  const pct = `${Math.round(rate * 100)}%`;
+  return source === 'simulated' ? `${pct} on simulated outputs, which cannot release a version` : pct;
 }
 
 /** Facet options ordered by the catalog, not hardcoded — a kind with nothing
@@ -120,6 +130,7 @@ export function readinessRows(r: {
   checks: {
     contractComplete: boolean; undeclared: string[]; hasOwner: boolean;
     evaluated: boolean; evalPassRate: number | null; guardrailBound: boolean; signoffs: number;
+    evalSource?: 'model' | 'simulated' | 'none';
   };
 }): ReadinessRow[] {
   if (r.tier === 'sandbox') return [];
@@ -135,8 +146,9 @@ export function readinessRows(r: {
     { label: 'Owner', met: c.hasOwner },
     {
       label: 'Eval baseline ≥ 80%',
-      met: c.evaluated && (c.evalPassRate ?? 0) >= 0.8,
-      detail: c.evalPassRate == null ? 'never evaluated' : `${Math.round(c.evalPassRate * 100)}%`,
+      // Only a run of the real model counts; a simulated rate is shown for what it is (ledger P-23).
+      met: (c.evalSource ?? 'model') === 'model' && c.evaluated && (c.evalPassRate ?? 0) >= 0.8,
+      detail: evalBaselineDetail(c.evalPassRate, c.evalSource ?? 'model'),
     },
   ];
   if (r.tier === 'endpoint') {
