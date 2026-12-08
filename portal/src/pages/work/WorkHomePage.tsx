@@ -12,6 +12,7 @@ import {
   Button, Card, CollectionToolbar, InlineAlert, PageSection, Stack, StatStrip,
   DataTable, Divider, PageHeader, Disclosure, type DataTableColumn,
 } from '@connorhoehn/ui-components/shared';
+import { RecordLink } from '../decisions/RecordLink';
 import { CollectionCommandHost } from '../../components/collections/CollectionCommandHost';
 import { collectionCommandAdapter, resolveCollectionTarget } from '../../components/collections/collectionCommands';
 import { INBOX_RUNS_GRAMMAR, recentFinishedRuns } from './workCollectionCommands';
@@ -152,7 +153,7 @@ export default function WorkHomePage() {
         description={dispatchedCount > 0
           ? `Queue jobs only — ${dispatchedRunsNoun(dispatchedCount)} from initiative work items ${dispatchedCount === 1 ? 'is' : 'are'} running outside the queue; Runs lists them under In flight.`
           : 'Queue jobs only — runs dispatched from initiative work items are listed on Runs under In flight while they run.'}
-        actions={<Link to="/iq/runs" className="text-sm text-primary hover:underline">View runs in flight →</Link>}>
+        actions={<RecordLink to="/iq/runs"><T size="sm">View runs in flight →</T></RecordLink>}>
         <StatStrip variant="line" aria-label="Current queue" items={[
           { label: 'Queued', value: summaryFailure || !s ? '—' : s.jobs.queued ?? 0 },
           { label: 'Running', value: summaryFailure || !s ? '—' : active },
@@ -161,7 +162,7 @@ export default function WorkHomePage() {
         ]} />
       </PageSection>
       <Divider spacing="none" />
-      <PageSection size="sm" title="Recent jobs" actions={<Link to="/iq/work/queue" className="text-sm text-primary hover:underline">All queue jobs →</Link>}>
+      <PageSection size="sm" title="Recent jobs" actions={<RecordLink to="/iq/work/queue"><T size="sm">All queue jobs →</T></RecordLink>}>
         {/* The section that owns the table owns its command input; the input
             docks at the bottom of the content column, spanning it, with the
             rest of the page above it (CollectionCommandHost → ColumnDock). */}
@@ -175,7 +176,7 @@ export default function WorkHomePage() {
       </PageSection>
       <Divider spacing="none" />
       <RecentlyAnswered />
-      <Link to="/iq/work/findings" className="text-sm text-primary hover:underline">{s && !summaryFailure ? `${s.findings.open} open findings` : 'View findings'} →</Link>
+      <RecordLink to="/iq/work/findings"><T size="sm">{s && !summaryFailure ? `${s.findings.open} open findings` : 'View findings'} →</T></RecordLink>
       <Disclosure summary="Queue operations" variant="plain" density="compact">
         <QueuePulse summary={s ? { jobs: s.jobs, busyBoxes: s.busyBoxes } : null} jobs={jobs} degraded={!!summaryFailure} />
       </Disclosure>
