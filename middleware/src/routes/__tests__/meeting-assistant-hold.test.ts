@@ -123,7 +123,7 @@ describe('the hold button', () => {
   it('without a hands-free run: no button in the state, and a press is 409 NOT_HANDSFREE', async () => {
     listens = false;
     await post('invite');
-    expect((await get('state')).body).toMatchObject({ handsfree: false, mayHold: false });
+    expect((await get('state')).body).toMatchObject({ mayHold: false });
     expect((await post('hold/press')).status).toBe(409);
     expect((await get('floor', 'bob')).body).toEqual({ callId: CALL, handsfree: false, floor: null });
   });
@@ -132,7 +132,7 @@ describe('the hold button', () => {
     await post('invite'); await post('ack', 'bob');
     const { run, calls } = fakeRun();
     jest.spyOn(assistantRuntime(), 'handsfreeRun').mockReturnValue(run);
-    expect((await get('state')).body).toMatchObject({ handsfree: true, mayHold: true });
+    expect((await get('state')).body).toMatchObject({ mayHold: true });
     const pressed = await post('hold/press');
     expect(pressed.status).toBe(200);
     expect(pressed.body).toMatchObject({ holding: true, floor: { userId: 'alice', name: 'Alice Ames', via: 'hold' } });
@@ -148,7 +148,7 @@ describe('the hold button', () => {
   it('someone who has not acknowledged gets no button; nobody without a seat reads the floor or holds', async () => {
     await post('invite');
     jest.spyOn(assistantRuntime(), 'handsfreeRun').mockReturnValue(fakeRun().run);
-    expect((await get('state', 'bob')).body).toMatchObject({ handsfree: true, mayHold: false });
+    expect((await get('state', 'bob')).body).toMatchObject({ mayHold: false });
     sessions.set('dave', mk('dave'));
     expect((await get('floor', 'dave')).status).toBeGreaterThanOrEqual(403);
     expect((await post('hold/press', 'dave')).status).toBeGreaterThanOrEqual(403);

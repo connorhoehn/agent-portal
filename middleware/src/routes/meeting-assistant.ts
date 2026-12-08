@@ -220,19 +220,19 @@ async function view(record: AssistantRecord | null, callId: string, session: Ses
     pendingRequests: record.pendingRequests,
     voice: record.voice === true,
     hearing: hearingOf(record.state, runtime.sessionOpen(callId), tapArmer().hearing(callId)),
-    // Hands-free (the turn owner, every call whose policy has the turn contract): the call runs it now, and whether this person gets the hold button (the run's own
-    // admission: a candidate without pad help gets fixed lines, so no button). The floor itself is read at /floor.
-    ...(record.state === 'listening' ? await handsfreeOf(callId, record, session.sub) : { handsfree: false, mayHold: false }),
+    // Whether this person gets the hold button (the turn owner's own admission: a candidate without pad help gets fixed lines, so no
+    // button). The floor itself is read at /floor.
+    mayHold: record.state === 'listening' ? await mayHoldOf(callId, record, session.sub) : false,
     ...turns,
     ...runtime.voiceStats(callId),
     ...runtime.callStats(callId),
   };
 }
 
-async function handsfreeOf(callId: string, record: AssistantRecord, userId: string): Promise<{ handsfree: boolean; mayHold: boolean }> {
+async function mayHoldOf(callId: string, record: AssistantRecord, userId: string): Promise<boolean> {
   const run = assistantRuntime().handsfreeRun(callId);
   // Only someone who acknowledged Milo is heard at all, so only they get the button; then the run's own answer (their role).
-  return { handsfree: !!run, mayHold: record.acked.includes(userId) && await mayHold(run, userId) };
+  return record.acked.includes(userId) && await mayHold(run, userId);
 }
 
 /** The call's record name for Milo's instructions: the initiative's name, or null. */
