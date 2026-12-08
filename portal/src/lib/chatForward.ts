@@ -174,3 +174,25 @@ export function readForwardedFrom(value: unknown): ForwardedFromRef | null {
   return v && typeof v.messageId === 'string' && typeof v.channel === 'string' && typeof v.author === 'string'
     && typeof v.channelLabel === 'string' ? v as ForwardedFromRef : null;
 }
+
+/**
+ * The confirmation after a forward (CM-37): "Forwarded to #events", with where to open it.
+ * A Social conversation opens on Social's own pages (only when the reader is in Social; the
+ * footer pane has no page to go to); a page thread opens the page it belongs to.
+ */
+export function forwardedNotice(target: ForwardTarget, name: string | null | undefined, isSocial: boolean): { message: string; href: string | null } {
+  const enc = encodeURIComponent;
+  const shown = (name ?? '').trim();
+  if (target.kind === 'channel') {
+    const slug = target.channel.startsWith('social:ch:') ? target.channel.slice('social:ch:'.length) : target.channel;
+    return { message: `Forwarded to ${shown ? (shown.startsWith('#') ? shown : `#${shown}`) : 'the channel'}`, href: isSocial ? `/social/channels/${enc(slug)}` : null };
+  }
+  if (target.kind === 'dm') return { message: `Forwarded to ${shown || 'the conversation'}`, href: isSocial ? `/social/dms/${enc(target.channel)}` : null };
+  const id = target.channel.slice(target.channel.lastIndexOf(':') + 1);
+  // A work item's page is its initiative's (`?item=`), which the target does not carry.
+  const href = target.kind === 'initiative' ? `/iq/projects/${enc(id)}`
+    : target.kind === 'work' ? null
+    : target.kind === 'team' ? `/assessment/teams/${enc(id)}`
+    : `/pipelines/runs/${enc(id)}`;
+  return { message: `Forwarded to ${shown || 'the page'}`, href };
+}

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildForwardSource, composeForwardBody, forwardMetadata, forwardTargets, forwardedFromRef, originLabel, readForwardedFrom, scopedChannel, scopedOriginLabel, MAX_FORWARD_LENGTH } from '../chatForward.ts';
+import { buildForwardSource, composeForwardBody, forwardMetadata, forwardTargets, forwardedFromRef, forwardedNotice, originLabel, readForwardedFrom, scopedChannel, scopedOriginLabel, MAX_FORWARD_LENGTH } from '../chatForward.ts';
 
 const origin = { channel: 'social:ch:general', label: '#general' };
 const message = { id: 'm1', userId: 'u-mira', displayName: 'Mira', content: ' hello team ', timestamp: '2026-10-07T10:00:00Z',
@@ -87,4 +87,11 @@ test('work-item threads are listed under their initiative, only for orgiq poster
   assert.deepEqual(forwardTargets({ ...base, tenant: 'assessment' }), []);
   assert.deepEqual(forwardTargets({ ...base, originChannel: 'orgiq:work:wi-1' }).map(x => x.channel), ['orgiq:initiative:p-a']);
   assert.equal(scopedOriginLabel('orgiq:work:wi-1', base.scoped), 'Fix login');
+});
+
+test('a forward confirms where it went, with a way there only where there is a page (CM-37)', () => {
+  assert.deepEqual(forwardedNotice({ channel: 'social:ch:events', kind: 'channel' }, 'events', true), { message: 'Forwarded to #events', href: '/social/channels/events' });
+  assert.deepEqual(forwardedNotice({ channel: 'social:dm:a:b', kind: 'dm' }, 'Sana Iqbal', false), { message: 'Forwarded to Sana Iqbal', href: null });
+  assert.deepEqual(forwardedNotice({ channel: 'orgiq:initiative:p-1', kind: 'initiative', label: 'Auth migration' }, 'Auth migration', false), { message: 'Forwarded to Auth migration', href: '/iq/projects/p-1' });
+  assert.equal(forwardedNotice({ channel: 'orgiq:work:w-1', kind: 'work' }, 'Fix login', false).href, null);
 });

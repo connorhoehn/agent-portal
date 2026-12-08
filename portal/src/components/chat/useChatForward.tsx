@@ -6,7 +6,8 @@
 import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useGatewayOptional } from '@connorhoehn/realtime-modules/client';
 import { forwardAttributionLine, QuoteBlock, ConversationList, type ConversationItem } from '@connorhoehn/ui-components/social';
-import { ChatIcon, EmptyState, PopoverForm, SearchInput, T } from '@connorhoehn/ui-components/shared';
+import { ChatIcon, EmptyState, PopoverForm, SearchInput, T, useToastOptional } from '@connorhoehn/ui-components/shared';
+import { useNavigate } from 'react-router';
 import { useSession } from '../../lib/auth';
 import { useCapabilities } from '../../lib/capabilities';
 import { useFetch } from '../../hooks/useFetch';
@@ -17,7 +18,7 @@ import type { RunListResponse } from '../../lib/pipelineRuns';
 import { useEmbeddedSocial } from '../shell/EmbeddedSocial';
 import { sendAndWaitForSocialChatAck, socialChatError } from '../../pages/social/socialChatDelivery';
 import { channelRailItems, dmRailItems, type SocialChannel } from '../../pages/social/socialChat';
-import { buildForwardSource, composeForwardBody, forwardMetadata, forwardedFromRef, forwardTargets, originLabel, scopedOriginLabel, FORWARD_SECTION, type ScopedSources, type ForwardableMessage, type ForwardSource } from '../../lib/chatForward';
+import { buildForwardSource, composeForwardBody, forwardMetadata, forwardedFromRef, forwardTargets, forwardedNotice, originLabel, scopedOriginLabel, FORWARD_SECTION, type ScopedSources, type ForwardableMessage, type ForwardSource } from '../../lib/chatForward';
 
 type Frame = Record<string, unknown>;
 
@@ -33,6 +34,8 @@ export function useChatForward({ channel, userId, displayName, enabled = true }:
   const { session } = useSession();
   const { can } = useCapabilities();
   const social = useEmbeddedSocial();
+  const toaster = useToastOptional();
+  const navigate = useNavigate();
   const isSocial = session?.tenant === 'social';
   const channelsFetch = useFetch<{ channels: SocialChannel[] }>(enabled && isSocial ? '/api/social/channels' : null, undefined, { share: true });
   const channels = useMemo(() => channelsFetch.data?.channels ?? [], [channelsFetch.data]);
@@ -109,10 +112,18 @@ export function useChatForward({ channel, userId, displayName, enabled = true }:
         send: () => send({ service: 'chat', action: 'send', channel: target, message: composeForwardBody(source, header),
           metadata: forwardMetadata(source, target, displayName, deliveryId) }) });
       close();
+      // Say where it went, with the way there (CM-37).
+      const picked = targets.find(t => t.channel === target);
+      const row = items.find(i => i.channel === target);
+      if (picked && toaster) {
+        const name = row?.name ?? row?.peers.map(p => p.displayName).join(', ');
+        const notice = forwardedNotice(picked, name, isSocial);
+        toaster.toast(notice.message, { type: 'success', ...(notice.href ? { actionLabel: 'Open', onAction: () => navigate(notice.href!) } : {}) });
+      }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'The message could not be forwarded.');
     } finally { clearTimeout(timer); busy.current = false; setPending(false); }
-  }, [source, gateway, targets, userId, displayName, close]);
+  }, [source, gateway, targets, items, isSocial, toaster, navigate, userId, displayName, close]);
 
   const picker = source ? (
     <PopoverForm open anchor={anchor} placement="bottom-end" title="Forward to" busy={pending} error={error} submitSlot={false}
