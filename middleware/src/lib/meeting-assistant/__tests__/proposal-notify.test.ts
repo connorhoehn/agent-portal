@@ -36,7 +36,7 @@ it('tells only those not seated, once, with the meeting link and no statement', 
   expect(await notifyProposalNeeds(p, new Set(['u-ada']))).toEqual(['u-ben', 'u-cal']);
   expect(await notifyProposalNeeds(p, new Set())).toEqual(['u-ada']);
   expect(await notifyProposalNeeds(p, new Set())).toEqual([]);
-  expect(mockSent[0]!.input).toMatchObject({ title: 'A proposal from the Auth Migration call needs you', action: { href: '/iq/meetings/call-1' }, payload: { tenant: 'orgiq', callId: 'call-1' } });
+  expect(mockSent[0]!.input).toMatchObject({ title: 'A proposal needs you: Auth Migration call', action: { href: '/iq/meetings/call-1' }, payload: { tenant: 'orgiq', callId: 'call-1' } });
   expect(JSON.stringify(mockSent)).not.toMatch(/smallest|Cut over|p1/);
 });
 
@@ -50,11 +50,11 @@ it('a finished proposal tells nobody; at the end of the call the open ones tell 
 });
 
 it('names the call by its initiative, or says "a call"', async () => {
-  expect(await callLabelOf('call-1')).toBe('the Auth Migration call');
+  expect(await callLabelOf('call-1')).toBe('Auth Migration call');
   const other = new MemoryAssistantStore();
   await other.create(recordOf(null) as never);
-  expect(await callLabelOf('call-1', other)).toBe('a call');
-  expect(await callLabelOf('no-such-call', other)).toBe('a call');
+  expect(await callLabelOf('call-1', other)).toBe('');
+  expect(await callLabelOf('no-such-call', other)).toBe('');
 });
 
 it('an ending tells the asker and the executor once, with the call name and no words of the proposal', async () => {
@@ -62,13 +62,13 @@ it('an ending tells the asker and the executor once, with the call name and no w
   expect(await notifyProposalEnded({ ...p, state: 'open' })).toEqual([]);
   expect(await notifyProposalEnded({ ...p, state: 'done' })).toEqual(['u-dee', 'u-ada']);
   expect(await notifyProposalEnded({ ...p, state: 'done' })).toEqual([]);
-  expect(mockSent[0]!.input).toMatchObject({ title: 'A proposal from the Auth Migration call was carried out', action: { href: '/iq/meetings/call-1' } });
+  expect(mockSent[0]!.input).toMatchObject({ title: 'A proposal was carried out: Auth Migration call', action: { href: '/iq/meetings/call-1' } });
   forgetProposalNotices();
   await notifyProposalEnded({ ...p, state: 'failed' });
   await notifyProposalEnded({ ...make({ id: 'p2' }), state: 'expired' });
   expect(mockSent.slice(1).map((x) => [x.users, x.input.title])).toEqual([
-    [['u-dee', 'u-ada'], 'A proposal from the Auth Migration call could not be carried out'],
-    [['u-ada'], 'A proposal from the Auth Migration call expired without running'],
+    [['u-dee', 'u-ada'], 'A proposal could not be carried out: Auth Migration call'],
+    [['u-ada'], 'A proposal expired without running: Auth Migration call'],
   ]);
   expect(JSON.stringify(mockSent)).not.toMatch(/smallest|Cut over|p1|p2/);
 });
@@ -81,7 +81,7 @@ it('a hand-back tells the executor, once per hand-back; a consented one waiting 
   expect(await notifyHandBack(p)).toEqual(['u-ada']);
   expect(await notifyHandBack(p)).toEqual([]);
   expect(await notifyHandBack({ ...p, run: { ...run, at: 11 } })).toEqual(['u-ada']);
-  expect(mockSent[0]!.input).toMatchObject({ title: 'Milo could not run a proposal from the Auth Migration call' });
+  expect(mockSent[0]!.input).toMatchObject({ title: 'Milo could not run a proposal: Auth Migration call' });
   expect(JSON.stringify(mockSent)).not.toMatch(/smallest|not there|p1/);
 });
 
@@ -91,5 +91,5 @@ it('an executor away from the call is told once when only their own click is lef
   expect(await notifyReadyToRun({ ...p, state: 'open' }, new Set())).toEqual([]);
   expect(await notifyReadyToRun(p, new Set())).toEqual(['u-ada']);
   expect(await notifyReadyToRun(p, new Set())).toEqual([]);
-  expect(mockSent[0]!.input).toMatchObject({ title: 'A proposal from the Auth Migration call is ready for you to run' });
+  expect(mockSent[0]!.input).toMatchObject({ title: 'A proposal is ready for you to run: Auth Migration call' });
 });

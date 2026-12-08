@@ -137,7 +137,7 @@ describe('a write that names another person', () => {
     expect(p).toMatchObject({ named: [DANA], executor: ALICE });
     await flush();
     expect(mockSent.map((s) => s.users)).toEqual([[DANA]]);
-    expect(mockSent[0]!.input).toMatchObject({ title: expect.stringMatching(/^A proposal from (the .+ call|a call) needs you$/) });
+    expect(mockSent[0]!.input).toMatchObject({ title: expect.stringMatching(/^A proposal needs you(: .+ call)?$/) });
     expect(JSON.stringify(mockSent[0]!.input)).not.toMatch(/cutover|runbook|Alice|Dana|Bob|p-/i);
   });
 

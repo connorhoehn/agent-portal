@@ -252,7 +252,7 @@ describe('a late consent on the meeting page', () => {
     expect((await propose({ id: 'p-late', outcome: TOOL, executor: 'dave', named: ['dave'] })).status).toBe(201);
     // Dave is not in the call: told at once, with no words of the proposal.
     await new Promise<void>((r) => setImmediate(r));
-    expect(sent.filter((n) => n.userId === 'dave')).toEqual([{ userId: 'dave', title: expect.stringMatching(/^A proposal from (the .+ call|a call) needs you$/), href: `/iq/meetings/${CALL}`, payload: expect.objectContaining({ callId: CALL }) }]);
+    expect(sent.filter((n) => n.userId === 'dave')).toEqual([{ userId: 'dave', title: expect.stringMatching(/^A proposal needs you(: .+ call)?$/), href: `/iq/meetings/${CALL}`, payload: expect.objectContaining({ callId: CALL }) }]);
     expect(JSON.stringify(sent)).not.toMatch(/smallest|Cutover/);
     expect((await respond('sam', 'consent', undefined, 'p-late')).body.state).toBe('open');
     expect((await post('dismiss', 'priya')).status).toBe(200);

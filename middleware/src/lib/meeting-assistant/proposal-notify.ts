@@ -4,7 +4,8 @@
 //   - Only a named person or the executor who has not answered, and who is not seated in the call, is told it needs them.
 //   - The asker and the executor are told when a proposal ends (done, failed, expired) and when Milo could not run it (a hand-back);
 //     an executor who is not in the call is told when everyone needed has consented and only their own click is left.
-//   - A notification's title names the call ("A proposal from the Auth Migration call needs you") and links to the meeting page. It
+//   - A notification's title names the call after a colon, as the minutes bell does ("A proposal needs you: Auth Migration call"),
+//     and links to the meeting page. It
 //     carries no statement, reason or name of the proposal: the notification service cannot delete, and the inviter's delete must
 //     leave nothing behind. The call's name is its initiative's name, never anything said in it.
 //   - Each person is told once per proposal and event in this process: it needs them (when it is created for those not in the
@@ -19,24 +20,26 @@ import type { AssistantStore } from './store.js';
 import type { Proposal } from './types.js';
 import { meetingPathOf, policyOfCall } from './policy.js';
 
-/** "the Auth Migration call" for a call on an initiative, else "a call". */
+/** "Auth Migration call" for a call on an initiative, else "" (the title then ends at its verb). */
 export type CallLabel = string;
-export const proposalNoticeTitle = (label: CallLabel): string => `A proposal from ${label} needs you`;
+/** The title, then the meeting's name after a colon as the minutes bell names it: "A proposal needs you: Auth Migration call". */
+const titled = (what: string, label: CallLabel): string => (label ? `${what}: ${label}` : what);
+export const proposalNoticeTitle = (label: CallLabel): string => titled('A proposal needs you', label);
 const ENDED_TITLES: Readonly<Record<'done' | 'failed' | 'expired', (label: CallLabel) => string>> = {
-  done: (l) => `A proposal from ${l} was carried out`,
-  failed: (l) => `A proposal from ${l} could not be carried out`,
-  expired: (l) => `A proposal from ${l} expired without running`,
+  done: (l) => titled('A proposal was carried out', l),
+  failed: (l) => titled('A proposal could not be carried out', l),
+  expired: (l) => titled('A proposal expired without running', l),
 };
-export const handBackTitle = (label: CallLabel): string => `${ASSISTANT_NAME} could not run a proposal from ${label}`;
-export const readyTitle = (label: CallLabel): string => `A proposal from ${label} is ready for you to run`;
+export const handBackTitle = (label: CallLabel): string => titled(`${ASSISTANT_NAME} could not run a proposal`, label);
+export const readyTitle = (label: CallLabel): string => titled('A proposal is ready for you to run', label);
 
-/** The call as a notification names it: its initiative's name, or "a call". Never throws. */
+/** The call as a notification names it: "<initiative> call", or "" when it has none. Never throws. */
 export async function callLabelOf(callId: string, store: AssistantStore = assistantStore()): Promise<CallLabel> {
   try {
     const initiativeId = (await store.get(callId))?.initiativeId;
     const name = initiativeId ? (await getProject(initiativeId))?.name?.trim() : null;
-    return name ? `the ${name} call` : 'a call';
-  } catch { return 'a call'; }
+    return name ? `${name} call` : '';
+  } catch { return ''; }
 }
 
 const told = new Set<string>();
