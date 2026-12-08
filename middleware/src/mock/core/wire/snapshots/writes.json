@@ -1,7 +1,7 @@
 {
-  "capturedAt": "2026-12-08T11:56:07.802Z",
-  "serverHandlerSha": "2b14449ee5457a49cbab41b4d190bfd5156b99f07d9836ecaf03bd2f8f20b4ec",
-  "baseUrl": "http://127.0.0.1:3983",
+  "capturedAt": "2026-12-08T12:56:06.634Z",
+  "serverHandlerSha": "8f20f491a6d6d57de0d2185ef905b483e74e80c505fb0888ec158addc444e20a",
+  "baseUrl": "http://127.0.0.1:3982",
   "policy": "middleware/src/mock/core/wire/write-policy.ts",
   "intercepted": [
     "agentcore",
@@ -1207,7 +1207,7 @@
       ]
     },
     "POST /api/assessment/runs/:runId/stop": {
-      "skipped": "HTTP 404: run not found (assessment/admin)",
+      "skipped": "HTTP 409: run is already completed (assessment/admin)",
       "sent": []
     },
     "POST /api/assessment/submissions/:team/:envelope/links/fetch": {
