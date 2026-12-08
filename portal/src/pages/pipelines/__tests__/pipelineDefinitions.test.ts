@@ -85,6 +85,12 @@ test('PL-2: re-run is offered on a failed or cancelled dry-run only; every kind 
   assert.equal(canRerun({ status: 'cancelled', context: { kind: 'runbook' } }), true);
   assert.equal(canRerun({ status: 'completed', context: { kind: 'runbook' } }), false);
   assert.equal(canRerun({ status: 'failed', context: { kind: 'bot' } }), false);
+  // PL-2: a bot's run, an agent job and an assessment command re-run through their own start paths.
+  assert.equal(canRerun({ status: 'failed', context: { kind: 'bot', table: 'bot_runs', botId: 'b-1' } }), true);
+  assert.equal(canRerun({ status: 'cancelled', context: { kind: 'agent', table: 'agent_jobs' } }), true);
+  assert.equal(canRerun({ status: 'failed', context: { kind: 'agent', table: 'invocation_traces' } }), false);
+  assert.equal(canRerun({ status: 'cancelled', context: { kind: 'assessment-command', table: 'assessment_runs' } }), true);
+  assert.equal(canRerun({ status: 'completed', context: { kind: 'assessment-command', table: 'assessment_runs' } }), false);
   for (const kind of ['bot', 'agent', 'assessment-command', 'runbook'] as const) {
     assert.ok(WRITTEN_WHERE[kind].length > 0);
     assert.ok(RESTARTED_WHERE[kind].length > 0);

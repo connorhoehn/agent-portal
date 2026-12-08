@@ -165,6 +165,20 @@ export interface AssessmentRunSource {
   source?: string | null; launched_by?: string | null;
   started_at: string; finished_at: string | null;
   summary?: string | null; error: string | null; files_written?: string[] | null;
+  /** AT-9: who stopped it, when a person did (the run is then `failed` in assessment_runs). */
+  stopped_by?: string | null; stopped_by_name?: string | null;
+}
+
+/**
+ * PA-26: a command a person stopped is recorded by assessment_runs as `failed`
+ * with its stopper; Pipelines records it as cancelled, never as a failure.
+ * A stop from before AT-9 carries only its error, "stopped by <name>".
+ */
+export function assessmentRunStopper(a: Pick<AssessmentRunSource, 'status' | 'error' | 'stopped_by' | 'stopped_by_name'>): string | null {
+  if (a.status !== 'failed') return null;
+  if (a.stopped_by) return a.stopped_by_name?.trim() || a.stopped_by;
+  const m = /^stopped by (.+)$/.exec(a.error ?? '');
+  return m ? m[1]! : null;
 }
 
 /** `agent_change_requests` — the `change` artifact (commit-per-capture). */
@@ -327,6 +341,8 @@ export interface RunContext {
   /** The trigger as the source spelled it (cron, pr_watch, marketplace, …). */
   trigger?: string | null;
   error?: string | null;
+  /** PA-26: who cancelled the run, by name, when a person did. */
+  cancelledBy?: string | null;
   /** Agent runs: the AG-UI run id and thread (session) id. */
   aguiRunId?: string | null;
   threadId?: string | null;
@@ -663,7 +679,8 @@ export function projectRuns(src: RunSources): Projection {
   // assessment_runs — the command is the definition; scoring logs are `scores`.
   for (const a of src.assessmentRuns) {
     const id = runIdFor('assessment_runs', a.id);
-    const status = crosswalkStatus(a.status);
+    const stopper = assessmentRunStopper(a);
+    const status = stopper ? 'cancelled' : crosswalkStatus(a.status);
     const files = a.files_written ?? [];
     runs.push({
       id,
@@ -677,15 +694,16 @@ export function projectRuns(src: RunSources): Projection {
       costUsd: null,
       context: {
         tenant: TENANT_OF.assessment_runs, kind: 'assessment-command', table: 'assessment_runs', id: a.id,
-        sourceStatus: a.status,
+        sourceStatus: stopper ? 'stopped' : a.status,
         sources: [{ table: 'assessment_runs', id: a.id, status: a.status, role: 'primary' }],
         title: a.team_id ? `${a.command} · ${a.team_id}` : a.command,
-        error: a.error,
+        error: stopper ? null : a.error,
+        ...(stopper ? { cancelledBy: stopper } : {}),
       },
     });
     steps.set(id, [
       step(id, 'launch', 'Launched', 'completed', a.started_at, a.started_at, a.source ? `source ${a.source}` : null),
-      step(id, 'execute', 'Executed', executeStatus(status), a.started_at, a.finished_at, a.error ?? a.summary ?? null),
+      step(id, 'execute', 'Executed', executeStatus(status), a.started_at, a.finished_at, stopper ? `cancelled by ${stopper}` : a.error ?? a.summary ?? null),
       step(id, 'write', 'Wrote outputs',
         files.length > 0 ? 'completed' : status === 'running' ? 'pending' : 'skipped',
         null, files.length > 0 ? a.finished_at : null, files.length > 0 ? `${files.length} file(s)` : null),

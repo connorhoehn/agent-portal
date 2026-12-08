@@ -24,8 +24,9 @@ import { relativeTime } from '../../lib/relativeTime';
 import { UnavailableNotice } from '../../components/UnavailableNotice';
 import { useCapabilities } from '../../lib/capabilities';
 import { writeJson } from '../../lib/writeJson';
+import { toastSuccess } from '../../lib/toastStore';
 import { isTerminalRun } from './runActions';
-import { RERUN_PATH, useDryRun } from './useDryRun';
+import { RERUN_PATH, RERUN_WORDS, useDryRun } from './useDryRun';
 import { RESTARTED_WHERE, canRerun, definitionHref } from '../../lib/pipelineDefinitions';
 import { kindLabel, runHref, runStatusChip, runsQuery, type DefinitionKind, type RunListResponse } from '../../lib/pipelineRuns';
 import { useGatewayOptional } from '@connorhoehn/realtime-modules/client';
@@ -39,6 +40,7 @@ import { recordedRunActivity } from './recordedEvents';
 import { eventsSource, runChannel } from './pipelinesRealtime';
 import { useCrumbLabel } from '../../lib/crumbLabels';
 import { RunTimeline } from '../../components/runs/RunTimeline';
+import { DecidedSteps } from './DecidedSteps';
 import {
   PipelineRunArtifacts, PipelineRunStatusChip, PipelineRunSteps, PipelineRunSummary, usePipelineRun,
 } from '../../components/runs/PipelineRunParts';
@@ -65,8 +67,9 @@ export default function RunDetailPage({ apiBase = '/api/pipelines/runs', listPat
   const [cancelling, setCancelling] = useState(false);
   const runId = id ?? null;
   const { run, artifacts, steps, error, loading, eventsUrl, refresh } = usePipelineRun(apiBase, runId);
-  // PL-2: a failed or cancelled workflow dry-run is re-run here; the new run opens in its place.
-  const rerun = useDryRun((next) => navigate(runHref(listPath, next.id)), RERUN_PATH);
+  // PL-2: a failed or cancelled dry-run, bot run, agent job or assessment command is re-run here,
+  // through its own start path and money checks; the new run opens in its place.
+  const rerun = useDryRun((next) => navigate(runHref(listPath, next.id)), RERUN_PATH, RERUN_WORDS);
   // The event stream is the gateway's while it is connected; the BFF's SSE is the offline fallback only.
   const live = eventsSource(useGatewayOptional()?.connectionState) === 'gateway';
   const recorded = useMemo(() => (run ? recordedRunActivity(run, steps) : []), [run, steps]);
@@ -119,6 +122,8 @@ export default function RunDetailPage({ apiBase = '/api/pipelines/runs', listPat
     const res = await writeJson<{ status: string }>(`${apiBase}/${encodeURIComponent(run.id)}/cancel`, 'POST');
     setCancelling(false);
     if (!res.ok) { setCancelError(res.error); return; }
+    // PA-26: the cancel says so, by name, and the run reads cancelled.
+    toastSuccess(null, 'Run cancelled', `${run.context.title} is recorded as cancelled.`);
     refresh();
   };
 
@@ -165,9 +170,9 @@ export default function RunDetailPage({ apiBase = '/api/pipelines/runs', listPat
               {run.status === 'completed' ? (
                 <MetaLine size="sm" tone="secondary" items={['A passed dry-run is promoted to a skill from its workflow\'s page, by an operator or pipeline admin.']} />
               ) : run.status === 'rejected' ? (
-                <MetaLine size="sm" tone="secondary" items={['A person rejected this run at a step; it is not re-run as it stands. ' + (RESTARTED_WHERE[run.context.kind as DefinitionKind] ?? '')]} />
+                <MetaLine size="sm" tone="secondary" items={['A person rejected this run at a step; it is not re-run as it stands.']} />
               ) : (
-                <MetaLine size="sm" tone="secondary" items={[RESTARTED_WHERE[run.context.kind as DefinitionKind] ?? 'This run is started again where it runs, not from Pipelines.']} />
+                <MetaLine size="sm" tone="secondary" items={[canRerun(run) ? RESTARTED_WHERE[run.context.kind as DefinitionKind] : 'This run is started again where it was asked for, not from Pipelines.']} />
               )}
               {rerun.confirm && (
                 <InlineAlert tone="warning" onDismiss={rerun.dismiss} data-testid="pipeline-run-rerun-confirm">{rerun.confirm.message}</InlineAlert>
@@ -190,6 +195,12 @@ export default function RunDetailPage({ apiBase = '/api/pipelines/runs', listPat
         <DetailSection as="h2" title="Steps" hint={`${steps.length}`} data-testid="pipeline-steps">
           <PipelineRunSteps steps={steps} />
         </DetailSection>
+        {cancelable && (
+          // PA-27: the steps of this run a person decided from Pipelines, with the reason.
+          <DetailSection as="h2" title="Decisions" data-testid="pipeline-run-decisions">
+            <DecidedSteps runId={run.id} />
+          </DetailSection>
+        )}
         <DetailSection as="h2" title="Artifacts" hint={`${artifacts.length}`} data-testid="pipeline-artifacts">
           <PipelineRunArtifacts artifacts={artifacts} steps={steps} />
         </DetailSection>

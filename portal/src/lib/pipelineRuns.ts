@@ -47,6 +47,8 @@ export interface PipelineRun {
     boxId?: string | null;
     trigger?: string | null;
     error?: string | null;
+    /** PA-26: who cancelled the run, by name, when a person did. */
+    cancelledBy?: string | null;
     /** Agent runs (P1): the AG-UI run id, its thread (session), the agent. */
     aguiRunId?: string | null;
     threadId?: string | null;

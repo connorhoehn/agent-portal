@@ -49,11 +49,13 @@ import {
 } from '../lib/pipeline-definitions.js';
 import {
   loadDefinitions, listRunRecords, recordApproverRoles, startDryRun, listApprovals, decideApproval,
-  cancelRun, getPipelinesConfig, setDefaultApproverRole, watchPipelineRuns, rerunRun, promoteRunbook,
+  cancelRun, getPipelinesConfig, setDefaultApproverRole, watchPipelineRuns, rerunRun, promoteRunbook, listDecisions,
 } from '../providers/pipeline-definitions.js';
 import { decideDryRunGate } from '../providers/promotions.js';
 
 import { readPipelineQueues } from '../lib/pipeline-queues.js';
+import { rerunAtSource, rerunsAtSource } from '../lib/pipelines-rerun.js';
+import { noteSearchWrite } from '../lib/search-index/writes.js';
 import { agentWorkQueueRow } from '../lib/pipeline-queue-defs.js';
 
 export const pipelinesRouter = Router();
@@ -415,6 +417,17 @@ pipelinesRouter.get('/approvals', view, asyncHandler(async (req, res) => {
   res.json({ approvals, total: approvals.length, unavailable });
 }));
 
+// PA-27: the steps a person decided from Pipelines, newest first; `runId` narrows to one run's.
+pipelinesRouter.get('/decisions', view, asyncHandler(async (req, res) => {
+  const runId = typeof req.query['runId'] === 'string' ? req.query['runId'] : undefined;
+  const limit = typeof req.query['limit'] === 'string' ? Number.parseInt(req.query['limit'], 10) : undefined;
+  const { decisions, unavailable } = await listDecisions({ scope: await pipelinesScope(req), ...(runId ? { runId } : {}), ...(Number.isFinite(limit) ? { limit } : {}) });
+  res.json({
+    decisions: decisions.map((d) => ({ ...d, decidedByName: d.decidedBy ? userNameFor(d.decidedBy) ?? null : null })),
+    total: decisions.length, unavailable,
+  });
+}));
+
 pipelinesRouter.post('/approvals/:id/decide', requireAction('ApproveStep'), asyncHandler(async (req, res) => {
   const body = (req.body ?? {}) as { decision?: unknown; note?: unknown };
   if (body.decision !== 'approve' && body.decision !== 'reject') throw new ValidationError("decision must be 'approve' or 'reject'");
@@ -432,7 +445,7 @@ pipelinesRouter.post('/approvals/:id/decide', requireAction('ApproveStep'), asyn
 // ─── Cancel (P2) ─────────────────────────────────────────────────────────────
 
 pipelinesRouter.post('/runs/:id/cancel', requireAction('CancelRun'), asyncHandler(async (req, res) => {
-  const out = await cancelRun(String(req.params['id'] ?? ''), req.session?.sub ?? null, await pipelinesScope(req));
+  const out = await cancelRun(String(req.params['id'] ?? ''), req.session?.sub ?? null, await pipelinesScope(req), req.session?.name ?? null);
   if (!out.ok) { res.status(out.status).json({ error: out.error }); return; }
   void notifyPipelinesWorkGraphChanged(String(req.params['id'] ?? ''), 'run');
   res.json({ id: req.params['id'], status: out.status });
@@ -442,11 +455,32 @@ pipelinesRouter.post('/runs/:id/cancel', requireAction('CancelRun'), asyncHandle
 
 // Re-run a failed or cancelled run. RunPipeline, like a dry-run: a workflow's
 // dry-run is started again through the same call and money brakes (a 409 names
-// its confirm flag); any other kind answers 409 with where it is restarted.
+// its confirm flag). A bot's run, an agent job and an assessment command are
+// started again through their own start paths as the person, in the run's
+// tenant (lib/pipelines-rerun.ts): that tenant's grant, initiative scope and
+// spend brakes, unchanged. Any other kind answers 409 with where it is restarted.
 pipelinesRouter.post('/runs/:id/rerun', requireAction('RunPipeline'), asyncHandler(async (req, res) => {
-  const body = (req.body ?? {}) as { confirmOverRunBudget?: unknown; confirmOverAllocation?: unknown; confirmOverEnvelope?: unknown };
-  const out = await rerunRun(String(req.params['id'] ?? ''), {
-    sub: req.session?.sub, scope: await pipelinesScope(req),
+  const body = (req.body ?? {}) as { confirmOverRunBudget?: unknown; confirmOverAllocation?: unknown; confirmOverEnvelope?: unknown; confirmOverUserBudget?: unknown };
+  const runId = String(req.params['id'] ?? '');
+  const scope = await pipelinesScope(req);
+  const run = (await loadProjection()).runs.find((r) => r.id === runId && inPipelinesScope(scope, r.context.tenant));
+  if (run && (run.status === 'failed' || run.status === 'cancelled') && rerunsAtSource(run)) {
+    const confirm = Object.fromEntries((['confirmOverRunBudget', 'confirmOverAllocation', 'confirmOverEnvelope', 'confirmOverUserBudget'] as const)
+      .filter((k) => body[k] === true).map((k) => [k, true]));
+    const out = await rerunAtSource(run, await livePipelinesSession(req), confirm);
+    if (out.headers) res.set(out.headers);
+    if (out.status === 202) {
+      const next = out.body['run'] as { id: string };
+      void notifyPipelinesWorkGraphChanged(next.id, 'run');
+      await noteSearchWrite({ tenant: 'pipelines', type: 'run', id: next.id });
+      res.status(202).json({ ...out.body, rerunOf: run.id, brakes: [] });
+      return;
+    }
+    res.status(out.status).json(out.body);
+    return;
+  }
+  const out = await rerunRun(runId, {
+    sub: req.session?.sub, scope,
     confirm: { runBudget: body.confirmOverRunBudget === true, allocation: body.confirmOverAllocation === true, envelope: body.confirmOverEnvelope === true },
   });
   if (!out.ok) { res.status(out.status).json(out.body); return; }

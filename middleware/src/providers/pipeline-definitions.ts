@@ -38,7 +38,8 @@ import type { ContextTenant, PipelineRunStatus } from '../lib/pipeline-runs.js';
 import { inPipelinesScope, type PipelinesScope } from '../lib/pipelines-scope.js';
 import type { Session } from '../lib/session.js';
 import { clock } from '../mock/core/index.js';
-import { pipelineConfigRows, pipelineDefinitionRows, pipelineRunRecords } from '../mock/pipeline-definitions.js';
+import { pipelineConfigRows, pipelineDecisionRows, pipelineDefinitionRows, pipelineRunRecords, type PipelineDecisionRow } from '../mock/pipeline-definitions.js';
+import { randomUUID } from 'node:crypto';
 import { jobEvents, type JobChangeEvent } from './agent-jobs.js';
 import { userNameFor } from '../lib/user-names.js';
 import { publishPipelineRunMove } from '../lib/gateway-run-feed.js';
@@ -588,8 +589,63 @@ export async function decideApproval(id: string, decision: 'approve' | 'reject',
 }): Promise<DecideResult> {
   const out = await decideApprovalRow(id, decision, opts);
   // The decision moves the approval out of the inbox and its source's run/change with it.
-  if (out.ok) await noteSearchWrite({ tenant: 'pipelines', type: 'approval', id });
+  if (out.ok) {
+    await noteSearchWrite({ tenant: 'pipelines', type: 'approval', id });
+    await recordDecision(out, opts.note?.trim() || null, opts.sub ?? null)
+      .catch((err: Error) => console.warn(`[pipelines] the decision on ${id} was made but not listed: ${err.message}`));
+  }
   return out;
+}
+
+// ─── Decided steps (PA-27) ──────────────────────────────────────────────────
+
+export type DecidedStep = PipelineDecisionRow;
+
+async function recordDecision(out: Extract<DecideResult, { ok: true }>, note: string | null, by: string | null): Promise<void> {
+  const a = out.approval;
+  const row: PipelineDecisionRow = {
+    id: randomUUID(), approvalId: a.id, runId: a.runId, stepId: a.stepId, title: a.title, contextTenant: a.contextTenant,
+    decision: out.decision, note, decidedThrough: a.decidedThrough, outcome: out.outcome, decidedBy: by, decidedAt: clock.nowIso(),
+  };
+  if (config.mock.aurora) { pipelineDecisionRows.rows().unshift(row); return; }
+  await exec(
+    `INSERT INTO pipeline_decisions (id, approval_id, run_id, step_id, title, context_tenant, decision, note, decided_through, outcome, decided_by)
+     VALUES (:id, :approval_id, :run_id, :step_id, :title, :context_tenant, :decision, :note, :decided_through, :outcome, :decided_by)`,
+    [s('id', row.id), s('approval_id', row.approvalId), s('run_id', row.runId), s('step_id', row.stepId), s('title', row.title),
+      s('context_tenant', row.contextTenant), s('decision', row.decision), s('note', row.note), s('decided_through', row.decidedThrough),
+      s('outcome', row.outcome), s('decided_by', row.decidedBy)],
+  );
+}
+
+/** The steps decided from Pipelines, newest first, for the tenants in `scope` (PL-1). */
+export async function listDecisions(opts: { scope: PipelinesScope; runId?: string; limit?: number }): Promise<{ decisions: DecidedStep[]; unavailable: Unavailable }> {
+  const limit = Math.min(Math.max(opts.limit ?? 50, 1), 200);
+  let rows: PipelineDecisionRow[];
+  const unavailable: Unavailable = [];
+  if (config.mock.aurora) rows = pipelineDecisionRows.rows().slice();
+  else {
+    try {
+      const out = await exec(
+        `SELECT id, approval_id, run_id, step_id, title, context_tenant, decision, note, decided_through, outcome, decided_by,
+                to_char(decided_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS decided_at
+           FROM pipeline_decisions ORDER BY decided_at DESC LIMIT 500`,
+      );
+      rows = out.map((r) => ({
+        id: String(r['id']), approvalId: String(r['approval_id']), runId: str(r['run_id']), stepId: String(r['step_id']),
+        title: String(r['title']), contextTenant: String(r['context_tenant']), decision: r['decision'] === 'reject' ? 'reject' : 'approve',
+        note: str(r['note']), decidedThrough: String(r['decided_through']), outcome: str(r['outcome']), decidedBy: str(r['decided_by']),
+        decidedAt: String(r['decided_at']),
+      }));
+    } catch (err) {
+      unavailable.push({ source: 'pipeline_decisions', error: (err as Error).message });
+      rows = [];
+    }
+  }
+  const decisions = rows
+    .filter((d) => inPipelinesScope(opts.scope, d.contextTenant) && (!opts.runId || d.runId === opts.runId))
+    .sort((a, b) => b.decidedAt.localeCompare(a.decidedAt))
+    .slice(0, limit);
+  return { decisions, unavailable };
 }
 
 async function decideApprovalRow(id: string, decision: 'approve' | 'reject', opts: {
@@ -609,6 +665,8 @@ async function decideApprovalRow(id: string, decision: 'approve' | 'reject', opt
     if (!verdict.ok) return { ok: false, status: 403, error: verdict.error };
   }
   const note = opts.note?.trim() || null;
+  // PA-27: a rejection says why, whichever gate it goes to (after the scope and authority checks, so an unknown gate stays unknown).
+  if (decision === 'reject' && !note) return { ok: false, status: 400, error: 'A rejection needs a reason: say what has to change.' };
   if (approval.source === 'agent_jobs') {
     const { reviewJob } = await import('./agent-jobs.js');
     const job = await reviewJob(approval.sourceId, decision === 'approve' ? 'accept' : 'reject', note ?? undefined);
@@ -644,13 +702,13 @@ async function decideApprovalRow(id: string, decision: 'approve' | 'reject', opt
  * cancelled where it runs — the tenant records runs, it does not own their
  * executors.
  */
-export async function cancelRun(runId: string, actorId: string | null | undefined, scope: PipelinesScope): Promise<{ ok: true; status: string } | { ok: false; status: number; error: string }> {
-  const out = await cancelRunRow(runId, actorId, scope);
+export async function cancelRun(runId: string, actorId: string | null | undefined, scope: PipelinesScope, actorName?: string | null): Promise<{ ok: true; status: string } | { ok: false; status: number; error: string }> {
+  const out = await cancelRunRow(runId, actorId, scope, actorName ?? null);
   if (out.ok) await noteSearchWrite({ tenant: 'pipelines', type: 'run', id: runId });
   return out;
 }
 
-async function cancelRunRow(runId: string, actorId: string | null | undefined, scope: PipelinesScope): Promise<{ ok: true; status: string } | { ok: false; status: number; error: string }> {
+async function cancelRunRow(runId: string, actorId: string | null | undefined, scope: PipelinesScope, actorName: string | null): Promise<{ ok: true; status: string } | { ok: false; status: number; error: string }> {
   const { loadProjection } = await import('./pipeline-runs.js');
   // A run of a tenant outside the canceller's grants answers as an unknown id (PL-1).
   const run = (await loadProjection()).runs.find((r) => r.id === runId && inPipelinesScope(scope, r.context.tenant));
@@ -668,19 +726,25 @@ async function cancelRunRow(runId: string, actorId: string | null | undefined, s
   }
   if (run.context.table === 'assessment_runs') {
     const { stopRun } = await import('./assessment.js');
-    const out = await stopRun(run.context.id);
-    if (!out.ok) return { ok: false, status: out.status, error: out.reason };
-    return { ok: true, status: 'failed' };
+    // PA-26: the stop names who cancelled it, and a stopped command reads as
+    // cancelled in Pipelines (lib/pipeline-runs.ts assessmentRunStatus).
+    const out = await stopRun(run.context.id, actorId ? { sub: actorId, name: actorName?.trim() || actorId } : undefined);
+    if (!out.ok) return { ok: false, status: out.status, error: out.status === 409 ? `Only a running command can be cancelled; this one has ${out.reason.replace(/^run is already /, 'already ')}.` : out.reason };
+    return { ok: true, status: 'cancelled' };
   }
-  return { ok: false, status: 409, error: `A ${run.context.table} run is stopped where it runs, not from the ledger.` };
+  return { ok: false, status: 409, error: `${run.context.title} is stopped where it runs, not from Pipelines${run.context.kind === 'bot' ? ': its bot\'s page in OrgIQ Bots' : ''}.` };
 }
 
 // ─── Re-run and promote (PL-2) ──────────────────────────────────────────────
 
-/** Where a run of each kind is started again: the tenant runs only its own dry-runs. */
+/**
+ * Where a run Pipelines does not start again is restarted. A bot's run, an
+ * agent job and an assessment command are re-run from Pipelines through their
+ * own start paths (lib/pipelines-rerun.ts); these are the runs left.
+ */
 export const RESTARTED_WHERE: Record<string, string> = {
-  bot: 'A bot run is started again from the bot\'s page in OrgIQ Bots, behind its own budget checks.',
-  agent: 'An agent run is started again where it was asked for: the job in OrgIQ Automate, or the agent in the Agent library.',
+  bot: 'A firing with no bot behind it is started again where it was asked for.',
+  agent: 'An agent run that is not a queued job is started again where it was asked for: the agent in the Agent library, or its project.',
   'assessment-command': 'An assessment command is run again from its team\'s page in Assessment.',
 };
 

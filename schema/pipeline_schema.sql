@@ -25,6 +25,7 @@
 --                         projection derives steps for everything else).
 --   pipeline_artifacts    artifacts recorded by such a run.
 --   pipeline_config       the tenant's configuration (default approver role).
+--   pipeline_decisions    the steps a person decided from Pipelines (PA-27).
 --
 -- The status vocabulary is pipeline-runtime's nine; the definition kinds and
 -- artifact kinds are research §D.3's. Idempotent: every statement is
@@ -103,6 +104,27 @@ CREATE TABLE IF NOT EXISTS pipeline_config (
   updated_by      TEXT,
   updated_at      TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- PA-27: every step a person decided from Pipelines, newest first on the
+-- Approvals page's Decided list. The decision itself is routed to the gate's
+-- own provider (job review, change review, consult answer); this row is the
+-- record of who decided it, how, when and why. A rejection always has a note.
+CREATE TABLE IF NOT EXISTS pipeline_decisions (
+  id               TEXT        PRIMARY KEY,
+  approval_id      TEXT        NOT NULL,              -- 'job:<id>' | 'change:<id>' | 'consult:<id>'
+  run_id           TEXT,
+  step_id          TEXT        NOT NULL,
+  title            TEXT        NOT NULL,
+  context_tenant   TEXT        NOT NULL,
+  decision         TEXT        NOT NULL CHECK (decision IN ('approve', 'reject')),
+  note             TEXT,
+  decided_through  TEXT        NOT NULL,
+  outcome          TEXT,
+  decided_by       TEXT,
+  decided_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
+  CHECK (decision = 'approve' OR (note IS NOT NULL AND length(btrim(note)) > 0))
+);
+CREATE INDEX IF NOT EXISTS pipeline_decisions_decided_at ON pipeline_decisions (decided_at DESC);
 
 -- Design §8: a definition that names no approver is approved by an operator.
 INSERT INTO pipeline_config (key, value, updated_by) VALUES ('default_approver_role', '"operator"'::jsonb, 'u-dara')

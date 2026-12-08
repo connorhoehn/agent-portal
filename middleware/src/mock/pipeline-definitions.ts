@@ -88,3 +88,18 @@ export const pipelineConfigRows = defineFixture<PipelineConfigRow>({
     empty: () => [],
   },
 });
+
+/** PA-27: one step a person decided from Pipelines (schema/pipeline_schema.sql pipeline_decisions). */
+export interface PipelineDecisionRow {
+  id: string; approvalId: string; runId: string | null; stepId: string; title: string;
+  contextTenant: string; decision: 'approve' | 'reject'; note: string | null;
+  decidedThrough: string; outcome: string | null; decidedBy: string | null; decidedAt: string;
+}
+
+export const pipelineDecisionRows = defineFixture<PipelineDecisionRow>({
+  key: 'pipelines.decisions',
+  scenarios: {
+    default: () => [],
+    empty: () => [],
+  },
+});

@@ -19,6 +19,7 @@ import {
   CloseIcon,
   DataTable,
   DetailHeader,
+  DetailSection,
   IconButton,
   Inline,
   InlineAlert,
@@ -55,6 +56,7 @@ import { toastError, toastSuccess } from '../../lib/toastStore';
 import { writeJson } from '../../lib/writeJson';
 import { CollectionCommandPage } from '../../components/collections/CollectionCommandPage';
 import { CollectionCommandHost } from '../../components/collections/CollectionCommandHost';
+import { DecidedSteps } from './DecidedSteps';
 
 /** A step id as the step it is: the run's execution, the delivery gate, the human review. */
 const STEP_LABELS: Record<string, string> = { execute: 'Running', gate: 'Delivery gate', review: 'Human review' };
@@ -91,6 +93,8 @@ function ApprovalsWorkspace() {
   const setOpenId = (id: string | null) => navigate(id ? `/pipelines/approvals/${encodeURIComponent(id)}` : '/pipelines/approvals');
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
+  // Bumped after a decision so the Decided list reads it at once.
+  const [decidedKey, setDecidedKey] = useState(0);
   const [query, setQuery] = useState('');
   const all = data?.approvals ?? [];
   const rows = all.filter(a => [a.id, a.title, a.question, a.stepId, a.source, approvalSourceLabel(a.source)]
@@ -113,6 +117,8 @@ function ApprovalsWorkspace() {
 
   async function decide(decision: 'approve' | 'reject') {
     if (!open) return;
+    // PA-27: a rejection says why; the middleware refuses one without a note too.
+    if (decision === 'reject' && !note.trim()) return;
     setBusy(true);
     const res = await writeJson<{ outcome: string; decidedThrough: string }>(
       `/api/pipelines/approvals/${encodeURIComponent(open.id)}/decide`, 'POST', { decision, note: note.trim() || null },
@@ -120,7 +126,7 @@ function ApprovalsWorkspace() {
     setBusy(false);
     if (res.ok && res.data) {
       toastSuccess(null, decision === 'approve' ? 'Approved' : 'Rejected', `Recorded through ${res.data.decidedThrough}.`);
-      setOpenId(null); setNote(''); refresh();
+      setOpenId(null); setNote(''); setDecidedKey((k) => k + 1); refresh();
     } else toastError(null, 'Could not record the decision', res.error ?? undefined);
   }
 
@@ -168,9 +174,10 @@ function ApprovalsWorkspace() {
             </Inline>
             {mayDecide ? (
               <>
-                <Textarea aria-label="Decision note" rows={3} value={note} onChange={(e) => setNote(e.target.value)} placeholder="A note for the record (optional)" />
-                <Inline gap="sm" justify="end">
-                  <Button size="sm" variant="danger" disabled={busy} onClick={() => void decide('reject')} data-testid="pipelines-approval-reject"><CloseIcon />Reject</Button>
+                <Textarea aria-label="Decision note" rows={3} value={note} onChange={(e) => setNote(e.target.value)} placeholder="A note for the record. A rejection needs one: say what has to change." data-testid="pipelines-approval-note" />
+                <Inline gap="sm" justify="end" align="center">
+                  {!note.trim() && <MetaLine size="xs" tone="secondary" items={['Write a reason to reject.']} />}
+                  <Button size="sm" variant="danger" disabled={busy || !note.trim()} onClick={() => void decide('reject')} data-testid="pipelines-approval-reject"><CloseIcon />Reject</Button>
                   <Button size="sm" variant="primary" disabled={busy} onClick={() => void decide('approve')} data-testid="pipelines-approval-approve"><CheckIcon />Approve</Button>
                 </Inline>
               </>
@@ -225,6 +232,9 @@ function ApprovalsWorkspace() {
           emptyMessage={query.trim() ? 'No approvals match this search.' : 'Nothing is waiting on a person.'}
         />
       )}
+      <DetailSection as="h2" title="Decided" hint="from Pipelines, newest first" data-testid="pipelines-decided">
+        <DecidedSteps refreshKey={decidedKey} onOpenRun={(id) => navigate(runHref('/pipelines/runs', id))} />
+      </DetailSection>
       </Stack>
       <CollectionCommandHost adapter={adapter} disabled={busy} />
       </Stack>

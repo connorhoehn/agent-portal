@@ -12,6 +12,7 @@ import { Router, type Request, type Response, type NextFunction, type RequestHan
 import { asyncHandler, ValidationError } from '../lib/async-handler.js';
 import { resolveSession, requireAction, requireSession, readForRolesElseAction, isAllowed } from '../lib/authz.js';
 import { type Session } from '../lib/session.js';
+import type { StartResponse } from '../lib/start-response.js';
 import { userNameFor } from '../lib/user-names.js';
 import { getUser } from '../providers/identity.js';
 import { searchWorkItems, getWorkItem } from '../providers/work-items.js';
@@ -388,9 +389,17 @@ workRouter.post('/jobs/:id/review', requireAction('ManageDevbox'), asyncHandler(
 // does not turn into a cloud job: choosing local was the requester's explicit
 // act (lib/local-work.ts), and a cloud run spends where the machine run did not.
 workRouter.post('/jobs/:id/requeue', asyncHandler(async (req, res) => {
-  const id = String(req.params['id'] ?? '');
   const session = resolveSession(req);
   if (!session) { res.status(401).json({ error: 'Unauthenticated', code: 'SESSION_INVALID' }); return; }
+  await requeueJobAs(session, res, String(req.params['id'] ?? ''));
+}));
+
+/**
+ * Requeue a failed or cancelled job as `session`: who may retry, the money and
+ * the machine, as above. The Pipelines Re-run (ledger PL-2) calls it with the
+ * person's OrgIQ session, so a re-run meets exactly the checks a Retry does.
+ */
+export async function requeueJobAs(session: Session, res: StartResponse, id: string): Promise<void> {
   const dead = await getJob(id);
   if (!dead) { res.status(404).json({ error: 'job not found' }); return; }
   // Who may retry is lib/job-authority.ts (the list's `mayRequeue` asks the same); the money is asked here.
@@ -426,7 +435,7 @@ workRouter.post('/jobs/:id/requeue', asyncHandler(async (req, res) => {
     return;
   }
   res.status(201).json(job);
-}));
+}
 
 /** The caller's own machine a retried machine job goes to: live, taking work, the one that last asked for work. */
 async function ownMachineTakingWork(session: Session): Promise<string | null> {

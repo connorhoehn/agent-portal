@@ -18,6 +18,7 @@
 // order, so a literal segment could otherwise be swallowed by a param at the
 // same depth.
 
+import type { StartResponse } from '../lib/start-response.js';
 import express, { Router } from 'express';
 import { asyncHandler, ValidationError, NotFoundError } from '../lib/async-handler.js';
 import { requireAction, requireTenant, roleMayHoldAction } from '../lib/authz.js';
@@ -638,7 +639,17 @@ assessmentRouter.get('/pipeline-runs', viewGate, runReadHandlers({ contextTenant
 // Launches the agent run — duplicate-guarded per (command, team) and capped
 // at 3 concurrent, both enforced in the provider against the live ledger.
 assessmentRouter.post('/runs', runGate, asyncHandler(async (req, res) => {
-  const body = req.body as { command?: string; args?: Record<string, unknown>; team_id?: string | null };
+  await launchCommandAs(req, res);
+}));
+
+/**
+ * Launch an assessment command: the command allowlist, the team id, the locked
+ * round, then the provider's duplicate guard and concurrency cap. The route
+ * above serves it; the Pipelines Re-run (ledger PL-2) calls it with the
+ * person's Assessment session, so a re-run meets exactly the checks a launch does.
+ */
+export async function launchCommandAs(req: { session?: { sub?: string } | null; body?: unknown }, res: StartResponse): Promise<void> {
+  const body = (req.body ?? {}) as { command?: string; args?: Record<string, unknown>; team_id?: string | null };
   if (!body.command || !LAUNCHABLE_COMMANDS.has(body.command)) {
     throw new ValidationError(`command must be one of ${[...LAUNCHABLE_COMMANDS].join(', ')}`);
   }
@@ -653,7 +664,7 @@ assessmentRouter.post('/runs', runGate, asyncHandler(async (req, res) => {
   const result = await provider.launchRun(body.command, body.args ?? {}, teamId, req.session?.sub ?? null);
   if (!result.ok) { res.status(result.status).json({ error: result.reason }); return; }
   res.status(202).json({ run_id: result.run_id, started_at: result.started_at });
-}));
+}
 
 // Every launchable command with the tool allowlist it runs under — shown,
 // not hidden, because that allowlist is the security boundary.

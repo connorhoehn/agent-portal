@@ -171,17 +171,25 @@ export const WRITTEN_WHERE: Record<DefinitionKind, string> = {
   runbook: "Drawn from Work's Runbooks; it is dry-run, re-run and promoted to a skill here.",
 };
 
-/** Where a finished run of each kind is started again (the middleware's RESTARTED_WHERE). */
+/** Where a finished run of each kind is started again (the middleware's RESTARTED_WHERE, plus the source re-run). */
 export const RESTARTED_WHERE: Record<DefinitionKind, string> = {
-  bot: "A bot run is started again from the bot's page in Work's Bots, behind its own budget checks.",
-  agent: "An agent run is started again where it was asked for: the job in Work's Automate, or the agent in the Agent library.",
-  'assessment-command': "An assessment command is run again from its team's page in Assessment.",
+  bot: "A failed or cancelled bot run is re-run here through the bot's own Run now: your Work role, the initiative and the bot's budget checks.",
+  agent: "A failed or cancelled job is re-run here through its own Retry: your Work role, the initiative and its money checks. An agent run that is not a queued job is started again where it was asked for.",
+  'assessment-command': "A failed or cancelled assessment command is re-run here through its own launch: your Assessment role, a locked round and the running-command cap.",
   runbook: 'A failed or cancelled dry-run is re-run here, through the same money checks.',
 };
 
-/** Whether a Re-run button belongs on this run: a failed or cancelled workflow dry-run. */
-export function canRerun(run: { status: string; context: { kind: string } }): boolean {
-  return run.context.kind === 'runbook' && (run.status === 'failed' || run.status === 'cancelled');
+/**
+ * Whether a Re-run button belongs on this run (PL-2): a failed or cancelled
+ * workflow dry-run, bot run, agent job or assessment command. The middleware's
+ * `rerunsAtSource` decides the same for the source kinds.
+ */
+export function canRerun(run: { status: string; context: { kind: string; table?: string; botId?: string | null } }): boolean {
+  if (run.status !== 'failed' && run.status !== 'cancelled') return false;
+  const c = run.context;
+  if (c.kind === 'runbook' || c.table === 'assessment_runs') return true;
+  if (c.kind === 'bot') return !!c.botId;
+  return c.kind === 'agent' && c.table === 'agent_jobs';
 }
 
 /** Whether a Promote button belongs on this workflow: a passed dry-run, not yet a skill, not dismissed. */

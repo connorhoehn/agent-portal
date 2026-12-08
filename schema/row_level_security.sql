@@ -66,7 +66,7 @@
 --   Reachable only through one tenant (the product owns every row):
 --     every other assessment_* table       'assessment'
 --     access_delegations                   'access'
---     pipeline_config, pipeline_run_decks,
+--     pipeline_config, pipeline_decisions, pipeline_run_decks,
 --     pipeline_run_deck_revisions          'pipelines'
 --
 -- Deliberately NOT here, each a follow-up with its reason:
@@ -164,6 +164,7 @@ BEGIN
       -- Reachable only through one tenant.
       ('access_delegations',           'public.app_tenant_visible(''access'')'),
       ('pipeline_config',              'public.app_tenant_visible(''pipelines'')'),
+      ('pipeline_decisions',           'public.app_tenant_visible(''pipelines'')'),
       ('pipeline_run_decks',           'public.app_tenant_visible(''pipelines'')'),
       ('pipeline_run_deck_revisions',  'public.app_tenant_visible(''pipelines'')'),
       -- The interviews tenant's tables carry no tenant column: all of them are its own.

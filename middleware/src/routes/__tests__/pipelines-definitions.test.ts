@@ -17,6 +17,8 @@ jest.mock('../../lib/role-registry.js', () => ({
     { id: 'admin', tenant: null, label: 'Admin', summary: '', capabilities: ['*'] },
     { id: 'author', tenant: 'pipelines', label: 'Author', summary: '', capabilities: ['ViewPipelines', 'AuthorDefinition', 'RunPipeline'] },
     { id: 'operator', tenant: 'pipelines', label: 'Operator', summary: '', capabilities: ['ViewPipelines', 'RunPipeline', 'ApproveStep', 'CancelRun'] },
+    { id: 'assessor', tenant: 'assessment', label: 'Assessor', summary: '', capabilities: ['RunAssessmentAgent'] },
+    { id: 'observer', tenant: 'assessment', label: 'Observer', summary: '', capabilities: [] },
     { id: 'pipeline-admin', tenant: 'pipelines', label: 'Pipeline Admin', summary: '', capabilities: ['ViewPipelines', 'RunPipeline', 'ApproveStep', 'CancelRun', 'ManagePipelineConfig', 'ManageUsers'] },
   ],
 }));
@@ -326,11 +328,64 @@ describe('PL-2 — re-run a failed or cancelled dry-run (RunPipeline)', () => {
 
   it('a run of another kind answers where it is restarted', async () => {
     const runs = await request(kofi()).get('/api/pipelines/runs?status=failed');
-    const other = (runs.body.runs as Array<{ id: string; context: { kind: string } }>).find((r) => r.context.kind !== 'runbook');
+    // An agent run that is not a queued job: Pipelines does not start it again.
+    const other = (runs.body.runs as Array<{ id: string; context: { kind: string; table: string } }>).find((r) => r.context.kind === 'agent' && r.context.table !== 'agent_jobs');
     expect(other).toBeDefined();
     const res = await request(kofi()).post(`/api/pipelines/runs/${enc(other!.id)}/rerun`).send({});
     expect(res.status).toBe(409);
     expect(res.body.error).toMatch(/started again|run again/);
+  });
+});
+
+describe('PA-26, PL-2 — a cancelled assessment command, and its re-run through the launch', () => {
+  async function runningCommand(): Promise<{ id: string; sourceId: string }> {
+    const { launchRun } = await import('../../providers/assessment.js');
+    const out = await launchRun('score-dimensions', {}, 'TEAM-PL2-RERUN', 'u-kofi');
+    if (!out.ok) throw new Error(out.reason);
+    return { id: `assessment-run:${out.run_id}`, sourceId: out.run_id };
+  }
+
+  it('cancelling a running command records it as cancelled, by name, never as failed', async () => {
+    const { id } = await runningCommand();
+    const res = await request(appAs({ role: 'operator', tenant: 'pipelines' as Tenant, sub: 'u-kofi', name: 'Kofi Mensah' })).post(`/api/pipelines/runs/${enc(id)}/cancel`).send({});
+    expect(res.status).toBe(200);
+    expect(res.body.status).toBe('cancelled');
+    const run = await request(kofi()).get(`/api/pipelines/runs/${enc(id)}`);
+    expect(run.body.run ?? run.body).toMatchObject({ status: 'cancelled', context: { cancelledBy: 'Kofi Mensah', error: null } });
+    const twice = await request(kofi()).post(`/api/pipelines/runs/${enc(id)}/cancel`).send({});
+    expect(twice.status).toBe(409);
+    expect(twice.body.error).toMatch(/Only a running command can be cancelled/);
+  });
+
+  it('a cancelled command is launched again as the person, in Assessment; no Assessment role that runs commands is a 403', async () => {
+    const { id } = await runningCommand();
+    await request(kofi()).post(`/api/pipelines/runs/${enc(id)}/cancel`).send({});
+    const noGrant = await request(appAs({ role: 'operator', tenant: 'pipelines' as Tenant, sub: 'u-kofi', grants: { orgiq: ['org-leader'] } })).post(`/api/pipelines/runs/${enc(id)}/rerun`).send({});
+    expect(noGrant.status).toBe(404);
+    const noAction = await request(appAs({ role: 'operator', tenant: 'pipelines' as Tenant, sub: 'u-kofi', grants: { assessment: ['observer'] } })).post(`/api/pipelines/runs/${enc(id)}/rerun`).send({});
+    expect(noAction.status).toBe(403);
+    expect(noAction.body.code).toBe('NO_SOURCE_AUTHORITY');
+    const res = await request(kofi()).post(`/api/pipelines/runs/${enc(id)}/rerun`).send({});
+    expect(res.status).toBe(202);
+    expect(res.body.rerunOf).toBe(id);
+    expect(res.body.run.id).toMatch(/^assessment-run:/);
+    const fresh = await request(kofi()).get(`/api/pipelines/runs/${enc(res.body.run.id)}`);
+    expect((fresh.body.run ?? fresh.body).status).toBe('running');
+  });
+});
+
+describe('PA-27 — a rejection needs a reason, and every decision is listed', () => {
+  it('reject with no note is a 400 and the step still waits; with one it is listed as decided', async () => {
+    const bare = await request(kofi()).post('/api/pipelines/approvals/consult%3Acon-mock-1/decide').send({ decision: 'reject', note: '  ' });
+    expect(bare.status).toBe(400);
+    expect(bare.body.error).toMatch(/needs a reason/);
+    const res = await request(kofi()).post('/api/pipelines/approvals/consult%3Acon-mock-1/decide').send({ decision: 'reject', note: 'split it into two changes' });
+    expect(res.status).toBe(200);
+    const listed = await request(ines()).get('/api/pipelines/decisions');
+    expect(listed.status).toBe(200);
+    expect(listed.body.decisions[0]).toMatchObject({ approvalId: 'consult:con-mock-1', decision: 'reject', note: 'split it into two changes', decidedBy: 'u-kofi' });
+    const scoped = await request(appAs({ role: 'operator', tenant: 'pipelines' as Tenant, sub: 'u-kofi', grants: { assessment: ['assessor'] } })).get('/api/pipelines/decisions');
+    expect(scoped.body.decisions).toEqual([]);
   });
 });
 

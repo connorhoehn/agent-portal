@@ -21,6 +21,8 @@ import { asyncHandler, ValidationError, NotFoundError } from '../lib/async-handl
 import { degradedFields } from '../lib/upstream.js';
 import { readForRolesElseAction, requireAction, requireSession } from '../lib/authz.js';
 import { eventFromSession, logAuthz } from '../lib/audit.js';
+import type { StartResponse } from '../lib/start-response.js';
+import type { Session } from '../lib/session.js';
 import {
   listBotsResult, getBot, createBot, updateBot, deleteBot, setPausedReason, listBotRunsResult,
   listBotRunsForBotsResult,
@@ -919,7 +921,16 @@ export function plainFireRefusal(bot: Pick<Bot, 'name' | 'maxRunsPerDay' | 'budg
 }
 
 botsRouter.post('/:id/run', manageGate, asyncHandler(async (req, res) => {
-  const id = String(req.params['id'] ?? '');
+  await runBotNow(req, res, String(req.params['id'] ?? ''));
+}));
+
+/**
+ * Run a bot now: the initiative scope, the per-run price check and the bot's
+ * own brakes, then the firing. The route above serves it; the Pipelines Re-run
+ * (ledger PL-2) calls it with the person's OrgIQ session, so a re-run meets
+ * exactly the checks a Run now does.
+ */
+export async function runBotNow(req: { session?: Session | null; body?: unknown }, res: StartResponse, id: string): Promise<void> {
   const body = (req.body ?? {}) as ConfirmFlags & { instruction?: string };
   const instruction = String(body.instruction ?? '').trim();
   // Same split as dispatch-work — the per-run gate is the same gate, so the
@@ -982,7 +993,7 @@ botsRouter.post('/:id/run', manageGate, asyncHandler(async (req, res) => {
     return;
   }
   res.status(202).json({ run: result.run });
-}));
+}
 
 botsRouter.post('/:id/pause', manageGate, asyncHandler(async (req, res) => {
   const id = String(req.params['id'] ?? '');

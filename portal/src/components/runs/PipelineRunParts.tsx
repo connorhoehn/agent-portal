@@ -95,6 +95,7 @@ export function PipelineRunSummary({ run, definitionName }: { run: PipelineRun; 
           },
         ]}
       />
+      {run.context.cancelledBy && <MetaLine size="xs" tone="secondary" items={[`Cancelled by ${run.context.cancelledBy}`]} />}
       {run.context.error && <MetaLine size="xs" tone="secondary" items={[`error: ${run.context.error}`]} />}
     </Stack>
   );
