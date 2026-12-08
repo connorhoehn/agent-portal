@@ -74,6 +74,7 @@ import { ScoringLogsSection } from './ScoringLogsSection';
 import { StoriesPanel } from './StoriesPanel';
 import { TeamActionsMenu } from './TeamActionsMenu';
 import { ChangeLeadSection } from './ChangeLeadSection';
+import { useTeamIdentityEdit } from './useTeamIdentityEdit';
 import { ArchiveTeamSection } from './ArchiveTeamSection';
 import { previousLevels, previousResultCounts, previousResultLine } from './teamLifecycleModel';
 import { TeamFiles } from './TeamFiles';
@@ -131,6 +132,8 @@ export function TeamScorecard({ teamId, tab, onTabChange, revealDiscussion = fal
   const compact = headerDensity.headerProps.density === 'compact';
   const { can } = useCapabilities();
   const mayRead = can('ViewAssessment');
+  // AT-8 (AS-17): the name and cohort edit in place for whoever may score (PATCH /teams/:id).
+  const identity = useTeamIdentityEdit(data?.team ?? null, can('ScoreAssessment'), refresh);
   const loaded = !!data && !isLoading && !notFound && !isError;
   const channel = loaded ? teamChannel(data.team.id) : null;
   // The right pane is the thread; its one input is in the content column — the
@@ -214,9 +217,11 @@ export function TeamScorecard({ teamId, tab, onTabChange, revealDiscussion = fal
         {...headerDensity.headerProps}
         breadcrumbs={breadcrumbs}
         title={team.name}
+        onTitleChange={identity.onTitleChange}
+        titleEditLabel="Team name"
         badge={
           <Inline gap="sm" align="center" wrap={false} className="min-w-0">
-            <Chip tone="accent" uppercase size="xs">{team.cohort_label}</Chip>
+            {identity.cohortPill}
             <T size="xs" tone="secondary" className="truncate" title={`Updated ${fmtDate(team.updated_at)}`} data-testid="scorecard-status">{statusLine}</T>
             {team.round && (
               <Chip size="xs" tone={isLocked(team.round) ? 'warning' : 'neutral'} title={roundLine(team.round)} data-testid="scorecard-round">
