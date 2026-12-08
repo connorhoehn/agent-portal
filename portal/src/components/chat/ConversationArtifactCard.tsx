@@ -80,7 +80,7 @@ export default function ConversationArtifactCard({ runId, instruction, requested
             {result.command === 'diagram'
               ? <>
                 <NodeGraph nodes={result.nodes.map(node => ({ id: node.id, label: shortLabel(node.label), sublabel: node.label, ...(node.id === 'topic' ? { group: 'center' } : {}) }))} edges={result.edges}
-                  height={240} data-testid={`${testIdPrefix}-graph`} />
+                  layout="flow" direction="right" height={240} data-testid={`${testIdPrefix}-graph`} />
                 <MarkdownView markdown={result.nodes.map((node, i) => `${i + 1}. ${node.label}`).join('\n')} scale="sm" data-testid={`${testIdPrefix}-outline`} />
               </>
               : <MarkdownView markdown={result.content} scale="sm" data-testid={`${testIdPrefix}-preview`} />}

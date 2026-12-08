@@ -43,7 +43,7 @@ export function postedResultBody(message: { content: string; metadata?: Record<s
     <Stack gap="xs" data-testid={`posted-result-${kind}`}>
       {graph && (
         <NodeGraph nodes={graph.nodes.map(node => ({ id: node.id, label: shortLabel(node.label), sublabel: node.label, ...(node.id === 'topic' ? { group: 'center' } : {}) }))}
-          edges={graph.edges} height={220} data-testid="posted-result-graph" />
+          edges={graph.edges} layout="flow" direction="right" height={220} data-testid="posted-result-graph" />
       )}
       <MarkdownView markdown={message.content} scale="sm" />
       <T className="text-xs text-text-muted">{MADE_BY[kind]}</T>
