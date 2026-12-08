@@ -257,7 +257,13 @@ function ScoresPage() {
   // into one FilterBar row, and the explainer is now a closed disclosure
   // below the table.
   return (
-    <PageSection title="Scores">
+    // W-13 (WB-51): Compare sits in the section's header actions, not floating over the footer bar.
+    <PageSection
+      title="Scores"
+      actions={comparisonIds.size >= 2 && comparisonIds.size <= 4
+        ? <Button size="sm" onClick={handleCompare} data-testid="scores-compare">Compare {comparisonIds.size} &#8594;</Button>
+        : undefined}
+    >
       <StatCards
         peopleScoredLabel={peopleScoredLabel}
         avgComposite={avg}
@@ -303,14 +309,6 @@ function ScoresPage() {
         <ScoreAnalysisPanel />
       </CollapsibleSection>
 
-      {comparisonIds.size >= 2 && comparisonIds.size <= 4 && (
-        <Button
-          onClick={handleCompare}
-          className="fixed bottom-8 right-8 z-[100] shadow-lg"
-        >
-          Compare {comparisonIds.size} &#8594;
-        </Button>
-      )}
     </PageSection>
   );
 }
