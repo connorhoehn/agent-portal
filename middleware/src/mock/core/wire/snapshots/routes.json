@@ -92,6 +92,21 @@
     },
     {
       "method": "GET",
+      "path": "/api/access/actions",
+      "source": "src/routes/access-actions.ts:29"
+    },
+    {
+      "method": "POST",
+      "path": "/api/access/actions/apply",
+      "source": "src/routes/access-actions.ts:46"
+    },
+    {
+      "method": "POST",
+      "path": "/api/access/actions/proposal",
+      "source": "src/routes/access-actions.ts:33"
+    },
+    {
+      "method": "GET",
       "path": "/api/access/approvals",
       "source": "src/routes/access.ts:387"
     },
@@ -2148,27 +2163,27 @@
     {
       "method": "GET",
       "path": "/api/graph/projects/:id/actions",
-      "source": "src/routes/record-actions.ts:33"
+      "source": "src/routes/record-actions.ts:36"
     },
     {
       "method": "POST",
       "path": "/api/graph/projects/:id/actions/apply",
-      "source": "src/routes/record-actions.ts:69"
+      "source": "src/routes/record-actions.ts:79"
     },
     {
       "method": "POST",
       "path": "/api/graph/projects/:id/actions/proposal",
-      "source": "src/routes/record-actions.ts:37"
+      "source": "src/routes/record-actions.ts:47"
     },
     {
       "method": "GET",
       "path": "/api/graph/projects/:id/actions/proposals",
-      "source": "src/routes/record-actions.ts:102"
+      "source": "src/routes/record-actions.ts:112"
     },
     {
       "method": "POST",
       "path": "/api/graph/projects/:id/actions/proposals/:proposalId/discard",
-      "source": "src/routes/record-actions.ts:111"
+      "source": "src/routes/record-actions.ts:121"
     },
     {
       "method": "GET",
@@ -2318,7 +2333,7 @@
     {
       "method": "GET",
       "path": "/api/health",
-      "source": "src/index.ts:269"
+      "source": "src/index.ts:270"
     },
     {
       "method": "GET",
@@ -5313,7 +5328,7 @@
     {
       "method": "GET",
       "path": "/health",
-      "source": "src/index.ts:268"
+      "source": "src/index.ts:269"
     },
     {
       "method": "DELETE",
@@ -5398,7 +5413,7 @@
     {
       "method": "GET",
       "path": "/livez",
-      "source": "src/index.ts:270"
+      "source": "src/index.ts:271"
     }
   ],
   "unresolved": []

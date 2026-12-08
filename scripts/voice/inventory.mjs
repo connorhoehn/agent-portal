@@ -513,6 +513,7 @@ export const V2_RULES = [
   [/^POST \/api\/access\/configuration\/items$/, 'never', null, 'adding a catalog item is an access-admin configuration act; a sensitive or standing add waits for a second admin (ledger AC-2, PA-9)'],
   [/^POST \/api\/access\/configuration\/items\/:[^/]+\/(retire|restore)$/, 'never', null, 'retiring or restoring a catalog item is an access-admin configuration act (ledger AC-2, PA-9)'],
   [/^(PUT|PATCH|POST|DELETE) \/api\/(access\/(configuration|policies)|pipelines\/configuration|assessment\/configuration|social\/plane\/bindings|social\/bindings)/, 'never', null, 'tenant configuration and policy'],
+  [/^POST \/api\/access\/actions\/(proposal|apply)$/, 'never', null, 'access decisions said in words on Approvals (CO-2): the page\'s input proposes and the person applies; the voice decides a waiting request through decide, and never revokes (the row below)'],
   [/^POST \/api\/access\/requests\/:[^/]+\/(sod-override|revoke)$/, 'never', null, 'ProvisionAccess / ManageAccessPolicy overrides'],
   [/^POST \/api\/access\/reviews$/, 'never', null, 'an access review campaign is a policy act'],
   [/^POST \/api\/access\/reviews\/:[^/]+\/close$/, 'never', null, 'closing an access review campaign early is a policy act (ledger AC-4)'],
