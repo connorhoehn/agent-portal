@@ -8,6 +8,9 @@
 //   recruiter + interviewer       answers the seat they hold; refused on a round they do not sit on; still assigns
 //   hiring manager only           never in the assign form's list, so never seated
 //   recruiter only, interviewer   unchanged
+//   the blind rule (C-15)         a recruiter or hiring manager seated on a round of an application reads none of the
+//                                 other interviewers' scorecards on it until their own is in; seated nowhere, all of them
+//   GET /interviews/panel-notice  answered for a seated recruiter or hiring manager, refused to one with no seat grant
 
 jest.mock('../../config.js', () => ({
   config: { region: 'us-east-1', auth: { policyStoreId: undefined, sessionSigningSecretArn: '', cognito: null }, cognito: { portalOrigin: '' }, mock: { aurora: true } },
@@ -44,6 +47,8 @@ import { setNotificationSink } from '../../lib/social-notify.js';
 import { interviewsFlagGate, interviewsRouter } from '../interviews.js';
 import { fixtureRegistry } from '../../mock/core/index.js';
 import { interviewPanelNoticesFixture } from '../../mock/interviews-panel-notices.js';
+import { interviewScorecardsFixture, interviewsFixture } from '../../mock/interviews.js';
+import { blindScorecards } from '../../lib/interviews/scope.js';
 import { CONSENT_NOTICE } from '../../lib/interviews/consent/notice.js';
 import type { Session } from '../../lib/session.js';
 
@@ -179,5 +184,59 @@ describe('the seat action in authz', () => {
     expect(await isAllowed(seated, 'AssignInterviews')).toBe(false);
     expect(seatRoleFor({ ...seated, tenant: 'orgiq' }, 'ConductInterview')).toBeNull();
     expect(seatRoleFor({ ...seated, grants: { interviews: ['hiring-manager'] } }, 'ConductInterview')).toBeNull();
+  });
+});
+
+/** Seat `person` on a new, accepted round of app-vfzc2x6g (op-backend, Amara's; Hugo and Wen have scored rounds of it). */
+const seatOnScoredApplication = (person: string, seat: 'lead' | 'panel' = 'panel') => {
+  const base = interviewsFixture.rows().find((i) => i.id === 'iv-d7q4n9xe')!;
+  interviewsFixture.rows().push({
+    ...base, id: 'iv-seat-c7', state: 'accepted', leadId: seat === 'lead' ? person : 'u-wen', panelIds: seat === 'panel' ? [person] : [],
+    acceptances: [{ userId: person, seat, at: '2026-12-01T09:00:00.000Z' }] as typeof base.acceptances,
+  });
+};
+const cardsOn = async (as: ReturnType<typeof who>, id: string): Promise<string[]> => {
+  const res = await as.get(`/interviews/${id}`);
+  expect(res.status).toBe(200);
+  return (res.body.interview.scorecards as Array<{ interviewerId?: string; author?: { id: string } }>).map((c) => c.interviewerId ?? c.author?.id ?? '?');
+};
+
+describe('the blind rule follows the seat, whatever the role (decision C-15)', () => {
+  it('a recruiter seated on a round of the application reads none of the others\' scorecards on it; unseated, all of them', async () => {
+    expect((await cardsOn(REX, 'iv-d7q4n9xe')).length).toBeGreaterThan(0);
+    seatOnScoredApplication('u-rex');
+    expect(await cardsOn(REX, 'iv-d7q4n9xe')).toEqual([]);
+    expect(await cardsOn(REX, 'iv-f2b6t5zh')).toEqual([]);
+    // The recruiter who is not seated still reads every one.
+    expect((await cardsOn(GRETA, 'iv-d7q4n9xe')).length).toBeGreaterThan(0);
+  });
+
+  it('a hiring manager seated on a round of her own opening reads none of the others\' scorecards on it', async () => {
+    expect((await cardsOn(AMARA, 'iv-d7q4n9xe')).length).toBeGreaterThan(0);
+    seatOnScoredApplication('u-amara', 'lead');
+    expect(await cardsOn(AMARA, 'iv-d7q4n9xe')).toEqual([]);
+  });
+
+  it('once their own scorecard is in for every round they sit on, the others\' show again', () => {
+    seatOnScoredApplication('u-rex');
+    const world = { interviews: interviewsFixture.rows(), scorecards: interviewScorecardsFixture.rows() };
+    const others = world.scorecards.filter((s) => s.interviewId === 'iv-d7q4n9xe');
+    expect(blindScorecards(world, 'u-rex', world.scorecards).filter((s) => s.interviewId === 'iv-d7q4n9xe')).toEqual([]);
+    const own = { ...others[0]!, id: 'sc-rex', interviewId: 'iv-seat-c7', interviewerId: 'u-rex' };
+    const after = { ...world, scorecards: [...world.scorecards, own] };
+    expect(blindScorecards(after, 'u-rex', after.scorecards)).toEqual(after.scorecards);
+    // Someone seated nowhere on it reads them unchanged.
+    expect(blindScorecards(world, 'u-greta', world.scorecards)).toEqual(world.scorecards);
+  });
+});
+
+describe('GET /interviews/panel-notice for a seated person of another role', () => {
+  it('answers a recruiter or hiring manager who holds interviewer, with their accepted seats; refuses one who does not', async () => {
+    seatOnScoredApplication('u-rex');
+    const rex = await REX.get('/interviews/panel-notice');
+    expect(rex.status).toBe(200);
+    expect(rex.body).toMatchObject({ pendingRounds: 1, roundId: 'iv-seat-c7' });
+    expect((await AMARA.get('/interviews/panel-notice')).status).toBe(200);
+    expect((await GRETA.get('/interviews/panel-notice')).status).toBe(403);
   });
 });

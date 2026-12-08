@@ -35,7 +35,7 @@ import { isGuestId } from '../../lib/interviews/milo-policy.js';
 import { askMiloAfterCall, checkQuestion } from '../../lib/interviews/milo-notes/index.js';
 import { MAX_QUESTION_CHARS } from '../../lib/interviews/milo-notes/prompt.js';
 import { indexFor, param } from '../../lib/interviews/request.js';
-import { othersRevealed, reachOf } from '../../lib/interviews/scope.js';
+import { blindOn, othersRevealed, reachOf } from '../../lib/interviews/scope.js';
 import { scorecardCompetencies, versionsOf } from '../../lib/interviews/scorecard.js';
 import { interviewsStore } from '../../lib/interviews/store-select.js';
 import { loadWorld } from '../../lib/interviews/store.js';
@@ -73,7 +73,9 @@ async function readable(req: Request): Promise<RecapRef | null> {
   if (reach === 'nothing') return null;
   if (reach === 'everything' || reach === 'own-openings') {
     const ref = refIn(ix.world, id);
-    return ref && ENDED.has(ref.interview.state) ? ref : null;
+    if (!ref || !ENDED.has(ref.interview.state)) return null;
+    // Seated on a round of this application and their own scorecard not yet in: the interviewer's gate below (C-7).
+    if (!blindOn(ix.world, session.sub, ref.interview.applicationId)) return ref;
   }
   // An interviewer: their seat on it, or the scorecards' rule for another round of the same application.
   const world = await loadWorld(interviewsStore());

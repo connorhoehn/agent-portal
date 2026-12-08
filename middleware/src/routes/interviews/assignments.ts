@@ -32,7 +32,8 @@
 import { forgetCantMake } from '../../lib/interviews/cant-make.js';
 import { Router, type Request, type Response } from 'express';
 import { asyncHandler, NotFoundError } from '../../lib/async-handler.js';
-import { requireAction, resolveSession } from '../../lib/authz.js';
+import { requireAction, requireActionOr, resolveSession } from '../../lib/authz.js';
+import { followsSeat } from '../../lib/interviews/seat.js';
 import {
   answerSeat, applyReassignment, assignProblemsLine, checkAnswer, checkAssignment, checkReassignment, checkTime, interviewIdFor, newInterview, newlySeated, reasksSeats, timeProblemsLine, unseated,
 } from '../../lib/interviews/assign.js';
@@ -167,10 +168,17 @@ assignmentsRouter.post('/interviews/:id/answer', conduct, asyncHandler(async (re
  * when there is none). Declared here, above the `/interviews/:id` read in routes/interviews.ts, so the path is never
  * read as an id. It blocks nothing: the seats stay accepted.
  */
-assignmentsRouter.get('/interviews/panel-notice', conduct, asyncHandler(async (req, res) => {
+// Row C-7: a hiring manager or recruiter who also holds `interviewer` is asked too; their seats are their own, so they
+// are read from every round, not only those their own role reaches.
+const conductOrSeat = requireActionOr('ConductInterview', (req, res, next) => {
+  const session = resolveSession(req);
+  if (session && followsSeat(session)) { next(); return; }
+  res.status(403).json({ error: 'Forbidden', action: 'ConductInterview', role: session?.role, tenant: session?.tenant });
+});
+
+assignmentsRouter.get('/interviews/panel-notice', conductOrSeat, asyncHandler(async (req, res) => {
   const session = resolveSession(req)!;
-  const ix = await indexFor(req);
-  const pending = pendingRoundsOf(ix.world.interviews, session.sub);
+  const pending = pendingRoundsOf(await interviewsStore().listInterviews(), session.sub);
   res.setHeader('Cache-Control', 'no-store');
   res.json({ notice: panelNoticeOf(), acknowledged: await acknowledgedCurrent(session.sub), pendingRounds: pending.length, roundId: pending[0] ?? null });
 }));

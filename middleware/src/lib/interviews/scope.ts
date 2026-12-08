@@ -21,7 +21,9 @@
 // a hiring manager who also holds `interviewer` and is seated on a round of
 // another hiring manager's opening reads THAT round as its interviewer
 // (`seatViewer`), so conducts and scores it without switching role, and reads
-// nothing there an interviewer could not. A recruiter already reads everything.
+// nothing there an interviewer could not. Whatever their role, a person seated
+// on a round of an application reads the other interviewers' scorecards on it
+// only once their own is in (`blindScorecards`, decision C-15).
 //   anything else    nothing (requireTenant and ViewInterviews refuse first)
 
 import type { Interview, InterviewsWorld, Scorecard } from './types.js';
@@ -89,12 +91,33 @@ export function othersRevealed(world: Pick<InterviewsWorld, 'interviews' | 'scor
   return mine.every((i) => world.scorecards.some((s: Scorecard) => s.interviewId === i.id && s.interviewerId === viewerId));
 }
 
+/**
+ * The blind rule for a seated viewer of any role (row C-7, decision C-15): on every application where `viewerId` holds
+ * a seat on a round that went ahead, the other interviewers' scorecards stay hidden until `othersRevealed` (their own
+ * is in for every such round). A recruiter, hiring manager or admin keeps the rest of their reach; only the anchoring
+ * read is withheld. A person seated nowhere reads the scorecards unchanged.
+ */
+export function blindScorecards(world: Pick<InterviewsWorld, 'interviews' | 'scorecards'>, viewerId: string, scorecards: readonly Scorecard[]): Scorecard[] {
+  const seatedApps = new Set(world.interviews.filter((i) => !NOT_HELD.has(i.state)
+    && (i.leadId === viewerId || i.panelIds.includes(viewerId))).map((i) => i.applicationId));
+  if (!seatedApps.size) return [...scorecards];
+  const blind = new Set([...seatedApps].filter((a) => !othersRevealed(world, viewerId, a)));
+  if (!blind.size) return [...scorecards];
+  const blindRounds = new Set(world.interviews.filter((i) => blind.has(i.applicationId)).map((i) => i.id));
+  return scorecards.filter((s) => s.interviewerId === viewerId || !blindRounds.has(s.interviewId));
+}
+
+/** Does `viewerId` sit on a round of `applicationId` whose others' scorecards are still hidden from them? */
+export const blindOn = (world: Pick<InterviewsWorld, 'interviews' | 'scorecards'>, viewerId: string, applicationId: string): boolean =>
+  world.interviews.some((i) => i.applicationId === applicationId && !NOT_HELD.has(i.state)
+    && (i.leadId === viewerId || i.panelIds.includes(viewerId))) && !othersRevealed(world, viewerId, applicationId);
+
 const EMPTY: InterviewsWorld = { openings: [], candidates: [], applications: [], interviews: [], scorecards: [] };
 
 /** The part of `world` the viewer may read. Rows keep the store's order. */
 export function visibleWorld(world: InterviewsWorld, viewer: Viewer): InterviewsWorld {
   const reach = reachOf(viewer.role);
-  if (reach === 'everything') return world;
+  if (reach === 'everything') return { ...world, scorecards: blindScorecards(world, viewer.id, world.scorecards) };
   if (reach === 'nothing') return { ...EMPTY };
 
   if (reach === 'assigned') {
@@ -129,6 +152,6 @@ export function visibleWorld(world: InterviewsWorld, viewer: Viewer): Interviews
     candidates: world.candidates.filter((c) => candidateIds.has(c.id)),
     applications,
     interviews,
-    scorecards: world.scorecards.filter((s) => interviewIds.has(s.interviewId)),
+    scorecards: blindScorecards(world, viewer.id, world.scorecards.filter((s) => interviewIds.has(s.interviewId))),
   };
 }
