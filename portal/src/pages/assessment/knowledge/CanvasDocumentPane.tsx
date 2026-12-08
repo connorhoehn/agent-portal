@@ -15,7 +15,7 @@ import { useFetch } from '../../../hooks/useFetch';
 import { useSession } from '../../../lib/auth';
 import { useCapabilities } from '../../../lib/capabilities';
 import { DocumentRecordings } from '../../../components/recordings/DocumentRecordings';
-import { sendJson } from '../../../lib/writeJson';
+import { HttpError, sendJson } from '../../../lib/writeJson';
 import { usePendingDocumentChanges } from './DocumentNavigation';
 import { DocumentContextPanel, useDocumentContext } from './ExplorerFrame';
 import { DOCUMENT_TABS, DocumentShell, type DocumentTab } from './DocumentShell';
@@ -67,6 +67,8 @@ export function CanvasDocumentPane(props: DocPaneProps) {
   const wantsCanvas = tab !== 'recordings';
   const [grant, setGrant] = useState<DocumentCanvasGrant | null>(null);
   const [grantError, setGrantError] = useState<string | null>(null);
+  // AT-8 (AS-8): the environment runs no document service (the default mock); a setting, not an outage.
+  const [canvasOff, setCanvasOff] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const mounted = useRef(true);
   const refreshInFlight = useRef(false);
@@ -81,6 +83,7 @@ export function CanvasDocumentPane(props: DocPaneProps) {
       setGrant(next);
       setGrantError(null);
     } catch (cause) {
+      if (mounted.current && cause instanceof HttpError && cause.gate === 'canvas-not-configured') setCanvasOff(true);
       if (mounted.current) setGrantError(cause instanceof Error ? cause.message : 'The document workspace could not connect.');
     } finally {
       refreshInFlight.current = false;
@@ -159,11 +162,11 @@ export function CanvasDocumentPane(props: DocPaneProps) {
     headActions={<DocumentHeader variant="actions" actionsLayout="menu" extraMenuItems={outlineMenu}
       meta={{ id: node.id, title, status: 'draft', sourceType: 'custom', sourceId: node.id, createdBy: '', createdAt: '', aiModel: '' }}
       mode="reader" participants={[]} titleEditable={false}
-      modeReason={grantError ? 'The source remains readable while the collaborative workspace reconnects.' : 'Opening the collaborative workspace.'} />}
+      modeReason={canvasOff ? 'Read-only: this environment runs no document service.' : grantError ? 'The source remains readable while the collaborative workspace reconnects.' : 'Opening the collaborative workspace.'} />}
     editor={grantError ? <Stack gap="md" className="p-6">
-      <InlineAlert tone="warning"><Inline gap="sm" align="center" wrap>{grantError}
+      {canvasOff ? <InlineAlert tone="info" data-testid="document-canvas-off">{grantError}</InlineAlert> : <InlineAlert tone="warning"><Inline gap="sm" align="center" wrap>{grantError}
         <Button size="sm" variant="secondary" disabled={refreshing} onClick={() => void refreshGrant()}>Retry connection</Button>
-      </Inline></InlineAlert>
+      </Inline></InlineAlert>}
       {doc.data ? <DocumentReader markdown={defuseJsonFences(stripTitleHeading(stripFrontmatter(doc.data.markdown), doc.data.title))} /> : doc.error ? <ErrorState title="Could not load source document" body={doc.error} /> : <LoadingState label="Loading source document…" />}
     </Stack> : <LoadingState label="Opening document workspace…" />} /></>;
 }

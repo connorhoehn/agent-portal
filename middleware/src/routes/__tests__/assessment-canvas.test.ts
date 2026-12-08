@@ -1,6 +1,6 @@
 jest.mock('../../config.js', () => ({ config: { mock: { aurora: true }, auth: {} } }));
 jest.mock('../../providers/assessment.js', () => ({ getKnowledgeDoc: jest.fn() }));
-jest.mock('../../providers/document-canvas.js', () => ({ connectDocumentCanvas: jest.fn() }));
+jest.mock('../../providers/document-canvas.js', () => ({ connectDocumentCanvas: jest.fn(), documentCanvasConfigured: jest.fn(() => true) }));
 jest.mock('../../lib/role-registry.js', () => ({ roleRegistry: () => [
   {id:'admin',tenant:null,label:'Admin',summary:'',capabilities:['*']},
   { id: 'assessor', tenant: 'assessment', label: 'Assessor', summary: '', capabilities: ['ViewAssessment'] },
@@ -10,7 +10,7 @@ import express from 'express';
 import request from '../../test-support/http.js';
 import { assessmentCanvasRouter } from '../assessment-canvas.js';
 import { getKnowledgeDoc } from '../../providers/assessment.js';
-import { connectDocumentCanvas } from '../../providers/document-canvas.js';
+import { connectDocumentCanvas, documentCanvasConfigured } from '../../providers/document-canvas.js';
 import type { Session } from '../../lib/session.js';
 
 const user: Session = { sub: 'viewer', role: 'assessor', tenant: 'assessment', grants: { assessment: ['assessor'] }, iat: 0 };
@@ -54,6 +54,15 @@ it('rejects other tenants before contacting document storage', async () => {
   expect((await request(app({ ...user, tenant: 'orgiq', role: 'member' })).post('/api/assessment/knowledge/canvas').send({ id: 'page:100002' })).status).toBe(403);
   expect(getKnowledgeDoc).not.toHaveBeenCalled();
 });
+it('AT-8 AS-8: with no document service configured it says so plainly and mints nothing', async () => {
+  jest.mocked(documentCanvasConfigured).mockReturnValueOnce(false);
+  const res = await request(app()).post('/api/assessment/knowledge/canvas').send({ id: 'page:100002' });
+  expect(res.status).toBe(503);
+  expect(res.body.gate).toBe('canvas-not-configured');
+  expect(res.body.error).toMatch(/shown read-only/);
+  expect(connectDocumentCanvas).not.toHaveBeenCalled();
+});
+
 it('does not mint access for a missing source', async () => {
   jest.mocked(getKnowledgeDoc).mockResolvedValueOnce(null);
   expect((await request(app()).post('/api/assessment/knowledge/canvas').send({ id: 'missing' })).status).toBe(404);

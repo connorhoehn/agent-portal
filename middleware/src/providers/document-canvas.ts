@@ -11,6 +11,15 @@ import { insecureDevMode } from '../lib/insecure-dev-mode.js';
 
 interface CanvasSource { id: string; title: string; classification: string; markdown: string; editable?: boolean; source_parent_id?: string | null }
 
+/**
+ * AT-8 (AS-8): whether this environment runs the document service at all. The default mock does
+ * not (only the social profile does), and that is a setting, not a failure.
+ */
+export function documentCanvasConfigured(): boolean {
+  const keys = ['DOCUMENT_GRANT_ISSUER', 'DOCUMENT_GRANT_PRIVATE_KEY', 'DOCUMENT_GRANT_KEY_ID', 'DOCUMENT_GATEWAY_PUBLIC_URL'];
+  return keys.every((k) => !!process.env[k]);
+}
+
 function configuration() {
   const issuer = process.env['DOCUMENT_GRANT_ISSUER'];
   const privateKey = process.env['DOCUMENT_GRANT_PRIVATE_KEY'];
