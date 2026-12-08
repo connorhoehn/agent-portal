@@ -271,7 +271,35 @@ export function isMiloEcho(s: LaneSentence, played: readonly PlayedLine[]): bool
   return played.some((p) => s.endMs > p.startMs && s.startMs < (p.endMs ?? Infinity) + ECHO_TAIL_MS && overlapOf(s.text, p.text) === 'echo');
 }
 
-/** Are two lanes' texts one sentence: the same words, one inside the other, or nearly all words shared both ways (two transcriptions of one voice)? */
+/** Edit distance between two words (small words only: the cost is their lengths multiplied). */
+function editDistance(a: string, b: string): number {
+  let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const row = [i];
+    for (let j = 1; j <= b.length; j++) row[j] = Math.min(prev[j] + 1, row[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    prev = row;
+  }
+  return prev[b.length];
+}
+
+/** Could two words be one spoken word transcribed twice ("capital" / "capitol"): at most a third of the longer one differs? */
+const soundAlike = (a: string, b: string): boolean => editDistance(a, b) <= Math.max(1, Math.floor(Math.max(a.length, b.length) / 3));
+
+/**
+ * Do two texts each carry a word of three letters or more that the other lacks and that sounds like none of the other's own
+ * words ("Spain" against "Egypt")? Then they are two requests, however many words they share: one voice heard on two mics
+ * drops or blurs words, it does not swap one for another.
+ */
+function swapsAWord(x: readonly string[], y: readonly string[]): boolean {
+  const onlyX = x.filter((w) => !y.includes(w)); const onlyY = y.filter((w) => !x.includes(w));
+  const distinct = (mine: readonly string[], theirs: readonly string[]) => mine.some((w) => w.length >= 3 && !theirs.some((t) => soundAlike(w, t)));
+  return onlyX.length > 0 && onlyY.length > 0 && distinct(onlyX, onlyY) && distinct(onlyY, onlyX);
+}
+
+/**
+ * Are two lanes' texts one sentence: the same words, one inside the other, or nearly all words shared both ways (two
+ * transcriptions of one voice)? Near-identical requests that swap a word ("capital of Spain" / "capital of Egypt") are two.
+ */
 export function sameSentence(a: string, b: string): boolean {
   const x = wordsOf(a); const y = wordsOf(b);
   if (!x.length || !y.length) return false;
@@ -279,6 +307,7 @@ export function sameSentence(a: string, b: string): boolean {
   if (short.join(' ') === long.join(' ')) return true;
   if (short.length < 3) return false;
   if (` ${long.join(' ')} `.includes(` ${short.join(' ')} `)) return short.length * 2 >= long.length;
+  if (swapsAWord(short, long)) return false;
   const inLong = new Set(long); const inShort = new Set(short);
   return short.filter((w) => inLong.has(w)).length / short.length >= 0.8 && long.filter((w) => inShort.has(w)).length / long.length >= 0.8;
 }

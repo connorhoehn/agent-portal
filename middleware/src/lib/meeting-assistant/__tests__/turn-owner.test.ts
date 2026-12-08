@@ -6,7 +6,7 @@ jest.mock('../../../providers/identity.js', () => ({ getUser: jest.fn(async () =
 jest.mock('../../social-notify.js', () => ({ notify: jest.fn(async () => []) }));
 import { TurnOwner, KEEP_LISTENING_MS, ONSET_WAIT_MS, QUIET_AFTER_MS, type TurnRecord } from '../turn/turn-owner.js';
 import { FOLLOW_UP_MS, Floor, asksToResume, hasName } from '../turn/floor.js';
-import { creditedLane, isMiloEcho, sameSentence } from '../turn/barge.js';
+import { creditedLane, isMiloEcho, onTwoLanes, sameSentence } from '../turn/barge.js';
 import { _resetActed } from '../turn/act.js';
 import type { TextToolReply, TextToolRequest } from '../../voice/openai-text.js';
 import type { SpeechBackend } from '../../voice/speech.js';
@@ -373,6 +373,20 @@ describe('lanes: a mic does not hold only its owner', () => {
     expect(sameSentence('Milo, how much time is left?', 'milo how much time is left')).toBe(true);
     expect(sameSentence('Milo, how much time is left?', 'Milo, repeat the question.')).toBe(false);
     expect(isMiloEcho({ who: 'x', text: 'stop', startMs: 5, endMs: 6 }, [{ text: 'About 12 minutes', startMs: 0, endMs: null }])).toBe(false);
+  });
+});
+
+describe('two lanes: one sentence or two requests', () => {
+  it('near-identical questions that swap a word are two requests; one voice blurred on two mics is still one sentence', () => {
+    expect(sameSentence("Milo, what's the capital of Spain?", "Milo, what's the capital of Egypt?")).toBe(false);
+    expect(sameSentence('Milo, add Dana to the review', 'Milo, add Omar to the review')).toBe(false);
+    expect(sameSentence("Milo, what's the capital of Spain?", 'milo whats the capitol of spain')).toBe(true);
+    expect(sameSentence("Milo, what's the capital of Spain?", 'mylo whats the capital of spain')).toBe(true);
+    expect(sameSentence("Milo, what's the capital of Spain?", 'milo whats the capital spain')).toBe(true);
+    expect(onTwoLanes(
+      { who: 'hugo', text: "Milo, what's the capital of Spain?", startMs: 1_000, endMs: 2_500 },
+      { who: 'cand', text: "Milo, what's the capital of Egypt?", startMs: 1_150, endMs: 2_650 },
+    )).toBe(false);
   });
 });
 
