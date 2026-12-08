@@ -2,7 +2,7 @@
 
 > Review correction, 20 November 2026: the acceptance conclusions below are historical and superseded by [Coding interview film analysis and restart](CODING-FILM-RESTART.md). Film 6's 19 passing checks accepted a print-only empty-array input, an unsupported scorecard note, and a missing recommendation. The new review also reproduces the scripted recap's sensitivity to an ASR error in the question opening. Neither take is an accepted final film.
 
-Take 2 is the final film (198 s cut from 566 s recorded, 8 scenes, 2 skip-ahead cuts). Milo was live (real OpenAI); the code ran for real in the Docker runner (Python 3.12, one throwaway container per run). The film's own checks: 18 passed, 1 failed, and that one is a false negative in the check, explained below.
+Take 2 was the chosen take, since withdrawn (198 s cut from 566 s recorded, 8 scenes, 2 skip-ahead cuts). Milo was live (real OpenAI); the code ran for real in the Docker runner (Python 3.12, one throwaway container per run). The film's own checks: 18 passed, 1 failed, and that one is a false negative in the check, explained below.
 
 ## Product changes in this branch
 
@@ -36,14 +36,14 @@ Take 2 is the final film (198 s cut from 566 s recorded, 8 scenes, 2 skip-ahead 
 - Added: Mateo runs the code (the Docker runner is now used in the named round too), and a retry on the End click.
 - New voice line: n23, Hugo reading the question, cropped from the existing n12 take. The recap's evidence window opens on the question's words; without that line, take 1's recap had 0 of 3 competencies with evidence.
 
-## Open
+## Open when written (superseded by the restart)
 
 - Make the step-6 check scroll the pad before reading it, or read the run output instead.
 - Shorten the chat beat's wait for Mateo's tab.
 
 # Film 6: the chat beat moves up, one clean ending
 
-Take 3 is the final film (191 s cut from 565 s recorded, 2 skip-ahead cuts). The film's own checks: 19 passed, 0 failed. Milo was live (real OpenAI). Takes 1 and 2 were stopped in the first two minutes on script faults, fixed below.
+Take 3 was the chosen take, since withdrawn (191 s cut from 565 s recorded, 2 skip-ahead cuts). The film's own checks: 19 passed, 0 failed. Milo was live (real OpenAI). Takes 1 and 2 were stopped in the first two minutes on script faults, fixed below.
 
 ## What changed
 
@@ -57,6 +57,6 @@ Take 3 is the final film (191 s cut from 565 s recorded, 2 skip-ahead cuts). The
 - **Gaps:** none over 6 s. None in the chat beat (film 5 had 9.5 s there). The longest is 5.3 s, while Milo writes the cases and before "There they are". The others are 5.0 s (the help line to the question), 4.5 s (Milo's reply latency), 4.3 s and 3.6 s.
 - **Cuts:** the link cut at 0:10, and the one skip-ahead after the run (372 s of working time). Nothing is cut after that.
 
-## Open
+## Open when written (superseded by the restart)
 
 - Milo's recommendation pill read "Milo has no recommendation yet. The transcript has evidence for only 0 of 3 competencies." Film 5's take had "Inconclusive" with evidence. The recap's evidence window probably varies from run to run; I didn't check why.

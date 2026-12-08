@@ -49,8 +49,8 @@ Two takes of about 260 s each with Milo listening, about $0.75 at the 19 Novembe
 
 ## Open
 
-1. The introduction's wording is the coding round's in a board round (carried over from phase 1).
-2. The probe writer follows the coach's scripted switch, so a scripted coach means template probes.
+1. ~~The introduction's wording is the coding round's in a board round (carried over from phase 1).~~ Fixed in `6c1d90b3`.
+2. ~~The probe writer follows the coach's scripted switch, so a scripted coach means template probes.~~ Fixed in `9517549b`.
 3. Latency 3.2 to 4.1 s on every turn; no turn met 3 s.
-4. Milo makes no recommendation on the scorecard (evidence 0 of 2), unchanged.
-5. The speaker's tile ring during a hold is still missing on both seats (0 rings).
+4. ~~Milo makes no recommendation on the scorecard (evidence 0 of 2), unchanged.~~ The recap now opens a board question's window on its title (`999c08ab`); not filmed again.
+5. ~~The speaker's tile ring during a hold is still missing on both seats (0 rings).~~ Fixed in `71fe38af` (ledger M-10); not seen live yet.
