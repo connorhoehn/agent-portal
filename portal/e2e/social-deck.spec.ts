@@ -67,7 +67,7 @@ test('a saved deck opens in the editor; a member who may post edits it too (one 
   test.setTimeout(120_000);
   const sana = await person(browser, baseURL, 'u-sana');
   try {
-    await say(sana.page, '/deck Release notes');
+    await say(sana.page, '/deck Release notes --save');
     const card = sana.page.getByTestId('social-deck-card');
     await expect(card.getByTestId('social-deck-open')).toBeVisible({ timeout: 20_000 });
     await card.getByTestId('social-deck-open').click();
@@ -95,7 +95,7 @@ test('a saved deck opens in the editor; a member who may post edits it too (one 
     // Someone outside #general (Lena's private channel is not it; u-farah is a member, so use a deck from #moderators).
     const lena = await person(browser, baseURL, 'u-lena', '/social/channels/moderators');
     try {
-      await say(lena.page, '/deck Moderation review');
+      await say(lena.page, '/deck Moderation review --save');
       await expect(lena.page.getByTestId('social-deck-open')).toBeVisible({ timeout: 20_000 });
       const modDeck = (await decksOf(lena.page))[0]!.id;
       const outsider = await person(browser, baseURL, 'u-sana');
@@ -115,7 +115,7 @@ test('the owner instructs the agent on a slide: one new revision opens in the ed
   const sana = await person(browser, baseURL, 'u-sana');
   const mira = await person(browser, baseURL, 'u-mira');
   try {
-    await say(sana.page, '/deck Release notes');
+    await say(sana.page, '/deck Release notes --save');
     await expect(sana.page.getByTestId('social-deck-open')).toBeVisible({ timeout: 20_000 });
     const deckId = (await decksOf(sana.page))[0]!.id;
     const before = await (await sana.page.request.get(`/api/chat/decks/${deckId}`)).json();
@@ -156,7 +156,7 @@ test('a deck that cites an initiative page revises its cited slide from the page
   test.setTimeout(120_000);
   const theo = await person(browser, baseURL, 'u-theo', '/social/channels/general', 'social');
   try {
-    await say(theo.page, '/deck Plan review #initiative:p-soc2');
+    await say(theo.page, '/deck Plan review #initiative:p-soc2 --save');
     await expect(theo.page.getByTestId('social-deck-open')).toBeVisible({ timeout: 20_000 });
     const deckId = (await decksOf(theo.page))[0]!.id;
     const before = await (await theo.page.request.get(`/api/chat/decks/${deckId}`)).json();
@@ -181,7 +181,7 @@ test('Post to conversation sends the .pptx as an attachment, and only when asked
   const sana = await person(browser, baseURL, 'u-sana');
   const mira = await person(browser, baseURL, 'u-mira');
   try {
-    await say(sana.page, '/deck Standup recap');
+    await say(sana.page, '/deck Standup recap --save');
     const card = sana.page.getByTestId('social-deck-card');
     await expect(card.getByTestId('social-deck-post')).toBeVisible({ timeout: 20_000 });
     await expect(message(mira.page, 'Shared deck')).toHaveCount(0);

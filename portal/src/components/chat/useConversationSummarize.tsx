@@ -130,8 +130,7 @@ export function useConversationSummarize({ channel, userId, displayName, post, c
     agentApi.recent!(channel).then(list => {
       if (cancelled) return;
       const gone = readDismissed();
-      // A Social /deck card is a posted message of its own, not a held card.
-      adopt(list.filter(r => !gone.has(r.runId) && (!privateOnly || r.command !== 'deck')).map(r => ({
+      adopt(list.filter(r => !gone.has(r.runId)).map(r => ({
         runId: r.runId, kind: RECENT_KIND[r.command], at: r.at, instruction: `/${r.command}${r.instruction ? ` ${r.instruction}` : ''}`,
       })));
     }, () => undefined);

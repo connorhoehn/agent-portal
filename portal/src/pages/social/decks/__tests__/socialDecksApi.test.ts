@@ -152,3 +152,11 @@ test('the new-deck page posts the chat channel id (social:ch:<slug>) whether it 
     assert.deepEqual(JSON.parse(String(s.calls[0]!.init.body)), { channel: 'social:ch:general', templateId: 'status-update' });
   }
 });
+
+test('a typed /deck asks for a preview unless --save says to store it at once', async () => {
+  const { deckRequestText } = await import('../socialDecksApi.ts');
+  assert.equal(deckRequestText('Release notes'), 'Release notes --preview');
+  assert.equal(deckRequestText('Release notes --preview'), 'Release notes --preview');
+  assert.equal(deckRequestText('Release notes --save #initiative:p-1'), 'Release notes #initiative:p-1');
+  assert.equal(deckRequestText(''), '--preview');
+});

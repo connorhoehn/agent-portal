@@ -142,15 +142,26 @@ export function postMetadata(post: DeckPostMessage, attachments: Record<string, 
   return { displayName, ...attachments, ...post.metadata };
 }
 
-/** `/deck [topic] [#initiative:<id> #work-item:<id>] [--preview]` — a private run card, not a message. */
+/**
+ * What the BFF is sent for a typed `/deck`: a preview unless the person asked to save at once (`--save`), so Enter
+ * never stores a deck; the preview card's "Save deck" is the write.
+ */
+export function deckRequestText(argumentText: string): string {
+  const words = argumentText.trim().split(/\s+/).filter(Boolean);
+  const save = words.some(w => w.toLowerCase() === '--save');
+  const kept = words.filter(w => !['--save', '--preview'].includes(w.toLowerCase()));
+  return [...kept, ...(save ? [] : ['--preview'])].join(' ');
+}
+
+/** `/deck [topic] [#initiative:<id> #work-item:<id>] [--save]` — a private preview card, not a message. */
 export const socialDeckCommand: ChatCommand = {
   trigger: '/deck',
   label: 'Build a presentation from this conversation',
-  hint: '<what it is about> · --preview',
-  description: `${ASSISTANT_NAME} builds a deck from what you can read of this conversation, or from a recorded call when you pick one, and every slide cites its messages. Add --preview to see the slides first; nothing is saved until you save it. To cite an initiative or a work item, add #initiative: or #work-item: followed by the last part of its page address.`,
+  hint: '<what it is about> · --save',
+  description: `${ASSISTANT_NAME} builds a deck from what you can read of this conversation, or from a recorded call when you pick one, and every slide cites its messages. You see the slides first; nothing is saved until you press Save deck (add --save to store it at once). To cite an initiative or a work item, add #initiative: or #work-item: followed by the last part of its page address.`,
   scope: 'always',
   async run(ctx) {
-    const started = await startDeck(ctx.channel, ctx.argumentText);
+    const started = await startDeck(ctx.channel, deckRequestText(ctx.argumentText));
     return { kind: 'run', runId: started.runId, pipelineId: started.pipelineId, card: started.card,
       echo: ctx.text.trim() || '/deck', visibility: 'private' };
   },
