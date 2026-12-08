@@ -1,7 +1,7 @@
 {
-  "capturedAt": "2026-12-08T22:53:04.556Z",
-  "serverHandlerSha": "b87ba154788cb3dcf1bce22d41b7a0192a638fc3aee97bae2f07bbb5abd6d7f6",
-  "baseUrl": "http://127.0.0.1:3982",
+  "capturedAt": "2026-12-08T23:12:09.043Z",
+  "serverHandlerSha": "bc8263d3b2d9045b6e9a3050698bfb142ca2cbc5df9ebae3584fe28d30a77e93",
+  "baseUrl": "http://127.0.0.1:3981",
   "personas": [
     "orgiq/admin",
     "assessment/admin",
@@ -9216,7 +9216,7 @@
         "points[].bucketStart": "string",
         "points[].count": "number",
         "points[].driftP95": "number",
-        "points[].judgeP50": "null|number",
+        "points[].judgeP50": "number",
         "windowHours": "number"
       },
       "values": {}
@@ -12352,7 +12352,7 @@
         "name": "string",
         "personId": "string",
         "quality": "number",
-        "scoredAt": "null",
+        "scoredAt": "string",
         "trend": "array",
         "trend[]": "number",
         "velocity": "number"
@@ -12360,7 +12360,51 @@
       "values": {}
     },
     "GET /api/scores/:personId/contributions": {
-      "skipped": "HTTP 404 (orgiq/admin); HTTP 404 (assessment/admin); no value found for :personId under /api/scores (anonymous)"
+      "persona": "orgiq/admin",
+      "status": 200,
+      "shape": {
+        "$": "object",
+        "collaborators": "array",
+        "collaborators[]": "object",
+        "collaborators[].otherId": "string",
+        "collaborators[].otherName": "string",
+        "collaborators[].weight": "number",
+        "decisions": "array",
+        "decisions[]": "object",
+        "decisions[].decisionId": "string",
+        "decisions[].role": "string",
+        "decisions[].topic": "string",
+        "decisions[].weight": "number",
+        "personId": "string",
+        "projects": "array",
+        "projects[]": "object",
+        "projects[].projectId": "string",
+        "projects[].projectName": "string",
+        "projects[].role": "null",
+        "projects[].weight": "number",
+        "workItems": "array",
+        "workItems[]": "object",
+        "workItems[].id": "string",
+        "workItems[].key": "string",
+        "workItems[].projectId": "string",
+        "workItems[].projectName": "string",
+        "workItems[].status": "string",
+        "workItems[].title": "string"
+      },
+      "values": {
+        "decisions[].role": [
+          "contributor",
+          "decider"
+        ],
+        "workItems[].key": [
+          "ORG-AUTH-5",
+          "ORG-AUTH-9"
+        ],
+        "workItems[].status": [
+          "in_progress",
+          "open"
+        ]
+      }
     },
     "GET /api/scores/:personId/history": {
       "persona": "orgiq/admin",
@@ -12413,11 +12457,11 @@
         "entries[].name": "string",
         "entries[].personId": "string",
         "entries[].quality": "number",
-        "entries[].scoredAt": "null",
+        "entries[].scoredAt": "string",
         "entries[].trend": "array",
         "entries[].trend[]": "number",
         "entries[].velocity": "number",
-        "mostRecentScoredAt": "null",
+        "mostRecentScoredAt": "string",
         "total": "number"
       },
       "values": {}
@@ -12458,11 +12502,11 @@
         "entries[].name": "string",
         "entries[].personId": "string",
         "entries[].quality": "number",
-        "entries[].scoredAt": "null",
+        "entries[].scoredAt": "string",
         "entries[].trend": "array",
         "entries[].trend[]": "number",
         "entries[].velocity": "number",
-        "mostRecentScoredAt": "null",
+        "mostRecentScoredAt": "string",
         "total": "number"
       },
       "values": {}
