@@ -41,11 +41,11 @@ test('one workspace, two mounts: the Social tenant and the embedded plane differ
   assert.equal(channelHref('general', '/iq/communication'), '/iq/communication/channels/general');
   assert.equal(dmHref('social:dm:u-mira:u-vera', '/assessment/communication'), '/assessment/communication/dms/social%3Adm%3Au-mira%3Au-vera');
   // No Social read or write in the workspace or its panes is spelled with a fixed prefix
-  // (the grant-gated /dms and /dms/read are the same route in both mounts).
+  // (the grant-gated /dms, /dms/read and /dms/preferences are the same route in both mounts).
   const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), '../../pages/social');
   for (const f of ['SocialChatWorkspace.tsx', 'RecordingsPane.tsx', 'CallLogPane.tsx', 'SocialRoomsSection.tsx', 'socialTeamPreferences.ts']) {
     const src = readFileSync(path.join(dir, f), 'utf8').split('\n').filter((l) => !l.trim().startsWith('//')).join('\n');
-    const fixed = [...src.matchAll(/['`]\/api\/social(\/[\w/-]*)?/g)].map((m) => m[1] ?? '').filter((p) => p !== '' && p !== '/dms' && p !== '/dms/read'); // '' = a default prefix value
+    const fixed = [...src.matchAll(/['`]\/api\/social(\/[\w/-]*)?/g)].map((m) => m[1] ?? '').filter((p) => p !== '' && p !== '/dms' && p !== '/dms/read' && p !== '/dms/preferences'); // '' = a default prefix value
     assert.deepEqual(fixed, [], `${f} spells a fixed /api/social path`);
     assert.ok(!/navigate\(['`]\/social\//.test(src), `${f} navigates to a fixed /social/ path`);
   }

@@ -4653,107 +4653,107 @@
     {
       "method": "DELETE",
       "path": "/api/social/bindings",
-      "source": "src/routes/social.ts:1151"
+      "source": "src/routes/social.ts:1210"
     },
     {
       "method": "GET",
       "path": "/api/social/bindings",
-      "source": "src/routes/social.ts:1128"
+      "source": "src/routes/social.ts:1187"
     },
     {
       "method": "PUT",
       "path": "/api/social/bindings",
-      "source": "src/routes/social.ts:1133"
+      "source": "src/routes/social.ts:1192"
     },
     {
       "method": "GET",
       "path": "/api/social/calls",
-      "source": "src/routes/social.ts:965"
+      "source": "src/routes/social.ts:1024"
     },
     {
       "method": "GET",
       "path": "/api/social/channels",
-      "source": "src/routes/social.ts:264"
+      "source": "src/routes/social.ts:270"
     },
     {
       "method": "POST",
       "path": "/api/social/channels",
-      "source": "src/routes/social.ts:291"
+      "source": "src/routes/social.ts:297"
     },
     {
       "method": "GET",
       "path": "/api/social/channels/:slug",
-      "source": "src/routes/social.ts:320"
+      "source": "src/routes/social.ts:326"
     },
     {
       "method": "PATCH",
       "path": "/api/social/channels/:slug",
-      "source": "src/routes/social.ts:408"
+      "source": "src/routes/social.ts:414"
     },
     {
       "method": "POST",
       "path": "/api/social/channels/:slug/archive",
-      "source": "src/routes/social.ts:439"
+      "source": "src/routes/social.ts:445"
     },
     {
       "method": "POST",
       "path": "/api/social/channels/:slug/join",
-      "source": "src/routes/social.ts:340"
+      "source": "src/routes/social.ts:346"
     },
     {
       "method": "POST",
       "path": "/api/social/channels/:slug/leave",
-      "source": "src/routes/social.ts:361"
+      "source": "src/routes/social.ts:367"
     },
     {
       "method": "POST",
       "path": "/api/social/channels/:slug/members",
-      "source": "src/routes/social.ts:499"
+      "source": "src/routes/social.ts:505"
     },
     {
       "method": "DELETE",
       "path": "/api/social/channels/:slug/members/:userId",
-      "source": "src/routes/social.ts:524"
+      "source": "src/routes/social.ts:530"
     },
     {
       "method": "POST",
       "path": "/api/social/channels/:slug/messages/:messageId/remove",
-      "source": "src/routes/social.ts:574"
+      "source": "src/routes/social.ts:580"
     },
     {
       "method": "POST",
       "path": "/api/social/channels/:slug/owner",
-      "source": "src/routes/social.ts:540"
+      "source": "src/routes/social.ts:546"
     },
     {
       "method": "POST",
       "path": "/api/social/channels/:slug/read",
-      "source": "src/routes/social.ts:279"
+      "source": "src/routes/social.ts:285"
     },
     {
       "method": "GET",
       "path": "/api/social/channels/:slug/removals",
-      "source": "src/routes/social.ts:603"
+      "source": "src/routes/social.ts:609"
     },
     {
       "method": "POST",
       "path": "/api/social/channels/:slug/restore",
-      "source": "src/routes/social.ts:453"
+      "source": "src/routes/social.ts:459"
     },
     {
       "method": "GET",
       "path": "/api/social/conversations/:id/shared-work",
-      "source": "src/routes/social.ts:978"
+      "source": "src/routes/social.ts:1037"
     },
     {
       "method": "GET",
       "path": "/api/social/dms",
-      "source": "src/routes/social.ts:678"
+      "source": "src/routes/social.ts:688"
     },
     {
       "method": "POST",
       "path": "/api/social/dms",
-      "source": "src/routes/social.ts:1161"
+      "source": "src/routes/social.ts:1220"
     },
     {
       "method": "GET",
@@ -4761,24 +4761,34 @@
       "source": "src/routes/dm-page-references.ts:7"
     },
     {
+      "method": "GET",
+      "path": "/api/social/dms/preferences",
+      "source": "src/routes/social.ts:773"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/social/dms/preferences",
+      "source": "src/routes/social.ts:787"
+    },
+    {
       "method": "POST",
       "path": "/api/social/dms/read",
-      "source": "src/routes/social.ts:735"
+      "source": "src/routes/social.ts:755"
     },
     {
       "method": "GET",
       "path": "/api/social/embedded",
-      "source": "src/routes/social.ts:1016"
+      "source": "src/routes/social.ts:1075"
     },
     {
       "method": "GET",
       "path": "/api/social/moderation",
-      "source": "src/routes/social.ts:613"
+      "source": "src/routes/social.ts:619"
     },
     {
       "method": "GET",
       "path": "/api/social/people",
-      "source": "src/routes/social.ts:756"
+      "source": "src/routes/social.ts:815"
     },
     {
       "method": "GET",
@@ -4993,117 +5003,117 @@
     {
       "method": "GET",
       "path": "/api/social/recordings",
-      "source": "src/routes/social.ts:884"
+      "source": "src/routes/social.ts:943"
     },
     {
       "method": "DELETE",
       "path": "/api/social/recordings/:recordingId",
-      "source": "src/routes/social.ts:959"
+      "source": "src/routes/social.ts:1018"
     },
     {
       "method": "GET",
       "path": "/api/social/recordings/:recordingId/playback",
-      "source": "src/routes/social.ts:889"
+      "source": "src/routes/social.ts:948"
     },
     {
       "method": "GET",
       "path": "/api/social/recordings/:recordingId/shares",
-      "source": "src/routes/social.ts:918"
+      "source": "src/routes/social.ts:977"
     },
     {
       "method": "POST",
       "path": "/api/social/recordings/:recordingId/shares",
-      "source": "src/routes/social.ts:924"
+      "source": "src/routes/social.ts:983"
     },
     {
       "method": "DELETE",
       "path": "/api/social/recordings/:recordingId/shares/:shareId",
-      "source": "src/routes/social.ts:945"
+      "source": "src/routes/social.ts:1004"
     },
     {
       "method": "GET",
       "path": "/api/social/recordings/:recordingId/transcript",
-      "source": "src/routes/social.ts:893"
+      "source": "src/routes/social.ts:952"
     },
     {
       "method": "GET",
       "path": "/api/social/resolve",
-      "source": "src/routes/social.ts:694"
+      "source": "src/routes/social.ts:704"
     },
     {
       "method": "GET",
       "path": "/api/social/rooms",
-      "source": "src/routes/social.ts:776"
+      "source": "src/routes/social.ts:835"
     },
     {
       "method": "POST",
       "path": "/api/social/rooms",
-      "source": "src/routes/social.ts:782"
+      "source": "src/routes/social.ts:841"
     },
     {
       "method": "GET",
       "path": "/api/social/rooms/:slug",
-      "source": "src/routes/social.ts:789"
+      "source": "src/routes/social.ts:848"
     },
     {
       "method": "PATCH",
       "path": "/api/social/rooms/:slug",
-      "source": "src/routes/social.ts:797"
+      "source": "src/routes/social.ts:856"
     },
     {
       "method": "GET",
       "path": "/api/social/rooms/:slug/activity",
-      "source": "src/routes/social.ts:793"
+      "source": "src/routes/social.ts:852"
     },
     {
       "method": "GET",
-      "path": "/api/social/settings",
-      "source": "src/routes/social.ts:621"
-    },
-    {
-      "method": "PATCH",
       "path": "/api/social/settings",
       "source": "src/routes/social.ts:627"
     },
     {
+      "method": "PATCH",
+      "path": "/api/social/settings",
+      "source": "src/routes/social.ts:633"
+    },
+    {
       "method": "GET",
       "path": "/api/social/share-destinations",
-      "source": "src/routes/social.ts:1062"
+      "source": "src/routes/social.ts:1121"
     },
     {
       "method": "GET",
       "path": "/api/social/summary",
-      "source": "src/routes/social.ts:146"
+      "source": "src/routes/social.ts:152"
     },
     {
       "method": "GET",
       "path": "/api/social/teams",
-      "source": "src/routes/social.ts:802"
+      "source": "src/routes/social.ts:861"
     },
     {
       "method": "POST",
       "path": "/api/social/teams",
-      "source": "src/routes/social.ts:807"
+      "source": "src/routes/social.ts:866"
     },
     {
       "method": "GET",
       "path": "/api/social/teams/:teamId",
-      "source": "src/routes/social.ts:817"
+      "source": "src/routes/social.ts:876"
     },
     {
       "method": "PATCH",
       "path": "/api/social/teams/:teamId/me",
-      "source": "src/routes/social.ts:827"
+      "source": "src/routes/social.ts:886"
     },
     {
       "method": "POST",
       "path": "/api/social/teams/:teamId/members",
-      "source": "src/routes/social.ts:838"
+      "source": "src/routes/social.ts:897"
     },
     {
       "method": "DELETE",
       "path": "/api/social/teams/:teamId/members/:userId",
-      "source": "src/routes/social.ts:848"
+      "source": "src/routes/social.ts:907"
     },
     {
       "method": "GET",
