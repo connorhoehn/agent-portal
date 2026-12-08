@@ -47,16 +47,17 @@ import {
   InlineAlert,
   KeyValue,
   LoadingState,
-  PageHeader,
   Stack,
   T,
   Textarea,
   WorkflowStepper,
   type DataTableColumn,
 } from '@connorhoehn/ui-components/shared';
-import { useCallback, useState } from 'react';
+import { useCallback, useState, type ComponentProps, type ReactNode } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { isNotFoundError, UnavailableNotice } from '../../components/UnavailableNotice';
+import { CollectionRecordFrame } from '../../components/collections/CollectionRecordFrame';
+import { ACCESS_SURFACES } from './accessSurfaces';
 import { useFetch } from '../../hooks/useFetch';
 import { useSession } from '../../lib/auth';
 import { ConversationComposer } from '../../lib/conversationComposer';
@@ -77,6 +78,7 @@ import {
   eligibleLabel,
   escalationLabel,
   requestTitle,
+  requestsLanding,
   statusLabel,
   statusTone,
   stepTone,
@@ -138,12 +140,42 @@ function RequestRecord({ id }: { id: string }) {
   const [busy, setBusy] = useState(false);
   const [writeError, setWriteError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const { can } = useCapabilities();
+  const { can, ready } = useCapabilities();
   const maySend = can('ViewAccess');
+  // The list rail (ledger S-13): the viewer's own requests list, as the Requests page lands on it, beside the record.
+  const listScope = ready ? requestsLanding({ admin: can('ManageAccessCatalog'), decides: can('DecideAccess') }).scope : null;
+  const list = useFetch<ItemsResponse<AccessRequest>>(listScope ? `${ACCESS_API}/requests?scope=${listScope}` : null, 30_000);
+  const [query, setQuery] = useState('');
   const [conversation, setConversationState] = useState<ConversationRuntime | null>(null);
   const setConversation = useCallback((next: ConversationRuntime | null) => setConversationState(next), []);
   useCrumbLabel(id, request ? requestTitle(request) : null);
-  const back = { label: 'Requests', to: '/access/requests', onClick: (e: { preventDefault: () => void }) => { e.preventDefault(); navigate('/access/requests'); } };
+  // One record frame (ledger S-13): the requests list as the flush list rail, the record beside it, the discussion
+  // in the far-right pane — the shape of the policy record.
+  const listed = list.data?.items ?? [];
+  const railItems = request && !listed.some((r) => r.id === request.id) ? [request, ...listed] : listed;
+  const needle = query.trim().toLowerCase();
+  const shown = needle ? railItems.filter((r) => `${requestTitle(r)} ${r.beneficiary.displayName}`.toLowerCase().includes(needle)) : railItems;
+  const frame = (record: ReactNode, extra: Partial<ComponentProps<typeof CollectionRecordFrame>> = {}) => (
+    <CollectionRecordFrame
+      title={ACCESS_SURFACES.requests.title}
+      listTitle="Requests"
+      listLabel="requests"
+      {...(list.data ? { count: railItems.length } : {})}
+      search={{ value: query, onChange: setQuery, placeholder: 'Find a request' }}
+      groups={[{ id: 'open', title: 'Open', count: railItems.filter((r) => !TERMINAL.has(r.status)).length }, { id: 'closed', title: 'Closed', count: railItems.filter((r) => TERMINAL.has(r.status)).length }]}
+      rows={shown.map((r) => ({ id: r.id, groupId: TERMINAL.has(r.status) ? 'closed' : 'open', title: requestTitle(r), subline: `${r.beneficiary.displayName} · ${statusLabel(r.status)}` }))}
+      currentId={id}
+      onOpen={(next) => navigate(requestHref(next))}
+      loading={list.isLoading && !list.data}
+      error={list.error && !list.data ? list.error : null}
+      onRetry={list.refresh}
+      railType="app"
+      data-testid="access-request-explorer"
+      {...extra}
+    >
+      {record}
+    </CollectionRecordFrame>
+  );
 
   const thread = request?.thread ?? `access:req:${id}`;
   const title = request ? `${requestTitle(request)} discussion` : 'Request discussion';
@@ -180,18 +212,17 @@ function RequestRecord({ id }: { id: string }) {
 
   if (error && !request) {
     return (
-      <Stack gap="md" data-testid="access-request-missing">
-        <PageHeader density="compact" title="Request" back={back} />
+      frame(<Stack gap="md" data-testid="access-request-missing">
         {isNotFoundError(error) || /404|not found/i.test(error) ? (
           <EmptyState testId="access-request-unavailable" align="start" title="Request not found"
             description={`There is no request here that you may read. You can read a request you made or benefit from, one you may decide, or any as an access admin.`} />
         ) : (
           <UnavailableNotice error={error} what="this request" source="Requests are read from access_requests" onRetry={refresh} />
         )}
-      </Stack>
+      </Stack>)
     );
   }
-  if (!request) return <LoadingState label={isLoading ? 'Loading request…' : 'Loading…'} />;
+  if (!request) return frame(<LoadingState label={isLoading ? 'Loading request…' : 'Loading…'} />);
 
   const step = currentStep(request);
   const mayDecide = request.can.decide && !!step;
@@ -251,17 +282,15 @@ function RequestRecord({ id }: { id: string }) {
       tone="destructive" variant="secondary" actionKind="cancel" busy={busy} onConfirm={() => act('withdraw')} data-testid="access-request-withdraw" />,
   ].filter(Boolean);
 
-  return (
-    <Stack gap="none" className="h-full min-h-0 min-w-0" data-testid="access-request-record">
-      <Stack gap="md" className="min-h-0 flex-1 overflow-auto">
-        <PageHeader density="compact" title={requestTitle(request)} back={back}
-          description={`Requested by ${request.requester.displayName} ${relativeTime(request.submittedAt)}`}
-          badge={<Chip tone={statusTone(request.status)} size="xs">{statusLabel(request.status)}</Chip>}
-          {...(headerActions.length ? { actions: <Inline gap="sm">{headerActions}</Inline> } : {})} />
+  return frame(
+    <Stack gap="md" className="min-w-0" data-testid="access-request-record">
+        {/* The view's title stays "Requests"; the request's own headline is the record's first heading (as the policy record). */}
         {writeError && <InlineAlert tone="error" onDismiss={() => setWriteError(null)}>{writeError}</InlineAlert>}
         {notice && <InlineAlert tone="success" onDismiss={() => setNotice(null)}>{notice}</InlineAlert>}
 
-        <DetailSection variant="heading" first title="Request" data-testid="access-request-summary">
+        <DetailSection variant="heading" first title={requestTitle(request)} data-testid="access-request-summary"
+          hint={<Chip tone={statusTone(request.status)} size="xs">{statusLabel(request.status)}</Chip>}
+          description={`Requested by ${request.requester.displayName} ${relativeTime(request.submittedAt)}`}>
           {/* grid: 12px labels over 14px values (T size="sm"), the app's 12/14 scale. */}
           <KeyValue layout="grid" items={[
             { label: 'For', value: <T size="sm">{request.beneficiary.displayName}</T> },
@@ -418,11 +447,14 @@ function RequestRecord({ id }: { id: string }) {
             )}
           </DetailSection>
         )}
-      </Stack>
       {/* The thread's ONE runtime, shared by the pane and the docked composer; mounted only for a loaded record. */}
       <ConversationOwner key={request.thread} channel={request.thread} maySend={maySend} onChange={setConversation} />
-      <Stack gap="none" className="shrink-0 min-w-0" data-testid="access-request-composer-column">{composer}</Stack>
       {pane}
-    </Stack>
+    </Stack>,
+    {
+      ...(headerActions.length ? { actions: <Inline gap="sm">{headerActions}</Inline> } : {}),
+      // The discussion composer docks under the record, as the list pages dock their command host.
+      footer: <Stack gap="none" className="shrink-0 min-w-0" data-testid="access-request-composer-column">{composer}</Stack>,
+    },
   );
 }
