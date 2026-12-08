@@ -27,6 +27,7 @@ import {
 } from '@connorhoehn/service-runtime/capabilities';
 import type { HealthProbeSnapshot } from './health-probe.js';
 import { insecureDevMode } from './insecure-dev-mode.js';
+import { strictLocalMode, strictLocalProblems } from './strict-local.js';
 
 export type RuntimeProfile = 'local-ephemeral' | 'durable';
 
@@ -77,6 +78,9 @@ export function resolveRuntimeProfile(inputs: ProfileInputs): ProfileConfig {
  */
 export function securityPreconditions(env: NodeJS.ProcessEnv = process.env): string[] {
   if (insecureDevMode(env)) return [];
+  // A requested strict local profile that something vetoes stops the boot.
+  const strictProblems = strictLocalProblems(env);
+  if (strictProblems.length > 0) return strictProblems;
   // A REPLACE_ME placeholder (shipped in the k8s manifest) counts as unset.
   const set = (key: string): boolean => {
     const value = (env[key] ?? '').trim();
@@ -87,7 +91,8 @@ export function securityPreconditions(env: NodeJS.ProcessEnv = process.env): str
     problems.push('SESSION_SIGNING_SECRET_ARN unset and INSECURE_DEV_MODE is not set: sessions cannot be signed '
       + '(set the ARN, or SESSION_SIGNING_KEY_DEV for a deliberate non-AWS deployment, or INSECURE_DEV_MODE=true locally)');
   }
-  if (!set('POLICY_STORE_ID')) {
+  // The strict local profile (lib/strict-local.ts) decides from the Cedar seeds.
+  if (!set('POLICY_STORE_ID') && !strictLocalMode(env)) {
     problems.push('POLICY_STORE_ID unset and INSECURE_DEV_MODE is not set: every authorization check would deny '
       + '(set it, or INSECURE_DEV_MODE=true to decide from the Cedar seeds locally)');
   }

@@ -21,6 +21,7 @@ import {
 } from './session.js';
 import { invalidateAll } from './gateway/authority-invalidation.js';
 import { insecureDevMode } from './insecure-dev-mode.js';
+import { strictLocalMode } from './strict-local.js';
 
 const NAMESPACE = 'OrgIQ';
 const RESOURCE_ID = 'app';
@@ -265,8 +266,10 @@ async function evaluate(principal: PrincipalRef, action: string, resourceAttrs?:
     // No policy store wired up. Anywhere but INSECURE_DEV_MODE that is a
     // misconfiguration (start-up refuses it, lib/runtime-profile.ts), and
     // silently disabling every tenant/role boundary is the worst failure mode.
-    if (!insecureDevMode()) return 'DENY';
-    // Under the dev flag, fall back to the SEED POLICIES rather than blanket ALLOW.
+    if (!insecureDevMode() && !strictLocalMode()) return 'DENY';
+    // Under the dev flag, or the strict local profile (lib/strict-local.ts,
+    // which has no demo identity), fall back to the SEED POLICIES rather than
+    // blanket ALLOW.
     //
     // Blanket ALLOW made every role look like an admin: GET
     // /api/session/capabilities returned all 24 actions true for `member`, the

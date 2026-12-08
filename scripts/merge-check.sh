@@ -9,6 +9,7 @@
 #   2. the portal's tests
 #   3. recapture the wire and write snapshots against a mock middleware this script starts on its own port
 #      and stops again (never the developer's own server; it does not persist pairings)
+#   3b. the signed-out walk (scripts/walk-signed-out.mjs) on the next port: the strict local profile, no cookie
 #   4. rewrite and check the voice inventory (a new route with no decision row fails here)
 #   5. the full middleware suite
 #
@@ -66,6 +67,13 @@ if [ "$CAPTURE" = 1 ]; then
     for _ in 1 2 3 4 5; do [ -z "$(listening)" ] && break; sleep 1; done
     [ -z "$(listening)" ] && ok "nothing is left listening on :$PORT" || bad "a process is still listening on :$PORT (pid $(listening))"
   fi
+fi
+
+if [ "$CAPTURE" = 1 ]; then
+  step "3b. signed-out walk: the strict local profile on :$((PORT + 1)), every route with no cookie (ledger P-20)"
+  (cd "$ROOT" && STRICT_WALK_PORT=$((PORT + 1)) node scripts/walk-signed-out.mjs >$L/signed-out.log 2>&1) \
+    && ok "signed-out walk ($(grep -E 'routes signed out' $L/signed-out.log | sed 's/^PASS  //'))" \
+    || { bad "signed-out walk"; grep -E '^(FAIL|      )' $L/signed-out.log | head -20; }
 fi
 
 step "4. voice inventory"
