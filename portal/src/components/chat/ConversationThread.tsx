@@ -22,6 +22,7 @@
 // hand-off instead; `input="below"` is a page whose composer sits right under
 // the thread (no input, no hand-off).
 
+import { postedResultBody } from './PostedResultBody';
 import { useChat, useChatReadReceipts, useGatewayOptional, useReactions } from '@connorhoehn/realtime-modules/client';
 import { useNavigate } from 'react-router';
 import { WrappedChatPanel, type WrappedChatPanelProps } from '@connorhoehn/ui-components/integrations/realtime';
@@ -282,7 +283,7 @@ export function ConversationThread({ conversation, title, readOnlyReason = null,
       {...(fill ? { fill: true } : {})} showHeader={false} contentAlign={input === 'below' || elsewhere ? 'start' : 'end'} {...(summarize.localMessages.length ? { localMessages: summarize.localMessages } : {})}
       threaded {...(postRhythm ? { postRhythm } : {})} {...(unreadFrom ? { unreadFrom } : {})} readReceipts={receipts.receipts} readReceiptsEnabled={receipts.enabled} disabled={!connected}
       onReply={input === 'below' ? undefined : elsewhere ? (elsewhere.replies ? message => { quote.start(message); owner.focus(true); } : undefined) : quote.start}
-      {...(renderMessageReferences ? { renderMessageReferences } : {})} {...(renderSystemMessage ? { renderSystemMessage } : {})} {...(renderMessageBody ? { renderMessageBody } : {})} {...(isAssistantMessage ? { isAssistantMessage } : {})} typingUsers={typingUsers ?? chat.typingUsers}
+      {...(renderMessageReferences ? { renderMessageReferences } : {})} {...(renderSystemMessage ? { renderSystemMessage } : {})} renderMessageBody={message => renderMessageBody?.(message) ?? postedResultBody(message)} {...(isAssistantMessage ? { isAssistantMessage } : {})} typingUsers={typingUsers ?? chat.typingUsers}
       flushComposer={input !== 'below' && !elsewhere} composer={field}
       {...(dock ? { dock } : {})} {...(transformMessages ? { transformMessages } : {})} />
   );

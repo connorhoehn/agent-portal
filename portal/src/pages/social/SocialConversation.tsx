@@ -20,6 +20,7 @@
 // `social:ch:*` subscribe only from a member and a `social:dm:*` one only from
 // someone the lobby names, so a page mounts this after a join, never before.
 
+import { postedResultBody } from '../../components/chat/PostedResultBody';
 import { LiveCallStrip } from '../../components/calls/LiveCallStrip';
 import { LANDING_GONE, LANDING_MARK_MS } from './messageLanding';
 import { offlineReason } from '../../components/chat/chatConnection';
@@ -420,7 +421,7 @@ function SocialConversationInner({
       >
         {graphOpen && renderGraph ? renderGraph(messages as readonly ChatMessage[]) : graphOpen ? (
           <WorkGraphActivity subject={{ kind: 'conversation', id: channel }} cursorChannel={channel} mode="split" title={`${name} activity`} className="h-full min-h-[360px]" />
-        ) : <WrappedChatPanel key={channel} chat={portraitChat} highlightedMessageId={landedOn} {...(summarize.localMessages.length ? { localMessages: summarize.localMessages } : {})} reactions={reactions} attachmentSrc={a => attachments.srcFor(a)} onOpenAttachment={a => opener.open(a, messageOfAttachment(a))} pins={pinState.messagePins} currentUserId={userId} displayName={displayName} editable={ready} {...(forward.onForwardMessage ? { onForwardMessage: forward.onForwardMessage } : {})} {...moderation}
+        ) : <WrappedChatPanel key={channel} chat={portraitChat} renderMessageBody={postedResultBody} highlightedMessageId={landedOn} {...(summarize.localMessages.length ? { localMessages: summarize.localMessages } : {})} reactions={reactions} attachmentSrc={a => attachments.srcFor(a)} onOpenAttachment={a => opener.open(a, messageOfAttachment(a))} pins={pinState.messagePins} currentUserId={userId} displayName={displayName} editable={ready} {...(forward.onForwardMessage ? { onForwardMessage: forward.onForwardMessage } : {})} {...moderation}
           renderMessageReferences={message => {
             const page = readDmPageDescriptor(message.metadata?.pageReference);
             return page && typeof message.id === 'string' && channel.startsWith('social:dm:')

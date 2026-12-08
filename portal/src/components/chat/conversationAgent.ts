@@ -43,6 +43,8 @@ export interface AgentRunStatusBody {
   /** Present while stage is `waiting-approval`. */
   approval?: AgentApproval | null;
 }
+/** One of the requester's own command runs in a conversation that still wants something from them (`GET /agent/recent`). */
+export interface AgentRecentRun { runId: string; command: 'summarize' | 'diagram' | 'doc' | 'deck' | 'agent'; instruction: string; at: string }
 export interface AgentStarted { runId: string; pipelineId: string; card: Record<string, unknown> }
 
 type Fetch = typeof fetch;
@@ -69,6 +71,8 @@ export interface AgentApi {
   discard(runId: string, doFetch?: Fetch): Promise<{ runId: string; stage: AgentStage }>;
   /** The loops paused at an approval step in this conversation (the caller's role on each). */
   waiting(channel: string, doFetch?: Fetch): Promise<AgentWaitingRun[]>;
+  /** The caller's own unfinished command runs here from the last day, so a reload brings their cards back. */
+  recent?(channel: string, doFetch?: Fetch): Promise<AgentRecentRun[]>;
   /** Approve resumes the loop from the next step as the caller; Reject ends it (`reason` shows on the card). */
   decideApproval(runId: string, verb: 'approve' | 'reject', reason?: string, doFetch?: Fetch): Promise<{ runId: string; stage: AgentStage }>;
 }
@@ -93,6 +97,11 @@ export function agentApi(base: string): AgentApi {
     async waiting(channel, doFetch = fetch) {
       plane(channel);
       const out = await json<{ runs: AgentWaitingRun[] }>(await doFetch(`${base}/waiting?channel=${encodeURIComponent(channel)}`, { credentials: 'include' }), 'Waiting approvals could not be read.');
+      return out.runs;
+    },
+    async recent(channel, doFetch = fetch) {
+      plane(channel);
+      const out = await json<{ runs: AgentRecentRun[] }>(await doFetch(`${base}/recent?channel=${encodeURIComponent(channel)}`, { credentials: 'include' }), 'Your recent requests could not be read.');
       return out.runs;
     },
     async decideApproval(runId, verb, reason, doFetch = fetch) {
@@ -164,11 +173,12 @@ export function agentRunStatusOf(s: AgentRunStatusBody): AgentRunStatus {
   const waiting = s.stage === 'awaiting-approval';
   const paused = s.stage === 'waiting-approval';
   return {
-    phase: waiting || paused ? 'running' : s.phase,
+    // Waiting on the requester, not working: the card reads "Needs approval", never "is working via the pipeline".
+    phase: waiting || paused ? 'awaiting_approval' : s.phase,
     details: { steps: s.steps.map(({ id, label, status }) => ({ id, label, status })), ...(s.error ? { error: s.error } : {}) },
     ...(running ? { stepLabel: running.label } : {}),
-    ...(waiting ? { detail: 'Review the plan. Nothing runs until you approve it.' } : {}),
-    ...(paused ? { detail: s.approval ? `Waiting for a decision: ${s.approval.question}` : 'Waiting for a decision.' } : {}),
+    ...(waiting ? { detail: 'Review the plan below. Nothing runs until you approve it.' } : {}),
+    ...(paused ? { detail: s.approval ? s.approval.question : 'The loop is paused for your decision.' } : {}),
     ...(s.stage === 'discarded' ? { detail: s.steps.some(x => x.status !== 'pending') ? 'Stopped by you. The loop ends after the current step.' : 'Plan discarded. Nothing ran.' } : {}),
     ...(s.phase === 'failed' ? { detail: failed?.detail ? `${failed.label}: ${failed.detail}` : s.error ?? 'The plan failed.' } : {}),
     ...(waiting && s.plan?.fallback ? { detail: s.plan.unavailable

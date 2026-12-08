@@ -9,6 +9,7 @@
 //   POST /runs/:id/approve  202: runs the plan's steps in order (once only)
 //   POST /runs/:id/discard  the plan is dropped (once only; nothing ran)
 //
+//   GET  /recent?channel=   the caller's own recent command runs here (any command), so a reload keeps their cards
 //   GET  /waiting?channel=  the loops paused at an `approval` step in a conversation the caller may read
 //   POST /runs/:id/approval/approve   {requestId?}          resume from the next step as the APPROVER (once only)
 //   POST /runs/:id/approval/reject    {requestId?, reason?} end the loop with the reason (once only)
@@ -36,8 +37,9 @@ import {
   AUTH_CODE, MAX_ACTIVE_RUNS_PER_USER, approvalView, agentStage, agentStatus, defineAgentFlow, setStepDispatcher, type AgentFlow, type AgentResult, type StepCreated, type StepStart,
 } from '../lib/agent-loop/index.js';
 import { parseAgentArgs, type AgentTenant, type PlanStep } from '../lib/agent-loop/plan.js';
-import { CONVERSATION_AGENT_KINDS, flowRunStore, pendingFlowRuns, type FlowRunRow } from '../lib/flow-runs/index.js';
+import { CONVERSATION_AGENT_KINDS, CONVERSATION_ARTIFACT_KINDS, CONVERSATION_SUMMARIZE_KINDS, flowRunStore, pendingFlowRuns, type FlowRunRow } from '../lib/flow-runs/index.js';
 import { currentLiveSession } from '../lib/live-principal.js';
+import { clock } from '../mock/core/index.js';
 import { isAllowed } from '../lib/authz.js';
 import { getUser } from '../providers/identity.js';
 import type { TranscriptLine } from '../lib/conversation-summarize.js';
@@ -110,6 +112,8 @@ interface Authority {
   session(req: Request): Session;
   begin(req: Request, channel: string): Promise<{ userId: string; flow: AgentFlow; read(): Promise<TranscriptLine[]>; recheck(): Promise<void> }>;
   own(req: Request, kind: 'subscribe' | 'publish'): Promise<{ run: FlowRunRow; flow: AgentFlow }>;
+  /** Who is asking about a conversation they may read, and which durable kinds its commands write. */
+  recent(req: Request, channel: string): Promise<{ userId: string; tenant: string; kinds: string[] }>;
 }
 
 const idOf = (req: Request): string => {
@@ -127,6 +131,10 @@ const asNotFound = async <T>(fn: () => Promise<T>): Promise<T> => {
 
 const socialAuthority: Authority = {
   session: sessionOf,
+  async recent(req, channel) {
+    const userId = await chatAccess(req, channel, 'ViewSocial');
+    return { userId, tenant: 'social', kinds: ['social.summarize', 'social.diagram', 'social.doc', 'social.deck', SOCIAL_FLOW.spec.kind] };
+  },
   async waiting(req, channel) {
     const userId = await chatAccess(req, channel, 'ViewSocial');
     const runs = await flowRunStore.listWaiting('social', SOCIAL_FLOW.spec.kind, channel);
@@ -169,6 +177,15 @@ async function tenantRole(session: Session, run: FlowRunRow, mayPost: boolean): 
 const RUN_ID = /^([a-z]{3})-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const tenantAuthority: Authority = {
   session: sessionOf,
+  async recent(req, channel) {
+    const session = sessionOf(req);
+    await assertChat(session, channel, 'subscribe');
+    if (channel.startsWith(ACCESS_THREAD_PREFIX)) return { userId: session.sub, tenant: session.tenant, kinds: [] };
+    const tenant = conversationTenant(channel);
+    const kinds = [CONVERSATION_SUMMARIZE_KINDS, CONVERSATION_ARTIFACT_KINDS, CONVERSATION_AGENT_KINDS]
+      .flatMap(map => Object.values(map).filter(k => k.tenant === tenant).map(k => k.kind));
+    return { userId: session.sub, tenant, kinds };
+  },
   async waiting(req, channel) {
     const session = sessionOf(req);
     // The access tenant's request threads (`access:req:<id>`) carry no agent: the composer
@@ -291,6 +308,49 @@ const waitingHandler = (authority: Authority): RequestHandler => asyncHandler(as
   res.set('Cache-Control', 'no-store').json({ runs: await Promise.all(rows.map(({ run, role }) => waitingView(run, role))) });
 });
 
+// ─── Recent runs (a reload keeps the requester's cards) ──────────────────────
+
+export const RECENT_WINDOW_MS = 24 * 60 * 60 * 1000;
+export type RecentCommand = 'summarize' | 'diagram' | 'doc' | 'deck' | 'agent';
+const commandOfKind = (kind: string): RecentCommand | null => {
+  const tail = kind.slice(kind.indexOf('.') + 1);
+  return tail === 'summarize' || tail === 'diagram' || tail === 'doc' || tail === 'deck' || tail === 'agent' ? tail : null;
+};
+const textOf = (input: Record<string, unknown> | null): string => {
+  for (const key of ['goal', 'topic', 'instruction', 'title']) {
+    const v = input?.[key];
+    if (typeof v === 'string' && v.trim()) return v.replace(/\s+/g, ' ').trim().slice(0, 200);
+  }
+  return '';
+};
+
+/**
+ * The caller's own command runs in one conversation from the last day that still want something from them:
+ * nothing posted, saved or discarded, and not a step an `/agent` run started (that card shows it). Oldest first,
+ * the order the cards first appeared in.
+ */
+export function recentRuns(rows: readonly FlowRunRow[], nowMs: number): Array<{ runId: string; command: RecentCommand; instruction: string; at: string }> {
+  const fresh = rows.filter(r => nowMs - Date.parse(r.createdAt) <= RECENT_WINDOW_MS);
+  const stepIds = new Set(fresh.flatMap(r => r.progress.map(p => (p as { ref?: { runId?: unknown } }).ref?.runId).filter((id): id is string => typeof id === 'string')));
+  const out: Array<{ runId: string; command: RecentCommand; instruction: string; at: string }> = [];
+  for (const run of fresh) {
+    const command = commandOfKind(run.kind);
+    if (!command || stepIds.has(run.id)) continue;
+    if (run.meta['postedAt'] || run.meta['savedAs'] || run.meta['deckId']) continue;
+    if (command === 'agent' && agentStage(run) === 'discarded') continue;
+    out.push({ runId: run.id, command, instruction: textOf(run.input), at: run.createdAt });
+  }
+  return out.reverse();
+}
+
+const recentHandler = (authority: Authority): RequestHandler => asyncHandler(async (req, res) => {
+  const channel = typeof req.query['channel'] === 'string' ? req.query['channel'].trim() : '';
+  if (!channel || channel.length > 300) throw new ValidationError('channel is required');
+  const { userId, tenant, kinds } = await authority.recent(req, channel);
+  const rows = await flowRunStore.listFor(tenant, userId, kinds, channel, 20);
+  res.set('Cache-Control', 'no-store').json({ runs: recentRuns(rows, clock.now().getTime()) });
+});
+
 const approvalHandler = (authority: Authority, verb: 'approve' | 'reject'): RequestHandler => asyncHandler(async (req, res) => {
   const session = authority.session(req);
   const rid = req.body?.requestId ?? `ap-${randomUUID()}`;
@@ -320,6 +380,7 @@ socialAgentRouter.get('/agent/runs/:id', statusHandler(socialAuthority));
 socialAgentRouter.post('/agent/runs/:id/approve', approveHandler(socialAuthority));
 socialAgentRouter.post('/agent/runs/:id/discard', discardHandler(socialAuthority));
 socialAgentRouter.get('/agent/waiting', waitingHandler(socialAuthority));
+socialAgentRouter.get('/agent/recent', recentHandler(socialAuthority));
 socialAgentRouter.post('/agent/runs/:id/approval/approve', approvalHandler(socialAuthority, 'approve'));
 socialAgentRouter.post('/agent/runs/:id/approval/reject', approvalHandler(socialAuthority, 'reject'));
 
@@ -330,5 +391,6 @@ conversationAgentRouter.get('/agent/runs/:id', statusHandler(tenantAuthority));
 conversationAgentRouter.post('/agent/runs/:id/approve', approveHandler(tenantAuthority));
 conversationAgentRouter.post('/agent/runs/:id/discard', discardHandler(tenantAuthority));
 conversationAgentRouter.get('/agent/waiting', waitingHandler(tenantAuthority));
+conversationAgentRouter.get('/agent/recent', recentHandler(tenantAuthority));
 conversationAgentRouter.post('/agent/runs/:id/approval/approve', approvalHandler(tenantAuthority, 'approve'));
 conversationAgentRouter.post('/agent/runs/:id/approval/reject', approvalHandler(tenantAuthority, 'reject'));

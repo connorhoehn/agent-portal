@@ -43,7 +43,7 @@ test('/agent: the plan card is private, Approve runs two steps in order, and the
     await say(sana.page, '/agent wrap up this thread');
     const card = sana.page.getByTestId('social-agent-card');
     await expect(card).toBeVisible();
-    await expect(card.locator('xpath=ancestor::*[@data-testid="chat-local-message"]').getByTestId('chat-local-message-note')).toContainText('Nothing runs until you approve');
+    await expect(card.locator('xpath=ancestor::*[@data-testid="chat-local-message"]').getByTestId('chat-local-message-note')).toContainText('Only you can see this plan');
     // The plan: two steps, each with its acceptance criterion; nothing has started.
     const plan = card.getByTestId('social-agent-plan');
     await expect(plan).toContainText('Summarize', { timeout: 20_000 });

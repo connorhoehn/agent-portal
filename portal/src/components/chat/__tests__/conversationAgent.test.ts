@@ -83,7 +83,7 @@ test('the card follows a plan to its decision, and the plan lists each step with
 
 test('the run card says it is waiting, shows the stopped step\'s reason, and flags a fallback plan', () => {
   assert.match(agentRunStatusOf(status()).detail ?? '', /Nothing runs until you approve/);
-  assert.equal(agentRunStatusOf(status()).phase, 'running');
+  assert.equal(agentRunStatusOf(status()).phase, 'awaiting_approval');
   const stopped = status({ stage: 'stopped', phase: 'failed', error: 'Step 2 stopped the loop: 429 Wait', steps: [
     { id: 's1', label: 'Summarize the thread', status: 'completed' }, { id: 's2', label: 'Draw the flow', status: 'failed', detail: '429 Wait for your running requests to finish' }] });
   assert.equal(agentRunStatusOf(stopped).phase, 'failed');
@@ -166,10 +166,10 @@ test('card states: requester and approver may decide, a reader may not; only a p
   assert.equal(isSettled(paused()), true);
 });
 
-test('the run card reads a paused loop as running with the question, and a rejected one as failed with its reason', () => {
+test('the run card reads a paused loop as waiting for approval with the question, and a rejected one as failed with its reason', () => {
   const run = agentRunStatusOf(paused());
-  assert.equal(run.phase, 'running');
-  assert.equal(run.detail, 'Waiting for a decision: Draft the page?');
+  assert.equal(run.phase, 'awaiting_approval');
+  assert.equal(run.detail, 'Draft the page?');
   assert.equal(run.stepLabel, 'Check first');
   const rejected = agentRunStatusOf(paused({ stage: 'stopped', phase: 'failed', approval: null, error: 'Step 2 stopped the loop: rejected by u-sana: Too early',
     steps: [{ id: 's1', label: 'Summarize', status: 'completed' }, { id: 's2', label: 'Check first', status: 'failed', detail: 'rejected by u-sana: Too early' }, { id: 's3', label: 'Draft the page', status: 'pending' }] }));

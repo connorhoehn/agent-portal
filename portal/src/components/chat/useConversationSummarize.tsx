@@ -10,7 +10,7 @@
 // card; `post` is the surface's own confirmed send (gateway chat for a family,
 // the huddle's send route for a huddle).
 
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { chatCommandsToComposer, parseChatCommand, type ChatCommand } from '@connorhoehn/ui-components/social';
 import type { WrappedLocalMessage } from '@connorhoehn/ui-components/integrations/realtime-modules';
 import type { ConversationCommand } from '@connorhoehn/ui-components/social/rich-composer';
@@ -49,6 +49,20 @@ export interface ConversationSummarize {
   error: string | null;
   clearError(): void;
 }
+
+/** The card draws the command itself (`/agent`, `/summarize`), so its instruction is what followed it. */
+export const withoutTrigger = (instruction: string): string => instruction.trim().replace(/^\/[a-z]+\b\s*/i, '');
+
+// A dismissed card stays dismissed across reloads (the run itself stays in the store, private to its requester).
+const DISMISSED_KEY = 'chat-command-dismissed-runs';
+const readDismissed = (): Set<string> => {
+  try { const raw = globalThis.localStorage?.getItem(DISMISSED_KEY); return new Set(raw ? (JSON.parse(raw) as string[]) : []); } catch { return new Set(); }
+};
+const rememberDismissed = (runId: string): void => {
+  try { globalThis.localStorage?.setItem(DISMISSED_KEY, JSON.stringify([...readDismissed(), runId].slice(-200))); } catch { /* storage unavailable: the card returns on reload */ }
+};
+
+const RECENT_KIND = { summarize: 'summary', diagram: 'diagram', doc: 'doc', deck: 'deck', agent: 'agent' } as const;
 
 const parseTenantDeckPreview = (text: string): boolean => {
   const request = parseTenantDeckText(text.trim().replace(/^\/deck\b/i, ''));
@@ -96,11 +110,41 @@ export function useConversationSummarize({ channel, userId, displayName, post, c
     sidePanel: { current: null, open: () => undefined, close: () => undefined }, deckWriter,
   }), [channel, channelKind, userId, displayName, deckWriter]);
   const composerCommands = useMemo(() => (channel ? chatCommandsToComposer(commands, ctx) : []), [channel, commands, ctx]);
-  const dismiss = (runId: string) => setHeld(state => ({ ...state, runs: state.runs.filter(r => r.runId !== runId) }));
+  const dismiss = (runId: string) => { rememberDismissed(runId); dismissHeld(runId); };
+  const dismissHeld = (runId: string) => setHeld(state => ({ ...state, runs: state.runs.filter(r => r.runId !== runId) }));
   // Loops paused at an approval step: the requester's own that this view does not hold (after a reload), and other
   // members' (read-only, or decidable by an eligible approver). `/agent` is offered only to posters, but any reader may see a pause.
   const waiting = useWaitingApprovals(agentApi, channel, !!channel && allCommands.some(c => c.trigger === '/agent'));
-  const [dismissedWaiting, setDismissedWaiting] = useState<ReadonlySet<string>>(new Set());
+  const [dismissedWaiting, setDismissedWaiting] = useState<ReadonlySet<string>>(() => readDismissed());
+  const adopt = (incoming: HeldRun[]) => setHeld(state => {
+    const base = state.channel === channel ? state.runs : [];
+    const have = new Set(base.map(r => r.runId));
+    const added = incoming.filter(r => !have.has(r.runId));
+    return added.length ? { channel, runs: [...added, ...base].sort((a, b) => a.at.localeCompare(b.at)) } : state.channel === channel ? state : { channel, runs: base };
+  });
+  // A reload keeps the requester's cards: their own unfinished runs here come back from the run store.
+  const recentEnabled = !!channel && !!agentApi.recent && allCommands.some(c => c.trigger === '/agent');
+  useEffect(() => {
+    if (!recentEnabled || !channel) return undefined;
+    let cancelled = false;
+    agentApi.recent!(channel).then(list => {
+      if (cancelled) return;
+      const gone = readDismissed();
+      // A Social /deck card is a posted message of its own, not a held card.
+      adopt(list.filter(r => !gone.has(r.runId) && (!privateOnly || r.command !== 'deck')).map(r => ({
+        runId: r.runId, kind: RECENT_KIND[r.command], at: r.at, instruction: `/${r.command}${r.instruction ? ` ${r.instruction}` : ''}`,
+      })));
+    }, () => undefined);
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [recentEnabled, channel, agentApi]);
+  // The requester's own paused loop becomes one of their held cards, so deciding it (it leaves the waiting list) keeps the card.
+  const mineWaiting = waiting.runs.filter(w => w.mine).map(w => w.runId).join(',');
+  useEffect(() => {
+    if (!mineWaiting) return;
+    adopt(waiting.runs.filter(w => w.mine && !dismissedWaiting.has(w.runId)).map(w => ({ runId: w.runId, kind: 'agent' as const, instruction: `/agent ${w.summary}`, at: new Date().toISOString() })));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mineWaiting]);
 
   const intercept = async (text: string): Promise<boolean | null> => {
     const parsed = parseChatCommand(text.trim(), commands);
@@ -123,8 +167,8 @@ export function useConversationSummarize({ channel, userId, displayName, post, c
   };
 
   // The card of the flow an /agent step started: the same card the command alone would have left.
-  const stepCard = (kind: AgentStepRefKind, runId: string) => {
-    const instruction = `/${kind === 'summary' ? 'summarize' : kind}`;
+  const stepCard = (kind: AgentStepRefKind, runId: string, label: string) => {
+    const instruction = label;
     const noop = () => undefined;
     if (kind === 'summary') {
       return <ConversationSummaryCard bare runId={runId} instruction={instruction} requestedBy={displayName} api={summarizeApi}
@@ -144,9 +188,9 @@ export function useConversationSummarize({ channel, userId, displayName, post, c
     content: `/agent (${w.requestedBy})`,
     note: w.mine ? 'Only you can see this. The loop is paused until you decide.' : 'A loop in this conversation is paused for a decision.',
     body: w.mine ? (
-      <ConversationAgentCard bare runId={w.runId} instruction="/agent" requestedBy={displayName} api={agentApi}
-        renderStepRun={step => stepCard(step.ref.kind, step.ref.runId)}
-        onDismiss={() => setDismissedWaiting(prev => new Set(prev).add(w.runId))} testIdPrefix={`${testIdPrefix}-agent`} />
+      <ConversationAgentCard bare runId={w.runId} instruction={w.summary} requestedBy={displayName} api={agentApi}
+        renderStepRun={step => stepCard(step.ref.kind, step.ref.runId, step.label)}
+        onDismiss={() => { rememberDismissed(w.runId); setDismissedWaiting(prev => new Set(prev).add(w.runId)); }} testIdPrefix={`${testIdPrefix}-agent`} />
     ) : (
       <ConversationApprovalCard bare item={w} api={agentApi} onDecided={waiting.refresh} testIdPrefix={`${testIdPrefix}-agent`} />
     ),
@@ -156,19 +200,19 @@ export function useConversationSummarize({ channel, userId, displayName, post, c
     id: `held-${run.runId}`, clientId: `held-${run.runId}`, timestamp: run.at, displayName: ASSISTANT_NAME,
     content: run.instruction, note: heldRunNote(run.kind === 'deck' || run.kind === 'tenantDeck' ? 'summary' : run.kind),
     body: run.kind === 'agent' ? (
-      <ConversationAgentCard bare runId={run.runId} instruction={run.instruction} requestedBy={displayName} api={agentApi}
-        renderStepRun={step => stepCard(step.ref.kind, step.ref.runId)} onDismiss={() => dismiss(run.runId)} testIdPrefix={`${testIdPrefix}-agent`} />
+      <ConversationAgentCard bare runId={run.runId} instruction={withoutTrigger(run.instruction)} requestedBy={displayName} api={agentApi}
+        renderStepRun={step => stepCard(step.ref.kind, step.ref.runId, step.label)} onDismiss={() => dismiss(run.runId)} testIdPrefix={`${testIdPrefix}-agent`} />
     ) : run.kind === 'summary' ? (
-      <ConversationSummaryCard bare runId={run.runId} instruction={run.instruction} requestedBy={displayName}
+      <ConversationSummaryCard bare runId={run.runId} instruction={withoutTrigger(run.instruction)} requestedBy={displayName}
         api={summarizeApi} onPost={post} onDismiss={() => dismiss(run.runId)} testIdPrefix={`${testIdPrefix}-summary`} />
     ) : run.kind === 'tenantDeck' ? (
       <TenantDeckCard bare deckId={run.runId} channel={channel ?? ''} instruction={run.instruction} notice={run.notice ?? null} preview={!!run.preview}
         onPost={post} onDismiss={() => dismiss(run.runId)} />
     ) : run.kind === 'deck' ? (
-      <SocialDeckCard bare runId={run.runId} instruction={run.instruction} requestedBy={displayName}
+      <SocialDeckCard bare runId={run.runId} instruction={withoutTrigger(run.instruction)} requestedBy={displayName}
         onPost={deckId => (postDeck ? postDeck(deckId) : Promise.reject(new Error('Decks cannot be posted here.')))} onDismiss={() => dismiss(run.runId)} />
     ) : (
-      <ConversationArtifactCard bare runId={run.runId} instruction={run.instruction} requestedBy={displayName}
+      <ConversationArtifactCard bare runId={run.runId} instruction={withoutTrigger(run.instruction)} requestedBy={displayName}
         api={artifactApi(run.kind)} send={(message, result) => (sendArtifact ? sendArtifact(message, result) : post(message))} onDismiss={() => dismiss(run.runId)}
         testIdPrefix={`${testIdPrefix}-${run.kind}`} />
     ),

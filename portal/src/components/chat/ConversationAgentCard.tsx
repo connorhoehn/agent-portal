@@ -4,10 +4,10 @@
 // criteria, then Approve / Discard. After Approve the steps run in order on the
 // server; each step that started a flow shows that flow's own card (summary,
 // diagram, page or deck) beneath the plan, with that card's own Post / Save.
-// A step that fails stops the loop and the card says why. In memory only, like
-// the other run cards: a reload loses the card (the run itself stays private).
+// A step that fails stops the loop and the card says why. A reload brings the
+// card back from the run store (`GET /agent/recent`, useConversationSummarize).
 
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 import { useFlowRun } from '../../hooks/useFlowRun';
 import { AgentRunCard } from '@connorhoehn/ui-components/social';
@@ -71,9 +71,15 @@ function FollowedAgentCard({ round, runId, instruction, requestedBy, api, render
   const error = actionError ?? flow.error ?? (flow.timedOut ? 'The plan is taking too long. Dismiss it and try again.' : null);
   const childSteps = (status?.steps ?? []).filter((s): s is AgentStepStatus & { ref: NonNullable<AgentStepStatus['ref']> } => !!s.ref);
   const linkSteps = (status?.steps ?? []).filter((s): s is AgentStepStatus & { link: NonNullable<AgentStepStatus['link']> } => !!s.link);
+  // The plan waits on the requester: bring Approve into view once, so it is never below the fold.
+  const deciding = !!status && canDecide(status);
+  useEffect(() => {
+    if (!deciding) return;
+    document.querySelector(`[data-testid="${testIdPrefix}-approve"]`)?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
+  }, [deciding, testIdPrefix]);
   const content = (
     <Stack gap="sm">
-      {!bare && <InlineAlert tone="info">Only you can see this. Nothing runs until you approve the plan.</InlineAlert>}
+      {!bare && <InlineAlert tone="info">Only you can see this plan and what it makes.</InlineAlert>}
       <AgentRunCard runId={runId} instruction={instruction} agentName={ASSISTANT_NAME} command="/agent" requestedBy={requestedBy}
         {...(status ? { status: agentRunStatusOf(status) } : {})} defaultExpanded data-testid={`${testIdPrefix}-run`} />
       {error && <InlineAlert tone="error" data-testid={`${testIdPrefix}-error`}>{error}</InlineAlert>}

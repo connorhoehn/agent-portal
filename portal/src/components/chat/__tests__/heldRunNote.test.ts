@@ -6,5 +6,5 @@ test('the private card names what it is waiting for', () => {
   assert.equal(heldRunNote('summary'), 'Only you can see this. Post it when it is ready.');
   assert.equal(heldRunNote('diagram'), 'Only you can see this. Post it when it is ready.');
   assert.equal(heldRunNote('doc'), 'Only you can see this. Save it as a document when it is ready.');
-  assert.equal(heldRunNote('agent'), 'Only you can see this. Nothing runs until you approve the plan.');
+  assert.equal(heldRunNote('agent'), 'Only you can see this plan and what it makes.');
 });

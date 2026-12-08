@@ -1,0 +1,30 @@
+// `GET /agent/recent`: which of the requester's own command runs come back after a reload.
+jest.mock('../../config.js', () => ({ config: { region: 'us-east-1', aurora: {}, auth: { sessionSigningSecretArn: '' }, cognito: { portalOrigin: '' }, mock: { aurora: true, agentcore: true } } }));
+jest.mock('../../providers/index.js', () => ({ agentcore: { invokeAgent: jest.fn() } }));
+
+import { RECENT_WINDOW_MS, recentRuns } from '../agent-loop.js';
+import type { FlowRunRow } from '../../lib/flow-runs/index.js';
+
+const NOW = Date.parse('2026-12-08T12:00:00.000Z');
+const row = (id: string, kind: string, extra: Partial<FlowRunRow> = {}): FlowRunRow => ({
+  id, tenant: 'orgiq', kind, requestedBy: 'u-1', scope: 'orgiq:project:p-1', status: 'completed', progress: [], input: null, result: null, meta: {},
+  error: null, attempts: 1, maxAttempts: 1, leaseOwner: null, leaseExpiresAt: null,
+  createdAt: new Date(NOW - 60_000).toISOString(), updatedAt: new Date(NOW).toISOString(), finishedAt: null, ...extra,
+});
+
+describe('recentRuns', () => {
+  it('keeps unposted results and drops posted, saved, stale and agent-step runs', () => {
+    const rows = [
+      row('oag-1', 'orgiq.agent', { input: { goal: 'wrap up this thread' }, progress: [{ id: 's1', label: 'Summarize', status: 'completed', ref: { kind: 'summary', runId: 'osm-step' } } as never] }),
+      row('osm-step', 'orgiq.summarize'),
+      row('osm-posted', 'orgiq.summarize', { meta: { postedAt: '2026-12-08T11:59:00.000Z' } }),
+      row('odc-saved', 'orgiq.doc', { meta: { savedAs: 'attachment' } }),
+      row('odg-old', 'orgiq.diagram', { createdAt: new Date(NOW - RECENT_WINDOW_MS - 1).toISOString() }),
+      row('odg-1', 'orgiq.diagram', { input: { topic: 'cutover order', title: 'Cutover' }, createdAt: new Date(NOW - 120_000).toISOString() }),
+    ];
+    expect(recentRuns(rows, NOW)).toEqual([
+      { runId: 'odg-1', command: 'diagram', instruction: 'cutover order', at: new Date(NOW - 120_000).toISOString() },
+      { runId: 'oag-1', command: 'agent', instruction: 'wrap up this thread', at: new Date(NOW - 60_000).toISOString() },
+    ]);
+  });
+});
