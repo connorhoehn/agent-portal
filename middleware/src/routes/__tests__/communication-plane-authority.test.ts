@@ -275,6 +275,24 @@ describe('every plane route, by its literal path', () => {
     ok(await request(app).delete('/api/social/plane/recordings/mock-rec-town-hall-1').set('x-user', m));
     ok(await request(app).get('/api/social/plane/calls').set('x-user', m));
   });
+
+  it('recording guest links (S-12): a recording manager standing in assessment mints, lists and revokes one; a participant and a session with no Social grant are refused all three', async () => {
+    const minted = await request(app).post('/api/social/plane/recordings/mock-rec-town-hall-2/shares').set('x-user', 'u-mira').send({});
+    expect(minted.status).toBe(201);
+    const shareId = String(minted.body.share.id);
+    const listed = await request(app).get('/api/social/plane/recordings/mock-rec-town-hall-2/shares').set('x-user', 'u-mira');
+    expect(listed.status).toBe(200);
+    expect(listed.body.shares.map((s: { id: string }) => s.id)).toContain(shareId);
+    for (const user of ['u-sana', 'u-eli']) {
+      expect((await request(app).get('/api/social/plane/recordings/mock-rec-town-hall-2/shares').set('x-user', user)).status).toBe(403);
+      expect((await request(app).post('/api/social/plane/recordings/mock-rec-town-hall-2/shares').set('x-user', user).send({})).status).toBe(403);
+      expect((await request(app).delete(`/api/social/plane/recordings/mock-rec-town-hall-2/shares/${shareId}`).set('x-user', user)).status).toBe(403);
+    }
+    // The refusals changed nothing: the link is still live until the manager revokes it.
+    expect((await request(app).get('/api/social/plane/recordings/mock-rec-town-hall-2/shares').set('x-user', 'u-mira')).body.shares.map((s: { id: string }) => s.id)).toContain(shareId);
+    expect((await request(app).delete(`/api/social/plane/recordings/mock-rec-town-hall-2/shares/${shareId}`).set('x-user', 'u-mira')).status).toBe(200);
+    expect((await request(app).get('/api/social/plane/recordings/mock-rec-town-hall-2/shares').set('x-user', 'u-mira')).body.shares.map((s: { id: string }) => s.id)).not.toContain(shareId);
+  });
 });
 
 describe('forgery and revocation', () => {

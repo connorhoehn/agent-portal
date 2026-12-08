@@ -370,3 +370,38 @@ describe('the browser-origin check, in the order index.ts mounts it (O-031)', ()
     expect((await put({})).status).toBe(200);
   });
 });
+
+// The same four routes, each called by its literal path so the route-coverage scan (scripts/validate-route-coverage.sh)
+// credits them; the tests above reach them through the `who` helper, which the scan cannot follow.
+describe('every résumé route by its literal path', () => {
+  const as = (r: ReturnType<ReturnType<typeof request>['get']>, id: string, tenant = 'interviews') => r.set('x-user', id).set('x-tenant', tenant);
+  it('the recruiter uploads, reads, opens the file and deletes; the interviewer and an outsider are refused, and the hiring manager may only read', async () => {
+    const put = (id: string, tenant?: string) =>
+      as(request(app).put('/api/interviews/candidates/cand-9p2atayb/resume'), id, tenant).set('Content-Type', 'application/pdf').send(PDF);
+    expect((await put('u-hugo')).status).toBe(403);
+    expect((await put('u-priya', 'access')).status).toBe(403);
+    expect((await as(request(app).get('/api/interviews/candidates/cand-9p2atayb/resume'), 'u-greta')).status).toBe(404);
+
+    const up = await put('u-greta');
+    expect(up.status).toBe(200);
+    expect(pointer('cand-9p2atayb')).toBe(up.body.resume.id);
+
+    const read = await as(request(app).get('/api/interviews/candidates/cand-9p2atayb/resume'), 'u-greta');
+    expect(read.status).toBe(200);
+    expect(read.body.resume.id).toBe(up.body.resume.id);
+    expect((await as(request(app).get('/api/interviews/candidates/cand-9p2atayb/resume'), 'u-priya', 'access')).status).toBe(403);
+
+    const file = await as(request(app).get('/api/interviews/candidates/cand-9p2atayb/resume/file'), 'u-greta');
+    expect(file.status).toBe(200);
+    expect(file.headers['content-type']).toBe('application/pdf');
+    expect(Buffer.compare(Buffer.from(file.body as Buffer), PDF)).toBe(0);
+    expect((await as(request(app).get('/api/interviews/candidates/cand-9p2atayb/resume/file'), 'u-priya', 'access')).status).toBe(403);
+
+    expect((await as(request(app).delete('/api/interviews/candidates/cand-9p2atayb/resume'), 'u-hugo')).status).toBe(403);
+    expect((await as(request(app).delete('/api/interviews/candidates/cand-9p2atayb/resume'), 'u-amara')).status).toBe(403);
+    expect(pointer('cand-9p2atayb')).toBe(up.body.resume.id);
+    expect((await as(request(app).delete('/api/interviews/candidates/cand-9p2atayb/resume'), 'u-greta')).status).toBe(200);
+    expect(pointer('cand-9p2atayb')).toBeNull();
+    expect((await as(request(app).get('/api/interviews/candidates/cand-9p2atayb/resume/file'), 'u-greta')).status).toBe(404);
+  });
+});

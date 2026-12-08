@@ -1932,6 +1932,47 @@ describe('the fenced job writes', () => {
     // outcome, and the run may well still be going on that machine.
     expect((await getJob(held.jobId))!.status).toBe('claimed');
   });
+
+  // Lane C (docs/learning-loop-design.md, Stage 2): a run that learned something is asked for its debrief; the answer
+  // comes back on POST /jobs/:jobId/debrief with the node token AND the one-shot token the completion handed out.
+  it('the debrief comes back only from the machine that ran the job, with the token its completion handed out, once', async () => {
+    // A run with a checkout (its payload names a repo): the worker can still be asked what it learned there.
+    const node = await readyWorker({ sub: 'u-mia', label: 'mia-mbp' });
+    await queueLocal(node, 'clear the stale cookie', { repo: 'example-org/example-service' });
+    const claim = await request(anon()).post(`${BASE}/claim`).set(bearer(node.nodeToken)).send({});
+    expect(claim.status).toBe(200);
+    const held = { node, jobId: claim.body.job.id as string, claimToken: claim.body.claimToken as string };
+    const other = await claimed({ sub: 'u-raj', label: 'raj-mbp' });
+    const block = 'Done.\n```lab-report\n' + JSON.stringify({
+      summary: 'Cleared the stale session cookie.', verification: [{ command: 'npm test', passed: true }],
+      obstacles: ['Deleting by name did nothing until Domain and Path matched.'],
+      learned: 'Clearing another service\'s cookie needs its exact Domain and Path.',
+    }) + '\n```';
+    const done = await request(anon()).post(`${BASE}/jobs/${held.jobId}/complete`).set(bearer(held.node.nodeToken))
+      .send({ claimToken: held.claimToken, status: 'done', report: { block } });
+    expect(done.status).toBe(200);
+    expect(done.body.report.debrief).toEqual({ state: 'requested', reason: null });
+    const token = String(done.body.debrief.token);
+    const { runReportStore } = await import('../../lib/run-reports/store-select.js');
+    const state = async () => (await runReportStore().getReport(held.jobId))!.debrief!.state;
+
+    // No node token; another machine's token (even carrying the right debrief token); the right machine with a wrong token.
+    expect((await request(anon()).post(`/api/local-compute/jobs/${held.jobId}/debrief`).send({ token, sessionUnavailable: true })).status).toBe(401);
+    const theirs = await request(anon()).post(`/api/local-compute/jobs/${held.jobId}/debrief`).set(bearer(other.node.nodeToken)).send({ token, sessionUnavailable: true });
+    expect(theirs.status).toBe(404);
+    const wrong = await request(anon()).post(`/api/local-compute/jobs/${held.jobId}/debrief`).set(bearer(held.node.nodeToken)).send({ token: 'not-the-token', sessionUnavailable: true });
+    expect(wrong.status).toBe(403);
+    expect(wrong.body.code).toBe('DEBRIEF_TOKEN');
+    expect((await request(anon()).post(`/api/local-compute/jobs/${held.jobId}/debrief`).set(bearer(held.node.nodeToken)).send({ token, extra: 1 })).status).toBe(400);
+    expect(await state()).toBe('requested');
+
+    // The machine that ran it says its session is gone: the debrief settles, and the token is spent.
+    const settled = await request(anon()).post(`/api/local-compute/jobs/${held.jobId}/debrief`).set(bearer(held.node.nodeToken)).send({ token, sessionUnavailable: true });
+    expect(settled.status).toBe(200);
+    expect(settled.body).toMatchObject({ ok: true, jobId: held.jobId });
+    expect(await state()).not.toBe('requested');
+    expect((await request(anon()).post(`/api/local-compute/jobs/${held.jobId}/debrief`).set(bearer(held.node.nodeToken)).send({ token, sessionUnavailable: true })).status).toBe(403);
+  });
 });
 
 // Handing a machine work, and reading back what it did.

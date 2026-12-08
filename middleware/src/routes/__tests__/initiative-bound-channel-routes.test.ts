@@ -44,6 +44,7 @@ import { getUser } from '../../providers/identity.js';
 import { identityGrantWritesFixture } from '../../mock/identity-grants.js';
 import { socialChannelMembersFixture, socialChannelMessagesFixture } from '../../mock/social-channels.js';
 import { flowRunsFixture } from '../../mock/flow-runs.js';
+import { pendingFlowRuns } from '../../lib/flow-runs/index.js';
 import type { Session } from '../../lib/session.js';
 
 const SECRET = 'initiative-bound-channel-routes';
@@ -200,6 +201,37 @@ describe('the bound channel over HTTP, from a Work session', () => {
       }
     }
     expect(flowRunsFixture.rows()).toEqual([]);
+  });
+
+  it('the /agent cards: recent gives a member back only their own; announce posts a finished loop\'s results once, for its requester alone', async () => {
+    const settle = async () => { while (pendingFlowRuns.size) await Promise.all([...pendingFlowRuns]); };
+    const started = await call('post', '/api/chat/commands/agent/run', 'u-theo', { channel: CHANNEL, text: 'summarize then draft a page' });
+    expect(started.status).toBe(202);
+    const id = String(started.body.runId);
+    await settle();
+    // Literal request(...) calls where the route is first proven, so the route-coverage scan credits them; `call` adds the same headers.
+    const recent = await request(app).get('/api/chat/commands/agent/recent').query({ channel: CHANNEL }).set('x-user', 'u-theo').set('Authorization', await bearer('u-theo'));
+    expect(recent.status).toBe(200);
+    expect(recent.body.runs.map((r: { runId: string }) => r.runId)).toEqual([id]);
+    // A member who only reads sees none of Theo's; an outsider and a user with no Social grant are refused.
+    expect((await call('get', `/api/chat/commands/agent/recent?channel=${encodeURIComponent(CHANNEL)}`, 'u-mia')).body.runs).toEqual([]);
+    expect((await call('get', `/api/chat/commands/agent/recent?channel=${encodeURIComponent(CHANNEL)}`, 'u-nina')).status).toBe(403);
+    expect((await call('get', `/api/chat/commands/agent/recent?channel=${encodeURIComponent(CHANNEL)}`, 'u-hr')).status).toBe(401);
+
+    // Not finished yet: nothing to announce.
+    expect((await call('post', `/api/chat/commands/agent/runs/${id}/announce`, 'u-theo')).status).toBe(409);
+    expect((await call('post', `/api/chat/commands/agent/runs/${id}/approve`, 'u-theo', {})).status).toBe(202);
+    await settle();
+    const row = flowRunsFixture.rows().find((r) => r.id === id)!;
+    row.progress = row.progress.map((p, i) => (i === 0 ? { ...p, link: { kind: 'page', label: 'Cutover notes', href: '/social/pages/pg-1' } } : p)) as typeof row.progress;
+    for (const sub of ['u-mia', 'u-nina']) expect([sub, (await call('post', `/api/chat/commands/agent/runs/${id}/announce`, sub)).status]).toEqual([sub, 403]);
+    expect((await call('post', `/api/chat/commands/agent/runs/${id}/announce`, 'u-hr')).status).toBe(401);
+    expect(flowRunsFixture.rows().find((r) => r.id === id)!.meta['announcedAt']).toBeUndefined();
+    const said = await request(app).post(`/api/chat/commands/agent/runs/${id}/announce`).set('x-user', 'u-theo').set('Authorization', await bearer('u-theo'));
+    expect(said.status).toBe(200);
+    expect(said.body).toMatchObject({ channel: CHANNEL, metadata: { agentCreated: { runId: id } } });
+    expect(said.body.text).toContain('[Cutover notes](/social/pages/pg-1)');
+    expect((await call('post', `/api/chat/commands/agent/runs/${id}/announce`, 'u-theo')).status).toBe(409);
   });
 
 });

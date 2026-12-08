@@ -304,3 +304,38 @@ describe('an approval step in an orgiq discussion', () => {
     expect(flowRunsFixture.rows().find(r => r.id === id)!.status).toBe('waiting-approval');
   });
 });
+
+// After a reload, and once a loop finishes (ledger CI-9): `GET /agent/recent` gives back the requester's own unfinished
+// command cards, and `POST /agent/runs/:id/announce` posts what the loop made, once. Literal paths, so the route-coverage
+// scan credits them.
+describe('recent cards and the finished loop\'s announcement, in an orgiq discussion', () => {
+  const C = CASES[0];
+  it('recent lists only the caller\'s own runs in a discussion they may read; a cross-tenant caller is refused', async () => {
+    const started = await start(C.reader, C.channel); await settle();
+    const mine = await request(app).get('/api/conversations/agent/recent').query({ channel: C.channel }).set('x-as', C.reader);
+    expect(mine.status).toBe(200);
+    expect(mine.body.runs).toEqual([expect.objectContaining({ runId: started.body.runId, command: 'agent' })]);
+    // Another reader of the same discussion sees none of Olu's cards.
+    expect((await request(app).get('/api/conversations/agent/recent').query({ channel: C.channel }).set('x-as', 'zed/orgiq/sme')).body.runs).toEqual([]);
+    expect((await request(app).get('/api/conversations/agent/recent').query({ channel: C.channel }).set('x-as', C.crossTenant)).status).toBe(403);
+    expect((await request(app).get('/api/conversations/agent/recent').set('x-as', C.reader)).status).toBe(400);
+  });
+
+  it('announce answers the message for what a finished loop made, once; not before it finishes, and never for someone else', async () => {
+    const started = await start(C.reader, C.channel); await settle();
+    const id = String(started.body.runId);
+    expect((await request(app).post(`/api/conversations/agent/runs/${id}/announce`).set('x-as', C.reader)).status).toBe(409);
+    expect((await approve(C.reader, id)).status).toBe(202); await settle();
+    // The steps' own links, as the diagram step records one.
+    const row = flowRunsFixture.rows().find(r => r.id === id)!;
+    row.progress = row.progress.map((p, i) => (i === 1 ? { ...p, link: { kind: 'diagram', label: 'Cutover plan', href: '/orgiq/diagrams/d-1' } } : p)) as typeof row.progress;
+    expect((await request(app).post(`/api/conversations/agent/runs/${id}/announce`).set('x-as', 'zed/orgiq/sme')).status).toBe(404);
+    expect((await request(app).post(`/api/conversations/agent/runs/${id}/announce`).set('x-as', C.crossTenant)).status).toBe(404);
+    expect(flowRunsFixture.rows().find(r => r.id === id)!.meta['announcedAt']).toBeUndefined();
+    const said = await request(app).post(`/api/conversations/agent/runs/${id}/announce`).set('x-as', C.reader);
+    expect(said.status).toBe(200);
+    expect(said.body).toMatchObject({ channel: C.channel, metadata: { agentCreated: { runId: id } } });
+    expect(said.body.text).toContain('[Cutover plan](/orgiq/diagrams/d-1)');
+    expect((await request(app).post(`/api/conversations/agent/runs/${id}/announce`).set('x-as', C.reader)).status).toBe(409);
+  });
+});
