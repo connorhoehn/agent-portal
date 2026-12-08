@@ -454,9 +454,10 @@ export const CREATE_FIELDS: Readonly<Record<string, readonly [readonly string[],
 export const UPDATE_ACTIONS: Readonly<Record<string, Readonly<Record<string, Readonly<Record<string, Action | null>>>>>> = {
   orgiq: {
     // W-16: the brief's note (the initiative's conversation; the route asks ViewWorkItems and its people) and context
-    // (a decision linked, DispatchAgentRun), and the initiative's lead (the header's owner control), all record actions.
+    // (a decision linked, DispatchAgentRun), and the initiative's lead (the header's owner control) and name (CO-2: the
+    // registry's initiative.rename, its edit rule), all record actions.
     'work-item': { status: 'DispatchAgentRun', assignee: 'DispatchAgentRun', sprint: 'ManageSprints', note: null, context: 'DispatchAgentRun' },
-    initiative: { lead: 'DispatchAgentRun' }, bot: { paused: 'ManageBots' }, finding: { status: 'ManageDevbox' },
+    initiative: { lead: 'DispatchAgentRun', name: 'DispatchAgentRun' }, bot: { paused: 'ManageBots' }, finding: { status: 'ManageDevbox' },
     job: { reviewed: 'ManageDevbox', requeued: 'ManageDevbox' }, channel: { member: 'PostMessage' }, dm: { read: null },
     // The deck in view (its editor's context): the deck write rule's action (deckApi DECK_WRITE_ACTION).
     deck: { operations: 'DispatchAgentRun' },
@@ -739,6 +740,7 @@ export const VOICE_TOOLS: readonly VoiceToolSpec[] = [
         note: str('A brief note.', { minLength: 1, maxLength: 2000 }),
         context: str('A decision, ref or topic.', { minLength: 1, maxLength: 200 }),
         lead: str('initiative: by name.', { minLength: 1, maxLength: 120 }),
+        name: str('initiative: its new name.', { minLength: 1, maxLength: 200 }),
         response: str('feedback resolved: the response.', { minLength: 1, maxLength: 2000 }),
         reason: str('cancel: why.'),
         paused: { type: 'boolean', description: 'true pauses, false resumes.' },

@@ -914,7 +914,7 @@ async function planUpdateKind(kind: string, field: string, value: unknown, field
       { key: 'POST /api/assessment/reports/publish', send: { method: 'POST', url: '/api/assessment/reports/publish', body: {} }, done: 'Published the program report', result: { ref }, href: '/assessment/reports' });
   }
   if (kind === 'work-item') return planWorkItemUpdate(field, value, ref, ctx, fields);
-  if (kind === 'initiative') return planInitiativeLead(value, ref, ctx);
+  if (kind === 'initiative') return field === 'name' ? planInitiativeRename(value, ref, ctx) : planInitiativeLead(value, ref, ctx);
   const found = await findByName(ctx, kind, ref);
   if ('result' in found) return found;
   const row = found.row;
@@ -1043,6 +1043,26 @@ async function planInitiativeLead(value: unknown, ref: string, ctx: ToolContext)
     data: { key: `${send.method} ${send.url} ${JSON.stringify(send.body)}`, send, done: `${who.name} now leads ${title}`, result: { ref: `initiative:${id}`, lead: who.name }, href: `/iq/projects/${enc(id)}`, registry: true } satisfies ActPlan } };
 }
 
+/**
+ * CO-2: the initiative's name, through the registry's initiative.rename (the composer's proposal)
+ * (its edit rule: DispatchAgentRun and one of its people). Checked before the card, applied on the confirm.
+ */
+async function planInitiativeRename(value: unknown, ref: string, ctx: ToolContext): Promise<{ plan: ConfirmPlan } | { result: ToolResult }> {
+  const id = parseRef(ref)!.id;
+  const read = await readJson<{ name?: unknown; canWriteWork?: unknown }>(ctx, `/api/graph/projects/${enc(id)}`);
+  if (!read.ok) return { result: read.status === 404 ? refused('There is no initiative by that ref that you can read.', { code: 'not-found' }) : readFailure('that initiative', read.status) };
+  const title = str(read.body.name) ?? 'this initiative';
+  if (read.body.canWriteWork === false) return { result: refused(`Only the people on ${title} (its owner and contributors) rename it, and you are not one of them.`, { code: 'not-on-initiative', requestItemId: `initiative:${id}` }) };
+  const name = String(value ?? '').trim();
+  if (!name) return { result: refused('Say the new name.') };
+  if (name === title) return { result: refused(`It is already called ${title}.`) };
+  const checked = await registryCheck(ctx, id, { action: 'initiative.rename', args: { name } });
+  if ('result' in checked) return checked;
+  const send = checked.send;
+  return { plan: { title: `Rename ${title} to "${name}"`, detail: ['Its page, lists and links keep working; only the name changes.'],
+    data: { key: `${send.method} ${send.url} ${JSON.stringify(send.body)}`, send, done: `${title} is now called "${name}"`, result: { ref: `initiative:${id}`, name }, href: `/iq/projects/${enc(id)}`, registry: true } satisfies ActPlan } };
+}
+
 async function planWorkItemUpdate(field: string, value: unknown, ref: string, ctx: ToolContext, fields?: Rec): Promise<{ plan: ConfirmPlan } | { result: ToolResult }> {
   const id = parseRef(ref)!.id;
   const found = await workItemRow(ctx, id);
@@ -1118,12 +1138,13 @@ const planUpdate: VoiceToolPlanner = async (args, ctx) => {
   // The deck in view (its editor's page context): typed operations, never a row the page lists (its slides).
   const deckFields = (args['fields'] as Rec | undefined) ?? {};
   if (deckFields['operations'] !== undefined || ref.startsWith('deck:')) return planDeckOperations(ref, deckFields, ctx);
-  // W-16: "make Nora the lead" on an initiative's page names the initiative in view.
-  if (deckFields['lead'] !== undefined && THIS_PAGE.test(ref)) {
+  // W-16: "make Nora the lead" on an initiative's page names the initiative in view; so does "rename it to …" (CO-2).
+  const initiativeField = deckFields['lead'] !== undefined || deckFields['name'] !== undefined;
+  if (initiativeField && THIS_PAGE.test(ref)) {
     const record = ctx.page?.()?.record ?? null;
     if (!record || !record.ref.startsWith('initiative:')) return { result: refused('Name the initiative, or open its page and ask again.', { code: 'not-on-this-page' }) };
     ref = record.ref;
-  } else if (deckFields['lead'] !== undefined && !parseRef(ref)) {
+  } else if (initiativeField && !parseRef(ref)) {
     const found = await findByName(ctx, 'initiative', ref);
     if ('result' in found) return found;
     ref = `initiative:${found.row.id}`;

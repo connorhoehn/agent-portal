@@ -159,6 +159,24 @@ test('update by voice: a brief note, a decision as context and the lead go throu
   assert.equal(byRef.card!.title, 'Make Simone Chang the lead of Auth Migration');
 });
 
+// CO-2: "rename it to …" on an initiative's page goes through the registry's initiative.rename, after the card.
+test('update by voice (CO-2): the initiative in view is renamed through the record-action registry; the same name and someone off it are refused', async () => {
+  const { ctx, log } = ctxFor();
+  const r = await plan('update', { ref: 'this-page', fields: { name: 'Auth Migration to Cognito' } }, ctx);
+  assert.equal(r.card!.title, 'Rename Auth Migration to "Auth Migration to Cognito"', JSON.stringify(r.result));
+  assert.deepEqual(writes(log), [], 'nothing changes before the confirm');
+  assert.ok(log.some((l) => l.url.endsWith('/actions/proposal')), 'the registry checked it before the card');
+  assert.equal((await r.run()).outcome, 'done');
+  assert.deepEqual(writes(log), [['POST', `/api/graph/projects/${P}/actions/apply`, { operations: [{ action: 'initiative.rename', args: { name: 'Auth Migration to Cognito' } }] }]]);
+  const same = await plan('update', { ref: `initiative:${P}`, fields: { name: 'Auth Migration' } }, ctx);
+  assert.match(String(same.result!.output['reason']), /already called Auth Migration/);
+  const off = await plan('update', { ref: 'this-page', fields: { name: 'New name' } },
+    ctxFor({ extra: [route('GET', `/api/graph/projects/${P}`, 200, { ...DETAIL, canWriteWork: false })] }).ctx);
+  assert.equal(off.result!.output['code'], 'not-on-initiative');
+  const both = await plan('update', { ref: 'this-page', fields: { name: 'New name', lead: 'Nora' } }, ctx);
+  assert.equal(both.result!.outcome, 'refused');
+});
+
 test('update by voice (W-16): a decision from elsewhere, a stranger as lead, the current lead and someone off the initiative are refused before any write', async () => {
   const { ctx, log } = ctxFor();
   const elsewhere = await plan('update', { ref: 'work-item:wi-auth-e2-b3', fields: { context: 'Pick a vector store' } }, ctx);
