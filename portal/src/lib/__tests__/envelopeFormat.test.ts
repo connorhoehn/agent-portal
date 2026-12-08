@@ -186,7 +186,7 @@ test('empty and unresolved are different states with different copy', () => {
     },
   })!;
   assert.equal(unresolved.kind, 'unresolved');
-  assert.equal(unresolved.value, 'unknown');
+  assert.equal(unresolved.value, 'not linked');
   assert.match(unresolved.hint, /not linked to a person/);
   assert.notEqual(unresolved.value, empty.value);
 });
