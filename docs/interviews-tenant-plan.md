@@ -746,10 +746,10 @@ Steps 1 and 2 of the whiteboard plan: a system design round is drawn on a shared
   interview keeps at most 200. Memory and SQL stores (`interview_board_snapshots`, row-level rule added), erased with the
   interview's media by the retention sweep (`board-snapshots`). The read (`GET .../board/snapshots`) has the pad log's viewers.
 - The canvas opens zoomed to its content, on both sides of the room, on the record page and in the kit editor, and once more
-  when an empty board first gets a starting board, until the person presses or scrolls it (`useBoardFit`). The library's canvas
-  has no fit option, so the board sends Excalidraw its own Zoom to fit, with the toolbars' class lifted for that one keystroke
-  (Excalidraw 0.18 measures its toolbar in window coordinates, which squeezed the fit of a canvas lower on the page). The
-  `fitOnOpen` option is queued for the library (`docs/ui-components-queue.md`).
+  when an empty board first gets a starting board, until the person presses or scrolls it (`useBoardFit`). Each opening is a
+  new request on the library canvas's `fit` prop (ui-components 2.558.0; `boardFitTarget` says what it frames): the prompt
+  part at zoom 0.6 to 1, the record page's drawing, or the whole board. Until 8 December the portal sent Excalidraw's own
+  Shift+1 with the toolbars' class lifted for that keystroke.
 - The record page of a board round shows the whiteboard where the code would be: the final board and up to four earlier
   checkpoints spread over the round, chosen from one compact control, each read-only in the same canvas and zoomed to fit.
   Choosing one moves the page's clock (transcript and recording) to its time. The record view carries the round's surface. The

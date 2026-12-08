@@ -32,14 +32,14 @@ export function BoardScene({ sceneId, elements, editable = false, opensOn = 'pro
     return doc;
   }, [sceneId]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => ydoc.destroy(), [ydoc]);
-  useBoardFit(ydoc, `[data-board-scene="${sceneId}"]`, false, opensOn);
+  const fit = useBoardFit(ydoc, `[data-board-scene="${sceneId}"]`, false, opensOn);
   const changed = useCallback(() => {
     if (onElements) onElements(readBoardElements(ydoc) as unknown as Array<Record<string, unknown>>);
   }, [onElements, ydoc]);
   return (
     <Stack gap="none" className={className ?? 'h-full min-h-[320px] flex-1 overflow-hidden'} data-board-scene={sceneId} data-testid={testId ?? 'interview-board-scene'}>
       <Suspense fallback={<LoadingState label="Loading the whiteboard…" />}>
-        <ExcalidrawCanvas key={sceneId} ydoc={ydoc} awareness={null} user={VIEWER} editable={editable} onSceneChange={changed} className="h-full min-h-0 flex-1" />
+        <ExcalidrawCanvas key={sceneId} ydoc={ydoc} awareness={null} user={VIEWER} editable={editable} onSceneChange={changed} fit={fit} className="h-full min-h-0 flex-1" />
       </Suspense>
     </Stack>
   );

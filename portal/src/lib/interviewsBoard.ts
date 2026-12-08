@@ -149,32 +149,6 @@ export async function readBoardSnapshots(interviewId: string, fetcher: typeof fe
   } catch { return null; }
 }
 
-// ── fit to the content ────────────────────────────────────────────────────────
-
-/**
- * Zoom a mounted board so its content fills the pane: Excalidraw's own "Zoom to fit" (its Shift+1 shortcut, which it
- * allows in view mode too), sent to the canvas's container. The library's canvas takes no fit option yet
- * (docs/ui-components-queue.md); once it does, this goes. Whether a canvas was there to fit.
- *
- * Excalidraw 0.18 keeps clear of its toolbar using the toolbar's bottom in WINDOW coordinates, so a canvas that sits
- * lower on the page fits into a sliver at its bottom. For the one synchronous keystroke no toolbar is found (their
- * class is lifted and put straight back, with no render between), and the fit takes the whole canvas, between the
- * floating toolbar above and the menu bar below.
- */
-export function fitBoardView(root: ParentNode | null | undefined): boolean {
-  const container = root?.querySelector('.excalidraw');
-  if (!container) return false;
-  // Every one: a narrow canvas draws a second toolbar along its bottom, which would be found instead.
-  const toolbars = [...container.querySelectorAll('.App-toolbar')];
-  for (const t of toolbars) t.classList.remove('App-toolbar');
-  try {
-    container.dispatchEvent(new KeyboardEvent('keydown', { key: '!', code: 'Digit1', shiftKey: true, bubbles: true, cancelable: true }));
-  } finally {
-    for (const t of toolbars) t.classList.add('App-toolbar');
-  }
-  return true;
-}
-
 // ── opening on the prompt (the master template) ──────────────────────────────
 
 export interface SceneBounds { x1: number; y1: number; x2: number; y2: number }
@@ -220,83 +194,38 @@ export type BoardOpening = 'prompt' | 'drawing';
 
 /** Below this the prompt's 24 px body text stops reading (about 14 px on screen). */
 export const OPENING_MIN_ZOOM = 0.6;
-const OPENING_MARGIN = 32;
-/** Room above the prompt's title for Excalidraw's floating toolbar, which sits over the canvas's top. */
-const OPENING_TOP = 80;
-/** Room under the prompt's last line for Excalidraw's zoom and undo controls, which sit over the canvas's bottom. */
-const OPENING_BOTTOM = 72;
-const ZOOM_STEP = 0.1;
-export interface OpeningView { zoom: number; zoomOutSteps: number; deltaX: number; deltaY: number }
+/**
+ * The share of the canvas kept clear on each side: about 75 px of a 620 px pane, room for Excalidraw's floating
+ * toolbar over the canvas's top and its zoom and undo controls over its bottom.
+ */
+export const OPENING_MARGIN = 0.12;
+
+/** What the canvas's `fit` frames (the library's DiagramFitOptions, kept structural so this file stays node-testable). */
+export interface BoardFitTarget { elementIds?: string[]; minZoom?: number; maxZoom: number; margin: number }
+
+const liveIds = (elements: ReadonlyArray<Record<string, unknown>>): string[] =>
+  elements.filter((e) => e['isDeleted'] !== true && typeof e['id'] === 'string').map((e) => e['id'] as string);
 
 /**
- * How a board opens on its prompt, as Excalidraw's own controls do it: after its "Zoom to fit" the view is centred on
- * the whole board; "Reset zoom" (zoom 1, about that centre), `zoomOutSteps` of "Zoom out" (0.1 each) to the widest zoom
- * at which the prompt's column fits the canvas (never below OPENING_MIN_ZOOM), then one wheel scroll of
- * (`deltaX`, `deltaY`) puts the prompt's top-left corner inside the canvas (OPENING_MARGIN from the left, OPENING_TOP
- * from the top, clear of Excalidraw's floating toolbar; OPENING_BOTTOM kept clear above its zoom control). The rest of the board
- * (Your design) is reached by scrolling. Null when the board has no prompt part.
+ * What a board opens on, for the canvas's `fit` prop. A board with a prompt part opens on it at a readable zoom
+ * (OPENING_MIN_ZOOM to 1; the master template's first screen ends at its red note, `mt-a-note`, and the rest of the
+ * column is reached by scrolling; a part too big for the floor opens on its top-left corner). With `on: 'drawing'` (the
+ * record page) it opens on what was drawn, whole and centred, never above zoom 1. Any other board is framed whole.
  */
-export function openingView(elements: ReadonlyArray<Record<string, unknown>>, canvas: { width: number; height: number }, on: BoardOpening = 'prompt'): OpeningView | null {
-  if (on === 'drawing') return drawingView(elements, canvas);
-  const region = openingRegion(elements);
-  const all = sceneBounds(elements);
-  if (!region || !all || canvas.width <= 0 || canvas.height <= 0) return null;
-  const fits = Math.floor(((canvas.width - 2 * OPENING_MARGIN) / Math.max(1, region.x2 - region.x1)) * 10 + 1e-9) / 10;
-  // The prompt's first screen ends at its red note (`mt-a-note`): it sits above the bottom controls, never under the zoom
-  // control (the owner's note), still never below the readable floor. The rest of the column is reached by scrolling.
-  const note = sceneBounds(elements.filter((e) => e['id'] === 'mt-a-note'));
-  const fitsTall = note ? Math.floor(((canvas.height - OPENING_TOP - OPENING_BOTTOM) / Math.max(1, note.y2 - region.y1)) * 10 + 1e-9) / 10 : 1;
-  const zoom = Math.min(1, Math.max(OPENING_MIN_ZOOM, Math.min(fits, fitsTall)));
-  const zoomOutSteps = Math.round((1 - zoom) / ZOOM_STEP);
-  const cx = (all.x1 + all.x2) / 2, cy = (all.y1 + all.y2) / 2;
-  // Excalidraw's wheel scroll: the visible left edge moves by deltaX / zoom scene units.
-  const deltaX = ((region.x1 - OPENING_MARGIN / zoom) - (cx - canvas.width / (2 * zoom))) * zoom;
-  const deltaY = ((region.y1 - OPENING_TOP / zoom) - (cy - canvas.height / (2 * zoom))) * zoom;
-  return { zoom: Math.round(zoom * 10) / 10, zoomOutSteps, deltaX, deltaY };
-}
-
-/**
- * How a board opens on its drawing (the record page): the drawing whole and centred, between the floating toolbar and
- * the bottom controls, at the widest zoom (a 0.1 step, never above 1) at which it fits, by the same controls as
- * openingView. Null when nothing was drawn (the board is fitted whole).
- */
-function drawingView(elements: ReadonlyArray<Record<string, unknown>>, canvas: { width: number; height: number }): OpeningView | null {
-  const region = drawingRegion(elements);
-  const all = sceneBounds(elements);
-  if (!region || !all || canvas.width <= 0 || canvas.height <= 0) return null;
-  const band = canvas.height - OPENING_TOP - OPENING_BOTTOM;
-  const step = (n: number) => Math.floor(n * 10 + 1e-9) / 10;
-  const fits = Math.min(step((canvas.width - 2 * OPENING_MARGIN) / Math.max(1, region.x2 - region.x1)), step(band / Math.max(1, region.y2 - region.y1)));
-  const zoom = Math.min(1, Math.max(ZOOM_STEP, fits));
-  const zoomOutSteps = Math.round((1 - zoom) / ZOOM_STEP);
-  const cx = (all.x1 + all.x2) / 2, cy = (all.y1 + all.y2) / 2;
-  const left = (region.x1 + region.x2) / 2 - canvas.width / (2 * zoom);
-  const top = (region.y1 + region.y2) / 2 - (OPENING_TOP + band / 2) / zoom;
-  return { zoom: Math.round(zoom * 10) / 10, zoomOutSteps, deltaX: (left - (cx - canvas.width / (2 * zoom))) * zoom, deltaY: (top - (cy - canvas.height / (2 * zoom))) * zoom };
-}
-
-const nextTask = (): Promise<void> => new Promise((r) => { setTimeout(r, 40); });
-const key = (target: Element, k: string, code: string): void => {
-  target.dispatchEvent(new KeyboardEvent('keydown', { key: k, code, shiftKey: true, bubbles: true, cancelable: true }));
-};
-
-/**
- * Open a mounted board: a board with a prompt part opens on it at a readable zoom (openingView), or with `on: 'drawing'`
- * on what was drawn, fitted (the record page); any other is fitted whole (fitBoardView). Each step waits a task, since Excalidraw's next action reads the state the last one set.
- * Whether a canvas was there.
- */
-export async function openBoardView(root: ParentNode | null | undefined, elements: ReadonlyArray<Record<string, unknown>>, on: BoardOpening = 'prompt'): Promise<boolean> {
-  if (!fitBoardView(root)) return false;
-  const container = root!.querySelector('.excalidraw');
-  const canvas = container?.querySelector('canvas.interactive') ?? container?.querySelector('canvas');
-  const view = container && canvas ? openingView(elements, { width: container.clientWidth, height: container.clientHeight }, on) : null;
-  if (!view) return true;
-  await nextTask();
-  key(container!, ')', 'Digit0');
-  for (let i = 0; i < view.zoomOutSteps; i += 1) { await nextTask(); key(container!, '_', 'Minus'); }
-  await nextTask();
-  canvas!.dispatchEvent(new WheelEvent('wheel', { deltaX: view.deltaX, deltaY: view.deltaY, deltaMode: 0, bubbles: true, cancelable: true }));
-  return true;
+export function boardFitTarget(elements: ReadonlyArray<Record<string, unknown>>, on: BoardOpening = 'prompt'): BoardFitTarget {
+  const whole: BoardFitTarget = { maxZoom: 1, margin: OPENING_MARGIN };
+  if (on === 'drawing') {
+    const ids = liveIds(elements.filter((e) => !isKitElement(e)));
+    return ids.length ? { ...whole, elementIds: ids } : whole;
+  }
+  for (const part of OPENING_PARTS) {
+    let inPart = elements.filter((e) => e['isDeleted'] !== true && typeof e['id'] === 'string' && part(e['id'] as string));
+    if (!inPart.length) continue;
+    const note = sceneBounds(inPart.filter((e) => e['id'] === 'mt-a-note'));
+    if (note) inPart = inPart.filter((e) => Number(e['y']) < note.y2);
+    return { ...whole, minZoom: OPENING_MIN_ZOOM, elementIds: liveIds(inPart) };
+  }
+  return whole;
 }
 
 /** When the board fits itself after it opens, in ms: the canvas loads the scene over its first seconds. */
@@ -311,14 +240,14 @@ export interface BoardFitEnv {
   };
   setTimer(fn: () => void, ms: number): unknown;
   clearTimer(t: unknown): void;
-  /** Fit the board now (fitBoardView on its wrapper). */
+  /** Open the board now (a new `fit` request on its canvas, boardFitTarget). */
   fit(): void;
   /** True while the canvas follows someone (useBoardFollow): their camera is the view, so no fit moves it. */
   held?: () => boolean;
   /**
    * The canvas's size on the page ("640x480"), or null while it is not drawn (the lazy canvas, or under another tab at
    * 0 by 0). Given, the opening is played once per scene and size: a later delay finds the view already open and moves
-   * nothing, since each opening is played on screen (Zoom to fit, Reset zoom, the zoom-outs, the scroll).
+   * nothing, so a view the person has not touched is not reframed for nothing.
    */
   view?: () => string | null;
 }

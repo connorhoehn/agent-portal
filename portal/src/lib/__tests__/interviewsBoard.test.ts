@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import type * as YT from 'yjs';
-import { BOARD_DOCUMENT_PREFIX, BOARD_FIT_SETTLE_MS, drawingRegion, isKitElement, BOARD_TEMPLATE_NAMES, boardCheckpoints, boardTitleOf, readBoardTemplate, boardChannel, boardDocumentId, fitBoardView, flushBoardWithin, openingRegion, openingView, sceneBounds, OPENING_MIN_ZOOM, watchBoardFit, type BoardCheckpoints, insertBoard, readBoardElements, sceneKey, surfaceOf } from '../interviewsBoard.ts';
+import { BOARD_DOCUMENT_PREFIX, BOARD_FIT_SETTLE_MS, drawingRegion, isKitElement, BOARD_TEMPLATE_NAMES, boardCheckpoints, boardTitleOf, readBoardTemplate, boardChannel, boardDocumentId, flushBoardWithin, openingRegion, boardFitTarget, OPENING_MARGIN, sceneBounds, OPENING_MIN_ZOOM, watchBoardFit, type BoardCheckpoints, insertBoard, readBoardElements, sceneKey, surfaceOf } from '../interviewsBoard.ts';
 import { roomTabs } from '../interviewsRoom.ts';
 import * as server from '../../../../middleware/src/lib/interviews/board/channel.ts';
 import { architectureBoard, blueprintBoard, masterBoard, masterTemplateFor, promptBoard, providedDesignBoard } from '../../../../middleware/src/lib/interviews/board/templates.ts';
@@ -87,30 +87,6 @@ test('a second document, fed the first one\'s update, holds the same board (what
   lead.on('update', (u: Uint8Array) => Y.applyUpdate(candidate, u));
   insertBoard(lead, blueprintBoard());
   assert.equal(sceneKey(readBoardElements(candidate)), sceneKey(readBoardElements(lead)));
-});
-
-test('fitting a board sends Excalidraw its own "Zoom to fit" (Shift+1) with its toolbars out of the way for that keystroke only; nothing to fit without a canvas', () => {
-  const g = globalThis as { KeyboardEvent?: unknown };
-  const had = g.KeyboardEvent;
-  class Fake extends Event { code: string; shiftKey: boolean; constructor(type: string, init: Record<string, unknown>) { super(type, init); this.code = String(init['code'] ?? ''); this.shiftKey = Boolean(init['shiftKey']); } }
-  g.KeyboardEvent = Fake;
-  try {
-    const classes = new Set(['App-toolbar']);
-    const bottom = new Set(['App-toolbar']);
-    const toolbar = { classList: { remove: (c: string) => classes.delete(c), add: (c: string) => classes.add(c) } };
-    const footer = { classList: { remove: (c: string) => bottom.delete(c), add: (c: string) => bottom.add(c) } };
-    const sent: Array<{ type: string; code: string; shiftKey: boolean; bubbles: boolean; toolbarFound: boolean }> = [];
-    const container = {
-      querySelectorAll: (q: string) => (q === '.App-toolbar' ? [toolbar, footer] : []),
-      dispatchEvent: (e: Fake) => { sent.push({ type: e.type, code: e.code, shiftKey: e.shiftKey, bubbles: e.bubbles, toolbarFound: classes.has('App-toolbar') || bottom.has('App-toolbar') }); return true; },
-    };
-    const root = { querySelector: (q: string) => (q === '.excalidraw' ? container : null) } as unknown as ParentNode;
-    assert.equal(fitBoardView(root), true);
-    assert.deepEqual(sent, [{ type: 'keydown', code: 'Digit1', shiftKey: true, bubbles: true, toolbarFound: false }]);
-    assert.ok(classes.has('App-toolbar') && bottom.has('App-toolbar'), 'both toolbars have their class back');
-    assert.equal(fitBoardView({ querySelector: () => null } as unknown as ParentNode), false);
-    assert.equal(fitBoardView(null), false);
-  } finally { g.KeyboardEvent = had; }
 });
 
 test('the record page offers the final board and a few timed checkpoints spread over the round', async () => {
@@ -234,39 +210,31 @@ test('watchBoardFit: no fit while the canvas follows someone, and the fit comes 
   stop();
 });
 
-test('a master template board opens on its prompt at a readable zoom, not fitted whole; other boards fit as before', () => {
+test('a master template board opens on its prompt (to its red note) at a readable zoom, not fitted whole; other boards fit whole', () => {
   const board = masterBoard(TWITTER_PROMPT, { palette: true }).elements;
   const all = sceneBounds(board)!;
   const prompt = openingRegion(board)!;
   assert.ok(prompt.x1 <= all.x1 + 1 && prompt.x2 < all.x2 / 2, 'the prompt is the board\'s left part');
-  // A room pane about 900 px wide and 620 tall: the prompt's 620 px column fits at 1, but its red note would end under the
-  // zoom control, so it opens at 0.8 (the note ends above the bottom controls' 72 px); the prompt's left edge 32 px in,
-  // its top 80 px down (under the floating toolbar).
-  const W = 900, H = 620;
-  const v = openingView(board, { width: W, height: H })!;
-  assert.equal(v.zoom, 0.8);
-  assert.equal(v.zoomOutSteps, 2);
-  const note = sceneBounds(board.filter((e) => e['id'] === 'mt-a-note'))!;
-  assert.ok(80 + (note.y2 - prompt.y1) * v.zoom <= H - 72, 'the red note ends above the zoom control');
-  // A tall pane keeps zoom 1.
-  assert.equal(openingView(board, { width: W, height: 900 })!.zoom, 1);
-  const cx = (all.x1 + all.x2) / 2, cy = (all.y1 + all.y2) / 2;
-  // After the fit and the reset the view's centre is the board's; the wheel moves its left edge to the prompt's.
-  assert.ok(Math.abs((cx - W / (2 * v.zoom) + v.deltaX / v.zoom) - (prompt.x1 - 32 / v.zoom)) < 1e-6);
-  assert.ok(Math.abs((cy - H / (2 * v.zoom) + v.deltaY / v.zoom) - (prompt.y1 - 80 / v.zoom)) < 1e-6);
-  // A narrow pane zooms out in Excalidraw's 0.1 steps, never below the readable floor.
-  const narrow = openingView(board, { width: 520, height: 600 })!;
-  assert.equal(narrow.zoom, 0.7);
-  assert.equal(narrow.zoomOutSteps, 3);
-  assert.equal(openingView(board, { width: 200, height: 600 })!.zoom, OPENING_MIN_ZOOM);
-  // A provided design opens on its high-level design (its frame), the part the interviewer reads first.
+  const t = boardFitTarget(board);
+  assert.equal(t.minZoom, OPENING_MIN_ZOOM);
+  assert.equal(t.maxZoom, 1);
+  assert.equal(t.margin, OPENING_MARGIN);
+  // The first screen is the prompt's title down to its red note; the stories below it are reached by scrolling.
+  const ids = new Set(t.elementIds);
+  assert.ok(ids.has('mt-a-title') && ids.has('mt-a-note'), 'title through the note');
+  assert.ok(!ids.has('mt-a-stories') && [...ids].every((id) => id.startsWith('mt-a-')), 'nothing below the note, nothing outside the prompt');
+  // A provided design opens on its high-level design (its frame), the part the interviewer reads first; revealed too.
   const pd = providedDesignBoard(TWITTER_DESIGN).elements;
   const hld = pd.find((e) => e['id'] === 'pd-hld')!;
   assert.deepEqual(openingRegion(pd), { x1: hld['x'], y1: hld['y'], x2: Number(hld['x']) + Number(hld['width']), y2: Number(hld['y']) + Number(hld['height']) });
-  // A board without either (the record of another round, a starting board of frames) keeps the whole-board fit.
+  assert.deepEqual(boardFitTarget(pd).elementIds, ['pd-hld']);
+  assert.deepEqual(boardFitTarget(pd.map((e) => ({ ...e, id: `q-1:${String(e['id'])}` }))).elementIds, ['q-1:pd-hld']);
+  // A board without either (a starting board of frames, an empty one) is framed whole.
   assert.equal(openingRegion(blueprintBoard().elements), null);
-  assert.equal(openingView(blueprintBoard().elements, { width: W, height: H }), null);
-  assert.equal(openingView([], { width: W, height: H }), null);
+  assert.deepEqual(boardFitTarget(blueprintBoard().elements), { maxZoom: 1, margin: OPENING_MARGIN });
+  assert.deepEqual(boardFitTarget([]), { maxZoom: 1, margin: OPENING_MARGIN });
+  // A deleted prompt element is not framed.
+  assert.ok(!boardFitTarget(board.map((e) => (e['id'] === 'mt-a-title' ? { ...e, isDeleted: true } : e))).elementIds!.includes('mt-a-title'));
 });
 
 test('watchBoardFit: the opening is played once per scene and canvas size, after the canvas is seen to settle; a hidden canvas never fits', () => {
@@ -316,24 +284,14 @@ test('the record page opens a board on what was drawn, whole and centred, not on
   assert.ok(isKitElement({ id: 'q-be-twitter:pd-hld' }), 'a revealed provided design is the kit\'s too');
   const board = masterBoard(TWITTER_PROMPT, { palette: true }).elements;
   assert.equal(drawingRegion(board), null, 'nothing drawn yet');
-  assert.equal(openingView(board, { width: 650, height: 490 }, 'drawing'), null, 'nothing drawn: fitted whole');
   const hld = sceneBounds(board.filter((e) => e['id'] === 'mt-b-hld'))!;
   // Three boxes and an arrow the candidate drew inside High-level design (Excalidraw's own ids), 640 by 300.
   const drawn = [[0, 0, 120, 64], [260, 0, 120, 64], [520, 236, 120, 64], [120, 32, 140, 0]].map(([x, y, w, h], i) =>
     ({ id: `Xk3${i}aQ9pLr2vT`, type: i === 3 ? 'arrow' : 'rectangle', x: hld.x1 + 40 + x!, y: hld.y1 + 300 + y!, width: w, height: h }));
   const region = drawingRegion([...board, ...drawn])!;
   assert.deepEqual([region.x2 - region.x1, region.y2 - region.y1], [640, 300]);
-  const W = 650, H = 490;
-  const v = openingView([...board, ...drawn], { width: W, height: H }, 'drawing')!;
-  assert.equal(v.zoom, 0.9, 'the widest 0.1 step at which the drawing fits (586 / 640)');
-  const all = sceneBounds([...board, ...drawn])!;
-  // After Zoom to fit the view is centred on the whole board; Reset zoom and the zoom-outs keep that centre; the wheel moves the left edge by deltaX / zoom.
-  const left = (all.x1 + all.x2) / 2 - W / (2 * v.zoom) + v.deltaX / v.zoom;
-  const top = (all.y1 + all.y2) / 2 - H / (2 * v.zoom) + v.deltaY / v.zoom;
-  const onScreen = (x: number, y: number) => [(x - left) * v.zoom, (y - top) * v.zoom];
-  const [x1, y1] = onScreen(region.x1, region.y1); const [x2, y2] = onScreen(region.x2, region.y2);
-  assert.ok(x1! >= 0 && x2! <= W, `the drawing's width is on screen (${x1!.toFixed(0)}..${x2!.toFixed(0)} of ${W})`);
-  assert.ok(y1! >= 80 && y2! <= H - 72, `between the toolbar and the bottom controls (${y1!.toFixed(0)}..${y2!.toFixed(0)})`);
-  assert.ok(Math.abs((x1! + x2!) / 2 - W / 2) < 1, 'centred');
-  assert.equal(openingView([...board, ...drawn], { width: W, height: H })!.zoom, openingView(board, { width: W, height: H })!.zoom, 'the room still opens on the prompt');
+  const t = boardFitTarget([...board, ...drawn], 'drawing');
+  assert.deepEqual(t, { maxZoom: 1, margin: OPENING_MARGIN, elementIds: drawn.map((e) => e.id) }, 'only what was drawn, never above zoom 1, no readable floor');
+  assert.deepEqual(boardFitTarget(board, 'drawing'), { maxZoom: 1, margin: OPENING_MARGIN }, 'nothing drawn: framed whole');
+  assert.deepEqual(boardFitTarget([...board, ...drawn]).elementIds, boardFitTarget(board).elementIds, 'the room still opens on the prompt');
 });
