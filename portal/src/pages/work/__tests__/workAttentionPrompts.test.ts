@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ANSWER_NOT_WAITING, ANSWER_ROLE_REASON, attentionCount, attentionPrompts, attentionSplit, consultAnswerReason } from '../workAttentionPrompts.ts';
+import { ANSWER_NOT_WAITING, ANSWER_ROLE_REASON, attentionCount, attentionPrompts, attentionSplit, consultAnswerReason, proposalChange } from '../workAttentionPrompts.ts';
 import type { Job, LabConsult, Proposal } from '../workShared';
 
 const now = '2026-10-14T09:00:00Z';
@@ -63,4 +63,11 @@ test('devbox-only capability cannot enable consult answers', () => {
   assert.equal(question!.disabledReason, ANSWER_ROLE_REASON);
   assert.equal(review!.readOnlyReason, undefined);
   assert.equal(proposal!.readOnlyReason, undefined);
+});
+
+test('a proposed graph change reads by the names it carries, never by record id (AG-32)', () => {
+  assert.equal(proposalChange({ kind: 'add_person_skill', payload: { personId: 'u-1', personName: 'Simone Diaz', skillId: 's-9', skillName: 'Terraform' } }), 'Simone Diaz → Terraform');
+  assert.equal(proposalChange({ kind: 'link_document_mention', payload: { documentId: 'adr-d-vectordb', documentTitle: 'Vector store choice', entityName: 'Inference Platform' } }), 'Vector store choice → Inference Platform');
+  assert.equal(proposalChange({ kind: 'add_collaboration', payload: { personAId: 'u-1', personBId: 'u-2' } }), null);
+  assert.equal(proposalChange({ kind: 'something_new', payload: { id: 'p-004' } }), null);
 });

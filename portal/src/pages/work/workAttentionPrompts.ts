@@ -65,6 +65,23 @@ export function consultAnswerReason(consult: Pick<LabConsult, 'status'>, canAnsw
 }
 const withReason = (reason: string | null) => reason ? { disabledReason: reason } : {};
 
+/**
+ * What a proposed graph change does, by the names its payload carries, never by record id (AG-32,
+ * ledger CO-8: the card read "Proposed graph change for adr-d-vectordb"). Null when it names nothing.
+ */
+export function proposalChange(p: Pick<Proposal, 'kind' | 'payload'>): string | null {
+  const name = (key: string): string | null => typeof p.payload?.[key] === 'string' && p.payload[key] ? String(p.payload[key]) : null;
+  const pair = (a: string | null, b: string | null, sep: string) => a && b ? `${a} ${sep} ${b}` : a ?? b;
+  switch (p.kind) {
+    case 'link_document_mention': return pair(name('documentTitle'), name('entityName'), '→');
+    case 'add_person_skill': return pair(name('personName'), name('skillName'), '→');
+    case 'update_person_title': return pair(name('personName'), name('title') && `“${name('title')}”`, '→');
+    case 'add_collaboration': return pair(name('personAName'), name('personBName'), '↔');
+    case 'add_skill': return name('name');
+    default: return null;
+  }
+}
+
 export function attentionPrompts(
   { consults, jobs, proposals, canAnswerConsults, canReview, money, label }: {
     consults: readonly LabConsult[]; jobs: readonly Job[]; proposals: readonly Proposal[]; canAnswerConsults: boolean; canReview: boolean;
@@ -80,7 +97,6 @@ export function attentionPrompts(
     fields: [
       ...(c.context ? [{ label: 'Context', value: c.context }] : []),
       ...(c.repo ? [{ label: 'Repo', value: c.repo, mono: true }] : []),
-      ...(c.boxId ? [{ label: 'Box', value: c.boxId, mono: true }] : []),
     ],
     ...withReason(consultAnswerReason(c, canAnswerConsults)),
     onAnswer: (answer) => answer.kind === 'text' ? done(() => handlers.answerConsult(c.id, answer.text)) : { error: 'Type an answer.' },
@@ -98,9 +114,10 @@ export function attentionPrompts(
       ? done(() => handlers.reviewJob(j, answer.optionId as 'accept' | 'reject')) : { error: 'Pick Accept or Reject.' },
   });
   for (const p of proposals) out.push({
-    id: `proposal:${p.id}`, eyebrow: `Proposed graph change for ${p.targetId}`, title: label(p.kind), question: 'Apply this change to the graph?', kind: 'choice',
+    id: `proposal:${p.id}`, eyebrow: 'Proposed graph change', title: label(p.kind), question: 'Apply this change to the graph?', kind: 'choice',
     options: [{ id: 'approve', label: 'Approve', emphasis: 'primary' }, { id: 'reject', label: 'Reject', emphasis: 'danger' }],
     fields: [
+      ...(proposalChange(p) ? [{ label: 'Change', value: proposalChange(p)! }] : []),
       ...(p.rationale ? [{ label: 'Why', value: p.rationale }] : []),
       ...(typeof p.evidence?.['quote'] === 'string' ? [{ label: 'Quote', value: `“${String(p.evidence['quote'])}”` }] : []),
       { label: 'Source', value: p.source, mono: true },
