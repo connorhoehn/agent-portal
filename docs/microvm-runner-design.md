@@ -197,9 +197,9 @@ Columns added:
 - A skill library whose sha differs from the brief's is refused by `lab skills` and the run fails at `boot` with `library-mismatch`, before `claude` starts.
 - A repository `.claude/settings.json` that allows `Bash(git push*)` does not override the managed deny (settings precedence test against the pinned CLI).
 
-## 16. Built (7 November 2026)
+## 16. Built (7 November 2026), first deployed (17 November 2026)
 
-The runner was built in three lanes. Nothing has run against AWS: every lane is proven with unit tests and fakes only.
+The runner was built in three lanes and proven with unit tests and fakes. On 17 November it was deployed once, and `boot` ran on AWS: the clone through Network Firewall and the DNS Firewall allowlist worked from inside a session. `task`, `push` and `debrief` have not run on AWS. The deploy fixes (`4d1af82e`, `7c63ffb4`, `f079b506`) are on `main` through the cloud-branch merge `998af8ae`. "First deploy" below has the detail; the lists under "Unverified" are what is still unproven.
 
 ### What landed
 
@@ -245,10 +245,9 @@ The runner was built in three lanes. Nothing has run against AWS: every lane is 
 3. Point an initiative at `restricted` (`PUT /api/projects/:id` with `devboxProfileId: 'restricted'`). That initiative needs exactly one agent project, and the GitHub App has to be configured or the project has to name a connection.
 4. Give each actor a GitHub user grant: a `github_user_grants` row, plus the token in Secrets Manager under `orgiq/github-user/<sub>`, either bare or as JSON with `access_token`. Until the OAuth link page lands, someone has to write both by hand. Without a grant, the job waits as `no-github-identity`.
 
-### Unverified without AWS
+### Unverified
 
 - **Infra** (from `infra/SECURITY-NOTES.md`):
-  - Whether AgentCore makes the VPC network interfaces through its service-linked role, or the execution role needs the EC2 statements too.
   - The ACM certificate for `lab.<prefix>.internal`.
   - Whether the internet-facing middleware ALB in `MiddlewareVpc` can be reached from the runner VPC at all. Until it can, the zone has no record and the lab loop cannot work.
   - Whether one log group can take both the firewall's FLOW and ALERT logs.
@@ -257,7 +256,7 @@ The runner was built in three lanes. Nothing has run against AWS: every lane is 
   - That the managed `permissions.allow/deny` hold in `-p` mode against the pinned CLI, and that a repository's `.claude/settings.json` cannot widen them.
   - That `claude -p --resume <uuid>` resumes from a transcript placed at `~/.claude/projects/<cwd-slug>/<uuid>.jsonl`.
   - That Bedrock credentials reach `claude` through the container credential provider.
-  - The egress allowlist from inside a session (the §15 deploy validator).
+  - The Network Firewall drop of a non-GitHub address from inside a session. The first deploy saw only DNS Firewall's refusal.
 - **Dispatcher:**
   - The real `InvokeAgentRuntime` response framing for a dict-returning op. The reader takes a whole JSON body or the last SSE `data:` object.
   - That `StopRuntimeSession` on a VPC-mode session ends billing at the stop.
