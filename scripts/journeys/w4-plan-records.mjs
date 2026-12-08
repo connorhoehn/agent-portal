@@ -165,7 +165,8 @@ try {
   // S-7 (WP-12): New epic and New sprint open as sections of the page, not dialogs. W-16: the forms are reached by
   // their quiet "fill in by hand" links (New epic in the menu now asks the agent).
   await step('W4.x', async () => {
-    const page = await open(vera, `/iq/projects/${INITIATIVE}`, (p) => p.getByTestId('work-new-epic-by-hand'));
+    // The by-hand link sits under the work table, so on the Work tab; the initiative opens on its Overview.
+    const page = await open(vera, `/iq/projects/${INITIATIVE}?tab=work`, (p) => p.getByTestId('work-new-epic-by-hand'));
     await page.getByTestId('work-new-epic-by-hand').click();
     const epic = page.getByTestId('initiative-new-work-section');
     await epic.waitFor({ timeout: 10_000 });
