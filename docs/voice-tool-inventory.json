@@ -11,8 +11,8 @@
   "pages": "portal/src/components/shell/portalCommands.ts",
   "catalogue": "middleware/src/lib/voice/catalogue.ts",
   "out": "docs/voice-tool-inventory.json",
-  "capturedAt": "2026-12-08T13:18:50.069Z",
-  "serverHandlerSha": "e7fc4ecf837342f7f8d7ad29d23c74d25e2c7aeb052145a6b6eb2285623702a6"
+  "capturedAt": "2026-12-08T13:37:35.405Z",
+  "serverHandlerSha": "39710d3317a347474dc80fbf09964510566ee875e8667dd0fdd738c3be3c6a02"
  },
  "summary": {
   "routes": 1097,
