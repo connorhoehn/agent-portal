@@ -38,7 +38,12 @@ export default async function run({ portal, SEED, record, signIn, shootPage, res
     await page.getByTestId('interviews-profile-tab-resume').click();
     await page.getByTestId('interviews-profile-resume-section').waitFor({ timeout: 30_000 });
   };
-  const choose = async (page, file) => page.getByTestId('interviews-resume-upload').locator('input[type="file"]').setInputFiles(file);
+  // With a résumé on file the drop zone shows only after Replace (CA-34).
+  const choose = async (page, file) => {
+    const replace = page.getByTestId('interviews-resume-replace');
+    if (await replace.count()) await replace.click();
+    return page.getByTestId('interviews-resume-upload').locator('input[type="file"]').setInputFiles(file);
+  };
   const pdf = (name, lines) => ({ name, mimeType: 'application/pdf', buffer: pdfOf(lines) });
   const textOf = async (page, tid) => ((await page.getByTestId(tid).first().innerText().catch(() => '')) || '').replace(/\s+/g, ' ').trim();
   const page = await greta.newPage();

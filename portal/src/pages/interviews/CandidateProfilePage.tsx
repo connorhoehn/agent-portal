@@ -49,7 +49,8 @@ import { assignHref, canReassign, declineLines } from '../../lib/interviewsAssig
 import { isFinishedRound } from '../../lib/interviewsDesk';
 import { hasRecord, recordPath } from '../../lib/interviewsRecord';
 import { AppLink } from './interviewsCells';
-import { RESUME_MAX_BYTES, removeResume, resumePath, sizeLabel, uploadResume, type ResumeRecord } from '../../lib/interviewsResume';
+import { downloadFile } from '../../lib/downloadFile';
+import { RESUME_MAX_BYTES, removeResume, resumeFilePath, resumePath, sizeLabel, uploadResume, type ResumeRecord } from '../../lib/interviewsResume';
 import {
   REDACTED_NAME, askedByLine, deletionDone, deletionQuestion, deletionState, personalDeletionQuestion, deletionsPath, lateLine, leftLines, removedLine, requestDeletion,
   type DeletionView, type RetentionPeriods,
@@ -456,6 +457,12 @@ function ResumeSection({ candidateId, manages, state }: { candidateId: string; m
   const { resume, version, reread, remove } = state;
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [replacing, setReplacing] = useState(false);
+  const download = async () => {
+    if (!resume) return;
+    const out = await downloadFile(resumeFilePath(candidateId), resume.fileName, 'The résumé');
+    setProblem(out.ok ? null : out.error);
+  };
 
   const send = async (files: File[]) => {
     const file = files[0];
@@ -464,6 +471,7 @@ function ResumeSection({ candidateId, manages, state }: { candidateId: string; m
     const out = await uploadResume(candidateId, file);
     setBusy(false);
     if (!out.ok) { setProblem(out.error); return; }
+    setReplacing(false);
     reread();
   };
 
@@ -471,7 +479,11 @@ function ResumeSection({ candidateId, manages, state }: { candidateId: string; m
     <Stack gap="md" className="pb-4" data-testid="interviews-profile-resume-section">
       <DetailSection variant="heading" as="h2" first title="Résumé" hint={manages && resume ? `${resume.fileName}, ${sizeLabel(resume.sizeBytes)}` : undefined}
         actions={manages && resume ? (
-          <Button size="sm" variant="ghost" data-testid="interviews-resume-remove" onClick={remove}>Remove</Button>
+          <Inline gap="xs">
+            <Button size="sm" variant="ghost" data-testid="interviews-resume-download" onClick={() => void download()}>Download</Button>
+            {!replacing && <Button size="sm" variant="ghost" data-testid="interviews-resume-replace" onClick={() => setReplacing(true)}>Replace</Button>}
+            <Button size="sm" variant="ghost" data-testid="interviews-resume-remove" onClick={remove}>Remove</Button>
+          </Inline>
         ) : undefined}>
         <Stack gap="sm">
           {manages && (
@@ -481,9 +493,10 @@ function ResumeSection({ candidateId, manages, state }: { candidateId: string; m
                   {`Added ${dateLabel(resume.uploadedAt)}${resume.uploadedBy ? ` by ${resume.uploadedBy.name}` : ''}.`}
                 </T>
               )}
-              <FileUploadDrop accept="application/pdf,.pdf" maxSize={RESUME_MAX_BYTES} disabled={busy} data-testid="interviews-resume-upload"
+              {/* Replace is a header action; the drop zone shows only when asked, so the document sits at the top (CA-34). */}
+              {(!resume || replacing) && <FileUploadDrop accept=".pdf" maxSize={RESUME_MAX_BYTES} disabled={busy} data-testid="interviews-resume-upload"
                 label={busy ? 'Uploading…' : resume ? 'Replace: drop a PDF here, or click to choose' : 'Upload a résumé: drop a PDF here, or click to choose'}
-                onFiles={(files) => void send(files)} onError={setProblem} />
+                onFiles={(files) => void send(files)} onError={setProblem} />}
               {problem && <T size="sm" tone="danger" role="alert" data-testid="interviews-resume-problem">{problem}</T>}
             </Stack>
           )}
