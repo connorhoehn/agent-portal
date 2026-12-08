@@ -160,3 +160,25 @@ test('a typed /deck asks for a preview unless --save says to store it at once', 
   assert.equal(deckRequestText('Release notes --save #initiative:p-1'), 'Release notes #initiative:p-1');
   assert.equal(deckRequestText(''), '--preview');
 });
+
+test('CO-8: /deck cites a page picked from its list, never a typed id', async () => {
+  const { searchDeckPages, withPickedPage } = await import('../socialDecksApi.ts');
+  const rows = [{ id: 'p-auth-migration', name: 'Auth Migration' }, { id: 'p-obs', name: 'Observability Platform' }, { id: 7, name: 'bad row' }];
+  const calls: string[] = [];
+  const doFetch = (async (url: string) => { calls.push(url); return new Response(JSON.stringify(rows), { status: 200 }); }) as never;
+  assert.deepEqual(await searchDeckPages('auth', doFetch), [{ id: 'initiative:p-auth-migration', label: 'Auth Migration', hint: 'Initiative' }]);
+  assert.deepEqual(await searchDeckPages('a', doFetch), [], 'one letter lists nothing');
+  assert.deepEqual(await searchDeckPages('auth', (async () => new Response('{}', { status: 403 })) as never), [], 'a reader with no Work access gets an empty list');
+  assert.deepEqual(calls, ['/api/graph/projects']);
+  assert.equal(withPickedPage('Auth Migration', { id: 'initiative:p-auth-migration' }), 'Auth Migration #initiative:p-auth-migration');
+  assert.equal(withPickedPage('Auth Migration #initiative:p-auth-migration', { id: 'initiative:p-auth-migration' }), 'Auth Migration #initiative:p-auth-migration', 'cited once');
+  assert.equal(withPickedPage('Release notes', undefined), 'Release notes');
+  assert.equal(withPickedPage('Release notes', { id: 'agent:x y' }), 'Release notes', 'only a page id is cited');
+  const s = stub(202, { runId: 'sdk-10', pipelineId: 'conversation-deck', card: {} });
+  const prior = globalThis.fetch; globalThis.fetch = s.fetch;
+  try {
+    await socialDeckCommand.run({ channel: 'social:ch:general', argumentText: 'Auth Migration', text: '/deck Auth Migration', argument: { id: 'initiative:p-auth-migration', label: 'Auth Migration' } } as never);
+  } finally { globalThis.fetch = prior; }
+  assert.deepEqual(JSON.parse(String(s.calls[0]!.init.body)), { channel: 'social:ch:general', text: 'Auth Migration #initiative:p-auth-migration --preview' });
+  assert.equal(typeof socialDeckCommand.argument?.search, 'function');
+});

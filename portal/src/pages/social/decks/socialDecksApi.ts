@@ -153,15 +153,46 @@ export function deckRequestText(argumentText: string): string {
   return [...kept, ...(save ? [] : ['--preview'])].join(' ');
 }
 
-/** `/deck [topic] [#initiative:<id> #work-item:<id>] [--save]` — a private preview card, not a message. */
+/**
+ * CO-8: the page picker behind /deck. Typing after the trigger lists the initiatives this reader can open whose name
+ * matches (the library's command argument menu, a combobox); picking one writes its name into the draft and the pick
+ * travels with the send as `argument`, so nobody types a page id. A reader with no Work access gets an empty list.
+ */
+export async function searchDeckPages(query: string, doFetch: Fetch = fetch): Promise<Array<{ id: string; label: string; hint: string }>> {
+  const want = query.replace(/--\S+/g, '').trim().toLowerCase();
+  if (want.length < 2) return [];
+  try {
+    const response = await doFetch('/api/graph/projects', { credentials: 'include' });
+    if (!response.ok) return [];
+    const rows = await response.json() as unknown;
+    if (!Array.isArray(rows)) return [];
+    return rows
+      .filter((r): r is { id: string; name: string } => !!r && typeof (r as { id?: unknown }).id === 'string' && typeof (r as { name?: unknown }).name === 'string')
+      .filter((r) => r.name.toLowerCase().includes(want))
+      .slice(0, 8)
+      .map((r) => ({ id: `initiative:${r.id}`, label: r.name, hint: 'Initiative' }));
+  } catch {
+    return [];
+  }
+}
+
+/** The request text with a picked page cited (`#initiative:<id>`), once; any other argument is ignored. */
+export function withPickedPage(argumentText: string, argument: { id: string } | undefined): string {
+  const page = argument && /^(initiative|work-item):[A-Za-z0-9._-]+$/.test(argument.id) ? `#${argument.id}` : null;
+  if (!page || argumentText.split(/\s+/).includes(page)) return argumentText;
+  return `${argumentText.trim()} ${page}`.trim();
+}
+
+/** `/deck [topic] [--save]`, a page picked from its list cited — a private preview card, not a message. */
 export const socialDeckCommand: ChatCommand = {
   trigger: '/deck',
   label: 'Build a presentation from this conversation',
   hint: '<what it is about> · --save',
-  description: `${ASSISTANT_NAME} builds a deck from what you can read of this conversation, or from a recorded call when you pick one, and every slide cites its messages. You see the slides first; nothing is saved until you press Save deck (add --save to store it at once). To cite an initiative or a work item, add #initiative: or #work-item: followed by the last part of its page address.`,
+  description: `${ASSISTANT_NAME} builds a deck from what you can read of this conversation, or from a recorded call when you pick one, and every slide cites its messages. You see the slides first; nothing is saved until you press Save deck (add --save to store it at once). To cite an initiative, type part of its name and pick it from the list.`,
   scope: 'always',
+  argument: { placeholder: 'What it is about, or an initiative to cite', search: (query) => searchDeckPages(query) },
   async run(ctx) {
-    const started = await startDeck(ctx.channel, deckRequestText(ctx.argumentText));
+    const started = await startDeck(ctx.channel, deckRequestText(withPickedPage(ctx.argumentText, ctx.argument)));
     return { kind: 'run', runId: started.runId, pipelineId: started.pipelineId, card: started.card,
       echo: ctx.text.trim() || '/deck', visibility: 'private' };
   },

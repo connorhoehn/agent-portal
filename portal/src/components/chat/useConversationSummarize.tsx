@@ -43,7 +43,7 @@ export interface ConversationSummarize {
   /** The bare menu rows, for a host that runs commands itself. */
   composerCommands: ReturnType<typeof chatCommandsToComposer>;
   /** null: not a command (send it as a message); true: started; false: refused (error is set). */
-  intercept(text: string): Promise<boolean | null>;
+  intercept(text: string, argument?: { id: string; label: string }): Promise<boolean | null>;
   /** The private cards for this conversation, as `localMessages` rows (rich `body`, drawn in the thread). */
   localMessages: WrappedLocalMessage[];
   error: string | null;
@@ -145,12 +145,13 @@ export function useConversationSummarize({ channel, userId, displayName, post, c
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mineWaiting]);
 
-  const intercept = async (text: string): Promise<boolean | null> => {
+  // `argument`: the row picked from the command's argument menu (a /deck page, CO-8), passed on to its run.
+  const intercept = async (text: string, argument?: { id: string; label: string }): Promise<boolean | null> => {
     const parsed = parseChatCommand(text.trim(), commands);
     if (!parsed || !channel) return null;
     try {
       const outcome: RunOutcome = runCommand ? await runCommand(text.trim(), ctx)
-        : await parsed.command.run({ ...ctx, text: text.trim(), argumentText: parsed.argumentText });
+        : await parsed.command.run({ ...ctx, text: text.trim(), argumentText: parsed.argumentText, ...(argument ? { argument } : {}) });
       if (outcome && outcome.kind === 'run' && (!privateOnly || outcome.visibility === 'private')) {
         const instruction = outcome.echo ?? text.trim();
         const kind = isAgentPipeline(outcome.pipelineId) ? 'agent' as const : outcome.pipelineId === TENANT_DECK_PIPELINE_ID ? 'tenantDeck' as const : outcome.pipelineId === DECK_PIPELINE_ID ? 'deck' as const : artifactKindOf(outcome.pipelineId) ?? 'summary' as const;
@@ -223,7 +224,7 @@ export function useConversationSummarize({ channel, userId, displayName, post, c
     trigger: c.trigger, label: c.label,
     ...(c.hint ? { hint: c.hint } : {}), ...(c.description ? { description: c.description } : {}),
     ...(c.disabled ? { disabled: true } : {}), ...(c.argument ? { argument: c.argument } : {}),
-    run: async input => (await interceptRef.current(input.text)) ?? false,
+    run: async input => (await interceptRef.current(input.text, input.argument)) ?? false,
   })), [composerCommands]);
   return { commands: handled, composerCommands, intercept, localMessages: [...localMessages, ...waitingMessages], error, clearError: () => setError(null) };
 }
