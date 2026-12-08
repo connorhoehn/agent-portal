@@ -164,12 +164,17 @@ test('a typed /deck asks for a preview unless --save says to store it at once', 
 test('CO-8: /deck cites a page picked from its list, never a typed id', async () => {
   const { searchDeckPages, withPickedPage } = await import('../socialDecksApi.ts');
   const rows = [{ id: 'p-auth-migration', name: 'Auth Migration' }, { id: 'p-obs', name: 'Observability Platform' }, { id: 7, name: 'bad row' }];
+  const items = [{ id: 'w-12', title: 'Rotate auth keys' }, { id: 'w-13', title: 'Dashboards' }];
   const calls: string[] = [];
-  const doFetch = (async (url: string) => { calls.push(url); return new Response(JSON.stringify(rows), { status: 200 }); }) as never;
-  assert.deepEqual(await searchDeckPages('auth', doFetch), [{ id: 'initiative:p-auth-migration', label: 'Auth Migration', hint: 'Initiative' }]);
+  const doFetch = (async (url: string) => { calls.push(url); return new Response(JSON.stringify(url.includes('/work') ? items : rows), { status: 200 }); }) as never;
+  assert.deepEqual(await searchDeckPages('auth', doFetch), [
+    { id: 'initiative:p-auth-migration', label: 'Auth Migration', hint: 'Initiative' },
+    { id: 'work-item:w-12', label: 'Rotate auth keys', hint: 'Work item' },
+  ], 'initiatives first, then work items');
   assert.deepEqual(await searchDeckPages('a', doFetch), [], 'one letter lists nothing');
   assert.deepEqual(await searchDeckPages('auth', (async () => new Response('{}', { status: 403 })) as never), [], 'a reader with no Work access gets an empty list');
-  assert.deepEqual(calls, ['/api/graph/projects']);
+  assert.deepEqual(calls, ['/api/graph/projects', '/api/graph/work?limit=200']);
+  assert.equal(withPickedPage('Rotate auth keys', { id: 'work-item:w-12' }), 'Rotate auth keys #work-item:w-12');
   assert.equal(withPickedPage('Auth Migration', { id: 'initiative:p-auth-migration' }), 'Auth Migration #initiative:p-auth-migration');
   assert.equal(withPickedPage('Auth Migration #initiative:p-auth-migration', { id: 'initiative:p-auth-migration' }), 'Auth Migration #initiative:p-auth-migration', 'cited once');
   assert.equal(withPickedPage('Release notes', undefined), 'Release notes');

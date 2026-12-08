@@ -153,30 +153,42 @@ export function deckRequestText(argumentText: string): string {
   return [...kept, ...(save ? [] : ['--preview'])].join(' ');
 }
 
-/**
- * CO-8: the page picker behind /deck. Typing after the trigger lists the initiatives this reader can open whose name
- * matches (the library's command argument menu, a combobox); picking one writes its name into the draft and the pick
- * travels with the send as `argument`, so nobody types a page id. A reader with no Work access gets an empty list.
- */
-export async function searchDeckPages(query: string, doFetch: Fetch = fetch): Promise<Array<{ id: string; label: string; hint: string }>> {
-  const want = query.replace(/--\S+/g, '').trim().toLowerCase();
-  if (want.length < 2) return [];
+/** The named rows of a list read, or none when it fails or is not a list. */
+async function namedRows(url: string, field: 'name' | 'title', doFetch: Fetch): Promise<Array<{ id: string; label: string }>> {
   try {
-    const response = await doFetch('/api/graph/projects', { credentials: 'include' });
+    const response = await doFetch(url, { credentials: 'include' });
     if (!response.ok) return [];
     const rows = await response.json() as unknown;
     if (!Array.isArray(rows)) return [];
     return rows
-      .filter((r): r is { id: string; name: string } => !!r && typeof (r as { id?: unknown }).id === 'string' && typeof (r as { name?: unknown }).name === 'string')
-      .filter((r) => r.name.toLowerCase().includes(want))
-      .slice(0, 8)
-      .map((r) => ({ id: `initiative:${r.id}`, label: r.name, hint: 'Initiative' }));
+      .filter((r): r is Record<string, unknown> => !!r && typeof (r as { id?: unknown }).id === 'string' && typeof (r as Record<string, unknown>)[field] === 'string')
+      .map((r) => ({ id: r.id as string, label: r[field] as string }));
   } catch {
     return [];
   }
 }
 
-/** The request text with a picked page cited (`#initiative:<id>`), once; any other argument is ignored. */
+/**
+ * CO-8: the page picker behind /deck. Typing after the trigger lists the initiatives and work items this reader can
+ * open whose name matches (the library's command argument menu, a combobox), initiatives first; picking one writes its
+ * name into the draft and the pick travels with the send as `argument`, so nobody types a page id. A reader with no
+ * Work access gets an empty list.
+ */
+export async function searchDeckPages(query: string, doFetch: Fetch = fetch): Promise<Array<{ id: string; label: string; hint: string }>> {
+  const want = query.replace(/--\S+/g, '').trim().toLowerCase();
+  if (want.length < 2) return [];
+  const [initiatives, items] = await Promise.all([
+    namedRows('/api/graph/projects', 'name', doFetch),
+    namedRows('/api/graph/work?limit=200', 'title', doFetch),
+  ]);
+  const matching = (rows: Array<{ id: string; label: string }>) => rows.filter((r) => r.label.toLowerCase().includes(want));
+  return [
+    ...matching(initiatives).map((r) => ({ id: `initiative:${r.id}`, label: r.label, hint: 'Initiative' })),
+    ...matching(items).map((r) => ({ id: `work-item:${r.id}`, label: r.label, hint: 'Work item' })),
+  ].slice(0, 8);
+}
+
+/** The request text with a picked page cited (`#initiative:<id>` or `#work-item:<id>`), once; any other argument is ignored. */
 export function withPickedPage(argumentText: string, argument: { id: string } | undefined): string {
   const page = argument && /^(initiative|work-item):[A-Za-z0-9._-]+$/.test(argument.id) ? `#${argument.id}` : null;
   if (!page || argumentText.split(/\s+/).includes(page)) return argumentText;
@@ -188,9 +200,9 @@ export const socialDeckCommand: ChatCommand = {
   trigger: '/deck',
   label: 'Build a presentation from this conversation',
   hint: '<what it is about> · --save',
-  description: `${ASSISTANT_NAME} builds a deck from what you can read of this conversation, or from a recorded call when you pick one, and every slide cites its messages. You see the slides first; nothing is saved until you press Save deck (add --save to store it at once). To cite an initiative, type part of its name and pick it from the list.`,
+  description: `${ASSISTANT_NAME} builds a deck from what you can read of this conversation, or from a recorded call when you pick one, and every slide cites its messages. You see the slides first; nothing is saved until you press Save deck (add --save to store it at once). To cite an initiative or a work item, type part of its name and pick it from the list.`,
   scope: 'always',
-  argument: { placeholder: 'What it is about, or an initiative to cite', search: (query) => searchDeckPages(query) },
+  argument: { placeholder: 'What it is about, or an initiative or work item to cite', search: (query) => searchDeckPages(query) },
   async run(ctx) {
     const started = await startDeck(ctx.channel, deckRequestText(withPickedPage(ctx.argumentText, ctx.argument)));
     return { kind: 'run', runId: started.runId, pipelineId: started.pipelineId, card: started.card,
