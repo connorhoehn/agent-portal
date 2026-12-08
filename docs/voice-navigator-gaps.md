@@ -1,6 +1,6 @@
 # The voice navigator: what is still missing
 
-A read-only sweep of the build that landed on 8 November 2026 (`docs/next-steps.md` §11 "Built") against the design (`docs/voice-navigator-spec.md`), the owner's examples and the owner's framing that every intent is "essentially a search in the backend or an activity in the social app". Nothing here is built; every item is sized so one agent can take it in one repository and prove it without AWS. A separate session is debugging the live loop (tool calls that never reached the browser); the packages below assume the loop works against the scripted session (`MOCK_VOICE=1`) and do not touch `middleware/src/lib/voice` or `portal/src/lib/voice` until that session has landed.
+A read-only sweep of the build that landed on 8 November 2026 (`docs/next-steps.md` §11 "Built") against the design (`docs/voice-navigator-spec.md`), the owner's examples and the owner's framing that every intent is "essentially a search in the backend or an activity in the social app". *Status, 7 December 2026:* every package in section 4 is built; this document is the record of the gaps as found.
 
 Tags: **fact** = read in this repository or a sibling checkout (file and line named); **decision** = a choice this document makes so the loop can proceed unless the owner overrides; **in flight** = uncommitted work seen in a sibling worktree.
 
@@ -113,43 +113,7 @@ Facts: `search_people` rows come from the index under `PEOPLE_ACL` (`providers/s
 
 ## 4. Packages
 
-Each package is one agent in one repository, provable without AWS. Nothing in tier 2 or 3 edits `middleware/src/lib/voice` or `portal/src/lib/voice` until the live-debugging session has committed; G4 to G10 touch `catalogue.ts`, `tools.ts` and `actions.ts`, so they start after that landing and run in the order given when they share a file.
-
-**Tier 1, the library (ui-components, one release 2.510.1)**
-
-| id | files | model | done when |
-|---|---|---|---|
-| G1 | `src/components/voice/VoiceDock.tsx`, `VoiceActivityRing.tsx`, stories, `VoiceNoticeCard.tsx`, `COMPONENT_INDEX.md` (finish the `ui-components-voice-size` worktree) | Sonnet | `size="footer"` story renders at control height with xs type; the notice card story; DOM test green |
-| G2 | `src/components/compute/` output tab kind, `CommandOutputPane.tsx`, `openOutputTab` in the compute entry, `compute.d.ts` | Sonnet | a running and a finished output tab story; focusing an existing id; quota shared with shells |
-| G3 | `PresenceAvatars` `detail` tooltip | Sonnet | detail renders in the library tooltip; index row updated |
-
-G1, G2 and G3 run in parallel on branches; the last to merge cuts 2.510.1 and drops the tarball into `portal/vendor` (one release, never a cache-clean mid-install).
-
-**Tier 2, the catalogue (aws-agentcore, after the live-debugging landing)**
-
-| id | files | model | done when |
-|---|---|---|---|
-| G5 | `middleware/src/lib/voice/catalogue.ts`, `portal/src/lib/voice/catalogue.ts`, `tools.ts` (tenant-aware search, `team`) | Sonnet | enum per tenant equals the index types; social mock searches `huddle` |
-| G15 | seeds `assessment/*.cedar`, `pipelines/*.cedar`, `access/*.cedar`, `catalogue.ts` `VOICE_TENANTS`, `portalCommands.ts` page ids, `routes/voice.ts` `MOCK_CALLS` | Sonnet | all five tenants mint read tools only; demo persona sees the dock everywhere (after G5) |
-| G4 | `catalogue.ts` both halves, `tools.ts` (`open_result`, kept results, `contacts` page id) | Sonnet | first row opens after a search; foreign href refused (after G5) |
-| G8 | `catalogue.ts`, `tools.ts` (access scopes), `portalCommands.ts` | Sonnet | approver answers `approvals`; requester refused offline (after G15) |
-| G6 | `catalogue.ts`, `tools.ts` (`activity`) | Sonnet | live calls, missed calls, online, messages, pins from fixtures (after G5) |
-| G10 | `actions.ts`, `VoiceFooterPane.tsx`, `routes/social-plane.ts` (`requestItemId`) | Sonnet | status without Social; actionable post refusal (after G6) |
-| G11 | `client.ts`, `controller.ts`, `routes/voice.ts`, `lib/voice/ledger.ts`, `lib/pricing.ts` defaults, `docs/spend-map.md` | Opus | two ledger rows per session; mock tokens priced |
-| G13 | `routes/voice.ts`, `providers/voice-sessions.ts`, `lib/voice/config.ts` | Opus | daily cap from rows; mock excluded (after G11) |
-
-**Tier 3, the actions and the hardening**
-
-| id | files | model | done when |
-|---|---|---|---|
-| G17 | `VoiceFooterPane.tsx`, `EmbeddedSocial.tsx`, `portal/package.json` pin 2.510.1 | Sonnet | `size="footer"`, output tab, notice, no Tooltip wrap; type-scale e2e green (after tier 1) |
-| G9 | `routes/devbox.ts` (`commandAllowlist` export, `GET /allowlist`), `catalogue.ts`, `actions.ts`, `tools.ts` parsers | Opus | refused phrases never offered; "last night" composes; command text ignored (after G17) |
-| G7 | `catalogue.ts`, `actions.ts`, `ShellCallHost.tsx`, `useSocialCall.ts` (`start_call`) | Opus | cancel starts nothing; one host call; live huddle visible in the footer (after G10) |
-| G12 | `lib/voice/openai.ts` (attach), `routes/voice.ts`, `reaper.ts`, `schema/voice_sessions.sql` additive columns | Opus | provider seconds win over the dock's; fallbacks hold (after G11) |
-| G14 | `routes/social.ts` (join at confirm), `actions.ts`, a two-persona property test | Opus | DM join only on confirm; no payload names an unreadable row (after G7) |
-| G18 | `docs/voice-navigator-spec.md` §4 and §11, `docs/spend-map.md`, `docs/next-steps.md` §11 | Sonnet | the spec matches the build (last) |
-
-Parallel lanes once the live fix has landed: tier 1 (three agents) beside G5 then G15 (one agent, middleware catalogue first) beside G11 then G13 (one Opus agent in the money files). G4, G6, G8 follow G5 serially in one agent because they share `catalogue.ts` and `tools.ts`; G10 follows them. Tier 3 waits on the release and the catalogue lane. Total: about 60 agent-hours.
+All of them are built. The plan that was here (three tiers, G1 to G18, with files, models and order) is in the version history. The library tier (G1 to G3) shipped in ui-components 2.510.x and reached the portal with G17 (`4f93dace`). Each app package has its own commit, titled "Voice navigator G<n>: …" (G18 is `8e1a88c6`). Open voice work is in the ledger.
 
 ## 5. How to verify end to end without AWS
 
