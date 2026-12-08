@@ -151,7 +151,7 @@ function constTable(src) {
 const MACHINE_AUTH = new Set(['requireServiceAuth', 'requireNodeToken', 'requireLabAuth', 'requireRunCompleteAuth', 'requireControlSecret', 'requireMockPlane']);
 const IGNORED_IDENTS = new Set(['stampScenarioHeader', 'enterMockScope', 'changeHints', 'livezHandler', 'healthHandler']);
 const IGNORED_CALLS = new Set(['rateLimit', 'asyncHandler', 'handler', 'handle', 'handleComments', 'mutation', 'start', 'runHandler', 'statusHandler',
-  'approveHandler', 'discardHandler', 'waitingHandler', 'approvalHandler', 'postHandler', 'saveHandler', 'socialHandler', 'express', 'runReadHandlers',
+  'approveHandler', 'discardHandler', 'waitingHandler', 'recentHandler', 'announceHandler', 'approvalHandler', 'postHandler', 'saveHandler', 'socialHandler', 'express', 'runReadHandlers',
   'requireSessionId', 'tenantSearchRouter', 'createHealthHandler', 'changeHints']);
 
 function emptyGate() {
@@ -626,6 +626,7 @@ export const V2_RULES = [
   [/^POST \/api\/(chat\/commands|conversations)(\/summarize)?\/(summarize|diagram|doc|deck|agent)?\/?run$/, 'not-yet', 'queue_work', 'a conversation command run'],
   [/^POST \/api\/(chat\/commands|conversations)(\/summarize)?\/(summarize|diagram|doc|deck|agent)?\/?runs\/:[^/]+\/(post|save)$/, 'not-yet', 'update', 'post or save the finished run'],
   [/^POST \/api\/(chat\/commands|conversations)\/agent\/runs\/:[^/]+\/(approve|discard|approval\/approve|approval\/reject)$/, 'not-yet', 'decide', 'an agent-loop plan or approval step'],
+  [/^POST \/api\/(chat\/commands|conversations)\/agent\/runs\/:[^/]+\/announce$/, 'never', null, 'the once-only message about what an approved /agent loop created is sent by the requester\'s own plan card when the loop ends, never asked for'],
   [/^(PUT|DELETE) \/api\/calls\/:[^/]+\/page$/, 'never', null, 'page sharing is the live call\'s own control'],
   // Decks
   [/^POST \/api\/(initiative-decks\/projects\/:[^/]+|assessment\/teams\/:[^/]+\/decks|pipelines\/runs\/:[^/]+\/decks)$/, 'not-yet', 'queue_work', 'build a deck'],

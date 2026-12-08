@@ -1,7 +1,7 @@
 {
-  "capturedAt": "2026-12-08T11:26:39.368Z",
-  "serverHandlerSha": "d8b7a7f754619c77c40a595f4c8ecf1c0119a779c858b2300840596a273e3dbe",
-  "baseUrl": "http://127.0.0.1:3985",
+  "capturedAt": "2026-12-08T11:55:56.290Z",
+  "serverHandlerSha": "2b14449ee5457a49cbab41b4d190bfd5156b99f07d9836ecaf03bd2f8f20b4ec",
+  "baseUrl": "http://127.0.0.1:3983",
   "personas": [
     "orgiq/admin",
     "assessment/admin",
@@ -3461,6 +3461,9 @@
         ]
       }
     },
+    "GET /api/chat/commands/agent/recent": {
+      "skipped": "HTTP 400 (orgiq/admin); HTTP 400 (assessment/admin); HTTP 400 (anonymous)"
+    },
     "GET /api/chat/commands/agent/runs/:id": {
       "skipped": "no value found for :id under /api/chat/commands/agent/runs (orgiq/admin); no value found for :id under /api/chat/commands/agent/runs (assessment/admin); no value found for :id under /api/chat/commands/agent/runs (anonymous)"
     },
@@ -4076,6 +4079,9 @@
     },
     "GET /api/connections/:name/github/signal": {
       "skipped": "HTTP 400 (orgiq/admin); HTTP 400 (assessment/admin); no value found for :name under /api/connections (anonymous)"
+    },
+    "GET /api/conversations/agent/recent": {
+      "skipped": "HTTP 400 (orgiq/admin); HTTP 400 (assessment/admin); HTTP 400 (anonymous)"
     },
     "GET /api/conversations/agent/runs/:id": {
       "skipped": "no value found for :id under /api/conversations/agent/runs (orgiq/admin); no value found for :id under /api/conversations/agent/runs (assessment/admin); no value found for :id under /api/conversations/agent/runs (anonymous)"
@@ -9183,7 +9189,7 @@
         "points[].bucketStart": "string",
         "points[].count": "number",
         "points[].driftP95": "number",
-        "points[].judgeP50": "number",
+        "points[].judgeP50": "null|number",
         "windowHours": "number"
       },
       "values": {}

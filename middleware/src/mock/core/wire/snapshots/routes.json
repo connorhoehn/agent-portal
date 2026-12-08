@@ -1546,39 +1546,49 @@
       "source": "src/routes/capabilities.ts:484"
     },
     {
+      "method": "GET",
+      "path": "/api/chat/commands/agent/recent",
+      "source": "src/routes/agent-loop.ts:421"
+    },
+    {
       "method": "POST",
       "path": "/api/chat/commands/agent/run",
-      "source": "src/routes/agent-loop.ts:318"
+      "source": "src/routes/agent-loop.ts:416"
     },
     {
       "method": "GET",
       "path": "/api/chat/commands/agent/runs/:id",
-      "source": "src/routes/agent-loop.ts:319"
+      "source": "src/routes/agent-loop.ts:417"
+    },
+    {
+      "method": "POST",
+      "path": "/api/chat/commands/agent/runs/:id/announce",
+      "source": "src/routes/agent-loop.ts:422"
     },
     {
       "method": "POST",
       "path": "/api/chat/commands/agent/runs/:id/approval/approve",
-      "source": "src/routes/agent-loop.ts:323"
+      "source": "src/routes/agent-loop.ts:423"
     },
     {
       "method": "POST",
       "path": "/api/chat/commands/agent/runs/:id/approval/reject",
-      "source": "src/routes/agent-loop.ts:324"
+      "source": "src/routes/agent-loop.ts:424"
     },
     {
       "method": "POST",
       "path": "/api/chat/commands/agent/runs/:id/approve",
-      "source": "src/routes/agent-loop.ts:320"
+      "source": "src/routes/agent-loop.ts:418"
     },
     {
       "method": "POST",
       "path": "/api/chat/commands/agent/runs/:id/discard",
-      "source": "src/routes/agent-loop.ts:321"
+      "source": "src/routes/agent-loop.ts:419"
     },
     {
       "method": "GET",
       "path": "/api/chat/commands/agent/waiting",
-      "source": "src/routes/agent-loop.ts:322"
+      "source": "src/routes/agent-loop.ts:420"
     },
     {
       "method": "POST",
@@ -1771,39 +1781,49 @@
       "source": "src/routes/connections.ts:113"
     },
     {
+      "method": "GET",
+      "path": "/api/conversations/agent/recent",
+      "source": "src/routes/agent-loop.ts:433"
+    },
+    {
       "method": "POST",
       "path": "/api/conversations/agent/run",
-      "source": "src/routes/agent-loop.ts:328"
+      "source": "src/routes/agent-loop.ts:428"
     },
     {
       "method": "GET",
       "path": "/api/conversations/agent/runs/:id",
-      "source": "src/routes/agent-loop.ts:329"
+      "source": "src/routes/agent-loop.ts:429"
+    },
+    {
+      "method": "POST",
+      "path": "/api/conversations/agent/runs/:id/announce",
+      "source": "src/routes/agent-loop.ts:434"
     },
     {
       "method": "POST",
       "path": "/api/conversations/agent/runs/:id/approval/approve",
-      "source": "src/routes/agent-loop.ts:333"
+      "source": "src/routes/agent-loop.ts:435"
     },
     {
       "method": "POST",
       "path": "/api/conversations/agent/runs/:id/approval/reject",
-      "source": "src/routes/agent-loop.ts:334"
+      "source": "src/routes/agent-loop.ts:436"
     },
     {
       "method": "POST",
       "path": "/api/conversations/agent/runs/:id/approve",
-      "source": "src/routes/agent-loop.ts:330"
+      "source": "src/routes/agent-loop.ts:430"
     },
     {
       "method": "POST",
       "path": "/api/conversations/agent/runs/:id/discard",
-      "source": "src/routes/agent-loop.ts:331"
+      "source": "src/routes/agent-loop.ts:431"
     },
     {
       "method": "GET",
       "path": "/api/conversations/agent/waiting",
-      "source": "src/routes/agent-loop.ts:332"
+      "source": "src/routes/agent-loop.ts:432"
     },
     {
       "method": "POST",

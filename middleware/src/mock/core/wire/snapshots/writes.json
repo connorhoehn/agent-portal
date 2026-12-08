@@ -1,7 +1,7 @@
 {
-  "capturedAt": "2026-12-08T11:26:48.253Z",
-  "serverHandlerSha": "d8b7a7f754619c77c40a595f4c8ecf1c0119a779c858b2300840596a273e3dbe",
-  "baseUrl": "http://127.0.0.1:3985",
+  "capturedAt": "2026-12-08T11:56:07.802Z",
+  "serverHandlerSha": "2b14449ee5457a49cbab41b4d190bfd5156b99f07d9836ecaf03bd2f8f20b4ec",
+  "baseUrl": "http://127.0.0.1:3983",
   "policy": "middleware/src/mock/core/wire/write-policy.ts",
   "intercepted": [
     "agentcore",
@@ -1207,7 +1207,7 @@
       ]
     },
     "POST /api/assessment/runs/:runId/stop": {
-      "skipped": "HTTP 409: run is already completed (assessment/admin)",
+      "skipped": "HTTP 404: run not found (assessment/admin)",
       "sent": []
     },
     "POST /api/assessment/submissions/:team/:envelope/links/fetch": {
@@ -1789,6 +1789,12 @@
         "reason": "An /agent run is a durable flow run readable only by the person who started it, from a conversation whose own authority (Social chatAccess with PostMessage, or a tenant family / huddle chat publish) still admits them. Starting one plans a goal (no step runs); Approve and Discard are once-only claims on that plan, an approval step pauses the loop and its approve/reject are once-only decisions by the requester (or, where the tenant's second-approver rule allows, another editor), and Approve then starts the existing summarize, deck, diagram and doc flows as that person's freshly reloaded session. The capture holds neither a run nor a conversation seat, and the loop outlives the request; isolated route tests (agent-loop-social.test.ts, agent-loop-tenant.test.ts, lib/agent-loop) and the headless spec cover these writes."
       }
     },
+    "POST /api/chat/commands/agent/runs/:id/announce": {
+      "refused": {
+        "rule": "agent-loop-run",
+        "reason": "An /agent run is a durable flow run readable only by the person who started it, from a conversation whose own authority (Social chatAccess with PostMessage, or a tenant family / huddle chat publish) still admits them. Starting one plans a goal (no step runs); Approve and Discard are once-only claims on that plan, an approval step pauses the loop and its approve/reject are once-only decisions by the requester (or, where the tenant's second-approver rule allows, another editor), and Approve then starts the existing summarize, deck, diagram and doc flows as that person's freshly reloaded session. The capture holds neither a run nor a conversation seat, and the loop outlives the request; isolated route tests (agent-loop-social.test.ts, agent-loop-tenant.test.ts, lib/agent-loop) and the headless spec cover these writes."
+      }
+    },
     "POST /api/chat/commands/agent/runs/:id/approval/approve": {
       "refused": {
         "rule": "agent-loop-run",
@@ -1918,6 +1924,12 @@
       ]
     },
     "POST /api/conversations/agent/run": {
+      "refused": {
+        "rule": "agent-loop-run",
+        "reason": "An /agent run is a durable flow run readable only by the person who started it, from a conversation whose own authority (Social chatAccess with PostMessage, or a tenant family / huddle chat publish) still admits them. Starting one plans a goal (no step runs); Approve and Discard are once-only claims on that plan, an approval step pauses the loop and its approve/reject are once-only decisions by the requester (or, where the tenant's second-approver rule allows, another editor), and Approve then starts the existing summarize, deck, diagram and doc flows as that person's freshly reloaded session. The capture holds neither a run nor a conversation seat, and the loop outlives the request; isolated route tests (agent-loop-social.test.ts, agent-loop-tenant.test.ts, lib/agent-loop) and the headless spec cover these writes."
+      }
+    },
+    "POST /api/conversations/agent/runs/:id/announce": {
       "refused": {
         "rule": "agent-loop-run",
         "reason": "An /agent run is a durable flow run readable only by the person who started it, from a conversation whose own authority (Social chatAccess with PostMessage, or a tenant family / huddle chat publish) still admits them. Starting one plans a goal (no step runs); Approve and Discard are once-only claims on that plan, an approval step pauses the loop and its approve/reject are once-only decisions by the requester (or, where the tenant's second-approver rule allows, another editor), and Approve then starts the existing summarize, deck, diagram and doc flows as that person's freshly reloaded session. The capture holds neither a run nor a conversation seat, and the loop outlives the request; isolated route tests (agent-loop-social.test.ts, agent-loop-tenant.test.ts, lib/agent-loop) and the headless spec cover these writes."
