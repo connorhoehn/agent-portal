@@ -406,25 +406,36 @@ async function describeFailure(res) {
 // writes, so the two paths cannot drift, and running it with a code already
 // on disk re-keys the machine exactly as a re-pair does.
 function parseArgs(argv) {
-  const out = { pairCode: null, baseUrl: null };
+  const out = { pairCode: null, baseUrl: null, replace: false };
   for (let i = 0; i < argv.length; i += 1) {
     if (argv[i] === '--pair') { out.pairCode = argv[i + 1] ?? null; i += 1; }
+    else if (argv[i] === '--replace') { out.replace = true; }
     else if (argv[i] === '--base') { out.baseUrl = (argv[i + 1] ?? '').replace(/\/$/, '') || null; i += 1; }
   }
   return out;
 }
 
-async function pairWithCode(code, baseUrl) {
+async function pairWithCode(code, baseUrl, replace = false) {
   const label = hostname().replace(/\.local$/, '');
   let existing = {};
   try { existing = JSON.parse(readFileSync(CONFIG_PATH, 'utf8')); } catch { /* first pairing */ }
   const base = baseUrl ?? existing.baseUrl ?? 'http://localhost:3001';
+  // W-13 (WB-55): one token file per computer, so pairing with a second server overwrites the
+  // first server's token and that pairing stops working. Say so BEFORE the claim (a code is
+  // single-use, so refusing afterwards would burn it) and go on only when asked to replace.
+  const otherServer = Boolean(existing.nodeToken) && existing.baseUrl && existing.baseUrl !== base;
+  if (otherServer && !replace) {
+    log.err(`this computer is already paired with ${existing.baseUrl} as ${existing.label ?? label}; pairing with ${base} would replace that token and the earlier pairing would stop working.`);
+    log.info('run the same command with --replace to replace it, or set ORGIQ_PRESENCE_CONFIG to another file to keep both pairings. The code is not spent.', 1);
+    process.exit(1);
+  }
   const res = await fetch(`${base}/api/local-compute/pair/claim`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({
       code,
-      node: { ...(existing.nodeId ? { nodeId: existing.nodeId } : {}), label, platform: `${platform()}/${arch()}` },
+      // The node id is the earlier server's; another server has never heard of it.
+      node: { ...(existing.nodeId && !otherServer ? { nodeId: existing.nodeId } : {}), label, platform: `${platform()}/${arch()}` },
     }),
   });
   if (!res.ok) {
@@ -458,7 +469,7 @@ async function pairWithCode(code, baseUrl) {
     process.exit(1);
   }
   log.ok(`paired as ${label} (${nodeId}) against ${base}`);
-  if (rePaired) log.info('this replaced the previous token on this machine', 1);
+  if (rePaired) log.info(otherServer ? `this replaced the token for ${existing.baseUrl}; that pairing no longer works` : 'this replaced the previous token on this machine', 1);
   log.info(`token written to ${CONFIG_PATH} (0600) — it is shown nowhere else`, 1);
 }
 
@@ -1203,7 +1214,7 @@ async function loop(config) {
 
 const args = parseArgs(process.argv.slice(2));
 if (args.pairCode) {
-  await pairWithCode(args.pairCode, args.baseUrl);
+  await pairWithCode(args.pairCode, args.baseUrl, args.replace);
 }
 
 const config = readConfig();
