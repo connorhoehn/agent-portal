@@ -1,7 +1,6 @@
 // The scripted stand-in for Milo's interview tools (beside the scripted verdict, verdict.ts): what the scripted session's "background agent" passes as the arguments of
 // its tool calls (docs/interviews-tenant-plan.md, "Milo's interview tools"), so walks, tests and the film drive the tools with no
-// model and no spend. The interviews policy adds these rules to the scripted session (meeting-assistant/scripted-session.ts
-// `addScriptRules`); a session follows one only when it was offered that tool (an interview's).
+// model and no spend. The scripted pad writer (writer.ts) follows them.
 //
 //   "...another dozen test cases"       pad_add_tests with that many prepared Two Sum cases (expected values checked by brute
 //                                        force; the starter's own example is left out, as the pad already calls it)
@@ -9,9 +8,19 @@
 //                                        puts `from functools import lru_cache` in instead (the language has it)
 //   "...trie..." / "...helper..."        pad_add_helper with a small Python trie
 //   "...solve it..." / "...solution..."  pad_add_helper whose code defines the question's function: the server refuses it
-import type { ScriptRule } from '../../meeting-assistant/scripted-session.js';
 import { utterance } from '../speak/utterance.js';
 import type { TestCase } from '../testcases/render.js';
+
+export type ScriptStep =
+  | { say: string }
+  | { call: { name: string; args: Record<string, unknown> } };
+
+export interface ScriptRule {
+  id: string;
+  /** Matched against the request with its end punctuation and a leading "please" removed. */
+  match: RegExp;
+  run(m: RegExpMatchArray): ScriptStep;
+}
 
 export const DEFAULT_TEST_CASES = 12;
 export const MAX_TEST_CASES = 20;

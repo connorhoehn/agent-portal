@@ -56,7 +56,6 @@ const ctx = (s: Session) => ({ userId: s.sub, org: s.tenant, role: s.role, displ
 const url = (path: string) => `/api/calls/${CALL}/assistant/${path}`;
 const post = (path: string, user = 'alice', body: object = {}) => request(app).post(url(path)).set('x-user', user).send(body);
 const get = (path: string, user = 'alice') => request(app).get(url(path)).set('x-user', user);
-const devCall = (body: object) => request(app).post(`/api/dev/calls/${CALL}/assistant-tool-call`).send(body);
 const chat = async () => (await chatStore.listMessages(CHANNEL, 100));
 const flush = async () => { for (let i = 0; i < 8; i += 1) await new Promise<void>((r) => setImmediate(r)); };
 /** What Decide picks for the next sentence: a tool with its arguments, or a spoken answer. */
@@ -237,11 +236,9 @@ describe('a write in the call chat', () => {
   });
 });
 
-describe('the dev tool call route', () => {
-  it('the dev call answers 404 with the flag off and 409 with no assistant', async () => {
-    expect((await devCall({ askedBy: 'bob', name: 'search', args: {} })).status).toBe(409);
+describe('the turn routes with the flag off', () => {
+  it('answer 404', async () => {
     mockConfig.meetingAssistant.enabled = false;
-    expect((await devCall({ askedBy: 'bob', name: 'search', args: {} })).status).toBe(404);
     expect((await get('turns', 'bob')).status).toBe(404);
   });
 });

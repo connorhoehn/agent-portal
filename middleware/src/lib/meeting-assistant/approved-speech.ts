@@ -89,62 +89,12 @@ export function spokenWords(text: string | null | undefined): string {
   return words.filter((w, i) => !(w === 'and' && NUMBER_WORDS.has(words[i - 1] ?? '') && NUMBER_WORDS.has(words[i + 1] ?? ''))).join(' ');
 }
 
-/**
- * Is what the session has said so far the start of these words? Its letters, word breaks ignored, are a non-empty prefix of the
- * text's (both sides normalised by spokenWords), so a word cut part way ("fif") still counts and anything changed or added does not.
- */
-export function saidSoFar(asked: string, transcript: string | null | undefined): boolean {
-  const b = spokenWords(transcript).replace(/ /g, '');
-  return b.length > 0 && spokenWords(asked).replace(/ /g, '').startsWith(b);
-}
-/** How old a held frame of approved speech must be before it goes out, while the transcript so far is the start of the text. */
-export const APPROVED_STREAM_LAG_MS = 400;
-/**
- * The most audio one checked character may account for while the line streams (review 1, item 5): audio goes out only as far as
- * the words already checked could have taken to say, at a fast 20 characters a second (speech runs at about 15), so the audio
- * never runs ahead of the checked words, and a transcript that stops advancing stops the audio until it moves again.
- */
-export const APPROVED_MS_PER_CHAR = 50;
-/** Milliseconds of 24 kHz PCM16 mono audio in `bytes` (voice.ts). */
-export const pcmMs = (bytes: number): number => bytes / 48;
-/** The words of `checked` that `releasedMs` of audio can have carried, at APPROVED_MS_PER_CHAR (whole words only). */
-export function heardPart(checked: string, releasedMs: number): string {
-  const max = Math.floor(releasedMs / APPROVED_MS_PER_CHAR);
-  const text = checked.replace(/\s+/g, ' ').trim();
-  if (text.length <= max) return text;
-  const cut = text.slice(0, max + 1);
-  const at = cut.lastIndexOf(' ');
-  return at > 0 ? cut.slice(0, at) : '';
-}
-/**
- * Did the session say these words? The same words in the same order once both sides are normalised (spokenWords), or, failing
- * that, the same letters with the word breaks ignored ("failover" said as "fail over"). Any word added, dropped or changed still
- * fails: it errs on withholding. Empty never matches.
- */
-export function saidVerbatim(asked: string, transcript: string | null | undefined): boolean {
-  const a = spokenWords(asked);
-  if (!a.length) return false;
-  const b = spokenWords(transcript);
-  return a === b || a.replace(/ /g, '') === b.replace(/ /g, '');
-}
 
-/**
- * What the session is sent for a line to say verbatim. Spoken context (`session.commentary.append`) on its own is something the voice
- * talks ABOUT: given an approved question it answered the question, and given the time left it said "Sure, and just so you know,
- * there's still about fifty-nine minutes left" (17 November, real provider). So the line goes as a quoted line to read aloud, and the
- * session's instructions (instructions.ts READ_ALOUD_RULE) say that such a line is read word for word and nothing else is said.
- */
-export function readAloudContent(text: string): string {
-  return `${READ_ALOUD_MARK} ${JSON.stringify(text.trim())}`;
-}
 /** The words that open every line the system hands the voice to read aloud. */
 export const READ_ALOUD_MARK = 'READ ALOUD, word for word, exactly this line and nothing else:';
 
-/** The shortest and longest time an approved utterance may take, from the request to its last frame and its final transcript. */
-export const SAY_MIN_BOUND_MS = 8_000;
+/** The longest time an approved utterance may take, from the request to its last frame. */
 export const SAY_MAX_BOUND_MS = 45_000;
-/** Allowed per character on top of the minimum (speech runs at about 15 characters a second; this is half that speed). */
-export const SAY_MS_PER_CHAR = 70;
 
 /**
  * How long an approved line may wait, unsent, for quiet (nobody speaking, nothing of Milo's running) before it stays in the chat
@@ -184,10 +134,6 @@ export const SAY_SILENCE_WAIT_MS = 4_000;
 export const SAY_BREATH_MS = 300;
 export const SAY_BREATH_WAIT_MS = 3_000;
 
-/** How long the orchestrator waits for the utterance of `text` before it withholds it whole. */
-export function sayBoundMs(text: string): number {
-  return Math.min(SAY_MAX_BOUND_MS, SAY_MIN_BOUND_MS + SAY_MS_PER_CHAR * text.length);
-}
 
 /** What became of an approved utterance: relayed (`spoken`), or in chat only (`posted`); `no-call` when Milo has no run in the call. */
 export type SayOutcome = 'spoken' | 'posted' | 'no-call';

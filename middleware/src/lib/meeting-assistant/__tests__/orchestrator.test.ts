@@ -43,7 +43,7 @@ import { voiceTool } from '../../voice/catalogue.js';
 import { meetingTools } from '../instructions.js';
 import { MemoryAssistantStore } from '../store.js';
 import { MockTranscriptSource } from '../transcript-source.js';
-import { AssistantRuntime, startTurnSweep, TYPED_PAUSED_REPLY, TYPED_UNSUPPORTED_REPLY, READ_TURN_TTL_MS, WRITE_TURN_TTL_MS, classifyCall, describeCall, callOffsets, type RuntimeDeps, type StartContext } from '../orchestrator.js';
+import { AssistantRuntime, startTurnSweep, TYPED_PAUSED_REPLY, READ_TURN_TTL_MS, WRITE_TURN_TTL_MS, classifyCall, describeCall, callOffsets, type RuntimeDeps, type StartContext } from '../orchestrator.js';
 import { newAssistantSession, type AssistantRecord } from '../types.js';
 import { setAssistantStore } from '../store-select.js';
 import { createProposal } from '../proposals.js';
@@ -381,7 +381,6 @@ describe('typed requests in the call chat', () => {
     pick = SEARCH;
     await runtime.onTypedMessage(CALL, ALICE, 'Milo, find the runbooks');
     expect(await turnOf(ALICE)).toMatchObject({ kind: 'read', tool: { name: 'search' } });
-    expect(mockPosts.replies.map((r) => r.text)).not.toContain(TYPED_UNSUPPORTED_REPLY);
   });
 });
 

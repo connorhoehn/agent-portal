@@ -61,7 +61,7 @@ import {
 } from '../lib/meeting-assistant/index.js';
 import { moveAction, nameOf, noticeText, postNoticeQuietly } from '../lib/meeting-assistant/chat.js';
 import { eraseCall } from '../lib/meeting-assistant/erase.js';
-import { assistantRuntime, describeCall, MAX_RESULT_BYTES, RunStillStopping, type StartContext } from '../lib/meeting-assistant/orchestrator.js';
+import { assistantRuntime, describeCall, MAX_RESULT_BYTES, RunStillStopping, turnOwnerAvailable, type StartContext } from '../lib/meeting-assistant/orchestrator.js';
 import { assistantAudio } from '../lib/meeting-assistant/audio-select.js';
 import { floorOf, holdAction, mayHold, HOLD_ACTIONS, type HoldAction } from '../lib/meeting-assistant/handsfree/surface.js';
 import { NOT_SET_UP, preflightAudio, tapArmer, type Preflight } from '../lib/meeting-assistant/media.js';
@@ -70,7 +70,6 @@ import { minutesCounts, summaryParts, summaryWithProposals } from '../lib/meetin
 import { retentionDays } from '../lib/meeting-assistant/retention.js';
 import { owedBy } from '../lib/meeting-assistant/proposal-notify.js';
 import { endAbandonedCall, settleFromRecord } from '../lib/meeting-assistant/reconcile.js';
-import { sessionAvailable } from '../lib/meeting-assistant/session-select.js';
 import { ackedBefore, newAssistantSession, periodOf, sessionOf as recordSession, type AssistantSession } from '../lib/meeting-assistant/types.js';
 import { assistantLimits, type AssistantLimits } from '../lib/meeting-assistant/limits.js';
 import { assistantSpend, listeningSecondsOf, type ReserveOutcome } from '../lib/meeting-assistant/spend.js';
@@ -318,7 +317,7 @@ meetingAssistantRouter.post('/invite', requireAction('InviteMeetingAssistant'), 
     if (completed) await postNoticeQuietly(callId, noticeText.joined(await nameOf(session.sub, session.name), config.meetingAssistant.transcriptRetentionDays, undefined, minutesWordingOf(current.lobby)) + noticeText.nameTwins(await Promise.all([...new Set([...current.presentAtInvite, session.sub])].map((u) => nameOf(u)))));
     res.json(await view((await store.get(callId)) ?? current, callId, session)); return;
   }
-  if (!sessionAvailable()) { console.warn('[meeting-assistant] no live session provider is configured'); throw new AppError(503, NOT_SET_UP); }
+  if (!turnOwnerAvailable()) { console.warn('[meeting-assistant] no turn owner can run here (no voice provider configured)'); throw new AppError(503, NOT_SET_UP); }
 
   const runtime = callChatRuntime();
   const lobby = await runtime.lobbyOf(callId);
@@ -431,7 +430,7 @@ async function rejoin(req: Request, res: Response, session: Session, read: Assis
   if (standing === 'deleted') throw new AppError(409, REJOIN_DELETED);
   if (standing === 'limit') throw new AppError(409, REJOIN_LIMIT);
   if (standing === 'almost') throw new AppError(409, REJOIN_ALMOST);
-  if (!sessionAvailable()) { console.warn('[meeting-assistant] no live session provider is configured'); throw new AppError(503, NOT_SET_UP); }
+  if (!turnOwnerAvailable()) { console.warn('[meeting-assistant] no turn owner can run here (no voice provider configured)'); throw new AppError(503, NOT_SET_UP); }
   // The earlier period's money is booked before a new one starts: a leave whose settlement did not finish is settled from the record now.
   let prior = before;
   if (!recordSession(prior).settled || recordSession(prior).listeningSince != null) {
@@ -539,7 +538,7 @@ function move(to: 'paused' | 'listening' | 'left', from: AssistantRecord['state'
     const store = assistantStore();
     await noteSeat(callId, session);
     const before = await store.get(callId);
-    if (to === 'listening' && before?.state === 'paused' && !sessionAvailable()) { console.warn('[meeting-assistant] no live session provider is configured'); throw new AppError(503, NOT_SET_UP); }
+    if (to === 'listening' && before?.state === 'paused' && !turnOwnerAvailable()) { console.warn('[meeting-assistant] no turn owner can run here (no voice provider configured)'); throw new AppError(503, NOT_SET_UP); }
     // Resuming listens again: a new token and a new tap, so the channel is looked up again first (503, still paused, when it cannot be).
     const pre = to === 'listening' && before?.state === 'paused' ? await preflightAudio(session, callId, before.lobby) : null;
     // Leaving: whoever holds a seat right now was there while Milo was (read before the record becomes `left`, which closes attendance).

@@ -1,9 +1,9 @@
-// MEETING_ASSISTANT_LIVE: off by default, picks the real provider session in the mock world, never in production.
+// MEETING_ASSISTANT_LIVE: off by default, picks the real listening and Decide in the mock world, never in production.
 const mockConfig = { region: 'us-east-1', auth: {}, cognito: {}, mock: { aurora: true }, meetingAssistant: { enabled: true, transcriptRetentionDays: 30 } };
 jest.mock('../../../config.js', () => ({ config: mockConfig }));
 
 import { assertLiveFlagAllowed, liveFlagRequested, liveForced } from '../live-flag.js';
-import { defaultSessionFactory } from '../session-select.js';
+import { turnOwnerAvailable } from '../orchestrator.js';
 
 const saved = { live: process.env['MEETING_ASSISTANT_LIVE'], key: process.env['OPENAI_API_KEY'], env: process.env['NODE_ENV'], model: process.env['VOICE_MODEL'], deleg: process.env['LIVE_DELEGATION_MODEL'] };
 const restore = (k: string, v: string | undefined) => { if (v === undefined) delete process.env[k]; else process.env[k] = v; };
@@ -27,25 +27,21 @@ describe('the flag', () => {
   });
 });
 
-describe('which session the mock world gets', () => {
-  it('the scripted one by default, even when a provider key is configured', () => {
-    delete process.env['MEETING_ASSISTANT_LIVE']; process.env['OPENAI_API_KEY'] = 'test-key-not-real';
-    expect(defaultSessionFactory(Date.now)?.kind).toBe('scripted');
+describe('can the turn owner run here (the invite, invitation back and resume check it)', () => {
+  it('in the mock world always: its listening and Decide are scripted', () => {
+    delete process.env['MEETING_ASSISTANT_LIVE']; delete process.env['OPENAI_API_KEY'];
+    expect(turnOwnerAvailable()).toBe(true);
   });
 
-  it('the provider\'s with the flag on and the key configured; none (so the invite says 503) when the key is missing', () => {
+  it('with the flag on, only with the provider key (its transcriber is the real one); so the invite says 503 without it', () => {
     process.env['MEETING_ASSISTANT_LIVE'] = '1'; process.env['OPENAI_API_KEY'] = 'test-key-not-real';
-    process.env['LIVE_DELEGATION_MODEL'] = process.env['LIVE_DELEGATION_MODEL'] ?? 'gpt-6-luna';
-    const s = defaultSessionFactory(Date.now);
-    expect(s === null ? 'none' : s.kind).toBe('openai'); // constructed only; it opens no socket until start()
+    expect(turnOwnerAvailable()).toBe(true);
     delete process.env['OPENAI_API_KEY'];
-    expect(defaultSessionFactory(Date.now)).toBeNull();
+    expect(turnOwnerAvailable()).toBe(false);
   });
 
-  it('never the provider\'s in production, flag or not', () => {
+  it('the flag means nothing in production', () => {
     process.env['MEETING_ASSISTANT_LIVE'] = '1'; process.env['OPENAI_API_KEY'] = 'test-key-not-real'; process.env['NODE_ENV'] = 'production';
-    mockConfig.mock.aurora = true;
-    // The mock world itself is off in production, so this is the ordinary production choice: the provider when configured. The flag changed nothing.
     expect(liveForced()).toBe(false);
   });
 });

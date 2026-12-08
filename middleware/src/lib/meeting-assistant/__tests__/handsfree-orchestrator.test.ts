@@ -40,7 +40,7 @@ jest.mock('../chat.js', () => {
 import { LineIntake } from '../intake.js';
 import { MemoryAssistantStore } from '../store.js';
 import { MockTranscriptSource } from '../transcript-source.js';
-import { AssistantRuntime, TYPED_UNSUPPORTED_REPLY, type StartContext } from '../orchestrator.js';
+import { AssistantRuntime, type StartContext } from '../orchestrator.js';
 import { SessionEmitter, SessionTextUnsupported, type LiveMeetingSession, type SessionEvents, type SessionStartInput } from '../session.js';
 import { newAssistantSession } from '../types.js';
 import { setAssistantStore } from '../store-select.js';
@@ -58,34 +58,12 @@ const ALICE = 'u-alice', BOB = 'u-bob', CAROL = 'u-carol';
 const T0 = Date.parse('2026-11-13T12:00:00.000Z');
 const flush = async () => { for (let i = 0; i < 6; i += 1) await new Promise<void>((r) => setImmediate(r)); };
 
-class FakeSession extends SessionEmitter implements LiveMeetingSession {
-  readonly kind = 'openai' as const;
-  readonly acceptsText = false;
-  readonly answers: Array<[string, string]> = [];
-  readonly audio: Buffer[] = [];
-  private readonly open = new Set<string>();
-  closed = false;
-  async start(_i: SessionStartInput) { /* open */ }
-  pendingInputText() { return ''; }
-  appendAudio(b: Buffer) { this.audio.push(b); }
-  sendText(): void { throw new SessionTextUnsupported(); }
-  answerToolCall(id: string, output: string) { if (this.closed || !this.open.delete(id)) return false; this.answers.push([id, output]); return true; }
-  appendContext() { return true; }
-  /** Server lines asked for (`sayVerbatim`): sent at once; the test plays their frames and ends them. */
-  readonly asked: Array<{ id: string; text: string; ended: (t: string | null) => void; answersTurn?: boolean }> = [];
-  sayVerbatim(id: string, text: string, ended: (t: string | null) => void, sent?: () => void, opts?: { answersTurn?: boolean }) { this.asked.push({ id, text, ended, ...(opts?.answersTurn ? { answersTurn: true } : {}) }); sent?.(); return true; }
-  cancelSay() { /* forgotten */ }
-  async close() { if (this.closed) return; this.closed = true; this.emit('closed', { reason: 'close_requested' }); }
-  call(id: string, name: string, args: unknown, askedBy?: string) { this.open.add(id); this.emit('toolCall', { callId: id, name, args, atMs: 0, ...(askedBy ? { askedBy } : {}) }); }
-  fire<K extends keyof SessionEvents>(type: K, event: SessionEvents[K]) { this.emit(type, event); }
-}
 
 let now: number;
 let store: MemoryAssistantStore;
 let intake: LineIntake;
 let runtime: AssistantRuntime;
 let listening: FakeListening | null;
-let made = 0;
 let sent: number[];
 /** The call's seats as the gateway reports them (null: the orchestrator's default roster). */
 let seats: Array<{ userId: string; active: boolean }> | null = null;
@@ -97,9 +75,9 @@ const pcm = (tag: number) => Buffer.alloc(4800, tag);
 let floors: Array<{ type: string; channel: string; handsfree: boolean; floor: { userId: string } | null }> = [];
 
 async function boot(withSides = true): Promise<void> {
-  listening = null; made = 0; sent = []; floors = [];
+  listening = null; sent = []; floors = [];
   runtime = new AssistantRuntime({
-    store: () => store, intake: () => intake, clock: () => now, makeSession: () => { made += 1; return new FakeSession(); },
+    store: () => store, intake: () => intake, clock: () => now,
     rolesOf: async () => ['member'], audio: audioTap, ...(seats ? { seats: async () => seats! } : {}), voiceSink: (_c, frame) => { sent.push(frame.data.seq); return true; }, floorSink: (_c, frame) => { floors.push(frame); return true; },
     ...(withSides ? { handsfree: (_call: unknown, clock: HandsfreeClock) => { listening = new FakeListening(clock as unknown as FakeClock); return { listening: listening as never }; } } : {}),
   }, { tickMs: 0 });
@@ -152,23 +130,18 @@ describe('the turn owner seam', () => {
     await boot();
     expect(runtime.handsfreeRun(CALL)).toBeInstanceOf(TurnOwner);
     expect(runtime.sessionOf(CALL)).toBeInstanceOf(OwnerSession);
-    expect(made).toBe(0);
   });
 
-  it('no listening side in this process: the room mix through the session it is given', async () => {
+  it('no listening side in this process: nothing could hear the call, so Milo does not start', async () => {
     off = registerMeetingAssistantPolicy('orgiq:initiative', contract);
-    await boot(false);
-    expect(runtime.handsfreeRun(CALL)).toBeNull();
-    expect(runtime.sessionOf(CALL)).toBeInstanceOf(FakeSession);
-    audioTap.sink!.append(pcm(5));
-    expect((runtime.sessionOf(CALL) as unknown as FakeSession).audio).toHaveLength(1);
+    await expect(boot(false)).rejects.toThrow(/no turn owner/);
+    expect(runtime.isRunning(CALL)).toBe(false);
   });
 
   it("a Work call (the default policy) runs on the turn owner too: no speech-to-speech session", async () => {
     await boot();
     expect(runtime.handsfreeRun(CALL)).toBeInstanceOf(TurnOwner);
     expect(runtime.sessionOf(CALL)).toBeInstanceOf(OwnerSession);
-    expect(made).toBe(0);
   });
 
   it('a named sentence is decided once (store: false), its fixed line is logged, posted and then said; the room mix reaches no session', async () => {
@@ -184,7 +157,6 @@ describe('the turn owner seam', () => {
     await new Promise<void>((r) => setTimeout(r, 150)); // the frame has played out
     // No provider session exists to hear the room or to be kept alive.
     audioTap.sink!.append(pcm(2));
-    expect(made).toBe(0);
     expect(bodies).toHaveLength(1);
     expect(bodies[0]!.store).toBe(false);
     expect(JSON.stringify(bodies[0]!.input)).toContain('Milo, is my approach right?');
@@ -266,7 +238,6 @@ describe('Work on the turn owner (the default policy, catalogue tools in the ask
     expect(await miloLines()).toEqual([say]);
     expect(mockPosts.replies).toEqual([{ text: say, askedBy: ALICE, askedByName: 'Alice' }]);
     expect(sent).toHaveLength(1);
-    expect(made).toBe(0);
   });
 
   it('a typed "@Milo" request is the person\'s own sentence: the same turn runs as them, with no "only spoken requests" reply', async () => {
@@ -277,7 +248,6 @@ describe('Work on the turn owner (the default policy, catalogue tools in the ask
     await until(async () => (await runtime.turnsFor(CALL, ALICE)).length === 1);
     const [turn] = await runtime.turnsFor(CALL, ALICE);
     expect(turn).toMatchObject({ askedBy: ALICE, kind: 'read', tool: { name: 'search', args: { query: 'login' } } });
-    expect(mockPosts.replies.map((r) => r.text)).not.toContain(TYPED_UNSUPPORTED_REPLY);
   });
 
   it('a write: a confirm card for the asker, and nothing said or posted as done before it is confirmed', async () => {

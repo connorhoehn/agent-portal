@@ -51,7 +51,6 @@ const url = (path: string) => `/api/calls/${CALL}/assistant/${path}`;
 const post = (path: string, user = 'alice', body: object = {}) => request(app).post(url(path)).set('x-user', user).send(body);
 const get = (path: string, user = 'alice') => request(app).get(url(path)).set('x-user', user);
 const inject = (body: object) => request(app).post(`/api/dev/calls/${CALL}/transcript-lines`).send(body);
-const devCall = (body: object) => request(app).post(`/api/dev/calls/${CALL}/assistant-tool-call`).send(body);
 const chat = async () => (await chatStore.listMessages(CHANNEL, 100));
 const flush = async () => { for (let i = 0; i < 8; i += 1) await new Promise<void>((r) => setImmediate(r)); };
 /** A spoken request, then the quiet that lets the detector close it. */

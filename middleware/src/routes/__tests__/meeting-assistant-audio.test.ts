@@ -6,10 +6,6 @@ jest.mock('../../config.js', () => ({ config: mockConfig }));
 jest.mock('../../providers/identity.js', () => ({ getUser: jest.fn() }));
 jest.mock('../../providers/projects.js', () => ({ getProject: jest.fn() }));
 jest.mock('../../providers/work-items.js', () => ({ getWorkItem: jest.fn() }));
-// The invite, resume and invite-back routes still ask the room-mix session factory whether a session could be made
-// (routes/meeting-assistant.ts `sessionAvailable`), and under the forced-live flag that factory wants the provider's key. The call runs on the
-// turn owner, which needs no such session, so the gate says yes and no session module is loaded. (A seam the room-mix deletion removes.)
-jest.mock('../../lib/meeting-assistant/session-select.js', () => ({ sessionAvailable: () => true, makeSession: () => null }));
 const mockInviters = new Set<string>();
 jest.mock('../../lib/authz.js', () => ({
   resolveSession: (req: { session?: unknown }) => req.session,
@@ -258,11 +254,13 @@ describe('arming the tap from invite, pause and resume (the real audio path)', (
   beforeEach(() => {
     calls.length = 0; asked.length = 0; channel = ARN;
     process.env['MEETING_ASSISTANT_LIVE'] = '1'; // the mock world with the forced-live flag: real audio is the path, budgets stay mock
+    // The invite asks whether the turn owner can run here (`turnOwnerAvailable`): under the flag its transcriber wants the provider's key.
+    process.env['OPENAI_API_KEY'] = 'test-key-not-real';
     (mockConfig.meetingAssistant as unknown as { media: object }).media = { url: 'http://media.local', adminToken: 'admin-token', sinkBaseUrl: 'http://host.docker.internal:3953' };
       setChannelResolver({ channelOf: async (_s, callId, lobby) => { asked.push(`${callId}|${lobby}`); return channel; } });
     setTapArmer(new TapArmer({ client, audio: () => audio, clock: () => clock, sleep: async () => undefined, notify: async () => undefined }));
   });
-  afterEach(() => { setTapArmer(null); setChannelResolver(null); delete process.env['MEETING_ASSISTANT_LIVE']; });
+  afterEach(() => { setTapArmer(null); setChannelResolver(null); delete process.env['MEETING_ASSISTANT_LIVE']; delete process.env['OPENAI_API_KEY']; });
 
   it('invite derives the channel from the call on the server (a channel in the body is ignored), arms one tap, and pause deletes it', async () => {
     const res = await post('invite', 'alice', { channelArn: 'arn:evil' });

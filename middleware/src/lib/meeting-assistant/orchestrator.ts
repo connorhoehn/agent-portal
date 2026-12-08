@@ -22,27 +22,25 @@
 import { randomBytes } from 'node:crypto';
 import { getUser, listUsers } from '../../providers/identity.js';
 import { hashToolArgs, voiceTool } from '../voice/catalogue.js';
-import { serverToolDef } from './server-tools.js';
 import { ASSISTANT_NAME, CANNOT_HEAR_NOTICE, NO_WORDS_NOTICE } from './chat-types.js';
 import {
   nameOf, noticeText, postAction, postApprovedAnswer, postNoticeQuietly, postPrivately, postReply, moveAction,
 } from './chat.js';
-import { isPrivateRead, meetingInstructions, meetingWrites } from './instructions.js';
+import { isPrivateRead, meetingWrites } from './instructions.js';
 import { NOT_PERMITTED_PUBLIC } from './work-turn.js';
 import { limitsOfCall, linesForModels, payerOf, policyCallOf, policyForLobby, turnPolicyOf, type MeetingAssistantPolicy, type PolicyCall } from './policy.js';
 import { TurnOwner } from './turn/turn-owner.js';
 import type { CatalogueRun } from './turn/act.js';
 import { OwnerSession } from './turn/owner-session.js';
 import type { TurnPolicy } from './turn/types.js';
-import { VoicedTimeline, TranscriptLag, attribute, splitBySpeaker } from './attribution.js';
+import { VoicedTimeline } from './voiced.js';
 import { OUT_RATE } from './mixer.js';
 import { AssistantSpeech, VOICE_FRAME_MS, VoiceRelay, voiceChannel, type VoiceSink } from './voice.js';
 import { floorOf, type FloorView } from './handsfree/surface.js';
-import { ASKER_WINDOW_MS, VOICE_PROMPT_WINDOW_MS, VoiceGate, type VoiceGateWhy } from './voice-gate.js';
 import type { AudioIntake } from './audio-intake.js';
 import type { TapArmer } from './media.js';
 import { assistantAudio } from './audio-select.js';
-import { findAddress, NAME_ALTERNATION, nameLock, parseCommand, type DetectorEvent } from './detector.js';
+import { findAddress, NAME_ALTERNATION, type DetectorEvent } from './detector.js';
 import { assistantIntake } from './intake-select.js';
 import { assistantStore } from './store-select.js';
 import { callChatRuntime } from '../call-chat.js';
@@ -52,29 +50,27 @@ import { assistantSpend, currentListeningSecondsOf, listeningSecondsOf, settleFi
 import type { AssistantStore } from './store.js';
 import type { LineIntake } from './intake.js';
 import { canSpeakOnRecord } from './intake.js';
-import { makeSession } from './session-select.js';
+import { liveForced } from './live-flag.js';
+import { mockTranscriptEnabled } from './transcript-source.js';
+import { voiceProviderConfigured } from '../voice/openai.js';
 import { MAX_NAMED, MAX_STATEMENT_CHARS, ProposalInputError, closeProposals, createProposal, onProposalConsented } from './proposals.js';
 import { consentStatus, namedStatement, peopleSaid, resolvePeople, updateStatement, type PersonRole } from './named-people.js';
 import type { RosterEntry } from './minutes.js';
 import { hookProposalNotices, notifyOpenProposals } from './proposal-notify.js';
 import { checkBeforeClaim, expireProposalTurn, finishProposal, startProposal, type ProposalRunDeps } from './proposal-run.js';
 import { DecisionWatcher, defaultWatcherDeps } from './decision-watcher.js';
-import { MAX_PROVIDER_ERRORS, type LiveMeetingSession, type ProviderErrorInfo, type SayOptions, type SessionEvents } from './session.js';
+import { type LiveMeetingSession, type ProviderErrorInfo, type SayOptions } from './session.js';
 import { trace } from './trace.js';
 import { createListeningSide } from './handsfree/listening.js';
 import { transcriptionMeter } from './usage-meter.js';
 import { openAiTranscriberFactory } from '../voice/openai-transcribe.js';
 import { type HandsfreeClock, type HandsfreeRun, type HeardLine, type ListeningSide } from './handsfree/types.js';
-import { APPROVED_MS_PER_CHAR, APPROVED_STREAM_LAG_MS, heardPart, pcmMs, saidSoFar, saidVerbatim, sayBoundMs, SAY_BREATH_MS, SAY_BREATH_WAIT_MS, SAY_QUIET_MAX_WAIT_MS, SAY_QUIET_STEP_MS, SAY_QUIET_WAIT_MS, SAY_SILENCE_MS, SAY_SILENCE_WAIT_MS, speakableText, type SayOutcome, type SayResult, type SayWithheldWhy } from './approved-speech.js';
-import { periodOf, periodRequests, sessionOf, type TranscriptLine, type AssistantRecord, type AssistantTurn, type TurnKind, type TurnStatus } from './types.js';
+import { type SayOutcome, type SayResult, type SayWithheldWhy } from './approved-speech.js';
+import { periodOf, periodRequests, sessionOf, type AssistantRecord, type AssistantTurn, type TurnKind, type TurnStatus } from './types.js';
 
 export const READ_TURN_TTL_MS = 90_000;
 export const WRITE_TURN_TTL_MS = 10 * 60_000;
 /** How far back from a tool call the asker is looked for and the name lock reads (decision 3); the voice gate's prompt window too. */
-export { ASKER_WINDOW_MS };
-/** Tool calls one addressed request may make; the next is refused with "too many steps". */
-export const MAX_CALLS_PER_REQUEST = 3;
-export const TYPED_UNSUPPORTED_REPLY = `${ASSISTANT_NAME} only hears spoken requests in this call. Say "${ASSISTANT_NAME}" and ask aloud.`;
 /** A typed request while Milo is paused: said once per person per pause. */
 export const TYPED_PAUSED_REPLY = `${ASSISTANT_NAME} is paused and did not take that. Ask again once it is listening.`;
 const TYPED_MENTION = new RegExp(`(^|[^\\w])@(?:${NAME_ALTERNATION})\\b`, 'i');
@@ -83,12 +79,8 @@ const TYPED_MENTION = new RegExp(`(^|[^\\w])@(?:${NAME_ALTERNATION})\\b`, 'i');
  * so the typed path and the spoken one share one rule ("Milo grain prices are up" typed is not a request; "Hey Milo, ..." is).
  */
 export const addressesAssistant = (text: string): boolean => TYPED_MENTION.test(text) || findAddress(text) !== null;
-/** Replacements after an unexpected close (a dropped socket, a provider close) per call. */
-export const MAX_REPLACEMENTS = 3;
 /** Replacements for a transcript stall (`checkHearing`) per call: their own budget, so a stall never spends a dropped socket's. */
 export const MAX_STALL_REPLACEMENTS = 2;
-/** The provider's session is replaced this long before its `expires_at` (about two hours after it starts). */
-export const SESSION_EXPIRY_MARGIN_MS = 5 * 60_000;
 /** A failed replacement is retried after each of these delays; when they are spent Milo leaves (audit B9). */
 export const REPLACEMENT_RETRY_MS: readonly number[] = [1000, 3000, 9000];
 /**
@@ -109,10 +101,6 @@ const voicedSince = (timeline: VoicedTimeline, fromMs: number): number =>
 /** The most a tool call's arguments may weigh, as JSON, and the most a browser's result may weigh. */
 export const MAX_ARGS_BYTES = 4096;
 export const MAX_RESULT_BYTES = 16 * 1024;
-/** How many unmatched delegation times a run keeps. */
-export const MAX_DELEGATIONS = 16;
-/** A delegation older than this before a function call is not matched to it. */
-export const DELEGATION_MAX_AGE_MS = 60_000;
 const RECENT_TRANSCRIPT_MS = 5 * 60_000;
 const RECENT_TRANSCRIPT_LINES = 60;
 
@@ -160,7 +148,6 @@ export interface RuntimeDeps {
   store: () => AssistantStore;
   intake: () => LineIntake;
   clock: () => number;
-  makeSession: (clock: () => number) => LiveMeetingSession | null;
   /** The asker's roles in `tenant` (their grants), for the per-asker catalogue check. */
   rolesOf: (userId: string, tenant: string) => Promise<string[]>;
   /** Called when a call's run ends (dismissed, left or abandoned), with what the sessions reported. Spend settles here. */
@@ -187,7 +174,7 @@ export interface RuntimeDeps {
   seats?: (callId: string) => Promise<Array<{ userId: string; active: boolean }>>;
   /**
    * The per-person listening side for one call (handsfree/listening.ts), used by the turn owner for a call whose policy has the turn
-   * contract. Absent (or null for this call): the call runs the room-mix path.
+   * contract. Absent (or null for this call): nothing hears the call, and the invite fails.
    */
   handsfree?: (call: PolicyCall, clock: HandsfreeClock, roster: () => readonly string[]) => { listening: ListeningSide } | null;
 }
@@ -202,97 +189,12 @@ export interface FinishedEvent {
   period?: number;
 }
 
-type CallState = 'open' | 'answered' | 'dropped';
-
-/**
- * Who a spoken reply belongs to (audit B1, re-audit F1). A run has ONE current context, set only by `answer()`; people speaking never
- * change it, except that a later line addressing Milo supersedes it. `muted` means the continuation is not posted (a refused call, a
- * private answer, an expired read).
- */
-export interface ReplyContext {
-  modelCallId: string;
-  asker: string | null;
-  visibility: 'public' | 'muted';
-  answeredAt: number;
-  /** The latest line stored when the context was set: only a line stored after it can end the context (the order decides, not the clocks). */
-  lastSeq?: number;
-  /**
-   * The answer was a write's card ("Waiting for <name>"): Milo's first words about it ("I have asked Vera to confirm.") are spoken but
-   * not posted, since the card already says so. Cleared by that first utterance, or once the card is decided.
-   */
-  card?: true;
-}
-/** How soon after a bare "Milo?" the same person's next line is the request it announced. */
-export const BARE_NAME_FOLLOW_MS = 8_000;
-const BARE_NAME = new RegExp(`^\\s*((hey|hi|ok|okay)[\\s,]+)?(?:${NAME_ALTERNATION})[\\s.,!?…]*$`, 'i');
-
-/**
- * The lines a spoken answer can be for, oldest first. A bare "Milo?" asks nothing yet: what Milo says to it ("Yes?") answers nobody,
- * and the same person's next line, a few seconds later, is the request even without the name.
- */
-export function replyAddressing(lines: readonly TranscriptLine[]): TranscriptLine[] {
-  const out: TranscriptLine[] = [];
-  const bareAt = new Map<string, number>();
-  for (const l of lines) {
-    const bare = BARE_NAME.test(l.text);
-    const announced = l.userId !== null && (bareAt.get(l.userId) ?? -Infinity) >= l.at - (l.endMs !== undefined && l.startMs !== undefined ? l.endMs - l.startMs : 0) - BARE_NAME_FOLLOW_MS;
-    if (l.userId !== null) { if (bare) bareAt.set(l.userId, l.at); else bareAt.delete(l.userId); }
-    if (bare) continue;
-    const hit = findAddress(l.text);
-    // "Milo, pause" / "Milo, leave" addresses Milo but asks nothing: never the request a later answer belongs to.
-    if (hit) { const command = parseCommand(hit.rest); if (command === 'pause' || command === 'dismiss') continue; }
-    if (hit !== null || announced) out.push(l);
-  }
-  return out;
-}
-
-/** A public reply context covers speech this long after its answer; a muted one only the short continuation (counted from `answeredAt`). */
-export const REPLY_CONTEXT_TTL_MS = 20_000;
-
-/**
- * One delegation: the model began working on a request at `at` (epoch ms). Its work first produces either a function call (the
- * call takes this delegation: `callId`) or a spoken message (a plain answer worked out by the second model). Speech that begins
- * before that first item is the short acknowledgement the voice gives as it hands the work over (the real provider speaks it at
- * once, before the function call arrives). `asker` is who addressed Milo at `at` (judged then, audit S2), for a delegated plain answer.
- */
-interface Delegation {
-  at: number;
-  /**
-   * The moment the request is judged at, on the lines' clock. Lines carry the provider's audio times and the delegation the server's
-   * wall clock; the two differ by up to a few seconds (the paid runs saw the request line end 0.2 to 2 s after its own delegation). Every line
-   * stored before the delegation was heard before it, so the moment is the later of the delegation and the end of those lines
-   * (bounded by DELEGATION_LINE_SKEW_MS). Set once `asker` resolves.
-   */
-  judgeAt: number;
-  /** The latest line stored before the delegation (set with `judgeAt`): a line after it was spoken after the work began. */
-  lastSeq: number | null;
-  readyAt: number | null;
-  item: 'message' | 'function_call' | null;
-  acknowledged: boolean;
-  answered: boolean;
-  callId: string | null;
-  asker: Promise<{ userId: string | null; seq: number | null }>;
-}
-export const MUTED_CONTEXT_TTL_MS = 8_000;
-/** An utterance is the short acknowledgement of an open call only when it starts this soon after the call's delegation moment. */
-export const ACKNOWLEDGEMENT_WINDOW_MS = 6_000;
-/** A line must end this long after a delegation to count as spoken after it (a line's reported end can run a little late). */
-const ACKNOWLEDGEMENT_LINE_MARGIN_MS = 1_000;
-/**
- * A sanity bound only: how far the end of a line heard before a delegation (or before Milo's first word) may lie after that moment's
- * wall-clock time and still count as before it. The order the events arrived in is what decides: the paid runs saw the provider's
- * audio clock start up to 2 s ahead of the server's and then gain about 1.3 s every 100 s, so over a long call the two drift far apart.
- */
-export const DELEGATION_LINE_SKEW_MS = 5 * 60_000;
-/** The "could not tell who asked" reply is posted at most this often per call. */
-export const UNASKED_NOTICE_EVERY_MS = 30_000;
 /** How often the seat roster is read to record who is present while Milo is. */
 export const ATTENDANCE_EVERY_MS = 15_000;
 /** A hands-free run reads the seats this often: someone who left has their lane (and its paid transcription stream) closed. */
 export const HANDSFREE_SEATS_EVERY_MS = 5_000;
 /** The process writes "still alive" on each listening record this often (audit M5); a restart closes the listening period there. */
 export const HEARTBEAT_EVERY_MS = 30_000;
-export const UNASKED_REPLY = `${ASSISTANT_NAME} could not tell who asked. Ask again.`;
 
 /** One call's live state. Plain data plus the session; every behaviour is a method of the runtime. */
 interface CallRun {
@@ -303,7 +205,6 @@ interface CallRun {
   /** The period of Milo in the call this run serves (`StartContext.period`). */
   period: number;
   session: LiveMeetingSession | null;
-  unsubscribers: Array<() => void>;
   /** Session timeline start on the wall clock, and a counter that makes caption ids unique across sessions. */
   sessionStartedAt: number;
   /**
@@ -313,47 +214,11 @@ interface CallRun {
   callStartedAt: number;
   sessionNo: number;
   pieceNo: number;
-  /** The latest end time of a line this session stored (epoch ms, on the audio timeline the lines use). */
-  lastLineAt: number;
-  /** The latest seq of a line this session stored, and that seq as of the previous delegation (the start of the model's current turn). */
-  lastLineSeq: number;
-  /** Input transcripts received this session, and the end (epoch ms, lines' clock) of each recent one by its number. */
-  inputNo: number;
-  inputEndAt: Map<number, number>;
-  /** Which input transcript (by number) each recent stored line came from: lines split from one heard turn share it. */
-  lineInput: Map<number, number>;
-  /** How late the provider's transcript stamps run behind the voiced timeline (ms), measured from the stamps and the voices; see `estimateLag`. */
-  lag: TranscriptLag;
-  /** When the second model's messages became ready (epoch ms), not yet spoken: the next utterance after one speaks it. */
-  readyMessages: number[];
-  delegationSeq: number;
   timeline: VoicedTimeline;
-  calls: Map<string, CallState>;
-  /** The model's call id behind each turn that is waiting on the asker's browser. */
-  turnCalls: Map<string, string>;
-  /** Tool calls made so far for each addressed request, keyed by asker and the line that addressed Milo (decision: a cap on chained calls). */
-  requestCalls: Map<string, number>;
-  /** People already told that typed requests are not heard in this call. */
-  /** Who was told this listening stretch that typed requests are not heard (cleared on resume), and who was told Milo is paused (this pause). */
-  typedNoticed: Set<string>;
   typedPausedNoticed: Set<string>;
-  holding: Set<string>;
-  /** The one current reply context, and each answered call's own (for a session that says which call its speech continues). */
-  reply: ReplyContext | null;
-  replyById: Map<string, ReplyContext>;
-  /** When each tool call of this session was received and answered (null: still open). */
-  callTimes: Map<string, { openedAt: number; answeredAt: number | null; acknowledged: boolean }>;
-  /** Sequence numbers of addressing lines already answered (by a tool call's context or a plain answer): each gets one answer. */
-  answeredLines: Set<number>;
-  /** Addressing lines a tool call took as its request (line seq to the model's call id): that call's context answers them. */
-  claimedLines: Map<number, string>;
-  /** The moments the provider said the model began working on a request, the latest MAX_DELEGATIONS (see `Delegation`). */
-  delegations: Delegation[];
-  lastUnaskedNoticeAt: number;
   attendanceAt: number;
   /** When the heartbeat (session.lastAliveAt, and the figures to settle) was last written. */
   heartbeatAt: number;
-  intentionalClose: boolean;
   /**
    * The deaf watchdog (`checkHearing`): when people's audio last reached the session, when the session last gave a transcript, when
    * the current watch began (it starts again whenever the watch does not apply: no session, Milo speaking, nobody to hear), and the
@@ -367,7 +232,6 @@ interface CallRun {
   usageSeconds: number;
   tokens: { input: number; output: number; cached: number };
   totals: { seconds: number; input: number; output: number; cached: number };
-  replacements: number;
   /** Replacements spent on transcript stalls (MAX_STALL_REPLACEMENTS), apart from `replacements`. */
   stallReplacements: number;
   /** Milo speaks aloud in this call (the record's `voice`, cached so a frame does not read the store). */
@@ -375,28 +239,9 @@ interface CallRun {
   /** Set the moment a pause begins and cleared when a session is open again, so no frame is relayed in between. */
   voiceHeld: boolean;
   relay: VoiceRelay;
-  /** In front of the relay: a speaking turn nobody asked for is held, then withheld (voice-gate.ts). */
-  gate: VoiceGate;
   /** When the last relayed frame ends playing (epoch ms): frames released together after a hold play one after another. 0 when nothing is queued to play. */
   playhead: number;
-  /** When the latest heard line that addressed Milo ended (epoch ms; not an echo), or a request was handed to a text session. */
-  addressedAt: number;
-  /** Tool calls of this session that passed the name lock (the server's own check that the asker addressed Milo). */
-  addressedCalls: Set<string>;
-  /** When the server last told the session news about addressed work (`tellSession`), epoch ms. */
-  newsAt: number;
   speech: AssistantSpeech;
-  /**
-   * Approved lines asked of the session and not yet over, oldest first (approved-speech.ts). The session says them one at a time in
-   * this order (its own queue holds the unsent ones), so the first is the one in flight; each later one's quiet wait starts when
-   * the one before it is over. Only the first is ever released: a later line whose utterance is complete waits, held, until the
-   * one before it has finished going out through the gate and the relay (`releaseNext`), so two lines never play at once.
-   */
-  approvals: ApprovedHold[];
-  /** True only while the held frames of a checked approved utterance are being handed to the gate (its reason is then `approved`). */
-  releasingApproved?: boolean;
-  /** When the provider says the open session ends (epoch ms), or null when it did not say. */
-  expiresAt: number | null;
   sessionKind: 'openai' | 'scripted';
   /** Serialises session changes (pause, resume, replacement) so two never overlap. */
   chain: Promise<void>;
@@ -450,6 +295,8 @@ export const PRIVATE_FALLBACK = 'Your answer is in your notifications.';
 /** What a private read posts when it did not work. */
 export const PRIVATE_FAILED = `${ASSISTANT_NAME} could not get that. Ask again.`;
 export const PRIVATE_SAY_MAX = 600;
+/** The call chat's line for a private read: who was answered, never what (audit B2). */
+export const privatelyAnswered = (name: string): string => `Answered privately for ${name}.`;
 /** How long the turn owner waits for the asker's browser to answer a read before it gives the floor back (a later answer is posted). */
 export const OWNER_READ_WAIT_MS = 20_000;
 /** The longest line the turn owner says for a read: two short sentences. */
@@ -629,47 +476,9 @@ export function callOffsets(run: { sessionStartedAt: number; callStartedAt: numb
   return { startMs, endMs: Math.max(startMs, e.endMs + shift) };
 }
 
-/** An approved utterance in flight: what was asked, the session asked, and its frames, held in memory only until it is checked. */
-interface ApprovedHold {
-  id: string;
-  text: string;
-  session: LiveMeetingSession;
-  /** Its frames as they arrived (`at`, the runtime clock), the first `sent` of them already handed to the gate. */
-  frames: Array<{ pcm: Buffer; last: boolean; at: number }>;
-  sent: number;
-  /** The transcript so far is the start of the text (approved-speech.ts `saidSoFar`): frames old enough may go out. */
-  prefixOk: boolean;
-  /** The longest transcript checked as the start of the text: the audio released may not run past what it accounts for. */
-  checked: string;
-  /** Milliseconds of its audio handed to the gate so far. */
-  releasedMs: number;
-  /** The relay's count when its first frame went out (null until then): `spoken` means the relay sent some of its frames. */
-  relayedBefore: number | null;
-  /** When its first frame could first have gone out (runtime clock), the start of its wait for silence (SAY_SILENCE_WAIT_MS). */
-  silenceFrom?: number;
-  /** The next look at the held frames while some are not out yet (`streamApproved`). */
-  tick: ReturnType<typeof setTimeout> | null;
-  /** The bound: withheld whole when the utterance is not complete by then. */
-  timer: ReturnType<typeof setTimeout> | null;
-  /** Checked and going out (the bound no longer applies). */
-  releasing: boolean;
-  /** Its utterance is complete (the session's transcript of it), waiting for its turn to be released. */
-  heard?: { transcript: string | null };
-  /** Start the wait for quiet (SAY_QUIET_WAIT_MS of the room's time): at once, or when the line before it is over. */
-  waitForQuiet: () => void;
-  finish: (outcome: SayOutcome, why: SayWithheldWhy | 'relayed') => void;
-}
-
-/** The approved line asked for as `say`, while it is not over. */
-const approvalOf = (run: { approvals: readonly ApprovedHold[] }, say: string): ApprovedHold | undefined => run.approvals.find((h) => h.id === say);
-
-
-/** How far ahead of its playout an approved utterance is queued on the relay (2 s: under the relay's 3 s cap). */
-const APPROVED_AHEAD_FRAMES = 20;
 
 export class AssistantRuntime {
   private readonly runs = new Map<string, CallRun>();
-  private saySeq = 0;
   /** Per call, the stops and leaves still finishing (a run's `stop`, a dismissal's follow-up): `settled` waits for them. */
   private readonly stopping = new Map<string, Set<Promise<void>>>();
   private readonly extending = new Map<string, Promise<void>>();
@@ -756,14 +565,13 @@ export class AssistantRuntime {
     this.watchIntake();
     const call: PolicyCall = { callId: ctx.callId, lobby: ctx.lobby ?? null, tenant: ctx.tenant };
     const run: CallRun = {
-      ctx, call, policy: policyForLobby(call.lobby), period: ctx.period ?? 1, session: null, unsubscribers: [], sessionStartedAt: 0, callStartedAt: this.now(), sessionNo: 0, pieceNo: 0, lastLineAt: 0, lastLineSeq: 0, delegationSeq: 0, inputNo: 0, inputEndAt: new Map(), lineInput: new Map(), lag: new TranscriptLag(), readyMessages: [], timeline: new VoicedTimeline(),
-      calls: new Map(), turnCalls: new Map(), requestCalls: new Map(), typedNoticed: new Set(), typedPausedNoticed: new Set(), holding: new Set(), reply: null, replyById: new Map(), callTimes: new Map(), answeredLines: new Set(), claimedLines: new Map(), delegations: [], lastUnaskedNoticeAt: -Infinity, attendanceAt: -Infinity, heartbeatAt: -Infinity,
-      intentionalClose: false, heardAt: -Infinity, transcribedAt: -Infinity, watchFrom: this.now(), deaf: null, usageSeconds: 0, tokens: { input: 0, output: 0, cached: 0 },
-      totals: { seconds: 0, input: 0, output: 0, cached: 0 }, replacements: 0, stallReplacements: 0, voice: false, voiceHeld: false, approvals: [],
-      relay: new VoiceRelay(ctx.callId, voiceChannel(ctx.callId), () => this.deps.voiceSink ?? defaultVoiceSink), gate: null as unknown as VoiceGate, playhead: 0, addressedAt: -Infinity, addressedCalls: new Set(), newsAt: -Infinity, speech: new AssistantSpeech(), expiresAt: null, sessionKind: 'scripted', chain: Promise.resolve(), lineChain: Promise.resolve(), providerErrorCount: 0, echoLinesDropped: 0, providerErrors: [], finished: false,
+      ctx, call, policy: policyForLobby(call.lobby), period: ctx.period ?? 1, session: null, sessionStartedAt: 0, callStartedAt: this.now(), sessionNo: 0, pieceNo: 0, timeline: new VoicedTimeline(),
+      typedPausedNoticed: new Set(), attendanceAt: -Infinity, heartbeatAt: -Infinity,
+      heardAt: -Infinity, transcribedAt: -Infinity, watchFrom: this.now(), deaf: null, usageSeconds: 0, tokens: { input: 0, output: 0, cached: 0 },
+      totals: { seconds: 0, input: 0, output: 0, cached: 0 }, stallReplacements: 0, voice: false, voiceHeld: false,
+      relay: new VoiceRelay(ctx.callId, voiceChannel(ctx.callId), () => this.deps.voiceSink ?? defaultVoiceSink), playhead: 0, speech: new AssistantSpeech(), sessionKind: 'scripted', chain: Promise.resolve(), lineChain: Promise.resolve(), providerErrorCount: 0, echoLinesDropped: 0, providerErrors: [], finished: false,
       handsfree: false, owner: null, hfTurns: 0, floorSent: '', hfSeatsAt: -Infinity, hfGone: new Set(), ownerWaits: new Map(),
     };
-    run.gate = this.makeGate(run);
     this.runs.set(ctx.callId, run);
     // The record's switch (a restarted call keeps it) and its period; read after the run is registered so two invites never both start.
     try {
@@ -802,14 +610,14 @@ export class AssistantRuntime {
     if (!run || run.finished) return;
     run.voiceHeld = true; this.dropVoice(run, true); // nothing is relayed (or held) from the moment a pause begins
     this.deps.watcher?.pause(callId); // no wait or check carries across a pause
-    await this.serial(run, async () => { await this.closeSession(run, 'pause'); run.reply = null; run.replyById.clear(); });
+    await this.serial(run, async () => { await this.closeSession(run, 'pause'); });
     await this.closeListening(callId, run.period);
   }
 
   async resume(callId: string): Promise<void> {
     const run = this.runs.get(callId);
     if (!run || run.finished) return;
-    run.typedNoticed.clear(); run.typedPausedNoticed.clear(); // a new listening stretch: each person is told again, once
+    run.typedPausedNoticed.clear(); // a new listening stretch: each person is told again, once
     await this.serial(run, async () => {
       if (run.session) return;
       await this.openSession(run, await this.recentLines(callId));
@@ -936,29 +744,16 @@ export class AssistantRuntime {
   }
 
   private async openSession(run: CallRun, recent: Awaited<ReturnType<AssistantRuntime['recentLines']>>): Promise<void> {
-    // A call whose policy has the turn contract is heard and answered by the turn owner, which needs no speech-to-speech session:
-    // its slot holds a session that opens nothing with the provider (turn/owner-session.ts), so nothing is kept alive or billed.
+    // Every call is heard and answered by the turn owner, which needs no speech-to-speech session: its slot holds a session that
+    // opens nothing with the provider (turn/owner-session.ts), so nothing is kept alive or billed.
     const turnPolicy = run.handsfree ? turnPolicyOf(run.policy) : null;
-    const made = turnPolicy ? new OwnerSession() : this.deps.makeSession(this.deps.clock);
-    if (!made) throw new Error('no live session is available in this process');
+    if (!turnPolicy) throw new Error('this call has no turn owner: its policy has no turn contract or no listening side is available');
     if (run.owner) await this.endHandsfree(run);
-    const session: LiveMeetingSession = made;
-    run.sessionNo += 1; run.pieceNo = 0; run.lastLineAt = 0; run.lastLineSeq = 0; run.delegationSeq = 0; run.inputNo = 0; run.inputEndAt = new Map(); run.lineInput = new Map(); run.lag = new TranscriptLag(); run.readyMessages = []; run.timeline = new VoicedTimeline();
+    const session: LiveMeetingSession = new OwnerSession();
+    run.sessionNo += 1; run.pieceNo = 0; run.timeline = new VoicedTimeline();
     run.usageSeconds = 0; run.tokens = { input: 0, output: 0, cached: 0 };
-    run.calls = new Map(); run.addressedCalls = new Set(); this.dropVoice(run, false); run.turnCalls = new Map(); run.holding = new Set(); run.reply = null; run.replyById = new Map(); run.callTimes = new Map(); run.answeredLines = new Set(); run.claimedLines = new Map(); run.delegations = []; run.intentionalClose = false;
-    run.expiresAt = null;
-    this.wire(run, session);
+    this.dropVoice(run, false);
     run.sessionKind = session.kind;
-    if (!turnPolicy) {
-      const tools = await run.policy.sessionTools(run.call);
-      await session.start({
-        // A call whose policy relays nothing the model says on its own tells the model so: it never answers anyone, it only reads the
-        // lines the system hands it (and, offered tools, hands what they do to its backend and says nothing). Otherwise its own reply
-        // to a request runs over the line handed it to read.
-        instructions: meetingInstructions({ tenant: run.ctx.tenant, roster: run.ctx.roster, recordName: run.ctx.recordName, recent, readAloudOnly: !run.policy.relaysLiveSpeech(run.call), delegates: tools.tools.length > 0 }),
-        ...tools,
-      });
-    }
     run.session = session;
     run.sessionStartedAt = this.now();
     run.heartbeatAt = -Infinity; // the first tick writes one at once
@@ -1057,11 +852,6 @@ export class AssistantRuntime {
    */
   private onHeardLine(run: CallRun, l: HeardLine): Promise<void> {
     run.transcribedAt = this.now(); run.deaf = null;
-    // Milo's own voice heard back through a microphone is not a person's line: not stored, only counted (as with the flag off).
-    if (run.voice && run.speech.isEcho({ text: l.text, startAt: run.sessionStartedAt + l.startMs, endAt: run.sessionStartedAt + l.endMs })) {
-      run.echoLinesDropped += 1; trace('line.echo', { startMs: l.startMs, endMs: l.endMs });
-      return run.lineChain;
-    }
     const scope = `${run.period}.${run.sessionNo}`;
     const next = run.lineChain.then(async () => {
       run.pieceNo += 1;
@@ -1069,7 +859,6 @@ export class AssistantRuntime {
         userId: l.userId, text: l.text, at: l.at, ...callOffsets(run, l), captionId: l.captionId ? `${l.captionId}@${scope}` : `hf:${scope}:${run.pieceNo}`,
         ...(l.participantId ? { participantId: l.participantId } : {}), ...(l.speakerName ? { speakerName: l.speakerName } : {}),
       });
-      if (outcome.stored) { run.lastLineAt = Math.max(run.lastLineAt, outcome.stored.at); run.lastLineSeq = Math.max(run.lastLineSeq, outcome.stored.seq); }
       trace('line', { piece: `hf:${run.sessionNo}:${run.pieceNo}`, seq: outcome.stored?.seq ?? null, userId: l.userId, startMs: l.startMs, endMs: l.endMs, stored: outcome.stored !== null, hf: true });
     });
     run.lineChain = next.catch((err: unknown) => { console.warn('[meeting-assistant] heard line failed', (err as Error).message); });
@@ -1085,11 +874,9 @@ export class AssistantRuntime {
     if (run.owner) await this.endHandsfree(run);
     const session = run.session;
     if (!session) return;
-    run.intentionalClose = true;
     run.session = null;
     try { await session.close(); } catch (e) { console.warn('[meeting-assistant] session close failed', (e as Error).message); }
     this.foldUsage(run);
-    for (const off of run.unsubscribers.splice(0)) off();
     // A read waiting on its asker has no session to answer now; a write behind its card does not need one.
     if (why === 'pause') await this.expireOpenTurns(run, true, 'paused');
   }
@@ -1100,113 +887,18 @@ export class AssistantRuntime {
     void this.store.patchSession(run.ctx.callId, { sessionKind: run.sessionKind, usageSeconds: run.totals.seconds, tokensIn: run.totals.input, tokensOut: run.totals.output, tokensCached: run.totals.cached }, { period: run.period }).catch(() => undefined);
   }
 
-  private wire(run: CallRun, session: LiveMeetingSession): void {
-    const guard = <E>(fn: (e: E) => Promise<void> | void) => (e: E) => {
-      void Promise.resolve().then(() => fn(e)).catch((err: unknown) => console.warn('[meeting-assistant] session event failed', (err as Error).message));
-    };
-    run.unsubscribers.push(
-      // Hands-free: the session hears only the routed person, so its input transcript is never a stored line (the listening side's
-      // per-person lines are); it only says when the provider closed that person's turn.
-      session.on('inputTranscript', guard((e: SessionEvents['inputTranscript']) => this.onInput(run, e))),
-      session.on('outputTranscript', guard((e: SessionEvents['outputTranscript']) => this.onOutput(run, e))),
-      session.on('toolCall', guard((e: SessionEvents['toolCall']) => this.onToolCall(run, e))),
-      session.on('usage', (e) => {
-        run.usageSeconds = Math.max(run.usageSeconds, e.seconds);
-        if (e.backendTokens) run.tokens = { input: e.backendTokens.inputTokens, output: e.backendTokens.outputTokens, cached: e.backendTokens.cachedTokens };
-      }),
-      // The moment the model began working on a request, kept until a function call takes it (a scripted session names its asker).
-      session.on('delegation', (e) => {
-        if (session.kind === 'scripted') return;
-        const at = run.sessionStartedAt + e.atMs;
-        // Judged once every line heard before the delegation is stored (the provider flushes the request line just before it).
-        const d: Delegation = { at, judgeAt: at, lastSeq: null, readyAt: null, item: null, acknowledged: false, answered: false, callId: null, asker: Promise.resolve({ userId: null, seq: null }) };
-        // The request line was emitted just before this event, and its write is queued on the next microtask (`guard`): wait
-        // one microtask before reading the chain, so the chain read already holds it.
-        d.asker = Promise.resolve().then(() => run.lineChain).then(() => {
-          // Read at once, before any line heard after the delegation is stored (those are chained behind this one).
-          d.judgeAt = Math.max(at, Math.min(run.lastLineAt, at + DELEGATION_LINE_SKEW_MS));
-          const turn = { fromSeq: run.delegationSeq, toSeq: run.lastLineSeq };
-          // (Lines this session stored itself; when it stored none, the time rule below is used.)
-          d.lastSeq = run.lastLineSeq > 0 ? run.lastLineSeq : null;
-          run.delegationSeq = run.lastLineSeq;
-          return this.findAsker(run.ctx.callId, d.judgeAt, turn);
-        }).then((f) => (f.ok ? { userId: f.userId, seq: f.seq } : { userId: null, seq: null }), () => ({ userId: null, seq: null }));
-        run.delegations.push(d);
-        trace('delegation', { at });
-        if (run.delegations.length > MAX_DELEGATIONS) run.delegations.shift();
-      }),
-      session.on('messageReady', (e) => {
-        if (session.kind === 'scripted') return;
-        run.readyMessages.push(run.sessionStartedAt + e.atMs);
-        if (run.readyMessages.length > MAX_DELEGATIONS) run.readyMessages.shift();
-        run.gate.poke();
-      }),
-      session.on('delegationReady', (e) => {
-        if (session.kind === 'scripted') return;
-        const d = run.delegations[run.delegations.length - 1];
-        if (!d || d.readyAt !== null) return;
-        d.readyAt = run.sessionStartedAt + e.atMs; d.item = e.item;
-        trace('delegation.ready', { at: d.at, readyAt: d.readyAt, item: e.item });
-      }),
-      session.on('outputAudio', (e) => this.onOutputAudio(run, session, e)),
-      session.on('outputTranscript', (e) => {
-        // An approved utterance's words wait, unheard, for its frames: they join the span its release opens (the echo guard).
-        if (e.say !== undefined) {
-          const a = approvalOf(run, e.say);
-          if (run.voice && a) run.speech.noteText(this.now(), e.text, e.final, true);
-          // Each word checked as it comes: the frames it covers may go out (a word changed, added or run on stops them).
-          if (a && !a.releasing) {
-            a.prefixOk = saidSoFar(a.text, e.text);
-            if (a.prefixOk && e.text.length > a.checked.length) a.checked = e.text;
-            this.streamApproved(run, a);
-          }
-          return;
-        }
-        // Words for frames the gate holds wait for those frames; words for a withheld turn were never heard and are dropped.
-        const g = run.gate.phase();
-        if (run.voice && g !== 'dropping') run.speech.noteText(this.now(), e.text, e.final, g === 'held');
-      }),
-      session.on('expires', (e) => { run.expiresAt = e.atMs; }),
-      session.on('closed', guard((e: SessionEvents['closed']) => this.onClosed(run, session, e.reason))),
-      session.on('error', (e) => {
-        console.warn('[meeting-assistant] session error', e.info?.code ?? e.message);
-        run.providerErrorCount += 1;
-        if (e.info) { run.providerErrors.push(e.info); if (run.providerErrors.length > MAX_PROVIDER_ERRORS) run.providerErrors.shift(); }
-      }),
-    );
-  }
 
-  private async onClosed(run: CallRun, session: LiveMeetingSession, reason: string): Promise<void> {
-    if (run.intentionalClose || run.finished || run.session !== session) return;
-    // An unexpected close (decision 11): replace the session with the last minutes of the call as context, a few times at most.
-    run.session = null;
-    if (run.owner) void this.endHandsfree(run);
-    this.dropVoice(run, false); // what the lost session was saying is never finished
-    this.deps.audio?.suspend(run.ctx.callId); // the tap stays, its audio waits for the new session (and its time base)
-    this.foldUsage(run);
-    for (const off of run.unsubscribers.splice(0)) off();
-    await this.expireOpenTurns(run, true, 'replaced');
-    await this.reopen(run, reason, 'drop');
-  }
 
   /**
-   * Milo has no session and the call still wants one: open a replacement with the last minutes as context. An unexpected close
-   * (`drop`) counts against MAX_REPLACEMENTS, a transcript stall (`stall`) against MAX_STALL_REPLACEMENTS; the planned replacement
-   * before the provider's expiry (null) against neither. A spent budget leaves through giveUp.
+   * The deaf watch replaced Milo's turn owner and the call still wants one: open a new one, counted on MAX_STALL_REPLACEMENTS.
+   * A spent budget leaves through giveUp.
    */
-  private async reopen(run: CallRun, reason: string, budget: 'drop' | 'stall' | null): Promise<void> {
+  private async reopen(run: CallRun, reason: string): Promise<void> {
     const record = await this.store.get(run.ctx.callId);
     if (!record || record.state !== 'listening') return;
-    if (budget === 'drop') {
-      if (run.replacements >= MAX_REPLACEMENTS) { await this.giveUp(run); return; }
-      run.replacements += 1;
-      await this.store.patchSession(run.ctx.callId, { replacements: run.replacements });
-    } else if (budget === 'stall') {
-      if (run.stallReplacements >= MAX_STALL_REPLACEMENTS) { await this.giveUp(run); return; }
-      run.stallReplacements += 1;
-    }
-    const count = budget === 'drop' ? `, replacement ${run.replacements}` : budget === 'stall' ? `, stall replacement ${run.stallReplacements}` : '';
-    console.warn(`[meeting-assistant] replacing session for ${run.ctx.callId} (${reason})${count}`);
+    if (run.stallReplacements >= MAX_STALL_REPLACEMENTS) { await this.giveUp(run); return; }
+    run.stallReplacements += 1;
+    console.warn(`[meeting-assistant] replacing session for ${run.ctx.callId} (${reason}), stall replacement ${run.stallReplacements}`);
     // The first attempt is at once; a failed one is retried after 1, 3 and 9 seconds (audit B9). The waits run OUTSIDE the
     // serial chain, so a pause or a dismiss is never held up behind them, and each attempt re-checks that it is still wanted.
     for (let attempt = 0; attempt <= REPLACEMENT_RETRY_MS.length; attempt += 1) {
@@ -1219,7 +911,6 @@ export class AssistantRuntime {
         if (run.finished) return;
         if (run.session) { opened = true; return; }
         try { await this.openSession(run, await this.recentLines(run.ctx.callId)); opened = true; } catch (e) {
-          for (const off of run.unsubscribers.splice(0)) off();
           console.warn('[meeting-assistant] replacement failed', (e as Error).message);
         }
       });
@@ -1229,25 +920,22 @@ export class AssistantRuntime {
   }
 
   /**
-   * Close the open session on purpose and open a fresh one with the same context, through the replacement path an unexpected close
-   * takes. Waiting reads expire, as for a pause. Before the provider's expiry it is planned and not counted; a deaf session
-   * (`checkHearing`) is a fault counted on the stall budget, so a session that keeps coming back deaf ends in giveUp.
+   * Close the turn owner on purpose and open a fresh one (a deaf call, `checkHearing`). Waiting reads expire, as for a pause. It is
+   * counted on the stall budget, so a call that keeps coming back deaf ends in giveUp.
    */
-  private async replaceSession(run: CallRun, reason: string, budget: 'stall' | null): Promise<void> {
+  private async replaceSession(run: CallRun, reason: string): Promise<void> {
     let closed = false;
     await this.serial(run, async () => {
       const session = run.session;
       if (!session || run.finished) return;
       closed = true;
-      run.intentionalClose = true;
       run.session = null;
       this.deps.audio?.suspend(run.ctx.callId); // the tap stays; its audio waits for the new session
       try { await session.close(); } catch (e) { console.warn('[meeting-assistant] session close failed', (e as Error).message); }
       this.foldUsage(run);
-      for (const off of run.unsubscribers.splice(0)) off();
       await this.expireOpenTurns(run, true, 'replaced');
     });
-    if (closed && !run.finished) await this.reopen(run, reason, budget);
+    if (closed && !run.finished) await this.reopen(run, reason);
   }
 
   /** Milo has no session and cannot get one: leave with a notice, stop intake and audio, settle spend and write the minutes (once). */
@@ -1287,114 +975,26 @@ export class AssistantRuntime {
     return run.session !== null;
   }
 
-  voiceStats(callId: string): { voiceFramesRelayed: number; voiceFramesDropped: number; voiceFramesWithheld: number; voiceUtterancesWithheld: number } {
+  voiceStats(callId: string): { voiceFramesRelayed: number; voiceFramesDropped: number } {
     const run = this.runs.get(callId);
-    return {
-      voiceFramesRelayed: run?.relay.relayed ?? 0, voiceFramesDropped: run?.relay.dropped ?? 0,
-      voiceFramesWithheld: run?.gate.withheldFrames ?? 0, voiceUtterancesWithheld: run?.gate.withheldUtterances ?? 0,
-    };
+    return { voiceFramesRelayed: run?.relay.relayed ?? 0, voiceFramesDropped: run?.relay.dropped ?? 0 };
   }
 
-  /**
-   * One frame of what Milo said aloud. Relayed only while the call's voice is on, the call is listening (this session is the open
-   * one and no pause has begun) and the run has not ended; otherwise it is simply not sent (and not counted: it never was audio for
-   * anyone). The provider sends voiced frames only (live-session.ts), so nothing flows while the model is quiet.
-   *
-   * WHAT MAY BE SPOKEN: only speech someone asked for. The model is told to stay silent unless addressed, but it does not always, and
-   * its audio arrives long before the utterance's transcript is final (the chat side drops an unprompted remark; that comes too late
-   * for the voice). So every speaking turn passes the gate (voice-gate.ts), which decides at its first frame and holds that decision
-   * for the whole turn, through the pauses between its sentences, until Milo has been silent for a gap. It goes out at once when
-   * someone addressed Milo in the last VOICE_PROMPT_WINDOW_MS (a heard line by the
-   * detector's own rule, an echo of Milo excluded, including what the session has heard but not yet flushed), or when Milo has
-   * addressed work in flight (a tool call that passed the name lock and is still open, a live PUBLIC reply context, or the second
-   * model's message ready and unspoken; a muted context never counts). Otherwise it is held, unsent and in memory only, for at most
-   * VOICE_GATE_HOLD_MS while the reason may still arrive (the provider often speaks before it flushes the request's transcript), then
-   * released in order or withheld whole. Nothing is filtered by content: after audit repair B2 a private answer never reaches the
-   * shared session, so what is asked for is safe to hear. Milo counts as heard (the echo guard) only for frames actually relayed, each
-   * at the moment it plays: a burst released after a hold plays 100 ms a frame from the release on, so its tail is heard (and may
-   * echo) up to the hold's length later than its frames were sent.
-   */
-  private onOutputAudio(run: CallRun, session: LiveMeetingSession, e: SessionEvents['outputAudio']): void {
-    if (run.owner) return; // the turn owner speaks with its own voice: nothing the session says is relayed
-    // Approved speech (sayHeldText): the frames of the utterance asked for are held, and go out only as its transcript shows them to
-    // be the approved words (`streamApproved`, then `releaseApproved`); a frame tagged for any other request is dropped; and while one is outstanding nothing else the session says is relayed.
-    if (e.say !== undefined) {
-      const a = approvalOf(run, e.say);
-      if (a && !a.releasing && a.session === session && run.session === session) {
-        a.frames.push({ pcm: e.pcm, last: e.last === true, at: this.now() });
-        this.streamApproved(run, a);
-      }
-      return;
-    }
-    if (run.approvals.length) return;
-    if (!run.voice || run.voiceHeld || run.finished || run.session !== session || !run.policy.relaysLiveSpeech(run.call)) return;
-    run.gate.frame(e.pcm, e.last === true);
-  }
 
-  private makeGate(run: CallRun): VoiceGate {
-    return new VoiceGate({
-      now: () => this.now(),
-      allowed: () => this.voiceWanted(run),
-      send: (pcm, last) => {
-        if (!run.voice || run.voiceHeld || run.finished || !run.session) return;
-        // Playout: a frame plays once the frames before it have (a released burst plays over its length, not at the instant it went).
-        const playAt = Math.max(this.now(), run.playhead);
-        run.speech.noteFrame(playAt);
-        run.playhead = playAt + VOICE_FRAME_MS;
-        run.relay.push(pcm, last);
-      },
-      decided: (decision, heldMs, why) => {
-        if (decision === 'withheld') run.speech.forgetUnheard();
-        trace('voice', { decision, heldMs, why });
-      },
-    });
-  }
 
-  /** Forget what Milo was about to say: the gate's held frames and its words for them; with `relay`, also what is queued to go out (and its playout). */
+  /** Forget what Milo was about to say; with `relay`, also what is queued to go out (and its playout). */
   private dropVoice(run: CallRun, relay: boolean): void {
-    for (const hold of [...run.approvals]) hold.finish('posted', 'voice-off');
     if (relay) { run.relay.clear(); run.playhead = 0; }
-    run.gate.clear();
     run.speech.forgetUnheard();
   }
 
-  /** Tell the session news about addressed work (a write done, failed, declined or expired): what Milo says about it next is wanted. */
-  private tellSession(run: CallRun | null | undefined, text: string): void {
-    if (!run?.session?.appendContext(text)) return;
-    run.newsAt = this.now();
-    run.gate.poke();
-  }
 
-  /** Why Milo's voice is wanted right now (the gate's two conditions), or null when nobody asked. */
-  private voiceWanted(run: CallRun): VoiceGateWhy | null {
-    // 0. An approved utterance, checked whole, is being let through (sayHeldText): the only reason it opens for.
-    if (run.releasingApproved) return 'approved';
-    const now = this.now();
-    // 1. Someone addressed Milo just now, or is addressing it now (heard, not yet flushed).
-    if (now - run.addressedAt <= VOICE_PROMPT_WINDOW_MS) return 'addressed';
-    const pending = run.session?.pendingInputText() ?? '';
-    if (pending && findAddress(pending) !== null && !(run.voice && run.speech.isEcho({ text: pending, startAt: now, endAt: now }))) return 'hearing';
-    // 2. Addressed work in flight.
-    for (const id of run.addressedCalls) if (run.calls.get(id) === 'open') return 'call';
-    const c = run.reply;
-    if (c && c.visibility === 'public' && this.contextLive(c, now)) return 'reply';
-    if (now - run.newsAt < REPLY_CONTEXT_TTL_MS) return 'reply';
-    // The second model's words belong to the latest answer: after a muted one (a private or refused call) they open nothing.
-    const mutedNow = !!c && c.visibility === 'muted' && this.contextLive(c, now);
-    if (!mutedNow && run.readyMessages.some((m) => m <= now && now - m < ASKER_WINDOW_MS)) return 'message';
-    return null;
-  }
 
   /**
-   * Say words the SERVER holds aloud in this call, on its own live session, through its own gate and relay (interviews decision 9):
-   * an approved question, a repeat of it, the time left, the one fixed refusal. The caller has already logged the words and posted
-   * them in the call chat. The session is asked to say `text` verbatim; the utterance it produces is held, and its frames go out
-   * through the call's VoiceGate with the reason `approved` as the session's transcript shows them to be the start of `text`, the
-   * rest once the transcript is complete and equals `text` (approved-speech.ts); at the first difference, or with no words, no audio
-   * or no answer inside `sayBoundMs`, nothing more of it is sent. `spoken` only when
-   * frames were relayed; `posted` (chat only) when the voice is off, Milo is paused, the session cannot say verbatim, or it was
-   * withheld; `no-call` when Milo has no run in this call. A line asked while another is outstanding waits in the session's queue
-   * and is said after it. Never throws.
+   * Say words the SERVER holds aloud in this call through the turn owner's own mouth (interviews decision 9): an approved question,
+   * a repeat of it, the time left, the one fixed refusal. The caller has already logged the words and posted them in the call chat.
+   * `spoken` only when frames were relayed; `posted` (chat only) when the voice is off, Milo is paused or the line was not relayed;
+   * `no-call` when Milo has no run in this call. Never throws.
    */
   async sayHeldText(callId: string, text: string, by: string): Promise<SayOutcome> {
     return (await this.sayHeldTextWhy(callId, text, by)).outcome;
@@ -1407,228 +1007,16 @@ export class AssistantRuntime {
     return run && !run.finished ? run.owner : null;
   }
 
-  async sayHeldTextWhy(callId: string, text: string, by: string, opts?: SayOptions): Promise<SayResult> {
-    void by; // who asked is the caller's log row; the trace carries codes only
+  async sayHeldTextWhy(callId: string, text: string, by: string, _opts?: SayOptions): Promise<SayResult> {
     const run = this.runs.get(callId);
     if (!run || run.finished) return { outcome: 'no-call', why: null };
-    const session = run.session;
     const words = text.trim().slice(0, 1500);
-    if (run.owner) {
-      // The turn owner says server-held words through its own mouth (the caller has logged and posted them).
-      const off: SayWithheldWhy | null = !words ? 'empty' : !run.voice ? 'voice-off' : run.voiceHeld ? 'paused' : null;
-      if (off) { trace('voice.approved', { decision: 'chat', why: off }); return { outcome: 'posted', why: off }; }
-      const said = await run.owner.sayLine(words, by);
-      return said.outcome === 'spoken' ? { outcome: 'spoken', why: null } : { outcome: 'posted', why: said.why === 'no-hold' ? 'refused' : said.why === 'stopped' ? 'not-relayed' : 'no-audio' };
-    }
-    const early: SayWithheldWhy | null = !words ? 'empty' : !session?.sayVerbatim ? 'no-say' : !run.voice ? 'voice-off' : run.voiceHeld ? 'paused' : null;
-    if (early || !session?.sayVerbatim) { trace('voice.approved', { decision: 'chat', why: early ?? 'no-say' }); return { outcome: 'posted', why: early ?? 'no-say' }; }
-    this.saySeq += 1;
-    const id = `say_${this.saySeq}`;
-    return new Promise<SayResult>((resolve) => {
-      const hold: ApprovedHold = {
-        id, text: words, session, frames: [], sent: 0, prefixOk: false, checked: '', releasedMs: 0, relayedBefore: null, tick: null, timer: null, releasing: false,
-        waitForQuiet: () => quietWait(),
-        finish: (outcome, why) => {
-          const at = run.approvals.indexOf(hold);
-          if (at < 0) return;
-          run.approvals.splice(at, 1);
-          if (hold.timer) clearTimeout(hold.timer);
-          if (hold.tick) { clearTimeout(hold.tick); hold.tick = null; }
-          // Only the first line can have been heard (the session says them in order): its unheard words go with it.
-          if (outcome !== 'spoken' && at === 0) run.speech.forgetUnheard();
-          // Given up: the session forgets the request, so it cannot claim a later utterance (whose frames would then be dropped).
-          if (outcome !== 'spoken') { try { session.cancelSay?.(id); } catch { /* best effort */ } }
-          // Cut after some of it went out: recorded as partly spoken, with the words its audio can have carried (review 1, item 5).
-          const partly = outcome !== 'spoken' && hold.relayedBefore !== null && run.relay.relayed > hold.relayedBefore ? heardPart(hold.checked, hold.releasedMs) : null;
-          trace('voice.approved', { decision: outcome === 'spoken' ? 'relayed' : partly !== null ? 'cut' : 'withheld', why, frames: hold.frames.length, chars: words.length, ...(partly !== null ? { heardChars: partly.length } : {}) });
-          hold.frames = [];
-          resolve({ outcome, why: why === 'relayed' ? null : why, ...(partly !== null ? { partly } : {}) });
-          if (at !== 0) return;
-          // The next line is now first: released at once if its utterance is complete, else its wait for quiet starts (unless the
-          // session already sent it).
-          this.releaseNext(run);
-          const next = run.approvals[0];
-          if (next && !next.heard && next.timer === null) next.waitForQuiet();
-        },
-      };
-      // Before the line goes to the model it may wait SAY_QUIET_WAIT_MS for quiet, counted once the lines before it are over; once
-      // it is sent (`sent`), the bound counts.
-      // The wait counts the room's time only (`roomHeard`): a step the session spends holding the line behind its own work (its
-      // reply, a delegation, a turn it has not closed) while nobody speaks is not counted; SAY_QUIET_MAX_WAIT_MS in all.
-      const quietWait = () => {
-        if (hold.releasing || !run.approvals.includes(hold)) return;
-        if (hold.timer) clearTimeout(hold.timer);
-        let counted = 0;
-        let waited = 0;
-        const step = () => {
-          hold.timer = setTimeout(() => {
-            if (hold.releasing || !run.approvals.includes(hold)) return;
-            waited += SAY_QUIET_STEP_MS;
-            if (this.roomHeard(run)) counted += SAY_QUIET_STEP_MS;
-            if (counted < SAY_QUIET_WAIT_MS && waited < SAY_QUIET_MAX_WAIT_MS) { step(); return; }
-            trace('say.quiet', { waitedMs: waited, countedMs: counted });
-            hold.finish('posted', 'not-quiet');
-          }, SAY_QUIET_STEP_MS);
-          (hold.timer as { unref?: () => void }).unref?.();
-        };
-        step();
-      };
-      const bound = (ms: number, why: SayWithheldWhy) => {
-        if (hold.releasing || !run.approvals.includes(hold)) return;
-        if (hold.timer) clearTimeout(hold.timer);
-        hold.timer = setTimeout(() => { if (!hold.releasing) hold.finish('posted', why); }, ms);
-        (hold.timer as { unref?: () => void }).unref?.();
-      };
-      run.approvals.push(hold);
-      if (run.approvals[0] === hold) hold.waitForQuiet();
-      let asked = false;
-      // Sent with numbers spelled out, so the session reads them as written; the check compares against the approved text itself.
-      try {
-        asked = session.sayVerbatim!(id, speakableText(words),
-          (transcript) => {
-            if (!run.approvals.includes(hold) || hold.heard) return;
-            hold.heard = { transcript };
-            // Complete: its own bound is over; a line ahead of it still going out is bounded by its own frames.
-            if (hold.timer) { clearTimeout(hold.timer); hold.timer = null; }
-            this.releaseNext(run);
-          },
-          () => bound(sayBoundMs(words), 'timeout'), opts);
-      } catch { asked = false; }
-      if (!asked) hold.finish('posted', 'refused');
-    });
-  }
-
-  /** Release the first approved line when its utterance is complete and nothing of it is going out yet (the one serial release). */
-  private releaseNext(run: CallRun): void {
-    const head = run.approvals[0];
-    if (!head || head.releasing || !head.heard) return;
-    void this.releaseApproved(run, head, head.heard.transcript).catch(() => head.finish('posted', 'not-relayed'));
-  }
-
-  /**
-   * The session's utterance for an approved request is complete and it is first in line: check it whole, then let the rest of it (what
-   * `streamApproved` has not sent yet) through the call's gate and relay, or send nothing more. Released at the pace it plays (the relay drops what runs more than 3 s ahead), so a long question is heard whole;
-   * while it goes out nothing else the session says is relayed. `spoken` once the relay has sent its frames.
-   */
-  private async releaseApproved(run: CallRun, hold: ApprovedHold, transcript: string | null): Promise<void> {
-    if (!run.approvals.includes(hold)) return;
-    if (transcript === null || !transcript.trim()) { hold.finish('posted', 'no-words'); return; }
-    if (!saidVerbatim(hold.text, transcript)) { hold.finish('posted', 'mismatch'); return; }
-    if (!hold.frames.length) { hold.finish('posted', 'no-audio'); return; }
-    hold.releasing = true;
-    if (hold.timer) { clearTimeout(hold.timer); hold.timer = null; }
-    if (hold.tick) { clearTimeout(hold.tick); hold.tick = null; }
-    const frames = hold.frames;
-    // A turn of its own: decided afresh at its first frame (reason `approved`), and nothing after it rides on its open turn. Begun
-    // already (`streamApproved`): the rest follows on that turn. Not begun: it starts into a short silence (`silentForLine`).
-    if (hold.relayedBefore === null) {
-      while (!this.approvedStopped(run, hold) && !this.silentForLine(run, hold)) await new Promise((r) => setTimeout(r, VOICE_FRAME_MS));
-      hold.relayedBefore = run.relay.relayed; run.gate.clear();
-    }
-    const before = hold.relayedBefore;
-    let i = hold.sent;
-    let why: SayWithheldWhy | null = null;
-    while (i < frames.length) {
-      why = this.approvedStopped(run, hold);
-      if (why) break;
-      while (i < frames.length && run.relay.queuedFrames() < APPROVED_AHEAD_FRAMES) {
-        const f = frames[i]!;
-        this.approvedFrame(run, hold, f, i);
-        hold.releasedMs += pcmMs(f.pcm.length);
-        i += 1;
-      }
-      hold.sent = i;
-      if (i < frames.length) await new Promise((r) => setTimeout(r, VOICE_FRAME_MS));
-    }
-    // Wait (bounded) for the relay to send what was queued, so `spoken` means sent.
-    for (let k = 0; k < 40 && run.relay.queuedFrames() > 0; k += 1) await new Promise((r) => setTimeout(r, VOICE_FRAME_MS));
-    await new Promise((r) => setTimeout(r, 0));
-    run.gate.clear();
-    const sent = run.relay.relayed > before;
-    hold.finish(sent ? 'spoken' : 'posted', why ?? (sent ? 'relayed' : 'not-relayed'));
-  }
-
-  /**
-   * May a held line's first frame go out now? Yes once nobody in the call has been voiced for SAY_SILENCE_MS (the voiced timeline,
-   * on the session's clock). Waited SAY_SILENCE_WAIT_MS for that since its first frame could have gone: at the next breath (nobody
-   * voiced for SAY_BREATH_MS), and after SAY_BREATH_WAIT_MS more whatever happens. Someone already speaking, or starting in the half
-   * second the provider takes to begin, is not talked over, nor cut into mid-word when the room does not pause (approved-speech.ts).
-   */
-  private silentForLine(run: CallRun, hold: ApprovedHold): boolean {
-    const now = this.now();
-    hold.silenceFrom ??= now;
-    const waited = now - hold.silenceFrom;
-    const quietMs = this.quietForMs(run);
-    const why = quietMs >= SAY_SILENCE_MS ? 'quiet'
-      : waited < SAY_SILENCE_WAIT_MS ? null
-        : quietMs >= SAY_BREATH_MS ? 'breath'
-          : waited < SAY_SILENCE_WAIT_MS + SAY_BREATH_WAIT_MS ? null : 'bound';
-    if (why === null) return false;
-    if (waited > 0) trace('say.silence', { waitedMs: waited, why });
-    return true;
-  }
-
-  /** How long nobody in the call has been voiced (the voiced timeline, on the session's clock); Infinity when nobody has been yet. */
-  private quietForMs(run: CallRun): number {
-    const lastVoice = run.timeline.lastVoicedEndMs();
-    return lastVoice === null ? Infinity : this.now() - (run.sessionStartedAt + lastVoice);
-  }
-
-  /**
-   * The room is taken: someone in the call was voiced in the last SAY_SILENCE_MS, or Milo's own audio is still playing. Only this is
-   * the room's time for a line waiting unsent (approved-speech.ts SAY_QUIET_WAIT_MS); the session's own work while nobody speaks
-   * (its reply, which nobody hears while the line is outstanding, a delegation to the second model, a turn it has not closed, a call
-   * awaiting its output) is time the room waits for Milo.
-   */
-  private roomHeard(run: CallRun): boolean {
-    return this.quietForMs(run) < SAY_SILENCE_MS || run.relay.queuedFrames() > 0;
-  }
-
-  /** Why an approved line can no longer go out (it was given up, the run ended, the session changed, the voice is off or paused). */
-  private approvedStopped(run: CallRun, hold: ApprovedHold): SayWithheldWhy | null {
-    return !run.approvals.includes(hold) ? 'voice-off' : run.finished ? 'closed' : run.session !== hold.session ? 'session-changed'
-      : !run.voice ? 'voice-off' : run.voiceHeld ? 'paused' : null;
-  }
-
-  /**
-   * The first approved line while its utterance streams in: hand the gate every held frame APPROVED_STREAM_LAG_MS old while the
-   * transcript so far is the start of the text (approved-speech.ts), at most APPROVED_AHEAD_FRAMES ahead of playout, and look again
-   * in VOICE_FRAME_MS while some are held. A later line waits its turn (`releaseNext`); the complete utterance's own check
-   * (`releaseApproved`) sends the rest or nothing more.
-   */
-  private streamApproved(run: CallRun, hold: ApprovedHold): void {
-    if (hold.tick) { clearTimeout(hold.tick); hold.tick = null; }
-    if (hold.releasing || run.approvals[0] !== hold || this.approvedStopped(run, hold)) return;
-    if (hold.prefixOk) {
-      const now = this.now();
-      while (hold.sent < hold.frames.length && run.relay.queuedFrames() < APPROVED_AHEAD_FRAMES) {
-        const f = hold.frames[hold.sent]!;
-        if (now < f.at + APPROVED_STREAM_LAG_MS) break;
-        // Never more audio than the checked words account for: a stalled transcript holds the rest until it moves.
-        if (hold.releasedMs + pcmMs(f.pcm.length) > hold.checked.trim().length * APPROVED_MS_PER_CHAR) break;
-        if (hold.relayedBefore === null) {
-          if (!this.silentForLine(run, hold)) break;
-          hold.relayedBefore = run.relay.relayed; run.gate.clear();
-        }
-        this.approvedFrame(run, hold, f, hold.sent);
-        hold.releasedMs += pcmMs(f.pcm.length);
-        hold.sent += 1;
-      }
-    }
-    if (hold.sent < hold.frames.length) {
-      hold.tick = setTimeout(() => { hold.tick = null; this.streamApproved(run, hold); }, VOICE_FRAME_MS);
-      (hold.tick as { unref?: () => void }).unref?.();
-    }
-  }
-
-  /**
-   * One approved frame out. Hands-free: through the router (film fix 1), so the line is Milo playing there (a barge-in pauses and
-   * cuts it, a fixed line's asker gets the follow-up window after it) and its words are what the echo check compares; otherwise the
-   * call's gate, opened for `approved`.
-   */
-  private approvedFrame(run: CallRun, hold: ApprovedHold, f: { pcm: Buffer; last: boolean }, index: number): void {
-    run.releasingApproved = true;
-    try { run.gate.frame(f.pcm, f.last); } finally { run.releasingApproved = false; }
+    // The turn owner says server-held words through its own mouth (the caller has logged and posted them). With no turn owner
+    // (paused, or between sessions) nothing can be said: paused says so.
+    const off: SayWithheldWhy | null = !words ? 'empty' : !run.voice ? 'voice-off' : run.voiceHeld || !run.owner ? 'paused' : null;
+    if (off || !run.owner) { trace('voice.approved', { decision: 'chat', why: off ?? 'paused' }); return { outcome: 'posted', why: off ?? 'paused' }; }
+    const said = await run.owner.sayLine(words, by);
+    return said.outcome === 'spoken' ? { outcome: 'spoken', why: null } : { outcome: 'posted', why: said.why === 'no-hold' ? 'refused' : said.why === 'stopped' ? 'not-relayed' : 'no-audio' };
   }
 
   /** A person's name in Milo's chat: the call family's own name for someone the directory does not know, else the directory's. */
@@ -1637,280 +1025,39 @@ export class AssistantRuntime {
     return own ?? nameOf(userId);
   }
 
-  /** Is Milo answering in this call: its voice going out now, or one of its tool calls still open? (The watcher waits while it is.) */
   /**
    * Silent context for the call's live session (a pad's language or text changed: interviews/milo-tools `notePadChange`): what
    * its background agent works from next. Not news to speak about (no gate poke). False when Milo has no session in the call.
    */
+  /** Is Milo answering in this call: its voice going out now? (The watcher waits while it is.) */
+  assistantAnswering(callId: string): boolean {
+    const run = this.runs.get(callId);
+    return !!run && !run.finished && run.speech.speakingAt(this.now());
+  }
+
   addSessionContext(callId: string, text: string): boolean {
     const run = this.runs.get(callId);
     if (!run || run.finished || !run.session) return false;
     return run.session.appendContext(text.slice(0, 6000));
   }
 
-  assistantAnswering(callId: string): boolean {
-    const run = this.runs.get(callId);
-    if (!run || run.finished) return false;
-    return run.speech.speakingAt(this.now()) || [...run.calls.values()].includes('open');
-  }
 
-  /** Is this stored line Milo's own voice heard back (the echo guard), for the watcher? */
-  isEchoLine(callId: string, line: TranscriptLine): boolean {
-    const run = this.runs.get(callId);
-    return !!run && this.echoOf(run, line);
-  }
 
-  /** A stored line as the echo guard sees it: its text and the wall-clock span it covered (unknown span: not judged). */
-  private echoOf(run: CallRun, l: TranscriptLine): boolean {
-    if (l.startMs === undefined || l.endMs === undefined || l.endMs < l.startMs) return false;
-    return run.speech.isEcho({ text: l.text, startAt: l.at - (l.endMs - l.startMs), endAt: l.at });
-  }
 
   // -------------------------------------------------------------------------------------------------------------
   // What the session says
 
-  /** Queue a line write behind the earlier ones of this run (never rejects). */
-  private onInput(run: CallRun, e: SessionEvents['inputTranscript']): Promise<void> {
-    run.transcribedAt = this.now(); run.deaf = null; // Milo hears: whatever stall there was is over
-    // The voice gate reads the heard text at once, before the line is attributed or stored.
-    if (findAddress(e.text) !== null) {
-      const endAt = run.sessionStartedAt + e.endMs;
-      if (!(run.voice && run.speech.isEcho({ text: e.text, startAt: run.sessionStartedAt + e.startMs, endAt }))) run.addressedAt = Math.max(run.addressedAt, endAt);
-    }
-    run.gate.poke();
-    run.inputNo += 1;
-    run.inputEndAt.set(run.inputNo, run.sessionStartedAt + e.endMs);
-    if (run.inputEndAt.size > 64) run.inputEndAt.delete(run.inputEndAt.keys().next().value as number);
-    const no = run.inputNo;
-    const next = run.lineChain.then(() => this.storeInput(run, e, no));
-    run.lineChain = next.catch((err: unknown) => { console.warn('[meeting-assistant] session event failed', (err as Error).message); });
-    return next;
-  }
 
-  private async storeInput(run: CallRun, e: SessionEvents['inputTranscript'], inputNo = 0): Promise<void> {
-    // Milo's own voice heard back through a microphone is not a person's line: not stored, only counted (the echo guard's own test).
-    if (run.voice && run.speech.isEcho({ text: e.text, startAt: run.sessionStartedAt + e.startMs, endAt: run.sessionStartedAt + e.endMs })) { run.echoLinesDropped += 1; trace('line.echo', { startMs: e.startMs, endMs: e.endMs }); return; }
-    // One heard turn can hold two people (a request spoken right after someone else's sentence): one line per voice.
-    // The split is judged with each piece moved back by the measured lag of the provider's times behind the voices. The stamps are
-    // when the provider emitted the words, seconds after they were spoken; the lag is measured again with this turn's stamps in it.
-    run.lag.heard(e.parts && e.parts.length ? e.parts : [e]);
-    const lag = run.lag.update(run.timeline.intervals());
-    const pieces = e.parts && e.parts.length > 1
-      ? splitBySpeaker(run.timeline.intervals(), e.parts.map((p) => ({ ...p, startMs: p.startMs - lag, endMs: p.endMs - lag }))).map((p) => ({ ...p, startMs: p.startMs + lag, endMs: p.endMs + lag }))
-      : [{ text: e.text, startMs: e.startMs, endMs: e.endMs }];
-    // The provider's end of the turn belongs to its last piece (an earlier piece is someone else's, who may still be speaking).
-    for (const [i, p] of pieces.entries()) await this.storePiece(run, p, inputNo, pieces.length === 1, e.turnEnded === true && i === pieces.length - 1);
-  }
 
-  private async storePiece(run: CallRun, e: { text: string; startMs: number; endMs: number; mixed?: true }, inputNo = 0, whole = true, turnEnded = false): Promise<void> {
-    const intervals = run.timeline.intervals();
-    const lag = run.lag.current();
-    for (const i of intervals) if (i.endMs >= e.startMs - Math.max(0, lag) - 2500 && i.startMs <= e.endMs + 1500) trace('line.voiced', { piece: `live:${run.sessionNo}:${run.pieceNo + 1}`, userId: i.userId, startMs: i.startMs, endMs: i.endMs });
-    const found = attribute(intervals, { startMs: e.startMs - lag, endMs: e.endMs - lag });
-    // Speech several people voiced at once names nobody: whose words are whose cannot be told from one mixed transcript.
-    const who = e.mixed && found.speakers.length > 1 ? { userId: null, speakers: found.speakers } : found;
-    // A whole turn one person clearly spoke measures the lag: how far its reported start lies after that person's voice began.
-    if (whole && who.userId !== null && who.speakers.length === 1) {
-      run.lag.sample(intervals, who.userId, e);
-    }
-    run.pieceNo += 1;
-    const outcome = await this.deps.intake().handle(run.ctx.callId, {
-      userId: who.userId, text: e.text, at: run.sessionStartedAt + e.endMs, ...callOffsets(run, e),
-      captionId: `live:${run.sessionNo}:${run.pieceNo}`,
-      ...(who.speakers.length > 1 ? { speakers: who.speakers } : {}),
-      ...(turnEnded ? { turnEnded: true } : {}),
-    });
-    trace('line.lag', { lag });
-    if (outcome.stored) { run.lastLineAt = Math.max(run.lastLineAt, outcome.stored.at); run.lastLineSeq = Math.max(run.lastLineSeq, outcome.stored.seq); run.lineInput.set(outcome.stored.seq, inputNo); if (run.lineInput.size > 200) run.lineInput.delete(run.lineInput.keys().next().value as number); }
-    trace('line', {
-      piece: `live:${run.sessionNo}:${run.pieceNo}`, seq: outcome.stored?.seq ?? null, userId: who.userId, speakers: who.speakers.length,
-      startMs: e.startMs, endMs: e.endMs, at: run.sessionStartedAt + e.endMs, addressing: findAddress(e.text) !== null,
-      stored: outcome.stored !== null, reason: 'reason' in outcome ? outcome.reason : undefined, events: outcome.events.map((x) => x.type).join('|') || undefined,
-    });
-  }
 
-  /**
-   * Who addressed Milo (audit B3): the speaker of the latest stored line in the window before `atMs` that addresses Milo by the
-   * detector's own rule. A line with no primary speaker (nobody, or two people who started together) says nobody; a request spoken over someone names who spoke it.
-   */
-  private async findAsker(callId: string, atMs: number, turn?: { fromSeq: number; toSeq: number }): Promise<{ ok: true; userId: string; seq: number } | { ok: false }> {
-    const record = await this.store.get(callId);
-    if (!record) return { ok: false };
-    const run = this.runs.get(callId);
-    // Milo's own voice heard back through a microphone is not a person addressing it (echo guard).
-    const lines = (await this.store.lines(callId, Math.max(0, record.nextSeq - 1 - 100), 100)).filter((l) => !run || !this.echoOf(run, l));
-    const addressing = lines.filter((l) => l.at <= atMs && l.at >= atMs - ASKER_WINDOW_MS && findAddress(l.text) !== null);
-    // Two people addressed Milo in ONE heard turn (the provider joined them: a request, and another person's question 300 ms after
-    // it) just before the model began working. It works through them in order, so its work is for the first one nothing has served
-    // yet; the later person's request is left free for what Milo says next. Lines from separate turns keep the latest-line rule.
-    if (turn && run) {
-      const lastTurn = run.lineInput.get(turn.toSeq);
-      const waiting = addressing.filter((l) => l.seq > turn.fromSeq && l.seq <= turn.toSeq && lastTurn !== undefined && lastTurn > 0 && run.lineInput.get(l.seq) === lastTurn && l.userId !== null && !run.answeredLines.has(l.seq) && !run.claimedLines.has(l.seq));
-      if (new Set(waiting.map((l) => l.userId)).size > 1) return { ok: true, userId: waiting[0]!.userId!, seq: waiting[0]!.seq };
-    }
-    const last = addressing[addressing.length - 1];
-    // A line voiced by several people still has its primary speaker as `userId` (attribution.ts); only a line nobody dominated has none.
-    if (!last || last.userId === null) return { ok: false };
-    return { ok: true, userId: last.userId, seq: last.seq };
-  }
 
-  /**
-   * Is this utterance the short acknowledgement of an open call? Only when it starts within the window after the call's delegation
-   * moment, the call is still open, and no acknowledgement was taken for it yet. Taking one marks it (one per call at most).
-   */
-  private takeAcknowledgement(run: CallRun, from: number, to: number, addressing: TranscriptLine[], fromLines = from): boolean {
-    // An acknowledgement is spoken as the work is handed over. Once someone has addressed Milo after that moment (their line
-    // ends clearly later than the delegation, and no call has taken it), what Milo says next answers them.
-    const addressedSince = (openedAt: number) => addressing.some((l) => l.at > openedAt + ACKNOWLEDGEMENT_LINE_MARGIN_MS && l.at <= fromLines && !run.claimedLines.has(l.seq));
-    // A delegation: speech that began before its work produced a message or a function call (whether or not the call has arrived).
-    for (const d of run.delegations) {
-      if (d.acknowledged || d.at > to || from - d.at >= ACKNOWLEDGEMENT_WINDOW_MS) continue;
-      if (d.readyAt !== null && from >= d.readyAt) continue;
-      const answeredAt = d.callId ? run.callTimes.get(d.callId)?.answeredAt ?? null : null;
-      if (answeredAt !== null && answeredAt <= from) continue;
-      if (d.lastSeq !== null ? addressing.some((l) => l.seq > d.lastSeq! && l.at <= fromLines && !run.claimedLines.has(l.seq)) : addressedSince(d.at)) continue;
-      d.acknowledged = true;
-      const t = d.callId ? run.callTimes.get(d.callId) : undefined;
-      if (t) t.acknowledged = true;
-      return true;
-    }
-    // A call no delegation announced (its moment is when it arrived).
-    for (const t of run.callTimes.values()) {
-      if (t.acknowledged || t.openedAt > to || (t.answeredAt !== null && t.answeredAt <= from)) continue;
-      if (from - t.openedAt >= ACKNOWLEDGEMENT_WINDOW_MS) continue;
-      if (addressedSince(t.openedAt)) continue;
-      t.acknowledged = true;
-      return true;
-    }
-    return false;
-  }
 
-  /**
-   * A plain answer the second model worked out: the oldest delegation whose work produced a spoken message (no call) before this
-   * utterance began, not yet answered, within the asker window. It belongs to whoever addressed Milo at the delegation moment;
-   * that line (and the asker's earlier addressing lines in the window) count as answered. Undefined when there is none.
-   */
-  private async takeDelegatedAnswer(run: CallRun, at: number): Promise<{ asker: string | null } | undefined> {
-    const d = run.delegations.find((x) => !x.answered && x.item === 'message' && x.readyAt !== null && x.readyAt <= at && at - x.at < ASKER_WINDOW_MS);
-    if (!d) return undefined;
-    d.answered = true;
-    const who = await d.asker;
-    if (who.seq !== null) {
-      run.answeredLines.add(who.seq);
-      for (const l of await this.addressingLines(run)) if (l.userId === who.userId && l.at <= d.judgeAt && l.at >= d.judgeAt - ASKER_WINDOW_MS) run.answeredLines.add(l.seq);
-    }
-    trace('delegated.answer', { at: d.at, asker: who.userId, seq: who.seq });
-    return { asker: who.userId };
-  }
 
-  private contextLive(c: ReplyContext, at: number): boolean {
-    return at - c.answeredAt < (c.visibility === 'public' ? REPLY_CONTEXT_TTL_MS : MUTED_CONTEXT_TTL_MS);
-  }
 
-  /** Lines that address Milo by the detector's rule (echoes excluded), oldest first, from the latest stored ones. */
-  private async addressingLines(run: CallRun): Promise<TranscriptLine[]> {
-    const record = await this.store.get(run.ctx.callId);
-    if (!record) return [];
-    const floor = run.ctx.fromSeq ?? 0; // an earlier period's request is never this period's (Milo was invited back)
-    const lines = (await this.store.lines(run.ctx.callId, Math.max(0, record.nextSeq - 1 - 100), 100)).filter((l) => l.seq >= floor && !this.echoOf(run, l));
-    return replyAddressing(lines);
-  }
 
-  /**
-   * A reply context ends when a person other than its asker addressed Milo after the context was set (a muted context has no
-   * asker, so anyone does). The same asker speaking again keeps it: the answer still goes to them.
-   */
-  private async contextEnded(run: CallRun, c: ReplyContext): Promise<boolean> {
-    return (await this.addressingLines(run)).some((l) => (c.lastSeq !== undefined ? l.seq > c.lastSeq : l.at > c.answeredAt) && (c.asker === null || l.userId !== c.asker));
-  }
 
-  /** The addressing lines up to `until` (within the asker window) are the request of this call. */
-  private async claimAddressing(run: CallRun, modelCallId: string, until: number, asker?: string | null): Promise<void> {
-    // When the asker was judged at the delegation, only that person's lines are the call's request; another person's stay free.
-    for (const l of await this.addressingLines(run)) if (l.at <= until && l.at >= until - ASKER_WINDOW_MS && !run.claimedLines.has(l.seq) && (asker === undefined || asker === null || l.userId === asker)) run.claimedLines.set(l.seq, modelCallId);
-  }
 
-  /**
-   * The asker for a plain answer: the oldest addressing line in the window that nothing has answered and no call has taken, marked
-   * answered, so two quick questions from two people get one answer each in order. Only when there is none, a line whose call is
-   * still open (Milo speaking about that request, not marked). Null when the line does not say who (or several people voiced it);
-   * undefined when no line in the window addressed Milo at all (the speech answers nobody).
-   */
-  private async takeUnansweredAsker(run: CallRun, at: number): Promise<string | null | undefined> {
-    const open = (await this.addressingLines(run)).filter((l) => l.at <= at && l.at >= at - ASKER_WINDOW_MS && !run.answeredLines.has(l.seq));
-    const free = open.find((l) => !run.claimedLines.has(l.seq));
-    const next = free ?? open.find((l) => run.calls.get(run.claimedLines.get(l.seq) ?? '') === 'open');
-    trace('unanswered', { at, open: open.length, free: free?.seq ?? null, chosen: next?.seq ?? null, chosenUser: next?.userId ?? null });
-    if (!next) return undefined;
-    if (free) run.answeredLines.add(next.seq);
-    return next.userId !== null && (next.speakers?.length ?? 0) <= 1 ? next.userId : null;
-  }
 
-  /**
-   * One finished utterance of Milo's, in the order of the rules in the header: the scripted session's exact call; the
-   * first short acknowledgement of an open call (never posted); the current context unless another person addressed Milo since (muted: silent; public: posted for its asker);
-   * else a plain answer for the oldest unanswered addressing line (no label when none says who).
-   */
-  private async onOutput(run: CallRun, e: SessionEvents['outputTranscript']): Promise<void> {
-    // Approved speech was posted (and logged) by whoever asked for it, before it was said: its transcript is never posted again.
-    if (e.say !== undefined) return;
-    // A pause closes the session on purpose: the half sentence its close flushes is not an answer to anyone.
-    if (!e.final || !e.text.trim() || run.finished || run.intentionalClose) return;
-    const t = e.startedAt !== undefined ? run.sessionStartedAt + e.startedAt : this.now();
-    const tEnd = e.endedAt !== undefined ? run.sessionStartedAt + e.endedAt : t;
-    let asker: string | null;
-    const decide = (decision: string, f: Record<string, string | number | boolean | null | undefined> = {}) => trace('output', { decision, t, tEnd, ...f });
-    if (e.inReplyTo !== undefined) {
-      const c = run.replyById.get(e.inReplyTo);
-      if (!c || !this.contextLive(c, t) || c.visibility === 'muted' || !c.asker) { decide('drop.byId', { found: !!c, visibility: c?.visibility }); return; }
-      if (c.card) { delete c.card; decide('drop.cardSays', { call: c.modelCallId }); return; }
-      asker = c.asker;
-      decide('owner.byId', { asker });
-    } else {
-      // The short acknowledgement the voice speaks as it delegates: not an answer; changes nothing.
-      await run.lineChain;
-      // Lines heard before this utterance began (the provider's audio clock runs a little apart from the server's): every line
-      // emitted before Milo's first word counts as before it, up to DELEGATION_LINE_SKEW_MS later than its wall-clock start.
-      const bound = e.inputsBefore ? run.inputEndAt.get(e.inputsBefore) : undefined;
-      const tLines = bound !== undefined ? Math.max(t, Math.min(bound, t + DELEGATION_LINE_SKEW_MS)) : t;
-      // An utterance that begins after a message of the second model became ready speaks that message: it is no acknowledgement
-      // (paid run: the voice spoke a read's result just after it had delegated the next person's question).
-      run.readyMessages = run.readyMessages.filter((m) => t - m < ASKER_WINDOW_MS);
-      const speaks = run.readyMessages.findIndex((m) => m <= t);
-      if (speaks >= 0) run.readyMessages.splice(speaks, 1);
-      if (speaks < 0 && this.takeAcknowledgement(run, t, tEnd, await this.addressingLines(run), tLines)) { decide('acknowledgement'); return; }
-      const c = run.reply;
-      // A plain answer to work begun AFTER the current context's answer is that work's, not the context's.
-      const fresh = c !== null && run.delegations.some((x) => !x.answered && x.item === 'message' && x.readyAt !== null && x.readyAt <= t && t - x.at < ASKER_WINDOW_MS && x.at > c.answeredAt);
-      const newer = fresh ? await this.takeDelegatedAnswer(run, t) : undefined;
-      if (newer) {
-        asker = newer.asker;
-        decide('owner.delegated', { asker, context: 'newer-work' });
-      } else if (c && this.contextLive(c, t) && !(await this.contextEnded(run, c))) {
-        if (c.visibility === 'muted' || !c.asker) { decide('drop.mutedContext', { call: c.modelCallId }); return; }
-        // Milo's first words about a write's card say what the card already shows: spoken, not posted.
-        if (c.card) { delete c.card; decide('drop.cardSays', { call: c.modelCallId }); return; }
-        asker = c.asker;
-        decide('owner.context', { asker, call: c.modelCallId });
-      } else {
-        // A plain answer with no tool call: whoever addressed Milo in the oldest line nothing has answered; no label when none says.
-        const record = await this.store.get(run.ctx.callId);
-        if (record && periodRequests(record) > assistantLimits().maxRequests) { decide('drop.limit'); return; }
-        const delegated = await this.takeDelegatedAnswer(run, t);
-        const found = delegated ? delegated.asker : await this.takeUnansweredAsker(run, tLines);
-        // Nobody addressed Milo in the window: an unprompted remark is not posted as anyone's answer.
-        if (found === undefined) { decide('drop.unprompted'); return; }
-        asker = found;
-        decide(delegated ? 'owner.delegated' : 'owner.unanswered', { asker, context: c ? (this.contextLive(c, t) ? 'ended' : 'stale') : 'none' });
-      }
-    }
-    const record = await this.store.get(run.ctx.callId);
-    if (!record || record.state === 'left') { decide('drop.left'); return; }
-    // The call's policy may keep everything the live model says out of the call (an interview: only approved words are said).
-    if (!run.policy.relaysLiveSpeech(run.call)) { decide('drop.policy'); return; }
-    if (asker === null) { await postNoticeQuietly(run.ctx.callId, e.text.slice(0, 1500)); return; }
-    await postReply(run.ctx.callId, { text: e.text.slice(0, 1500), askedBy: asker, askedByName: await this.nameIn(run, asker) });
-  }
 
   // -------------------------------------------------------------------------------------------------------------
   // The detector's requests (and pause or dismiss spoken in the call)
@@ -1922,14 +1069,7 @@ export class AssistantRuntime {
       if (e.type === 'request') {
         // Hands-free: the rules judged this sentence as it was said (handsfree/rules.ts: a held answer is a `fixed` verdict, a
         // request is routed to the model), so the stored line's detector answers nothing; it still counts toward the cap below.
-        if (run.handsfree) { await this.noticeRequestCap(callId); continue; }
-        if (await this.noticeRequestCap(callId)) continue;
-        // The scripted session answers typed text; the real one hears the same request in the audio and needs nothing.
-        const session = run.session;
-        if (session?.acceptsText) {
-          run.addressedAt = Math.max(run.addressedAt, this.now()); // the detector judged it a request: its spoken answer is wanted
-          try { session.sendText(e.askedBy, e.text); } catch (err) { console.warn('[meeting-assistant] sendText failed', (err as Error).message); }
-        }
+        await this.noticeRequestCap(callId);
       } else if (e.type === 'command') {
         // Only a command that moved the record is followed up (a repeat changes nothing and says nothing), through the same steps
         // as the buttons.
@@ -1984,181 +1124,18 @@ export class AssistantRuntime {
     if (!run.session || record.state !== 'listening') return;
     // The turn owner takes a typed request as the person's own finished sentence: the same role, name and Decide rules as speech,
     // and the answer is posted and said like any other line (ledger M-6 (c)).
-    if (run.owner) {
-      const atMs = this.now() - run.sessionStartedAt;
-      await run.owner.sentence({ userId, sentenceId: `typed:${userId}:${atMs}`, text, startMs: atMs, endMs: atMs });
-      return;
-    }
-    if (run.session.acceptsText) { await this.deps.intake().handle(callId, { userId, text, at: this.now() }); return; }
-    if (run.typedNoticed.has(userId)) return;
-    run.typedNoticed.add(userId);
-    await postReply(callId, { text: TYPED_UNSUPPORTED_REPLY, askedBy: userId, askedByName: await this.nameIn(run, userId) });
+    if (!run.owner) return;
+    const atMs = this.now() - run.sessionStartedAt;
+    await run.owner.sentence({ userId, sentenceId: `typed:${userId}:${atMs}`, text, startMs: atMs, endMs: atMs });
   }
 
   // -------------------------------------------------------------------------------------------------------------
   // Tool calls
 
-  /** The one place a tool call is answered. True when this call sent the answer. */
-  private answer(run: CallRun, modelCallId: string, output: unknown, reply: { asker: string; visibility: 'public'; card?: true } | null = null, opts: { continue?: boolean } = {}): boolean {
-    if (run.calls.get(modelCallId) !== 'open') return false;
-    run.calls.set(modelCallId, 'answered');
-    run.holding.delete(modelCallId);
-    const answeredAt = this.now();
-    const times = run.callTimes.get(modelCallId);
-    if (times) times.answeredAt = answeredAt;
-    const body = typeof output === 'string' ? output : JSON.stringify(output);
-    const sent = (opts.continue === false ? run.session?.answerToolCall(modelCallId, body, { continue: false }) : run.session?.answerToolCall(modelCallId, body)) ?? false;
-    trace('call.answered', { call: modelCallId, sent, visibility: reply ? reply.visibility : 'muted', asker: reply?.asker ?? null, refused: !!(output && typeof output === 'object' && 'refused' in output) });
-    // The spoken continuation that follows belongs to THIS call: public and labelled for its asker, or muted (the default).
-    if (sent) {
-      const ctx: ReplyContext = { modelCallId, asker: reply?.asker ?? null, visibility: reply ? reply.visibility : 'muted', answeredAt, ...(run.lastLineSeq > 0 ? { lastSeq: run.lastLineSeq } : {}), ...(reply?.card ? { card: true as const } : {}) };
-      // A muted context never replaces a live public one (its own call still finds it by id).
-      if (!(ctx.visibility === 'muted' && run.reply && run.reply.visibility === 'public' && this.contextLive(run.reply, answeredAt))) run.reply = ctx;
-      run.replyById.set(modelCallId, ctx);
-      run.gate.poke();
-      for (const [id, c] of run.replyById) if (answeredAt - c.answeredAt >= REPLY_CONTEXT_TTL_MS) run.replyById.delete(id);
-    }
-    return sent;
-  }
 
-  /** Refuse a call: answered with the reason, counted on the record, and nothing posted (its follow-up speech is muted too). */
-  private async refuse(run: CallRun, modelCallId: string, why: string): Promise<void> {
-    trace('call.refused', { call: modelCallId, why: why.replace(/\s+/g, '-') });
-    this.answer(run, modelCallId, { refused: why });
-    await this.store.bumpRefused(run.ctx.callId);
-  }
 
-  /** The latest delegation at or before `at` that no call has taken, now taken by `callId`; null when there is none. */
-  private takeDelegation(run: CallRun, at: number, callId: string): Delegation | null {
-    // A delegation long before the call belongs to a request that never produced one: it is not matched.
-    let best: Delegation | null = null;
-    for (const d of run.delegations) if (d.callId === null && d.at <= at && d.at >= at - DELEGATION_MAX_AGE_MS && (!best || d.at >= best.at)) best = d;
-    if (best) best.callId = callId;
-    return best;
-  }
 
-  private async onToolCall(run: CallRun, e: SessionEvents['toolCall']): Promise<void> {
-    const id = e.callId;
-    if (run.calls.has(id)) return;
-    run.calls.set(id, 'open');
-    // The request was made when the model began working on it, not when its function call reached the server: judge from then.
-    const delegation = run.session?.kind === 'scripted' || run.handsfree ? null : this.takeDelegation(run, run.sessionStartedAt + e.atMs, id);
-    const judged = delegation ? await delegation.asker : undefined;
-    const began = delegation?.at ?? null;
-    // Without a delegation the call is judged when it arrived; on the lines' clock that is no earlier than the last line stored.
-    const judgeAt = delegation?.judgeAt ?? (run.session?.kind === 'scripted' ? null : Math.max(run.sessionStartedAt + e.atMs, run.lastLineAt));
-    run.callTimes.set(id, { openedAt: began ?? this.now(), answeredAt: null, acknowledged: delegation?.acknowledged ?? false });
-    trace('call', { call: id, name: voiceTool(e.name) || serverToolDef(e.name) ? e.name : 'unknown', at: run.sessionStartedAt + e.atMs, began, matched: began !== null });
-    // Judged only after every line that arrived before the call is stored (the asker is found among them).
-    await run.lineChain;
-    // The lines that addressed Milo up to that moment are this call's request: its context answers them, and a plain answer
-    // spoken meanwhile goes to someone else's line first.
-    await this.claimAddressing(run, id, judgeAt ?? this.now(), judged?.userId).catch(() => undefined);
-    try {
-      await this.handleToolCall(run, e, judgeAt, judged ? judged.userId : undefined);
-    } catch (err) {
-      console.warn('[meeting-assistant] tool call failed', (err as Error).message);
-      this.answer(run, id, { error: `${ASSISTANT_NAME} could not run that.` });
-    } finally {
-      // Anything still open that no turn is holding gets an answer now: an unanswered call stalls the session.
-      if (run.calls.get(id) === 'open' && !run.holding.has(id)) this.answer(run, id, { error: `${ASSISTANT_NAME} could not run that.` });
-    }
-  }
 
-  private async handleToolCall(run: CallRun, e: SessionEvents['toolCall'], judgedAt: number | null = null, judgedAsker?: string | null): Promise<void> {
-    const { callId, tenant } = run.ctx;
-    const record = await this.store.get(callId);
-    if (!record || record.state !== 'listening') { this.answer(run, e.callId, { refused: 'not listening' }); return; }
-    if (periodRequests(record) > assistantLimits().maxRequests) { await this.refuse(run, e.callId, 'request limit reached'); return; }
-    const atMs = run.session?.kind === 'scripted' ? this.now() : (judgedAt ?? run.sessionStartedAt + e.atMs);
-    // (a) The asker: the server's own record of who spoke.
-    // The asker judged at the delegation (audit S2) when there was one; otherwise the latest addressing line before the call.
-    // Hands-free: only the routed person (talking.ts stamps them); a call nobody was routed for is unasked, never judged from lines.
-    const asker = run.handsfree ? (e.askedBy ?? null) : e.askedBy ?? (judgedAsker !== undefined ? judgedAsker : await this.findAsker(callId, atMs).then((f) => (f.ok ? f.userId : null)));
-    if (!asker) {
-      // No line addressed Milo, or the one that did has no single speaker: nobody is asked to confirm anything.
-      await this.refuse(run, e.callId, 'could not tell who asked');
-      // Hands-free: no asker means nobody asked (a mention, an aside, nobody routed), so nobody is told to ask again.
-      if (!run.handsfree && this.now() - run.lastUnaskedNoticeAt >= UNASKED_NOTICE_EVERY_MS) {
-        run.lastUnaskedNoticeAt = this.now();
-        await postReply(callId, { text: UNASKED_REPLY, askedBy: 'unknown', askedByName: 'the call' }).catch(() => null);
-      }
-      return;
-    }
-    trace('call.asker', { call: e.callId, asker, judgedAt: atMs });
-    const refused = (why: string): Promise<void> => this.refuse(run, e.callId, why);
-    if (!canSpeakOnRecord(record, asker)) { await refused('not addressed'); return; }
-    // (b) The name lock: the asker said the name in the window before the call.
-    const lines = (await this.store.lines(callId, Math.max(0, record.nextSeq - 1 - 100), 100)).filter((l) => !this.echoOf(run, l));
-    // Hands-free: the route is the lock (the asker said the name, held the button, or is inside their follow-up window).
-    if (!run.handsfree && !nameLock(lines, asker, atMs, ASKER_WINDOW_MS)) { await refused('not addressed'); return; }
-    run.addressedCalls.add(e.callId); run.gate.poke();
-    // (b2) At most MAX_CALLS_PER_REQUEST calls per addressed request: text inside a record must not be able to lead the
-    // model into an open-ended chain of reads. A request is the asker plus the line that addressed Milo in the window.
-    const addressing = [...lines].reverse().find((l) => (l.userId === asker || l.speakers?.includes(asker) === true) && l.at <= atMs && l.at >= atMs - ASKER_WINDOW_MS && findAddress(l.text) !== null);
-    const requestKey = run.handsfree ? `${asker}|hf${run.hfTurns}` : `${asker}|${addressing?.seq ?? 0}`;
-    const made = (run.requestCalls.get(requestKey) ?? 0) + 1;
-    run.requestCalls.set(requestKey, made);
-    if (run.requestCalls.size > 200) run.requestCalls.delete(run.requestCalls.keys().next().value as string);
-    if (made > MAX_CALLS_PER_REQUEST) { await refused('too many steps'); return; }
-    const askerName = await nameOf(asker);
-    const name = e.name;
-    if (!voiceTool(name)) { await this.refuse(run, e.callId, 'unknown tool'); return; }
-    // The arguments are model output: an object, and small.
-    const maxArgs = MAX_ARGS_BYTES;
-    const argsOk = e.args !== null && typeof e.args === 'object' && !Array.isArray(e.args) && (e.argsBytes ?? Buffer.byteLength(JSON.stringify(e.args))) <= maxArgs;
-    // (c) The asker's own role.
-    const roles = await this.deps.rolesOf(asker, tenant);
-    const allowed = await run.policy.mayUseTool(run.call, { userId: asker, roles }, name);
-    if (!allowed) {
-      trace('call.refused', { call: e.callId, why: 'role' });
-      this.answer(run, e.callId, { refused: `not allowed for ${askerName}` });
-      await this.store.bumpRefused(callId);
-      // The reason goes to the asker alone (their notifications); the call sees only a neutral line that puts nothing on them.
-      await postPrivately(callId, asker, { text: NOT_PERMITTED_PRIVATE }).catch(() => false);
-      await postReply(callId, { text: NOT_PERMITTED_PUBLIC, askedBy: asker, askedByName: askerName });
-      return;
-    }
-    if (!argsOk) { await refused('invalid arguments'); return; }
-    // (d) Read or write; private tools are decision 6's list.
-    const kind = classifyCall(name, e.args);
-    if (!kind) { await this.refuse(run, e.callId, 'unknown tool'); return; }
-    // (d2) A write that names someone other than the asker needs their consent too: a proposal, not the asker's card
-    // (named-people.ts). A write that names only the asker, or nobody, goes on to the card below unchanged.
-    if (kind === 'write') {
-      const said = peopleSaid(name, e.args);
-      if (said === null) { await this.refuse(run, e.callId, 'not reviewed for consent'); return; }
-      if (said.length) {
-        const found = await resolvePeople(said, asker, await this.rosterOf(record), this.deps.directory ?? defaultDirectory);
-        if (!found.ok) { await this.refuse(run, e.callId, found.why); return; }
-        if (found.others.length) { await this.proposeNamed(run, e, asker, found.others); return; }
-      }
-    }
-    // (e) The turn.
-    const now = this.now();
-    const turnId = `t-${newId()}`;
-    const actionId = kind === 'write' ? `a-${turnId}` : undefined;
-    const turn: AssistantTurn = {
-      turnId, callId, askedBy: asker, tool: { name, args: e.args }, kind, status: 'pending', ...(actionId ? { actionId } : {}),
-      createdAt: now, expiresAt: now + (kind === 'write' ? WRITE_TURN_TTL_MS : READ_TURN_TTL_MS),
-    };
-    await this.store.createTurn(turn);
-    trace('call.turn', { call: e.callId, turn: turnId, kind, private: isPrivateRead(name, e.args) });
-    if (kind === 'write') {
-      const { summary, detail, title, does } = describeCall(name, e.args);
-      const posted = await postAction(callId, { actionId: actionId!, askedBy: asker, askedByName: askerName, summary, ...(title ? { title } : {}), ...(does ? { does } : {}), ...(detail.length ? { detail } : {}), tool: { name, argsDigest: hashToolArgs(e.args) } });
-      if (!posted) {
-        await this.store.moveTurn(callId, turnId, { from: ['pending'], to: 'expired' });
-        this.answer(run, e.callId, { error: `${ASSISTANT_NAME} could not offer that action.` });
-        return;
-      }
-      // The card says "Waiting for <name>": Milo may say it, but its words about the card are not posted again (card: true).
-      this.answer(run, e.callId, { status: 'waiting_for_confirmation', person: askerName }, { asker, visibility: 'public', card: true });
-      return;
-    }
-    run.turnCalls.set(turnId, e.callId);
-    run.holding.add(e.callId);
-  }
 
   /**
    * A catalogue tool the turn owner's Act chose (Work, Social), run as the meeting turn in the asker's browser: the same checks, turn
@@ -2233,30 +1210,6 @@ export class AssistantRuntime {
     return Promise.all(ids.map(async (userId) => ({ userId, name: await nameOf(userId).catch(() => userId) })));
   }
 
-  /**
-   * The proposal an asked write that names other people becomes: the frozen call as its outcome, those people named, the asker
-   * its executor. Milo is told whose consent it needs; the card in the chat is the proposal's own (chat.ts). Nothing is logged.
-   */
-  private async proposeNamed(run: CallRun, e: SessionEvents['toolCall'], asker: string, others: ReadonlyArray<RosterEntry & { role: PersonRole }>): Promise<void> {
-    if (others.length > MAX_NAMED) { await this.refuse(run, e.callId, 'too many people'); return; }
-    const people = await Promise.all(others.map(async (o) => ({ ...o, name: o.name && o.name !== o.userId ? o.name : await nameOf(o.userId) })));
-    const a = e.args as Record<string, unknown>;
-    // An update's own sentence says nothing of what it changes: its statement says what changes, in words, and names the row only
-    // by its title (a typed record reference such as "work-item:wi-12" is never shown).
-    const base = e.name === 'update' ? updateStatement(a) : describeCall(e.name, e.args).summary;
-    try {
-      await createProposal(this.store, {
-        callId: run.ctx.callId, tenant: run.ctx.tenant, statement: namedStatement(base, people, MAX_STATEMENT_CHARS),
-        outcome: { kind: 'tool', name: e.name, args: e.args }, named: people.map((p) => p.userId), executor: asker, source: 'asked', askedBy: asker, at: this.now(),
-      });
-    } catch (err) {
-      if (!(err instanceof ProposalInputError)) throw err;
-      this.answer(run, e.callId, { error: `${ASSISTANT_NAME} could not offer that.` });
-      return;
-    }
-    const names = people.map((p) => p.name);
-    this.answer(run, e.callId, { status: 'waiting_for_consent', people: names, say: consentStatus(names) }, { asker, visibility: 'public' });
-  }
 
   // -------------------------------------------------------------------------------------------------------------
   // The asker's browser: turns, results, card decisions
@@ -2313,42 +1266,21 @@ export class AssistantRuntime {
     if (turn.kind === 'write') {
       const text = result.ok ? capText((result.output as { say?: unknown } | null)?.say ?? 'Done.', 300) : capText(result.error ?? 'It did not work.', 300);
       if (turn.actionId) await moveAction(callId, turn.actionId, { from: ['waiting', 'confirmed'], to: result.ok ? 'done' : 'failed', by: userId, resultText: text }).catch(() => null);
-      // The card keeps the asker's own sentence; the shared session only ever gets a fixed one (low finding: the browser's words are not model input).
-      this.tellSession(run, result.ok ? 'The action you offered was done.' : 'The action you offered did not work.');
       return { turn: moved };
     }
-    const modelCallId = run?.turnCalls.get(turnId);
+    // A read: its sentence is the line Milo says (a private one goes to the asker's notifications, unsaid). With nobody waiting on
+    // it any more (its wait ran out, or Milo was paused), the line is posted for the asker instead.
     const ownerWait = run?.ownerWaits.get(turnId);
-    if (run?.owner || ownerWait) {
-      // The turn owner's read: its sentence is the line Milo says (a private one goes to the asker's notifications, unsaid).
-      const say = result.ok ? plainSentence((result.output as { say?: unknown } | null)?.say, turn.kind === 'private-read' ? PRIVATE_SAY_MAX : OWNER_SAY_MAX) : '';
-      if (turn.kind === 'private-read') {
-        await postPrivately(callId, userId, { text: result.ok ? (say || PRIVATE_FALLBACK) : PRIVATE_FAILED }).catch(() => false);
-        ownerWait?.(null);
-        return { turn: moved };
-      }
-      const line = result.ok ? (say || OWNER_NOTHING_TO_SAY) : PRIVATE_FAILED;
-      if (ownerWait) ownerWait(line);
-      else await postReply(callId, { text: line, askedBy: userId, askedByName: await nameOf(userId) }).catch(() => null);
-      return { turn: moved };
-    }
+    const say = result.ok ? plainSentence((result.output as { say?: unknown } | null)?.say, turn.kind === 'private-read' ? PRIVATE_SAY_MAX : OWNER_SAY_MAX) : '';
     if (turn.kind === 'private-read') {
-      // Decision 6, audit B2: a private answer never passes through the shared session. The model is told only that it was
-      // answered privately (its continuation is muted); the asker gets their own sentence in the chat, and the call a fixed line.
-      if (run && modelCallId) {
-        run.turnCalls.delete(turnId);
-        this.answer(run, modelCallId, result.ok ? { status: 'answered_privately' } : { error: 'It did not work.' });
-      }
-      const say = result.ok ? plainSentence((result.output as { say?: unknown } | null)?.say, PRIVATE_SAY_MAX) : '';
+      // Decision 6, audit B2: the asker gets their own sentence privately; the call sees only that it was answered, never what.
       await postPrivately(callId, userId, { text: result.ok ? (say || PRIVATE_FALLBACK) : PRIVATE_FAILED }).catch(() => false);
-      if (result.ok) await postReply(callId, { text: `Answered privately for ${await nameOf(userId)}.`, askedBy: userId, askedByName: await nameOf(userId) }).catch(() => null);
+      ownerWait?.(null);
       return { turn: moved };
     }
-    if (run && modelCallId) {
-      run.turnCalls.delete(turnId);
-      // The result is data. It goes to the session as the tool's output and nowhere else.
-      this.answer(run, modelCallId, result.ok ? (result.output ?? null) : { error: capText(result.error ?? 'It did not work.', 300) }, { asker: turn.askedBy, visibility: 'public' });
-    }
+    const line = result.ok ? (say || OWNER_NOTHING_TO_SAY) : PRIVATE_FAILED;
+    if (ownerWait) ownerWait(line);
+    else await postReply(callId, { text: line, askedBy: userId, askedByName: await nameOf(userId) }).catch(() => null);
     return { turn: moved };
   }
 
@@ -2356,12 +1288,8 @@ export class AssistantRuntime {
   async onDecision(callId: string, actionId: string, decision: 'confirm' | 'decline'): Promise<void> {
     const turn = (await this.store.listTurns(callId, { statuses: ['pending'] })).find((t) => t.actionId === actionId);
     if (!turn) return;
-    const run = this.runs.get(callId);
-    // Once the card is decided, anything Milo says next is news (done, declined): it is posted as usual.
-    if (run) for (const c of [run.reply, ...run.replyById.values()]) if (c) delete c.card;
     if (decision === 'confirm') { await this.store.moveTurn(callId, turn.turnId, { from: ['pending'], to: 'running' }); return; }
-    const moved = await this.store.moveTurn(callId, turn.turnId, { from: ['pending'], to: 'declined' });
-    if (moved) this.tellSession(run, `${await nameOf(turn.askedBy)} declined the action you offered. It was not done.`);
+    await this.store.moveTurn(callId, turn.turnId, { from: ['pending'], to: 'declined' });
   }
 
   // -------------------------------------------------------------------------------------------------------------
@@ -2392,8 +1320,6 @@ export class AssistantRuntime {
     if (run.owner && now - run.hfSeatsAt >= HANDSFREE_SEATS_EVERY_MS) { run.hfSeatsAt = now; await this.letLeaversGo(run); }
     if (now - run.heartbeatAt >= HEARTBEAT_EVERY_MS) await this.heartbeat(run);
     await this.checkCeiling(run);
-    if (run.finished) return;
-    if (run.session && run.expiresAt !== null && now >= run.expiresAt - SESSION_EXPIRY_MARGIN_MS) await this.replaceSession(run, 'planned replacement before the provider expiry', null);
     if (run.finished) return;
     await this.checkHearing(run, now);
     if (run.finished) return;
@@ -2448,7 +1374,7 @@ export class AssistantRuntime {
     }
     run.deaf = { kind, at: now };
     if (!told) await postNoticeQuietly(callId, NO_WORDS_NOTICE);
-    await this.replaceSession(run, 'no transcript of the voices it hears', 'stall');
+    await this.replaceSession(run, 'no transcript of the voices it hears');
   }
 
   /** Does someone Milo may hear (the inviter, or a person who acknowledged) hold an active seat? False when the record is not listening or the roster cannot be read. */
@@ -2594,13 +1520,7 @@ export class AssistantRuntime {
           : why.card ?? (turn.status === 'running' ? `${askerName} confirmed this, but their browser was not available to run it.` : `${askerName} did not confirm this in time.`);
         await moveAction(callId, turn.actionId, { from: ['waiting', 'confirmed'], to: 'expired', by: 'system', resultText }).catch(() => null);
       }
-      this.tellSession(run, `The action offered to ${askerName} expired without being done.`);
       return;
-    }
-    if (run) {
-      const modelCallId = run.turnCalls.get(turn.turnId);
-      run.turnCalls.delete(turn.turnId);
-      if (modelCallId) this.answer(run, modelCallId, { error: why.model });
     }
     // Posted even when Milo has just left (the record is already `left` by the time the run stops): the asker is told.
     await postReply(callId, { text: why.chat(askerName), askedBy: turn.askedBy, askedByName: askerName }, { leaving: true }).catch(() => null);
@@ -2621,11 +1541,6 @@ export class AssistantRuntime {
   // -------------------------------------------------------------------------------------------------------------
   // Mock-only: a tool call attributed by the caller (the dev route). Goes through every check above.
 
-  devToolCall(callId: string, askedBy: string, name: string, args: unknown): string | null {
-    const session = this.runs.get(callId)?.session as (LiveMeetingSession & { emitToolCall?: (a: string, n: string, args: unknown) => string }) | null | undefined;
-    if (!session || typeof session.emitToolCall !== 'function') return null;
-    return session.emitToolCall(askedBy, name, args);
-  }
 }
 
 // -----------------------------------------------------------------------------------------------------------------
@@ -2672,16 +1587,24 @@ export function productionHandsfree(call: PolicyCall, clock: HandsfreeClock, _ro
     listening: createListeningSide({ callId: call.callId, transcriber: openAiTranscriberFactory(), clock, consented: (userId) => hears(call.callId, userId), meter: transcriptionMeter(call.callId) }),
   };
 }
+/**
+ * Can the turn owner hear and answer a call in this process? The mock world scripts its listening and its Decide (unless
+ * MEETING_ASSISTANT_LIVE=1 asks for the real ones); otherwise the per-person transcriber needs the voice provider's key. The invite,
+ * invitation back and resume check it before they reserve money.
+ */
+export function turnOwnerAvailable(): boolean {
+  return (mockTranscriptEnabled() && !liveForced()) || voiceProviderConfigured();
+}
+
 export function assistantRuntime(): AssistantRuntime {
   hookProposals();
   if (runtime) return runtime;
   const watcher = new DecisionWatcher(defaultWatcherDeps({
     store: assistantStore, clock: Date.now,
     assistantAnswering: (callId) => runtime?.assistantAnswering(callId) ?? false,
-    isEcho: (callId, line) => runtime?.isEchoLine(callId, line) ?? false,
   }));
   return (runtime = new AssistantRuntime({
-    store: assistantStore, intake: assistantIntake, clock: Date.now, makeSession, rolesOf: defaultRolesOf, onFinished: async (e) => { await settleFinished(e); void finishMinutes(e.callId); },
+    store: assistantStore, intake: assistantIntake, clock: Date.now, rolesOf: defaultRolesOf, onFinished: async (e) => { await settleFinished(e); void finishMinutes(e.callId); },
     audio: assistantAudio(), watcher,
     handsfree: productionHandsfree,
     // As the restart reconcile does: only a process with the media settings has taps of its own to arm again.

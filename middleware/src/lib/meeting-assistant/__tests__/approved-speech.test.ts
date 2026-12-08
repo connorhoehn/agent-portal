@@ -31,7 +31,7 @@ import { setAssistantStore } from '../store-select.js';
 import { DEFAULT_POLICY, registerMeetingAssistantPolicy, type MeetingAssistantPolicy } from '../policy.js';
 import type { HandsfreeClock } from '../handsfree/types.js';
 import { FakeListening, type FakeClock } from './handsfree-fakes.js';
-import { heardPart, NOT_SAID_ALOUD, numberWords, ordinalWords, saidSoFar, saidVerbatim, sayBoundMs, speakableText, spokenWords } from '../approved-speech.js';
+import { NOT_SAID_ALOUD, numberWords, ordinalWords, speakableText, spokenWords } from '../approved-speech.js';
 
 const CALL = 'call-say';
 const ALICE = 'u-alice', GUEST = 'guest:inv-1';
@@ -39,62 +39,15 @@ const T0 = Date.parse('2026-11-17T12:00:00.000Z');
 const QUESTION = 'Walk me through how you would design a rate limiter for a public API.';
 const flush = async () => { for (let i = 0; i < 8; i += 1) await new Promise<void>((r) => setImmediate(r)); };
 
-describe('the words check (approved-speech.ts)', () => {
-  it('compares words only: case, punctuation, curly quotes and spacing aside; anything else differs', () => {
+describe('speakable words (approved-speech.ts)', () => {
+  it('normalises how a provider says the words: numbers, ordinals, case, punctuation and spacing', () => {
     expect(spokenWords('  What’s   your  approach? ')).toBe('whats your approach');
-    expect(saidVerbatim(QUESTION, QUESTION.toUpperCase().replace(/\./, ''))).toBe(true);
-    expect(saidVerbatim(QUESTION, `${QUESTION} Take your time.`)).toBe(false);
-    expect(saidVerbatim(QUESTION, 'How would you design a rate limiter?')).toBe(false);
-    expect(saidVerbatim('', '')).toBe(false);
-    expect(saidVerbatim(QUESTION, null)).toBe(false);
-  });
-
-  it('normalises how a provider says the words: numbers, ordinals, percent, compounds, contractions', () => {
     expect(numberWords('59')).toBe('fifty-nine');
     expect(numberWords('999')).toBe('nine hundred ninety-nine');
     expect(numberWords('1200')).toBe('one thousand two hundred');
     expect(ordinalWords('21')).toBe('twenty-first');
     expect(speakableText('About 59 minutes are left.')).toBe('About fifty-nine minutes are left.');
-    expect(saidVerbatim('About 59 minutes are left in this round.', 'About fifty-nine minutes are left in this round.')).toBe(true);
-    expect(saidVerbatim('About 59 minutes are left in this round.', 'About fifty nine minutes are left in this round')).toBe(true);
-    expect(saidVerbatim('We have 105 rows.', 'We have one hundred and five rows.')).toBe(true);
-    expect(saidVerbatim('Take the 1st and 3rd cases.', 'Take the first and third cases.')).toBe(true);
-    expect(saidVerbatim('Cut latency by 40%.', 'Cut latency by forty percent.')).toBe(true);
-    expect(saidVerbatim('A 2.5 second budget.', 'A two point five second budget.')).toBe(true);
-    expect(saidVerbatim('It handles 1,000 writes.', 'It handles one thousand writes.')).toBe(true);
-    expect(saidVerbatim('survives a region failover', 'survives a region fail over')).toBe(true);
-    expect(saidVerbatim('a double-entry ledger', 'a double entry ledger')).toBe(true);
-    expect(saidVerbatim('a write-ahead log', 'a writeahead log')).toBe(true);
-    expect(saidVerbatim("Don't skip the edge cases; you're fine.", 'Do not skip the edge cases; you are fine.')).toBe(true);
-    expect(saidVerbatim('You cannot retry it.', "You can't retry it.")).toBe(true);
-  });
-
-  it('still withholds a paraphrase or any word added, dropped or changed', () => {
-    expect(saidVerbatim('About 59 minutes are left in this round.', 'About sixty minutes are left in this round.')).toBe(false);
-    expect(saidVerbatim('About 59 minutes are left in this round.', 'About fifty-nine minutes left in this round.')).toBe(false);
-    expect(saidVerbatim('About 59 minutes are left in this round.', 'About fifty-nine minutes are left in this round. Good luck.')).toBe(false);
-    expect(saidVerbatim('Cut latency by 40%.', 'Cut latency by forty.')).toBe(false);
-    expect(saidVerbatim('survives a region failover', 'survives a regional failover')).toBe(false);
-    expect(saidVerbatim("Don't skip the edge cases.", 'Do skip the edge cases.')).toBe(false);
-    expect(saidVerbatim('Take the 1st case.', 'Take the third case.')).toBe(false);
-    expect(saidVerbatim(QUESTION, 'Walk me through how you would build a rate limiter for a public API.')).toBe(false);
-  });
-  it('the words so far: a start of the text counts (a word cut part way too); a changed, added or run-on word does not', () => {
-    const T = 'About 59 minutes are left in this round.';
-    for (const ok of ['About', 'about fif', 'About fifty-nine minutes', 'About fifty nine minutes are left in this round.']) expect(saidSoFar(T, ok)).toBe(true);
-    for (const no of ['', 'Around', 'About sixty', 'About fifty-nine minutes are left in this round. Good luck', 'About fifty-nine hours']) expect(saidSoFar(T, no)).toBe(false);
-  });
-
-  it('the bound grows with the words and is capped', () => {
-    expect(sayBoundMs('x')).toBeGreaterThanOrEqual(8000);
-    expect(sayBoundMs('x'.repeat(5000))).toBe(45_000);
     expect(NOT_SAID_ALOUD).toBe('Milo could not say it aloud. The question is in the call chat.');
-  });
-
-  it('heardPart: whole words only, as far as the audio can have carried', () => {
-    expect(heardPart('Walk me through how you', 400)).toBe('Walk me');
-    expect(heardPart('Walk me through how you', 10_000)).toBe('Walk me through how you');
-    expect(heardPart('Walk', 100)).toBe('');
   });
 });
 

@@ -12,12 +12,6 @@
 //   Calls the posting functions of lib/meeting-assistant/chat.ts, so tests and walks see exactly what the real
 //   brain's output will look like. Answers 409 when the assistant is not in the call (nothing is posted then).
 //
-//   POST /api/dev/calls/:callId/assistant-tool-call
-//   body: { askedBy, name, args }
-//   Makes the scripted live session raise a tool call attributed to `askedBy`, exactly as the scripted rule table does for a
-//   request, so a walk can send one that the rules would not (a call from someone who never said the name). It goes through
-//   every server check (asker, name lock, role, turn); it is not a shortcut around them. 409 with no scripted session.
-//
 //   POST /api/dev/calls/:callId/assistant-proposals
 //   body: { statement, outcome: { kind: 'decision', initiativeId? } | { kind: 'tool', name, args }, executor, named?, evidence?, id? }
 //   Creates a proposal (source `dev`) exactly as the watcher will, through the same checks: nobody is consented, the outcome is frozen
@@ -166,17 +160,6 @@ meetingAssistantDevRouter.get('/api/dev/calls/:callId/assistant-audio', gate,
     if (typeof callId !== 'string' || !/^[a-zA-Z0-9:_-]{1,256}$/.test(callId)) throw new ValidationError('Invalid call id');
     const audio = assistantAudio().describe(callId);
     res.json({ callId, ...audio, token: tapArmer().localToken(callId) });
-  }));
-
-meetingAssistantDevRouter.post('/api/dev/calls/:callId/assistant-tool-call', gate,
-  requireServiceAuth(MOCK_CONTROL_SERVICE_AUTH, 'mock control authentication required'),
-  asyncHandler(async (req, res) => {
-    const callId = req.params['callId'];
-    if (typeof callId !== 'string' || !/^[a-zA-Z0-9:_-]{1,256}$/.test(callId)) throw new ValidationError('Invalid call id');
-    const b = (req.body ?? {}) as Record<string, unknown>;
-    const id = assistantRuntime().devToolCall(callId, need(b['askedBy'], 'askedBy', 128), need(b['name'], 'name', 64), b['args'] ?? {});
-    if (!id) { res.status(409).json({ error: 'No scripted assistant session in this call' }); return; }
-    res.status(202).json({ callId: id });
   }));
 
 meetingAssistantDevRouter.post('/api/dev/calls/:callId/assistant-proposals', gate,

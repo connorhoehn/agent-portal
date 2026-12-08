@@ -44,9 +44,7 @@ import { interviewsStore } from './store-select.js';
 import { INTERVIEWS_TENANT, type Interview } from './types.js';
 import { interviewRunsWith } from './consent/effects.js';
 import { GUEST_DISPLAY_NAME } from './invite/realtime.js';
-import { addScriptRules } from '../meeting-assistant/scripted-session.js';
 import { onPadEventsAppended } from './pad/log/service.js';
-import { INTERVIEW_SCRIPT_RULES } from './milo-tools/scripted.js';
 import { INTERVIEW_FAMILY, interviewOfLobby } from './milo-tools/call.js';
 import { serverToolPolicy } from '../meeting-assistant/server-tools.js';
 import { interviewsTurnPolicy } from './milo-turn.js';
@@ -221,13 +219,11 @@ export function registerInterviewsMiloPolicy(env: NodeJS.ProcessEnv = process.en
   if (unregister) return true;
   if (!interviewsEnabled(env)) return false;
   const policy = registerMeetingAssistantPolicy(INTERVIEW_FAMILY, INTERVIEWS_MILO_POLICY);
-  // The scripted session's stand-in for the tools' background agent (only a session offered an interview's tools follows them).
-  const rules = addScriptRules(INTERVIEW_SCRIPT_RULES);
   // The pad's changes reach the live session (milo-tools `notePadChange`; review 1, item 7).
   const padNotes = onPadEventsAppended((interviewId, events) => {
     void import('./milo-tools/index.js').then(({ notePadChange }) => notePadChange(interviewId, events)).catch(() => false);
   });
-  unregister = () => { policy(); rules(); padNotes(); };
+  unregister = () => { policy(); padNotes(); };
   return true;
 }
 
