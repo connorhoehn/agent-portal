@@ -1,7 +1,7 @@
 {
-  "capturedAt": "2026-12-08T15:36:36.938Z",
-  "serverHandlerSha": "4405e8bef84ec1817bd01bf9304737370ccadf6600bdac74cac318d6b5843ec3",
-  "baseUrl": "http://127.0.0.1:3985",
+  "capturedAt": "2026-12-08T16:14:18.057Z",
+  "serverHandlerSha": "9a3db02fb6e2ba52e0d377ec28f4d689faeadcc735b747682afa0ffb0e36e772",
+  "baseUrl": "http://127.0.0.1:3983",
   "personas": [
     "orgiq/admin",
     "assessment/admin",
@@ -11524,6 +11524,7 @@
         "obstacles[].scope.kind": "string",
         "obstacles[].scope.ref": "string",
         "obstacles[].text": "string",
+        "obstacles[].workItemId": "string",
         "obstacles[].workItems": "number",
         "runsRead": "number",
         "since": "string",

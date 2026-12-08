@@ -1,7 +1,7 @@
 {
-  "capturedAt": "2026-12-08T15:36:46.393Z",
-  "serverHandlerSha": "4405e8bef84ec1817bd01bf9304737370ccadf6600bdac74cac318d6b5843ec3",
-  "baseUrl": "http://127.0.0.1:3985",
+  "capturedAt": "2026-12-08T16:14:26.933Z",
+  "serverHandlerSha": "9a3db02fb6e2ba52e0d377ec28f4d689faeadcc735b747682afa0ffb0e36e772",
+  "baseUrl": "http://127.0.0.1:3983",
   "policy": "middleware/src/mock/core/wire/write-policy.ts",
   "intercepted": [
     "agentcore",
@@ -958,6 +958,12 @@
         ]
       },
       "sent": []
+    },
+    "POST /api/assessment/feedback/:taskId/reopen": {
+      "refused": {
+        "rule": "unclassified",
+        "reason": "No allowlist entry. A write is replayed only once someone has read its handler and written down why the six safety rules hold and where its body comes from. Until then this is a visible gap, which is the point."
+      }
     },
     "POST /api/assessment/feedback/:taskId/resolve": {
       "persona": "assessment/admin",
