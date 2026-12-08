@@ -169,6 +169,27 @@ describe('the export of what Milo showed', () => {
   });
 });
 
+describe('the export of a candidate\'s file (CA-28)', () => {
+  const fileOf = (user: string, id: string) => request(app).get(`/api/interviews/candidates/${id}/export`).set('x-user', user);
+  it('gives the recruiter the details, each application with its history, each round with its consent and scorecards, and the deletion log', async () => {
+    const res = await fileOf('u-greta', CAND);
+    expect(res.status).toBe(200);
+    expect(res.headers['cache-control']).toBe('no-store');
+    expect(res.headers['content-disposition']).toMatch(/^attachment; filename="candidate-/);
+    const doc = JSON.parse(res.text);
+    expect(doc).toMatchObject({ kind: 'candidate-file', exportedBy: 'Greta Lindqvist', candidate: { id: CAND } });
+    expect(Array.isArray(doc.deletions)).toBe(true);
+    expect(doc.applications.length).toBeGreaterThan(0);
+    expect(doc.applications[0].history.length).toBeGreaterThan(0);
+    const round = doc.applications.flatMap((a: { rounds: unknown[] }) => a.rounds).find((r: { consent: unknown }) => r.consent);
+    expect(round.consent).toMatchObject({ noticeVersion: CONSENT_NOTICE.version });
+  });
+  it('is not-found for everyone who is not the recruiter, and for an unknown candidate', async () => {
+    for (const who of ['u-hugo', 'u-amara', 'u-root']) expect((await fileOf(who, CAND)).status).toBe(404);
+    expect((await fileOf('u-greta', 'c-nobody')).status).toBe(404);
+  });
+});
+
 // Lane H5 (OWED O-163): the opening's hiring manager reads notices, and only for their own openings.
 describe('a hiring manager of another opening', () => {
   it('gets not-found on the consents of a candidate on an opening that is not theirs, and on that round\'s export', async () => {

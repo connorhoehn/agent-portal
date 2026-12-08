@@ -50,6 +50,8 @@ import { isFinishedRound } from '../../lib/interviewsDesk';
 import { hasRecord, recordPath } from '../../lib/interviewsRecord';
 import { AppLink } from './interviewsCells';
 import { downloadFile } from '../../lib/downloadFile';
+
+const candidateExportPath = (id: string): string => `${INTERVIEWS_API}/candidates/${encodeURIComponent(id)}/export`;
 import { RESUME_MAX_BYTES, removeResume, resumeFilePath, resumePath, sizeLabel, uploadResume, type ResumeRecord } from '../../lib/interviewsResume';
 import {
   REDACTED_NAME, askedByLine, deletionDone, deletionQuestion, deletionState, personalDeletionQuestion, deletionsPath, lateLine, leftLines, removedLine, requestDeletion,
@@ -187,6 +189,7 @@ function CandidateProfile({ id }: { id: string }) {
   useCrumbLabel(id, candidateCrumbLabel(profile?.candidate.name, profile ? null : error));
   const role = String(session?.role);
   const manages = role === 'recruiter' || role === 'admin';
+  const [exportProblem, setExportProblem] = useState<string | null>(null);
   // An interviewer's page has no list rail, so it keeps its own h1 (the name); beside a rail the frame's title is the h1.
   const framed = railKindFor(role) !== null;
   const deletions = useDeletionPrompt(id, role, profile?.candidate.name ?? 'This candidate', refresh);
@@ -236,9 +239,15 @@ function CandidateProfile({ id }: { id: string }) {
               ...(candidate.email !== undefined ? [{ label: 'Email', value: <T size="sm" data-testid="interviews-profile-email">{redacted ? 'Removed' : candidate.email || '—'}</T> }] : []),
             ]} />
           </Inline>
-          {manages && !redacted && candidate.version && !editing && (
-            <Inline gap="xs">
-              <Button size="sm" variant="secondary" data-testid="interviews-profile-edit" onClick={() => setEditing(true)}>Edit details</Button>
+          {(role === 'recruiter' || (manages && !redacted && candidate.version && !editing)) && (
+            <Inline gap="xs" align="center">
+              {manages && !redacted && candidate.version && !editing
+                && <Button size="sm" variant="secondary" data-testid="interviews-profile-edit" onClick={() => setEditing(true)}>Edit details</Button>}
+              {/* CA-28: the candidate's whole file as one document, for a request to see what is held about them. */}
+              {role === 'recruiter' && <Button size="sm" variant="ghost" data-testid="interviews-profile-export"
+                onClick={() => void downloadFile(candidateExportPath(candidate.id), `candidate-file-${candidate.name.replace(/[^\p{L}\p{N}]+/gu, '-')}.json`, 'The candidate\'s file')
+                  .then((out) => setExportProblem(out.ok ? null : out.error))}>Export this candidate's file</Button>}
+              {exportProblem && <T size="sm" tone="danger" role="alert" data-testid="interviews-profile-export-problem">{exportProblem}</T>}
             </Inline>
           )}
         </ProfileHead>
