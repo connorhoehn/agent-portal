@@ -254,8 +254,8 @@ export async function briefForClaim(
   opts: { projectSkills?: boolean } = {},
 ): Promise<FramedBrief | null> {
   const { freezeJobBrief } = await import('./run-brief.js');
-  const { PROJECT_SKILLS_DIR } = await import('./runbooks/library.js');
-  const frozen = await freezeJobBrief(job, 'local', { skillsDir: localSkillsDir(job, opts.projectSkills === true) ? PROJECT_SKILLS_DIR : null });
+  const { LOCAL_SKILLS_DIR } = await import('./runbooks/library.js');
+  const frozen = await freezeJobBrief(job, 'local', { skillsDir: localSkillsDir(job, opts.projectSkills === true) ? LOCAL_SKILLS_DIR : null });
   if (!frozen) return null;
   const lib = frozen.brief.skill_library;
   return {
@@ -266,8 +266,8 @@ export async function briefForClaim(
 
 /**
  * R8: does this local run get the org's skills installed? Only when the worker said it installs
- * project skills (claim body `projectSkills: true`, tools/local-compute-skills.mjs) AND the job
- * names a repo: the worker installs into the checkout it owns under REPOS_DIR, never into the
+ * skills (claim body `projectSkills: true`, tools/local-compute-skills.mjs) AND the job names a
+ * repo: the worker installs beside the checkout it owns under REPOS_DIR, never into the
  * directory it was started from (which may be the operator's home, where `.claude/skills` IS
  * their personal skills folder).
  */

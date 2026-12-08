@@ -2565,17 +2565,17 @@ describe('the node operational log', () => {
   });
 });
 
-// R8 follow-up: a local run gets the org's skill library as project skills in its checkout.
+// R8 follow-up: a local run gets the org's skill library as a plugin beside its checkout (P-30).
 // The worker says so on the claim (`projectSkills: true`), the brief then points at
-// ./.claude/skills, and the library comes over the fenced work-loop door.
+// ../.claude/skills, and the library comes over the fenced work-loop door.
 describe('skills for a local run (R8)', () => {
-  it('a worker that installs project skills, on a job with a repo, gets a brief that says so', async () => {
+  it('a worker that installs the org skills, on a job with a repo, gets a brief that says so', async () => {
     const node = await readyWorker();
     await queueLocal(node, 'with repo', { prompt: 'Fix it.', repo: 'https://github.com/x/y' });
     const res = await request(anon()).post(`${BASE}/claim`).set(bearer(node.nodeToken)).send({ projectSkills: true });
     expect(res.status).toBe(200);
-    expect(res.body.skillLibrary).toMatchObject({ dir: './.claude/skills' });
-    expect(res.body.job.payload.prompt).toContain('installed in `./.claude/skills`');
+    expect(res.body.skillLibrary).toMatchObject({ dir: '../.claude/skills' });
+    expect(res.body.job.payload.prompt).toContain('installed in `../.claude/skills`');
   });
 
   it('an older worker, or a job with no repo, is told the skills are not on this machine', async () => {

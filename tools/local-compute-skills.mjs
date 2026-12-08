@@ -1,46 +1,61 @@
-// local-compute-skills — the org's skill library, installed as PROJECT skills for one local run.
+// local-compute-skills — the org's skill library, installed OUTSIDE the checkout for one local run.
 //
-// Every published runbook is a Claude Code skill in one
-// org-wide, content-addressed library. A devbox syncs it into ~/.claude/skills (`lab skills`). A
-// local-compute worker runs on the operator's OWN machine, where ~/.claude/skills is their
-// personal skills folder, so it never writes there. It installs the library into the run's
-// checkout instead:
+// Every published runbook is a Claude Code skill in one org-wide, content-addressed library. A
+// devbox syncs it into ~/.claude/skills (`lab skills`). A local-compute worker runs on the
+// operator's OWN machine, where ~/.claude/skills is their personal skills folder, so it never
+// writes there. It also never writes into the cloned checkout: the repository is someone else's
+// code, and its own `.claude/` (settings, hooks, skills, MCP approvals) must not load at all.
 //
-//   <workdir>/.claude/skills/<rb-id>/SKILL.md        (+ scripts/, data/)
-//   <workdir>/.claude/skills/.orgiq-library.json     what this module installed: set sha, skill
+// So the library becomes a session-only plugin in the job's folder, beside the checkout:
+//
+//   <jobDir>/<name>/                                 the clone; the run's cwd
+//   <jobDir>/.claude/.claude-plugin/plugin.json      { name: "orgiq-library" }, written here
+//   <jobDir>/.claude/skills/<rb-id>/SKILL.md         (+ scripts/, data/)
+//   <jobDir>/.claude/skills/.orgiq-library.json      what this module installed: set sha, skill
 //                                                    names, every file's sha
 //
-// Claude Code discovers project skills from `.claude/skills/` under the directory it starts in,
-// and `claude -p` skips the workspace-trust dialog, so the worker's plain `claude -p` in that
-// cwd loads them with no extra flag (checked against claude 2.1.299: "Skills come from the repo's
-// .claude/skills"; `--setting-sources` is left at its default, which includes `project`).
+// and the run starts as (RUN_ISOLATION_ARGS + pluginArgs):
+//
+//   claude -p … --setting-sources user --plugin-dir <jobDir>/.claude
+//
+// `--setting-sources user` drops the project and local sources, which is where a repository's
+// `.claude/settings.json` hooks, `.claude/skills` and `.claude/settings.local.json` come from;
+// `--plugin-dir` loads a plugin for this session only, whatever the setting sources (skills show
+// up as `orgiq-library:<rb-id>`). Both flags are in `claude --help`, and the pair was checked
+// against claude 2.1.337 with a repo whose SessionStart and UserPromptSubmit hooks touch a file:
+// without the flags both hooks ran and the repo's skill loaded; with them neither ran, the
+// repo's skill was absent, and `orgiq-library:rb-…` was listed. The folder is called `.claude` so
+// a `Read` of `…/.claude/skills/<rb-id>/SKILL.md` is still recognised as loading that skill
+// (local-compute-report.mjs SKILL_FILE). It lives and dies with the job's folder, so two jobs
+// running at once never share one.
 //
 // The rules, the same as the box's plus the ones a shared machine needs:
 //   - every file's sha, every path, the per-file and library caps, and the set sha (body and
 //     X-Skill-Library-Sha256 header) are verified before anything is written; a mismatch writes
 //     nothing and leaves what is there;
-//   - names keep the `rb-` prefix the library is namespaced by, so they never meet the
-//     operator's own skills;
+//   - names keep the `rb-` prefix the library is namespaced by;
+//   - the plugin folder must sit outside the checkout, and none of its levels may be a symlink;
 //   - a skill directory this module did not install is never overwritten or removed, and
-//     neither is one it installed whose files someone has since changed or added to;
-//   - `.claude` or `.claude/skills` being a symlink is refused (a repo could point it at
-//     ~/.claude/skills);
-//   - in a git checkout the installed paths go in .git/info/exclude (never the repo's
-//     .gitignore), so they cannot be committed, and `git clean -fd` between runs keeps them,
-//     which is what makes the next run's "unchanged" skip possible.
+//     neither is one it installed whose files someone has since changed or added to.
 //
 // Pure Node, no dependencies; tested offline by middleware/src/lib/__tests__/local-skills-install.test.ts.
 
 import { createHash } from 'node:crypto';
-import { execFileSync } from 'node:child_process';
 import {
   closeSync, existsSync, lstatSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync,
   realpathSync, renameSync, rmSync, writeFileSync, writeSync, constants as FS,
 } from 'node:fs';
-import { dirname, join, relative, resolve, sep } from 'node:path';
+import { dirname, isAbsolute, join, relative } from 'node:path';
 
 export const LIBRARY_FORMAT = 'orgiq-skill-library/1';
-export const PROJECT_SKILLS_REL = '.claude/skills';
+export const PLUGIN_NAME = 'orgiq-library';
+/** The plugin's folder name inside the job folder (see the header for why it is `.claude`). */
+export const PLUGIN_DIR_NAME = '.claude';
+/**
+ * Every run, with or without the library: the repository's project and local settings never load.
+ * The operator's own user settings still do (their login, their model defaults).
+ */
+export const RUN_ISOLATION_ARGS = Object.freeze(['--setting-sources', 'user']);
 export const STATE_FILE = '.orgiq-library.json';
 const STAGE_PREFIX = '.orgiq-stage-';
 const NAME = /^rb-[a-z0-9][a-z0-9-]{1,60}$/;
@@ -48,8 +63,6 @@ const SEG = /^[A-Za-z0-9_][A-Za-z0-9._-]*$/;
 export const FILE_MAX = 32 * 1024;
 export const LIB_MAX = 8 * 1024 * 1024;
 export const BODY_MAX = 4 * LIB_MAX;
-const EXCLUDE_BEGIN = '# >>> orgiq skill library (tools/local-compute-skills.mjs): managed block, do not edit';
-const EXCLUDE_END = '# <<< orgiq skill library';
 
 const sha256 = (buf) => createHash('sha256').update(buf).digest('hex');
 
@@ -87,21 +100,47 @@ export function verifyLibrary(lib, headerSha = '') {
   return { ok: true, sha: got, bySkill };
 }
 
-/** `<workdir>/.claude/skills`, created if missing; refused when either level is a link or not a directory. */
-export function projectSkillsDir(workdir) {
-  const root = realpathSync(workdir);
-  let at = root;
-  for (const seg of PROJECT_SKILLS_REL.split('/')) {
-    at = join(at, seg);
-    if (existsSync(at) || isLink(at)) {
-      const st = lstatSync(at);
-      if (st.isSymbolicLink()) return { ok: false, why: `${relative(root, at)} is a symlink; skills are installed only into a real directory of the checkout` };
-      if (!st.isDirectory()) return { ok: false, why: `${relative(root, at)} is not a directory` };
-    } else {
-      mkdirSync(at);
+/**
+ * `<jobDir>/.claude` (the plugin) and its `skills/`, created if missing. Refused when the job
+ * folder is the checkout or inside it, or when any level is a symlink or not a directory.
+ */
+export function skillsPluginDir(jobDir, checkout = null) {
+  const root = realpathSync(jobDir);
+  const plugin = join(root, PLUGIN_DIR_NAME);
+  if (checkout) {
+    // Neither may hold the other: a repository named `.claude` would otherwise BE the plugin.
+    const co = realpathSync(checkout);
+    if (within(co, plugin) || within(plugin, co)) {
+      return { ok: false, why: 'the plugin folder and the checkout overlap; skills are installed only outside the repository' };
     }
   }
-  return { ok: true, root, dir: at };
+  const dir = join(plugin, 'skills');
+  for (const at of [plugin, join(plugin, '.claude-plugin'), dir]) {
+    const refused = ensureDir(root, at);
+    if (refused) return refused;
+  }
+  const manifest = join(plugin, '.claude-plugin', 'plugin.json');
+  if (isLink(manifest)) return { ok: false, why: 'the plugin manifest is a symlink' };
+  writeFileSync(manifest, JSON.stringify({ name: PLUGIN_NAME, description: "The org's skill library, for this run only" }, null, 1) + '\n', { mode: 0o644 });
+  return { ok: true, root, plugin, dir };
+}
+
+/** Is `p` the folder `dir` or anywhere under it? */
+function within(dir, p) {
+  const rel = relative(dir, p);
+  return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel));
+}
+
+/** null when `at` is (now) a real directory, else the refusal. */
+function ensureDir(root, at) {
+  if (existsSync(at) || isLink(at)) {
+    const st = lstatSync(at);
+    if (st.isSymbolicLink()) return { ok: false, why: `${relative(root, at)} is a symlink; skills are installed only into a real directory` };
+    if (!st.isDirectory()) return { ok: false, why: `${relative(root, at)} is not a directory` };
+    return null;
+  }
+  mkdirSync(at, { mode: 0o755 });
+  return null;
 }
 
 function isLink(p) {
@@ -125,55 +164,10 @@ function filesUnder(skillsDir, name) {
   return walk(join(skillsDir, name), name) ? out : null;
 }
 
-function gitTracked(root, rel) {
-  try {
-    execFileSync('git', ['-C', root, 'ls-files', '--error-unmatch', '--', rel], { stdio: 'ignore' });
-    return true;
-  } catch { return false; }
-}
-
-/** The repo this workdir is in: { top, exclude, prefix } or null when it is not a git checkout. */
-export function gitInfo(root) {
-  try {
-    const top = execFileSync('git', ['-C', root, 'rev-parse', '--show-toplevel'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
-    const ex = execFileSync('git', ['-C', root, 'rev-parse', '--git-path', 'info/exclude'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
-    const rel = relative(realpathSync(top), root).split(sep).join('/');
-    return { top, exclude: resolve(root, ex), prefix: rel ? `/${rel}/` : '/' };
-  } catch { return null; }
-}
-
-/** Rewrite this module's block in .git/info/exclude; every other line stays as it was. */
-export function writeExclude(git, names) {
-  let text = '';
-  try { text = readFileSync(git.exclude, 'utf8'); } catch { /* none yet */ }
-  const lines = text.split('\n');
-  const kept = [];
-  let inBlock = false;
-  for (const l of lines) {
-    if (l === EXCLUDE_BEGIN) { inBlock = true; continue; }
-    if (l === EXCLUDE_END) { inBlock = false; continue; }
-    if (!inBlock) kept.push(l);
-  }
-  while (kept.length && kept[kept.length - 1] === '') kept.pop();
-  const base = `${git.prefix}${PROJECT_SKILLS_REL}/`;
-  const block = [
-    EXCLUDE_BEGIN,
-    `${base}${STATE_FILE}`,
-    `${base}${STATE_FILE}.tmp`,
-    `${base}${STAGE_PREFIX}*/`,
-    ...[...names].sort().map((n) => `${base}${n}/`),
-    EXCLUDE_END,
-  ];
-  mkdirSync(dirname(git.exclude), { recursive: true });
-  writeFileSync(git.exclude, [...kept, ...(kept.length ? [''] : []), ...block, ''].join('\n'));
-}
-
 /** What a previous install left: { sha, skills, files } — or null when absent, unreadable or not to be trusted. */
-export function readState(skillsDir, root, git) {
+export function readState(skillsDir) {
   const p = join(skillsDir, STATE_FILE);
   if (!existsSync(p) || isLink(p)) return null;
-  // A state file the repo carries was not written by this module, so it says nothing about what is ours.
-  if (git && gitTracked(root, relative(root, p))) return null;
   try {
     const s = JSON.parse(readFileSync(p, 'utf8'));
     if (typeof s.sha256 !== 'string' || !Array.isArray(s.skills) || typeof s.files !== 'object' || !s.files) return null;
@@ -200,7 +194,7 @@ function writeExclusive(dest, data, mode) {
  * Install a verified library into `skillsDir`. Never overwrites or removes a directory it did
  * not install, or one it installed that has since been changed.
  */
-export function installLibrary(skillsDir, verified, prev, git) {
+export function installLibrary(skillsDir, verified, prev) {
   const prevNames = new Set(prev?.skills ?? []);
   const ours = (name) => prev && prevNames.has(name) && untouched(skillsDir, name, prev);
   const target = (name) => join(skillsDir, name);
@@ -211,10 +205,6 @@ export function installLibrary(skillsDir, verified, prev, git) {
   const kept = [];      // ours, but someone changed it since: left alone
   const removed = [];
   const files = {};
-
-  // Exclude first: a crash mid-install must not leave anything committable.
-  const willWrite = [...verified.bySkill.keys()].filter((n) => !exists(target(n)) || ours(n));
-  if (git) writeExclude(git, new Set([...willWrite, ...prevNames]));
 
   const stage = mkdtempSync(join(skillsDir, STAGE_PREFIX));
   try {
@@ -246,46 +236,50 @@ export function installLibrary(skillsDir, verified, prev, git) {
   const statePath = join(skillsDir, STATE_FILE);
   writeFileSync(`${statePath}.tmp`, JSON.stringify({ sha256: verified.sha, skills: installed, files }, null, 1));
   renameSync(`${statePath}.tmp`, statePath);
-  if (git) writeExclude(git, new Set(installed));
   return { installed, skipped, kept, removed };
 }
 
 /**
- * One run's sync. `fetchLibrary(have)` asks the BFF for the library (have = the sha already
- * installed, '' for none) and returns { status, body, sha } — body the raw JSON text, sha the
+ * One run's sync into `<jobDir>/.claude` (never into `checkout`, the clone the run works in).
+ * `fetchLibrary(have)` asks the BFF for the library (have = the sha already installed, '' for
+ * none) and returns { status, body, sha } — body the raw JSON text, sha the
  * X-Skill-Library-Sha256 header. Never throws; the result says what happened:
  *
- *   installed | unchanged       the skills are in `dir`
+ *   installed | unchanged       the skills are in `dir`; `plugin` is what --plugin-dir names
  *   refused | unavailable       nothing was written; what was there stays (`why`)
  */
-export async function syncProjectSkills({ workdir, fetchLibrary }) {
+export async function syncSkills({ jobDir, checkout = null, fetchLibrary }) {
   let prep;
-  try { prep = projectSkillsDir(workdir); } catch (err) { return { status: 'refused', why: err.message, dir: null }; }
-  if (!prep.ok) return { status: 'refused', why: prep.why, dir: null };
-  const { root, dir } = prep;
-  const git = gitInfo(root);
-  const prev = readState(dir, root, git);
+  try { prep = skillsPluginDir(jobDir, checkout); } catch (err) { return { status: 'refused', why: err.message, dir: null, plugin: null }; }
+  if (!prep.ok) return { status: 'refused', why: prep.why, dir: null, plugin: null };
+  const { dir, plugin } = prep;
+  const prev = readState(dir);
   // Skip only when every skill the last install put there is still there, as installed.
   const intact = prev && prev.skills.every((n) => existsSync(join(dir, n)) && untouched(dir, n, prev));
   const have = intact ? prev.sha : '';
   let r;
-  try { r = await fetchLibrary(have); } catch (err) { return { status: 'unavailable', why: err.message, dir }; }
+  try { r = await fetchLibrary(have); } catch (err) { return { status: 'unavailable', why: err.message, dir, plugin }; }
   if (r.status === 304 && have) {
-    if (git) writeExclude(git, new Set(prev.skills));
-    return { status: 'unchanged', sha: have, dir, installed: prev.skills, skipped: [], kept: [], removed: [] };
+    return { status: 'unchanged', sha: have, dir, plugin, installed: prev.skills, skipped: [], kept: [], removed: [] };
   }
-  if (r.status !== 200) return { status: 'unavailable', why: `HTTP ${r.status}`, dir };
-  if (typeof r.body !== 'string' || Buffer.byteLength(r.body) > BODY_MAX) return { status: 'refused', why: 'response too large', dir };
+  if (r.status !== 200) return { status: 'unavailable', why: `HTTP ${r.status}`, dir, plugin };
+  if (typeof r.body !== 'string' || Buffer.byteLength(r.body) > BODY_MAX) return { status: 'refused', why: 'response too large', dir, plugin };
   let lib;
-  try { lib = JSON.parse(r.body); } catch { return { status: 'refused', why: 'response is not JSON', dir }; }
+  try { lib = JSON.parse(r.body); } catch { return { status: 'refused', why: 'response is not JSON', dir, plugin }; }
   const v = verifyLibrary(lib, r.sha ?? '');
-  if (!v.ok) return { status: 'refused', why: v.why, dir };
+  if (!v.ok) return { status: 'refused', why: v.why, dir, plugin };
   try {
-    const out = installLibrary(dir, v, prev, git);
-    return { status: 'installed', sha: v.sha, dir, ...out };
+    const out = installLibrary(dir, v, prev);
+    return { status: 'installed', sha: v.sha, dir, plugin, ...out };
   } catch (err) {
-    return { status: 'refused', why: `install failed: ${err.message}`, dir };
+    return { status: 'refused', why: `install failed: ${err.message}`, dir, plugin };
   }
+}
+
+/** The flags that load the installed library: `--plugin-dir <plugin>`, or none when nothing is installed. */
+export function pluginArgs(r) {
+  const ok = r && (r.status === 'installed' || r.status === 'unchanged') && r.plugin && r.installed?.length > 0;
+  return ok ? ['--plugin-dir', r.plugin] : [];
 }
 
 /** One line for the worker's log. */
@@ -313,7 +307,7 @@ export function skillsNote(r, briefDir) {
     return `Correction from the worker: the session brief says the org's skills are installed in ${briefDir}, but they could not be installed for this run (${r?.why ?? 'no checkout to install into'}). No org skills are available; do not look for them.`;
   }
   if (!briefDir && ok && r.installed.length > 0) {
-    return `Note from the worker: the org's skills (library ${r.sha.slice(0, 12)}, ${r.installed.length} skill${r.installed.length === 1 ? '' : 's'}) are installed as project skills in ./${PROJECT_SKILLS_REL} for this run; Claude Code loads one when its description fits the task.`;
+    return `Note from the worker: the org's skills (library ${r.sha.slice(0, 12)}, ${r.installed.length} skill${r.installed.length === 1 ? '' : 's'}) are installed for this run as the ${PLUGIN_NAME} plugin in ../${PLUGIN_DIR_NAME}/skills, outside the checkout; Claude Code loads one (as ${PLUGIN_NAME}:<name>) when its description fits the task.`;
   }
   return null;
 }

@@ -78,9 +78,10 @@
 //                          the default allowlist below (ALLOWED_TOOLS). Anything not
 //                          listed is denied: the run is started with --permission-mode
 //                          dontAsk, never --dangerously-skip-permissions.
-//   LOCAL_SKILLS           "off" to stop installing the org's skill library (R8) into each
-//                          run's checkout as project skills (default: on; see
-//                          local-compute-skills.mjs — never touches ~/.claude/skills)
+//   LOCAL_SKILLS           "off" to stop installing the org's skill library (R8) for each
+//                          run, as a plugin beside the checkout (default: on; see
+//                          local-compute-skills.mjs — never touches ~/.claude/skills).
+//                          Either way the repository's own .claude/ settings never load.
 //   ORGIQ_PRESENCE_CONFIG  path of the pairing file to read instead of the
 //                          default — for running a second worker (or a mock-mode
 //                          audit with MOCK_NODE_TOKEN) without touching the real one
@@ -101,7 +102,7 @@
 import { readFileSync, writeFileSync, appendFileSync, statSync, mkdirSync, existsSync, createWriteStream, rmSync, lstatSync } from 'node:fs';
 import { execFileSync, spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { syncProjectSkills, describeSync, skillsNote, BODY_MAX } from './local-compute-skills.mjs';
+import { syncSkills, describeSync, skillsNote, pluginArgs, RUN_ISOLATION_ARGS, BODY_MAX } from './local-compute-skills.mjs';
 import { buildReport, sessionIdFromStream, debriefArgs, readDebriefFolder, debriefAnswerOf, SESSION_UUID } from './local-compute-report.mjs';
 import { allowedToolsFrom, toolsForRun, allowedRepoHosts, normaliseRepoUrl, TEST_TOOLS } from './local-compute-policy.mjs';
 import { prepareWorkspace, removeWorkspace } from './local-compute-workspace.mjs';
@@ -148,7 +149,7 @@ const LOCAL_MODELS = (process.env.LOCAL_MODELS
 const JOB_KINDS = (process.env.JOB_KINDS ?? 'local:task')
   .split(',').map((s) => s.trim()).filter(Boolean);
 const MAX_CONCURRENCY = Math.max(1, parseInt(process.env.MAX_CONCURRENCY ?? '2', 10) || 2);
-// R8: install the org's skill library into each run's checkout as project skills.
+// R8: install the org's skill library for each run, as a plugin beside its checkout (P-30).
 const LOCAL_SKILLS = (process.env.LOCAL_SKILLS ?? 'on').toLowerCase() !== 'off';
 
 // What a run may do, as Claude Code permission rules. It used to run with
@@ -559,8 +560,9 @@ async function waitForAcceptJobs(config, why) {
 const held = new Map();
 
 async function claim(config) {
-  // `projectSkills`: this worker installs the org's skill library into the run's checkout, so the
-  // frozen brief may say so (only for a job with a repo; see local-compute-skills.mjs).
+  // `projectSkills` (the wire name predates P-30): this worker installs the org's skill library
+  // for the run, beside its checkout, so the frozen brief may say so (only for a job with a repo;
+  // see local-compute-skills.mjs).
   const res = await post(config, '/api/local-compute/claim', LOCAL_SKILLS ? { projectSkills: true } : {}, authHeaders(config));
 
   if (res.status === 204) return null; // empty queue
@@ -772,19 +774,20 @@ async function fetchSkills(config, jobId, claimToken, have) {
 }
 
 /**
- * Install the library into the run's checkout (never ~/.claude/skills) and return the line the
- * run is told when that disagrees with its frozen brief, or null.
+ * Install the library as a session-only plugin in the job's folder, beside the checkout (never
+ * ~/.claude/skills, never inside the repository; P-30). Returns the line the run is told when
+ * that disagrees with its frozen brief (or null), and the --plugin-dir flags that load it.
  */
-async function equipRun(config, jobId, cwd) {
+async function equipRun(config, jobId, jobDir, cwd) {
   const h = held.get(jobId);
   const briefDir = h?.skillLibrary?.dir ?? null;
-  if (!LOCAL_SKILLS) return skillsNote({ status: 'refused', why: 'LOCAL_SKILLS=off on this worker' }, briefDir);
-  const r = await syncProjectSkills({ workdir: cwd, fetchLibrary: (have) => fetchSkills(config, jobId, h.claimToken, have) });
+  if (!LOCAL_SKILLS) return { note: skillsNote({ status: 'refused', why: 'LOCAL_SKILLS=off on this worker' }, briefDir), extraArgs: [] };
+  const r = await syncSkills({ jobDir, checkout: cwd, fetchLibrary: (have) => fetchSkills(config, jobId, h.claimToken, have) });
   log[r.status === 'installed' || r.status === 'unchanged' ? 'info' : 'warn'](describeSync(r), 1);
-  return skillsNote(r, briefDir);
+  return { note: skillsNote(r, briefDir), extraArgs: pluginArgs(r) };
 }
 
-function runTask(config, jobId, cwd, prompt, systemNote = null, clonePath = null) {
+function runTask(config, jobId, cwd, prompt, systemNote = null, clonePath = null, extraArgs = []) {
   const started = Date.now();
   // The repo's test commands only inside the clone this worker made for the
   // run; anywhere else `npm test` and friends are refused like any other shell.
@@ -847,6 +850,10 @@ function runTask(config, jobId, cwd, prompt, systemNote = null, clonePath = null
     ...(settingsOverride ? ['--settings', settingsOverride] : []),
     // R8: only when the skills install and the frozen brief disagree (the brief's bytes stay as frozen).
     ...(systemNote ? ['--append-system-prompt', systemNote] : []),
+    // P-30: the cloned repository's own .claude/ (settings, hooks, skills) never loads; the org's
+    // skills come in as a plugin from outside the checkout (local-compute-skills.mjs header).
+    ...RUN_ISOLATION_ARGS,
+    ...extraArgs,
   ];
   const inferenceLabel = INFERENCE === 'loopback' ? ANTHROPIC_BASE_URL : 'anthropic (this machine\'s Claude Code login)';
   const modelLabel = ANTHROPIC_MODEL ?? 'account default';
@@ -1075,7 +1082,9 @@ async function runDebrief(config, jobId, { request, claudeSessionId, workdir, se
     const keep = join(workdir, '.lab', 'keep');
     if (existsSync(keep) || (() => { try { lstatSync(keep); return true; } catch { return false; } })()) rmSync(keep, { recursive: true, force: true });
   } catch (err) { log.warn(`debrief: could not clear .lab/keep (${err.message})`, 1); }
-  const args = debriefArgs(request, { sessionId: claudeSessionId, model: DEBRIEF_MODEL, settingsOverride });
+  const base = debriefArgs(request, { sessionId: claudeSessionId, model: DEBRIEF_MODEL, settingsOverride });
+  // P-30: the debrief resumes in the same checkout, so it too ignores the repository's settings.
+  const args = base ? [...base, ...RUN_ISOLATION_ARGS] : null;
   if (!args) {
     await postDebrief(config, jobId, { token: request?.token, sessionUnavailable: true });
     return;
@@ -1134,12 +1143,12 @@ async function runJob(config, claim) {
     try {
     const { jobDir, cwd, clonePath } = ensureRepo(repoUrl, job.id);
     workspaceDir = jobDir;
-    // Skills go only into a checkout this worker cloned for the job, never the directory it
-    // was started from, which may be the operator's home.
-    const note = repoUrl
-      ? await equipRun(config, job.id, cwd)
-      : skillsNote(null, held.get(job.id)?.skillLibrary?.dir ?? null);
-    const outcome = await runTask(config, job.id, cwd, prompt, note, clonePath);
+    // Skills are installed only for a job with a checkout this worker cloned, and then beside it
+    // in the job's own folder, never inside the repository or the operator's home.
+    const { note, extraArgs } = repoUrl
+      ? await equipRun(config, job.id, jobDir, cwd)
+      : { note: skillsNote(null, held.get(job.id)?.skillLibrary?.dir ?? null), extraArgs: [] };
+    const outcome = await runTask(config, job.id, cwd, prompt, note, clonePath, extraArgs);
 
     log[outcome.exitCode === 0 ? 'ok' : 'warn'](`finished in ${(outcome.durationMs / 1000).toFixed(1)}s · exit ${outcome.exitCode}`, 1);
     // `payload.requiresReview` is the same field the push-side dispatcher honours

@@ -38,11 +38,11 @@ import { clock } from '../mock/core/clock.js';
 
 export interface RunTarget {
   run_ref: string;
-  /** Where the org's skill library is installed: a devbox's `~/.claude/skills`, or a local run's checkout (`skills_dir`). */
+  /** Where the org's skill library is installed: a devbox's `~/.claude/skills`, or beside a local run's checkout (`skills_dir`). */
   box: 'devbox' | 'local';
   /**
    * R8, local runs only: where the worker installs the org's skill library for this run
-   * (`PROJECT_SKILLS_DIR`, project skills in the run's checkout), or null when it does not
+   * (`LOCAL_SKILLS_DIR`, a plugin beside the run's checkout), or null when it does not
    * (an older worker, or a job with no repo to install into). A devbox always installs into
    * `~/.claude/skills`.
    */
@@ -194,7 +194,7 @@ export async function planRunBrief(target: RunTarget, opts: PlanOptions = {}): P
     pinned: ctx?.work.runbookPins ?? [],
     nowIso: opts.nowIso ?? clock.nowIso(),
     // R8: a devbox syncs the org's skill library into ~/.claude/skills at boot; a local worker
-    // installs it as project skills in the run's checkout when it says it will (skills_dir).
+    // installs it beside the run's checkout when it says it will (skills_dir; P-30).
     ...(target.box === 'local' ? { skillsDir: target.skills_dir ?? null } : {}),
     ...(!ctx && target.task ? { task: target.task } : {}),
     ...(!ctx && target.repo ? { repo: target.repo } : {}),

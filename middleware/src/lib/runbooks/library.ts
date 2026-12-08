@@ -52,12 +52,14 @@ export const LIBRARY_FORMAT = 'orgiq-skill-library/1';
 /** Where a devbox installs the library: Claude Code's personal skills folder under the box user's HOME (main.py points HOME at the workspace). */
 export const BOX_SKILLS_DIR = '~/.claude/skills';
 /**
- * Where a local-compute worker installs it: PROJECT skills in the run's checkout
- * (tools/local-compute-skills.mjs). The worker runs on the operator's own machine, so it never
- * writes their personal ~/.claude/skills; Claude Code discovers `.claude/skills/` from the cwd
- * `claude -p` starts in. Relative on purpose: it is read against the run's working directory.
+ * Where a local-compute worker installs it: a session-only plugin in the job's folder, BESIDE
+ * the run's checkout (tools/local-compute-skills.mjs), loaded with `--plugin-dir` while the run
+ * ignores the repository's own settings (`--setting-sources user`; P-30). The worker runs on the
+ * operator's own machine, so it never writes their personal ~/.claude/skills, and never into the
+ * repository, whose `.claude/` must not load. Relative on purpose: it is read against the run's
+ * working directory, the checkout.
  */
-export const PROJECT_SKILLS_DIR = './.claude/skills';
+export const LOCAL_SKILLS_DIR = '../.claude/skills';
 
 const scopeLabel = (r: Runbook): string => (r.scope.kind === 'org' ? 'org-wide' : `${r.scope.kind} ${r.scope.ref ?? ''}`.trim());
 

@@ -157,7 +157,7 @@ describe('local-compute-worker.mjs — the repo\'s tests, inside the clone only'
     // The folders themselves: local-compute-workspace.mjs, pinned by behaviour below.
     expect(readFileSync(WORKSPACE, 'utf8')).toContain('return { jobDir, cwd, clonePath: null };');
     expect(readFileSync(WORKSPACE, 'utf8')).toContain('return { jobDir, cwd: clonePath, clonePath };');
-    expect(source).toContain('await runTask(config, job.id, cwd, prompt, note, clonePath)');
+    expect(source).toContain('await runTask(config, job.id, cwd, prompt, note, clonePath, extraArgs)');
   });
 
   it('writes under .git/ stay denied whatever the allowlist', () => {
@@ -250,5 +250,30 @@ describe('local-compute-worker.mjs — each run in its own folder', () => {
     expect(r.fork.endsWith('api')).toBe(true);
     expect(r.removed).toBe(true);
     expect(r.refused).toMatch(/not a job folder/);
+  });
+});
+
+// P-30: a cloned repository's own .claude/ (settings, hooks, skills) must never load. Every
+// `claude -p` the worker starts, the work turn and the debrief that resumes it in the same
+// checkout, carries `--setting-sources user`; the org's skills come in as a plugin installed
+// beside the checkout (tools/local-compute-skills.mjs; behaviour tested in
+// lib/__tests__/local-skills-install.test.ts with a hostile fixture repo).
+describe('local-compute-worker.mjs — the repository\'s own Claude settings never load', () => {
+  const runTask = source.slice(source.indexOf('function runTask('), source.indexOf('const inferenceLabel'));
+  const debrief = source.slice(source.indexOf('async function runDebrief('), source.indexOf("spawn('claude', args, { cwd: workdir"));
+
+  it('starts the work turn with the repo settings off and the library as a --plugin-dir', () => {
+    expect(runTask).toContain('...RUN_ISOLATION_ARGS,');
+    expect(runTask).toContain('...extraArgs,');
+    expect(source).toContain('extraArgs: pluginArgs(r)');
+  });
+
+  it('starts the debrief with the repo settings off too', () => {
+    expect(debrief).toContain('[...base, ...RUN_ISOLATION_ARGS]');
+  });
+
+  it('installs the library beside the checkout, never into it', () => {
+    expect(source).toContain('syncSkills({ jobDir, checkout: cwd,');
+    expect(source).not.toContain('syncProjectSkills');
   });
 });

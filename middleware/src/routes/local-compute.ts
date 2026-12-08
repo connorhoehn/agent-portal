@@ -618,7 +618,7 @@ localComputeRouter.post('/claim', workLoopLimit, requireNodeToken(async (req, re
 
   // The session brief freezes at claim — the one chokepoint every locally run
   // job passes through — and rides INSIDE the framing (lib/local-work.ts).
-  // R8: a worker that installs the org's skill library as project skills says so on the claim
+  // R8: a worker that installs the org's skill library (beside the checkout, P-30) says so on the claim
   // (`projectSkills: true`); an older worker does not, and its brief says the skills are not here.
   const brief = await briefForClaim(claim.job, { projectSkills: (req.body as { projectSkills?: unknown } | undefined)?.projectSkills === true });
 
@@ -691,8 +691,8 @@ localComputeRouter.post('/jobs/:jobId/heartbeat', workLoopLimit, requireNodeToke
 // content-addressed sha a devbox gets from GET /api/runs/:ref/skills; only the door differs: a
 // laptop holds a node token and this job's claim token, not the lab envelope. The worker
 // (tools/local-compute-skills.mjs) verifies every file and the set sha exactly as `lab skills`
-// does, and installs it as project skills in the run's checkout. `have` (or If-None-Match) is the
-// sha the checkout already holds; a match is a 304 and no copy.
+// does, and installs it as a session-only plugin beside the run's checkout (P-30). `have` (or
+// If-None-Match) is the sha already installed there; a match is a 304 and no copy.
 localComputeRouter.post('/jobs/:jobId/skills', workLoopLimit, requireNodeToken(async (req, res, node) => {
   const held = await fencedJob(req, res, node);
   if (!held) return;
