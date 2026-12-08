@@ -20,7 +20,7 @@ type Item = Record<string, unknown>;
 const errName = (e: unknown): string => (e as { name?: string })?.name ?? '';
 const reportKey = (ref: string) => ({ PK: `RPT#${ref}`, SK: 'META' });
 
-function reportItem(r: RunReport): Item {
+export function reportItem(r: RunReport): Item {
   const sk = `${r.endedAt}#${r.runRef}`;
   return {
     ...reportKey(r.runRef), data: r,

@@ -25,6 +25,12 @@ jobs:
     defaults:
       run:
         working-directory: middleware
+    services:
+      # In-memory DynamoDB Local for the durable-store contracts (ledger P-23); shard 1 uses it.
+      dynamodb:
+        image: amazon/dynamodb-local:3.3.1@sha256:ff89bd48ff32cd8d9be5fee8873b65b8854dc408f1afe881be6eb00247bc0dab
+        ports:
+          - 8000:8000
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -83,6 +89,15 @@ jobs:
         run: |
           node --test ../scripts/tests/check-sensitive-values.test.mjs
           node ../scripts/check-sensitive-values.mjs
+      - name: Durable stores against DynamoDB Local
+        if: matrix.shard == 1
+        # The runbook/run-report and Access suites with every store call answered by a real
+        # DynamoDB table and the table read back after each test (test-support/*-store-contract.ts).
+        env:
+          JEST_MAX_WORKERS: '3'
+        run: |
+          RUNBOOK_CONTRACT_STORE=dynamo RUNBOOK_DYNAMODB_ENDPOINT=http://127.0.0.1:8000 npm test -- 'runbook|run-report|brief|learning|obstacle|debrief'
+          ACCESS_CONTRACT_STORE=dynamo ACCESS_DYNAMODB_ENDPOINT=http://127.0.0.1:8000 npm test -- access
       - name: Test
         env:
           # 25% of a hosted runner is one worker and the suite overran 45 minutes.

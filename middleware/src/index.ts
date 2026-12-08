@@ -70,6 +70,7 @@ import { accessActionsRouter } from './routes/access-actions.js';
 import { accessQuickRouter } from './routes/access-requests-quick.js';
 import { settleAccessReply } from './lib/access/settle-reply.js';
 import { initAccessStore } from './lib/access/tables.js';
+import { initRunbookStores } from './lib/runbooks/store-init.js';
 import { interviewsFlagGate, interviewsRouter } from './routes/interviews.js';
 import { INTERVIEWS_LARGE_JSON } from './routes/interviews/body-limits.js';
 import { jsonBody } from './lib/json-body.js';
@@ -766,6 +767,8 @@ const server = createServer(app);
 const gatewayOn = realtimeGatewayEnabled();
 // P-23: hydrate the access tenant's durable store when one is configured (ACCESS_STORE / ACCESS_DYNAMODB_ENDPOINT); never fails the boot.
 await initAccessStore();
+// P-23: create (local emulator) and, on the mock plane, seed an empty runbook table (RUNBOOK_DYNAMODB_ENDPOINT / RUNBOOK_TABLE); never fails the boot.
+await initRunbookStores();
 const nodeLeases = new LeaseGroup({ logger: console });
 const gatewayHandle = gatewayOn ? await startRealtimeGateway(server, { leaseGroup: nodeLeases }) : null;
 if (mockRestartSnapshot()) { await fleetInitialization; assertMockRestartIdleDirectors(getDemoState()); completeMockRestartReplay(); }

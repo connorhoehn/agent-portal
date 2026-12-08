@@ -32,6 +32,8 @@ import {
 
 export interface RunbookStoreConfig {
   store: 'dynamo' | 'memory';
+  /** RUNBOOK_STORE was set: an explicit `memory` keeps the fixtures even off the mock plane. */
+  explicit: boolean;
   endpoint: string | null;
   table: string;
   region: string;
@@ -43,7 +45,7 @@ export function runbookStoreConfig(env: NodeJS.ProcessEnv = process.env): Runboo
   const table = env['RUNBOOK_TABLE']?.trim() || '';
   const explicit = (env['RUNBOOK_STORE'] ?? '').trim().toLowerCase();
   const store: RunbookStoreConfig['store'] = explicit === 'dynamo' ? 'dynamo' : explicit === 'memory' ? 'memory' : endpoint || table ? 'dynamo' : 'memory';
-  return { store, endpoint, table: table || 'orgiq-runbooks', region: env['AWS_REGION']?.trim() || 'us-east-1' };
+  return { store, explicit: explicit === 'dynamo' || explicit === 'memory', endpoint, table: table || 'orgiq-runbooks', region: env['AWS_REGION']?.trim() || 'us-east-1' };
 }
 
 export function createRunbookDynamoClient(cfg: RunbookStoreConfig): DynamoDBClient {
@@ -85,12 +87,13 @@ const verKey = (id: string, n: number) => ({ PK: `RB#${id}`, SK: `V#${String(n).
 const propKey = (id: string) => ({ PK: `PROP#${id}`, SK: 'META' });
 const briefKey = (runRef: string) => ({ PK: `BRIEF#${runRef}`, SK: 'META' });
 
-const runbookItem = (r: Runbook) => ({
+export const runbookItem = (r: Runbook) => ({
   ...rbKey(r.id), GSI1PK: `SCOPE#${r.scope.kind}#${r.scope.ref ?? '-'}`, GSI1SK: `${r.status}#${r.updated_at}`, data: r,
 });
-const versionItem = (v: RunbookVersion) => ({ ...verKey(v.runbook_id, v.version), data: v });
-const proposalItem = (p: RunbookProposal) => ({ ...propKey(p.id), GSI2PK: `PROPSTATUS#${p.status}`, GSI2SK: p.created_at, data: p });
-const briefItem = (b: SessionBrief) => ({ ...briefKey(b.run_ref), data: b });
+export const versionItem = (v: RunbookVersion) => ({ ...verKey(v.runbook_id, v.version), data: v });
+export const proposalItem = (p: RunbookProposal) => ({ ...propKey(p.id), GSI2PK: `PROPSTATUS#${p.status}`, GSI2SK: p.created_at, data: p });
+export const briefItem = (b: SessionBrief) => ({ ...briefKey(b.run_ref), data: b });
+export const applicationItem = (a: RunbookApplication) => ({ PK: `RB#${a.runbook_id}`, SK: `APP#${a.id}`, data: a });
 
 type Item = Record<string, unknown>;
 const dataOf = <T>(item: Item | undefined): T | null => (item ? (item['data'] as T) : null);
@@ -291,7 +294,7 @@ export class DynamoRunbookStore implements RunbookStore {
     try {
       await this.doc.send(new PutCommand({
         TableName: this.table, ConditionExpression: 'attribute_not_exists(PK)',
-        Item: { PK: `RB#${a.runbook_id}`, SK: `APP#${a.id}`, data: a },
+        Item: applicationItem(a),
       }));
     } catch (e) {
       if (errName(e) === 'ConditionalCheckFailedException') throw new AlreadyExistsError(`application ${a.id}`);

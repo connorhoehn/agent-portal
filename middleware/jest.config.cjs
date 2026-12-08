@@ -20,7 +20,9 @@ module.exports = {
   // ACCESS_CONTRACT_STORE=memory|dynamo runs the Access suites against a real
   // AccessRowStore and checks the store round-trips after every test (ledger P-23).
   setupFilesAfterEnv: ['<rootDir>/src/test-support/jest-shared-server.ts',
-    ...(process.env.ACCESS_CONTRACT_STORE ? ['<rootDir>/src/test-support/access-store-contract.ts'] : [])],
+    ...(process.env.ACCESS_CONTRACT_STORE ? ['<rootDir>/src/test-support/access-store-contract.ts'] : []),
+    // RUNBOOK_CONTRACT_STORE=memory|dynamo does the same for runbooks and run reports.
+    ...(process.env.RUNBOOK_CONTRACT_STORE ? ['<rootDir>/src/test-support/runbook-store-contract.ts'] : [])],
   roots: ['<rootDir>/src'],
   testMatch: ['**/__tests__/**/*.test.ts'],
   transform: {

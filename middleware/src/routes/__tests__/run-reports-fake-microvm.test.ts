@@ -53,7 +53,8 @@ async function dispatch(workItemId: string): Promise<{ ref: string; report: RunR
   for (let i = 0; i < 200; i++) {
     const got = await request(app()).get(`/api/runs/${ref}/report`);
     const report = got.status === 200 ? got.body.report as RunReport : null;
-    if (report && report.debrief?.state !== 'requested') return { ref, report };
+    // The report is saved before its debrief decision; on a durable store a read can land between the two.
+    if (report?.debrief && report.debrief.state !== 'requested') return { ref, report };
     await sleep(25);
   }
   throw new Error(`no settled report for ${ref}`);
