@@ -7,10 +7,11 @@
 //        (GET /board/reveals) and the button reads as shown
 //   WBd  playback: the round ended, the record page's Whiteboard holds the final board and the earlier one (the board at a
 //        few times), choosing the earlier one shows it, and the reveal is among the Moments
+//   WBe  the record opens on the drawing: the earliest board's rectangle is painted whole and centred on the canvas
 import path from 'node:path';
 import { staffRoom, joinCall, guestRoom, until, why } from './h8-room.mjs';
 
-const STEPS = ['WBa', 'WBb', 'WBc', 'WBd'];
+const STEPS = ['WBa', 'WBb', 'WBc', 'WBd', 'WBe'];
 const boardSynced = (page, ms = 30_000) => page.locator('[data-testid="interview-board"][data-connection="synced"]').first().waitFor({ timeout: ms }).then(() => true, () => false);
 
 /**
@@ -145,6 +146,33 @@ export default async function run(ctx) {
     const counts = (both ?? []).map((sn) => elementsOf(sn).filter((e) => !e.isDeleted).length);
     const grew = counts.length >= 2 && counts.at(-1) > counts[0];
     return { ok: n >= 2 && grew && options >= 2 && moved && reveal > 0, detail: `${n} checkpoints stored (elements ${JSON.stringify(counts)}); the record's board offers ${options} times ${JSON.stringify(labels)}; choosing the earliest shows it ${moved}; reveal moments ${reveal}` };
+  });
+
+  await step('WBe', async () => {
+    // The earliest board holds only the lead's rectangle: once the fit has run (its last pass is 4.5 s after the scene
+    // opens), the record shows it whole and centred (boardFitTarget 'drawing'). Read from the painted canvas: the box
+    // around its dark stroke pixels, as shares of the canvas.
+    const board = page.getByTestId('interviews-record-board').first();
+    await board.getByRole('radio').first().click({ timeout: 5000 });
+    await page.waitForTimeout(5500);
+    const box = await board.evaluate((el) => {
+      const canvas = el.querySelector('canvas.excalidraw__canvas.static') ?? el.querySelector('canvas');
+      if (!canvas) return null;
+      const g = canvas.getContext('2d'); const { width: w, height: h } = canvas;
+      const px = g.getImageData(0, 0, w, h).data;
+      let x1 = w; let y1 = h; let x2 = -1; let y2 = -1;
+      for (let y = 0; y < h; y += 2) for (let x = 0; x < w; x += 2) {
+        const i = (y * w + x) * 4;
+        if (px[i + 3] > 200 && px[i] < 90 && px[i + 1] < 90 && px[i + 2] < 90) { if (x < x1) x1 = x; if (x > x2) x2 = x; if (y < y1) y1 = y; if (y > y2) y2 = y; }
+      }
+      return x2 < 0 ? { w, h, found: false } : { w, h, found: true, cx: (x1 + x2) / 2 / w, cy: (y1 + y2) / 2 / h, x1: x1 / w, x2: x2 / w, y1: y1 / h, y2: y2 / h };
+    });
+    await page.screenshot({ path: path.join(out, 'board-record-earliest.png') });
+    if (!box?.found) return { ok: false, detail: `no drawing painted on the record's earliest board (${JSON.stringify(box)})` };
+    const centred = Math.abs(box.cx - 0.5) <= 0.12 && Math.abs(box.cy - 0.5) <= 0.12;
+    const whole = box.x1 > 0.02 && box.x2 < 0.98 && box.y1 > 0.02 && box.y2 < 0.98;
+    const r = (n) => n.toFixed(2);
+    return { ok: centred && whole, detail: `the rectangle's centre at ${r(box.cx)},${r(box.cy)} of the canvas (want 0.5 ± 0.12), its box x ${r(box.x1)}–${r(box.x2)}, y ${r(box.y1)}–${r(box.y2)} (whole: ${whole})` };
   });
 
   for (const c of open) await c.close().catch(() => undefined);
