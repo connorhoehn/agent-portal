@@ -96,7 +96,8 @@ export function CollectionCommandHost({ adapter, disabled = false, disabledReaso
   const submitDisabledReason = collectionSubmitReason({ disabled, disabledReason, confirming: !!pending || !!proposal, commandCount: adapter.examples.length });
   return <Dock><Stack gap="none" className="shrink-0 min-w-0" data-testid="collection-command-host" data-collection-command={adapter.id} data-does={words.does}>
     {/* The proposal waits in the layout, above the input it came from (U-4): never a modal over the table. */}
-    {pending && <VoiceConfirmCard tone="destructive" className="mx-[var(--ui-page-gutter)] mb-2" data-testid="collection-command-confirm"
+    {(pending || proposal) && <Stack gap="none" className="mx-[var(--ui-page-gutter)] mb-2">
+    {pending && <VoiceConfirmCard tone="destructive" data-testid="collection-command-confirm"
       pending={{ title: pending.title, detail: pending.body, confirmLabel: pending.label, cancelLabel: 'Keep it', hideDecisionToggle: true, clickOnly: true,
         onCancel: () => { setPending(undefined); setNotice({ text: 'Operation dismissed. Nothing was changed.', tone: 'info' }); },
         onConfirm: () => {
@@ -106,7 +107,7 @@ export function CollectionCommandHost({ adapter, disabled = false, disabledReaso
             text: error instanceof Error ? error.message : 'The operation failed.', tone: 'danger',
           })).finally(() => { locked.current = false; setBusy(false); });
         } }} />}
-    {proposal && <AgentProposalCard className="mx-[var(--ui-page-gutter)] mb-2" data-testid="collection-command-proposal"
+    {proposal && <AgentProposalCard data-testid="collection-command-proposal"
       title={proposal.title} {...(proposal.summary ? { summary: proposal.summary } : {})} operations={proposal.operations}
       state={applying ? 'applying' : 'waiting'} {...(proposal.hint ? { hint: proposal.hint } : {})} {...(proposal.tone ? { tone: proposal.tone } : {})}
       onDiscard={() => { if (applying) return; setProposal(undefined); setNotice({ text: 'Proposal discarded. Nothing was changed.', tone: 'info' }); }}
@@ -117,6 +118,7 @@ export function CollectionCommandHost({ adapter, disabled = false, disabledReaso
           text: error instanceof Error ? error.message : 'The operation failed.', tone: 'danger',
         })).finally(() => { setProposal(undefined); setApplying(false); locked.current = false; setBusy(false); });
       }} />}
+    </Stack>}
     <ConversationComposer channel={null} context={{ kind: 'document', id: adapter.id, title: `${words.chip} · ${adapter.label}` }}
       capabilities={{ maySend: false, agent: { allowed: true } }} defaultMode="agent" mode="agent"
       offModes={{ chat: 'This input controls the table; it does not post to a conversation', terminal: 'This table has no terminal' }}
