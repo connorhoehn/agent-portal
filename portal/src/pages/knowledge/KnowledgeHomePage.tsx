@@ -364,9 +364,11 @@ export default function KnowledgeHomePage() {
         className="mb-5"
         items={[
           {
-            label: 'knowledge bases',
-            value: recError ? '—' : live.length,
-            title: recError ? 'unknown' : `${live.filter((e) => e.liveStatus === 'ACTIVE').length} active in AWS — counted from the account`,
+            // W-13 (WB-22): the table counts every registered knowledge base and this strip only the live ones, so
+            // the figure says both ("2 of 3 live") instead of a bare number that disagrees with the table.
+            label: 'knowledge bases live',
+            value: recError ? '—' : `${live.length} of ${entries.length}`,
+            title: recError ? 'unknown' : `${live.filter((e) => e.liveStatus === 'ACTIVE').length} active in AWS, of ${entries.length} registered — counted from the account`,
           },
           {
             label: 'documents indexed',
