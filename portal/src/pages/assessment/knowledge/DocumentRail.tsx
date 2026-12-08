@@ -376,7 +376,7 @@ export function DocumentRail(props: DocumentRailProps) {
       ...(pulling ? { pending: true } : {}),
       rows: [
         ...(byParent.get(null) ?? []).map(node => pageRow(node, section, byParent)),
-        ...(synced ? [{ id: ACTIVITY_ID(section.key), label: 'Activity', meta: props.activityCount(section), onSelect: () => props.onOpenActivity(section.key) }] : []),
+        ...(synced ? [{ id: ACTIVITY_ID(section.key), label: 'Sync history', meta: props.activityCount(section), onSelect: () => props.onOpenActivity(section.key) }] : []),
       ],
       ...dragProps(folderId, true),
     };

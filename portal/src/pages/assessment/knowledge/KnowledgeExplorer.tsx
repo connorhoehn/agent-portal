@@ -236,7 +236,7 @@ function KnowledgeExplorerContent({ mode }: KnowledgeExplorerProps) {
   const modeLabel = MODE_LABEL[mode];
   const ancestors = view.kind === 'node' ? compactDocumentPath(nodePath(nodes, selectedId)) : [];
   const crumbs: { label: string; onClick?: () => void }[] = [
-    ...(view.kind === 'activity' ? [{ label: 'Activity' }] : ancestors.map((n, index) => ({ label: n.title, ...(index < ancestors.length - 1 ? { onClick: () => handleSelectNode(n.id) } : {}) }))),
+    ...(view.kind === 'activity' ? [{ label: 'Sync history' }] : ancestors.map((n, index) => ({ label: n.title, ...(index < ancestors.length - 1 ? { onClick: () => handleSelectNode(n.id) } : {}) }))),
   ];
   const shellTrail = useShellBreadcrumbItems();
   const documentTotal = sections.reduce((sum, section) => sum + sectionDocumentCount(section), 0) + files.length;
@@ -335,7 +335,7 @@ function KnowledgeExplorerContent({ mode }: KnowledgeExplorerProps) {
     const items = [...pulledItems, ...runItems];
     return items.length > 0
       ? <ActivityFeed items={items} rotateMs={0} />
-      : <InlinePlaceholder size="sm">No recent activity for this section.</InlinePlaceholder>;
+      : <InlinePlaceholder size="sm">This section has not synced yet.</InlinePlaceholder>;
   })();
 
   return (

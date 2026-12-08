@@ -98,7 +98,7 @@ export function ExplorerFrame({ rail, children, aside, paneHeader }: ExplorerFra
             panels={[
               { id: 'outline', label: 'Outline', icon: '☷', content: dock },
               { id: 'chat', label: 'Chat', icon: <ChatIcon size={16} />, content: dock },
-              { id: 'activity', label: 'Activity', icon: '◷', content: aside },
+              { id: 'activity', label: 'Changes', icon: '◷', content: aside },
             ]} /> : null}
           </Inline>}
         />

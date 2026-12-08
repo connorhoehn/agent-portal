@@ -21,7 +21,7 @@ export function DocumentActivityFeed({ node, sectionKey, sseEvents }: Props) {
 }
 
 export function ActivityBar(props: Props) {
-  return <RailSection title="Activity"><DocumentActivityFeed {...props} /></RailSection>;
+  return <RailSection title="Changes"><DocumentActivityFeed {...props} /></RailSection>;
 }
 
 export default ActivityBar;
