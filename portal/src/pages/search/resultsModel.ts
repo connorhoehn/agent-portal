@@ -1,4 +1,4 @@
-import { SEARCH_LABELS, SEARCH_TYPES, type SearchRecord, type SearchRecordType, type SearchResponse, type SearchSort } from './searchTypes.ts';
+import { asResultRecords, SEARCH_LABELS, SEARCH_TYPES, type SearchRecord, type SearchRecordType, type SearchResponse, type SearchSort } from './searchTypes.ts';
 
 /** A scoped browse starts with its work. Explicit filters and text searches
  * keep their meaning, including an explicit All results choice. */
@@ -11,7 +11,7 @@ export interface ResultGroup {
   id: SearchRecordType | 'all';
   label: string;
   count: number;
-  records: SearchRecord[];
+  records: ReturnType<typeof asResultRecords<SearchRecord>>;
 }
 
 /**
@@ -27,7 +27,7 @@ export function groupResults(
 ): ResultGroup[] {
   if (!results.length) return [];
   return [{ id: type, label: `${SEARCH_LABELS[type]}${lowerBound ? ', at least' : ''}`,
-    count: Math.max(total, results.length), records: results }];
+    count: Math.max(total, results.length), records: asResultRecords(results) }];
 }
 
 /**
@@ -62,7 +62,7 @@ export function partialSourcesTitle(partial: string[]): string {
 const OPEN_LABELS: Record<SearchRecordType, string> = {
   person: 'Open profile', initiative: 'Open initiative', work: 'Open work item',
   decision: 'Open decision', knowledge: 'Open document', asset: 'Open in library', recording: 'Open recording',
-  run: 'Open run', proposal: 'Open proposal', bot: 'Open bot',
+  run: 'Open run', proposal: 'Open proposal', bot: 'Open bot', message: 'Open conversation',
 };
 /** The labelled row action a scoped search draws (the library appends ↗). */
 export const openLabelFor = (type: SearchRecordType) => OPEN_LABELS[type];

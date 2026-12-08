@@ -11,6 +11,7 @@ jest.mock('../prompt-library.js', () => ({ listAssets: jest.fn(), getAsset: jest
 jest.mock('../kb-documents.js', () => ({ listKbDocumentSearchEntries: jest.fn(async () => []), getKbDocumentSearchEntry: jest.fn(async () => null), kbDocSearchId: (id: string) => `kbdoc-${id}`, KB_DOC_SEARCH_PREFIX: 'kbdoc-' }));
 jest.mock('../org-teams.js', () => ({ listOrgTeams: jest.fn(async () => []) }));
 jest.mock('../recording-search.js', () => ({ listRecordingSearchRecords: jest.fn(async () => ({ records: [], partial: [] })), resolveRecordingSearchRecord: jest.fn(), recordingsAreASource: jest.fn(() => true) }));
+jest.mock('../message-search.js', () => ({ ...jest.requireActual('../message-search.js'), listMessageSearchRecords: jest.fn(async () => ({ records: [], partial: [] })), resolveMessageSearchRecord: jest.fn(async () => null) }));
 // Bots are a Work search source since W-8; these tests read none.
 jest.mock('../bots.js', () => ({ ...jest.requireActual('../bots.js'), listBots: jest.fn(async () => []), getBot: jest.fn(async () => null) }));
 import { listKbDocumentSearchEntries } from '../kb-documents.js';
@@ -25,6 +26,7 @@ import { listAssets } from '../prompt-library.js';
 import { searchRecords, resolveSearchRecords, resolveSearchContext, recordingSearchResponse } from '../search.js';
 import { listRecordingSearchRecords, recordingsAreASource, resolveRecordingSearchRecord } from '../recording-search.js';
 import { listOrgTeams } from '../org-teams.js';
+import { listMessageSearchRecords, resolveMessageSearchRecord } from '../message-search.js';
 import { listBots, getBot } from '../bots.js';
 import { __resetSearchIndex } from '../../lib/search-index/registry.js';
 const principal = { sub: 'member', role: 'member', tenant: 'orgiq' };
@@ -39,6 +41,8 @@ beforeEach(() => {
   mock(isAllowed).mockResolvedValue(true);
   mock(listRecordingSearchRecords).mockResolvedValue({ records: [], partial: [] });
   mock(recordingsAreASource).mockReturnValue(true);
+  mock(listMessageSearchRecords).mockResolvedValue({ records: [], partial: [] });
+  mock(resolveMessageSearchRecord).mockResolvedValue(null);
   mock(aurora.fetchGraph).mockResolvedValue({ peopleTotal: 2, nodes: [
     { id: 'vera', name: 'Vera Green', title: 'Engineer', department: 'Platform', skills: ['identity'] },
     { id: 'nora', name: 'Simone Chang', title: 'Engineer', department: 'Design', skills: [] },
@@ -100,6 +104,24 @@ test('a failed recordings read makes only the recording count (and all) a floor'
   expect(all.totalIsLowerBound).toBe(true);
   const people = await searchRecords(principal, { q: 'Auth Migration', type: 'person' });
   expect(people.totalIsLowerBound).toBe(false);
+});
+test('chat messages the reader may read are a message type, with their own floor, and never read for a scoped search (S-5)', async () => {
+  mock(listMessageSearchRecords).mockResolvedValue({ records: [{ type: 'message', id: 'social:ch:incidents|m1', title: 'Cutover order is decided for Auth Migration', subtitle: '#incidents · Vera Green', href: '/iq/communication/channels/incidents' }], partial: ['Messages: the first 50 matches were read'] });
+  const result = await searchRecords(principal, { q: 'cutover order' });
+  expect(mock(listMessageSearchRecords)).toHaveBeenCalledWith(principal, 'cutover order');
+  expect(result.counts.message).toBe(1);
+  expect(result.results).toContainEqual(expect.objectContaining({ type: 'message', href: '/iq/communication/channels/incidents', matchReason: 'Title match' }));
+  expect(result.lowerBoundCounts).toEqual(['message', 'all']);
+  mock(listMessageSearchRecords).mockClear();
+  const scoped = await searchRecords(principal, { q: 'cutover order', scope: 'auth' });
+  expect(mock(listMessageSearchRecords)).not.toHaveBeenCalled();
+  expect(scoped.counts.message).toBe(0);
+  mock(listMessageSearchRecords).mockRejectedValue(new Error('social index down'));
+  expect((await searchRecords(principal, { q: 'cutover order' })).partial).toContain('Messages unavailable');
+  mock(resolveMessageSearchRecord).mockResolvedValue({ type: 'message', id: 'social:ch:incidents|m1', title: 'Cutover order', href: '/iq/communication/channels/incidents', searchText: 'full text' });
+  const [selected] = await resolveSearchRecords(principal, [{ type: 'message', id: 'social:ch:incidents|m1' }]);
+  expect(selected).toMatchObject({ type: 'message', title: 'Cutover order' });
+  expect(selected).not.toHaveProperty('searchText');
 });
 test('a question finds the existing initiative and its real owner, SME, and assigned work', async () => {
   const r = await searchRecords(principal, { q: 'Who can help finish Auth Migration?' });

@@ -11,6 +11,7 @@ import { getRunbookSearchEntry, type RunbookSearchEntry } from '../lib/runbooks/
 import { getAsset } from './prompt-library.js';
 import { listRecordingSearchRecords, recordingsAreASource, resolveRecordingSearchRecord, type RecordingSearchRecord } from './recording-search.js';
 import { ensureIndexed } from '../lib/search-index/registry.js';
+import { listMessageSearchRecords, MESSAGES_UNAVAILABLE, resolveMessageSearchRecord } from './message-search.js';
 import { BOT_ACL, KB_DOCUMENT_ACL, PEOPLE_ACL, PROPOSAL_ACL, RUN_REPORT_ACL, projectOrgiqRecord } from '../lib/search-index/orgiq.js';
 import { RUN_REPORT_READ_ACTION, RUN_REPORT_READ_ROLES } from '../lib/run-reports/types.js';
 import { parseQuestion, STOPWORDS, type ParsedQuestion } from '../lib/search-index/question.js';
@@ -19,7 +20,7 @@ import type { SearchDoc } from '../lib/search-index/types.js';
 import { mineViewer } from '../lib/mine.js';
 import type { Session } from '../lib/session.js';
 
-export const SEARCH_TYPES = ['person', 'team', 'initiative', 'work', 'decision', 'knowledge', 'asset', 'recording', 'run', 'proposal', 'bot'] as const;
+export const SEARCH_TYPES = ['person', 'team', 'initiative', 'work', 'decision', 'knowledge', 'asset', 'recording', 'run', 'proposal', 'bot', 'message'] as const;
 export type SearchRecordType = typeof SEARCH_TYPES[number];
 export interface SearchRef { type: SearchRecordType; id: string }
 export interface SearchRecord extends SearchRef {
@@ -121,6 +122,7 @@ export function partialSourceTypes(source: string): readonly SearchRecordType[] 
   if (/^Bots\b/.test(source)) return ['bot'];
   if (/^Agent library\b/.test(source)) return ['asset'];
   if (/^Recording/.test(source)) return ['recording'];
+  if (/^Messages\b/.test(source)) return ['message'];
   return SEARCH_TYPES;
 }
 
@@ -187,15 +189,19 @@ export async function searchRecords(principal: PrincipalRef, opts: SearchOptions
   // The projection (lib/search-index) holds every orgiq record type but one:
   // recordings are participant-private and resolved per reader, so they are
   // still read live here.
-  const [indexed, recordings] = await Promise.all([
+  // Chat messages (S-5) are read the same way, from Social's own index as the reader, under Social's read authority
+  // (providers/message-search.ts). They hang off no initiative, so a scoped search does not read them.
+  const [indexed, recordings, messages] = await Promise.all([
     ensureIndexed('orgiq').catch(() => { partial.push('Search index unavailable'); return null; }),
     // Not a source at all (no Social grant, no recording platform): nothing
     // to read and nothing missing, so no partial note and no floor.
     recordingsAreASource(principal)
       ? listRecordingSearchRecords(principal, opts.scope).catch(() => { partial.push('Recordings unavailable'); return { records: [], partial: [] }; })
       : Promise.resolve({ records: [] as RecordingSearchRecord[], partial: [] as string[] }),
+    opts.scope ? Promise.resolve({ records: [] as RecordingSearchRecord[], partial: [] as string[] })
+      : listMessageSearchRecords(principal, opts.q ?? '').catch(() => ({ records: [] as RecordingSearchRecord[], partial: [MESSAGES_UNAVAILABLE] })),
   ]);
-  partial.push(...(indexed?.meta.partial ?? []), ...recordings.partial);
+  partial.push(...(indexed?.meta.partial ?? []), ...recordings.partial, ...messages.partial);
   const q = opts.q ?? '';
   const index = indexed?.index ?? null, tenant = indexed?.partition ?? '';
   const ctx: ResolveContext | null = index ? { index, partition: tenant, allowedAcls, personId: null } : null;
@@ -259,6 +265,7 @@ export async function searchRecords(principal: PrincipalRef, opts: SearchOptions
     records.set(key, record); text.set(key, textOf(record));
     record.sourceRefs?.forEach(source => { const from = searchKey(source); edges.push({ id: `${from}:recorded artifacts:${key}`, source: from, target: key, label: 'recorded artifacts' }); });
   });
+  messages.records.forEach(record => { const key = searchKey(record); records.set(key, record); text.set(key, textOf(record)); });
   const validEdges = [...new Map(edges.filter(e => records.has(e.source) && records.has(e.target)).map(e => [e.id, e])).values()];
   const available = [...records.values()].filter(r => !opts.scope || scoped.has(searchKey(r)));
   const textFor = (r: SearchRecord) => text.get(searchKey(r)) ?? textOf(r);
@@ -319,7 +326,7 @@ export async function searchRecords(principal: PrincipalRef, opts: SearchOptions
   const results = filtered.slice(opts.offset ?? 0, (opts.offset ?? 0) + (opts.limit ?? 50));
   const visible = new Set(results.map(searchKey));
   // Related: one edge away from a visible result, read from the index (plus recordings' own edges).
-  const relatedDocs = index && visible.size ? await index.neighbours(tenant, [...visible].filter(k => !k.startsWith('recording:'))) : [];
+  const relatedDocs = index && visible.size ? await index.neighbours(tenant, [...visible].filter(k => !k.startsWith('recording:') && !k.startsWith('message:'))) : [];
   const relatedEdges = relatedDocs.map(n => ({ id: n.edge.id, source: n.edge.source, target: n.edge.target, label: n.edge.label }));
   for (const n of relatedDocs) {
     const key = searchKey(n.doc as unknown as SearchRef);
@@ -378,6 +385,7 @@ export async function resolveSearchRecords(principal: PrincipalRef, refs: Search
     if (ref.type === 'knowledge') { const k = await getRunbookSearchEntry(ref.id); return k ? knowledgeRecord(k) : null; }
     if (ref.type === 'asset') { const a = await getAsset(ref.id); return a ? { ...ref, title: a.name, description: a.description, status: a.lifecycleStatus, href: `/iq/library/${enc(a.id)}` } : null; }
     if (ref.type === 'recording') return resolveRecordingSearchRecord(principal, ref.id);
+    if (ref.type === 'message') { const m = await resolveMessageSearchRecord(principal, ref.id).catch(() => null); if (!m) return null; const { searchText: _text, ...visible } = m; return visible; }
     if (ref.type === 'team') {
       if (!allowed.people) return null;
       const team = await projectOrgiqRecord('orgiq', 'team', ref.id);
