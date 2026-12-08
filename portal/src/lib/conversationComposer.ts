@@ -69,7 +69,7 @@ export function ConversationComposer(props: ComponentProps<typeof BoundConversat
   // depth exceeded" (lib/stableCommands.ts). Same content, same array; functions stay current.
   const stableCommands = useStableCommands(props.commands);
   const files = useFileRules();
-  const status = files.refusal ? { text: files.refusal, tone: 'danger' as const, wrap: true, onDismiss: files.dismiss, 'data-testid': 'composer-file-refused' } : props.status;
+  const status = files.refusal ? { text: files.refusal, tone: 'danger' as const, onDismiss: files.dismiss, 'data-testid': 'composer-file-refused' } : props.status;
   // The library returns the caret to the editor after a send or a picked command (`refocusAfterSend`, AG-34).
   return createElement(ComposerSurface, null, createElement(BoundConversationComposer, { ...files.props, ...props, console: false,
     ...(status ? { status } : {}),

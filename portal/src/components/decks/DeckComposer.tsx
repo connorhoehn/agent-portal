@@ -67,8 +67,9 @@ export function DeckComposer({ deckId, deckTitle, selectedSlideId, slideNumber, 
   // The agent's proposed operations, waiting for Apply or Discard. Every proposal waits for the click,
   // a removal included (first version: no operation is applied without it).
   const [proposal, setProposal] = useState<{ key: number; value: DeckOperationsProposal } | null>(null);
-  const show = useCallback((text: string, tone: ComposerStatus['tone'], wrap = false) => {
-    setStatus({ text, tone, onDismiss: () => setStatus(null), 'data-testid': 'deck-composer-status', ...(wrap ? { wrap } : {}) });
+  // A danger or warning line wraps in full by the library's default (2.559.0, CO-9).
+  const show = useCallback((text: string, tone: ComposerStatus['tone']) => {
+    setStatus({ text, tone, onDismiss: () => setStatus(null), 'data-testid': 'deck-composer-status' });
   }, []);
 
   const run = useCallback(async (text: string): Promise<boolean> => {
@@ -91,7 +92,7 @@ export function DeckComposer({ deckId, deckTitle, selectedSlideId, slideNumber, 
       const outcome = proposalOutcome(p);
       setProposal(prev => (outcome.kind === 'card' ? { key: (prev?.key ?? 0) + 1, value: p } : null));
       // A spend refused for budget (ledger P-12) is said in place, in full, ahead of the built-in editor's answer.
-      if (outcome.budget) show(`${outcome.budget} ${outcome.status}`, outcome.kind === 'refused' ? 'danger' : 'warning', true);
+      if (outcome.budget) show(`${outcome.budget} ${outcome.status}`, outcome.kind === 'refused' ? 'danger' : 'warning');
       else show(outcome.status, outcome.kind === 'refused' ? 'danger' : 'info');
       return true;
     } catch (err) {

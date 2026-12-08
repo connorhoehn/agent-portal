@@ -125,6 +125,6 @@ export function CollectionCommandHost({ adapter, disabled = false, disabledReaso
             <T size="xs" tone="secondary">{adapter.scopeNote}</T>
           </Stack>
         </InlinePopover></>}
-      status={notice ? { text: notice.text, tone: notice.tone, ...(notice.tone === 'danger' ? { wrap: true } : {}), onDismiss: () => { if (notice.answer) adapter.showAnswer?.(null); setNotice(null); }, 'data-testid': notice.answer ? 'collection-command-answer' : 'collection-command-result' } : null} />
+      status={notice ? { text: notice.text, tone: notice.tone, onDismiss: () => { if (notice.answer) adapter.showAnswer?.(null); setNotice(null); }, 'data-testid': notice.answer ? 'collection-command-answer' : 'collection-command-result' } : null} />
   </Stack></Dock>;
 }
