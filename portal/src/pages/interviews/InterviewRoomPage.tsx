@@ -42,6 +42,7 @@ import { withUnreadBadges } from '../../components/calls/UnreadTabBadge';
 import { RoomCallDockedPane, RoomCallGallery, useRoomCallMode } from '../../components/calls/RoomCallGallery';
 import { usePageChromeFold } from '../../components/shell/pageChrome';
 import { scorecardPath } from '../../lib/interviewsScorecard';
+import { recordPath } from '../../lib/interviewsRecord';
 import { InterviewHintListener, type InterviewHint } from '../../lib/InterviewHintListener';
 import { askToEndInterview, useRegisterInterviewRoomFooter, type InterviewRoomFooterState } from '../../components/shell/InterviewRoomFooter';
 import { whenWithZone } from '../../lib/interviews';
@@ -139,8 +140,20 @@ function InterviewRoom({ id }: { id: string }) {
     read();
     return () => { live = false; readNow.current = () => undefined; window.clearInterval(timer); };
   }, [polling, id]);
-  // A knock, or another seat's (or another tab's) answer to it, reads the door again now (C-36).
-  const onHint = useCallback((hint: InterviewHint) => { if (hint.knock || hint.admission) readNow.current(); }, []);
+  // A knock, or another seat's (or another tab's) answer to it, reads the door again now (C-36); the round ended from
+  // another session reads the room again, so it turns into the ended room (CA-26).
+  const onHint = useCallback((hint: InterviewHint) => {
+    if (hint.knock || hint.admission) readNow.current();
+    if (hint.ended) refresh();
+  }, [refresh]);
+  // The slow fallback under the ended hint (a site without the gateway carries no hints): an open room reads itself again.
+  const roomOpen = !!room && OPEN_STATES.has(room.state);
+  useEffect(() => {
+    if (!roomOpen) return;
+    let reads = 0;
+    const timer = window.setInterval(() => { if (reads++ >= WAITING_FALLBACK_MAX_READS) window.clearInterval(timer); else refresh(); }, WAITING_FALLBACK_MS);
+    return () => window.clearInterval(timer);
+  }, [roomOpen, refresh]);
 
   // C4: what the candidate answered, as one footer chip: "Not answered yet" until they have, then what is off.
   // Any seat reads it: the interviewer is told what is off (decision 5). A knock means the answers exist: read again.
@@ -268,7 +281,7 @@ function InterviewRoom({ id }: { id: string }) {
   if (!room) return <LoadingState label={isLoading ? 'Loading the interview room…' : 'Loading…'} />;
 
   return <Stack gap="none" className="h-full min-h-0 min-w-0 flex-1" data-testid="interview-room" data-room-live={drawn ? 'true' : 'false'}>
-    {polling && <InterviewHintListener interviewId={id} onHint={onHint} />}
+    {(polling || roomOpen) && <InterviewHintListener interviewId={id} onHint={onHint} />}
     {/* "Did not take place" is asked at the top of the room, not in a modal (S-7, CA-12). */}
     {notHeld && <Stack gap="none" className="shrink-0 px-[var(--ui-page-gutter,1.5rem)] pt-3">
       <RoundCloseSection round={room} mode="not-held" onClose={() => setNotHeld(false)} onDone={() => { void closedNotHeld(); }} />
@@ -315,6 +328,7 @@ function RoomWorkspace({ room, here, joined, live, admission, mayAdmit = false, 
   folded: boolean;
   /** The Call pane was closed: the header's way back to it. */
 }) {
+  const navigate = useNavigate();
   const type = room.round.type;
   const [tab, setTab] = useState<RoomTabId>(() => defaultRoomTab(type));
   const chat = useHuddleChat();
@@ -377,6 +391,16 @@ function RoomWorkspace({ room, here, joined, live, admission, mayAdmit = false, 
       className={inset || undefined} data-testid="interview-room-calls-off" />}
     {/* A seat that is not in the running interview call sees it, who is in it, and Join (ledger S-4); the same strip as a page call's. */}
     {room.state === 'live' && <Stack gap="none" className={`empty:hidden ${inset}`}><LiveCallStrip lobbyName={room.lobbyName} /></Stack>}
+    {/* An ended round's room is not a dead page: it says so and points at what is due next (CA-26). */}
+    {over ? <Stack gap="none" className={`min-h-0 flex-1 overflow-y-auto py-4 ${inset}`} data-testid="interview-room-ended">
+      <EmptyState title="This interview has ended" testId="interview-room-ended-notice"
+        body={room.state === 'ended' ? 'The call is closed. Your scorecard is due next, while the round is fresh.' : 'The call is closed and the scorecards are in.'}
+        action={<Inline gap="sm">
+          <Button variant="primary" size="sm" onClick={() => navigate(scorecardPath(room.id))} data-testid="interview-room-ended-scorecard">
+            {room.state === 'ended' ? 'Write your scorecard' : 'Open your scorecard'}</Button>
+          <Button variant="secondary" size="sm" onClick={() => navigate(recordPath(room.id))} data-testid="interview-room-ended-record">Open the record</Button>
+        </Inline>} />
+    </Stack> : <>
     <Tabs idPrefix="interview-room" aria-label="The interview room" variant="underline" items={tabs} value={tab}
       onValueChange={(next) => setTab((t) => roomTabOf(type, next, t, design))} className={`shrink-0 ${inset}`} />
     {/* A board round's board stays mounted under the other tabs: its canvas, its follow and its live document survive a
@@ -408,6 +432,7 @@ function RoomWorkspace({ room, here, joined, live, admission, mayAdmit = false, 
           <KeyValue items={facts} labelWidth="w-28" aria-label="This round" />
         </Stack>}
       </Stack>}
+    </>}
   </Stack>;
 }
 
