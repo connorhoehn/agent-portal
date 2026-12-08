@@ -1,7 +1,7 @@
 {
-  "capturedAt": "2026-12-08T20:48:57.432Z",
-  "serverHandlerSha": "7a45b1e2de3d689735c8dbf2d2cdd6d57275aad5205d48fb63a2b230f2113bd5",
-  "baseUrl": "http://127.0.0.1:3982",
+  "capturedAt": "2026-12-08T21:13:13.737Z",
+  "serverHandlerSha": "fa43e3ba974f64cca7bf8bdb9a734383648965ba20c63015391f914b71cd69e6",
+  "baseUrl": "http://127.0.0.1:3981",
   "policy": "middleware/src/mock/core/wire/write-policy.ts",
   "intercepted": [
     "agentcore",
@@ -130,6 +130,12 @@
       }
     },
     "DELETE /api/capabilities/guardrail/topics/:name": {
+      "refused": {
+        "rule": "destructive",
+        "reason": "DELETE removes a row. `POST /api/__mock/reset` restores REGISTERED fixtures only, and a good deal of mock state is a module-level array that registers nothing — so a delete is not reliably undoable, and an un-undone one silently shrinks every shape captured after it. The only exceptions are deletes somebody has read and proved restorable, named in RESTORABLE_DELETES with the reason; that only lets it reach the allowlist, where it still needs a full entry like anything else."
+      }
+    },
+    "DELETE /api/chat/decks/:id": {
       "refused": {
         "rule": "destructive",
         "reason": "DELETE removes a row. `POST /api/__mock/reset` restores REGISTERED fixtures only, and a good deal of mock state is a module-level array that registers nothing — so a delete is not reliably undoable, and an un-undone one silently shrinks every shape captured after it. The only exceptions are deletes somebody has read and proved restorable, named in RESTORABLE_DELETES with the reason; that only lets it reach the allowlist, where it still needs a full entry like anything else."
