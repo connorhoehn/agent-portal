@@ -1368,6 +1368,8 @@ async function main() {
     await step('7b-g: the voice turned on and a question asked at once: the other person\'s page plays the answer from its first frame although its own state read had not caught up yet', async () => {
       const n0 = await voiceOf(nora);
       check(!n0.on, 'the second person\'s page already reads voice on');
+      // A 7b-d that failed before its unmute leaves this page muted, and a muted page rightly plays nothing: say so, not "no frames".
+      check(!n0.muted, 'the second person\'s page is still muted (7b-d stopped before its unmute)');
       const res = await vera.api.post(asApi(vera, 'voice'), { data: { on: true } });
       check(res.ok(), `turning the voice on answered ${res.status()}`);
       await ask();
