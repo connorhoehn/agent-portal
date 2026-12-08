@@ -41,13 +41,13 @@ test('CO-6: a typed /deck asks for a dry run and stores nothing; --save stores a
   }) as never;
   try {
     const ctx = { channel: 'orgiq:initiative:p-1', text: '/deck Q4 status', argumentText: 'Q4 status', deckWriter: true } as never;
-    const previewed = await tenantDeckCommand.run(ctx) as { runId: string; card: { draft: { previewId: string; slides: unknown[] } } };
+    const previewed = await tenantDeckCommand.run(ctx) as unknown as { runId: string; card: { draft: { previewId: string; slides: unknown[] } } };
     assert.equal(previewed.runId, 'dpv-1');
     assert.equal(previewed.card.draft.slides.length, 1);
     assert.deepEqual(calls[0], { url: '/api/initiative-decks/projects/p-1', body: { dryRun: true, title: 'Q4 status', narrative: true } });
     assert.deepEqual(await tenantDeckAdapterOf('orgiq:initiative:p-1')!.save('dpv-1'), { deckId: 'ideck-1', revisionId: 'r1', created: true });
     assert.deepEqual(calls[1]!.body, { previewId: 'dpv-1' });
-    const stored = await tenantDeckCommand.run({ ...(ctx as object), argumentText: 'Q4 status --save' } as never) as { runId: string };
+    const stored = await tenantDeckCommand.run({ ...(ctx as object), argumentText: 'Q4 status --save' } as never) as unknown as { runId: string };
     assert.equal(stored.runId, 'ideck-2');
     assert.deepEqual(calls[2]!.body, { title: 'Q4 status', narrative: true });
   } finally { globalThis.fetch = prior; }

@@ -32,6 +32,8 @@ export interface ArtifactRunStatus {
   runId: string; channel: string; phase: ArtifactPhase;
   steps: Array<{ id: string; label: string; status: 'pending' | 'running' | 'completed' | 'failed' }>;
   error: string | null; posted: boolean; result: ArtifactResult | null; saveTarget?: SaveTarget; savedAs?: string;
+  /** A Social channel bound to an initiative (AG-24): the initiative whose documents Save puts the page into. */
+  saveInitiativeId?: string;
 }
 export interface PostedArtifact { channel: string; text: string; metadata: Record<string, unknown>; saveTarget?: SaveTarget; title?: string }
 export interface ArtifactStarted { runId: string; pipelineId: string; card: Record<string, unknown> }

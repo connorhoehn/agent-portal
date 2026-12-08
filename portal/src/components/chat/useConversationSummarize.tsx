@@ -77,7 +77,7 @@ export interface ConversationSummarizeOptions {
   artifactApi?: (kind: ArtifactCommandName) => ArtifactApi;
   /** Test-id prefix for the cards: `<prefix>-summary`, `<prefix>-<kind>` (default `conversation`). */
   testIdPrefix?: string;
-  /** Sends a finished /diagram or /doc (default: `post`, which carries no file). */
+  /** Sends a finished /diagram or /doc (default: `post`, which carries no file). A page saved into documents is a plain post. */
   sendArtifact?: (message: PostedArtifact, result: ArtifactResult) => Promise<void>;
   /** Present when `/deck` is offered: posts the stored deck's file into the conversation. */
   postDeck?: (deckId: string) => Promise<void>;
@@ -174,7 +174,7 @@ export function useConversationSummarize({ channel, userId, displayName, post, c
         onPost={deckId => (postDeck ? postDeck(deckId) : Promise.reject(new Error('Decks cannot be posted here.')))} onDismiss={noop} />;
     }
     return <ConversationArtifactCard bare runId={runId} instruction={instruction} requestedBy={displayName} api={artifactApi(kind)}
-      send={(message, result) => (sendArtifact ? sendArtifact(message, result) : post(message))} onDismiss={noop} testIdPrefix={`${testIdPrefix}-${kind}`} />;
+      send={(message, result, target) => (sendArtifact && target !== 'document' ? sendArtifact(message, result) : post(message))} onDismiss={noop} testIdPrefix={`${testIdPrefix}-${kind}`} />;
   };
 
   const heldIds = new Set(runs.map(r => r.runId));
@@ -208,7 +208,7 @@ export function useConversationSummarize({ channel, userId, displayName, post, c
         onPost={deckId => (postDeck ? postDeck(deckId) : Promise.reject(new Error('Decks cannot be posted here.')))} onDismiss={() => dismiss(run.runId)} />
     ) : (
       <ConversationArtifactCard bare runId={run.runId} instruction={withoutTrigger(run.instruction)} requestedBy={displayName}
-        api={artifactApi(run.kind)} send={(message, result) => (sendArtifact ? sendArtifact(message, result) : post(message))} onDismiss={() => dismiss(run.runId)}
+        api={artifactApi(run.kind)} send={(message, result, target) => (sendArtifact && target !== 'document' ? sendArtifact(message, result) : post(message))} onDismiss={() => dismiss(run.runId)}
         testIdPrefix={`${testIdPrefix}-${run.kind}`} />
     ),
   }));

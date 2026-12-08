@@ -65,7 +65,7 @@ export default function ConversationArtifactCard({ runId, instruction, requested
   const save = () => act(async () => {
     const target = status!.saveTarget ?? null;
     // The page is made by the tenant's own route first; the server then claims Save once and builds the reference.
-    const documentId = target === 'document' ? await createPageForSave(status!.channel, result!) : undefined;
+    const documentId = target === 'document' ? await createPageForSave(status!.channel, result!, status!.saveInitiativeId) : undefined;
     await send(await api.requestSave(runId, documentId), result!, target);
   }, 'The page could not be saved.');
 

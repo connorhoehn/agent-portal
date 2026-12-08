@@ -13,7 +13,8 @@
 //                          gated ManageKnowledge there; Social: the conversation's attachment
 //                          upload; orgiq since 2026-11-03: POST /api/graph/projects/:id/workspace-documents,
 //                          the Docs tab's own page store, gated DispatchAgentRun + the initiative
-//                          scope there). pipelines has no document-creation path, so Save answers
+//                          scope there; also a Social channel bound to an initiative, for a saver
+//                          in Work who may write its pages, AG-24). pipelines has no document-creation path, so Save answers
 //                          409 there rather than minting a store.
 //
 // Authority is the /summarize authority, unchanged and fresh on every request:
@@ -38,6 +39,7 @@ import { isAllowed } from '../lib/authz.js';
 import { currentLiveSession } from '../lib/live-principal.js';
 import { getKnowledgeDoc } from '../providers/assessment.js';
 import { getWorkspaceDocument } from '../providers/work-documents.js';
+import { listBindings } from '../providers/social-bindings.js';
 import { assertChat, conversationLines, conversationTenant, sessionOf } from './conversation-summarize.js';
 
 export const pendingArtifacts = pendingFlowRuns;
@@ -145,9 +147,34 @@ const runHandler = (command: ArtifactCommand, authority: Authority): RequestHand
   });
 });
 
+/** The orgiq initiative a Social channel is the discussion of (providers/social-bindings.ts), or null. */
+async function boundInitiativeOf(channel: string): Promise<string | null> {
+  if (!channel.startsWith('social:')) return null;
+  const row = (await listBindings()).find(b => b.tenant === 'orgiq' && b.contextKind === 'initiative' && b.channel === channel);
+  return row?.contextId ?? null;
+}
+
+/**
+ * Where "Save as document" puts a page (AG-24). A Social channel bound to an initiative is that initiative's
+ * discussion, so a saver who may write the initiative's pages (in Work now, DispatchAgentRun — the page store's own
+ * gate) saves into its documents, not as a file in the thread. Anyone else in that channel saves as before.
+ */
+async function saveTargetOf(req: Request, run: FlowRunRow): Promise<{ target: 'document' | 'attachment' | null; initiativeId: string | null }> {
+  const target = SAVE_TARGET[run.tenant as ArtifactTenant];
+  if (target !== 'attachment') return { target, initiativeId: null };
+  const initiativeId = await boundInitiativeOf(run.scope);
+  if (!initiativeId) return { target, initiativeId: null };
+  try {
+    const session = await currentLiveSession(sessionOf(req));
+    if (session.tenant === 'orgiq' && await isAllowed(session, 'DispatchAgentRun')) return { target: 'document', initiativeId };
+  } catch (error) { if (!(error instanceof AppError)) throw error; }
+  return { target, initiativeId: null };
+}
+
 const statusHandler = (command: ArtifactCommand, authority: Authority): RequestHandler => asyncHandler(async (req, res) => {
   const { run } = await authority.own(req, command, 'subscribe');
-  res.set('Cache-Control', 'no-store').json({ ...artifactStatus(run), saveTarget: SAVE_TARGET[run.tenant as ArtifactTenant] });
+  const save = command === 'doc' ? await saveTargetOf(req, run) : { target: SAVE_TARGET[run.tenant as ArtifactTenant], initiativeId: null };
+  res.set('Cache-Control', 'no-store').json({ ...artifactStatus(run), saveTarget: save.target, ...(save.initiativeId ? { saveInitiativeId: save.initiativeId } : {}) });
 });
 
 const postHandler = (authority: Authority): RequestHandler => asyncHandler(async (req, res) => {
@@ -187,13 +214,14 @@ const saveHandler = (authority: Authority): RequestHandler => asyncHandler(async
   const { run, flow } = await authority.own(req, 'doc', 'publish');
   if (run.status !== 'completed') throw new AppError(409, 'The page is not finished');
   if (run.meta['savedAs']) throw new AppError(409, 'This page was already saved');
-  const target = SAVE_TARGET[run.tenant as ArtifactTenant];
+  const { target, initiativeId } = await saveTargetOf(req, run);
   if (!target) throw new AppError(409, 'This workspace has no document store to save a page into');
   const raw = req.body?.documentId;
   // A page is made by the tenant's own route; the id it minted is only the reference carried in the message.
   if (target === 'document' && (typeof raw !== 'string' || !/^[a-zA-Z0-9:_.\-/]{1,256}$/.test(raw))) throw new ValidationError('documentId is required');
   if (target === 'attachment' && raw !== undefined) throw new ValidationError('A conversation page is saved as an attachment; documentId is not accepted');
-  if (target === 'document') await assertDocumentTarget(req, run.tenant, raw as string, run.scope);
+  // A Social channel bound to an initiative saves into that initiative's pages, asked as Work's own scope.
+  if (target === 'document') await assertDocumentTarget(req, initiativeId ? 'orgiq' : run.tenant, raw as string, initiativeId ? `orgiq:initiative:${initiativeId}` : run.scope);
   const message = pageReferenceMessage(run, target === 'document' ? raw as string : null);
   if (!message) throw new AppError(409, 'There is nothing to save');
   if (!await flow.markSaved(run, target === 'document' ? raw as string : 'attachment')) throw new AppError(409, 'This page was already saved');

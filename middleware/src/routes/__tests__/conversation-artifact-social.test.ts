@@ -28,6 +28,8 @@ import { transcriptLines } from '../../lib/conversation-summarize.js';
 import { acceptArtifactEnvelope, diagramDigest, pageDigest, parseArtifactArgs, parseDiagram } from '../../lib/conversation-artifact.js';
 import { flowRunChannel } from '../../lib/flow-runs/index.js';
 import type { Session } from '../../lib/session.js';
+import { socialBindingsFixture } from '../../mock/social-bindings.js';
+import { createWorkspaceDocument } from '../../providers/work-documents.js';
 import type { ChatMessage } from '@connorhoehn/realtime-modules/chat';
 
 const SECRET = 'artifact-api-test-secret';
@@ -259,5 +261,42 @@ describe('pure pieces', () => {
     expect(acceptArtifactEnvelope('doc', { ...ok, format: 'drawio' }, lines, 'T')).toBeNull();
     expect(acceptArtifactEnvelope('doc', { ...ok, source_spans: ['Line one\nline two'] }, lines, 'T')).toBeNull();
     expect(acceptArtifactEnvelope('doc', { ...ok, source_spans: [] }, lines, 'T')).toBeNull();
+  });
+});
+
+// AG-24 (ledger CO-6): an initiative's discussion is a Social channel bound to it; a saver in Work who may write the
+// initiative's pages saves the page into its documents, never as a file in the thread.
+describe('/doc save in a channel bound to an initiative', () => {
+  async function workBearer(sub = 'u-nora'): Promise<string> {
+    const user = await getUser(sub);
+    const session = { sub, name: user?.displayName, role: 'sme', tenant: 'orgiq', grants: user?.grants ?? {}, iat: 0 } as Session;
+    return `Bearer ${(await signRealtimeToken(realtimeClaims(session), SECRET)).token}`;
+  }
+  afterEach(() => { socialBindingsFixture.reset(); });
+  // The portal's own cookie session in Work (tenant orgiq), as well as the realtime bearer the Social mount reads.
+  const work = express();
+  work.use(express.json());
+  work.use((req, _res, next) => { req.session = { sub: 'u-nora', role: 'sme', tenant: 'orgiq', grants: { orgiq: ['sme'], social: ['participant'] }, iat: 0 } as Session; next(); });
+  work.use('/api/chat/commands', socialArtifactRouter);
+  work.use(errorHandler);
+
+  it('the status says document and names the initiative; Save takes that initiative\'s page and refuses another\'s', async () => {
+    socialBindingsFixture.rows().push({ tenant: 'orgiq', contextKind: 'initiative', contextId: 'p-auth-migration', channel: CHANNEL, createdBy: 'u-vera', createdAt: '2026-10-01T00:00:00.000Z' });
+    jest.spyOn(authz, 'isAllowed').mockImplementation(async () => true);
+    const started = await run('doc', 'u-nora', CHANNEL, 'Runbook'); await settle();
+    const status = await request(work).get(`/api/chat/commands/doc/runs/${started.body.runId}`).set('Authorization', await workBearer());
+    expect(status.body).toMatchObject({ saveTarget: 'document', saveInitiativeId: 'p-auth-migration' });
+    // A Social-only reader of the same channel still saves as a file.
+    expect((await get('doc', 'u-nora', started.body.runId)).body.saveTarget).toBe('attachment');
+
+    const elsewhere = await createWorkspaceDocument({ projectId: 'p-observability', workItemId: null, title: 'Other', kind: 'page', markdown: '' }, 'u-nora');
+    const saveAs = async (body: object) => request(work).post(`/api/chat/commands/doc/runs/${started.body.runId}/save`).set('Authorization', await workBearer()).send(body);
+    expect((await saveAs({})).status).toBe(400);
+    expect((await saveAs({ documentId: elsewhere.id })).status).toBe(403);
+    const page = await createWorkspaceDocument({ projectId: 'p-auth-migration', workItemId: null, title: 'Runbook', kind: 'page', markdown: '# Runbook' }, 'u-nora');
+    const saved = await saveAs({ documentId: page.id });
+    expect(saved.status).toBe(200);
+    expect(saved.body).toMatchObject({ saveTarget: 'document', channel: CHANNEL });
+    expect(saved.body.metadata.documents).toEqual([{ id: page.id, label: 'Runbook' }]);
   });
 });
