@@ -3,17 +3,19 @@
 // A row opens the work item on its initiative's Work tab (where work items open everywhere else); the
 // initiative cell opens the initiative. Read from GET /api/graph/work?assignee=me, which resolves "me" from
 // the session on the server, so the page never names a person.
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { DataTable, T, type DataTableColumn } from '@connorhoehn/ui-components/shared';
 import { CollectionCommandPage } from '../../components/collections/CollectionCommandPage';
+import { CollectionCommandHost } from '../../components/collections/CollectionCommandHost';
+import { collectionCommandAdapter } from '../../components/collections/collectionCommands';
 import { useFetch } from '../../hooks/useFetch';
 import { relativeTime } from '../../lib/relativeTime';
 import { RecordLink } from '../decisions/RecordLink';
 import { workItemHref } from '../project-detail/overviewModel';
 import type { Sprint } from '../sprints/types';
 import {
-  MY_WORK_URL, STATUS_OPTIONS, TYPE_OPTIONS, initiativeHref, initiativeOptions, myWorkEmptyMessage, myWorkRows, statusLabel, typeLabel,
+  MY_WORK_GRAMMAR, MY_WORK_URL, STATUS_OPTIONS, matchesMyWork, resolveMyWorkTarget, TYPE_OPTIONS, initiativeHref, initiativeOptions, myWorkEmptyMessage, myWorkRows, statusLabel, typeLabel,
   type MyWorkItem,
 } from './myWorkModel';
 
@@ -27,8 +29,19 @@ export default function MyWorkPage() {
   const sprints = useFetch<{ sprints: Sprint[] }>('/api/sprints', 0, { share: true });
   const sprintNames = useMemo(() => new Map((sprints.data?.sprints ?? []).map((s) => [s.id, s.name])), [sprints.data]);
   const all = Array.isArray(feed.data) ? feed.data : [];
-  const rows = useMemo(() => myWorkRows(all, filters), [all, filters.status, filters.initiative, filters.type]); // eslint-disable-line react-hooks/exhaustive-deps
-  const filtered = Boolean(filters.status || filters.initiative || filters.type);
+  // One search, set by the page's composer (AG-16): it narrows the loaded rows by key, title, initiative or type.
+  const [query, setQuery] = useState('');
+  const rows = useMemo(() => myWorkRows(all, filters).filter((i) => matchesMyWork(i, query)), [all, filters.status, filters.initiative, filters.type, query]); // eslint-disable-line react-hooks/exhaustive-deps
+  const filtered = Boolean(filters.status || filters.initiative || filters.type || query.trim());
+  const adapter = collectionCommandAdapter(MY_WORK_GRAMMAR, {
+    placeholder: 'Search my work, show in review, open a key…', setQuery, setFilter: (value) => set('status', value), refresh: feed.refresh, id: 'my-work-commands',
+    scopeNote: 'Commands search your open work items, pick a status and open one work item; they never change a work item.',
+    open: (target) => {
+      const item = resolveMyWorkTarget(target, rows);
+      navigate(workItemHref(item.projectId, item.id));
+      return `Opening ${item.key ? `${item.key} ` : ''}${item.title}.`;
+    },
+  });
   // An empty feed reads the same for "no linked person" and "linked, nothing open"; only the session knows which.
   const person = useFetch<{ linked: boolean }>(feed.data && all.length === 0 ? '/api/session/person' : null, undefined, { share: true });
 
@@ -56,7 +69,7 @@ export default function MyWorkPage() {
           { id: 'initiative', label: 'Initiative', value: filters.initiative, onChange: (v) => set('initiative', v), options: initiativeOptions(all) },
           { id: 'type', label: 'Type', value: filters.type, onChange: (v) => set('type', v), options: TYPE_OPTIONS },
         ],
-        summary: feed.data ? `${rows.length} ${rows.length === 1 ? 'work item' : 'work items'}` : undefined,
+        summary: feed.data ? `${rows.length} ${rows.length === 1 ? 'work item' : 'work items'}${query.trim() ? ` matching “${query.trim()}”` : ''}` : undefined,
         onRefresh: feed.refresh,
         refreshing: feed.isLoading,
       }}
@@ -76,6 +89,7 @@ export default function MyWorkPage() {
         data-testid="iq-my-work-table"
         emptyMessage={myWorkEmptyMessage(filtered, person.data ? person.data.linked : null)}
       />
+      <CollectionCommandHost adapter={adapter} />
     </CollectionCommandPage>
   );
 }

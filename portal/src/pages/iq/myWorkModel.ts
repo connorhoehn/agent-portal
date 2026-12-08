@@ -2,6 +2,8 @@
 // GET /api/graph/work?assignee=me&status=open,in_progress,in_review; this file only decides the
 // query, the filters and the order, so they can be tested without a render.
 
+import { resolveCollectionTarget, type CollectionGrammar } from '../../components/collections/collectionCommands.ts';
+
 export const OPEN_STATUSES = ['in_progress', 'in_review', 'open'] as const;
 export const MY_WORK_URL = `/api/graph/work?assignee=me&status=${OPEN_STATUSES.join(',')}&limit=200`;
 
@@ -65,4 +67,26 @@ export function myWorkEmptyMessage(filtered: boolean, linked: boolean | null): s
     return 'Your account is not linked to a person in the org directory, so no work can be assigned to you here. A workspace admin links it in Identity, under Users.';
   }
   return 'Nothing is assigned to you right now.';
+}
+
+/**
+ * The page's command composer (AG-16, ledger CO-8: My work had none): search, a status view, open one
+ * work item by its key or title, reset and refresh. It never edits a work item.
+ */
+export const MY_WORK_GRAMMAR: CollectionGrammar = {
+  noun: 'work items',
+  filters: { 'in progress': 'in_progress', 'in review': 'in_review', open: 'open' },
+};
+
+/** What the composer's search reads: key, title, initiative and type. */
+export function matchesMyWork(item: MyWorkItem, query: string): boolean {
+  const q = query.trim().toLowerCase();
+  if (!q) return true;
+  return [item.key ?? '', item.title, item.projectName, item.type].some((v) => v.toLowerCase().includes(q));
+}
+
+/** `open <key or title>`: a work item's key (as shown in the Key column) or its exact title. */
+export function resolveMyWorkTarget(target: string, rows: readonly MyWorkItem[]): MyWorkItem {
+  const byKey = rows.find((r) => r.key && r.key.toLowerCase() === target.trim().toLowerCase());
+  return byKey ?? resolveCollectionTarget(target, rows);
 }
