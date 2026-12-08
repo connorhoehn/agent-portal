@@ -265,7 +265,7 @@ export function SprintBoard({ sprintId, orgProjectId, personId, canManageSprints
       </Toolbar>
       {/* Fixed columns, not auto-fit: an auto-fit grid stretches the two empty
           lanes across half the screen the moment a board is lopsided. */}
-      <CatalogGrid columns={columns.length >= 5 ? 5 : 4} dense variant="lanes">
+      <CatalogGrid columns={columns.length >= 5 ? 5 : 4} dense variant="lanes" laneMinWidth="fluid">
         {columns.map((col) => (
           <BoardColumn
             key={col.status}
