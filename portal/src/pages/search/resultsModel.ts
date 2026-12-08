@@ -1,4 +1,4 @@
-import { asResultRecords, SEARCH_LABELS, SEARCH_TYPES, type SearchRecord, type SearchRecordType, type SearchResponse, type SearchSort } from './searchTypes.ts';
+import { SEARCH_LABELS, SEARCH_TYPES, type SearchRecord, type SearchRecordType, type SearchResponse, type SearchSort } from './searchTypes.ts';
 
 /** A scoped browse starts with its work. Explicit filters and text searches
  * keep their meaning, including an explicit All results choice. */
@@ -11,7 +11,7 @@ export interface ResultGroup {
   id: SearchRecordType | 'all';
   label: string;
   count: number;
-  records: ReturnType<typeof asResultRecords<SearchRecord>>;
+  records: SearchRecord[];
 }
 
 /**
@@ -27,7 +27,7 @@ export function groupResults(
 ): ResultGroup[] {
   if (!results.length) return [];
   return [{ id: type, label: `${SEARCH_LABELS[type]}${lowerBound ? ', at least' : ''}`,
-    count: Math.max(total, results.length), records: asResultRecords(results) }];
+    count: Math.max(total, results.length), records: results }];
 }
 
 /**

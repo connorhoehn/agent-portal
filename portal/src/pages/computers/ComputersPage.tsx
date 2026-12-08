@@ -11,10 +11,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import {
-  Banner, Button, Card, Chip, CloseIcon, CollectionToolbar, ConfirmDialog, DataTable, DetailSection,
+  Banner, Button, Chip, CloseIcon, CollectionToolbar, ConfirmDialog, DataTable, DetailSection,
   EmptyState, EntityCell, IconButton, Inline, InlineAlert, MetaLine, PauseCircleIcon, Stack, Switch, T, type DataTableColumn,
 } from '@connorhoehn/ui-components/shared';
-import { ComputerLab, useComputeOptional } from '@connorhoehn/ui-components/compute';
+import { ComputerWorkspace, useComputeOptional } from '@connorhoehn/ui-components/compute';
 import { CollectionCommandPage } from '../../components/collections/CollectionCommandPage';
 import { CollectionCommandHost } from '../../components/collections/CollectionCommandHost';
 import { UnavailableNotice } from '../../components/UnavailableNotice';
@@ -313,17 +313,7 @@ export default function ComputersPage() {
             <DetailSection data-testid="computer-detail" title={selectedRow.name} hint={KIND_LABEL.lab} actions={<Button size="sm" variant="ghost" onClick={() => setParam('computer', null)}>Close</Button>}>
               <Stack gap="sm">
                 {labReadOnly && <InlineAlert tone="info">{READ_ONLY_REASON}</InlineAlert>}
-                <Card padding="none" className="h-[34rem] min-h-0 overflow-hidden">
-                  <ComputerLab
-                    open
-                    variant="inline"
-                    appearance="workspace"
-                    title={null}
-                    onClose={() => {}}
-                    focusComputerId={selectedRow.key}
-                    onInstruct={labReadOnly ? refuseInstruction : instructLab}
-                  />
-                </Card>
+                <ComputerWorkspace computerId={selectedRow.key} onInstruct={labReadOnly ? refuseInstruction : instructLab} />
                 {/* Ledger W-14: what this session asked and who answered it. */}
                 {selectedRow.sessionId && <SessionAnswers sessionId={selectedRow.sessionId} />}
               </Stack>

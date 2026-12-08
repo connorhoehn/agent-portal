@@ -41,7 +41,6 @@ test('a kept array calls the latest render\'s run and search, never the first on
 test('every composer host goes through the one wrapper that applies it', () => {
   const wrapper = readFileSync(new URL('../conversationComposer.ts', import.meta.url), 'utf8');
   assert.match(wrapper, /const stableCommands = useStableCommands\(props\.commands\);/);
-  // The focus return (AG-34) wraps the stable array once per change of it, so the array stays stable.
-  assert.match(wrapper, /const commands = useMemo\(\(\) => stableCommands\?\.map\(/);
-  assert.match(wrapper, /\.\.\.\(commands \? \{ commands \} : \{\}\),/);
+  // The library returns focus after a command (refocusAfterSend, AG-34), so the stable array is passed as is.
+  assert.match(wrapper, /\.\.\.\(stableCommands \? \{ commands: stableCommands \} : \{\}\),/);
 });

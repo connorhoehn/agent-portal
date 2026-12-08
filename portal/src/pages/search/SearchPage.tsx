@@ -30,7 +30,7 @@ import {
   assistantStripText, nextQueryAfterSend, nextTabAfterSend, parseRecordKeys, readSearchEvidence, readSearchEdges, searchTitle,
 } from './searchModel';
 import { countIsLowerBound, countedLabel, groupResults, parseSort, partialSourcesTitle, resultsFooter, searchResultType } from './resultsModel';
-import { asResultRecords, recordKey, SEARCH_LABELS, SEARCH_TYPES, type SearchRecord, type SearchRecordType, type SearchResponse, type SearchTab, type GraphSearchRecord, type GraphRecordType, isGraphRecord, isGraphType } from './searchTypes';
+import { recordKey, SEARCH_LABELS, SEARCH_TYPES, type SearchRecord, type SearchRecordType, type SearchResponse, type SearchTab, type GraphSearchRecord, type GraphRecordType, isGraphRecord, isGraphType } from './searchTypes';
 import { SearchControls, searchControlsMenu, type SearchControlsProps } from './SearchControls';
 import { SearchResults } from './SearchResults';
 
@@ -94,7 +94,7 @@ function AnswerEvidence({ toolCalls }: { toolCalls?: ToolCalls }) {
   const { session } = useSession();
   const navigate = useNavigate();
   const graph = useContext(AnswerGraphContext);
-  const records = asResultRecords(readSearchEvidence(toolCalls).map(record => publicSearchRecord(record, session?.role === 'hr-admin')));
+  const records = readSearchEvidence(toolCalls).map(record => publicSearchRecord(record, session?.role === 'hr-admin'));
   const isLast = Boolean(graph && graph.lastToolCalls && toolCalls === graph.lastToolCalls);
   if (!records.length && !isLast) return null;
   return <Stack gap="sm">

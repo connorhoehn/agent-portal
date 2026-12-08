@@ -568,6 +568,7 @@ export default function SocialChatWorkspace({ route, embedding }: { route: Socia
           onLeaveTeam={(teamId) => { void teamMembership('DELETE', me, teamId); }}
           collapsed={rail.isFolded('Teams')}
           onToggleCollapse={(next) => rail.setFolded('Teams', next)}
+          canManage={mayManageTeams}
           {...(mayManageTeams ? { onCreateTeam: () => setCreatingTeam(true) } : {})}
           data-testid="social-team-tree"
         />

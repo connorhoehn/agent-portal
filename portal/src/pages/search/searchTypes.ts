@@ -1,4 +1,3 @@
-import type { RecordResultItem } from '@connorhoehn/ui-components';
 export type SearchRecordType = 'person' | 'initiative' | 'work' | 'decision' | 'knowledge' | 'asset' | 'recording' | 'run' | 'proposal' | 'bot' | 'message';
 export interface SearchRef { type: SearchRecordType; id: string }
 export interface SearchRecord extends SearchRef {
@@ -41,12 +40,6 @@ export const SEARCH_TYPES: SearchRecordType[] = ['person', 'initiative', 'work',
 export const SEARCH_LABELS: Record<SearchRecordType | 'all', string> = {
   all: 'All results', person: 'People', initiative: 'Initiatives', work: 'Work', decision: 'Decisions', knowledge: 'Documents', asset: 'Agent library', recording: 'Recordings', run: 'Runs', proposal: 'Runbook proposals', bot: 'Bots', message: 'Messages',
 };
-/**
- * The rows the library's result lists take. Its `RecordResultType` has no `message` yet (S-5; reported as a library
- * gap): a message row draws the generic record mark, which the library already falls back to for a type it does not
- * know. Every other type passes through unchanged.
- */
-export const asResultRecords = <T extends SearchRecord>(records: T[]): Array<T & RecordResultItem> => records as Array<T & RecordResultItem>;
 export const recordKey = (record: SearchRef) => `${record.type}:${record.id}`;
 export function parseRecordKeys(value: string | null): SearchRef[] {
   return (value ?? '').split(',').flatMap(key => {
