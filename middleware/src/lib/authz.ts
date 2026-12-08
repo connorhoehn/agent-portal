@@ -136,6 +136,38 @@ export interface PrincipalRef {
   sub: string;
   role: string;
   tenant: string;
+  /** Every role the person holds, by tenant (the session's). Read only for seat actions (`SEAT_ACTIONS`). */
+  grants?: Readonly<Record<string, readonly string[]>>;
+  /** The round this request is about, set only when the person holds a seat on it (lib/interviews/seat.ts). */
+  seatedOn?: string;
+}
+
+/**
+ * Seat actions (ledger row C-7): an action that follows a seat the person holds, not the role they are working
+ * in. A hiring manager or recruiter who also holds `interviewer` in the tenant conducts the rounds they are seated
+ * on without switching role: when the session's own role is refused, the decision is asked again as the held
+ * seat role, the same Cedar policy an interviewer passes. Only this action, only in that tenant, only for a grant
+ * the person actually holds, and only on a request about a round they sit on (`seatedOn`, set by
+ * lib/interviews/seat.ts): never the other rounds a hiring manager or recruiter reads. Every other action is
+ * decided on the session's single role as before.
+ */
+const SEAT_ACTIONS: Readonly<Record<string, { tenant: string; role: string }>> = {
+  ConductInterview: { tenant: 'interviews', role: 'interviewer' },
+};
+
+/** The role a seat action is asked again as, or null: the person holds the seat role in the session's tenant and works in another. */
+export function seatRoleFor(principal: PrincipalRef, action: string): string | null {
+  const seat = SEAT_ACTIONS[action];
+  if (!seat || !principal.seatedOn || principal.tenant !== seat.tenant || principal.role === seat.role) return null;
+  return (principal.grants?.[seat.tenant] ?? []).includes(seat.role) ? seat.role : null;
+}
+
+/** `evaluate`, with a refused seat action asked again as the seat role the person holds (`SEAT_ACTIONS`). */
+async function decide(principal: PrincipalRef, action: string, resourceAttrs?: ResourceAttrs): Promise<'ALLOW' | 'DENY'> {
+  const first = await evaluate(principal, action, resourceAttrs);
+  if (first === 'ALLOW') return first;
+  const seatRole = seatRoleFor(principal, action);
+  return seatRole ? evaluate({ sub: principal.sub, tenant: principal.tenant, role: seatRole }, action, resourceAttrs) : first;
 }
 
 /** Optional resource attributes — used by Cedar `when { resource.amount > N }` policies. */
@@ -391,7 +423,7 @@ export function requireAnyAction(actions: string[]) {
     if (!session) { denyUnauthenticated(req, res, actions[0] ?? 'unknown'); return; }
     try {
       for (const action of actions) {
-        if ((await evaluate(session, action)) === 'ALLOW') {
+        if ((await decide(session, action)) === 'ALLOW') {
           logAuthz(eventFromSession(session, action, 'ALLOW', { path: req.path }));
           next();
           return;
@@ -423,7 +455,7 @@ export function requireActionOr(action: string, denied: (req: Request, res: Resp
     const session = resolveSession(req);
     if (!session) { denyUnauthenticated(req, res, action); return; }
     try {
-      const decision = await evaluate(session, action);
+      const decision = await decide(session, action);
       logAuthz(eventFromSession(session, action, decision, { path: req.path }));
       if (decision === 'ALLOW') {
         next();
@@ -482,7 +514,7 @@ export function requireTenant(tenant: Tenant) {
 
 /** Evaluate a Cedar decision outside middleware (approvals, masquerade, ...). */
 export async function isAllowed(principal: PrincipalRef, action: string, resourceAttrs?: ResourceAttrs): Promise<boolean> {
-  return (await evaluate(principal, action, resourceAttrs)) === 'ALLOW';
+  return (await decide(principal, action, resourceAttrs)) === 'ALLOW';
 }
 
 /**

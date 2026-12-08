@@ -479,3 +479,12 @@ export function RequireRole({ roles, children, fallback = null }: {
   if (!session || (session.role !== 'admin' && !roles.includes(session.role))) return <>{fallback}</>;
   return <>{children}</>;
 }
+
+/**
+ * Ledger row C-7: a hiring manager who also holds `interviewer` in the interviews tenant keeps their seats without a
+ * role switch (the middleware's lib/interviews/seat.ts), so My interviews is theirs too.
+ */
+export function holdsInterviewSeats(session: { role?: string; tenant?: string; grants?: Grants } | null | undefined): boolean {
+  return !!session && session.tenant === 'interviews' && session.role === 'hiring-manager'
+    && (session.grants?.['interviews'] ?? []).includes('interviewer');
+}

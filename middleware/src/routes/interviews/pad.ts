@@ -38,8 +38,9 @@ export async function technicalInScope(req: Request): Promise<{ interview: Inter
   const interview = ix.world.interviews.find((x) => x.id === param(req, 'id'));
   if (!interview || interview.type !== 'technical') return null;
   // An interviewer's scope is already their own seats; this keeps a reassigned-away interviewer out too.
-  if (reachOf(session.role) === 'nothing' || (reachOf(session.role) === 'assigned' && !seatOf(interview, session.sub))) return null;
-  return { interview, ix, userId: session.sub, role: session.role };
+  const role = ix.viewer.role; // the seat's, on a round the session sits on outside its own reach (row C-7)
+  if (reachOf(role) === 'nothing' || (reachOf(role) === 'assigned' && !seatOf(interview, session.sub))) return null;
+  return { interview, ix, userId: session.sub, role };
 }
 
 padRouter.post('/interviews/:id/pad/events', asyncHandler(async (req, res) => {

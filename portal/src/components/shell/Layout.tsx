@@ -49,7 +49,7 @@ import { ConversationInputProvider } from '@connorhoehn/ui-components/social/ric
 // rails had also stopped agreeing with each other.
 import { useFetch } from '../../hooks/useFetch';
 import { useCapabilities } from '../../lib/capabilities';
-import { useSession } from '../../lib/auth';
+import { holdsInterviewSeats, useSession } from '../../lib/auth';
 import { Breadcrumbs, useShellBreadcrumbItems } from './Breadcrumbs';
 import { tenantForPath, useDocumentTitle } from '../../lib/documentTitle';
 import { AmbientVisitorTargets } from '../ambient/AmbientVisitor';
@@ -94,7 +94,7 @@ interface WorkSummary {
 }
 
 type Tenant = 'orgiq' | 'assessment' | 'social' | 'pipelines' | 'access' | 'interviews' | 'admin';
-type NavItem = { path: string; label: string; requireRoles?: string[]; tenant: Tenant | 'universal'; group?: string; /** Listed only while the server advertises the meeting assistant. */ needsMeetingAssistant?: boolean };
+type NavItem = { path: string; label: string; requireRoles?: string[]; /** Also listed for a hiring manager who holds interviewer seats (row C-7). */ seatHolders?: boolean; tenant: Tenant | 'universal'; group?: string; /** Listed only while the server advertises the meeting assistant. */ needsMeetingAssistant?: boolean };
 
 // The app is an SDLC agent platform first — agents that link codebases, run in
 // computers, and deliver reviewed changes. The rail IS the SDLC, phase by
@@ -251,7 +251,7 @@ const NAV_ITEMS: NavItem[] = [
   // the tenant-nav filter has no admin bypass.
   { path: '/interviews/candidates',    label: 'Candidates',    tenant: 'interviews', group: 'Hire', requireRoles: ['recruiter', 'admin'] },
   { path: '/interviews/my-openings',   label: 'My openings',   tenant: 'interviews', group: 'Hire', requireRoles: ['hiring-manager', 'admin'] },
-  { path: '/interviews/my-interviews', label: 'My interviews', tenant: 'interviews', group: 'Interview', requireRoles: ['interviewer', 'admin'] },
+  { path: '/interviews/my-interviews', label: 'My interviews', tenant: 'interviews', group: 'Interview', requireRoles: ['interviewer', 'admin'], seatHolders: true },
   // slot 1: a lane adds its entries just below this line
   // slot 2: a lane adds its entries just below this line
   { path: '/interviews/openings',      label: 'Openings',      tenant: 'interviews', group: 'Hire', requireRoles: ['recruiter', 'hiring-manager', 'admin'] },
@@ -446,7 +446,7 @@ function ShellLayout() {
     if (item.tenant !== 'universal' && item.tenant !== 'admin' && !tenantEnabled(item.tenant)) return false;
     if (item.tenant === 'universal') return true;
     if (session?.role === 'admin') return item.tenant === session?.tenant;
-    if (item.requireRoles && !(session && item.requireRoles.includes(session.role ?? ''))) return false;
+    if (item.requireRoles && !(session && (item.requireRoles.includes(session.role ?? '') || (item.seatHolders && holdsInterviewSeats(session))))) return false;
     return item.tenant === session?.tenant;
   });
 

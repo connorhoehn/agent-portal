@@ -16,6 +16,12 @@
 //                    interviews and their scorecards, as they arrive
 //                    (decision 15)
 //   admin            everything (the cross-tenant break-glass role)
+//
+// A seat follows every role the person holds in the tenant (ledger row C-7):
+// a hiring manager who also holds `interviewer` and is seated on a round of
+// another hiring manager's opening reads THAT round as its interviewer
+// (`seatViewer`), so conducts and scores it without switching role, and reads
+// nothing there an interviewer could not. A recruiter already reads everything.
 //   anything else    nothing (requireTenant and ViewInterviews refuse first)
 
 import type { Interview, InterviewsWorld, Scorecard } from './types.js';
@@ -42,6 +48,20 @@ export const mayReadStageHistory = (role: string): boolean => MONEY_READERS.has(
  * reads only what conducting their round needs: `profileCandidate` in views.ts.
  */
 export const mayReadCandidateContact = (role: string): boolean => MONEY_READERS.has(role);
+
+/**
+ * The viewer a request about one interview reads it as (row C-7): a hiring manager seated on a round outside their
+ * own openings (`seatedOn`, lib/interviews/seat.ts) reads that round as an interviewer; everyone else, and every
+ * other round, keeps their own viewer.
+ */
+export function seatViewer(world: Pick<InterviewsWorld, 'openings' | 'applications' | 'interviews'>, viewer: Viewer, seatedOn: string | undefined): Viewer {
+  if (viewer.role !== 'hiring-manager' || !seatedOn) return viewer;
+  const i = world.interviews.find((x) => x.id === seatedOn);
+  if (!i || (i.leadId !== viewer.id && !i.panelIds.includes(viewer.id))) return viewer;
+  const app = world.applications.find((a) => a.id === i.applicationId);
+  const opening = world.openings.find((o) => o.id === app?.openingId);
+  return opening && opening.hiringManagerId === viewer.id ? viewer : { id: viewer.id, role: 'interviewer' };
+}
 
 export type Reach = 'everything' | 'assigned' | 'own-openings' | 'nothing';
 

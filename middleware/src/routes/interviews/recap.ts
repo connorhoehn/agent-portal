@@ -67,11 +67,11 @@ export function forInterviewer<B extends { state: string }>(body: B): B {
 async function readable(req: Request): Promise<RecapRef | null> {
   const session = resolveSession(req)!;
   const id = param(req, 'id');
-  const reach = reachOf(session.role);
+  // Scope first: the hiring manager's world holds only their own openings, and a round they sit on outside them is read as its interviewer (row C-7).
+  const ix = await indexFor(req);
+  const reach = reachOf(ix.viewer.role);
   if (reach === 'nothing') return null;
   if (reach === 'everything' || reach === 'own-openings') {
-    // Scope first: the hiring manager's world holds only their own openings.
-    const ix = await indexFor(req);
     const ref = refIn(ix.world, id);
     return ref && ENDED.has(ref.interview.state) ? ref : null;
   }
@@ -92,7 +92,7 @@ recapRouter.get('/interviews/:id/recap', asyncHandler(async (req, res) => {
   const ref = await readable(req);
   if (!ref) throw new NotFoundError(NO_RECAP);
   res.setHeader('Cache-Control', 'no-store');
-  const reach = reachOf(resolveSession(req)!.role);
+  const reach = reachOf((await indexFor(req)).viewer.role);
   const recap = await readRecap(ref);
   res.json({ recap: reach === 'everything' || reach === 'own-openings' ? recap : forInterviewer(recap) });
 }));

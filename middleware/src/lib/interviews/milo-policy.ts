@@ -37,6 +37,7 @@
 import { registerMeetingAssistantPolicy, type MeetingAssistantPolicy, type PolicyCall, type ReadAccess } from '../meeting-assistant/policy.js';
 import { interviewsEnabled } from './flag.js';
 import { guestOfInterview, isGuestId } from './guest-id.js';
+import { holdsSeat } from './seat.js';
 import { visibleWorld } from './scope.js';
 import { interviewsPayer } from './spend.js';
 import { loadWorld } from './store.js';
@@ -98,7 +99,10 @@ async function interviewById(interviewId: string): Promise<Interview | null> {
 export async function onPanelSide(person: { userId: string; tenant: string; role?: string }, interviewId: string): Promise<boolean> {
   if (person.tenant !== INTERVIEWS_TENANT || !person.role || person.role === 'admin' || isGuestId(person.userId)) return false;
   const world = visibleWorld(await loadWorld(interviewsStore()), { id: person.userId, role: person.role });
-  return world.interviews.some((i) => i.id === interviewId);
+  if (world.interviews.some((i) => i.id === interviewId)) return true;
+  // A seat on the round is the panel side whatever role the person works in (row C-7): a hiring manager seated on another's opening.
+  const interview = await interviewById(interviewId);
+  return !!interview && holdsSeat(interview, person.userId);
 }
 
 /**

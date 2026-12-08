@@ -17,8 +17,9 @@ import { debriefRouter } from './interviews/debrief.js';
 import { resumeRows } from '../lib/interviews/resume/service.js';
 import { retentionRouter } from './interviews/retention.js';
 import { requireAction } from '../lib/authz.js';
+import { markSeat } from '../lib/interviews/seat.js';
 import { admissionRouter } from './interviews/admission.js';
-import { indexFor, param } from '../lib/interviews/request.js';
+import { indexFor, param, seatIndexFor } from '../lib/interviews/request.js';
 import { planRouter } from './interviews/plan.js';
 import { prepareRouter } from './interviews/prepare.js';
 import { scorecardsRouter } from './interviews/scorecards.js';
@@ -53,6 +54,8 @@ export function interviewsFlagGate(_req: Request, res: Response, next: NextFunct
 
 export const interviewsRouter = Router();
 interviewsRouter.use(requireAction('ViewInterviews'));
+// Ledger row C-7: a request about a round the session holds a seat on carries it, whatever role it works in (lib/interviews/seat.ts).
+interviewsRouter.use('/interviews/:id', markSeat);
 
 // A lane adds its routes as a sub-router in its own file under routes/interviews/ and mounts it with one line
 // here, after the ViewInterviews gate: interviewsRouter.use(myRouter). Request helpers (indexFor, peopleLookup,
@@ -115,9 +118,9 @@ interviewsRouter.use(boardRouter); // the whiteboard's checkpoints (WHITEBOARD-P
 interviewsRouter.use(miloRouter); // lane MILO-FOR-YOU (rows I3.6, I3.7): the live transcript, Milo's notes, the lead's private question
 interviewsRouter.use(runsRouter); // lane RUNS (rows I4.4, I4.5)
 interviewsRouter.get('/interviews', asyncHandler(async (req, res) => {
-  const ix = await indexFor(req);
+  const [ix, seats] = await Promise.all([indexFor(req), seatIndexFor(req)]);
   res.setHeader('Cache-Control', 'no-store');
-  res.json({ items: ix.interviewRows() });
+  res.json({ items: [...ix.interviewRows(), ...(seats?.interviewRows() ?? [])] });
 }));
 
 interviewsRouter.use(prepareRouter); // lane PREPARE (row I1.7): the lead chooses a round's questions

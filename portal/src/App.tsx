@@ -2,7 +2,7 @@ import { lazy, Suspense } from 'react';
 import { meetingsAdvertised } from './lib/meetingAssistantModel';
 import { Routes, Route, Navigate, Outlet, useParams, useLocation } from 'react-router';
 import { WorkspaceGate } from './components/shell/WorkspaceGate';
-import { RequireRole, RequireTenant } from './lib/auth';
+import { holdsInterviewSeats, RequireRole, RequireTenant } from './lib/auth';
 import { RouteErrorBoundary } from './components/shell/RouteErrorBoundary';
 import { useSession } from './lib/auth';
 import { ACCESS_ENABLED, ASSESSMENT_ENABLED, INTERVIEWS_ENABLED, PIPELINES_ENABLED, SOCIAL_ENABLED, features, tenantEnabled } from './lib/features';
@@ -300,6 +300,13 @@ function Gate({ roles, children }: { roles: readonly string[]; children: React.R
   return <RequireRole roles={roles} fallback={<Page element={<NoAccessPage roles={roles} />} />}>{children}</RequireRole>;
 }
 
+/** My interviews: the interviewer's desk, and a hiring manager's who holds interviewer seats too (row C-7). */
+function SeatGate({ children }: { children: React.ReactNode }) {
+  const { session } = useSession();
+  if (holdsInterviewSeats(session)) return <>{children}</>;
+  return <Gate roles={['interviewer']}>{children}</Gate>;
+}
+
 /**
  * The interviews tenant's front door (TENANT_HOME.interviews, /interviews/candidates): the recruiter's
  * Candidates. An interviewer or a hiring manager who arrives here — the tenant switch, the chooser —
@@ -577,9 +584,9 @@ export function App() {
               </InterviewsFrontDoor>
             } />
             <Route path="my-interviews" element={
-              <Gate roles={['interviewer']}>
+              <SeatGate>
                 <Page element={<InterviewsMyInterviewsPage />} />
-              </Gate>
+              </SeatGate>
             } />
             <Route path="my-openings" element={
               <Gate roles={['hiring-manager']}>
@@ -608,7 +615,7 @@ export function App() {
             <Route path="upcoming" element={<Gate roles={['recruiter', 'admin']}><Page element={<InterviewsUpcomingPage />} /></Gate>} />
             <Route path="rounds/:id/room" element={<Gate roles={['interviewer', 'recruiter', 'hiring-manager', 'admin']}><Page element={<InterviewsRoomPage />} /></Gate>} />
             {/* slot 5: a lane adds its routes just below this line */}
-            <Route path="rounds/:id/prepare" element={<Gate roles={['recruiter', 'interviewer', 'admin']}><Page element={<InterviewsPreparePage />} /></Gate>} />
+            <Route path="rounds/:id/prepare" element={<Gate roles={['recruiter', 'interviewer', 'hiring-manager', 'admin']}><Page element={<InterviewsPreparePage />} /></Gate>} />
             <Route path="rounds/:id/scorecard" element={<Gate roles={['recruiter', 'interviewer', 'hiring-manager', 'admin']}><Page element={<InterviewsScorecardPage />} /></Gate>} />
             <Route path="rounds/:id/record" element={<Gate roles={['recruiter', 'interviewer', 'hiring-manager']}><Page element={<InterviewsRecordPage />} /></Gate>} />
           </Route>

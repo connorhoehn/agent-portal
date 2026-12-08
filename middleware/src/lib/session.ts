@@ -82,6 +82,8 @@ export interface Session {
   grants: Grants;
   /** Present only while masquerading: the real (authenticated) identity. */
   act?: Actor;
+  /** Per request, never in the cookie: the interview the request is about when the person holds a seat on it (row C-7, lib/interviews/seat.ts). */
+  seatedOn?: string;
   iat: number;
   /** Session-invalidation generation for this user. A tenant/role switch or an
    * explicit "sign out other sessions" or an access revocation bumps
