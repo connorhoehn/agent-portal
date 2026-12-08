@@ -6,6 +6,7 @@ import {
   StatStrip, T,
 } from '@connorhoehn/ui-components/shared';
 import { useFetch } from '../../hooks/useFetch';
+import { useSession } from '../../lib/auth';
 import { UnavailableNotice } from '../../components/UnavailableNotice';
 import { formatTokenCount } from '../../lib/format';
 import { healthFailed, healthPending, type DependencyHealth } from '../../lib/healthStatus';
@@ -191,8 +192,12 @@ function SummaryPage() {
   // Same URL + interval as ObservabilityLayout's nav-badge poll —
   // `share: true` collapses the two into one request per tick.
   const { data: summary } = useFetch<ObsSummary>('/api/observability/summary', 30000, { share: true });
+  // W-13 (WB-20): the guardrail is read by admin and org-leader only (routes/capabilities.ts readGuardrail); for
+  // anyone else the read is not made and its card is not shown, instead of a 403 and an empty "no activity" card.
+  const { session } = useSession();
+  const canReadGuardrail = !!session && (session.role === 'admin' || session.role === 'org-leader');
   const { data: guardrail } = useFetch<GuardrailMetrics>(
-    '/api/capabilities/guardrail/metrics?hours=6',
+    canReadGuardrail ? '/api/capabilities/guardrail/metrics?hours=6' : null,
     60000,
   );
   // `{ agents, degraded?, error? }` — an object since a bare array could not
@@ -409,6 +414,7 @@ function SummaryPage() {
         ]}
       />
 
+      {canReadGuardrail && (
       <Card padding="md">
         <Inline align="center" justify="between" className="mb-3">
           <Inline align="baseline" gap="xs">
@@ -456,6 +462,7 @@ function SummaryPage() {
           />
         )}
       </Card>
+      )}
     </PageSection>
   );
 }
