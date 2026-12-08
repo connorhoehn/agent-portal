@@ -21,7 +21,7 @@ import {
   T,
   Button,
   Card,
-  CatalogGrid,
+  DataTable,
   Chip,
   CollectionToolbar,
   ConfirmDialog,
@@ -130,7 +130,7 @@ export default function AgentProjectsPage() {
     focusProject ? `/api/agent-projects/${focusProject}/runs` : null, 30_000);
   useEffect(() => {
     if (!focusProject || !data) return;
-    document.getElementById(`project-${focusProject}`)?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    document.querySelector('[data-testid="codebase-runs"]')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }, [focusProject, data]);
   const { data: connections, refresh: refreshConnections } =
     useFetch<{ sources: ConnectedSource[] }>('/api/connections', 60_000);
@@ -326,14 +326,13 @@ export default function AgentProjectsPage() {
 
   const [query, setQuery] = useState('');
   const shown = projects.filter((p) => matchesCodebase(p, query));
-  const adapter = codebasesCommandAdapter({
-    setQuery, refresh, rows: shown,
-    focus: (id) => {
-      const next = new URLSearchParams(searchParams);
-      next.set('project', id); next.delete('run');
-      setSearchParams(next);
-    },
-  });
+  const focus = (id: string | null) => {
+    const next = new URLSearchParams(searchParams);
+    if (id) next.set('project', id); else next.delete('project');
+    next.delete('run');
+    setSearchParams(next);
+  };
+  const adapter = codebasesCommandAdapter({ setQuery, refresh, rows: shown, focus: (id) => focus(id) });
 
   return (
     <CollectionCommandPage
@@ -509,162 +508,113 @@ export default function AgentProjectsPage() {
       ) : projectsFailure ? null : shown.length === 0 ? (
         <EmptyState title="No codebase matches this search" body="Clear the search to see every linked codebase." />
       ) : (
-        <CatalogGrid columns={2}>
-          {shown.map((p) => {
+        <Stack gap="md">
+        {/* Table-first (SW-31): one row per codebase; the selected row's runs open beneath. */}
+        <DataTable
+          data={shown}
+          keyField={(p) => p.id}
+          selectedKey={focusProject}
+          onRowClick={(p) => focus(p.id === focusProject ? null : p.id)}
+          rowTestId={(p) => `codebase-row-${p.id}`}
+          size="sm"
+          data-testid="codebases-table"
+          columns={[
+            { key: 'repo', header: 'Repository', render: (p) => (
+              <Inline align="center" gap="sm" wrap={false} className="min-w-0">
+                <ExternalLink external href={`https://github.com/${p.repoFullName}`} title={`Open ${p.repoFullName} on GitHub`}
+                  className="truncate font-mono hover:text-primary hover:underline" onClick={(e) => e.stopPropagation()}>
+                  <T as="span" size="sm" weight="semibold" tone="primary">{p.repoFullName}</T>
+                </ExternalLink>
+                {/* `connection_name` is the only visibility signal the row carries: null means linked as public, with no credential. */}
+                {p.connectionName
+                  ? <Chip size="xs" title={`Private — cloned and pushed with the ${p.connectionName} credential`}>private</Chip>
+                  : <Chip size="xs" title="Linked as public — no credential is sent">public</Chip>}
+              </Inline>
+            ) },
+            { key: 'initiative', header: 'Initiative', render: (p) => p.orgProjectName
+              ? (p.orgProjectId
+                ? <Link to={`/iq/projects/${p.orgProjectId}`} onClick={(e) => e.stopPropagation()} title={`Open the initiative this codebase delivers: ${p.orgProjectName}`}
+                    className="truncate text-primary no-underline hover:underline"><T as="span" size="sm" tone="inherit">{p.orgProjectName}</T></Link>
+                : <T as="span" size="sm">{p.orgProjectName}</T>)
+              : <T as="span" size="sm" tone="tertiary">None</T> },
+            { key: 'workspace', header: 'Workspace', render: (p) => {
+              const box = boxes.find((b) => b.sessionId === p.sessionId);
+              return p.clonedAt && box
+                ? <T as="span" size="sm" tone="inherit" className="text-success" title={p.checkout}>In {box.label}</T>
+                : <T as="span" size="sm" tone="tertiary" title={p.clonedAt ? 'Its workspace is gone — microVMs are wiped by image pushes and expire when idle.' : undefined}>{p.clonedAt ? 'Workspace gone' : 'Not cloned'}</T>;
+            } },
+            { key: 'accountable', header: 'Accountable', render: (p) => p.owners.length
+              ? <T as="span" size="sm" className="truncate">{p.owners.map((o) => o.name + (o.role ? ` (${o.role})` : '')).join(', ')}</T>
+              : <T as="span" size="sm" tone="tertiary">None</T> },
+            { key: 'last', header: 'Last run', render: (p) => {
+              const r = p.runs[0];
+              return r ? <Inline gap="xs" align="center" wrap={false} className="min-w-0"><Chip tone={STATUS_TONE[r.status]} size="xs">{r.status}</Chip><T as="span" size="sm" tone="secondary">{relativeTime(r.startedAt)}</T></Inline>
+                : <T as="span" size="sm" tone="tertiary">Never run</T>;
+            } },
+            { key: 'changes', header: 'Changes', render: (p) => (openChangesByProject[p.id] ?? 0) > 0
+              ? <Link to="/admin/changes" onClick={(e) => e.stopPropagation()} className="text-warning no-underline hover:underline"><T as="span" size="sm" weight="semibold" tone="inherit">{openChangesByProject[p.id]} awaiting review</T></Link>
+              : <T as="span" size="sm" tone="tertiary">None</T> },
+          ]}
+          {...(canDevbox ? { rowActions: (p: Project) => {
             const box = boxes.find((b) => b.sessionId === p.sessionId);
             const inWorkspace = Boolean(p.clonedAt && box);
-            const focused = p.id === focusProject;
-            // The focused card shows its full run history so a deep-linked run
-            // is present even when it has scrolled out of the newest five.
-            const runs = focused && focusRuns?.runs?.length ? focusRuns.runs : p.runs;
             return (
-              <Card
-                key={p.id}
-                id={`project-${p.id}`}
-                padding="none"
-                className={focused ? 'ring-2 ring-primary/60' : undefined}
-              >
-                <Inline align="center" gap="sm" wrap justify="between" className="border-b border-border px-3.5 py-2.5">
-                  <Inline align="center" gap="sm" wrap>
-                    <ExternalLink external
-                      href={`https://github.com/${p.repoFullName}`}
-                      title={`Open ${p.repoFullName} on GitHub`} className="inline-flex items-center gap-1 truncate font-mono hover:text-primary hover:underline"><T as="span" size="sm" weight="semibold" tone="primary">
-                      {p.repoFullName}
-                      <T as="span" aria-hidden="true" size="xs" tone="tertiary">↗</T>
-                    </T></ExternalLink>
-                    {/* `connection_name` is the only visibility signal the row
-                        carries: null means it was linked as public, with no
-                        credential. Say which, both ways — a bare absence of
-                        "public" did not tell anyone the repo was private. */}
-                    {p.connectionName
-                      ? <Chip size="xs" title={`Private — cloned and pushed with the ${p.connectionName} credential`}>private</Chip>
-                      : <Chip size="xs" title="Linked as public — no credential is sent">public</Chip>}
-                    {p.orgProjectName && (
-                      p.orgProjectId ? (
-                        <Link
-                          to={`/iq/projects/${p.orgProjectId}`}
-                          title={`Open the initiative this codebase delivers: ${p.orgProjectName}`} className="max-w-[40%] shrink-0 truncate rounded bg-primary/10 px-1.5 py-0.5 text-primary no-underline hover:underline"><T as="span" size="xs" tone="inherit">
-                          {p.orgProjectName}
-                        </T></Link>
-                      ) : (
-                        <Chip size="xs" tone="accent" title={`Delivers: ${p.orgProjectName}`}>{p.orgProjectName}</Chip>
-                      )
-                    )}
-                  </Inline>
-                  {canDevbox && (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      disabled={busy === `unlink:${p.id}`}
-                      onClick={() => setConfirmUnlink(p)}
-                    >
-                      unlink
-                    </Button>
-                  )}
-                </Inline>
-
-                <Inline align="center" gap="sm" wrap justify="between" className="border-b border-border px-3.5 py-2.5">
-                  {inWorkspace ? (
-                    <>
-                      <Inline align="center" gap="sm" wrap>
-                        <T as="span" size="xs" tone="inherit" className="text-success">in {box?.label}</T>
-                        <T as="span" size="xs" tone="tertiary" className="truncate font-mono">{p.checkout}</T>
-                      </Inline>
-                      {canDevbox && (
-                        <Inline gap="xs">
-                          {/* Visible to every writer, pressable only with the finer action: the
-                              probe is coarse ("may ever"), and the route still refuses a caller
-                              off the box's initiative (403 NOT_ON_INITIATIVE). */}
-                          <Button
-                            variant="primary" size="sm"
-                            disabled={!canRunTask}
-                            title={canRunTask ? undefined : 'Running a task on a computer needs the RunDevboxTask capability'}
-                            onClick={() => { setRunFor(p); setPrompt(''); }}
-                          >
-                            Run a task
-                          </Button>
-                          <Button
-                            variant="secondary" size="sm"
-                            disabled={!canOpenShell}
-                            title={canOpenShell ? undefined : 'Opening a shell needs the OpenDevboxShell capability'}
-                            onClick={() => box && openShell({ id: box.id, label: box.label, sessionId: box.sessionId, cwd: p.checkout })}
-                          >
-                            Open shell
-                          </Button>
-                        </Inline>
-                      )}
-                    </>
-                  ) : (
-                    <>
-                      <T as="span" size="xs" tone="tertiary">
-                        {p.clonedAt
-                          // A workspace is disposable; the project is not.
-                          ? 'Its workspace is gone — microVMs are wiped by image pushes and expire when idle.'
-                          : 'Not in a workspace yet.'}
-                      </T>
-                      {canDevbox && (
-                        <Button variant="primary" size="sm" disabled={busy === `clone:${p.id}`} onClick={() => void clone(p)}>
-                          {busy === `clone:${p.id}` ? 'cloning…' : p.clonedAt ? 'Re-clone' : 'Clone into workspace'}
-                        </Button>
-                      )}
-                    </>
-                  )}
-                </Inline>
-
-                {p.owners.length > 0 && (
-                  <T as="span" size="xs" tone="tertiary" className="border-b border-border px-3.5 py-2">
-                    Accountable: {p.owners.map((o) => o.name + (o.role ? ` (${o.role})` : '')).join(', ')}
-                  </T>
+              <Inline gap="xs" wrap={false}>
+                {inWorkspace ? (
+                  <>
+                    {/* Visible to every writer, pressable only with the finer action: the probe is coarse ("may ever"),
+                        and the route still refuses a caller off the box's initiative (403 NOT_ON_INITIATIVE). */}
+                    <Button variant="primary" size="sm" disabled={!canRunTask}
+                      title={canRunTask ? undefined : 'Running a task on a computer needs the RunDevboxTask capability'}
+                      onClick={() => { setRunFor(p); setPrompt(''); }}>Run a task</Button>
+                    <Button variant="secondary" size="sm" disabled={!canOpenShell}
+                      title={canOpenShell ? undefined : 'Opening a shell needs the OpenDevboxShell capability'}
+                      onClick={() => box && openShell({ id: box.id, label: box.label, sessionId: box.sessionId, cwd: p.checkout })}>Open shell</Button>
+                  </>
+                ) : (
+                  <Button variant="primary" size="sm" disabled={busy === `clone:${p.id}`} onClick={() => void clone(p)}>
+                    {busy === `clone:${p.id}` ? 'Cloning…' : p.clonedAt ? 'Re-clone' : 'Clone'}
+                  </Button>
                 )}
-
-                {/* A project nothing has run against has no run list; eleven identical "nothing yet" rows said nothing. */}
-                {runs.length > 0 && (
-                  <Stack gap="none">
-                    {runs.map((r) => (
-                      <Inline
-                        key={r.id}
-                        align="start" gap="sm"
-                        className={`border-b border-border px-3.5 py-2 last:border-b-0 ${
-                          r.id === focusRun ? 'border-l-2 border-l-primary bg-primary/5' : ''}`}
-                      >
-                        <Chip tone={STATUS_TONE[r.status]} size="xs">{r.status}</Chip>
-                        <Stack gap="none" className="min-w-0 flex-1">
-                          <T as="span" title={r.prompt} size="xs" tone="primary" className="truncate">{r.prompt}</T>
-                          <MetaLine
-                            size="xs"
-                            items={[
-                              relativeTime(r.startedAt),
-                              r.model,
-                              r.durationMs != null ? durationLabel(r.durationMs) : null,
-                              r.filesChanged != null ? `${r.filesChanged} ${r.filesChanged === 1 ? 'file' : 'files'} changed` : null,
-                              r.costUsd != null ? usd(r.costUsd, { precision: 4 }) : null,
-                            ]}
-                          />
-                          {r.diffSummary && (
-                            <T as="span" title={r.diffSummary} size="xs" tone="secondary" className="mt-0.5 truncate">
-                              {r.diffSummary}
-                            </T>
-                          )}
-                          {r.error && (
-                            <T as="span" size="xs" tone="inherit" className="mt-0.5 truncate text-danger">{r.error}</T>
-                          )}
-                        </Stack>
-                      </Inline>
-                    ))}
-                  </Stack>
-                )}
-
-                {(openChangesByProject[p.id] ?? 0) > 0 && (
-                  <Inline className="border-t border-border bg-warning-bg/40 px-3.5 py-2">
-                    <Link to="/admin/changes" className="text-warning no-underline hover:underline"><T as="span" size="xs" weight="semibold" tone="inherit">
-                      {openChangesByProject[p.id]} change{openChangesByProject[p.id] === 1 ? '' : 's'} awaiting review →
-                    </T></Link>
-                  </Inline>
-                )}
-              </Card>
+                <Button variant="ghost" size="sm" disabled={busy === `unlink:${p.id}`} onClick={() => setConfirmUnlink(p)}>Unlink</Button>
+              </Inline>
             );
-          })}
-        </CatalogGrid>
+          } } : {})}
+        />
+        {(() => {
+          const p = shown.find((x) => x.id === focusProject);
+          if (!p) return null;
+          // The selected codebase shows its full run history, so a deep-linked run is present even when it has scrolled out of the newest five.
+          const runs = focusRuns?.runs?.length ? focusRuns.runs : p.runs;
+          return (
+            <PageSection size="sm" title={`Runs on ${p.repoFullName}`} data-testid="codebase-runs">
+              {runs.length === 0 ? (
+                <EmptyState title="Nothing has run against this codebase yet" body={canDevbox ? 'Clone it into a workspace, then Run a task.' : 'A run appears here once someone runs a task on it.'} />
+              ) : (
+                <Stack gap="none">
+                  {runs.map((r) => (
+                    <Inline key={r.id} align="start" gap="sm"
+                      className={`border-b border-border px-3.5 py-2 last:border-b-0 ${r.id === focusRun ? 'border-l-2 border-l-primary bg-primary/5' : ''}`}>
+                      <Chip tone={STATUS_TONE[r.status]} size="xs">{r.status}</Chip>
+                      <Stack gap="none" className="min-w-0 flex-1">
+                        <T as="span" title={r.prompt} size="xs" tone="primary" className="truncate">{r.prompt}</T>
+                        <MetaLine size="xs" items={[
+                          relativeTime(r.startedAt), r.model,
+                          r.durationMs != null ? durationLabel(r.durationMs) : null,
+                          r.filesChanged != null ? `${r.filesChanged} ${r.filesChanged === 1 ? 'file' : 'files'} changed` : null,
+                          r.costUsd != null ? usd(r.costUsd, { precision: 4 }) : null,
+                        ]} />
+                        {r.diffSummary && <T as="span" title={r.diffSummary} size="xs" tone="secondary" className="mt-0.5 truncate">{r.diffSummary}</T>}
+                        {r.error && <T as="span" size="xs" tone="inherit" className="mt-0.5 truncate text-danger">{r.error}</T>}
+                      </Stack>
+                    </Inline>
+                  ))}
+                </Stack>
+              )}
+            </PageSection>
+          );
+        })()}
+        </Stack>
       )}
 
 
