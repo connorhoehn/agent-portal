@@ -201,7 +201,7 @@ export function useConversationSummarize({ channel, userId, displayName, post, c
     content: run.instruction, note: heldRunNote(run.kind === 'deck' || run.kind === 'tenantDeck' ? 'summary' : run.kind),
     body: run.kind === 'agent' ? (
       <ConversationAgentCard bare runId={run.runId} instruction={withoutTrigger(run.instruction)} requestedBy={displayName} api={agentApi}
-        renderStepRun={step => stepCard(step.ref.kind, step.ref.runId, step.label)} onDismiss={() => dismiss(run.runId)} testIdPrefix={`${testIdPrefix}-agent`} />
+        renderStepRun={step => stepCard(step.ref.kind, step.ref.runId, step.label)} onAnnounce={post} onDismiss={() => dismiss(run.runId)} testIdPrefix={`${testIdPrefix}-agent`} />
     ) : run.kind === 'summary' ? (
       <ConversationSummaryCard bare runId={run.runId} instruction={withoutTrigger(run.instruction)} requestedBy={displayName}
         api={summarizeApi} onPost={post} onDismiss={() => dismiss(run.runId)} testIdPrefix={`${testIdPrefix}-summary`} />

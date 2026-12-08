@@ -7,7 +7,7 @@
 // A step that fails stops the loop and the card says why. A reload brings the
 // card back from the run store (`GET /agent/recent`, useConversationSummarize).
 
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 import { useFlowRun } from '../../hooks/useFlowRun';
 import { AgentRunCard } from '@connorhoehn/ui-components/social';
@@ -16,7 +16,7 @@ import { MAX_POLLS, pollDelayMs } from './conversationSummarize';
 import AgentApprovalPrompt from './AgentApprovalPrompt';
 import {
   agentRunStatusOf, canDecide, canStop, isSettled, isWaitingApproval, planMarkdown, stepLinkView,
-  type AgentApi, type AgentRunStatusBody, type AgentStepStatus,
+  type AgentAnnouncement, type AgentApi, type AgentRunStatusBody, type AgentStepStatus,
 } from './conversationAgent';
 import { ASSISTANT_NAME } from '../../lib/assistantName.ts';
 
@@ -31,6 +31,8 @@ export interface ConversationAgentCardProps {
   testIdPrefix?: string;
   /** Drawn inside the thread's private-message frame (localMessages `body`): no Card, no "only you" notice. */
   bare?: boolean;
+  /** Sends the message telling the conversation what the creation steps made (the surface's confirmed send). */
+  onAnnounce?: (message: AgentAnnouncement) => Promise<void>;
 }
 
 /** What a creation step made, with the way in: the app's own route, the stored file, or the lobby's name. */
@@ -62,7 +64,7 @@ const PAUSED = 'waiting-approval';
  * Follows one run. Remounted (new `round`) after Approve: round 0 ends at the plan awaiting a
  * decision, later rounds follow the approved loop to its end.
  */
-function FollowedAgentCard({ round, runId, instruction, requestedBy, api, renderStepRun, busy, actionError, decide, decideApproval, onDismiss, testIdPrefix, bare }:
+function FollowedAgentCard({ round, runId, instruction, requestedBy, api, renderStepRun, onAnnounce, busy, actionError, decide, decideApproval, onDismiss, testIdPrefix, bare }:
   ConversationAgentCardProps & { round: number; busy: boolean; actionError: string | null; decide: (verb: 'approve' | 'discard') => void; decideApproval: (verb: 'approve' | 'reject', reason?: string) => void; testIdPrefix: string; bare: boolean }) {
   const flow = useFlowRun<AgentRunStatusBody>(runId, (id) => api.status(id), {
     isFinished: s => (round === 0 ? isSettled(s) : ENDED.has(s.stage) || s.stage === PAUSED), delayMs: pollDelayMs, maxPolls: MAX_POLLS,
@@ -71,6 +73,14 @@ function FollowedAgentCard({ round, runId, instruction, requestedBy, api, render
   const error = actionError ?? flow.error ?? (flow.timedOut ? 'The plan is taking too long. Dismiss it and try again.' : null);
   const childSteps = (status?.steps ?? []).filter((s): s is AgentStepStatus & { ref: NonNullable<AgentStepStatus['ref']> } => !!s.ref);
   const linkSteps = (status?.steps ?? []).filter((s): s is AgentStepStatus & { link: NonNullable<AgentStepStatus['link']> } => !!s.link);
+  // A finished loop that created something tells the conversation once (the server claims it, so a reload never repeats it).
+  const announcing = useRef(false);
+  const shouldAnnounce = !!status && (status.stage === 'done' || status.stage === 'stopped') && linkSteps.length > 0 && !status.announced && !!onAnnounce && !!api.announce;
+  useEffect(() => {
+    if (!shouldAnnounce || announcing.current) return;
+    announcing.current = true;
+    api.announce!(runId).then(message => onAnnounce!(message)).catch(() => undefined);
+  }, [shouldAnnounce, api, runId, onAnnounce]);
   // The plan waits on the requester: bring Approve into view once, so it is never below the fold.
   const deciding = !!status && canDecide(status);
   useEffect(() => {

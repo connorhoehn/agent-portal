@@ -42,7 +42,11 @@ export interface AgentRunStatusBody {
   errorCode?: string | null;
   /** Present while stage is `waiting-approval`. */
   approval?: AgentApproval | null;
+  /** The conversation was already told what the creation steps made. */
+  announced?: boolean;
 }
+/** The message that tells the conversation what a finished loop created (the requester sends it). */
+export interface AgentAnnouncement { channel: string; text: string; metadata: Record<string, unknown> }
 /** One of the requester's own command runs in a conversation that still wants something from them (`GET /agent/recent`). */
 export interface AgentRecentRun { runId: string; command: 'summarize' | 'diagram' | 'doc' | 'deck' | 'agent'; instruction: string; at: string }
 export interface AgentStarted { runId: string; pipelineId: string; card: Record<string, unknown> }
@@ -73,6 +77,8 @@ export interface AgentApi {
   waiting(channel: string, doFetch?: Fetch): Promise<AgentWaitingRun[]>;
   /** The caller's own unfinished command runs here from the last day, so a reload brings their cards back. */
   recent?(channel: string, doFetch?: Fetch): Promise<AgentRecentRun[]>;
+  /** Claims the once-only message about what the creation steps made; rejects when there is nothing to say or it was said. */
+  announce?(runId: string, doFetch?: Fetch): Promise<AgentAnnouncement>;
   /** Approve resumes the loop from the next step as the caller; Reject ends it (`reason` shows on the card). */
   decideApproval(runId: string, verb: 'approve' | 'reject', reason?: string, doFetch?: Fetch): Promise<{ runId: string; stage: AgentStage }>;
 }
@@ -103,6 +109,10 @@ export function agentApi(base: string): AgentApi {
       plane(channel);
       const out = await json<{ runs: AgentRecentRun[] }>(await doFetch(`${base}/recent?channel=${encodeURIComponent(channel)}`, { credentials: 'include' }), 'Your recent requests could not be read.');
       return out.runs;
+    },
+    async announce(runId, doFetch = fetch) {
+      return json(await doFetch(`${base}/runs/${encodeURIComponent(runId)}/announce`, { method: 'POST', credentials: 'include', headers: { 'content-type': 'application/json' }, body: '{}' }),
+        'The message about what was created could not be prepared.');
     },
     async decideApproval(runId, verb, reason, doFetch = fetch) {
       return json(await doFetch(`${base}/runs/${encodeURIComponent(runId)}/approval/${verb}`, { method: 'POST', credentials: 'include', headers: { 'content-type': 'application/json' },

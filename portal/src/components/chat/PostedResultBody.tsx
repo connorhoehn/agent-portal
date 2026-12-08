@@ -1,4 +1,5 @@
-// A posted command result (/summarize, /diagram, /doc, or an /agent step that made one) read as
+// A posted command result (/summarize, /diagram, /doc, an /agent step that made one, or the
+// note about what an approved /agent loop created) read as
 // what it is instead of raw text: the summary and the page as rendered markdown, the diagram as
 // the library's NodeGraph above its outline, and a quiet line naming the command that wrote it.
 // Hosts pass `postedResultBody` as the thread's `renderMessageBody` (it answers null for every
@@ -8,19 +9,10 @@ import type { ReactNode } from 'react';
 import { NodeGraph } from '@connorhoehn/ui-components/graph';
 import { MarkdownView, Stack, T } from '@connorhoehn/ui-components/shared';
 import { ASSISTANT_NAME } from '../../lib/assistantName.ts';
+import { postedResultKind, record } from './postedResult.ts';
 
 interface PostedNode { id: string; label: string }
 interface PostedEdge { from: string; to: string }
-
-const record = (v: unknown): Record<string, unknown> | null => (v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, unknown> : null);
-
-/** Which command wrote a posted message, from its metadata; null for an ordinary message. */
-export function postedResultKind(metadata: Record<string, unknown> | undefined): 'summary' | 'diagram' | 'doc' | null {
-  if (record(metadata?.['summaryOf'])) return 'summary';
-  const artifact = record(metadata?.['artifactOf']);
-  const command = artifact?.['command'];
-  return command === 'diagram' || command === 'doc' ? command : null;
-}
 
 const graphOf = (metadata: Record<string, unknown> | undefined): { nodes: PostedNode[]; edges: PostedEdge[] } | null => {
   const artifact = record(metadata?.['artifactOf']);
@@ -35,7 +27,8 @@ const graphOf = (metadata: Record<string, unknown> | undefined): { nodes: Posted
 
 const shortLabel = (label: string): string => (label.length > 28 ? `${label.slice(0, 27).trimEnd()}…` : label);
 
-const MADE_BY: Record<'summary' | 'diagram' | 'doc', string> = {
+const MADE_BY: Record<'summary' | 'diagram' | 'doc' | 'created', string> = {
+  created: `Created by ${ASSISTANT_NAME} with /agent after the plan was approved`,
   summary: `Summary written by ${ASSISTANT_NAME} with /summarize`,
   diagram: `Diagram drawn by ${ASSISTANT_NAME} with /diagram`,
   doc: `Page written by ${ASSISTANT_NAME} with /doc`,

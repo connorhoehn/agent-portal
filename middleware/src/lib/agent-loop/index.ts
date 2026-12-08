@@ -260,7 +260,7 @@ export function agentStatus(run: FlowRunRow): Record<string, unknown> {
     phase: stage === 'stopped' ? 'failed' : stage === 'waiting-approval' ? 'running' : PHASE[run.status],
     steps: run.progress, plan: result?.plan ?? null,
     error: run.error ?? (stage === 'stopped' ? result?.error ?? null : null),
-    errorCode: result?.errorCode ?? null, updatedAt: run.updatedAt,
+    errorCode: result?.errorCode ?? null, updatedAt: run.updatedAt, announced: typeof run.meta['announcedAt'] === 'string',
     approval: stage === 'waiting-approval' && result?.waiting ? approvalView(run, result.waiting) : null,
   };
 }

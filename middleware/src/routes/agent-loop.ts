@@ -9,6 +9,7 @@
 //   POST /runs/:id/approve  202: runs the plan's steps in order (once only)
 //   POST /runs/:id/discard  the plan is dropped (once only; nothing ran)
 //
+//   POST /runs/:id/announce the requester's "made by /agent" message for what the creation steps made (once only)
 //   GET  /recent?channel=   the caller's own recent command runs here (any command), so a reload keeps their cards
 //   GET  /waiting?channel=  the loops paused at an `approval` step in a conversation the caller may read
 //   POST /runs/:id/approval/approve   {requestId?}          resume from the next step as the APPROVER (once only)
@@ -285,6 +286,43 @@ const discardHandler = (authority: Authority): RequestHandler => asyncHandler(as
   res.json({ runId: run.id, stage: 'discarded' });
 });
 
+// ─── Announce what the creation steps made (AG-27) ──────────────────────────
+
+type StepLinkRow = NonNullable<FlowRunRow['progress'][number]['link']>;
+const NOUN: Record<StepLinkRow['kind'], string> = { document: 'Document', room: 'Room', huddle: 'Huddle' };
+const mdText = (v: string): string => v.replace(/[[\]()*_`<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120);
+
+/**
+ * The message that tells the conversation what an approved loop made: one line per created thing, with its way in
+ * and who can reach it. Null when no step created anything. Built from the stored run, never from the request.
+ */
+export function announceMessageFor(run: FlowRunRow): { text: string; metadata: Record<string, unknown> } | null {
+  const links = run.progress.filter(p => p.status === 'completed' && p.link).map(p => p.link!);
+  if (links.length === 0) return null;
+  const lines = links.map(link => {
+    const label = mdText(link.label);
+    const named = link.href && link.href.startsWith('/') && !link.href.startsWith('//') ? `[${label}](${link.href})` : `**${label}**`;
+    const reach = link.kind === 'room' ? ' Open to the whole workspace; join from the link.'
+      : link.kind === 'huddle' ? ' Start it from the Huddle button in the footer.'
+      : run.tenant === 'social' ? ' Anyone in this conversation can open it.' : '';
+    return `- ${NOUN[link.kind]}: ${named}.${reach}`;
+  });
+  return {
+    text: `${ASSISTANT_NAME} made ${links.length === 1 ? 'this' : 'these'} for the approved plan:\n\n${lines.join('\n')}`,
+    metadata: { agentCreated: { runId: run.id, links: links.map(l => ({ kind: l.kind, label: l.label, ...(l.href ? { href: l.href } : {}) })) } },
+  };
+}
+
+const announceHandler = (authority: Authority): RequestHandler => asyncHandler(async (req, res) => {
+  const { run } = await authority.own(req, 'publish');
+  const stage = agentStage(run);
+  if (stage !== 'done' && stage !== 'stopped') throw new AppError(409, 'The loop has not finished');
+  const message = announceMessageFor(run);
+  if (!message) throw new AppError(409, 'Nothing was created');
+  if (!await flowRunStore.setMetaOnce(run.id, run.requestedBy, 'announcedAt', clock.nowIso())) throw new AppError(409, 'Already announced');
+  res.json({ channel: run.scope, ...message });
+});
+
 // ─── Approval steps ─────────────────────────────────────────────────────────
 
 const clipReason = (v: unknown): string => (typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 200) : '');
@@ -381,6 +419,7 @@ socialAgentRouter.post('/agent/runs/:id/approve', approveHandler(socialAuthority
 socialAgentRouter.post('/agent/runs/:id/discard', discardHandler(socialAuthority));
 socialAgentRouter.get('/agent/waiting', waitingHandler(socialAuthority));
 socialAgentRouter.get('/agent/recent', recentHandler(socialAuthority));
+socialAgentRouter.post('/agent/runs/:id/announce', announceHandler(socialAuthority));
 socialAgentRouter.post('/agent/runs/:id/approval/approve', approvalHandler(socialAuthority, 'approve'));
 socialAgentRouter.post('/agent/runs/:id/approval/reject', approvalHandler(socialAuthority, 'reject'));
 
@@ -392,5 +431,6 @@ conversationAgentRouter.post('/agent/runs/:id/approve', approveHandler(tenantAut
 conversationAgentRouter.post('/agent/runs/:id/discard', discardHandler(tenantAuthority));
 conversationAgentRouter.get('/agent/waiting', waitingHandler(tenantAuthority));
 conversationAgentRouter.get('/agent/recent', recentHandler(tenantAuthority));
+conversationAgentRouter.post('/agent/runs/:id/announce', announceHandler(tenantAuthority));
 conversationAgentRouter.post('/agent/runs/:id/approval/approve', approvalHandler(tenantAuthority, 'approve'));
 conversationAgentRouter.post('/agent/runs/:id/approval/reject', approvalHandler(tenantAuthority, 'reject'));
