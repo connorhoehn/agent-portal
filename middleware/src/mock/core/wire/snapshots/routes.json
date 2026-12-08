@@ -1308,7 +1308,7 @@
     {
       "method": "DELETE",
       "path": "/api/calls/:callId/assistant/minutes",
-      "source": "src/routes/meeting-assistant.ts:1212"
+      "source": "src/routes/meeting-assistant.ts:1218"
     },
     {
       "method": "GET",
@@ -1323,7 +1323,7 @@
     {
       "method": "POST",
       "path": "/api/calls/:callId/assistant/minutes/rewrite",
-      "source": "src/routes/meeting-assistant.ts:1178"
+      "source": "src/routes/meeting-assistant.ts:1184"
     },
     {
       "method": "POST",
@@ -1363,7 +1363,7 @@
     {
       "method": "DELETE",
       "path": "/api/calls/:callId/assistant/transcript",
-      "source": "src/routes/meeting-assistant.ts:1213"
+      "source": "src/routes/meeting-assistant.ts:1219"
     },
     {
       "method": "GET",
@@ -3488,7 +3488,7 @@
     {
       "method": "GET",
       "path": "/api/meetings",
-      "source": "src/routes/meeting-assistant.ts:1246"
+      "source": "src/routes/meeting-assistant.ts:1252"
     },
     {
       "method": "GET",

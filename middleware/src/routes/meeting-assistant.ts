@@ -50,7 +50,7 @@ import { Router, type NextFunction, type Request, type Response } from 'express'
 import { AppError, asyncHandler, NotFoundError, ValidationError } from '../lib/async-handler.js';
 import { requireInitiativeScope } from '../lib/initiative-scope.js';
 import { notifyWorkGraphChanged } from '../lib/work-graph/live.js';
-import { createWorkItem } from '../providers/work-items.js';
+import { createWorkItem, updateWorkItem } from '../providers/work-items.js';
 import { requireAction, requireTenant, resolveSession } from '../lib/authz.js';
 import { callChatRuntime, onCallChatFinished } from '../lib/call-chat.js';
 import type { Session } from '../lib/session.js'; import { getUser } from '../providers/identity.js';
@@ -1170,6 +1170,12 @@ meetingAssistantRouter.post('/minutes/action-items/:index/work-item', refuseMasq
     void notifyWorkGraphChanged(created.projectId, 'work-item');
     const recorded = await store.setActionItemWorkItem(callId, index, created.id);
     const id = recorded ? created.id : ((await store.getMinutes(callId))?.actionItems[index]?.workItemId ?? created.id);
+    // Lost the race to another server (the in-process guard only covers this one): the other press's work item is the one recorded,
+    // so this one is cancelled with a reason rather than left as a duplicate on the initiative's board.
+    if (!recorded && id !== created.id) {
+      await updateWorkItem(created.id, { status: 'cancelled', expectStatus: 'open', cancellation: { reason: 'Made twice from the same meeting action item; the other one is kept.', by: session.sub, byName: null } });
+      void notifyWorkGraphChanged(created.projectId, 'work-item');
+    }
     res.status(recorded ? 201 : 200).json({ index, created: recorded, workItemCreated: true, workItemHref: workItemHref(m.initiativeId, id) });
   } finally { creatingWorkItem.delete(key); }
 }));

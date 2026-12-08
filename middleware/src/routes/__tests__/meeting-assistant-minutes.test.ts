@@ -6,7 +6,8 @@ jest.mock('../../config.js', () => ({ config: mockConfig }));
 jest.mock('../../providers/identity.js', () => ({ getUser: jest.fn() }));
 jest.mock('../../providers/projects.js', () => ({ getProject: jest.fn() }));
 const mockCreated: Array<{ projectId: string; title: string }> = [];
-jest.mock('../../providers/work-items.js', () => ({ getWorkItem: jest.fn(), createWorkItem: jest.fn(async (input: { projectId: string; title: string }) => { mockCreated.push(input); return { id: `wi-${mockCreated.length}`, ...input }; }) }));
+const mockUpdated: Array<{ id: string; patch: Record<string, unknown> }> = [];
+jest.mock('../../providers/work-items.js', () => ({ getWorkItem: jest.fn(), updateWorkItem: jest.fn(async (id: string, patch: Record<string, unknown>) => { mockUpdated.push({ id, patch }); return { id }; }), createWorkItem: jest.fn(async (input: { projectId: string; title: string }) => { mockCreated.push(input); return { id: `wi-${mockCreated.length}`, ...input }; }) }));
 const mockStewards = new Set<string>();
 jest.mock('../../lib/initiative-scope.js', () => ({ ...jest.requireActual('../../lib/initiative-scope.js'),
   requireInitiativeScope: async (req: { session?: { sub: string } }, res: { status: (n: number) => { json: (b: unknown) => void } }) => {
@@ -82,7 +83,7 @@ beforeEach(async () => {
   clock = Date.parse('2026-11-13T12:00:00.000Z'); ledger.length = 0; mockBell.length = 0;
   mockConfig.meetingAssistant.enabled = true; mockConfig.mock.aurora = true;
   mockInviters.clear(); mockInviters.add('alice'); mockInviters.add('bob');
-  mockCreated.length = 0; mockDispatchers.clear(); mockStewards.clear();
+  mockCreated.length = 0; mockUpdated.length = 0; mockDispatchers.clear(); mockStewards.clear();
   for (const u of ['alice', 'bob', 'carol']) { mockDispatchers.add(u); mockStewards.add(u); }
   const masked = mk('alice', { act: { sub: 'root', epoch: 0 } } as Partial<Session>);
   sessions = new Map([...['alice', 'bob', 'carol', 'dave'].map((u) => [u, mk(u)] as const), ['root', mk('root', { role: 'admin' })], ['masked', masked],
@@ -538,6 +539,20 @@ describe('a work item made from the meeting page', () => {
     expect(mockCreated).toHaveLength(1);
     expect(await assistantStore().setActionItemWorkItem(CW, 0, 'wi-other')).toBe(false);
     expect((await items())[0]!.workItemHref).toBe('/iq/projects/p-auth?tab=work&item=wi-1');
+  });
+
+  it('two presses on two servers at once keep one work item: the one not recorded is cancelled with a reason', async () => {
+    const { createWorkItem } = await import('../../providers/work-items.js');
+    // Another server records its work item while this one is still creating.
+    jest.mocked(createWorkItem).mockImplementationOnce(async (input) => {
+      await assistantStore().setActionItemWorkItem(CW, 0, 'wi-other');
+      mockCreated.push(input); return { id: 'wi-late', ...input } as never;
+    });
+    const r = await make(0);
+    expect(r.status).toBe(200);
+    expect(r.body).toMatchObject({ created: false, workItemHref: '/iq/projects/p-auth?tab=work&item=wi-other' });
+    expect(mockUpdated).toEqual([{ id: 'wi-late', patch: expect.objectContaining({ status: 'cancelled', expectStatus: 'open', cancellation: expect.objectContaining({ reason: expect.stringMatching(/the other one is kept/) }) }) }]);
+    expect((await items())[0]!.workItemHref).toBe('/iq/projects/p-auth?tab=work&item=wi-other');
   });
 
   it('only someone who was there may, with the same gates as creating work anywhere, and only for an item that is theirs or nobody\'s', async () => {
