@@ -232,11 +232,14 @@ async function main() {
         check(put.status() === 200, `PUT /api/budgets/${PROJECT} answered ${put.status()}`);
         return (await getJson('/api/budgets')).budgets.find((b) => b.orgProjectId === PROJECT);
       };
-      // The run's own cost and hold add under a percent, so the allocation is set from what is spent to read 79.4%.
+      // The run's own cost and hold add about half a percent of the narrowed allocation, and less the more the month has already
+      // spent (the seeded spend lands in this month and counts through the spend ledger), so the allocation is set from the exact
+      // figures the threshold reads (spent plus held) to read 79.9%: under 80 before the dispatch, over it once the run counts.
       seededAllocation = (await getJson('/api/budgets')).budgets.find((b) => b.orgProjectId === PROJECT)?.allocatedUsd ?? null;
       const first = await narrow(ALLOCATION);
       check(first?.threshold?.percent != null, `no threshold on ${NAME}'s budget`);
-      const before = await narrow(Math.round((ALLOCATION * first.threshold.percent / 79.4) * 100) / 100);
+      const used = first.spentThisPeriodUsd + (first.floorHeldUsd ?? 0) + (first.discretionaryHeldUsd ?? 0);
+      const before = await narrow(Math.ceil((used / 0.799) * 100) / 100);
       check(before.threshold.percent < 80, `before the dispatch ${NAME} already reads ${before.threshold.percent}%`);
 
       const { ref, report } = await dispatch(ITEMS.bug, 'bug');
