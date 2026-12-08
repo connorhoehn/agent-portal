@@ -56,7 +56,7 @@ const RUNS: DataTableColumn<PipelineDefinition>[] = [
 const PAGES: Record<SourcePageId, { title: string; description: string; noun: string; empty: string; columns: DataTableColumn<PipelineDefinition>[] }> = {
   agents: {
     title: 'Agents',
-    description: 'The agent fleet — every deployed agent is a definition, and each invocation that carried a run id is one of its runs.',
+    description: 'The agent fleet — every deployed agent is a definition, and each invocation that carried a run id is one of its runs. Agents are written in Work\'s Agent library, and a run is asked for from Work\'s Automate.',
     noun: 'agents',
     empty: 'No agents in the fleet registry.',
     columns: [
@@ -72,7 +72,7 @@ const PAGES: Record<SourcePageId, { title: string; description: string; noun: st
   },
   bots: {
     title: 'Bots',
-    description: 'Standing missions from Work — each bot is a definition, each firing one of its runs.',
+    description: 'Standing missions from Work — each bot is a definition, each firing one of its runs. A bot is written, paused and fired from its page in Work\'s Bots.',
     noun: 'bots',
     empty: 'No bots are registered.',
     columns: [
@@ -91,7 +91,7 @@ const PAGES: Record<SourcePageId, { title: string; description: string; noun: st
   },
   commands: {
     title: 'Commands',
-    description: 'The assessment worker\'s commands — each is a definition, each launch one of its runs.',
+    description: 'The assessment worker\'s commands — each is a definition, each launch one of its runs. A command is launched again from its team\'s page in Assessment.',
     noun: 'commands',
     empty: 'No assessment commands are registered.',
     columns: [
@@ -120,7 +120,7 @@ function SourcesWorkspace({ source }: { source: SourcePageId }) {
 
   const adapter = pipelineCollectionAdapter(source, {
     setQuery, refresh,
-    scopeNote: 'Search uses loaded registry names, IDs, descriptions and owners across table pages. Open uses one exact visible title or ID. This registry is read-only; launching, editing and pausing definitions are not commands.',
+    scopeNote: 'Search uses loaded registry names, IDs, descriptions and owners across table pages. Open uses one exact visible title or ID. This registry is read-only here; each definition is launched, edited and paused where it is written.',
     open(target) {
       if (!data || isLoading || error) throw new Error('Wait for the registry to load successfully before opening a record.');
       const row = resolvePipelineCollectionTarget(target, rows);

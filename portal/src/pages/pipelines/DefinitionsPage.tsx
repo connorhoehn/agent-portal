@@ -112,7 +112,7 @@ export default function DefinitionsPage() {
   }
 
   return (
-    <CollectionCommandPage data-testid="pipelines-definitions" title="Definitions" description="What can run: every bot, assessment command, workflow and agent, with its triggers, steps and runs.">
+    <CollectionCommandPage data-testid="pipelines-definitions" title="Definitions" description="What can run: every bot, assessment command, workflow and agent. Each is written where it lives (Work's Bots, Agent library and Runbooks, or Assessment); here you set who approves it, and dry-run, re-run and promote workflows.">
       <Stack gap="none" className="min-h-0 min-w-0 flex-1">
       <Stack gap="md" className="min-h-0 flex-1 overflow-auto px-[var(--ui-page-gutter)]">
       <CollectionToolbar {...{ label: 'Definition filters', search: { value: query, onChange: setQuery, placeholder: 'Search definitions', 'aria-label': 'Search definitions' },

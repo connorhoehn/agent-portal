@@ -83,7 +83,7 @@ export default function WorkflowsPage() {
     scopeNote: 'Search and filter the workflows shown. Passed means a completed dry-run. Commands never start a dry-run or promote a workflow.' });
 
   return (
-    <CollectionCommandPage data-testid="pipelines-workflows" title="Workflows" description="Workflow definitions and their dry-runs. A workflow is promoted only after a completed dry-run of its own definition.">
+    <CollectionCommandPage data-testid="pipelines-workflows" title="Workflows" description="Workflows drawn from Work's Runbooks, and their dry-runs. A failed one is re-run from its run; a passed one is promoted to a skill from the workflow's page by an operator or pipeline admin.">
       <Stack gap="none" className="min-h-0 min-w-0 flex-1">
       <Stack gap="md" className="min-h-0 flex-1 overflow-auto px-[var(--ui-page-gutter)]">
       <CollectionToolbar {...{ label: 'Workflow filters', search: { value: query, onChange: setQuery, placeholder: 'Search workflows', 'aria-label': 'Search workflows' },

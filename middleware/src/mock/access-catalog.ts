@@ -63,14 +63,14 @@ export const accessCatalogFixture = defineFixture<AccessCatalogRow>({
       // signed in may ask for from the workspace's refusal page (Assessment's, assessor, is listed below).
       role('orgiq', 'member', 'Member in Work', 'Enter Work: read the initiatives, decisions and people you work with.', false, 'standing'),
       role('social', 'participant', 'Participant in Social', 'Enter Social: post in channels, message people and join calls.', false, 'standing'),
-      role('pipelines', 'author', 'Author in Pipelines', 'Enter Pipelines: read runs and write pipeline definitions.', false, 'standing'),
+      role('pipelines', 'author', 'Author in Pipelines', 'Enter Pipelines: read runs and definitions, set who approves a definition, and dry-run or re-run workflows.', false, 'standing'),
       role('orgiq', 'sme', 'SME in Work', 'Dispatch agent work against a granted sprint envelope on the initiatives you contribute to.', false, '30d'),
       role('orgiq', 'org-leader', 'Org leader in Work', 'Full org visibility, leaderboards, budget allocation and transaction approval over $10k.', true, '7d'),
       role('assessment', 'assessor', 'Assessor in Assessment', 'Score dimensions and manage submission intake.', false, '30d'),
       role('assessment', 'lead-assessor', 'Lead assessor in Assessment', 'Approve N/A exceptions and publish team reports.', true, '7d'),
       role('social', 'moderator', 'Moderator in Social', 'Manage channels, teams and recordings.', false, '30d'),
       // Sensitive (PL-1): it decides gates and reads runs in the tenants its holder holds a grant in.
-      role('pipelines', 'operator', 'Operator in Pipelines', 'Run pipelines, approve steps waiting on a person and cancel runs.', true, '7d'),
+      role('pipelines', 'operator', 'Operator in Pipelines', 'Dry-run and re-run workflows, promote a passed workflow, approve steps waiting on a person and cancel runs.', true, '7d'),
       // Budget visibility (decided 2026-10-13): the narrowest grant that opens the
       // budgets read tier — the orgiq capability grant `budgets-reader`
       // (lib/session.ts CAPABILITY_GRANTS), recognised only by

@@ -1,5 +1,7 @@
-// Author: writes and versions pipeline definitions, and dry-runs them — a
-// runbook only becomes a skill after a completed run of its definition.
+// Author: records who approves a definition's steps (a new version) and
+// dry-runs or re-runs workflows. Definitions themselves are written where they
+// live (Bots, the Agent library, Runbooks, Assessment); authoring inside
+// Pipelines is planned work (ledger PL-2). An operator promotes a workflow.
 // Scoped to the pipelines tenant.
 permit (
   principal,
