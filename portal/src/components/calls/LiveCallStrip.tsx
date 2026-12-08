@@ -6,7 +6,7 @@
 // page with no gateway.
 //
 // Drawn with the library's ActiveCallBanner (ui-components 2.552: the names beside the faces, a
-// disabled Join with its reason). A refused join (realtime-modules 0.157 phase `failed`) says so
+// disabled Join with its reason; 2.561's notice line says Milo is in the call). A refused join (realtime-modules 0.157 phase `failed`) says so
 // here instead of leaving the viewer on "Connecting…".
 import { useEffect, useMemo, useState } from 'react';
 import { useLobbyCall } from '@connorhoehn/realtime-modules/client/video';
@@ -97,12 +97,8 @@ export function LiveCallStrip({ lobbyName, onJoin }: { lobbyName: string | null;
       <ActiveCallBanner open onJoin={join} onDismiss={() => setDismissed(live.callId)} lobbyLabel=""
         participants={live.participants.map((p) => ({ userId: p.userId, name: p.displayName }))} elapsedMs={elapsedMs} loading={joining}
         participantsLabel={`${activeCallParticipantsLabel(names)} ${names.length === 1 ? 'is' : 'are'} in the call`}
-        joinDisabledReason={blocked ? `${blocked}, so you cannot join from here` : null} />
-      {milo && (
-        <T size="xs" tone="secondary" wrap data-testid="live-call-strip-assistant">
-          {live.assistant?.state === 'listening' ? `${milo}. What you say after joining goes into its transcript.` : `${milo}.`}
-        </T>
-      )}
+        joinDisabledReason={blocked ? `${blocked}, so you cannot join from here` : null}
+        {...(milo ? { notice: `${milo}.` } : {})} />
       {failed !== null && (
         <T size="xs" tone="danger" role="alert" data-testid="live-call-strip-failed">
           {failed}
