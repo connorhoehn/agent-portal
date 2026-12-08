@@ -1873,32 +1873,32 @@
     {
       "method": "GET",
       "path": "/api/dev/calls/:callId/assistant-audio",
-      "source": "src/routes/meeting-assistant-dev.ts:156"
+      "source": "src/routes/meeting-assistant-dev.ts:174"
     },
     {
       "method": "POST",
       "path": "/api/dev/calls/:callId/assistant-messages",
-      "source": "src/routes/meeting-assistant-dev.ts:103"
+      "source": "src/routes/meeting-assistant-dev.ts:121"
     },
     {
       "method": "POST",
       "path": "/api/dev/calls/:callId/assistant-proposals",
-      "source": "src/routes/meeting-assistant-dev.ts:165"
+      "source": "src/routes/meeting-assistant-dev.ts:183"
     },
     {
       "method": "POST",
       "path": "/api/dev/calls/:callId/assistant-say",
-      "source": "src/routes/meeting-assistant-dev.ts:207"
+      "source": "src/routes/meeting-assistant-dev.ts:225"
     },
     {
       "method": "POST",
       "path": "/api/dev/calls/:callId/transcript-lines",
-      "source": "src/routes/meeting-assistant-dev.ts:82"
+      "source": "src/routes/meeting-assistant-dev.ts:98"
     },
     {
       "method": "POST",
       "path": "/api/dev/calls/:callId/typed-message",
-      "source": "src/routes/meeting-assistant-dev.ts:194"
+      "source": "src/routes/meeting-assistant-dev.ts:212"
     },
     {
       "method": "DELETE",
