@@ -2658,7 +2658,7 @@
     {
       "method": "GET",
       "path": "/api/initiatives/:id/run-reports",
-      "source": "src/routes/session-briefs.ts:209"
+      "source": "src/routes/session-briefs.ts:218"
     },
     {
       "method": "POST",
@@ -4393,27 +4393,27 @@
     {
       "method": "GET",
       "path": "/api/runs/:ref/booked",
-      "source": "src/routes/session-briefs.ts:193"
+      "source": "src/routes/session-briefs.ts:202"
     },
     {
       "method": "GET",
       "path": "/api/runs/:ref/brief",
-      "source": "src/routes/session-briefs.ts:96"
+      "source": "src/routes/session-briefs.ts:105"
     },
     {
       "method": "GET",
       "path": "/api/runs/:ref/report",
-      "source": "src/routes/session-briefs.ts:180"
+      "source": "src/routes/session-briefs.ts:189"
     },
     {
       "method": "GET",
       "path": "/api/runs/:ref/runbooks/:id",
-      "source": "src/routes/session-briefs.ts:120"
+      "source": "src/routes/session-briefs.ts:129"
     },
     {
       "method": "GET",
       "path": "/api/runs/:ref/skills",
-      "source": "src/routes/session-briefs.ts:151"
+      "source": "src/routes/session-briefs.ts:160"
     },
     {
       "method": "GET",
@@ -4648,7 +4648,7 @@
     {
       "method": "GET",
       "path": "/api/skill-library",
-      "source": "src/routes/session-briefs.ts:215"
+      "source": "src/routes/session-briefs.ts:224"
     },
     {
       "method": "DELETE",
@@ -5268,12 +5268,12 @@
     {
       "method": "GET",
       "path": "/api/work-items/:id/brief-preview",
-      "source": "src/routes/session-briefs.ts:228"
+      "source": "src/routes/session-briefs.ts:237"
     },
     {
       "method": "GET",
       "path": "/api/work-items/:id/run-reports",
-      "source": "src/routes/session-briefs.ts:203"
+      "source": "src/routes/session-briefs.ts:212"
     },
     {
       "method": "GET",
