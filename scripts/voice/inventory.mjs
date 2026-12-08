@@ -638,6 +638,8 @@ export const V2_RULES = [
   [/^DELETE \/api\/chat\/decks\/:[^/]+$/, 'never', null, 'deleting a deck and every version is a person confirming Delete in place on the Decks list; a spoken delete is not that confirmation'],
   [/^POST \/api\/(initiative-decks|assessment\/decks|pipelines\/decks|chat\/decks)\/:[^/]+\/operations\/proposal$/, 'never', null, 'the typed composer asks the agent for a proposal; the voice already speaks the operations itself (update\'s deck kind), so it never asks an agent to propose them'],
   [/^POST \/api\/chat\/decks\/:[^/]+\/post$/, 'not-yet', 'update', 'post a deck to the conversation (PostMessage)'],
+  [/^POST \/api\/(initiative-decks|assessment\/decks|pipelines\/decks|chat\/decks)\/:[^/]+\/images$/, 'never', null, 'a slide picture is a file the person picks from their own disk in the deck editor; a voice note carries no file to upload'],
+  [/^GET \/api\/(initiative-decks|assessment\/decks|pipelines\/decks|chat\/decks)\/:[^/]+\/images\/:[^/]+$/, 'n/a', null, 'the bytes of a slide picture, read by the editor and the painters; there is nothing in it to say'],
   // The operations write (update's deck kind), the orgiq chart reports and the template lists (list kinds deck-report and
   // deck-template) are named by those tools' mapsTo, so they never reach this table. What is left:
   [/^GET \/api\/(assessment\/decks|pipelines\/decks|chat\/decks)\/:[^/]+\/chart-reports$/, 'n/a', null, 'every chart report belongs to the orgiq tenant; these decks are offered none ({ reports: [] })'],

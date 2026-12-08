@@ -24,6 +24,7 @@ import { useDeckPreview } from './useDeckPreview';
 import { regionEmphases } from './regionEmphases';
 import { deckStyleOf, useDeckInPlaceEdits, withDeckStyle, type DeckStyleName } from './useDeckInPlaceEdits';
 import { DeckFindingsLine } from './DeckFindingsLine';
+import { DeckPicturePanel } from './DeckPicturePanel';
 import { deckSlideFindings, withPlaceholderSources } from './deckFindings';
 import { draftRefusal, titleText, withPlaceholderTitles } from './deckRefusal';
 import { useDeckDownload, useDeckSlideTitle } from './useDeckEditorHelpers';
@@ -344,7 +345,14 @@ function DeckEditorDocumentPage<D extends DeckDocumentShape & { title: string }>
     <ShareToSocialPanel deckId={deckId} revisionId={revisionId} fileName={deckFileName(deck.title, revisionSeq(deck.revisions, revisionId))}
       fileUrl={fileUrl(deckId, revisionId)} onClose={() => setSharePanel(false)} />
   ) : null;
-  const toolbarPanel = reportPanelNode ?? sharePanelNode;
+  // The selected slide's picture (K-1): an upload under the toolbar whenever the slide uses a picture layout.
+  const pictureSlide = !cannotEdit && !presenting && selectedSlide && (IMAGE_LAYOUTS as readonly string[]).includes(selectedSlide.layout) ? selectedSlide : null;
+  const picturePanelNode = pictureSlide ? (
+    <DeckPicturePanel tenant={tenant} deckId={deckId} testIdPrefix={testIdPrefix}
+      slide={{ id: pictureSlide.id, index: selectedIndex, title: titleText(pictureSlide.title), hasPicture: !!pictureSlide.image?.assetId }}
+      onPicture={(slideId, assetId) => editSpec({ ...spec, slides: spec.slides.map(s => (s.id === slideId ? { ...s, image: { ...(s.image ?? { alt: titleText(s.title) || 'Picture' }), assetId } } : s)) })} />
+  ) : null;
+  const toolbarPanel = reportPanelNode ?? sharePanelNode ?? picturePanelNode;
   const frame = (parts: PresentationEditorFrame) => (
     <EditorShell
       title={deck.title}
@@ -403,8 +411,6 @@ function DeckEditorDocumentPage<D extends DeckDocumentShape & { title: string }>
         {...(pickers.graphics ? { graphics: graphicArtwork ? { ...pickers.graphics, graphicSvg: graphicArtwork } : pickers.graphics } : {})}
         // The editor says which decoration changed, from the side pane's Graphic row or the stage's picker (ui-components 2.551.0).
         onDecorationChange={(slideId, decoration) => inPlace.onDecoration(slideId, decoration)}
-        // No asset store yet: the picture layouts stay out of the gallery and the Layout menu.
-        hiddenLayouts={IMAGE_LAYOUTS}
         deckStyle={deckStyleOf(spec.theme)}
         onDeckStyleChange={style => changeStyle(style as DeckStyleName)}
         readOnly={cannotEdit}

@@ -8,7 +8,7 @@
 // and the Cedar gate next to each other. What a tenant keeps in its own file:
 // its gates, its visibility rule (`resolve`), and its tenant-specific routes.
 
-import type { Request, RequestHandler, Response } from 'express';
+import express, { type Request, type RequestHandler, type Response } from 'express';
 import { asyncHandler, NotFoundError } from '../async-handler.js';
 import type { DeckSpec } from '@connorhoehn/realtime-modules/deck';
 import type { DeckReviseOut } from './revise.js';
@@ -23,6 +23,7 @@ import { GRAPHICS_CATALOGUE, ICON_CATALOGUE, ICON_PATHS } from '@connorhoehn/rea
 /** The icon catalogue with its stroked 24 x 24 path data, and the graphics catalogue (labels only). */
 const DECK_PICKER_CATALOGUES = { icons: { items: ICON_CATALOGUE, paths: ICON_PATHS }, graphics: { items: GRAPHICS_CATALOGUE } };
 import type { DeckHostTenant } from './themes.js';
+import { DECK_ASSET_MAX_BYTES, DECK_ASSET_MAX_PER_DECK, DECK_ASSET_TYPES, checkDeckImageUpload, deckAssets, isDeckAssetId } from './assets.js';
 
 export function sendFail(res: Response, result: { status: number; reason: string; details?: Record<string, unknown> }): void {
   res.status(result.status).json({ error: result.reason, ...(result.details ?? {}) });
@@ -44,6 +45,8 @@ export function parseFileFormat(raw: unknown): DeckFileFormat | null {
 }
 
 export interface DeckHandlerOptions<Ctx> {
+  /** Whose asset store the deck's pictures live in (`POST /:id/images`, `GET /:id/images/:assetId`); omit and those answer 404. */
+  tenant?: DeckHostTenant;
   isDeckId: (v: unknown) => boolean;
   isRevisionId: (v: unknown) => boolean;
   /**
@@ -177,7 +180,51 @@ export function makeDeckHandlers<Ctx = undefined>(opts: DeckHandlerOptions<Ctx>)
     res.json(out);
   });
 
-  return { detail, spec, save, revise, preview, file, operations, propose, chartReports, deckId, revisionId, ctxFor };
+  /**
+   * A picture for the deck's slides (ledger K-1): the raw PNG or JPEG body, by whoever may save the deck
+   * (`saveGuard`, so a tenant without one takes no uploads). 201 with the asset id a slide's `image.assetId` names.
+   */
+  const uploadImageHandler: RequestHandler = asyncHandler(async (req, res) => {
+    if (!opts.tenant || !opts.saveGuard) throw new NotFoundError('pictures are not available for this deck');
+    const id = deckId(req.params['id']);
+    const ctx = await ctxFor(req, id);
+    await opts.saveGuard(req, ctx, id);
+    if (!(await opts.detail(id, ctx))) throw new NotFoundError('deck not found');
+    const checked = checkDeckImageUpload(req.headers['content-type'], req.body);
+    if (!checked.ok) { res.status(checked.status).json({ error: checked.reason }); return; }
+    const store = deckAssets();
+    const existing = await store.get(opts.tenant, id, checked.assetId);
+    if (!existing) {
+      if (await store.count(opts.tenant, id) >= DECK_ASSET_MAX_PER_DECK) {
+        res.status(409).json({ error: `A deck holds at most ${DECK_ASSET_MAX_PER_DECK} pictures.` });
+        return;
+      }
+      await store.put(opts.tenant, id, checked.assetId, checked.asset);
+    }
+    res.status(existing ? 200 : 201).json({ assetId: checked.assetId, contentType: checked.asset.contentType, width: checked.width, height: checked.height, bytes: checked.asset.bytes.length });
+  });
+  // Only picture types reach the raw parser; anything else arrives unparsed and is refused with a 415 above.
+  const uploadImage: RequestHandler[] = [express.raw({ type: [...DECK_ASSET_TYPES], limit: DECK_ASSET_MAX_BYTES + 1024 }), uploadImageHandler];
+
+  /** One of the deck's pictures, to whoever may open the deck (its read rule, asked again on every read); never a public address. */
+  const image: RequestHandler = asyncHandler(async (req, res) => {
+    if (!opts.tenant) throw new NotFoundError('picture not found');
+    const id = deckId(req.params['id']);
+    const ctx = await ctxFor(req, id);
+    if (!(await opts.detail(id, ctx))) throw new NotFoundError('deck not found');
+    const assetId = req.params['assetId'];
+    if (!isDeckAssetId(assetId)) throw new NotFoundError('picture not found');
+    const asset = await deckAssets().get(opts.tenant, id, assetId);
+    if (!asset) throw new NotFoundError('picture not found');
+    res.setHeader('Content-Type', asset.contentType);
+    res.setHeader('Content-Length', String(asset.bytes.length));
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Content-Disposition', 'inline');
+    res.end(asset.bytes);
+  });
+
+  return { detail, spec, save, revise, preview, file, operations, propose, chartReports, uploadImage, image, deckId, revisionId, ctxFor };
 }
 
 /**

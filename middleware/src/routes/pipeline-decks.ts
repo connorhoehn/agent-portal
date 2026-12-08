@@ -61,6 +61,7 @@ const opsInput = (id: string, req: Request): Omit<ApplyOperationsInput, 'body'> 
 });
 
 const h = makeDeckHandlers({
+  tenant: 'pipelines',
   saveGuard: async (req, _ctx, id) => { await writeDeck(req, id, 'save'); },
   isDeckId: decks.isDeckId, isRevisionId: decks.isRevisionId,
   detail: (id) => decks.getDeck(id),
@@ -125,6 +126,9 @@ pipelineDecksRouter.post('/decks/:id/operations', h.operations); // writeDeck �
 pipelineDecksRouter.post('/decks/:id/operations/proposal', h.propose); // writeDeck → deckWriteAuthority; checked, never saved
 pipelineDecksRouter.get('/decks/:id/chart-reports', viewGate, h.chartReports);
 pipelineDecksRouter.get('/decks/:id/revisions/:rid/file', viewGate, h.file);
+// Slide pictures (K-1): upload through writeDeck → deckWriteAuthority; read by the deck's read rule, bytes proxied.
+pipelineDecksRouter.post('/decks/:id/images', h.uploadImage);
+pipelineDecksRouter.get('/decks/:id/images/:assetId', viewGate, h.image);
 
 // Agent revise: a requester-private durable flow run (`pdr-…`, lib/flow-runs).
 // The run's push channel is `pipelines:flowrun:<runId>`, admitted to its

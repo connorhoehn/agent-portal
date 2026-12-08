@@ -27,6 +27,7 @@ import { paintSvg } from '@connorhoehn/realtime-modules/deck/paint-svg';
 import { paintPptx, PPTX_SCENE_CONTENT_TYPE } from '@connorhoehn/realtime-modules/deck/paint-pptx';
 import { paintPdf, PDF_CONTENT_TYPE } from '@connorhoehn/realtime-modules/deck/paint-pdf';
 import { paintPng } from '@connorhoehn/realtime-modules/deck/paint-png';
+import type { DeckImageSet } from './assets.js';
 import { ByteLru } from './byte-lru.js';
 
 /** The installed engine (realtime-modules) version; part of every cache key. A test holds it to the installed package. */
@@ -118,15 +119,19 @@ export function pngPreviewSvg(png: Buffer, stage: { width: number; height: numbe
     + `<image width="${width}" height="${height}" preserveAspectRatio="none" href="data:image/png;base64,${png.toString('base64')}"/></svg>`;
 }
 
-function rasterPreviewSlide(scene: DeckLayout['scenes'][number], stage: DeckLayout['stage']): string {
+function rasterPreviewSlide(scene: DeckLayout['scenes'][number], stage: DeckLayout['stage'], images?: DeckImageSet): string {
+  const sceneJson = JSON.stringify(scene);
+  // Asset ids are content hashes, so naming which of the scene's pictures were drawn keys the image fully.
+  const drawn = images ? Object.keys(images).filter((id) => sceneJson.includes(id)).sort().join(',') : '';
   const key = createHash('sha256')
     .update(`${DECK_ENGINE_VERSION}|${DECK_PREVIEW_PNG_WIDTH}|${stage.width}x${stage.height}|`)
-    .update(JSON.stringify(scene))
+    .update(sceneJson)
+    .update(`|${drawn}`)
     .digest('hex');
   const hit = previewSlideCache.get(key);
   if (hit) return hit;
   renderStats.previewPngs += 1;
-  const svg = pngPreviewSvg(paintPng(scene, { fonts: deckFonts().files, width: DECK_PREVIEW_PNG_WIDTH, stage }), stage);
+  const svg = pngPreviewSvg(paintPng(scene, { fonts: deckFonts().files, width: DECK_PREVIEW_PNG_WIDTH, stage, ...(images ? { images } : {}) }), stage);
   previewSlideCache.set(key, svg);
   return svg;
 }
@@ -155,9 +160,9 @@ function slideRegions(scene: DeckLayout['scenes'][number], spec: DeckSpec): Edit
  * default); `vector` returns the engine's pure SVG for anything that needs
  * vectors. Painted slides are cached by their content, never the whole preview.
  */
-export function renderPreview(spec: DeckSpec, theme: DeckThemeSpec, mode: 'png' | 'vector' = 'png'): DeckPreviewRender {
+export function renderPreview(spec: DeckSpec, theme: DeckThemeSpec, mode: 'png' | 'vector' = 'png', images?: DeckImageSet): DeckPreviewRender {
   const layout = layoutSpec(spec, theme);
-  const svgs = mode === 'vector' ? paintSvg(layout) : layout.scenes.map((scene) => rasterPreviewSlide(scene, layout.stage));
+  const svgs = mode === 'vector' ? paintSvg(layout, images ? { images } : {}) : layout.scenes.map((scene) => rasterPreviewSlide(scene, layout.stage, images));
   return {
     slides: layout.scenes.map((scene, i) => {
       const regions = slideRegions(scene, spec);
@@ -195,8 +200,9 @@ function check(deadline: number, budgetMs: number): void {
 
 /** Renders one file of a validated spec (no cache). Throws `DeckRenderBudgetError` past the budget. */
 export async function renderDeckFile(
-  spec: DeckSpec, theme: DeckThemeSpec, format: DeckFileFormat, budgetMs: number = DECK_RENDER_BUDGET_MS,
+  spec: DeckSpec, theme: DeckThemeSpec, format: DeckFileFormat, budgetMs: number = DECK_RENDER_BUDGET_MS, images?: DeckImageSet,
 ): Promise<RenderedDeckFile> {
+  const pics = images ? { images } : {};
   const deadline = now() + budgetMs;
   renderStats.files += 1;
   const layout = layoutSpec(spec, theme);
@@ -204,15 +210,15 @@ export async function renderDeckFile(
   const { files } = deckFonts();
   let bytes: Buffer;
   if (format === 'pptx') {
-    bytes = await withinBudget(paintPptx(layout, { title: spec.title, ...(spec.subtitle ? { subject: spec.subtitle } : {}) }), deadline, budgetMs);
+    bytes = await withinBudget(paintPptx(layout, { ...pics, title: spec.title, ...(spec.subtitle ? { subject: spec.subtitle } : {}) }), deadline, budgetMs);
   } else if (format === 'pdf') {
-    bytes = await withinBudget(paintPdf(layout, { fonts: files, title: spec.title, ...(spec.subtitle ? { subject: spec.subtitle } : {}), creationDate: FILE_DATE }), deadline, budgetMs);
+    bytes = await withinBudget(paintPdf(layout, { ...pics, fonts: files, title: spec.title, ...(spec.subtitle ? { subject: spec.subtitle } : {}), creationDate: FILE_DATE }), deadline, budgetMs);
   } else {
     const zip = new JSZip();
     for (const scene of layout.scenes) {
       check(deadline, budgetMs);
       const name = `slide-${String(scene.index + 1).padStart(2, '0')}.png`;
-      zip.file(name, paintPng(scene, { fonts: files, width: DECK_PNG_WIDTH, stage: layout.stage }), { date: FILE_DATE });
+      zip.file(name, paintPng(scene, { ...pics, fonts: files, width: DECK_PNG_WIDTH, stage: layout.stage }), { date: FILE_DATE });
     }
     check(deadline, budgetMs);
     // PNG is already compressed; STORE keeps the zip fast to build.
@@ -238,13 +244,13 @@ export const renderCache = new ByteLru<RenderedDeckFile>(DECK_RENDER_CACHE_BYTES
 
 /** The file of one stored (immutable) revision, from the cache when it was rendered before. */
 export async function renderRevisionBytes(
-  revisionId: string, spec: DeckSpec, theme: DeckThemeSpec, format: DeckFileFormat,
+  revisionId: string, spec: DeckSpec, theme: DeckThemeSpec, format: DeckFileFormat, images?: DeckImageSet,
 ): Promise<RenderedDeckFile> {
-  const key = `${revisionId}|${format}|${DECK_ENGINE_VERSION}|${themeHash(theme)}`;
+  const key = `${revisionId}|${format}|${DECK_ENGINE_VERSION}|${themeHash(theme)}|${images ? Object.keys(images).sort().join(',') : ''}`;
   const hit = renderCache.get(key);
   if (hit) return hit;
   // A revision stored before the save path stripped control characters, or written by an agent, still exports well formed.
-  const file = await renderDeckFile(stripDeckControlChars(spec), theme, format);
+  const file = await renderDeckFile(stripDeckControlChars(spec), theme, format, DECK_RENDER_BUDGET_MS, images);
   renderCache.set(key, file);
   return file;
 }

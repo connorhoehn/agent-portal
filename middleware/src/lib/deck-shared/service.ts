@@ -9,6 +9,7 @@ import { config } from '../../config.js';
 import { agentcore } from '../../providers/index.js';
 import { validateDeckSpec, type DeckSpec } from '@connorhoehn/realtime-modules/deck';
 import { hostSpecErrors } from './host-rules.js';
+import { deckImagesFor, type DeckImageSet } from './assets.js';
 import { MAX_SLIDES, SOURCES_SLIDE_ID } from '@connorhoehn/realtime-modules/deck';
 import { renderPreview, renderRevisionBytes, type DeckFileFormat } from './render.js';
 import { previewableDraft } from './draft.js';
@@ -84,7 +85,7 @@ export async function savePersonRevision<D extends DeckHead>(
  * An unfinished draft previews from stand-ins (draft.ts) with each such slide
  * named in the warnings; anything that is not a deck at all is a 400.
  */
-export function previewSpec(spec: unknown, tenant: DeckHostTenant): Result<DeckPreviewOut> {
+export function previewSpec(spec: unknown, tenant: DeckHostTenant, images?: DeckImageSet): Result<DeckPreviewOut> {
   const slideCount = Array.isArray((spec as { slides?: unknown } | null)?.slides) ? (spec as { slides: unknown[] }).slides.length : 0;
   if (slideCount > MAX_SLIDES) {
     return { ok: false, status: 413, reason: 'invalid DeckSpec', details: { errors: [`deck.slides: ${slideCount} slides, the cap is ${MAX_SLIDES}`] } };
@@ -95,7 +96,7 @@ export function previewSpec(spec: unknown, tenant: DeckHostTenant): Result<DeckP
   if (!checked.ok && !draft) return { ok: false, status: 400, reason: 'invalid DeckSpec', details: { errors: checked.errors } };
   const valid = checked.ok ? checked : { spec: draft!.spec };
   const theme = resolveDeckTheme(valid.spec.theme, tenant);
-  const preview = renderPreview(valid.spec, theme);
+  const preview = renderPreview(valid.spec, theme, 'png', images);
   const { background, text, accent, accentInk } = theme.colors;
   return {
     ok: true,
@@ -123,9 +124,16 @@ export function exampleSourceWarnings(spec: DeckSpec): string[] {
 }
 
 /** Preview of a spec, for a deck the caller may open (404 otherwise). */
-export async function previewDeck<D extends DeckHead>(lookup: DeckLookup<D>, spec: unknown, tenant: DeckHostTenant): Promise<Result<DeckPreviewOut>> {
+export async function previewDeck<D extends DeckHead>(lookup: DeckLookup<D>, spec: unknown, tenant: DeckHostTenant, deckId?: string): Promise<Result<DeckPreviewOut>> {
   if (!(await lookup())) return { ok: false, status: 404, reason: 'deck not found' };
-  return previewSpec(spec, tenant);
+  return previewSpec(spec, tenant, await previewImages(tenant, deckId, spec));
+}
+
+/** The deck's pictures a posted spec names (a spec that is not a deck yet has none to draw). */
+export async function previewImages(tenant: DeckHostTenant, deckId: string | undefined, spec: unknown): Promise<DeckImageSet | undefined> {
+  const slides = (spec as { slides?: unknown } | null)?.slides;
+  if (!deckId || !Array.isArray(slides)) return undefined;
+  return deckImagesFor(tenant, deckId, { slides: slides.filter((s) => s && typeof s === 'object') } as DeckSpec);
 }
 
 /** A rendered file of one revision, ready to send. */
@@ -145,7 +153,7 @@ export async function renderRevisionFile<D extends DeckHead>(
   const revision = await revisions.getRevision(deckId, revisionId);
   if (!revision) return null;
   const slug = deck.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || fallbackSlug;
-  const file = await renderRevisionBytes(revision.id, revision.spec, resolveDeckTheme(revision.spec.theme, tenant), format);
+  const file = await renderRevisionBytes(revision.id, revision.spec, resolveDeckTheme(revision.spec.theme, tenant), format, await deckImagesFor(tenant, deckId, revision.spec));
   return { bytes: file.bytes, contentType: file.contentType, filename: `${slug}-${revisionLabel(revision.seq)}${file.extension}` };
 }
 

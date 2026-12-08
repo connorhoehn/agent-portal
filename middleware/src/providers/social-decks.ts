@@ -97,11 +97,13 @@ export const socialDeckStore = {
       const revisions = socialDeckRevisionsFixture.rows();
       for (let i = revisions.length - 1; i >= 0; i--) if (revisions[i]!.deckId === id) revisions.splice(i, 1);
       deckChanged(gone!.channel);
+      await shared.removeDeckAssets('social', id);
       return true;
     }
     const rows = await exec(`DELETE FROM social_decks WHERE id = :id AND created_by = :u RETURNING channel`, [str('id', id), str('u', userId)]);
     if (!rows[0]) return false;
     deckChanged(String(rows[0]['channel']));
+    await shared.removeDeckAssets('social', id);
     return true;
   },
 };
@@ -159,6 +161,10 @@ export const savePersonRevision = async (
 
 /** Renders any DeckSpec the caller sends (nothing is stored). */
 export const previewSpec = (spec: unknown): Result<DeckPreviewOut> => shared.previewSpec(spec, 'social');
+
+/** Renders a posted spec of a stored deck, with that deck's pictures (the caller's read access is the route's). */
+export const previewDeckSpec = async (deckId: string, spec: unknown): Promise<Result<DeckPreviewOut>> =>
+  shared.previewSpec(spec, 'social', await shared.previewImages('social', deckId, spec));
 
 export const renderRevisionFile = (deckId: string, revisionId: string, format: shared.DeckFileFormat = 'pptx'): Promise<shared.DeckRevisionFile | null> =>
   shared.renderRevisionFile(socialDeckRevisions, () => socialDeckStore.getDeck(deckId), deckId, revisionId, 'conversation-deck', 'social', format);

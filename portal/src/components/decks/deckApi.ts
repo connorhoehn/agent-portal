@@ -312,7 +312,19 @@ export const deckOpPaths = {
   chartReports: (tenant: DeckTenantId, deckId: string) => `${DECK_ROOTS[tenant]}/${enc(deckId)}/chart-reports`,
   templates: (tenant: DeckTenantId) => `${DECK_TENANT_BASES[tenant]}/deck-templates`,
   layouts: (tenant: DeckTenantId) => `${DECK_TENANT_BASES[tenant]}/deck-layouts`,
+  /** A slide picture (K-1): POST the raw PNG or JPEG; GET `/<assetId>` reads it through the deck's read rule. */
+  images: (tenant: DeckTenantId, deckId: string) => `${DECK_ROOTS[tenant]}/${enc(deckId)}/images`,
 } as const;
+
+/** What an uploaded picture answers: the id a slide's `image.assetId` names. */
+export interface DeckImageUpload { assetId: string; contentType: 'image/png' | 'image/jpeg'; width: number; height: number; bytes: number }
+
+/** Uploads a picture to the deck (the deck's write rule); the slide names it by `assetId` once saved. */
+export async function uploadDeckImage(tenant: DeckTenantId, deckId: string, file: File, doFetch: Fetch = fetch): Promise<DeckImageUpload> {
+  const res = await doFetch(deckOpPaths.images(tenant, deckId), { method: 'POST', credentials: 'include', headers: { 'Content-Type': file.type }, body: file });
+  if (!res.ok) throw new DeckApiError(res.status, (await errorBody(res)).message);
+  return (await res.json()) as DeckImageUpload;
+}
 
 export interface DeckTemplateSummary {
   id: string; title: string; description: string; audience?: string; slideCount: number; layouts: string[];

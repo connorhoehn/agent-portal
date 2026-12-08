@@ -185,6 +185,7 @@ async function reviseFacts(deck: decks.SocialDeckRow, base: DeckSpec, userId: st
 }
 
 const h = makeDeckHandlers<DeckAccess>({
+  tenant: 'social',
   isDeckId: decks.isDeckId, isRevisionId: decks.isRevisionId,
   resolve: (req, id) => readableDeck(req, id),
   detail: async (_id, access) => {
@@ -198,7 +199,7 @@ const h = makeDeckHandlers<DeckAccess>({
     await chatAccess(req, deck.channel, 'ViewSocial'); // a CURRENT member, as when the deck was built
     return reviseFacts(deck, base, access.userId);
   }),
-  preview: (_id, spec) => Promise.resolve(decks.previewSpec(spec)),
+  preview: (_id, spec, access) => decks.previewDeckSpec(access.deck.id, spec),
   file: (_id, rid, access, format) => decks.renderRevisionFile(access.deck.id, rid, format),
   operations: (_id, body, access) => decks.applyOperations(access.deck.id, body, access.userId),
   propose: (_id, body, access) => decks.proposeOperations(access.deck.id, body, access.userId),
@@ -268,6 +269,9 @@ socialDeckRouter.post('/decks/:id/operations', h.operations);
 socialDeckRouter.post('/decks/:id/operations/proposal', h.propose); // saveGuard (the owner); checked, never saved
 socialDeckRouter.get('/decks/:id/chart-reports', h.chartReports);
 socialDeckRouter.get('/decks/:id/revisions/:rid/file', h.file);
+// Slide pictures (K-1): upload by the owner (saveGuard); read by a current member (readableDeck), bytes proxied.
+socialDeckRouter.post('/decks/:id/images', h.uploadImage);
+socialDeckRouter.get('/decks/:id/images/:assetId', h.image);
 
 /**
  * "Post to conversation". Re-asks membership + PostMessage for the deck's

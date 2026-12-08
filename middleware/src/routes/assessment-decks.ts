@@ -38,6 +38,7 @@ const opsInput = (id: string, req: Request): Omit<ApplyOperationsInput, 'body'> 
 });
 
 const h = makeDeckHandlers({
+  tenant: 'assessment',
   saveGuard: (req, _ctx, id) => writeDeck(req, id, 'save'),
   isDeckId: decks.isDeckId, isRevisionId: decks.isRevisionId,
   detail: (id) => decks.getDeck(id),
@@ -95,3 +96,6 @@ assessmentDecksRouter.post('/decks/:id/revise', asyncHandler(async (req, res) =>
 }));
 
 assessmentDecksRouter.get('/decks/:id/revisions/:rid/file', viewGate, h.file);
+// Slide pictures (K-1): upload through writeDeck → deckWriteAuthority; read by the deck's read rule, bytes proxied.
+assessmentDecksRouter.post('/decks/:id/images', h.uploadImage);
+assessmentDecksRouter.get('/decks/:id/images/:assetId', viewGate, h.image);

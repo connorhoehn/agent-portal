@@ -16,9 +16,9 @@ export const SLIDE_LAYOUTS: readonly SlideLayout[] = [
 ];
 
 /**
- * The layouts that need a picture. There is no asset store yet, so a slide of
- * one of these shows the engine's placeholder (and its image-missing finding);
- * the templates leave them out.
+ * The layouts that need a picture. Until a picture is uploaded to the deck
+ * (assets.ts) a slide of one of these shows the engine's placeholder (and its
+ * image-missing finding); the templates leave them out.
  */
 export const IMAGE_LAYOUTS: readonly SlideLayout[] = ['image', 'image-text', 'image-full'];
 
