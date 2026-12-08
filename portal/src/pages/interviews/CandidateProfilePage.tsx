@@ -26,7 +26,7 @@ import {
   type DataTableColumn,
 } from '@connorhoehn/ui-components/shared';
 import type { ComposerPrompt } from '@connorhoehn/ui-components/social/rich-composer';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { canAssignAgain, canWithdraw, cancelledLine, withdrawApplication } from '../../lib/interviewsCancel';
 import { RoundCloseSection, roundCloseItems, type RoundCloseMode } from './RoundCloseSection';
@@ -66,6 +66,7 @@ import { CandidateDetailsSection } from './CandidateDetailsSection';
 import { InlineEditableText } from '@connorhoehn/ui-components';
 import { notesChangedLine, saveCandidateNotes, type NotesChanged } from '../../lib/interviewsCandidates';
 import { readsConsents } from '../../lib/interviewsRecords';
+import { profileCommandPhrases, profileScopeNote, profileTabFor, type ProfileTab } from '../../lib/interviewsProfileCommands';
 
 const ROUND_COLUMNS: DataTableColumn<ProfileRound>[] = [
   {
@@ -200,9 +201,26 @@ function CandidateProfile({ id }: { id: string }) {
   const [tab, setTab] = useState<ProfileTab>('rounds');
   const [editing, setEditing] = useState(false);
 
+  // CO-8 (AG-16): every role that opens the profile has its composer: show a tab, or refresh (lib/interviewsProfileCommands).
+  // The latest refreshers ride a ref so the adapter, and the composer's draft, survive a render.
+  const refreshers = useRef({ refresh, reread: resume.reread, manages });
+  refreshers.current = { refresh, reread: resume.reread, manages };
+  const adapter = useMemo(() => collectionCommandAdapter({ noun: 'candidate', extra: profileCommandPhrases(readsActivity) }, {
+    id: 'interviews-profile-commands', label: 'Candidate', placeholder: 'Show rounds, résumé or recordings, or refresh…',
+    setQuery: () => { throw new Error('This page has nothing to search. No changes were made.'); },
+    refresh: () => { const r = refreshers.current; r.refresh(); if (r.manages) r.reread(); },
+    extra: (phrase) => {
+      const hit = profileTabFor(phrase, readsActivity);
+      if (!hit) throw new Error('This profile has no such tab. No changes were made.');
+      setTab(hit.tab);
+      return { message: `Showing ${hit.label}.` };
+    },
+    scopeNote: profileScopeNote(manages),
+  }), [readsActivity, manages]);
   // The dock floats over the foot of the column: the room under the last section lets the rows and a prompt's receipt scroll clear of it (pb-56 below).
   // The résumé's and the deletion's prompts live in the page's dock, whichever tab is open.
-  const dock = manages ? <CollectionCommandHost inPlace adapter={resume.adapter} prompts={[...resume.prompts, ...deletions.prompts]} /> : undefined;
+  const prompts = manages ? [...resume.prompts, ...deletions.prompts] : deletions.prompts;
+  const dock = <CollectionCommandHost inPlace={framed} adapter={adapter} prompts={prompts} />;
 
   if (error && !profile) {
     const home = homeFor(session?.role);
@@ -226,7 +244,7 @@ function CandidateProfile({ id }: { id: string }) {
   const rounds = applications.flatMap((a) => a.interviews);
   const recorded = recordedRounds(applications);
   return (
-    <ProfileFrame id={id} role={role} footer={dock} listVersion={deletions.done} head={{ name: candidate.name, headline: candidate.headline, stage: first?.stage }}>
+    <ProfileFrame id={id} role={role} {...(framed ? { footer: dock } : {})} listVersion={deletions.done} head={{ name: candidate.name, headline: candidate.headline, stage: first?.stage }}>
       {!framed && <PageHeader density="compact" title={candidate.name} description={candidate.headline} badge={first ? <StageChip stage={first.stage} /> : undefined} />}
       <Stack gap="md" className={framed ? 'pb-56' : 'px-[var(--ui-page-gutter)] pb-4'} data-testid="interviews-candidate-profile">
         <ProfileHead>
@@ -286,6 +304,7 @@ function CandidateProfile({ id }: { id: string }) {
             {deletions.reads && <DeletionsSection rows={deletions.rows} asks={deletions.asks} onAsk={deletions.ask} />}
           </Stack>
         )}
+        {!framed && dock}
       </Stack>
     </ProfileFrame>
   );
@@ -296,7 +315,6 @@ function ProfileHead({ children }: { children: ReactNode }) {
   return <>{children}</>;
 }
 
-type ProfileTab = 'rounds' | 'resume' | 'recordings' | 'activity';
 
 /** Stages that take no more rounds (the server refuses them too). */
 const CLOSED_STAGES = new Set(['rejected', 'withdrawn', 'hired']);
@@ -451,15 +469,8 @@ function useResumeState(candidateId: string, name: string, manages: boolean) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [removing, resume, candidateId, name, asked]);
 
-  const adapter = useMemo(() => collectionCommandAdapter({ noun: 'candidate' }, {
-    id: 'interviews-profile-commands', label: 'Candidate', placeholder: 'Refresh this candidate…',
-    setQuery: () => { throw new Error('This page has nothing to search. No changes were made.'); },
-    refresh: reread,
-    scopeNote: 'Refresh reloads the résumé shown. Removing it is asked here and never done by a typed command.',
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), []);
 
-  return { resume, version, reread, prompts, adapter, remove: () => { setAsked((n) => n + 1); setRemoving(true); } };
+  return { resume, version, reread, prompts, remove: () => { setAsked((n) => n + 1); setRemoving(true); } };
 }
 type ResumeState = ReturnType<typeof useResumeState>;
 
