@@ -10,8 +10,9 @@ import { CREATE_ACTIONS, CREATE_FIELDS } from '../catalogue.ts';
 interface MwTool { name: string; parameters: unknown; kind: string; backing: string; confirm: boolean; action: string | null; says: string; tenants: readonly string[]; noConfirm?: unknown; actionBy?: unknown; confirmBy?: unknown; clickFor?: unknown; sayToConfirm?: unknown }
 interface MwCatalogue {
   VOICE_TOOLS: MwTool[];
-  NAVIGATE_PAGES: Array<{ id: string; path: string; tenants: readonly string[]; roles?: readonly string[] }>;
-  toolsForTenant(t: string, opts?: { role?: string }): MwTool[];
+  NAVIGATE_PAGES: Array<{ id: string; path: string; tenants: readonly string[]; roles?: readonly string[]; seatHolders?: boolean }>;
+  toolsForTenant(t: string, opts?: { role?: string; holdsSeats?: boolean }): MwTool[];
+  navigatePageIds(tenant: string | null, role?: string, holdsSeats?: boolean): string[];
   OPEN_KINDS: Record<string, readonly string[]>;
   hashToolArgs(a: unknown): string;
   VOICE_TENANTS: readonly string[];
@@ -101,6 +102,17 @@ test('every open page id resolves to the palette entry with the same path the mi
       assert.deepEqual(navigatePageIds(tenant, role), offered, `the dock's copy, ${tenant}/${role}`);
     }
   }
+});
+
+test('My interviews follows the seat a hiring manager holds, in the middleware and the dock alike (ledger C-7)', async () => {
+  const mw = await middlewareVoice<MwCatalogue>('catalogue.ts');
+  // The seat pages are the palette's seat pages.
+  assert.deepEqual(mw.NAVIGATE_PAGES.filter((p) => p.seatHolders).map((p) => p.id), PALETTE.pages.filter((p) => (p as { seatHolders?: boolean }).seatHolders).map((p) => p.pageId));
+  assert.ok(!mw.navigatePageIds('interviews', 'hiring-manager').includes('my-interviews'));
+  assert.ok(mw.navigatePageIds('interviews', 'hiring-manager', true).includes('my-interviews'));
+  assert.deepEqual(navigatePageIds('interviews', 'hiring-manager', true), mw.navigatePageIds('interviews', 'hiring-manager', true));
+  // Holding seats adds only the seat pages.
+  assert.deepEqual(mw.navigatePageIds('interviews', 'hiring-manager', true).filter((id) => !mw.navigatePageIds('interviews', 'hiring-manager').includes(id)), ['my-interviews']);
 });
 
 test('the dock hashes arguments exactly as the middleware does', async () => {

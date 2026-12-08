@@ -153,6 +153,8 @@ export interface PrincipalRef {
  */
 const SEAT_ACTIONS: Readonly<Record<string, { tenant: string; role: string }>> = {
   ConductInterview: { tenant: 'interviews', role: 'interviewer' },
+  // Inviting Milo into the round they lead (lib/interviews/seat.ts markCallLead sets `seatedOn` only for the lead).
+  InviteMeetingAssistant: { tenant: 'interviews', role: 'interviewer' },
 };
 
 /** The role a seat action is asked again as, or null: the person holds the seat role in the session's tenant and works in another. */

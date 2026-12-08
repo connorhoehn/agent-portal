@@ -73,7 +73,7 @@ import { endAbandonedCall, settleFromRecord } from '../lib/meeting-assistant/rec
 import { ackedBefore, newAssistantSession, periodOf, sessionOf as recordSession, type AssistantSession } from '../lib/meeting-assistant/types.js';
 import { assistantLimits, type AssistantLimits } from '../lib/meeting-assistant/limits.js';
 import { assistantSpend, listeningSecondsOf, type ReserveOutcome } from '../lib/meeting-assistant/spend.js';
-import { ASSISTANT_NAME } from '../lib/meeting-assistant/chat-types.js'; import { familyOfLobby, hasFamilyPolicies, payerFields, policyCallOf, policyFamilies, limitsOfCall, minutesWordingOf, policyForLobby, type PolicyCall, type ReadAccess } from '../lib/meeting-assistant/policy.js'; import { CANNOT_LISTEN_PAST_ROUND, INTERVIEW_FAMILY, registerInterviewsMiloPolicy } from '../lib/interviews/milo-policy.js'; import { registerSocialMiloPolicy } from '../lib/social/milo-policy.js'; import { assistantTenant, isSocialLobby, SOCIAL_TENANT } from '../lib/assistant-tenants.js';
+import { ASSISTANT_NAME } from '../lib/meeting-assistant/chat-types.js'; import { familyOfLobby, hasFamilyPolicies, payerFields, policyCallOf, policyFamilies, limitsOfCall, minutesWordingOf, policyForLobby, type PolicyCall, type ReadAccess } from '../lib/meeting-assistant/policy.js'; import { CANNOT_LISTEN_PAST_ROUND, INTERVIEW_FAMILY, registerInterviewsMiloPolicy } from '../lib/interviews/milo-policy.js'; import { ledRoundOfCall, markCallLead } from '../lib/interviews/seat.js'; import { registerSocialMiloPolicy } from '../lib/social/milo-policy.js'; import { assistantTenant, isSocialLobby, SOCIAL_TENANT } from '../lib/assistant-tenants.js';
 type SpendRefusal = Extract<ReserveOutcome, { ok: false }>['refusal'];
 import { notifyOpenProposals } from '../lib/meeting-assistant/proposal-notify.js';
 import {
@@ -289,7 +289,7 @@ function sendRefusal(res: Response, refusal: SpendRefusal, action: 'invite' | 'r
   res.status(refusal.status).json({ ...body, error: words });
 }
 
-meetingAssistantRouter.post('/invite', requireAction('InviteMeetingAssistant'), asyncHandler(async (req, res) => {
+meetingAssistantRouter.post('/invite', leadSeat, requireAction('InviteMeetingAssistant'), asyncHandler(async (req, res) => {
   const { session, callId } = await inviterSeatOf(req);
   const store = assistantStore();
   const startListening = () => {
@@ -616,7 +616,7 @@ meetingAssistantRouter.post('/ack', asyncHandler(async (req, res) => {
 }));
 
 /** Milo speaking aloud is a per-call switch (decision 4), off until someone with the invite right turns it on; the call is told either way. */
-meetingAssistantRouter.post('/voice', requireAction('InviteMeetingAssistant'), asyncHandler(async (req, res) => {
+meetingAssistantRouter.post('/voice', leadSeat, requireAction('InviteMeetingAssistant'), asyncHandler(async (req, res) => {
   const { session, callId } = await inviterSeatOf(req);
   const on = (req.body as { on?: unknown } | undefined)?.on;
   if (typeof on !== 'boolean') throw new ValidationError('on must be true or false');
@@ -656,7 +656,7 @@ meetingAssistantRouter.post('/participant', asyncHandler(async (req, res) => {
 }));
 
 /** Anyone who may invite Milo may extend its time (decision 10): the default minutes, once per request, up to the hard maximum. */
-meetingAssistantRouter.post('/extend', requireAction('InviteMeetingAssistant'), asyncHandler(async (req, res) => {
+meetingAssistantRouter.post('/extend', leadSeat, requireAction('InviteMeetingAssistant'), asyncHandler(async (req, res) => {
   const { session, callId } = await inviterSeatOf(req);
   await noteSeat(callId, session);
   const out = await assistantRuntime().extend(callId, session, confirmOverBudget(req));
@@ -971,7 +971,10 @@ meetingAssistantRouter.get('/state', asyncHandler(async (req, res) => {
   const { session, callId } = await seatOf(req);
   const store = assistantStore();
   await noteSeat(callId, session);
-  res.json(await view(await store.get(callId), callId, session));
+  // A hiring manager or recruiter leading this interview's round (ledger C-7): their role's capabilities have no invite, so the
+  // bar is told here that they may, as an interviewer lead may.
+  const leads = await ledRoundOfCall(session, await lobbyOfCall(callId)) !== null;
+  res.json({ ...(await view(await store.get(callId), callId, session)), ...(leads ? { seatLeadMayInvite: true } : {}) });
 }));
 
 /** `?after=<seq>&limit=<1..500>`; digits only, so nothing odd reaches the store. */
@@ -1316,6 +1319,15 @@ async function policyHere(callId: string, tenant: string): Promise<{ policy: Ret
   const lobby = hasFamilyPolicies() ? await callChatRuntime().lobbyOf(callId).catch(() => null) : null;
   return { policy: policyForLobby(lobby), call: { callId, lobby, tenant } };
 }
+
+/** The call's lobby: its record's, else the call's own; null when neither is known. */
+async function lobbyOfCall(callId: string): Promise<string | null> {
+  const record = await assistantStore().get(callId).catch(() => null);
+  return record ? record.lobby : await callChatRuntime().lobbyOf(callId).catch(() => null);
+}
+
+/** Ledger C-7: a hiring manager or recruiter leading an interview's round passes InviteMeetingAssistant as its interviewer. */
+function leadSeat(req: Request, res: Response, next: NextFunction): Promise<void> { return markCallLead(lobbyOfCall)(req, res, next); }
 
 /** A seat, and the call's policy letting this person invite Milo, turn its voice on and add time (after Cedar's InviteMeetingAssistant). */
 async function inviterSeatOf(req: Request): Promise<{ session: Session; callId: string }> {

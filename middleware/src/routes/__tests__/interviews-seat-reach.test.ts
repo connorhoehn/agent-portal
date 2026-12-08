@@ -41,7 +41,9 @@ jest.mock('../../providers/identity.js', () => ({ ...jest.requireActual('../../p
 import express from 'express';
 import request from '../../test-support/http.js';
 import { errorHandler } from '../../lib/async-handler.js';
-import { isAllowed, requireTenant, seatRoleFor } from '../../lib/authz.js';
+import { isAllowed, requireAction, requireTenant, seatRoleFor } from '../../lib/authz.js';
+import { ledRoundOfCall, markCallLead } from '../../lib/interviews/seat.js';
+import { interviewLobbyName } from '../../lib/interviews/lobby.js';
 import { getUser, listUsers, type UserInfo } from '../../providers/identity.js';
 import { setNotificationSink } from '../../lib/social-notify.js';
 import { interviewsFlagGate, interviewsRouter } from '../interviews.js';
@@ -238,5 +240,45 @@ describe('GET /interviews/panel-notice for a seated person of another role', () 
     expect(rex.body).toMatchObject({ pendingRounds: 1, roundId: 'iv-seat-c7' });
     expect((await AMARA.get('/interviews/panel-notice')).status).toBe(200);
     expect((await GRETA.get('/interviews/panel-notice')).status).toBe(403);
+  });
+});
+
+describe('inviting Milo follows the lead seat, not the role (ledger C-7)', () => {
+  const sessionOf = (id: string, role: string): Session => ({ sub: id, tenant: 'interviews', role, grants: USERS.find((x) => x.id === id)!.grants, iat: 0, epoch: 0 } as Session);
+  const callApp = (role: string, id: string) => {
+    const a = express();
+    a.use((req, _res, next) => { req.session = sessionOf(id, role); next(); });
+    a.post('/api/calls/:callId/assistant/invite', markCallLead(async (callId) => (callId === 'call-1' ? interviewLobbyName(roundId) : callId === 'call-2' ? interviewLobbyName('iv-h4m7c3vu') : 'orgiq:work:x')),
+      requireAction('InviteMeetingAssistant'), (req, res) => { res.json({ seatedOn: req.session?.seatedOn ?? null }); });
+    return a;
+  };
+  let roundId = '';
+  let n = 0;
+  /** A round of op-backend with this lead and panel, as the assign form would leave it; its id. */
+  const seat = (leadId: string, panelIds: string[] = []): string => {
+    const base = interviewsFixture.rows().find((i) => i.id === 'iv-d7q4n9xe')!;
+    const id = `iv-milo-c7-${++n}`;
+    interviewsFixture.rows().push({ ...base, id, state: 'accepted', leadId, panelIds });
+    return id;
+  };
+
+  it('a hiring manager leading the round passes InviteMeetingAssistant on its call, and on no other call', async () => {
+    roundId = seat('u-amara');
+    expect(await ledRoundOfCall(sessionOf('u-amara', 'hiring-manager'), interviewLobbyName(roundId))).toBe(roundId);
+    const ok = await request(callApp('hiring-manager', 'u-amara')).post('/api/calls/call-1/assistant/invite');
+    expect([ok.status, ok.body.seatedOn]).toEqual([200, roundId]);
+    // Another round's call, and a call that is not an interview's: the role decides, and it has no invite.
+    expect((await request(callApp('hiring-manager', 'u-amara')).post('/api/calls/call-2/assistant/invite')).status).toBe(403);
+    expect((await request(callApp('hiring-manager', 'u-amara')).post('/api/calls/call-3/assistant/invite')).status).toBe(403);
+  });
+
+  it('a recruiter who interviews and leads passes too; seated on the panel, or without the interviewer grant, they do not', async () => {
+    roundId = seat('u-rex');
+    expect((await request(callApp('recruiter', 'u-rex')).post('/api/calls/call-1/assistant/invite')).status).toBe(200);
+    roundId = seat('u-wen', ['u-rex']);
+    expect(await ledRoundOfCall(sessionOf('u-rex', 'recruiter'), interviewLobbyName(roundId))).toBeNull();
+    expect((await request(callApp('recruiter', 'u-rex')).post('/api/calls/call-1/assistant/invite')).status).toBe(403);
+    roundId = seat('u-dana');
+    expect(await ledRoundOfCall(sessionOf('u-dana', 'hiring-manager'), interviewLobbyName(roundId))).toBeNull();
   });
 });

@@ -17,7 +17,7 @@ import { ASSISTANT_NAME, meetingsAdvertised } from '../../lib/meetingAssistantMo
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 import type { Command } from '@connorhoehn/ui-components/shared';
-import { useSession } from '../../lib/auth';
+import { holdsInterviewSeats, useSession } from '../../lib/auth';
 import { openShell, useComputeOptional } from '@connorhoehn/ui-components/compute';
 import { commandKeywords } from './commandKeywords';
 import { features } from '../../lib/features';
@@ -46,6 +46,9 @@ export interface PageEntry {
   /** Roles that may open it; omitted = any role in the right tenant. The
       cross-tenant 'admin' role bypasses this, same as the nav and routes. */
   roles?: string[];
+  /** Also opened, without a role switch, by a hiring manager who holds interviewer seats (ledger C-7; the nav's and route's
+      own rule, lib/auth.tsx holdsInterviewSeats). */
+  seatHolders?: boolean;
   /** The id the voice navigator's `navigate` tool names this page by
       (middleware/src/lib/voice/catalogue.ts NAVIGATE_PAGES); omitted = not offered to voice. */
   pageId?: string;
@@ -379,7 +382,7 @@ export const PAGES: readonly PageEntry[] = [
     keywords: ['candidate', 'applicant', 'pipeline', 'stage', 'hiring'] },
   { label: 'My openings',        hint: 'Your openings and their candidates by stage', path: '/interviews/my-openings',              tenant: 'interviews', group: 'Hire', pageId: 'my-openings', roles: ['hiring-manager'],
     keywords: ['opening', 'role', 'requisition', 'candidates', 'stage', 'decide'] },
-  { label: 'My interviews',      hint: 'Interviews to accept, coming up and to score', path: '/interviews/my-interviews',           tenant: 'interviews', group: 'Interview', pageId: 'my-interviews', roles: ['interviewer'],
+  { label: 'My interviews',      hint: 'Interviews to accept, coming up and to score', path: '/interviews/my-interviews',           tenant: 'interviews', group: 'Interview', pageId: 'my-interviews', roles: ['interviewer'], seatHolders: true,
     keywords: ['interview', 'schedule', 'accept', 'scorecard', 'upcoming'] },
   { label: 'Upcoming',           hint: 'Rounds by time, and the time to set', path: '/interviews/upcoming',                      tenant: 'interviews', group: 'Hire', pageId: 'upcoming', roles: ['recruiter'],
     keywords: ['upcoming', 'schedule', 'time', 'interview', 'invite', 'link'] },
@@ -466,10 +469,12 @@ export function usePortalCommands(): Command[] {
     // A page this role cannot open is offered only when the session holds a role that opens it, and then says
     // so: the jump lands on the page's "no access" state, which makes the switch (lib/pageAccess.ts). The rail
     // does not: it lists only what the current role opens (Layout.tsx).
+    // A seat page (My interviews) follows the seat a hiring manager holds, as the nav does (ledger C-7): no switch to offer.
+    const opens = (p: PageEntry): boolean => isPageVisible(p, tenant, role) || (p.seatHolders === true && p.tenant === tenant && holdsInterviewSeats(session));
     const switchTo = (p: PageEntry): string | null =>
-      isPageVisible(p, tenant, role) || !isPageVisible(p, tenant, 'admin') ? null : offerPage(session, p.roles).switchTo;
+      opens(p) || !isPageVisible(p, tenant, 'admin') ? null : offerPage(session, p.roles).switchTo;
     const pageCommands: Command[] = PAGES
-      .filter((p) => (isPageVisible(p, tenant, role) || switchTo(p) != null) && (!p.feature || (p.feature === 'meetingAssistant' ? meetingsAdvertised(session) : features[p.feature])))
+      .filter((p) => (opens(p) || switchTo(p) != null) && (!p.feature || (p.feature === 'meetingAssistant' ? meetingsAdvertised(session) : features[p.feature])))
       .sort((a, b) => groupRank(tenant, a.group) - groupRank(tenant, b.group))
       .map((p) => ({
         id: `page:${p.path}`,

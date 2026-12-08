@@ -130,7 +130,8 @@ const ACTIVITY_TENANTS = ['orgiq', 'social', 'assessment', 'pipelines'] as const
  * across tenants ("teams", "runs"): a session is offered only its own
  * tenant's row. The portal's drift test pins this table to PAGES.
  */
-export const NAVIGATE_PAGES: ReadonlyArray<{ id: string; path: string; tenants: readonly string[]; roles?: readonly string[] }> = [
+/** `seatHolders`: also offered to a hiring manager who holds interviewer seats (ledger C-7; the palette's and nav's own rule). */
+export const NAVIGATE_PAGES: ReadonlyArray<{ id: string; path: string; tenants: readonly string[]; roles?: readonly string[]; seatHolders?: boolean }> = [
   { id: 'automate', path: '/iq/work', tenants: ['orgiq'] },
   { id: 'graph-updates', path: '/iq/work/changes', tenants: ['orgiq'] },
   { id: 'work-queue', path: '/iq/work/queue', tenants: ['orgiq'] },
@@ -252,7 +253,7 @@ export const NAVIGATE_PAGES: ReadonlyArray<{ id: string; path: string; tenants: 
   // The interviews tenant's pages mirror the palette; it is not a voice tenant yet (VOICE_TENANTS), so no session offers them.
   { id: 'candidates', path: '/interviews/candidates', tenants: ['interviews'], roles: ['recruiter'] },
   { id: 'my-openings', path: '/interviews/my-openings', tenants: ['interviews'], roles: ['hiring-manager'] },
-  { id: 'my-interviews', path: '/interviews/my-interviews', tenants: ['interviews'], roles: ['interviewer'] },
+  { id: 'my-interviews', path: '/interviews/my-interviews', tenants: ['interviews'], roles: ['interviewer'], seatHolders: true },
   { id: 'upcoming', path: '/interviews/upcoming', tenants: ['interviews'], roles: ['recruiter'] },
   { id: 'workspaces', path: '/workspaces', tenants: ['*'] },
 ];
@@ -710,10 +711,13 @@ export function queueWorkKinds(tenant: string | null): string[] {
   return [...new Set(Object.values(QUEUE_WORK_KINDS).flat())];
 }
 
-/** The page ids a session in `tenant` may open, narrowed to what the palette shows `role` (isPageVisible) when given; every id (null). */
-export function navigatePageIds(tenant: string | null, role?: string): string[] {
+/**
+ * The page ids a session in `tenant` may open, narrowed to what the palette shows `role` (isPageVisible) when given; every id
+ * (null). `holdsSeats`: a hiring manager who holds interviewer seats is offered the seat pages (My interviews), ledger C-7.
+ */
+export function navigatePageIds(tenant: string | null, role?: string, holdsSeats = false): string[] {
   return [...new Set(NAVIGATE_PAGES.filter((p) => (tenant == null || p.tenants.includes('*') || p.tenants.includes(tenant))
-    && (!role || role === 'admin' || p.tenants.includes('*') || !p.roles || p.roles.includes(role))).map((p) => p.id))];
+    && (!role || role === 'admin' || p.tenants.includes('*') || !p.roles || p.roles.includes(role) || (holdsSeats && p.seatHolders === true))).map((p) => p.id))];
 }
 
 /**
@@ -1223,11 +1227,11 @@ function activityScopeSays(scope: string, tenant: string): string {
  * leaves the action enum when none does (G9): the model is never offered a
  * phrase the server would refuse.
  */
-export function toolsForTenant(tenant: string, opts: { commandAllowlist?: readonly string[]; role?: string } = {}): VoiceTool[] {
+export function toolsForTenant(tenant: string, opts: { commandAllowlist?: readonly string[]; role?: string; holdsSeats?: boolean } = {}): VoiceTool[] {
   return VOICE_TOOLS.filter((t) => t.tenants.includes(tenant)).flatMap((t) => {
     if (t.name === 'open') {
       const kinds = openKinds(tenant);
-      const narrowed = withEnum(t, 'page', navigatePageIds(tenant, opts.role));
+      const narrowed = withEnum(t, 'page', navigatePageIds(tenant, opts.role, opts.holdsSeats === true));
       return [kinds.length ? withEnum(narrowed, 'kind', kinds) : narrowed];
     }
     if (t.name === 'search') {

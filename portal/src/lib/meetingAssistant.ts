@@ -213,6 +213,8 @@ export function useMeetingAssistant(callId: string | null): MeetingAssistantHand
   // Invite: the person inviting owns the budget. Extend and resume: the hold is the inviter's, so only the inviter is asked to confirm.
   const run = (action: AssistantAction) => (callId && enabled ? actOnAssistant(callId, action, { mayConfirm: action === 'invite' || mayConfirm }) : Promise.resolve(false));
   const view = active ? snap.view : NO_ASSISTANT(callId ?? '');
+  // The role's capability, or the seat: a hiring manager or recruiter leading this interview round (ledger C-7).
+  const mayInvite = can('InviteMeetingAssistant') || view.seatLeadMayInvite === true;
   return {
     enabled, view, busy: snap.busy, error: active ? snap.error : null, ask: active ? snap.ask : null, proposals: active ? snap.proposals : NO_PROPOSALS,
     answerAsk: (yes) => {
@@ -221,7 +223,7 @@ export function useMeetingAssistant(callId: string | null): MeetingAssistantHand
       return actOnAssistant(callId, ask.action, { confirmOverUserBudget: true });
     },
     clearError: () => publish(slot, { error: null }),
-    controls: assistantControls({ enabled, inCall: !!callId, canInvite: can('InviteMeetingAssistant'), view }),
+    controls: assistantControls({ enabled, inCall: !!callId, canInvite: mayInvite, view }),
     invite: () => run('invite'), pause: () => run('pause'), resume: () => run('resume'),
     dismiss: () => run('dismiss'),
     confirmingDismiss: active && snap.confirmingDismiss && assistantPresent(view),
@@ -229,7 +231,7 @@ export function useMeetingAssistant(callId: string | null): MeetingAssistantHand
     answerDismiss: (yes) => { publish(slot, { confirmingDismiss: false }); return yes ? run('dismiss') : Promise.resolve(false); },
     acknowledge: () => run('ack'), extend: () => run('extend'),
     setVoice: (on) => (callId && enabled ? setAssistantVoice(callId, on) : Promise.resolve(false)),
-    canSetVoice: can('InviteMeetingAssistant'),
+    canSetVoice: mayInvite,
     youInvited: mayConfirm,
   };
 }

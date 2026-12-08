@@ -43,7 +43,7 @@ export async function loadPalette(): Promise<Palette & { pages: Array<{ label: s
         b.onResolve({ filter: /^@connorhoehn\/ui-components\/compute$/ }, () => ({ path: 'compute', namespace: 'stub' }));
         b.onLoad({ filter: /.*/, namespace: 'stub' }, (a) => ({
           loader: 'js',
-          contents: a.path === 'auth' ? 'export const useSession = () => ({ session: null });'
+          contents: a.path === 'auth' ? 'export const useSession = () => ({ session: null }); export const holdsInterviewSeats = () => false;'
             : 'export const openShell = () => {}; export const useComputeOptional = () => null;',
         }));
       },

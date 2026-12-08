@@ -102,7 +102,7 @@ async function bundleFooter(name: string, stubPane: boolean): Promise<{ render()
         b.onLoad({ filter: /.*/, namespace: 'stub' }, (a) => ({
           loader: 'js', resolveDir: PORTAL,
           contents: {
-            auth: 'export const useSession = () => ({ session: globalThis.__voiceTest.session });',
+            auth: 'export const useSession = () => ({ session: globalThis.__voiceTest.session }); export const holdsInterviewSeats = () => false;',
             caps: 'export const useCapabilities = () => ({ can: (x) => globalThis.__voiceTest.allow.includes(x), ready: true, degraded: false, loading: false });',
             features: `export * from ${JSON.stringify(featuresPath)}; export const features = { get voiceNavigator() { return globalThis.__voiceTest.flag; } };`,
             css: '',

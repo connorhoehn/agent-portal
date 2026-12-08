@@ -57,6 +57,11 @@ export interface AssistantView {
   period: number;
   /** Whether this person gets the hold button while Milo listens (the call's rules route them). Every listening call is hands-free. */
   mayHold: boolean;
+  /**
+   * The server says this person leads the interview round this call belongs to while working as a hiring manager or recruiter
+   * who also holds `interviewer` (ledger C-7): they may invite Milo here though their role's capabilities have no invite.
+   */
+  seatLeadMayInvite?: boolean;
 }
 
 /** 'almost': less than five minutes of the call's listening time are left, too little for an invitation back. */
@@ -101,6 +106,7 @@ export function parseAssistantState(callId: string, body: unknown): AssistantVie
     youAckedBefore: b['youAckedBefore'] === true,
     ...wordingOf(b['minutesWording']),
     mayHold: phase === 'listening' && b['mayHold'] === true,
+    ...(b['seatLeadMayInvite'] === true ? { seatLeadMayInvite: true } : {}),
     period: typeof b['period'] === 'number' && Number.isInteger(b['period']) && b['period'] >= 1 ? b['period'] : 1,
     openRequests: present(phase) ? list(b['openRequests'], (r) => {
       const name = text(r['askerName']);

@@ -36,7 +36,9 @@ const NOT_COUNTED: ReadonlySet<RefusalCode> = new Set(['card-open']);
 /** At most this many allowed values are named (open's pages can run to sixty). */
 const MAX_NAMED = 30;
 
-type Ctx = { tenant: string; role?: string };
+type Ctx = { tenant: string; role?: string; switchable?: readonly string[] | null };
+/** A hiring manager who holds interviewer seats is offered My interviews (ledger C-7), as the nav and palette are. */
+const holdsSeats = (ctx: Ctx): boolean => ctx.tenant === 'interviews' && ctx.role === 'hiring-manager' && (ctx.switchable ?? []).includes('interviewer');
 
 /** The access-catalog item a refusal names (`requestItemId`, or its hint's `item`), else null. */
 export function requestItemOf(output: Record<string, unknown>): string | null {
@@ -191,8 +193,8 @@ export function refusalNext(tool: string, output: Record<string, unknown>, ctx: 
     default:
       fix = 'Tell the user what was refused and why, and offer the fix the reason names.';
   }
-  if (tool === 'open' && code !== 'unknown-tool' && output['page'] != null && !navigatePageIds(ctx.tenant, ctx.role).includes(String(output['page']))) {
-    fix += ` The pages here: ${named(navigatePageIds(ctx.tenant, ctx.role))}.`;
+  if (tool === 'open' && code !== 'unknown-tool' && output['page'] != null && !navigatePageIds(ctx.tenant, ctx.role, holdsSeats(ctx)).includes(String(output['page']))) {
+    fix += ` The pages here: ${named(navigatePageIds(ctx.tenant, ctx.role, holdsSeats(ctx)))}.`;
   }
   return `${fix} ${NO_REPEAT}`;
 }

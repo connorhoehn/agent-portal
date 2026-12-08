@@ -92,6 +92,7 @@
 // sits under row-level security, so the close reads and writes the row as the
 // system, and the owner check (`user_sub`) is its boundary.
 
+import { followsSeat } from '../lib/interviews/seat.js';
 import { Router, type Request, type Response } from 'express';
 import { randomUUID } from 'node:crypto';
 import { asyncHandler } from '../lib/async-handler.js';
@@ -319,7 +320,8 @@ voiceRouter.post('/sessions', rateLimit('voice-mint', 10, 60_000, bySub), asyncH
   try {
     // computer run offers only the phrases this deployment's safe-mode allowlist runs (G9).
     const { commandAllowlist } = await import('./devbox.js');
-    tools = toolsForTenant(session.tenant, { commandAllowlist: commandAllowlist(), role: session.role });
+    // A hiring manager holding interviewer seats is offered My interviews, as the nav and palette offer it (ledger C-7).
+    tools = toolsForTenant(session.tenant, { commandAllowlist: commandAllowlist(), role: session.role, holdsSeats: session.role === 'hiring-manager' && followsSeat(session) });
     toolsEnabled = cfg.mock || (cfg.delegationModel != null && tools.length > 0);
     // The caller's voice settings (G38): the voice, and the lines the instructions carry.
     catalogue = voiceCatalogueConfig();

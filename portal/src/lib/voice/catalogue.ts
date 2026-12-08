@@ -65,7 +65,7 @@ const PEOPLE_TENANTS = ['orgiq', 'social'] as const;
 const ACTIVITY_TENANTS = ['orgiq', 'social', 'assessment', 'pipelines'] as const;
 
 /** Page ids `open` may name (the middleware's NAVIGATE_PAGES: ids, tenants and the palette's roles); an id may repeat across tenants. */
-export const NAVIGATE_PAGE_IDS: ReadonlyArray<{ id: string; tenants: readonly string[]; roles?: readonly string[] }> = [
+export const NAVIGATE_PAGE_IDS: ReadonlyArray<{ id: string; tenants: readonly string[]; roles?: readonly string[]; seatHolders?: boolean }> = [
   { id: 'automate', tenants: ['orgiq'] },
   { id: 'graph-updates', tenants: ['orgiq'] },
   { id: 'work-queue', tenants: ['orgiq'] },
@@ -186,7 +186,7 @@ export const NAVIGATE_PAGE_IDS: ReadonlyArray<{ id: string; tenants: readonly st
   { id: 'access-settings', tenants: ['access'] },
   { id: 'candidates', tenants: ['interviews'], roles: ['recruiter'] },
   { id: 'my-openings', tenants: ['interviews'], roles: ['hiring-manager'] },
-  { id: 'my-interviews', tenants: ['interviews'], roles: ['interviewer'] },
+  { id: 'my-interviews', tenants: ['interviews'], roles: ['interviewer'], seatHolders: true },
   { id: 'upcoming', tenants: ['interviews'], roles: ['recruiter'] },
   { id: 'workspaces', tenants: ['*'] },
 ];
@@ -788,8 +788,11 @@ export function voiceToolSpec(name: string): VoiceToolSpec | undefined {
   return VOICE_TOOLS.find((t) => t.name === name);
 }
 
-/** Page ids `open` offers a session in `tenant`, narrowed to `role` as the middleware's navigatePageIds does. */
-export function navigatePageIds(tenant: string | null, role?: string): string[] {
+/**
+ * Page ids `open` offers a session in `tenant`, narrowed to `role` as the middleware's navigatePageIds does. `holdsSeats`: a
+ * hiring manager who holds interviewer seats (ledger C-7) is offered the seat pages (My interviews) as the nav offers them.
+ */
+export function navigatePageIds(tenant: string | null, role?: string, holdsSeats = false): string[] {
   return [...new Set(NAVIGATE_PAGE_IDS.filter((p) => (tenant == null || p.tenants.includes('*') || p.tenants.includes(tenant))
-    && (!role || role === 'admin' || p.tenants.includes('*') || !p.roles || p.roles.includes(role))).map((p) => p.id))];
+    && (!role || role === 'admin' || p.tenants.includes('*') || !p.roles || p.roles.includes(role) || (holdsSeats && p.seatHolders === true))).map((p) => p.id))];
 }

@@ -14,6 +14,7 @@
 import type { NextFunction, Request, Response } from 'express';
 import { INTERVIEWS_TENANT, type Interview } from './types.js';
 import { interviewsStore } from './store-select.js';
+import { interviewOfLobby } from './lobby.js';
 
 /** The role whose seat this follows. */
 export const SEAT_ROLE = 'interviewer';
@@ -41,4 +42,37 @@ export async function markSeat(req: Request, _res: Response, next: NextFunction)
   } catch (err) {
     next(err);
   }
+}
+
+/**
+ * The interview whose call this is, when `session` would have its seat followed (followsSeat) and LEADS that round; null
+ * otherwise (ledger C-7). Only the lead: the interview's Milo policy lets nobody else invite Milo, turn its voice on or
+ * add time (lib/interviews/milo-policy.ts inviteRefusal), so marking a panel seat here would grant nothing.
+ */
+export async function ledRoundOfCall(session: { sub: string; role: string; tenant: string; grants?: Readonly<Record<string, readonly string[]>> }, lobby: string | null): Promise<string | null> {
+  const id = lobby ? interviewOfLobby(lobby) : null;
+  if (!id || !followsSeat(session)) return null;
+  const interview = await interviewsStore().getInterview(id).catch(() => null);
+  return interview && interview.leadId === session.sub ? interview.id : null;
+}
+
+/**
+ * Express middleware for an interview's call (`/api/calls/:callId/assistant/{invite,voice,extend}`): a hiring manager or
+ * recruiter who also holds `interviewer` and leads that round is marked seated on it, so InviteMeetingAssistant (authz.ts
+ * SEAT_ACTIONS) is asked again as `interviewer`: they invite Milo into the round they lead, and no other call.
+ */
+export function markCallLead(lobbyOf: (callId: string) => Promise<string | null>) {
+  return async (req: Request, _res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const session = req.session;
+      const callId = String(req.params['callId'] ?? '');
+      if (session && callId && followsSeat(session)) {
+        const led = await ledRoundOfCall(session, await lobbyOf(callId));
+        if (led) req.session = { ...session, seatedOn: led };
+      }
+      next();
+    } catch (err) {
+      next(err);
+    }
+  };
 }
