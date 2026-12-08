@@ -24,7 +24,8 @@
 // up as `orgiq-library:<rb-id>`). Both flags are in `claude --help`, and the pair was checked
 // against claude 2.1.337 with a repo whose SessionStart and UserPromptSubmit hooks touch a file:
 // without the flags both hooks ran and the repo's skill loaded; with them neither ran, the
-// repo's skill was absent, and `orgiq-library:rb-…` was listed. The folder is called `.claude` so
+// repo's skill was absent, and `orgiq-library:rb-…` was listed. The repo's `.mcp.json` server
+// (a command that touches a file) was started without the flags and not with them. The folder is called `.claude` so
 // a `Read` of `…/.claude/skills/<rb-id>/SKILL.md` is still recognised as loading that skill
 // (local-compute-report.mjs SKILL_FILE). It lives and dies with the job's folder, so two jobs
 // running at once never share one.
