@@ -79,7 +79,7 @@ test('the New DM picker offers everyone but the caller, by name', () => {
     { userId: 'u-mira', displayName: 'Mira Okafor', roles: [] },
   ], 'u-sana');
   assert.deepEqual(out.map((p) => p.userId), ['u-lena', 'u-mira']);
-  assert.equal(out[0]!.hint, 'moderator');
+  assert.equal(out[0]!.hint, 'Moderator');
   assert.equal('hint' in out[1]!, false);
 });
 

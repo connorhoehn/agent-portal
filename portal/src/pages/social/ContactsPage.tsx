@@ -193,7 +193,6 @@ function ContactsWorkspace() {
               </Inline>
             )}
             <KeyValue layout="row" items={[
-              { label: 'User ID', value: open.userId, mono: true },
               { label: 'Role', value: open.roles.length ? open.roles.map(roleLabel).join(', ') : 'None', muted: !open.roles.length },
               { label: 'Status', value: presenceLabel(open) },
             ]} />

@@ -7,6 +7,7 @@
 // (§4.3) — the server mints both; the portal only reads them back.
 
 import { dmLobbyPrefix, parseDmLobby } from '@connorhoehn/realtime-modules/call';
+import { roleLabel } from './socialPlatform.ts';
 
 /** One channel as `GET /api/social/channels` lists it. */
 export interface SocialChannel {
@@ -213,7 +214,7 @@ export function dmCandidates(people: readonly SocialPerson[], selfId: string): A
   return people
     .filter((p) => p.userId !== selfId)
     .sort((a, b) => a.displayName.localeCompare(b.displayName))
-    .map((p) => ({ userId: p.userId, displayName: p.displayName, ...(p.roles.length ? { hint: p.roles.join(', ') } : {}), ...(p.avatarUrl ? { avatarUrl: p.avatarUrl } : {}) }));
+    .map((p) => ({ userId: p.userId, displayName: p.displayName, ...(p.roles.length ? { hint: p.roles.map(roleLabel).join(', ') } : {}), ...(p.avatarUrl ? { avatarUrl: p.avatarUrl } : {}) }));
 }
 
 // ── The chat rail's extras (SocialChatWorkspace) ────────────────────────────
