@@ -238,6 +238,12 @@ export function newlySeated(before: Pick<Interview, 'leadId' | 'panelIds'>, afte
   ];
 }
 
+/** The people a reassignment takes off the round: they are told, so a round they accepted does not just vanish (CA-27). */
+export function unseated(before: Pick<Interview, 'leadId' | 'panelIds'>, after: Seating): string[] {
+  const kept = new Set([after.leadId, ...after.panelIds]);
+  return [...new Set([before.leadId, ...before.panelIds])].filter((p) => !kept.has(p));
+}
+
 /** "The round was not assigned: one thing needs fixing." */
 export function assignProblemsLine(what: 'assign' | 'reassign' | 'answer', count: number): string {
   const noun = what === 'assign' ? 'The round was not assigned' : what === 'reassign' ? 'Nobody was reassigned' : 'Your answer was not saved';

@@ -34,7 +34,7 @@ import { Router, type Request, type Response } from 'express';
 import { asyncHandler, NotFoundError } from '../../lib/async-handler.js';
 import { requireAction, resolveSession } from '../../lib/authz.js';
 import {
-  answerSeat, applyReassignment, assignProblemsLine, checkAnswer, checkAssignment, checkReassignment, checkTime, interviewIdFor, newInterview, newlySeated, reasksSeats, timeProblemsLine,
+  answerSeat, applyReassignment, assignProblemsLine, checkAnswer, checkAssignment, checkReassignment, checkTime, interviewIdFor, newInterview, newlySeated, reasksSeats, timeProblemsLine, unseated,
 } from '../../lib/interviews/assign.js';
 import type { FieldProblem } from '../../lib/interviews/kit.js';
 import { acknowledgedCurrent, checkAcknowledgement, panelNoticeOf, pendingRoundsOf } from '../../lib/interviews/consent/panel-notice.js';
@@ -44,7 +44,7 @@ import { interviewsStore } from '../../lib/interviews/store-select.js';
 import type { WriteResult } from '../../lib/interviews/store.js';
 import { INTERVIEWS_TENANT, type Interview } from '../../lib/interviews/types.js';
 import { UNKNOWN_ROUND, type WorldIndex } from '../../lib/interviews/views.js';
-import { notifyInterviewDeclined, notifyInterviewSeated, notifyInterviewTimed } from '../../lib/social-notify.js';
+import { notifyInterviewDeclined, notifyInterviewSeated, notifyInterviewTimed, notifyInterviewUnseated } from '../../lib/social-notify.js';
 import { listUsers } from '../../providers/identity.js';
 import { interviewsNow } from '../../lib/interviews/clock.js';
 
@@ -217,6 +217,7 @@ assignmentsRouter.put('/interviews/:id/panel', assign, asyncHandler(async (req, 
   const after = await answerWrite(req, res, written, 200, true);
   if (after && written.ok) {
     void notifyInterviewSeated({ interviewId: i.id, ...bellWords(after, i), userIds: newlySeated(i, checked.value), actorId: session.sub, reassigned: true });
+    void notifyInterviewUnseated({ interviewId: i.id, ...bellWords(after, i), userIds: unseated(i, checked.value), actorId: session.sub });
   }
 }));
 

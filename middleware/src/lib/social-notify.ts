@@ -1274,6 +1274,40 @@ export async function notifyInterviewSeated(ev: InterviewSeatedEvent): Promise<s
   }
 }
 
+export interface InterviewUnseatedEvent {
+  interviewId: string;
+  openingTitle: string;
+  roundName: string;
+  /** Everyone a reassignment took off the round; the actor is never told about their own write. */
+  userIds: readonly string[];
+  actorId: string;
+}
+
+/** A reassignment took someone off a round → each of them, a bell, so a round they held does not just vanish (CA-27). */
+export async function notifyInterviewUnseated(ev: InterviewUnseatedEvent): Promise<string[]> {
+  try {
+    if (!sink) return [];
+    const to = [...new Set(ev.userIds.filter((u) => u !== ev.actorId))];
+    if (!to.length) return [];
+    const by = await displayName(ev.actorId);
+    const sent: string[] = [];
+    for (const userId of to) {
+      sent.push(...await notify([userId], {
+        id: `interview-unseated:${roundKey(ev.interviewId)}:${userId}:${Date.now().toString(36)}`,
+        type: 'system',
+        title: `You were taken off: ${snippet(ev.roundName, 60)} for ${snippet(ev.openingTitle, 80)}`,
+        body: `${by} gave your seat to someone else. There is nothing more for you to do on this round.`,
+        payload: { tenant: 'interviews', kind: 'interview-unseated', audience: 'interviewer', actorId: ev.actorId },
+        action: { label: 'Open My interviews', href: '/interviews/my-interviews' },
+      }));
+    }
+    return sent;
+  } catch (err) {
+    console.warn(`[social-notify] interview-unseated producer failed: ${(err as Error).message}`);
+    return [];
+  }
+}
+
 export interface InterviewTimedEvent {
   interviewId: string;
   openingTitle: string;

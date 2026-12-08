@@ -15,7 +15,7 @@ export default function RoundRedirectPage() {
   if (data?.interview) return <Navigate to={candidateHref(data.interview.candidate.id)} replace />;
   if (error) {
     return /404|not found/i.test(error)
-      ? <RecordNotFound heading="Round" title="Round not found" body="There is no round here that you can open." backLabel="Home" onBack={() => navigate('/interviews')} />
+      ? <RecordNotFound heading="Round" title="Round not found" body="There is no round here that you can open. If you were taken off it, your bell says so." backLabel="Home" onBack={() => navigate('/interviews')} />
       : <UnavailableNotice error={error} what="this round" source="Rounds are read from the interviews tenant" onRetry={refresh} />;
   }
   return <LoadingState label="Opening the round…" />;

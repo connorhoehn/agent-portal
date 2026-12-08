@@ -29,7 +29,7 @@ export default function PreparePage() {
   const [carried, setCarried] = useState<string | null>(null);
   useCrumbLabel(id, record ? `${record.candidate.name}, ${record.round.name}` : null);
   if (failure?.status === 404) {
-    return <RecordNotFound heading="Round" title="Round not found" body="There is no round here that you can open." backLabel="Home" onBack={() => navigate('/interviews')} />;
+    return <RecordNotFound heading="Round" title="Round not found" body="There is no round here that you can open. If you were taken off it, your bell says so." backLabel="Home" onBack={() => navigate('/interviews')} />;
   }
   if (error && !record) return <UnavailableNotice error={error} what="this round" source="Rounds are read from the interviews tenant" onRetry={refresh} />;
   if (!record) return <FlushDetailFrame><DetailPage title="Prepare" breadcrumbs={base}><T size="sm" tone="tertiary">Loading the round…</T></DetailPage></FlushDetailFrame>;

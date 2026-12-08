@@ -5,6 +5,7 @@ import { HUGO, WEN, interviewApplicationsFixture, interviewOpeningsFixture, inte
 import {
   ASSIGN_LIMITS, answerSeat, applyReassignment, assignProblemsLine, checkAnswer, checkAssignment, checkReassignment, interviewIdFor, newInterview,
   newlySeated,
+  unseated,
 } from '../assign.js';
 import type { Interview } from '../types.js';
 
@@ -155,6 +156,13 @@ describe('reassigning', () => {
     const change = applyReassignment(accepted, { leadId: HUGO, panelIds: [WEN] });
     expect(change).toEqual({ leadId: HUGO, panelIds: [WEN], state: 'assigned', acceptances: [] });
     expect(newlySeated(accepted, { leadId: HUGO, panelIds: [WEN] })).toEqual([HUGO, WEN]);
+  });
+
+  it('the people taken off a round are the ones told; someone moved between seats is not taken off (CA-27)', () => {
+    const accepted: Interview = { ...interviewsFixture.rows().find((i) => i.id === 'iv-n5z9f2cq')! };
+    expect(unseated(accepted, { leadId: HUGO, panelIds: [WEN] })).toEqual([]);
+    expect(unseated(accepted, { leadId: THIRD, panelIds: [HUGO] })).toEqual([WEN]);
+    expect(unseated(accepted, { leadId: WEN, panelIds: [HUGO, THIRD] })).toEqual([]);
   });
 
   it('nothing changes once the call has started or for a cancelled round, and a no-op is refused', () => {
