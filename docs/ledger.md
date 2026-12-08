@@ -180,7 +180,7 @@ Built and hardened through 10 November; nothing has changed since the interviews
 
 | Id | Item | Evidence | Status | Next action | Size |
 |---|---|---|---|---|---|
-| V-1 | The capability catalogue is 652 characters under the context-window limit, so the next capability has to trim first. | `docs/voice-navigator-gaps.md` "Coverage (10 November)"; `portal/src/lib/voice/__tests__/contextWindow.test.ts:129` | Open | Trim or split the catalogue per tenant before adding Candidates or access capabilities | M |
+| V-1 | Each tenant's voice session now carries only the capabilities its own kinds take, and the size guard runs per tenant and role. Headroom under the limit: orgiq about 1,800 characters at its largest role (sme about 2,400), social 12,300, assessment 13,700, pipelines 14,300, access 17,600. An orgiq addition larger than about 1,800 characters still has to trim first. | `docs/voice-navigator-gaps.md` "V-1: the catalogue per tenant"; `portal/src/lib/voice/__tests__/contextWindow.test.ts`; `middleware/src/lib/voice/__tests__/catalogueCapabilities.test.ts` | Done | Candidates and access capabilities have room. For orgiq, trim or split by role first if it grows | M |
 | V-3 | No real session has run in a deployed environment, and the four and a half silent minutes of 9 November have no proven cause. | `docs/next-steps.md:460`, `:767` | Open | Cloud-side; diagnostics are in place for the next occurrence | S |
 
 ## Meeting assistant and learning loop
