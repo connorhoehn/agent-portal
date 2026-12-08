@@ -5,7 +5,7 @@ import type { SaidSource } from '../speak/store.js';
 import { atEnd } from '../pad/milo-writer.js';
 import { functionOf } from '../testcases/render.js';
 import { hasPad } from './context.js';
-import { TESTS_NOT_ADDED, testsAddedLine, type MiloInterview } from './deps.js';
+import { deps, TESTS_NOT_ADDED, testsAddedLine, type MiloInterview } from './deps.js';
 import { entryOf } from './helper.js';
 import { argsOf, padMayAsk, writePad } from './pad-write.js';
 import { PAD_TOOL_ARGS_BYTES } from './schema.js';
@@ -44,21 +44,26 @@ export const PAD_ADD_TESTS: ServerToolDef<MiloInterview, SaidSource> = {
   maxArgsBytes: PAD_TOOL_ARGS_BYTES,
   offered: hasPad,
   mayAsk: padMayAsk,
-  run: (interview, _askedBy, args) => writePad(interview, async (step) => {
-    const a = argsOf(args);
-    const { text, language, questions } = step;
-    const question = questionForPad(questions, text, language);
-    const made = testCasesFor(a['cases'], { pad: text, language, question, fn: functionOf(text, language) ?? entryOf(question?.starter, language), count: a['count'], requested: a['requested'], request: a['request'] });
-    if (!made.ok) return step.refuse(TESTS_NOT_ADDED);
-    // Strings that could carry the algorithm (words, a long one, or many short ones): the batch is judged like a helper, and
-    // refused with no question to judge by.
-    if (made.needsVerdict) {
-      if (!step.prompts.length) return step.refuse(TESTS_NOT_ADDED);
-      const verdict = await step.judge({ questions: step.prompts, code: made.block, entries: step.entries, kind: 'tests' });
-      if (verdict !== 'helper') return step.refuse(TESTS_NOT_ADDED);
-    }
-    step.done(testsAddedLine(made.count, made.checked, made.missing, made.assumed, made.unchecked), 'tests');
-    step.kind('tests');
-    return atEnd(made.block);
-  }, { testsBatch: true }),
+  run: async (interview, _askedBy, args) => {
+    // The kit's expected values (row C-8) are the interviewers': read here, and a case Milo writes keeps its expected value only when they agree.
+    const expected = await deps().expectedValues(interview).catch(() => ({} as Record<string, Array<{ input: string; output: string }>>));
+    return writePad(interview, async (step) => {
+      const a = argsOf(args);
+      const { text, language, questions } = step;
+      const found = questionForPad(questions, text, language);
+      const question = found && expected[found.id] ? { ...found, expectedValues: expected[found.id] } : found;
+      const made = testCasesFor(a['cases'], { pad: text, language, question, fn: functionOf(text, language) ?? entryOf(question?.starter, language), count: a['count'], requested: a['requested'], request: a['request'] });
+      if (!made.ok) return step.refuse(TESTS_NOT_ADDED);
+      // Strings that could carry the algorithm (words, a long one, or many short ones): the batch is judged like a helper, and
+      // refused with no question to judge by.
+      if (made.needsVerdict) {
+        if (!step.prompts.length) return step.refuse(TESTS_NOT_ADDED);
+        const verdict = await step.judge({ questions: step.prompts, code: made.block, entries: step.entries, kind: 'tests' });
+        if (verdict !== 'helper') return step.refuse(TESTS_NOT_ADDED);
+      }
+      step.done(testsAddedLine(made.count, made.checked, made.missing, made.assumed, made.unchecked), 'tests');
+      step.kind('tests');
+      return atEnd(made.block);
+    }, { testsBatch: true });
+  },
 };

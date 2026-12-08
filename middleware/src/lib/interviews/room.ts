@@ -34,7 +34,7 @@ export interface RoomQuestion {
   /** The question's starting board, for a board round (WHITEBOARD-PLAN step 2); absent when it has none. */
   board?: KitBoard;
   /** The answer key (answer-key.ts): the room is read only by its seats, the lead and the panel; absent when it has none. */
-  answerKey?: Pick<KitQuestion, 'providedDesign' | 'designQuestions' | 'redFlags'>;
+  answerKey?: Pick<KitQuestion, 'providedDesign' | 'designQuestions' | 'redFlags' | 'referenceSolution' | 'expectedValues'>;
 }
 
 /** C5's room view: what `GET /api/interviews/interviews/:id/room` answers, for the lead and the panel only. */
@@ -82,7 +82,7 @@ export function roomView(i: Interview, opening: Opening, candidateName: string, 
       const starter = PAD_ORDER.flatMap((language) => (q.starter?.[language] ? [{ language, code: q.starter[language]! }] : []));
       return [{ id: q.id, prompt: q.prompt, followUps: [...q.followUps], competencyId: q.competencyId, competency: names.get(q.competencyId) ?? null, starter,
         ...(q.board ? { board: structuredClone(q.board) } : {}),
-        ...(hasAnswerKey(q) ? { answerKey: structuredClone({ providedDesign: q.providedDesign, designQuestions: q.designQuestions, redFlags: q.redFlags }) } : {}) }];
+        ...(hasAnswerKey(q) ? { answerKey: structuredClone({ providedDesign: q.providedDesign, designQuestions: q.designQuestions, redFlags: q.redFlags, referenceSolution: q.referenceSolution, expectedValues: q.expectedValues }) } : {}) }];
     }),
     competencies: structuredClone(competenciesOfRound(opening.kit, i.roundId)),
     revision: i.revision,

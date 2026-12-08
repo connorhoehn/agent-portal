@@ -28,7 +28,7 @@
 
 import {
   OPENING_STATES, PAD_LANGUAGES, RED_FLAG_GROUPS, ROUND_SURFACES, ROUND_TYPES,
-  type InterviewsWorld, type KitBoard, type KitDesignQuestion, type KitRedFlag, type RedFlagGroup, type KitCompetency, type KitQuestion, type KitRound, type OpeningDetails, type OpeningKit, type OpeningState,
+  type InterviewsWorld, type KitBoard, type KitDesignQuestion, type KitRedFlag, type KitExpectedValue, type RedFlagGroup, type KitCompetency, type KitQuestion, type KitRound, type OpeningDetails, type OpeningKit, type OpeningState,
   type PadLanguage, type RoundSurface, type RoundType,
 } from './types.js';
 import { boardElement } from './board/elements.js';
@@ -62,6 +62,10 @@ export const KIT_LIMITS = {
   /** The answer key's red flags, and each one's length. */
   redFlags: 12,
   redFlag: 200,
+  /** A coding question's reference solution (code) and its expected values, each input and output as JSON text (row C-8). */
+  referenceSolution: 8000,
+  expectedValues: 12,
+  expectedValue: 400,
   minutesMin: 15,
   minutesMax: 180,
 } as const;
@@ -460,6 +464,39 @@ function answerKey(p: Problems, q: Record<string, unknown>, at: string, n: numbe
       });
     }
   }
+  const solution = text(q['referenceSolution']);
+  if (solution) {
+    if (behavioural) p.add(`${at}.referenceSolution`, `Question ${n} is for a behavioural round; a reference solution belongs to a coding question.`);
+    else if (solution.length > KIT_LIMITS.referenceSolution) p.add(`${at}.referenceSolution`, `Question ${n}'s reference solution is longer than ${KIT_LIMITS.referenceSolution} characters.`);
+    else out.referenceSolution = solution;
+  }
+  const expected = q['expectedValues'];
+  if (expected !== undefined && expected !== null) {
+    const list = Array.isArray(expected) ? expected : null;
+    if (!list) p.add(`${at}.expectedValues`, `Question ${n}'s expected values could not be read; add them again.`);
+    else if (list.length > 0 && behavioural) p.add(`${at}.expectedValues`, `Question ${n} is for a behavioural round; expected values belong to a coding question.`);
+    else if (list.length > KIT_LIMITS.expectedValues) p.add(`${at}.expectedValues`, `Question ${n} has more than ${KIT_LIMITS.expectedValues} expected values.`);
+    else if (list.length > 0) {
+      out.expectedValues = list.map((raw, j): KitExpectedValue => {
+        const e = isRecord(raw) ? raw : {};
+        const k = `${at}.expectedValues.${j}`;
+        const input = p.str(`${k}.input`, e['input'], KIT_LIMITS.expectedValue,
+          `Expected value ${j + 1} on question ${n} needs an input; write the arguments as a list, for example [[2, 7, 11, 15], 9].`,
+          `Expected value ${j + 1}'s input on question ${n} is longer than ${KIT_LIMITS.expectedValue} characters.`);
+        const output = p.str(`${k}.output`, e['output'], KIT_LIMITS.expectedValue,
+          `Expected value ${j + 1} on question ${n} needs an output, for example [0, 1].`,
+          `Expected value ${j + 1}'s output on question ${n} is longer than ${KIT_LIMITS.expectedValue} characters.`);
+        if (input && !Array.isArray(parseJson(input))) p.add(`${k}.input`, `Expected value ${j + 1}'s input on question ${n} must be the arguments as a list, for example [[2, 7, 11, 15], 9].`);
+        if (output && parseJson(output) === undefined) p.add(`${k}.output`, `Expected value ${j + 1}'s output on question ${n} must be a value such as [0, 1], 42, "abc" or true.`);
+        return { input, output };
+      });
+    }
+  }
+}
+
+/** JSON text read, or undefined when it is not JSON. */
+function parseJson(s: string): unknown {
+  try { return JSON.parse(s); } catch { return undefined; }
 }
 
 /** Two items with one id, or two rounds or competencies with one name. */

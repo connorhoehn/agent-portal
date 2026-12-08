@@ -68,7 +68,12 @@ export interface KitQuestion {
   providedDesign?: { name: string; elements: Array<Record<string, unknown>> };
   designQuestions?: KitDesignQuestion[];
   redFlags?: KitRedFlag[];
+  /** A coding question's reference solution and expected values (row C-8): the interviewers' only; Milo checks his test cases against the expected values. */
+  referenceSolution?: string;
+  expectedValues?: KitExpectedValue[];
 }
+/** One expected value: the arguments as a JSON list and the output as JSON. */
+export interface KitExpectedValue { input: string; output: string }
 export interface OpeningKit { rounds: KitRound[]; competencies: KitCompetency[]; questions: KitQuestion[] }
 
 /** GET /openings: a row gains the kit at a glance. */

@@ -9,7 +9,7 @@
 import type { KitQuestion, PadLanguage } from '../types.js';
 import { parseToolCases } from '../testcases/parse.js';
 import { functionOf, renderTestCases, type TestCase } from '../testcases/render.js';
-import { referenceFor } from './references.js';
+import { questionReference } from './references.js';
 
 /** At most this many cases in one call (the catalogue's schema says the same). */
 export const MAX_TEST_CASES = 20;
@@ -97,7 +97,7 @@ export function testCasesFor(cases: unknown, at: { pad: string; language: PadLan
   const count = typeof at.count === 'number' && Number.isInteger(at.count) ? Math.max(1, Math.min(MAX_TEST_CASES, at.count)) : MAX_TEST_CASES;
   const parsed = parseToolCases(cases, { pad: at.pad, max: MAX_OFFERED_CASES });
   if (!parsed.ok) return { ok: false };
-  const reference = at.question ? referenceFor(at.question.id) : null;
+  const reference = at.question ? questionReference(at.question) : null;
   const requested = requestedOf(at.requested);
   const said = typeof at.request === 'string' ? at.request : '';
   const requestedCase = (args: unknown[], covers: string): TestCase => {
@@ -118,6 +118,8 @@ export function testCasesFor(cases: unknown, at: { pad: string; language: PadLan
     if (!reference) all.push({ args: c.args, ...(kind ? { covers: kind } : {}) });
     else if (verdict === true) all.push({ args: c.args, expected: c.expected, ...(kind ? { covers: kind } : {}) });
     else if (kind && verdict === null) all.push(requestedCase(c.args, kind));
+    // An input the kit's expected values do not list: kept as an input, with no expected value (row C-8).
+    else if (verdict === null && reference.partial) all.push({ args: c.args });
   }
   // The first case for each asked-for kind stays whatever the count; the spares fill the rest (the first `count` in all).
   const firsts = requested.map((r) => all.find((c) => c.covers === r)).filter((c): c is TestCase => !!c);

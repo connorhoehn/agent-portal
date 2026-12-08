@@ -84,6 +84,8 @@ export interface MiloToolDeps {
   heard: (interview: Interview) => Promise<HeardLine[]>;
   /** The round's answer key as text (answer-key.ts `answerKeyText`): what Milo must never say. A throw: unread, so nothing is said. */
   answerKey: (interview: Interview) => Promise<string[]>;
+  /** The round's coding questions' expected values from the kit, by question id (row C-8): pad_add_tests checks its cases against them. */
+  expectedValues: (interview: Interview) => Promise<Record<string, Array<{ input: string; output: string }>>>;
   /** One probing question for the candidate, written for the topic (probe.ts), not yet checked; null: none. */
   prober: (interview: Interview, input: ProbeInput) => Promise<string | null>;
   /** A person's display name from the directory, or null (no account here). */
@@ -145,6 +147,7 @@ const DEFAULTS: MiloToolDeps = {
   },
   heard: lastHeard,
   answerKey: async (interview) => answerKeyText(await kitQuestions(interview)),
+  expectedValues: async (interview) => Object.fromEntries((await kitQuestions(interview)).filter((q) => q.expectedValues?.length).map((q) => [q.id, q.expectedValues!.map((v) => ({ ...v }))])),
   prober: async (interview, input) => (await import('./probe.js')).writeProbe(interview, input),
   personName: async (userId) => {
     const { listUsers } = await import('../../../providers/identity.js');

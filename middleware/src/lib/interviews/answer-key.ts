@@ -11,7 +11,7 @@ import type { Interview, KitBoard, KitQuestion, Opening } from './types.js';
 import { scopeBoardIds } from './board/elements.js';
 
 /** The fields only the interviewers read. */
-export const ANSWER_KEY_FIELDS = ['providedDesign', 'designQuestions', 'redFlags'] as const;
+export const ANSWER_KEY_FIELDS = ['providedDesign', 'designQuestions', 'redFlags', 'referenceSolution', 'expectedValues'] as const;
 
 /** A kit question as the candidate's side may hold it: no answer key. */
 export type CandidateQuestion = Omit<KitQuestion, typeof ANSWER_KEY_FIELDS[number]>;
@@ -36,6 +36,8 @@ export function answerKeyText(questions: readonly KitQuestion[]): string[] {
     for (const e of q.providedDesign?.elements ?? []) if (typeof e['text'] === 'string' && e['text'].trim()) out.push(e['text']);
     for (const d of q.designQuestions ?? []) { out.push(d.text); if (d.answer) out.push(d.answer); }
     for (const f of q.redFlags ?? []) out.push(f.text);
+    // The reference solution, a line at a time: five words of it in Milo's mouth would be the answer (row C-8).
+    for (const l of (q.referenceSolution ?? '').split('\n')) if (l.trim()) out.push(l);
   }
   return out;
 }

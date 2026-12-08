@@ -560,3 +560,32 @@ describe('the line the interviewer reads to the candidate when a round starts', 
     expect(messages(refused)).toEqual(expect.arrayContaining([`Round 1's line to read out is longer than ${KIT_LIMITS.intro} characters.`]));
   });
 });
+
+describe('a coding question\'s reference solution and expected values (row C-8)', () => {
+  const at = (q: Record<string, unknown>, id = 'q-be-twosum') => {
+    const kit = seedKit('op-backend') as unknown as { questions: Array<Record<string, unknown>> };
+    const i = kit.questions.findIndex((x) => x['id'] === id);
+    Object.assign(kit.questions[i]!, q);
+    return { i, r: checkKit(kit) };
+  };
+
+  it('keeps a reference solution and expected values, trimmed', () => {
+    const { i, r } = at({ referenceSolution: ' def two_sum(nums, target):\n    return [0, 1] ', expectedValues: [{ input: ' [[2, 7, 11, 15], 9] ', output: '[0, 1]' }] });
+    expect(paths(r)).toEqual([]);
+    const q = r.ok ? r.value.questions[i]! : null;
+    expect(q?.referenceSolution).toBe('def two_sum(nums, target):\n    return [0, 1]');
+    expect(q?.expectedValues).toEqual([{ input: '[[2, 7, 11, 15], 9]', output: '[0, 1]' }]);
+    const empty = at({ referenceSolution: '  ', expectedValues: [] });
+    expect(empty.r.ok && !('referenceSolution' in empty.r.value.questions[empty.i]!) && !('expectedValues' in empty.r.value.questions[empty.i]!)).toBe(true);
+  });
+
+  it('refuses an input that is not a list of arguments, an output that is not a value, too many, and either on a behavioural question', () => {
+    const { i, r } = at({ expectedValues: [{ input: '9', output: '[0, 1]' }, { input: '[[1], 1]', output: 'zero' }] });
+    expect(paths(r)).toEqual([`questions.${i}.expectedValues.0.input`, `questions.${i}.expectedValues.1.output`]);
+    const many = at({ expectedValues: Array.from({ length: KIT_LIMITS.expectedValues + 1 }, () => ({ input: '[1]', output: '1' })) });
+    expect(paths(many.r)).toEqual([`questions.${many.i}.expectedValues`]);
+    const em = seedKit('op-em') as unknown as { questions: Array<Record<string, unknown>> };
+    Object.assign(em.questions[0]!, { referenceSolution: 'x', expectedValues: [{ input: '[1]', output: '1' }] });
+    expect(paths(checkKit(em as unknown as OpeningKit))).toEqual(['questions.0.referenceSolution', 'questions.0.expectedValues']);
+  });
+});

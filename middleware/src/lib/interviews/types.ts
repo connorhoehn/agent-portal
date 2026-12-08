@@ -120,7 +120,17 @@ export interface KitQuestion {
   designQuestions?: KitDesignQuestion[];
   /** What a weak design shows, grouped: the lead's unchecked checklist on the scorecard (never auto-scored). */
   redFlags?: KitRedFlag[];
+  /** A coding question's reference solution, as code (row C-8): the interviewers' to read beside the pad; never run, never shown to the candidate. */
+  referenceSolution?: string;
+  /**
+   * A coding question's expected values (row C-8): an input (the arguments as a JSON array, e.g. `[[2, 7, 11, 15], 9]`) and the
+   * output it must give (JSON, e.g. `[0, 1]`). Milo's `pad_add_tests` writes a case's expected value only when this list (or
+   * the question's built-in reference) agrees with it.
+   */
+  expectedValues?: KitExpectedValue[];
 }
+
+export interface KitExpectedValue { input: string; output: string }
 
 export const RED_FLAG_GROUPS = ['over-engineering', 'responsibility', 'naming', 'other'] as const;
 export type RedFlagGroup = typeof RED_FLAG_GROUPS[number];
