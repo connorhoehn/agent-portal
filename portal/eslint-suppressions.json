@@ -19,11 +19,6 @@
       "count": 2
     }
   },
-  "src/components/canary/setup/PromptEditorStep.tsx": {
-    "ui-components/no-arbitrary-token-values": {
-      "count": 1
-    }
-  },
   "src/components/canary/setup/VersionPickerStep.tsx": {
     "ui-components/no-arbitrary-token-values": {
       "count": 2
@@ -225,11 +220,6 @@
     }
   },
   "src/pages/capabilities/prompts/InferenceSettings.tsx": {
-    "ui-components/no-arbitrary-token-values": {
-      "count": 1
-    }
-  },
-  "src/pages/capabilities/prompts/TemplateHighlighted.tsx": {
     "ui-components/no-arbitrary-token-values": {
       "count": 1
     }
