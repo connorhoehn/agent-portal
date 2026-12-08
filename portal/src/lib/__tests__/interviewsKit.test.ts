@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  BOARD_ROUND_INTRO, TECHNICAL_ROUND_INTRO, offeredIntro, blankQuestion, blankRound, changesLine, kitChanges, kitLine, kitTitle, moved, newId, padLine, problemsByPath, roundHasPad, rowsWithProblems, starterLine,
+  BOARD_ROUND_INTRO, TECHNICAL_ROUND_INTRO, offeredIntro, blankQuestion, blankRound, changesLine, kitChanges, kitLine, kitTitle, moved, newId, padLine, problemsByPath, rebaseKit, roundHasPad, rowsWithProblems, starterLine,
   toggledCompetency, withoutCompetency, type OpeningKit,
 } from '../interviewsKit.ts';
 
@@ -112,4 +112,28 @@ test('C-33 (CA-24): the state question names what the opening still has and that
   assert.equal(openingTakesWork('open'), true);
   assert.equal(openingTakesWork('paused'), false);
   assert.equal(openingTakesWork('closed'), false);
+});
+
+test('rebaseKit lays a stale draft on the kit someone else saved; a row both changed keeps theirs and counts (CA-30)', () => {
+  const theirs = structuredClone(KIT);
+  theirs.rounds[0]!.name = 'Coding, pairs';
+  const mine = structuredClone(KIT);
+  mine.rounds[1]!.minutes = 30;
+  mine.questions.push(blankQuestion('q-3', 'behavioural', 'c-1'));
+  mine.questions.splice(0, 1);
+  const out = rebaseKit(KIT, mine, theirs);
+  assert.equal(out.clashes, 0);
+  assert.deepEqual(out.kit.rounds.map((r) => [r.name, r.minutes]), [['Coding, pairs', 60], ['Leadership', 30]]);
+  assert.deepEqual(out.kit.questions.map((q) => q.id), ['q-2', 'q-3']);
+  const both = structuredClone(KIT);
+  both.rounds[0]!.name = 'Coding, solo';
+  const clash = rebaseKit(KIT, both, theirs);
+  assert.equal(clash.clashes, 1);
+  assert.equal(clash.kit.rounds[0]!.name, 'Coding, pairs');
+  const gone = structuredClone(KIT);
+  gone.questions.splice(1, 1);
+  const edited = structuredClone(KIT);
+  edited.questions[1]!.prompt = 'Two, sharper';
+  assert.equal(rebaseKit(KIT, edited, gone).clashes, 1);
+  assert.deepEqual(rebaseKit(KIT, edited, gone).kit.questions.map((q) => q.id), ['q-1']);
 });

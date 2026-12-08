@@ -258,6 +258,53 @@ export function kitChanges(before: OpeningKit, after: OpeningKit): string[] {
   return out;
 }
 
+/**
+ * Someone else saved the kit while this draft was open (CA-30): their kit with this draft's edits laid on top. A row
+ * only this draft changed (added, edited or removed) takes the draft's change; a row both changed, or one they removed
+ * that this draft edited, keeps theirs and counts as a clash, for the person to look at again. Their order stands; rows
+ * this draft added go at the end of their list.
+ */
+export function rebaseKit(base: OpeningKit, mine: OpeningKit, theirs: OpeningKit): { kit: OpeningKit; clashes: number } {
+  let clashes = 0;
+  const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+  const list = <T extends { id: string }>(b: readonly T[], m: readonly T[], t: readonly T[]): T[] => {
+    const was = new Map(b.map((x) => [x.id, x]));
+    const mineBy = new Map(m.map((x) => [x.id, x]));
+    const theirsBy = new Map(t.map((x) => [x.id, x]));
+    const out: T[] = [];
+    for (const row of t) {
+      const before = was.get(row.id);
+      const my = mineBy.get(row.id);
+      if (!before) { out.push(row); continue; } // theirs alone added it
+      const theyChanged = !same(before, row);
+      if (!my) { if (theyChanged) { clashes++; out.push(row); } continue; } // removed here
+      if (same(before, my)) { out.push(row); continue; } // untouched here
+      if (theyChanged && !same(row, my)) clashes++;
+      out.push(theyChanged ? row : my);
+    }
+    for (const row of m) {
+      if (was.has(row.id)) { if (!theirsBy.has(row.id) && !same(was.get(row.id), row)) clashes++; continue; }
+      if (!theirsBy.has(row.id)) out.push(row); // added here
+    }
+    return out;
+  };
+  const kit = {
+    rounds: list(base.rounds, mine.rounds, theirs.rounds),
+    competencies: list(base.competencies, mine.competencies, theirs.competencies),
+    questions: list(base.questions, mine.questions, theirs.questions),
+  };
+  return { kit, clashes };
+}
+
+/** The opening as it is saved now, for laying a stale draft on (CA-30). Null on any failure. */
+export async function readOpening(openingId: string): Promise<OpeningRecord | null> {
+  try {
+    const r = await fetch(`${INTERVIEWS_API}/openings/${encodeURIComponent(openingId)}`, { credentials: 'include' });
+    if (!r.ok) return null;
+    return ((await r.json()) as { opening?: OpeningRecord }).opening ?? null;
+  } catch { return null; }
+}
+
 export const detailsChanged = (a: OpeningDetails, b: OpeningDetails): boolean => JSON.stringify(a) !== JSON.stringify(b);
 
 /** "1 question added · the details" — a change list for a prompt, or null when nothing changed. */

@@ -25,7 +25,7 @@ import { useCapabilities } from '../../lib/capabilities';
 import { INTERVIEWS_API, ROUND_TYPE_LABELS, byStageLine, candidateHref, type ItemsResponse, nextInterviewLine, type PipelineEntry, type RoundType } from '../../lib/interviews';
 import {
   OPENING_STATE_LABELS, PAD_LANGUAGES, kitCopiedLine, openingStateQuestion, PAD_LANGUAGE_LABELS, changesLine, detailsChanged, detailsOf, kitChanges, kitOf, padLine, problemsByPath,
-  moneyLine, openingMoneyPath, readsOpeningMoney, saveDetails, saveKit, starterLine, type OpeningMoney, type KitCompetency, type KitQuestion, type KitRound, type OpeningDetails, type OpeningKit, type OpeningRecord, type OpeningListRow,
+  moneyLine, openingMoneyPath, readOpening, readsOpeningMoney, rebaseKit, saveDetails, saveKit, starterLine, type OpeningMoney, type KitCompetency, type KitQuestion, type KitRound, type OpeningDetails, type OpeningKit, type OpeningRecord, type OpeningListRow,
 } from '../../lib/interviewsKit';
 import { Dash, NoHiringManagerAlert, PersonCell, ResultChip, StageChip } from './interviewsCells';
 import { KitEditor, type OpenRow } from './KitEditor';
@@ -325,10 +325,36 @@ function OpeningEditor({ opening, money, trail, onSaved }: { opening: OpeningRec
     }
   };
 
+  /**
+   * Someone else saved while this draft was open (CA-30): load theirs and lay this draft's edits on top, so a second
+   * Save keeps both instead of asking for everything to be typed again. Rows both people changed show theirs.
+   */
+  const rebaseOnTheirs = async (savedDetails: boolean): Promise<{ error: string }> => {
+    const latest = await readOpening(base.id);
+    if (!latest) return { error: 'Someone else saved this opening while you were editing, and theirs could not be read. Your changes are still on the page: try Save again.' };
+    const merged = rebaseKit(kitOf(base), kit, kitOf(latest));
+    const theirDetails = detailsOf(latest, baseCap);
+    const before = detailsOf(base, baseCap);
+    const keep: OpeningDetails = { ...theirDetails };
+    if (!savedDetails) {
+      for (const k of Object.keys(details) as Array<keyof OpeningDetails>) {
+        if (JSON.stringify(details[k]) !== JSON.stringify(before[k])) (keep as Record<keyof OpeningDetails, unknown>)[k] = details[k];
+      }
+    }
+    setBase(latest);
+    setKit(merged.kit);
+    setDetails(keep);
+    setProblems(new Map());
+    const clash = merged.clashes === 0 ? ''
+      : ` ${merged.clashes === 1 ? 'One row you both changed shows' : `${merged.clashes} rows you both changed show`} their version: look at ${merged.clashes === 1 ? 'it' : 'them'} again.`;
+    return { error: `Someone else saved this opening while you were editing. Their changes are loaded and yours are kept on top.${clash} Save again to keep the result.` };
+  };
+
   const save = async (): Promise<{ error: string } | { receipt: string }> => {
     let latest = base;
     if (detailsDiff) {
       const r = await saveDetails(base.id, latest.revision, details);
+      if (!r.ok && r.stale) return rebaseOnTheirs(false);
       if (!r.ok) { showProblems(r.fields, 'details'); return { error: r.error }; }
       latest = r.opening;
       setBase(latest);
@@ -336,6 +362,7 @@ function OpeningEditor({ opening, money, trail, onSaved }: { opening: OpeningRec
     }
     if (kitDiff.length) {
       const r = await saveKit(base.id, latest.revision, kit);
+      if (!r.ok && r.stale) return rebaseOnTheirs(detailsDiff);
       if (!r.ok) { showProblems(r.fields, 'kit'); return { error: detailsDiff ? `The details were saved. ${r.error}` : r.error }; }
       latest = r.opening;
     }
