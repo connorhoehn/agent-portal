@@ -235,6 +235,8 @@ function RecordWorkspace({ record, trail }: { record: InterviewRecordView; trail
   const left = (
     <Stack gap="md" className="h-full min-h-0 min-w-0 pr-3" data-testid="interviews-record-body">
       {!standIn && <DetailSection variant="heading" as="h2" first title="Recording" data-testid="interviews-record-recording">{recordingPart}</DetailSection>}
+      {/* A board round's moments are its reveals of the provided design (ledger C-23), above the board so they stay in view. */}
+      {board && reveals.length > 0 && <Stack gap="none" className="shrink-0">{moments}</Stack>}
       {board
         ? <Stack gap="xs" className="min-h-0 flex-1" data-testid="interviews-record-board-section">
             <Inline gap="sm" align="baseline" wrap={false}>
