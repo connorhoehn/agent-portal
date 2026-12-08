@@ -1,5 +1,6 @@
 // Pure deck-page logic, kept apart from React so `node --test` covers it.
 
+import { ASSISTANT_NAME } from '../../lib/assistantName.ts';
 import type { DeckDetailCore as DeckDetail, DeckPendingRun, DeckRunRef, DeckRevisionInfo, DeckRunState, DeckSpec } from './deckApi.ts';
 
 export const DECK_PREVIEW_DEBOUNCE_MS = 400;
@@ -22,6 +23,30 @@ export function openRevisionId(deck: Pick<DeckDetail, 'revisions' | 'activeRevis
   if (deck.activeRevisionId && deck.revisions.some((r) => r.id === deck.activeRevisionId && r.specAvailable !== false)) return deck.activeRevisionId;
   return deck.revisions.find(r => r.specAvailable !== false)?.id ?? null;
 }
+
+/**
+ * Who wrote a version, in words (AG-35, ledger CO-8: the history menu read "v2 Agent: <instruction>" with no
+ * person and no time). `producedBy` is `person:<sub>` or `operations:<sub>` for a person's save or in-place
+ * edit, `agent:<tenant>`, `generated` or a run id for the assistant, `template:` or `sample:` for a starting deck.
+ * Another person is "a teammate": the menu has no directory, and an id is never shown.
+ */
+export function revisionAuthor(producedBy: string | undefined, selfSub: string | null | undefined): string | null {
+  if (!producedBy) return null;
+  const [kind, rest] = producedBy.includes(':') ? [producedBy.slice(0, producedBy.indexOf(':')), producedBy.slice(producedBy.indexOf(':') + 1)] : [producedBy, ''];
+  if (kind === 'person' || kind === 'operations') return selfSub && rest === selfSub ? 'you' : 'a teammate';
+  if (kind === 'agent' || kind === 'generated' || /^run[-_]/.test(producedBy)) return ASSISTANT_NAME;
+  if (kind === 'template' || kind === 'sample') return 'a template';
+  return null;
+}
+
+/** A version's line in the history menu: its label, who wrote it and when. */
+export function revisionDescription(r: { label: string; producedBy?: string; createdAt?: string }, selfSub: string | null | undefined): string {
+  const author = revisionAuthor(r.producedBy, selfSub);
+  return [r.label, author && `by ${author}`, r.createdAt].filter(Boolean).join(' · ');
+}
+
+/** The label a restore writes on the new version. */
+export const restoredLabel = (seq: number) => `Restored from v${seq}`;
 
 /** Revisions as the editor's picker takes them (createdAt pre-formatted by the host). */
 export function toEditorRevisions(

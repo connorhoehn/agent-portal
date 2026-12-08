@@ -16,7 +16,8 @@ import { DeckConflictBanner } from './DeckConflictBanner';
 import { deckSaveState } from './deckDocumentModel';
 import { useDeckCollaboration } from './useDeckCollaboration';
 import { useDeckDocument, type DeckDocumentApi, type DeckDocumentShape } from './useDeckDocument';
-import { DECK_EXPORTS, deckFileName, deckRenderKey, deckSourceOptions, revisionSeq } from './decksModel';
+import { DECK_EXPORTS, deckFileName, deckRenderKey, deckSourceOptions, restoredLabel, revisionDescription, revisionSeq } from './decksModel';
+import { useOptionalSession } from '../../lib/auth';
 import { ShareToSocialAction, ShareToSocialPanel } from './ShareToSocialAction';
 import { DeckPresenceSource } from './useDeckPresence';
 import { useDeckPreview } from './useDeckPreview';
@@ -129,9 +130,10 @@ function DeckEditorDocumentPage<D extends DeckDocumentShape & { title: string }>
   const collab = useDeckCollaboration();
   const {
     deck, loadError, reload, revisionId, specRevisionId, setRevisionId, spec, savedSpec, setSpec, specError, conflict, setConflict,
-    dirty, dirtyRef, active, editorRevisions, save, loadLatest, selectRevision, adoptRevision,
+    dirty, dirtyRef, active, editorRevisions, save, restore, loadLatest, selectRevision, adoptRevision,
   } = useDeckDocument(deckId, api, { ...(canAutoOpen ? { canAutoOpen } : {}), followLatest: props.followLatest });
   useCrumbLabel(deckId, deck?.title);
+  const selfSub = useOptionalSession()?.sub ?? null;
   const huddle = deck ? props.huddle?.(deck) : null;
   const call = useCallBlock(huddle?.channel ?? null, {
     compact: true,
@@ -223,9 +225,24 @@ function DeckEditorDocumentPage<D extends DeckDocumentShape & { title: string }>
     catch (error) { setSaveError(error instanceof Error ? error.message : 'The presentation could not be saved.'); }
     finally { savingNow.current = false; setSaving(false); }
   };
+  // An older version in view can be restored as the newest one (AG-35): the versions after it stay in the history.
+  const viewingOlder = !!revisionId && !!deck.activeRevisionId && revisionId !== deck.activeRevisionId;
+  const restoreVersion = async () => {
+    if (!revisionId || savingNow.current) return;
+    savingNow.current = true;
+    setSaving(true); setSaveError(null);
+    try { await restore(restoredLabel(revisionSeq(deck.revisions, revisionId))); }
+    catch (error) { setSaveError(error instanceof Error ? error.message : 'The version could not be restored.'); }
+    finally { savingNow.current = false; setSaving(false); }
+  };
   const notices = (
     <>
       {extras.notices}
+      {viewingOlder && !cannotEdit && !presenting && <Banner variant="info" data-testid={`${testIdPrefix}-older-version`}
+        action={<Button size="sm" variant="secondary" disabled={dirty || saving} title={dirty ? 'Save or undo your changes before restoring.' : undefined}
+          onClick={() => { void restoreVersion(); }} data-testid={`${testIdPrefix}-restore`}>{saving ? 'Restoring…' : 'Restore this version'}</Button>}>
+        {`You are looking at v${revisionSeq(deck.revisions, revisionId)}, an older version. Restoring it saves its slides as ${nextRevisionLabel(deck.revisions)}; later versions stay in the history.`}
+      </Banner>}
       {inPlaceError && !conflict && <InlineAlert tone="warning" data-testid={`${testIdPrefix}-inplace-error`}>{inPlaceError}</InlineAlert>}
       {saveError && !conflict && <Banner variant="error" title="Presentation could not be saved" data-testid={`${testIdPrefix}-save-error`}>{saveError}</Banner>}
       {refusal && !presenting && <InlineAlert tone="warning" data-testid={`${testIdPrefix}-save-blocked`}>{`Before saving: ${refusal}`}</InlineAlert>}
@@ -284,7 +301,7 @@ function DeckEditorDocumentPage<D extends DeckDocumentShape & { title: string }>
       <DropdownMenu trigger={<Inline gap="xs" align="center" wrap={false}><HistoryIcon size={14} /><T size="xs" weight="medium">{currentVersion}</T></Inline>}
         triggerLabel="Presentation versions" triggerVariant="default" align="end"
         sections={[{ label: 'Saved versions', items: editorRevisions.map(revision => ({
-          id: revision.id, label: `v${revisionSeq(deck.revisions, revision.id)}`, description: revision.label,
+          id: revision.id, label: `v${revisionSeq(deck.revisions, revision.id)}`, description: revisionDescription(revision, selfSub),
           active: revision.id === revisionId, disabled: revision.specAvailable === false || dirty || saving,
           disabledReason: revision.specAvailable === false ? 'Slide content unavailable · Metadata only' : dirty ? 'Save your changes before switching versions.' : saving ? 'Saving this version…' : undefined,
           onSelect: () => { setSaveError(null); selectRevision(revision.id); },

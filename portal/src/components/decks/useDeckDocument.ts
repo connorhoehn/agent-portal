@@ -18,7 +18,7 @@ export interface DeckDocumentShape {
 export interface DeckDocumentApi<D extends DeckDocumentShape> {
   getDeck: (deckId: string) => Promise<D>;
   getSpec: (deckId: string, revisionId: string, signal?: AbortSignal) => Promise<DeckSpec>;
-  saveRevision: (deckId: string, spec: DeckSpec, baseRevisionId: string | null, opts: { lockedSlideIds: string[] }) => Promise<{ id: string }>;
+  saveRevision: (deckId: string, spec: DeckSpec, baseRevisionId: string | null, opts: { lockedSlideIds: string[]; label?: string }) => Promise<{ id: string }>;
   isConflict: (err: unknown) => boolean;
 }
 
@@ -162,6 +162,33 @@ export function useDeckDocument<D extends DeckDocumentShape>(deckId: string, api
     }
   }, [deckId, revisionId, reload, deck?.lockedSlideIds]);
 
+  /**
+   * Restore the version in view (AG-35, ledger CO-8): its saved slides become a new newest version on top of
+   * the current head, labelled with where they came from, so nothing in between is lost and the restore itself
+   * shows in the history. Only from an older version with no unsaved edits; the head moving meanwhile is a conflict.
+   */
+  const restore = useCallback(async (label: string) => {
+    const head = deck?.activeRevisionId;
+    if (!savedSpec || !head || !revisionId || revisionId === head) throw new Error('Open an older version to restore it.');
+    savingRef.current = true;
+    try {
+      const saved = await apiRef.current.saveRevision(deckId, savedSpec, head, { lockedSlideIds: keptLockedIds(deck?.lockedSlideIds, savedSpec.slides), label });
+      loadedSpecFor.current = saved.id;
+      setRevisionId(saved.id); setConflict(false);
+      void reload();
+      return saved;
+    } catch (err) {
+      if (apiRef.current.isConflict(err)) {
+        setConflict(true);
+        void reload();
+        throw new Error(CONFLICT_MESSAGE);
+      }
+      throw err;
+    } finally {
+      savingRef.current = false;
+    }
+  }, [deckId, revisionId, reload, savedSpec, deck?.activeRevisionId, deck?.lockedSlideIds]);
+
   const loadLatest = useCallback(() => {
     loadedSpecFor.current = null;
     setConflict(false); setSpec(null); setSavedSpec(null);
@@ -188,6 +215,6 @@ export function useDeckDocument<D extends DeckDocumentShape>(deckId: string, api
   return {
     deck, loadError, reload, revisionId, setRevisionId, spec, savedSpec, setSpec, specError, conflict, setConflict,
     specRevisionId: loadedSpecFor.current,
-    dirty, dirtyRef, head, active, editorRevisions, save, loadLatest, selectRevision, adoptRevision,
+    dirty, dirtyRef, head, active, editorRevisions, save, restore, loadLatest, selectRevision, adoptRevision,
   };
 }
