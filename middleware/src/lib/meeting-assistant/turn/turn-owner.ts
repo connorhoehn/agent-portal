@@ -60,16 +60,6 @@ const KEPT_MS = 30_000;
 type Via = TurnSentence['via'];
 let owners = 0;
 
-/**
- * The one switch. A call whose policy has the turn contract (interviews) is on the turn owner by default (ledger M-2, decided
- * 7 December 2026: every film since phase 1 ran on it). `MILO_TURN_OWNER=0` (or `false`) puts it back on the old hands-free path;
- * that opt-out lasts one release and goes with the old path's deletion (M-3).
- */
-export function turnOwnerEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
-  const v = (env['MILO_TURN_OWNER'] ?? '').trim().toLowerCase();
-  return !(v === '0' || v === 'false' || v === 'off');
-}
-
 /** One finished sentence from one person's lane (the listening side's `sentence` event). */
 export interface OwnerSentence { userId: string; sentenceId: string; text: string; startMs: number; endMs: number }
 
@@ -625,6 +615,14 @@ export class TurnOwner implements HandsfreeRun {
 
   // ---------------------------------------------------------------------------------------------------------------------------
   // The hold button, "Have Milo ask", people coming and going
+
+  /** Whether this person gets the hold button: their role in the call, and the policy's answer for it (the same check a press makes). */
+  async mayHold(userId: string): Promise<boolean> {
+    if (this.closed) return false;
+    const { call, policy } = this.deps;
+    const role = await policy.roleOf(call, userId).catch(() => null);
+    return role !== null && policy.mayHold(call, role);
+  }
 
   async holdPress(userId: string): Promise<HoldResult> {
     if (this.closed || this.floor.paused) return { ok: false, reason: 'not-running' };

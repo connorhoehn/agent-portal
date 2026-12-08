@@ -29,7 +29,8 @@ import {
 } from './chat.js';
 import { isPrivateRead, meetingInstructions } from './instructions.js';
 import { limitsOfCall, linesForModels, payerOf, policyCallOf, policyForLobby, turnPolicyOf, type MeetingAssistantPolicy, type PolicyCall } from './policy.js';
-import { TurnOwner, turnOwnerEnabled } from './turn/turn-owner.js';
+import { TurnOwner } from './turn/turn-owner.js';
+import { OwnerSession } from './turn/owner-session.js';
 import type { TurnPolicy } from './turn/types.js';
 import { VoicedTimeline, TranscriptLag, attribute, splitBySpeaker } from './attribution.js';
 import { OUT_RATE } from './mixer.js';
@@ -58,14 +59,10 @@ import { checkBeforeClaim, expireProposalTurn, finishProposal, startProposal, ty
 import { DecisionWatcher, defaultWatcherDeps } from './decision-watcher.js';
 import { MAX_PROVIDER_ERRORS, type LiveMeetingSession, type ProviderErrorInfo, type SayOptions, type SessionEvents } from './session.js';
 import { trace } from './trace.js';
-import { handsfreeEnabled } from './handsfree-flag.js';
-import { HandsfreeTalking } from './handsfree/talking.js';
-import { HandsfreeRuntime } from './handsfree/runtime.js';
 import { createListeningSide } from './handsfree/listening.js';
 import { transcriptionMeter } from './usage-meter.js';
-import { createHandsfreeRules, handsfreeFamilyRules } from './handsfree/rules.js';
 import { openAiTranscriberFactory } from '../voice/openai-transcribe.js';
-import { HANDSFREE, type HandsfreeClock, type HandsfreeRules, type HandsfreeRun, type HeardLine, type ListeningSide } from './handsfree/types.js';
+import { type HandsfreeClock, type HandsfreeRun, type HeardLine, type ListeningSide } from './handsfree/types.js';
 import { APPROVED_MS_PER_CHAR, APPROVED_STREAM_LAG_MS, heardPart, pcmMs, saidSoFar, saidVerbatim, sayBoundMs, SAY_BREATH_MS, SAY_BREATH_WAIT_MS, SAY_QUIET_MAX_WAIT_MS, SAY_QUIET_STEP_MS, SAY_QUIET_WAIT_MS, SAY_SILENCE_MS, SAY_SILENCE_WAIT_MS, speakableText, type SayOutcome, type SayResult, type SayWithheldWhy } from './approved-speech.js';
 import { periodOf, periodRequests, sessionOf, type TranscriptLine, type AssistantRecord, type AssistantTurn, type TurnKind, type TurnStatus } from './types.js';
 
@@ -86,9 +83,6 @@ const TYPED_MENTION = new RegExp(`(^|[^\\w])@(?:${NAME_ALTERNATION})\\b`, 'i');
 export const addressesAssistant = (text: string): boolean => TYPED_MENTION.test(text) || findAddress(text) !== null;
 /** Replacements after an unexpected close (a dropped socket, a provider close) per call. */
 export const MAX_REPLACEMENTS = 3;
-/** With the turn owner on, the session it does not use is fed one silent frame this often, so the provider does not end it as idle (30 s). */
-export const OWNER_SESSION_KEEPALIVE_MS = 10_000;
-const OWNER_SESSION_SILENCE = Buffer.alloc(HANDSFREE.frameBytes);
 /** Replacements for a transcript stall (`checkHearing`) per call: their own budget, so a stall never spends a dropped socket's. */
 export const MAX_STALL_REPLACEMENTS = 2;
 /** The provider's session is replaced this long before its `expires_at` (about two hours after it starts). */
@@ -190,10 +184,10 @@ export interface RuntimeDeps {
   /** Who holds or held a seat in the call (lib/call-chat.ts `seatedUsers`). Default: the call chat runtime's. */
   seats?: (callId: string) => Promise<Array<{ userId: string; active: boolean }>>;
   /**
-   * The hands-free sides for one call (handsfree/: lane A's listening side, lane C's rules), used only when MEETING_ASSISTANT_HANDSFREE
-   * is on as the run starts. Absent (or null for this call): the call runs today's room-mix path even with the flag on.
+   * The per-person listening side for one call (handsfree/listening.ts), used by the turn owner for a call whose policy has the turn
+   * contract. Absent (or null for this call): the call runs the room-mix path.
    */
-  handsfree?: (call: PolicyCall, clock: HandsfreeClock, roster: () => readonly string[]) => { listening: ListeningSide; rules: HandsfreeRules } | null;
+  handsfree?: (call: PolicyCall, clock: HandsfreeClock, roster: () => readonly string[]) => { listening: ListeningSide } | null;
 }
 
 export interface FinishedEvent {
@@ -431,11 +425,9 @@ interface CallRun {
   echoLinesDropped: number;
   providerErrors: ProviderErrorInfo[];
   finished: boolean;
-  /** MEETING_ASSISTANT_HANDSFREE as this run started (handsfree-flag.ts): read once, kept for the run's whole life. */
+  /** The call's policy has the turn contract and a listening side is available: the turn owner hears and answers it. Read once as the run starts. */
   handsfree: boolean;
-  /** The open session's hands-free run (null when the run is not hands-free or no session is open). */
-  hf: HandsfreeRuntime | null;
-  /** The turn owner in the hands-free runtime's place (turn/turn-owner.ts), when the call's policy has the turn contract (MILO_TURN_OWNER=0 opts out). */
+  /** The open session's turn owner (turn/turn-owner.ts; null when the run is not hands-free or no session is open). */
   owner: TurnOwner | null;
   /** Hands-free turns opened so far (a request, for the per-request call cap, is the asker plus this number). */
   hfTurns: number;
@@ -778,7 +770,7 @@ export class AssistantRuntime {
       intentionalClose: false, heardAt: -Infinity, transcribedAt: -Infinity, watchFrom: this.now(), deaf: null, usageSeconds: 0, tokens: { input: 0, output: 0, cached: 0 },
       totals: { seconds: 0, input: 0, output: 0, cached: 0 }, replacements: 0, stallReplacements: 0, voice: false, voiceHeld: false, approvals: [],
       relay: new VoiceRelay(ctx.callId, voiceChannel(ctx.callId), () => this.deps.voiceSink ?? defaultVoiceSink), gate: null as unknown as VoiceGate, playhead: 0, addressedAt: -Infinity, addressedCalls: new Set(), newsAt: -Infinity, speech: new AssistantSpeech(), expiresAt: null, sessionKind: 'scripted', chain: Promise.resolve(), lineChain: Promise.resolve(), heldChain: Promise.resolve(), providerErrorCount: 0, echoLinesDropped: 0, providerErrors: [], finished: false,
-      handsfree: handsfreeEnabled() && !!this.deps.handsfree, hf: null, owner: null, hfTurns: 0, floorSent: '', hfSeatsAt: -Infinity, hfGone: new Set(),
+      handsfree: false, owner: null, hfTurns: 0, floorSent: '', hfSeatsAt: -Infinity, hfGone: new Set(),
     };
     run.gate = this.makeGate(run);
     this.runs.set(ctx.callId, run);
@@ -790,6 +782,8 @@ export class AssistantRuntime {
       if (record && ctx.lobby === undefined) { run.call = { ...call, lobby: record.lobby }; run.policy = policyForLobby(record.lobby); }
       if (ctx.period === undefined && record) run.period = periodOf(record);
     } catch { /* off, period 1 */ }
+    // The call's policy is settled now: one with the turn contract is heard and answered by the turn owner for the run's whole life.
+    run.handsfree = !!this.deps.handsfree && turnPolicyOf(run.policy) !== null;
     try { await this.openSession(run, []); } catch (e) { this.runs.delete(ctx.callId); throw e; }
     await this.openListening(ctx.callId);
     this.deps.watcher?.start(ctx.callId);
@@ -953,99 +947,53 @@ export class AssistantRuntime {
   }
 
   private async openSession(run: CallRun, recent: Awaited<ReturnType<AssistantRuntime['recentLines']>>): Promise<void> {
-    const made = this.deps.makeSession(this.deps.clock);
+    // A call whose policy has the turn contract is heard and answered by the turn owner, which needs no speech-to-speech session:
+    // its slot holds a session that opens nothing with the provider (turn/owner-session.ts), so nothing is kept alive or billed.
+    const turnPolicy = run.handsfree ? turnPolicyOf(run.policy) : null;
+    const made = turnPolicy ? new OwnerSession() : this.deps.makeSession(this.deps.clock);
     if (!made) throw new Error('no live session is available in this process');
-    if (run.hf || run.owner) await this.endHandsfree(run);
-    // Hands-free: the session hears only the routed person and its tool calls carry who that is (handsfree/talking.ts).
-    const session: LiveMeetingSession = run.handsfree ? new HandsfreeTalking(made) : made;
+    if (run.owner) await this.endHandsfree(run);
+    const session: LiveMeetingSession = made;
     run.sessionNo += 1; run.pieceNo = 0; run.lastLineAt = 0; run.lastLineSeq = 0; run.delegationSeq = 0; run.inputNo = 0; run.inputEndAt = new Map(); run.lineInput = new Map(); run.lag = new TranscriptLag(); run.readyMessages = []; run.timeline = new VoicedTimeline();
     run.usageSeconds = 0; run.tokens = { input: 0, output: 0, cached: 0 };
     run.calls = new Map(); run.addressedCalls = new Set(); this.dropVoice(run, false); run.turnCalls = new Map(); run.holding = new Set(); run.reply = null; run.replyById = new Map(); run.callTimes = new Map(); run.answeredLines = new Set(); run.claimedLines = new Map(); run.delegations = []; run.intentionalClose = false;
     run.expiresAt = null;
     this.wire(run, session);
     run.sessionKind = session.kind;
-    const tools = await run.policy.sessionTools(run.call);
-    await session.start({
-      // A call whose policy relays nothing the model says on its own (an interview) tells the model so: it never answers anyone,
-      // it only reads the lines the system hands it (and, offered tools, hands what they do to its backend and says nothing).
-      // Otherwise its own reply to a request runs over the line handed it to read.
-      instructions: meetingInstructions({ tenant: run.ctx.tenant, roster: run.ctx.roster, recordName: run.ctx.recordName, recent, readAloudOnly: !run.policy.relaysLiveSpeech(run.call), delegates: tools.tools.length > 0,
-        // Hands-free: the turn rules and the family's own (an interview: never solve or hint) replace the read-aloud rule.
-        ...(run.handsfree ? { handsfree: { familyRules: handsfreeFamilyRules(run.call, run.policy) } } : {}) }),
-      ...tools,
-    });
+    if (!turnPolicy) {
+      const tools = await run.policy.sessionTools(run.call);
+      await session.start({
+        // A call whose policy relays nothing the model says on its own tells the model so: it never answers anyone, it only reads the
+        // lines the system hands it (and, offered tools, hands what they do to its backend and says nothing). Otherwise its own reply
+        // to a request runs over the line handed it to read.
+        instructions: meetingInstructions({ tenant: run.ctx.tenant, roster: run.ctx.roster, recordName: run.ctx.recordName, recent, readAloudOnly: !run.policy.relaysLiveSpeech(run.call), delegates: tools.tools.length > 0 }),
+        ...tools,
+      });
+    }
     run.session = session;
     run.sessionStartedAt = this.now();
     run.heartbeatAt = -Infinity; // the first tick writes one at once
     run.watchFrom = run.sessionStartedAt; // a new session is given its own minute
-    // The seam: a call whose policy has the turn contract is heard and answered by the turn owner (the default; MILO_TURN_OWNER=0
-    // opts out for one release), and the session opened above hears nothing and none of its speech is relayed. Opted out, or no
-    // contract: the hands-free runtime, as before.
-    const turnPolicy = session instanceof HandsfreeTalking && turnOwnerEnabled() ? turnPolicyOf(run.policy) : null;
     const owner = turnPolicy ? this.startTurnOwner(run, turnPolicy) : null;
-    const hf = owner ?? (session instanceof HandsfreeTalking ? this.startHandsfree(run, session) : null);
-    // The turn owner's session hears nothing, and the provider ends a session fed nothing after 30 s (an unexpected close: replaced,
-    // and after MAX_REPLACEMENTS Milo leaves). So it is fed one silent frame per keepalive interval, as the hands-free runtime fed it idle.
-    let keptOpenAt = -Infinity;
-    const keepOpen = owner && session instanceof HandsfreeTalking ? (): void => {
-      const now = this.now();
-      if (now - keptOpenAt < OWNER_SESSION_KEEPALIVE_MS) return;
-      keptOpenAt = now; session.feed([OWNER_SESSION_SILENCE]);
-    } : null;
     // The mixer's clock starts with the session's: its frames are the provider's audio timeline, and the timeline below is fed on it.
     this.deps.audio?.attach(run.ctx.callId, {
-      // Hands-free: the room mix is only the tick (the router feeds the session); otherwise it is what the session hears.
-      append: (pcm) => { try { if (hf) { hf.sink.append(pcm); keepOpen?.(); } else run.session?.appendAudio(pcm); } catch { /* the close handler reports it */ } },
+      // The turn owner hears per person (the listening side); otherwise the room mix is what the session hears.
+      append: (pcm) => { try { if (owner) owner.sink.append(pcm); else run.session?.appendAudio(pcm); } catch { /* the close handler reports it */ } },
       placed: (userId, pcm, atMs) => {
         run.heardAt = this.now();
         if (run.deaf?.kind === 'audio') run.deaf = null;
         run.timeline.feed(userId, pcm, OUT_RATE, atMs);
-        hf?.sink.placed(userId, pcm, atMs);
+        owner?.sink.placed(userId, pcm, atMs);
       },
     });
   }
 
-  /** The hands-free run of a session just opened (handsfree/runtime.ts); null when this call's sides are not available. */
-  private startHandsfree(run: CallRun, talking: HandsfreeTalking): HandsfreeRuntime | null {
-    const clock: HandsfreeClock = {
-      nowMs: () => this.now() - run.sessionStartedAt,
-      setTimeout: (fn, ms) => setTimeout(fn, ms),
-      clearTimeout: (h) => clearTimeout(h as ReturnType<typeof setTimeout>),
-    };
-    const sides = this.deps.handsfree?.(run.call, clock, () => run.ctx.roster) ?? null;
-    if (!sides) { console.warn('[meeting-assistant] hands-free is on but no listening side is available: nothing is routed'); return null; }
-    const hf = new HandsfreeRuntime({
-      call: run.call, clock, listening: sides.listening, rules: sides.rules, talking,
-      relay: {
-        push: (pcm, last) => this.sendVoice(run, pcm, last),
-        clear: () => { run.relay.clear(); run.playhead = 0; run.speech.forgetUnheard(); },
-      },
-      onLine: (l) => { void this.onHeardLine(run, l); },
-      nameOf: (userId) => nameOf(userId),
-      // A fixed verdict's line goes the held-text way: posted with the approved mark, said as approved words, logged by the family.
-      sayFixed: (userId, line, answersTurn) => { void this.queueHeld(run, userId, line, answersTurn ? { answersTurn } : undefined); },
-      // A tool call still open: the request's answer may come later, so a turn with no voice yet is not over.
-      working: () => [...run.calls.values()].includes('open'),
-      trace: (event, data) => trace(event, data as Parameters<typeof trace>[1]),
-    });
-    hf.on('state', (st) => { if (st.phase === 'routing') run.hfTurns += 1; void this.pushFloor(run); });
-    // Talked over while a server line plays (the router cleared the relay): the line is cut, nothing more of it goes out.
-    hf.on('drop', (d) => {
-      const head = run.approvals[0];
-      if (d.reason === 'barge-in' && head && head.relayedBefore !== null) head.finish('posted', 'paused');
-    });
-    run.hf = hf;
-    void this.pushFloor(run);
-    return hf;
-  }
-
-  /** Stop the hands-free run's routing and close its listening side (the talking side is the session, closed by its own path). */
+  /** Stop the turn owner and close its listening side (the session slot is closed by its own path). */
   private endHandsfree(run: CallRun): Promise<void> {
-    const hf = run.hf;
     const owner = run.owner;
-    run.hf = null; run.owner = null;
-    if (hf || owner) void this.pushFloor(run);
-    return owner ? owner.close() : hf ? hf.closeListening() : Promise.resolve();
+    run.owner = null;
+    if (owner) void this.pushFloor(run);
+    return owner ? owner.close() : Promise.resolve();
   }
 
   /**
@@ -1094,7 +1042,7 @@ export class AssistantRuntime {
    * The floor routes (GET …/assistant/floor, the candidate's /milo/floor) stay the first read.
    */
   private async pushFloor(run: CallRun): Promise<void> {
-    const view = await floorOf(run.finished ? null : run.owner ?? run.hf, (id) => nameOf(id));
+    const view = await floorOf(run.finished ? null : run.owner, (id) => nameOf(id));
     const key = JSON.stringify(view);
     if (key === run.floorSent) return;
     run.floorSent = key;
@@ -1144,7 +1092,7 @@ export class AssistantRuntime {
     // under way when the ceiling is reached), so a tap never outlives the call's stop.
     this.deps.audio?.detach(run.ctx.callId);
     run.deaf = null; // a resume arms a new tap and opens a new session: any stall is watched afresh
-    if (run.hf || run.owner) await this.endHandsfree(run);
+    if (run.owner) await this.endHandsfree(run);
     const session = run.session;
     if (!session) return;
     run.intentionalClose = true;
@@ -1169,9 +1117,7 @@ export class AssistantRuntime {
     run.unsubscribers.push(
       // Hands-free: the session hears only the routed person, so its input transcript is never a stored line (the listening side's
       // per-person lines are); it only says when the provider closed that person's turn.
-      session instanceof HandsfreeTalking
-        ? session.on('inputTranscript', (e) => { if (e.turnEnded) run.hf?.turnEnded(); })
-        : session.on('inputTranscript', guard((e: SessionEvents['inputTranscript']) => this.onInput(run, e))),
+      session.on('inputTranscript', guard((e: SessionEvents['inputTranscript']) => this.onInput(run, e))),
       session.on('outputTranscript', guard((e: SessionEvents['outputTranscript']) => this.onOutput(run, e))),
       session.on('toolCall', guard((e: SessionEvents['toolCall']) => this.onToolCall(run, e))),
       session.on('usage', (e) => {
@@ -1180,8 +1126,6 @@ export class AssistantRuntime {
       }),
       // The moment the model began working on a request, kept until a function call takes it (a scripted session names its asker).
       session.on('delegation', (e) => {
-        // Hands-free: the request was handed on, so the turn is closed; the asker is the routed person, not a judged line.
-        if (session instanceof HandsfreeTalking) { run.hf?.turnEnded(); return; }
         if (session.kind === 'scripted') return;
         const at = run.sessionStartedAt + e.atMs;
         // Judged once every line heard before the delegation is stored (the provider flushes the request line just before it).
@@ -1216,8 +1160,6 @@ export class AssistantRuntime {
       }),
       session.on('outputAudio', (e) => this.onOutputAudio(run, session, e)),
       session.on('outputTranscript', (e) => {
-        // Hands-free: the router's echo check reads what Milo is saying (any utterance but an approved line, which it never relays).
-        if (run.hf && run.session === session && (e.say === undefined || !approvalOf(run, e.say))) run.hf.outputText(e.text, e.final);
         // An approved utterance's words wait, unheard, for its frames: they join the span its release opens (the echo guard).
         if (e.say !== undefined) {
           const a = approvalOf(run, e.say);
@@ -1248,7 +1190,7 @@ export class AssistantRuntime {
     if (run.intentionalClose || run.finished || run.session !== session) return;
     // An unexpected close (decision 11): replace the session with the last minutes of the call as context, a few times at most.
     run.session = null;
-    if (run.hf || run.owner) void this.endHandsfree(run);
+    if (run.owner) void this.endHandsfree(run);
     this.dropVoice(run, false); // what the lost session was saying is never finished
     this.deps.audio?.suspend(run.ctx.callId); // the tap stays, its audio waits for the new session (and its time base)
     this.foldUsage(run);
@@ -1391,21 +1333,10 @@ export class AssistantRuntime {
       if (a && !a.releasing && a.session === session && run.session === session) {
         a.frames.push({ pcm: e.pcm, last: e.last === true, at: this.now() });
         this.streamApproved(run, a);
-      } else if (!a && run.hf && run.session === session && !run.voiceHeld && !run.finished) {
-        // Hands-free: a server line the router asked for (a fixed verdict) goes out through the router.
-        run.hf.outputAudio(e.pcm, e.last === true, e.say);
       }
       return;
     }
     if (run.approvals.length) return;
-    if (run.hf) {
-      // Hands-free: the router decides (relay, hold for the verdict, or drop); the voice gate is not used. Who is routed is the
-      // authority, so a family that relays nothing on its own today (an interview: `relaysLiveSpeech` false) relays a `request`
-      // verdict's answer here (lane C's decision 2; its rules never route a candidate without pad help, its instructions forbid hints).
-      if (!run.voice || run.voiceHeld || run.finished || run.session !== session) return;
-      run.hf.outputAudio(e.pcm, e.last === true);
-      return;
-    }
     if (!run.voice || run.voiceHeld || run.finished || run.session !== session || !run.policy.relaysLiveSpeech(run.call)) return;
     run.gate.frame(e.pcm, e.last === true);
   }
@@ -1483,7 +1414,7 @@ export class AssistantRuntime {
   /** The call's hands-free run (hold press / release / cancel, the floor for the surface), or null when the call is not hands-free now. */
   handsfreeRun(callId: string): HandsfreeRun | null {
     const run = this.runs.get(callId);
-    return run && !run.finished ? run.owner ?? run.hf : null;
+    return run && !run.finished ? run.owner : null;
   }
 
   async sayHeldTextWhy(callId: string, text: string, by: string, opts?: SayOptions): Promise<SayResult> {
@@ -1706,11 +1637,6 @@ export class AssistantRuntime {
    * call's gate, opened for `approved`.
    */
   private approvedFrame(run: CallRun, hold: ApprovedHold, f: { pcm: Buffer; last: boolean }, index: number): void {
-    if (run.hf) {
-      if (index === 0) run.hf.outputText(hold.text, true);
-      run.hf.outputAudio(f.pcm, f.last, hold.id);
-      return;
-    }
     run.releasingApproved = true;
     try { run.gate.frame(f.pcm, f.last); } finally { run.releasingApproved = false; }
   }
@@ -2304,8 +2230,6 @@ export class AssistantRuntime {
     if (runs.has(key)) { trace('call.server', { call: e.callId, repeat: true }); this.answer(run, e.callId, { status: 'done', already: true }, null, { continue: false }); run.session?.resumeTools?.(); return; }
     runs.add(key);
     if (runs.size > 200) runs.delete(runs.values().next().value as string);
-    // Hands-free: the server says what was done, so the session's own words meanwhile (a preamble) are unheard (film fix 6).
-    run.hf?.serverLine(true);
     this.answer(run, e.callId, { status: 'done', note: 'The system tells the call what was done. Say nothing about it.' }, null, { continue: false });
     const out = await run.policy.runTool!(run.call, { askedBy: asker, name: e.name, args: e.args }).catch((err: unknown) => {
       console.warn('[meeting-assistant] server tool failed', (err as Error).message);
@@ -2316,7 +2240,6 @@ export class AssistantRuntime {
     if (retry) { runs.delete(key); if (out.note) run.session?.appendContext(out.note); }
     const line = retry ? out.line : out;
     trace('call.server', { call: e.callId, said: line !== null, ...(retry ? { retry: true } : {}) });
-    if (line === null) run.hf?.serverLine(false);
     try {
       if (line !== null) await this.queueHeld(run, asker, line);
     } finally {
@@ -2559,7 +2482,7 @@ export class AssistantRuntime {
   private async tickRun(run: CallRun, now: number): Promise<void> {
     if (run.finished) return;
     if (now - run.attendanceAt >= ATTENDANCE_EVERY_MS) { run.attendanceAt = now; await this.snapshotAttendance(run.ctx.callId); }
-    if (run.hf && now - run.hfSeatsAt >= HANDSFREE_SEATS_EVERY_MS) { run.hfSeatsAt = now; await this.letLeaversGo(run); }
+    if (run.owner && now - run.hfSeatsAt >= HANDSFREE_SEATS_EVERY_MS) { run.hfSeatsAt = now; await this.letLeaversGo(run); }
     if (now - run.heartbeatAt >= HEARTBEAT_EVERY_MS) await this.heartbeat(run);
     await this.checkCeiling(run);
     if (run.finished) return;
@@ -2662,7 +2585,7 @@ export class AssistantRuntime {
   private async letLeaversGo(run: CallRun): Promise<void> {
     let seats: Array<{ userId: string; active: boolean }>;
     try { seats = await this.seatsOf(run.ctx.callId); } catch { return; /* the seat roster is best effort here */ }
-    const hf = run.owner ?? run.hf;
+    const hf = run.owner;
     if (!hf || run.finished) return;
     for (const u of seats) {
       if (u.active) run.hfGone.delete(u.userId);
@@ -2833,16 +2756,13 @@ function hookProposals(): void {
   hookProposalNotices();
 }
 /**
- * The process's hands-free sides for one call (used only with MEETING_ASSISTANT_HANDSFREE on): lane A's listening side over the
- * provider's transcription stream, lane C's rules with the call's roster (a follow-up turned to a colleague by name is an aside).
- * The listening side asks the audio intake's gate (the record's acknowledgements) per speaker at every lane open and every
- * placed frame, so it drops audio for anyone not acknowledged, on its own, and stops at once when an acknowledgement goes;
- * `admit` checks again at every trigger.
+ * The process's listening side for one turn-owner call: lane A's per-person transcription over the provider's stream. It asks the
+ * audio intake's gate (the record's acknowledgements) per speaker at every lane open and every placed frame, so it drops audio for
+ * anyone not acknowledged, on its own, and stops at once when an acknowledgement goes; the turn owner asks the role at every turn.
  */
-export function productionHandsfree(call: PolicyCall, clock: HandsfreeClock, roster: () => readonly string[], hears: (callId: string, userId: string) => boolean = (c, u) => assistantAudio().hears(c, u)): { listening: ListeningSide; rules: HandsfreeRules } {
+export function productionHandsfree(call: PolicyCall, clock: HandsfreeClock, _roster: () => readonly string[], hears: (callId: string, userId: string) => boolean = (c, u) => assistantAudio().hears(c, u)): { listening: ListeningSide } {
   return {
     listening: createListeningSide({ callId: call.callId, transcriber: openAiTranscriberFactory(), clock, consented: (userId) => hears(call.callId, userId), meter: transcriptionMeter(call.callId) }),
-    rules: createHandsfreeRules({ roster: () => roster() }),
   };
 }
 export function assistantRuntime(): AssistantRuntime {

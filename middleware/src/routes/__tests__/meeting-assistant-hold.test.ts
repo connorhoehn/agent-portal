@@ -100,6 +100,7 @@ function fakeRun() {
     },
     holdRelease: (u: string) => { calls.push(`release:${u}`); if (state.phase === 'routing' && state.userId === u) state = { phase: 'answering', userId: u, via: 'hold', sinceMs: 1 }; },
     holdCancel: (u: string) => { calls.push(`cancel:${u}`); if (state.phase !== 'idle' && state.userId === u) state = { phase: 'idle' }; },
+    mayHold: async () => true,
   } as unknown as HandsfreeRun;
   return { run, calls };
 }

@@ -4,11 +4,8 @@
 //   floorOf   who is talking to Milo now ("Hugo is talking to Milo", the tile ring), for every viewer of the call. Only a held floor
 //             (routing, answering) is shown; the follow-up window is the asker's courtesy, not a hold.
 //   holdAction  the hold button's press / release / cancel, as the person the route authenticated.
-//   mayHold   whether this person sees the button: the same admission the run asks at a press (a candidate without pad help gets
-//             fixed lines, so no button).
-import { createHandsfreeRules } from './rules.js';
-import type { HandsfreeRules, HandsfreeRun } from './types.js';
-import type { PolicyCall } from '../policy.js';
+//   mayHold   whether this person sees the button: the same admission the run asks at a press (turn-owner.ts `mayHold`).
+import type { HandsfreeRun } from './types.js';
 
 export interface FloorView {
   /** The call runs hands-free now (the bar shows the hold button and polls the floor). */
@@ -46,8 +43,7 @@ export async function holdAction(run: HandsfreeRun | null, userId: string, actio
   return { status: r.status, body: { code: r.code, error: r.error, ...(await floorOf(run, nameOf)) } };
 }
 
-let shared: HandsfreeRules | null = null;
-export async function mayHold(run: HandsfreeRun | null, call: PolicyCall, userId: string, rules?: HandsfreeRules): Promise<boolean> {
+export async function mayHold(run: HandsfreeRun | null, userId: string): Promise<boolean> {
   if (!run) return false;
-  try { return (await (rules ?? (shared ??= createHandsfreeRules())).admit(call, userId)) === 'route'; } catch { return false; }
+  try { return await run.mayHold(userId); } catch { return false; }
 }

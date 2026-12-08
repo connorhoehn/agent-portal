@@ -212,8 +212,9 @@ describe('hands-free Milo for the candidate (lane D)', () => {
       holdPress: async (u: string) => (admission !== 'route' ? { ok: false, reason: 'not-admitted' } : holder ? { ok: false, reason: 'busy' } : ((holder = u), { ok: true })),
       holdRelease: () => { holder = null; },
       holdCancel: () => { holder = null; },
+      mayHold: async () => admission === 'route',
     };
-    setGuestHandsfree(async () => ({ run: run as never, call: CALL1, rules: { admit: async () => admission } as never }));
+    setGuestHandsfree(async () => ({ run: run as never, call: CALL1 }));
     return { hold: (u: string | null) => { holder = u; } };
   }
   afterEach(() => { setGuestHandsfree(null); });

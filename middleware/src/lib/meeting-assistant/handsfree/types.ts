@@ -289,6 +289,8 @@ export interface HandsfreeRun {
   holdPress(userId: string): Promise<HoldResult>;
   holdRelease(userId: string): void;
   holdCancel(userId: string): void;
+  /** Whether this person gets the hold button (the same admission a press asks). */
+  mayHold(userId: string): Promise<boolean>;
   /** "Have Milo ask": say server-approved words now, through the talking side, outside any turn. */
   say(id: string, text: string, ended: (transcript: string | null) => void): boolean;
   /** A person joined (after acknowledging) or left. */

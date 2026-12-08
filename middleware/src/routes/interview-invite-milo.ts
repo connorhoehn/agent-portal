@@ -24,14 +24,14 @@ import { answerCandidate, candidateLine } from '../lib/interviews/speak/index.js
 import { interviewsNowMs } from '../lib/interviews/clock.js';
 import { interviewsFlagGate } from './interviews.js';
 import { floorOf, holdAction, mayHold, HOLD_ACTIONS, type HoldAction } from '../lib/meeting-assistant/handsfree/surface.js';
-import type { HandsfreeRules, HandsfreeRun } from '../lib/meeting-assistant/handsfree/types.js';
+import type { HandsfreeRun } from '../lib/meeting-assistant/handsfree/types.js';
 import type { PolicyCall } from '../lib/meeting-assistant/policy.js';
 import type { Interview } from '../lib/interviews/types.js';
 
 export const miloGuestRouter = Router();
 
 /** The interview call's hands-free run and its policy call, or null (Milo not in the call, or not hands-free). Tests replace it. */
-export type GuestHandsfree = (interview: Pick<Interview, 'id' | 'callId'>) => Promise<{ run: HandsfreeRun; call: PolicyCall; rules?: HandsfreeRules } | null>;
+export type GuestHandsfree = (interview: Pick<Interview, 'id' | 'callId'>) => Promise<{ run: HandsfreeRun; call: PolicyCall } | null>;
 const defaultGuestHandsfree: GuestHandsfree = async (interview) => {
   if (!interview.callId) return null;
   const run = (await import('../lib/meeting-assistant/orchestrator.js')).peekAssistantRuntime()?.handsfreeRun(interview.callId) ?? null;
@@ -101,7 +101,7 @@ miloGuestRouter.get('/milo/floor', interviewsFlagGate, requireGuest(), asyncHand
   if (!me) { res.status(404).json(GUEST_REFUSAL); return; }
   const hf = await guestHandsfree(me.interview);
   const view = await asGuestReads({ ...(await floorOf(hf?.run ?? null, nameOfPerson)) }, req.guest!, me.subject);
-  res.json({ ...view, mayHold: hf ? await mayHold(hf.run, hf.call, me.subject, hf.rules) : false });
+  res.json({ ...view, mayHold: hf ? await mayHold(hf.run, me.subject) : false });
 }));
 
 miloGuestRouter.post('/milo/hold/:action', interviewsFlagGate, requireGuest(), asyncHandler(async (req, res) => {

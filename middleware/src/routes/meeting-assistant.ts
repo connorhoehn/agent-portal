@@ -232,7 +232,8 @@ async function view(record: AssistantRecord | null, callId: string, session: Ses
 
 async function handsfreeOf(callId: string, record: AssistantRecord, userId: string): Promise<{ handsfree: boolean; mayHold: boolean }> {
   const run = assistantRuntime().handsfreeRun(callId);
-  return { handsfree: !!run, mayHold: await mayHold(run, policyCallOf(record), userId) };
+  // Only someone who acknowledged Milo is heard at all, so only they get the button; then the run's own answer (their role).
+  return { handsfree: !!run, mayHold: record.acked.includes(userId) && await mayHold(run, userId) };
 }
 
 /** The call's record name for Milo's instructions: the initiative's name, or null. */

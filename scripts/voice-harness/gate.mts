@@ -4,10 +4,10 @@
 //   cd middleware && npx tsx ../scripts/voice-harness/gate.mts --driver fake                         scripted, no key, instant
 //   cd middleware && npx tsx ../scripts/voice-harness/gate.mts --driver direct --clips <dir> --env-file <path> --out <rows.jsonl>
 //        [--only id,id] [--ledger <spend.json>] [--cap 1] [--yes]                                     live, probe-style baseline
-//   cd middleware && npx tsx ../scripts/voice-harness/gate.mts --driver runtime --clips <dir> --env-file <path> --require-all --yes
-//                                                                                                     live, the real HandsfreeRun
+//   --driver runtime: the old hands-free runtime it drove was deleted (ledger M-3); every scenario is skipped until a turn-owner
+//   port exists (ledger M-1, the audio gate).
 // Drivers: fake = gate-port-fake.mts (the plan's ideal behaviour; proves the harness); direct = gate-port-direct.mts (one Live
-// session + a transcription stream per person + a small router: the BASELINE the runtime must beat); runtime = gate-port-runtime.mts.
+// session + a transcription stream per person + a small router: the BASELINE the runtime must beat).
 // Without --yes a live run only prints its plan and cost estimate. The cost is about $0.7 a full direct run (one live session
 // per scenario at $0.05/min plus $0.017/min per transcribed person); --cap (default 1 USD) refuses to start past the ledger.
 // Exit code: 0 = gate ok, 1 = a check failed (or, with --require-all, was skipped), 2 = could not run.
@@ -75,7 +75,7 @@ async function main(): Promise<number> {
       let port: GatePort;
       try {
         if (driver === 'direct') port = (await import('./gate-port-direct.mjs')).directPort({ envFile });
-        else port = await (await import('./gate-port-runtime.mjs')).runtimePort({ envFile });
+        else throw new Error('the old hands-free runtime was deleted (ledger M-3); a turn-owner port is ledger M-1');
       } catch (e) {
         runs.push({ scenario: sc.id, steps: sc.steps.map((s, i) => emptyStep(i, s)), skipped: (e as Error).message, errors: [] });
         continue;

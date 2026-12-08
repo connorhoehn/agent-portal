@@ -1,7 +1,7 @@
 // Hands-free Milo, lane D: what the routes do with a call's run (surface.ts). The run is a fake of types.ts `HandsfreeRun`.
 jest.mock('../../../../config.js', () => ({ config: { region: 'us-east-1', auth: {}, cognito: {}, mock: { aurora: true }, meetingAssistant: { enabled: true, transcriptRetentionDays: 30 } } }));
 import { floorOf, holdAction, mayHold } from '../surface.js';
-import type { HandsfreeRules, HandsfreeRun, HoldResult, RouteState } from '../types.js';
+import type { HandsfreeRun, HoldResult, RouteState } from '../types.js';
 
 function fakeRun(state: RouteState, press: HoldResult = { ok: true }) {
   const calls: string[] = [];
@@ -14,7 +14,6 @@ function fakeRun(state: RouteState, press: HoldResult = { ok: true }) {
   return { run, calls };
 }
 const names = async (id: string) => ({ hugo: 'Hugo', una: 'Una' } as Record<string, string>)[id] ?? id;
-const CALL = { callId: 'c1', lobby: 'orgiq:initiative:p', tenant: 'orgiq' };
 
 describe('the floor for the surface', () => {
   it('names who is talking to Milo while their audio is routed or answered, and nobody otherwise', async () => {
@@ -61,13 +60,12 @@ describe('the hold routes', () => {
 });
 
 describe('who sees the button', () => {
-  const rules = (a: 'route' | 'fixed-lines' | 'deny') => ({ admit: async () => a } as unknown as HandsfreeRules);
-  it('only someone the rules route (a candidate without pad help gets fixed lines: no button), and never without a run', async () => {
-    const { run } = fakeRun({ phase: 'idle' });
-    expect(await mayHold(run, CALL, 'hugo', rules('route'))).toBe(true);
-    expect(await mayHold(run, CALL, 'guest:x', rules('fixed-lines'))).toBe(false);
-    expect(await mayHold(run, CALL, 'carol', rules('deny'))).toBe(false);
-    expect(await mayHold(null, CALL, 'hugo', rules('route'))).toBe(false);
-    expect(await mayHold(run, CALL, 'hugo', { admit: async () => { throw new Error('x'); } } as unknown as HandsfreeRules)).toBe(false);
+  const withHold = (answer: (u: string) => Promise<boolean>) => ({ ...fakeRun({ phase: 'idle' }).run, mayHold: answer } as unknown as HandsfreeRun);
+  it('only someone the run lets hold, and never without a run; a failing check is no button', async () => {
+    const run = withHold(async (u) => u === 'hugo');
+    expect(await mayHold(run, 'hugo')).toBe(true);
+    expect(await mayHold(run, 'carol')).toBe(false);
+    expect(await mayHold(null, 'hugo')).toBe(false);
+    expect(await mayHold(withHold(async () => { throw new Error('x'); }), 'hugo')).toBe(false);
   });
 });
