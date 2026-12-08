@@ -165,7 +165,7 @@ const BACKEND_KIT: OpeningKit = {
         go: 'package main\n\nimport "fmt"\n\nfunc twoSum(nums []int, target int) []int {\n\treturn nil\n}\n\nfunc main() {\n\tfmt.Println(twoSum([]int{2, 7, 11, 15}, 9))\n}\n',
       },
       // The interviewers' answer key (row C-8): one pass with a map from number to index; never shown to the candidate.
-      referenceSolution: 'def two_sum(nums: list[int], target: int) -> list[int]:\n    seen: dict[int, int] = {}\n    for i, n in enumerate(nums):\n        if target - n in seen:\n            return [seen[target - n], i]\n        seen[n] = i\n    return []\n',
+      referenceSolution: 'def two_sum(nums: list[int], target: int) -> list[int]:\n    seen: dict[int, int] = {}\n    for i, n in enumerate(nums):\n        if target - n in seen:\n            return [seen[target - n], i]\n        seen[n] = i\n    return []',
       expectedValues: [
         { input: '[[2, 7, 11, 15], 9]', output: '[0, 1]' },
         { input: '[[3, 2, 4], 6]', output: '[1, 2]' },
