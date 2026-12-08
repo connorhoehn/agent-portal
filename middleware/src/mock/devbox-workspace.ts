@@ -103,6 +103,70 @@ index 4b5c6d7..8e9f0a1 100644
  }
 `;
 
+const SIGNING_KEY_DIFF = `diff --git a/src/tokens/jwks-cache.ts b/src/tokens/jwks-cache.ts
+index 3c4d5e6..7a8b9c0 100644
+--- a/src/tokens/jwks-cache.ts
++++ b/src/tokens/jwks-cache.ts
+@@ -18,4 +18,8 @@ export class JwksCache {
+   keyFor(kid: string): JsonWebKey | undefined {
+-    return this.current.get(kid);
++    // During a rotation a token can still carry the key being retired. Look it
++    // up in the previous set until that set's grace window closes, so nobody
++    // is signed out halfway through a rotation.
++    if (this.current.has(kid)) return this.current.get(kid);
++    return this.previousUntil > Date.now() ? this.previous.get(kid) : undefined;
+   }
+ }
+diff --git a/src/tokens/jwks-cache.test.ts b/src/tokens/jwks-cache.test.ts
+new file mode 100644
+index 0000000..4e5f6a7
+--- /dev/null
++++ b/src/tokens/jwks-cache.test.ts
+@@ -0,0 +1,9 @@
++import { JwksCache } from './jwks-cache';
++
++describe('JwksCache during a rotation', () => {
++  it('still finds the retiring key inside its grace window', () => {
++    const cache = new JwksCache();
++    cache.rotate({ kid: 'next' }, { graceMs: 60_000 });
++    expect(cache.keyFor('previous')).toBeDefined();
++  });
++});
+`;
+
+const FEED_DEDUPE_DIFF = `diff --git a/src/ingest/upsert-events.ts b/src/ingest/upsert-events.ts
+index 6b7c8d9..0e1f2a3 100644
+--- a/src/ingest/upsert-events.ts
++++ b/src/ingest/upsert-events.ts
+@@ -9,6 +9,9 @@ export async function upsertEvents(db: Db, rows: EventRow[]): Promise<number> {
+   const sql = \`
+     INSERT INTO events (event_id, payload_version, payload)
+     VALUES \${placeholders(rows.length, 3)}
+-    ON CONFLICT (event_id) DO UPDATE SET payload = EXCLUDED.payload\`;
++    ON CONFLICT (event_id, payload_version) DO NOTHING\`;
++  // The vendor reuses an event id for a corrected payload, so the id alone
++  // kept both versions. Keyed on the id and the payload version, a repeated
++  // backfill window changes nothing.
+   return db.execute(sql, rows.flatMap((r) => [r.eventId, r.payloadVersion, r.payload]));
+ }
+diff --git a/src/ingest/upsert-events.test.ts b/src/ingest/upsert-events.test.ts
+new file mode 100644
+index 0000000..5a6b7c8
+--- /dev/null
++++ b/src/ingest/upsert-events.test.ts
+@@ -0,0 +1,10 @@
++import { upsertEvents } from './upsert-events';
++import { memoryDb, row } from '../test/memory-db';
++
++describe('upsertEvents', () => {
++  it('writes nothing when the same window is backfilled twice', async () => {
++    const db = memoryDb();
++    await upsertEvents(db, [row('e1', 2)]);
++    expect(await upsertEvents(db, [row('e1', 2)])).toBe(0);
++  });
++});
+`;
+
 /**
  * What a run that changed nothing still cost.
  *
@@ -117,9 +181,17 @@ export interface WorkProduct {
   id: string;
   /**
    * Lower-cased substring of the task prompt that selects this product.
-   * `null` is the fallback — exactly one product may declare it.
+   * `null` with no `areas` is the fallback — exactly one product may be that.
    */
   keyword: string | null;
+  /**
+   * W-13 (WB-16): the initiatives whose work this product stands for, by the
+   * `wi-<area>-` prefix of the work item id the prompt carries
+   * (`renderWorkItemPrompt` writes `[wi-auth-e1-b4]` under the title). Read
+   * when no keyword matched, so a run on the auth service does not report a
+   * trace-sampler change.
+   */
+  areas?: string[];
   /** The agent's own closing answer, as `result.result` on the wire. */
   summary: string;
   /** Tool calls the transcript records, in order. */
@@ -171,6 +243,32 @@ function defaultProducts(): WorkProduct[] {
       costUsd: 0.07,
     },
     {
+      id: 'signing-key',
+      keyword: null,
+      areas: ['auth', 'zt'],
+      summary: 'Kept the retiring signing key valid through its grace window so a key rotation signs nobody out, and pinned it with a test.',
+      toolCalls: [
+        { name: 'Read', target: 'src/tokens/jwks-cache.ts' },
+        { name: 'Edit', target: 'src/tokens/jwks-cache.ts' },
+        { name: 'Write', target: 'src/tokens/jwks-cache.test.ts' },
+      ],
+      diff: SIGNING_KEY_DIFF,
+      costUsd: 0.08,
+    },
+    {
+      id: 'feed-dedupe',
+      keyword: null,
+      areas: ['lake', 'rta', 'ds', 'dsapi', 'fs'],
+      summary: 'Keyed the event upsert on the event id and its payload version so a repeated backfill window writes nothing, and pinned it with a test.',
+      toolCalls: [
+        { name: 'Read', target: 'src/ingest/upsert-events.ts' },
+        { name: 'Edit', target: 'src/ingest/upsert-events.ts' },
+        { name: 'Write', target: 'src/ingest/upsert-events.test.ts' },
+      ],
+      diff: FEED_DEDUPE_DIFF,
+      costUsd: 0.1,
+    },
+    {
       id: 'sampler',
       keyword: null,
       summary: 'Made trace sampling deterministic per trace id and pinned it with a test.',
@@ -190,6 +288,8 @@ function defaultProducts(): WorkProduct[] {
  *
  * `default` — three products covering the three branches `evaluate()` has:
  *             `sampler` is clean and untouched by any policy (auto-approves),
+ *             and so are `signing-key` and `feed-dedupe`, the same clean
+ *             change for auth and data work items (picked by area),
  *             `throttle` earns real reviewer findings (comes back
  *             changes_requested), and `auth-cookie` is clean but lands on a
  *             `**​/auth/**` path the protected-paths policy routes to a human.
@@ -228,15 +328,18 @@ export const devboxWorkProducts = defineFixture<WorkProduct>({
 /**
  * Which product a prompt asks for.
  *
- * First declared keyword the prompt contains, else the fallback. Returns null
+ * First declared keyword the prompt contains, else the product for the work
+ * item's initiative area (W-13, WB-16), else the fallback. Returns null
  * when the fixture is empty or declares no fallback — the caller renders that
  * as a run that changed nothing, which is a state the pipeline already has.
  */
 export function selectWorkProduct(prompt: string): WorkProduct | null {
   const p = prompt.toLowerCase();
   const rows = devboxWorkProducts.rows();
+  const area = /\[wi-([a-z]+)-/.exec(p)?.[1];
   return rows.find((w) => w.keyword !== null && p.includes(w.keyword))
-    ?? rows.find((w) => w.keyword === null)
+    ?? (area ? rows.find((w) => w.keyword === null && w.areas?.includes(area)) : undefined)
+    ?? rows.find((w) => w.keyword === null && !w.areas)
     ?? null;
 }
 

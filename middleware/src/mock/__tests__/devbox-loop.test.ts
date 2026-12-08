@@ -122,6 +122,14 @@ describe('the mock devbox shell', () => {
     expect(selectWorkProduct('Something else entirely')?.id).toBe('sampler');
   });
 
+  it('with no keyword, a work item\'s area picks the change its repository would get (W-13, WB-16)', () => {
+    expect(selectWorkProduct('Rotate the signing key\nWork item AUTH-12 [wi-auth-e1-s9] (story)')?.id).toBe('signing-key');
+    expect(selectWorkProduct('Backfill the late window\nWork item [wi-rta-e2-s1] (story)')?.id).toBe('feed-dedupe');
+    expect(selectWorkProduct('Tune the dashboard\nWork item [wi-obs-e2-s3] (story)')?.id).toBe('sampler');
+    // A keyword still wins over the area.
+    expect(selectWorkProduct('Session cookie fix\nWork item [wi-auth-e1-s3] (story)')?.id).toBe('auth-cookie');
+  });
+
   it('a workspace is a fixture, so the control plane can take it away', () => {
     runMockTask(SESSION, 'anything');
     expect(devboxWorkspaces.rows()).toHaveLength(1);
