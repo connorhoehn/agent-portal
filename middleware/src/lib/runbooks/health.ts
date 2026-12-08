@@ -24,6 +24,14 @@ function failureWarning(a: RunbookApplication): string {
   return `${what}${why} — check that step before relying on it.`;
 }
 
+/** W-13 (WB-40): "30 Nov 2026", the way a person writes a day; the reason is read on the runbook page and in briefs. */
+function dayOf(iso: string): string {
+  const ms = Date.parse(iso);
+  return Number.isFinite(ms)
+    ? new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
+    : iso.slice(0, 10);
+}
+
 export function runbookHealth(applications: readonly RunbookApplication[], version: number, nowMs: number, ttlDays = PROVEN_TTL_DAYS): RunbookHealth {
   const apps = applications.filter((a) => a.version === version && a.outcome !== 'not_used').slice().sort(byTime);
   const followed = apps.filter((a) => a.outcome === 'followed');
@@ -45,20 +53,20 @@ export function runbookHealth(applications: readonly RunbookApplication[], versi
   if (after.length > 0) {
     return {
       status: 'drifting',
-      reason: `v${version} was followed on ${lastFollowed.at.slice(0, 10)}; since then ${after.length} run${after.length === 1 ? '' : 's'} failed or deviated.`,
+      reason: `v${version} was followed on ${dayOf(lastFollowed.at)}; since then ${after.length} run${after.length === 1 ? '' : 's'} failed or deviated.`,
       warning: failureWarning(after[after.length - 1]!),
     };
   }
   if (nowMs - Date.parse(lastFollowed.at) > ttlDays * DAY_MS) {
     return {
       status: 'drifting',
-      reason: `v${version} was last followed on ${lastFollowed.at.slice(0, 10)}, more than ${ttlDays} days ago.`,
-      warning: `Last followed ${lastFollowed.at.slice(0, 10)}, over ${ttlDays} days ago — check it still matches the repo before relying on it.`,
+      reason: `v${version} was last followed on ${dayOf(lastFollowed.at)}, more than ${ttlDays} days ago.`,
+      warning: `Last followed ${dayOf(lastFollowed.at)}, over ${ttlDays} days ago — check it still matches the repo before relying on it.`,
     };
   }
   return {
     status: 'proven',
-    reason: `proven on ${followed.length} of ${total} run${total === 1 ? '' : 's'} of v${version} (last ${lastFollowed.at.slice(0, 10)}).`,
+    reason: `proven on ${followed.length} of ${total} run${total === 1 ? '' : 's'} of v${version} (last ${dayOf(lastFollowed.at)}).`,
     warning: null,
   };
 }

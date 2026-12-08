@@ -282,7 +282,7 @@ function RunsTab({ runbook, version, names, applications, evidence, error, onOpe
       <DetailSection as="h2" variant="heading" first title="The last 30 days" data-testid="runbook-evidence">
         <Stack gap="xs">{runbookEvidenceSentences(evidence).map((l) => <T key={l} size="sm" tone="secondary" wrap>{l}</T>)}</Stack>
       </DetailSection>
-      <DetailSection as="h2" variant="heading" title="Runs that were given it" hint={`${rows.length} · open one to read its page`}>
+      <DetailSection as="h2" variant="heading" title="Runs that were given it" hint={`${rows.length} in all, not only the window above · open one to read its page`}>
         <DataTable data={rows} columns={columns} keyField={(r) => r.id} frameless emptyMessage="No run has been given this runbook yet." onRowClick={(r) => onOpen(runPageHref(r.runRef))} data-testid="runbook-applications" />
       </DetailSection>
       <DetailSection as="h2" variant="heading" title="The steps" hint={applications.some((a) => a.version === runbook.current_version) ? `as the last run of v${runbook.current_version} went` : `no run of v${runbook.current_version} yet`}>

@@ -18,9 +18,9 @@ import { flakyRerunDiff, runbookRow, ssoNewOrigin, tenantCutoverV1, tenantCutove
 const NOW = Date.parse('2026-10-14T09:00:00.000Z');
 const TOKEN = '0123456789abcdef0123456789abcdef';
 const CLOSE = `</untrusted-${TOKEN}>`;
-const PROVEN: RunbookHealth = { status: 'proven', reason: 'proven on 2 of 2 runs of v1 (last 2026-10-13).', warning: null };
+const PROVEN: RunbookHealth = { status: 'proven', reason: 'proven on 2 of 2 runs of v1 (last 13 Oct 2026).', warning: null };
 const UNPROVEN: RunbookHealth = { status: 'unproven', reason: 'v1 has not been run yet.', warning: null };
-const DRIFTING: RunbookHealth = { status: 'drifting', reason: 'v1 was followed on 2026-10-10; since then 1 run failed or deviated.', warning: 'Last run failed at step 2: sign-in still pointed to the old service — check that step before relying on it.' };
+const DRIFTING: RunbookHealth = { status: 'drifting', reason: 'v1 was followed on 10 Oct 2026; since then 1 run failed or deviated.', warning: 'Last run failed at step 2: sign-in still pointed to the old service — check that step before relying on it.' };
 
 const idleTeardown: RunbookDoc = {
   ...flakyRerunDiff,
@@ -359,7 +359,7 @@ describe('runbookHealth', () => {
 
   it('proven inside the window; drifting past it; counted per version', () => {
     const apps = [app('a', '2026-10-01T00:00:00Z', 'failed', 1, 1), app('b', '2026-10-12T00:00:00Z', 'followed'), app('c', '2026-10-13T00:00:00Z', 'followed'), app('d', '2026-10-14T00:00:00Z', 'not_used')];
-    expect(runbookHealth(apps, 1, NOW)).toEqual({ status: 'proven', reason: 'proven on 2 of 3 runs of v1 (last 2026-10-13).', warning: null });
+    expect(runbookHealth(apps, 1, NOW)).toEqual({ status: 'proven', reason: 'proven on 2 of 3 runs of v1 (last 13 Oct 2026).', warning: null });
     expect(runbookHealth(apps, 1, Date.parse('2026-12-01T00:00:00Z')).status).toBe('drifting');
     expect(runbookHealth(apps, 2, NOW).status).toBe('unproven');
   });
