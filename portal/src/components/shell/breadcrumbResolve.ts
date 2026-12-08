@@ -213,8 +213,8 @@ export function resolveBreadcrumbs(pathname: string, role?: string | null): Crum
       case 'documents':
         return [{ label: 'Engage' }, { label: 'Search', path: '/iq/search' }, ...(b ? [{ label: shortId(b), id: b }] : [])];
       case 'decks':
-        if (b === 'new') return [{ label: 'Initiatives', path: '/iq/projects' }, { label: 'New presentation' }];
-        return [{ label: 'Initiatives', path: '/iq/projects' }, ...(b ? [{ label: 'Deck', id: b }] : [])];
+        if (b === 'new') return [{ label: 'Plan' }, { label: 'Initiatives', path: '/iq/projects' }, { label: 'New presentation' }];
+        return [{ label: 'Plan' }, { label: 'Initiatives', path: '/iq/projects' }, ...(b ? [{ label: 'Deck', id: b }] : [])];
       case 'sprints': return [{ label: 'Plan' }, { label: 'Initiatives', path: '/iq/projects' }, { label: 'Sprints' }];
       case 'invoke': return [{ label: 'Engage' }, { label: 'Ask' }];
       case 'explore': return [{ label: 'Engage' }, { label: 'Explore' }];

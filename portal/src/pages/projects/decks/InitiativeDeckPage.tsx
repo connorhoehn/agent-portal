@@ -61,6 +61,7 @@ function InitiativeDeckPage() {
       breadcrumbs={(deck, navigate) => {
         const projectHref = `/iq/projects/${encodeURIComponent(deck.projectId)}`;
         return [
+          { label: 'Plan' },
           { label: 'Initiatives', onClick: () => navigate('/iq/projects'), href: '/iq/projects' },
           { label: deckSubject(deck.title, deck.projectId), onClick: () => navigate(projectHref), href: projectHref },
         ];

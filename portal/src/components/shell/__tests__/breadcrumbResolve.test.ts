@@ -54,8 +54,9 @@ test('every Assessment page trail names its rail group, so a list page draws a b
   assert.deepEqual(resolveBreadcrumbs('/assessment/submissions/sub-1').map(crumb => crumb.label), ['Assess', 'Submissions', 'sub-1']);
 });
 
-test('a Work presentation trail names its files location and resolved entity without Plan', () => {
+test('a Work presentation trail names its group, its files location and resolved entity (ledger S-13)', () => {
   assert.deepEqual(resolveBreadcrumbs('/iq/decks/deck-existing'), [
+    { label: 'Plan' },
     { label: 'Initiatives', path: '/iq/projects' },
     { label: 'Deck', id: 'deck-existing' },
   ]);
