@@ -395,7 +395,7 @@
   "coveredPages": 118,
   "pagesWithPageId": 118,
   "v1Tools": 16,
-  "serverTools": 10,
+  "serverTools": 14,
   "v2Tools": 15,
   "v2Decisions": {
    "not-yet": 263,
@@ -2919,6 +2919,58 @@
    "mapsTo": "server: lib/interviews/milo-tools ask_probe",
    "file": "middleware/src/lib/interviews/milo-tools/ask-probe.ts",
    "line": 16
+  },
+  {
+   "name": "pad_set_language",
+   "kind": "server",
+   "family": "interviews:interview",
+   "tenants": [
+    "interviews"
+   ],
+   "writes": true,
+   "spend": null,
+   "mapsTo": "server: lib/interviews/milo-tools pad_set_language (the turn owner only)",
+   "file": "middleware/src/lib/interviews/milo-tools/pad-language.ts",
+   "line": 14
+  },
+  {
+   "name": "pad_run",
+   "kind": "server",
+   "family": "interviews:interview",
+   "tenants": [
+    "interviews"
+   ],
+   "writes": true,
+   "spend": null,
+   "mapsTo": "server: lib/interviews/milo-tools pad_run (the turn owner only)",
+   "file": "middleware/src/lib/interviews/milo-tools/pad-run.ts",
+   "line": 21
+  },
+  {
+   "name": "next_question",
+   "kind": "server",
+   "family": "interviews:interview",
+   "tenants": [
+    "interviews"
+   ],
+   "writes": false,
+   "spend": null,
+   "mapsTo": "server: lib/interviews/milo-tools next_question (the turn owner only)",
+   "file": "middleware/src/lib/interviews/milo-tools/next-question.ts",
+   "line": 17
+  },
+  {
+   "name": "board_write",
+   "kind": "server",
+   "family": "interviews:interview",
+   "tenants": [
+    "interviews"
+   ],
+   "writes": true,
+   "spend": null,
+   "mapsTo": "server: lib/interviews/milo-tools board_write (the turn owner only)",
+   "file": "middleware/src/lib/interviews/milo-tools/board-write.ts",
+   "line": 50
   }
  ],
  "navigatePages": [

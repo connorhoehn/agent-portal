@@ -51,7 +51,7 @@ export function wrap(text: string, chars: number): string {
 }
 
 /** A rectangle with centred text bound to it (a sticky, or the prompt card). */
-function card(id: string, x: number, y: number, width: number, height: number, text: string, opts: { fill: string; frameId?: string | null; fontSize?: number }): El[] {
+export function card(id: string, x: number, y: number, width: number, height: number, text: string, opts: { fill: string; frameId?: string | null; fontSize?: number }): El[] {
   const fontSize = opts.fontSize ?? FONT;
   const wrapped = wrap(text, Math.max(8, Math.floor((width - 20) / (fontSize * 0.55))));
   const lines = wrapped.split('\n');

@@ -8,12 +8,17 @@ import { miloSettingsStore, type MiloSettings } from '../milo-settings.js';
 import { appendPadEvents, MILO_WRITER_ID } from '../pad/log/service.js';
 import type { PadEventIn } from '../pad/log/rules.js';
 import { writeIntoPad, type MiloPadPlan, type MiloPadWriteResult } from '../pad/milo-writer.js';
-import { saidStore, type SaidSource } from '../speak/store.js';
+import { saidStore, type SaidRecord, type SaidSource } from '../speak/store.js';
+import { editDocAsMilo, type MiloDocEdit, type MiloDocEditResult } from '../pad/milo-doc.js';
+import { PAD_LANGUAGE_KEY, PAD_META_NAME, padChannel } from '../pad/channel.js';
+import { boardChannel } from '../board/channel.js';
+import { startRun, type RunBody, type StartOutcome } from '../runs/service.js';
+import type { RunPerson } from '../runs/store.js';
 import { interviewsStore } from '../store-select.js';
 import { roundSurface } from '../kit.js';
 import { answerKeyText, candidateQuestion, type CandidateQuestion } from '../answer-key.js';
 import { boardSnapshotStore } from '../board/snapshots.js';
-import { INTERVIEWS_TENANT, type Interview, type KitQuestion, type RoundSurface } from '../types.js';
+import { INTERVIEWS_TENANT, type Interview, type KitQuestion, type PadLanguage, type RoundSurface } from '../types.js';
 import { judgeHelper, type VerdictInput } from './verdict.js';
 import type { PadWriterChoice, PadWriterInput } from './writer.js';
 import { PROBE_HEARD_LINES, PROBE_HEARD_MS, type HeardLine, type ProbeInput } from './probe.js';
@@ -31,7 +36,8 @@ export const PAD_OFF = "The lead hasn't turned on pad help from Milo for this ro
 export const PAD_LEAD_ONLY = 'Only the lead interviewer, or the candidate when the lead allows it, can ask Milo to change the pad.';
 export const INTRO_LEAD_ONLY = 'Only the lead interviewer can ask Milo to introduce itself.';
 export const NO_PAD = 'There is no code pad in this round.';
-export const NO_BOARD = "I can't add to the board yet.";
+export const NO_BOARD = 'This round is worked on the whiteboard, not a code pad.';
+export const NO_WHITEBOARD = 'There is no whiteboard in this round.';
 export const PAD_BUSY = 'Milo is still writing in the pad.';
 export const NOT_SOLUTION = "I can add test cases, imports or a helper, but I can't write the solution.";
 export const NOT_STANDARD_IMPORT = 'Milo only adds standard-library imports at the top of the pad.';
@@ -42,6 +48,8 @@ export const PAD_FAILED = "Milo couldn't change the pad this time.";
 export const PAD_TOO_LONG = 'The pad is too long for Milo to change.';
 export const TESTS_LIMIT = 'Milo has already added test cases three times in this round.';
 export const ON_IT = 'On it.';
+/** The turn owner's interview tools (row C-8): said to the candidate, who may ask for none of them. */
+export const INTERVIEWERS_ONLY = 'Only the interviewers can ask Milo to do that.';
 /** The most times Milo writes test cases in one interview. */
 export const MAX_TEST_CASE_BATCHES = 3;
 /** At most this many pad changes by Milo in one interview (test cases, imports and helpers together). */
@@ -90,8 +98,25 @@ export interface MiloToolDeps {
   prober: (interview: Interview, input: ProbeInput) => Promise<string | null>;
   /** A person's display name from the directory, or null (no account here). */
   personName: (userId: string) => Promise<string | null>;
+  /** The round's chosen questions of its own type, in the kit's order, as the candidate's side may hold them (next_question). */
+  roundQuestions: (interview: Interview) => Promise<CandidateQuestion[]>;
+  /** The said log of the interview, oldest first (next_question reads which kit question Milo asked last). */
+  said: (interviewId: string) => Promise<SaidRecord[]>;
+  /** Set the pad's shared language as Milo (pad/milo-doc.ts): 'set', 'same' (already it), or 'failed'. */
+  setPadLanguage: (interviewId: string, language: PadLanguage) => Promise<'set' | 'same' | 'failed'>;
+  /** Start a run of the pad as the asker, through the run service (its queue, run limit and money hold). */
+  startRun: (interviewId: string, by: RunPerson, body: RunBody) => Promise<StartOutcome>;
+  /** Make one edit to the round's whiteboard as Milo (pad/milo-doc.ts). */
+  editBoard: (interviewId: string, edit: MiloDocEdit) => Promise<MiloDocEditResult>;
   now: () => number;
   newId: () => string;
+}
+
+/** The round's chosen questions of the interview's own type, in the kit's order, answer key and all. */
+async function chosenQuestions(interview: Interview): Promise<KitQuestion[]> {
+  const bank = (await openingOf(interview))?.kit.questions ?? [];
+  const chosen = interview.questionIds.length ? bank.filter((q) => interview.questionIds.includes(q.id)) : bank;
+  return chosen.filter((q) => q.roundType === interview.type);
 }
 
 async function openingOf(interview: Interview) {
@@ -153,6 +178,20 @@ const DEFAULTS: MiloToolDeps = {
     const { listUsers } = await import('../../../providers/identity.js');
     return (await listUsers()).find((u) => u.id === userId)?.displayName ?? null;
   },
+  roundQuestions: async (interview) => (await chosenQuestions(interview)).map(candidateQuestion),
+  said: (interviewId) => runWithDbTenant(INTERVIEWS_TENANT, () => saidStore().list(interviewId)),
+  setPadLanguage: async (interviewId, language) => {
+    let same = false;
+    const out = await editDocAsMilo(interviewId, padChannel(interviewId), (doc) => {
+      const meta = doc.getMap(PAD_META_NAME);
+      if (meta.get(PAD_LANGUAGE_KEY) === language || (meta.get(PAD_LANGUAGE_KEY) === undefined && language === 'python')) { same = true; return false; }
+      meta.set(PAD_LANGUAGE_KEY, language);
+      return true;
+    });
+    return out.ok ? 'set' : same ? 'same' : 'failed';
+  },
+  startRun: (interviewId, by, body) => runWithDbTenant(INTERVIEWS_TENANT, () => startRun(interviewId, by, body)),
+  editBoard: (interviewId, edit) => editDocAsMilo(interviewId, boardChannel(interviewId), edit),
   now: interviewsNowMs,
   newId: () => `said-${randomBytes(8).toString('hex')}`,
 };
@@ -188,4 +227,16 @@ export async function logLine(interview: Interview, askedBy: string, said: { lin
     text: said.line, askedBy, saidAt: new Date(d.now()).toISOString(), posted: false, spoken: false,
   }));
   return said.line;
+}
+
+/**
+ * Who may have Milo run one of the turn owner's room tools (row C-8): the lead and the panel, never the candidate (a fixed
+ * sentence); `surface`, when given, the round must be worked there (else the round's own sentence: no pad, no board).
+ */
+export async function interviewersMayAsk(interview: MiloInterview, askedBy: string, surface?: RoundSurface): Promise<true | { refusal: string } | null> {
+  const standing = await standingOf(interview, askedBy);
+  if (!standing) return null;
+  if (standing === 'candidate') return { refusal: INTERVIEWERS_ONLY };
+  if (surface && interview.surface !== surface) return { refusal: surface === 'pad' ? NO_PAD : NO_WHITEBOARD };
+  return true;
 }
