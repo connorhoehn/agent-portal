@@ -2353,7 +2353,7 @@
     {
       "method": "GET",
       "path": "/api/health",
-      "source": "src/index.ts:274"
+      "source": "src/index.ts:275"
     },
     {
       "method": "GET",
@@ -3308,42 +3308,42 @@
     {
       "method": "GET",
       "path": "/api/library",
-      "source": "src/routes/library.ts:27"
+      "source": "src/routes/library.ts:28"
     },
     {
       "method": "GET",
       "path": "/api/library/:id",
-      "source": "src/routes/library.ts:49"
+      "source": "src/routes/library.ts:50"
     },
     {
       "method": "PATCH",
       "path": "/api/library/:id",
-      "source": "src/routes/library.ts:107"
+      "source": "src/routes/library.ts:111"
     },
     {
       "method": "POST",
       "path": "/api/library/:id/actions/apply",
-      "source": "src/routes/library.ts:147"
+      "source": "src/routes/library.ts:151"
     },
     {
       "method": "POST",
       "path": "/api/library/:id/actions/proposal",
-      "source": "src/routes/library.ts:126"
+      "source": "src/routes/library.ts:130"
     },
     {
       "method": "POST",
       "path": "/api/library/:id/restore",
-      "source": "src/routes/library.ts:119"
+      "source": "src/routes/library.ts:123"
     },
     {
       "method": "POST",
       "path": "/api/library/:id/retire",
-      "source": "src/routes/library.ts:114"
+      "source": "src/routes/library.ts:118"
     },
     {
       "method": "GET",
       "path": "/api/library/actions",
-      "source": "src/routes/library.ts:40"
+      "source": "src/routes/library.ts:41"
     },
     {
       "method": "GET",
@@ -5398,7 +5398,7 @@
     {
       "method": "GET",
       "path": "/health",
-      "source": "src/index.ts:273"
+      "source": "src/index.ts:274"
     },
     {
       "method": "DELETE",
@@ -5483,7 +5483,7 @@
     {
       "method": "GET",
       "path": "/livez",
-      "source": "src/index.ts:275"
+      "source": "src/index.ts:276"
     }
   ],
   "unresolved": []

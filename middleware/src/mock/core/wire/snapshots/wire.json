@@ -1,7 +1,7 @@
 {
-  "capturedAt": "2026-12-08T18:08:56.828Z",
-  "serverHandlerSha": "d1028f72d8352226facd1e6857389810ed7325b2425c194e552296231200acfe",
-  "baseUrl": "http://127.0.0.1:3986",
+  "capturedAt": "2026-12-08T18:39:43.828Z",
+  "serverHandlerSha": "3291b1538c4da6d7eef9a5c83aa5608e2aa108c90d0f111a77f3622a0b348353",
+  "baseUrl": "http://127.0.0.1:3982",
   "personas": [
     "orgiq/admin",
     "assessment/admin",
@@ -4247,12 +4247,12 @@
         "boxes[].status": "string",
         "boxes[].stopsInMs": "number",
         "boxes[].taskMsLeft": "number",
+        "boxes[].taskStartedAt": "string",
         "boxes[].tokensUsed": "number"
       },
       "values": {
         "boxes[].status": [
           "idle",
-          "provisioning",
           "running",
           "waiting"
         ]
@@ -8299,12 +8299,14 @@
         "readiness.checks": "object",
         "readiness.checks.contractComplete": "boolean",
         "readiness.checks.evalPassRate": "number",
+        "readiness.checks.evalSource": "string",
         "readiness.checks.evaluated": "boolean",
         "readiness.checks.guardrailBound": "boolean",
         "readiness.checks.hasOwner": "boolean",
         "readiness.checks.signoffs": "number",
         "readiness.checks.undeclared": "array",
         "readiness.ok": "boolean",
+        "readiness.reason": "string",
         "readiness.tier": "string",
         "related": "array",
         "related[]": "object",
