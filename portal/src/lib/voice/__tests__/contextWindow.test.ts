@@ -67,9 +67,14 @@ const PAGE: PublishedPage = {
 
 test('G31 acceptance: across a 20-turn scripted session the estimated input per delegation stays under 10 k tokens', async (t) => {
   // The fixed part of every delegation's input: its instructions and the orgiq tools exactly as the mint sends them.
-  const cat = await middlewareVoice<{ toolsForTenant: (t: string, o: object) => unknown[]; responsesFunctionTools: (t: unknown[]) => unknown[]; delegationInstructions: (t: string) => string }>('catalogue.ts');
+  const cat = await middlewareVoice<{
+    toolsForTenant: (t: string, o: object) => unknown[]; responsesFunctionTools: (t: unknown[]) => unknown[]; delegationInstructions: (t: string) => string;
+    VOICE_TENANTS: readonly string[]; NAVIGATE_PAGES: ReadonlyArray<{ tenants: readonly string[]; roles?: readonly string[] }>;
+  }>('catalogue.ts');
   const ai = await middlewareVoice<{ liveFunctionTool: (t: unknown) => unknown }>('openai.ts');
-  const base = cat.delegationInstructions('orgiq').length + JSON.stringify(cat.responsesFunctionTools(cat.toolsForTenant('orgiq', { role: 'sme' })).map(ai.liveFunctionTool)).length;
+  const baseFor = (tenant: string, role?: string) => cat.delegationInstructions(tenant).length
+    + JSON.stringify(cat.responsesFunctionTools(cat.toolsForTenant(tenant, role ? { role } : {})).map(ai.liveFunctionTool)).length;
+  const base = baseFor('orgiq', 'sme');
 
   const rotation = [
     { name: 'search', args: { query: 'Kubernetes experts', type: 'person', scope: null, sort: null, limit: null, answer: null }, said: 'Who knows Kubernetes?' },
@@ -109,9 +114,11 @@ test('G31 acceptance: across a 20-turn scripted session the estimated input per 
     });
     await c.start();
     const perDelegation: number[] = [];
+    let maxWindow = 0;
     for (let i = 0; i < 20; i++) {
       // Just before turn i's delegation: what it reads is the base plus the window so far.
       await clock.advance(i === 0 ? 1100 : 3000);
+      maxWindow = Math.max(maxWindow, c.contextEstimate().windowChars);
       perDelegation.push(estimateTokens(base + c.contextEstimate().windowChars));
     }
     await clock.advance(3000);
@@ -127,6 +134,16 @@ test('G31 acceptance: across a 20-turn scripted session the estimated input per 
     // Headroom: at least 5 % under the budget (38,000 of 40,000 characters), so the next catalogue addition fails here
     // before it breaks the 10 k ceiling (G53: the wording was trimmed 10 % when it left 19 characters to spare).
     assert.ok(Math.max(...perDelegation) * 4 <= 38_000, `no headroom: ${Math.max(...perDelegation) * 4} of 40000 characters`);
+    // V-1: the same limit per tenant and role. Each session carries only its own tenant's catalogue (the middleware's
+    // capability test proves none lost a capability), so every tenant's base plus this session's worst window fits.
+    const headroom: string[] = [];
+    for (const tenant of cat.VOICE_TENANTS) {
+      const roles = [undefined, 'admin', ...new Set(cat.NAVIGATE_PAGES.filter((p) => p.tenants.includes(tenant)).flatMap((p) => p.roles ?? []))];
+      const worst = Math.max(...roles.map((r) => baseFor(tenant, r)));
+      assert.ok(worst + maxWindow <= 38_000, `${tenant}: no headroom: ${worst} + ${maxWindow} of 38000 characters`);
+      headroom.push(`${tenant} ${38_000 - worst - maxWindow}`);
+    }
+    t.diagnostic(`headroom per tenant (characters under 38,000 at the worst role): ${headroom.join(', ')}`);
     // Every output is compact and carries no link.
     for (const o of sent) { assert.ok(o.length <= OUTPUT_MAX_CHARS, `${o.length}`); assert.doesNotMatch(o, /"href"/); }
     // The page note: sent only when the page changed (it says it replaces the earlier ones), never once per result.

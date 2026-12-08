@@ -200,7 +200,7 @@ describe('tenant scoping (§6)', () => {
     const tool = toolsForTenant(tenant).find((t) => t.name === 'search')!;
     expect((tool.parameters.properties['type'] as { enum: string[] }).enum).toEqual(searchRecordTypes(tenant));
     if (tenant === 'orgiq') expect((tool.parameters.properties['type'] as { enum: string[] }).enum).toEqual(expect.arrayContaining(['person', 'team']));
-    for (const type of searchRecordTypes(tenant)) expect(tool.description).toContain(type);
+    for (const type of searchRecordTypes(tenant)) expect(tool.voiceAdds).toContain(type);
   });
 
   it.each([...VOICE_TENANTS])('the %s scripted session calls a tool that tenant is offered, with arguments its schema takes', (tenant) => {
@@ -393,7 +393,7 @@ describe('tenant scoping (§6)', () => {
     for (const tenant of VOICE_TENANTS) {
       const list = toolsForTenant(tenant).find((t) => t.name === 'list')!;
       expect((list.parameters.properties['kind'] as { enum: string[] }).enum).toEqual(listKinds(tenant));
-      for (const k of listKinds(tenant)) expect(list.description).toContain(k);
+      for (const k of listKinds(tenant)) expect(list.voiceAdds).toContain(k);
       const get = toolsForTenant(tenant).find((t) => t.name === 'get')!;
       expect((get.parameters.properties['part'] as { enum: string[] }).enum).toEqual(getParts(tenant));
     }

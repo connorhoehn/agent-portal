@@ -507,7 +507,7 @@ const str = (description: string, extra: Partial<JsonSchema> = {}): JsonSchema =
 const limit: JsonSchema = { type: 'integer', minimum: 1, maximum: 10, description: 'Default 5.' };
 
 /** G33: list, search and get hand the model a count, three rows and `more` unless the user asked for everything. */
-const detail: JsonSchema = { type: 'boolean', description: 'True only when the user asked for every row.' };
+const detail: JsonSchema = { type: 'boolean', description: 'Every row (only when asked).' };
 const searchScope = str('"workspace" (default) or one initiative id to search inside.', { minLength: 1, maxLength: 200 });
 
 /** The deck operations the voice may send (`update { ref: 'deck:<id>', fields: { operations } }`; docs/deck-edit-operations.md). */
@@ -529,7 +529,7 @@ export const VOICE_TOOLS: readonly VoiceToolSpec[] = [
       ref: str('A row to open: a ref or a position in the last result.', { minLength: 1, maxLength: 200 }),
       kind: str('With name: the kind of record the user named.', { enum: openKinds(null) }),
       name: str('With kind: the record\'s name.', { minLength: 1, maxLength: 120 }),
-      scope: str('"this-page": the ref or name is one of the rows the page in view shows; kind is then optional. With tab alone: a tab of that page.', { enum: ['this-page'] }),
+      scope: str('"this-page": a row the page in view shows (kind then optional), or with tab alone a tab of that page.', { enum: ['this-page'] }),
       tab: str('A tab the page context lists ("decisions"): of the page in view with scope "this-page", else of the ref\'s record.', { minLength: 1, maxLength: 40 }),
       params: obj({
         q: str('Search text for the page, when it takes one.'),
@@ -564,7 +564,7 @@ export const VOICE_TOOLS: readonly VoiceToolSpec[] = [
         scope: str('"mine" (the user\'s own, where the kind takes it), "all" (everything the user can read: any kind), or "reports" (the user\'s reports\' access requests).', { enum: ['mine', 'all', 'reports'] }),
         since: str('Only records since a time.', { minLength: 1, maxLength: 40 }),
       }),
-      scope: str('"this-page": the rows the page in view shows, in its order, instead of reading again; filter and limit still apply.', { enum: ['this-page'] }),
+      scope: str('"this-page": the page in view\'s rows, in its order, instead of a new read.', { enum: ['this-page'] }),
       limit,
       detail,
     }, ['kind']),
@@ -667,7 +667,7 @@ export const VOICE_TOOLS: readonly VoiceToolSpec[] = [
       model: str('For dispatch: the model the user named (Haiku, Sonnet or Opus); the work item\'s own otherwise.', { minLength: 1, maxLength: 40 }),
       rows: {
         type: 'array', minItems: 1, maxItems: 10,
-        description: 'With scope "this-page": positions among the page\'s rows ("the top three" is [1, 2, 3]); target says what they are.',
+        description: 'Positions among the page\'s rows ("the top three": [1, 2, 3]).',
         items: { type: 'integer', minimum: 1, maximum: 20 },
       },
       scope: str('"this-page": rows (or a position in target) are the page in view\'s rows; for deck with no rows, the record in view.', { enum: ['this-page'] }),
