@@ -6,8 +6,9 @@ import { useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams, useParams } from 'react-router';
 import { StackedCatalogLayout } from '../../components/shell/StackedCatalogLayout';
 import DesignThreadPage from './DesignThreadPage';
+import { CollectionRecordFrame } from '../../components/collections/CollectionRecordFrame';
 import {
-  Chip, CollectionToolbar, DataTable, EmptyState, Inline, LoadingState, Stack, T,
+  Chip, CollectionToolbar, DataTable, EmptyState, Inline, LoadingState, Select, Stack, T,
   type DataTableColumn,
 } from '@connorhoehn/ui-components/shared';
 import { useFetch } from '../../hooks/useFetch';
@@ -115,18 +116,40 @@ export default function DesignsPage() {
   // The record-list rail appears only beside an open design — the Library's
   // shape. Drawn on the list too, it repeated the
   // table's rows side by side and pushed the title 4px off its breadcrumb.
+  if (id) {
+    // One record frame (ledger S-13), the shape of the Access records: the register as the flush list rail, grouped
+    // by status and narrowed by the same Status view; the open design's title heads the record, the trail first.
+    const statuses = [...new Set(reviews.map((review) => review.status))];
+    const listHref = `/iq/designs?${new URLSearchParams({ ...(filter !== 'all' ? { status: filter } : {}), ...(initiative ? { initiative } : {}) })}`;
+    return (
+      <CollectionRecordFrame
+        title={data?.reviews.find((review) => review.id === id)?.title ?? 'Designs'}
+        listTitle={filter === 'all' ? 'All designs' : FILTERS.find((f) => f.value === filter)?.label ?? 'Designs'} listLabel="designs"
+        {...(data ? { count: reviews.length } : {})}
+        search={{ value: query, onChange: setQuery, placeholder: 'Find a design' }}
+        filter={<Select size="sm" aria-label="Status" value={filter} onChange={(e) => setFilter(e.target.value)}
+          options={FILTERS.map((f) => ({ value: f.value, label: f.label === 'All' ? 'All designs' : f.label }))} data-testid="designs-rail-status" />}
+        groups={statuses.map((st) => ({ id: st, title: STATUS_LABEL[st], count: reviews.filter((review) => review.status === st).length }))}
+        rows={reviews.map((review) => ({ id: review.id, groupId: review.status, title: review.title, ...(review.orgProjectName ? { subline: review.orgProjectName } : {}) }))}
+        currentId={id} onOpen={openDesign}
+        loading={isLoading && !data} error={designsFailure ?? null} onRetry={refresh}
+        footer={<CollectionCommandHost inPlace adapter={adapter} />}
+        narrow={{ onBack: () => navigate(listHref), backLabel: 'All designs' }}
+        railType="app" data-testid="designs-record-frame">
+        <DesignThreadPage key={id} />
+      </CollectionRecordFrame>
+    );
+  }
   return (
     <StackedCatalogLayout
       catalogOverview navigation="combined" recordHeading title="Designs" basePath="/iq/designs" listTitle={filter === 'all' ? 'All designs' : FILTERS.find((f) => f.value === filter)?.label ?? 'Designs'}
       overviewDescription="Agents restate the problem, iterate a plan, and raise questions when intent is unclear; people answer and sign off. An approved design is an ADR — logged to the knowledge base, and a gate for the designs built on it."
       items={FILTERS.map((f) => ({ path: `/iq/designs?${new URLSearchParams({ status: f.value, ...(initiative ? { initiative } : {}) })}`, label: f.label === 'All' ? 'All designs' : f.label, group: 'Status', active: filter === f.value }))}
       rows={reviews.map((review) => ({ id: review.id, title: review.title, subline: STATUS_LABEL[review.status] }))}
-      selectedId={id} selectedTitle={data?.reviews.find((review) => review.id === id)?.title}
       onSelect={(next) => navigate(`/iq/designs/${encodeURIComponent(next)}?${searchParams}`)}
-      footer={id ? <CollectionCommandHost inPlace adapter={adapter} /> : undefined}
       railNotice={designsFailure ? <UnavailableNotice error={designsFailure} what="designs" source={DESIGNS_SOURCE} onRetry={refresh} /> : isLoading && !data ? <LoadingState label="Loading designs…" /> : reviews.length === 0 ? <EmptyState align="start" title="No designs in this view" /> : undefined}
     >
-    {id ? <DesignThreadPage key={id} /> : (
+    {(
       // The overview owns the table's command input; the input docks at the
       // bottom of the content column (CollectionCommandHost → ColumnDock).
       <Stack gap="sm" className="min-w-0">
