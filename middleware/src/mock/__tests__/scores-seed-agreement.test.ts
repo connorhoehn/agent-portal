@@ -200,10 +200,24 @@ describe('nothing countable is stored', () => {
 
   it('derives mostRecentScoredAt from the rows rather than typing null beside them', async () => {
     const page = await mockAurora.getLeaderboard({ limit: 200 });
-    // Every seeded row is `scored_at = NOW()`, which is not a literal a fixture
-    // can copy, so the fixture carries null and the reduction agrees with it.
-    expect(page.entries.every((e) => e.scoredAt === null)).toBe(true);
-    expect(page.mostRecentScoredAt).toBeNull();
+    // The seed writes `scored_at = NOW()`; offline the nightly pass ran a few
+    // hours before the mock clock's now (WB-50), and the reduction agrees.
+    const stamps = new Set(page.entries.map((e) => e.scoredAt));
+    expect(stamps.size).toBe(1);
+    const [only] = [...stamps];
+    expect(typeof only).toBe('string');
+    expect(Date.parse(only as string)).toBeLessThan(Date.now());
+    expect(page.mostRecentScoredAt).toBe(only);
+  });
+
+  it('traces a score to the work behind it (WB-50)', async () => {
+    const c = await mockAurora.getContributions('p-002');
+    expect(c).not.toBeNull();
+    expect(c!.projects.map((p) => p.projectId)).toContain('p-observability');
+    expect(c!.decisions.map((d) => d.decisionId)).toContain('d-legacy-auth');
+    expect(c!.workItems.length).toBeGreaterThan(0);
+    for (const w of c!.workItems) expect(w.projectName).not.toBe('');
+    expect(await mockAurora.getContributions('p-nobody')).toBeNull();
   });
 
   it('counts skill mentions from the person_skills edges', async () => {

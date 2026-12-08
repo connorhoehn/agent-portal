@@ -48,12 +48,12 @@
 // It is now a deterministic function of the person id, so p-023's sparkline is
 // p-023's sparkline forever, and it is computed inside the rows factory.
 //
-// `scoredAt` stays null offline. The seed writes `NOW()`, which is not a
-// literal any fixture can copy, and the wire snapshot in
-// mock/core/wire/snapshots/wire.json records this field as null for both the
-// leaderboard and `/api/scores/:personId`.
+// `scoredAt` is the scoring pass's last run: the seed writes `NOW()`, and
+// offline the nightly pass ran SCORING_PASS_HOURS_AGO before the mock clock's
+// now (WB-50: "never updated" read as if no score had ever been computed).
+// It is computed inside the rows factory, never at import.
 
-import { defineFixture } from './core/index.js';
+import { clock, defineFixture } from './core/index.js';
 import { liveRows } from './live.js';
 import { mockPeople, type Person } from './people.js';
 import { asFraction, scoreColumnsFor } from './people-scores.js';
@@ -78,6 +78,9 @@ export interface ScoreEntry {
  * pretending to a measurement it does not have.
  */
 const UNMEASURED_AXIS = 0.5;
+
+/** The nightly scoring pass ran this long before now. */
+const SCORING_PASS_HOURS_AGO = 9;
 
 /**
  * A stable pseudo-random stream seeded by a string. Same person, same
@@ -125,7 +128,7 @@ export function toScoreEntry(person: Person): ScoreEntry {
     quality: UNMEASURED_AXIS,
     composite: columns.compositeScore,
     trend: trend(person.id, columns.compositeScore),
-    scoredAt: null,
+    scoredAt: clock.hoursAgo(SCORING_PASS_HOURS_AGO),
   };
 }
 

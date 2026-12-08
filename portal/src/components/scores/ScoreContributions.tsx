@@ -15,7 +15,13 @@
 // PersonDetailCard fetches `contributions` eagerly, the same way it already
 // fetches `radar` and `history`, so the section has real content as soon as
 // it's expanded instead of racing a fetch that only starts on open.
-import { Inline, MetaLine, SectionLabel } from '@connorhoehn/ui-components/shared';
+//
+// WB-50: every row links to the record behind it (the initiative, the
+// decision, the work item), and the work items the person was assigned are
+// listed first, so a score traces to the work that produced it.
+import { Inline, MetaLine, SectionLabel, T } from '@connorhoehn/ui-components/shared';
+import { RecordLink } from '../../pages/decisions/RecordLink';
+import { workItemHref } from '../../pages/project-detail/overviewModel';
 
 export interface CollaboratorContribution {
   otherId: string;
@@ -24,15 +30,26 @@ export interface CollaboratorContribution {
 }
 
 export interface ProjectContribution {
+  projectId: string;
   projectName: string;
   role: string | null;
   weight: number;
 }
 
 export interface DecisionContribution {
+  decisionId: string;
   topic: string;
   role: string | null;
   weight: number;
+}
+
+export interface WorkItemContribution {
+  id: string;
+  key: string | null;
+  title: string;
+  status: string;
+  projectId: string;
+  projectName: string;
 }
 
 export interface ContributionsResponse {
@@ -40,7 +57,13 @@ export interface ContributionsResponse {
   collaborators: CollaboratorContribution[];
   projects: ProjectContribution[];
   decisions: DecisionContribution[];
+  /** Absent from a server older than WB-50. */
+  workItems?: WorkItemContribution[];
 }
+
+const WORK_STATUS: Record<string, string> = {
+  open: 'Open', in_progress: 'In progress', in_review: 'In review', done: 'Done', cancelled: 'Cancelled',
+};
 
 export interface ScoreContributionsProps {
   contributions: ContributionsResponse | null | undefined;
@@ -52,22 +75,26 @@ const SECTION_HEADER = 'mb-1 mt-2.5 first:mt-0';
  * One `label — weight` line. All three sections below are the same shape, so
  * they share it rather than repeating a two-span row three times.
  */
-function ContributionRow({ label, meta }: { label: string; meta: string }) {
+interface Row { key: string; label: string; meta: string; to?: string }
+
+function ContributionRow({ label, meta, to }: Omit<Row, 'key'>) {
   return (
-    <Inline justify="between" align="center" className="py-[3px]">
-      <MetaLine size="sm" items={[label]} />
+    <Inline justify="between" align="center" gap="sm" className="py-[3px]">
+      {to
+        ? <RecordLink to={to} data-testid="score-contribution-link"><T size="sm">{label}</T></RecordLink>
+        : <MetaLine size="sm" items={[label]} />}
       <MetaLine size="xs" items={[meta]} />
     </Inline>
   );
 }
 
-function Section({ title, rows }: { title: string; rows: { key: string; label: string; meta: string }[] }) {
+function Section({ title, rows, empty = 'No data yet' }: { title: string; rows: Row[]; empty?: string }) {
   return (
     <>
       <SectionLabel as="div" className={SECTION_HEADER}>{title}</SectionLabel>
       {rows.length === 0
-        ? <MetaLine size="xs" items={['No data yet']} />
-        : rows.map((r) => <ContributionRow key={r.key} label={r.label} meta={r.meta} />)}
+        ? <MetaLine size="xs" items={[empty]} />
+        : rows.map((r) => <ContributionRow key={r.key} label={r.label} meta={r.meta} to={r.to} />)}
     </>
   );
 }
@@ -82,24 +109,36 @@ export function ScoreContributions({ contributions }: ScoreContributionsProps) {
   return (
     <>
       <Section
+        title="Work"
+        empty="No work items assigned"
+        rows={(contributions.workItems ?? []).map((w) => ({
+          key: w.id,
+          label: w.key ? `${w.key} · ${w.title}` : w.title,
+          meta: [WORK_STATUS[w.status] ?? w.status, w.projectName].filter(Boolean).join(' · '),
+          to: workItemHref(w.projectId, w.id),
+        }))}
+      />
+      <Section
         title="Collaborators"
         rows={contributions.collaborators.map((c) => ({
           key: c.otherId, label: c.otherName, meta: c.weight.toFixed(2),
         }))}
       />
       <Section
-        title="Projects"
+        title="Initiatives"
         rows={contributions.projects.map((pr, i) => ({
-          key: `${pr.projectName}-${i}`,
+          key: `${pr.projectId}-${i}`,
           label: pr.projectName,
+          to: pr.projectId ? `/iq/projects/${encodeURIComponent(pr.projectId)}` : undefined,
           meta: `${pr.role ? `${pr.role} · ` : ''}${pr.weight.toFixed(2)}`,
         }))}
       />
       <Section
         title="Decisions"
         rows={contributions.decisions.map((d, i) => ({
-          key: `${d.topic}-${i}`,
+          key: `${d.decisionId}-${i}`,
           label: d.topic,
+          to: d.decisionId ? `/iq/decisions/${encodeURIComponent(d.decisionId)}` : undefined,
           meta: `${d.role ? `${d.role} · ` : ''}${d.weight.toFixed(2)}`,
         }))}
       />

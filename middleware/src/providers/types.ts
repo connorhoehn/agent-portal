@@ -195,15 +195,31 @@ export interface CollaboratorContribution {
 }
 
 export interface ProjectContribution {
+  /** The initiative's id, so the card can link to it (WB-50). */
+  projectId: string;
   projectName: string;
   role: string | null;
   weight: number;
 }
 
 export interface DecisionContribution {
+  /** The decision's id, so the card can link to it (WB-50). */
+  decisionId: string;
   topic: string;
   role: string | null;
   weight: number;
+}
+
+/** A work item the person was assigned, newest first: the work a score
+ *  traces back to (WB-50). */
+export interface WorkItemContribution {
+  id: string;
+  /** The board key ("AUTH-12"), null where the item has none yet. */
+  key: string | null;
+  title: string;
+  status: string;
+  projectId: string;
+  projectName: string;
 }
 
 export interface ContributionsResponse {
@@ -211,6 +227,7 @@ export interface ContributionsResponse {
   collaborators: CollaboratorContribution[];
   projects: ProjectContribution[];
   decisions: DecisionContribution[];
+  workItems: WorkItemContribution[];
 }
 
 export interface HistorySample {

@@ -28,6 +28,7 @@ import type {
   CollaboratorContribution,
   ProjectContribution,
   DecisionContribution,
+  WorkItemContribution,
   SkillsGraphSnapshot,
   ProjectsGraphSnapshot,
   EvidenceDoc,
@@ -41,7 +42,9 @@ import {
   departments as mockDepartments,
 } from '../mock/people.js';
 import { mockScores } from '../mock/scores.js';
-import { decisionParticipantRows } from '../mock/decisions.js';
+import { decisionParticipantRows, decisionRows as mockDecisionRows } from '../mock/decisions.js';
+import { workItems as mockWorkItems } from '../mock/work-items.js';
+import { findInitiative } from '../mock/initiatives.js';
 import { mockAvatarUrl } from '../mock/avatars.js';
 import { SHAREABLE_DOCUMENTS_SQL } from '../lib/personal-documents.js';
 import {
@@ -1054,7 +1057,7 @@ async function realGetContributions(personId: string): Promise<ContributionsResp
   );
   if (check.length === 0) return null;
 
-  const [collabRows, projectRows, decisionRows] = await Promise.all([
+  const [collabRows, projectRows, decisionRows, workItemRows] = await Promise.all([
     exec(
       `SELECT CASE WHEN c.person_a_id = :pid THEN c.person_b_id ELSE c.person_a_id END AS other_id,
               o.name AS other_name,
@@ -1067,7 +1070,7 @@ async function realGetContributions(personId: string): Promise<ContributionsResp
       [strParam('pid', personId)],
     ),
     exec(
-      `SELECT pc.role, COALESCE(pc.weight, 1.0) AS weight, p.name
+      `SELECT pc.role, COALESCE(pc.weight, 1.0) AS weight, p.id AS project_id, p.name
          FROM project_contributions pc
          JOIN projects p ON p.id = pc.project_id
         WHERE pc.person_id = :pid
@@ -1076,12 +1079,21 @@ async function realGetContributions(personId: string): Promise<ContributionsResp
       [strParam('pid', personId)],
     ),
     exec(
-      `SELECT dp.role, COALESCE(dp.weight, 1.0) AS weight, d.topic
+      `SELECT dp.role, COALESCE(dp.weight, 1.0) AS weight, d.id AS decision_id, d.topic
          FROM decision_participants dp
          JOIN decisions d ON d.id = dp.decision_id
         WHERE dp.person_id = :pid
         ORDER BY dp.weight DESC
         LIMIT 3`,
+      [strParam('pid', personId)],
+    ),
+    exec(
+      `SELECT w.id, w.work_item_key AS key, w.title, w.status, w.project_id, p.name AS project_name
+         FROM work_items w
+         JOIN projects p ON p.id = w.project_id
+        WHERE w.assignee_id = :pid AND w.type <> 'epic'
+        ORDER BY w.updated_at DESC
+        LIMIT ${CONTRIBUTING_WORK_ITEMS}`,
       [strParam('pid', personId)],
     ),
   ]);
@@ -1092,18 +1104,31 @@ async function realGetContributions(personId: string): Promise<ContributionsResp
     weight: toNumber(r['weight'], 1),
   }));
   const projects: ProjectContribution[] = projectRows.map((r) => ({
+    projectId: toStr(r['project_id']),
     projectName: toStr(r['name']),
     role: r['role'] !== null && r['role'] !== undefined ? toStr(r['role']) : null,
     weight: toNumber(r['weight'], 1),
   }));
   const decisions: DecisionContribution[] = decisionRows.map((r) => ({
+    decisionId: toStr(r['decision_id']),
     topic: toStr(r['topic']),
     role: r['role'] !== null && r['role'] !== undefined ? toStr(r['role']) : null,
     weight: toNumber(r['weight'], 1),
   }));
+  const workItems: WorkItemContribution[] = workItemRows.map((r) => ({
+    id: toStr(r['id']),
+    key: r['key'] !== null && r['key'] !== undefined ? toStr(r['key']) : null,
+    title: toStr(r['title']),
+    status: toStr(r['status']),
+    projectId: toStr(r['project_id']),
+    projectName: toStr(r['project_name']),
+  }));
 
-  return { personId, collaborators, projects, decisions };
+  return { personId, collaborators, projects, decisions, workItems };
 }
+
+/** How many assigned work items the "Why this score?" section lists. */
+const CONTRIBUTING_WORK_ITEMS = 5;
 
 // ─── Mock provider — wraps the existing mock arrays in the AuroraProvider shape.
 
@@ -1463,6 +1488,69 @@ export const mockAurora: AuroraProvider = {
   fetchPersonEvidence: async () => [],
 };
 
-async function mockGetContributions(_personId: string): Promise<ContributionsResponse | null> {
-  return null;
+/**
+ * WB-50: a score traces to the work behind it. Offline this reads the same
+ * fixtures the rest of the graph reads, the way realGetContributions reads
+ * the tables: the person's graph edges for collaborators, their
+ * project_contributions (role from the initiative's owner/SME list), the
+ * decisions they took part in, and the work items assigned to them. Top
+ * three of each, as online; work items newest first.
+ */
+async function mockGetContributions(personId: string): Promise<ContributionsResponse | null> {
+  const people = mockPeople;
+  if (!people.some((p) => p.id === personId)) return null;
+  const nameOf = (id: string) => people.find((p) => p.id === id)?.name ?? null;
+
+  const collaborators: CollaboratorContribution[] = mockRelationships
+    .filter((r) => r.type === 'collaborates' && (r.source === personId || r.target === personId))
+    .map((r) => {
+      const otherId = r.source === personId ? r.target : r.source;
+      return { otherId, otherName: nameOf(otherId) ?? '', weight: r.strength };
+    })
+    .filter((c) => c.otherName !== '')
+    .sort((a, b) => b.weight - a.weight)
+    .slice(0, 3);
+
+  const projects: ProjectContribution[] = mockProjectContributions
+    .filter((c) => c.personId === personId)
+    .sort((a, b) => b.weight - a.weight)
+    .slice(0, 3)
+    .flatMap((c) => {
+      const project = mockProjects.find((p) => p.id === c.projectId);
+      if (!project) return [];
+      const initiative = findInitiative(c.projectId);
+      const role = !initiative ? null
+        : initiative.roles && personId in initiative.roles ? initiative.roles[personId] ?? null
+        : initiative.owner === personId ? 'owner'
+        : initiative.smes.includes(personId) ? 'sme'
+        : null;
+      return [{ projectId: project.id, projectName: project.name, role, weight: c.weight }];
+    });
+
+  const decisionTopics = new Map(mockDecisionRows.rows().map((d) => [d.id, d.topic]));
+  const decisions: DecisionContribution[] = decisionParticipantRows.rows()
+    .filter((d) => d.personId === personId && decisionTopics.has(d.decisionId))
+    .sort((a, b) => b.weight - a.weight)
+    .slice(0, 3)
+    .map((d) => ({
+      decisionId: d.decisionId,
+      topic: decisionTopics.get(d.decisionId) ?? '',
+      role: d.role,
+      weight: d.weight,
+    }));
+
+  const workItems: WorkItemContribution[] = mockWorkItems.rows()
+    .filter((w) => w.assigneeId === personId && w.type !== 'epic')
+    .sort((a, b) => (b.updatedAt ?? '').localeCompare(a.updatedAt ?? ''))
+    .slice(0, CONTRIBUTING_WORK_ITEMS)
+    .map((w) => ({
+      id: w.id,
+      key: w.key ?? null,
+      title: w.title,
+      status: w.status,
+      projectId: w.projectId,
+      projectName: w.projectName ?? findInitiative(w.projectId)?.name ?? '',
+    }));
+
+  return { personId, collaborators, projects, decisions, workItems };
 }
