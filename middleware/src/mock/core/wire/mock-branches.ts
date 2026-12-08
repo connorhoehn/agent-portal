@@ -120,6 +120,9 @@ function collectCalls(node: ts.Node, sf: ts.SourceFile): Set<string> {
           return;
         }
         calls.add(callee.name.text);
+        // `client.send(command)` is the AWS SDK; a module's own bare `send(...)`
+        // helper (lib/runbooks/notices.ts) is not, so the SDK spelling gets its own token.
+        if (callee.name.text === 'send') calls.add('.send');
         if (ts.isIdentifier(callee.expression)) calls.add(callee.expression.text);
       }
     }
@@ -304,8 +307,12 @@ export function scanProviderMockMints(root = middlewareRoot()): Finding[] {
  * including it turns every write route in the middleware into a finding that
  * says nothing. The question this rule asks is about the provider function a
  * route reaches, not about the wire underneath it.
+ *
+ * `providers/data-api.ts` is the same wire: row-level security moved the Data
+ * API client out of aurora.ts into it (so identity.ts can share it), and
+ * without this entry every write through `exec` read as four findings there.
  */
-const TRANSPORT_MODULES = new Set(['src/providers/aurora.ts']);
+const TRANSPORT_MODULES = new Set(['src/providers/aurora.ts', 'src/providers/data-api.ts']);
 
 /**
  * Transport wrappers by name. Several providers declare a private `exec` /
@@ -376,7 +383,7 @@ const OUTBOUND_TRANSPORT_FNS = new Map<string, Set<string>>([
  * not get worse.
  */
 function callsLiveAws(fn: FnDecl, modRel: string): boolean {
-  if (fn.calls.has('exec') || fn.calls.has('execWrite') || fn.calls.has('send')) return true;
+  if (fn.calls.has('exec') || fn.calls.has('execWrite') || fn.calls.has('.send')) return true;
   if (fn.outboundFetch) return true;
   const wrappers = OUTBOUND_TRANSPORT_FNS.get(modRel);
   if (wrappers) { for (const w of wrappers) if (fn.calls.has(w)) return true; }

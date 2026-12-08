@@ -6,6 +6,7 @@
 // answer can show its booked charge. Registered, so POST /api/__mock/reset
 // empties it. Every read is filtered by actor: only the asker reads a turn.
 
+import { clock } from './core/clock.js';
 import { defineFixture } from './core/fixture.js';
 import type { StoredToolCall } from '../lib/turn-tool-calls.js';
 
@@ -31,7 +32,7 @@ export const agentTranscriptsFixture = defineFixture<MockTranscriptTurn>({
 let seq = 0;
 
 export function appendMockTurn(turn: Omit<MockTranscriptTurn, 'eventId' | 'timestamp'>): MockTranscriptTurn {
-  const row: MockTranscriptTurn = { ...turn, eventId: `mock-turn-${Date.now().toString(36)}-${(seq++).toString(36)}`, timestamp: new Date().toISOString() };
+  const row: MockTranscriptTurn = { ...turn, eventId: `mock-turn-${clock.now().getTime().toString(36)}-${(seq++).toString(36)}`, timestamp: clock.nowIso() };
   agentTranscriptsFixture.rows().push(row);
   return row;
 }

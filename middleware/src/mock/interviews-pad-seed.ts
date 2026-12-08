@@ -5,6 +5,7 @@
 // fresh, as before. A pad lives as long as the process (the library's memory stores), so `POST /api/__mock/reset` does
 // not rewind a pad someone has already edited.
 import { gzipSync } from 'node:zlib';
+import { clock } from './core/clock.js';
 import * as Y from 'yjs';
 import { MemorySnapshotStore } from '@connorhoehn/realtime-modules/server';
 import { padChannel } from '../lib/interviews/pad/channel.js';
@@ -25,6 +26,6 @@ export function padState(text: string, language: string): Uint8Array {
 export function seededPadSnapshots(): MemorySnapshotStore {
   const store = new MemorySnapshotStore();
   const channel = padChannel(LIVE_INTERVIEW_ID);
-  if (channel) void store.putSnapshot(channel, gzipSync(Buffer.from(padState(K_FIXED, 'python'))), { timestamp: Date.now() });
+  if (channel) void store.putSnapshot(channel, gzipSync(Buffer.from(padState(K_FIXED, 'python'))), { timestamp: clock.now().getTime() });
   return store;
 }
