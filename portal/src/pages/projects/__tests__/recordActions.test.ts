@@ -12,35 +12,32 @@ const proposal = (over: Partial<RecordActionProposal> = {}): RecordActionProposa
 });
 
 describe('the record-action proposal card (CO-2)', () => {
-  it('lists each change as a sentence and offers Apply when the person may make them', () => {
+  it('lists each change as an operation and offers Apply when the person may make them', () => {
     const card = proposalCard(proposal());
-    assert.deepEqual(card.lines, ['Move to In progress on bug "Logout".', 'Set priority to high on bug "Logout".', 'Nothing changes until you click Apply.']);
-    assert.deepEqual(card.refusals, []);
-    assert.equal(card.nothingToConfirm, false);
+    assert.deepEqual(card.operations, [{ id: 1, label: 'Move to In progress on bug "Logout".' }, { id: 2, label: 'Set priority to high on bug "Logout".' }]);
+    assert.equal(card.nothingToApply, false);
     assert.equal(card.applicable.length, 2);
   });
 
-  it('puts what the person cannot do in the card\'s refusals, and says there is nothing to confirm when nothing is left', () => {
+  it('holds what the person cannot do with its refusal, and says there is nothing to apply when nothing is left', () => {
     const refusal = 'Only this item\'s assignee, or one of its initiative\'s people who can dispatch work, can change it.';
     const card = proposalCard(proposal({ operations: proposal().operations.map(o => ({ ...o, refusal })) }));
-    assert.equal(card.refusals[0], `Move to In progress on bug "Logout": you can't. ${refusal}`);
-    assert.equal(card.refusals.length, 2);
+    assert.equal(card.operations[0]!.held, refusal);
+    assert.equal(card.operations.filter(o => o.held).length, 2);
     assert.deepEqual(card.applicable, []);
-    assert.equal(card.nothingToConfirm, true);
-    assert.deepEqual(card.lines, ['Nothing here can be applied by you.']);
+    assert.equal(card.nothingToApply, true);
   });
 
-  it('a mixed proposal: the applicable change in the detail, the refused one in refusals', () => {
+  it('a mixed proposal: the applicable change as is, the refused one held', () => {
     const ops = proposal().operations;
     const card = proposalCard(proposal({ operations: [ops[0]!, { ...ops[1]!, refusal: 'Only its assignee can change it.' }] }));
-    assert.deepEqual(card.lines, ['Move to In progress on bug "Logout".', 'Nothing changes until you click Apply.']);
-    assert.deepEqual(card.refusals, ['Set priority to high on bug "Logout": you can\'t. Only its assignee can change it.']);
-    assert.equal(card.nothingToConfirm, false);
+    assert.deepEqual(card.operations, [{ id: 1, label: 'Move to In progress on bug "Logout".' }, { id: 2, label: 'Set priority to high on bug "Logout".', held: 'Only its assignee can change it.' }]);
+    assert.equal(card.nothingToApply, false);
   });
 
   it('names what the agent proposed but could not do', () => {
     const card = proposalCard(proposal({ dropped: [{ n: 3, action: 'work_item.delete', reason: 'not something the agent can do here' }] }));
-    assert.ok(card.lines.includes('Left out: not something the agent can do here.'));
+    assert.deepEqual(card.leftOut, ['Left out: not something the agent can do here.']);
   });
 
   it('sums up an Apply: what changed and what was refused', () => {
@@ -72,17 +69,15 @@ describe('a change whose route needs a reason (CO-2 slice 2)', () => {
   ] });
   it('asks for the reason on that operation and holds Apply until it is given', () => {
     const empty = proposalCard(cancel, {});
-    assert.deepEqual(empty.askReasons.map(a => [a.n, a.ask]), [[1, 'Why is it cancelled?']]);
+    assert.deepEqual(empty.operations[0]!.needsReason, { ask: 'Why is it cancelled?', maxLength: 500 });
     assert.equal(empty.reasonsMissing, true);
-    assert.equal(empty.lines[0], 'Cancel story "Login". Say why below.');
     const filled = proposalCard(cancel, { 1: 'It duplicates the SSO story' });
     assert.equal(filled.reasonsMissing, false);
     assert.deepEqual(filled.applicable[0]!.args, { workItemId: 'wi-1', status: 'cancelled', cancelReason: 'It duplicates the SSO story' });
-    assert.equal(filled.lines[0], 'Cancel story "Login": It duplicates the SSO story.');
   });
   it('does not ask for a reason on a change the person may not make', () => {
     const card = proposalCard(proposal({ operations: cancel.operations.map(o => ({ ...o, refusal: 'No.' })) }), {});
-    assert.deepEqual(card.askReasons, []);
+    assert.equal(card.operations[0]!.needsReason, undefined);
     assert.equal(card.reasonsMissing, false);
   });
 });

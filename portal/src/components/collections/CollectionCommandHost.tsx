@@ -2,7 +2,7 @@
 // It never invents a chat channel, invokes an unrelated agent or executes a
 // proposed mutation before the user confirms that specific operation.
 import { Fragment, useRef, useState } from 'react';
-import { ColumnDock } from '@connorhoehn/ui-components';
+import { AgentProposalCard, ColumnDock, type AgentProposalOperation } from '@connorhoehn/ui-components';
 import { IconButton, InlinePopover, InfoIcon, Stack, T, Tooltip } from '@connorhoehn/ui-components/shared';
 import { VoiceConfirmCard } from '@connorhoehn/ui-components/voice';
 import type { ComposerPrompt } from '@connorhoehn/ui-components/social/rich-composer';
@@ -15,6 +15,10 @@ import { collectionSubmitReason } from '../../lib/composerSubmitReason';
 export interface CollectionCommandResult {
   message: string;
   confirmation?: { title: string; body: string; label: string; confirm(): Promise<string> };
+  /** A typed proposal (an agent's operations, each applied or held on its own): shown as an
+   *  AgentProposalCard above the input, with a reason asked inline on each operation that needs one.
+   *  `apply` receives the trimmed reasons by operation id and returns the result sentence. */
+  proposal?: { title: string; summary?: string; operations: readonly AgentProposalOperation[]; hint?: string; tone?: 'default' | 'destructive'; apply(reasons: Record<string, string>): Promise<string> };
 }
 export interface CollectionCommandAdapter {
   id: string;
@@ -61,18 +65,21 @@ export function CollectionCommandHost({ adapter, disabled = false, disabledReaso
   const words = collectionInputWords(adapter.does ?? 'commands', answering);
   const [notice, setNotice] = useState<{ text: string; tone: 'info' | 'danger'; answer?: boolean } | null>(null);
   const [pending, setPending] = useState<CollectionCommandResult['confirmation']>();
+  const [proposal, setProposal] = useState<CollectionCommandResult['proposal']>();
+  const [applying, setApplying] = useState(false);
   const [busy, setBusy] = useState(false);
   const locked = useRef(false);
   const helpRef = useRef<HTMLButtonElement>(null);
   const [helpOpen, setHelpOpen] = useState(false);
   const submit = async (text: string) => {
-    if (disabled || locked.current || pending) return false;
+    if (disabled || locked.current || pending || proposal) return false;
     locked.current = true; setBusy(true);
     adapter.showAnswer?.(null);
     try {
       const result = await adapter.execute(text);
       setNotice({ text: result.message, tone: 'info' });
       setPending(result.confirmation);
+      setProposal(result.proposal);
       return true;
     } catch (error) {
       const message = error instanceof Error ? error.message : 'The command could not be completed.';
@@ -86,7 +93,7 @@ export function CollectionCommandHost({ adapter, disabled = false, disabledReaso
   };
   const Dock = inPlace ? Fragment : ColumnDock;
   // Why Apply is off (ui-components 2.515.6); an empty box and a running command say nothing.
-  const submitDisabledReason = collectionSubmitReason({ disabled, disabledReason, confirming: !!pending, commandCount: adapter.examples.length });
+  const submitDisabledReason = collectionSubmitReason({ disabled, disabledReason, confirming: !!pending || !!proposal, commandCount: adapter.examples.length });
   return <Dock><Stack gap="none" className="shrink-0 min-w-0" data-testid="collection-command-host" data-collection-command={adapter.id} data-does={words.does}>
     {/* The proposal waits in the layout, above the input it came from (U-4): never a modal over the table. */}
     {pending && <VoiceConfirmCard tone="destructive" className="mx-[var(--ui-page-gutter)] mb-2" data-testid="collection-command-confirm"
@@ -99,6 +106,17 @@ export function CollectionCommandHost({ adapter, disabled = false, disabledReaso
             text: error instanceof Error ? error.message : 'The operation failed.', tone: 'danger',
           })).finally(() => { locked.current = false; setBusy(false); });
         } }} />}
+    {proposal && <AgentProposalCard className="mx-[var(--ui-page-gutter)] mb-2" data-testid="collection-command-proposal"
+      title={proposal.title} {...(proposal.summary ? { summary: proposal.summary } : {})} operations={proposal.operations}
+      state={applying ? 'applying' : 'waiting'} {...(proposal.hint ? { hint: proposal.hint } : {})} {...(proposal.tone ? { tone: proposal.tone } : {})}
+      onDiscard={() => { if (applying) return; setProposal(undefined); setNotice({ text: 'Proposal discarded. Nothing was changed.', tone: 'info' }); }}
+      onApply={reasons => {
+        if (locked.current) return;
+        const action = proposal; locked.current = true; setBusy(true); setApplying(true);
+        void action.apply(reasons).then(text => setNotice({ text, tone: 'info' }), error => setNotice({
+          text: error instanceof Error ? error.message : 'The operation failed.', tone: 'danger',
+        })).finally(() => { setProposal(undefined); setApplying(false); locked.current = false; setBusy(false); });
+      }} />}
     <ConversationComposer channel={null} context={{ kind: 'document', id: adapter.id, title: `${words.chip} · ${adapter.label}` }}
       capabilities={{ maySend: false, agent: { allowed: true } }} defaultMode="agent" mode="agent"
       offModes={{ chat: 'This input controls the table; it does not post to a conversation', terminal: 'This table has no terminal' }}
@@ -107,7 +125,7 @@ export function CollectionCommandHost({ adapter, disabled = false, disabledReaso
       // The input drives the table, so wherever the composer names its mode it says Filter or Commands, never Agent.
       modeLabels={{ agent: words.chip }}
       modePlaceholders={{ agent: adapter.placeholder }}
-      submitLabel={{ agent: words.submit }} answersFocus disabled={disabled || busy || !!pending}
+      submitLabel={{ agent: words.submit }} answersFocus disabled={disabled || busy || !!pending || !!proposal}
       {...(submitDisabledReason ? { submitDisabledReason } : {})}
       allowEmoji={false} persistDraft={false} onAgent={submit}
       {...(prompts?.length ? { prompts } : {})}

@@ -7,6 +7,8 @@
 // an instruction comes back as a proposal card, and nothing changes until the
 // person clicks Apply, which runs each change through its own route as them.
 
+import type { AgentProposalOperation } from '@connorhoehn/ui-components';
+
 export type RecordType = 'work_item' | 'decision' | 'initiative';
 
 export interface ProposedRecordOperation {
@@ -120,33 +122,29 @@ export async function listRecordActions(projectId: string): Promise<{ actions: R
 const sentence = (s: string): string => (/[.!?]$/.test(s) ? s : `${s}.`);
 
 /**
- * The proposal card's content (VoiceConfirmCard, ui-components 2.554.0): what Apply would do in
- * `lines`, what the person may not do in `refusals` (the card's "Not possible" list), and
- * `nothingToConfirm` when every change was refused (the card then offers only Dismiss).
+ * The proposal card's content (AgentProposalCard, ui-components 2.561.0): one operation per
+ * proposed change, a refused one `held` with its refusal (shown, never applied), a reason asked
+ * on the operation whose route needs one; `leftOut` names what the agent proposed but cannot do,
+ * and `nothingToApply` is set when every change was refused (the card then offers only Dismiss).
  */
 export function proposalCard(p: RecordActionProposal, reasons: Record<number, string> = {}): {
-  lines: string[]; refusals: string[]; nothingToConfirm: boolean; applicable: ProposedRecordOperation[];
-  /** The operations that still need the reason their route requires: one field each, in place. */
-  askReasons: Array<{ n: number; ask: string; line: string }>;
+  operations: AgentProposalOperation[]; leftOut: string[]; nothingToApply: boolean; applicable: ProposedRecordOperation[];
   /** Apply waits until every asked reason is given. */
   reasonsMissing: boolean;
 } {
-  const askReasons = p.operations.filter(o => !o.refusal && o.needsReason).map(o => ({ n: o.n, ask: o.needsReason!.ask, line: o.line }));
   const given = (n: number) => (reasons[n] ?? '').trim();
-  // With its reason given, an operation is the one its route takes; the card shows the reason on its line.
+  // With its reason given, an operation is the one its route takes.
   const applicable = p.operations.filter(o => !o.refusal).map(o => (o.needsReason && given(o.n)
-    ? { ...o, args: { ...o.args, [o.needsReason.field]: given(o.n) }, line: `${o.line}: ${given(o.n)}`, needsReason: undefined } : o));
+    ? { ...o, args: { ...o.args, [o.needsReason.field]: given(o.n) }, needsReason: undefined } : o));
   return {
     applicable,
-    askReasons,
-    reasonsMissing: askReasons.some(a => !given(a.n)),
-    lines: [
-      ...applicable.map(o => (o.needsReason ? `${sentence(o.line)} Say why below.` : sentence(o.line))),
-      ...p.dropped.map(d => `Left out: ${sentence(d.reason)}`),
-      applicable.length ? 'Nothing changes until you click Apply.' : 'Nothing here can be applied by you.',
-    ],
-    refusals: p.operations.filter(o => o.refusal).map(o => `${o.line}: you can't. ${sentence(o.refusal!)}`),
-    nothingToConfirm: !applicable.length,
+    reasonsMissing: applicable.some(o => o.needsReason),
+    operations: p.operations.map(o => ({
+      id: o.n, label: sentence(o.line),
+      ...(o.refusal ? { held: sentence(o.refusal) } : o.needsReason ? { needsReason: { ask: o.needsReason.ask, maxLength: 500 } } : {}),
+    })),
+    leftOut: p.dropped.map(d => `Left out: ${sentence(d.reason)}`),
+    nothingToApply: !applicable.length,
   };
 }
 

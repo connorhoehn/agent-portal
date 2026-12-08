@@ -24,17 +24,25 @@ async function post<T>(path: string, body: unknown): Promise<T> {
   return result as T;
 }
 
-/** What the input says about a proposal, and the Apply step when something in it can be applied. */
+/** What the input says about a proposal: one operation per decision on the proposal card, a held one
+ *  with its refusal, a missing reason asked on its own line; Apply sends only the ones that can run. */
 export function decisionResult(proposal: AccessProposal, apply: (operations: AccessOperation[]) => Promise<string>): CollectionCommandResult {
   if (proposal.kind === 'advise') return { message: `${proposal.note} Nothing was changed.` };
-  const ready = proposal.operations.filter(op => !op.refusal && !op.needsReason);
-  const held = proposal.operations.filter(op => op.refusal || op.needsReason)
-    .map(op => op.refusal ? `${op.line}: ${op.refusal}` : `${op.line}: ${op.needsReason!.ask}. Say it after "because".`);
-  if (!ready.length) return { message: `${held.join(' ') || 'The agent found nothing it could propose.'} Nothing was changed.` };
-  const lines = ready.map(op => op.line).join('; ');
+  if (!proposal.operations.length) return { message: 'The agent found nothing it could propose. Nothing was changed.' };
+  const ready = proposal.operations.filter(op => !op.refusal);
   return {
-    message: `The agent proposes: ${lines}. Nothing changes until you apply it.${held.length ? ` ${held.join(' ')}` : ''}`,
-    confirmation: { title: 'Apply this decision?', body: `${lines}. It is recorded as your decision, with your own permissions.`, label: 'Apply', confirm: () => apply(ready) },
+    message: ready.length ? 'The agent proposes the decision below. Nothing changes until you apply it.' : 'The agent proposed only decisions you cannot make. Nothing was changed.',
+    proposal: {
+      title: ready.length === 1 ? 'Apply this decision?' : ready.length ? `Apply these ${ready.length} decisions?` : 'Nothing to apply',
+      operations: proposal.operations.map(op => ({
+        id: op.n, label: op.line,
+        ...(op.refusal ? { held: op.refusal } : {}),
+        ...(op.needsReason ? { needsReason: { ask: op.needsReason.ask, maxLength: 2000 } } : {}),
+      })),
+      hint: 'It is recorded as your decision, with your own permissions.',
+      tone: 'destructive',
+      apply: reasons => apply(ready.map(op => op.needsReason ? { ...op, args: { ...op.args, [op.needsReason.field]: reasons[String(op.n)] ?? '' } } : op)),
+    },
   };
 }
 

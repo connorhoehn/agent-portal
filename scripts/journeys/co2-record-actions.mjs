@@ -165,9 +165,9 @@ try {
     const { body, turn } = await act(vPage, CANCEL_BARE);
     const card = turn.getByTestId('agent-action-proposal');
     await card.waitFor({ timeout: 20_000 });
-    const reason = turn.getByTestId('agent-action-reason');
+    const reason = turn.getByTestId('agent-action-proposal-reason');
     await reason.waitFor({ timeout: 10_000 });
-    // Apply shows but is disabled until the reason is given (ui-components 2.555.0 confirmDisabled).
+    // Apply shows but is disabled until the reason is given (AgentProposalCard needsReason, ui-components 2.561.0).
     const applyBefore = await turn.getByRole('button', { name: 'Apply' }).isEnabled().catch(() => false) ? 1 : 0;
     const applyShown = await turn.getByRole('button', { name: 'Apply' }).count();
     const asked = await text(turn);
@@ -192,10 +192,10 @@ try {
     let turns = await reloadPane();
     const count = await turns.count();
     const pending = turns.last();
-    await pending.getByTestId('agent-action-reason').waitFor({ timeout: 20_000 });
+    await pending.getByTestId('agent-action-proposal-reason').waitFor({ timeout: 20_000 });
     const pendingSaid = await text(pending);
     const file1 = await shot(vPage, 'CO2-j1-reload-pending');
-    await pending.getByTestId('agent-action-reason').fill('Fixed by the session rewrite');
+    await pending.getByTestId('agent-action-proposal-reason').fill('Fixed by the session rewrite');
     await Promise.all([
       vPage.waitForResponse((r) => r.url().includes('/actions/apply'), { timeout: 30_000 }),
       pending.getByRole('button', { name: 'Apply' }).click(),
@@ -218,15 +218,15 @@ try {
   await step('CO2.d', async () => {
     const before = await item(theo);
     const { turn } = await act(tPage, MOVE);
-    // The proposal card itself says nothing can be applied (VoiceConfirmCard refusals + nothingToConfirm, ui-components 2.554.0).
-    const refused = turn.locator('[data-testid="agent-action-proposal"][data-nothing-to-confirm]');
+    // The proposal card itself says nothing can be applied (AgentProposalCard held operations, ui-components 2.561.0).
+    const refused = turn.locator('[data-testid="agent-action-proposal"][data-nothing-to-apply]');
     await refused.waitFor({ timeout: 20_000 });
-    const listed = await turn.getByTestId('agent-action-proposal-refusals').count();
+    const listed = await turn.getByTestId('agent-action-proposal-held').count();
     const said = await text(refused);
     const applyButtons = await turn.getByRole('button', { name: 'Apply' }).count();
     const after = await item(theo);
     const file = await shot(tPage, 'CO2-d-theo-refused');
-    return { ok: /you can't\./.test(said) && /Nothing here can be applied by you/.test(said) && applyButtons === 0 && listed > 0
+    return { ok: /Not possible:/.test(said) && /Nothing to apply/.test(said) && applyButtons === 0 && listed > 0
       && after.status === before.status && after.priority === before.priority,
     detail: `"${said.slice(0, 240)}"; Apply buttons ${applyButtons}; item ${after.status}/${after.priority}; ${file}` };
   });
@@ -234,14 +234,14 @@ try {
   await step('CO2.e', async () => {
     const before = (await decisions(theo)).length;
     const { turn } = await act(tPage, THEO_RAISE);
-    // The proposal card itself says nothing can be applied (VoiceConfirmCard refusals + nothingToConfirm, ui-components 2.554.0).
-    const refused = turn.locator('[data-testid="agent-action-proposal"][data-nothing-to-confirm]');
+    // The proposal card itself says nothing can be applied (AgentProposalCard held operations, ui-components 2.561.0).
+    const refused = turn.locator('[data-testid="agent-action-proposal"][data-nothing-to-apply]');
     await refused.waitFor({ timeout: 20_000 });
-    const listed = await turn.getByTestId('agent-action-proposal-refusals').count();
+    const listed = await turn.getByTestId('agent-action-proposal-held').count();
     const said = await text(refused);
     const after = (await decisions(theo)).length;
     const file = await shot(tPage, 'CO2-e-theo-decision-refused');
-    return { ok: /you can't\./.test(said) && listed > 0 && after === before, detail: `"${said.slice(0, 220)}"; decisions ${before} → ${after}; ${file}` };
+    return { ok: /Not possible:/.test(said) && listed > 0 && after === before, detail: `"${said.slice(0, 220)}"; decisions ${before} → ${after}; ${file}` };
   });
 
   await step('CO2.f', async () => {
