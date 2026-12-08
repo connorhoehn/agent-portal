@@ -12,7 +12,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { useParams } from 'react-router';
 import {
-  Banner, Card, CardHeader, ErrorState, FileUploadDrop, Inline, LoadingState,
+  Banner, Card, ErrorState, FileUploadDrop, Inline, LoadingState, PageHeader,
   MetaLine, Stack, StatusDot, T,
 } from '@connorhoehn/ui-components/shared';
 
@@ -192,9 +192,12 @@ export default function DropPage() {
 
   const done = uploads.filter((u) => u.state === 'done').length;
 
+  // W-13 (WB-59): the page's one h1 is its title; the drop zone already lists the accepted file types, so the line
+  // under it no longer repeats them.
   return shell(
+    <>
+    <PageHeader title="Add documents" description={link.label} />
     <Card padding="none">
-      <CardHeader inset title="Add documents" subtitle={link.label} />
 
       <Stack gap="sm" className="p-5">
         <FileUploadDrop
@@ -205,7 +208,6 @@ export default function DropPage() {
         />
         <MetaLine
           items={[
-            link.allowedExtensions.join(' · '),
             `Up to ${link.filesRemaining} more ${link.filesRemaining === 1 ? 'file' : 'files'}`,
             `${bytes(link.maxBytes)} each`,
           ]}
@@ -239,6 +241,7 @@ export default function DropPage() {
           )}
         </Stack>
       )}
-    </Card>,
+    </Card>
+    </>,
   );
 }
