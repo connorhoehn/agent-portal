@@ -1,7 +1,7 @@
 {
-  "capturedAt": "2026-12-08T06:25:09.588Z",
-  "serverHandlerSha": "597d3a98ecc6c7324df8dc04096bb9f7e2d6217a42d0a4e0e1cd8d61090ff8fc",
-  "baseUrl": "http://127.0.0.1:3984",
+  "capturedAt": "2026-12-08T07:22:37.192Z",
+  "serverHandlerSha": "e0756ed910fb1fb6c369862a43724e34be087b5207516220bf74e3d1b8b3668f",
+  "baseUrl": "http://127.0.0.1:3983",
   "policy": "middleware/src/mock/core/wire/write-policy.ts",
   "intercepted": [
     "agentcore",
@@ -465,6 +465,12 @@
         "reason": "No allowlist entry. A write is replayed only once someone has read its handler and written down why the six safety rules hold and where its body comes from. Until then this is a visible gap, which is the point."
       }
     },
+    "PATCH /api/library/:id": {
+      "refused": {
+        "rule": "unclassified",
+        "reason": "No allowlist entry. A write is replayed only once someone has read its handler and written down why the six safety rules hold and where its body comes from. Until then this is a visible gap, which is the point."
+      }
+    },
     "PATCH /api/local-compute/nodes/:id": {
       "skipped": "no value found for :id under /api/local-compute/nodes (orgiq/admin)"
     },
@@ -688,6 +694,18 @@
         "itemId",
         "justification"
       ]
+    },
+    "POST /api/access/actions/apply": {
+      "refused": {
+        "rule": "unclassified",
+        "reason": "No allowlist entry. A write is replayed only once someone has read its handler and written down why the six safety rules hold and where its body comes from. Until then this is a visible gap, which is the point."
+      }
+    },
+    "POST /api/access/actions/proposal": {
+      "refused": {
+        "rule": "unclassified",
+        "reason": "No allowlist entry. A write is replayed only once someone has read its handler and written down why the six safety rules hold and where its body comes from. Until then this is a visible gap, which is the point."
+      }
     },
     "POST /api/access/configuration/items": {
       "refused": {
@@ -2593,6 +2611,30 @@
         "severity",
         "title"
       ]
+    },
+    "POST /api/library/:id/actions/apply": {
+      "refused": {
+        "rule": "unclassified",
+        "reason": "No allowlist entry. A write is replayed only once someone has read its handler and written down why the six safety rules hold and where its body comes from. Until then this is a visible gap, which is the point."
+      }
+    },
+    "POST /api/library/:id/actions/proposal": {
+      "refused": {
+        "rule": "unclassified",
+        "reason": "No allowlist entry. A write is replayed only once someone has read its handler and written down why the six safety rules hold and where its body comes from. Until then this is a visible gap, which is the point."
+      }
+    },
+    "POST /api/library/:id/restore": {
+      "refused": {
+        "rule": "unclassified",
+        "reason": "No allowlist entry. A write is replayed only once someone has read its handler and written down why the six safety rules hold and where its body comes from. Until then this is a visible gap, which is the point."
+      }
+    },
+    "POST /api/library/:id/retire": {
+      "refused": {
+        "rule": "unclassified",
+        "reason": "No allowlist entry. A write is replayed only once someone has read its handler and written down why the six safety rules hold and where its body comes from. Until then this is a visible gap, which is the point."
+      }
     },
     "POST /api/library/evals/:assetId/run": {
       "skipped": "no value found for :assetId under /api/library/evals (orgiq/admin)"

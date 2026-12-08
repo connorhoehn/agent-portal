@@ -11,19 +11,19 @@
   "pages": "portal/src/components/shell/portalCommands.ts",
   "catalogue": "middleware/src/lib/voice/catalogue.ts",
   "out": "docs/voice-tool-inventory.json",
-  "capturedAt": "2026-12-08T06:25:09.588Z",
-  "serverHandlerSha": "597d3a98ecc6c7324df8dc04096bb9f7e2d6217a42d0a4e0e1cd8d61090ff8fc"
+  "capturedAt": "2026-12-08T07:22:37.192Z",
+  "serverHandlerSha": "e0756ed910fb1fb6c369862a43724e34be087b5207516220bf74e3d1b8b3668f"
  },
  "summary": {
-  "routes": 1084,
-  "routesInSnapshot": 1074,
+  "routes": 1093,
+  "routesInSnapshot": 1083,
   "snapshotDuplicates": 0,
   "routesDeclaredNotInSnapshot": 10,
   "pages": 118,
   "byKind": {
    "dev": 15,
-   "read": 538,
-   "write": 492,
+   "read": 540,
+   "write": 499,
    "internal": 39,
    "navigate": 118
   },
@@ -55,19 +55,34 @@
      "confirm": 7
     }
    },
+   "other": {
+    "total": 114,
+    "read": 53,
+    "write": 61,
+    "navigate": 0,
+    "internal": 0,
+    "dev": 0,
+    "covered": 2,
+    "v2": {
+     "not-yet": 53,
+     "never": 45,
+     "confirm": 2,
+     "n/a": 14
+    }
+   },
    "knowledge": {
-    "total": 67,
-    "read": 38,
-    "write": 27,
+    "total": 73,
+    "read": 39,
+    "write": 32,
     "navigate": 0,
     "internal": 2,
     "dev": 0,
     "covered": 4,
     "v2": {
-     "never": 59,
+     "never": 64,
      "read": 4,
      "n/a": 2,
-     "not-yet": 2
+     "not-yet": 3
     }
    },
    "observability": {
@@ -248,21 +263,6 @@
      "read": 4
     }
    },
-   "other": {
-    "total": 111,
-    "read": 52,
-    "write": 59,
-    "navigate": 0,
-    "internal": 0,
-    "dev": 0,
-    "covered": 2,
-    "v2": {
-     "not-yet": 52,
-     "confirm": 2,
-     "never": 43,
-     "n/a": 14
-    }
-   },
    "health": {
     "total": 3,
     "read": 0,
@@ -378,17 +378,17 @@
   },
   "byTenant": {
    "any": 214,
-   "access": 34,
-   "orgiq": 442,
+   "access": 37,
+   "orgiq": 448,
    "assessment": 133,
    "interviews": 85,
    "pipelines": 38,
    "social": 43,
    "orgiq+assessment+pipelines": 41
   },
-  "peopleRoutes": 1030,
-  "peopleReads": 538,
-  "peopleWrites": 492,
+  "peopleRoutes": 1039,
+  "peopleReads": 540,
+  "peopleWrites": 499,
   "coveredRoutes": 247,
   "coveredReads": 167,
   "coveredWrites": 80,
@@ -398,9 +398,9 @@
   "serverTools": 10,
   "v2Tools": 15,
   "v2Decisions": {
-   "not-yet": 261,
+   "not-yet": 263,
    "read": 167,
-   "never": 476,
+   "never": 483,
    "confirm": 79,
    "n/a": 46,
    "open": 1
@@ -421,7 +421,7 @@
    "activity": 1
   },
   "v2Backlog": {
-   "list": 90,
+   "list": 92,
    "create": 13,
    "update": 28,
    "decide": 20,
@@ -835,14 +835,14 @@
   "missingFromSnapshot": [
    "GET /api/social/plane/search (src/routes/tenant-search.ts:155)",
    "GET /api/social/plane/search/answer (src/routes/tenant-search.ts:155)",
-   "GET /api/assessment/search (src/index.ts:364)",
-   "GET /api/assessment/search/answer (src/index.ts:364)",
-   "GET /api/social/search (src/index.ts:379)",
-   "GET /api/social/search/answer (src/index.ts:379)",
-   "GET /api/pipelines/search (src/index.ts:424)",
-   "GET /api/pipelines/search/answer (src/index.ts:424)",
-   "GET /api/access/search (src/index.ts:428)",
-   "GET /api/access/search/answer (src/index.ts:428)"
+   "GET /api/assessment/search (src/index.ts:365)",
+   "GET /api/assessment/search/answer (src/index.ts:365)",
+   "GET /api/social/search (src/index.ts:380)",
+   "GET /api/social/search/answer (src/index.ts:380)",
+   "GET /api/pipelines/search (src/index.ts:425)",
+   "GET /api/pipelines/search/answer (src/index.ts:425)",
+   "GET /api/access/search (src/index.ts:429)",
+   "GET /api/access/search/answer (src/index.ts:429)"
   ],
   "unresolvedGateNames": [
    "requireAgentTenant",
@@ -867,7 +867,7 @@
    "ViewPerformance"
   ],
   "writePolicy": {
-   "refused:unclassified": 200,
+   "refused:unclassified": 207,
    "refused:control-plane": 3,
    "refused:destructive": 49,
    "refused:interviews-clock": 1,
@@ -3964,6 +3964,12 @@
    "note": "tenant configuration and policy"
   },
   {
+   "pattern": "^POST \\/api\\/access\\/actions\\/(proposal|apply)$",
+   "decision": "never",
+   "tool": null,
+   "note": "access decisions said in words on Approvals (CO-2): the page's input proposes and the person applies; the voice decides a waiting request through decide, and never revokes (the row below)"
+  },
+  {
    "pattern": "^POST \\/api\\/access\\/requests\\/:[^/]+\\/(sod-override|revoke)$",
    "decision": "never",
    "tool": null,
@@ -4004,6 +4010,12 @@
    "decision": "never",
    "tool": null,
    "note": "canary, judges, pointers, guardrails, browser and interpreter sessions, agent invoke"
+  },
+  {
+   "pattern": "^(PATCH \\/api\\/library\\/:[^/]+|POST \\/api\\/library\\/:[^/]+\\/(retire|restore|actions\\/(proposal|apply)))$",
+   "decision": "never",
+   "tool": null,
+   "note": "renaming and retiring an Agent library asset is authoring (ManageCanary, as Prompt Studio's writes are); the open asset's composer proposes it and the person applies it (ledger W-7)"
   },
   {
    "pattern": "^POST \\/api\\/scores\\/analysis$",
@@ -5117,6 +5129,9 @@
   {"method":"POST","path":"/api/access-requests/envelope","source":"src/routes/access-requests-quick.ts:89","declaredAt":"src/routes/access-requests-quick.ts:89","stale":false,"snapshot":true,"tenants":["any"],"kind":"write","family":"access","cedarAction":null,"actions":[],"floor":["QuickAccessRequest"],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"create","note":"the in-tenant quick request"}},
   {"method":"GET","path":"/api/access-requests/mine","source":"src/routes/access-requests-quick.ts:108","declaredAt":"src/routes/access-requests-quick.ts:108","stale":false,"snapshot":true,"tenants":["any"],"kind":"read","family":"access","cedarAction":null,"actions":[],"floor":["QuickAccessRequest"],"writePolicy":null,"pageId":null,"coveredBy":["access_request_status"],"v2":{"decision":"read","tool":"access_request_status","note":"mapsTo"}},
   {"method":"POST","path":"/api/access-requests/quick","source":"src/routes/access-requests-quick.ts:69","declaredAt":"src/routes/access-requests-quick.ts:69","stale":false,"snapshot":true,"tenants":["any"],"kind":"write","family":"access","cedarAction":null,"actions":[],"floor":["QuickAccessRequest"],"writePolicy":"skipped","pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"create","note":"the in-tenant quick request"}},
+  {"method":"GET","path":"/api/access/actions","source":"src/routes/access-actions.ts:29","declaredAt":"src/routes/access-actions.ts:29","stale":false,"snapshot":true,"tenants":["access"],"kind":"read","family":"other","cedarAction":"ViewAccess","actions":["ViewAccess"],"holders":["access/access-admin","access/approver","access/requester"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"list","note":"a collection"}},
+  {"method":"POST","path":"/api/access/actions/apply","source":"src/routes/access-actions.ts:46","declaredAt":"src/routes/access-actions.ts:46","stale":false,"snapshot":true,"tenants":["access"],"kind":"write","family":"other","cedarAction":"ViewAccess","actions":["ViewAccess"],"holders":["access/access-admin","access/approver","access/requester"],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"access decisions said in words on Approvals (CO-2): the page's input proposes and the person applies; the voice decides a waiting request through decide, and never revokes (the row below)"}},
+  {"method":"POST","path":"/api/access/actions/proposal","source":"src/routes/access-actions.ts:33","declaredAt":"src/routes/access-actions.ts:33","stale":false,"snapshot":true,"tenants":["access"],"kind":"write","family":"other","cedarAction":"ViewAccess","actions":["ViewAccess"],"holders":["access/access-admin","access/approver","access/requester"],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"access decisions said in words on Approvals (CO-2): the page's input proposes and the person applies; the voice decides a waiting request through decide, and never revokes (the row below)"}},
   {"method":"GET","path":"/api/access/approvals","source":"src/routes/access.ts:387","declaredAt":"src/routes/access.ts:387","stale":false,"snapshot":true,"tenants":["access"],"kind":"read","family":"access","cedarAction":"DecideAccess","actions":["DecideAccess"],"holders":["access/access-admin","access/approver"],"writePolicy":null,"pageId":null,"coveredBy":["list","decide","access_request_status"],"v2":{"decision":"read","tool":"list","note":"mapsTo"}},
   {"method":"GET","path":"/api/access/audit","source":"src/routes/access.ts:425","declaredAt":"src/routes/access.ts:425","stale":false,"snapshot":true,"tenants":["access"],"kind":"read","family":"access","cedarAction":"ViewAccess","actions":["ViewAccess"],"holders":["access/access-admin","access/approver","access/requester"],"writePolicy":null,"pageId":null,"coveredBy":["list"],"v2":{"decision":"read","tool":"list","note":"mapsTo"}},
   {"method":"GET","path":"/api/access/beneficiaries","source":"src/routes/access.ts:932","declaredAt":"src/routes/access.ts:932","stale":false,"snapshot":true,"tenants":["access"],"kind":"read","family":"access","cedarAction":"RequestAccess","actions":["RequestAccess"],"holders":["access/access-admin","access/approver","access/requester"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"list","note":"a collection"}},
@@ -5528,11 +5543,11 @@
   {"method":"GET","path":"/api/graph/projects-graph","source":"src/routes/graph.ts:36","declaredAt":"src/routes/graph.ts:36","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"read","family":"org","cedarAction":"ViewOrgChart","actions":["ViewOrgChart"],"holders":["orgiq/hr-admin","orgiq/member","orgiq/org-leader","orgiq/program-owner","orgiq/sme"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"operator consoles, agent-facing reads and leadership data: the page, not the voice"}},
   {"method":"GET","path":"/api/graph/projects/:id","source":"src/routes/projects.ts:127","declaredAt":"src/routes/projects.ts:127","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"read","family":"work","cedarAction":null,"actions":[],"writePolicy":null,"pageId":null,"coveredBy":["get","update"],"v2":{"decision":"read","tool":"get","note":"mapsTo"}},
   {"method":"PATCH","path":"/api/graph/projects/:id","source":"src/routes/projects.ts:218","declaredAt":"src/routes/projects.ts:218","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"write","family":"work","cedarAction":"DispatchAgentRun","actions":["DispatchAgentRun"],"holders":["orgiq/hr-admin","orgiq/org-leader","orgiq/program-owner","orgiq/sme"],"writePolicy":"skipped","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"initiative governance edits"}},
-  {"method":"GET","path":"/api/graph/projects/:id/actions","source":"src/routes/record-actions.ts:33","declaredAt":"src/routes/record-actions.ts:33","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"read","family":"other","cedarAction":"ViewWorkItems","actions":["ViewWorkItems"],"holders":["orgiq/hr-admin","orgiq/member","orgiq/org-leader","orgiq/program-owner","orgiq/sme"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"get","note":"one record"}},
-  {"method":"POST","path":"/api/graph/projects/:id/actions/apply","source":"src/routes/record-actions.ts:69","declaredAt":"src/routes/record-actions.ts:69","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"write","family":"other","cedarAction":"ViewWorkItems","actions":["ViewWorkItems"],"holders":["orgiq/hr-admin","orgiq/member","orgiq/org-leader","orgiq/program-owner","orgiq/sme"],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":["create","update"],"v2":{"decision":"confirm","tool":"create","note":"mapsTo"}},
-  {"method":"POST","path":"/api/graph/projects/:id/actions/proposal","source":"src/routes/record-actions.ts:37","declaredAt":"src/routes/record-actions.ts:37","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"write","family":"other","cedarAction":"ViewWorkItems","actions":["ViewWorkItems"],"holders":["orgiq/hr-admin","orgiq/member","orgiq/org-leader","orgiq/program-owner","orgiq/sme"],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":["create","update"],"v2":{"decision":"confirm","tool":"create","note":"mapsTo"}},
-  {"method":"GET","path":"/api/graph/projects/:id/actions/proposals","source":"src/routes/record-actions.ts:102","declaredAt":"src/routes/record-actions.ts:102","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"read","family":"other","cedarAction":"ViewWorkItems","actions":["ViewWorkItems"],"holders":["orgiq/hr-admin","orgiq/member","orgiq/org-leader","orgiq/program-owner","orgiq/sme"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"get","note":"one record"}},
-  {"method":"POST","path":"/api/graph/projects/:id/actions/proposals/:proposalId/discard","source":"src/routes/record-actions.ts:111","declaredAt":"src/routes/record-actions.ts:111","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"write","family":"other","cedarAction":"ViewWorkItems","actions":["ViewWorkItems"],"holders":["orgiq/hr-admin","orgiq/member","orgiq/org-leader","orgiq/program-owner","orgiq/sme"],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"discarding a kept proposal is the person clicking Discard on its card (or saying cancel to the voice card, which only closes it)"}},
+  {"method":"GET","path":"/api/graph/projects/:id/actions","source":"src/routes/record-actions.ts:36","declaredAt":"src/routes/record-actions.ts:36","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"read","family":"other","cedarAction":"ViewWorkItems","actions":["ViewWorkItems"],"holders":["orgiq/hr-admin","orgiq/member","orgiq/org-leader","orgiq/program-owner","orgiq/sme"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"get","note":"one record"}},
+  {"method":"POST","path":"/api/graph/projects/:id/actions/apply","source":"src/routes/record-actions.ts:79","declaredAt":"src/routes/record-actions.ts:79","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"write","family":"other","cedarAction":"ViewWorkItems","actions":["ViewWorkItems"],"holders":["orgiq/hr-admin","orgiq/member","orgiq/org-leader","orgiq/program-owner","orgiq/sme"],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":["create","update"],"v2":{"decision":"confirm","tool":"create","note":"mapsTo"}},
+  {"method":"POST","path":"/api/graph/projects/:id/actions/proposal","source":"src/routes/record-actions.ts:47","declaredAt":"src/routes/record-actions.ts:47","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"write","family":"other","cedarAction":"ViewWorkItems","actions":["ViewWorkItems"],"holders":["orgiq/hr-admin","orgiq/member","orgiq/org-leader","orgiq/program-owner","orgiq/sme"],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":["create","update"],"v2":{"decision":"confirm","tool":"create","note":"mapsTo"}},
+  {"method":"GET","path":"/api/graph/projects/:id/actions/proposals","source":"src/routes/record-actions.ts:112","declaredAt":"src/routes/record-actions.ts:112","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"read","family":"other","cedarAction":"ViewWorkItems","actions":["ViewWorkItems"],"holders":["orgiq/hr-admin","orgiq/member","orgiq/org-leader","orgiq/program-owner","orgiq/sme"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"get","note":"one record"}},
+  {"method":"POST","path":"/api/graph/projects/:id/actions/proposals/:proposalId/discard","source":"src/routes/record-actions.ts:121","declaredAt":"src/routes/record-actions.ts:121","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"write","family":"other","cedarAction":"ViewWorkItems","actions":["ViewWorkItems"],"holders":["orgiq/hr-admin","orgiq/member","orgiq/org-leader","orgiq/program-owner","orgiq/sme"],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"discarding a kept proposal is the person clicking Discard on its card (or saying cancel to the voice card, which only closes it)"}},
   {"method":"GET","path":"/api/graph/projects/:id/activity","source":"src/routes/work-items.ts:384","declaredAt":"src/routes/work-items.ts:384","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"read","family":"work","cedarAction":null,"actions":[],"writePolicy":null,"pageId":null,"coveredBy":["get"],"v2":{"decision":"read","tool":"get","note":"mapsTo"}},
   {"method":"GET","path":"/api/graph/projects/:id/activity/series","source":"src/routes/work-items.ts:408","declaredAt":"src/routes/work-items.ts:408","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"read","family":"work","cedarAction":null,"actions":[],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"get","note":"one record"}},
   {"method":"GET","path":"/api/graph/projects/:id/add-contributor","source":"src/routes/projects.ts:161","declaredAt":"src/routes/projects.ts:161","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"read","family":"work","cedarAction":null,"actions":[],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"get","note":"whom the caller may request an initiative membership for, each with the Access form prefilled (Access decides the request; ledger W-4)"}},
@@ -5562,7 +5577,7 @@
   {"method":"PUT","path":"/api/graph/work-items/:id/documents/:documentId","source":"src/routes/work-documents.ts:144","declaredAt":"src/routes/work-documents.ts:144","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"write","family":"documents","cedarAction":null,"actions":[],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"acceptance criteria, decisions, document links and runbook pins are edited on the item"}},
   {"method":"GET","path":"/api/graph/work-items/:id/documents/candidates","source":"src/routes/work-documents.ts:135","declaredAt":"src/routes/work-documents.ts:135","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"read","family":"documents","cedarAction":null,"actions":[],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"get","note":"one record"}},
   {"method":"PUT","path":"/api/graph/work-items/:id/runbook-pins","source":"src/routes/work-items.ts:986","declaredAt":"src/routes/work-items.ts:986","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"write","family":"work","cedarAction":"DispatchAgentRun","actions":["DispatchAgentRun"],"holders":["orgiq/hr-admin","orgiq/org-leader","orgiq/program-owner","orgiq/sme"],"writePolicy":"skipped","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"acceptance criteria, decisions, document links and runbook pins are edited on the item"}},
-  {"method":"GET","path":"/api/health","source":"src/index.ts:269","declaredAt":"src/index.ts:269","stale":false,"snapshot":true,"tenants":["any"],"kind":"internal","family":"health","cedarAction":null,"actions":[],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"n/a","tool":null,"note":"internal"}},
+  {"method":"GET","path":"/api/health","source":"src/index.ts:270","declaredAt":"src/index.ts:270","stale":false,"snapshot":true,"tenants":["any"],"kind":"internal","family":"health","cedarAction":null,"actions":[],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"n/a","tool":null,"note":"internal"}},
   {"method":"GET","path":"/api/identity/policies","source":"src/routes/identity.ts:369","declaredAt":"src/routes/identity.ts:369","stale":false,"snapshot":true,"tenants":["any"],"kind":"read","family":"identity","cedarAction":"ViewIdentityAdmin","actions":["ViewIdentityAdmin"],"holders":["orgiq/hr-admin"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"users, grants, Cedar policies and schema"}},
   {"method":"POST","path":"/api/identity/policies","source":"src/routes/identity.ts:387","declaredAt":"src/routes/identity.ts:387","stale":false,"snapshot":true,"tenants":["any"],"kind":"write","family":"identity","cedarAction":"ViewIdentityAdmin","actions":["ViewIdentityAdmin","EditPolicy"],"holders":["orgiq/hr-admin"],"writePolicy":"skipped","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"users, grants, Cedar policies and schema"}},
   {"method":"DELETE","path":"/api/identity/policies/:id","source":"src/routes/identity.ts:429","declaredAt":"src/routes/identity.ts:429","stale":false,"snapshot":true,"tenants":["any"],"kind":"write","family":"identity","cedarAction":"ViewIdentityAdmin","actions":["ViewIdentityAdmin","EditPolicy"],"holders":["orgiq/hr-admin"],"writePolicy":"refused:destructive","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"users, grants, Cedar policies and schema"}},
@@ -5752,8 +5767,14 @@
   {"method":"GET","path":"/api/lab/experiences","source":"src/routes/lab.ts:146","declaredAt":"src/routes/lab.ts:146","stale":false,"snapshot":true,"tenants":["any"],"kind":"read","family":"work","cedarAction":null,"actions":[],"serviceAlt":true,"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"list","note":"a collection"}},
   {"method":"POST","path":"/api/lab/experiences","source":"src/routes/lab.ts:119","declaredAt":"src/routes/lab.ts:119","stale":false,"snapshot":true,"tenants":["any"],"kind":"internal","family":"work","cedarAction":null,"actions":[],"machineAuth":true,"writePolicy":"allowed","pageId":null,"coveredBy":[],"v2":{"decision":"n/a","tool":null,"note":"internal"}},
   {"method":"POST","path":"/api/lab/signals","source":"src/routes/lab.ts:91","declaredAt":"src/routes/lab.ts:91","stale":false,"snapshot":true,"tenants":["any"],"kind":"internal","family":"work","cedarAction":null,"actions":[],"machineAuth":true,"writePolicy":"allowed","pageId":null,"coveredBy":[],"v2":{"decision":"n/a","tool":null,"note":"internal"}},
-  {"method":"GET","path":"/api/library","source":"src/routes/library.ts:19","declaredAt":"src/routes/library.ts:19","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"read","family":"knowledge","cedarAction":null,"actions":[],"floor":["ViewLibrary"],"writePolicy":null,"pageId":null,"coveredBy":["list"],"v2":{"decision":"read","tool":"list","note":"mapsTo"}},
-  {"method":"GET","path":"/api/library/:id","source":"src/routes/library.ts:37","declaredAt":"src/routes/library.ts:37","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"read","family":"knowledge","cedarAction":null,"actions":[],"floor":["ViewLibrary"],"writePolicy":null,"pageId":null,"coveredBy":["get"],"v2":{"decision":"read","tool":"get","note":"mapsTo"}},
+  {"method":"GET","path":"/api/library","source":"src/routes/library.ts:27","declaredAt":"src/routes/library.ts:27","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"read","family":"knowledge","cedarAction":null,"actions":[],"floor":["ViewLibrary"],"writePolicy":null,"pageId":null,"coveredBy":["list"],"v2":{"decision":"read","tool":"list","note":"mapsTo"}},
+  {"method":"GET","path":"/api/library/:id","source":"src/routes/library.ts:49","declaredAt":"src/routes/library.ts:49","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"read","family":"knowledge","cedarAction":null,"actions":[],"floor":["ViewLibrary"],"writePolicy":null,"pageId":null,"coveredBy":["get"],"v2":{"decision":"read","tool":"get","note":"mapsTo"}},
+  {"method":"PATCH","path":"/api/library/:id","source":"src/routes/library.ts:107","declaredAt":"src/routes/library.ts:107","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"write","family":"knowledge","cedarAction":"ManageCanary","actions":["ManageCanary"],"floor":["ViewLibrary"],"holders":["orgiq/hr-admin","orgiq/org-leader"],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"renaming and retiring an Agent library asset is authoring (ManageCanary, as Prompt Studio's writes are); the open asset's composer proposes it and the person applies it (ledger W-7)"}},
+  {"method":"POST","path":"/api/library/:id/actions/apply","source":"src/routes/library.ts:147","declaredAt":"src/routes/library.ts:147","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"write","family":"knowledge","cedarAction":"ManageCanary","actions":["ManageCanary"],"floor":["ViewLibrary"],"holders":["orgiq/hr-admin","orgiq/org-leader"],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"renaming and retiring an Agent library asset is authoring (ManageCanary, as Prompt Studio's writes are); the open asset's composer proposes it and the person applies it (ledger W-7)"}},
+  {"method":"POST","path":"/api/library/:id/actions/proposal","source":"src/routes/library.ts:126","declaredAt":"src/routes/library.ts:126","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"write","family":"knowledge","cedarAction":"ManageCanary","actions":["ManageCanary"],"floor":["ViewLibrary"],"holders":["orgiq/hr-admin","orgiq/org-leader"],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"renaming and retiring an Agent library asset is authoring (ManageCanary, as Prompt Studio's writes are); the open asset's composer proposes it and the person applies it (ledger W-7)"}},
+  {"method":"POST","path":"/api/library/:id/restore","source":"src/routes/library.ts:119","declaredAt":"src/routes/library.ts:119","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"write","family":"knowledge","cedarAction":"ManageCanary","actions":["ManageCanary"],"floor":["ViewLibrary"],"holders":["orgiq/hr-admin","orgiq/org-leader"],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"renaming and retiring an Agent library asset is authoring (ManageCanary, as Prompt Studio's writes are); the open asset's composer proposes it and the person applies it (ledger W-7)"}},
+  {"method":"POST","path":"/api/library/:id/retire","source":"src/routes/library.ts:114","declaredAt":"src/routes/library.ts:114","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"write","family":"knowledge","cedarAction":"ManageCanary","actions":["ManageCanary"],"floor":["ViewLibrary"],"holders":["orgiq/hr-admin","orgiq/org-leader"],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"renaming and retiring an Agent library asset is authoring (ManageCanary, as Prompt Studio's writes are); the open asset's composer proposes it and the person applies it (ledger W-7)"}},
+  {"method":"GET","path":"/api/library/actions","source":"src/routes/library.ts:40","declaredAt":"src/routes/library.ts:40","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"read","family":"knowledge","cedarAction":null,"actions":[],"floor":["ViewLibrary"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"list","note":"a collection"}},
   {"method":"GET","path":"/api/library/evals/:assetId/cases","source":"src/routes/prompt-evals.ts:20","declaredAt":"src/routes/prompt-evals.ts:20","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"read","family":"observability","cedarAction":null,"actions":[],"floor":["ViewLibrary"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"eval sets are the studio's"}},
   {"method":"POST","path":"/api/library/evals/:assetId/run","source":"src/routes/prompt-evals.ts:40","declaredAt":"src/routes/prompt-evals.ts:40","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"write","family":"observability","cedarAction":"ManageBots","actions":["ManageBots"],"floor":["ViewLibrary"],"holders":["orgiq/hr-admin","orgiq/org-leader","orgiq/program-owner","orgiq/sme"],"writePolicy":"skipped","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"canary, judges, pointers, guardrails, browser and interpreter sessions, agent invoke"}},
   {"method":"GET","path":"/api/library/evals/:assetId/runs","source":"src/routes/prompt-evals.ts:26","declaredAt":"src/routes/prompt-evals.ts:26","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"read","family":"observability","cedarAction":null,"actions":[],"floor":["ViewLibrary"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"eval sets are the studio's"}},
@@ -5809,14 +5830,14 @@
   {"method":"POST","path":"/api/observability/canary/ask","source":"src/routes/canary.ts:81","declaredAt":"src/routes/canary.ts:81","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"write","family":"observability","cedarAction":"ViewObservability","actions":["ViewObservability"],"holders":["assessment/lead-assessor","assessment/program-lead","orgiq/hr-admin","orgiq/member","orgiq/org-leader","orgiq/program-owner","orgiq/sme"],"writePolicy":"refused:spends","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"canary, judges, pointers, guardrails, browser and interpreter sessions, agent invoke"}},
   {"method":"GET","path":"/api/observability/canary/events","source":"src/routes/canary.ts:221","declaredAt":"src/routes/canary.ts:221","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"read","family":"observability","cedarAction":"ViewObservability","actions":["ViewObservability"],"holders":["assessment/lead-assessor","assessment/program-lead","orgiq/hr-admin","orgiq/member","orgiq/org-leader","orgiq/program-owner","orgiq/sme"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"operator consoles, agent-facing reads and leadership data: the page, not the voice"}},
   {"method":"POST","path":"/api/observability/canary/halt","source":"src/routes/canary.ts:360","declaredAt":"src/routes/canary.ts:360","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"write","family":"observability","cedarAction":"ManageCanary","actions":["ManageCanary","ViewObservability"],"holders":["orgiq/hr-admin","orgiq/org-leader"],"writePolicy":"skipped","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"canary, judges, pointers, guardrails, browser and interpreter sessions, agent invoke"}},
-  {"method":"GET","path":"/api/observability/canary/library","source":"src/routes/canary-library.ts:74","declaredAt":"src/routes/canary-library.ts:74","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"read","family":"observability","cedarAction":"ViewObservability","actions":["ViewObservability"],"holders":["assessment/lead-assessor","assessment/program-lead","orgiq/hr-admin","orgiq/member","orgiq/org-leader","orgiq/program-owner","orgiq/sme"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"operator consoles, agent-facing reads and leadership data: the page, not the voice"}},
-  {"method":"POST","path":"/api/observability/canary/library","source":"src/routes/canary-library.ts:278","declaredAt":"src/routes/canary-library.ts:278","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"write","family":"observability","cedarAction":"ManageCanary","actions":["ManageCanary","ViewObservability"],"holders":["orgiq/hr-admin","orgiq/org-leader"],"writePolicy":"refused:spends","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"canary, judges, pointers, guardrails, browser and interpreter sessions, agent invoke"}},
-  {"method":"PUT","path":"/api/observability/canary/library/:promptId/draft","source":"src/routes/canary-library.ts:387","declaredAt":"src/routes/canary-library.ts:387","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"write","family":"observability","cedarAction":"ManageCanary","actions":["ManageCanary","ViewObservability"],"holders":["orgiq/hr-admin","orgiq/org-leader"],"writePolicy":"refused:spends","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"canary, judges, pointers, guardrails, browser and interpreter sessions, agent invoke"}},
-  {"method":"POST","path":"/api/observability/canary/library/:promptId/invoke","source":"src/routes/canary-library.ts:593","declaredAt":"src/routes/canary-library.ts:593","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"write","family":"observability","cedarAction":"ManageCanary","actions":["ManageCanary","ViewObservability"],"holders":["orgiq/hr-admin","orgiq/org-leader"],"writePolicy":"refused:spends","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"canary, judges, pointers, guardrails, browser and interpreter sessions, agent invoke"}},
-  {"method":"POST","path":"/api/observability/canary/library/:promptId/optimize","source":"src/routes/canary-library.ts:729","declaredAt":"src/routes/canary-library.ts:729","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"write","family":"observability","cedarAction":"ManageCanary","actions":["ManageCanary","ViewObservability"],"holders":["orgiq/hr-admin","orgiq/org-leader"],"writePolicy":"refused:spends","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"canary, judges, pointers, guardrails, browser and interpreter sessions, agent invoke"}},
-  {"method":"POST","path":"/api/observability/canary/library/:promptId/publish","source":"src/routes/canary-library.ts:516","declaredAt":"src/routes/canary-library.ts:516","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"write","family":"observability","cedarAction":"ManageCanary","actions":["ManageCanary","ViewObservability"],"holders":["orgiq/hr-admin","orgiq/org-leader"],"writePolicy":"refused:spends","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"canary, judges, pointers, guardrails, browser and interpreter sessions, agent invoke"}},
-  {"method":"GET","path":"/api/observability/canary/library/:promptId/version/:version","source":"src/routes/canary-library.ts:206","declaredAt":"src/routes/canary-library.ts:206","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"read","family":"observability","cedarAction":"ViewObservability","actions":["ViewObservability"],"holders":["assessment/lead-assessor","assessment/program-lead","orgiq/hr-admin","orgiq/member","orgiq/org-leader","orgiq/program-owner","orgiq/sme"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"operator consoles, agent-facing reads and leadership data: the page, not the voice"}},
-  {"method":"GET","path":"/api/observability/canary/library/:promptId/versions","source":"src/routes/canary-library.ts:134","declaredAt":"src/routes/canary-library.ts:134","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"read","family":"observability","cedarAction":"ViewObservability","actions":["ViewObservability"],"holders":["assessment/lead-assessor","assessment/program-lead","orgiq/hr-admin","orgiq/member","orgiq/org-leader","orgiq/program-owner","orgiq/sme"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"operator consoles, agent-facing reads and leadership data: the page, not the voice"}},
+  {"method":"GET","path":"/api/observability/canary/library","source":"src/routes/canary-library.ts:76","declaredAt":"src/routes/canary-library.ts:76","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"read","family":"observability","cedarAction":"ViewObservability","actions":["ViewObservability"],"holders":["assessment/lead-assessor","assessment/program-lead","orgiq/hr-admin","orgiq/member","orgiq/org-leader","orgiq/program-owner","orgiq/sme"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"operator consoles, agent-facing reads and leadership data: the page, not the voice"}},
+  {"method":"POST","path":"/api/observability/canary/library","source":"src/routes/canary-library.ts:283","declaredAt":"src/routes/canary-library.ts:283","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"write","family":"observability","cedarAction":"ManageCanary","actions":["ManageCanary","ViewObservability"],"holders":["orgiq/hr-admin","orgiq/org-leader"],"writePolicy":"refused:spends","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"canary, judges, pointers, guardrails, browser and interpreter sessions, agent invoke"}},
+  {"method":"PUT","path":"/api/observability/canary/library/:promptId/draft","source":"src/routes/canary-library.ts:394","declaredAt":"src/routes/canary-library.ts:394","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"write","family":"observability","cedarAction":"ManageCanary","actions":["ManageCanary","ViewObservability"],"holders":["orgiq/hr-admin","orgiq/org-leader"],"writePolicy":"refused:spends","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"canary, judges, pointers, guardrails, browser and interpreter sessions, agent invoke"}},
+  {"method":"POST","path":"/api/observability/canary/library/:promptId/invoke","source":"src/routes/canary-library.ts:604","declaredAt":"src/routes/canary-library.ts:604","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"write","family":"observability","cedarAction":"ManageCanary","actions":["ManageCanary","ViewObservability"],"holders":["orgiq/hr-admin","orgiq/org-leader"],"writePolicy":"refused:spends","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"canary, judges, pointers, guardrails, browser and interpreter sessions, agent invoke"}},
+  {"method":"POST","path":"/api/observability/canary/library/:promptId/optimize","source":"src/routes/canary-library.ts:740","declaredAt":"src/routes/canary-library.ts:740","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"write","family":"observability","cedarAction":"ManageCanary","actions":["ManageCanary","ViewObservability"],"holders":["orgiq/hr-admin","orgiq/org-leader"],"writePolicy":"refused:spends","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"canary, judges, pointers, guardrails, browser and interpreter sessions, agent invoke"}},
+  {"method":"POST","path":"/api/observability/canary/library/:promptId/publish","source":"src/routes/canary-library.ts:525","declaredAt":"src/routes/canary-library.ts:525","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"write","family":"observability","cedarAction":"ManageCanary","actions":["ManageCanary","ViewObservability"],"holders":["orgiq/hr-admin","orgiq/org-leader"],"writePolicy":"refused:spends","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"canary, judges, pointers, guardrails, browser and interpreter sessions, agent invoke"}},
+  {"method":"GET","path":"/api/observability/canary/library/:promptId/version/:version","source":"src/routes/canary-library.ts:211","declaredAt":"src/routes/canary-library.ts:211","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"read","family":"observability","cedarAction":"ViewObservability","actions":["ViewObservability"],"holders":["assessment/lead-assessor","assessment/program-lead","orgiq/hr-admin","orgiq/member","orgiq/org-leader","orgiq/program-owner","orgiq/sme"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"operator consoles, agent-facing reads and leadership data: the page, not the voice"}},
+  {"method":"GET","path":"/api/observability/canary/library/:promptId/versions","source":"src/routes/canary-library.ts:139","declaredAt":"src/routes/canary-library.ts:139","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"read","family":"observability","cedarAction":"ViewObservability","actions":["ViewObservability"],"holders":["assessment/lead-assessor","assessment/program-lead","orgiq/hr-admin","orgiq/member","orgiq/org-leader","orgiq/program-owner","orgiq/sme"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"operator consoles, agent-facing reads and leadership data: the page, not the voice"}},
   {"method":"GET","path":"/api/observability/canary/prompts","source":"src/routes/canary.ts:287","declaredAt":"src/routes/canary.ts:287","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"read","family":"observability","cedarAction":"ViewObservability","actions":["ViewObservability"],"holders":["assessment/lead-assessor","assessment/program-lead","orgiq/hr-admin","orgiq/member","orgiq/org-leader","orgiq/program-owner","orgiq/sme"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"operator consoles, agent-facing reads and leadership data: the page, not the voice"}},
   {"method":"POST","path":"/api/observability/canary/reset","source":"src/routes/canary.ts:421","declaredAt":"src/routes/canary.ts:421","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"write","family":"observability","cedarAction":"ManageCanary","actions":["ManageCanary","ViewObservability"],"holders":["orgiq/hr-admin","orgiq/org-leader"],"writePolicy":"skipped","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"canary, judges, pointers, guardrails, browser and interpreter sessions, agent invoke"}},
   {"method":"POST","path":"/api/observability/canary/start","source":"src/routes/canary.ts:386","declaredAt":"src/routes/canary.ts:386","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"write","family":"observability","cedarAction":"ManageCanary","actions":["ManageCanary","ViewObservability"],"holders":["orgiq/hr-admin","orgiq/org-leader"],"writePolicy":"refused:spends","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"canary, judges, pointers, guardrails, browser and interpreter sessions, agent invoke"}},
@@ -6155,7 +6176,7 @@
   {"method":"GET","path":"/api/work/sweeps/jobs/:id","source":"src/routes/work.ts:552","declaredAt":"src/routes/work.ts:552","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"read","family":"bots","cedarAction":null,"actions":[],"floor":["ViewWork"],"writePolicy":null,"pageId":null,"coveredBy":["queue_work"],"v2":{"decision":"read","tool":"queue_work","note":"mapsTo"}},
   {"method":"POST","path":"/api/work/sweeps/run","source":"src/routes/work.ts:520","declaredAt":"src/routes/work.ts:520","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"write","family":"bots","cedarAction":null,"actions":[],"floor":["RunSweeps","ViewWork"],"unresolvedGates":["forBackground"],"writePolicy":"skipped","pageId":null,"coveredBy":["queue_work"],"v2":{"decision":"confirm","tool":"queue_work","note":"mapsTo"}},
   {"method":"GET","path":"/api/work/sweeps/runs","source":"src/routes/work.ts:577","declaredAt":"src/routes/work.ts:577","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"read","family":"bots","cedarAction":"ManageBots","actions":[],"readRoles":["org-leader","hr-admin","program-owner"],"readElseAction":"ManageBots","floor":["ViewWork"],"holders":["orgiq/hr-admin","orgiq/org-leader","orgiq/program-owner","orgiq/sme"],"writePolicy":null,"pageId":null,"coveredBy":["summary"],"v2":{"decision":"read","tool":"summary","note":"mapsTo"}},
-  {"method":"GET","path":"/health","source":"src/index.ts:268","declaredAt":"src/index.ts:268","stale":false,"snapshot":true,"tenants":["any"],"kind":"internal","family":"health","cedarAction":null,"actions":[],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"n/a","tool":null,"note":"internal"}},
+  {"method":"GET","path":"/health","source":"src/index.ts:269","declaredAt":"src/index.ts:269","stale":false,"snapshot":true,"tenants":["any"],"kind":"internal","family":"health","cedarAction":null,"actions":[],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"n/a","tool":null,"note":"internal"}},
   {"method":"DELETE","path":"/internal/devbox/:sessionId","source":"src/routes/internal-devbox.ts:382","declaredAt":"src/routes/internal-devbox.ts:382","stale":false,"snapshot":true,"tenants":["any"],"kind":"internal","family":"compute","cedarAction":null,"actions":[],"writePolicy":"refused:destructive","pageId":null,"coveredBy":[],"v2":{"decision":"n/a","tool":null,"note":"internal"}},
   {"method":"GET","path":"/internal/devbox/:sessionId/files","source":"src/routes/internal-devbox.ts:331","declaredAt":"src/routes/internal-devbox.ts:331","stale":false,"snapshot":true,"tenants":["any"],"kind":"internal","family":"compute","cedarAction":null,"actions":[],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"n/a","tool":null,"note":"internal"}},
   {"method":"GET","path":"/internal/devbox/:sessionId/files/:fileId","source":"src/routes/internal-devbox.ts:353","declaredAt":"src/routes/internal-devbox.ts:353","stale":false,"snapshot":true,"tenants":["any"],"kind":"internal","family":"compute","cedarAction":null,"actions":[],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"n/a","tool":null,"note":"internal"}},
@@ -6172,17 +6193,17 @@
   {"method":"POST","path":"/internal/work-graph/compute-capabilities/open","source":"src/routes/internal-work-graph-compute.ts:114","declaredAt":"src/routes/internal-work-graph-compute.ts:114","stale":false,"snapshot":true,"tenants":["any"],"kind":"internal","family":"compute","cedarAction":null,"actions":[],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":[],"v2":{"decision":"n/a","tool":null,"note":"internal"}},
   {"method":"POST","path":"/internal/work-graph/compute-capabilities/revalidate","source":"src/routes/internal-work-graph-compute.ts:165","declaredAt":"src/routes/internal-work-graph-compute.ts:165","stale":false,"snapshot":true,"tenants":["any"],"kind":"internal","family":"compute","cedarAction":null,"actions":[],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":[],"v2":{"decision":"n/a","tool":null,"note":"internal"}},
   {"method":"POST","path":"/internal/work-graph/compute-capabilities/use","source":"src/routes/internal-work-graph-compute.ts:173","declaredAt":"src/routes/internal-work-graph-compute.ts:173","stale":false,"snapshot":true,"tenants":["any"],"kind":"internal","family":"compute","cedarAction":null,"actions":[],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":[],"v2":{"decision":"n/a","tool":null,"note":"internal"}},
-  {"method":"GET","path":"/livez","source":"src/index.ts:270","declaredAt":"src/index.ts:270","stale":false,"snapshot":true,"tenants":["any"],"kind":"internal","family":"health","cedarAction":null,"actions":[],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"n/a","tool":null,"note":"internal"}},
+  {"method":"GET","path":"/livez","source":"src/index.ts:271","declaredAt":"src/index.ts:271","stale":false,"snapshot":true,"tenants":["any"],"kind":"internal","family":"health","cedarAction":null,"actions":[],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"n/a","tool":null,"note":"internal"}},
   {"method":"GET","path":"/api/social/plane/search","source":"src/routes/tenant-search.ts:155","declaredAt":"src/routes/tenant-search.ts:155","stale":false,"snapshot":false,"tenants":["orgiq","assessment","pipelines"],"kind":"read","family":"search","cedarAction":"ViewSocial","actions":["ViewSocial"],"socialGate":true,"holders":["social/community-admin","social/moderator","social/participant"],"writePolicy":null,"pageId":null,"coveredBy":["activity","call"],"v2":{"decision":"read","tool":"activity","note":"mapsTo"}},
   {"method":"GET","path":"/api/social/plane/search/answer","source":"src/routes/tenant-search.ts:155","declaredAt":"src/routes/tenant-search.ts:155","stale":false,"snapshot":false,"tenants":["orgiq","assessment","pipelines"],"kind":"read","family":"search","cedarAction":"ViewSocial","actions":["ViewSocial"],"socialGate":true,"holders":["social/community-admin","social/moderator","social/participant"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"search","note":"the tenant index"}},
-  {"method":"GET","path":"/api/assessment/search","source":"src/index.ts:364","declaredAt":"src/index.ts:364","stale":false,"snapshot":false,"tenants":["assessment"],"kind":"read","family":"search","cedarAction":"ViewAssessment","actions":["ViewAssessment"],"holders":["assessment/assessor","assessment/lead-assessor","assessment/program-lead"],"writePolicy":null,"pageId":null,"coveredBy":["search"],"v2":{"decision":"read","tool":"search","note":"mapsTo"}},
-  {"method":"GET","path":"/api/assessment/search/answer","source":"src/index.ts:364","declaredAt":"src/index.ts:364","stale":false,"snapshot":false,"tenants":["assessment"],"kind":"read","family":"search","cedarAction":"ViewAssessment","actions":["ViewAssessment"],"holders":["assessment/assessor","assessment/lead-assessor","assessment/program-lead"],"writePolicy":null,"pageId":null,"coveredBy":["search"],"v2":{"decision":"read","tool":"search","note":"mapsTo"}},
-  {"method":"GET","path":"/api/social/search","source":"src/index.ts:379","declaredAt":"src/index.ts:379","stale":false,"snapshot":false,"tenants":["social"],"kind":"read","family":"search","cedarAction":"ViewSocial","actions":["ViewSocial"],"socialGate":true,"holders":["social/community-admin","social/moderator","social/participant"],"writePolicy":null,"pageId":null,"coveredBy":["search","activity","call"],"v2":{"decision":"read","tool":"search","note":"mapsTo"}},
-  {"method":"GET","path":"/api/social/search/answer","source":"src/index.ts:379","declaredAt":"src/index.ts:379","stale":false,"snapshot":false,"tenants":["social"],"kind":"read","family":"search","cedarAction":"ViewSocial","actions":["ViewSocial"],"socialGate":true,"holders":["social/community-admin","social/moderator","social/participant"],"writePolicy":null,"pageId":null,"coveredBy":["search"],"v2":{"decision":"read","tool":"search","note":"mapsTo"}},
-  {"method":"GET","path":"/api/pipelines/search","source":"src/index.ts:424","declaredAt":"src/index.ts:424","stale":false,"snapshot":false,"tenants":["pipelines"],"kind":"read","family":"search","cedarAction":"ViewPipelines","actions":["ViewPipelines"],"holders":["pipelines/author","pipelines/operator","pipelines/pipeline-admin"],"writePolicy":null,"pageId":null,"coveredBy":["search"],"v2":{"decision":"read","tool":"search","note":"mapsTo"}},
-  {"method":"GET","path":"/api/pipelines/search/answer","source":"src/index.ts:424","declaredAt":"src/index.ts:424","stale":false,"snapshot":false,"tenants":["pipelines"],"kind":"read","family":"search","cedarAction":"ViewPipelines","actions":["ViewPipelines"],"holders":["pipelines/author","pipelines/operator","pipelines/pipeline-admin"],"writePolicy":null,"pageId":null,"coveredBy":["search"],"v2":{"decision":"read","tool":"search","note":"mapsTo"}},
-  {"method":"GET","path":"/api/access/search","source":"src/index.ts:428","declaredAt":"src/index.ts:428","stale":false,"snapshot":false,"tenants":["access"],"kind":"read","family":"search","cedarAction":"ViewAccess","actions":["ViewAccess"],"holders":["access/access-admin","access/approver","access/requester"],"writePolicy":null,"pageId":null,"coveredBy":["search"],"v2":{"decision":"read","tool":"search","note":"mapsTo"}},
-  {"method":"GET","path":"/api/access/search/answer","source":"src/index.ts:428","declaredAt":"src/index.ts:428","stale":false,"snapshot":false,"tenants":["access"],"kind":"read","family":"search","cedarAction":"ViewAccess","actions":["ViewAccess"],"holders":["access/access-admin","access/approver","access/requester"],"writePolicy":null,"pageId":null,"coveredBy":["search"],"v2":{"decision":"read","tool":"search","note":"mapsTo"}},
+  {"method":"GET","path":"/api/assessment/search","source":"src/index.ts:365","declaredAt":"src/index.ts:365","stale":false,"snapshot":false,"tenants":["assessment"],"kind":"read","family":"search","cedarAction":"ViewAssessment","actions":["ViewAssessment"],"holders":["assessment/assessor","assessment/lead-assessor","assessment/program-lead"],"writePolicy":null,"pageId":null,"coveredBy":["search"],"v2":{"decision":"read","tool":"search","note":"mapsTo"}},
+  {"method":"GET","path":"/api/assessment/search/answer","source":"src/index.ts:365","declaredAt":"src/index.ts:365","stale":false,"snapshot":false,"tenants":["assessment"],"kind":"read","family":"search","cedarAction":"ViewAssessment","actions":["ViewAssessment"],"holders":["assessment/assessor","assessment/lead-assessor","assessment/program-lead"],"writePolicy":null,"pageId":null,"coveredBy":["search"],"v2":{"decision":"read","tool":"search","note":"mapsTo"}},
+  {"method":"GET","path":"/api/social/search","source":"src/index.ts:380","declaredAt":"src/index.ts:380","stale":false,"snapshot":false,"tenants":["social"],"kind":"read","family":"search","cedarAction":"ViewSocial","actions":["ViewSocial"],"socialGate":true,"holders":["social/community-admin","social/moderator","social/participant"],"writePolicy":null,"pageId":null,"coveredBy":["search","activity","call"],"v2":{"decision":"read","tool":"search","note":"mapsTo"}},
+  {"method":"GET","path":"/api/social/search/answer","source":"src/index.ts:380","declaredAt":"src/index.ts:380","stale":false,"snapshot":false,"tenants":["social"],"kind":"read","family":"search","cedarAction":"ViewSocial","actions":["ViewSocial"],"socialGate":true,"holders":["social/community-admin","social/moderator","social/participant"],"writePolicy":null,"pageId":null,"coveredBy":["search"],"v2":{"decision":"read","tool":"search","note":"mapsTo"}},
+  {"method":"GET","path":"/api/pipelines/search","source":"src/index.ts:425","declaredAt":"src/index.ts:425","stale":false,"snapshot":false,"tenants":["pipelines"],"kind":"read","family":"search","cedarAction":"ViewPipelines","actions":["ViewPipelines"],"holders":["pipelines/author","pipelines/operator","pipelines/pipeline-admin"],"writePolicy":null,"pageId":null,"coveredBy":["search"],"v2":{"decision":"read","tool":"search","note":"mapsTo"}},
+  {"method":"GET","path":"/api/pipelines/search/answer","source":"src/index.ts:425","declaredAt":"src/index.ts:425","stale":false,"snapshot":false,"tenants":["pipelines"],"kind":"read","family":"search","cedarAction":"ViewPipelines","actions":["ViewPipelines"],"holders":["pipelines/author","pipelines/operator","pipelines/pipeline-admin"],"writePolicy":null,"pageId":null,"coveredBy":["search"],"v2":{"decision":"read","tool":"search","note":"mapsTo"}},
+  {"method":"GET","path":"/api/access/search","source":"src/index.ts:429","declaredAt":"src/index.ts:429","stale":false,"snapshot":false,"tenants":["access"],"kind":"read","family":"search","cedarAction":"ViewAccess","actions":["ViewAccess"],"holders":["access/access-admin","access/approver","access/requester"],"writePolicy":null,"pageId":null,"coveredBy":["search"],"v2":{"decision":"read","tool":"search","note":"mapsTo"}},
+  {"method":"GET","path":"/api/access/search/answer","source":"src/index.ts:429","declaredAt":"src/index.ts:429","stale":false,"snapshot":false,"tenants":["access"],"kind":"read","family":"search","cedarAction":"ViewAccess","actions":["ViewAccess"],"holders":["access/access-admin","access/approver","access/requester"],"writePolicy":null,"pageId":null,"coveredBy":["search"],"v2":{"decision":"read","tool":"search","note":"mapsTo"}},
   {"method":"PAGE","path":"/iq/work","source":"portal/src/components/shell/portalCommands.ts:114","tenants":["orgiq"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Automate","group":"Build","roles":null,"pageId":"automate","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
   {"method":"PAGE","path":"/iq/work/changes","source":"portal/src/components/shell/portalCommands.ts:117","tenants":["orgiq"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Graph updates","group":"Build","roles":null,"pageId":"graph-updates","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},
   {"method":"PAGE","path":"/iq/work/queue","source":"portal/src/components/shell/portalCommands.ts:119","tenants":["orgiq"],"kind":"navigate","family":"navigate","cedarAction":null,"label":"Work Queue","group":"Build","roles":null,"pageId":"work-queue","coveredBy":["open"],"v2":{"decision":"open","tool":"open","note":"a page id"}},

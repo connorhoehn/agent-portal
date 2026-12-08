@@ -1,7 +1,7 @@
 {
-  "capturedAt": "2026-12-08T06:24:59.873Z",
-  "serverHandlerSha": "597d3a98ecc6c7324df8dc04096bb9f7e2d6217a42d0a4e0e1cd8d61090ff8fc",
-  "baseUrl": "http://127.0.0.1:3984",
+  "capturedAt": "2026-12-08T07:22:28.555Z",
+  "serverHandlerSha": "e0756ed910fb1fb6c369862a43724e34be087b5207516220bf74e3d1b8b3668f",
+  "baseUrl": "http://127.0.0.1:3983",
   "personas": [
     "orgiq/admin",
     "assessment/admin",
@@ -157,6 +157,26 @@
       "shape": {
         "$": "object",
         "items": "array"
+      },
+      "values": {}
+    },
+    "GET /api/access/actions": {
+      "persona": "orgiq/admin",
+      "status": 200,
+      "shape": {
+        "$": "object",
+        "actions": "array",
+        "actions[]": "object",
+        "actions[].label": "string",
+        "actions[].name": "string",
+        "actions[].needsReason": "object",
+        "actions[].needsReason.ask": "string",
+        "actions[].needsReason.field": "string",
+        "actions[].schema": "object",
+        "actions[].schema.question": "string",
+        "actions[].schema.reason": "string",
+        "actions[].schema.requestId": "string",
+        "canChange": "boolean"
       },
       "values": {}
     },
@@ -4900,7 +4920,8 @@
         "actions[].schema.status": "string",
         "actions[].schema.text": "string",
         "actions[].schema.title": "string",
-        "actions[].schema.workItemId": "string"
+        "actions[].schema.workItemId": "string",
+        "canChange": "boolean"
       },
       "values": {
         "actions[].schema.outcome": [
@@ -8158,12 +8179,12 @@
         "assets[].contract.variables[].type": "string",
         "assets[].description": "string",
         "assets[].designReviewId": "null|string",
-        "assets[].evalPassRate": "number",
+        "assets[].evalPassRate": "null|number",
         "assets[].id": "string",
         "assets[].kind": "string",
         "assets[].lifecycleStatus": "string",
         "assets[].name": "string",
-        "assets[].ownerName": "string",
+        "assets[].ownerName": "null|string",
         "assets[].roles": "array",
         "assets[].roles[]": "string",
         "assets[].signoffs": "number",
@@ -8189,12 +8210,14 @@
         "facets.tier": "object",
         "facets.tier.endpoint": "number",
         "facets.tier.internal": "number",
+        "facets.tier.sandbox": "number",
         "total": "number"
       },
       "values": {
         "assets[].contract.kind": [
           "evaluator",
-          "prompt"
+          "prompt",
+          "system"
         ],
         "assets[].contract.variables[].type": [
           "enum",
@@ -8328,6 +8351,20 @@
           "hr-admin"
         ]
       }
+    },
+    "GET /api/library/actions": {
+      "persona": "orgiq/admin",
+      "status": 200,
+      "shape": {
+        "$": "object",
+        "actions": "array",
+        "actions[]": "object",
+        "actions[].label": "string",
+        "actions[].name": "string",
+        "actions[].schema": "object",
+        "actions[].schema.name": "string"
+      },
+      "values": {}
     },
     "GET /api/library/evals/:assetId/cases": {
       "persona": "orgiq/admin",
