@@ -26,6 +26,7 @@ import { seatOf } from './assign.js';
 import { competenciesOfRound } from './kit.js';
 import type { CompetencyRating, Interview, InterviewState, KitCompetency, KitRedFlag, OpeningKit, Recommendation, Scorecard } from './types.js';
 import { RECOMMENDATIONS } from './types.js';
+import type { StoredMiloAdvice } from './milo-recommendation.js';
 
 export const SCORECARD_LIMITS = {
   /** A note on one competency: optional. */
@@ -223,6 +224,8 @@ export function changedAfterRecap(ratingsAtRecap: readonly Pick<CompetencyRating
 /** The row to insert: the route gives the id and the time; the author is always the signed-in person. */
 export function newScorecardVersion(args: {
   id: string; interviewId: string; authorId: string; version: number; input: ScorecardInput; reason: string | null; at: string; ratingsAtRecap: readonly Pick<CompetencyRating, 'competencyId' | 'rating'>[] | null;
+  /** The recommendation the author was shown as they submitted (ledger C-9); none while the setting is off. */
+  miloAdvice?: StoredMiloAdvice | null;
 }): Scorecard {
   return {
     id: args.id,
@@ -236,6 +239,7 @@ export function newScorecardVersion(args: {
     changedAfterRecap: changedAfterRecap(args.ratingsAtRecap, args.input.ratings),
     correctionReason: args.version > 1 ? args.reason : null,
     ...(args.input.redFlagsSeen?.length ? { redFlagsSeen: [...args.input.redFlagsSeen] } : {}),
+    ...(args.miloAdvice ? { miloAdvice: structuredClone(args.miloAdvice) } : {}),
   };
 }
 

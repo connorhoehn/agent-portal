@@ -1,10 +1,11 @@
 // node --test scripts/journeys/tests/interviews-milo-words.test.mjs — the "Milo never scores" sweep (interviews/h4-kit.mjs
-// miloScoresIn) against the scorecard's real recommendation words, built by the portal's own rule
-// (portal/src/lib/interviewsMiloAdvice.ts adviceWords). No stack and no browser.
+// miloScoresIn) against the scorecard's real recommendation words: the server's rule (middleware
+// lib/interviews/milo-recommendation.ts miloAdvice) worded by the portal (lib/interviewsMiloAdvice.ts adviceWords). No stack and no browser.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { miloScoresIn } from '../interviews/h4-kit.mjs';
-import { adviceWords, miloAdvice } from '../../../portal/src/lib/interviewsMiloAdvice.ts';
+import { adviceWords } from '../../../portal/src/lib/interviewsMiloAdvice.ts';
+import { miloAdvice } from '../../../middleware/src/lib/interviews/milo-recommendation.ts';
 
 const REQ = [{ id: 'a', name: 'Ownership' }, { id: 'b', name: 'Clarity' }, { id: 'c', name: 'Testing' }, { id: 'd', name: 'Design' }];
 const claim = { text: 'The candidate said this in answer to the question.', source: { kind: 'transcript', seq: 1, quote: 'I paged the on-call lead.' } };

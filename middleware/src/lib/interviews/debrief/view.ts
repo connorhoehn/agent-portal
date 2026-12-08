@@ -17,6 +17,7 @@ import type { ApplicationStage, Interview, InterviewState, KitCompetency, Recomm
 import type { PersonRef, WorldIndex } from '../views.js';
 import { waivedSeats } from '../waive.js';
 import { DECISIONS, DECISION_LIMITS, DECISION_TARGET, decisionMove, isDecisionChange, scorecardsMissing, type Decision } from './rules.js';
+import { miloRecommendationShown, type StoredMiloAdvice } from '../milo-recommendation.js';
 
 export interface DebriefScorecard {
   id: string;
@@ -34,6 +35,8 @@ export interface DebriefScorecard {
   earlierVersions: number;
   /** A board round: the red flags this version ticked, in the round's questions' order; absent when none. */
   redFlagsSeen?: string[];
+  /** Milo's recommendation as the author was shown it when submitting this version (ledger C-9); only while INTERVIEWS_MILO_RECOMMENDATION is on. */
+  miloAdvice?: StoredMiloAdvice;
 }
 
 export interface DebriefRound {
@@ -148,6 +151,7 @@ function roundOf(ix: WorldIndex, i: Interview, names: ReadonlyMap<string, string
       changedAfterRecap: s.changedAfterRecap, correctionReason: s.correctionReason,
       earlierVersions: all.filter((e) => e.interviewerId === s.interviewerId && e.version < s.version).length,
       ...(s.redFlagsSeen?.length ? { redFlagsSeen: [...s.redFlagsSeen] } : {}),
+      ...(s.miloAdvice && miloRecommendationShown() ? { miloAdvice: structuredClone(s.miloAdvice) } : {}),
     })),
     redFlags: redFlagsTicked(bySeat).map((f) => ({ text: f.text, by: f.by.map((p) => ix.people(p)) })),
     due: held ? seats.filter((p) => !latest.some((s) => s.interviewerId === p) && !waivedSeats(i).has(p)).map((p) => ix.people(p)) : [],

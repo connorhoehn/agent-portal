@@ -9,6 +9,7 @@
 import { INTERVIEWS_API, type ApplicationStage, type InterviewState, type PersonRef, type Recommendation, type RoundType } from './interviews.ts';
 import { plural } from './plural.ts';
 import { writeJson } from './writeJson.ts';
+import { adviceShownLine, type StoredMiloAdvice } from './interviewsMiloAdvice.ts';
 
 export type Decision = 'advance' | 'hold' | 'reject';
 export type Rating = 1 | 2 | 3 | 4;
@@ -27,6 +28,8 @@ export interface DebriefScorecard {
   earlierVersions: number;
   /** A board round: the red flags this version ticked; absent when none. */
   redFlagsSeen?: string[];
+  /** Milo's recommendation as the author was shown it when submitting this version; only while the setting is on (ledger C-9). */
+  miloAdvice?: StoredMiloAdvice;
 }
 
 export interface DebriefRound {
@@ -140,6 +143,11 @@ export function scorecardNotes(s: DebriefScorecard): string[] {
   if (s.correctionReason) out.push(`${s.interviewer.name} corrected this in version ${s.version}: ${s.correctionReason}`);
   if (s.earlierVersions) out.push(`${plural(s.earlierVersions, 'earlier version')} of ${s.interviewer.name}'s scorecard ${s.earlierVersions === 1 ? 'is' : 'are'} kept on the scorecard page.`);
   return out;
+}
+
+/** What Milo recommended to each author as they submitted the version shown (ledger C-9); none while the setting is off. */
+export function miloAdviceLines(r: Pick<DebriefRound, 'scorecards'>): string[] {
+  return r.scorecards.flatMap((s) => (s.miloAdvice ? [adviceShownLine(s.interviewer.name, s.version, s.miloAdvice)] : []));
 }
 
 /** The round's ticked red flags, one sentence each: the flag and who ticked it. None when nobody ticked one. */

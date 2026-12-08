@@ -35,7 +35,7 @@ import {
   type DebriefApplication, type DebriefMove, type DebriefRound, type DebriefView, type Decision, type RecapBody, type SideCell, type SideRow,
 } from '../../lib/interviewsDebrief';
 import { plural } from '../../lib/plural';
-import { WAIVE_LIMITS, waiveReasonProblem, waiveScorecard, waivedLine } from '../../lib/interviewsDebrief';
+import { WAIVE_LIMITS, miloAdviceLines, waiveReasonProblem, waiveScorecard, waivedLine } from '../../lib/interviewsDebrief';
 import { Dash, PanelCell, StageChip } from './interviewsCells';
 
 export default function DebriefPage() {
@@ -193,6 +193,7 @@ function RoundBlock({ round, nested, onChanged }: { round: DebriefRound; nested:
   const due = dueLine(round);
   const notes = round.scorecards.flatMap(scorecardNotes);
   const flags = redFlagLines(round);
+  const advice = miloAdviceLines(round);
   return (
     <DetailSection variant="heading" as={nested ? 'h3' : 'h2'} title={round.name} data-testid="interviews-debrief-round"
       hint={<MetaLine size="sm" items={[
@@ -215,6 +216,7 @@ function RoundBlock({ round, nested, onChanged }: { round: DebriefRound; nested:
         {round.mayWaive && round.due.map((p) => <WaiveScorecard key={p.id} round={round} person={p} onDone={onChanged} />)}
         {flags.map((f) => <T key={f} size="sm" data-testid="interviews-debrief-red-flag">{f}</T>)}
         {notes.map((n) => <T key={n} size="xs" tone="secondary" data-testid="interviews-debrief-note">{n}</T>)}
+        {advice.map((a) => <T key={a} size="xs" tone="secondary" wrap data-testid="interviews-debrief-milo-advice">{a}</T>)}
         {round.recapPath && <RecapInPlace path={round.recapPath} />}
       </Stack>
     </DetailSection>

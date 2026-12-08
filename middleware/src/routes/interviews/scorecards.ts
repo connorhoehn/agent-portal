@@ -17,7 +17,7 @@
 // refused at the action (403). A stale submit is 409 with the scorecard as it now reads. When every seated
 // person's scorecard is in, the interview moves to `scored` (one compare-and-set write).
 
-import { miloRecommendationShown } from '../../lib/interviews/milo-recommendation.js';
+import { leadCardIn, miloAdvice, miloRecommendationShown, pooledRatings, MILO_ADVICE_RULE, type MiloAdvice, type StoredMiloAdvice } from '../../lib/interviews/milo-recommendation.js';
 import { scorecardSubmitted } from '../../lib/interviews/result-bells.js';
 import { randomUUID } from 'node:crypto';
 import { Router, type Request } from 'express';
@@ -25,14 +25,14 @@ import { asyncHandler, NotFoundError } from '../../lib/async-handler.js';
 import { requireAction, resolveSession } from '../../lib/authz.js';
 import { seatOf } from '../../lib/interviews/assign.js';
 import { indexFor, param } from '../../lib/interviews/request.js';
-import { ratingsAtRecap } from '../../lib/interviews/recap/index.js';
-import { othersRevealed, reachOf } from '../../lib/interviews/scope.js';
+import { ratingsAtRecap, readRecap } from '../../lib/interviews/recap/index.js';
+import { blindOn, othersRevealed, reachOf } from '../../lib/interviews/scope.js';
 import {
   NO_SCORECARD_HERE, SCORECARD_LIMITS, checkScorecard, scorecardCompetencies, isScoredNow, newScorecardVersion, redFlagsOfRound, stateRefusal, submitMove, versionsOf,
 } from '../../lib/interviews/scorecard.js';
 import { interviewsStore } from '../../lib/interviews/store-select.js';
 import { loadWorld } from '../../lib/interviews/store.js';
-import type { Interview, KitCompetency, KitRedFlag, RoundType, Seat } from '../../lib/interviews/types.js';
+import type { Interview, KitCompetency, KitRedFlag, Opening, RoundType, Scorecard, Seat } from '../../lib/interviews/types.js';
 import type { ScorecardView, WorldIndex } from '../../lib/interviews/views.js';
 import { interviewsNow } from '../../lib/interviews/clock.js';
 
@@ -75,6 +75,12 @@ export interface ScorecardPageView {
   limits: typeof SCORECARD_LIMITS;
   /** Whether the page shows Milo's recommendation: off unless INTERVIEWS_MILO_RECOMMENDATION is `on` (ledger C-9). */
   miloRecommends: boolean;
+  /**
+   * Milo's recommendation on the round's submitted scorecards as the viewer may read them (the server's rule, ledger C-9);
+   * null while the setting is off, before the round ended, and while the viewer may not read the recap (a seated person
+   * before their own scorecard is in, who asks POST .../scorecard/advice with their draft instead).
+   */
+  advice: MiloAdvice | null;
 }
 
 const READ_ONLY = 'Only the interviewers on this round fill in its scorecard.';
@@ -118,13 +124,75 @@ function pageView(ix: WorldIndex, interviews: readonly Interview[], id: string):
     others,
     limits: SCORECARD_LIMITS,
     miloRecommends: miloRecommendationShown(),
+    advice: null,
   };
+}
+
+const ENDED: ReadonlySet<Interview['state']> = new Set(['ended', 'scored', 'reviewed']);
+
+/** The round's competencies the rule weighs, by name, in the kit's order. */
+const requiredOf = (opening: Opening, required: readonly string[]) => required.map((id) => ({ id, name: opening.kit.competencies.find((k) => k.id === id)?.name ?? id }));
+
+/**
+ * Milo's recommendation as the server gives it (ledger C-9): `ratings` against the round's recap, waiting for the lead's
+ * scorecard (in among `cards`, or the lead's own draft when `draftingSeat` is the lead). The same call answers the page,
+ * the draft preview and the version a submit keeps, so what is stored is what was shown.
+ */
+async function adviceOn(i: Interview, opening: Opening, required: readonly string[], ratings: Record<string, number[]>, cards: ReadonlyArray<Pick<Scorecard, 'interviewerId'>>, draftingSeat: Seat | null): Promise<MiloAdvice> {
+  return miloAdvice({
+    required: requiredOf(opening, required), ratings, recap: await readRecap({ interview: i, opening }),
+    leadIn: leadCardIn({ leadId: i.leadId, draftingSeat, cards }),
+  });
 }
 
 async function readPage(req: Request, id: string): Promise<ScorecardPageView | null> {
   const [ix, interviews] = await Promise.all([indexFor(req), interviewsStore().listInterviews()]);
-  return pageView(ix, interviews, id);
+  const view = pageView(ix, interviews, id);
+  if (!view || !view.miloRecommends || !ENDED.has(view.interview.state)) return view;
+  const i = ix.world.interviews.find((x) => x.id === id)!;
+  const app = ix.applications.get(i.applicationId)!;
+  const opening = ix.openings.get(app.openingId)!;
+  // Only for a viewer who may read the recap: a seated person once their own scorecard is in, a reader not blind on it.
+  if (view.interview.seat ? view.mine === null : blindOn(ix.world, ix.viewer.id, app.id)) return view;
+  const cards = ix.scorecardsOf(i.id);
+  return { ...view, advice: await adviceOn(i, opening, view.required, pooledRatings(cards), cards, null) };
 }
+
+/** A draft's ratings as the rule reads them: each rated competency of the round, one rating each. */
+function draftRatingsOf(body: unknown, required: readonly string[]): Record<string, number[]> | null {
+  const list = (body as { ratings?: unknown } | null)?.ratings;
+  if (!Array.isArray(list) || list.length > 50) return null;
+  const out: Record<string, number[]> = {};
+  for (const r of list) {
+    const { competencyId, rating } = (r ?? {}) as { competencyId?: unknown; rating?: unknown };
+    if (typeof competencyId !== 'string' || !Number.isInteger(rating) || (rating as number) < 1 || (rating as number) > 4) return null;
+    if (required.includes(competencyId)) out[competencyId] = [rating as number];
+  }
+  return out;
+}
+
+const NO_ADVICE_HERE = 'Milo has no recommendation to show here.';
+
+// The decide step's preview (ledger C-9): the seated person's draft ratings, as their scorecard would keep them on submit.
+// Only with the setting on, the round ended, and once they may read the recap (opened it, or their scorecard is in).
+scorecardsRouter.post('/interviews/:id/scorecard/advice', conduct, asyncHandler(async (req, res) => {
+  const session = resolveSession(req)!;
+  if (!miloRecommendationShown()) throw new NotFoundError(NO_ADVICE_HERE);
+  const world = await loadWorld(interviewsStore());
+  const i = world.interviews.find((x) => x.id === param(req, 'id'));
+  const seat = i ? seatOf(i, session.sub) : null;
+  const app = i ? world.applications.find((a) => a.id === i.applicationId) : undefined;
+  const opening = app ? world.openings.find((o) => o.id === app.openingId) : undefined;
+  if (!i || !seat || !opening || !ENDED.has(i.state)) throw new NotFoundError(NO_ADVICE_HERE);
+  const mine = versionsOf(world.scorecards, i.id, session.sub);
+  if (!mine.length && !(await ratingsAtRecap(i.id, session.sub))) throw new NotFoundError(NO_ADVICE_HERE);
+  const rates = scorecardCompetencies(i, opening.kit, mine);
+  const ratings = draftRatingsOf(req.body, rates.required);
+  res.setHeader('Cache-Control', 'no-store');
+  if (!ratings) { res.status(400).json({ error: 'Send the draft ratings as a list of competencies rated 1 to 4.' }); return; }
+  const cards = world.scorecards.filter((s) => s.interviewId === i.id);
+  res.json({ advice: await adviceOn(i, opening, rates.required, ratings, cards, seat) });
+}));
 
 scorecardsRouter.get('/interviews/:id/scorecard', asyncHandler(async (req, res) => {
   const view = await readPage(req, param(req, 'id'));
@@ -170,11 +238,19 @@ scorecardsRouter.post('/interviews/:id/scorecard', conduct, asyncHandler(async (
     return;
   }
 
+  const atRecap = await ratingsAtRecap(i.id, session.sub);
+  // What the decide step showed them (ledger C-9): the same advice on the ratings they submit, kept with the version.
+  // Nothing while the setting is off or before they could read the recap, as nothing was shown.
+  const seen = miloRecommendationShown() && (atRecap !== null || move.version > 1)
+    ? await adviceOn(i, opening, rates.required, Object.fromEntries(input.ratings.filter((r) => rates.required.includes(r.competencyId)).map((r) => [r.competencyId, [r.rating]])),
+      world.scorecards.filter((s) => s.interviewId === i.id), seatOf(i, session.sub))
+    : null;
   const row = newScorecardVersion({
     id: `sc-${randomUUID()}`, interviewId: i.id, authorId: session.sub, version: move.version, input, reason,
     at: interviewsNow().toISOString(),
     // RECAP STEP (row I5.2): the ratings as they stood when this person first opened the recap (E3), never the request's.
-    ratingsAtRecap: await ratingsAtRecap(i.id, session.sub),
+    ratingsAtRecap: atRecap,
+    miloAdvice: seen ? { ...seen, rule: MILO_ADVICE_RULE } as StoredMiloAdvice : null,
   });
   const out = await store.addScorecardVersion(row);
   if (!out.ok) {

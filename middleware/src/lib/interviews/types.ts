@@ -349,6 +349,11 @@ export interface Scorecard {
   correctionReason: string | null;
   /** A board round with red flags: the ones the author ticked (scorecard.ts); absent when none. Never scored. */
   redFlagsSeen?: string[];
+  /**
+   * Milo's recommendation as its author was shown it when they submitted this version (ledger C-9), with the rule that
+   * made it; absent when INTERVIEWS_MILO_RECOMMENDATION was off, as nothing was shown.
+   */
+  miloAdvice?: StoredMiloAdvice;
 }
 
 /** Everything the phase 0 reads look at, as one snapshot from the store. */
@@ -358,4 +363,5 @@ export interface InterviewsWorld {
   applications: Application[];
   interviews: Interview[];
   scorecards: Scorecard[];
-}
+}import type { StoredMiloAdvice } from './milo-recommendation.js';
+

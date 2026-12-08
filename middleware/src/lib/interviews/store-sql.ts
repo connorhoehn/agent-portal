@@ -16,6 +16,7 @@ import type {
 import { DuplicateCandidateError, type InterviewsStore, type NewOpening, type WriteResult } from './store.js';
 import type { Reassignment, SeatAnswerChange } from './assign.js';
 import type { PrivateNote, ScorecardDraft } from './private-notes.js';
+import { storedMiloAdviceOf, type StoredMiloAdvice } from './milo-recommendation.js';
 
 export type SqlExec = (sql: string, params?: SqlParameter[]) => Promise<Record<string, unknown>[]>;
 
@@ -31,7 +32,7 @@ const INTERVIEW_COLUMNS = `id, application_id, round_id, type, lead_id, panel_id
   assigned_by, assigned_at, call_id, started_at, ended_at, acceptances, declines, cancellation, cant_make, revision, overdue_rung, waivers`;
 export const LIST_INTERVIEWS_SQL = `SELECT ${INTERVIEW_COLUMNS}
   FROM interviews ORDER BY scheduled_at NULLS LAST, id`;
-export const LIST_SCORECARDS_SQL = `SELECT id, interview_id, interviewer_id, ratings, recommendation, summary, submitted_at, version, changed_after_recap, correction_reason, red_flags_seen
+export const LIST_SCORECARDS_SQL = `SELECT id, interview_id, interviewer_id, ratings, recommendation, summary, submitted_at, version, changed_after_recap, correction_reason, red_flags_seen, milo_advice
   FROM interview_scorecards ORDER BY submitted_at, id`;
 
 export const INTERVIEWS_STATEMENTS = [LIST_OPENINGS_SQL, LIST_CANDIDATES_SQL, LIST_APPLICATIONS_SQL, LIST_INTERVIEWS_SQL, LIST_SCORECARDS_SQL] as const;
@@ -196,6 +197,11 @@ const redFlagsSeenOf = (v: unknown): { redFlagsSeen?: string[] } => {
   return texts.length ? { redFlagsSeen: texts } : {};
 };
 
+const miloAdviceOf = (v: unknown): { miloAdvice?: StoredMiloAdvice } => {
+  const a = storedMiloAdviceOf(json<unknown>(v, null));
+  return a ? { miloAdvice: a } : {};
+};
+
 export function scorecardFromRow(r: Record<string, unknown>): Scorecard {
   return {
     id: str(r['id']), interviewId: str(r['interview_id']), interviewerId: str(r['interviewer_id']),
@@ -203,6 +209,7 @@ export function scorecardFromRow(r: Record<string, unknown>): Scorecard {
     summary: str(r['summary']), submittedAt: isoOf(r['submitted_at']), version: num(r['version']), changedAfterRecap: bool(r['changed_after_recap']),
     correctionReason: strOrNull(r['correction_reason']),
     ...(redFlagsSeenOf(r['red_flags_seen'])),
+    ...miloAdviceOf(r['milo_advice']),
   };
 }
 
@@ -401,14 +408,14 @@ export class SqlInterviewsStore implements InterviewsStore {
   SET state = 'scored', revision = revision + 1
   WHERE id = :id AND revision = :revision
   RETURNING ${INTERVIEW_COLUMNS}`;
-  static readonly SCORECARD_COLUMNS = 'id, interview_id, interviewer_id, ratings, recommendation, summary, submitted_at, version, changed_after_recap, correction_reason, red_flags_seen';
+  static readonly SCORECARD_COLUMNS = 'id, interview_id, interviewer_id, ratings, recommendation, summary, submitted_at, version, changed_after_recap, correction_reason, red_flags_seen, milo_advice';
   /**
    * Inserts only while the author's latest version is `:version - 1`; two submits racing on the same version meet
    * the table's UNIQUE (interview_id, interviewer_id, version) and the loser inserts nothing.
    */
   static readonly INSERT_SCORECARD_VERSION_SQL = `INSERT INTO interview_scorecards (${SqlInterviewsStore.SCORECARD_COLUMNS})
   SELECT :id, :interview_id, :interviewer_id, CAST(:ratings AS JSONB), :recommendation, :summary, CAST(:submitted_at AS TIMESTAMPTZ), :version,
-    :changed_after_recap, :correction_reason, CAST(:red_flags_seen AS JSONB)
+    :changed_after_recap, :correction_reason, CAST(:red_flags_seen AS JSONB), CAST(:milo_advice AS JSONB)
   WHERE (SELECT COALESCE(MAX(version), 0) FROM interview_scorecards WHERE interview_id = :interview_id AND interviewer_id = :interviewer_id) = :version - 1
   ON CONFLICT DO NOTHING
   RETURNING ${SqlInterviewsStore.SCORECARD_COLUMNS}`;
@@ -426,6 +433,7 @@ export class SqlInterviewsStore implements InterviewsStore {
       textParam('ratings', JSON.stringify(row.ratings)), textParam('recommendation', row.recommendation), textParam('summary', row.summary),
       textParam('submitted_at', row.submittedAt), intParam('version', row.version), { name: 'changed_after_recap', value: { booleanValue: row.changedAfterRecap } },
       textParam('correction_reason', row.correctionReason), textParam('red_flags_seen', JSON.stringify(row.redFlagsSeen ?? [])),
+      textParam('milo_advice', row.miloAdvice ? JSON.stringify(row.miloAdvice) : null),
     ]);
     if (written[0]) return { ok: true, row: scorecardFromRow(written[0]) };
     const latest = (await this.exec(SqlInterviewsStore.LATEST_SCORECARD_SQL, [textParam('interview_id', row.interviewId), textParam('interviewer_id', row.interviewerId)]))[0];

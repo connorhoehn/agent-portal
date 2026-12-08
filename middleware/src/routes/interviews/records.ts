@@ -18,6 +18,7 @@ import { asyncHandler, NotFoundError } from '../../lib/async-handler.js';
 import { resolveSession } from '../../lib/authz.js';
 import { consentStore } from '../../lib/interviews/consent/store.js';
 import { buildMiloExport } from '../../lib/interviews/export/service.js';
+import { miloRecommendationShown } from '../../lib/interviews/milo-recommendation.js';
 import { competenciesOfRound } from '../../lib/interviews/kit.js';
 import { redFlagsTicked } from '../../lib/interviews/scorecard.js';
 import { indexFor, param } from '../../lib/interviews/request.js';
@@ -92,6 +93,12 @@ recordsRouter.get('/interviews/:id/milo-export', asyncHandler(async (req, res) =
     competencies: opening ? competenciesOfRound(opening.kit, interview.roundId) : [],
     // From the reader's visible world (indexFor), as the scorecards are: the blind rule holds.
     redFlags: redFlagsTicked(ix.world.scorecards.filter((s) => s.interviewId === interview.id)).map((f) => ({ text: f.text, by: f.by.map((p) => ix.people(p)) })),
+    // What each author was shown as they submitted (ledger C-9), behind the same setting as the page.
+    ...(miloRecommendationShown() ? {
+      miloRecommendations: ix.world.scorecards.filter((s) => s.interviewId === interview.id && s.miloAdvice)
+        .sort((a, b) => a.submittedAt.localeCompare(b.submittedAt) || a.version - b.version)
+        .map((s) => ({ scorecardId: s.id, version: s.version, submittedAt: s.submittedAt, by: ix.people(s.interviewerId), outcome: s.miloAdvice!.outcome, reasons: [...s.miloAdvice!.reasons], rule: s.miloAdvice!.rule })),
+    } : {}),
   });
   // That an export happened, and nothing of what it held.
   console.info(JSON.stringify({ event: 'interviews.milo-export', by: session.sub, interviewId: interview.id, at: doc.exportedAt }));

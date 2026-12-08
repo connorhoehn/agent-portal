@@ -13,6 +13,7 @@ import { seenFlagsOf, type KitRedFlag } from './interviewsAnswerKey.ts';
 import type { MiloAskBody } from './interviewsRoom.ts';
 import { writeJson } from './writeJson.ts';
 import { isUntouchedDraft } from './interviewsPrivateNotes.ts';
+import type { MiloAdvice, StoredMiloAdvice } from './interviewsMiloAdvice.ts';
 
 export type Rating = 1 | 2 | 3 | 4;
 export interface CompetencyRating { competencyId: string; rating: Rating; note: string }
@@ -28,6 +29,8 @@ export interface ScorecardVersion {
   correctionReason: string | null;
   /** A board round: the red flags the author ticked (absent when none). Never scored, and not in Milo's recommendation. */
   redFlagsSeen?: string[];
+  /** Milo's recommendation as the author was shown it when submitting (only while the setting is on; ledger C-9). */
+  miloAdvice?: StoredMiloAdvice;
   /** Each rating with its competency's name and the anchor sentence for the rating given, as rated (whatever the round assesses now). */
   ratings: Array<CompetencyRating & { competency: string; anchor?: string | null }>;
 }
@@ -58,6 +61,8 @@ export interface ScorecardPageView {
   limits: { noteChars: number; summaryChars: number; reasonChars: number };
   /** Whether the page shows Milo's recommendation (off by default; missing from an older server, which reads as off). */
   miloRecommends?: boolean;
+  /** The server's recommendation on the round's submitted scorecards; null while the viewer rates or may not read the recap (ledger C-9). */
+  advice?: MiloAdvice | null;
 }
 
 /** Milo's recommendation block (and its empty state) shows only when the server says so. */
@@ -210,6 +215,16 @@ export async function submitScorecard(interviewId: string, body: Record<string, 
     `${INTERVIEWS_API}/interviews/${encodeURIComponent(interviewId)}/scorecard`, 'POST', body);
   if (r.ok) return { ok: true, view: r.data?.scorecard ?? null };
   return { ok: false, error: r.data?.fields?.[0]?.message ?? r.error ?? 'Your scorecard could not be submitted. Try again.', stale: r.status === 409, view: r.data?.scorecard ?? null };
+}
+
+/**
+ * The decide step's recommendation on the draft's ratings, from the server (POST …/scorecard/advice, ledger C-9): the same
+ * advice the version keeps on submit. Null when the server has none to show (setting off, recap not readable yet).
+ */
+export async function previewAdvice(interviewId: string, ratings: Readonly<Record<string, number | null>>): Promise<MiloAdvice | null> {
+  const body = { ratings: Object.entries(ratings).filter(([, v]) => typeof v === 'number').map(([competencyId, rating]) => ({ competencyId, rating })) };
+  const r = await writeJson<{ advice?: MiloAdvice }>(`${INTERVIEWS_API}/interviews/${encodeURIComponent(interviewId)}/scorecard/advice`, 'POST', body);
+  return r.ok ? r.data?.advice ?? null : null;
 }
 
 // ── Milo's recap (row I5.2, contract E3) ────────────────────────────────────

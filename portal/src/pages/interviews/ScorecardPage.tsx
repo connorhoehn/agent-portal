@@ -17,7 +17,7 @@
 // At a glance (lib/interviewsMiloAdvice.ts): each rating reads as stars on the kit's 1 to 4 scale, each piece of evidence
 // is the quote itself with its transcript line (expanding only when there is more), and once the ratings are in, Milo's
 // recommendation sits on top as a coloured pill: Advance, Inconclusive or Don't advance, a fixed rule over the ratings and
-// the recap's coverage (no model call), or no recommendation and why. The panel decides.
+// the recap's coverage computed on the server (no model call; ledger C-9), or no recommendation and why. The panel decides.
 
 import { RatingInput } from '@connorhoehn/ui-components';
 import {
@@ -37,10 +37,10 @@ import { useCrumbLabel } from '../../lib/crumbLabels';
 import { INTERVIEWS_API, RECOMMENDATION_LABELS, ROUND_TYPE_LABELS, dateLabel, recommendationTone, roundStatus, type Recommendation } from '../../lib/interviews';
 import { MILO_QUESTION_MAX, NO_SEAT_NOT_FOUND, keepExchange, type MiloExchange } from '../../lib/interviewsRoom';
 import type { KitCompetency } from '../../lib/interviewsKit';
-import { adviceWords, draftRatings, evidenceRow, leadCardIn, miloAdvice, pooledRatings, ratingWords, starsOf, type MiloAdvice } from '../../lib/interviewsMiloAdvice';
+import { adviceWords, evidenceRow, ratingWords, starsOf, type MiloAdvice } from '../../lib/interviewsMiloAdvice';
 import {
   RECOMMENDATION_CHOICES, allRated, askFromRecap, bodyOf, clearDraft, draftFrom, emptyDraft, evidenceFor, loadDraft, missingFrom, normalizeDraft, nextStep, openBodyOf, openRecap,
-  SCORECARD_STEP_LABELS, SCORECARD_STEPS, showsMiloRecommendation, othersLine, recapSourceOf, roundCompetencies, previousStep, recommendationVerdict, recapStateLine, recapUrl, reviewedLine, saveDraft, scaleOf, submitScorecard,
+  SCORECARD_STEP_LABELS, SCORECARD_STEPS, previewAdvice, showsMiloRecommendation, othersLine, recapSourceOf, roundCompetencies, previousStep, recommendationVerdict, recapStateLine, recapUrl, reviewedLine, saveDraft, scaleOf, submitScorecard,
   type Draft, type Rating, type RecapBody, type RecapClaim, type ScorecardPageView, type ScorecardStep, type ScorecardVersion,
 } from '../../lib/interviewsScorecard';
 
@@ -145,18 +145,20 @@ function ScorecardWorkspace({ view, trail, onChanged }: { view: ScorecardPageVie
   const pastRating = editing ? draft.step !== 'rate' : (mine !== null || !seated);
   const recapRead = useFetch<{ recap: RecapBody }>(interview.endedAt !== null && pastRating && !recap ? recapUrl(interview.id) : null);
   const recapNow = recap ?? recapRead.data?.recap ?? null;
-  const thisRound = view.others.filter((o) => o.interviewId === interview.id);
-  const cards = [...(mine ? [mine] : []), ...thisRound];
-  // Off by default (ledger C-9): with it off no advice is computed and nothing of the section renders.
-  const advicePill = showsMiloRecommendation(view) && interview.endedAt !== null && pastRating && recapRead.failure?.status !== 404
-    ? <MiloAdvicePill advice={miloAdvice({
-      required: round.required,
-      ratings: editing ? draftRatings(draft.ratings) : pooledRatings(cards),
-      recap: recapNow,
-      // Nothing is recommended until the lead's scorecard is in (or the lead is the one rating now).
-      leadIn: leadCardIn({ leadId: interview.leadId, draftingSeat: editing ? interview.seat : null, cards }),
-    })} />
-    : null;
+  // Off by default (ledger C-9): with it off the server computes nothing and nothing of the section renders. The server
+  // gives the advice: on the submitted scorecards in the view, or, while this person rates, on their draft's ratings (the
+  // advice their version keeps when they submit).
+  const shows = showsMiloRecommendation(view) && interview.endedAt !== null && pastRating && recapRead.failure?.status !== 404;
+  const draftKey = editing && shows ? JSON.stringify(draft.ratings) : null;
+  const [preview, setPreview] = useState<{ key: string; advice: MiloAdvice | null } | null>(null);
+  useEffect(() => {
+    if (draftKey === null) return;
+    let live = true;
+    void previewAdvice(interview.id, JSON.parse(draftKey) as Record<string, number | null>).then((advice) => { if (live) setPreview({ key: draftKey, advice }); });
+    return () => { live = false; };
+  }, [draftKey, interview.id, recapNow?.state]);
+  const advice = !shows ? null : editing ? (preview?.key === draftKey ? preview.advice : null) : view.advice ?? null;
+  const advicePill = advice ? <MiloAdvicePill advice={advice} /> : null;
   const missing = missingFrom(draft, competencies, limits, basedOn > 0, round.required);
   const status = roundStatus(interview.state);
 

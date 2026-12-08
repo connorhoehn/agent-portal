@@ -742,6 +742,7 @@ export const SHAPE_ENTITIES: Array<ShapeEntity<any>> = [
     mockRows: async () => (await import('../../interviews.js')).interviewScorecardsFixture.rows('default'),
     unmodelledColumns: {
       red_flags_seen: 'Only a board round with red flags (an answer key) ticks any; the seeded scorecards are of rounds without one, and the row type leaves the key out when none was ticked (the column defaults to an empty list).',
+      milo_advice: 'Kept only when INTERVIEWS_MILO_RECOMMENDATION was on as the version was submitted (ledger C-9); it is off by default, so the seeded scorecards keep none and the row type leaves the key out (the column is NULL).',
     },
     mockId: (s: { id: string }) => s.id,
   },

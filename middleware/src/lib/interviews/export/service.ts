@@ -4,6 +4,7 @@
 // section that throws leaves its key with an error code and the export carries on. Nothing here writes a log: the
 // route says that an export happened (who, which interview, when) and nothing of what it held.
 import type { Interview } from '../types.js';
+import type { StoredMiloAdvice } from '../milo-recommendation.js';
 import { exportSections } from './registry.js';
 import './sections.js';
 import { interviewsNow } from '../clock.js';
@@ -21,7 +22,18 @@ export interface MiloExport {
    * empty when none. Built by the route from the reader's visible world, so the scorecards' blind rule holds.
    */
   redFlags: Array<{ text: string; by: Array<{ id: string; name: string }> }>;
+  /**
+   * Milo's recommendation as each author was shown it when submitting each version of their scorecard (ledger C-9), oldest
+   * first, with the rule that made it. Present only while INTERVIEWS_MILO_RECOMMENDATION is on; absent otherwise.
+   */
+  miloRecommendations?: ExportedMiloAdvice[];
   sections: Record<string, unknown>;
+}
+
+/** One version's stored recommendation in the export. */
+export interface ExportedMiloAdvice {
+  scorecardId: string; version: number; submittedAt: string; by: { id: string; name: string };
+  outcome: StoredMiloAdvice['outcome']; reasons: string[]; rule: string;
 }
 
 export interface ExportContext {
@@ -33,6 +45,8 @@ export interface ExportContext {
   competencies?: ReadonlyArray<{ id: string; name: string }>;
   /** The round's ticked red flags (MiloExport.redFlags); none when not given. */
   redFlags?: ReadonlyArray<{ text: string; by: ReadonlyArray<{ id: string; name: string }> }>;
+  /** The stored recommendations (MiloExport.miloRecommendations); left out of the document when not given. */
+  miloRecommendations?: readonly ExportedMiloAdvice[];
 }
 
 export async function buildMiloExport(ctx: ExportContext, now: Date = interviewsNow()): Promise<MiloExport> {
@@ -53,6 +67,7 @@ export async function buildMiloExport(ctx: ExportContext, now: Date = interviews
       scheduledAt: i.scheduledAt, endedAt: i.endedAt, state: i.state,
     },
     redFlags: (ctx.redFlags ?? []).map((f) => ({ text: f.text, by: f.by.map((p) => ({ id: p.id, name: p.name })) })),
+    ...(ctx.miloRecommendations ? { miloRecommendations: ctx.miloRecommendations.map((a) => ({ ...a, by: { id: a.by.id, name: a.by.name }, reasons: [...a.reasons] })) } : {}),
     sections,
   };
 }

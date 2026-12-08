@@ -43,6 +43,7 @@ import { fixtureRegistry } from '../../mock/core/index.js';
 import { interviewScorecardsFixture, interviewsFixture } from '../../mock/interviews.js';
 import { setCoachModelFactory, ScriptedCoachModel } from '../../lib/interviews/coach/index.js';
 import { setRecapDeps } from '../../lib/interviews/recap/index.js';
+import { MILO_ADVICE_RULE } from '../../lib/interviews/milo-recommendation.js';
 import type { Session } from '../../lib/session.js';
 
 const u = (id: string, displayName: string, grants: Record<string, string[]>): UserInfo =>
@@ -286,5 +287,56 @@ describe('changed after the recap is the server\'s fact (row I5.2, E3)', () => {
     const ratings = (body.ratings as Array<{ rating: number }>).map((r, n) => (n === 0 ? { ...r, rating: r.rating === 4 ? 1 : r.rating + 1 } : r));
     expect((await WEN.post(`/interviews/${NADIA}/scorecard`, { ...body, ratings })).status).toBe(201);
     expect(stored('u-wen').map((c) => c.changedAfterRecap)).toEqual([false, true]);
+  });
+});
+
+describe('Milo recommends is the server\'s, kept with each version (ledger C-9)', () => {
+  // No transcript: the rule's answer is "no recap to weigh", which is what each version keeps here; the rule itself is
+  // lib/interviews/__tests__/milo-recommendation.test.ts.
+  beforeAll(() => { setCoachModelFactory(() => new ScriptedCoachModel()); setRecapDeps({ transcript: async () => null }); });
+  afterAll(() => { setCoachModelFactory(null); setRecapDeps(null); });
+  let was: string | undefined;
+  beforeEach(() => { was = process.env.INTERVIEWS_MILO_RECOMMENDATION; process.env.INTERVIEWS_MILO_RECOMMENDATION = 'on'; });
+  afterEach(() => { if (was === undefined) delete process.env.INTERVIEWS_MILO_RECOMMENDATION; else process.env.INTERVIEWS_MILO_RECOMMENDATION = was; });
+  const draftOf = async (as: Who, id: string) => ((await complete(as, id)).ratings as Array<{ competencyId: string; rating: number }>).map(({ competencyId, rating }) => ({ competencyId, rating }));
+  const preview = async (as: Who, id: string) => as.post(`/interviews/${id}/scorecard/advice`, { ratings: await draftOf(as, id) });
+  const kept = (author: string) => interviewScorecardsFixture.rows().filter((c) => c.interviewId === NADIA && c.interviewerId === author).sort((a, b) => a.version - b.version).map((c) => c.miloAdvice ?? null);
+
+  it('the draft preview waits for the recap to be opened, then answers; the submitted version keeps the same advice', async () => {
+    expect((await preview(WEN, NADIA)).status).toBe(404);
+    await WEN.post(`/interviews/${NADIA}/recap/open`, { ratings: await draftOf(WEN, NADIA) });
+    const shown = await preview(WEN, NADIA);
+    expect(shown.status).toBe(200);
+    expect(shown.body.advice).toEqual({ outcome: 'not-enough', reasons: ['Milo has no recap of the transcript for this round, so there is no evidence to weigh.'] });
+    expect((await submit(WEN, NADIA)).status).toBe(201);
+    expect(kept('u-wen')).toEqual([{ ...shown.body.advice, rule: MILO_ADVICE_RULE }]);
+    const page = (await read(WEN, NADIA)).body.scorecard;
+    expect(page.mine.miloAdvice).toEqual({ ...shown.body.advice, rule: MILO_ADVICE_RULE });
+    expect(page.advice.outcome).toBe('not-enough');
+  });
+
+  it('a panelist alone is told the lead\'s scorecard is not in yet', async () => {
+    await HUGO.post(`/interviews/${NADIA}/recap/open`, { ratings: await draftOf(HUGO, NADIA) });
+    expect((await preview(HUGO, NADIA)).body.advice.reasons).toEqual(['The lead interviewer\'s scorecard is not in yet.']);
+  });
+
+  it('the debrief and the export carry what was kept; with the setting off neither does, and nothing is kept', async () => {
+    await WEN.post(`/interviews/${NADIA}/recap/open`, { ratings: await draftOf(WEN, NADIA) });
+    await submit(WEN, NADIA);
+    const candidateId = (await read(GRETA, NADIA)).body.scorecard.interview.candidate.id;
+    const round = (body: { debrief: { applications: Array<{ rounds: Array<{ interviewId: string; scorecards: Array<{ miloAdvice?: unknown }> }> }> } }) =>
+      body.debrief.applications.flatMap((a) => a.rounds).find((r) => r.interviewId === NADIA)!;
+    expect(round((await GRETA.get(`/candidates/${candidateId}/debrief`)).body).scorecards[0]!.miloAdvice).toMatchObject({ outcome: 'not-enough', rule: MILO_ADVICE_RULE });
+    const doc = JSON.parse((await GRETA.get(`/interviews/${NADIA}/milo-export`)).text);
+    expect(doc.miloRecommendations).toEqual([expect.objectContaining({ version: 1, by: { id: 'u-wen', name: 'Wen Zhao' }, outcome: 'not-enough', rule: MILO_ADVICE_RULE })]);
+
+    process.env.INTERVIEWS_MILO_RECOMMENDATION = 'off';
+    expect(round((await GRETA.get(`/candidates/${candidateId}/debrief`)).body).scorecards[0]!.miloAdvice).toBeUndefined();
+    expect(JSON.parse((await GRETA.get(`/interviews/${NADIA}/milo-export`)).text).miloRecommendations).toBeUndefined();
+    expect((await preview(HUGO, NADIA)).status).toBe(404);
+    await HUGO.post(`/interviews/${NADIA}/recap/open`, { ratings: await draftOf(HUGO, NADIA) });
+    await submit(HUGO, NADIA);
+    expect(kept('u-hugo')).toEqual([null]);
+    expect((await read(WEN, NADIA)).body.scorecard.advice).toBeNull();
   });
 });

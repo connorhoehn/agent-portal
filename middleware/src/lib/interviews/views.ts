@@ -17,6 +17,7 @@ import { competenciesOfRound, competencyIdsOfRound, questionsOfRound } from './k
 import { seatConflicts, type SeatConflict } from './conflicts.js';
 import { isMissed } from './missed.js';
 import { interviewsNowMs } from './clock.js';
+import { miloRecommendationShown, type StoredMiloAdvice } from './milo-recommendation.js';
 
 export interface PersonRef { id: string; name: string }
 export type People = (id: string) => PersonRef;
@@ -135,6 +136,8 @@ export interface ScorecardVersionView {
   ratings: Array<CompetencyRating & { competency: string; anchor: string | null }>;
   /** A board round: the red flags the author ticked; absent when none. */
   redFlagsSeen?: string[];
+  /** Milo's recommendation as the author was shown it when submitting (ledger C-9); only while INTERVIEWS_MILO_RECOMMENDATION is on. */
+  miloAdvice?: StoredMiloAdvice;
 }
 
 /** An author's latest scorecard on an interview, with the versions before it, oldest first (decision 14). */
@@ -270,6 +273,7 @@ export class WorldIndex {
       id: s.id, interviewer: this.people(s.interviewerId), recommendation: s.recommendation, summary: s.summary,
       submittedAt: s.submittedAt, version: s.version, correctionReason: s.correctionReason,
       ...(s.redFlagsSeen?.length ? { redFlagsSeen: [...s.redFlagsSeen] } : {}),
+      ...(s.miloAdvice && miloRecommendationShown() ? { miloAdvice: structuredClone(s.miloAdvice) } : {}),
       ratings: s.ratings.map((r) => ({ ...r, competency: kit.get(r.competencyId)?.name ?? r.competencyId, anchor: kit.get(r.competencyId)?.anchors[r.rating] ?? null })),
     });
     return latestByAuthor(all).map((s) => ({

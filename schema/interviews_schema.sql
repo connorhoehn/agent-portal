@@ -292,6 +292,7 @@ CREATE TABLE IF NOT EXISTS interview_scorecards (
   changed_after_recap  BOOLEAN NOT NULL DEFAULT FALSE,
   correction_reason    TEXT,
   red_flags_seen       JSONB NOT NULL DEFAULT '[]'::jsonb,
+  milo_advice          JSONB,
   UNIQUE (interview_id, interviewer_id, version)
 );
 CREATE INDEX IF NOT EXISTS interview_scorecards_interview_idx ON interview_scorecards (interview_id);
@@ -299,6 +300,8 @@ CREATE INDEX IF NOT EXISTS interview_scorecards_interview_idx ON interview_score
 ALTER TABLE interview_scorecards ADD COLUMN IF NOT EXISTS correction_reason TEXT;
 -- A board round's red flags the author ticked (the answer key's checklist), never scored; '[]' when none.
 ALTER TABLE interview_scorecards ADD COLUMN IF NOT EXISTS red_flags_seen JSONB NOT NULL DEFAULT '[]'::jsonb;
+-- Milo's recommendation as the author was shown it when they submitted (ledger C-9), with its rule; NULL when the setting was off.
+ALTER TABLE interview_scorecards ADD COLUMN IF NOT EXISTS milo_advice JSONB;
 
 -- ── the coach log (row I3.6) ────────────────────────────────────────────────
 -- Everything Milo showed the panel privately (decision 8): the lead's private
