@@ -9,6 +9,7 @@
 
 import type { DeckSpec } from '@connorhoehn/ui-components/doc-editor';
 import { plainDeckRefusal } from './deckRefusal.ts';
+import { ASSISTANT_NAME } from '../../lib/assistantName.ts';
 
 export type { DeckSpec };
 
@@ -271,9 +272,9 @@ export interface NarrativeWording {
 export function makeNarrativeNotice(record: string, wording: Partial<NarrativeWording> = {}): (n: NarrativeOutcome | Omit<NarrativeOutcome, 'requested'> | undefined) => string | null {
   const w: NarrativeWording = {
     requireRequested: true,
-    applied: `Nova wrote the narrative; every claim is quoted from the ${record}.`,
-    partial: (t) => `Nova narrative used on some slides; ${t} kept template text because its quotes did not check out.`,
-    fallback: `Nova narrative did not check out against the ${record}, so template text was used.`,
+    applied: `${ASSISTANT_NAME} wrote the narrative; every claim is quoted from the ${record}.`,
+    partial: (t) => `${ASSISTANT_NAME} narrative used on some slides; ${t} kept template text because its quotes did not check out.`,
+    fallback: `${ASSISTANT_NAME} narrative did not check out against the ${record}, so template text was used.`,
     unavailable: (reason) => `The narrative agent was not available${reason ? ` (${reason})` : ''}; template text was used.`,
     ...wording,
   };

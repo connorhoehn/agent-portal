@@ -16,6 +16,7 @@ import {
   MAX_POLLS, NewerVersionError, acceptDraft, acceptPayload, acceptSummary, savedLine, agentRunStatusOf, canAccept, canRevise, commandOf, discardDraft, factsLine, fetchDraft,
   isLive, isNewer, isTerminal, kindLabel, listDrafts, newRequestId, pollDelayMs, reviseDraft, startDraft, summaryMarkdown, type DraftView,
 } from './evidenceDrafts';
+import { ASSISTANT_NAME } from '../../../lib/assistantName.ts';
 
 interface DraftCardProps {
   runId: string; onGone: (runId: string) => void; onAccepted: () => void;
@@ -102,7 +103,7 @@ function DraftCard({ runId, onGone, onAccepted, listed, onRefresh, notice }: Dra
           <Chip tone="warning" size="xs" uppercase>Draft</Chip>
           <MetaLine size="sm" items={[draft ? `${kindLabel(draft.kind)} · version ${draft.revision}` : 'Starting', 'Shared with assessors on this team until someone adds or discards it']} />
         </Inline>
-        <AgentRunCard runId={runId} instruction={draft ? kindLabel(draft.kind) : 'Draft'} agentName="Nova"
+        <AgentRunCard runId={runId} instruction={draft ? kindLabel(draft.kind) : 'Draft'} agentName={ASSISTANT_NAME}
           {...(draft ? { command: commandOf(draft.kind), status: agentRunStatusOf(draft) } : {})} defaultExpanded={false} data-testid="evidence-draft-run" />
         {isNewer(draft, listed) && (
           <InlineAlert tone="info" data-testid="evidence-draft-newer">
@@ -133,7 +134,7 @@ function DraftCard({ runId, onGone, onAccepted, listed, onRefresh, notice }: Dra
                     {...(canResolve && chosen.length > 0 ? { onAcceptAll: () => { void accept(chosen); } } : {})}>
                     {questions.map((q, i) => (
                       <li key={i} data-testid={`evidence-draft-pick-${i}`}>
-                        <SuggestionCard kind="insert" author="Nova (powered by Nova Pro)" when={Date.parse(draft.createdAt) || null}
+                        <SuggestionCard kind="insert" author={`${ASSISTANT_NAME} (powered by Amazon Nova Pro)`} when={Date.parse(draft.createdAt) || null}
                           insertedBlocks={[q.text, ...q.sourceSpans.map(sp => `\u201C${sp.text}\u201D`)]}
                           {...(q.criterionText ? { context: `Closes: ${q.criterionText}` } : {})}
                           {...(canResolve ? {
@@ -150,7 +151,7 @@ function DraftCard({ runId, onGone, onAccepted, listed, onRefresh, notice }: Dra
           </Stack>
         )}
         {revising && (
-          <FormField label="How should Nova revise this draft?">
+          <FormField label={`How should ${ASSISTANT_NAME} revise this draft?`}>
             {({ labelId: _labelId, ...wiring }) => (
               <Textarea {...wiring} value={instruction} onChange={(e) => setInstruction(e.target.value)} minRows={2} maxLength={500}
                 placeholder="For example: shorter, and lead with the open gaps" data-testid="evidence-draft-revise-input" />

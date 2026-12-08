@@ -18,6 +18,7 @@ import {
   type DeckRunStatus,
 } from './socialDecksApi';
 import { chatDeckWarnings } from '../../../components/chat/deckWarnings';
+import { ASSISTANT_NAME } from '../../../lib/assistantName.ts';
 
 export interface SocialDeckCardProps {
   runId: string;
@@ -81,7 +82,7 @@ export default function SocialDeckCard({ runId, instruction, requestedBy, onPost
               : 'Preview only. Nothing has been saved, and only you can see this.'}
           </InlineAlert>
         ) : !deckId && <InlineAlert tone="info" data-testid="social-deck-privacy">Preview only. Nothing has been saved.</InlineAlert>}
-        <AgentRunCard runId={runId} instruction={instruction} agentName="Nova" command="/deck" requestedBy={requestedBy}
+        <AgentRunCard runId={runId} instruction={instruction} agentName={ASSISTANT_NAME} command="/deck" requestedBy={requestedBy}
           {...(status ? { status: deckRunStatusOf(status) } : {})} defaultExpanded data-testid="social-deck-run" />
         {error && <InlineAlert tone="error" data-testid="social-deck-error">{error}</InlineAlert>}
         {notice && <InlineAlert tone="info" data-testid="social-deck-narrative">{notice}</InlineAlert>}

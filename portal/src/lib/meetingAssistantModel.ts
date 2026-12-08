@@ -69,7 +69,8 @@ export const ASSISTANT_POLL_MS = 5000;
 /** Meetings (the nav entry, the palette row, both routes) exist only while the session says the server runs the feature. */
 export const meetingsAdvertised = (session: { meetingAssistant?: boolean } | null | undefined): boolean => session?.meetingAssistant === true;
 
-export const ASSISTANT_NAME = 'Milo';
+import { ASSISTANT_NAME } from './assistantName.ts';
+export { ASSISTANT_NAME };
 export const ASSISTANT_LABEL = 'Assistant';
 
 const PHASES: readonly AssistantPhase[] = ['none', 'invited', 'listening', 'paused', 'left'];

@@ -11,6 +11,7 @@
 // is private: another user's id is a 404. Nothing reaches the conversation
 // until the requester calls /post AND sends what it returns over the gateway.
 
+import { ASSISTANT_NAME } from '../lib/meeting-assistant/chat-types.js';
 import { Router, type Request } from 'express';
 import { AppError, asyncHandler, NotFoundError, ValidationError } from '../lib/async-handler.js';
 import { parseSummarizeArgs } from '../lib/social-summarize-args.js';
@@ -58,7 +59,7 @@ socialSummarizeRouter.post('/summarize/run', asyncHandler(async (req, res) => {
   const run = await beginSocialSummarize(req, channel, text);
   res.status(202).json({
     runId: run.id, pipelineId: SUMMARIZE_PIPELINE_ID,
-    card: { kind: 'agent-run', command: '/summarize', instruction: text.trim() || '/summarize', agentName: 'Nova' },
+    card: { kind: 'agent-run', command: '/summarize', instruction: text.trim() || '/summarize', agentName: ASSISTANT_NAME },
   });
 }));
 

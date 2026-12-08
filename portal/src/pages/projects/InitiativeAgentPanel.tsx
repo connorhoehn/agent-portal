@@ -1,3 +1,4 @@
+import { ASSISTANT_NAME } from '../../lib/assistantName.ts';
 import { AnswerCharge } from '../../components/chat/AnswerCharge';
 import { useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react';
 import { useNavigate } from 'react-router';
@@ -30,7 +31,7 @@ function stepLabel(name: string): string {
 
 // The central composer owns input; this pane owns the run and its output.
 // Mounted even while hidden and keyed by initiative + identity, never by leaf.
-export function InitiativeAgentPanel({ ref, projectId: initiativeId, transcriptSubject, onOpenWorkItem, onRecordsChanged, recordActions = false, assistantTitle = 'Work Assistant', emptyTitle = 'Run an Agent task beside your work' }: {
+export function InitiativeAgentPanel({ ref, projectId: initiativeId, transcriptSubject, onOpenWorkItem, onRecordsChanged, recordActions = false, assistantTitle = ASSISTANT_NAME, emptyTitle = 'Run an Agent task beside your work' }: {
   ref?: Ref<InitiativeAgentHandle>;
   /** The initiative the pane answers about; absent on the Initiatives list (CO-9), which files its
    *  conversation under `transcriptSubject` and offers no record actions. */

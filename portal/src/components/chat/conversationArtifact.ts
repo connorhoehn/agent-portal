@@ -12,6 +12,7 @@
 
 import type { AgentRunStatus, ChatCommand } from '@connorhoehn/ui-components/social';
 import { assertTenantConversation } from './channelPlane.ts';
+import { ASSISTANT_NAME } from '../../lib/assistantName.ts';
 
 export type ArtifactCommandName = 'diagram' | 'doc';
 export interface ArtifactSpan { text: string; messageId: string; author: string }
@@ -104,7 +105,7 @@ export function agentRunStatusOf(s: ArtifactRunStatus): AgentRunStatus {
     ...(noop ? { noop: true, detail: 'There were no messages you can read in this conversation.' } : {}),
     ...(s.phase === 'failed' ? { detail: s.error ?? 'The request failed.' } : {}),
     ...(s.phase === 'completed' && s.result?.fallback ? { detail: s.result.unavailable
-      ? `Nova is not available for this conversation (${s.result.unavailable}), so this ${what} is built directly from the thread.`
+      ? `${ASSISTANT_NAME} is not available for this conversation (${s.result.unavailable}), so this ${what} is built directly from the thread.`
       : `The model's answer could not be verified, so this ${what} is built directly from the thread.` } : {}),
   };
 }
@@ -136,12 +137,12 @@ const COPY: Record<ArtifactCommandName, { label: string; hint: string; descripti
   diagram: {
     label: 'Draw a diagram of this conversation',
     hint: 'Optionally a topic: release flow',
-    description: 'Nova reads what you can see of this conversation and draws a diagram, citing the messages it rests on. Only you see it until you post it.',
+    description: `${ASSISTANT_NAME} reads what you can see of this conversation and draws a diagram, citing the messages it rests on. Only you see it until you post it.`,
   },
   doc: {
     label: 'Draft a page from this conversation',
     hint: 'Optionally a title: Runbook',
-    description: 'Nova reads what you can see of this conversation and drafts a page, with verbatim quotes. Only you see it until you save it as a document.',
+    description: `${ASSISTANT_NAME} reads what you can see of this conversation and drafts a page, with verbatim quotes. Only you see it until you save it as a document.`,
   },
 };
 

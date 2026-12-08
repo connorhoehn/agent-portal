@@ -12,6 +12,7 @@
 
 import type { AgentRunStatus, ChatCommand } from '@connorhoehn/ui-components/social';
 import { assertTenantConversation } from './channelPlane.ts';
+import { ASSISTANT_NAME } from '../../lib/assistantName.ts';
 
 export type AgentStepKind = 'summarize' | 'deck' | 'diagram' | 'doc' | 'draft' | 'note' | 'document:create' | 'meeting:create' | 'approval';
 export interface AgentPlanStep { kind: AgentStepKind; title: string; instruction: string; acceptance: string; body?: string }
@@ -171,7 +172,7 @@ export function agentRunStatusOf(s: AgentRunStatusBody): AgentRunStatus {
     ...(s.stage === 'discarded' ? { detail: s.steps.some(x => x.status !== 'pending') ? 'Stopped by you. The loop ends after the current step.' : 'Plan discarded. Nothing ran.' } : {}),
     ...(s.phase === 'failed' ? { detail: failed?.detail ? `${failed.label}: ${failed.detail}` : s.error ?? 'The plan failed.' } : {}),
     ...(waiting && s.plan?.fallback ? { detail: s.plan.unavailable
-      ? `Nova is not available for this conversation (${s.plan.unavailable}), so this is a one-step plan built from your goal.`
+      ? `${ASSISTANT_NAME} is not available for this conversation (${s.plan.unavailable}), so this is a one-step plan built from your goal.`
       : 'The planner\'s answer could not be verified, so this is a one-step plan built from your goal.' } : {}),
   };
 }
@@ -182,7 +183,7 @@ export function agentCommand(api: AgentApi): ChatCommand {
     trigger: '/agent',
     label: 'Plan and run steps toward a goal',
     hint: 'What should be done: wrap up this thread',
-    description: 'Nova plans up to six steps (summarize, deck, diagram, page, draft, note, create a document, create a meeting, ask for your approval) with acceptance criteria. Only you see the plan, and nothing runs until you approve it.',
+    description: `${ASSISTANT_NAME} plans up to six steps (summarize, deck, diagram, page, draft, note, create a document, create a meeting, ask for your approval) with acceptance criteria. Only you see the plan, and nothing runs until you approve it.`,
     scope: 'always',
     async run(ctx) {
       const started = await api.start(ctx.channel, ctx.argumentText);

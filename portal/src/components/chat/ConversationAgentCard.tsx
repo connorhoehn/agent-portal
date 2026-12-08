@@ -18,6 +18,7 @@ import {
   agentRunStatusOf, canDecide, canStop, isSettled, isWaitingApproval, planMarkdown, stepLinkView,
   type AgentApi, type AgentRunStatusBody, type AgentStepStatus,
 } from './conversationAgent';
+import { ASSISTANT_NAME } from '../../lib/assistantName.ts';
 
 export interface ConversationAgentCardProps {
   runId: string;
@@ -73,7 +74,7 @@ function FollowedAgentCard({ round, runId, instruction, requestedBy, api, render
   const content = (
     <Stack gap="sm">
       {!bare && <InlineAlert tone="info">Only you can see this. Nothing runs until you approve the plan.</InlineAlert>}
-      <AgentRunCard runId={runId} instruction={instruction} agentName="Nova" command="/agent" requestedBy={requestedBy}
+      <AgentRunCard runId={runId} instruction={instruction} agentName={ASSISTANT_NAME} command="/agent" requestedBy={requestedBy}
         {...(status ? { status: agentRunStatusOf(status) } : {})} defaultExpanded data-testid={`${testIdPrefix}-run`} />
       {error && <InlineAlert tone="error" data-testid={`${testIdPrefix}-error`}>{error}</InlineAlert>}
       {status?.plan && <MarkdownView markdown={planMarkdown(status.plan)} scale="sm" data-testid={`${testIdPrefix}-plan`} />}

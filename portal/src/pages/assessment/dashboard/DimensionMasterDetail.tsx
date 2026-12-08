@@ -61,6 +61,7 @@ import { AGENT_COMMANDS, AGENT_HELP, answerAgentQuestion, composerAccess, dimens
 import { useCapabilities } from '../../../lib/capabilities';
 import { useSession } from '../../../lib/auth';
 import { filterRailDimensions } from './scorecardHeaderModel';
+import { ASSISTANT_NAME } from '../../../lib/assistantName.ts';
 
 const confidenceLabel = (confidence: string) => confidence.replace(/_/g, ' ');
 
@@ -184,7 +185,7 @@ function ProgressTab({ dimension, teamId, onChanged, command }: { dimension: Dim
         )}
       </DetailSection>
 
-      <DetailSection title="Assistant drafts" hint="Nova drafts; nothing changes until you accept">
+      <DetailSection title="Assistant drafts" hint={`${ASSISTANT_NAME} drafts; nothing changes until you accept`}>
         <EvidenceDraftsPanel teamId={teamId} dimensionId={dimension.id} onChanged={onChanged} command={command} />
       </DetailSection>
 

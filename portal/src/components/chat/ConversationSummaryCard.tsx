@@ -16,6 +16,7 @@ import {
   MAX_POLLS, agentRunStatusOf, canPost, isTerminal, pollDelayMs, reviewMarkdown,
   type PostedSummary, type SummarizeApi, type SummarizeRunStatus,
 } from './conversationSummarize';
+import { ASSISTANT_NAME } from '../../lib/assistantName.ts';
 
 export interface ConversationSummaryCardProps {
   runId: string;
@@ -54,7 +55,7 @@ export default function ConversationSummaryCard({ runId, instruction, requestedB
   const content = (
       <Stack gap="sm">
         {!bare && <InlineAlert tone="info">Only you can see this. Post it when it is ready.</InlineAlert>}
-        <AgentRunCard runId={runId} instruction={instruction} agentName="Nova" command="/summarize" requestedBy={requestedBy}
+        <AgentRunCard runId={runId} instruction={instruction} agentName={ASSISTANT_NAME} command="/summarize" requestedBy={requestedBy}
           {...(status ? { status: agentRunStatusOf(status) } : {})} defaultExpanded data-testid={`${testIdPrefix}-run`} />
         {error && <InlineAlert tone="error">{error}</InlineAlert>}
         {status?.result && status.result.messageCount > 0 && (

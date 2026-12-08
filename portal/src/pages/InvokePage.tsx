@@ -1,3 +1,4 @@
+import { ASSISTANT_NAME } from '../lib/assistantName.ts';
 import { useEffect, useRef, useState, useMemo, useCallback, type ReactNode } from 'react';
 import { askScopeBody, type AskScope } from '../lib/askScope';
 import { useSearchParams, useNavigate, useLocation, Link } from 'react-router';
@@ -841,7 +842,7 @@ function InvokePage({ renderWorkspace, renderAnswerEvidence, contextRefs = [], a
                     name: tc.name === 'search_context' ? 'Search context' : friendlyToolName(tc.name),
                     done: Boolean(tc.result),
                   }))}
-                  agentName={renderWorkspace ? 'Work Assistant' : selectedAgent?.name ?? 'Agent'}
+                  agentName={renderWorkspace ? ASSISTANT_NAME : selectedAgent?.name ?? 'Agent'}
                   renderMarkdown={(content) => renderMessageContent(renderWorkspace ? linkSearchCitations(content, readSearchEvidence(msg.toolCalls)) : content, false)}
                 />
                 {renderWorkspace && msg.role === 'assistant' && renderAnswerEvidence?.(msg.toolCalls)}
@@ -881,7 +882,7 @@ function InvokePage({ renderWorkspace, renderAnswerEvidence, contextRefs = [], a
                 args: tc.args,
               }))}
               streaming
-              agentName={renderWorkspace ? 'Work Assistant' : selectedAgent?.name ?? 'Agent'}
+              agentName={renderWorkspace ? ASSISTANT_NAME : selectedAgent?.name ?? 'Agent'}
               renderMarkdown={(content) => renderMessageContent(content, true)}
             />
           )}

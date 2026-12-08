@@ -23,6 +23,7 @@
 // request: a member who left, or whose grant was revoked, is a 404 at once.
 // A person who is not the owner and not a member gets 404, never 403.
 
+import { ASSISTANT_NAME } from '../lib/meeting-assistant/chat-types.js';
 import { Router, type Request, type RequestHandler } from 'express';
 import { AppError, asyncHandler, NotFoundError, ValidationError } from '../lib/async-handler.js';
 import { deckWriteAuthority, makeDeckHandlers, makeTemplateHandlers, sendFail as fail } from '../lib/deck-shared/index.js';
@@ -107,7 +108,7 @@ socialDeckRouter.post('/commands/deck/run', asyncHandler(async (req, res) => {
   const preview = (run.input as { preview?: unknown } | null)?.preview === true;
   res.status(202).json({
     runId: run.id, pipelineId: DECK_PIPELINE_ID,
-    card: { kind: 'agent-run', command: '/deck', instruction: `/deck ${text.trim()}`.trim(), agentName: 'Nova', cardKind: preview ? 'deck-preview' : 'deck' },
+    card: { kind: 'agent-run', command: '/deck', instruction: `/deck ${text.trim()}`.trim(), agentName: ASSISTANT_NAME, cardKind: preview ? 'deck-preview' : 'deck' },
   });
 }));
 

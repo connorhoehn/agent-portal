@@ -24,6 +24,7 @@
 // one 404, asked before the conversation is re-checked. Nothing posts without
 // the explicit /post or /save call AND the portal then sending what it returns.
 
+import { ASSISTANT_NAME } from '../lib/meeting-assistant/chat-types.js';
 import { Router, type Request, type RequestHandler } from 'express';
 import { AppError, asyncHandler, NotFoundError, ValidationError } from '../lib/async-handler.js';
 import {
@@ -140,7 +141,7 @@ const runHandler = (command: ArtifactCommand, authority: Authority): RequestHand
   const run = await beginArtifact(authority, req, command, channel, text);
   res.status(202).json({
     runId: run.id, pipelineId: ARTIFACT_PIPELINE_ID[command],
-    card: { kind: 'agent-run', command: `/${command}`, instruction: text.trim() || `/${command}`, agentName: 'Nova' },
+    card: { kind: 'agent-run', command: `/${command}`, instruction: text.trim() || `/${command}`, agentName: ASSISTANT_NAME },
   });
 });
 

@@ -22,6 +22,7 @@ import {
   type ArtifactApi, type ArtifactResult, type ArtifactRunStatus, type PostedArtifact, type SaveTarget,
 } from './conversationArtifact';
 import { createPageForSave } from './conversationArtifactSave';
+import { ASSISTANT_NAME } from '../../lib/assistantName.ts';
 
 export interface ConversationArtifactCardProps {
   runId: string;
@@ -71,7 +72,7 @@ export default function ConversationArtifactCard({ runId, instruction, requested
   const content = (
       <Stack gap="sm">
         {!bare && <InlineAlert tone="info">Only you can see this. {api.command === 'diagram' ? 'Post it when it is ready.' : 'Save it as a document when it is ready.'}</InlineAlert>}
-        <AgentRunCard runId={runId} instruction={instruction} agentName="Nova" command={`/${api.command}`} requestedBy={requestedBy}
+        <AgentRunCard runId={runId} instruction={instruction} agentName={ASSISTANT_NAME} command={`/${api.command}`} requestedBy={requestedBy}
           {...(status ? { status: agentRunStatusOf(status) } : {})} defaultExpanded data-testid={`${testIdPrefix}-run`} />
         {error && <InlineAlert tone="error">{error}</InlineAlert>}
         {result && result.messageCount > 0 && (

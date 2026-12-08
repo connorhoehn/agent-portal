@@ -22,6 +22,7 @@
 // The run is the requester's alone: an unknown id and someone else's id are the
 // same 404, asked before the conversation is re-checked.
 
+import { ASSISTANT_NAME } from '../lib/meeting-assistant/chat-types.js';
 import { Router, type Request } from 'express';
 import { AppError, asyncHandler, NotFoundError, ValidationError } from '../lib/async-handler.js';
 import { parseSummarizeRange } from '../lib/social-summarize-range.js';
@@ -105,7 +106,7 @@ conversationSummarizeRouter.post('/run', asyncHandler(async (req, res) => {
   const run = await beginConversationSummarize(sessionOf(req), channel, text);
   res.status(202).json({
     runId: run.id, pipelineId: SUMMARIZE_PIPELINE_ID,
-    card: { kind: 'agent-run', command: '/summarize', instruction: text.trim() || '/summarize', agentName: 'Nova' },
+    card: { kind: 'agent-run', command: '/summarize', instruction: text.trim() || '/summarize', agentName: ASSISTANT_NAME },
   });
 }));
 

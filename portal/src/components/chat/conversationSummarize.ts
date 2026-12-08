@@ -10,6 +10,7 @@
 
 import type { AgentRunStatus, ChatCommand } from '@connorhoehn/ui-components/social';
 import { assertTenantConversation } from './channelPlane.ts';
+import { ASSISTANT_NAME } from '../../lib/assistantName.ts';
 
 export interface SummarizeSpan { text: string; messageId: string; author: string }
 export interface SummarizeResult {
@@ -86,7 +87,7 @@ export function agentRunStatusOf(s: SummarizeRunStatus): AgentRunStatus {
     ...(noop ? { noop: true, detail: 'There were no messages you can read in that range.' } : {}),
     ...(s.phase === 'failed' ? { detail: s.error ?? 'The summary failed.' } : {}),
     ...(s.phase === 'completed' && s.result?.fallback ? { detail: s.result.unavailable
-      ? `Nova is not available for this conversation (${s.result.unavailable}), so this is a plain digest of the thread.`
+      ? `${ASSISTANT_NAME} is not available for this conversation (${s.result.unavailable}), so this is a plain digest of the thread.`
       : 'The model\'s answer could not be verified, so this is a plain digest of the thread.' } : {}),
   };
 }
@@ -107,7 +108,7 @@ export function summarizeCommand(api: SummarizeApi): ChatCommand {
     trigger: '/summarize',
     label: 'Summarize this conversation',
     hint: 'Optionally a range: 24h, last 2 days, today',
-    description: 'Nova reads what you can see of this conversation and writes a summary with verbatim quotes. Only you see it until you post it.',
+    description: `${ASSISTANT_NAME} reads what you can see of this conversation and writes a summary with verbatim quotes. Only you see it until you post it.`,
     scope: 'always',
     async run(ctx) {
       const started = await api.start(ctx.channel, ctx.argumentText);

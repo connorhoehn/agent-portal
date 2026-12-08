@@ -10,6 +10,7 @@ import { useFetch } from '../../../hooks/useFetch';
 import { useCapabilities } from '../../../lib/capabilities';
 import { toastSuccess } from '../../../lib/toastStore';
 import { createRunDeck, narrativeNotice, runDeckPaths } from './pipelineDecksApi';
+import { ASSISTANT_NAME } from '../../../lib/assistantName.ts';
 
 interface RunOption { id: string; title?: string; definitionId?: string; context?: { title?: string } }
 export const runLabel = (r: RunOption): string => r.context?.title || r.title || r.definitionId || r.id;
@@ -42,7 +43,7 @@ export default function NewRunDeckPage() {
       createFromTemplate={async (templateId, title) => (await createRunDeck(runId, { templateId, ...(title ? { title } : {}) })).deckId}
       facts={{
         label: "From this run's facts", submitLabel: 'Build deck', busyLabel: 'Building…',
-        note: 'Counts, durations, cost and status are read from the run record. Nova only writes prose, and only quotes the record.',
+        note: `Counts, durations, cost and status are read from the run record. ${ASSISTANT_NAME} only writes prose, and only quotes the record.`,
         create: async (title) => {
           const out = await createRunDeck(runId, { ...(title ? { title } : {}), ...(narrative ? { narrative: true } : {}) });
           const notice = narrativeNotice(out.narrative);
@@ -50,7 +51,7 @@ export default function NewRunDeckPage() {
           return out.deckId;
         },
         fields: (
-          <FormField label="Write a narrative with Nova" layout="inline">
+          <FormField label={`Write a narrative with ${ASSISTANT_NAME}`} layout="inline">
             {({ labelId, id }) => <Checkbox id={id} checked={narrative} onChange={setNarrative} aria-labelledby={labelId} data-testid="run-deck-narrative" />}
           </FormField>
         ),

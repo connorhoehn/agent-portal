@@ -94,7 +94,7 @@ test('the run card status mirrors steps, failure and the running step', () => {
   assert.equal(deckRunStatusOf(status({ phase: 'failed', error: 'boom' })).detail, 'boom');
 });
 
-test('narrative notices say what Nova did', () => {
+test('narrative notices say what the assistant did', () => {
   assert.match(narrativeNotice({ status: 'applied', templatedSlideIds: [] })!, /every quote is a message/);
   assert.match(narrativeNotice({ status: 'partial', templatedSlideIds: ['a', 'b'] })!, /2 kept plain quotes/);
   assert.match(narrativeNotice({ status: 'unavailable', templatedSlideIds: [], reason: 'offline' })!, /offline/);

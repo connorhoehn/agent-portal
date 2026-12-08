@@ -11,6 +11,7 @@ import {
   deckCall, deckPost, makeDeckApi, makeNarrativeNotice,
   type DeckDetailCore, type DeckSpec, type Fetch, type NarrativeOutcome as DeckNarrative,
 } from '../../../components/decks/deckApi.ts';
+import { ASSISTANT_NAME } from '../../../lib/assistantName.ts';
 
 export type { DeckSpec };
 
@@ -113,13 +114,13 @@ export function deckRunStatusOf(s: DeckRunStatus): AgentRunStatus {
   };
 }
 
-/** One sentence for how Nova's prose was used (null when there was none to write). */
+/** One sentence for how the assistant's prose was used (null when there was none to write). */
 export const narrativeNotice = makeNarrativeNotice('thread', {
   requireRequested: false,
-  applied: 'Nova wrote the slide text; every quote is a message from the thread.',
-  partial: (t) => `Nova's text was used on some slides; ${t} kept plain quotes because Nova's quotes did not check out against the thread.`,
-  fallback: 'Nova\'s quotes did not check out against the thread, so the slides use plain quotes.',
-  unavailable: (reason) => `Nova was not available${reason ? ` (${reason})` : ''}; the slides use plain quotes.`,
+  applied: `${ASSISTANT_NAME} wrote the slide text; every quote is a message from the thread.`,
+  partial: (t) => `${ASSISTANT_NAME}'s text was used on some slides; ${t} kept plain quotes because ${ASSISTANT_NAME}'s quotes did not check out against the thread.`,
+  fallback: `${ASSISTANT_NAME}'s quotes did not check out against the thread, so the slides use plain quotes.`,
+  unavailable: (reason) => `${ASSISTANT_NAME} was not available${reason ? ` (${reason})` : ''}; the slides use plain quotes.`,
 });
 
 /** Save is offered only for a finished preview that has no stored deck yet. */
@@ -146,7 +147,7 @@ export const socialDeckCommand: ChatCommand = {
   trigger: '/deck',
   label: 'Build a presentation from this conversation',
   hint: '<what it is about> · #initiative:<id> to cite a page · --from recording:<id> · --preview',
-  description: 'Nova builds a deck from what you can read of this conversation, or from a recorded call when you pick one, and every slide cites its messages. Add --preview to see the slides first; nothing is saved until you save it.',
+  description: `${ASSISTANT_NAME} builds a deck from what you can read of this conversation, or from a recorded call when you pick one, and every slide cites its messages. Add --preview to see the slides first; nothing is saved until you save it.`,
   scope: 'always',
   async run(ctx) {
     const started = await startDeck(ctx.channel, ctx.argumentText);

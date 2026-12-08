@@ -31,6 +31,7 @@ import { commandFailureMessage } from './commandFailure';
 import { heldRunNote } from './heldRunNote';
 import { conversationAgentApi, isAgentPipeline, type AgentApi, type AgentStepRefKind } from './conversationAgent';
 import { CONVERSATION_CHAT_COMMANDS, withoutAgent } from './chatCommandRegistry';
+import { ASSISTANT_NAME } from '../../lib/assistantName.ts';
 
 const COMMANDS = [...CONVERSATION_CHAT_COMMANDS];
 
@@ -139,7 +140,7 @@ export function useConversationSummarize({ channel, userId, displayName, post, c
 
   const heldIds = new Set(runs.map(r => r.runId));
   const waitingMessages: WrappedLocalMessage[] = waiting.runs.filter(w => !heldIds.has(w.runId) && !dismissedWaiting.has(w.runId)).map(w => ({
-    id: `waiting-${w.runId}`, clientId: `waiting-${w.runId}`, timestamp: new Date().toISOString(), displayName: 'Nova', // a card sits at the bottom of the thread while it waits, like a held run's
+    id: `waiting-${w.runId}`, clientId: `waiting-${w.runId}`, timestamp: new Date().toISOString(), displayName: ASSISTANT_NAME, // a card sits at the bottom of the thread while it waits, like a held run's
     content: `/agent (${w.requestedBy})`,
     note: w.mine ? 'Only you can see this. The loop is paused until you decide.' : 'A loop in this conversation is paused for a decision.',
     body: w.mine ? (
@@ -152,7 +153,7 @@ export function useConversationSummarize({ channel, userId, displayName, post, c
   }));
 
   const localMessages: WrappedLocalMessage[] = runs.map(run => ({
-    id: `held-${run.runId}`, clientId: `held-${run.runId}`, timestamp: run.at, displayName: 'Nova',
+    id: `held-${run.runId}`, clientId: `held-${run.runId}`, timestamp: run.at, displayName: ASSISTANT_NAME,
     content: run.instruction, note: heldRunNote(run.kind === 'deck' || run.kind === 'tenantDeck' ? 'summary' : run.kind),
     body: run.kind === 'agent' ? (
       <ConversationAgentCard bare runId={run.runId} instruction={run.instruction} requestedBy={displayName} api={agentApi}

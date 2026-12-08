@@ -27,6 +27,7 @@
 // that flow's own start function as the requester's freshly reloaded session
 // (lib/agent-loop `executePhase`), so its tenant guard and 403/404/429 are unchanged.
 
+import { ASSISTANT_NAME } from '../lib/meeting-assistant/chat-types.js';
 import { ACCESS_THREAD_PREFIX } from '../lib/access/thread.js';
 import { randomUUID } from 'node:crypto';
 import { Router, type Request, type RequestHandler } from 'express';
@@ -233,7 +234,7 @@ const runHandler = (authority: Authority): RequestHandler => asyncHandler(async 
   const run = await access.flow.startRun({ userId: access.userId, channel, goal: args.goal, lines });
   res.status(202).json({
     runId: run.id, pipelineId: AGENT_PIPELINE_ID,
-    card: { kind: 'agent-run', command: '/agent', instruction: `/agent ${args.goal}`, agentName: 'Nova' },
+    card: { kind: 'agent-run', command: '/agent', instruction: `/agent ${args.goal}`, agentName: ASSISTANT_NAME },
   });
 });
 

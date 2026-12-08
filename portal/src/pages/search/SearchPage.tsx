@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { parseAskScope } from '../../lib/askScope';
+import { ASSISTANT_NAME } from '../../lib/assistantName.ts';
 import { useNavigate, useSearchParams } from 'react-router';
 import {
   CitedRecordList, ConnectionPathStrip, DepartmentInsightStrip, ExplorerLayout, GraphSearchBox,
@@ -345,7 +346,7 @@ function SearchWorkspace({ api }: {api: SearchConversationAPI}) {
   const assistantStrip=tab==='connections'&&(lastAnswer||api.isStreaming)&&<Stack gap="none" className="border-t border-border mx-6 shrink-0" data-testid="search-assistant-strip">
     <Inline justify="between" gap="sm" wrap={false} className="py-2">
       <Inline gap="sm" wrap={false} className="min-w-0">
-        <T className="text-xs font-semibold shrink-0">Work Assistant</T>
+        <T className="text-xs font-semibold shrink-0">{ASSISTANT_NAME}</T>
         <T className="text-xs text-text-secondary truncate min-w-0">{api.isStreaming?'Answering…':assistantStripText(lastAnswer??'').slice(0,180)}</T>
         {lastSources.slice(0,3).map(source=><Button key={recordKey(source)} size="sm" variant="link" onClick={()=>navigate(source.href)}>{`[${source.n}]`}</Button>)}
       </Inline>
@@ -393,7 +394,7 @@ function SearchWorkspace({ api }: {api: SearchConversationAPI}) {
   const paneSubject=(attached.length?attached.map(ref=>nameOf(recordKey(ref))).filter(Boolean).join(', '):selectionLabel)||undefined;
   const hasTurns=api.messages.length>0||api.isStreaming;
   const paneTabs=paneRecordId&&(paneTab==='chat'||hasTurns)?visiblePaneTabs(SEARCH_PANE_TABS,paneState).map(t=>t.id==='record'?{...t,label:paneRecordTitle??'Record'}:t):undefined;
-  const searchPane=paneHosted&&<SidePane title={paneTab==='record'?'Person details':'Work Assistant'} {...(paneTab==='chat'&&paneSubject?{subtitle:paneSubject}:{})} closeLabel="Close details panel"
+  const searchPane=paneHosted&&<SidePane title={paneTab==='record'?'Person details':ASSISTANT_NAME} {...(paneTab==='chat'&&paneSubject?{subtitle:paneSubject}:{})} closeLabel="Close details panel"
     onClose={closePane} paneId="search" widthPx={{min:320,max:380}} explores={selected.length>0}
     {...(paneTabs?{tabs:paneTabs,value:paneTab,onValueChange:(id:string)=>update(paneParams({tab:id,record:paneState.record}))}:{})}
     data-testid="search-pane">
@@ -404,7 +405,7 @@ function SearchWorkspace({ api }: {api: SearchConversationAPI}) {
       : <Stack gap="none" className="flex-1 min-h-0 min-w-0 px-3" data-testid="search-pane-transcript">
           {hasTurns
             ? <AnswerGraphContext.Provider value={paneGraph}>{api.transcript}</AnswerGraphContext.Provider>
-            : <EmptyState title={paneSubject?`Ask about ${paneSubject}`:'Ask the Work Assistant'}
+            : <EmptyState title={paneSubject?`Ask about ${paneSubject}`:`Ask ${ASSISTANT_NAME}`}
                 description="Replies appear here, beside the graph." />}
         </Stack>}
   </SidePane>;

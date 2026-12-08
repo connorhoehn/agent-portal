@@ -22,6 +22,7 @@ import {
 import {
   createRunDeck, getRunDeck, getRunDeckSpec, narrativeNotice as runNotice, previewRunDeck, runDeckPaths,
 } from '../../pages/pipelines/decks/pipelineDecksApi.ts';
+import { ASSISTANT_NAME } from '../../lib/assistantName.ts';
 
 export const TENANT_DECK_PIPELINE_ID = 'tenant-deck';
 
@@ -99,7 +100,7 @@ export const tenantDeckCommand: ChatCommand = {
   trigger: '/deck',
   label: 'Build a deck from this record',
   hint: '<title> · --preview',
-  description: 'Builds the deck from the record behind this page. Counts and figures come from the record; Nova only writes prose. The card is private until you post it.',
+  description: `Builds the deck from the record behind this page. Counts and figures come from the record; ${ASSISTANT_NAME} only writes prose. The card is private until you post it.`,
   scope: 'always',
   async run(ctx) {
     const adapter = tenantDeckAdapterOf(ctx.channel);

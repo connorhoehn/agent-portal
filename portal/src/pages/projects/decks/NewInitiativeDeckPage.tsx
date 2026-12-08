@@ -11,6 +11,7 @@ import { useFetch } from '../../../hooks/useFetch';
 import { useCapabilities } from '../../../lib/capabilities';
 import { toastSuccess } from '../../../lib/toastStore';
 import { DECK_FOCUS_MAX, createInitiativeDeck, deckCreateBody, focusDetail, initiativeDeckPaths, narrativeNotice } from './initiativeDecksApi';
+import { ASSISTANT_NAME } from '../../../lib/assistantName.ts';
 
 interface InitiativeOption { id: string; name: string }
 
@@ -46,7 +47,7 @@ export default function NewInitiativeDeckPage() {
       createFromTemplate={async (templateId, title) => (await createInitiativeDeck(projectId, { templateId, ...(title ? { title } : {}) })).deckId}
       facts={{
         label: "From this initiative's facts", submitLabel: 'Build deck', busyLabel: 'Building…',
-        note: `Counts, points, estimates, sprints and decisions are read from the initiative record. Nova only writes prose, and only quotes the record.${canBudget ? ' A deck with budget figures is visible only to roles that can read budgets and cannot be shared to a channel.' : ' Your role gets a deck without budget figures.'}`,
+        note: `Counts, points, estimates, sprints and decisions are read from the initiative record. ${ASSISTANT_NAME} only writes prose, and only quotes the record.${canBudget ? ' A deck with budget figures is visible only to roles that can read budgets and cannot be shared to a channel.' : ' Your role gets a deck without budget figures.'}`,
         create: async (title) => {
           const out = await createInitiativeDeck(projectId, deckCreateBody({ title, narrative, includeBudget: !(canBudget && !budget), focus }));
           const notice = [narrativeNotice(out.narrative), focusDetail(out.brief)].filter(Boolean).join(' ');
@@ -55,10 +56,10 @@ export default function NewInitiativeDeckPage() {
         },
         fields: (
           <>
-            <FormField label="Focus" hint="Optional. What the deck should cover; it steers the Nova narrative, so a focus turns the narrative on.">
+            <FormField label="Focus" hint={`Optional. What the deck should cover; it steers the ${ASSISTANT_NAME} narrative, so a focus turns the narrative on.`}>
               {({ id }) => <Input id={id} value={focus} maxLength={DECK_FOCUS_MAX} placeholder="e.g. progress this past sprint" onChange={(e) => setFocus(e.target.value)} data-testid="initiative-deck-focus" />}
             </FormField>
-            <FormField label="Write a narrative with Nova" layout="inline">
+            <FormField label={`Write a narrative with ${ASSISTANT_NAME}`} layout="inline">
               {({ labelId, id }) => <Checkbox id={id} checked={narrative} onChange={setNarrative} aria-labelledby={labelId} data-testid="initiative-deck-narrative" />}
             </FormField>
             {canBudget && (
