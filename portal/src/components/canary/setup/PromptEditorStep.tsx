@@ -3,7 +3,7 @@
 
 import { useState, useEffect } from 'react';
 import {
-  Button, Chip, FormField, Inline, InlineAlert, Input, SectionLabel,
+  Button, Chip, CodeBlock, FormField, Inline, InlineAlert, Input, SectionLabel,
   SkeletonCard, Stack, Textarea, T,
 } from '@connorhoehn/ui-components/shared';
 import { usePromptVersionDetail, saveDraft, publishVersion } from '../usePromptLibrary.js';
@@ -16,30 +16,6 @@ export interface PromptEditorStepProps {
   onBack: () => void;
   onPublished: (newArn: string, newVersion: string) => void;
   onUseDraft: (draftArn: string) => void;
-}
-
-// Render template text with {{variables}} highlighted in purple.
-function TemplateHighlighted({ text }: { text: string }): React.ReactElement {
-  const parts = text.split(/({{[^}]+}})/g);
-  return (
-    // `as="pre"` keeps the whitespace semantics a template needs without a
-    // styled raw <pre>. CodeBlock is the obvious alternative but it takes a
-    // plain string — this renders {{variables}} as highlighted children.
-    <Stack as="pre" gap="none" className="m-0 p-3 text-xs font-mono leading-relaxed whitespace-pre-wrap break-words text-text-primary">
-      {parts.map((part, i) => {
-        if (/^{{[^}]+}}$/.test(part)) {
-          return (
-            <Inline as="span" key={i} gap="none" className="text-[var(--color-optimize)]">
-              {part}
-            </Inline>
-          );
-        }
-        // No className, so this bare span is not a styled raw element — it is
-        // just a keyed text node between the highlighted ones.
-        return <span key={i}>{part}</span>;
-      })}
-    </Stack>
-  );
 }
 
 export function PromptEditorStep({
@@ -142,7 +118,7 @@ export function PromptEditorStep({
           </SectionLabel>
           <Stack gap="none" className="flex-1 min-h-0 overflow-auto rounded border border-border bg-bg">
             {baselineText ? (
-              <TemplateHighlighted text={baselineText} />
+              <CodeBlock code={baselineText} language="template" theme="light" wrap showLineNumbers ariaLabel="Baseline prompt template" />
             ) : (
               <T size="xs" tone="tertiary" className="p-3 font-mono italic">
                 (no template text)

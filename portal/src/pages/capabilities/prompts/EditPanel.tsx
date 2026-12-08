@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Button, Card, Chip, DetailHeader, FormField, Inline, InlineAlert, InlinePlaceholder, Input, SectionLabel, SkeletonCard, Stack, T } from '@connorhoehn/ui-components/shared';
+import { Button, Card, Chip, CodeBlock, DetailHeader, FormField, Inline, InlineAlert, InlinePlaceholder, Input, SectionLabel, SkeletonCard, Stack, T } from '@connorhoehn/ui-components/shared';
 import { InferenceSettings, type InferenceSettingsValue } from './InferenceSettings';
 import { LineNumberedTextarea } from './LineNumberedTextarea';
-import { TemplateHighlighted } from './TemplateHighlighted';
 import {
   DEFAULT_MAX_TOKENS,
   buildInferenceConfig,
@@ -136,7 +135,7 @@ export function EditPanel({
           <SectionLabel>Baseline — {from}</SectionLabel>
           <Card padding="none" className="flex-1 overflow-auto bg-surface-panel">
             {baselineText
-              ? <TemplateHighlighted text={baselineText} />
+              ? <CodeBlock code={baselineText} language="template" theme="light" wrap showLineNumbers ariaLabel="Prompt template" />
               : <InlinePlaceholder size="sm" className="px-6 py-5 font-mono italic">(empty)</InlinePlaceholder>}
           </Card>
           {(baselineModelId || baselineInf) && (

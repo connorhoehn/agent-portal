@@ -1,7 +1,6 @@
 import { useEffect, useRef } from 'react';
-import { Button, Chip, DetailHeader, Inline, InlineAlert, InlinePlaceholder, MetaLine, SectionLabel, SkeletonCard, Stack, T } from '@connorhoehn/ui-components/shared';
+import { Button, Chip, CodeBlock, DetailHeader, Inline, InlineAlert, InlinePlaceholder, MetaLine, SectionLabel, SkeletonCard, Stack, T } from '@connorhoehn/ui-components/shared';
 import { relativeTime } from '../../../lib/relativeTime';
-import { TemplateHighlighted } from './TemplateHighlighted';
 import { VersionSelect } from './VersionSelect';
 import { arnTail, extractVariables } from './promptFormat';
 import { usePromptVersionDetail } from '../../../components/canary/usePromptLibrary.js';
@@ -124,7 +123,7 @@ export function ViewPanel({
 
       <Stack gap="none" className="flex-1 overflow-auto border-b border-border">
         {templateText
-          ? <TemplateHighlighted text={templateText} />
+          ? <CodeBlock code={templateText} language="template" theme="light" wrap showLineNumbers ariaLabel="Prompt template" />
           : <InlinePlaceholder size="sm" className="px-6 py-5">No template text for this version.</InlinePlaceholder>}
       </Stack>
 
