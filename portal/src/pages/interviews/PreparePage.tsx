@@ -4,7 +4,7 @@
 // nothing. One line says what the round still waits for; once it is ready the lead can open the room (row I2.4).
 // The server decides everything (middleware lib/interviews/prepare.ts); a stale save shows what was saved.
 
-import { Button, ChevronIcon, Chip, ContextColumn, DataTable, DetailPage, DetailSection, DocumentIcon, EmptyState, IconButton, Inline, MetaLine, Stack, T, TrashIcon, type ContextColumnState, type DataTableColumn } from '@connorhoehn/ui-components/shared';
+import { Button, ChevronIcon, Chip, ContextColumn, DataTable, DetailPage, DetailSection, DocumentIcon, EmptyState, IconButton, Inline, MetaLine, Stack, T, TrashIcon, type ContextColumnState, type DataTableColumn, useViewportWidth } from '@connorhoehn/ui-components/shared';
 import { cancelledLine } from '../../lib/interviewsCancel';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
@@ -50,6 +50,8 @@ function PrepareWorkspace({ record, trail, onChanged, carried, onCarried }: {
   const [asking, setAsking] = useState(false);
   const [askProblem, setAskProblem] = useState<string | null>(null);
   const [resumeState, setResumeState] = useState<ContextColumnState>('wide');
+  // Below STACK_BELOW the résumé column would squeeze the plan into a sliver beside it: it moves under the plan instead.
+  const stacked = useViewportWidth() < STACK_BELOW;
   useEffect(() => { setPlan(saved); }, [saved]);
 
   const byId = new Map(record.bank.map((q) => [q.id, q]));
@@ -140,6 +142,11 @@ function PrepareWorkspace({ record, trail, onChanged, carried, onCarried }: {
               rowActions={editable ? planControls : undefined} rowActionsHeader="Order" rowActionsHeaderHidden />}
         </Stack>
       </DetailSection>
+      {stacked && (
+        <DetailSection variant="heading" as="h2" title="Résumé">
+          <Stack gap="none" className="h-[36rem] min-h-0" data-testid="interviews-prepare-resume"><ResumeViewer candidateId={record.candidate.id} /></Stack>
+        </DetailSection>
+      )}
       {editable && record.seat === 'lead' && record.bank.length > 0 && (
         <DetailSection variant="heading" as="h2" title="Milo's suggested plan" hint="A suggestion from the kit. You choose.">
           <Stack gap="sm">
@@ -185,7 +192,7 @@ function PrepareWorkspace({ record, trail, onChanged, carried, onCarried }: {
       actions={canOpenRoom(record) && record.seat === 'lead'
         ? <Button size="sm" variant="primary" data-testid="interviews-prepare-room" onClick={() => void navigate(roomPath(record.id))}>Open the room</Button>
         : undefined}
-      aside={(
+      aside={stacked ? undefined : (
         <ContextColumn state={resumeState} onStateChange={setResumeState} label="Résumé" activeId="resume" onActivate={() => setResumeState('wide')} data-testid="interviews-prepare-resume"
           panels={[{ id: 'resume', label: 'Résumé', icon: <DocumentIcon size={16} />, content: <ResumeViewer candidateId={record.candidate.id} /> }]} />
       )}
@@ -195,6 +202,9 @@ function PrepareWorkspace({ record, trail, onChanged, carried, onCarried }: {
       ]} />
   );
 }
+
+/** The viewport width below which the résumé sits under the plan rather than in a column beside it. */
+const STACK_BELOW = 1100;
 
 /** "1 question (up to 8)": the plan's size against the most a round may carry, not a count of what the kit holds. */
 const ofMax = (n: number, max: number): string => `${n} ${n === 1 ? 'question' : 'questions'} (up to ${max})`;

@@ -217,7 +217,7 @@ function UpcomingWorkspace() {
       render: (r) => <PersonCell name={r.candidate.name} title={`${r.candidate.name}, ${r.candidate.headline}`} testId="interviews-upcoming-candidate" to={candidateHref(r.candidate.id)} />,
     },
     {
-      key: 'round', header: 'Opening and round',
+      key: 'round', header: 'Opening and round', priority: 2,
       render: (r) => (
         // A paused or closed opening says so: its rounds go ahead, but it takes no new ones (C-33, CA-24).
         <Inline gap="xs" wrap={false} className="min-w-0">
@@ -226,7 +226,7 @@ function UpcomingWorkspace() {
         </Inline>
       ),
     },
-    { key: 'people', header: 'Lead and panel', render: (r) => <PanelCell lead={r.lead} panel={r.panel} /> },
+    { key: 'people', header: 'Lead and panel', priority: 3, render: (r) => <PanelCell lead={r.lead} panel={r.panel} /> },
     {
       key: 'state', header: withConsent ? 'State and consent' : 'State', width: withConsent ? '150px' : '112px',
       render: (r) => {
@@ -303,7 +303,9 @@ function UpcomingWorkspace() {
           {error ? (
             <UnavailableNotice error={error} what="the rounds" source="Rounds are read from the interviews assigned in this tenant" onRetry={refresh} />
           ) : (
-            <DataTable narrow rowHeight="content"
+            // Narrower than its columns (a 900 px window), the panel and then the opening fold into the header's "More", so
+            // the Actions column stays on screen and the page never scrolls sideways (U-3).
+            <DataTable narrow rowHeight="content" responsiveColumns hiddenColumnsControl="header"
               data-testid="interviews-upcoming-table"
               aria-label="Upcoming rounds"
               data={rows}
