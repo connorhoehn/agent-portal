@@ -74,7 +74,7 @@ import { sessionAvailable } from '../lib/meeting-assistant/session-select.js';
 import { ackedBefore, newAssistantSession, periodOf, sessionOf as recordSession, type AssistantSession } from '../lib/meeting-assistant/types.js';
 import { assistantLimits, type AssistantLimits } from '../lib/meeting-assistant/limits.js';
 import { assistantSpend, listeningSecondsOf, type ReserveOutcome } from '../lib/meeting-assistant/spend.js';
-import { ASSISTANT_NAME } from '../lib/meeting-assistant/chat-types.js'; import { familyOfLobby, hasFamilyPolicies, payerFields, policyCallOf, policyFamilies, limitsOfCall, minutesWordingOf, policyForLobby, type PolicyCall, type ReadAccess } from '../lib/meeting-assistant/policy.js'; import { CANNOT_LISTEN_PAST_ROUND, INTERVIEW_FAMILY, registerInterviewsMiloPolicy } from '../lib/interviews/milo-policy.js'; import { interviewsEnabled } from '../lib/interviews/flag.js';
+import { ASSISTANT_NAME } from '../lib/meeting-assistant/chat-types.js'; import { familyOfLobby, hasFamilyPolicies, payerFields, policyCallOf, policyFamilies, limitsOfCall, minutesWordingOf, policyForLobby, type PolicyCall, type ReadAccess } from '../lib/meeting-assistant/policy.js'; import { CANNOT_LISTEN_PAST_ROUND, INTERVIEW_FAMILY, registerInterviewsMiloPolicy } from '../lib/interviews/milo-policy.js'; import { interviewsEnabled } from '../lib/interviews/flag.js'; import { registerSocialMiloPolicy } from '../lib/social/milo-policy.js';
 type SpendRefusal = Extract<ReserveOutcome, { ok: false }>['refusal'];
 import { notifyOpenProposals } from '../lib/meeting-assistant/proposal-notify.js';
 import {
@@ -1395,3 +1395,5 @@ function callTenantAgrees(req: Request, _res: Response, next: NextFunction): voi
 
 // Milo's policy for an interview call (lib/interviews/milo-policy.ts), registered once while the tenant is on.
 registerInterviewsMiloPolicy();
+// Milo's policy for a Social call (lib/social/milo-policy.ts): the Social catalogue on the turn contract.
+registerSocialMiloPolicy();

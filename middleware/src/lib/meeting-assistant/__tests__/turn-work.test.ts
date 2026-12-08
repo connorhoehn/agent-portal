@@ -7,7 +7,8 @@ jest.mock('../../social-notify.js', () => ({ notify: jest.fn(async () => []) }))
 import { decide, type DecideDeps } from '../turn/decide.js';
 import { act, _resetActed, type ActDeps } from '../turn/act.js';
 import type { TextToolReply, TextToolRequest } from '../../voice/openai-text.js';
-import type { PolicyCall } from '../policy.js';
+import { DEFAULT_POLICY, policyForLobby, turnPolicyOf, type PolicyCall } from '../policy.js';
+import { registerSocialMiloPolicy, SOCIAL_MILO_POLICY, SOCIAL_TURN_INSTRUCTIONS, unregisterSocialMiloPolicy } from '../../social/milo-policy.js';
 import { catalogueTools, NOT_PERMITTED_PUBLIC, WORK_TURN_POLICY } from '../work-turn.js';
 import type { TurnPolicy, TurnSentence } from '../turn/types.js';
 
@@ -89,5 +90,40 @@ describe('the shared Act on a catalogue tool', () => {
     const m = model(pick('search', { query: 'login' }));
     const { done } = await turn(WORK_TURN_POLICY, said('ana', 'Milo, search for login'), m, {});
     expect(done).toMatchObject({ tool: null, line: null, skipped: 'catalogue' });
+  });
+});
+
+describe('Social on the turn contract (its own registration)', () => {
+  const ROOM: PolicyCall = { tenant: 'social', callId: 'c2', lobby: 'social:room:friday' };
+  afterEach(() => unregisterSocialMiloPolicy());
+
+  it('registered for channels, direct messages and rooms; Work calls keep the default', () => {
+    registerSocialMiloPolicy();
+    for (const lobby of ['social:ch:general', 'social:dm:a:b', 'social:room:friday']) expect(policyForLobby(lobby).id).toBe('social');
+    expect(policyForLobby('orgiq:initiative:p-auth')).toBe(DEFAULT_POLICY);
+    expect(turnPolicyOf(SOCIAL_MILO_POLICY)).not.toBeNull();
+    expect(turnPolicyOf(DEFAULT_POLICY)).not.toBeNull();
+  });
+
+  it("the tools are Social's catalogue: a decision cannot be recorded from a room", async () => {
+    const social = turnPolicyOf(SOCIAL_MILO_POLICY)!;
+    const tools = (await social.toolsFor(ROOM, { userId: 'gus', role: 'member' })).map((t) => t.name);
+    expect(tools).toEqual(expect.arrayContaining(['search', 'message']));
+    expect(tools).not.toContain('decide');
+    const runCatalogue = jest.fn(async (..._a: unknown[]) => ({ line: 'done' }));
+    const m = model(pick('decide', {}));
+    const { done } = await turn(social, said('gus', 'Milo, record that we decided to move the party'), m, { runCatalogue }, ROOM);
+    expect(m.requests[0]!.instructions).toContain(SOCIAL_TURN_INSTRUCTIONS);
+    expect(runCatalogue).not.toHaveBeenCalled();
+    expect(done).toMatchObject({ tool: 'cannot_help', line: NOT_PERMITTED_PUBLIC });
+  });
+
+  it('a member asks to find a conversation: the Social search runs as them', async () => {
+    const social = turnPolicyOf(SOCIAL_MILO_POLICY)!;
+    const runCatalogue = jest.fn(async (..._a: unknown[]) => ({ line: 'The design channel talked about launch day this morning.' }));
+    const m = model(pick('search', { query: 'launch day' }));
+    const { done } = await turn(social, said('gus', 'Milo, where did people talk about launch day?'), m, { runCatalogue }, ROOM);
+    expect(runCatalogue).toHaveBeenCalledWith(ROOM, 'gus', 'search', { query: 'launch day' }, false);
+    expect(done).toMatchObject({ tool: 'search', line: 'The design channel talked about launch day this morning.' });
   });
 });
