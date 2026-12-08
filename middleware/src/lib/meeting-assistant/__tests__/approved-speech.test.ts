@@ -1,17 +1,20 @@
-// Approved speech on the call's one gate and relay (interviews decision 9; orchestrator.ts `sayHeldText`, approved-speech.ts).
-// The bar: in a call whose policy relays nothing of the live model, nothing it says on its own is heard or posted; words the server
-// holds are said only when the session's transcript of them is the same words, held whole until then; nothing else is relayed while
-// one is outstanding; Work's default is untouched.
+// Approved speech (interviews decision 9): words the server holds are said only as they are, or stay in the chat. Every call runs on
+// the turn owner, which says held words through its own mouth (orchestrator.ts `sayHeldTextWhy` -> turn-owner.ts `sayLine`), so
+// nothing a live model says on its own reaches the call. The words check itself (approved-speech.ts) is pure and tested first.
 jest.mock('../../../config.js', () => ({ config: { region: 'us-east-1', auth: {}, cognito: {}, mock: { aurora: true }, meetingAssistant: { enabled: true, transcriptRetentionDays: 30 } } }));
-jest.mock('../../../providers/identity.js', () => ({ getUser: jest.fn(async () => null) }));
+jest.mock('../../../providers/identity.js', () => ({ getUser: jest.fn(async () => ({ grants: { orgiq: ['member'] } })) }));
 jest.mock('../../social-notify.js', () => ({ notify: jest.fn(async () => []) }));
-const mockPosts = { replies: [] as string[], notices: [] as string[], approved: [] as string[], approvedNames: [] as string[] };
+const mockPosts = { replies: [] as string[], notices: [] as string[], approved: [] as string[] };
 const mockTrace: Array<{ ev: string; f: Record<string, unknown> }> = [];
 jest.mock('../trace.js', () => ({ trace: (ev: string, f: Record<string, unknown> = {}) => { mockTrace.push({ ev, f }); } }));
+// The turn owner's voice: a tone that says the logged words, so nothing reaches a provider.
+jest.mock('../../voice/speech.js', () => ({
+  speechBackend: () => ({ id: 'tone', sampleRate: 24_000, speak: async (text: string, o: { onInput(t: string): void; onAudio(b: Buffer): void }) => { o.onInput(text); o.onAudio(Buffer.alloc(4800, 1)); return { firstAudioMs: 0, ms: 0, bytes: 4800 }; } }),
+}));
 jest.mock('../chat.js', () => ({
   nameOf: async (id: string) => id,
   postReply: async (_c: string, r: { text: string }) => { mockPosts.replies.push(r.text); return { id: 'm' }; },
-  postApprovedAnswer: async (_c: string, text: string, _o?: unknown, by?: { askedByName?: string }) => { mockPosts.approved.push(text); mockPosts.approvedNames.push(by?.askedByName ?? ''); return { id: 'a' }; },
+  postApprovedAnswer: async (_c: string, text: string) => { mockPosts.approved.push(text); return { id: 'a' }; },
   postPrivately: async () => true,
   postNoticeQuietly: async (_c: string, text: string) => { mockPosts.notices.push(text); },
   noticeText: (jest.requireActual('../chat.js') as typeof import('../chat.js')).noticeText,
@@ -22,106 +25,19 @@ jest.mock('../chat.js', () => ({
 import { LineIntake } from '../intake.js';
 import { MemoryAssistantStore } from '../store.js';
 import { MockTranscriptSource } from '../transcript-source.js';
-import { AssistantRuntime, type StartContext } from '../orchestrator.js';
-import { addScriptRules, ScriptedSession, SCRIPT_TONE_FRAMES } from '../scripted-session.js';
-import { responsesFunctionTools } from '../../voice/catalogue.js';
-import { INTERVIEW_TOOLS } from '../../interviews/milo-tools/family.js';
-import { OUTPUT_TAIL_FRAMES } from '../live-session.js';
-import { READ_ALOUD_DELEGATE_RULE, READ_ALOUD_ONLY_RULE } from '../instructions.js';
-import { SessionEmitter, SessionTextUnsupported, type LiveMeetingSession, type SessionEvents, type SessionStartInput } from '../session.js';
+import { AssistantRuntime, type RuntimeDeps, type StartContext } from '../orchestrator.js';
 import { newAssistantSession } from '../types.js';
 import { setAssistantStore } from '../store-select.js';
-import type { AudioSink } from '../audio-intake.js';
-import type { SayResult } from '../approved-speech.js';
 import { DEFAULT_POLICY, registerMeetingAssistantPolicy, type MeetingAssistantPolicy } from '../policy.js';
-import { APPROVED_MS_PER_CHAR, APPROVED_STREAM_LAG_MS, heardPart, NOT_SAID_ALOUD, numberWords, ordinalWords, saidSoFar, saidVerbatim, sayBoundMs, SAY_BREATH_MS, SAY_BREATH_WAIT_MS, SAY_QUIET_MAX_WAIT_MS, SAY_QUIET_WAIT_MS, SAY_SILENCE_MS, SAY_SILENCE_WAIT_MS, speakableText, spokenWords } from '../approved-speech.js';
+import type { HandsfreeClock } from '../handsfree/types.js';
+import { FakeListening, type FakeClock } from './handsfree-fakes.js';
+import { heardPart, NOT_SAID_ALOUD, numberWords, ordinalWords, saidSoFar, saidVerbatim, sayBoundMs, speakableText, spokenWords } from '../approved-speech.js';
 
 const CALL = 'call-say';
 const ALICE = 'u-alice', GUEST = 'guest:inv-1';
 const T0 = Date.parse('2026-11-17T12:00:00.000Z');
 const QUESTION = 'Walk me through how you would design a rate limiter for a public API.';
 const flush = async () => { for (let i = 0; i < 8; i += 1) await new Promise<void>((r) => setImmediate(r)); };
-const TONE = SCRIPT_TONE_FRAMES + OUTPUT_TAIL_FRAMES;
-/** Waits, in real time and at most 2 s, until `ok()`: a held answer is said at the relay's own pace, apart from the line that asked. */
-const until = async (ok: () => boolean, ms = 2_000) => { const end = Date.now() + ms; while (!ok() && Date.now() < end) await new Promise((r) => setTimeout(r, 5)); };
-
-/** A provider-shaped session the test drives: it records `sayVerbatim` requests and the test finishes them. */
-class FakeSession extends SessionEmitter implements LiveMeetingSession {
-  readonly kind = 'openai' as const;
-  readonly acceptsText = false;
-  readonly asked: Array<{ id: string; text: string; ended: (t: string | null) => void; sent?: () => void }> = [];
-  readonly cancelled: string[] = [];
-  /** Busy (a turn, a reply or a delegation of its own running): the line waits, unsent, until the test calls `sent` (as the live session does at quiet). */
-  busy = false;
-  startedWith: SessionStartInput | null = null;
-  async start(i: SessionStartInput) { this.startedWith = i; }
-  pendingInputText() { return ''; }
-  appendAudio() { /* nothing */ }
-  sendText(): void { throw new SessionTextUnsupported(); }
-  answerToolCall() { return false; }
-  contexts: string[] = [];
-  appendContext(text: string) { this.contexts.push(text); return true; }
-  sayVerbatim(id: string, text: string, ended: (t: string | null) => void, sent?: () => void) {
-    this.asked.push({ id, text, ended, ...(sent ? { sent } : {}) });
-    if (!this.busy) sent?.();
-    return true;
-  }
-  cancelSay(id: string) { this.cancelled.push(id); }
-  async close() { this.emit('closed', { reason: 'close_requested' }); }
-  fire<K extends keyof SessionEvents>(type: K, event: SessionEvents[K]) { this.emit(type, event); }
-  /** `n` voiced frames, tagged for a say request or not. */
-  frames(n: number, say?: string, fill = 9) { for (let i = 0; i < n; i += 1) this.emit('outputAudio', { pcm: Buffer.alloc(4800, fill), seq: i + 1, ...(i === n - 1 ? { last: true as const } : {}), ...(say ? { say } : {}) }); }
-}
-
-const NO_RELAY: MeetingAssistantPolicy = { ...DEFAULT_POLICY, id: 'say-test', relaysLiveSpeech: () => false };
-let unregister: (() => void) | null = null;
-let now: number;
-let store: MemoryAssistantStore;
-let intake: LineIntake;
-let runtime: AssistantRuntime;
-let sent: Array<{ seq: number; last?: boolean }>;
-/** The first byte of each relayed frame, in the order the relay sent them (the test fills each line's frames with its own byte). */
-let sentBytes: number[];
-let factory: () => LiveMeetingSession;
-
-/** Hands the runtime's audio sink to the test, so it can say who was voiced when (a heard line is credited from it). */
-const tap = {
-  sink: null as AudioSink | null,
-  attach(_c: string, sink: AudioSink) { this.sink = sink; }, suspend() { this.sink = null; }, detach() { this.sink = null; },
-};
-const loud = (ms: number) => { const b = Buffer.alloc(Math.round(ms * 24) * 2); for (let i = 0; i < b.length / 2; i += 1) b.writeInt16LE(i % 40 < 20 ? 4000 : -4000, i * 2); return b; };
-
-async function startCall(lobby: string, opts: { audio?: boolean } = {}): Promise<void> {
-  await store.create({
-    callId: CALL, tenant: 'orgiq', lobby, initiativeId: null, state: 'listening', invitedBy: ALICE, invitedAt: now,
-    pausedBy: null, leftAt: null, leftBy: null, acked: [ALICE, GUEST], attendees: [ALICE, GUEST], presentAtInvite: [ALICE, GUEST],
-    requests: 0, linesStored: 0, nextSeq: 1, pendingRequests: [], session: newAssistantSession(3600),
-  });
-  const ctx: StartContext = { callId: CALL, tenant: 'orgiq', inviterId: ALICE, roster: ['Alice'], recordName: 'Round' };
-  runtime = new AssistantRuntime({
-    store: () => store, intake: () => intake, clock: () => now, makeSession: () => factory(), rolesOf: async () => ['member'],
-    ...(opts.audio ? { audio: tap } : {}),
-    voiceSink: (_ch, frame) => { sent.push({ seq: frame.data.seq, ...(frame.data.last ? { last: true } : {}) }); sentBytes.push(Buffer.from(frame.data.pcm, 'base64')[0]!); return true; },
-  }, { tickMs: 0 });
-  await runtime.start(ctx);
-  await store.setVoice(CALL, true); runtime.setVoice(CALL, true);
-}
-const scripted = () => runtime.sessionOf(CALL) as ScriptedSession;
-const fake = () => runtime.sessionOf(CALL) as unknown as FakeSession;
-const voiceTrace = (): Array<Record<string, unknown>> => mockTrace.filter((t) => t.ev === 'voice' || t.ev === 'voice.approved').map((t) => ({ ev: t.ev, ...t.f }));
-
-beforeAll(() => { unregister = registerMeetingAssistantPolicy('orgiq:saytest', NO_RELAY); });
-afterAll(() => { unregister?.(); });
-beforeEach(() => {
-  now = T0; sent = []; sentBytes = []; mockTrace.length = 0;
-  mockPosts.replies.length = 0; mockPosts.notices.length = 0; mockPosts.approved.length = 0; mockPosts.approvedNames.length = 0;
-  store = new MemoryAssistantStore(); setAssistantStore(store);
-  const source = new MockTranscriptSource();
-  intake = new LineIntake(store, { clock: () => now, tickMs: 0, source: () => source });
-  intake.start(CALL);
-  factory = () => new ScriptedSession(() => now);
-});
-afterEach(async () => { await runtime?.dispose(); intake.dispose(); setAssistantStore(null); });
 
 describe('the words check (approved-speech.ts)', () => {
   it('compares words only: case, punctuation, curly quotes and spacing aside; anything else differs', () => {
@@ -174,446 +90,6 @@ describe('the words check (approved-speech.ts)', () => {
     expect(sayBoundMs('x'.repeat(5000))).toBe(45_000);
     expect(NOT_SAID_ALOUD).toBe('Milo could not say it aloud. The question is in the call chat.');
   });
-});
-
-describe('a call whose policy relays nothing of the live model (an interview)', () => {
-  it('1. the live model speaks unprompted: no frame is relayed and nothing is posted', async () => {
-    factory = () => new FakeSession();
-    await startCall('orgiq:saytest:r1');
-    const s = fake();
-    s.frames(25);
-    s.fire('outputTranscript', { text: 'I think the candidate is doing well.', final: true });
-    await flush();
-    expect(sent).toEqual([]);
-    expect(mockPosts.replies).toEqual([]);
-    expect(mockPosts.notices).toEqual([]);
-  });
-
-  it('2. approved words on the scripted session: its frames are relayed whole under the gate reason `approved`', async () => {
-    await startCall('orgiq:saytest:r2');
-    const out = await runtime.sayHeldText(CALL, QUESTION, ALICE);
-    await flush();
-    expect(out).toBe('spoken');
-    expect(sent).toHaveLength(TONE);
-    expect(sent.at(-1)!.last).toBe(true);
-    expect(voiceTrace()).toEqual(expect.arrayContaining([
-      expect.objectContaining({ ev: 'voice', decision: 'open', why: 'approved' }),
-      expect.objectContaining({ ev: 'voice.approved', decision: 'relayed', why: 'relayed' }),
-    ]));
-    // The transcript of approved words is never posted again (the caller posted them first).
-    expect(mockPosts.replies).toEqual([]);
-  });
-
-  it('then the scripted session says something of its own: nothing more is relayed or posted', async () => {
-    await startCall('orgiq:saytest:r3');
-    expect(await runtime.sayHeldText(CALL, QUESTION, ALICE)).toBe('spoken');
-    const count = sent.length;
-    scripted().speakUnprompted('Here is a hint: use a token bucket.');
-    await flush();
-    expect(sent).toHaveLength(count);
-    expect(mockPosts.replies).toEqual([]);
-  });
-
-  it('3. a paraphrase is withheld whole: no frame relayed, the trace says mismatch in codes', async () => {
-    await startCall('orgiq:saytest:r4');
-    scripted().sayAs = (t) => `${t} Take your time.`;
-    expect(await runtime.sayHeldText(CALL, QUESTION, ALICE)).toBe('posted');
-    await flush();
-    expect(sent).toEqual([]);
-    expect(voiceTrace()).toEqual(expect.arrayContaining([expect.objectContaining({ ev: 'voice.approved', decision: 'withheld', why: 'mismatch' })]));
-    expect(voiceTrace().some((t) => t.ev === 'voice' && t.decision === 'open')).toBe(false);
-  });
-
-  it('3. frames arrive but no transcript inside the bound: withheld whole, nothing relayed as it arrived', async () => {
-    jest.useFakeTimers({ doNotFake: ['setImmediate', 'queueMicrotask', 'nextTick'] });
-    try {
-      factory = () => new FakeSession();
-      await startCall('orgiq:saytest:r5');
-      const s = fake();
-      const pending = runtime.sayHeldText(CALL, QUESTION, ALICE);
-      await flush();
-      const req = s.asked[0]!;
-      expect(req.text).toBe(QUESTION);
-      s.frames(12, req.id);
-      await flush();
-      expect(sent).toEqual([]);
-      jest.advanceTimersByTime(sayBoundMs(QUESTION) + 1);
-      expect(await pending).toBe('posted');
-      req.ended(QUESTION); // too late: it changes nothing
-      await flush();
-      expect(sent).toEqual([]);
-      expect(voiceTrace()).toEqual(expect.arrayContaining([expect.objectContaining({ ev: 'voice.approved', decision: 'withheld', why: 'timeout' })]));
-      expect(s.cancelled).toEqual([req.id]);
-    } finally { jest.useRealTimers(); }
-  });
-
-  /** Fake timers and the call's clock moved together, in 100 ms steps; `who` is voiced through each step (the call's voiced timeline). */
-  const pass = async (ms: number, who?: string) => {
-    for (let k = 0; k < ms; k += 100) { if (who) tap.sink!.placed(who, loud(100), now - T0); now += 100; jest.advanceTimersByTime(100); }
-    await flush();
-  };
-
-  it('3b. the line waits, unsent, until the session is quiet: the bound counts from when it is sent, and it is spoken', async () => {
-    jest.useFakeTimers({ doNotFake: ['setImmediate', 'queueMicrotask', 'nextTick'] });
-    try {
-      factory = () => new FakeSession();
-      await startCall('orgiq:saytest:r5b', { audio: true });
-      const s = fake();
-      s.busy = true; // the candidate is still speaking
-      const pending = runtime.sayHeldText(CALL, QUESTION, ALICE);
-      await flush();
-      const req = s.asked[0]!;
-      await pass(SAY_QUIET_WAIT_MS - 500, GUEST);
-      req.sent!(); // quiet: the session sends the line now
-      await pass(SAY_SILENCE_MS); // the candidate has stopped
-      jest.advanceTimersByTime(sayBoundMs(QUESTION) - 500 - SAY_SILENCE_MS); // longer than the wait: the bound counts from the send
-      s.frames(12, req.id);
-      req.ended(QUESTION);
-      await jest.advanceTimersByTimeAsync(5000);
-      expect(await pending).toBe('spoken');
-      expect(sent.length).toBe(12);
-      expect(s.cancelled).toEqual([]);
-    } finally { jest.useRealTimers(); }
-  });
-
-  it('3b. a line never sent while people talk on (SAY_QUIET_WAIT_MS of the room\'s time) stays in the chat only, and the session forgets it', async () => {
-    jest.useFakeTimers({ doNotFake: ['setImmediate', 'queueMicrotask', 'nextTick'] });
-    try {
-      factory = () => new FakeSession();
-      await startCall('orgiq:saytest:r5c', { audio: true });
-      const s = fake();
-      s.busy = true;
-      const pending = runtime.sayHeldTextWhy(CALL, QUESTION, ALICE);
-      await flush();
-      await pass(SAY_QUIET_WAIT_MS + 100, GUEST);
-      expect(await pending).toEqual({ outcome: 'posted', why: 'not-quiet' });
-      expect(s.cancelled).toEqual([s.asked[0]!.id]);
-      expect(voiceTrace()).toEqual(expect.arrayContaining([expect.objectContaining({ ev: 'voice.approved', decision: 'withheld', why: 'not-quiet' })]));
-      expect(sent).toEqual([]);
-    } finally { jest.useRealTimers(); }
-  });
-
-  it('a line held only behind the voice\'s own reply, which nobody hears, is not withheld as not-quiet: it is sent after it and spoken (live take t4 of 19 November)', async () => {
-    jest.useFakeTimers({ doNotFake: ['setImmediate', 'queueMicrotask', 'nextTick'] });
-    try {
-      factory = () => new FakeSession();
-      await startCall('orgiq:saytest:r5d', { audio: true });
-      const s = fake();
-      // "Have Milo ask" landed 25 ms after the provider began its own reply to the lead (8.6 s long, then dropped).
-      s.busy = true;
-      const pending = runtime.sayHeldTextWhy(CALL, QUESTION, ALICE);
-      await flush();
-      const req = s.asked[0]!;
-      await pass(600);
-      await pass(1000, ALICE); // the lead says one more word over it: the room's time counts
-      await pass(7000);
-      expect(s.cancelled).toEqual([]);
-      s.busy = false; req.sent!(); // the reply is over: the session sends the line
-      s.frames(12, req.id);
-      req.ended(QUESTION);
-      await jest.advanceTimersByTimeAsync(5000);
-      expect(await pending).toEqual({ outcome: 'spoken', why: null });
-      expect(sent.length).toBe(12);
-    } finally { jest.useRealTimers(); }
-  });
-
-  it('a line asked as the lead stops, held behind a delegation the voice starts on his words, is said once that work is over, though it took longer than the quiet wait (live take t5 of 19 November)', async () => {
-    jest.useFakeTimers({ doNotFake: ['setImmediate', 'queueMicrotask', 'nextTick'] });
-    try {
-      factory = () => new FakeSession();
-      await startCall('orgiq:saytest:r5f', { audio: true });
-      const s = fake();
-      await pass(5_200, ALICE); // the lead: "... I'm going to let Milo ask you the next one."
-      await pass(900); // silent; the session still holds his turn open
-      s.busy = true;
-      const pending = runtime.sayHeldTextWhy(CALL, QUESTION, ALICE); // "Have Milo ask"
-      await flush();
-      const req = s.asked[0]!;
-      // 1.3 s until the provider closes his turn into a delegation, 5.5 s of the second model, 4.8 s of its own spoken reply
-      // (unheard, then dropped) and its tail: 12.8 s, and nobody in the room says a word.
-      await pass(12_800);
-      expect(s.cancelled).toEqual([]);
-      s.busy = false; req.sent!();
-      s.frames(12, req.id);
-      req.ended(QUESTION);
-      await jest.advanceTimersByTimeAsync(5000);
-      expect(await pending).toEqual({ outcome: 'spoken', why: null });
-      expect(sent.length).toBe(12);
-    } finally { jest.useRealTimers(); }
-  });
-
-  it('the room\'s own time still runs out the quiet wait, and a session that never goes quiet holds the line SAY_QUIET_MAX_WAIT_MS at most', async () => {
-    jest.useFakeTimers({ doNotFake: ['setImmediate', 'queueMicrotask', 'nextTick'] });
-    try {
-      factory = () => new FakeSession();
-      await startCall('orgiq:saytest:r5e', { audio: true });
-      const s = fake();
-      s.busy = true;
-      let first: SayResult | null = null;
-      void runtime.sayHeldTextWhy(CALL, QUESTION, ALICE).then((r) => { first = r; });
-      await flush();
-      await pass(3000); // behind the session's own work, nobody speaking: not counted
-      await pass(SAY_QUIET_WAIT_MS - 100, GUEST); // people talk: 5 s of that
-      expect(first).toBeNull();
-      await pass(200, GUEST);
-      expect(first).toEqual({ outcome: 'posted', why: 'not-quiet' });
-      await pass(SAY_SILENCE_MS);
-      let second: SayResult | null = null;
-      void runtime.sayHeldTextWhy(CALL, QUESTION, ALICE).then((r) => { second = r; });
-      await flush();
-      await pass(SAY_QUIET_MAX_WAIT_MS - 100);
-      expect(second).toBeNull();
-      await pass(200);
-      expect(second).toEqual({ outcome: 'posted', why: 'not-quiet' });
-      expect(s.cancelled).toEqual([s.asked[0]!.id, s.asked[1]!.id]);
-    } finally { jest.useRealTimers(); }
-  });
-
-  it('3. the transcript arrives with no words, or without audio: withheld', async () => {
-    factory = () => new FakeSession();
-    await startCall('orgiq:saytest:r6');
-    const s = fake();
-    let p = runtime.sayHeldText(CALL, QUESTION, ALICE);
-    await flush();
-    s.frames(5, s.asked[0]!.id); s.asked[0]!.ended(null);
-    expect(await p).toBe('posted');
-    p = runtime.sayHeldText(CALL, QUESTION, ALICE);
-    await flush();
-    s.asked[1]!.ended(QUESTION);
-    expect(await p).toBe('posted');
-    expect(sent).toEqual([]);
-  });
-
-  it('a second line while one is outstanding goes to the session\'s queue: said after the first, its quiet wait counted from then', async () => {
-    jest.useFakeTimers({ doNotFake: ['setImmediate', 'queueMicrotask', 'nextTick'] });
-    try {
-      factory = () => new FakeSession();
-      await startCall('orgiq:saytest:r7q');
-      const s = fake();
-      const first = runtime.sayHeldTextWhy(CALL, QUESTION, ALICE);
-      await flush();
-      s.busy = true; // the session holds the second line unsent until the first is over (one line at a time)
-      const second = runtime.sayHeldTextWhy(CALL, 'Another question?', ALICE);
-      await flush();
-      expect(s.asked.map((a) => a.text)).toEqual([QUESTION, 'Another question?']);
-      // The first line takes longer than the quiet wait; the second is still waiting for it, not withheld as not-quiet.
-      jest.advanceTimersByTime(SAY_QUIET_WAIT_MS + 1000);
-      s.frames(12, s.asked[0]!.id);
-      s.asked[0]!.ended(QUESTION);
-      await jest.advanceTimersByTimeAsync(3000);
-      expect(await first).toEqual({ outcome: 'spoken', why: null });
-      s.asked[1]!.sent!();
-      s.frames(6, s.asked[1]!.id);
-      s.asked[1]!.ended('Another question?');
-      await jest.advanceTimersByTimeAsync(3000);
-      expect(await second).toEqual({ outcome: 'spoken', why: null });
-      expect(sent.length).toBe(18);
-      expect(s.cancelled).toEqual([]);
-    } finally { jest.useRealTimers(); }
-  });
-
-  it('two lines never play at once: the second is released only once the first one\'s frames have gone out', async () => {
-    factory = () => new FakeSession();
-    await startCall('orgiq:saytest:r7s');
-    const s = fake();
-    const first = runtime.sayHeldTextWhy(CALL, QUESTION, ALICE);
-    const second = runtime.sayHeldTextWhy(CALL, 'Another question?', ALICE);
-    await flush();
-    // The first line's utterance ends; its release paces 40 frames at playout speed. The second's utterance ends meanwhile.
-    s.frames(40, s.asked[0]!.id, 1);
-    s.asked[0]!.ended(QUESTION);
-    await flush();
-    s.frames(6, s.asked[1]!.id, 2);
-    s.asked[1]!.ended('Another question?');
-    expect(await first).toEqual({ outcome: 'spoken', why: null });
-    expect(await second).toEqual({ outcome: 'spoken', why: null });
-    expect(sentBytes).toEqual([...Array(40).fill(1), ...Array(6).fill(2)]);
-  }, 20_000);
-
-  it('a queued line whose turn never comes within the quiet wait after the first is over (people talk on) stays in the chat', async () => {
-    jest.useFakeTimers({ doNotFake: ['setImmediate', 'queueMicrotask', 'nextTick'] });
-    try {
-      factory = () => new FakeSession();
-      await startCall('orgiq:saytest:r7r', { audio: true });
-      const s = fake();
-      const first = runtime.sayHeldTextWhy(CALL, QUESTION, ALICE);
-      await flush();
-      s.busy = true;
-      const second = runtime.sayHeldTextWhy(CALL, 'Another question?', ALICE);
-      await flush();
-      s.asked[0]!.ended(null);
-      expect(await first).toEqual({ outcome: 'posted', why: 'no-words' });
-      await pass(SAY_QUIET_WAIT_MS + 100, GUEST);
-      expect(await second).toEqual({ outcome: 'posted', why: 'not-quiet' });
-      expect(s.cancelled).toEqual([s.asked[0]!.id, s.asked[1]!.id]);
-    } finally { jest.useRealTimers(); }
-  });
-
-  it('voice off or paused: chat only, and the session is not asked; turning the voice off ends every line waiting', async () => {
-    factory = () => new FakeSession();
-    await startCall('orgiq:saytest:r7');
-    const s = fake();
-    const first = runtime.sayHeldText(CALL, QUESTION, ALICE);
-    await flush();
-    const second = runtime.sayHeldTextWhy(CALL, 'Another question?', ALICE);
-    await flush();
-    expect(s.asked).toHaveLength(2);
-    runtime.setVoice(CALL, false);
-    expect(await first).toBe('posted');
-    expect(await second).toEqual({ outcome: 'posted', why: 'voice-off' });
-    // The caller's receipt reads why (interviews' "Have Milo ask"): the voice turned off, here before and during the say.
-    expect(await runtime.sayHeldTextWhy(CALL, QUESTION, ALICE)).toEqual({ outcome: 'posted', why: 'voice-off' });
-    expect(s.asked).toHaveLength(2);
-    expect(await runtime.sayHeldTextWhy('no-such-call', QUESTION, ALICE)).toEqual({ outcome: 'no-call', why: null });
-  });
-});
-
-describe('the policy shapes the live model\'s instructions', () => {
-  it('a call that relays nothing of the live model tells it to answer nobody and only read the lines it is handed', async () => {
-    factory = () => new FakeSession();
-    await startCall('orgiq:saytest:r9');
-    // Offered tools (this test policy keeps Work's), it hands their requests to the backend and still says nothing itself.
-    expect(fake().startedWith?.instructions).toContain(READ_ALOUD_DELEGATE_RULE);
-    expect(fake().startedWith?.instructions).not.toContain('When you are addressed, answer');
-  });
-  it('offered no tools, it only reads the lines it is handed', async () => {
-    const off = registerMeetingAssistantPolicy('orgiq:saytools', { ...NO_RELAY, id: 'say-no-tools', sessionTools: () => ({ tools: [], backendInstructions: '' }) });
-    try {
-      factory = () => new FakeSession();
-      await startCall('orgiq:saytools:r1');
-      expect(fake().startedWith?.instructions).toContain(READ_ALOUD_ONLY_RULE);
-      expect(fake().startedWith?.instructions).not.toContain(READ_ALOUD_DELEGATE_RULE);
-    } finally { off(); }
-  });
-  it('a call on the default policy (Work) keeps the answer-when-addressed rule', async () => {
-    factory = () => new FakeSession();
-    await startCall('orgiq:initiative:r9');
-    expect(fake().startedWith?.instructions).toContain('When you are addressed, answer');
-    expect(fake().startedWith?.instructions).not.toContain(READ_ALOUD_ONLY_RULE);
-  });
-});
-
-describe('4. while an approved utterance is outstanding, no other response is relayed (even in a call that relays the live model)', () => {
-  it('untagged frames and frames of another request are dropped; the approved frames go out once checked', async () => {
-    factory = () => new FakeSession();
-    await startCall('orgiq:initiative:p-1'); // Work's default policy: it relays the live model when asked
-    const s = fake();
-    const p = runtime.sayHeldText(CALL, QUESTION, ALICE);
-    await flush();
-    const req = s.asked[0]!;
-    s.frames(10);              // another response of the model's
-    s.frames(4, 'say_other');  // frames tagged for some other request
-    s.frames(9, req.id);       // the approved utterance's own
-    await flush();
-    expect(sent).toEqual([]);  // held whole: nothing yet
-    req.ended(QUESTION);
-    expect(await p).toBe('spoken');
-    expect(sent).toHaveLength(9);
-  });
-
-  // The voice starts as the words are checked, not once the whole utterance has streamed in (2 to 3 s in the 18 November film).
-  const streamed = (s: FakeSession, say: string) => {
-    let seq = 0;
-    return {
-      frames: (n: number, last = false) => { for (let i = 0; i < n; i += 1) s.fire('outputAudio', { pcm: Buffer.alloc(4800, 9), seq: ++seq, say, ...(last && i === n - 1 ? { last: true as const } : {}) }); },
-      words: (text: string) => s.fire('outputTranscript', { text, final: false, say }),
-    };
-  };
-
-  it('streams: frames go out once APPROVED_STREAM_LAG_MS old while the words so far are the start of the text; the rest once complete', async () => {
-    factory = () => new FakeSession();
-    await startCall('orgiq:saytest:stream');
-    const s = fake();
-    const p = runtime.sayHeldText(CALL, QUESTION, ALICE);
-    await flush();
-    const req = s.asked[0]!;
-    const u = streamed(s, req.id);
-    u.frames(4); u.words('Walk me through');
-    await flush();
-    expect(sent).toEqual([]); // too new to be covered by the words checked
-    now += APPROVED_STREAM_LAG_MS;
-    u.words('Walk me through how you would');
-    await flush();
-    expect(sent).toHaveLength(4); // heard before the utterance is complete
-    u.frames(3); now += APPROVED_STREAM_LAG_MS; u.words('Walk me through how you would design a rate limiter for a public');
-    await flush();
-    expect(sent).toHaveLength(7);
-    u.frames(2, true);
-    req.ended(QUESTION);
-    expect(await p).toBe('spoken');
-    expect(sent).toHaveLength(9);
-    expect(voiceTrace().at(-1)).toMatchObject({ ev: 'voice.approved', decision: 'relayed', frames: 9 });
-  });
-
-  it('a word that is not the text\'s stops the voice there: nothing more of the utterance goes out, and the line is chat only', async () => {
-    factory = () => new FakeSession();
-    await startCall('orgiq:saytest:runon');
-    const s = fake();
-    const p = runtime.sayHeldText(CALL, QUESTION, ALICE);
-    await flush();
-    const req = s.asked[0]!;
-    const u = streamed(s, req.id);
-    u.frames(4); now += APPROVED_STREAM_LAG_MS; u.words('Walk me through how you');
-    await flush();
-    expect(sent).toHaveLength(4);
-    u.frames(3); u.words(`${QUESTION} Good luck`);
-    now += 2 * APPROVED_STREAM_LAG_MS; u.frames(2, true);
-    await flush();
-    expect(sent).toHaveLength(4);
-    req.ended(`${QUESTION} Good luck!`);
-    expect(await p).toBe('posted');
-    expect(sent).toHaveLength(4);
-  });
-});
-
-describe('4b. the audio never runs ahead of the checked words (review 1, item 5)', () => {
-  const streamed = (s: FakeSession, say: string) => {
-    let seq = 0;
-    return {
-      frames: (n: number, last = false) => { for (let i = 0; i < n; i += 1) s.fire('outputAudio', { pcm: Buffer.alloc(4800, 9), seq: ++seq, say, ...(last && i === n - 1 ? { last: true as const } : {}) }); },
-      words: (text: string) => s.fire('outputTranscript', { text, final: false, say }),
-    };
-  };
-
-  it('a transcript that stalls mid-line releases nothing past what its words account for, and the audio resumes when it moves', async () => {
-    factory = () => new FakeSession();
-    await startCall('orgiq:saytest:stall');
-    const s = fake();
-    const p = runtime.sayHeldTextWhy(CALL, QUESTION, ALICE);
-    await flush();
-    const req = s.asked[0]!;
-    const u = streamed(s, req.id);
-    u.words('Walk me'); // 7 characters checked: 350 ms of audio at most, three 100 ms frames
-    u.frames(12);
-    now += 5 * APPROVED_STREAM_LAG_MS; // the transcript stalls while the frames age
-    for (let k = 0; k < 4; k += 1) { await new Promise((r) => setTimeout(r, 110)); await flush(); }
-    expect(sent).toHaveLength(Math.floor((7 * APPROVED_MS_PER_CHAR) / 100));
-    u.words('Walk me through how you would'); // 29 characters: 1,450 ms
-    await flush();
-    expect(sent).toHaveLength(12);
-    u.frames(1, true);
-    req.ended(QUESTION);
-    expect((await p).outcome).toBe('spoken');
-  });
-
-  it('a mismatch after some audio went out is recorded as partly spoken, with the words heard', async () => {
-    factory = () => new FakeSession();
-    await startCall('orgiq:saytest:cut');
-    const s = fake();
-    const p = runtime.sayHeldTextWhy(CALL, QUESTION, ALICE);
-    await flush();
-    const req = s.asked[0]!;
-    const u = streamed(s, req.id);
-    u.frames(4); now += APPROVED_STREAM_LAG_MS; u.words('Walk me through how you');
-    await flush();
-    expect(sent).toHaveLength(4);
-    u.words(`${QUESTION} Good luck`);
-    u.frames(2, true);
-    req.ended(`${QUESTION} Good luck!`);
-    const out = await p;
-    expect(out).toMatchObject({ outcome: 'posted', why: 'mismatch', partly: 'Walk me' }); // 400 ms out: at most 8 characters' worth
-    expect(voiceTrace().at(-1)).toMatchObject({ ev: 'voice.approved', decision: 'cut' });
-  });
 
   it('heardPart: whole words only, as far as the audio can have carried', () => {
     expect(heardPart('Walk me through how you', 400)).toBe('Walk me');
@@ -622,139 +98,71 @@ describe('4b. the audio never runs ahead of the checked words (review 1, item 5)
   });
 });
 
-describe('5. Work is untouched', () => {
-  it('the default policy relays the live model, and a request in a Work call is answered aloud as before', async () => {
-    expect(DEFAULT_POLICY.relaysLiveSpeech({ callId: 'c', lobby: 'orgiq:initiative:p', tenant: 'orgiq' })).toBe(true);
-    await startCall('orgiq:initiative:p-2');
-    await intake.handle(CALL, { userId: ALICE, text: 'Milo, what is two plus two?', at: now });
-    now += 5000; await intake.tick(); await flush();
-    expect(sent).toHaveLength(TONE);
-    expect(voiceTrace().filter((t) => t.ev === 'voice').map((t) => t.why)).toEqual(['addressed']);
-  });
-});
+// A call whose policy relays nothing of a live model (an interview's shape); like every policy it has the turn contract.
+const NO_RELAY: MeetingAssistantPolicy = { ...DEFAULT_POLICY, id: 'say-test', relaysLiveSpeech: () => false };
+/** The runtime's deps for a call the turn owner runs: no session factory, since no speech-to-speech session is made (M-6). */
+const turnOwnerDeps = (d: Partial<RuntimeDeps>): RuntimeDeps => d as RuntimeDeps;
 
-describe('8. the room mix runs no server tool: a call naming one is refused as unknown (the turn owner runs them)', () => {
-  let rules: (() => void) | null = null;
-  beforeEach(() => { rules = addScriptRules([{ id: 't-tests', match: /dozen test cases/i, run: () => ({ call: { name: 'pad_add_tests', args: { cases: [] } } }) }]); });
-  afterEach(() => { rules?.(); });
-  const ask = async (text: string, by = ALICE) => { await intake.handle(CALL, { userId: by, text, at: now }); now += 5000; await intake.tick(); await flush(); };
-
-  it('offered and allowed, the call is still refused as an unknown tool', async () => {
-    const off = registerMeetingAssistantPolicy('orgiq:servertools', {
-      ...NO_RELAY, id: 'server-tools', mayUseTool: () => true,
-      sessionTools: () => ({ tools: responsesFunctionTools(INTERVIEW_TOOLS), backendInstructions: 'interview' }),
+describe('held words on the turn owner (orchestrator.ts sayHeldTextWhy)', () => {
+  let unregister: (() => void) | null = null;
+  let now: number;
+  let store: MemoryAssistantStore;
+  let intake: LineIntake;
+  let runtime: AssistantRuntime | null;
+  let sent: number[];
+  beforeAll(() => { unregister = registerMeetingAssistantPolicy('orgiq:saytest', NO_RELAY); });
+  afterAll(() => { unregister?.(); });
+  beforeEach(async () => {
+    now = T0; sent = []; mockTrace.length = 0; runtime = null;
+    mockPosts.replies.length = 0; mockPosts.notices.length = 0; mockPosts.approved.length = 0;
+    store = new MemoryAssistantStore(); setAssistantStore(store);
+    const source = new MockTranscriptSource();
+    intake = new LineIntake(store, { clock: () => now, tickMs: 0, source: () => source });
+    intake.start(CALL);
+    await store.create({
+      callId: CALL, tenant: 'orgiq', lobby: 'orgiq:saytest:round-1', initiativeId: null, state: 'listening', invitedBy: ALICE, invitedAt: now,
+      pausedBy: null, leftAt: null, leftBy: null, acked: [ALICE, GUEST], attendees: [ALICE, GUEST], presentAtInvite: [ALICE, GUEST],
+      requests: 0, linesStored: 0, nextSeq: 1, pendingRequests: [], session: newAssistantSession(3600),
     });
-    try {
-      await startCall('orgiq:servertools:r3');
-      await ask('Milo, another dozen test cases');
-      expect(mockTrace.some((t) => t.ev === 'call.refused' && t.f['why'] === 'unknown-tool')).toBe(true);
-    } finally { off(); }
+    runtime = new AssistantRuntime(turnOwnerDeps({
+      store: () => store, intake: () => intake, clock: () => now, rolesOf: async () => ['member'],
+      handsfree: (_call: unknown, clock: HandsfreeClock) => ({ listening: new FakeListening(clock as unknown as FakeClock) as never }),
+      voiceSink: (_ch, frame) => { sent.push(frame.data.seq); return true; },
+    }), { tickMs: 0 });
+    const ctx: StartContext = { callId: CALL, tenant: 'orgiq', inviterId: ALICE, roster: ['Alice'], recordName: 'Round' };
+    await runtime.start(ctx);
+    now += 5_000;
   });
-});
+  afterEach(async () => { await runtime?.dispose(); intake.dispose(); setAssistantStore(null); });
+  const voiceOn = async (on: boolean) => { await store.setVoice(CALL, on); runtime!.setVoice(CALL, on); };
 
-// The live take of 19 November: "Added the import at the top of the pad." was sent to the provider in a quiet room, the candidate
-// began 430 ms later, and Milo's voice started 160 ms into his words and ran 2 s over them. The send cannot know; the first frame can.
-describe('9. a held line begins only into a short silence (approved-speech.ts SAY_SILENCE_MS)', () => {
-  const LINE = 'Added the import at the top of the pad.';
-  const streamed = (s: FakeSession, say: string) => {
-    let seq = 0;
-    return {
-      words: (text: string) => s.fire('outputTranscript', { text, final: false, say }),
-      frames: (n: number, last = false) => { for (let i = 0; i < n; i += 1) s.fire('outputAudio', { pcm: Buffer.alloc(4800, 9), seq: ++seq, say, ...(last && i === n - 1 ? { last: true as const } : {}) }); },
-    };
-  };
-  const ticks = async (n = 3) => { for (let k = 0; k < n; k += 1) { await new Promise((r) => setTimeout(r, 110)); await flush(); } };
-  const silenceTrace = () => mockTrace.filter((t) => t.ev === 'say.silence').map((t) => t.f);
-  const opened = () => voiceTrace().some((t) => t.ev === 'voice' && t.decision === 'open');
-  /** The line asked in a quiet room (the lead's request ended 1.5 s before), so the session sends it at once. */
-  async function askInQuiet(lobby: string) {
-    factory = () => new FakeSession();
-    await startCall(lobby, { audio: true });
-    const s = fake();
-    tap.sink!.placed(ALICE, loud(1_500), 0);
-    now = T0 + 3_000;
-    const p = runtime.sayHeldTextWhy(CALL, LINE, ALICE);
+  it('with the voice on, the words are said through the turn owner\'s mouth and relayed', async () => {
+    await voiceOn(true);
+    expect(await runtime!.sayHeldTextWhy(CALL, QUESTION, ALICE)).toEqual({ outcome: 'spoken', why: null });
     await flush();
-    const req = s.asked[0]!;
-    return { p, req, u: streamed(s, req.id) };
-  }
-
-  it('someone who began after the line was sent is not talked over: its first frame waits until nobody was voiced for SAY_SILENCE_MS', async () => {
-    const { p, req, u } = await askInQuiet('orgiq:saytest:sil1');
-    tap.sink!.placed(GUEST, loud(1_000), 3_100); // the candidate begins 100 ms after the send, and speaks for a second
-    now = T0 + 3_600;
-    u.words(LINE); u.frames(10, true); req.ended(LINE);
-    await ticks();
-    expect(sent).toEqual([]);
-    expect(opened()).toBe(false);
-    now = T0 + 4_100 + SAY_SILENCE_MS - 1;
-    await ticks(2);
-    expect(sent).toEqual([]);
-    now = T0 + 4_100 + SAY_SILENCE_MS;
-    await until(() => sent.length === 10);
-    expect((await p).outcome).toBe('spoken');
-    expect(silenceTrace()).toEqual([{ waitedMs: 500 + SAY_SILENCE_MS, why: 'quiet' }]);
+    expect(sent.length).toBeGreaterThan(0);
+    // The caller logs and posts held words; the turn owner says them and posts nothing of its own.
+    expect(mockPosts.replies).toEqual([]);
   });
 
-  it('a line streaming out as its words arrive holds its first frame the same way', async () => {
-    const { p, req, u } = await askInQuiet('orgiq:saytest:sil2');
-    tap.sink!.placed(GUEST, loud(1_000), 3_100);
-    now = T0 + 3_600;
-    u.words('Added the import at the'); u.frames(4);
-    now += APPROVED_STREAM_LAG_MS; // old enough to stream, had nobody been speaking
-    await ticks();
+  it('voice off, or paused: chat only, nothing relayed, and the trace says why in codes', async () => {
+    expect(await runtime!.sayHeldTextWhy(CALL, QUESTION, ALICE)).toEqual({ outcome: 'posted', why: 'voice-off' });
+    await voiceOn(true);
+    await store.transition(CALL, { from: ['listening'], to: 'paused', by: ALICE, at: now });
+    await runtime!.pause(CALL);
+    // Paused, the turn owner is closed: the words stay in the chat (the reason code is the room mix's 'no-say' until that path goes).
+    expect(await runtime!.sayHeldTextWhy(CALL, QUESTION, ALICE)).toMatchObject({ outcome: 'posted' });
+    await flush();
     expect(sent).toEqual([]);
-    now = T0 + 4_100 + SAY_SILENCE_MS;
-    await until(() => sent.length === 4);
-    u.words(LINE); u.frames(6, true); req.ended(LINE);
-    expect((await p).outcome).toBe('spoken');
-    expect(sent).toHaveLength(10);
-    expect(silenceTrace()).toEqual([expect.objectContaining({ why: 'quiet' })]);
+    expect(mockTrace.filter((t) => t.ev === 'voice.approved').map((t) => t.f)).toContainEqual({ decision: 'chat', why: 'voice-off' });
+    expect(JSON.stringify(mockTrace.filter((t) => t.ev === 'voice.approved'))).not.toContain('rate limiter');
   });
 
-  it('past SAY_SILENCE_WAIT_MS it begins at the speaker\'s next breath, not inside their words (live take t5 of 19 November)', async () => {
-    const { p, req, u } = await askInQuiet('orgiq:saytest:sil5');
-    // The candidate answers in one long sentence: his pauses inside it (560 ms, 500 ms) are short of SAY_SILENCE_MS.
-    tap.sink!.placed(GUEST, loud(1_280), 3_100);
-    now = T0 + 3_600;
-    u.words(LINE); u.frames(10, true); req.ended(LINE);
-    await ticks();
-    now = T0 + 4_940; tap.sink!.placed(GUEST, loud(1_420), 4_940);
-    await ticks();
-    now = T0 + 6_860; tap.sink!.placed(GUEST, loud(3_200), 6_860); // his last stretch runs to 10 060
-    await ticks();
-    now = T0 + 3_600 + SAY_SILENCE_WAIT_MS; // the bound falls 2.5 s before his sentence ends
-    await ticks(2);
+  it('empty words are not said, and a call with no assistant running says so', async () => {
+    await voiceOn(true);
+    expect(await runtime!.sayHeldTextWhy(CALL, '   ', ALICE)).toEqual({ outcome: 'posted', why: 'empty' });
+    expect(await runtime!.sayHeldTextWhy('call-none', QUESTION, ALICE)).toEqual({ outcome: 'no-call', why: null });
+    await flush();
     expect(sent).toEqual([]);
-    now = T0 + 10_060 + SAY_BREATH_MS - 1;
-    await ticks(2);
-    expect(sent).toEqual([]);
-    now = T0 + 10_060 + SAY_BREATH_MS;
-    await until(() => sent.length === 10);
-    expect((await p).outcome).toBe('spoken');
-    expect(silenceTrace()).toEqual([{ waitedMs: 10_060 + SAY_BREATH_MS - 3_600, why: 'breath' }]);
-  });
-
-  it('in a room that does not pause it waits at most SAY_SILENCE_WAIT_MS and SAY_BREATH_WAIT_MS, then speaks anyway', async () => {
-    const { p, req, u } = await askInQuiet('orgiq:saytest:sil3');
-    tap.sink!.placed(GUEST, loud(8_000), 3_100);
-    now = T0 + 3_600;
-    u.words(LINE); u.frames(10, true); req.ended(LINE);
-    await ticks();
-    now = T0 + 3_600 + SAY_SILENCE_WAIT_MS + SAY_BREATH_WAIT_MS - 1;
-    await ticks(2);
-    expect(sent).toEqual([]);
-    now = T0 + 3_600 + SAY_SILENCE_WAIT_MS + SAY_BREATH_WAIT_MS;
-    await until(() => sent.length === 10);
-    expect((await p).outcome).toBe('spoken');
-    expect(silenceTrace()).toEqual([{ waitedMs: SAY_SILENCE_WAIT_MS + SAY_BREATH_WAIT_MS, why: 'bound' }]);
-  });
-
-  it('in a quiet room it goes at once, with no wait to trace', async () => {
-    const { p, req, u } = await askInQuiet('orgiq:saytest:sil4');
-    u.words(LINE); u.frames(10, true); req.ended(LINE);
-    await until(() => sent.length === 10);
-    expect((await p).outcome).toBe('spoken');
-    expect(silenceTrace()).toEqual([]);
   });
 });

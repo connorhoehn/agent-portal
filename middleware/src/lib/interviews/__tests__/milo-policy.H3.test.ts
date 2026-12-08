@@ -25,9 +25,10 @@ import { userSpendThisPeriod } from '../../../providers/user-budgets.js';
 import { AudioIntake } from '../../meeting-assistant/audio-intake.js';
 import { LineIntake } from '../../meeting-assistant/intake.js';
 import { int16ToPcm } from '../../meeting-assistant/mixer.js';
-import { AssistantRuntime } from '../../meeting-assistant/orchestrator.js';
+import { AssistantRuntime, type RuntimeDeps } from '../../meeting-assistant/orchestrator.js';
 import { limitsOfCall, payerFields, type PolicyCall } from '../../meeting-assistant/policy.js';
-import { SessionEmitter, SessionTextUnsupported, type LiveMeetingSession, type SessionStartInput } from '../../meeting-assistant/session.js';
+import type { HandsfreeClock } from '../../meeting-assistant/handsfree/types.js';
+import { FakeListening, type FakeClock } from '../../meeting-assistant/__tests__/handsfree-fakes.js';
 import { realWatcherSpend, watcherSourceId } from '../../meeting-assistant/spend.js';
 import { MemoryAssistantStore } from '../../meeting-assistant/store.js';
 import { setAssistantStore } from '../../meeting-assistant/store-select.js';
@@ -65,16 +66,9 @@ afterAll(() => { setInviteStore(null); setInterviewConsentSource(null); unregist
 
 // ── O-099: the seat's admission ─────────────────────────────────────────────────────────────────────────────────────────
 
-class FakeSession extends SessionEmitter implements LiveMeetingSession {
-  readonly kind = 'openai' as const; readonly acceptsText = false;
-  readonly frames: Buffer[] = [];
-  async start(_i: SessionStartInput) { /* nothing */ }
-  appendAudio(b: Buffer) { this.frames.push(b); }
-  pendingInputText() { return ''; }
-  sendText(): void { throw new SessionTextUnsupported(); }
-  answerToolCall() { return false; } appendContext() { return true; }
-  async close() { this.emit('closed', { reason: 'closed' }); }
-}
+/** The runtime's deps for a call the turn owner runs, with a fake listening side: no session factory, since no speech-to-speech session is made (M-6). */
+const turnOwnerDeps = (d: Partial<RuntimeDeps>): RuntimeDeps => d as RuntimeDeps;
+const fakeListening = (_call: unknown, clock: HandsfreeClock) => ({ listening: new FakeListening(clock as unknown as FakeClock) as never });
 
 const tone = (ms: number): Buffer => int16ToPcm(Int16Array.from({ length: Math.round(ms * 16) }, (_, i) => Math.round(8000 * Math.sin(2 * Math.PI * 300 * (i / 16000)))));
 const headers = (participantId: string) => ({ channelArn: ARN, participantId, sampleRate: '16000', encoding: 'pcm_s16le', channels: '1' });
@@ -90,7 +84,7 @@ describe('O-099: the candidate\'s audio and their answers', () => {
     intake = new LineIntake(store, { clock: () => now, tickMs: 0, source: () => source });
     intake.start(CALL_ID);
     audio = new AudioIntake(() => store, { clock: () => now, tickMs: 0 });
-    runtime = new AssistantRuntime({ store: () => store, intake: () => intake, clock: () => now, makeSession: () => new FakeSession(), rolesOf: async () => ['interviewer'], audio }, { tickMs: 0 });
+    runtime = new AssistantRuntime(turnOwnerDeps({ store: () => store, intake: () => intake, clock: () => now, handsfree: fakeListening, rolesOf: async () => ['interviewer'], audio }), { tickMs: 0 });
     const elsewhere = present.filter((u) => u !== LEAD && P.acknowledgement(CALL, u) === 'elsewhere');
     const acked = [LEAD, ...(elsewhere.length ? await P.acknowledgedElsewhere!(CALL, elsewhere) : [])];
     await store.create({
@@ -220,7 +214,7 @@ describe('O-103: the round plus 15, never more', () => {
     const now = T0;
     const source = new MockTranscriptSource();
     const intake = new LineIntake(store, { clock: () => now, tickMs: 0, source: () => source });
-    const runtime = new AssistantRuntime({ store: () => store, intake: () => intake, clock: () => now, makeSession: () => new FakeSession(), rolesOf: async () => ['interviewer'] }, { tickMs: 0 });
+    const runtime = new AssistantRuntime(turnOwnerDeps({ store: () => store, intake: () => intake, clock: () => now, handsfree: fakeListening, rolesOf: async () => ['interviewer'] }), { tickMs: 0 });
     const ceiling = (iv.minutes + 15) * 60;
     await store.create({
       callId: CALL_ID, tenant: 'interviews', lobby: LOBBY, initiativeId: null, state: 'listening', invitedBy: LEAD, invitedAt: now, pausedBy: null, leftAt: null, leftBy: null,

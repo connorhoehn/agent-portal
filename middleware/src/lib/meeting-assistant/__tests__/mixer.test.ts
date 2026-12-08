@@ -2,7 +2,6 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { CallMixer, FRAME_MS, IN_RATE, LinearResampler, OUT_RATE, int16ToPcm, pcmToInt16 } from '../mixer.js';
-import { VoicedTimeline } from '../attribution.js';
 
 const sine = (freq: number, ms: number, rate: number, amp = 8000, phase = 0): Int16Array => {
   const n = Math.round((ms / 1000) * rate);
@@ -234,75 +233,11 @@ describe('a lane after bursts and stalls', () => {
   });
 });
 
-describe('the voiced timeline on the mixer\'s clock', () => {
-  /** Voiced spans of what the provider would hear, read from the emitted frames themselves. */
-  const heard = (frames: Buffer[]): Array<{ startMs: number; endMs: number }> => {
-    const spans: Array<{ startMs: number; endMs: number }> = [];
-    frames.forEach((f, k) => {
-      const s = pcmToInt16(f); let sum = 0; for (const v of s) sum += v * v;
-      if (Math.sqrt(sum / s.length) > 400) {
-        const last = spans[spans.length - 1];
-        if (last && last.endMs === k * FRAME_MS) last.endMs = (k + 1) * FRAME_MS; else spans.push({ startMs: k * FRAME_MS, endMs: (k + 1) * FRAME_MS });
-      }
-    });
-    return spans;
-  };
-
-  function run(turns: Array<{ who: string; fromMs: number; ms: number }>, totalMs: number) {
-    const timeline = new VoicedTimeline();
-    const frames: Buffer[] = [];
-    const wall = { now: 5_000 };
-    const mixer = new CallMixer({ clock: () => wall.now, onFrame: (f) => frames.push(f), onPlaced: (u, pcm, atMs) => timeline.feed(u, pcm, OUT_RATE, atMs) });
-    const start = wall.now;
-    // Real-time pace, 200 ms at a time: each speaker's chunks only while they speak (a tap sends nothing in silence).
-    for (let t = 0; t < totalMs; t += 200) {
-      wall.now = start + t + 200;
-      for (const turn of turns) {
-        if (t >= turn.fromMs && t < turn.fromMs + turn.ms) {
-          const hz = 200 + 150 * turns.indexOf(turn);
-          mixer.push(turn.who, int16ToPcm(sine(hz, 200, IN_RATE, 8000, (t - turn.fromMs) * 16)));
-        }
-      }
-      mixer.tick();
-    }
-    wall.now = start + totalMs + 1500; mixer.tick();
-    return { timeline, frames };
-  }
-
-  it('three speakers taking turns give three correctly attributed pieces', () => {
-    const { timeline, frames } = run([
-      { who: 'ana', fromMs: 400, ms: 1600 }, { who: 'ben', fromMs: 3000, ms: 1400 }, { who: 'cy', fromMs: 5400, ms: 1800 },
-    ], 8000);
-    const spans = heard(frames);
-    expect(spans).toHaveLength(3);
-    expect(spans.map((s) => timeline.attribute(s).userId)).toEqual(['ana', 'ben', 'cy']);
-    expect(spans.map((s) => timeline.attribute(s).speakers)).toEqual([['ana'], ['ben'], ['cy']]);
-  });
-
-  it('overlap puts both people in `speakers`', () => {
-    const { timeline, frames } = run([
-      { who: 'ana', fromMs: 400, ms: 2400 }, { who: 'ben', fromMs: 1200, ms: 2400 },
-    ], 5000);
-    const spans = heard(frames);
-    expect(spans).toHaveLength(1);
-    const who = timeline.attribute(spans[0]!);
-    expect(who.speakers.sort()).toEqual(['ana', 'ben']);
-  });
-
-  it('a new session starts a new time base: a fresh mixer and timeline begin at zero', () => {
-    const a = run([{ who: 'ana', fromMs: 0, ms: 1000 }], 2000);
-    const b = run([{ who: 'ben', fromMs: 0, ms: 1000 }], 2000);
-    expect(a.timeline.attribute(heard(a.frames)[0]!).userId).toBe('ana');
-    expect(b.timeline.attribute(heard(b.frames)[0]!).userId).toBe('ben');
-    expect(heard(b.frames)[0]!.startMs).toBeLessThan(1000);
-  });
-});
-
 describe('no audio is written anywhere', () => {
-  it('the audio path (sink route, intake, mixer, timeline, session send) has no file write and no audio in a log line', () => {
-    const files = ['mixer.ts', 'audio-intake.ts', 'attribution.ts', 'live-session.ts', 'media.ts', '../../routes/meeting-assistant-sink.ts',
-      // Milo's voice (package 7a): the relay, the sessions that emit it and the orchestrator that hands it on.
-      'voice.ts', 'session.ts', 'scripted-session.ts', 'orchestrator.ts'];
+  it('the audio path (sink route, intake, mixer, the listening side, the turn owner\'s voice) has no file write and no audio in a log line', () => {
+    const files = ['mixer.ts', 'audio-intake.ts', 'media.ts', '../../routes/meeting-assistant-sink.ts',
+      // The listening side hears each person; the turn owner says the line (its voice relay, its session slot, the orchestrator).
+      'handsfree/listening.ts', 'handsfree/person-buffer.ts', 'turn/owner-session.ts', 'turn/speak.ts', 'voice.ts', 'session.ts', 'orchestrator.ts'];
     for (const f of files) {
       const src = readFileSync(join(__dirname, '..', f), 'utf8');
       const code = src.split('\n').filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l)).join('\n').replace(/'[^'\n]*'|"[^"\n]*"|`[^`]*`/g, "''");

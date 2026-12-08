@@ -1,8 +1,10 @@
 // The listening ceiling, its warning, extension, the per-call request cap and the settlement (package 4a, decision 10).
+// The call runs on the turn owner (its policy, Work's, has the turn contract) with a fake listening side (handsfree-fakes.ts).
 // The clock is a variable; nothing sleeps. Spend is a recorder: the real holds and ledger are covered by
 // routes/__tests__/meeting-assistant-spend.test.ts.
 jest.mock('../../../config.js', () => ({ config: { region: 'us-east-1', auth: {}, cognito: {}, mock: { aurora: true }, meetingAssistant: { enabled: true, transcriptRetentionDays: 30 } } }));
-jest.mock('../../../providers/identity.js', () => ({ getUser: jest.fn(async () => null) }));
+// Alice is a member of the Work tenant (the default policy's roles are a person's grants).
+jest.mock('../../../providers/identity.js', () => ({ getUser: jest.fn(async () => ({ grants: { orgiq: ['member'] } })) }));
 const mockPosts = { replies: [] as string[], notices: [] as string[] };
 jest.mock('../chat.js', () => ({
   nameOf: async (id: string) => ({ 'u-alice': 'Alice', 'u-bob': 'Bob' } as Record<string, string>)[id] ?? id,
@@ -17,8 +19,10 @@ jest.mock('../../call-chat.js', () => ({ callChatRuntime: () => ({ seatedUsers: 
 import { LineIntake } from '../intake.js';
 import { MemoryAssistantStore } from '../store.js';
 import { MockTranscriptSource } from '../transcript-source.js';
-import { AssistantRuntime } from '../orchestrator.js';
-import { ScriptedSession } from '../scripted-session.js';
+import { AssistantRuntime, type RuntimeDeps } from '../orchestrator.js';
+import type { HandsfreeClock } from '../handsfree/types.js';
+import { FakeListening, type FakeClock } from './handsfree-fakes.js';
+import { _setTextFetch } from '../../voice/openai-text.js';
 import { setAssistantStore } from '../store-select.js';
 import { assistantLimits } from '../limits.js';
 import { listeningSecondsOf, setAssistantSpend, settleFinished, sourceIdFor, type AssistantSpend, type ReserveInput, type SettleInput } from '../spend.js';
@@ -30,7 +34,9 @@ const flush = async () => { for (let i = 0; i < 6; i += 1) await new Promise<voi
 const ENV = ['MEETING_ASSISTANT_MAX_MINUTES', 'MEETING_ASSISTANT_HARD_MAX_MINUTES', 'MEETING_ASSISTANT_MAX_REQUESTS'];
 const saved = Object.fromEntries(ENV.map((k) => [k, process.env[k]]));
 
-let now: number; let store: MemoryAssistantStore; let intake: LineIntake; let runtime: AssistantRuntime;
+let now: number; let store: MemoryAssistantStore; let intake: LineIntake; let runtime: AssistantRuntime; let listening: FakeListening | null;
+/** The runtime's deps for a call the turn owner runs: no session factory, since no speech-to-speech session is made (M-6). */
+const turnOwnerDeps = (d: Partial<RuntimeDeps>): RuntimeDeps => d as RuntimeDeps;
 let reserved: ReserveInput[]; let released: string[][]; let settled: SettleInput[]; let reserveResult: 'ok' | 'refuse'; let settleFails: boolean;
 const spend: AssistantSpend = {
   async reserve(i) { reserved.push(i); return reserveResult === 'ok' ? { ok: true, holdId: `hold-${i.part}` } : { ok: false, refusal: { status: 403, body: { error: 'over budget', reason: 'budget' } } }; },
@@ -48,8 +54,10 @@ beforeEach(async () => {
   const source = new MockTranscriptSource();
   intake = new LineIntake(store, { clock: () => now, tickMs: 0, source: () => source });
   intake.start(CALL);
-  runtime = new AssistantRuntime({ store: () => store, intake: () => intake, clock: () => now, makeSession: () => new ScriptedSession(() => now),
-    rolesOf: async () => ['member'], onFinished: (e) => settleFinished(e, now) }, { tickMs: 0 });
+  listening = null;
+  runtime = new AssistantRuntime(turnOwnerDeps({ store: () => store, intake: () => intake, clock: () => now,
+    rolesOf: async () => ['member'], onFinished: (e) => settleFinished(e, now),
+    handsfree: (_call: unknown, clock: HandsfreeClock) => { listening = new FakeListening(clock as unknown as FakeClock); return { listening: listening as never }; } }), { tickMs: 0 });
   await store.create({
     callId: CALL, tenant: 'orgiq', lobby: 'orgiq:initiative:p-auth', initiativeId: 'p-auth', state: 'listening', invitedBy: ALICE, invitedAt: now,
     pausedBy: null, leftAt: null, leftBy: null, acked: [ALICE], attendees: [ALICE], presentAtInvite: [ALICE], requests: 0, linesStored: 0, nextSeq: 1,
@@ -96,7 +104,8 @@ describe('the ceiling', () => {
     expect(mockPosts.notices[1]).not.toMatch(/again/);
     expect(runtime.isRunning(CALL)).toBe(false);
     expect(settled).toHaveLength(1);
-    expect(settled[0]).toMatchObject({ usageSeconds: 601, sessionKind: 'scripted', listeningSeconds: 601, record: { callId: CALL, invitedBy: ALICE, initiativeId: 'p-auth' } });
+    // The turn owner opens no speech-to-speech session, so no provider seconds are booked; the listening seconds are.
+    expect(settled[0]).toMatchObject({ usageSeconds: 0, sessionKind: 'scripted', listeningSeconds: 601, record: { callId: CALL, invitedBy: ALICE, initiativeId: 'p-auth' } });
     await runtime.tick();
     expect(settled).toHaveLength(1);
   });
@@ -165,31 +174,49 @@ describe('extension', () => {
 });
 
 describe('the request cap', () => {
-  it('past the cap Milo says so once and ignores further requests', async () => {
+  // A request is counted from the stored line (the listening side's line goes through the intake, as onHeardLine does).
+  const ask = async (text: string) => { await intake.handle(CALL, { userId: ALICE, text, at: now }); now += 5000; await intake.tick(); await flush(); };
+  const until = async (ok: () => boolean | Promise<boolean>) => { for (let i = 0; i < 50 && !(await ok()); i += 1) { await new Promise<void>((r) => setTimeout(r, 20)); await flush(); } };
+  const savedKey = process.env['OPENAI_API_KEY'];
+  beforeEach(() => {
+    process.env['OPENAI_API_KEY'] = 'test-key';
+    // Decide picks a work-item search for any request it is handed.
+    _setTextFetch(async () => ({ status: 200, text: async () => JSON.stringify({ output: [{ type: 'function_call', name: 'search', arguments: JSON.stringify({ query: 'login' }) }] }) }));
+  });
+  afterEach(() => {
+    _setTextFetch(null);
+    if (savedKey === undefined) delete process.env['OPENAI_API_KEY']; else process.env['OPENAI_API_KEY'] = savedKey;
+  });
+  const said = (id: string) => listening!.emit('sentence', { userId: ALICE, sentenceId: id, text: 'Milo, find the work items about login.', startMs: 0, endMs: 1200, named: true });
+
+  it('under the cap a request runs: the turn is handed to the asker\'s browser', async () => {
     process.env['MEETING_ASSISTANT_MAX_REQUESTS'] = '2';
-    const ask = async (text: string) => { await intake.handle(CALL, { userId: ALICE, text, at: now }); now += 5000; await intake.tick(); await flush(); };
-    await ask('Milo, what is two plus two?');
-    await ask('Milo, what is two plus two?');
-    expect(mockPosts.replies).toEqual(['Four.', 'Four.']);
-    await ask('Milo, what is two plus two?');
-    await ask('Milo, what is two plus two?');
-    expect(mockPosts.replies).toEqual(['Four.', 'Four.']);
-    expect(mockPosts.notices.filter((n) => /reached its limit of 2 requests/.test(n))).toHaveLength(1);
-    expect(sessionOf(await rec()).limitNoticed).toBe(true);
+    await ask('Milo, find the work items about login.');
+    said('s1');
+    await until(async () => (await runtime.turnsFor(CALL, ALICE)).length === 1);
+    expect(await runtime.turnsFor(CALL, ALICE)).toHaveLength(1);
   });
 
-  it('the cap counts each listening period on its own: after an invitation back Milo answers again, and says the limit once more', async () => {
+  it('past the cap Milo says so once and runs nothing more', async () => {
     process.env['MEETING_ASSISTANT_MAX_REQUESTS'] = '2';
-    const ask = async (text: string) => { await intake.handle(CALL, { userId: ALICE, text, at: now }); now += 5000; await intake.tick(); await flush(); };
+    for (let i = 0; i < 4; i += 1) await ask('Milo, find the work items about login.');
+    expect(mockPosts.notices.filter((n) => /reached its limit of 2 requests/.test(n))).toHaveLength(1);
+    expect(sessionOf(await rec()).limitNoticed).toBe(true);
+    said('s1');
+    await new Promise<void>((r) => setTimeout(r, 200)); await flush();
+    expect(await runtime.turnsFor(CALL, ALICE)).toEqual([]);
+    expect(mockPosts.notices.filter((n) => /reached its limit/.test(n))).toHaveLength(1);
+  });
+
+  it('the cap counts each listening period on its own: after an invitation back the limit is said once more', async () => {
+    process.env['MEETING_ASSISTANT_MAX_REQUESTS'] = '2';
     for (let i = 0; i < 3; i += 1) await ask('Milo, what is two plus two?');
-    expect(mockPosts.replies).toEqual(['Four.', 'Four.']);
     expect(mockPosts.notices.filter((n) => /reached its limit/.test(n))).toEqual(['Milo has reached its limit of 2 requests for this call and will not answer more.']);
     // What an invitation back writes (routes/meeting-assistant.ts rejoin): the call's count so far, the notice cleared, a period closed.
     const before = await rec();
     await store.patchSession(CALL, { requestsBefore: before.requests, limitNoticed: false, periodFrom: now, periods: [{ invitedBy: ALICE, from: before.invitedAt, leftAt: now - 1, leftBy: ALICE }] });
     expect(periodRequests(await rec())).toBe(0);
     for (let i = 0; i < 3; i += 1) await ask('Milo, what is two plus two?');
-    expect(mockPosts.replies).toEqual(['Four.', 'Four.', 'Four.', 'Four.']);
     expect(mockPosts.notices.filter((n) => /reached its limit/.test(n)).at(-1)).toBe('Milo has reached its limit of 2 requests since it was invited back and will not answer more.');
     // The whole call's total stays on the record for the meeting page.
     expect((await rec()).requests).toBe(6);
@@ -197,7 +224,6 @@ describe('the request cap', () => {
 
   it('a few requests before the cap the call is told once how many are left', async () => {
     process.env['MEETING_ASSISTANT_MAX_REQUESTS'] = '7';
-    const ask = async (text: string) => { await intake.handle(CALL, { userId: ALICE, text, at: now }); now += 5000; await intake.tick(); await flush(); };
     await ask('Milo, what is two plus two?');
     expect(mockPosts.notices).toEqual([]);
     await ask('Milo, what is two plus two?');
@@ -214,7 +240,7 @@ describe('settlement', () => {
     await advance(30);
     await runtime.stop(CALL); await runtime.stop(CALL);
     expect(settled).toHaveLength(1);
-    expect(settled[0]).toMatchObject({ usageSeconds: 60, listeningSeconds: 60, tokens: { input: 0, output: 0, cached: 0 } });
+    expect(settled[0]).toMatchObject({ usageSeconds: 0, listeningSeconds: 60, tokens: { input: 0, output: 0, cached: 0 } });
     expect(released).toEqual([['hold-1']]);
     expect(sessionOf(await rec()).settled).toBe(true);
     await settleFinished({ callId: CALL, usageSeconds: 60, tokens: { input: 0, output: 0, cached: 0 }, sessionKind: 'scripted' }, now);

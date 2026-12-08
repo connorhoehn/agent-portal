@@ -1,8 +1,10 @@
 // Asked writes that name someone else (docs/meeting-consent-design.md, package 7): a write whose arguments name another person
 // becomes a proposal that needs them, with the asker as executor; a write that names only the asker, or nobody, keeps the asker's
 // card. The person is resolved on the server from the call's roster or the directory; a name that matches nobody is refused.
+// The call runs on the turn owner: a fake listening side hands over the sentence, and a scripted Decide picks the write.
 jest.mock('../../../config.js', () => ({ config: { region: 'us-east-1', auth: {}, cognito: {}, mock: { aurora: true }, meetingAssistant: { enabled: true, transcriptRetentionDays: 30 } } }));
-jest.mock('../../../providers/identity.js', () => ({ getUser: jest.fn(async () => null), listUsers: jest.fn(async () => []) }));
+// Everyone but Carol is a member of the Work tenant (the default policy's roles are a person's grants).
+jest.mock('../../../providers/identity.js', () => ({ getUser: jest.fn(async (id: string) => (id === 'u-carol' ? null : { grants: { orgiq: ['member'] } })), listUsers: jest.fn(async () => []) }));
 const mockPosts = { replies: [] as string[], actions: [] as Array<{ askedBy: string; summary: string }> };
 const mockSent: Array<{ users: string[]; input: unknown }> = [];
 jest.mock('../../social-notify.js', () => ({ notify: async (users: string[], input: unknown) => { mockSent.push({ users, input }); return users; } }));
@@ -10,6 +12,7 @@ jest.mock('../../call-chat.js', () => ({ callChatRuntime: () => ({ seatedUsers: 
 jest.mock('../chat.js', () => ({
   nameOf: async (id: string) => ({ 'u-alice': 'Alice Moreau', 'u-bob': 'Bob Ito', 'u-carol': 'Carol Ndiaye', 'u-dana': 'Dana Reyes' } as Record<string, string>)[id] ?? id,
   postReply: async (_c: string, r: { text: string }) => { mockPosts.replies.push(r.text); return { id: 'm' }; },
+  postApprovedAnswer: async (_c: string, text: string) => { mockPosts.replies.push(text); return { id: 'm-approved' }; },
   postPrivately: async () => true,
   postNoticeQuietly: async () => undefined,
   postAction: async (_c: string, input: { askedBy: string; summary: string }) => { mockPosts.actions.push(input); return { message: { id: 'msg' }, created: true }; },
@@ -19,12 +22,14 @@ jest.mock('../chat.js', () => ({
 import { LineIntake } from '../intake.js';
 import { MemoryAssistantStore } from '../store.js';
 import { MockTranscriptSource } from '../transcript-source.js';
-import { AssistantRuntime, classifyCall, setAssistantRuntime } from '../orchestrator.js';
+import { AssistantRuntime, classifyCall, setAssistantRuntime, type RuntimeDeps } from '../orchestrator.js';
 import { respondToProposal } from '../proposals.js';
 import { forgetProposalNotices } from '../proposal-notify.js';
 import { consentStatus, PERSON_ARGUMENTS, peopleSaid, resolvePeople, updateStatement } from '../named-people.js';
 import { meetingTools } from '../instructions.js';
-import { ScriptedSession } from '../scripted-session.js';
+import type { HandsfreeClock } from '../handsfree/types.js';
+import { FakeListening, type FakeClock } from './handsfree-fakes.js';
+import { _setTextFetch } from '../../voice/openai-text.js';
 import { setAssistantStore } from '../store-select.js';
 import { newAssistantSession, sessionOf } from '../types.js';
 
@@ -39,11 +44,28 @@ let now: number;
 let store: MemoryAssistantStore;
 let intake: LineIntake;
 let runtime: AssistantRuntime;
+let listening: FakeListening | null;
+/** The runtime's deps for a call the turn owner runs: no session factory, since no speech-to-speech session is made (M-6). */
+const turnOwnerDeps = (d: Partial<RuntimeDeps>): RuntimeDeps => d as RuntimeDeps;
+/** What the scripted Decide picks for the next sentence. */
+let pick: { name: string; args: object } = { name: 'stay_silent', args: {} };
+let sentenceNo = 0;
+const savedKey = process.env['OPENAI_API_KEY'];
 
-async function say(userId: string, text: string) {
-  await intake.handle(CALL, { userId, text, at: now });
-  now += 5000;
-  await intake.tick();
+/** A create of a work item, as Decide would call it for "create a work item for <title> and assign it to <who>". */
+const createItem = (title: string, assignee?: string) => ({ name: 'create', args: { kind: 'work-item', fields: { title, ...(assignee ? { assignee } : {}) } } });
+
+/** One spoken request: the listening side's sentence, Decide's pick, and a bounded wait for what the turn owner does with it. */
+async function say(userId: string, text: string, picked: { name: string; args: object }) {
+  pick = picked;
+  const before = { actions: mockPosts.actions.length, replies: mockPosts.replies.length, proposals: (await proposals()).length };
+  sentenceNo += 1;
+  now += 5000; // the sentence ends after the session started (its end is on the session's clock)
+  listening!.emit('sentence', { userId, sentenceId: `s${sentenceNo}`, text, startMs: 0, endMs: 1200, named: true });
+  for (let i = 0; i < 25; i += 1) {
+    await new Promise<void>((r) => setTimeout(r, 20)); await flush();
+    if (mockPosts.actions.length > before.actions || mockPosts.replies.length > before.replies || (await proposals()).length > before.proposals) break;
+  }
   await flush();
 }
 const proposals = () => store.listProposals(CALL);
@@ -56,11 +78,15 @@ beforeEach(async () => {
   const source = new MockTranscriptSource();
   intake = new LineIntake(store, { clock: () => now, tickMs: 0, source: () => source });
   intake.start(CALL);
-  runtime = new AssistantRuntime({
-    store: () => store, intake: () => intake, clock: () => now, makeSession: () => new ScriptedSession(() => now),
+  process.env['OPENAI_API_KEY'] = 'test-key';
+  _setTextFetch(async () => ({ status: 200, text: async () => JSON.stringify({ output: [{ type: 'function_call', name: pick.name, arguments: JSON.stringify(pick.args) }] }) }));
+  listening = null;
+  runtime = new AssistantRuntime(turnOwnerDeps({
+    store: () => store, intake: () => intake, clock: () => now,
+    handsfree: (_call: unknown, clock: HandsfreeClock) => { listening = new FakeListening(clock as unknown as FakeClock); return { listening: listening as never }; },
     rolesOf: async (u) => (u === CAROL ? [] : ['member']), actionAllowed: async () => true, mayDecide: async () => false,
     directory: async () => [{ userId: DANA, name: 'Dana Reyes' }, { userId: 'u-dan', name: 'Dan Okafor' }, { userId: 'u-danw', name: 'Dan Wu' }],
-  }, { tickMs: 0 });
+  }), { tickMs: 0 });
   setAssistantRuntime(runtime);
   await store.create({
     callId: CALL, tenant: 'orgiq', lobby: 'orgiq:initiative:p-auth', initiativeId: 'p-auth', state: 'listening', invitedBy: ALICE, invitedAt: now,
@@ -69,11 +95,14 @@ beforeEach(async () => {
   });
   await runtime.start({ callId: CALL, tenant: 'orgiq', inviterId: ALICE, roster: ['Alice Moreau', 'Bob Ito', 'Carol Ndiaye'], recordName: 'Auth Migration' });
 });
-afterEach(async () => { setAssistantRuntime(null); intake.dispose(); setAssistantStore(null); });
+afterEach(async () => {
+  setAssistantRuntime(null); await runtime.dispose(); intake.dispose(); setAssistantStore(null); _setTextFetch(null);
+  if (savedKey === undefined) delete process.env['OPENAI_API_KEY']; else process.env['OPENAI_API_KEY'] = savedKey;
+});
 
 describe('a write that names another person', () => {
   it('a work item assigned to Bob is a proposal needing Bob, run by Alice: no card, no turn, Milo says whose consent it needs', async () => {
-    await say(ALICE, 'Milo, create a work item for the cutover runbook and assign it to Bob');
+    await say(ALICE, 'Milo, create a work item for the cutover runbook and assign it to Bob', createItem('the cutover runbook', 'Bob'));
     expect(mockPosts.actions).toEqual([]);
     expect(await store.listTurns(CALL)).toEqual([]);
     const [p] = await proposals();
@@ -89,21 +118,21 @@ describe('a write that names another person', () => {
   });
 
   it('assigned to the asker (by "me" or by name) keeps the asker\'s card', async () => {
-    await say(ALICE, 'Milo, create a work item for the cutover runbook and assign it to me');
-    await say(ALICE, 'Milo, create a work item for the release notes and assign it to Alice Moreau');
+    await say(ALICE, 'Milo, create a work item for the cutover runbook and assign it to me', createItem('the cutover runbook', ALICE));
+    await say(ALICE, 'Milo, create a work item for the release notes and assign it to Alice Moreau', createItem('the release notes', 'Alice Moreau'));
     expect(mockPosts.actions.map((a) => a.askedBy)).toEqual([ALICE, ALICE]);
     expect(await proposals()).toEqual([]);
   });
 
   it('no assignee keeps the asker\'s card', async () => {
-    await say(ALICE, 'Milo, create a work item for the cutover runbook');
+    await say(ALICE, 'Milo, create a work item for the cutover runbook', createItem('the cutover runbook'));
     expect(mockPosts.actions).toHaveLength(1);
     expect(mockPosts.actions[0]!.summary).toBe('Create a work item titled "the cutover runbook"');
     expect(await proposals()).toEqual([]);
   });
 
   it('a person not in the call is found in the directory: a proposal, and a notification with no words of it', async () => {
-    await say(ALICE, 'Milo, create a work item for the cutover runbook and assign it to Dana Reyes');
+    await say(ALICE, 'Milo, create a work item for the cutover runbook and assign it to Dana Reyes', createItem('the cutover runbook', 'Dana Reyes'));
     const [p] = await proposals();
     expect(p).toMatchObject({ named: [DANA], executor: ALICE });
     await flush();
@@ -113,17 +142,16 @@ describe('a write that names another person', () => {
   });
 
   it('a name that matches nobody, or several people, is refused: no proposal, no card', async () => {
-    await say(ALICE, 'Milo, create a work item for the cutover runbook and assign it to Zed');
-    await say(ALICE, 'Milo, create a work item for the release notes and assign it to Dan');
+    await say(ALICE, 'Milo, create a work item for the cutover runbook and assign it to Zed', createItem('the cutover runbook', 'Zed'));
+    await say(ALICE, 'Milo, create a work item for the release notes and assign it to Dan', createItem('the release notes', 'Dan'));
     expect(await proposals()).toEqual([]);
     expect(mockPosts.actions).toEqual([]);
-    expect(sessionOf((await store.get(CALL))!).refusedCalls).toBe(2);
   });
 });
 
 describe('the consent it needs', () => {
   beforeEach(async () => {
-    await say(ALICE, 'Milo, create a work item for the cutover runbook and assign it to Bob');
+    await say(ALICE, 'Milo, create a work item for the cutover runbook and assign it to Bob', createItem('the cutover runbook', 'Bob'));
     proposalsNow = await proposals();
   });
 

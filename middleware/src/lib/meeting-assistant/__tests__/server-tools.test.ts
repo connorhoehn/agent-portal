@@ -1,5 +1,5 @@
 // Milo's server tools are a registry (server-tools.ts): a family nobody else knows registers one tool in a few lines, and the
-// orchestrator runs it through the scripted session with no change to the orchestrator and nothing of the interviews tenant.
+// turn owner runs it (turn/act.ts) with no change to the orchestrator and nothing of the interviews tenant.
 // This is the test to copy when adding a family (docs/interviews-tenant-plan.md, "Adding a Milo tool").
 jest.mock('../../../config.js', () => ({ config: { region: 'us-east-1', auth: {}, cognito: {}, mock: { aurora: true }, meetingAssistant: { enabled: true, transcriptRetentionDays: 30 } } }));
 jest.mock('../../../providers/identity.js', () => ({ getUser: jest.fn(async () => null) }));
@@ -21,7 +21,6 @@ jest.mock('../chat.js', () => ({
 import { LineIntake } from '../intake.js';
 import { MemoryAssistantStore } from '../store.js';
 import { MockTranscriptSource } from '../transcript-source.js';
-import { addScriptRules } from '../scripted-session.js';
 import { setAssistantStore } from '../store-select.js';
 import { DEFAULT_POLICY, registerMeetingAssistantPolicy } from '../policy.js';
 import { VOICE_TOOLS } from '../../voice/catalogue.js';
@@ -53,16 +52,13 @@ let store: MemoryAssistantStore;
 let intake: LineIntake;
 let offTools: () => void;
 let offPolicy: () => void;
-let offRules: () => void;
 
 beforeAll(() => {
   offTools = registerServerTools(STANDUP);
   // The family's policy spreads in the tool answers and writes no tool code of its own.
   offPolicy = registerMeetingAssistantPolicy(FAMILY, { ...DEFAULT_POLICY, id: 'standup', relaysLiveSpeech: () => false, ...serverToolPolicy(FAMILY) });
-  // The scripted session's stand-in for the background agent: "the agenda" calls the tool.
-  offRules = addScriptRules([{ id: 'standup-agenda', match: /\bagenda\b/i, run: () => ({ call: { name: 'read_agenda', args: {} } }) }]);
 });
-afterAll(() => { offRules(); offPolicy(); offTools(); });
+afterAll(() => { offPolicy(); offTools(); });
 beforeEach(() => {
   now = Date.parse('2026-11-18T09:00:00.000Z'); mockApproved.length = 0; mockTrace.length = 0; logged.length = 0; resetServerTools();
   store = new MemoryAssistantStore(); setAssistantStore(store);

@@ -14,10 +14,9 @@ jest.mock('../chat.js', () => ({
 }));
 
 import { MemoryAssistantStore } from '../store.js';
-import { AssistantRuntime, setAssistantRuntime } from '../orchestrator.js';
+import { AssistantRuntime, setAssistantRuntime, type RuntimeDeps } from '../orchestrator.js';
 import { buildProposal, createProposal, onProposalChanged, respondToProposal } from '../proposals.js';
 import { failedSentence, PROPOSAL_TURN_TTL_MS } from '../proposal-run.js';
-import { ScriptedSession } from '../scripted-session.js';
 import { newAssistantSession, type AssistantRecord, type ProposalOutcome } from '../types.js';
 import type { LineIntake } from '../intake.js';
 
@@ -33,6 +32,8 @@ let runtime: AssistantRuntime;
 let roles: Record<string, string[]>;
 let deciders: Set<string>;
 let allowed: boolean;
+/** The runtime's deps with no session factory: running a proposal needs no started call, and no speech-to-speech session (M-6). */
+const runtimeDeps = (d: Partial<RuntimeDeps>): RuntimeDeps => d as RuntimeDeps;
 
 const record = (over: Partial<AssistantRecord> = {}): AssistantRecord => ({
   callId: CALL, tenant: 'orgiq', lobby: 'orgiq:initiative:p-auth', initiativeId: 'p-auth', state: 'listening', invitedBy: PRIYA,
@@ -59,10 +60,10 @@ beforeEach(async () => {
   deciders = new Set([PRIYA]); allowed = true;
   store = new MemoryAssistantStore();
   await store.create(record());
-  runtime = new AssistantRuntime({
-    store: () => store, intake: () => ({}) as unknown as LineIntake, clock: () => now, makeSession: () => new ScriptedSession(() => now),
+  runtime = new AssistantRuntime(runtimeDeps({
+    store: () => store, intake: () => ({}) as unknown as LineIntake, clock: () => now,
     rolesOf: async (u) => roles[u] ?? [], actionAllowed: async () => allowed, mayDecide: async (u, _t, initiative) => initiative === 'p-auth' && deciders.has(u),
-  }, { tickMs: 0 });
+  }), { tickMs: 0 });
   setAssistantRuntime(runtime);
 });
 afterEach(() => { setAssistantRuntime(null); });

@@ -1,6 +1,6 @@
 // The PCM sink's rules (docs/meeting-assistant-design.md decisions 1, 2, 8, 9), against the real runtime, store, intake and mixer
-// with a stand-in provider session: the token, the participant map, the acknowledgement gate, pause and leave, session replacement,
-// and who a transcript piece is attributed to when it is made from the audio the provider actually received.
+// on the turn owner, with a fake listening side (handsfree-fakes.ts) standing in for the per-person transcription: the token, the
+// participant map, the acknowledgement gate, pause and leave, and whose audio the listening side is handed.
 jest.mock('../../../config.js', () => ({ config: { region: 'us-east-1', auth: {}, cognito: {}, mock: { aurora: true }, meetingAssistant: { enabled: true, transcriptRetentionDays: 30 } } }));
 jest.mock('../../../providers/identity.js', () => ({ getUser: jest.fn(async () => null) }));
 jest.mock('../chat.js', () => ({
@@ -10,12 +10,13 @@ jest.mock('../chat.js', () => ({
 
 import { createHash } from 'node:crypto';
 import { AudioIntake, hashToken } from '../audio-intake.js';
-import { FRAME_MS, OUT_RATE, int16ToPcm, pcmToInt16 } from '../mixer.js';
+import { int16ToPcm, pcmToInt16 } from '../mixer.js';
 import { LineIntake } from '../intake.js';
 import { MemoryAssistantStore } from '../store.js';
 import { MockTranscriptSource } from '../transcript-source.js';
-import { AssistantRuntime, type StartContext } from '../orchestrator.js';
-import { SessionEmitter, SessionTextUnsupported, type LiveMeetingSession, type SessionStartInput } from '../session.js';
+import { AssistantRuntime, type RuntimeDeps, type StartContext } from '../orchestrator.js';
+import type { HandsfreeClock } from '../handsfree/types.js';
+import { FakeListening, type FakeClock } from './handsfree-fakes.js';
 import { newAssistantSession, sessionOf } from '../types.js';
 import { setAssistantStore } from '../store-select.js';
 
@@ -23,32 +24,11 @@ const CALL = 'call-1', ARN = 'arn:aws:ivs:us-east-1:000000000000:channel/room-1'
 const ANA = 'u-ana', BEN = 'u-ben', CY = 'u-cy', DEE = 'u-dee';
 const PID = { ana: `${ANA}-lq1a2b`, ben: `${BEN}-lq1a2c`, cy: `${CY}-lq1a2d`, dee: `${DEE}-lq1a2e` };
 const T0 = Date.parse('2026-11-13T12:00:00.000Z');
-const flush = async () => { for (let i = 0; i < 6; i += 1) await new Promise<void>((r) => setImmediate(r)); };
 
-class FakeSession extends SessionEmitter implements LiveMeetingSession {
-  readonly kind = 'openai' as const; readonly acceptsText = false;
-  readonly frames: Buffer[] = [];
-  async start(_i: SessionStartInput) { /* nothing */ }
-  appendAudio(b: Buffer) { this.frames.push(b); }
-  pendingInputText() { return ''; }
-  sendText(): void { throw new SessionTextUnsupported(); }
-  answerToolCall() { return false; } appendContext() { return true; }
-  async close() { this.emit('closed', { reason: 'closed' }); }
-  hear(text: string, startMs: number, endMs: number) { this.emit('inputTranscript', { text, startMs, endMs }); }
-  drop() { this.emit('closed', { reason: 'socket-closed' }); }
-  /** What the provider heard: the voiced spans of the frames it received, on the session timeline. */
-  spans(): Array<{ startMs: number; endMs: number }> {
-    const out: Array<{ startMs: number; endMs: number }> = [];
-    this.frames.forEach((f, k) => {
-      const s = pcmToInt16(f); let sum = 0; for (const v of s) sum += v * v;
-      if (Math.sqrt(sum / s.length) > 400) {
-        const last = out[out.length - 1];
-        if (last && last.endMs === k * FRAME_MS) last.endMs = (k + 1) * FRAME_MS; else out.push({ startMs: k * FRAME_MS, endMs: (k + 1) * FRAME_MS });
-      }
-    });
-    return out;
-  }
-}
+/** The runtime's deps for a call the turn owner runs: no session factory, since no speech-to-speech session is made (M-6). */
+const turnOwnerDeps = (d: Partial<RuntimeDeps>): RuntimeDeps => d as RuntimeDeps;
+/** Is there voice in a placed chunk (a tap sends nothing in silence, but the mixer may place a quiet tail)? */
+const voiced = (pcm: Buffer): boolean => { const v = pcmToInt16(pcm); let sum = 0; for (const x of v) sum += x * x; return v.length > 0 && Math.sqrt(sum / v.length) > 400; };
 
 const sine = (hz: number, ms: number, phase = 0): Buffer => int16ToPcm(Int16Array.from({ length: Math.round(ms * 16) }, (_, i) => Math.round(8000 * Math.sin(2 * Math.PI * hz * ((i + phase) / 16000)))));
 const headers = (participantId: string, over: Partial<Record<string, string>> = {}) => ({ channelArn: ARN, participantId, sampleRate: '16000', encoding: 'pcm_s16le', channels: '1', ...over });
@@ -59,20 +39,28 @@ let source: MockTranscriptSource;
 let intake: LineIntake;
 let audio: AudioIntake;
 let runtime: AssistantRuntime;
-let sessions: FakeSession[];
+let listening: FakeListening | null;
+/** What the listening side was handed, person by person, on the session's clock. */
+let placed: Array<{ userId: string; atMs: number; voiced: boolean }>;
 let token: string;
 const ctx: StartContext = { callId: CALL, tenant: 'orgiq', inviterId: ANA, roster: ['Ana', 'Ben', 'Cy'], recordName: null };
-const session = () => sessions[sessions.length - 1]!;
+/** The people whose voice reached the listening side, in the order they were first heard. */
+const heardWho = () => [...new Set(placed.filter((p) => p.voiced).map((p) => p.userId))];
 
 async function setUp(acked: string[]): Promise<void> {
-  now = T0; sessions = [];
+  now = T0; listening = null; placed = [];
   store = new MemoryAssistantStore(); setAssistantStore(store);
   source = new MockTranscriptSource();
   intake = new LineIntake(store, { clock: () => now, tickMs: 0, source: () => source });
   intake.start(CALL);
   audio = new AudioIntake(() => store, { clock: () => now, tickMs: 0 });
-  runtime = new AssistantRuntime({ store: () => store, intake: () => intake, clock: () => now, makeSession: () => { const s = new FakeSession(); sessions.push(s); return s; },
-    rolesOf: async () => ['member'], audio }, { tickMs: 0 });
+  // The call's policy (Work's) has the turn contract, so the turn owner hears it; no speech-to-speech session is ever made.
+  runtime = new AssistantRuntime(turnOwnerDeps({ store: () => store, intake: () => intake, clock: () => now, rolesOf: async () => ['member'], audio,
+    handsfree: (_call: unknown, clock: HandsfreeClock) => {
+      listening = new FakeListening(clock as unknown as FakeClock);
+      listening.on('frame', (e) => { placed.push({ userId: e.userId, atMs: e.atMs, voiced: voiced(e.pcm) }); });
+      return { listening: listening as never };
+    } }), { tickMs: 0 });
   await store.create({
     callId: CALL, tenant: 'orgiq', lobby: 'orgiq:dm:a:b:c', initiativeId: null, state: 'listening', invitedBy: ANA, invitedAt: now, pausedBy: null, leftAt: null, leftBy: null,
     acked, attendees: [ANA, BEN, CY], presentAtInvite: [ANA, BEN, CY], requests: 0, linesStored: 0, nextSeq: 1, pendingRequests: [], session: newAssistantSession(3600),
@@ -184,7 +172,7 @@ describe('who a participant is', () => {
     expect(audio.accept(token, headers('stranger-1'), sine(300, 200))).toBe('unmapped');
     expect(audio.accept(token, headers(''), sine(300, 200))).toBe('unmapped');
     await quiet(1000);
-    expect(session().frames.every((f) => f.every((b) => b === 0))).toBe(true);
+    expect(placed).toEqual([]);
     await audio.flush(CALL);
     expect(sessionOf((await store.get(CALL))!).unmappedChunks).toBe(3);
   });
@@ -230,16 +218,12 @@ describe('who a participant is', () => {
 });
 
 describe('the acknowledgement gate (decision 8)', () => {
-  it('audio from someone who has not acknowledged is dropped before the timeline and the mixer', async () => {
+  it('audio from someone who has not acknowledged is dropped before the mixer and the listening side', async () => {
     await setUp([ANA]); // the inviter only: Ben and Cy have not acknowledged
     expect(await speak('ben', 300, 1000)).toEqual(Array(5).fill('unacked'));
     await quiet(1500);
-    expect(session().frames.every((f) => f.every((b) => b === 0))).toBe(true);
-    expect(session().spans()).toEqual([]);
-    // ...and the timeline never saw him: a piece spoken over that time has no speaker.
-    session().hear('I think the cookie is wrong', 200, 1100);
-    await flush();
-    expect((await store.lines(CALL, 0, 5)).map((l) => l.userId)).toEqual([null]);
+    expect(placed).toEqual([]);
+    expect(listening!.opened).toEqual([]);
     await audio.flush(CALL);
     expect(sessionOf((await store.get(CALL))!).unackedChunks).toBe(5);
   });
@@ -250,6 +234,8 @@ describe('the acknowledgement gate (decision 8)', () => {
     await store.ack(CALL, BEN);
     await audio.refresh(CALL);
     expect(await speak('ben', 300, 400)).toEqual(['mixed', 'mixed']);
+    await quiet(1000);
+    expect(heardWho()).toEqual([ANA, BEN]);
   });
 
   it('while paused every chunk is dropped even before the session is torn down, and after leaving the token is dead', async () => {
@@ -259,28 +245,25 @@ describe('the acknowledgement gate (decision 8)', () => {
     expect(await speak('ana', 300, 400)).toEqual(['not-listening', 'not-listening']);
     await runtime.pause(CALL);
     expect(audio.accept(token, headers(PID.ana), sine(300, 200))).toBe('unknown');
-    expect(session().spans()).toEqual([]);
+    expect(placed).toEqual([]);
   });
 });
 
-describe('time base, timeline and attribution (decision 2)', () => {
+describe('each person\'s audio reaches the listening side as their own (decision 2)', () => {
   beforeEach(() => setUp([ANA, BEN, CY]));
 
-  it('three speakers taking turns give three lines, each with the right person', async () => {
+  it('three speakers taking turns are handed over person by person, in order, on one time base', async () => {
     await speak('ana', 220, 1600); await quiet(1000);
     await speak('ben', 360, 1400); await quiet(1000);
     await speak('cy', 510, 1800); await quiet(1500);
-    const spans = session().spans();
-    expect(spans).toHaveLength(3);
-    ['one', 'two', 'three'].forEach((text, i) => session().hear(text, spans[i]!.startMs, spans[i]!.endMs));
-    await flush();
-    const lines = await store.lines(CALL, 0, 10);
-    expect(lines.map((l) => [l.text, l.userId])).toEqual([['one', ANA], ['two', BEN], ['three', CY]]);
-    expect(lines.every((l) => l.speakers === undefined)).toBe(true);
-    expect(lines[0]).toMatchObject({ startMs: spans[0]!.startMs, endMs: spans[0]!.endMs });
+    expect(heardWho()).toEqual([ANA, BEN, CY]);
+    const first = (who: string) => placed.find((p) => p.userId === who && p.voiced)!.atMs;
+    const last = (who: string) => [...placed].reverse().find((p) => p.userId === who && p.voiced)!.atMs;
+    expect(last(ANA)).toBeLessThan(first(BEN));
+    expect(last(BEN)).toBeLessThan(first(CY));
   });
 
-  it('overlapping speech stores both people in `speakers`, the one heard longest first', async () => {
+  it('overlapping speech hands both people over, each on their own lane, at the same moments', async () => {
     // Ana starts, Ben joins in half way: 200 ms steps, both sending.
     for (let t = 0; t < 2400; t += 200) {
       audio.accept(token, headers(PID.ana), sine(220, 200, t * 16));
@@ -288,38 +271,16 @@ describe('time base, timeline and attribution (decision 2)', () => {
       now += 200; await audio.tick();
     }
     await quiet(1500);
-    const spans = session().spans();
-    expect(spans).toHaveLength(1);
-    session().hear('both at once', spans[0]!.startMs, spans[0]!.endMs);
-    await flush();
-    const [line] = await store.lines(CALL, 0, 5);
-    expect(line!.userId).toBe(ANA);
-    expect([...line!.speakers!].sort()).toEqual([ANA, BEN]);
+    expect(heardWho()).toEqual([ANA, BEN]);
+    const at = (who: string) => new Set(placed.filter((p) => p.userId === who && p.voiced).map((p) => p.atMs));
+    const both = [...at(BEN)].filter((ms) => at(ANA).has(ms));
+    expect(both.length).toBeGreaterThan(0);
   });
 
-  it('a replaced session starts a new time base and the same tap keeps working: the next speaker is still attributed', async () => {
-    await speak('ana', 220, 1000); await quiet(1500);
-    const first = session();
-    expect(first.spans()).toHaveLength(1);
-    first.drop(); await flush();
-    expect(sessions).toHaveLength(2);
-    expect(audio.admit(token, ARN)).toBe('ok'); // the tap was not re-armed: the token still lives
-    await speak('ben', 360, 1000); await quiet(1500);
-    const second = session();
-    expect(second).not.toBe(first);
-    const spans = second.spans();
-    expect(spans).toHaveLength(1);
-    expect(spans[0]!.startMs).toBeLessThan(2500); // measured from the new session's own start
-    second.hear('after the reconnect', spans[0]!.startMs, spans[0]!.endMs);
-    await flush();
-    const lines = await store.lines(CALL, 0, 10);
-    expect(lines[lines.length - 1]).toMatchObject({ text: 'after the reconnect', userId: BEN });
-  });
-
-  it('sends the provider silence between utterances, one 100 ms 24 kHz frame per 100 ms of wall time', async () => {
+  it('the listening side is ticked once per 100 ms of wall time, silence included', async () => {
+    const before = listening!.ticks;
     await quiet(2000);
-    expect(session().frames).toHaveLength(20);
-    expect(session().frames.every((f) => f.length === (OUT_RATE * FRAME_MS) / 1000 * 2)).toBe(true);
+    expect(listening!.ticks - before).toBe(20);
   });
 });
 
