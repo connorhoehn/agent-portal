@@ -7,9 +7,6 @@
 
 export const DEMO_DATA_LABEL = 'Demo data';
 
-export const DEMO_DATA_SENTENCE =
-  'These figures are sample data written for the demo. They do not change when you use the app.';
-
 export interface HealthMocks { mocks?: Record<string, boolean> }
 
 /** Fixture-backed: the observability tables (Aurora), the runtime fleet (AgentCore) or the metrics (CloudWatch) are mocked. */

@@ -3,10 +3,10 @@
 // owns the scope — Accept, Reject (a note is required) and Merge into another runbook. Everyone else
 // reads it with an AccessNotice. A refused write says why in a sentence, never a bare status.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { AccessNotice, ChangeReviewCard, SourceList } from '@connorhoehn/ui-components';
+import { AccessNotice, SourceList, type ChangeApplyOutcome } from '@connorhoehn/ui-components';
 import { DocumentOutline, EditorShell } from '@connorhoehn/ui-components/doc-editor';
 import {
-  Banner, Button, Chip, DetailSection, DiffViewer, FormField, Inline, Input, Select, Spinner, Stack, StatusPill, T,
+  Banner, Button, Chip, DemoDataMark, DetailSection, DiffViewer, FormField, Inline, Input, Select, Spinner, Stack, StatusPill, T,
 } from '@connorhoehn/ui-components/shared';
 import { UnavailableNotice, isNotFoundError } from '../../components/UnavailableNotice';
 import { useFetch } from '../../hooks/useFetch';
@@ -18,7 +18,7 @@ import { ProposalOwnerActions } from './ProposalOwnerActions';
 import { runbookDisplayTitle } from './runbookTitles';
 import { RunbookDocView } from './RunbookDocView';
 import { RunbookFiles } from './RunbookFiles';
-import { ProposalAccept, type ScriptToRead } from './ProposalAccept';
+import { ProposalAcceptCard, type ScriptToRead } from './ProposalAccept';
 import { RunSaid } from './RunSaid';
 import { ProposalReach } from './ProposalReach';
 import { reachTitle, type ProposalReach as ProposalReachData } from './reachModel';
@@ -98,7 +98,6 @@ export function ProposalReview({ pid, published, publishedLoading = false, onOpe
   const [scopeRef, setScopeRef] = useState('');
   const [mergeInto, setMergeInto] = useState('');
   const [busy, setBusy] = useState(false);
-  const [accepting, setAccepting] = useState(false);
   const [unread, setUnread] = useState<string[]>([]);
   const scopeSeeded = useRef(false);
   const { session } = useSession();
@@ -165,7 +164,7 @@ export function ProposalReview({ pid, published, publishedLoading = false, onOpe
   const proposedScope = p.proposed_scope ?? null;
   const widening = needsScope && proposedScope && chosenScope && !sameScope(chosenScope, proposedScope)
     ? { from: scopeLabel(proposedScope, names), to: scopeLabel(chosenScope, names) } : null;
-  const accept = async (scriptsRead: ScriptToRead[], widen: boolean) => {
+  const accept = async (scriptsRead: ScriptToRead[], widen: boolean): Promise<ChangeApplyOutcome> => {
     setRefusal(null); setUnread([]);
     const body: Record<string, unknown> = { expected_version: runbook?.current_version };
     if (needsScope && chosenScope) body['scope'] = chosenScope.kind === 'org' ? { kind: 'org' } : { kind: chosenScope.kind, ref: chosenScope.ref };
@@ -174,14 +173,12 @@ export function ProposalReview({ pid, published, publishedLoading = false, onOpe
     const res = await writeJson<{ code?: string; scripts?: ScriptToRead[]; other_reviewers?: number }>(`/api/runbooks/proposals/${encodeURIComponent(p.id)}/accept`, 'POST', body);
     if (!res.ok) {
       if (res.data?.code === 'SCRIPTS_UNREAD') setUnread((res.data.scripts ?? []).map((x) => x.path));
-      else setAccepting(false);
-      setRefusal(res.data?.code === 'SELF_ACCEPT' && res.data.other_reviewers
+      return { ok: false, message: res.data?.code === 'SELF_ACCEPT' && res.data.other_reviewers
         ? `You dispatched the run that proposed this, and ${res.data.other_reviewers === 1 ? 'one other person' : `${res.data.other_reviewers} other people`} can review it, so one of them decides it.`
-        : refusalMessage(res.status, res.data?.code, res.error));
-      return;
+        : refusalMessage(res.status, res.data?.code, res.error) };
     }
-    setAccepting(false);
     done();
+    return { ok: true };
   };
   const reject = (note: string) => {
     setRefusal(null);
@@ -237,7 +234,7 @@ export function ProposalReview({ pid, published, publishedLoading = false, onOpe
     <EditorShell
       headerInset="page" titleSize="md" titleAs="h1" titleOverflow="wrap"
       title={title}
-      statusPill={<Inline gap="sm"><Chip tone="neutral" size="md">Runbook proposal</Chip><StatusPill tone={PROPOSAL_STATUS_TONE[p.status]} label={proposalStatusLabel(p)} size="sm" />{demo && <Chip tone="warning" size="md" data-testid="proposal-demo-data">Demo data</Chip>}</Inline>}
+      statusPill={<Inline gap="sm"><Chip tone="neutral" size="md">Runbook proposal</Chip><StatusPill tone={PROPOSAL_STATUS_TONE[p.status]} label={proposalStatusLabel(p)} size="sm" /><DemoDataMark show={demo} size="sm" data-testid="proposal-demo-data" /></Inline>}
       subtitle={<T size="xs" tone="tertiary">{`${KIND_LABEL[p.kind]} · ${author.name} · ${relativeTime(p.created_at)}${p.base_version != null ? ` · against v${p.base_version}` : ''}`}</T>}
       surface="plain"
       label="Proposal"
@@ -293,27 +290,25 @@ export function ProposalReview({ pid, published, publishedLoading = false, onOpe
 
         <DetailSection as="h2" variant="heading" title={sectionTitle('summary')} className="border-b border-border pb-6" data-testid="proposal-section-summary">
         <Stack gap="md">
-        <ChangeReviewCard
+        <ProposalAcceptCard
           category={KIND_LABEL[p.kind]}
           author={{ name: author.name, kind: author.kind }}
           pairs={cardPairs}
           rationale={retireRationale(p, title)}
           status={proposalCardStatus(p)}
           {...(open && canReview ? { onReject: reject, rejectReasonRequired: PROPOSAL_REJECT_REASON_REQUIRED } : {})}
-          {...(open && canReview && (p.kind === 'restore' ? retired : !retired) && !p.expired ? { actions: <Button variant="primary" size="sm" onClick={() => setAccepting(true)} data-testid="proposal-accept">{p.kind === 'retire' ? 'Retire this runbook…' : p.kind === 'restore' ? 'Restore this runbook…' : 'Accept…'}</Button> } : {})}
+          acceptLabel={p.kind === 'retire' ? 'Retire this runbook…' : p.kind === 'restore' ? 'Restore this runbook…' : 'Accept…'}
+          accept={open && canReview && (p.kind === 'restore' ? retired : !retired) && !p.expired ? {
+            title: p.kind === 'retire' ? 'Retire this runbook?' : p.kind === 'restore' ? 'Restore this runbook?' : 'Accept this proposal?',
+            scopeSentence: p.kind === 'restore' ? `${title} will be given to runs it applies to again.${runbook ? ` ${scopeInWords(runbook.scope, names)}` : ''}` : p.kind === 'retire' ? `${title} will no longer be given to any run.${runbook ? ` ${scopeInWords(runbook.scope, names)}` : ''}` : chosenScope ? scopeInWords(chosenScope, names) : 'This runbook will be given to runs it applies to.',
+            scripts: data.scripts_to_read ?? [],
+            widening,
+            unread,
+          } : null}
+          onAccept={accept}
           data-testid="proposal-card"
         />
 
-        <ProposalAccept
-          open={accepting}
-          title={p.kind === 'retire' ? 'Retire this runbook?' : p.kind === 'restore' ? 'Restore this runbook?' : 'Accept this proposal?'}
-          scopeSentence={p.kind === 'restore' ? `${title} will be given to runs it applies to again.${runbook ? ` ${scopeInWords(runbook.scope, names)}` : ''}` : p.kind === 'retire' ? `${title} will no longer be given to any run.${runbook ? ` ${scopeInWords(runbook.scope, names)}` : ''}` : chosenScope ? scopeInWords(chosenScope, names) : 'This runbook will be given to runs it applies to.'}
-          scripts={data.scripts_to_read ?? []}
-          widening={widening}
-          unread={unread}
-          onCancel={() => setAccepting(false)}
-          onAccept={accept}
-        />
         <ProposalOwnerActions key={`${p.id}:${p.corrected?.times ?? 0}`} p={p} proposedMarkdown={data.proposed_markdown}
           canWithdraw={!!data.can_withdraw} canCorrect={!!data.can_correct} personName={(id) => names.person(id)}
           onChanged={() => { detail.refresh(); onDecided(); }} />

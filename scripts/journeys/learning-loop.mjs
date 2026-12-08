@@ -347,14 +347,14 @@ async function main() {
     await step('L3: a second persona accepts; the confirmation states the repository; the version names the run', async () => {
       await signIn(NORA);
       await go(page, `/iq/runbooks/proposals/${firstProposalId}`);
-      await page.locator('[data-testid="proposal-accept"]').waitFor({ state: 'visible', timeout: 20000 });
-      await page.locator('[data-testid="proposal-accept"]').click();
-      const dialog = page.locator('[data-testid="accept-panel"]');
+      await page.locator('[data-testid="proposal-card-accept"]').waitFor({ state: 'visible', timeout: 20000 });
+      await page.locator('[data-testid="proposal-card-accept"]').click();
+      const dialog = page.locator('[data-testid="proposal-card-confirm"]');
       await dialog.waitFor({ state: 'visible', timeout: 10000 });
       const said = (await dialog.innerText()).replace(/\s+/g, ' ');
       check(said.includes(`the repository ${REPO}`), `the confirmation does not state the repository: "${said.slice(0, 200)}"`);
       await shots(page, 'l3-confirm');
-      await dialog.locator('[data-testid="accept-confirm"]').click();
+      await dialog.locator('[data-testid="proposal-card-accept-confirm"]').click();
       await page.locator('[data-testid="proposal-decided"]').waitFor({ state: 'visible', timeout: 15000 });
       await go(page, `/iq/runbooks/${LOGOUT_RUNBOOK}?tab=history`);
       const link = page.locator('[data-testid="version-run-1"]');
@@ -433,7 +433,7 @@ async function main() {
       await line.waitFor({ state: 'visible', timeout: 20000 });
       const lineText = (await line.innerText()).replace(/\s+/g, ' ');
       const e = (await getJson('/api/runbooks/evidence')).evidence;
-      check(lineText.includes(`${e.runsGiven} of ${e.runs} runs were given a runbook`) && lineText.includes(`${e.runsSaidFollowed} of those ${e.runsGiven} said they followed one`),
+      check(lineText.includes(`${e.runsGiven} of ${e.runs} runs were given a runbook`) && lineText.includes(`${e.runsSaidFollowed} of ${e.runsGiven} ${e.runsGiven === 1 ? 'run' : 'runs'} said they followed one`),
         `the evidence line does not carry the API's counts (${e.runsGiven} of ${e.runs} given, ${e.runsSaidFollowed} followed): "${lineText.slice(0, 260)}"`);
       check(e.runsSaidFollowed >= 1, 'no run is counted as having followed a runbook');
       await shots(page, 'l6-library-evidence');
@@ -517,11 +517,11 @@ async function main() {
       const refused = await api.post(`${PORTAL}/api/runbooks/proposals/${proposal.id}/accept`, { headers: JSON_HEADERS, data: { expected_version: current.version } });
       check(refused.status() === 409 && (await refused.json()).code === 'SCRIPTS_UNREAD', `accept without a tick answered ${refused.status()}`);
       await go(page, `/iq/runbooks/proposals/${proposal.id}`);
-      await page.locator('[data-testid="proposal-accept"]').waitFor({ state: 'visible', timeout: 20000 });
-      await page.locator('[data-testid="proposal-accept"]').click();
-      const dialog = page.locator('[data-testid="accept-panel"]');
+      await page.locator('[data-testid="proposal-card-accept"]').waitFor({ state: 'visible', timeout: 20000 });
+      await page.locator('[data-testid="proposal-card-accept"]').click();
+      const dialog = page.locator('[data-testid="proposal-card-confirm"]');
       await dialog.waitFor({ state: 'visible', timeout: 10000 });
-      const confirm = dialog.locator('[data-testid="accept-confirm"]');
+      const confirm = dialog.locator('[data-testid="proposal-card-accept-confirm"]');
       check(await confirm.isDisabled(), 'Accept is enabled before the script is ticked');
       check(/scripts\/walk-plan\.mjs/.test(await dialog.innerText()), 'the dialog does not list the script by path');
       await shots(page, 'l12-unticked');

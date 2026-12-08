@@ -13,7 +13,7 @@ import { writeJson } from '../../lib/writeJson';
 import { toastError, toastPending, toastSuccess } from '../../lib/toastStore';
 import { useParams, useSearchParams } from 'react-router';
 import {
-  Banner, Button, Chip, DataTable, DetailPage, DetailSection, EmptyState, Inline, KeyValue, LoadingState, MetaLine, Stack, T,
+  Banner, Button, Chip, DataTable, DemoDataMark, DetailPage, DetailSection, EmptyState, Inline, KeyValue, LoadingState, MetaLine, Stack, T,
   type DataTableColumn, type DetailPageTab,
 } from '@connorhoehn/ui-components/shared';
 import { ReadOnlyDocument } from '../../components/documents/ReadOnlyDocument';
@@ -123,7 +123,7 @@ export default function RunPage() {
         <Inline gap="xs" align="center" wrap>
           <Chip tone={shownOutcome(report.outcome, change?.status).tone} size="xs" data-testid="run-outcome">{shownOutcome(report.outcome, change?.status).label}</Chip>
           {simulated && exampleFigure(booked, (n) => usd(n)) && <T size="xs" tone="secondary" title={EXAMPLE_FIGURE_HINT} data-testid="run-example-figure">{exampleFigure(booked, (n) => usd(n))}</T>}
-          {simulated && <Chip tone="neutral" size="xs" data-testid="run-demo-data">Demo data</Chip>}
+          <DemoDataMark show={simulated} sentence={DEMO_SENTENCE} data-testid="run-demo-data" />
         </Inline>
       ) : endedWithoutReport ? (
         <Chip tone={OUTCOME_TONE[endedWithoutReport]} size="xs" data-testid="run-outcome">{OUTCOME_LABEL[endedWithoutReport]}</Chip>
@@ -168,7 +168,7 @@ function BriefSection({ feed }: { feed: ReturnType<typeof useFetch<{ brief: Brie
   if (!feed.data) return <LoadingState label="Loading brief…" />;
   const { brief } = feed.data;
   return (
-    <Stack gap="sm" className="h-[70vh] min-h-96" data-testid="run-brief">
+    <Stack gap="sm" data-testid="run-brief">
       <Inline justify="between" align="center" gap="md" wrap>
         <T size="xs" tone="secondary">{`The text this run was given · ${brief.used_tokens.toLocaleString('en-US')} of ${brief.budget_tokens.toLocaleString('en-US')} tokens · saved ${relativeTime(brief.assembled_at)}`}</T>
         <Button size="sm" variant="secondary" data-testid="run-brief-copy"
@@ -271,9 +271,9 @@ function RunbooksSection({ report, offer, names }: { report: RunReportRow | null
   }
   const columns: DataTableColumn<RunbookRow>[] = [
     { key: 'title', header: 'Runbook', render: (r) => <RecordLink to={`/iq/runbooks/${encodeURIComponent(r.id)}`}><T size="sm">{r.title}</T></RecordLink> },
-    { key: 'reason', header: 'Why it was given', render: (r) => <T size="sm" tone={r.reason ? 'primary' : 'tertiary'} className="block max-w-[26rem] whitespace-normal">{r.reason ?? '—'}</T> },
+    { key: 'reason', header: 'Why it was given', wrap: 'prose', maxWidth: '26rem', render: (r) => <T size="sm" tone={r.reason ? 'primary' : 'tertiary'}>{r.reason ?? '—'}</T> },
     { key: 'said', header: 'What the run did with it', width: '176px', render: (r) => <Chip tone={r.tone} size="xs">{r.said}</Chip> },
-    { key: 'note', header: 'Why, or where it departed', render: (r) => <T size="sm" className="block max-w-[22rem] whitespace-normal">{[r.wrongStep, r.note].filter((x) => x !== '—').join(' · ') || '—'}</T> },
+    { key: 'note', header: 'Why, or where it departed', wrap: 'prose', maxWidth: '22rem', render: (r) => <T size="sm">{[r.wrongStep, r.note].filter((x) => x !== '—').join(' · ') || '—'}</T> },
   ];
   return (
     <Stack gap="sm" data-testid="run-runbooks">
@@ -296,7 +296,7 @@ function LearnedSection({ report, names, simulated }: { report: RunReportRow | n
   const learned = report.learned?.trim() ?? '';
   return (
     <Stack gap="md" data-testid="run-learned">
-      {simulated && <Banner variant="info" layout="callout" data-testid="run-learned-demo"><Inline gap="sm" align="center" wrap><Chip tone="neutral" size="xs">Demo data</Chip><T size="sm">{DEMO_SENTENCE}</T></Inline></Banner>}
+      {simulated && <Banner variant="info" layout="callout" data-testid="run-learned-demo"><Inline gap="sm" align="center" wrap><DemoDataMark sentence={null} data-testid="run-learned-demo-mark" /><T size="sm">{DEMO_SENTENCE}</T></Inline></Banner>}
       <DetailSection as="h2" first title="What the run learned" data-testid="run-learned-sentence">
         <T size="sm" wrap tone={learned ? 'primary' : 'secondary'}>{learned || 'The run did not name anything worth keeping.'}</T>
       </DetailSection>

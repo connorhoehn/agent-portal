@@ -43,7 +43,7 @@ export function BriefDocument({ brief, frozen, onOpen, skills, presentation = 'p
         </Inline>
         {!frozen && <T size="xs" tone="secondary">Preview · A run saves its own copy when it starts.</T>}
       </Stack>
-      <ReadOnlyDocument markdown={markdown} presentation={presentation} testId="brief-markdown" onOpen={onOpen} />
+      <ReadOnlyDocument markdown={markdown} presentation={presentation} fit={presentation === 'pane' ? 'parent' : 'content'} testId="brief-markdown" onOpen={onOpen} />
     </Stack>
   );
 }

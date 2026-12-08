@@ -2,7 +2,7 @@
 // report the same way: the report list joined to names the portal already reads (the queue's job title, the
 // façade's bot name, a governed run's work item, the initiative's name), and the columns that print it.
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Chip, Inline, StatusDot, T, type DataTableColumn } from '@connorhoehn/ui-components/shared';
+import { Chip, DemoDataMark, Inline, StatusDot, T, type DataTableColumn } from '@connorhoehn/ui-components/shared';
 import { useFetch } from '../../hooks/useFetch';
 import { usd } from '../../lib/format';
 import { relativeTime } from '../../lib/relativeTime';
@@ -102,7 +102,7 @@ export function runColumns(only?: ReadonlyArray<string>): DataTableColumn<RunRow
         return (
           <Inline gap="xs" align="center" wrap={false} data-testid="run-cost-example">
             {example && <T size="sm" title={EXAMPLE_FIGURE_HINT}>{example}</T>}
-            <Chip tone="neutral" size="xs">Demo data</Chip>
+            <DemoDataMark sentence="This run was simulated, so its figure is an example." data-testid="run-cost-demo-data" />
           </Inline>
         );
       }

@@ -141,7 +141,7 @@ export default function ConfigurationPage() {
     { key: 'title', header: 'Item', render: (i) => <T size="sm" title={i.title} className="block max-w-[16rem] truncate">{i.title}</T> },
     { key: 'change', header: 'Change', render: (i) => <T size="sm">{i.pendingChange!.added ? `New item: ${settingsLabel({}, i)}` : `${settingsLabel({}, i)} → ${settingsLabel(i.pendingChange!, i)}`}</T> },
     { key: 'proposedBy', header: 'Proposed by', render: (i) => <T size="sm">{`${i.pendingChange!.proposedBy?.displayName ?? 'Someone'} · ${relativeTime(i.pendingChange!.proposedAt)}`}</T> },
-    { key: 'reason', header: 'Reason', render: (i) => <T as="p" size="sm" wrap className="m-0 block max-w-[20rem] whitespace-normal break-words">{i.pendingChange!.reason}</T> },
+    { key: 'reason', header: 'Reason', wrap: 'prose', maxWidth: '20rem', render: (i) => <T size="sm">{i.pendingChange!.reason}</T> },
     {
       key: 'decide', header: 'Decision', width: '300px',
       render: (i) => i.pendingChange!.can.decide ? (

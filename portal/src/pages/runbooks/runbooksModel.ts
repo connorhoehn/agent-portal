@@ -1,3 +1,4 @@
+import type { EvidencePart } from '@connorhoehn/ui-components/shared';
 import { runbookDisplayTitle } from './runbookTitles.ts';
 // Pure model of the Runbooks destination:
 // hrefs, list grouping, health, proposal rows, evidence sentences, the step markers
@@ -214,16 +215,22 @@ export const sameScope = (a: RunbookScope, b: RunbookScope) => a.kind === b.kind
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 /** The evidence line at the top of Library: every figure with its count, none as a bare percentage. */
-export function evidenceSentences(e: LoopEvidence): string[] {
-  const out: string[] = [];
-  if (e.runs === 0) out.push(`In the last ${e.windowDays} days no run has reported.`);
-  else if (e.runsGiven === 0) out.push(`In the last ${e.windowDays} days ${plural(e.runs, 'run')} reported and none was given a runbook.`);
+/**
+ * The loop's evidence as the library's `EvidenceLine` sentences: every figure carries the count it comes from.
+ * The first sentence opens with "In the last N days" (the line's `windowDays`).
+ */
+export function evidenceSentences(e: LoopEvidence): EvidencePart[][] {
+  const out: EvidencePart[][] = [];
+  if (e.runs === 0) out.push(['no run has reported.']);
+  else if (e.runsGiven === 0) out.push([{ of: e.runs, unit: 'run' }, 'reported and none was given a runbook.']);
   else {
-    out.push(`In the last ${e.windowDays} days ${e.runsGiven} of ${plural(e.runs, 'run')} ${e.runsGiven === 1 ? 'was' : 'were'} given a runbook.`);
-    out.push(`${e.runsSaidFollowed} of those ${e.runsGiven} said they followed one${e.runsSaidFollowed > 0 ? `, and ${e.runsSaidFollowedDone} of those ${e.runsSaidFollowed} finished done` : ''}.`);
+    out.push([{ count: e.runsGiven, of: e.runs, unit: 'run' }, `${e.runsGiven === 1 ? 'was' : 'were'} given a runbook.`]);
+    out.push(e.runsSaidFollowed > 0
+      ? ['Of those,', { count: e.runsSaidFollowed, of: e.runsGiven, unit: 'run' }, 'said they followed one, and', { count: e.runsSaidFollowedDone, of: e.runsSaidFollowed, unit: 'run' }, 'finished done.']
+      : ['Of those,', { count: 0, of: e.runsGiven, unit: 'run' }, 'said they followed one.']);
   }
   const p = e.proposalsFromRuns;
-  out.push(`Proposals from runs: ${p.open} open, ${p.accepted} accepted, ${p.rejected} rejected, ${p.withdrawn} withdrawn or expired (${p.total} filed).`);
+  out.push(['Proposals from runs:', `${p.open} open, ${p.accepted} accepted, ${p.rejected} rejected, ${p.withdrawn} withdrawn or expired of`, { of: p.total, unit: 'proposal' }, 'filed.']);
   return out;
 }
 

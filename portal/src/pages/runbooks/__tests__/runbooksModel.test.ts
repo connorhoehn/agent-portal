@@ -6,6 +6,7 @@ import {
   proposalGroups, proposalRows, fileLanguageLabel, fileModeLabel, filesDiffSummary, formatBytes, shortSha, SECTION_KIND_LABEL, refusalMessage, stepMarkers, viewerDiff, NEW_RUNBOOK_BODY_STARTER, newRunbookRequest, problemLines,
   proposalCardStatus, PROPOSAL_REJECT_REASON_REQUIRED,
 } from '../runbooksModel.ts';
+import { evidenceSentenceText } from '@connorhoehn/ui-components/shared';
 import { briefTaskTitle, buildNames } from '../runbookNames.ts';
 import type { Proposal, RunbookApplication, RunbookRow } from '../types.ts';
 
@@ -138,11 +139,11 @@ test('file helpers format sizes, modes, languages and the diff summary', () => {
 test('the evidence line gives every figure with its count', () => {
   const e = { windowDays: 30, since: '', runs: 13, runsGiven: 12, runsSaidFollowed: 4, runsSaidFollowedDone: 3,
     proposalsFromRuns: { total: 6, open: 2, accepted: 3, rejected: 0, merged: 0, withdrawn: 1 }, runbooks: [] };
-  const lines = evidenceSentences(e);
+  const lines = evidenceSentences(e).map((parts, i) => evidenceSentenceText(parts, i === 0 ? e.windowDays : undefined));
   assert.equal(lines[0], 'In the last 30 days 12 of 13 runs were given a runbook.');
-  assert.equal(lines[1], '4 of those 12 said they followed one, and 3 of those 4 finished done.');
-  assert.match(lines[2]!, /2 open, 3 accepted, 0 rejected, 1 withdrawn or expired \(6 filed\)/);
-  assert.deepEqual(evidenceSentences({ ...e, runs: 0, runsGiven: 0, runsSaidFollowed: 0, runsSaidFollowedDone: 0 })[0], 'In the last 30 days no run has reported.');
+  assert.equal(lines[1], 'Of those, 4 of 12 runs said they followed one, and 3 of 4 runs finished done.');
+  assert.equal(lines[2], 'Proposals from runs: 2 open, 3 accepted, 0 rejected, 1 withdrawn or expired of 6 proposals filed.');
+  assert.equal(evidenceSentenceText(evidenceSentences({ ...e, runs: 0, runsGiven: 0, runsSaidFollowed: 0, runsSaidFollowedDone: 0 })[0]!, 30), 'In the last 30 days no run has reported.');
 });
 
 test('a runbook\'s evidence adds the comparison only when the read returned one', () => {

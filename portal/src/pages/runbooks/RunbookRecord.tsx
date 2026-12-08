@@ -9,7 +9,7 @@ import { usePublishPageTabs } from '../../lib/voice/pageContext';
 import { ProcedureSteps, SourceList } from '@connorhoehn/ui-components';
 import { EditorShell } from '@connorhoehn/ui-components/doc-editor';
 import {
-  Banner, Button, Chip, DataTable, DetailSection, Disclosure, DiffViewer, EmptyState, Inline, LoadingState, Select, Spinner, Stack, StatusPill, T,
+  Banner, Button, Chip, DataTable, DemoDataMark, DetailSection, Disclosure, DiffViewer, EmptyState, Inline, LoadingState, Select, Spinner, Stack, StatusPill, T,
   type DataTableColumn,
 } from '@connorhoehn/ui-components/shared';
 import { UnavailableNotice, isNotFoundError } from '../../components/UnavailableNotice';
@@ -169,7 +169,7 @@ function ReadTab({ runbook, version, names, onOpen, onChanged }: { runbook: Runb
           <T size="sm" tone="secondary" wrap>{version.doc?.summary ?? runbook.summary}</T>
           {version.doc && <T size="xs" tone="secondary">{`${version.doc.steps.length} steps · ${version.doc.verify.length} checks · ${version.doc.rollback.length} rollback steps`}</T>}
       </Stack>
-      <ReadOnlyDocument markdown={runbookReadingMarkdown(version.markdown)} testId="runbook-reader" />
+      <ReadOnlyDocument markdown={runbookReadingMarkdown(version.markdown)} fit="parent" testId="runbook-reader" />
       <Stack gap="none" className="shrink-0 max-h-[40%] overflow-y-auto">
       <Disclosure summary="Files and provenance" variant="plain" density="compact" summaryClassName="px-0">
         <Stack gap="lg">
@@ -183,7 +183,7 @@ function ReadTab({ runbook, version, names, onOpen, onChanged }: { runbook: Runb
         <DetailSection as="h2" variant="heading" title="Where it came from" hint={`v${version.version}`}>
           <Stack gap="sm">
             <T size="xs" tone="tertiary">{version.accepted_at ? `Accepted ${relativeTime(version.accepted_at)}${version.accepted_by ? ` by ${names.person(version.accepted_by)}` : ''}` : 'Seeded with the library'}</T>
-            {version.demo_data && <Chip tone="warning" size="xs" data-testid="runbook-demo-data">Demo data</Chip>}
+            <DemoDataMark show={Boolean(version.demo_data)} data-testid="runbook-demo-data" />
             <SourceList aria-label="Provenance" emptyLabel="Written by hand; no run is cited." items={sources} data-testid="runbook-provenance" />
           </Stack>
         </DetailSection>
@@ -213,7 +213,7 @@ function HistoryTab({ runbook, names }: { runbook: RunbookRow; names: Names }) {
     {
       key: 'author', header: 'Written by',
       render: (v) => (v.author.kind === 'run'
-        ? <Inline gap="xs" align="center" wrap><Link to={runPageHref(v.author.id)} onClick={(e) => e.stopPropagation()} data-testid={`version-run-${v.version}`}>{`From ${names.run(v.author.id)}`}</Link>{v.demo_data && <Chip tone="warning" size="xs">Demo data</Chip>}</Inline>
+        ? <Inline gap="xs" align="center" wrap><Link to={runPageHref(v.author.id)} onClick={(e) => e.stopPropagation()} data-testid={`version-run-${v.version}`}>{`From ${names.run(v.author.id)}`}</Link><DemoDataMark show={Boolean(v.demo_data)} data-testid={`version-demo-data-${v.version}`} /></Inline>
         : v.author.kind === 'migration' ? 'Migrated from an earlier guide' : names.person(v.author.id)),
     },
     { key: 'accepted', header: 'Accepted', render: (v) => (v.accepted_at ? `${relativeTime(v.accepted_at)}${v.accepted_by ? ` by ${names.person(v.accepted_by)}` : ''}` : 'Seeded') },
