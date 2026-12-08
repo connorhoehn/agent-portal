@@ -40,6 +40,10 @@ describe('a program owner and personal budgets', () => {
     expect((await request(mia()).put('/api/user-budgets/u-ben').send({ allocatedUsd: 12 })).status).toBe(200);
     expect((await request(mia()).put('/api/user-budgets/u-ben').send({ allocatedUsd: 15 })).status).toBe(200);
     expect(rowFor('u-ben')?.allocatedUsd).toBe(15);
+    const read = await request(mia()).get('/api/user-budgets/u-ben');
+    expect(read.status).toBe(200);
+    expect(read.headers['cache-control']).toBe('no-store');
+    expect(read.body.budget).toMatchObject({ userId: 'u-ben', allocatedUsd: 15 });
     expect((await request(mia()).delete('/api/user-budgets/u-ben')).status).toBe(200);
     expect(rowFor('u-ben')).toBeUndefined();
   });
