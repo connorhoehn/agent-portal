@@ -200,7 +200,6 @@ export default function ComputersPage() {
                 <IconButton
                   size="sm"
                   icon={<CloseIcon />}
-                  className="row-reveal"
                   disabled={unpairBusy === node.id}
                   onClick={(e) => { e.stopPropagation(); setUnpairTarget(node); }}
                   aria-label={`Unpair ${node.label}`}
@@ -239,7 +238,10 @@ export default function ComputersPage() {
   );
 
   const labError = compute?.error ?? null;
-  const nothingAtAll = !nodesFailure && rows.length === 0;
+  // W-13 (WB-57): "No computers yet" waits for the paired-machines read, so it never flashes while the page loads.
+  const nodesLoaded = nodesData != null;
+  const nothingAtAll = nodesLoaded && !nodesFailure && rows.length === 0;
+  const missingSelection = !!selectedKey && nodesLoaded && !selectedRow;
 
   return (
     <CollectionCommandPage
@@ -262,7 +264,8 @@ export default function ComputersPage() {
               title="No computers yet"
               description={canPair
                 ? 'Pair a machine and it appears here; this page gives you a code and the command to run on it.'
-                : 'Pairing a machine needs machine-pairing access; ask a platform operator to pair one for you.'}
+                // A paired machine is seen only by the person who paired it, so nobody else can pair one for you.
+                : 'A machine shows here only to the person who paired it, and pairing needs machine-pairing access, which your role does not have.'}
               {...(canPair ? { actionLabel: 'Pair a machine', onAction: () => setPairOpen(true) } : {})}
             />
           ) : (
@@ -284,6 +287,12 @@ export default function ComputersPage() {
                 emptyMessage={rows.length > 0 ? 'No computer matches the search or kind.' : 'No computers.'}
               />
             </>
+          )}
+
+          {missingSelection && (
+            <DetailSection data-testid="computer-missing" title="This computer is not in your list" actions={<Button size="sm" variant="ghost" onClick={() => setParam('computer', null)}>Close</Button>}>
+              <T size="sm" tone="secondary">It may have been unpaired or stopped, or it was paired by someone else: a paired machine shows only to the person who paired it.</T>
+            </DetailSection>
           )}
 
           {selectedRow?.kind === 'local' && selectedNode && (
