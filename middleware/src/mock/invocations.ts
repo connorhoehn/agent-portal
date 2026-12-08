@@ -29,6 +29,7 @@
 import { HOUR_MS, clock, defineFixture, type ScenarioName } from './core/index.js';
 import { agentFleet } from './agent-statuses.js';
 import type { InvocationRecord } from '../lib/invocations.js';
+import { mockSandboxExecutions } from './capability-events.js';
 
 /**
  * A row as the fixture holds it. Richer than `InvocationRecord`, which has no
@@ -535,7 +536,9 @@ export function durationPercentile(rows: ReadonlyArray<{ durationMs: number }>, 
  * rather than inventing values `invocation_traces` would carry.
  */
 export function buildMockInvocations(): InvocationRecord[] {
-  return mockInvocationRows().map((row) => ({
+  const rows = mockInvocationRows();
+  const sandbox = mockSandboxExecutions(rows);
+  return rows.map((row) => ({
     id: row.id,
     agentId: row.agentId,
     agentName: row.agentName,
@@ -545,5 +548,6 @@ export function buildMockInvocations(): InvocationRecord[] {
     responseSnippet: row.responseSnippet,
     guardrailIntervened: !!row.guardrailIntervened,
     ...(row.error ? { error: row.error } : {}),
+    ...(sandbox.has(row.id) ? { sandboxExecutions: sandbox.get(row.id)! } : {}),
   }));
 }

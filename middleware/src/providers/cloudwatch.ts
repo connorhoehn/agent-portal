@@ -39,6 +39,8 @@ import { mockTraces } from '../mock/traces.js';
 import { TRACE_OWNER_ANNOTATIONS, traceInScope, xrayScopeFilter } from '../lib/trace-owner.js';
 import type { TraceScope } from '../lib/trace-scope.js';
 import { mockAgents } from '../mock/agent-statuses.js';
+import { invocationsInWindow } from '../mock/invocations.js';
+import { HOUR_MS } from '../mock/core/index.js';
 import type {
   BedrockInvocationEntry,
   CloudWatchProvider,
@@ -93,8 +95,31 @@ export const mockCloudWatch: CloudWatchProvider = {
     return mockTraces.find((t) => t.traceId === traceId) ?? null;
   },
 
-  async listBedrockInvocations(): Promise<BedrockInvocationEntry[]> {
-    return [];
+  // The model-invocation log is the same day of traffic seen from Bedrock's
+  // side: one entry per invocation row in the window, with the tokens the row
+  // already carries (audit WB-19: Per-Agent Metrics read "—" for every agent
+  // because this answered nothing). `agent` is the display name, the key the
+  // page joins on; the model is the one the fleet row says the agent runs.
+  async listBedrockInvocations({ limit, sinceMs }): Promise<BedrockInvocationEntry[]> {
+    const models = new Map(mockAgents.map((a) => [a.id, a.model]));
+    return invocationsInWindow((sinceMs ?? HOUR_MS) / HOUR_MS)
+      .slice(0, limit)
+      .map((row) => ({
+        requestId: `req-${row.id}`,
+        timestamp: row.startedAt,
+        agent: row.agentName,
+        modelId: `amazon.${models.get(row.agentId) ?? 'nova-lite-v1'}:0`,
+        operation: 'Converse',
+        promptSnippet: row.promptSnippet,
+        responseSnippet: row.responseSnippet,
+        inputTokens: row.tokensIn,
+        outputTokens: row.tokensOut,
+        durationGuess: 0,
+        intervened: !!row.guardrailIntervened,
+        interventions: row.guardrailIntervened
+          ? [{ source: 'INPUT' as const, policyType: 'TopicPolicy', detail: 'Salary Disclosure' }] // the guardrail's denied topic the blocked compensation question hits
+          : [],
+      }));
   },
 
   async getGuardrailMetrics(_guardrailId, hours): Promise<GuardrailMetricsSummary> {

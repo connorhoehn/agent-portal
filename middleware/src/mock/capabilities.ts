@@ -150,50 +150,82 @@ export interface CodeSession {
  *           fresh ids and leaves .env.aws pointing at the dead ones — because
  *           an invented failure would teach the reader the wrong symptom.
  */
-// What each interpreter session has run, oldest first. `executionCount` is the
-// length of its list and `lastCode` is its last entry, so the counter and the
-// code it reports cannot disagree (middleware/src/mock/core/contract.ts rule 1).
-const GRAPH_BUILDER_CODE = [
-  'import json, re\nraw = open("auth-runbook.md").read()',
-  'sections = re.split(r"^## ", raw, flags=re.M)\nprint(len(sections))',
-  'people = extract_people(sections)\nprint(people)',
-  'decisions = extract_decisions(sections)\nprint(decisions)',
-  'edges = link(people, decisions)\nprint(len(edges))',
-  'assert all(e.source and e.target for e in edges)',
-  'import json\nentities = extract_ner(doc_text)\nprint(json.dumps(entities, indent=2))',
+// What each interpreter session has run, oldest first, with what it printed.
+// `executionCount` is the length of its list and `lastCode`/`lastOutput` its
+// last entry, so the counter and the code it reports cannot disagree
+// (middleware/src/mock/core/contract.ts rule 1). The Capability Events feed
+// (mock/capability-events.ts) replays these same lists, one event per entry.
+export interface SandboxStep { code: string; output: string }
+
+const GRAPH_BUILDER_CODE: SandboxStep[] = [
+  { code: 'import json, re\nraw = open("auth-runbook.md").read()', output: '' },
+  { code: 'sections = re.split(r"^## ", raw, flags=re.M)\nprint(len(sections))', output: '9' },
+  { code: 'people = extract_people(sections)\nprint(people)', output: "['Vera Green', 'Simone Chang', 'Nora DaSilva']" },
+  { code: 'decisions = extract_decisions(sections)\nprint(decisions)', output: "['Sunset legacy auth service', 'Adopt OpenTelemetry']" },
+  { code: 'edges = link(people, decisions)\nprint(len(edges))', output: '6' },
+  { code: 'assert all(e.source and e.target for e in edges)', output: '' },
+  {
+    code: 'import json\nentities = extract_ner(doc_text)\nprint(json.dumps(entities, indent=2))',
+    output: '{"people": ["Vera Green", "Simone Chang", "Nora DaSilva"], "skills": ["OIDC", "JWKS", "Session management"]}',
+  },
 ];
-const SCORING_CODE = [
-  'graph = load_subgraph("p-auth-migration")\nprint(graph.number_of_nodes())',
-  'centrality = betweenness(graph)\nprint(max(centrality, key=centrality.get))',
-  'pagerank = compute_pagerank(graph, damping=0.85, iterations=20)\nprint(sorted(pagerank.items(), key=lambda x: -x[1])[:10])',
+const SCORING_CODE: SandboxStep[] = [
+  { code: 'graph = load_subgraph("auth-migration")\nprint(graph.number_of_nodes())', output: '42' },
+  { code: 'centrality = betweenness(graph)\nprint(max(centrality, key=centrality.get))', output: 'vera_green' },
+  {
+    code: 'pagerank = compute_pagerank(graph, damping=0.85, iterations=20)\nprint(sorted(pagerank.items(), key=lambda x: -x[1])[:10])',
+    output: "[('vera_green', 0.89), ('simone_chang', 0.73), ('nora_dasilva', 0.61)]",
+  },
 ];
+// Two finished sessions, so the past-sessions list is not empty: this
+// morning's graph-builder pass over the Observability Platform postmortem,
+// and yesterday's scoring refresh for the platform team. The second step
+// failed and was retried, which is what an execution error looks like here.
+const GRAPH_BUILDER_EARLIER: SandboxStep[] = [
+  { code: 'doc = open("otel-collector-postmortem.md").read()\nprint(len(doc.split()))', output: '1840' },
+  { code: 'people = extract_people(doc)\nprint(people)', output: "['Nora DaSilva', 'Caleb Turner', 'Owen Brooks']" },
+  { code: 'decisions = extract_decisions(doc)\nprint(decisions)', output: "['Self-hosted OTel collectors over vendor agents']" },
+  { code: 'edges = link(people, decisions)\nprint(len(edges))', output: '3' },
+];
+const SCORING_YESTERDAY: SandboxStep[] = [
+  { code: 'team = load_team("platform")\nprint(len(team))', output: '11' },
+  { code: 'scores = composite(team, window_days=90)\nprint(scores.head(3))', output: 'NameError: name \'composite\' is not defined' },
+  { code: 'from scoring import composite\nscores = composite(team, window_days=90)\nprint(scores.head(3))', output: 'eli_garcia 0.81\ncaleb_turner 0.77\nmia_singh 0.74' },
+];
+
+/** The sessions and the steps each ran, for the events feed to replay. */
+export const SANDBOX_HISTORY: Readonly<Record<string, SandboxStep[]>> = {
+  'cs-a1b2c3d4': GRAPH_BUILDER_CODE,
+  'cs-e5f6g7h8': SCORING_CODE,
+  'cs-k9l0m1n2': GRAPH_BUILDER_EARLIER,
+  'cs-p3q4r5s6': SCORING_YESTERDAY,
+};
+
+function sessionOf(
+  sessionId: string, agentName: string, status: CodeSession['status'],
+  startedHoursAgo: number, lastHoursAgo: number, memoryUsageMb: number,
+): CodeSession {
+  const steps = SANDBOX_HISTORY[sessionId]!;
+  const last = steps[steps.length - 1]!;
+  return {
+    sessionId, agentName, status,
+    startedAt: clock.hoursAgo(startedHoursAgo),
+    lastActivityAt: clock.hoursAgo(lastHoursAgo),
+    executionCount: steps.length,
+    lastCode: last.code,
+    lastOutput: last.output,
+    memoryUsageMb,
+  };
+}
 
 export const codeSessions = defineFixture<CodeSession>({
   key: 'code-sessions',
   scenarios: {
     default: () => [
-      {
-        sessionId: 'cs-a1b2c3d4',
-        agentName: 'graph-builder',
-        status: 'ACTIVE',
-        startedAt: clock.hoursAgo(5 / 60),
-        lastActivityAt: clock.hoursAgo(15 / 3600),
-        executionCount: GRAPH_BUILDER_CODE.length,
-        lastCode: GRAPH_BUILDER_CODE[GRAPH_BUILDER_CODE.length - 1]!,
-        lastOutput: '{"people": ["Vera Green", "Simone Chang", "Nora DaSilva"], "skills": ["OIDC", "JWKS", "Session management"]}',
-        memoryUsageMb: 128,
-      },
-      {
-        sessionId: 'cs-e5f6g7h8',
-        agentName: 'scoring',
-        status: 'IDLE',
-        startedAt: clock.hoursAgo(15 / 60),
-        lastActivityAt: clock.hoursAgo(7 / 60),
-        executionCount: SCORING_CODE.length,
-        lastCode: SCORING_CODE[SCORING_CODE.length - 1]!,
-        lastOutput: "[('vera_green', 0.89), ('simone_chang', 0.73), ('nora_dasilva', 0.61)]",
-        memoryUsageMb: 64,
-      },
+      sessionOf('cs-a1b2c3d4', 'graph-builder', 'ACTIVE', 5 / 60, 15 / 3600, 128),
+      sessionOf('cs-e5f6g7h8', 'scoring', 'IDLE', 15 / 60, 7 / 60, 64),
+      sessionOf('cs-k9l0m1n2', 'graph-builder', 'TERMINATED', 3, 2.8, 0),
+      sessionOf('cs-p3q4r5s6', 'scoring', 'TERMINATED', 26, 25.7, 0),
     ],
     empty: () => [],
     error: () => {
@@ -235,7 +267,7 @@ export interface BrowserSession {
  */
 // Pages each browser session has requested, oldest first; `requestCount` is the
 // length of its list and `currentUrl` its last entry.
-const SEARCH_BROWSER_PAGES = [
+export const SEARCH_BROWSER_PAGES = [
   'https://github.com/orgs/connorhoehn/repositories', 'https://github.com/connorhoehn/orgiq-auth-service',
   'https://github.com/connorhoehn/orgiq-auth-service/pulls', 'https://github.com/connorhoehn/orgiq-auth-service/pull/49',
   'https://github.com/connorhoehn/orgiq-auth-service/pull/49/files', 'https://github.com/connorhoehn/orgiq-auth-service/issues',
@@ -243,7 +275,7 @@ const SEARCH_BROWSER_PAGES = [
   'https://github.com/connorhoehn/orgiq-llm-platform', 'https://github.com/connorhoehn/orgiq-llm-platform/pulls',
   'https://github.com/connorhoehn/orgiq-inference-platform', 'https://github.com/connorhoehn/orgiq-inference-platform/pulls',
 ];
-const ADVISOR_BROWSER_PAGES = [
+export const ADVISOR_BROWSER_PAGES = [
   'https://docs.aws.amazon.com/cognito/latest/developerguide/amazon-cognito-user-pools-using-tokens-verifying-a-jwt.html',
   'https://openid.net/specs/openid-connect-core-1_0.html', 'https://datatracker.ietf.org/doc/html/rfc7636', 'about:blank',
 ];

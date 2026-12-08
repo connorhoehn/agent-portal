@@ -84,7 +84,7 @@ export function KbRegistryTable({
 
             <TableTd className="whitespace-nowrap">
               <Inline gap="sm" align="center" wrap={false}>
-                <MetaLine size="xs" items={[formatDate(kb.lastSyncAt)]} />
+                <MetaLine size="xs" items={[kb.lastSyncAt === null ? 'Never synced' : formatDate(kb.lastSyncAt)]} />
                 {kb.lastSyncStatus && (
                   <Chip tone={syncTone(kb.lastSyncStatus)} size="xs">{kb.lastSyncStatus}</Chip>
                 )}

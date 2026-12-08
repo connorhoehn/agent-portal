@@ -256,7 +256,7 @@ export async function syncState(kbId: string): Promise<Upstream<SyncState>> {
  * `number | null` on the wire, so the honest answer costs nothing: null, plus
  * a sentence in `problem`.
  */
-async function documentCounts(): Promise<Upstream<Record<string, number>>> {
+export async function documentCounts(): Promise<Upstream<Record<string, number>>> {
   // Not degraded: offline there is no `documents` TABLE to read, which is a
   // fact about this process rather than a failure to report on the page.
   //

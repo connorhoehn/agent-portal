@@ -278,8 +278,10 @@ print(f"mean={statistics.mean(nums):.2f}, stdev={statistics.stdev(nums):.2f}")`)
                 panels look like they disagree about whether anything ran. */}
             No code executions in this process. The ring is held in memory and
             empties whenever the middleware restarts, so a recent session above
-            can have no trace here. Use Run Python, or invoke an agent that
-            calls the sandbox.
+            can have no trace here.{' '}
+            {canManage
+              ? 'Use Run Python, or invoke an agent that calls the sandbox.'
+              : 'Invoking an agent that calls the sandbox, such as Scoring or Graph Builder, adds one.'}
           </InlinePlaceholder>
         ) : (
           <Table>
@@ -449,7 +451,7 @@ print(f"mean={statistics.mean(nums):.2f}, stdev={statistics.stdev(nums):.2f}")`)
           />
         ) : terminated.length === 0 ? (
           <InlinePlaceholder size="sm" align="center" className="px-3.5 py-6">
-            No past sessions yet. Run code above or invoke the scoring agent to trigger one.
+            {canManage ? 'No past sessions yet. Run code above or invoke the scoring agent to trigger one.' : 'No past sessions yet. Invoking the scoring agent starts one.'}
           </InlinePlaceholder>
         ) : (
           <Table>

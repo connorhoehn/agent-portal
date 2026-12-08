@@ -56,7 +56,7 @@ function CapabilityEventsPage() {
     return events.filter((ev) => {
       if (kindFilter === 'browser' && !ev.kind.startsWith('browser')) return false;
       if (kindFilter === 'code' && ev.kind !== 'code_execute') return false;
-      return matchesAny(query, ev.sessionId, ev.kind, formatCapDetail(ev), ev.error);
+      return matchesAny(query, ev.sessionId, String(ev.detail?.['agentName'] ?? ''), ev.kind, formatCapDetail(ev), ev.error);
     });
   }, [events, kindFilter, query]);
 
@@ -113,7 +113,7 @@ function CapabilityEventsPage() {
           <Table>
             <TableHead>
               <TableRow>
-                <TableTh>Session</TableTh>
+                <TableTh>Agent or session</TableTh>
                 <TableTh>When</TableTh>
                 <TableTh>Kind</TableTh>
                 <TableTh>Detail</TableTh>
@@ -126,8 +126,13 @@ function CapabilityEventsPage() {
                 const detailText = formatCapDetail(ev);
                 return (
                   <TableRow key={ev.id}>
-                    <TableTd className="text-[var(--color-text-tertiary)]">
-                      <T className="font-mono">{ev.sessionId ? ev.sessionId.slice(0, 12) + '…' : '—'}</T>
+                    <TableTd className="text-[var(--color-text-tertiary)]" title={ev.sessionId || undefined}>
+                      {/* The agent that ran it when the event names one (every
+                          seeded event and every launch does); the session id
+                          otherwise, which is all a manual run carries. */}
+                      {ev.detail?.['agentName']
+                        ? <T>{String(ev.detail['agentName'])}</T>
+                        : <T className="font-mono">{ev.sessionId ? ev.sessionId.slice(0, 12) + '…' : '—'}</T>}
                     </TableTd>
                     <TableTd className="text-[var(--color-text-tertiary)] whitespace-nowrap" title={new Date(ev.startedAt).toLocaleString()}>
                       {relativeTime(ev.startedAt)}

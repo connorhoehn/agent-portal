@@ -34,12 +34,13 @@ import {
   provisionKb,
   deprovisionKb,
   type CreateKbInput,
+  type KbRegistryEntry,
 } from '../providers/kb-registry.js';
 import { provisioningBroker, type ProvisioningBrokerEvent } from '../lib/provisioning-broker.js';
 import { exec } from '../providers/aurora.js';
 import { config } from '../config.js';
 import type { SqlParameter } from '@aws-sdk/client-rds-data';
-import { reconcileKnowledgeBases, adoptKnowledgeBase, syncState } from '../providers/kb-reconcile.js';
+import { reconcileKnowledgeBases, adoptKnowledgeBase, syncState, documentCounts } from '../providers/kb-reconcile.js';
 import { startIngestionJob, listIngestionJobs, listObjectKeysUnder } from '../providers/knowledge-base.js';
 import { normPrefix, prefixesOverlap, withHomePrefixes, keyUnder, reservedUploadName } from '../lib/kb-prefixes.js';
 import express from 'express';
@@ -255,8 +256,33 @@ kbAdminRouter.get('/', asyncHandler(async (req, res) => {
   const requested = typeof req.query['tenant'] === 'string' ? req.query['tenant'] : undefined;
   const tenant = session?.role === 'admin' ? requested : session?.tenant;
   const kbs = await listKbs(tenant);
-  res.json({ kbs });
+  res.json({ kbs: await withSyncFacts(kbs) });
 }));
+
+/**
+ * The registry row plus what its table columns promise: how many documents it
+ * holds and when it last synced (audit WB-19 — the list showed "—" in both
+ * columns for every row because nothing filled them). Counted the way the
+ * reconcile page counts them, so the two surfaces cannot disagree. A read that
+ * failed leaves the field off, which the page renders as unknown; a knowledge
+ * base that has never synced gets `lastSyncAt: null`, a fact.
+ */
+async function withSyncFacts(kbs: KbRegistryEntry[]): Promise<Array<KbRegistryEntry & {
+  docCount?: number; lastSyncAt?: string | null; lastSyncStatus?: string | null;
+}>> {
+  if (kbs.length === 0) return [];
+  const counted = await documentCounts();
+  return Promise.all(kbs.map(async (kb) => {
+    const sync = kb.bedrockKbId ? await syncState(kb.bedrockKbId) : null;
+    return {
+      ...kb,
+      ...(counted.degraded ? {} : { docCount: counted.items[kb.slug] ?? 0 }),
+      ...(sync && !sync.degraded
+        ? { lastSyncAt: sync.items.lastSyncAt, lastSyncStatus: sync.items.lastSyncStatus }
+        : sync ? {} : { lastSyncAt: null, lastSyncStatus: null }),
+    };
+  }));
+}
 
 // ─── POST / ───────────────────────────────────────────────────────────────────
 
