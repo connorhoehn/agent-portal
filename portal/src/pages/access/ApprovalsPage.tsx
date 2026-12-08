@@ -8,6 +8,7 @@ import { CollectionToolbar, DataTable, Stack, T, type DataTableColumn } from '@c
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { CollectionCommandHost } from '../../components/collections/CollectionCommandHost';
+import { withAccessDecisions } from './accessDecisions';
 import { CollectionCommandPage } from '../../components/collections/CollectionCommandPage';
 import { UnavailableNotice } from '../../components/UnavailableNotice';
 import { useFetch } from '../../hooks/useFetch';
@@ -57,7 +58,8 @@ function ApprovalsWorkspace() {
   const all = data?.items ?? [];
   const rows = filterRequests(all, query, '');
 
-  const adapter = accessCollectionAdapter('approvals', {
+  // CO-2: approve, reject or ask about a request in words; the agent proposes, the person applies.
+  const adapter = withAccessDecisions(accessCollectionAdapter('approvals', {
     setQuery, refresh,
     open(target) {
       if (!data || error) throw new Error('Wait for approvals to load before opening one.');
@@ -65,7 +67,7 @@ function ApprovalsWorkspace() {
       navigate(requestHref(r.id));
       return `Opened ${requestTitle(r)} for review. No decision was recorded.`;
     },
-  });
+  }), refresh);
 
   const page = ACCESS_SURFACES.approvals;
   return (

@@ -66,6 +66,7 @@ import { assertLiveFlagAllowed } from './lib/meeting-assistant/live-flag.js';
 import { meetingAssistantEnabled } from './lib/meeting-assistant/index.js';
 import { pipelinesRouter } from './routes/pipelines.js';
 import { accessRouter } from './routes/access.js';
+import { accessActionsRouter } from './routes/access-actions.js';
 import { accessQuickRouter } from './routes/access-requests-quick.js';
 import { interviewsFlagGate, interviewsRouter } from './routes/interviews.js';
 import { INTERVIEWS_LARGE_JSON } from './routes/interviews/body-limits.js';
@@ -426,6 +427,8 @@ app.use('/api/pipelines', requireTenant('pipelines'), pipelinesRouter);
 // The access tenant: requests, approvals, SoD policies, audit.
 // At the mount — no machine callback of its own; every route adds its Cedar action.
 app.use('/api/access/search', requireTenant('access'), requireAction('ViewAccess'), tenantSearchRouter('access'));
+// CO-2: access decisions proposed by the agent and applied by the person, through the routes below.
+app.use('/api/access/actions', requireTenant('access'), accessActionsRouter);
 app.use('/api/access', requireTenant('access'), accessRouter);
 // The interviews tenant (docs/interviews-tenant-plan.md): openings, candidates, interviews, scorecards.
 // Reads only in phase 0; INTERVIEWS_ENABLED (lib/interviews/flag.ts) gates the whole mount, on in the mock world.

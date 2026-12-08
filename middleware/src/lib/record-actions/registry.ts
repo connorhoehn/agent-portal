@@ -31,8 +31,9 @@ type Checked<T> = { ok: true; value: T } | { ok: false; error: string };
 
 /** The route an action applies through: which router, and the request it sends there as the person. */
 export interface RouteCall {
-  router: 'work-items' | 'decisions' | 'projects' | 'sprints';
-  method: 'POST' | 'PATCH' | 'PUT';
+  router: 'work-items' | 'decisions' | 'projects' | 'sprints' | 'access';
+  /** GET only for the Access tenant's reads (what waits on this person), asked as them before a card. */
+  method: 'GET' | 'POST' | 'PATCH' | 'PUT';
   path: string;
   body: Rec;
 }

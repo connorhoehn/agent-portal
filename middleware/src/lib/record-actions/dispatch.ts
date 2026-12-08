@@ -23,6 +23,7 @@ export const actorNameVia = (name: string): string => (changedThroughAgent() ? `
 async function routerFor(name: RouteCall['router']): Promise<RequestHandler> {
   if (name === 'work-items') return (await import('../../routes/work-items.js')).workItemsRouter as unknown as RequestHandler;
   if (name === 'decisions') return (await import('../../routes/decisions.js')).decisionsRouter as unknown as RequestHandler;
+  if (name === 'access') return (await import('../../routes/access.js')).accessRouter as unknown as RequestHandler;
   if (name === 'sprints') return (await import('../../routes/sprints.js')).sprintsRouter as unknown as RequestHandler;
   return (await import('../../routes/projects.js')).projectsRouter as unknown as RequestHandler;
 }
