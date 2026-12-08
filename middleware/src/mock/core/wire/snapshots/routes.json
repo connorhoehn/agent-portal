@@ -1533,37 +1533,37 @@
     {
       "method": "POST",
       "path": "/api/chat/commands/agent/run",
-      "source": "src/routes/agent-loop.ts:316"
+      "source": "src/routes/agent-loop.ts:317"
     },
     {
       "method": "GET",
       "path": "/api/chat/commands/agent/runs/:id",
-      "source": "src/routes/agent-loop.ts:317"
-    },
-    {
-      "method": "POST",
-      "path": "/api/chat/commands/agent/runs/:id/approval/approve",
-      "source": "src/routes/agent-loop.ts:321"
-    },
-    {
-      "method": "POST",
-      "path": "/api/chat/commands/agent/runs/:id/approval/reject",
-      "source": "src/routes/agent-loop.ts:322"
-    },
-    {
-      "method": "POST",
-      "path": "/api/chat/commands/agent/runs/:id/approve",
       "source": "src/routes/agent-loop.ts:318"
     },
     {
       "method": "POST",
-      "path": "/api/chat/commands/agent/runs/:id/discard",
+      "path": "/api/chat/commands/agent/runs/:id/approval/approve",
+      "source": "src/routes/agent-loop.ts:322"
+    },
+    {
+      "method": "POST",
+      "path": "/api/chat/commands/agent/runs/:id/approval/reject",
+      "source": "src/routes/agent-loop.ts:323"
+    },
+    {
+      "method": "POST",
+      "path": "/api/chat/commands/agent/runs/:id/approve",
       "source": "src/routes/agent-loop.ts:319"
+    },
+    {
+      "method": "POST",
+      "path": "/api/chat/commands/agent/runs/:id/discard",
+      "source": "src/routes/agent-loop.ts:320"
     },
     {
       "method": "GET",
       "path": "/api/chat/commands/agent/waiting",
-      "source": "src/routes/agent-loop.ts:320"
+      "source": "src/routes/agent-loop.ts:321"
     },
     {
       "method": "POST",
@@ -1758,37 +1758,37 @@
     {
       "method": "POST",
       "path": "/api/conversations/agent/run",
-      "source": "src/routes/agent-loop.ts:326"
+      "source": "src/routes/agent-loop.ts:327"
     },
     {
       "method": "GET",
       "path": "/api/conversations/agent/runs/:id",
-      "source": "src/routes/agent-loop.ts:327"
-    },
-    {
-      "method": "POST",
-      "path": "/api/conversations/agent/runs/:id/approval/approve",
-      "source": "src/routes/agent-loop.ts:331"
-    },
-    {
-      "method": "POST",
-      "path": "/api/conversations/agent/runs/:id/approval/reject",
-      "source": "src/routes/agent-loop.ts:332"
-    },
-    {
-      "method": "POST",
-      "path": "/api/conversations/agent/runs/:id/approve",
       "source": "src/routes/agent-loop.ts:328"
     },
     {
       "method": "POST",
-      "path": "/api/conversations/agent/runs/:id/discard",
+      "path": "/api/conversations/agent/runs/:id/approval/approve",
+      "source": "src/routes/agent-loop.ts:332"
+    },
+    {
+      "method": "POST",
+      "path": "/api/conversations/agent/runs/:id/approval/reject",
+      "source": "src/routes/agent-loop.ts:333"
+    },
+    {
+      "method": "POST",
+      "path": "/api/conversations/agent/runs/:id/approve",
       "source": "src/routes/agent-loop.ts:329"
+    },
+    {
+      "method": "POST",
+      "path": "/api/conversations/agent/runs/:id/discard",
+      "source": "src/routes/agent-loop.ts:330"
     },
     {
       "method": "GET",
       "path": "/api/conversations/agent/waiting",
-      "source": "src/routes/agent-loop.ts:330"
+      "source": "src/routes/agent-loop.ts:331"
     },
     {
       "method": "POST",
@@ -2688,17 +2688,17 @@
     {
       "method": "GET",
       "path": "/api/interview-invite/milo/floor",
-      "source": "src/routes/interview-invite-milo.ts:87"
+      "source": "src/routes/interview-invite-milo.ts:98"
     },
     {
       "method": "POST",
       "path": "/api/interview-invite/milo/hold/:action",
-      "source": "src/routes/interview-invite-milo.ts:95"
+      "source": "src/routes/interview-invite-milo.ts:107"
     },
     {
       "method": "POST",
       "path": "/api/interview-invite/milo/request",
-      "source": "src/routes/interview-invite-milo.ts:55"
+      "source": "src/routes/interview-invite-milo.ts:56"
     },
     {
       "method": "POST",

@@ -1,6 +1,6 @@
 {
-  "capturedAt": "2026-12-05T19:05:48.239Z",
-  "serverHandlerSha": "062bba707fa5fb2ce8abc6f5257422493090ffe04811570be6d5567bf35bc9a6",
+  "capturedAt": "2026-12-08T01:40:42.233Z",
+  "serverHandlerSha": "aaa3ef21f0418dae2013c40ac4f7083b533e9e1367dbe8b06743e1ac62c898ed",
   "baseUrl": "http://127.0.0.1:3981",
   "personas": [
     "orgiq/admin",
@@ -4217,12 +4217,12 @@
         "boxes[].status": "string",
         "boxes[].stopsInMs": "number",
         "boxes[].taskMsLeft": "number",
-        "boxes[].taskStartedAt": "string",
         "boxes[].tokensUsed": "number"
       },
       "values": {
         "boxes[].status": [
           "idle",
+          "provisioning",
           "running",
           "waiting"
         ]
@@ -5267,8 +5267,8 @@
           "ORG-DSAPI-4",
           "ORG-FS-1",
           "ORG-FS-3",
-          "ORG-FS-4",
           "ORG-INF-1",
+          "ORG-INF-3",
           "ORG-LAKE-2",
           "ORG-LAKE-3",
           "ORG-LAKE-4",
@@ -9100,7 +9100,7 @@
         "points[].bucketStart": "string",
         "points[].count": "number",
         "points[].driftP95": "number",
-        "points[].judgeP50": "null|number",
+        "points[].judgeP50": "number",
         "windowHours": "number"
       },
       "values": {}
