@@ -757,6 +757,7 @@ if $PLAN_ONLY; then
   { grep -E 'requires replacement|may cause replacement' "$PLAN_DIFF" || true; } | sed 's/^/      /' | head -20
   grep -qE '\[[~+-]\] ' "$PLAN_DIFF" || echo "    none"
   echo ""
+  echo "  a real run then applies the schema migrations and the service logins (DEPLOY_ROLES_DRY_RUN=true infra/scripts/deploy-roles.sh shows that step)"
   echo "✓ Plan only — nothing deployed, migrated or deleted."
   exit 0
 fi
@@ -868,6 +869,23 @@ aurora_live() {
     *) return 1 ;;
   esac
 }
+# ── Service logins (P-22) ──
+# infra/scripts/deploy-roles.sh: `schema/apply_all_seed.py --roles-only` as the
+# master secret: service_roles.sql, graph_readonly_role.sql and
+# row_level_security.sql, each login's password from the secret OrgIQ-Aurora
+# minted for it, then the engine's own check of every boundary. Idempotent.
+# It must follow every migration (there are no default privileges, so a new
+# table is invisible to the middleware until it runs) and precede the
+# middleware, which logs in as orgiq_app_middleware: without it a deploy
+# "completes" with a BFF that cannot reach its database.
+# DEPLOY_ROLES=false skips it; DEPLOY_ROLES_DRY_RUN=true prints what it would do.
+run_roles() {
+  if [[ "${DEPLOY_ROLES:-true}" != "true" ]]; then
+    echo "── Service logins skipped (DEPLOY_ROLES=false) ──"
+    return 0
+  fi
+  REGION="$REGION" MIGRATE_PY="$MIGRATE_PY" bash "${SCRIPT_DIR}/deploy-roles.sh"
+}
 MIGRATE_AFTER_DEPLOY=false
 if [[ "${DEPLOY_MIGRATE:-true}" == "true" ]]; then
   echo "── Schema migrations (python -m schema.migrate) ──"
@@ -882,6 +900,11 @@ if [[ "${DEPLOY_MIGRATE:-true}" == "true" ]]; then
         echo "  ✗ A data migration must be approved and applied before the middleware deploys (commands above)." >&2
         exit 1
       fi
+    fi
+    if ! run_roles; then
+      echo "  ✗ The service logins failed; not deploying a BFF that cannot log in to its database." >&2
+      echo "    Fix it and rerun, or DEPLOY_ROLES=false to skip on purpose." >&2
+      exit 1
     fi
   else
     MIGRATE_AFTER_DEPLOY=true
@@ -1039,6 +1062,10 @@ if [[ "$MIGRATE_AFTER_DEPLOY" == "true" ]] && aurora_live; then
   echo "── Schema migrations (fresh cluster baseline) ──"
   if ! run_migrate apply --schema-only; then
     echo "✗ Stacks are healthy but the schema migration failed; rerun: python -m schema.migrate apply --schema-only"
+    exit 1
+  fi
+  if ! run_roles; then
+    echo "✗ Stacks are healthy but the service logins failed; rerun: python3 schema/apply_all_seed.py --roles-only"
     exit 1
   fi
 fi

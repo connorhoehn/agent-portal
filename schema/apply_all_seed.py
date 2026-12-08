@@ -286,6 +286,20 @@ def verify_readonly_role(rds, arn: str, sec: str, db: str) -> int:
     return 0
 
 
+def print_dry_run(files, roles: bool) -> int:
+    """What a run would do, without touching AWS: the deploy script's roles step under --dry-run."""
+    print('dry run: no AWS call, nothing changed')
+    for path in files:
+        stmts = split_sql((REPO_ROOT / path).read_text(encoding='utf-8'))
+        print(f'  would apply {path} ({len(stmts)} statements) as the master secret')
+    print(f'  would set the password of {READONLY_ROLE} from {READONLY_SECRET_NAME}')
+    if roles:
+        for role, secret, override in SERVICE_ROLES:
+            print(f'  would set the password of {role} from {secret} (or ${override})')
+        print('  would verify each login\'s boundaries with the engine')
+    return 0
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--readonly-role-only', action='store_true',
@@ -297,6 +311,9 @@ def main(argv=None) -> int:
                         help=f'Also apply {DEMO_IDENTITIES} (the demo sign-in cast, including an '
                              'all-tenant admin). Local and demo databases only: refused for a '
                              'production environment.')
+    parser.add_argument('--dry-run', action='store_true',
+                        help='Print the files, statement counts and login secrets this run would use; '
+                             'make no AWS call and change nothing.')
     parser.add_argument('--env', default=None,
                         help=f'Target environment (infra/environments/<name>.json); default ORGIQ_ENV '
                              f'or {DEFAULT_ENVIRONMENT}. Decides whether --with-demo-users is allowed.')
@@ -314,6 +331,8 @@ def main(argv=None) -> int:
         files = FILES
     if options.demo_identities and not (options.readonly_role_only or options.roles_only):
         files = [DEMO_IDENTITIES, *files]
+    if options.dry_run:
+        return print_dry_run(files, roles=not options.readonly_role_only)
     arn, sec, db = get_cluster_info()
     rds = boto3.client('rds-data', region_name=os.environ.get('AWS_REGION', 'us-east-1'))
     total_fail = 0

@@ -113,6 +113,26 @@ describe('deploy.sh: a half-built fleet must not exit 0', () => {
   });
 });
 
+describe('deploy.sh: the service logins run with every migration (P-22)', () => {
+  test('the roles step follows each migration and precedes cdk deploy, and fails the deploy when it fails', () => {
+    const script = code(deploySh);
+    const preMigrate = script.indexOf('run_migrate apply --schema-only');
+    const preRoles = script.indexOf('if ! run_roles', preMigrate);
+    const deploy = script.indexOf('run_cdk_deploy || DEPLOY_RC');
+    assert.ok(preMigrate > 0 && preRoles > preMigrate && preRoles < deploy, 'roles must run after the migration and before cdk deploy');
+    const fresh = script.indexOf('run_migrate apply --schema-only', deploy);
+    assert.ok(fresh > deploy && script.indexOf('if ! run_roles', fresh) > fresh, 'a fresh account runs the roles after its baseline migration');
+    assert.match(script, /DEPLOY_ROLES:-true/);
+  });
+
+  test('deploy-roles.sh applies --roles-only and its dry run passes --dry-run', () => {
+    const roles = fs.readFileSync(path.join(INFRA, 'scripts', 'deploy-roles.sh'), 'utf8');
+    assert.match(roles, /apply_all_seed\.py/);
+    assert.match(roles, /ARGS=\(--roles-only\)/);
+    assert.match(roles, /DEPLOY_ROLES_DRY_RUN:-false.*\n\s*ARGS\+=\(--dry-run\)/);
+  });
+});
+
 describe('deploy.sh: a later deploy keeps the second-phase gates that are live', () => {
   // Forgetting one of these on a later deploy scaled the BFF to 0, removed the
   // CloudFront lock, deleted every CfnRuntime, or left the runtimes' callback

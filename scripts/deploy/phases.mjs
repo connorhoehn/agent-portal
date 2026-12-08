@@ -77,7 +77,7 @@ export const PHASES = [
   },
   {
     id: 'fleet', needs: ['preflight'], inputPaths: ['infra', 'schema'],
-    describe: 'infra/scripts/deploy.sh (every default stack; it infers the second-phase context and runs the DE-20 migrations)',
+    describe: 'infra/scripts/deploy.sh (every default stack; it infers the second-phase context, runs the DE-20 migrations and then the service logins, infra/scripts/deploy-roles.sh)',
     live: (probes, env) => FLEET_STACKS.every((s) => stackHealthy(probes, env, s)),
     commands: (env) => [deploySh(env)],
   },

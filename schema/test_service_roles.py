@@ -80,6 +80,18 @@ class ServiceRolesApplierTests(unittest.TestCase):
         passwords.assert_called_once()
         verify.assert_called_once()
 
+    def test_dry_run_names_every_role_file_and_login_and_calls_no_aws(self):
+        out = io.StringIO()
+        with patch.object(seed, 'get_cluster_info') as cluster, patch.object(seed.boto3, 'client') as client, \
+                contextlib.redirect_stdout(out):
+            self.assertEqual(seed.main(['--roles-only', '--dry-run']), 0)
+        cluster.assert_not_called()
+        client.assert_not_called()
+        for path in seed.ROLE_FILES:
+            self.assertIn(f'would apply {path}', out.getvalue())
+        for role, secret, _ in seed.SERVICE_ROLES:
+            self.assertIn(f'{role} from {secret}', out.getvalue())
+
     def test_a_missing_service_secret_is_a_failure_and_alters_nothing(self):
         rds = Mock()
         with patch.object(seed, '_load_password', return_value=None), contextlib.redirect_stdout(io.StringIO()):
