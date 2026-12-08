@@ -1,5 +1,5 @@
 {
-  "capturedAt": "2026-12-08T08:54:15.242Z",
+  "capturedAt": "2026-12-08T09:13:08.138Z",
   "serverHandlerSha": "0debf14387ed3efd2fb99415f440f8779d976161c1793e0410bea25728358d37",
   "baseUrl": "http://127.0.0.1:3987",
   "personas": [
@@ -9183,7 +9183,7 @@
         "points[].bucketStart": "string",
         "points[].count": "number",
         "points[].driftP95": "number",
-        "points[].judgeP50": "null|number",
+        "points[].judgeP50": "number",
         "windowHours": "number"
       },
       "values": {}
