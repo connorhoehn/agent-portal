@@ -7,6 +7,7 @@ import { config } from '../../../config.js';
 import { exec } from '../../../providers/aurora.js';
 import { freezeClock, unfreezeClock } from '../../../mock/core/clock.js';
 import { flowRunStore, registerFlowExecutor, dispatchFlowRuns, kickFlowRun, pendingFlowRuns } from '../index.js';
+import { recentRuns } from '../../../routes/agent-loop.js';
 import { SUMMARIZE_KIND, SUMMARIZE_TENANT, getRunFor, summarizeView } from '../../social-summarize.js';
 
 const settle = async (): Promise<void> => { while (pendingFlowRuns.size) await Promise.all([...pendingFlowRuns]); };
@@ -108,6 +109,27 @@ describe('Social /summarize durability', () => {
     const wins = await Promise.all([flowRunStore.setMetaOnce(run.id, 'u-a', 'postedAt', 'now'), flowRunStore.setMetaOnce(run.id, 'u-a', 'postedAt', 'now')]);
     expect(wins.filter(Boolean)).toHaveLength(1);
     expect(await flowRunStore.setMetaOnce(run.id, 'u-b', 'other', 'x')).toBe(false);
+  });
+});
+
+describe('the command line outlives the input', () => {
+  it('a finished run keeps its requester\'s command (shown on the reload card) and still drops the large input', async () => {
+    const lines = Array.from({ length: 500 }, (_, i) => ({ messageId: `m${i}`, author: 'Mira', text: `line ${i} `.repeat(40) }));
+    const run = await mk({ kind: 'orgiq.summarize', input: { lines, instruction: '  what   did we decide\non cutover? ' } });
+    expect(run.meta['instruction']).toBe('what did we decide on cutover?');
+    await flowRunStore.claim({ kinds: ['orgiq.summarize'], owner: 'n', leaseMs: 1000, id: run.id });
+    expect(await flowRunStore.finish(run.id, 'n', { status: 'completed', result: { ok: true } })).toBe(true);
+    const done = (await flowRunStore.get(run.id))!;
+    expect(done.input).toBeNull();
+    expect(done.meta['instruction']).toBe('what did we decide on cutover?');
+    expect(JSON.stringify(done)).not.toContain('line 499');
+    expect(recentRuns([done], Date.parse(done.createdAt) + 1000)[0]?.instruction).toBe('what did we decide on cutover?');
+  });
+
+  it('keeps only the short command text, never the rest of the input', async () => {
+    const run = await mk({ input: { goal: 'x'.repeat(5000), secret: 'source text' } });
+    expect(run.meta).toEqual({ instruction: 'x'.repeat(200) });
+    expect((await mk({ input: { secret: 'source text' } })).meta).toEqual({});
   });
 });
 

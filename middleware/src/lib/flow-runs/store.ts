@@ -59,6 +59,20 @@ const mock = (): boolean => config.mock.aurora;
 const rows = (): FlowRunRow[] => flowRunsFixture.rows();
 const nowMs = (): number => clock.now().getTime();
 const KEY_RE = /^[a-z][A-Za-z0-9]{0,39}$/;
+
+/**
+ * The requester's command line, as their card shows it: the first non-blank of goal, topic, instruction
+ * or title, whitespace folded, at most 200 characters. It is kept in meta.instruction from the start
+ * because finish() drops the input (it can carry source text: transcripts, documents), and a reload
+ * still has to show the card's command.
+ */
+export function commandTextOf(input: Record<string, unknown> | null): string {
+  for (const key of ['goal', 'topic', 'instruction', 'title']) {
+    const v = input?.[key];
+    if (typeof v === 'string' && v.trim()) return v.replace(/\s+/g, ' ').trim().slice(0, 200);
+  }
+  return '';
+}
 const LEASE_EXPIRED = 'The worker lost its lease and the run could not be retried.';
 
 export const flowRunStore = {
@@ -66,22 +80,24 @@ export const flowRunStore = {
     const id = `${n.idPrefix ?? 'flow'}-${randomUUID()}`;
     const progress = n.progress ?? [];
     const maxAttempts = Math.max(1, n.maxAttempts ?? 1);
+    const command = commandTextOf(n.input);
+    const meta: Record<string, unknown> = command ? { instruction: command } : {};
     if (mock()) {
       const at = clock.nowIso();
       const row: FlowRunRow = {
         id, tenant: n.tenant, kind: n.kind, requestedBy: n.requestedBy, scope: n.scope, status: 'queued', progress,
-        input: n.input, result: null, meta: {}, error: null, attempts: 0, maxAttempts, leaseOwner: null,
+        input: n.input, result: null, meta, error: null, attempts: 0, maxAttempts, leaseOwner: null,
         leaseExpiresAt: null, createdAt: at, updatedAt: at, finishedAt: null,
       };
       rows().push(row);
       return structuredClone(row);
     }
     const out = await exec(
-      `INSERT INTO flow_runs (id, tenant, kind, requested_by, scope, status, progress, input, max_attempts)
-       VALUES (:id, :tenant, :kind, :requested_by, :scope, 'queued', CAST(:progress AS JSONB), CAST(:input AS JSONB), :max_attempts)
+      `INSERT INTO flow_runs (id, tenant, kind, requested_by, scope, status, progress, input, meta, max_attempts)
+       VALUES (:id, :tenant, :kind, :requested_by, :scope, 'queued', CAST(:progress AS JSONB), CAST(:input AS JSONB), CAST(:meta AS JSONB), :max_attempts)
        RETURNING ${COLS}`,
       [str('id', id), str('tenant', n.tenant), str('kind', n.kind), str('requested_by', n.requestedBy), str('scope', n.scope),
-        json('progress', progress), json('input', n.input), int('max_attempts', maxAttempts)],
+        json('progress', progress), json('input', n.input), json('meta', meta), int('max_attempts', maxAttempts)],
     );
     return fromRow(out[0]!);
   },
@@ -252,7 +268,7 @@ export const flowRunStore = {
     return out.length > 0;
   },
 
-  /** Terminal write, fenced on the owner. The private input is dropped with it. */
+  /** Terminal write, fenced on the owner. The private input is dropped with it; meta.instruction (the card's command line) stays. */
   async finish(id: string, owner: string,
     end: { status: 'completed' | 'failed'; result?: unknown; error?: string | null; progress?: FlowRunStep[] }): Promise<boolean> {
     if (mock()) {

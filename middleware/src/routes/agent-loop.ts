@@ -38,7 +38,7 @@ import {
   AUTH_CODE, MAX_ACTIVE_RUNS_PER_USER, approvalView, agentStage, agentStatus, defineAgentFlow, setStepDispatcher, type AgentFlow, type AgentResult, type StepCreated, type StepStart,
 } from '../lib/agent-loop/index.js';
 import { parseAgentArgs, type AgentTenant, type PlanStep } from '../lib/agent-loop/plan.js';
-import { CONVERSATION_AGENT_KINDS, CONVERSATION_ARTIFACT_KINDS, CONVERSATION_SUMMARIZE_KINDS, flowRunStore, pendingFlowRuns, type FlowRunRow } from '../lib/flow-runs/index.js';
+import { CONVERSATION_AGENT_KINDS, CONVERSATION_ARTIFACT_KINDS, CONVERSATION_SUMMARIZE_KINDS, commandTextOf, flowRunStore, pendingFlowRuns, type FlowRunRow } from '../lib/flow-runs/index.js';
 import { currentLiveSession } from '../lib/live-principal.js';
 import { clock } from '../mock/core/index.js';
 import { isAllowed } from '../lib/authz.js';
@@ -354,13 +354,6 @@ const commandOfKind = (kind: string): RecentCommand | null => {
   const tail = kind.slice(kind.indexOf('.') + 1);
   return tail === 'summarize' || tail === 'diagram' || tail === 'doc' || tail === 'deck' || tail === 'agent' ? tail : null;
 };
-const textOf = (input: Record<string, unknown> | null): string => {
-  for (const key of ['goal', 'topic', 'instruction', 'title']) {
-    const v = input?.[key];
-    if (typeof v === 'string' && v.trim()) return v.replace(/\s+/g, ' ').trim().slice(0, 200);
-  }
-  return '';
-};
 
 /**
  * The caller's own command runs in one conversation from the last day that still want something from them:
@@ -376,7 +369,7 @@ export function recentRuns(rows: readonly FlowRunRow[], nowMs: number): Array<{ 
     if (!command || stepIds.has(run.id)) continue;
     if (run.meta['postedAt'] || run.meta['savedAs'] || run.meta['deckId']) continue;
     if (command === 'agent' && agentStage(run) === 'discarded') continue;
-    out.push({ runId: run.id, command, instruction: textOf(run.input), at: run.createdAt });
+    out.push({ runId: run.id, command, instruction: typeof run.meta['instruction'] === 'string' ? run.meta['instruction'] : commandTextOf(run.input), at: run.createdAt });
   }
   return out.reverse();
 }
