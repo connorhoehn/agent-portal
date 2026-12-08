@@ -43,7 +43,10 @@ function ScoresComparePage() {
   // Opened with no pair (the rail, the palette, voice `open score-compare`): say what the page needs and
   // where to pick it, instead of the old silent bounce to the leaderboard (UX walk, 9 November 2026).
   if (!isValid) {
+    // W-13 (WB-24): the page keeps its h1 while it waits for a pair, like every other page.
     return (
+      <Stack gap="lg">
+      <PageHeader title="Compare people" back={{ label: '← Back to Scores', to: '/iq/scores' }} />
       <EmptyState
         title="Pick two to four people to compare"
         body={ids.length > 4 ? `Compare takes at most four people; ${ids.length} were named.` : 'Tick two to four people on the Scores leaderboard and choose Compare: their radars are overlaid here, with the score deltas between them.'}
@@ -51,6 +54,7 @@ function ScoresComparePage() {
         onAction={() => navigate('/iq/scores')}
         testId="scores-compare-empty"
       />
+      </Stack>
     );
   }
 

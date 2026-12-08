@@ -52,8 +52,10 @@ export function StatCards({ peopleScoredLabel, avgComposite, topScore, departmen
           label: 'updated',
           // relativeTime(null) is '' — an empty value after "updated". No
           // scoring run yet is a fact to state, not a blank.
-          value: mostRecentScoredAt ? relativeTime(mostRecentScoredAt) : 'never',
-          ...(mostRecentScoredAt === null && staleHint ? { title: staleHint } : {}),
+          // W-13 (WB-24): people with scores were scored; "never" beside "59 people scored" contradicted itself.
+          // Scores without a recorded time (the offline seed carries none) say so, and only no scores at all is "never".
+          value: mostRecentScoredAt ? relativeTime(mostRecentScoredAt) : topScore > 0 ? 'time not recorded' : 'never',
+          ...(mostRecentScoredAt === null && topScore <= 0 && staleHint ? { title: staleHint } : {}),
         },
       ]}
     />
