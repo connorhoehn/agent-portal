@@ -78,6 +78,7 @@ import {
 import { collectionCommandAdapter } from '../../components/collections/collectionCommands';
 import { ObservabilityCommandSection } from './ObservabilityCommandSection';
 import { OBSERVABILITY_GRAMMARS } from './observabilityCommands';
+import { agentDisplayName } from '../../lib/agentDisplayName';
 
 interface LatencyResponse { byTool: ToolLatencyRow[] }
 interface TimeseriesResponse { points: ToolTimeseriesPoint[]; bucketMin: number; windowHours: number }
@@ -153,10 +154,10 @@ function ToolCallsPage() {
 
   const agentOptions = useMemo(() => {
     const seen = new Map<string, string>();
-    for (const a of registry?.agents ?? []) seen.set(a.id, a.name || a.id);
+    for (const a of registry?.agents ?? []) seen.set(a.id, a.name || agentDisplayName(a.id));
     // An agent that shows up in the error tail but not in the registry still
     // deserves a way to be selected.
-    for (const e of allErrors) if (e.agentId && !seen.has(e.agentId)) seen.set(e.agentId, e.agentId);
+    for (const e of allErrors) if (e.agentId && !seen.has(e.agentId)) seen.set(e.agentId, agentDisplayName(e.agentId));
     return Array.from(seen, ([value, label]) => ({ value, label })).sort((a, b) =>
       a.label.localeCompare(b.label),
     );
@@ -414,7 +415,7 @@ function ToolCallsPage() {
             <TableBody>
               {visibleErrors.map((e) => (
                 <TableRow key={e.toolCallId}>
-                  <TableTd className="whitespace-nowrap"><T className="font-mono">{e.agentId || '—'}</T></TableTd>
+                  <TableTd className="whitespace-nowrap" title={e.agentId || undefined}>{e.agentId ? agentDisplayName(e.agentId) : '—'}</TableTd>
                   <TableTd className="whitespace-nowrap">
                     {fmtTs(e.ts)}
                   </TableTd>
@@ -429,8 +430,10 @@ function ToolCallsPage() {
                     <Link
                       to={`/admin/observability/invocations/${encodeURIComponent(e.invocationId)}`}
                       className="text-xs text-primary font-mono no-underline px-1 py-0.5"
+                      title={e.invocationId}
                     >
-                      {e.invocationId}
+                      {/* W-13 (WB-17): the call opens from here; its id stays on hover, not in the row. */}
+                      Open the call
                     </Link>
                   </TableTd>
                 </TableRow>
