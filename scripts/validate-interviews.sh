@@ -106,6 +106,7 @@ ROWS=(
   "C3|I2|the room's call floating, docked and minimised (ledger C-23)"
   "WB|I4|the whiteboard round end to end: draw, checkpoint, reveal, playback (ledger C-23)"
   "MR|I4|Milo's four room tools on the turn owner: pad language, pad run, next question, board note (ledger C-23)"
+  "MP|I4|the pad confirmation, the board outline and ask_probe on the turn owner (ledger C-23)"
   "I3.1|I3|a policy seam in the meeting assistant"
   "I3.2|I3|the interviews policy"
   "I3.3|I3|the coach with a scripted stand-in; the suggestion log"
