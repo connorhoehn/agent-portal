@@ -139,7 +139,9 @@ export function ProjectTable({
           <Inline justify="end" data-testid="initiative-spend-value">
             {p.budgetAccess ? (
               <LockedFigure lock={p.budgetAccess} testId="spend-locked" />
-            ) : spend <= 0 ? (
+            ) : spend <= 0 && p.allocatedUsd == null ? (
+              // W-13 (WP-19): only an initiative with no budget and no spend is a dash; a budget with nothing spent
+              // yet reads "$0.00 of $20.00", so the row agrees with the allocated total in the header.
               <T size="xs" tone="tertiary">—</T>
             ) : (
               <T
