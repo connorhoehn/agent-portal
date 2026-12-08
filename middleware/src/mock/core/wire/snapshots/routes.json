@@ -1258,122 +1258,122 @@
     {
       "method": "POST",
       "path": "/api/calls/:callId/assistant/ack",
-      "source": "src/routes/meeting-assistant.ts:607"
+      "source": "src/routes/meeting-assistant.ts:608"
     },
     {
       "method": "POST",
       "path": "/api/calls/:callId/assistant/actions/:actionId/decision",
-      "source": "src/routes/meeting-assistant.ts:677"
+      "source": "src/routes/meeting-assistant.ts:678"
     },
     {
       "method": "POST",
       "path": "/api/calls/:callId/assistant/dismiss",
-      "source": "src/routes/meeting-assistant.ts:605"
+      "source": "src/routes/meeting-assistant.ts:606"
     },
     {
       "method": "POST",
       "path": "/api/calls/:callId/assistant/extend",
-      "source": "src/routes/meeting-assistant.ts:659"
+      "source": "src/routes/meeting-assistant.ts:660"
     },
     {
       "method": "GET",
       "path": "/api/calls/:callId/assistant/floor",
-      "source": "src/routes/meeting-assistant.ts:961"
+      "source": "src/routes/meeting-assistant.ts:962"
     },
     {
       "method": "POST",
       "path": "/api/calls/:callId/assistant/hold/:action",
-      "source": "src/routes/meeting-assistant.ts:952"
+      "source": "src/routes/meeting-assistant.ts:953"
     },
     {
       "method": "POST",
       "path": "/api/calls/:callId/assistant/invite",
-      "source": "src/routes/meeting-assistant.ts:292"
+      "source": "src/routes/meeting-assistant.ts:293"
     },
     {
       "method": "DELETE",
       "path": "/api/calls/:callId/assistant/minutes",
-      "source": "src/routes/meeting-assistant.ts:1212"
-    },
-    {
-      "method": "GET",
-      "path": "/api/calls/:callId/assistant/minutes",
-      "source": "src/routes/meeting-assistant.ts:1090"
-    },
-    {
-      "method": "POST",
-      "path": "/api/calls/:callId/assistant/minutes/action-items/:index/work-item",
-      "source": "src/routes/meeting-assistant.ts:1150"
-    },
-    {
-      "method": "POST",
-      "path": "/api/calls/:callId/assistant/minutes/rewrite",
-      "source": "src/routes/meeting-assistant.ts:1178"
-    },
-    {
-      "method": "POST",
-      "path": "/api/calls/:callId/assistant/participant",
-      "source": "src/routes/meeting-assistant.ts:643"
-    },
-    {
-      "method": "POST",
-      "path": "/api/calls/:callId/assistant/pause",
-      "source": "src/routes/meeting-assistant.ts:603"
-    },
-    {
-      "method": "GET",
-      "path": "/api/calls/:callId/assistant/proposals",
-      "source": "src/routes/meeting-assistant.ts:887"
-    },
-    {
-      "method": "POST",
-      "path": "/api/calls/:callId/assistant/proposals/:proposalId/raise-again",
-      "source": "src/routes/meeting-assistant.ts:927"
-    },
-    {
-      "method": "POST",
-      "path": "/api/calls/:callId/assistant/proposals/:proposalId/response",
-      "source": "src/routes/meeting-assistant.ts:896"
-    },
-    {
-      "method": "POST",
-      "path": "/api/calls/:callId/assistant/resume",
-      "source": "src/routes/meeting-assistant.ts:604"
-    },
-    {
-      "method": "GET",
-      "path": "/api/calls/:callId/assistant/state",
-      "source": "src/routes/meeting-assistant.ts:970"
-    },
-    {
-      "method": "DELETE",
-      "path": "/api/calls/:callId/assistant/transcript",
       "source": "src/routes/meeting-assistant.ts:1213"
     },
     {
       "method": "GET",
+      "path": "/api/calls/:callId/assistant/minutes",
+      "source": "src/routes/meeting-assistant.ts:1091"
+    },
+    {
+      "method": "POST",
+      "path": "/api/calls/:callId/assistant/minutes/action-items/:index/work-item",
+      "source": "src/routes/meeting-assistant.ts:1151"
+    },
+    {
+      "method": "POST",
+      "path": "/api/calls/:callId/assistant/minutes/rewrite",
+      "source": "src/routes/meeting-assistant.ts:1179"
+    },
+    {
+      "method": "POST",
+      "path": "/api/calls/:callId/assistant/participant",
+      "source": "src/routes/meeting-assistant.ts:644"
+    },
+    {
+      "method": "POST",
+      "path": "/api/calls/:callId/assistant/pause",
+      "source": "src/routes/meeting-assistant.ts:604"
+    },
+    {
+      "method": "GET",
+      "path": "/api/calls/:callId/assistant/proposals",
+      "source": "src/routes/meeting-assistant.ts:888"
+    },
+    {
+      "method": "POST",
+      "path": "/api/calls/:callId/assistant/proposals/:proposalId/raise-again",
+      "source": "src/routes/meeting-assistant.ts:928"
+    },
+    {
+      "method": "POST",
+      "path": "/api/calls/:callId/assistant/proposals/:proposalId/response",
+      "source": "src/routes/meeting-assistant.ts:897"
+    },
+    {
+      "method": "POST",
+      "path": "/api/calls/:callId/assistant/resume",
+      "source": "src/routes/meeting-assistant.ts:605"
+    },
+    {
+      "method": "GET",
+      "path": "/api/calls/:callId/assistant/state",
+      "source": "src/routes/meeting-assistant.ts:971"
+    },
+    {
+      "method": "DELETE",
       "path": "/api/calls/:callId/assistant/transcript",
-      "source": "src/routes/meeting-assistant.ts:1010"
+      "source": "src/routes/meeting-assistant.ts:1214"
+    },
+    {
+      "method": "GET",
+      "path": "/api/calls/:callId/assistant/transcript",
+      "source": "src/routes/meeting-assistant.ts:1011"
     },
     {
       "method": "GET",
       "path": "/api/calls/:callId/assistant/turns",
-      "source": "src/routes/meeting-assistant.ts:722"
+      "source": "src/routes/meeting-assistant.ts:723"
     },
     {
       "method": "POST",
       "path": "/api/calls/:callId/assistant/turns/:turnId/claim",
-      "source": "src/routes/meeting-assistant.ts:738"
+      "source": "src/routes/meeting-assistant.ts:739"
     },
     {
       "method": "POST",
       "path": "/api/calls/:callId/assistant/turns/:turnId/result",
-      "source": "src/routes/meeting-assistant.ts:750"
+      "source": "src/routes/meeting-assistant.ts:751"
     },
     {
       "method": "POST",
       "path": "/api/calls/:callId/assistant/voice",
-      "source": "src/routes/meeting-assistant.ts:619"
+      "source": "src/routes/meeting-assistant.ts:620"
     },
     {
       "method": "GET",
@@ -3448,7 +3448,7 @@
     {
       "method": "GET",
       "path": "/api/meetings",
-      "source": "src/routes/meeting-assistant.ts:1246"
+      "source": "src/routes/meeting-assistant.ts:1247"
     },
     {
       "method": "GET",
