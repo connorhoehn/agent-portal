@@ -77,6 +77,9 @@ describe('/agent document:create + meeting:create in Social', () => {
     const plan = (await status('u-sana', started.body.runId)).body.plan;
     expect(plan.steps.map((s: { kind: string }) => s.kind)).toEqual(['document:create', 'meeting:create']);
     expect(plan.steps[0].body).toContain('## Agenda');
+    // AG-27: the plan says, before approval, who will reach what each creation step makes.
+    expect(plan.steps[0].reach).toMatch(/whoever can read the conversation/);
+    expect(plan.steps[1].reach).toMatch(/open to the whole workspace/);
     expect((await approve('u-sana', started.body.runId)).status).toBe(202); await settle();
     const got = (await status('u-sana', started.body.runId)).body;
     expect(got).toMatchObject({ stage: 'done', phase: 'completed', error: null });

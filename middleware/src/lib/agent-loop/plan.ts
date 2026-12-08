@@ -34,7 +34,11 @@ export const MAX_BODY = 4000;
  * It is offered in every tenant; `acceptPlan` keeps it only when a step follows it.
  */
 /** `body` is the page text of a `document:create` step (markdown, at most MAX_BODY characters); other kinds carry none. */
-export interface PlanStep { kind: StepKind; title: string; instruction: string; acceptance: string; body?: string }
+export interface PlanStep {
+  kind: StepKind; title: string; instruction: string; acceptance: string; body?: string;
+  /** A creation step: who will be able to reach what it makes (`stepReach`), set by the server after planning. */
+  reach?: string;
+}
 export interface AgentPlan { goal: string; summary: string; steps: PlanStep[]; fallback: boolean; unavailable?: string }
 
 /**
@@ -53,6 +57,25 @@ export const allowedKinds = (tenant: AgentTenant, channel?: string): StepKind[] 
   if (tenant === 'social' || (channel && tenantChannelFamily(channel)?.lobby === true)) base.push('meeting:create');
   return base;
 };
+
+/**
+ * Who will be able to reach what a creation step makes, said in the plan before anyone approves it (AG-27, ledger
+ * CO-6): the step's own create path decides it (routes/agent-loop-create.ts), so the sentence is that path's, never
+ * the planner's. Null for a step that makes nothing new.
+ */
+export function stepReach(tenant: AgentTenant, kind: StepKind): string | null {
+  if (kind === 'meeting:create') {
+    return tenant === 'social'
+      ? 'Makes a room open to the whole workspace: anyone in it can find and join it. This conversation\'s members are not invited; they join from the link.'
+      : 'Uses this conversation\'s own call: only people who can open the conversation can join.';
+  }
+  if (kind === 'document:create') {
+    return tenant === 'social'
+      ? 'Stored as a file in this conversation: whoever can read the conversation can open it.'
+      : 'Saved as a draft in this workspace\'s documents.';
+  }
+  return null;
+}
 
 export function parseAgentArgs(text: string): { ok: true; goal: string } | { ok: false; error: string } {
   // eslint-disable-next-line no-control-regex

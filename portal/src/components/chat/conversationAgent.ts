@@ -15,7 +15,11 @@ import { assertTenantConversation } from './channelPlane.ts';
 import { ASSISTANT_NAME } from '../../lib/assistantName.ts';
 
 export type AgentStepKind = 'summarize' | 'deck' | 'diagram' | 'doc' | 'draft' | 'note' | 'document:create' | 'meeting:create' | 'approval';
-export interface AgentPlanStep { kind: AgentStepKind; title: string; instruction: string; acceptance: string; body?: string }
+export interface AgentPlanStep {
+  kind: AgentStepKind; title: string; instruction: string; acceptance: string; body?: string;
+  /** A creation step: who will be able to reach what it makes, stated by the server before approval (AG-27). */
+  reach?: string;
+}
 export interface AgentPlan { goal: string; summary: string; steps: AgentPlanStep[]; fallback: boolean; unavailable?: string }
 export type AgentStage = 'planning' | 'awaiting-approval' | 'waiting-approval' | 'running' | 'done' | 'stopped' | 'discarded' | 'failed';
 export type AgentPhase = 'received' | 'running' | 'completed' | 'failed';
@@ -172,7 +176,7 @@ export function stepLinkView(link: AgentStepLink): StepLinkView {
 
 /** The plan as the requester reviews it: each step, what runs, and when it counts as done. */
 export function planMarkdown(plan: AgentPlan): string {
-  const steps = plan.steps.map((s, i) => `${i + 1}. **${KIND_LABEL[s.kind]}**: ${s.title}\n   - Done when: ${s.acceptance}`).join('\n');
+  const steps = plan.steps.map((s, i) => `${i + 1}. **${KIND_LABEL[s.kind]}**: ${s.title}\n   - Done when: ${s.acceptance}${s.reach ? `\n   - Who can reach it: ${s.reach}` : ''}`).join('\n');
   return `${plan.summary}\n\n${steps}`;
 }
 

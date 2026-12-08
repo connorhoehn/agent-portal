@@ -99,8 +99,10 @@ test('/agent runs follow live over their own private channel', () => {
 test('the plan names creation steps, and a made link is drawn by what it opens', () => {
   const md = planMarkdown(plan({ steps: [
     { kind: 'document:create', title: 'Kickoff notes', instruction: '', acceptance: 'The document exists.', body: '# Notes' },
-    { kind: 'meeting:create', title: 'Kickoff meeting', instruction: '', acceptance: 'A meeting is open.' },
+    { kind: 'meeting:create', title: 'Kickoff meeting', instruction: '', acceptance: 'A meeting is open.', reach: 'Makes a room open to the whole workspace.' },
   ] }));
+  assert.match(md, /Who can reach it: Makes a room open to the whole workspace\./, 'AG-27: visibility before approval');
+  assert.equal(md.match(/Who can reach it/g)?.length, 1, 'only where the server stated it');
   assert.match(md, /1\. \*\*Create document\*\*: Kickoff notes/);
   assert.match(md, /2\. \*\*Create meeting\*\*: Kickoff meeting/);
   assert.deepEqual(stepLinkView({ kind: 'document', label: 'Notes', href: '/assessment/workspace?doc=draft%3A1' }), { noun: 'Document', label: 'Notes', open: 'route', href: '/assessment/workspace?doc=draft%3A1' });

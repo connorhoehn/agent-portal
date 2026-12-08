@@ -44,7 +44,7 @@ import {
   type FlowExecutionContext, type FlowRunRow, type FlowRunStep,
 } from '../flow-runs/index.js';
 import { MAX_ACTIVE_RUNS_PER_USER, RUN_TTL_MS, type TranscriptLine } from '../conversation-summarize.js';
-import { requestPlan, type AgentPlan, type AgentTenant, type PlanStep } from './plan.js';
+import { requestPlan, stepReach, type AgentPlan, type AgentTenant, type PlanStep } from './plan.js';
 
 export { MAX_ACTIVE_RUNS_PER_USER, RUN_TTL_MS };
 
@@ -301,7 +301,9 @@ export function defineAgentFlow(spec: AgentFlowSpec): AgentFlow {
     const goal = typeof run.input?.['goal'] === 'string' ? run.input['goal'] as string : '';
     let steps = withStatus(run.progress.length ? run.progress : PLAN_STEPS, 'plan', 'running');
     await ctx.report(steps);
-    const plan = await requestPlan({ tenant: spec.tenant, channel: run.scope, sub: run.requestedBy, runId: run.id, goal, lines, agentAuth: spec.agentAuth });
+    const planned = await requestPlan({ tenant: spec.tenant, channel: run.scope, sub: run.requestedBy, runId: run.id, goal, lines, agentAuth: spec.agentAuth });
+    // A creation step says, before anyone approves, who will be able to reach what it makes (AG-27).
+    const plan: AgentPlan = { ...planned, steps: planned.steps.map(s => { const reach = stepReach(spec.tenant, s.kind); return reach ? { ...s, reach } : s; }) };
     steps = withStatus(withStatus(steps, 'plan', 'completed'), 'check', 'completed');
     await ctx.report(steps);
     // The plan's own steps replace the planning steps: they are what the card shows and what execution marks.
