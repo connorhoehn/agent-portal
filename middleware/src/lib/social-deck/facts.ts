@@ -11,9 +11,12 @@
 //
 // Every slide cites message ids: a source is `social-message:<messageId>`
 // titled "Author: first words", labelled with the conversation and time. A
-// slide cites only the messages its text quotes (citeQuoted), so the Sources
-// slide the renderer appends stays one page for a seeded thread. Reference: realtime-examples deck-generate pipeline (the
-// spec comes from the transcript; every slide carries its sources).
+// slide cites only the messages its text quotes (citeQuoted). Each source
+// carries the conversation as its `group` and the message's author, so when a
+// deck cites more messages than one Sources page holds, the renderer collapses
+// them into one row per conversation naming who wrote them. Reference:
+// realtime-examples deck-generate pipeline (the spec comes from the transcript;
+// every slide carries its sources).
 
 import { MAX_BULLETS_PER_SLIDE, MAX_SOURCES_PER_SLIDE, MAX_TITLE_CHARS, type DeckSource, type DeckSpec } from '@connorhoehn/realtime-modules/deck';
 import { clip, makePlan, type DeckEvidence, type DeckFacts, type FactValue, type SlidePlan } from '../deck-shared/plan.js';
@@ -54,8 +57,8 @@ export const DECK_NARRATIVE_KINDS: ReadonlySet<string> = new Set(['conversation-
 const EXCERPT_CHARS = 600;
 /** A Sources row on one line: the renderer's table wraps a longer one, and a page holds about eight one-line rows. */
 const SOURCE_TITLE_CHARS = 48;
-/** Messages a narrated slide cites: the ones its text leans on first, so a thread's deck has one Sources page. */
-const CITED_PER_SLIDE = 2;
+/** Messages a narrated slide cites: the ones its text quotes, in the order it leans on them. */
+const CITED_PER_SLIDE = 5;
 const MAX_TOPICS = 4;
 const LINES_PER_TOPIC = 6;
 const MAX_EVIDENCE = 8;
@@ -81,6 +84,8 @@ export const messageSource = (line: TranscriptLine, where?: string): DeckSource 
   documentId: sourceIdOf(line.messageId),
   title: clip(`${line.author}: “${line.text}”`, SOURCE_TITLE_CHARS),
   documentLabel: clip(`${where ? `${where} · ` : ''}${when(line.at)}`, 160),
+  ...(where ? { group: clip(where, 160) } : {}),
+  author: clip(line.author, 80),
 });
 
 /** Up to `n` lines spread evenly across `lines`, in order. */
@@ -133,8 +138,7 @@ export function buildConversationDeckFacts(src: ConversationDeckSource): DeckFac
     const factBullets = [`${plural(lines.length, 'message')} · ${plural(people.size, 'person', 'people')} · ${period}`];
     const quoted = spread(lines, 3);
     // A slide cites the messages its text stands on: the template's quotes here, the drafter's
-    // quoted spans once its prose is accepted (citeQuoted). Citing every evidence line made a
-    // thread's deck end on eight Sources pages.
+    // quoted spans once its prose is accepted (citeQuoted).
     slides.push(makePlan({
       slideId: 'overview', kind: 'conversation-overview',
       facts: { messages: lines.length, people: people.size, period },

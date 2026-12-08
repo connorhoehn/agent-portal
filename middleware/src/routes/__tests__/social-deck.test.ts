@@ -24,7 +24,8 @@ import { socialChannelMembersFixture, socialChannelMessagesFixture } from '../..
 import { flowRunsFixture } from '../../mock/flow-runs.js';
 import { socialDeckRevisionsFixture, socialDecksFixture } from '../../mock/social-decks.js';
 import { deckTitleFrom, parseDeckArgs } from '../../lib/social-deck/args.js';
-import { buildConversationDeckFacts, topicChunks } from '../../lib/social-deck/facts.js';
+import { buildConversationDeckFacts, citeQuoted, messageSource, topicChunks } from '../../lib/social-deck/facts.js';
+import { deckSources, groupDeckSources, SOURCES_ROWS_PER_SLIDE } from '@connorhoehn/realtime-modules/deck';
 import { deckIdForRun } from '../../providers/social-decks.js';
 import { hidePptxNodeDetection } from '../../test-support/pptxTestEnv.js';
 import { expectDeckExports, sourcesPages } from '../../test-support/deck-exports.js';
@@ -522,6 +523,32 @@ describe('pure pieces', () => {
     for (const slide of facts.spec.slides) expect(slide.sources.every(s => s.documentId.startsWith('social-message:'))).toBe(true);
     expect(topicChunks([1, 2, 3])).toEqual([]);
     expect(topicChunks(Array.from({ length: 100 }, (_, i) => i))).toHaveLength(4);
+  });
+
+  it('a message source names its conversation and author, so a seeded thread quoting more than a page of messages ends on one Sources slide', () => {
+    const line = { messageId: 'm1', author: 'Ana', text: 'Ship it', at: '2026-10-01T10:00:00.000Z' };
+    expect(messageSource(line, '#launch')).toMatchObject({ documentId: 'social-message:m1', group: '#launch', author: 'Ana' });
+    expect(messageSource(line).group).toBeUndefined();
+
+    const rows = socialChannelMessagesFixture.rows('default');
+    const counts = new Map<string, number>();
+    for (const r of rows) counts.set(r.channel, (counts.get(r.channel) ?? 0) + 1);
+    const channel = [...counts.entries()].sort((a, b) => b[1] - a[1])[0]![0];
+    const lines = rows.filter(r => r.channel === channel).sort((a, b) => a.timestamp.localeCompare(b.timestamp))
+      .map(m => ({ messageId: m.id, author: String(m.metadata?.['displayName'] ?? m.userId ?? 'Someone'), text: m.message, at: m.timestamp }));
+    expect(lines.length).toBeGreaterThan(SOURCES_ROWS_PER_SLIDE * 2);
+    const name = `#${channel.split(':').pop()}`;
+    const facts = buildConversationDeckFacts({ runId: 'sdk-t', title: 'Thread', conversationName: name, lines, pages: [] });
+    // Each narrated slide quotes five different messages, as an accepted draft would.
+    const narrated = facts.slides.filter(s => s.kind === 'conversation-overview' || s.kind === 'conversation-topic');
+    const cited = Object.fromEntries(narrated.map((s, i) => [s.slideId, lines.slice(i * 5, i * 5 + 5).map(l => l.messageId)]));
+    const spec = citeQuoted(facts.spec, lines, name, cited);
+
+    const sources = deckSources(spec);
+    expect(sources.length).toBeGreaterThan(SOURCES_ROWS_PER_SLIDE);
+    expect(sources.every(s => s.group === name && !!s.author)).toBe(true);
+    expect(groupDeckSources(sources)).toHaveLength(1);
+    expect(sourcesPages(spec, 'social')).toBe(1);
   });
 });
 
