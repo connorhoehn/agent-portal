@@ -305,7 +305,7 @@ const ORGIQ: readonly KindSpec[] = [
   {
     kind: 'job', label: 'jobs in the work queue', one: 'job in the work queue',
     list: { path: '/api/work/jobs', key: 'jobs' }, get: { path: '/api/work/jobs/:id' },
-    subtitle: 'botName', href: (id) => `/iq/work/${enc(id)}`,
+    subtitle: 'botName', href: (id) => `/iq/runs/${enc(id)}`,
   },
   {
     kind: 'finding', label: 'findings',

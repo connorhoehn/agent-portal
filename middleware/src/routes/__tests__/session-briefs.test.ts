@@ -255,3 +255,30 @@ describe('GET /api/work-items/:id/brief-preview', () => {
   });
 });
 
+
+describe("S-13: a machine job's brief and report stay with the people who read its text", () => {
+  function appWithJobText(user: TestUser, reads: (ref: string) => boolean) {
+    const app = express();
+    app.use((req, _res, next) => {
+      (req as unknown as { session: unknown }).session = { sub: user.sub, role: user.role, tenant: user.tenant, grants: { [user.tenant]: [user.role] }, iat: 0 };
+      next();
+    });
+    app.use('/api', createSessionBriefsRouter({ store: () => store, reports: () => reports, readsRunText: async (_req, ref) => reads(ref) }));
+    app.use(errorHandler);
+    return app;
+  }
+
+  it('a member who may not read the job gets the 404 an unknown run gets; one who may reads both', async () => {
+    await freezeBrief({ run_ref: 'job-machine', box: 'devbox', work_item_id: 'wi-auth-1' }, { store, reports });
+    await reports.putReport(report({ runRef: 'job-machine', outcome: 'done', endedAt: '2026-10-10T00:00:00.000Z', summary: 'Private output.' }));
+    const kept = appWithJobText(USERS.member!, () => false);
+    for (const part of ['brief', 'report']) {
+      const res = await request(kept).get(`/api/runs/job-machine/${part}`);
+      expect(res.status).toBe(404);
+      expect(JSON.stringify(res.body)).not.toMatch(/Private output/);
+    }
+    const reader = appWithJobText(USERS.member!, (ref) => ref === 'job-machine');
+    expect((await request(reader).get('/api/runs/job-machine/brief')).status).toBe(200);
+    expect((await request(reader).get('/api/runs/job-machine/report')).body.report.summary).toBe('Private output.');
+  });
+});

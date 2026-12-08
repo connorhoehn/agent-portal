@@ -137,7 +137,7 @@ export default function QueuePage() {
     scopeNote: 'Commands search the loaded queue page, pick a State chip and open one run; they never queue, requeue, cancel or assign work.',
     open: (target) => {
       const job = resolveCollectionTarget(target, filtered);
-      navigate(`/iq/work/${job.id}`);
+      navigate(`/iq/runs/${job.id}`);
       return `Opening ${job.title}.`;
     },
   });
@@ -163,7 +163,7 @@ export default function QueuePage() {
     }
     toastSuccess(tid, 'Back on the queue', 'the next idle worker picks it up');
     refreshJobs();
-    navigate(`/iq/work/${res.data.id}`);
+    navigate(`/iq/runs/${res.data.id}`);
   }
 
   async function enqueueFreeform(title: string, prompt: string) {
@@ -174,7 +174,7 @@ export default function QueuePage() {
       const job = await sendJson<Job>('/api/work/jobs', 'POST', { title: title.trim(), prompt: prompt.trim() });
       toastSuccess(tid, 'Job queued', 'an idle worker picks it up within ~10s');
       refreshJobs();
-      navigate(`/iq/work/${job.id}`, { replace: true });
+      navigate(`/iq/runs/${job.id}`, { replace: true });
     } catch (err) {
       toastError(tid, 'Could not queue job', (err as Error).message);
     } finally {
@@ -198,7 +198,7 @@ export default function QueuePage() {
         // one focusable, Enter-activatable control in the row. The failure
         // text is the link's tooltip, the bot origin its own column.
         <Link
-          to={`/iq/work/${j.id}`}
+          to={`/iq/runs/${j.id}`}
           onClick={(e: React.MouseEvent) => e.stopPropagation()}
           className="text-xs font-medium text-text-primary no-underline hover:text-primary truncate"
           title={j.error ? `${j.title} — ${j.error}` : j.title}
@@ -431,7 +431,7 @@ export default function QueuePage() {
             data={filtered}
             columns={jobColumns}
             keyField={(j) => j.id}
-            onRowClick={(j) => navigate(`/iq/work/${j.id}`)}
+            onRowClick={(j) => navigate(`/iq/runs/${j.id}`)}
             // Requeue and Cancel where the server says this viewer may (ledger W-6): the org leader
             // retries a failed job on any initiative, not only a computer manager.
             rowActions={(j) => <JobRowActions job={j} onRequeue={(row) => void requeue(row)} onCancelled={() => refreshJobs()} />}
@@ -449,7 +449,7 @@ export default function QueuePage() {
           <AssignJobSection
             suggestion={assigning}
             onClose={() => setAssigning(null)}
-            onQueued={(job) => { setAssigning(null); refreshJobs(); navigate(`/iq/work/${job.id}`); }}
+            onQueued={(job) => { setAssigning(null); refreshJobs(); navigate(`/iq/runs/${job.id}`); }}
           />
           <Inline align="baseline" gap="sm">
             <T size="sm" className="font-semibold text-text-primary">Ready to assign</T>

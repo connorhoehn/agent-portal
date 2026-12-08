@@ -23,7 +23,7 @@
 // `X-Brief-Sha256`/`ETag`; the JSON form carries `brief.sha256` for the portal to
 // compare. The brief is write-once, so the response is immutable.
 
-import { Router, type RequestHandler, type Response } from 'express';
+import { Router, type Request, type RequestHandler, type Response } from 'express';
 import { asyncHandler, ValidationError } from '../lib/async-handler.js';
 import { requireAction, requireTenant, resolveSession } from '../lib/authz.js';
 import { bookedViews, runBots, withBooked } from '../lib/run-reports/booked.js';
@@ -38,6 +38,12 @@ export interface SessionBriefDeps {
   store: () => RunbookStore | Promise<RunbookStore>;
   /** The run report store (lib/run-reports/store-select.ts); injected by suites. */
   reports?: () => RunReportStore | Promise<RunReportStore>;
+  /**
+   * S-13: whether this person may read the run's text. A run that is a queue job on someone's paired machine keeps
+   * its brief and report for the people who read the job's prompt and output (lib/machine-jobs.ts readsJobText);
+   * anyone else gets the 404 an unknown run gets. Absent: no run is withheld (the suites' default).
+   */
+  readsRunText?: (req: Request, ref: string) => Promise<boolean>;
 }
 
 const RUNBOOK_ID = /^rb-[a-z0-9][a-z0-9-]{1,58}$/;
@@ -92,6 +98,9 @@ function refuseRunToken(res: Response): void {
 
 export function createSessionBriefsRouter(deps: SessionBriefDeps): Router {
   const router = Router();
+  // A box holding this run's token reads it; a person reads it unless it is a machine job's text kept from them (S-13).
+  const personReads = async (req: Request, res: Response, ref: string): Promise<boolean> =>
+    !!res.locals['machine'] || !deps.readsRunText || deps.readsRunText(req, ref);
 
   router.get('/runs/:ref/brief', briefLimit, machineMark,
     unlessMachine(requireTenant('orgiq')), unlessMachine(requireAction('ViewSessionBrief')),
@@ -101,7 +110,7 @@ export function createSessionBriefsRouter(deps: SessionBriefDeps): Router {
       if (res.locals['machine'] && !(await runTokenMatches(req, ref))) { refuseRunToken(res); return; }
       const s = await deps.store();
       const brief = await s.getBrief(ref);
-      if (!brief) { res.status(404).json({ error: 'no brief was frozen for this run', code: 'NO_BRIEF' }); return; }
+      if (!brief || !(await personReads(req, res, ref))) { res.status(404).json({ error: 'no brief was frozen for this run', code: 'NO_BRIEF' }); return; }
       res.setHeader('ETag', `"${brief.sha256}"`);
       res.setHeader('X-Brief-Id', brief.id);
       res.setHeader('X-Brief-Sha256', brief.sha256);
@@ -183,7 +192,7 @@ export function createSessionBriefsRouter(deps: SessionBriefDeps): Router {
       const ref = String(req.params['ref']);
       if (res.locals['machine'] && !(await runTokenMatches(req, ref))) { refuseRunToken(res); return; }
       const report = await (await reports()).getReport(ref);
-      if (!report) { res.status(404).json({ error: 'this run has not reported (it is still running, or it ended before reports existed)', code: 'NO_REPORT' }); return; }
+      if (!report || !(await personReads(req, res, ref))) { res.status(404).json({ error: 'this run has not reported (it is still running, or it ended before reports existed)', code: 'NO_REPORT' }); return; }
       res.setHeader('Cache-Control', 'private, max-age=31536000, immutable');
       res.json({ report });
     }));
@@ -251,4 +260,12 @@ export function createSessionBriefsRouter(deps: SessionBriefDeps): Router {
 
 export const sessionBriefsRouter: Router = createSessionBriefsRouter({
   store: async () => (await import('../lib/runbooks/store-select.js')).runbookStore(),
+  readsRunText: async (req, ref) => {
+    const [{ getJob }, { readsJobText }, { getNode }] = await Promise.all([
+      import('../providers/agent-jobs.js'), import('../lib/machine-jobs.js'), import('../providers/local-compute.js'),
+    ]);
+    const job = await getJob(ref).catch(() => null);
+    if (!job) return true;
+    return readsJobText(resolveSession(req), job, (nodeId) => getNode(nodeId).then((n) => n?.ownerId ?? null, () => null));
+  },
 });

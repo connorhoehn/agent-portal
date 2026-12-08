@@ -4,14 +4,20 @@
 // produced, or why there was no debrief). A run the façade projects with steps adds a fifth, Steps.
 // The id is a run ref (a local job's id, a bot run's job) or the façade's `job:<ref>`.
 //
+// A run that is a queue job is one page with its job (ledger S-13): the job's Summary, Activity, Outputs and Changes
+// tabs, Cancel and review, and the Run assistant docked below; /iq/work/:jobId redirects here. Who may open it: the
+// four automation roles open every run; anyone else on Work opens a queue job they read (GET /api/work/jobs/:id),
+// the job's own readers and no one wider, and sees `refused` for any other run. Only the automation roles read the
+// façade (its gate is the bots read gate).
+//
 // Reads: GET /api/runs/:ref/report, GET /api/runs/:ref/brief, and the façade's run and steps
 // (GET /api/runs/:id, /steps). A run with no report yet says so; a run whose report block was missing
 // or unreadable says it did not report. Mock runs carry `simulated` and show "Demo data".
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { writeJson } from '../../lib/writeJson';
 import { toastError, toastPending, toastSuccess } from '../../lib/toastStore';
-import { useParams, useSearchParams } from 'react-router';
+import { useLocation, useParams, useSearchParams } from 'react-router';
 import {
   Banner, Button, Chip, DataTable, DemoDataMark, DetailPage, DetailSection, EmptyState, Inline, KeyValue, LoadingState, MetaLine, Stack, T,
   type DataTableColumn, type DetailPageTab,
@@ -25,6 +31,14 @@ import { useCrumbLabel } from '../../lib/crumbLabels';
 import { usd } from '../../lib/format';
 import { relativeTime } from '../../lib/relativeTime';
 import { RecordLink } from '../decisions/RecordLink';
+import { useSession } from '../../lib/auth';
+import { callScopeKey } from '../../components/shell/callShellModel';
+import { usePublishPageTabs } from '../../lib/voice/pageContext';
+import { usePeopleNames } from '../../hooks/usePageCalls';
+import { JobConversation } from '../work/JobConversation';
+import { JobStatusPill } from '../work/workShared';
+import { DEVBOX_ROLES } from '../work/automateNav';
+import { QueueJobActions, queueJobLine, queueJobTabs, useQueueJob } from '../work/QueueJobRun';
 import { workItemHref } from '../project-detail/overviewModel';
 import { briefReadingMarkdown } from '../runbooks/runbookTitles';
 import { runbookSaid } from '../runbooks/runbooksModel';
@@ -39,8 +53,23 @@ import {
 
 const DEMO_SENTENCE = 'This run was simulated. Its report, and any runbook it filed, are hand-written demo data.';
 
-export default function RunPage() {
+/** The roles that open every run (the Runs list's gate, the façade's read gate). */
+export const RUN_ROLES = ['hr-admin', 'sme', 'program-owner', 'org-leader'] as const;
+
+export default function RunPage({ refused }: { refused: ReactNode }) {
   const { id } = useParams();
+  const { session } = useSession();
+  // useFetch retains data while a new URL loads. A new actor or route owns a fresh reader and job tail, so the
+  // previous run cannot appear during that wait.
+  return <RunContent key={JSON.stringify([callScopeKey(session), id])} refused={refused} />;
+}
+
+function RunContent({ refused }: { refused: ReactNode }) {
+  const { id } = useParams();
+  const { session } = useSession();
+  const nameOf = usePeopleNames();
+  const { pathname } = useLocation();
+  const automation = session?.role === 'admin' || (RUN_ROLES as readonly string[]).includes(session?.role ?? '');
   const [params, setParams] = useSearchParams();
   const ref = runRefOf(id);
   const facadeId = id ? facadeIdOf(id) : null;
@@ -53,9 +82,11 @@ export default function RunPage() {
   // What the ledger booked for the run and whom it charged (P-15); the report itself is immutable, this is not.
   const bookedFeed = useFetch<{ booked: RunBooked | null; bot?: RunBot | null }>(ref ? `/api/runs/${encodeURIComponent(ref)}/booked` : null, 0);
   const booked = bookedFeed.data?.booked ?? null;
-  const facade = usePipelineRun('/api/runs', facadeId);
-  // The queue row of a queue job: what this viewer may do to it (mayRequeue), from the requeue route's own rule.
-  const jobRow = useFetch<{ mayRequeue?: boolean }>(ref && facade.run?.context.table === 'agent_jobs' ? `/api/work/jobs/${encodeURIComponent(ref)}` : null, 0);
+  const facade = usePipelineRun('/api/runs', automation ? facadeId : null);
+  // The queue row of a queue job: its live parts, and what this viewer may do to it (mayRequeue, mayCancel) by the
+  // routes' own rules. A ref that is not a queue job answers 404 here.
+  const q = useQueueJob(ref);
+  const job = q.job;
   const report = reportFeed.data?.report ?? null;
   // The change this run produced: its title names the link, and its current state the outcome (ledger W-2). A reader
   // who may not read it (not its dispatcher, not a review role) gets a 404 and the link keeps a plain label.
@@ -64,16 +95,24 @@ export default function RunPage() {
   const change = changeFeed.data?.change ?? null;
   // A run with no queue record (a fleet or local run) is named for the work item it was about, as the Runs list names it.
   const itemTitle = report?.workItemId ? (Array.isArray(board.data) ? board.data : []).find((w) => w.id === report.workItemId)?.title : undefined;
-  const heading = facade.run?.context.title ?? itemTitle ?? runBotLabel(bookedFeed.data?.bot) ?? undefined;
+  const heading = job?.title ?? facade.run?.context.title ?? itemTitle ?? runBotLabel(bookedFeed.data?.bot) ?? undefined;
   const title = heading ?? 'Run';
   useCrumbLabel(id, heading);
   const [retried, setRetried] = useState<string | null>(null);
   const [retrying, setRetrying] = useState(false);
+  const defaultTab = report || !job ? 'report' : 'summary';
+  const jobTabIds = job ? ['summary', 'activity', 'outputs', 'changes'] : [];
+  const tab = params.get('tab') ?? defaultTab;
+  // G49: the run's tabs for the voice ("open activity" is this page's tab).
+  usePublishPageTabs({ path: pathname, tabs: [...jobTabIds, 'report', 'brief', 'runbooks', 'learned'], tab });
 
   if (!id) return <LoadingState label="Loading run…" />;
-  const waiting = (ref !== null && reportFeed.isLoading && !reportFeed.data && !reportFeed.error) || (facade.loading && !facade.run && !facade.error);
+  const jobWaiting = ref !== null && q.isLoading && !job && !q.error;
+  const waiting = (ref !== null && reportFeed.isLoading && !reportFeed.data && !reportFeed.error) || (facade.loading && !facade.run && !facade.error) || jobWaiting;
   if (waiting) return <LoadingState label="Loading run…" />;
-  const nothing = !report && !facade.run;
+  // Outside the automation roles the page is the queue job's, for the people who read the job.
+  if (!automation && !job) return <>{refused}</>;
+  const nothing = !report && !facade.run && !job;
   if (nothing) {
     const missing = isNotFoundError(reportFeed.error) || isNotFoundError(facade.error) || reportFeed.error === null;
     return (
@@ -88,7 +127,7 @@ export default function RunPage() {
   const hasSteps = facade.steps.length > 0;
   // Retry is the Findings failed view's requeue route. It is offered when the queue row says this viewer may requeue
   // (mayRequeue, from the route's own rule in lib/job-authority.ts); the server still decides the spend (routes/work.ts).
-  const canRetry = ref !== null && retryOffered(jobRow.data?.mayRequeue, report?.outcome, facade.run?.context.table, facade.run?.status);
+  const canRetry = ref !== null && retryOffered(job?.mayRequeue, report?.outcome, job ? 'agent_jobs' : facade.run?.context.table, facade.run?.status ?? job?.status);
   async function retry() {
     if (!ref) return;
     setRetrying(true);
@@ -100,22 +139,24 @@ export default function RunPage() {
     setRetried(res.data.id);
   }
   // A queue job that died before it could report has no outcome of its own; the queue's status says how it ended.
-  const jobStatus = facade.run?.status;
+  const jobStatus = facade.run?.status ?? job?.status;
   const endedWithoutReport: 'failed' | 'cancelled' | null = !report && (jobStatus === 'failed' || jobStatus === 'cancelled') ? jobStatus : null;
-  const tab = params.get('tab') ?? 'report';
-  const setTab = (next: string) => setParams((prev) => { const p = new URLSearchParams(prev); if (next === 'report') p.delete('tab'); else p.set('tab', next); return p; }, { replace: true });
+  const setTab = (next: string) => setParams((prev) => { const p = new URLSearchParams(prev); if (next === defaultTab) p.delete('tab'); else p.set('tab', next); return p; }, { replace: true });
   const simulated = report ? isSimulated(report) : false;
   // The bot that made the run by its own name (W-8), a deleted one marked; the façade's title when the route has none.
   const botName = runBotLabel(bookedFeed.data?.bot) ?? (facade.run?.context.kind === 'bot' ? facade.run.context.title : null);
+  const jobTabs = queueJobTabs(q, DEVBOX_ROLES.includes(session?.role ?? ''));
   const tabs: DetailPageTab[] = [
-    { id: 'brief', label: 'Brief', testId: 'run-tab-brief', content: <BriefSection feed={briefFeed} /> },
+    ...jobTabs.slice(0, 2),
     { id: 'report', label: 'Report', testId: 'run-tab-report', content: <ReportSection report={report} changeStatus={change?.status ?? null} endedWithoutReport={endedWithoutReport} missing={reportFeed.error} who={report ? whoRan(report.executor, botName) : null} booked={booked} onRetry={reportFeed.refresh} /> },
+    ...jobTabs.slice(2),
+    { id: 'brief', label: 'Brief', testId: 'run-tab-brief', content: <BriefSection feed={briefFeed} /> },
     { id: 'runbooks', label: 'Runbooks', testId: 'run-tab-runbooks', content: <RunbooksSection report={report} offer={briefFeed.data?.brief.offer ?? null} names={names} /> },
     { id: 'learned', label: 'Learned', testId: 'run-tab-learned', content: <LearnedSection report={report} names={names} simulated={simulated} /> },
     ...(hasSteps ? [{ id: 'steps', label: 'Steps', testId: 'run-tab-steps', content: <StepsSection steps={facade.steps} eventsUrl={facade.eventsUrl} /> }] : []),
   ];
 
-  return (
+  const page = (
     <DetailPage
       title={title}
       gutter="page"
@@ -128,9 +169,10 @@ export default function RunPage() {
         </Inline>
       ) : endedWithoutReport ? (
         <Chip tone={OUTCOME_TONE[endedWithoutReport]} size="xs" data-testid="run-outcome">{OUTCOME_LABEL[endedWithoutReport]}</Chip>
-      ) : undefined}
-      meta={report || retried ? (
+      ) : job ? <JobStatusPill status={job.status} /> : undefined}
+      meta={report || retried || job ? (
         <Stack gap="xs">
+          {job && <MetaLine size="xs" tone="tertiary" items={[queueJobLine(job, nameOf)]} data-testid="run-job-line" />}
           {retried && (
             <Banner variant="success" data-testid="run-retried">
               A new attempt is queued. It will appear as its own run, and its brief carries this attempt&apos;s outcome.{' '}
@@ -147,14 +189,26 @@ export default function RunPage() {
           </Inline>}
         </Stack>
       ) : undefined}
-      actions={canRetry ? (
-        <Button size="sm" variant="secondary" disabled={retrying || retried !== null} onClick={() => { void retry(); }} data-testid="run-retry">Retry</Button>
+      actions={canRetry || job ? (
+        <Inline gap="sm" wrap>
+          {job && <QueueJobActions q={q} />}
+          {canRetry && <Button size="sm" variant="secondary" disabled={retrying || retried !== null} onClick={() => { void retry(); }} data-testid="run-retry">Retry</Button>}
+        </Inline>
       ) : undefined}
       tabs={tabs}
       tabsLabel="Run sections"
-      activeTab={tabs.some((t) => t.id === tab) ? tab : 'report'}
+      tabsOverflow="menu"
+      activeTab={tabs.some((t) => t.id === tab) ? tab : defaultTab}
       onTabChange={setTab}
     />
+  );
+  if (!job) return page;
+  // A queue job docks its Run assistant across the content column, below the scrolling record.
+  return (
+    <Stack gap="none" className="h-full min-h-0" data-testid="run-detail">
+      <Stack gap="none" className="min-h-0 flex-1 overflow-auto" data-testid="run-detail-scroll">{page}</Stack>
+      <JobConversation key={`${callScopeKey(session)}:${job.id}`} job={job} />
+    </Stack>
   );
 }
 

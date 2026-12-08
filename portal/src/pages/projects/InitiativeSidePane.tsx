@@ -16,7 +16,7 @@
 // stay central in the main content column.
 //
 // Every read is the route the corresponding page reads, under its own gate:
-// the job (`GET /api/work/jobs/:id`, session floor, as /iq/work/:jobId), the
+// the job (`GET /api/work/jobs/:id`, session floor, as the run page /iq/runs/:id), the
 // work-document associations (`GET /api/graph/work-items/:id/documents`, the
 // work item brief's read), the person (`GET /api/graph/people/:id`, the
 // contributor card's read). Nothing here widens what a reader may see.
@@ -232,7 +232,7 @@ function LogTab({ jobId }: { jobId: string }) {
   const { data: job, error, isLoading } = useFetch<JobRead>(`/api/work/jobs/${encodeURIComponent(jobId)}`, live ? 5_000 : 30_000);
   useEffect(() => { if (job) setLive(jobIsLive(job.status)); }, [job]);
   const lines = useMemo(() => (job ? logLines(job) : []), [job]);
-  const openPage = <Button variant="secondary" size="sm" onClick={() => navigate(`/iq/work/${encodeURIComponent(jobId)}`)} data-testid="initiative-log-open-page">Open page</Button>;
+  const openPage = <Button variant="secondary" size="sm" onClick={() => navigate(`/iq/runs/${encodeURIComponent(jobId)}`)} data-testid="initiative-log-open-page">Open page</Button>;
   if (error && !job) {
     return <Stack gap="sm"><InlineAlert tone="error">{`This run's log could not be read: ${error}`}</InlineAlert><Inline>{openPage}</Inline></Stack>;
   }

@@ -10,6 +10,7 @@ import { CHOOSER, TENANT_HOME, resolveHome, roleHome, tenantHome } from './lib/t
 import { computersRedirect } from './pages/computers/computersModel';
 import type { Tenant } from './lib/tenants.generated';
 import { OptionalGatewayProvider } from './components/OptionalGatewayProvider';
+import JobDetailPage from './pages/work/JobDetailPage';
 import { SharedNotificationsProvider } from './components/shell/SharedNotifications';
 // Eager: a redirect has nothing to lazy-load and must not flash a spinner.
 import LegacyVoiceLogRedirect from './pages/logging/LegacyVoiceLogRedirect';
@@ -151,7 +152,6 @@ const RunbooksLibraryTab = lazy(() => import('./pages/runbooks/LibraryTab'));
 const RunbooksProposalsTab = lazy(() => import('./pages/runbooks/ProposalsTab'));
 const RunbooksObstaclesTab = lazy(() => import('./pages/runbooks/ObstaclesTab'));
 const WorkFindingsPage = lazy(() => import('./pages/work/FindingsPage'));
-const JobDetailPage = lazy(() => import('./pages/work/JobDetailPage'));
 const GraphChangesPage = lazy(() => import('./pages/work/GraphChangesPage'));
 const ComputersPage = lazy(() => import('./pages/computers/ComputersPage'));
 const DiffPage = lazy(() => import('./pages/iq/DiffPage'));
@@ -670,10 +670,10 @@ export function App() {
               <Page element={<IqRunsPage />} />
             </Gate>
           } />
+          {/* One run, one page (ledger S-13): the automation roles open every run; anyone else on Work opens a
+              queue job they read, and sees the no-access page for any other run (pages/iq/RunPage.tsx). */}
           <Route path="runs/:id" element={
-            <Gate roles={['hr-admin', 'sme', 'program-owner', 'org-leader']}>
-              <Page element={<IqRunPage />} />
-            </Gate>
+            <Page element={<IqRunPage refused={<NoAccessPage roles={['hr-admin', 'sme', 'program-owner', 'org-leader']} />} />} />
           } />
           <Route path="search" element={<Page element={<SearchPage />} />} />
           <Route path="documents/:documentId" element={<Page element={<DocumentRecordPage />} />} />
@@ -783,7 +783,8 @@ export function App() {
           <Route path="work/queue" element={<Page element={<WorkQueuePage />} />} />
           <Route path="work/findings" element={<Page element={<WorkFindingsPage />} />} />
           <Route path="work/changes" element={<Page element={<GraphChangesPage />} />} />
-          <Route path="work/:jobId" element={<Page element={<JobDetailPage />} />} />
+          {/* The old address of a queue job's page: it redirects to the run's one page, /iq/runs/:id (S-13). */}
+          <Route path="work/:jobId" element={<JobDetailPage />} />
           {/* Prompt Studio / History / Diff / Evaluations are platform
               surfaces (the palette lists them for org-leader + hr-admin
               only), but the routes were open — the member audit walked

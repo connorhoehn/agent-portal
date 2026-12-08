@@ -37,7 +37,7 @@ export function InFlightRuns() {
     ...inFlightJobs(jobs.data?.jobs ?? []).map((j): FlightRow => ({
       id: `job:${j.id}`, title: j.title, state: 'queue', job: j, run: null, startedAt: j.createdAt,
       who: j.botName ?? (j.createdBy ? nameOf(j.createdBy.replace(/ \(requeue of .*\)$/, '')) : 'Unknown'),
-      href: `/iq/work/${encodeURIComponent(j.id)}`,
+      href: `/iq/runs/${encodeURIComponent(j.id)}`,
     })),
     ...(dispatched.data?.runs ?? []).map((r): FlightRow => ({
       id: `run:${r.id}`, title: dispatchedRunLabel(r), state: 'dispatched', job: null, run: r, startedAt: r.startedAt,

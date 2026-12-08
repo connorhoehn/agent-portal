@@ -1962,7 +1962,7 @@ async function reviewSummary(ctx: ToolContext): Promise<ToolResult> {
   const rowTitle = (v: unknown): string => safeLabel(String(v), MAX_FIELD_CHARS);
   const rows: Row[] = [
     ...q.map((r) => ({ ref: `consult:${String(r['id'])}`, title: rowTitle(r['question']), subtitle: 'an agent\'s question', href: '/iq/work' })),
-    ...j.map((r) => ({ ref: `job:${String(r['id'])}`, title: rowTitle(r['title'] ?? r['id']), subtitle: 'a job awaiting review', href: `/iq/work/${encodeURIComponent(String(r['id']))}` })),
+    ...j.map((r) => ({ ref: `job:${String(r['id'])}`, title: rowTitle(r['title'] ?? r['id']), subtitle: 'a job awaiting review', href: `/iq/runs/${encodeURIComponent(String(r['id']))}` })),
     ...pr.map((r) => ({ ref: `proposal:${String(r['id'])}`, title: rowTitle(r['rationale'] ?? r['kind'] ?? 'a proposal'), subtitle: 'a proposal', href: '/iq/work/changes' })),
     ...unread.map((n) => ({ ref: inboundRef(n), title: n.text, subtitle: n.sender ? `a notification from ${n.sender}` : 'a notification', href: '' })),
   ];

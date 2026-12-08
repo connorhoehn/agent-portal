@@ -24,7 +24,7 @@ test('computer job keeps questions, progress and source work in context', async 
     if (request.method() === 'POST' && path === '/api/agents/orgiq-supervisor/invoke') questions.push(request.postDataJSON());
     else if (!['GET', 'HEAD', 'OPTIONS'].includes(request.method()) && path.startsWith('/api/')) writes.push(`${request.method()} ${path}`);
   });
-  await page.goto(`/iq/work/${jobId}`);
+  await page.goto(`/iq/runs/${jobId}`);
   await expect(page.getByTestId('run-detail')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Open computer' })).toBeVisible();
   const composer = page.getByTestId('job-conversation');
@@ -35,7 +35,7 @@ test('computer job keeps questions, progress and source work in context', async 
   const panel = page.getByTestId('initiative-agent-panel');
   await expect(panel).toBeVisible();
   await expect(panel.getByText('Complete', { exact: true })).toBeVisible({ timeout: 30000 });
-  await expect(page).toHaveURL(new RegExp(`/iq/work/${jobId}(?:\\?|$)`));
+  await expect(page).toHaveURL(new RegExp(`/iq/runs/${jobId}(?:\\?|$)`));
   expect(questions).toHaveLength(1);
   expect(questions[0]).toMatchObject({ selection: { records: [{ type: 'initiative', id: 'p-observability' }, { type: 'work', id: 'wi-obs-e2-b4' }] } });
   expect(String(questions[0].message)).toContain('Run snapshot at submission:');

@@ -81,7 +81,7 @@ export default function WorkHomePage() {
   const pendingProposals = s?.proposals['pending'] ?? 0;
 
   const recent = recentFinishedRuns(jobs, runQuery);
-  const openRun = (id: string) => navigate(`/iq/work/${encodeURIComponent(id)}`);
+  const openRun = (id: string) => navigate(`/iq/runs/${encodeURIComponent(id)}`);
   const runsAdapter = collectionCommandAdapter(INBOX_RUNS_GRAMMAR, {
     setQuery: setRunQuery, refresh: refreshJobs, label: 'Recent jobs', id: 'inbox-recent-runs-commands',
     scopeNote: 'Commands search the finished runs on the loaded queue page and open one run; they never accept, reject, requeue or start work.',
@@ -92,7 +92,7 @@ export default function WorkHomePage() {
     },
   });
   const recentColumns: DataTableColumn<Job>[] = [
-    { key: 'title', header: 'Run', render: (job) => <Link to={`/iq/work/${encodeURIComponent(job.id)}`} className="text-sm text-text-primary hover:text-primary hover:underline">{job.title}</Link> },
+    { key: 'title', header: 'Run', render: (job) => <Link to={`/iq/runs/${encodeURIComponent(job.id)}`} className="text-sm text-text-primary hover:text-primary hover:underline">{job.title}</Link> },
     { key: 'status', header: 'Result', render: (job) => <JobStatusPill status={job.status} /> },
     { key: 'finishedAt', header: 'Finished', numeric: true, render: (job) => relativeTime(job.finishedAt!) },
     { key: 'duration', header: 'Duration', numeric: true, render: (job) => durationLabel(job.result?.durationMs) },

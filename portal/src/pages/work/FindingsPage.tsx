@@ -186,7 +186,7 @@ export default function FindingsPage() {
     if (!res.ok || !res.data) { toastError(tid, 'Requeue failed', res.error ?? 'unknown error'); return; }
     toastSuccess(tid, 'Back on the queue', 'the next idle worker picks it up');
     refreshJobs();
-    navigate(`/iq/work/${res.data.id}`);
+    navigate(`/iq/runs/${res.data.id}`);
   }
 
   async function promote(f: Finding) {
@@ -197,7 +197,7 @@ export default function FindingsPage() {
     if (!res.ok) {
       if (res.status === 409 && res.data?.jobId) {
         toastError(tid, 'Already has a worker', 'opening the existing job');
-        navigate(`/iq/work/${res.data.jobId}`);
+        navigate(`/iq/runs/${res.data.jobId}`);
         return;
       }
       toastError(tid, 'Promote failed', res.error ?? 'unknown error');
@@ -205,7 +205,7 @@ export default function FindingsPage() {
     }
     toastSuccess(tid, 'Worker queued', 'opening the job so you can watch it run');
     refreshFindings();
-    navigate(`/iq/work/${res.data!.id}`);
+    navigate(`/iq/runs/${res.data!.id}`);
   }
 
   async function analyze(f: Finding) {
@@ -281,7 +281,7 @@ export default function FindingsPage() {
       // <tr onClick>); the failure text is its tooltip, the bot its own column.
       render: (j) => (
         <Link
-          to={`/iq/work/${j.id}`}
+          to={`/iq/runs/${j.id}`}
           onClick={(e: React.MouseEvent) => e.stopPropagation()}
           className="text-sm font-medium text-text-primary no-underline hover:text-primary truncate"
           title={j.error ? `${j.title} — ${j.error}` : j.title}
@@ -322,7 +322,7 @@ export default function FindingsPage() {
           data={deadLettered}
           columns={dlqColumns}
           keyField={(j) => j.id}
-          onRowClick={(j) => navigate(`/iq/work/${j.id}`)}
+          onRowClick={(j) => navigate(`/iq/runs/${j.id}`)}
           rowActions={canRequeue ? (j) => (
             <IconButton
               size="sm"
@@ -451,7 +451,7 @@ export default function FindingsPage() {
                       {f.detail && <T size="xs" tone="secondary" wrap>{f.detail}</T>}
                     </Stack>
                     {f.jobId ? (
-                      <Link to={`/iq/work/${f.jobId}`} className="text-sm text-primary no-underline hover:underline shrink-0">
+                      <Link to={`/iq/runs/${f.jobId}`} className="text-sm text-primary no-underline hover:underline shrink-0">
                         see the work →
                       </Link>
                     ) : canManageFindings && findingStatus === 'open' ? (

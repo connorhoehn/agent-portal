@@ -70,7 +70,7 @@ export function workspaceDocuments<T extends WorkspaceDocument>(lists: ReadonlyA
 /** The pane's list is short: the rest is one "Open workspace" away. */
 
 // ─── A run's log ────────────────────────────────────────────────────────────
-// The Log tab reads the job the page `/iq/work/<jobId>` reads
+// The Log tab reads the job the run page `/iq/runs/<jobId>` reads
 // (`GET /api/work/jobs/:id`, a session floor). Its lines: the recorded
 // transcript when the dispatcher kept one, else the run's tool calls in
 // order, then the outcome.

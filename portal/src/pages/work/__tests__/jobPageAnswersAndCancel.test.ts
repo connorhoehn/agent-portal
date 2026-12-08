@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import { test } from 'node:test';
 
 const read = (f: string) => { try { return fs.readFileSync(new URL(f, import.meta.url), 'utf8'); } catch { return ''; } };
-const job = read('../JobDetailPage.tsx');
+const job = read('../QueueJobRun.tsx');
 const computers = read('../../computers/ComputersPage.tsx');
 const answers = read('../../computers/SessionAnswers.tsx');
 

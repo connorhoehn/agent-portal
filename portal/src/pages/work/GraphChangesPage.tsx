@@ -144,7 +144,7 @@ export default function GraphChangesPage() {
         <Inline align="center" gap="sm" className="mb-3 text-xs text-text-secondary">
           <T>
             Showing proposals from job&nbsp;
-            <Link to={`/iq/work/${jobFilter}`} className="text-primary no-underline hover:underline font-mono">
+            <Link to={`/iq/runs/${jobFilter}`} className="text-primary no-underline hover:underline font-mono">
               {jobFilter.slice(0, 8)}
             </Link>
           </T>
@@ -236,7 +236,7 @@ export default function GraphChangesPage() {
                     p.reviewer ? `decided by ${p.reviewerName ?? p.reviewer}` : 'undecided',
                     absoluteTime(p.decidedAt ?? p.createdAt),
                     p.jobId && (
-                      <Link to={`/iq/work/${p.jobId}`} className="text-primary no-underline hover:underline">
+                      <Link to={`/iq/runs/${p.jobId}`} className="text-primary no-underline hover:underline">
                         from a job →
                       </Link>
                     ),

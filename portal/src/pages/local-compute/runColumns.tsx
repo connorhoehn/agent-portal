@@ -14,7 +14,7 @@ export function runColumns(now: number): DataTableColumn<RunRow>[] {
       key: 'title',
       header: 'Run',
       sortable: true,
-      // The run's own page (/iq/work/:jobId) is where the readable activity,
+      // The run's own page (/iq/runs/:id) is where the readable activity,
       // the produced proposals and the Accept/Reject live. This row used to be
       // a dead label: a machine would finish a job, park it in review, and the
       // only place that said so offered no way to go and look at it.
@@ -22,7 +22,7 @@ export function runColumns(now: number): DataTableColumn<RunRow>[] {
         const origin = runOrigin(r);
         return (
           <Inline gap="sm" wrap={false} className="min-w-0" title={r.result?.summary ? truncate(r.result.summary, 200) : undefined}>
-            <EntityCell label={r.title} href={`/iq/work/${encodeURIComponent(r.id)}`} className="min-w-0" />
+            <EntityCell label={r.title} href={`/iq/runs/${encodeURIComponent(r.id)}`} className="min-w-0" />
             {origin && (
               <RouterLink
                 to={origin.href}
@@ -70,7 +70,7 @@ export function runColumns(now: number): DataTableColumn<RunRow>[] {
       render: (r) => (
         r.status === 'awaiting_review' ? (
           <RouterLink
-            to={`/iq/work/${encodeURIComponent(r.id)}`}
+            to={`/iq/runs/${encodeURIComponent(r.id)}`}
             onClick={(e) => e.stopPropagation()}
             className="text-xs font-medium text-primary no-underline hover:underline"
           >

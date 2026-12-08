@@ -245,7 +245,7 @@ export default function BotDetailPage() {
             )}
             {!canLinkRun && r.jobId && !report && (
               <Link
-                to={`/iq/work/${encodeURIComponent(r.jobId)}`}
+                to={`/iq/runs/${encodeURIComponent(r.jobId)}`}
                 title="Open the queued job this firing produced"
                 className="shrink-0 whitespace-nowrap text-xs text-text-secondary no-underline hover:text-primary hover:underline"
               >

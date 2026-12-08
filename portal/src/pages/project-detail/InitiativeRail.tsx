@@ -178,7 +178,7 @@ export function InitiativeRail({
       // The run's transcript and tool calls, from the work queue every
       // signed-in reader may read: in the right pane, its page on demand.
       render: (r) => r.run.jobId
-        ? <Link to={`/iq/work/${encodeURIComponent(r.run.jobId)}`} className="text-primary no-underline hover:underline" data-testid="agents-run-logs"
+        ? <Link to={`/iq/runs/${encodeURIComponent(r.run.jobId)}`} className="text-primary no-underline hover:underline" data-testid="agents-run-logs"
             // Detail goes far right (the user, 2026-10-07): a plain click opens
             // the log in the pane; a modified click still opens the page.
             onClick={(event) => {

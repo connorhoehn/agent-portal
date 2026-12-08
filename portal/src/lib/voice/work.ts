@@ -276,7 +276,7 @@ async function planKind(kind: QueueWorkKind, target: string, args: VoiceToolArgs
       // The suggestion's own prompt, as the queue's Assign button sends it; nothing the model said.
       return planOf(`Queue "${s.title}"`, withNote(SPEND.job!, note), data(`"${s.title}"`, {
         url: '/api/work/jobs', body: { title: s.title, prompt: s.prompt, suggestionId: s.id }, idAt: 'id',
-        follow: { url: '/api/work/jobs/:id', reader: 'work-job' }, href: '/iq/work/:id',
+        follow: { url: '/api/work/jobs/:id', reader: 'work-job' }, href: '/iq/runs/:id',
       }));
     }
     case 'dispatch': {
@@ -310,7 +310,7 @@ async function planKind(kind: QueueWorkKind, target: string, args: VoiceToolArgs
       return planOf(`Dispatch "${item.title}" with ${model.label}`, [forecast, withNote('An agent runs it on a computer and spends against the initiative.', note)],
         data(`"${item.title}"`, {
           url: '/api/bots/dispatch-work', body: { workItemId: item.id, model: model.id }, idAt: 'run.jobId',
-          follow: { url: '/api/work/jobs/:id', reader: 'work-job' }, href: '/iq/work/:id',
+          follow: { url: '/api/work/jobs/:id', reader: 'work-job' }, href: '/iq/runs/:id',
         }));
     }
     case 'finding-promote':
@@ -322,7 +322,7 @@ async function planKind(kind: QueueWorkKind, target: string, args: VoiceToolArgs
       return planOf(kind === 'finding-promote' ? `Turn "${f.title}" into a job` : `Analyse "${f.title}"`, withNote(SPEND[kind]!, note), data(`"${f.title}"`, {
         url: `/api/work/findings/${enc(f.id)}/${verb}`, body: {},
         ...(kind === 'finding-promote'
-          ? { idAt: 'id', follow: { url: '/api/work/jobs/:id', reader: 'work-job' as const }, href: '/iq/work/:id', existingAt: 'jobId' }
+          ? { idAt: 'id', follow: { url: '/api/work/jobs/:id', reader: 'work-job' as const }, href: '/iq/runs/:id', existingAt: 'jobId' }
           : { idAt: null, href: '/iq/work/findings', doneDetail: (b) => {
             const links = Array.isArray(b['links']) ? b['links'].length : 0; const props = Array.isArray(b['proposals']) ? b['proposals'].length : 0;
             return `${links} link${links === 1 ? '' : 's'}, ${props} proposal${props === 1 ? '' : 's'}`;
@@ -669,7 +669,7 @@ async function runDispatch(plan: WorkPlan, items: readonly DispatchItem[], ctx: 
   const queued: Array<{ jobId: string; title: string; href: string }> = [];
   for (const it of items) {
     const itemPlan: WorkPlan = { kind: 'dispatch', title: `"${it.title}"`, ...(plan.note ? { note: plan.note } : {}),
-      post: { url: '/api/bots/dispatch-work', body: it.body, idAt: 'run.jobId', follow: { url: '/api/work/jobs/:id', reader: 'work-job' }, href: '/iq/work/:id',
+      post: { url: '/api/bots/dispatch-work', body: it.body, idAt: 'run.jobId', follow: { url: '/api/work/jobs/:id', reader: 'work-job' }, href: '/iq/runs/:id',
         ...(it.projectId ? { orElse: {
           idAt: 'run.id',
           follow: { url: `/api/bots/marketplace-runs?orgProjectId=${enc(it.projectId)}&run=:id`, reader: 'marketplace-run' as const },

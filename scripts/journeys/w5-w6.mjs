@@ -13,6 +13,8 @@
 //         mayCancel); the page says who cancelled it and when
 //   W6.g  (W-14) the answered question shows on the computer session that asked it (who, when, what), and a run on
 //         that session links to it
+//   S13   (S-13) a run has one page: Theo (member) follows a job's old /iq/work address to /iq/runs/:id with its
+//         live tabs, report tabs and assistant; a run that is not a queue job is refused him, as is the façade
 //
 //   node scripts/journeys/w5-w6.mjs --out <dir>      (PORTAL_URL, MIDDLEWARE_URL: a mock stack of your own)
 //   or: cd portal && JOURNEY_MIDDLEWARE_PORT=4429 JOURNEY_PORTAL_PORT=5429 node ../scripts/journeys/run-demo-moments.mjs --journey w5-w6
@@ -229,7 +231,7 @@ try {
     const list = await json(await vera.request.get(`${portal}/api/work/jobs?limit=100`));
     const target = (list?.jobs ?? []).find((j) => j.mayCancel && j.status === 'queued') ?? (list?.jobs ?? []).find((j) => j.mayCancel);
     assert.ok(target, 'no job Vera may cancel');
-    const page = await open(vera, `/iq/work/${encodeURIComponent(target.id)}`, (p) => p.getByTestId('job-cancel'));
+    const page = await open(vera, `/iq/runs/${encodeURIComponent(target.id)}`, (p) => p.getByTestId('job-cancel'));
     await page.getByTestId('job-cancel').click();
     const asking = await shot(page, 'W6f-job-cancel-asks');
     const dialogs = await page.getByRole('dialog').count();
@@ -256,7 +258,7 @@ try {
     const jobs = (await json(await vera.request.get(`${portal}/api/work/jobs?limit=200`)))?.jobs ?? [];
     const job = jobs.find((j) => j.sessionId === 'sess-mock-auth-migration-0002-0000-0000-000000000002');
     assert.ok(job, 'no run on box 0002\'s session');
-    const page = await open(vera, `/iq/work/${encodeURIComponent(job.id)}`, (p) => p.getByTestId('job-session-answers-link'));
+    const page = await open(vera, `/iq/runs/${encodeURIComponent(job.id)}`, (p) => p.getByTestId('job-session-answers-link'));
     await page.getByTestId('job-session-answers-link').click();
     const row = page.getByTestId('computer-session-answers-table').locator('tr', { hasText: 'smallest tenant goes first' }).first();
     await row.waitFor({ timeout: 20_000 });
@@ -267,6 +269,30 @@ try {
     await page.close();
     return { ok: /Vera/.test(seededText) && /Vera/.test(text) && /computer=box-mock-0002/.test(landed),
       detail: `box 0002 row "${seededText.slice(0, 120)}"; run ${job.id} on ${job.boxId}: row "${text.slice(0, 120)}"; ${f1}, ${f2}` };
+  });
+
+  await step('S13', async () => {
+    // One run, one page (ledger S-13): a member opens a queue job at /iq/runs/:id, with its live tabs, report tabs and
+    // the Run assistant; the old /iq/work/:jobId address lands there; a run that is not a queue job stays refused.
+    const jobs = (await json(await theo.request.get(`${portal}/api/work/jobs?limit=100`)))?.jobs ?? [];
+    const job = jobs.find((j) => !j.textHidden && j.status === 'done') ?? jobs.find((j) => !j.textHidden);
+    assert.ok(job, 'no job Theo reads');
+    const page = await open(theo, `/iq/work/${encodeURIComponent(job.id)}?tab=activity`, (p) => p.getByTestId('run-page'));
+    const landed = new URL(page.url());
+    const tabs = (await page.getByRole('tab').allInnerTexts()).map((t) => t.trim()).filter(Boolean);
+    const assistant = await page.getByTestId('job-conversation').count();
+    const f1 = await shot(page, 'S13-member-run-page');
+    await page.close();
+    // A run that is not a queue job (an agent run, from the façade Vera reads): Theo is refused it.
+    const other = ((await json(await vera.request.get(`${portal}/api/runs?limit=200`)))?.runs ?? []).find((r) => r.context?.table !== 'agent_jobs');
+    assert.ok(other, 'no run that is not a queue job');
+    const fleet = await open(theo, `/iq/runs/${encodeURIComponent(other.id)}`, (p) => p.getByTestId('no-access'));
+    const f2 = await shot(fleet, 'S13-member-refused-fleet-run');
+    await fleet.close();
+    const facade = (await theo.request.get(`${portal}/api/runs/job:${encodeURIComponent(job.id)}`)).status();
+    const ok = landed.pathname === `/iq/runs/${job.id}` && landed.searchParams.get('tab') === 'activity'
+      && ['Summary', 'Activity', 'Report'].every((t) => tabs.some((x) => x.startsWith(t))) && assistant > 0 && facade === 403;
+    return { ok, detail: `${job.id} → ${landed.pathname}${landed.search}; tabs ${tabs.join(', ')}; assistant ${assistant}; other run refused; façade ${facade}; ${f1}, ${f2}` };
   });
 } finally {
   await browser.close();
