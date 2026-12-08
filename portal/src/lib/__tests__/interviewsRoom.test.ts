@@ -357,7 +357,9 @@ test('C-36: a decided knock reaches the room as its own hint, and the lead\'s ro
   assert.deepEqual(hintsAfter([ev(INTERVIEW_HINT_KNOCK), ev(INTERVIEW_HINT_ADMISSION)], 1, 'iv-1'), { next: 2, knock: false, admission: true, ended: false });
   assert.deepEqual(hintsAfter([ev(INTERVIEW_HINT_ADMISSION, 'iv-2')], 0, 'iv-1'), { next: 1, knock: false, admission: false, ended: false });
   const page = readFileSync(new URL('../../pages/interviews/InterviewRoomPage.tsx', import.meta.url), 'utf8');
-  assert.match(page, /const onHint = useCallback\(\(hint: InterviewHint\) => \{ if \(hint\.knock \|\| hint\.admission\) readNow\.current\(\);/);
+  assert.match(page, /const onHint = useCallback\(\(hint: InterviewHint\) => \{\s*if \(hint\.knock \|\| hint\.admission\) readNow\.current\(\);/);
+  // CA-26: the round ended from another session reads the room again.
+  assert.match(page, /if \(hint\.ended\) refresh\(\);/);
   const answer = page.slice(page.indexOf('const knock = useCallback'), page.indexOf('const footer = useMemo'));
   assert.match(answer, /readNow\.current\(\)/, 'the admit answer reads the door again');
 });
