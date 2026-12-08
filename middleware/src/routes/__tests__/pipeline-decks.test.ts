@@ -363,7 +363,7 @@ describe('run report deck — agent revise', () => {
   });
 
   describe('with a live agent', () => {
-    const live = async <T>(answer: () => Promise<{ text: string; raw?: unknown }>, fn: () => Promise<T>): Promise<T> => {
+    const live = async <T,>(answer: () => Promise<{ text: string; raw?: unknown }>, fn: () => Promise<T>): Promise<T> => {
       (config.mock as { agentcore: boolean }).agentcore = false;
       const spy = jest.spyOn(agentcore, 'invokeAgent').mockImplementation(answer as never);
       try { return await fn(); } finally { spy.mockRestore(); (config.mock as { agentcore: boolean }).agentcore = true; }

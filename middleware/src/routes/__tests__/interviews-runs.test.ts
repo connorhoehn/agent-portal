@@ -174,10 +174,14 @@ describe('the panel side', () => {
     const cookie = await guestOf();
     await HUGO.post(`${API}/${IV}/runs`, runBody({ files: [{ path: 'main.py', content: '# mock:timeout' }] }));
     await HUGO.post(`${API}/${IV}/runs`, runBody());
-    const byGuest = await guest(cookie).post(`${G}/run-00002/cancel`);
+    const byGuest = await guest(cookie).post(`/api/interview-invite/runs/run-00002/cancel`);
     expect(byGuest.status).toBe(200);
     expect(byGuest.body.run).toMatchObject({ status: 'cancelled', startedBy: { id: 'panel', name: 'Interviewer', side: 'panel' } });
-    const byPanel = await WEN.post(`${API}/${IV}/runs/run-00001/cancel`);
+    // The candidate reads the run back on their own route.
+    const seen = await guest(cookie).get(`/api/interview-invite/runs/run-00002`);
+    expect(seen.status).toBe(200);
+    expect(seen.body.run).toMatchObject({ runId: 'run-00002', status: 'cancelled' });
+    const byPanel = await WEN.post(`/api/interviews/interviews/${IV}/runs/run-00001/cancel`);
     expect(byPanel.status).toBe(200);
     expect(['cancelled', 'timed_out']).toContain(byPanel.body.run.status);
     expect((await WEN.post(`${API}/${IV}/runs/run-none-here/cancel`)).status).toBe(404);
@@ -221,8 +225,8 @@ describe('the panel side', () => {
   it('everyone else gets the one not-found, whatever the reason', async () => {
     const nf = async (who: ReturnType<typeof staff>, id: string) => {
       const s = [(await who.post(`${API}/${id}/runs`, runBody())).status, (await who.get(`${API}/${id}/runs`)).status,
-        (await who.get(`${API}/${id}/runs/run-x0000`)).status, (await who.post(`${API}/${id}/runs/run-x0000/cancel`)).status,
-        (await who.get(`${API}/${id}/runs/events`)).status];
+        (await who.get(`/api/interviews/interviews/${id}/runs/run-x0000`)).status, (await who.post(`/api/interviews/interviews/${id}/runs/run-x0000/cancel`)).status,
+        (await who.get(`/api/interviews/interviews/${id}/runs/events`)).status];
       return s;
     };
     expect(await nf(staff('u-greta'), IV)).toEqual([404, 404, 404, 404, 404]);
@@ -279,8 +283,8 @@ describe('the guest side', () => {
 
   it('not admitted, not live, a behavioural round, no cookie: the guest\'s one not-found', async () => {
     const all = async (cookie: string) => [
-      (await guest(cookie).post(G, runBody())).status, (await guest(cookie).get(G)).status, (await guest(cookie).get(`${G}/events`)).status,
-      (await guest(cookie).get(`${G}/run-x0000`)).status, (await guest(cookie).post(`${G}/run-x0000/cancel`)).status,
+      (await guest(cookie).post(G, runBody())).status, (await guest(cookie).get(G)).status, (await guest(cookie).get(`/api/interview-invite/runs/events`)).status,
+      (await guest(cookie).get(`/api/interview-invite/runs/run-x0000`)).status, (await guest(cookie).post(`/api/interview-invite/runs/run-x0000/cancel`)).status,
     ];
     const waiting = await guestOf(IV, false);
     expect(await all(waiting)).toEqual([404, 404, 404, 404, 404]);

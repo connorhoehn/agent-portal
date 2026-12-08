@@ -263,8 +263,8 @@ describe('a link with no origin when the portal origin is not set (O-052)', () =
   };
   it('is the bare path: never an origin made up from Host, a forwarded host or a malformed Origin', async () => {
     expect(config.cognito.portalOrigin).toBe('');
-    for (const headers of <Array<Record<string, string>>>[{}, { host: 'attacker.example' }, { 'x-forwarded-host': 'attacker.example' }, { origin: 'null' },
-      { origin: 'https://attacker.example/path' }, { origin: 'javascript:alert(1)' }, { origin: 'https://a b.example' }]) {
+    for (const headers of [{}, { host: 'attacker.example' }, { 'x-forwarded-host': 'attacker.example' }, { origin: 'null' },
+      { origin: 'https://attacker.example/path' }, { origin: 'javascript:alert(1)' }, { origin: 'https://a b.example' }] as Array<Record<string, string>>) {
       const res = await mint(headers);
       expect([JSON.stringify(headers), res.status, res.body.link]).toEqual([JSON.stringify(headers), 201, res.body.linkPath]);
       expect(res.body.link).toMatch(/^\/join#/);

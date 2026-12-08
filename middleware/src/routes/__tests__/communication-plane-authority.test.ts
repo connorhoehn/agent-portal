@@ -847,11 +847,11 @@ describe('channel admin writes on the plane', () => {
       expect(res.status).toBe(200);
       expect(res.body.removal).toMatchObject({ messageId: 'plane-admin-msg-1', authorId: 'u-theo', moderatorId: 'u-vera', reason: 'Exports go to the finance channel' });
       expect(sent).toEqual(['u-theo']);
-      const reasons = async (user: string) => (await get(`${P}/channels/${SLUG}/removals`, user)).body.removals.map((r: { messageId: string }) => r.messageId);
+      const reasons = async (user: string) => (await request(app).get(`/api/social/plane/channels/${SLUG}/removals`).set('x-user', user)).body.removals.map((r: { messageId: string }) => r.messageId);
       expect(await reasons('u-theo')).toContain('plane-admin-msg-1');
       expect(await reasons('u-vera')).toContain('plane-admin-msg-1');
       expect(await reasons('u-sana')).not.toContain('plane-admin-msg-1');
-      expect((await get(`${P}/channels/${SLUG}/removals`, 'u-eli')).status).toBe(403);
+      expect((await request(app).get(`/api/social/plane/channels/${SLUG}/removals`).set('x-user', 'u-eli')).status).toBe(403);
     } finally { setNotificationSink(null); }
   });
 
@@ -864,11 +864,11 @@ describe('channel admin writes on the plane', () => {
   });
 
   it('resolve names a channel the caller can see, refuses a bad kind, and refuses a grantless session', async () => {
-    const res = await get(`${P}/resolve?kind=channel&name=${SLUG}`, 'u-sana');
+    const res = await request(app).get(`/api/social/plane/resolve?kind=channel&name=${SLUG}`).set('x-user', 'u-sana');
     expect(res.status).toBe(200);
     expect(res.body.match).toMatchObject({ id: SLUG, channel: `social:ch:${SLUG}`, joined: false });
-    expect((await get(`${P}/resolve?kind=channel&name=plane-private`, 'u-sana')).body.match?.id).not.toBe('plane-private');
-    expect((await get(`${P}/resolve?kind=planet&name=x`, 'u-sana')).status).toBe(400);
-    expect((await get(`${P}/resolve?kind=channel&name=${SLUG}`, 'u-eli')).status).toBe(403);
+    expect((await request(app).get(`/api/social/plane/resolve?kind=channel&name=plane-private`).set('x-user', 'u-sana')).body.match?.id).not.toBe('plane-private');
+    expect((await request(app).get(`/api/social/plane/resolve?kind=planet&name=x`).set('x-user', 'u-sana')).status).toBe(400);
+    expect((await request(app).get(`/api/social/plane/resolve?kind=channel&name=${SLUG}`).set('x-user', 'u-eli')).status).toBe(403);
   });
 });
