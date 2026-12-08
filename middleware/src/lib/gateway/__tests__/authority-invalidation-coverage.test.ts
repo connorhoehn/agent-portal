@@ -77,7 +77,7 @@ const SURFACES: Surface[] = [
   },
   {
     file: 'src/providers/access.ts',
-    sites: /accessRequestsFixture\.rows\(\)\.push\(|requests\[i\] = |accessStepsFixture\.rows\(\)\.push\(|all\[j\] = |Object\.assign\(row, |rows\.push\(stored\)|row\.endedAt = |row\.(sensitive|defaultDuration) = |row\.(retired|overridable) = |rows\.splice\(/,
+    sites: /tbl\('requests'\)\.push\(|requests\[i\] = |tbl\('steps'\)\.push\(|all\[j\] = |Object\.assign\(row, |rows\.push\(stored\)|row\.endedAt = |row\.(sensitive|defaultDuration) = |row\.(retired|overridable) = |rows\.splice\(/,
     calls: SEAM,
     exempt: {
       casReviewItem: 'access reviews are not an input of the thread read rule (lib/access/rules.ts mayRead)',
@@ -150,7 +150,7 @@ const SIGNATURES: Array<{ what: string; pattern: RegExp; allowed: string[] }> = 
     allowed: ['src/providers/identity.ts', 'src/lib/identity-grants-sql.ts'] },
   { what: 'a Social team roster write', pattern: /socialTeamMembersFixture\.rows\(\)\.(push|splice)\(|teamRosterMirror\.(set|delete|clear)\(/,
     allowed: ['src/providers/social-platform.ts'] },
-  { what: 'an access request/step/delegation write', pattern: /(accessRequestsFixture|accessStepsFixture|accessDelegationsFixture|accessCatalogFixture)\.rows\(\)\.(push|splice)\(/,
+  { what: 'an access request/step/delegation write', pattern: /(accessRequestsFixture|accessStepsFixture|accessDelegationsFixture|accessCatalogFixture)\.rows\(\)\.(push|splice)\(|(\btbl|accessTables\(\)\.rows)\('(requests|steps|delegations|catalog)'\)\.(push|splice)\(/,
     allowed: ['src/providers/access.ts'] },
   { what: 'an assessment team archive', pattern: /\barchiveTeamRow\(|\bdropTeam\(|\.archived_at = clock\.nowIso\(\)/,
     // assessment-aurora.ts / mock/assessment.ts are the two stores archiveTeam() writes
