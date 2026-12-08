@@ -96,13 +96,14 @@ function QuestionRecord({
   const [busy, setBusy] = useState(false);
   useEffect(() => { setResponse(''); }, [task?.task_id]);
 
-  async function act(action: 'resolve' | 'dismiss') {
+  async function act(action: 'resolve' | 'dismiss' | 'reopen') {
     setBusy(true);
     try {
       await sendJson(feedbackActionPath(task, action), 'POST', action === 'resolve' ? { response } : undefined);
-      toastSuccess(null, action === 'resolve' ? 'Answer recorded' : 'Dismissed');
+      toastSuccess(null, action === 'resolve' ? 'Answer recorded' : action === 'dismiss' ? 'Dismissed' : 'Back on the queue');
       onChanged();
-      onClose();
+      // AT-8 (AS-15): a reopened question stays in view, ready for a new answer.
+      if (action !== 'reopen') onClose();
     } catch (err) {
       toastError(null, `Couldn't ${action}`, (err as Error).message);
     } finally {
@@ -181,6 +182,13 @@ function QuestionRecord({
             >
               Add the evidence →
             </Link>
+          )}
+          {task.status !== 'OPEN' && task.kind !== 'exception_review' && canScore && (
+            <Inline justify="end" gap="sm" align="center">
+              <Button size="sm" variant="secondary" disabled={busy} onClick={() => void act('reopen')} data-testid="question-reopen">
+                {busy ? 'Reopening…' : 'Reopen'}
+              </Button>
+            </Inline>
           )}
           {task.status === 'OPEN' && canScore && (
             <Inline justify="between" gap="sm" align="center">
@@ -285,7 +293,14 @@ export default function FeedbackPage() {
   const { questions: openQuestions, waitingOnYou } =
     splitOpenFeedback(tasks);
   const openCount = openQuestions.length;
-  const selected = rows.find((t) => t.task_id === selectedId) ?? tasks.find((t) => t.task_id === selectedId) ?? null;
+  const listed = rows.find((t) => t.task_id === selectedId) ?? tasks.find((t) => t.task_id === selectedId) ?? null;
+  // AT-8 (AS-15): a question no longer under the status filter (answered, dismissed) is read on its own,
+  // so its answer stays readable and it can be reopened.
+  const { data: single, isLoading: singleLoading, refresh: refreshSingle } = useFetch<FeedbackTask>(
+    selectedId && data && !listed ? `/api/assessment/feedback/${encodeURIComponent(selectedId)}` : null,
+  );
+  const selected = listed ?? (single && single.task_id === selectedId ? single : null);
+  const reloadSelected = () => { void load(); void refreshSingle(); };
   const teamOptions = [{ value: 'all', label: 'All teams' }, ...teamIds.map((id) => ({ value: id, label: nameById.get(id) ?? id }))];
 
   const adapter = feedbackCommandAdapter(rows, {
@@ -317,12 +332,12 @@ export default function FeedbackPage() {
         data-testid="assessment-question-explorer"
       >
         {selected ? (
-          <QuestionRecord key={selected.task_id} task={selected} dim={dimOf(selected)} teamName={teamNameOf(selected)} onClose={closeQuestion} onChanged={load} />
-        ) : loading || !data ? (
+          <QuestionRecord key={selected.task_id} task={selected} dim={dimOf(selected)} teamName={teamNameOf(selected)} onClose={closeQuestion} onChanged={reloadSelected} />
+        ) : loading || !data || singleLoading ? (
           <LoadingState label="Loading question…" />
         ) : (
           <RecordNotFound heading="Question" title="Question not found"
-            body={status === 'ALL' ? `No question has the id "${selectedId}".` : `No ${STATUS_OPTIONS.find((o) => o.value === status)?.label.toLowerCase()} question has the id "${selectedId}" — it may have been answered or dismissed.`}
+            body="There is no such question. The link may be out of date."
             backLabel="Question queue" onBack={closeQuestion} />
         )}
       </CollectionRecordFrame>

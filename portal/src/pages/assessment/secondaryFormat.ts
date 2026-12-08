@@ -439,7 +439,7 @@ export function launchResponseMessage(status: number, detail?: string | null): L
 }
 
 /** Where a feedback action POSTs. Keyed by the wire's `task_id`, not an `id`. */
-export function feedbackActionPath(task: Pick<FeedbackTask, 'task_id'>, action: 'resolve' | 'dismiss'): string {
+export function feedbackActionPath(task: Pick<FeedbackTask, 'task_id'>, action: 'resolve' | 'dismiss' | 'reopen'): string {
   return `/api/assessment/feedback/${encodeURIComponent(task.task_id)}/${action}`;
 }
 

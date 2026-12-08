@@ -168,6 +168,29 @@ describe('POST /feedback/:taskId/dismiss', () => {
   });
 });
 
+describe('POST /feedback/:taskId/reopen (AT-8, AS-15)', () => {
+  it('puts an answered question back on the queue with its answer cleared, and keeps a closed one readable', async () => {
+    const created = await request(buildApp())
+      .post('/api/assessment/feedback')
+      .send({ team_id: 'TEAM-003', kind: 'general', question: 'Who owns the rollback runbook?' });
+    const taskId = created.body.task_id as string;
+    await request(buildApp()).post(`/api/assessment/feedback/${taskId}/resolve`).send({ response: 'The platform team.' });
+    const closed = await request(buildApp()).get(`/api/assessment/feedback/${taskId}`);
+    expect(closed.body).toMatchObject({ status: 'RESOLVED', response: 'The platform team.' });
+
+    const res = await request(buildApp()).post(`/api/assessment/feedback/${taskId}/reopen`);
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ task_id: taskId, status: 'OPEN', response: null, resolved_at: null });
+    const again = await request(buildApp()).post(`/api/assessment/feedback/${taskId}/reopen`);
+    expect(again.status).toBe(409);
+  });
+
+  it('404s an unknown task and 403s a role with no ScoreAssessment', async () => {
+    expect((await request(buildApp()).post('/api/assessment/feedback/fb-nope/reopen')).status).toBe(404);
+    expect((await request(buildApp({ role: OUTSIDE_ROLE })).post('/api/assessment/feedback/fb-f66662469029/reopen')).status).toBe(403);
+  });
+});
+
 // ─── Cross-team recommendations ────────────────────────────────────────────
 
 describe('GET /recommendations (portfolio)', () => {

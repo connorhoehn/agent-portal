@@ -2179,7 +2179,7 @@ export async function getFeedbackTask(taskId: string): Promise<FeedbackTaskOut |
       const q = await A.findFollowUpQuestion(taskId.slice('virtual-'.length));
       if (!q) return null;
       return {
-        task_id: taskId, team_id: q.team_id, kind: 'follow_up', status: 'OPEN', dimension_id: q.dimension_id,
+        task_id: taskId, team_id: q.team_id, kind: 'follow_up', status: VIRTUAL_TASK_STATUS[q.status], dimension_id: q.dimension_id,
         question: q.text, created_at: q.created_at, resolved_at: null, response: null, owner: null, owner_name: null, virtual: true,
       };
     }
@@ -2188,7 +2188,48 @@ export async function getFeedbackTask(taskId: string): Promise<FeedbackTaskOut |
   }
   const stored = M.feedback().find((t) => t.task_id === taskId);
   if (stored) return { ...stored, virtual: false };
-  return virtualFeedbackTasks().find((t) => t.task_id === taskId) ?? null;
+  const open = virtualFeedbackTasks().find((t) => t.task_id === taskId);
+  if (open) return open;
+  // AT-8 (AS-15): an answered or dismissed follow-up stays readable at its own address.
+  if (!taskId.startsWith('virtual-')) return null;
+  const hit = findVirtualFollowUp(taskId);
+  if (!hit) return null;
+  return {
+    task_id: taskId, team_id: hit.team.id, kind: 'follow_up', status: VIRTUAL_TASK_STATUS[hit.q.status],
+    dimension_id: hit.dimId, question: hit.q.text, created_at: hit.score.updated_at, resolved_at: null,
+    response: null, owner: null, owner_name: null, virtual: true,
+  };
+}
+
+/** A follow-up question's status as the task it shows up as. */
+const VIRTUAL_TASK_STATUS: Record<M.FollowUpStatus, M.FeedbackTask['status']> = { OPEN: 'OPEN', ANSWERED: 'RESOLVED', DROPPED: 'DISMISSED' };
+
+export async function reopenFeedback(...a: Parameters<typeof reopenFeedbackImpl>): ReturnType<typeof reopenFeedbackImpl> {
+  const result = await reopenFeedbackImpl(...a);
+  try { await noteSearchWrite(...await (await searchRefs()).assessmentTeamRefs(result?.team_id ? [result.team_id] : [], [(await searchRefs()).assessmentFeedbackRef(a[0])])); } catch { /* the index never fails the write it follows */ }
+  return result;
+}
+
+/** AT-8 (AS-15): an answered or dismissed question back on the queue, its answer cleared. */
+async function reopenFeedbackImpl(taskId: string): Promise<M.FeedbackTask | null> {
+  if (taskId.startsWith('virtual-')) {
+    const questionId = taskId.slice('virtual-'.length);
+    if (!config.mock.aurora) {
+      if (!await A.setFollowUpStatus(questionId, 'OPEN')) return null;
+    } else {
+      const hit = findVirtualFollowUp(taskId);
+      if (!hit) return null;
+      hit.q.status = 'OPEN';
+    }
+    return getFeedbackTask(taskId);
+  }
+  if (!config.mock.aurora) return A.reopenFeedbackTaskRow(taskId);
+  const task = M.feedback().find((t) => t.task_id === taskId);
+  if (!task) return null;
+  task.status = 'OPEN';
+  task.response = null;
+  task.resolved_at = null;
+  return task;
 }
 
 // A "virtual-<question_id>" task (virtualFeedbackTasks above) has no row of

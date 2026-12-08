@@ -600,6 +600,18 @@ assessmentRouter.post('/feedback/:taskId/dismiss', scoreGate, asyncHandler(async
   res.json(task);
 }));
 
+// AT-8 (AS-15): an answered or dismissed question goes back on the queue; its answer is cleared.
+assessmentRouter.post('/feedback/:taskId/reopen', scoreGate, asyncHandler(async (req, res) => {
+  const taskId = String(req.params['taskId']);
+  const current = await provider.getFeedbackTask(taskId);
+  if (!current) throw new NotFoundError('feedback task not found');
+  if (current.status === 'OPEN') { res.status(409).json({ error: 'this question is already open' }); return; }
+  if (current.kind === 'exception_review') { res.status(409).json({ error: 'an exception review is reopened from the team, not the queue' }); return; }
+  const task = await provider.reopenFeedback(taskId);
+  if (!task) throw new NotFoundError('feedback task not found');
+  res.json(task);
+}));
+
 // ─── Runs ───────────────────────────────────────────────────────────────────
 
 const LAUNCHABLE_COMMANDS = new Set([

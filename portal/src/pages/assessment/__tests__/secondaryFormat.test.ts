@@ -360,6 +360,7 @@ test('a missing submitter or form id degrades to a placeholder, not a crash', ()
 // Resolve/Dismiss to /feedback/undefined/… (a 404 on every click).
 test('feedbackActionPath is keyed by the wire task_id', () => {
   assert.equal(feedbackActionPath({ task_id: 'fb-498e9969570b' }, 'resolve'), '/api/assessment/feedback/fb-498e9969570b/resolve');
+  assert.equal(feedbackActionPath({ task_id: 'virtual-q1' }, 'reopen'), '/api/assessment/feedback/virtual-q1/reopen');
   assert.equal(feedbackActionPath({ task_id: 'virtual-Q 1' }, 'dismiss'), '/api/assessment/feedback/virtual-Q%201/dismiss');
 });
 

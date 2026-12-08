@@ -1092,9 +1092,9 @@ export async function fetchOpenFollowUps(): Promise<OpenFollowUpRow[]> {
   }));
 }
 
-export async function findFollowUpQuestion(questionId: string): Promise<OpenFollowUpRow | null> {
+export async function findFollowUpQuestion(questionId: string): Promise<(OpenFollowUpRow & { status: M.FollowUpStatus }) | null> {
   const rows = await exec(
-    `SELECT question_id, team_id, dimension_id, text, created_at::text AS created_at
+    `SELECT question_id, team_id, dimension_id, text, created_at::text AS created_at, status
        FROM assessment_follow_up_questions WHERE question_id = :qid`,
     [s('qid', questionId)],
   );
@@ -1103,10 +1103,21 @@ export async function findFollowUpQuestion(questionId: string): Promise<OpenFoll
   return {
     question_id: toStr(r['question_id']), team_id: toStr(r['team_id']),
     dimension_id: toStr(r['dimension_id']), text: toStr(r['text']), created_at: toStr(r['created_at']),
+    status: (['OPEN', 'ANSWERED', 'DROPPED'].includes(toStr(r['status'])) ? toStr(r['status']) : 'OPEN') as M.FollowUpStatus,
   };
 }
 
-export async function setFollowUpStatus(questionId: string, status: 'ANSWERED' | 'DROPPED'): Promise<boolean> {
+/** AT-8 (AS-15): a closed question back to open, its answer cleared; null when there is no such task. */
+export async function reopenFeedbackTaskRow(taskId: string): Promise<M.FeedbackTask | null> {
+  const rows = await exec(
+    `UPDATE assessment_feedback_tasks SET status = 'OPEN', response = NULL, resolved_at = NULL
+       WHERE task_id = :id RETURNING ${FEEDBACK_COLS}`,
+    [s('id', taskId)],
+  );
+  return rows.length ? rowToFeedbackTask(rows[0]!) : null;
+}
+
+export async function setFollowUpStatus(questionId: string, status: M.FollowUpStatus): Promise<boolean> {
   const rows = await exec(
     `UPDATE assessment_follow_up_questions SET status = :status WHERE question_id = :qid RETURNING question_id`,
     [s('status', status), s('qid', questionId)],
