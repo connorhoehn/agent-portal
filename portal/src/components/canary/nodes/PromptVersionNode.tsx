@@ -7,6 +7,7 @@ import {
   Button, Card, Chip, CodeBlock, Inline, SectionLabel, T,
 } from '@connorhoehn/ui-components/shared';
 import type { PromptVersionNodeData } from '../types.js';
+import { promptDisplayName } from '../promptDisplayName.ts';
 
 export type PromptVersionNodeType = Node<
   PromptVersionNodeData & Record<string, unknown>,
@@ -62,10 +63,11 @@ function PromptVersionNodeImpl({ data }: NodeProps<PromptVersionNodeType>) {
       )}
 
       {data.versionArn && (
+        // W-13 (WB-17): the prompt's name and version, not the ARN's tail; the ARN is on hover.
         <Inline gap="none" align="baseline" wrap={false} className="gap-[5px] mt-1.5">
-          <SectionLabel className="text-xs shrink-0">ARN</SectionLabel>
-          <T size="xs" tone="secondary" className="font-mono overflow-hidden text-ellipsis whitespace-nowrap min-w-0" title={data.versionArn}>
-            {data.versionArn.length > 35 ? `…${data.versionArn.slice(-35)}` : data.versionArn}
+          <SectionLabel className="text-xs shrink-0">Prompt</SectionLabel>
+          <T size="xs" tone="secondary" className="overflow-hidden text-ellipsis whitespace-nowrap min-w-0" title={data.versionArn}>
+            {promptDisplayName(data.versionArn)}
           </T>
         </Inline>
       )}

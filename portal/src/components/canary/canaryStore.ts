@@ -10,6 +10,7 @@
 import { useSyncExternalStore } from 'react';
 import type { Node, Edge } from '@xyflow/react';
 import { MarkerType } from '@xyflow/react';
+import { modelLabelFor } from '../../pages/budgets/budgetsFormat.ts';
 import type {
   CanaryEvent,
   ControllerNodeData,
@@ -528,7 +529,7 @@ function deriveNodes(s: CanaryState): Node[] {
     rollingScore: s.rollingMeanB,
     versionArn: s.subjectBArn || undefined,
   };
-  const modelData: ModelNodeData = { name: 'amazon.nova-pro-v1:0' };
+  const modelData: ModelNodeData = { name: modelLabelFor('amazon.nova-pro-v1:0') };
   const judgeData: JudgeNodeData = {
     judgeVersion: s.judgeVersionLabel || 'judge',
     lastScores: s.lastJudgeScores,
