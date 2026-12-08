@@ -17,7 +17,10 @@ module.exports = {
   // supertest's default of one listen/close per request. Must be
   // setupFilesAfterEnv (not setupFiles) because it registers beforeAll/afterAll.
   // See src/test-support/http.ts for the full root cause.
-  setupFilesAfterEnv: ['<rootDir>/src/test-support/jest-shared-server.ts'],
+  // ACCESS_CONTRACT_STORE=memory|dynamo runs the Access suites against a real
+  // AccessRowStore and checks the store round-trips after every test (ledger P-23).
+  setupFilesAfterEnv: ['<rootDir>/src/test-support/jest-shared-server.ts',
+    ...(process.env.ACCESS_CONTRACT_STORE ? ['<rootDir>/src/test-support/access-store-contract.ts'] : [])],
   roots: ['<rootDir>/src'],
   testMatch: ['**/__tests__/**/*.test.ts'],
   transform: {

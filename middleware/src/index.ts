@@ -68,6 +68,8 @@ import { pipelinesRouter } from './routes/pipelines.js';
 import { accessRouter } from './routes/access.js';
 import { accessActionsRouter } from './routes/access-actions.js';
 import { accessQuickRouter } from './routes/access-requests-quick.js';
+import { settleAccessReply } from './lib/access/settle-reply.js';
+import { initAccessStore } from './lib/access/tables.js';
 import { interviewsFlagGate, interviewsRouter } from './routes/interviews.js';
 import { INTERVIEWS_LARGE_JSON } from './routes/interviews/body-limits.js';
 import { jsonBody } from './lib/json-body.js';
@@ -432,6 +434,8 @@ app.use('/api/pipelines', requireTenant('pipelines'), pipelinesRouter);
 // At the mount — no machine callback of its own; every route adds its Cedar action.
 app.use('/api/access/search', requireTenant('access'), requireAction('ViewAccess'), tenantSearchRouter('access'));
 // CO-2: access decisions proposed by the agent and applied by the person, through the routes below.
+// P-23: on a durable access store a write answers only once its rows are committed (lib/access/settle-reply.ts).
+app.use(['/api/access', '/api/access-requests'], settleAccessReply);
 app.use('/api/access/actions', requireTenant('access'), accessActionsRouter);
 app.use('/api/access', requireTenant('access'), accessRouter);
 // The interviews tenant (docs/interviews-tenant-plan.md): openings, candidates, interviews, scorecards.
@@ -760,6 +764,8 @@ const server = createServer(app);
 // token over `Sec-WebSocket-Protocol` (lib/realtime-gateway.ts). Every other
 // upgrade is refused before a socket is accepted.
 const gatewayOn = realtimeGatewayEnabled();
+// P-23: hydrate the access tenant's durable store when one is configured (ACCESS_STORE / ACCESS_DYNAMODB_ENDPOINT); never fails the boot.
+await initAccessStore();
 const nodeLeases = new LeaseGroup({ logger: console });
 const gatewayHandle = gatewayOn ? await startRealtimeGateway(server, { leaseGroup: nodeLeases }) : null;
 if (mockRestartSnapshot()) { await fleetInitialization; assertMockRestartIdleDirectors(getDemoState()); completeMockRestartReplay(); }
