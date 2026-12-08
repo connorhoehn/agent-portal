@@ -12,7 +12,7 @@ Keeping it: when a row is done, delete it and name the row id in the commit mess
 - **A defect that reached `main` on 2 December and was fixed the same day:** from 10:23 every question in an initiative's Agent pane briefly showed "No result received", and a reload in that moment lost the answer; the pane now counts a turn as running until its run ends, and the walks require answer text.
 - **What is left is mostly large:** the agent acts on an initiative but nowhere else (CO-2), Pipelines is read-only (PL-2), several features cannot leave the mock (P-23), and Milo's rebuild is half landed (M-1 to M-3).
 - **Dependencies are level:** every repository released and pinned forward on 1 December, and the portal pins the current release of each.
-- **50 rows are open** (8 December).
+- **49 rows are open** (8 December).
 
 ## Closed since the first sweep
 
