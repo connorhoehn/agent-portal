@@ -17,6 +17,7 @@ import { asyncHandler } from '../lib/async-handler.js';
 import { admissionOf } from '../lib/interviews/invite/admission.js';
 import { GUEST_REFUSAL, requireGuest } from '../lib/interviews/invite/guest.js';
 import { guestSubject } from '../lib/interviews/invite/realtime.js';
+import { guestAliasFor } from '../lib/interviews/invite/aliases.js';
 import { inviteStore } from '../lib/interviews/invite/store.js';
 import { interviewsStore } from '../lib/interviews/store-select.js';
 import { answerCandidate, candidateLine } from '../lib/interviews/speak/index.js';
@@ -71,6 +72,16 @@ miloGuestRouter.post('/milo/request', interviewsFlagGate, requireGuest(), asyncH
 }));
 
 /** The let-in candidate of a live interview, or null (the router's one not-found). */
+/**
+ * The floor as the candidate reads it (P-28, AU-13): a panel member on the floor is named by the alias the candidate's call uses for
+ * them, as the gateway names them in the pushed floor frames, so the first read and the frames ring the same tile (ledger M-10).
+ */
+async function asGuestReads<T extends Record<string, unknown>>(body: T, guest: { interviewId: string; inviteId: string }, subject: string): Promise<T> {
+  const floor = body['floor'] as { userId?: unknown } | null | undefined;
+  if (!floor || typeof floor.userId !== 'string' || floor.userId === subject) return body;
+  return { ...body, floor: { ...floor, userId: await guestAliasFor(guest, floor.userId) } };
+}
+
 async function liveGuest(req: import('express').Request): Promise<{ interview: Interview; subject: string } | null> {
   const guest = req.guest!;
   const [invite, interviews] = await Promise.all([inviteStore().getInvite(guest.inviteId), interviewsStore().listInterviews()]);
@@ -89,7 +100,8 @@ miloGuestRouter.get('/milo/floor', interviewsFlagGate, requireGuest(), asyncHand
   const me = await liveGuest(req);
   if (!me) { res.status(404).json(GUEST_REFUSAL); return; }
   const hf = await guestHandsfree(me.interview);
-  res.json({ ...(await floorOf(hf?.run ?? null, nameOfPerson)), mayHold: hf ? await mayHold(hf.run, hf.call, me.subject, hf.rules) : false });
+  const view = await asGuestReads({ ...(await floorOf(hf?.run ?? null, nameOfPerson)) }, req.guest!, me.subject);
+  res.json({ ...view, mayHold: hf ? await mayHold(hf.run, hf.call, me.subject, hf.rules) : false });
 }));
 
 miloGuestRouter.post('/milo/hold/:action', interviewsFlagGate, requireGuest(), asyncHandler(async (req, res) => {
@@ -99,5 +111,5 @@ miloGuestRouter.post('/milo/hold/:action', interviewsFlagGate, requireGuest(), a
   if (!me || !HOLD_ACTIONS.includes(action as HoldAction)) { res.status(404).json(GUEST_REFUSAL); return; }
   const hf = await guestHandsfree(me.interview);
   const out = await holdAction(hf?.run ?? null, me.subject, action as HoldAction, nameOfPerson);
-  res.status(out.status).json(out.body);
+  res.status(out.status).json(await asGuestReads(out.body, req.guest!, me.subject));
 }));

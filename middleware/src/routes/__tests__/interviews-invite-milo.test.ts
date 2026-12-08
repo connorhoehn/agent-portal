@@ -224,7 +224,10 @@ describe('hands-free Milo for the candidate (lane D)', () => {
     hold('u-hugo');
     const floor = await request(app).get(F).set('Cookie', cookie);
     expect(floor.status).toBe(200);
-    expect(floor.body).toMatchObject({ handsfree: true, mayHold: false, floor: { userId: 'u-hugo', name: 'Hugo Marchetti' } });
+    expect(floor.body).toMatchObject({ handsfree: true, mayHold: false, floor: { name: 'Hugo Marchetti' } });
+    // P-28 and M-10: the panel member is named by the alias the candidate's call (and the pushed floor frames) use, never his user id.
+    expect(floor.body.floor.userId).not.toContain('u-hugo');
+    expect((await request(app).get(F).set('Cookie', cookie)).body.floor.userId).toBe(floor.body.floor.userId);
     hold(null);
     expect((await request(app).post(H('press')).set('Cookie', cookie).send({})).status).toBe(403);
   });

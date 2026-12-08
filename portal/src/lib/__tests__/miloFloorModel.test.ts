@@ -9,6 +9,14 @@ test('the tile ring marks only whoever has the floor, for every viewer', () => {
   assert.equal(ring('u-una'), undefined);
 });
 
+test('the ring finds the holder\'s tile by media participant id, as the call draws it (M-10)', () => {
+  const people = [{ id: 'u-hugo-1733', userId: 'u-hugo' }, { id: 'guest:inv-1-1734', userId: 'guest:inv-1' }];
+  const ring = floorHighlightFor({ userId: 'u-hugo' }, people)!;
+  assert.deepEqual(ring('u-hugo-1733'), { label: 'Talking to Milo' });
+  assert.equal(ring('guest:inv-1-1734'), undefined);
+  assert.deepEqual(floorHighlightFor({ userId: 'guest:inv-1' }, people)!('guest:inv-1-1734'), { label: 'Talking to Milo' });
+});
+
 test('the floor rides the call chat channel', () => {
   assert.equal(miloChannel('c-1'), 'orgiq:huddle:c-1');
 });

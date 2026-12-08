@@ -25,8 +25,7 @@ import { NO_ASSISTANT } from '../../lib/meetingAssistantModel';
 import { GUEST_API } from './guestApi';
 import { AssistantBar, assistantFloorWords } from '@connorhoehn/ui-components/video';
 import type { GuestMiloRequest } from './guestBarActions';
-import { GUEST_FLOOR_BASE, useMiloFloor, useMiloHoldBar } from '../../lib/miloFloor';
-import { floorHighlightFor } from '../../lib/miloFloorModel';
+import { GUEST_FLOOR_BASE, useMiloFloor, useMiloFloorRing, useMiloHoldBar } from '../../lib/miloFloor';
 import {
   MILO_CAPTION_SPEAKER, captionClearsAt, captionFromChat, captionFromRequest, captionKindLabel, lineIsStale, replacesCaption,
   type MiloCaption, type MiloRequestAnswer,
@@ -174,5 +173,5 @@ async function requestFromMilo(request: 'repeat' | 'time'): Promise<MiloRequestA
 export function useGuestFloorRing(room: GuestRoom): ((userId: string) => { label: string } | undefined) | undefined {
   const callId = useJoinedCallId(room);
   const { view } = useMiloFloor(GUEST_FLOOR_BASE, callId, room.state === 'open');
-  return floorHighlightFor(view.floor);
+  return useMiloFloorRing(view.floor);
 }
