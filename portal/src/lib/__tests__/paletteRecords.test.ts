@@ -1,10 +1,27 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createPaletteRecordSearch, isAppPath, paletteSearchUrl, toPaletteGroups } from '../paletteRecords.ts';
+import { createPaletteRecordSearch, isAppPath, NO_RECORDS, paletteRecordSearchFor, paletteSearchUrl, toPaletteGroups } from '../paletteRecords.ts';
 
 test('every tenant has one search endpoint; orgiq keeps /api/search', () => {
   assert.equal(paletteSearchUrl('orgiq', 'auth migration'), '/api/search?q=auth%20migration&limit=12');
   assert.equal(paletteSearchUrl('access', 'req-0001'), '/api/access/search?q=req-0001&limit=12');
+  assert.equal(paletteSearchUrl('interviews', 'aiko'), '/api/interviews/search?q=aiko&limit=12');
+});
+
+test('Candidates searches its candidates and openings (S-5); a session in no searchable tenant lists pages only', () => {
+  assert.notEqual(paletteRecordSearchFor('interviews'), NO_RECORDS);
+  assert.equal(paletteRecordSearchFor('admin'), NO_RECORDS);
+  const groups = toPaletteGroups('interviews', [
+    { type: 'candidate', id: 'cand-1', title: 'Aiko Tanaka', kind: 'Candidate', href: '/interviews/candidates/cand-1', subtitle: 'iOS Engineer, Interviewing' },
+    { type: 'opening', id: 'op-ios', title: 'iOS Engineer', kind: 'Opening', href: '/interviews/openings/op-ios' },
+  ]);
+  assert.deepEqual(groups.map(g => [g.group, g.items.map(i => i.title)]), [['Candidates', ['Aiko Tanaka']], ['Openings', ['iOS Engineer']]]);
+});
+
+test('chat messages in Work are their own group (S-5)', () => {
+  const [group] = toPaletteGroups('orgiq', [{ type: 'message', id: 'social:ch:random|r13', title: 'The keyboard arrived.', href: '/iq/communication/channels/random', subtitle: '#random · Jonas' }]);
+  assert.equal(group?.group, 'Messages');
+  assert.equal(group?.items[0]?.kind, 'Message');
 });
 
 test('orgiq rows get their chip from the type and group by it; decisions open their page', () => {

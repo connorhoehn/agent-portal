@@ -1,11 +1,11 @@
 // The command palette's record section (ui-components 2.457.0 `searchRecords`):
 // what ⌘K finds besides pages. Each tenant has one search endpoint: orgiq keeps
-// GET /api/search, the other four GET /api/<tenant>/search
-// (/S3). Rows come back grouped by type, in the
+// GET /api/search, the others GET /api/<tenant>/search (/S3; Candidates' name
+// search over candidates and openings since S-5). Rows come back grouped by type, in the
 // order the server ranked them, each with a chip label and a same-origin href.
 import type { PaletteRecord, PaletteRecordGroup, SearchPaletteRecords } from '@connorhoehn/ui-components';
 
-export type PaletteTenant = 'orgiq' | 'assessment' | 'social' | 'pipelines' | 'access';
+export type PaletteTenant = 'orgiq' | 'assessment' | 'social' | 'pipelines' | 'access' | 'interviews';
 
 interface Row { type: string; id: string; title: string; subtitle?: string; href?: string; kind?: string }
 
@@ -41,15 +41,15 @@ export function toPaletteGroups(tenant: PaletteTenant, rows: readonly Row[]): Pa
   return [...groups].map(([group, items]) => ({ group, items }));
 }
 
-/** A stable `searchRecords` for the palette (hand it to CommandPalette through useMemo keyed on the tenant). */
-const SEARCH_INDEXED: ReadonlySet<string> = new Set<PaletteTenant>(['orgiq', 'assessment', 'social', 'pipelines', 'access']);
+/** The tenants with a record search (Candidates' is a name search, not an index). */
+const SEARCHES_RECORDS: ReadonlySet<string> = new Set<PaletteTenant>(['orgiq', 'assessment', 'social', 'pipelines', 'access', 'interviews']);
 
-/** No record section: a tenant with no search index yet (interviews) lists pages only. */
+/** No record section: a session standing in no tenant with a record search (admin) lists pages only. */
 export const NO_RECORDS: SearchPaletteRecords = async () => [];
 
 /** The record search for the tenant the session stands in, or none where that tenant has no index. */
 export function paletteRecordSearchFor(tenant: string): SearchPaletteRecords {
-  return SEARCH_INDEXED.has(tenant) ? createPaletteRecordSearch(tenant as PaletteTenant) : NO_RECORDS;
+  return SEARCHES_RECORDS.has(tenant) ? createPaletteRecordSearch(tenant as PaletteTenant) : NO_RECORDS;
 }
 
 export function createPaletteRecordSearch(tenant: PaletteTenant, request: typeof fetch = (...args) => fetch(...args)): SearchPaletteRecords {
