@@ -660,7 +660,7 @@ export const V2_RULES = [
   [/^POST \/api\/assessment\/teams\/:[^/]+\/dimensions\/:[^/]+\/drafts\//, 'not-yet', 'queue_work', 'evidence summary or follow-up drafts'],
   [/^POST \/api\/assessment\/drafts\/:[^/]+\/(accept|discard|revise)$/, 'not-yet', 'decide', 'a draft'],
   [/^PATCH \/api\/assessment\/teams\/:[^/]+\/exceptions\/:[^/]+$/, 'not-yet', 'decide', 'ApproveException'],
-  [/^POST \/api\/assessment\/feedback\/:[^/]+\/(resolve|dismiss)$/, 'not-yet', 'update', 'ScoreAssessment'],
+  [/^POST \/api\/assessment\/feedback\/:[^/]+\/(resolve|dismiss|reopen)$/, 'not-yet', 'update', 'ScoreAssessment'],
   [/^POST \/api\/assessment\/feedback$/, 'not-yet', 'create', 'a follow-up (ScoreAssessment)'],
   [/^POST \/api\/assessment\/reports\/publish$/, 'not-yet', 'update', 'PublishReport reaches readers'],
   [/^GET \/api\/assessment\/reports\/publications$/, 'not-yet', 'read', 'the stored portfolio reports and each team\'s last publication (AT-2) are read on the Reports page; a voice read can come with the report tools'],
