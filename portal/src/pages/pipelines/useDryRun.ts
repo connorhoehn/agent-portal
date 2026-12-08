@@ -12,14 +12,18 @@ interface DryRunResponse { run: DryRunRecord; jobId: string; brakes: string[] }
 
 export interface PendingConfirm { definitionId: string; title: string; message: string; flags: Record<string, true> }
 
-export function useDryRun(onStarted: (run: DryRunRecord) => void) {
+/** Where the write goes: a definition's dry-run, or (PL-2) a failed or cancelled run's re-run. */
+const DRY_RUN_PATH = (id: string) => `/api/pipelines/definitions/${encodeURIComponent(id)}/dry-run`;
+export const RERUN_PATH = (runId: string) => `/api/pipelines/runs/${encodeURIComponent(runId)}/rerun`;
+
+export function useDryRun(onStarted: (run: DryRunRecord) => void, path: (id: string) => string = DRY_RUN_PATH) {
   const [busy, setBusy] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<PendingConfirm | null>(null);
 
   async function send(definitionId: string, title: string, flags: Record<string, true>) {
     setBusy(definitionId);
     const tid = toastPending('Starting a dry-run', title);
-    const res = await writeJson<DryRunResponse>(`/api/pipelines/definitions/${encodeURIComponent(definitionId)}/dry-run`, 'POST', flags);
+    const res = await writeJson<DryRunResponse>(path(definitionId), 'POST', flags);
     setBusy(null);
     if (res.ok && res.data) {
       toastSuccess(tid, 'Dry-run queued', dryRunQueuedNote(title, res.data.brakes));

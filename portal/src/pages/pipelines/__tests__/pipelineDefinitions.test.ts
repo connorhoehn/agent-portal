@@ -9,7 +9,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
-  approvalDecision, approverSummary, canDecide, canDryRun, definitionHref, promotionVerdict, rungLabel, triggerSummary,
+  approvalDecision, approverSummary, canDecide, canDryRun, canPromote, canRerun, definitionHref, promotionVerdict, RESTARTED_WHERE, WRITTEN_WHERE, rungLabel, triggerSummary,
   SOURCE_KINDS, DEFINITION_KIND_OPTIONS, approvalSourceLabel, brakesNote, dryRunQueuedNote, matchesDefinition,
 } from '../../../lib/pipelineDefinitions.ts';
 
@@ -78,4 +78,24 @@ test('PL-1: a question that names its decider shows who it waits on to anyone el
   assert.deepEqual(approvalDecision({ requiredRoles: ['operator'], waitingOn: null }, 'operator', true), { mayDecide: true, waitingOn: null });
   assert.deepEqual(approvalDecision({ requiredRoles: ['pipeline-admin'], waitingOn: null, mayDecide: false }, 'operator', true), { mayDecide: false, waitingOn: null });
   assert.equal(approvalDecision({ requiredRoles: ['operator'], waitingOn: null }, 'author', false).mayDecide, false);
+});
+
+test('PL-2: re-run is offered on a failed or cancelled dry-run only; every kind says where it is written and restarted', () => {
+  assert.equal(canRerun({ status: 'failed', context: { kind: 'runbook' } }), true);
+  assert.equal(canRerun({ status: 'cancelled', context: { kind: 'runbook' } }), true);
+  assert.equal(canRerun({ status: 'completed', context: { kind: 'runbook' } }), false);
+  assert.equal(canRerun({ status: 'failed', context: { kind: 'bot' } }), false);
+  for (const kind of ['bot', 'agent', 'assessment-command', 'runbook'] as const) {
+    assert.ok(WRITTEN_WHERE[kind].length > 0);
+    assert.ok(RESTARTED_WHERE[kind].length > 0);
+  }
+});
+
+test('PL-2: promote is offered on a passed dry-run that is not yet a skill, and names who promoted it', () => {
+  assert.equal(canPromote({ candidateStatus: 'candidate', promotionToSkill: { ok: true, runId: 'job:1' } }), true);
+  assert.equal(canPromote({ candidateStatus: 'promoted', promotionToSkill: { ok: true, runId: 'job:1' } }), false);
+  assert.equal(canPromote({ candidateStatus: 'candidate', promotionToSkill: { ok: false, reason: 'x' } }), false);
+  const v = promotionVerdict({ proposedKind: 'skill', candidateStatus: 'promoted', promotedByName: 'Kofi Mensah', promotionToSkill: { ok: true, runId: 'job:1' } });
+  assert.equal(v.label, 'Promoted to a skill');
+  assert.match(v.detail, /Kofi Mensah/);
 });

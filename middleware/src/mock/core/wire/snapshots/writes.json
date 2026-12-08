@@ -1,7 +1,7 @@
 {
-  "capturedAt": "2026-12-08T05:58:04.630Z",
-  "serverHandlerSha": "04a1708c243c2a0874b7c83e8421b187526f7e04edabb2e0dc5b4f40bef1b2c9",
-  "baseUrl": "http://127.0.0.1:3986",
+  "capturedAt": "2026-12-08T06:25:09.588Z",
+  "serverHandlerSha": "597d3a98ecc6c7324df8dc04096bb9f7e2d6217a42d0a4e0e1cd8d61090ff8fc",
+  "baseUrl": "http://127.0.0.1:3984",
   "policy": "middleware/src/mock/core/wire/write-policy.ts",
   "intercepted": [
     "agentcore",
@@ -2857,6 +2857,9 @@
         "reason": "Arms or fires something that outlives the capture — a cron registration, an agent job enqueued for the fleet dispatcher, a background sweep. The seeded bots are parked deliberately so the scheduler cannot fire against repos that do not exist yet. Here: enqueues a `runbook:dry-run` agent job the running fleet dispatcher claims for an idle box and plays through, outliving the capture."
       }
     },
+    "POST /api/pipelines/definitions/:id/promote": {
+      "skipped": "no value found for :id under /api/pipelines/definitions (orgiq/admin)"
+    },
     "POST /api/pipelines/runs/:id/cancel": {
       "skipped": "no value found for :id under /api/pipelines/runs (orgiq/admin)"
     },
@@ -2864,6 +2867,12 @@
       "refused": {
         "rule": "unclassified",
         "reason": "No allowlist entry. A write is replayed only once someone has read its handler and written down why the six safety rules hold and where its body comes from. Until then this is a visible gap, which is the point."
+      }
+    },
+    "POST /api/pipelines/runs/:id/rerun": {
+      "refused": {
+        "rule": "fires",
+        "reason": "Arms or fires something that outlives the capture — a cron registration, an agent job enqueued for the fleet dispatcher, a background sweep. The seeded bots are parked deliberately so the scheduler cannot fire against repos that do not exist yet. Here: starts a failed or cancelled `runbook:dry-run` again: the same agent job the running fleet dispatcher claims and plays through, outliving the capture."
       }
     },
     "POST /api/realtime/call-seat": {

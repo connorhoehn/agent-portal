@@ -675,5 +675,77 @@ async function cancelRunRow(runId: string, actorId: string | null | undefined, s
   return { ok: false, status: 409, error: `A ${run.context.table} run is stopped where it runs, not from the ledger.` };
 }
 
+// ─── Re-run and promote (PL-2) ──────────────────────────────────────────────
+
+/** Where a run of each kind is started again: the tenant runs only its own dry-runs. */
+export const RESTARTED_WHERE: Record<string, string> = {
+  bot: 'A bot run is started again from the bot\'s page in OrgIQ Bots, behind its own budget checks.',
+  agent: 'An agent run is started again where it was asked for: the job in OrgIQ Automate, or the agent in the Agent library.',
+  'assessment-command': 'An assessment command is run again from its team\'s page in Assessment.',
+};
+
+export type RerunResult =
+  | { ok: true; run: PipelineRunRecord; jobId: string; estimate: Record<string, unknown>; brakes: string[]; original: string }
+  | { ok: false; status: number; body: Record<string, unknown> };
+
+/**
+ * Re-run a failed or cancelled run. A workflow dry-run is the one run kind the
+ * pipelines tenant starts, so it is started again here, through the same
+ * dry-run call and its money brakes (each 409 names its confirm flag). Every
+ * other kind is restarted where it runs, and the refusal says where.
+ */
+export async function rerunRun(runId: string, input: {
+  sub: string | undefined; scope: PipelinesScope;
+  confirm?: { runBudget: boolean; allocation: boolean; envelope: boolean };
+}): Promise<RerunResult> {
+  const { loadProjection } = await import('./pipeline-runs.js');
+  const run = (await loadProjection()).runs.find((r) => r.id === runId && inPipelinesScope(input.scope, r.context.tenant));
+  if (!run) return { ok: false, status: 404, body: { error: `No run ${runId}` } };
+  if (run.status !== 'failed' && run.status !== 'cancelled') {
+    return { ok: false, status: 409, body: { error: `Only a failed or cancelled run is re-run; this one is ${run.status.replace(/_/g, ' ')}.` } };
+  }
+  if (run.context.kind !== 'runbook') {
+    return { ok: false, status: 409, body: { error: RESTARTED_WHERE[run.context.kind] ?? 'This run is started again where it runs, not from Pipelines.', restartedWhere: run.context.kind } };
+  }
+  const out = await startDryRun({
+    definitionId: run.definitionId, sub: input.sub, budgetPerRunUsd: null,
+    confirm: input.confirm ?? { runBudget: false, allocation: false, envelope: false },
+  });
+  return out.ok ? { ...out, original: run.id } : out;
+}
+
+export type PromoteResult =
+  | { ok: true; definitionId: string; candidateId: string; runId: string; promotedBy: string | null; promotedAt: string }
+  | { ok: false; status: number; error: string };
+
+/**
+ * Promote a workflow to a skill on its passed dry-run (rule 1: a completed run
+ * of ITS OWN definition, `decideDryRunGate`). The candidate records the run it
+ * stands on, who promoted it and when.
+ */
+export async function promoteRunbook(definitionId: string, input: { sub: string | undefined; scope: PipelinesScope }): Promise<PromoteResult> {
+  const def = await getDefinition(definitionId);
+  if (!def || !inPipelinesScope(input.scope, def.contextTenant)) return { ok: false, status: 404, error: `No definition ${definitionId}` };
+  if (def.kind !== 'runbook') return { ok: false, status: 409, error: `Only a workflow is promoted to a skill; ${def.title} is a ${def.kind} definition.` };
+  const candidateId = candidateIdOf(def.id) ?? def.source.id;
+  const { promotionCandidates } = await import('../mock/promotions.js');
+  const row = promotionCandidates.rows().find((c) => c.id === candidateId);
+  if (!row) return { ok: false, status: 404, error: `No definition ${definitionId}` };
+  if (row.status === 'promoted') return { ok: false, status: 409, error: `${def.title} is already a skill.` };
+  if (row.status === 'dismissed') return { ok: false, status: 409, error: `${def.title} was dismissed, so it cannot be promoted.` };
+  const records = (await listRunRecords({ definitionId: def.id })).slice().sort((a, b) => b.startedAt.localeCompare(a.startedAt));
+  const judged = records.find((r) => r.status === 'completed') ?? records[0] ?? null;
+  const { decideDryRunGate } = await import('./promotions.js');
+  const gate = decideDryRunGate({ id: candidateId }, judged ? { runId: judged.id, definitionId: judged.definitionId, status: judged.status } : null);
+  if (!gate.ok || !judged) return { ok: false, status: 409, error: `Not promoted: ${gate.ok ? 'no dry-run is recorded' : gate.reason}.` };
+  const promotedAt = clock.nowIso();
+  row.status = 'promoted';
+  row.dryRunRunId = judged.id;
+  row.promotedBy = input.sub ?? null;
+  row.promotedAt = promotedAt;
+  await noteSearchWrite({ tenant: 'pipelines', type: 'runbook', id: def.id });
+  return { ok: true, definitionId: def.id, candidateId, runId: judged.id, promotedBy: input.sub ?? null, promotedAt };
+}
+
 export { candidateIdOf, effectiveApproverRoles };
 

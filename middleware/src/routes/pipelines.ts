@@ -20,7 +20,10 @@
 // queue behind dispatch-work's money brakes); an approval decision
 // `ApproveStep` (routed to the gate's own decision path — no second approval
 // store); cancelling a run `CancelRun`; the tenant configuration
-// `ManagePipelineConfig`.
+// `ManagePipelineConfig`. PL-2: re-running a failed or cancelled workflow
+// dry-run `RunPipeline` (`POST /runs/:id/rerun`; other kinds answer where they
+// restart), and promoting a workflow on its passed dry-run `ApproveStep`
+// (`POST /definitions/:id/promote`).
 
 import { Router, type Request, type Response } from 'express';
 import { asyncHandler, NotFoundError, ValidationError } from '../lib/async-handler.js';
@@ -46,7 +49,7 @@ import {
 } from '../lib/pipeline-definitions.js';
 import {
   loadDefinitions, listRunRecords, recordApproverRoles, startDryRun, listApprovals, decideApproval,
-  cancelRun, getPipelinesConfig, setDefaultApproverRole, watchPipelineRuns,
+  cancelRun, getPipelinesConfig, setDefaultApproverRole, watchPipelineRuns, rerunRun, promoteRunbook,
 } from '../providers/pipeline-definitions.js';
 import { decideDryRunGate } from '../providers/promotions.js';
 
@@ -280,6 +283,9 @@ function runbookState(d: Definition, records: readonly PipelineRunRecord[]) {
     dryRunCount: mine.length,
     // What rule 1 says right now about RUNBOOK → SKILL, human approval aside.
     promotionToSkill: gate.ok ? { ok: true as const, runId: judged!.id } : { ok: false as const, reason: gate.reason },
+    // Who promoted it in Pipelines, and when (PL-2): null for a seeded promotion or none yet.
+    promotedByName: typeof d.meta['promotedBy'] === 'string' ? userNameFor(String(d.meta['promotedBy'])) ?? null : null,
+    promotedAt: typeof d.meta['promotedAt'] === 'string' ? String(d.meta['promotedAt']) : null,
   };
 }
 
@@ -372,6 +378,16 @@ pipelinesRouter.post('/definitions/:id/dry-run', requireAction('RunPipeline'), a
   res.status(202).json({ run: out.run, jobId: out.jobId, estimate: out.estimate, brakes: out.brakes });
 }));
 
+// Promote a workflow to a skill on its passed dry-run (PL-2). ApproveStep: the
+// operator or pipeline admin decides it; the author who wrote the workflow is
+// forbidden ApproveStep by the separation of duties, so cannot promote their own.
+pipelinesRouter.post('/definitions/:id/promote', requireAction('ApproveStep'), asyncHandler(async (req, res) => {
+  const id = String(req.params['id'] ?? '');
+  const out = await promoteRunbook(id, { sub: req.session?.sub, scope: await pipelinesScope(req) });
+  if (!out.ok) { res.status(out.status).json({ error: out.error }); return; }
+  res.json({ ...out, promotedByName: userNameFor(out.promotedBy) ?? null });
+}));
+
 /** The dry-run records, or none with the reason named — never an unreadable ledger read as "no dry-run". */
 async function readRecords(unavailable: Array<{ source: string; error: string }>, definitionId?: string): Promise<PipelineRunRecord[]> {
   try {
@@ -420,6 +436,22 @@ pipelinesRouter.post('/runs/:id/cancel', requireAction('CancelRun'), asyncHandle
   if (!out.ok) { res.status(out.status).json({ error: out.error }); return; }
   void notifyPipelinesWorkGraphChanged(String(req.params['id'] ?? ''), 'run');
   res.json({ id: req.params['id'], status: out.status });
+}));
+
+// ─── Re-run (PL-2) ──────────────────────────────────────────────────────────
+
+// Re-run a failed or cancelled run. RunPipeline, like a dry-run: a workflow's
+// dry-run is started again through the same call and money brakes (a 409 names
+// its confirm flag); any other kind answers 409 with where it is restarted.
+pipelinesRouter.post('/runs/:id/rerun', requireAction('RunPipeline'), asyncHandler(async (req, res) => {
+  const body = (req.body ?? {}) as { confirmOverRunBudget?: unknown; confirmOverAllocation?: unknown; confirmOverEnvelope?: unknown };
+  const out = await rerunRun(String(req.params['id'] ?? ''), {
+    sub: req.session?.sub, scope: await pipelinesScope(req),
+    confirm: { runBudget: body.confirmOverRunBudget === true, allocation: body.confirmOverAllocation === true, envelope: body.confirmOverEnvelope === true },
+  });
+  if (!out.ok) { res.status(out.status).json(out.body); return; }
+  void notifyPipelinesWorkGraphChanged(out.run.id, 'run');
+  res.status(202).json({ run: out.run, jobId: out.jobId, estimate: out.estimate, brakes: out.brakes, rerunOf: out.original });
 }));
 
 // ─── Configuration (P2) ─────────────────────────────────────────────────────

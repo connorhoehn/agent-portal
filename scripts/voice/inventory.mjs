@@ -708,6 +708,8 @@ export const V2_RULES = [
   [/^POST \/api\/pipelines\/definitions\/:[^/]+\/dry-run$/, 'not-yet', 'queue_work', 'RunPipeline dry-run (G19)'],
   [/^POST \/api\/pipelines\/approvals\/:[^/]+\/decide$/, 'not-yet', 'decide', 'ApproveStep'],
   [/^POST \/api\/pipelines\/runs\/:[^/]+\/cancel$/, 'not-yet', 'update', 'CancelRun'],
+  [/^POST \/api\/pipelines\/runs\/:[^/]+\/rerun$/, 'not-yet', 'queue_work', 'RunPipeline re-run of a failed or cancelled dry-run, behind its money brakes (PL-2)'],
+  [/^POST \/api\/pipelines\/definitions\/:[^/]+\/promote$/, 'not-yet', 'decide', 'ApproveStep: promote a workflow on its passed dry-run (PL-2)'],
   [/^PUT \/api\/pipelines\/definitions\/:[^/]+\/approvers$/, 'never', null, 'AuthorDefinition'],
   // Search
   [/^(POST|PATCH|DELETE) \/api\/saved-searches/, 'not-yet', 'create', 'save, rename or drop a saved search of my own'],

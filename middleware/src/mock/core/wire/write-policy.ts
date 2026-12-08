@@ -543,6 +543,8 @@ const FIRES: Family[] = [
   // dispatcher claims for any idle box and plays through — the job outlives
   // the capture, exactly the `fires` shape.
   { pattern: 'POST /api/pipelines/definitions/*/dry-run', what: 'enqueues a `runbook:dry-run` agent job the running fleet dispatcher claims for an idle box and plays through, outliving the capture' },
+  // Its re-run (PL-2) starts the same dry-run again for a failed or cancelled one.
+  { pattern: 'POST /api/pipelines/runs/*/rerun', what: 'starts a failed or cancelled `runbook:dry-run` again: the same agent job the running fleet dispatcher claims and plays through, outliving the capture' },
   // Moved here out of `spends`, where it read "drives a devbox microVM" — it
   // does not drive one, it hands one to the reaper. `startReaper` is running
   // from boot (index.ts, leader-elected since DE-47), and a registered box enters
@@ -2429,6 +2431,13 @@ export const WRITE_SPECS: readonly WriteSpec[] = [
     persona: 'orgiq/admin',
     safe: "Cancels through the source's own verb: `cancelJob` on the registered `agent-jobs` fixture (a queued or claimed job only) or `stopRun` on the registered assessment runs — both restored by reset — and anything else answers 409 \"stopped where it runs\" without writing. It does not reach a devbox: cancelling a claimed job only marks the row.",
     bodyFrom: 'routes/pipelines.ts: no body. `:id` resolves off GET /api/pipelines/runs; the first run there is usually finished, so the 409 refusal is the usual shape captured.',
+    alsoAccept: [404, 409],
+  },
+  {
+    route: 'POST /api/pipelines/definitions/:id/promote',
+    persona: 'orgiq/admin',
+    safe: "Promotes a workflow on its passed dry-run (`decideDryRunGate`): sets one row of the registered `promotion-candidates` fixture to promoted with who and when; reset restores the seeded rows. A workflow with no completed dry-run, or any other definition, answers 409 without writing.",
+    bodyFrom: 'routes/pipelines.ts: no body. `:id` resolves off GET /api/pipelines/definitions; the first one there is rarely a workflow with a passed dry-run, so the 409 refusal is the usual shape captured.',
     alsoAccept: [404, 409],
   },
 

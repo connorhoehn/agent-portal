@@ -59,6 +59,9 @@ export interface RunbookState {
   lastDryRun: DryRunRecord | null;
   dryRunCount: number;
   promotionToSkill: { ok: true; runId: string } | { ok: false; reason: string };
+  /** Who promoted it in Pipelines, and when (PL-2); null for a seeded promotion or none yet. */
+  promotedByName?: string | null;
+  promotedAt?: string | null;
 }
 
 export interface RunbookRow extends PipelineDefinition { runbook: RunbookState }
@@ -156,10 +159,44 @@ export function rungLabel(state: Pick<RunbookState, 'proposedKind' | 'candidateS
   return state.candidateStatus && state.candidateStatus !== 'candidate' ? `${rung} · ${state.candidateStatus}` : rung;
 }
 
+/**
+ * Where a definition of each kind is written (PL-2). Pipelines lists every
+ * producer; only a workflow's approvers, dry-runs, re-runs and promotion are
+ * decided here. Authoring definitions inside Pipelines is planned work.
+ */
+export const WRITTEN_WHERE: Record<DefinitionKind, string> = {
+  bot: "Written and started in Work, on the bot's page under Bots.",
+  agent: "Written in Work's Agent library; a run is asked for from Work's Automate.",
+  'assessment-command': "Part of Assessment; it runs from a team's page there.",
+  runbook: "Drawn from Work's Runbooks; it is dry-run, re-run and promoted to a skill here.",
+};
+
+/** Where a finished run of each kind is started again (the middleware's RESTARTED_WHERE). */
+export const RESTARTED_WHERE: Record<DefinitionKind, string> = {
+  bot: "A bot run is started again from the bot's page in Work's Bots, behind its own budget checks.",
+  agent: "An agent run is started again where it was asked for: the job in Work's Automate, or the agent in the Agent library.",
+  'assessment-command': "An assessment command is run again from its team's page in Assessment.",
+  runbook: 'A failed or cancelled dry-run is re-run here, through the same money checks.',
+};
+
+/** Whether a Re-run button belongs on this run: a failed or cancelled workflow dry-run. */
+export function canRerun(run: { status: string; context: { kind: string } }): boolean {
+  return run.context.kind === 'runbook' && (run.status === 'failed' || run.status === 'cancelled');
+}
+
+/** Whether a Promote button belongs on this workflow: a passed dry-run, not yet a skill, not dismissed. */
+export function canPromote(state: Pick<RunbookState, 'promotionToSkill' | 'candidateStatus'>): boolean {
+  return state.promotionToSkill.ok && state.candidateStatus !== 'promoted' && state.candidateStatus !== 'dismissed';
+}
+
 /** Rule 1, in words: can this runbook become a skill on its dry-run? */
-export function promotionVerdict(state: Pick<RunbookState, 'promotionToSkill' | 'proposedKind' | 'candidateStatus'>): { tone: 'success' | 'warning' | 'neutral'; label: string; detail: string } {
-  if (state.candidateStatus === 'promoted') return { tone: 'neutral', label: 'Already a skill', detail: 'Promoted before this ledger recorded dry-runs.' };
-  if (state.promotionToSkill.ok) return { tone: 'success', label: 'Dry-run passed', detail: `Completed run ${state.promotionToSkill.runId} backs a promotion to skill.` };
+export function promotionVerdict(state: Pick<RunbookState, 'promotionToSkill' | 'proposedKind' | 'candidateStatus' | 'promotedByName'>): { tone: 'success' | 'warning' | 'neutral'; label: string; detail: string } {
+  if (state.candidateStatus === 'promoted') {
+    return state.promotedByName
+      ? { tone: 'neutral', label: 'Promoted to a skill', detail: `${state.promotedByName} promoted it on its passed dry-run.` }
+      : { tone: 'neutral', label: 'Already a skill', detail: 'Promoted before this ledger recorded dry-runs.' };
+  }
+  if (state.promotionToSkill.ok) return { tone: 'success', label: 'Dry-run passed', detail: 'A completed dry-run backs a promotion to skill. An operator or pipeline admin promotes it here.' };
   return { tone: 'warning', label: 'Needs a completed dry-run', detail: state.promotionToSkill.reason };
 }
 

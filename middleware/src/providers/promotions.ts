@@ -49,6 +49,9 @@ export interface PromotionCandidate {
   dryRunPassed: boolean | null;
   /** The id of the skill this candidate's seed says it was demoted from. */
   driftedFrom?: string;
+  /** Who promoted it to a skill in Pipelines, and when (PL-2); absent for a seeded promotion. */
+  promotedBy?: string | null;
+  promotedAt?: string | null;
 }
 
 /** A candidate as the fixture stores it: everything except the derived fields. */

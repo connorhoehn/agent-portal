@@ -21,7 +21,7 @@ import { UnavailableNotice } from '../../components/UnavailableNotice';
 import { PipelineRunStatusChip } from '../../components/runs/PipelineRunParts';
 import { contextTenantLabel, kindLabel, runHref, type PipelineRun } from '../../lib/pipelineRuns';
 import {
-  approverSummary, canDryRun, promotionVerdict, roleLabel, rungLabel, triggerSummary,
+  approverSummary, canDryRun, canPromote, promotionVerdict, roleLabel, rungLabel, triggerSummary, WRITTEN_WHERE,
   type DefinitionStep, type DryRunRecord, type PipelineDefinition, type RunbookState,
 } from '../../lib/pipelineDefinitions';
 import { useDryRun } from './useDryRun';
@@ -71,6 +71,7 @@ export function DefinitionRecord({ id, onChanged }: { id: string; onChanged: () 
   const dryRun = useDryRun(() => { refresh(); onChanged(); });
   const [approver, setApprover] = useState('');
   const [saving, setSaving] = useState(false);
+  const [promoting, setPromoting] = useState(false);
   const def = data?.definition.id === id ? data.definition : null;
 
   useEffect(() => { setApprover(def?.approverRoles[0] ?? ''); }, [def?.id, def?.version]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -88,7 +89,21 @@ export function DefinitionRecord({ id, onChanged }: { id: string; onChanged: () 
     } else toastError(null, 'Could not record the approvers', res.error ?? undefined);
   }
 
+  // PL-2: promote a workflow on its passed dry-run. ApproveStep (operator, pipeline admin);
+  // the author is forbidden it, so nobody promotes a workflow on their own say.
+  async function promote() {
+    if (!def) return;
+    setPromoting(true);
+    const res = await writeJson<{ promotedByName: string | null }>(`/api/pipelines/definitions/${encodeURIComponent(def.id)}/promote`, 'POST');
+    setPromoting(false);
+    if (res.ok) {
+      toastSuccess(null, 'Promoted to a skill', `${def.title} now runs as a skill, on its passed dry-run.`);
+      refresh(); onChanged();
+    } else toastError(null, 'Could not promote it', res.error ?? undefined);
+  }
+
   const canRun = ready && can('RunPipeline');
+  const canApprove = ready && can('ApproveStep');
   const canAuthor = ready && can('AuthorDefinition');
   const notFound = error && /404|not found|No definition/i.test(error);
 
@@ -127,6 +142,7 @@ export function DefinitionRecord({ id, onChanged }: { id: string; onChanged: () 
             layout="row"
             items={[
               { label: 'Acts for', value: contextTenantLabel(def.contextTenant) },
+              { label: 'Written in', value: WRITTEN_WHERE[def.kind] },
               { label: 'Owner', value: def.ownerName ?? def.owner ?? 'Not recorded', muted: !def.owner },
               { label: 'Version', value: `v${def.version}${def.recorded ? ' (recorded)' : ' (derived)'}` },
               { label: 'Source', value: `${def.source.table} · ${def.source.id}`, mono: true },
@@ -155,7 +171,19 @@ export function DefinitionRecord({ id, onChanged }: { id: string; onChanged: () 
             <DetailSection title="Promotion to skill" hint={rungLabel(data.runbook)} data-testid="pipelines-runbook-verdict">
               {(() => {
                 const v = promotionVerdict(data.runbook);
-                return <InlineAlert tone={v.tone === 'success' ? 'success' : v.tone === 'warning' ? 'warning' : 'info'}>{`${v.label} — ${v.detail}`}</InlineAlert>;
+                const runbook = data.runbook;
+                return (
+                  <Stack gap="sm">
+                    <InlineAlert tone={v.tone === 'success' ? 'success' : v.tone === 'warning' ? 'warning' : 'info'}>{`${v.label} — ${v.detail}`}</InlineAlert>
+                    {canPromote(runbook) && (canApprove ? (
+                      <Button size="sm" variant="primary" className="self-start" disabled={promoting} onClick={() => void promote()} data-testid="pipelines-promote">
+                        <CheckIcon />{promoting ? 'Promoting…' : 'Promote to skill'}
+                      </Button>
+                    ) : (
+                      <MetaLine size="xs" tone="secondary" items={['An operator or pipeline admin promotes it; the author who wrote it does not.']} />
+                    ))}
+                  </Stack>
+                );
               })()}
             </DetailSection>
           )}

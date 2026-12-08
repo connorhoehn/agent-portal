@@ -17,11 +17,14 @@
 
 import { useMemo, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
-import { IconButton, Tooltip, CloseIcon, Button, ConfirmDialog, DetailSection, EmptyState, Inline, InlineAlert, LoadingState, PageHeader, Stack, Tabs, useHeaderDensity } from '@connorhoehn/ui-components/shared';
+import { IconButton, Tooltip, CloseIcon, Button, ConfirmDialog, DetailSection, EmptyState, Inline, InlineAlert, LoadingState, MetaLine, PageHeader, PlayCircleIcon, Stack, Tabs, useHeaderDensity } from '@connorhoehn/ui-components/shared';
 import { UnavailableNotice } from '../../components/UnavailableNotice';
 import { useCapabilities } from '../../lib/capabilities';
 import { writeJson } from '../../lib/writeJson';
 import { isTerminalRun } from './runActions';
+import { RERUN_PATH, useDryRun } from './useDryRun';
+import { RESTARTED_WHERE, canRerun, definitionHref } from '../../lib/pipelineDefinitions';
+import { runHref, type DefinitionKind } from '../../lib/pipelineRuns';
 import { useGatewayOptional } from '@connorhoehn/realtime-modules/client';
 import { PipelineDiscussion, PipelinePresence } from './PipelineRealtime';
 import { useCallBlock } from '../../lib/conversationCall';
@@ -61,6 +64,8 @@ export default function RunDetailPage({ apiBase = '/api/pipelines/runs', listPat
   const back = { label: 'Runs', to: listPath, onClick: (e: { preventDefault: () => void }) => { e.preventDefault(); navigate(listPath); } };
   const runId = id ?? null;
   const { run, artifacts, steps, error, loading, eventsUrl, refresh } = usePipelineRun(apiBase, runId);
+  // PL-2: a failed or cancelled workflow dry-run is re-run here; the new run opens in its place.
+  const rerun = useDryRun((next) => navigate(runHref(listPath, next.id)), RERUN_PATH);
   // The event stream is the gateway's while it is connected; the BFF's SSE is the offline fallback only.
   const live = eventsSource(useGatewayOptional()?.connectionState) === 'gateway';
   const recorded = useMemo(() => (run ? recordedRunActivity(run, steps) : []), [run, steps]);
@@ -149,6 +154,35 @@ export default function RunDetailPage({ apiBase = '/api/pipelines/runs', listPat
         <DetailSection as="h2" first title="Run" data-testid="pipeline-run">
           <PipelineRunSummary run={run} />
         </DetailSection>
+        {cancelable && isTerminalRun(run.status) && (run.status !== 'completed' || run.context.kind === 'runbook') && (
+          // PL-2: what happens next to a finished run, and where — never a dead end.
+          <DetailSection as="h2" title="Next step" data-testid="pipeline-run-next-step">
+            <Stack gap="sm">
+              {run.status === 'completed' ? (
+                <MetaLine size="sm" tone="secondary" items={['A passed dry-run is promoted to a skill from its workflow\'s page, by an operator or pipeline admin.']} />
+              ) : run.status === 'rejected' ? (
+                <MetaLine size="sm" tone="secondary" items={['A person rejected this run at a step; it is not re-run as it stands. ' + (RESTARTED_WHERE[run.context.kind as DefinitionKind] ?? '')]} />
+              ) : (
+                <MetaLine size="sm" tone="secondary" items={[RESTARTED_WHERE[run.context.kind as DefinitionKind] ?? 'This run is started again where it runs, not from Pipelines.']} />
+              )}
+              {rerun.confirm && (
+                <InlineAlert tone="warning" onDismiss={rerun.dismiss} data-testid="pipeline-run-rerun-confirm">{rerun.confirm.message}</InlineAlert>
+              )}
+              <Inline gap="sm" align="center">
+                {canRerun(run) && can('RunPipeline') && (
+                  <Button size="sm" variant="primary" disabled={rerun.busy === run.id} data-testid="pipeline-run-rerun"
+                    onClick={() => (rerun.confirm ? rerun.confirmNow() : rerun.start(run.id, run.context.title))}>
+                    <PlayCircleIcon />{rerun.confirm ? 'Re-run anyway' : 'Re-run'}
+                  </Button>
+                )}
+                {run.context.kind === 'runbook' && (
+                  <Button size="sm" variant="secondary" data-testid="pipeline-run-open-workflow" onClick={() => navigate(definitionHref(run.definitionId))}>Open the workflow</Button>
+                )}
+              </Inline>
+              {canRerun(run) && !can('RunPipeline') && <MetaLine size="xs" tone="secondary" items={['An author or operator re-runs it.']} />}
+            </Stack>
+          </DetailSection>
+        )}
         <DetailSection as="h2" title="Steps" hint={`${steps.length}`} data-testid="pipeline-steps">
           <PipelineRunSteps steps={steps} />
         </DetailSection>

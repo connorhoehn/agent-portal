@@ -55,6 +55,8 @@ export interface RunbookCandidateSource {
   observations: RunbookObservationSource[];
   driftedFrom?: string;
   dryRunRunId?: string | null;
+  promotedBy?: string | null;
+  promotedAt?: string | null;
 }
 
 export interface AgentDefinitionSource {
@@ -236,6 +238,7 @@ export function runbookDefinition(c: RunbookCandidateSource): Definition {
       candidateId: c.id, proposedKind: c.proposedKind, candidateStatus: c.status,
       initiativeId: runbookInitiative(c), driftedFrom: c.driftedFrom ?? null,
       dryRunRunId: c.dryRunRunId ?? null, observationCount: c.observations.length,
+      promotedBy: c.promotedBy ?? null, promotedAt: c.promotedAt ?? null,
     },
   };
 }

@@ -309,6 +309,52 @@ describe('POST /api/pipelines/runs/:id/cancel — CancelRun', () => {
   });
 });
 
+describe('PL-2 — re-run a failed or cancelled dry-run (RunPipeline)', () => {
+  it('a cancelled dry-run starts again as a new run of the same workflow; a live one is refused', async () => {
+    const started = await request(ines()).post(`/api/pipelines/definitions/${enc(RUNBOOK)}/dry-run`).send({});
+    const runId = started.body.run.id as string;
+    const early = await request(ines()).post(`/api/pipelines/runs/${enc(runId)}/rerun`).send({});
+    expect(early.status).toBe(409);
+    expect(early.body.error).toMatch(/Only a failed or cancelled run/);
+    await request(kofi()).post(`/api/pipelines/runs/${enc(runId)}/cancel`).send({});
+    const again = await request(ines()).post(`/api/pipelines/runs/${enc(runId)}/rerun`).send({});
+    expect(again.status).toBe(202);
+    expect(again.body.rerunOf).toBe(runId);
+    expect(again.body.run).toMatchObject({ definitionId: RUNBOOK, status: 'pending', triggeredBy: 'u-ines' });
+    expect(again.body.run.id).not.toBe(runId);
+  });
+
+  it('a run of another kind answers where it is restarted', async () => {
+    const runs = await request(kofi()).get('/api/pipelines/runs?status=failed');
+    const other = (runs.body.runs as Array<{ id: string; context: { kind: string } }>).find((r) => r.context.kind !== 'runbook');
+    expect(other).toBeDefined();
+    const res = await request(kofi()).post(`/api/pipelines/runs/${enc(other!.id)}/rerun`).send({});
+    expect(res.status).toBe(409);
+    expect(res.body.error).toMatch(/started again|run again/);
+  });
+});
+
+describe('PL-2 — promote a workflow on its passed dry-run (ApproveStep)', () => {
+  it('refuses with no completed dry-run, refuses the author, and an operator promotes after one passes', async () => {
+    const before = await request(kofi()).post(`/api/pipelines/definitions/${enc(RUNBOOK)}/promote`).send({});
+    expect(before.status).toBe(409);
+    const started = await request(ines()).post(`/api/pipelines/definitions/${enc(RUNBOOK)}/dry-run`).send({});
+    const claim = await claimJob(started.body.jobId, 'test-box', 'test-session');
+    await completeJob(started.body.jobId, { claimToken: claim!.claimToken, status: 'done', result: {} });
+    await new Promise((r) => setImmediate(r));
+    const byAuthor = await request(ines()).post(`/api/pipelines/definitions/${enc(RUNBOOK)}/promote`).send({});
+    expect(byAuthor.status).toBe(403);
+    const res = await request(kofi()).post(`/api/pipelines/definitions/${enc(RUNBOOK)}/promote`).send({});
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ definitionId: RUNBOOK, runId: started.body.run.id, promotedBy: 'u-kofi' });
+    const detail = await request(kofi()).get(`/api/pipelines/definitions/${enc(RUNBOOK)}`);
+    expect(detail.body.runbook).toMatchObject({ candidateStatus: 'promoted' });
+    expect(detail.body.runbook.promotedAt).toBeTruthy();
+    const twice = await request(kofi()).post(`/api/pipelines/definitions/${enc(RUNBOOK)}/promote`).send({});
+    expect(twice.status).toBe(409);
+  });
+});
+
 describe('cancel notifications never reach the canceller', () => {
   const tick = () => new Promise((r) => setTimeout(r, 25));
   let got: Array<{ userId: string; title: string }>;
