@@ -11,6 +11,8 @@
 //     paused (floor.ts).
 //   * One turn. A new onset from the asker before Milo's audio has started suspends their turn; their next sentence is merged with
 //     it and decided as one. `keep_listening` waits for the rest the same way. A turn that has acted is never merged.
+//   * Quiet first. Nothing is done until the asker has been quiet for QUIET_AFTER_MS since their sentence ended, however soon Decide
+//     answers: a request cut in two by a pause is one request even when its first half reads as whole (DECIDE-BAKEOFF.md, ledger M-8).
 //   * Silence. Act speaks `cannot_help` only for the name or a hold; a wait that ends with nothing more is silence.
 //   * Talking over Milo. Words in any mic that are not his own stop the line (the row is marked `partly`); the asker's window
 //     then runs from the stop.
@@ -31,6 +33,12 @@ import type { Decision, HeardLine, MiloAction, SpokenLine, TurnPolicy, TurnSente
 
 /** A suspended turn goes on by itself this long after the asker's last onset or words (the onset was a cough, or never became a sentence). */
 export const ONSET_WAIT_MS = 2_500;
+/**
+ * Nothing is done for a sentence until its speaker has been quiet this long since it ended. A pause inside a request ends a sentence
+ * after 600 ms (listening.ts), so the second half of a split request starts inside this; its onset suspends the turn and the halves
+ * are decided as one. Most turns pay nothing for it: the transcript's lag and Decide's call already take this long.
+ */
+export const QUIET_AFTER_MS = 2_000;
 /** After `keep_listening`, the rest of the request is waited for this long; then it is dropped in silence. */
 export const KEEP_LISTENING_MS = 8_000;
 /** A sentence whose words are also arriving on another lane waits this long for that lane's final before it is credited. */
@@ -91,6 +99,8 @@ export interface TurnOwnerDeps {
   onPause?: (by: string) => void;
   onLeave?: (by: string) => void;
   onTurn?: (t: TurnRecord) => void;
+  /** How long the asker must be quiet after a sentence before anything is done for it. Absent: QUIET_AFTER_MS. */
+  quietAfterMs?: number;
   trace?: (event: string, data: Record<string, unknown>) => void;
 }
 
@@ -138,6 +148,8 @@ export class TurnOwner implements HandsfreeRun {
   private readonly finalWaiters = new Set<() => void>();
   private readonly verdicts = new Map<string, Promise<boolean>>();
   private readonly lastOnset = new Map<string, number>();
+  /** Each person's last onset heard in their own mic (not words, which can arrive after the sentence they belong to). */
+  private readonly micOnset = new Map<string, number>();
   /** The line whose first audio is waiting for people to stop speaking, and who asked for it. */
   private gapWait: { askedBy: string } | null = null;
   private readonly lastWrite = new Map<string, { key: string; atMs: number }>();
@@ -159,7 +171,7 @@ export class TurnOwner implements HandsfreeRun {
   constructor(private readonly deps: TurnOwnerDeps) {
     const { clock, listening } = deps;
     this.floor = new Floor(() => clock.nowMs(), (s) => this.emit('state', s), Math.max(0, deps.policy.followUpMs ?? 0));
-    this.mics = new MicWatch((userId, bin) => { this.onset(userId); this.voicedOnset(userId, bin); });
+    this.mics = new MicWatch((userId, bin) => { if (this.onset(userId)) this.micOnset.set(userId, clock.nowMs()); this.voicedOnset(userId, bin); });
     this.mouth = new Mouth({
       push: (pcm, last) => this.pushOut(pcm, last),
       clear: () => { deps.relay.clear(); this.forgetOut(); },
@@ -231,15 +243,16 @@ export class TurnOwner implements HandsfreeRun {
     if (v === 'barge-in') this.bargeIn(e.userId);
   }
 
-  /** `userId` started speaking again. Before Milo's audio, their turn waits for what they say. */
-  onset(userId: string): void {
-    if (this.closed) return;
+  /** `userId` started speaking again. Before Milo's audio, their turn waits for what they say. False: it was another voice leaking in. */
+  onset(userId: string): boolean {
+    if (this.closed) return false;
     const now = this.now();
     // Someone else's onset a moment ago: this mic is hearing them through a speaker.
-    for (const [who, at] of this.lastOnset) if (who !== userId && now - at >= 0 && now - at < ONSET_LEAK_MS) return;
+    for (const [who, at] of this.lastOnset) if (who !== userId && now - at >= 0 && now - at < ONSET_LEAK_MS) return false;
     this.lastOnset.set(userId, now);
     const t = this.turn;
     if (t && t.who === userId && !t.dead && !t.audio && !t.committed) { this.trace('turn.onset', { via: t.via }); this.suspend(t); }
+    return true;
   }
 
   private suspend(t: Turn): void {
@@ -395,6 +408,8 @@ export class TurnOwner implements HandsfreeRun {
     const turn: Turn = { who: s.who, via, text, sentence: { id: `${this.scope}/${s.id}`, who: s.who, text, atMs: s.endMs, via }, dead: false, suspended: null, committed: false, audio: false, line: null };
     s.turn = turn;
     this.turn = turn;
+    // They started again between the sentence's end and now (the transcript lags the mic): the turn waits for what they say.
+    if ((this.micOnset.get(s.who) ?? -Infinity) > s.endMs) { this.trace('turn.onset', { via }); this.suspend(turn); }
     this.floor.deciding(turn.who, via);
     void this.run(turn, recent)
       .catch((err: unknown) => this.trace('turn.error', { error: (err as Error).name }))
@@ -413,6 +428,7 @@ export class TurnOwner implements HandsfreeRun {
   private async run(turn: Turn, recent: HeardLine[]): Promise<void> {
     const { call, policy } = this.deps;
     const decision = await decide({ call, policy, sentence: turn.sentence, recent, lastAction: this.lastAction }, this.deps.decide);
+    await this.quietAfter(turn); // an onset in this wait suspends the turn, and the next sentence merges with it
     await this.settled(turn);
     if (turn.dead || this.closed) return;
     const write = await this.writeKey(turn, decision);
@@ -444,6 +460,13 @@ export class TurnOwner implements HandsfreeRun {
     if (this.playing?.text === line.text) this.endPlaying(said.playEndMs ?? this.now());
     if (said.outcome !== 'not-logged' && !this.floor.paused) this.floor.answered(turn.who, said.playEndMs ?? this.now());
     record(said);
+  }
+
+  /** Resolves once the asker has been quiet QUIET_AFTER_MS since their sentence ended (at once when they have). */
+  private quietAfter(turn: Turn): Promise<void> {
+    const ms = turn.sentence.atMs + (this.deps.quietAfterMs ?? QUIET_AFTER_MS) - this.now();
+    if (ms <= 0 || turn.dead || this.closed) return Promise.resolve();
+    return new Promise<void>((r) => { this.deps.clock.setTimeout(r, ms); });
   }
 
   /** The same writing tool with the same arguments from the same person, moments after it ran: one request heard twice. */

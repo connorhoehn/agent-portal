@@ -4,7 +4,7 @@
 jest.mock('../../../config.js', () => ({ config: { region: 'us-east-1', auth: {}, cognito: {}, mock: { aurora: true }, meetingAssistant: { enabled: true, transcriptRetentionDays: 30 } } }));
 jest.mock('../../../providers/identity.js', () => ({ getUser: jest.fn(async () => null) }));
 jest.mock('../../social-notify.js', () => ({ notify: jest.fn(async () => []) }));
-import { TurnOwner, KEEP_LISTENING_MS, ONSET_WAIT_MS, type TurnRecord } from '../turn/turn-owner.js';
+import { TurnOwner, KEEP_LISTENING_MS, ONSET_WAIT_MS, QUIET_AFTER_MS, type TurnRecord } from '../turn/turn-owner.js';
 import { FOLLOW_UP_MS, Floor, asksToResume, hasName } from '../turn/floor.js';
 import { creditedLane, isMiloEcho, sameSentence } from '../turn/barge.js';
 import { _resetActed } from '../turn/act.js';
@@ -69,7 +69,8 @@ interface Rig {
 const pick = (name: string, args: object = {}): Partial<TextToolReply> => ({ call: { name, arguments: JSON.stringify(args) } });
 let ids = 0;
 
-function rig(over: Partial<TurnPolicy> = {}, voice: SpeechBackend = tone): Rig {
+/** The quiet after a sentence (M-8) is 0 here so each test reads its own timing; 'the quiet after a sentence' runs the real one. */
+function rig(over: Partial<TurnPolicy> = {}, voice: SpeechBackend = tone, quietAfterMs = 0): Rig {
   const c = fakeClock();
   const r = { requests: [], turns: [], logged: [], marks: [], stored: [], ran: [], frames: [], cleared: [], paused: [], left: [], traces: [], answers: [] } as unknown as Rig;
   const policy: TurnPolicy = {
@@ -88,7 +89,7 @@ function rig(over: Partial<TurnPolicy> = {}, voice: SpeechBackend = tone): Rig {
     ...over,
   };
   r.owner = new TurnOwner({
-    call: CALL, policy, clock: c.clock, voice,
+    call: CALL, policy, clock: c.clock, voice, quietAfterMs,
     relay: { push: () => { r.frames.push(c.clock.nowMs()); }, clear: () => { r.cleared.push(c.clock.nowMs()); } },
     decide: {
       modelReads: async () => () => true,
@@ -202,6 +203,45 @@ describe('one turn: a pause mid-request', () => {
     await r.say('cara', 'I think the loop is wrong.');
     expect(r.requests.length).toBe(3);
     expect(r.logged).toEqual([]);
+  });
+});
+
+describe('the quiet after a sentence (M-8)', () => {
+  it('a whole request is acted on only once the asker has been quiet QUIET_AFTER_MS, however fast Decide answers', async () => {
+    const r = rig({}, tone, QUIET_AFTER_MS);
+    await r.to(10_000);
+    r.answers.push(pick('time_left'));
+    await r.say('cara', 'Milo, how much time is left?');
+    expect(r.requests.length).toBe(1); // Decide has answered
+    await r.by(QUIET_AFTER_MS - 10);
+    expect(r.ran).toEqual([]);
+    await r.by(20);
+    expect(r.ran.map((x) => x.name)).toEqual(['time_left']);
+  });
+
+  it('a split request whose first half reads as whole is decided once, on both halves (hold-079 shape)', async () => {
+    const r = rig({}, tone, QUIET_AFTER_MS);
+    await r.to(10_000);
+    // Decide takes the first half for a whole request at once: only the quiet stands between it and Act.
+    r.answers.push(pick('time_left'), pick('repeat_question'));
+    await r.say('lead', 'Milo, how much time');
+    await r.by(1_500);
+    r.owner.onset('lead'); // the pause ends: the second half starts
+    await r.by(1_700);
+    await r.say('lead', 'did the last round take? Actually, just repeat the question.');
+    expect(r.requests.map(r.sentenceOf)).toEqual(['Milo, how much time', 'Milo, how much time did the last round take? Actually, just repeat the question.']);
+    await r.by(QUIET_AFTER_MS + 10);
+    expect(r.ran.map((x) => x.name)).toEqual(['repeat_question']);
+  });
+
+  it('a second half that starts after the quiet is a new sentence: the first was already acted on', async () => {
+    const r = rig({}, tone, QUIET_AFTER_MS);
+    await r.to(10_000);
+    r.answers.push(pick('time_left'));
+    await r.say('cara', 'Milo, how much time is left?');
+    await r.by(QUIET_AFTER_MS + 10);
+    r.owner.onset('cara');
+    expect(r.ran.map((x) => x.name)).toEqual(['time_left']);
   });
 });
 

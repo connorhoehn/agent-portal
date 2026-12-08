@@ -404,6 +404,7 @@ describe('the turn owner seam (MILO_TURN_OWNER)', () => {
     off = registerMeetingAssistantPolicy('orgiq:initiative', contract);
     process.env['MILO_TURN_OWNER'] = '1';
     await boot('1');
+    now += 5_000; // the sentences below ended over QUIET_AFTER_MS ago on the session's clock, so nothing waits on real timers
     await store.setVoice(CALL, true); runtime.setVoice(CALL, true);
     expect(runtime.handsfreeRun(CALL)).toBeInstanceOf(TurnOwner);
     audioTap.sink!.append(pcm(1));
@@ -433,6 +434,7 @@ describe('the turn owner seam (MILO_TURN_OWNER)', () => {
     off = registerMeetingAssistantPolicy('orgiq:initiative', contract);
     process.env['MILO_TURN_OWNER'] = '1';
     await boot('1');
+    now += 5_000; // past the quiet after the sentence below (M-8)
     pickTool = 'pause_listening';
     listening!.emit('sentence', { userId: ALICE, sentenceId: 's1', text: 'Milo, please stop listening for now.', startMs: 0, endMs: 1200, named: true });
     await until(async () => (await store.get(CALL))!.state === 'paused' && runtime.handsfreeRun(CALL) === null && mockPosts.notices.length > 0);
