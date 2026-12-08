@@ -1,7 +1,7 @@
 // The Communication plane's landing (always
 // some content). With no conversation named, the user's own default opens
 // directly — the first of their groups whose bound Social channel they are in,
-// else their most recent conversation (landingModel.ts). With none, the
+// else (outside Work) their first group's discussion, else their most recent conversation (landingModel.ts). With none, the
 // overview at the app's body step (14px headings and rows, 12px meta):
 // Active now (the rail's tiles), their groups with unread and live markers,
 // the latest work shared by the people here, and the channels they can join
@@ -47,7 +47,9 @@ export function CommunicationLanding(props: CommunicationLandingProps) {
     const timer = window.setTimeout(() => setWaitedLong(true), BINDINGS_WAIT_MS);
     return () => window.clearTimeout(timer);
   }, []);
-  const decision = landingDecision({ ready, groups: org.groups, groupsLoading: org.groupsLoading, bindings: org.bindings, channels, conversations, narrow, groupsFirst: org.tenant !== 'orgiq' }, base, waitedLong);
+  // Outside Work the tenant's own group discussion comes before the person's latest conversation (ledger S-13).
+  const groupsFirst = org.tenant !== 'orgiq';
+  const decision = landingDecision({ ready, groups: org.groups, groupsLoading: org.groupsLoading, bindings: org.bindings, channels, conversations, groupsFirst, narrow }, base, waitedLong);
   const href = decision.kind === 'open' ? decision.href : null;
   useEffect(() => { if (href) navigate(href, { replace: true }); }, [href, navigate]);
 
