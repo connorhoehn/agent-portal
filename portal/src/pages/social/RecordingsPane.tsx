@@ -15,9 +15,9 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
-import { RecordingList, RecordingPlayer } from '@connorhoehn/ui-components/video';
+import { RecordingPlayer } from '@connorhoehn/ui-components/video';
 import {
-  Button, Chip, ConfirmDialog, EmptyState, ErrorState, Inline, InlineAlert, KeyValue, LoadingState, PageHeader, Stack,
+  Button, Chip, ConfirmDialog, DataTable, EmptyState, ErrorState, Inline, InlineAlert, KeyValue, LoadingState, PageHeader, Stack, T,
 } from '@connorhoehn/ui-components/shared';
 import { useFetch } from '../../hooks/useFetch';
 import { writeJson } from '../../lib/writeJson';
@@ -35,6 +35,8 @@ const MEDIA_STATE: Record<string, string> = {
   processing: 'The recording is still being put together. Try again in a minute.',
   unavailable: 'There is no playable file for this recording.',
 };
+
+const whenLabel = (iso: string) => new Date(iso).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 
 export default function RecordingsPane({ me, nameOf, rooms, mayManage, postTargets = [], displayName }: { me: string; nameOf: NameOf; rooms: readonly SocialRoom[]; mayManage: boolean; postTargets?: readonly RoomSummaryTarget[]; displayName?: string }) {
   const { api, route } = useSocialPlane();
@@ -93,21 +95,30 @@ export default function RecordingsPane({ me, nameOf, rooms, mayManage, postTarge
       ) : (
         <Inline gap="lg" align="start" wrap>
           <Stack gap="none" className="w-96 max-w-full shrink-0" data-testid="social-recording-list">
-            <RecordingList
-              recordings={items}
-              {...(selectedId ? { selectedId } : {})}
-              onSelect={(id) => select(id)}
+            {/* Table-first (CM-19): one row per recording, no poster frames (the mock's were black boxes). */}
+            <DataTable
+              data={items}
+              keyField={(item) => item.id}
+              selectedKey={selectedId ?? null}
+              onRowClick={(item) => select(item.id)}
+              rowTestId={(item) => `recording-row-${item.id}`}
+              size="sm"
+              columns={[
+                { key: 'call', header: 'Call', render: (item) => <Stack gap="none" className="min-w-0">
+                  <T size="sm" weight="semibold" className="truncate" title={item.label}>{item.label}</T>
+                  <T size="xs" tone="secondary">{whenLabel(item.startIso)}</T>
+                </Stack> },
+                { key: 'length', header: 'Length', render: (item) => <T size="sm" tone="secondary">{formatDuration(item.durationSec * 1000)}</T> },
+                { key: 'status', header: 'Status', render: (item) => item.status === 'ready' || !item.status
+                  ? <T size="sm" tone="secondary">Ready</T>
+                  : <Chip size="xs" tone={item.status === 'failed' ? 'danger' : 'warning'}>{item.status === 'failed' ? 'Failed' : 'Processing'}</Chip> },
+              ]}
               {...(mayManage ? {
-                renderActions: (item) => {
+                rowActions: (item: (typeof items)[number]) => {
                   const r = recs.find((x) => x.recordingId === item.id);
-                  if (!r) return null;
-                  return (
-                    <Inline gap="xs">
-                      {mayDeleteRecording(r, me) && (
-                        <Button variant="ghost" size="sm" onClick={() => setConfirmDelete(r)} data-testid="social-recording-delete">Delete</Button>
-                      )}
-                    </Inline>
-                  );
+                  return r && mayDeleteRecording(r, me)
+                    ? <Button variant="ghost" size="sm" onClick={() => setConfirmDelete(r)} data-testid="social-recording-delete">Delete</Button>
+                    : null;
                 },
               } : {})}
             />
@@ -115,7 +126,7 @@ export default function RecordingsPane({ me, nameOf, rooms, mayManage, postTarge
           {!selected ? (
             <EmptyState align="start" className="min-w-0 flex-1" testId={selectedId ? 'social-recording-missing' : 'social-recording-pick'}
               title={selectedId ? 'This recording is not available' : 'Pick a recording'}
-              description={selectedId ? 'It does not exist, or you were not on the call.' : 'Choose a recording on the left to play it.'} />
+              description={selectedId ? 'It does not exist, or you were not on the call.' : 'Choose a recording in the table to play it.'} />
           ) : (
             <Stack gap="md" className="min-w-0 flex-1" data-testid="social-recording-detail">
               {/* One h1 per page (UX walk D): the open recording sits under the Recordings title. */}
