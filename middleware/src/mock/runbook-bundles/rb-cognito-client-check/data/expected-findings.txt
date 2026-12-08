@@ -1,0 +1,2 @@
+- the implicit flow is allowed; tokens would reach the browser
+summary: lumen-web: 1 problem(s)

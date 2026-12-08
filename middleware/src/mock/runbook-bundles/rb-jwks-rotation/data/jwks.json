@@ -1,0 +1,6 @@
+{
+  "keys": [
+    { "kid": "auth-2026-09", "kty": "RSA", "alg": "RS256", "use": "sig" },
+    { "kid": "auth-2026-12", "kty": "RSA", "alg": "RS256", "use": "sig" }
+  ]
+}

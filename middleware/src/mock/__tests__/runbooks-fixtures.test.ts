@@ -26,7 +26,7 @@ describe('runbook fixtures', () => {
     // The seeded proposals: a failed run's edit to the cutover runbook (mock/runbooks.seed.ts) and a run's edit
     // that changes a tool's files (mock/runbook-bundles.ts).
     expect(fixtureRegistry.get('runbook-proposals')!.rows().map((p) => (p as { id: string }).id).sort())
-      .toEqual(['prop-presence-busy', 'prop-tenant-cutover-callback']);
+      .toEqual(['prop-saml-idp-initiated', 'prop-tenant-cutover-callback']);
   });
 
   it('default carries one frozen brief on a done Auth Migration job, and the runbook application that names it', () => {

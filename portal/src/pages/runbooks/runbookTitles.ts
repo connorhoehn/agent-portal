@@ -4,10 +4,10 @@
 const TITLES: Readonly<Record<string, string>> = {
   'Bring SSO up on a new origin without breaking the picker': 'SSO setup for a new origin',
   'Cut one tenant over from SAML to Cognito': 'SAML to Cognito migration',
-  'Release a packed-tarball library and move every consumer pin to it': 'Library release and consumer updates',
-  'Write a journey map, walk it as a clone and seal its log': 'Journey validation',
-  "Call the gateway's presence API with the captured client": 'Gateway presence API',
-  "Debug a websocket app's traffic over the DevTools protocol": 'WebSocket debugging',
+  "Check a tenant's Cognito app client before its cutover": 'Cognito app client check',
+  'Smoke-test a tenant after its sign-in moves to Cognito': 'Cutover smoke test',
+  'List the tenants still signing in through the SAML shim': 'SAML shim inventory',
+  'Retire a signing key without signing anyone out': 'Signing-key rotation',
   'Get an auth-service pull request through the CSRF check': 'CSRF checks for authentication changes',
 };
 

@@ -57,7 +57,7 @@ const WI: WorkItemContext = {
 
 const LIB = {
   sha256: 'a'.repeat(64), dir: '~/.claude/skills',
-  skills: [{ name: 'rb-sso-new-origin', version: 1 }, { name: 'rb-tenant-cutover', version: 2 }, { name: 'rb-ws-cdp-debug', version: 1 }],
+  skills: [{ name: 'rb-sso-new-origin', version: 1 }, { name: 'rb-tenant-cutover', version: 2 }, { name: 'rb-jwks-rotation', version: 1 }],
 };
 
 /** Two runbooks chosen for WI: the cutover (drifting) and, pinned first, the SSO origin one. */

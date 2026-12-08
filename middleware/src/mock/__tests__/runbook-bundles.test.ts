@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { lintRunbook, renderSkill, parseSkill, skillDescription } from '../../lib/runbooks/index.js';
 import { repoLintContext } from '../../lib/runbooks/repo-context.js';
-import { PRESENCE_BUSY_PROPOSAL, PRESENCE_RUNBOOK_ID, SEEDED_BUNDLES, bundleFiles } from '../runbook-bundles.js';
+import { SAML_IDP_PROPOSAL, SAML_TENANTS_RUNBOOK_ID, SEEDED_BUNDLES, bundleFiles } from '../runbook-bundles.js';
 
 const ctx = repoLintContext();
 
@@ -17,7 +17,7 @@ describe('seeded tool runbooks', () => {
     expect(() => execFileSync('node', ['../scripts/runbooks/pack-bundles.mjs', '--check'], { stdio: 'pipe' })).not.toThrow();
   });
 
-  const cases = [...SEEDED_BUNDLES.map((b) => ({ ...b, key: b.id })), { id: PRESENCE_RUNBOOK_ID, key: PRESENCE_BUSY_PROPOSAL.bundle, doc: PRESENCE_BUSY_PROPOSAL.doc }];
+  const cases = [...SEEDED_BUNDLES.map((b) => ({ ...b, key: b.id })), { id: SAML_TENANTS_RUNBOOK_ID, key: SAML_IDP_PROPOSAL.bundle, doc: SAML_IDP_PROPOSAL.doc }];
   for (const { id, key, doc } of cases) {
     const files = bundleFiles(key);
     it(`bundles: ${key} lints clean with its files and as a skill`, () => {

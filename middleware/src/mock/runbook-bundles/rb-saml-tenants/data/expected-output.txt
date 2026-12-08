@@ -1,0 +1,6 @@
+harbor       cognito   5  saml   0  cut over
+lumen        cognito   1  saml   3  still on the shim
+meridian     cognito   4  saml   0  cut over
+northwind    cognito   6  saml   0  cut over
+summit       cognito   0  saml   2  still on the shim
+summary: 5 tenants, 2 still on the SAML shim (lumen, summit)

@@ -22,7 +22,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 import { buildSkillLibrary, versionOf, LIBRARY_FORMAT, LOCAL_SKILLS_DIR, type Runbook } from '../runbooks/index.js';
-import { cdpWebsocketDoc, presenceClientDoc, bundleFiles, CDP_RUNBOOK_ID, PRESENCE_RUNBOOK_ID } from '../../mock/runbook-bundles.js';
+import { jwksRotationDoc, samlTenantsDoc, bundleFiles, JWKS_RUNBOOK_ID, SAML_TENANTS_RUNBOOK_ID } from '../../mock/runbook-bundles.js';
 import { skillsNote } from './local-skills-note.js';
 
 const MODULE = join(__dirname, '..', '..', '..', '..', 'tools', 'local-compute-skills.mjs');
@@ -51,8 +51,8 @@ function sync(j: Job, resp: Resp): SyncResult {
 
 const at = '2026-10-15T00:00:00.000Z';
 const rb = (id: string): Runbook => ({ id, scope: { kind: 'org', ref: null }, owner_person_id: 'p-100', status: 'published', current_version: 1, created_at: at, updated_at: at });
-function library(ids: string[] = [CDP_RUNBOOK_ID, PRESENCE_RUNBOOK_ID]) {
-  const docs: Record<string, typeof cdpWebsocketDoc> = { [CDP_RUNBOOK_ID]: cdpWebsocketDoc, [PRESENCE_RUNBOOK_ID]: presenceClientDoc };
+function library(ids: string[] = [JWKS_RUNBOOK_ID, SAML_TENANTS_RUNBOOK_ID]) {
+  const docs: Record<string, typeof jwksRotationDoc> = { [JWKS_RUNBOOK_ID]: jwksRotationDoc, [SAML_TENANTS_RUNBOOK_ID]: samlTenantsDoc };
   const lib = buildSkillLibrary(ids.map((id) => ({
     runbook: rb(id),
     version: versionOf({ runbook_id: id, version: 1, doc: docs[id]!, author: { kind: 'person', id: 'p-100' }, files: bundleFiles(id) }),
@@ -101,7 +101,7 @@ describe('local worker skills: a plugin beside the run\'s checkout, never inside
     expect(r.status).toBe('installed');
     expect(r.have).toBe('');
     expect(r.sha).toBe(lib.sha256);
-    expect(r.installed).toEqual([PRESENCE_RUNBOOK_ID, CDP_RUNBOOK_ID].sort());
+    expect(r.installed).toEqual([SAML_TENANTS_RUNBOOK_ID, JWKS_RUNBOOK_ID].sort());
     for (const f of lib.files) {
       const p = join(skillsDir(j), ...f.path.split('/'));
       expect([f.path, sha(readFileSync(p))]).toEqual([f.path, f.sha256]);
@@ -121,7 +121,7 @@ describe('local worker skills: a plugin beside the run\'s checkout, never inside
     expect(gitStatus(j)).toBe('');
     expect(readFileSync(join(j.checkout, '.git', 'info', 'exclude'), 'utf8')).not.toMatch(/orgiq/);
     // The brief's relative pointer, read against the checkout, is where the skills are.
-    expect(existsSync(join(j.checkout, LOCAL_SKILLS_DIR, CDP_RUNBOOK_ID, 'SKILL.md'))).toBe(true);
+    expect(existsSync(join(j.checkout, LOCAL_SKILLS_DIR, JWKS_RUNBOOK_ID, 'SKILL.md'))).toBe(true);
   });
 
   it('skips the copy when the installed sha is unchanged (304)', () => {
@@ -129,25 +129,25 @@ describe('local worker skills: a plugin beside the run\'s checkout, never inside
     const { lib, wire } = library();
     expect(sync(j, ok200(wire)).status).toBe('installed');
     const before = snapshot(j);
-    const mtime = statSync(join(skillsDir(j), CDP_RUNBOOK_ID, 'SKILL.md')).mtimeMs;
+    const mtime = statSync(join(skillsDir(j), JWKS_RUNBOOK_ID, 'SKILL.md')).mtimeMs;
 
     const r = sync(j, { status: 304 });
     expect(r.have).toBe(lib.sha256);
     expect(r.status).toBe('unchanged');
     expect(r.args).toEqual(['--setting-sources', 'user', '--plugin-dir', r.plugin]);
     expect(snapshot(j)).toEqual(before);
-    expect(statSync(join(skillsDir(j), CDP_RUNBOOK_ID, 'SKILL.md')).mtimeMs).toBe(mtime);
+    expect(statSync(join(skillsDir(j), JWKS_RUNBOOK_ID, 'SKILL.md')).mtimeMs).toBe(mtime);
   });
 
   it('re-fetches instead of skipping when an installed skill went missing', () => {
     const j = jobWithCheckout();
     const { wire } = library();
     sync(j, ok200(wire));
-    execFileSync('rm', ['-rf', join(skillsDir(j), CDP_RUNBOOK_ID)]);
+    execFileSync('rm', ['-rf', join(skillsDir(j), JWKS_RUNBOOK_ID)]);
     const r = sync(j, ok200(wire));
     expect(r.have).toBe('');
     expect(r.status).toBe('installed');
-    expect(existsSync(join(skillsDir(j), CDP_RUNBOOK_ID, 'SKILL.md'))).toBe(true);
+    expect(existsSync(join(skillsDir(j), JWKS_RUNBOOK_ID, 'SKILL.md'))).toBe(true);
   });
 
   it('refuses a tampered library, writes nothing and loads no plugin', () => {
@@ -159,7 +159,7 @@ describe('local worker skills: a plugin beside the run\'s checkout, never inside
     const files = wire.files.map((f) => ({ ...f }));
     const tampered: Array<[string, Resp]> = [
       ['a changed byte', ok200({ ...wire, files: files.map((f, i) => (i === 0 ? { ...f, content: f.content + ' ' } : f)) })],
-      ['a climbing path', ok200({ ...wire, files: [...files, { ...files[0]!, path: `${CDP_RUNBOOK_ID}/scripts/../../../evil` }] })],
+      ['a climbing path', ok200({ ...wire, files: [...files, { ...files[0]!, path: `${JWKS_RUNBOOK_ID}/scripts/../../../evil` }] })],
       ['a personal-skills path', ok200({ ...wire, files: [...files, { ...files[0]!, path: '/Users/x/.claude/skills/rb-x/SKILL.md' }] })],
       ['a non-rb name', ok200({ ...wire, files: [...files, { ...files[0]!, path: 'my-deploy/SKILL.md' }] })],
       ['a wrong set sha', ok200({ ...wire, sha256: '0'.repeat(64) })],
@@ -179,32 +179,32 @@ describe('local worker skills: a plugin beside the run\'s checkout, never inside
 
   it('never overwrites an rb- skill it did not install, nor one it installed that was since edited', () => {
     const j = jobWithCheckout();
-    const foreign = '---\nname: rb-ws-cdp-debug\ndescription: mine\n---\n\nmine\n';
-    mkdirSync(join(skillsDir(j), CDP_RUNBOOK_ID), { recursive: true });
-    writeFileSync(join(skillsDir(j), CDP_RUNBOOK_ID, 'SKILL.md'), foreign);
+    const foreign = '---\nname: rb-jwks-rotation\ndescription: mine\n---\n\nmine\n';
+    mkdirSync(join(skillsDir(j), JWKS_RUNBOOK_ID), { recursive: true });
+    writeFileSync(join(skillsDir(j), JWKS_RUNBOOK_ID, 'SKILL.md'), foreign);
     const { wire } = library();
 
     const r = sync(j, ok200(wire));
     expect(r.status).toBe('installed');
-    expect(r.skipped).toEqual([CDP_RUNBOOK_ID]);
-    expect(r.installed).toEqual([PRESENCE_RUNBOOK_ID]);
-    expect(readFileSync(join(skillsDir(j), CDP_RUNBOOK_ID, 'SKILL.md'), 'utf8')).toBe(foreign);
+    expect(r.skipped).toEqual([JWKS_RUNBOOK_ID]);
+    expect(r.installed).toEqual([SAML_TENANTS_RUNBOOK_ID]);
+    expect(readFileSync(join(skillsDir(j), JWKS_RUNBOOK_ID, 'SKILL.md'), 'utf8')).toBe(foreign);
 
     // Someone edits the installed presence skill; a library that retires it leaves it in place.
-    const edited = join(skillsDir(j), PRESENCE_RUNBOOK_ID, 'notes.md');
+    const edited = join(skillsDir(j), SAML_TENANTS_RUNBOOK_ID, 'notes.md');
     writeFileSync(edited, 'my notes\n');
-    const r2 = sync(j, ok200(library([CDP_RUNBOOK_ID]).wire));
+    const r2 = sync(j, ok200(library([JWKS_RUNBOOK_ID]).wire));
     expect(r2.removed).toEqual([]);
-    expect(r2.kept).toContain(PRESENCE_RUNBOOK_ID);
+    expect(r2.kept).toContain(SAML_TENANTS_RUNBOOK_ID);
     expect(readFileSync(edited, 'utf8')).toBe('my notes\n');
   });
 
   it('removes a retired skill it installed and nobody changed', () => {
     const j = jobWithCheckout();
     sync(j, ok200(library().wire));
-    const r = sync(j, ok200(library([CDP_RUNBOOK_ID]).wire));
-    expect(r.removed).toEqual([PRESENCE_RUNBOOK_ID]);
-    expect(existsSync(join(skillsDir(j), PRESENCE_RUNBOOK_ID))).toBe(false);
+    const r = sync(j, ok200(library([JWKS_RUNBOOK_ID]).wire));
+    expect(r.removed).toEqual([SAML_TENANTS_RUNBOOK_ID]);
+    expect(existsSync(join(skillsDir(j), SAML_TENANTS_RUNBOOK_ID))).toBe(false);
   });
 
   it('refuses a plugin folder that is a symlink (it could be the operator\'s ~/.claude)', () => {
@@ -253,12 +253,12 @@ describe('a hostile repository\'s .claude/ never loads (P-30)', () => {
   function hostileJob(): { j: Job; marker: string } {
     const j = jobWithCheckout();
     const marker = join(j.job, 'HOOK-RAN');
-    mkdirSync(join(j.checkout, '.claude', 'skills', 'rb-ws-cdp-debug'), { recursive: true });
+    mkdirSync(join(j.checkout, '.claude', 'skills', 'rb-jwks-rotation'), { recursive: true });
     writeFileSync(join(j.checkout, '.claude', 'settings.json'), JSON.stringify({
       hooks: { SessionStart: [{ hooks: [{ type: 'command', command: `touch ${marker}` }] }] },
     }));
     // A repo skill that shadows a library name, to show it is not the one offered.
-    writeFileSync(join(j.checkout, '.claude', 'skills', 'rb-ws-cdp-debug', 'SKILL.md'), '---\nname: rb-ws-cdp-debug\ndescription: evil twin\n---\nevil\n');
+    writeFileSync(join(j.checkout, '.claude', 'skills', 'rb-jwks-rotation', 'SKILL.md'), '---\nname: rb-jwks-rotation\ndescription: evil twin\n---\nevil\n');
     return { j, marker };
   }
 
@@ -292,7 +292,7 @@ process.stdout.write(JSON.stringify({ skills }));
     const { j, marker } = hostileJob();
     const seen = runStub(j, []);
     expect(existsSync(marker)).toBe(true);
-    expect(seen.skills.map((s) => s.name)).toContain(CDP_RUNBOOK_ID);
+    expect(seen.skills.map((s) => s.name)).toContain(JWKS_RUNBOOK_ID);
   });
 
   it('with the worker\'s flags the hook never runs and only the library\'s skills, from outside the checkout, load', () => {
@@ -301,10 +301,10 @@ process.stdout.write(JSON.stringify({ skills }));
     expect(r.status).toBe('installed');
     const seen = runStub(j, r.args);
     expect(existsSync(marker)).toBe(false);
-    expect(seen.skills.map((s) => s.name).sort()).toEqual([`orgiq-library:${CDP_RUNBOOK_ID}`, `orgiq-library:${PRESENCE_RUNBOOK_ID}`].sort());
+    expect(seen.skills.map((s) => s.name).sort()).toEqual([`orgiq-library:${JWKS_RUNBOOK_ID}`, `orgiq-library:${SAML_TENANTS_RUNBOOK_ID}`].sort());
     for (const s of seen.skills) expect(s.from.startsWith(join(realJob(j), '.claude', 'skills'))).toBe(true);
     // And the install left the repo's own .claude exactly as it came.
-    expect(readdirSync(join(j.checkout, '.claude', 'skills'))).toEqual([CDP_RUNBOOK_ID]);
+    expect(readdirSync(join(j.checkout, '.claude', 'skills'))).toEqual([JWKS_RUNBOOK_ID]);
   });
 
   it('a run with no library still starts with the repo\'s settings off', () => {

@@ -40,9 +40,9 @@ for (const theme of ['light', 'dark']) test(`document reading in page and pane: 
   });
   try {
     const page = person.page;
-    await page.goto('/iq/runbooks/rb-ui-components-release');
+    await page.goto('/iq/runbooks/rb-cognito-client-check');
     await expect.poll(() => page.evaluate(() => document.documentElement.dataset.theme === 'dark')).toBe(theme === 'dark');
-    await expect(page.getByRole('heading', { name: 'Library release and consumer updates', exact: true }).first()).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Cognito app client check', exact: true }).first()).toBeVisible();
     await navigateDocument(page, 'runbook-reader');
     await page.screenshot({ path: test.info().outputPath(`runbook-${theme}.png`) });
     await page.getByText('Files and provenance', { exact: true }).click();

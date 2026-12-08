@@ -30,7 +30,7 @@ import { mintRunToken } from '../run-token.js';
 import { assembleBrief, briefLibraryOf, loadSkillLibrary, renderSkill, versionOf, LIBRARY_FORMAT, type RunbookStore } from '../runbooks/index.js';
 import { readKeepFolder } from '../runbooks/keep.js';
 import { seededStore } from '../../routes/__tests__/runbook-world.js';
-import { cdpWebsocketDoc, bundleFiles, CDP_RUNBOOK_ID } from '../../mock/runbook-bundles.js';
+import { jwksRotationDoc, bundleFiles, JWKS_RUNBOOK_ID } from '../../mock/runbook-bundles.js';
 
 const LAB = join(__dirname, '..', '..', '..', '..', 'agents', 'devbox', 'lab');
 const SECRET = 'lab-skills-secret';
@@ -63,8 +63,8 @@ async function runEnv(runRef: string, skillsDir: string) {
 async function addCdp(s: RunbookStore): Promise<void> {
   const at = '2026-10-15T00:00:00.000Z';
   await s.createRunbook(
-    { id: CDP_RUNBOOK_ID, scope: { kind: 'org', ref: null }, owner_person_id: 'p-100', status: 'published', current_version: 1, created_at: at, updated_at: at },
-    versionOf({ runbook_id: CDP_RUNBOOK_ID, version: 1, doc: cdpWebsocketDoc, author: { kind: 'person', id: 'p-100' }, files: bundleFiles(CDP_RUNBOOK_ID) }),
+    { id: JWKS_RUNBOOK_ID, scope: { kind: 'org', ref: null }, owner_person_id: 'p-100', status: 'published', current_version: 1, created_at: at, updated_at: at },
+    versionOf({ runbook_id: JWKS_RUNBOOK_ID, version: 1, doc: jwksRotationDoc, author: { kind: 'person', id: 'p-100' }, files: bundleFiles(JWKS_RUNBOOK_ID) }),
   );
 }
 
@@ -111,10 +111,10 @@ describe('lab skills (box delivery)', () => {
       expect([f.path, createHash('sha256').update(readFileSync(p)).digest('hex')]).toEqual([f.path, f.sha256]);
       expect((statSync(p).mode & 0o777).toString(8)).toBe(f.mode);
     }
-    expect(readFileSync(join(dir, CDP_RUNBOOK_ID, 'SKILL.md'), 'utf8')).toBe(renderSkill(CDP_RUNBOOK_ID, cdpWebsocketDoc));
+    expect(readFileSync(join(dir, JWKS_RUNBOOK_ID, 'SKILL.md'), 'utf8')).toBe(renderSkill(JWKS_RUNBOOK_ID, jwksRotationDoc));
     // The installed harness runs from the skill folder, offline.
-    const ran = execFileSync('bash', ['-c', cdpWebsocketDoc.verify[0]!.command!.text], { cwd: join(dir, CDP_RUNBOOK_ID), encoding: 'utf8' });
-    expect(ran.trim()).toBe('replay-ok');
+    const ran = execFileSync('bash', ['-c', jwksRotationDoc.verify[0]!.command!.text], { cwd: join(dir, JWKS_RUNBOOK_ID), encoding: 'utf8' });
+    expect(ran.trim()).toBe('overlap-ok');
     // Same library again: a 304, no copy.
     const second = await lab(['skills'], { ...env, LAB_RUN_TOKEN: await mintRunToken('job-sk-1') });
     expect(second.out.trim()).toBe(`skills: library ${lib.sha256.slice(0, 12)} unchanged in ${dir}`);
@@ -137,11 +137,11 @@ describe('lab skills (box delivery)', () => {
 
   it('box: never overwrites a skill of the same name it did not install', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'skills-'));
-    mkdirSync(join(dir, CDP_RUNBOOK_ID));
-    writeFileSync(join(dir, CDP_RUNBOOK_ID, 'SKILL.md'), 'mine');
+    mkdirSync(join(dir, JWKS_RUNBOOK_ID));
+    writeFileSync(join(dir, JWKS_RUNBOOK_ID, 'SKILL.md'), 'mine');
     const r = await lab(['skills'], await runEnv('job-sk-4', dir));
-    expect(r.out).toContain(`skipped ${CDP_RUNBOOK_ID}`);
-    expect(readFileSync(join(dir, CDP_RUNBOOK_ID, 'SKILL.md'), 'utf8')).toBe('mine');
+    expect(r.out).toContain(`skipped ${JWKS_RUNBOOK_ID}`);
+    expect(readFileSync(join(dir, JWKS_RUNBOOK_ID, 'SKILL.md'), 'utf8')).toBe('mine');
   });
 
   it("box: another run's token, or no run at all, gets nothing", async () => {
@@ -201,11 +201,11 @@ describe('lab skills (box delivery)', () => {
 describe('lab keep (capture)', () => {
   function keepDir(): string {
     const ws = mkdtempSync(join(tmpdir(), 'ws-'));
-    const tool = join(ws, '.lab', 'keep', 'rb-ws-cdp-debug-v2');
+    const tool = join(ws, '.lab', 'keep', 'rb-jwks-rotation-v2');
     mkdirSync(join(tool, 'scripts'), { recursive: true });
     mkdirSync(join(tool, 'data'), { recursive: true });
-    writeFileSync(join(tool, 'SKILL.md'), renderSkill('rb-ws-cdp-debug-v2', cdpWebsocketDoc));
-    for (const f of bundleFiles(CDP_RUNBOOK_ID)) {
+    writeFileSync(join(tool, 'SKILL.md'), renderSkill('rb-jwks-rotation-v2', jwksRotationDoc));
+    for (const f of bundleFiles(JWKS_RUNBOOK_ID)) {
       writeFileSync(join(tool, f.path), f.content);
       if (f.mode === '755') chmodSync(join(tool, f.path), 0o755);
     }
@@ -219,13 +219,13 @@ describe('lab keep (capture)', () => {
     const fromTs = readKeepFolder(join(ws, '.lab', 'keep'), { runRef: 'job-k', sessionId: 's-k' });
     expect(fromLab).toEqual(JSON.parse(JSON.stringify(fromTs)));
     expect(fromTs[0]!.body!.files.map((f) => [f.path, f.mode])).toEqual([
-      ['scripts/cdp-ws-frames.mjs', '755'], ['data/expected-summary.txt', '644'], ['data/sample-frames.jsonl', '644'],
+      ['scripts/jwks-overlap.mjs', '755'], ['data/expected-summary.txt', '644'], ['data/jwks.json', '644'], ['data/live-kids.json', '644'],
     ]);
   });
 
   it('capture: links, binaries, bad names and oversize files are not carried', async () => {
     const ws = keepDir();
-    const tool = join(ws, '.lab', 'keep', 'rb-ws-cdp-debug-v2');
+    const tool = join(ws, '.lab', 'keep', 'rb-jwks-rotation-v2');
     const secret = join(ws, 'id_rsa'); writeFileSync(secret, '-----BEGIN OPENSSH PRIVATE KEY-----');
     symlinkSync(secret, join(tool, 'data', 'key.txt'));
     writeFileSync(join(tool, 'data', 'blob.bin'), Buffer.from([1, 0, 2]));
@@ -234,7 +234,7 @@ describe('lab keep (capture)', () => {
     mkdirSync(join(ws, '.lab', 'keep', 'NotAName'), { recursive: true });
     const r = await lab(['keep', '--dry-run'], { LAB_RUN_REF: 'job-k', LAB_SKILLS_DIR: mkdtempSync(join(tmpdir(), 'sk-')) }, { cwd: ws });
     const rows = r.out.trim().split('\n').map((l) => JSON.parse(l) as { name: string; problems?: string[]; body?: unknown });
-    const tool2 = rows.find((x) => x.name === 'rb-ws-cdp-debug-v2')!;
+    const tool2 = rows.find((x) => x.name === 'rb-jwks-rotation-v2')!;
     expect(tool2.body).toBeUndefined();
     expect(tool2.problems).toEqual(expect.arrayContaining([
       'data/key.txt is not a regular file (links are not carried)', 'data/blob.bin is binary (only text is carried)', expect.stringMatching(/^data\/big\.txt is 40960 bytes/),
@@ -242,34 +242,34 @@ describe('lab keep (capture)', () => {
     expect(rows.find((x) => x.name === 'NotAName')!.problems).toEqual(expect.arrayContaining([expect.stringContaining('rb-some-name')]));
     expect(JSON.stringify(rows)).not.toContain('OPENSSH');
     const ts = readKeepFolder(join(ws, '.lab', 'keep'), { runRef: 'job-k' });
-    expect(ts.find((x) => x.name === 'rb-ws-cdp-debug-v2')!.body).toBeUndefined();
+    expect(ts.find((x) => x.name === 'rb-jwks-rotation-v2')!.body).toBeUndefined();
   });
 
   it('capture: lab keep files a new-skill proposal with its files, for this run, for a person to review', async () => {
     const ws = keepDir();
     const env = await runEnv('job-keep-1', mkdtempSync(join(tmpdir(), 'sk-')));
     const r = await lab(['keep'], env, { cwd: ws });
-    expect(r.out).toMatch(/^proposed: rb-ws-cdp-debug-v2 as prop-[0-9a-f-]+ with 3 file\(s\) — a person reviews it/);
+    expect(r.out).toMatch(/^proposed: rb-jwks-rotation-v2 as prop-[0-9a-f-]+ with 4 file\(s\) — a person reviews it/);
     const [p] = (await store.listProposals({ status: ['open'] })).items;
-    expect(p).toEqual(expect.objectContaining({ kind: 'new', proposed_id: 'rb-ws-cdp-debug-v2', status: 'open', source: expect.objectContaining({ kind: 'run', run_ref: 'job-keep-1' }) }));
-    expect(p!.proposed_files!.map((f) => f.path)).toEqual(['data/expected-summary.txt', 'data/sample-frames.jsonl', 'scripts/cdp-ws-frames.mjs']);
+    expect(p).toEqual(expect.objectContaining({ kind: 'new', proposed_id: 'rb-jwks-rotation-v2', status: 'open', source: expect.objectContaining({ kind: 'run', run_ref: 'job-keep-1' }) }));
+    expect(p!.proposed_files!.map((f) => f.path)).toEqual(['data/expected-summary.txt', 'data/jwks.json', 'data/live-kids.json', 'scripts/jwks-overlap.mjs']);
     // Nothing reached the library: only a person's accept puts it there.
-    expect((await loadSkillLibrary(store)).skills.map((k) => k.name)).not.toContain('rb-ws-cdp-debug-v2');
+    expect((await loadSkillLibrary(store)).skills.map((k) => k.name)).not.toContain('rb-jwks-rotation-v2');
   });
 
   it('capture: a kept copy of an installed skill is proposed as an edit of it', async () => {
     const ws = mkdtempSync(join(tmpdir(), 'ws-'));
-    const tool = join(ws, '.lab', 'keep', CDP_RUNBOOK_ID);
+    const tool = join(ws, '.lab', 'keep', JWKS_RUNBOOK_ID);
     mkdirSync(join(tool, 'scripts'), { recursive: true });
     mkdirSync(join(tool, 'data'), { recursive: true });
-    writeFileSync(join(tool, 'SKILL.md'), renderSkill(CDP_RUNBOOK_ID, { ...cdpWebsocketDoc, notes: `${cdpWebsocketDoc.notes} Replays also accept a HAR export converted to JSONL.` }));
-    for (const f of bundleFiles(CDP_RUNBOOK_ID)) writeFileSync(join(tool, f.path), f.content, { mode: parseInt(f.mode, 8) });
+    writeFileSync(join(tool, 'SKILL.md'), renderSkill(JWKS_RUNBOOK_ID, { ...jwksRotationDoc, notes: `${jwksRotationDoc.notes} Replays also accept a HAR export converted to JSONL.` }));
+    for (const f of bundleFiles(JWKS_RUNBOOK_ID)) writeFileSync(join(tool, f.path), f.content, { mode: parseInt(f.mode, 8) });
     const skills = mkdtempSync(join(tmpdir(), 'sk-'));
     const env = await runEnv('job-keep-2', skills);
     await lab(['skills'], env);
     const r = await lab(['keep'], { ...env, LAB_RUN_TOKEN: await mintRunToken('job-keep-2') }, { cwd: ws });
-    expect(r.out).toMatch(/^proposed: rb-ws-cdp-debug as prop-/);
+    expect(r.out).toMatch(/^proposed: rb-jwks-rotation as prop-/);
     const [p] = (await store.listProposals({ status: ['open'] })).items;
-    expect(p).toEqual(expect.objectContaining({ kind: 'edit', runbook_id: CDP_RUNBOOK_ID, base_version: 1 }));
+    expect(p).toEqual(expect.objectContaining({ kind: 'edit', runbook_id: JWKS_RUNBOOK_ID, base_version: 1 }));
   });
 });

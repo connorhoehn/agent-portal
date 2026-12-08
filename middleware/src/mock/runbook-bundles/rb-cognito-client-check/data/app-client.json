@@ -1,0 +1,13 @@
+{
+  "UserPoolClient": {
+    "ClientName": "lumen-web",
+    "CallbackURLs": ["https://lumen.example.com/auth/callback"],
+    "AllowedOAuthFlows": ["code", "implicit"],
+    "AllowedOAuthScopes": ["openid", "email"],
+    "AccessTokenValidity": 60,
+    "TokenValidityUnits": { "AccessToken": "minutes", "RefreshToken": "days" },
+    "RefreshTokenValidity": 30,
+    "PreventUserExistenceErrors": "ENABLED",
+    "EnableTokenRevocation": true
+  }
+}

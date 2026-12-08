@@ -4,9 +4,9 @@
 // every box has (script and copy: mock/runbooks-tools-demo-script.ts):
 //
 //   1  Vera sends Basil at the refresh loop on Auth Migration; its brief is
-//      frozen with the org's skill library as it stands (no CDP harness yet).
-//   2  Basil builds the websocket-over-CDP harness and keeps it in
-//      `.lab/keep/rb-ws-cdp-debug/` (SKILL.md + scripts/ + data/), written into
+//      frozen with the org's skill library as it stands (no key-overlap script yet).
+//   2  Basil builds the signing-key overlap script and keeps it in
+//      `.lab/keep/rb-jwks-rotation/` (SKILL.md + scripts/ + data/), written into
 //      a scratch workspace exactly as a box would leave it.
 //   3  At run end the capture path reads the folder (lib/runbooks/keep.ts, the
 //      same reading as `lab keep`) and files a new-skill proposal carrying the
@@ -14,9 +14,9 @@
 //   4  Nora, an SME on Auth Migration (the skill's area), opens it — procedure
 //      and file diff — and accepts it over HTTP through the real ReviewRunbook
 //      gate and steward rule. The library's sha moves.
-//   5  Eli sends Dex at duplicate alerts on Observability. Dex's brief records
+//   5  Eli sends Dex at service identities on Zero Trust Network. Dex's brief records
 //      the new library; its box installs every skill (verifying each file's
-//      sha and the set's), lists rb-ws-cdp-debug among them, and runs the
+//      sha and the set's), lists rb-jwks-rotation among them, and runs the
 //      harness's offline check from the installed folder.
 //
 // WHAT RUNS. Step 5 executes the installed skill's Verify command — but only
@@ -40,7 +40,7 @@ import {
 } from '../lib/runbooks/index.js';
 import { readKeepFolder } from '../lib/runbooks/keep.js';
 import { repoLintContext } from '../lib/runbooks/repo-context.js';
-import { bundleFiles, cdpWebsocketDoc } from './runbook-bundles.js';
+import { bundleFiles, jwksRotationDoc } from './runbook-bundles.js';
 import { BEATS, BUILD_RUN, CAST, RAN_OK, REVIEW_NOTE, SKILL_ID, USE_RUN, beatMs, type ToolsDemoRun } from './runbooks-tools-demo-script.js';
 
 export interface ToolsDemoMilestones {
@@ -167,7 +167,7 @@ const dispatch = (run: ToolsDemoRun): Promise<SessionBrief> =>
 function keepHarness(ws: string): string {
   const tool = join(ws, '.lab', 'keep', SKILL_ID);
   mkdirSync(tool, { recursive: true });
-  writeFileSync(join(tool, 'SKILL.md'), renderSkill(SKILL_ID, cdpWebsocketDoc));
+  writeFileSync(join(tool, 'SKILL.md'), renderSkill(SKILL_ID, jwksRotationDoc));
   for (const f of bundleFiles(SKILL_ID)) {
     mkdirSync(dirname(join(tool, f.path)), { recursive: true });
     writeFileSync(join(tool, f.path), f.content, { mode: parseInt(f.mode, 8) });
@@ -198,7 +198,7 @@ async function tell(base: string, signal: Signal): Promise<void> {
   const t0 = performance.now();
   const ws = mkdtempSync(join(tmpdir(), 'skills-demo-'));
   try {
-    // 1 · Vera sends Basil; the library has no CDP harness yet.
+    // 1 · Vera sends Basil; the library has no key-overlap script yet.
     await sleepUntilBeat(BUILD_RUN.startBeat, t0, signal);
     if (signal.cancelled) return;
     const first = await dispatch(BUILD_RUN);
@@ -254,7 +254,7 @@ async function tell(base: string, signal: Signal): Promise<void> {
     if (accepted.status !== 201) throw new Error(`skills demo: accepting the skill answered ${accepted.status}: ${String(accepted.body['error'] ?? '')}`);
     state.milestones.accepted = true;
 
-    // 5 · Eli sends Dex at Observability work; the box installs the new library and runs the harness.
+    // 5 · Eli sends Dex at Zero Trust work; the box installs the new library and runs the harness.
     state.phase = 'delivering';
     await sleepUntilBeat(USE_RUN.startBeat, t0, signal);
     if (signal.cancelled) return;
@@ -269,11 +269,11 @@ async function tell(base: string, signal: Signal): Promise<void> {
     state.boxSkills = installLibrary(lib, skillsDir);
     state.milestones.installed = state.boxSkills.includes(SKILL_ID);
     const installed = lib.skills.find((k) => k.name === SKILL_ID);
-    const shipped = bundleSha(sha256Hex(renderRunbook(cdpWebsocketDoc)), bundleFiles(SKILL_ID));
+    const shipped = bundleSha(sha256Hex(renderRunbook(jwksRotationDoc)), bundleFiles(SKILL_ID));
     // Run only what this demo shipped: the accepted bundle must be the seeded harness, byte for byte.
     if (!installed || installed.sha256 !== shipped) throw new Error('skills demo: the installed harness is not the one the demo shipped; not running it');
-    if (installed.description !== skillDescription(cdpWebsocketDoc)) throw new Error('skills demo: the installed skill describes itself differently');
-    const out = await run(cdpWebsocketDoc.verify[0]!.command!.text, join(skillsDir, SKILL_ID));
+    if (installed.description !== skillDescription(jwksRotationDoc)) throw new Error('skills demo: the installed skill describes itself differently');
+    const out = await run(jwksRotationDoc.verify[0]!.command!.text, join(skillsDir, SKILL_ID));
     state.harnessOutput = out.trim().split('\n').pop() ?? '';
     state.milestones.ranHarness = state.harnessOutput === RAN_OK;
     if (!state.milestones.ranHarness) throw new Error(`skills demo: the harness printed ${state.harnessOutput}`);

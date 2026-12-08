@@ -503,13 +503,13 @@ async function main() {
 
     // ── 12. A proposal with a script cannot be accepted until the reviewer ticks that they read it ──
     await step('L12: a proposal with a script cannot be accepted until the reviewer ticks that they read it', async () => {
-      const { current } = await getJson('/api/runbooks/rb-journey-walk');
-      const SCRIPT = 'scripts/walk-plan.mjs';
-      const files = current.files.map((f) => ({ path: f.path, mode: f.mode, content: f.path === SCRIPT ? `${f.content}\n// Also print the steps this walk has not reached yet.\n` : f.content }));
+      const { current } = await getJson('/api/runbooks/rb-cutover-smoke');
+      const SCRIPT = 'scripts/smoke-plan.mjs';
+      const files = current.files.map((f) => ({ path: f.path, mode: f.mode, content: f.path === SCRIPT ? `${f.content}\n// Also print the checks this cutover has not reached yet.\n` : f.content }));
       await signIn(VERA);
       const filed = await api.post(`${PORTAL}/api/runbooks/proposals`, {
         headers: JSON_HEADERS,
-        data: { kind: 'edit', runbook_id: 'rb-journey-walk', base_version: current.version, markdown: current.markdown, rationale: 'The plan script also prints the steps a walk has not reached yet.', files },
+        data: { kind: 'edit', runbook_id: 'rb-cutover-smoke', base_version: current.version, markdown: current.markdown, rationale: 'The plan script also prints the checks a cutover has not reached yet.', files },
       });
       check(filed.status() === 201, `filing the proposal answered ${filed.status()}: ${(await filed.text()).slice(0, 300)}`);
       const proposal = (await filed.json()).proposal;
@@ -523,9 +523,9 @@ async function main() {
       await dialog.waitFor({ state: 'visible', timeout: 10000 });
       const confirm = dialog.locator('[data-testid="proposal-card-accept-confirm"]');
       check(await confirm.isDisabled(), 'Accept is enabled before the script is ticked');
-      check(/scripts\/walk-plan\.mjs/.test(await dialog.innerText()), 'the dialog does not list the script by path');
+      check(/scripts\/smoke-plan\.mjs/.test(await dialog.innerText()), 'the dialog does not list the script by path');
       await shots(page, 'l12-unticked');
-      await dialog.locator('[data-testid="script-tick-scripts/walk-plan.mjs"]').check();
+      await dialog.locator('[data-testid="script-tick-scripts/smoke-plan.mjs"]').check();
       check(await confirm.isEnabled(), 'Accept stays disabled after the tick');
       await shots(page, 'l12-ticked');
       await confirm.click();

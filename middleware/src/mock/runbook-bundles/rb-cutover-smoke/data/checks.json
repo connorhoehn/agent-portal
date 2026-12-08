@@ -1,0 +1,8 @@
+[
+  { "id": "sign-in", "title": "A tenant user signs in through Cognito", "how": "Open the tenant's sign-in page in a private window and sign in as the test user." },
+  { "id": "callback", "title": "The callback lands on the tenant's own origin", "how": "After sign-in the address bar shows the tenant's origin, not the shim's." },
+  { "id": "refresh", "title": "The session refreshes after the access token expires", "how": "Stay on a page past the access token's lifetime and reload; you stay signed in." },
+  { "id": "sign-out", "title": "Sign-out ends both sessions", "how": "Sign out, then open the old shim address; it asks you to sign in again." },
+  { "id": "shim-cookie", "title": "No shim cookie survives sign-out", "how": "In the browser's storage panel, no cookie named legacy_sso remains for the tenant." },
+  { "id": "no-shim-traffic", "title": "The shim logs no sign-in for the tenant", "how": "Run the SAML tenants tally on the last hour of the sign-in log; the tenant reads cut over." }
+]

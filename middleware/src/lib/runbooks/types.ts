@@ -99,7 +99,7 @@ export interface RunbookProvenance {
  * derived (files.ts fileOf), never trusted from a caller.
  */
 export interface RunbookFile {
-  /** "scripts/cdp-ws-frames.mjs" | "data/sample-frames.jsonl" — validated by files.ts checkFilePath. */
+  /** "scripts/jwks-overlap.mjs" | "data/live-kids.json" — validated by files.ts checkFilePath. */
   path: string;
   content: string;
   /** '755' for an executable script, else '644'. */

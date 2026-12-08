@@ -43,7 +43,7 @@ import { afterReportSaved, disuseDue, fileRetire, unfollowedDue, withdrawForReje
 import { repoLintContext } from '../../lib/runbooks/repo-context.js';
 import { LOGOUT_SHIM_COOKIE_SKILL_MD, LOGOUT_SHIM_COOKIE_ANSWER, logoutShimCookieFolder } from '../../mock/debrief-fixtures.js';
 import { tenantCutoverV2 } from '../../lib/runbooks/__tests__/fixtures/good.js';
-import { cdpWebsocketDoc, bundleFiles, CDP_RUNBOOK_ID } from '../../mock/runbook-bundles.js';
+import { jwksRotationDoc, bundleFiles, JWKS_RUNBOOK_ID } from '../../mock/runbook-bundles.js';
 import { USERS, seededStore, type TestUser } from './runbook-world.js';
 
 const NOW = '2026-11-10T12:00:00.000Z';
@@ -402,8 +402,8 @@ describe('review rules', () => {
 
   it('scripts: not accepted until the reviewer confirms each script by path and sha256; recorded on the proposal', async () => {
     const name = 'rb-ws-frames-harness';
-    const skill = renderSkill(name, cdpWebsocketDoc);
-    const files = bundleFiles(CDP_RUNBOOK_ID).map(({ path, content, mode }) => ({ path, content, mode }));
+    const skill = renderSkill(name, jwksRotationDoc);
+    const files = bundleFiles(JWKS_RUNBOOK_ID).map(({ path, content, mode }) => ({ path, content, mode }));
     const p = await filed('job-1', 'u-prop', { name, skill_md: skill, files });
     const detail = await request(appAs(USERS.smeAuth!)).get(`/api/runbooks/proposals/${p.id}`);
     const scripts = detail.body.scripts_to_read as Array<{ path: string; sha256: string }>;

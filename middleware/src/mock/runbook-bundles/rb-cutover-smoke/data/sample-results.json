@@ -1,0 +1,1 @@
+{ "sign-in": "pass", "callback": "pass", "refresh": "pass", "sign-out": "pass", "shim-cookie": "fail", "no-shim-traffic": "pass" }

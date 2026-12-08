@@ -46,7 +46,7 @@ const MIA = { userId: 'u-mia', role: 'program-owner' };
 const FAILED_JOB = 'job-inf-maint-4';
 const BOT = '697c6a52-72e2-57f7-8e44-062ab9935336';
 const BOT_JOB = 'job-auth-maint-1';
-const RETIRED_RUNBOOK = 'rb-journey-walk';
+const RETIRED_RUNBOOK = 'rb-cutover-smoke';
 const BELL = '[data-testid="activity-bell"]';
 const GOOD_BODY = '## Use when\n\n- A test flips between runs on one commit.\n\n## Steps\n\n1. **Rerun it on the old commit**\n   ```sh\n   npm test -- --runInBand\n   ```\n   Expect the same failure to come back\n\n## Verify\n\n- The flake reproduces or the test passes ten times in a row\n';
 const BAD_BODY = GOOD_BODY.replace('Rerun it on the old commit', 'Rerun it on the old commit (+3 more)');
@@ -482,7 +482,7 @@ async function main() {
     // ── 9. Restore a retired runbook ──
     await step('9: retire a runbook, propose restoring it with a reason, the proposer cannot accept it, another reviewer does, and the record shows the restore', async () => {
       await signIn(VERA);
-      const retire = await api.post(`${PORTAL}/api/runbooks/${RETIRED_RUNBOOK}/retire`, { data: { reason: 'Replaced by the journey runner.' } });
+      const retire = await api.post(`${PORTAL}/api/runbooks/${RETIRED_RUNBOOK}/retire`, { data: { reason: 'Folded into the tenant cutover runbook.' } });
       check(retire.status() === 200, `retiring ${RETIRED_RUNBOOK}: ${retire.status()}`);
       await signIn(NORA);
       await go(page, `/iq/runbooks/${RETIRED_RUNBOOK}`);
@@ -490,7 +490,7 @@ async function main() {
       await page.getByTestId('restore-open').click();
       await page.getByTestId('restore-form').waitFor({ timeout: 5000 });
       await shotPair(page, '9-restore-form');
-      await page.getByTestId('restore-form').getByRole('textbox').fill('The journey runner is retired and we walk journeys by hand again next quarter.');
+      await page.getByTestId('restore-form').getByRole('textbox').fill('Meridian is cut over again next quarter and needs the smoke checks on their own.');
       await page.getByTestId('restore-submit').click();
       await page.getByTestId('restore-filed').waitFor({ timeout: 15000 });
       await page.getByTestId('restore-filed').getByRole('button', { name: /Open the proposal/ }).click();
@@ -514,7 +514,7 @@ async function main() {
       await restored.waitFor({ timeout: 15000 });
       check(await page.getByTestId('runbook-retired').count() === 0, 'the runbook still shows as retired');
       const t = await restored.innerText();
-      check(/journey runner is retired/.test(t) && /Vera/.test(t), `the restore line reads "${t}"`);
+      check(/smoke checks on their own/.test(t) && /Vera/.test(t), `the restore line reads "${t}"`);
       const rb = (await getJson(`/api/runbooks/${RETIRED_RUNBOOK}`)).runbook;
       check(rb.status === 'published', `the runbook is ${rb.status}`);
       return t;

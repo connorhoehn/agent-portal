@@ -21,8 +21,8 @@ test('workspace snapshot cannot load remote images or execute document markup', 
 
 import { briefReadingMarkdown, runbookDisplayTitle, runbookReadingMarkdown } from '../runbookTitles.ts';
 test('reading headers use concise labels without dropping instructions or authored names', () => {
-  const original = '# Release a packed-tarball library and move every consumer pin to it\n\n## Steps\n\nDo the work.';
-  assert.match(runbookReadingMarkdown(original), /^# Library release and consumer updates/);
+  const original = '# Smoke-test a tenant after its sign-in moves to Cognito\n\n## Steps\n\nDo the work.';
+  assert.match(runbookReadingMarkdown(original), /^# Cutover smoke test/);
   assert.match(runbookReadingMarkdown(original), /## Steps\n\nDo the work\./);
   assert.equal(runbookDisplayTitle('My team’s guide'), 'My team’s guide');
   assert.equal(briefReadingMarkdown('# Session brief — wi-raw-id\n\n> Assembled 2026 for preview-wi-id\n\n## Your task\nDo the work.'), '# Session brief\n\n## Your task\nDo the work.');

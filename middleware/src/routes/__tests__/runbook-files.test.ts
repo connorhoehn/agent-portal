@@ -42,7 +42,7 @@ import { createSessionBriefsRouter } from '../session-briefs.js';
 import { errorHandler } from '../../lib/async-handler.js';
 import { assembleBrief, briefLibraryOf, librarySha, loadSkillLibrary, renderSkill, type RunbookStore } from '../../lib/runbooks/index.js';
 import { NEW_MD, USERS, seededStore, type TestUser } from './runbook-world.js';
-import { cdpWebsocketDoc, bundleFiles, CDP_RUNBOOK_ID } from '../../mock/runbook-bundles.js';
+import { jwksRotationDoc, bundleFiles, JWKS_RUNBOOK_ID } from '../../mock/runbook-bundles.js';
 
 const SECRET = 'lab-secret';
 
@@ -84,8 +84,8 @@ function boxHeaders(method: string, target: string, body = '', runToken?: string
 }
 
 const NAME = 'rb-ws-frames-harness';
-const skillMd = () => renderSkill(NAME, { ...cdpWebsocketDoc, steps: cdpWebsocketDoc.steps.map((s, i) => (i === 0 ? { ...s, command: { lang: 'bash' as const, text: `cd ~/.claude/skills/${NAME}` } } : s)) });
-const files = () => bundleFiles(CDP_RUNBOOK_ID).map(({ path, content, mode }) => ({ path, content, mode }));
+const skillMd = () => renderSkill(NAME, { ...jwksRotationDoc, steps: jwksRotationDoc.steps.map((s, i) => (i === 0 ? { ...s, command: { lang: 'bash' as const, text: `cd ~/.claude/skills/${NAME}` } } : s)) });
+const files = () => bundleFiles(JWKS_RUNBOOK_ID).map(({ path, content, mode }) => ({ path, content, mode }));
 
 async function freeze(runRef: string, by: string | null, workItem: string | null = 'wi-auth-1') {
   const lib = await loadSkillLibrary(store);
@@ -116,7 +116,7 @@ describe('proposing files', () => {
     expect(res.body.proposal).toEqual(expect.objectContaining({ kind: 'new', proposed_id: NAME, source: expect.objectContaining({ kind: 'run', work_item_id: 'wi-auth-1', dispatched_by: 'p-101' }) }));
     // A list shows the manifest, not the bytes.
     expect(res.body.proposal.proposed_files.map((f: { path: string; content?: string }) => [f.path, f.content])).toEqual([
-      ['data/expected-summary.txt', undefined], ['data/sample-frames.jsonl', undefined], ['scripts/cdp-ws-frames.mjs', undefined],
+      ['data/expected-summary.txt', undefined], ['data/jwks.json', undefined], ['data/live-kids.json', undefined], ['scripts/jwks-overlap.mjs', undefined],
     ]);
     expect(res.body.proposal.lint.filter((f: { severity: string }) => f.severity === 'error')).toEqual([]);
   });
@@ -136,10 +136,10 @@ describe('proposing files', () => {
   });
 
   it('files: secrets in a file block the accept (R-secrets over contents)', async () => {
-    const leaky = files().map((f) => (f.path === 'data/sample-frames.jsonl' ? { ...f, content: f.content.replace('<redacted>', 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ1LXZlcmEiLCJpYXQiOjE3fQ.c2lnbmF0dXJlc2lnbmF0dXJl') } : f));
+    const leaky = files().map((f) => (f.path === 'data/live-kids.json' ? { ...f, content: f.content.replace('"auth-2026-09", "count": 412', '"auth-2026-09", "count": 412, "sample": "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ1LXZlcmEiLCJpYXQiOjE3fQ.c2lnbmF0dXJlc2lnbmF0dXJl"') } : f));
     const created = await request(appAs(USERS.member!)).post('/api/runbooks/proposals').send({ kind: 'new', skill_md: skillMd(), files: leaky, rationale: 'x', source: { work_item_id: 'wi-auth-1' } });
     expect(created.status).toBe(201);
-    expect(created.body.proposal.lint).toEqual(expect.arrayContaining([expect.objectContaining({ rule: 'R-secrets', path: 'files[data/sample-frames.jsonl]' })]));
+    expect(created.body.proposal.lint).toEqual(expect.arrayContaining([expect.objectContaining({ rule: 'R-secrets', path: 'files[data/live-kids.json]' })]));
     const accepted = await acceptRead(USERS.leader!, created.body.proposal.id, {});
     expect(accepted.status).toBe(422);
     expect(accepted.body.code).toBe('LINT');
@@ -152,11 +152,11 @@ describe('reviewing and accepting', () => {
     const pid = (await boxProposes('job-cap-2')).body.proposal.id;
     const res = await request(appAs(USERS.smeAuth!)).get(`/api/runbooks/proposals/${pid}`);
     expect(res.status).toBe(200);
-    expect(res.body.files_diff.text).toContain('diff --git a/scripts/cdp-ws-frames.mjs b/scripts/cdp-ws-frames.mjs\nnew file mode 100755\n--- /dev/null\n+++ b/scripts/cdp-ws-frames.mjs');
+    expect(res.body.files_diff.text).toContain('diff --git a/scripts/jwks-overlap.mjs b/scripts/jwks-overlap.mjs\nnew file mode 100755\n--- /dev/null\n+++ b/scripts/jwks-overlap.mjs');
     expect(res.body.files_diff.files.map((f: { path: string; status: string }) => [f.path, f.status])).toEqual([
-      ['data/expected-summary.txt', 'added'], ['data/sample-frames.jsonl', 'added'], ['scripts/cdp-ws-frames.mjs', 'added'],
+      ['data/expected-summary.txt', 'added'], ['data/jwks.json', 'added'], ['data/live-kids.json', 'added'], ['scripts/jwks-overlap.mjs', 'added'],
     ]);
-    expect(res.body.proposed_files).toHaveLength(3);
+    expect(res.body.proposed_files).toHaveLength(4);
     expect(res.body.can_review).toBe(true); // an SME on the area the tool was captured on
   });
 
@@ -171,7 +171,7 @@ describe('reviewing and accepting', () => {
     const ok = await acceptRead(USERS.smeAuth!, pid, { note: 'Every realtime team wants this.' });
     expect(ok.status).toBe(201);
     expect(ok.body.runbook).toEqual(expect.objectContaining({ id: NAME, scope: { kind: 'org', ref: null }, area: 'p-auth', status: 'published' }));
-    expect(ok.body.version.files.map((f: { path: string }) => f.path)).toEqual(['data/expected-summary.txt', 'data/sample-frames.jsonl', 'scripts/cdp-ws-frames.mjs']);
+    expect(ok.body.version.files.map((f: { path: string }) => f.path)).toEqual(['data/expected-summary.txt', 'data/jwks.json', 'data/live-kids.json', 'scripts/jwks-overlap.mjs']);
     expect(ok.body.version.bundle_sha256).toMatch(/^[0-9a-f]{64}$/);
     const after = await loadSkillLibrary(store);
     expect(after.sha256).not.toBe(before);
@@ -191,10 +191,10 @@ describe('reviewing and accepting', () => {
     await freeze('job-cap-5', 'p-101');
     const pid = (await boxProposes('job-cap-5')).body.proposal.id;
     await acceptRead(USERS.leader!, pid, {});
-    const md = renderSkill(NAME, { ...cdpWebsocketDoc, notes: `${cdpWebsocketDoc.notes} Keep the capture short.`, steps: cdpWebsocketDoc.steps.map((s, i) => (i === 0 ? { ...s, command: { lang: 'bash' as const, text: `cd ~/.claude/skills/${NAME}` } } : s)) });
+    const md = renderSkill(NAME, { ...jwksRotationDoc, notes: `${jwksRotationDoc.notes} Keep the capture short.`, steps: jwksRotationDoc.steps.map((s, i) => (i === 0 ? { ...s, command: { lang: 'bash' as const, text: `cd ~/.claude/skills/${NAME}` } } : s)) });
     const keep = await request(appAs(USERS.member!)).post('/api/runbooks/proposals').send({ kind: 'edit', runbook_id: NAME, skill_md: md, rationale: 'Note.' });
     expect(keep.status).toBe(201);
-    expect(keep.body.proposal.proposed_files).toHaveLength(3);
+    expect(keep.body.proposal.proposed_files).toHaveLength(4);
     const detail = await request(appAs(USERS.member!)).get(`/api/runbooks/proposals/${keep.body.proposal.id}`);
     expect(detail.body.files_diff.text).toBe('');
     const drop = await request(appAs(USERS.member!)).post('/api/runbooks/proposals').send({ kind: 'edit', runbook_id: NAME, skill_md: md, files: [], rationale: 'No files.' });

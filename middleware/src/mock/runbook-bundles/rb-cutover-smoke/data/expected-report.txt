@@ -1,0 +1,8 @@
+1. A tenant user signs in through Cognito — pass
+2. The callback lands on the tenant's own origin — pass
+3. The session refreshes after the access token expires — pass
+4. Sign-out ends both sessions — pass
+5. No shim cookie survives sign-out — fail
+   how: In the browser's storage panel, no cookie named legacy_sso remains for the tenant.
+6. The shim logs no sign-in for the tenant — pass
+summary: 5 of 6 checks passed; first failure: No shim cookie survives sign-out

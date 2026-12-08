@@ -1,6 +1,6 @@
 // The skills demo director (mock/runbooks-tools-demo.ts, R8) told end to end over
 // real HTTP against the real runbooks router: a run on Auth Migration keeps a
-// websocket-over-CDP harness, the capture path proposes it with its files, an
+// signing-key overlap script, the capture path proposes it with its files, an
 // SME on Auth Migration accepts it through the real ReviewRunbook gate and the
 // steward rule, the org library's sha moves, and a box running ANOTHER
 // initiative's work installs the new skill and runs the harness from it.
@@ -39,7 +39,7 @@ import { captureRawBody, LAB_CALLBACK_SERVICE_AUTH, resetServiceNonceCache } fro
 import { mintRunToken } from '../../lib/run-token.js';
 import { startRunbooksToolsDemo, resetRunbooksToolsDemo, getRunbooksToolsDemoState } from '../runbooks-tools-demo.js';
 import { BUILD_RUN, SKILL_ID, USE_RUN } from '../runbooks-tools-demo-script.js';
-import { cdpWebsocketDoc } from '../runbook-bundles.js';
+import { jwksRotationDoc } from '../runbook-bundles.js';
 
 const PEOPLE: Record<string, { role: string }> = { 'u-vera': { role: 'org-leader' }, 'u-nora': { role: 'sme' }, 'u-eli': { role: 'sme' } };
 const SECRET = 'tools-demo-secret';
@@ -88,7 +88,7 @@ beforeEach(() => {
 afterEach(() => { delete process.env[LAB_CALLBACK_SERVICE_AUTH.envVar]; });
 
 describe('the skills demo director (runbooks-tools-demo)', () => {
-  it('demo: reaches done — a run keeps the CDP harness, an SME accepts it, the library moves, another initiative\'s box runs it', async () => {
+  it('demo: reaches done — a run keeps the key-overlap script, an SME accepts it, the library moves, another initiative\'s box runs it', async () => {
     const store = runbookStore();
     expect((await loadSkillLibrary(store)).skills.map((k) => k.name)).not.toContain(SKILL_ID);
 
@@ -97,13 +97,13 @@ describe('the skills demo director (runbooks-tools-demo)', () => {
     expect(s.errors).toEqual([]);
     expect(s.phase).toBe('done');
     expect(s.milestones).toEqual({ firstBrief: true, kept: true, proposed: true, accepted: true, libraryChanged: true, installed: true, ranHarness: true });
-    expect(s.proposedFiles).toEqual(['data/expected-summary.txt', 'data/sample-frames.jsonl', 'scripts/cdp-ws-frames.mjs']);
+    expect(s.proposedFiles).toEqual(['data/expected-summary.txt', 'data/jwks.json', 'data/live-kids.json', 'scripts/jwks-overlap.mjs']);
     // Captured on Auth Migration, used on Observability: scope never gated it.
     expect(s.first!.initiative).toBe('p-auth-migration');
-    expect(s.second!.initiative).toBe('p-observability');
+    expect(s.second!.initiative).toBe('p-zero-trust');
     expect(s.libraryAfter).not.toBe(s.libraryBefore);
     expect(s.boxSkills).toContain(SKILL_ID);
-    expect(s.harnessOutput).toBe('replay-ok');
+    expect(s.harnessOutput).toBe('overlap-ok');
 
     // The skill is org-wide with Auth Migration as its area, accepted by the SME, not the dispatcher.
     const rb = (await store.getRunbook(SKILL_ID))!;
@@ -123,7 +123,7 @@ describe('the skills demo director (runbooks-tools-demo)', () => {
     });
     expect(synced).toContain(`skills: installed the org's library ${s.libraryAfter!.slice(0, 12)}`);
     expect(readdirSync(dir)).toContain(SKILL_ID);
-    const ran = execFileSync('bash', ['-c', cdpWebsocketDoc.verify[0]!.command!.text], { cwd: join(dir, SKILL_ID), encoding: 'utf8', env: { PATH: process.env['PATH'] ?? '' } });
-    expect(ran.trim()).toBe('replay-ok');
+    const ran = execFileSync('bash', ['-c', jwksRotationDoc.verify[0]!.command!.text], { cwd: join(dir, SKILL_ID), encoding: 'utf8', env: { PATH: process.env['PATH'] ?? '' } });
+    expect(ran.trim()).toBe('overlap-ok');
   });
 });

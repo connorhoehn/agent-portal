@@ -9,7 +9,7 @@
 // source of truth:
 //
 //   ---
-//   name: rb-ws-cdp-debug
+//   name: rb-jwks-rotation
 //   description: "<summary> Use when: <use_when…>. Not for: <not_for…>."
 //   ---
 //
