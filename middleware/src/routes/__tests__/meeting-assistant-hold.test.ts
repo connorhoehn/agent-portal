@@ -31,7 +31,7 @@ import { setNotificationSink, type NotificationInputLike } from '../../lib/socia
 import { assistantStore, assistantIntake, setAssistantStore, setAssistantIntake, LineIntake, MemoryAssistantStore, setTranscriptSource, MockTranscriptSource } from '../../lib/meeting-assistant/index.js';
 import { AssistantRuntime, setAssistantRuntime, defaultRolesOf } from '../../lib/meeting-assistant/orchestrator.js';
 import type { RuntimeDeps } from '../../lib/meeting-assistant/orchestrator.js';
-import type { HandsfreeClock } from '../../lib/meeting-assistant/handsfree/types.js';
+import type { HandsfreeClock } from '../../lib/meeting-assistant/turn/listening-types.js';
 import { FakeListening, type FakeClock } from '../../lib/meeting-assistant/__tests__/handsfree-fakes.js';
 import { getUser } from '../../providers/identity.js';
 import type { Session } from '../../lib/session.js';
@@ -99,7 +99,7 @@ beforeEach(async () => {
 });
 afterEach(() => { setAssistantRuntime(null); setAssistantIntake(null); setAssistantStore(null); setTranscriptSource(null); setNotificationSink(null); rt.dispose(); setCallChatRuntime(null); });
 
-import type { HandsfreeRun, HoldResult, RouteState } from '../../lib/meeting-assistant/handsfree/types.js';
+import type { HandsfreeRun, HoldResult, RouteState } from '../../lib/meeting-assistant/turn/listening-types.js';
 import { assistantRuntime } from '../../lib/meeting-assistant/orchestrator.js';
 
 function fakeRun() {

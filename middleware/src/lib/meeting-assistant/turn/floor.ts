@@ -11,9 +11,9 @@
 // nothing reaches Decide; only a sentence with the name that asks him to listen again ends the pause.
 // One person has the floor; one more may wait (the latest sentence wins). The view is today's `RouteState`, so the portal bar is
 // unchanged: hearing and deciding show as `routing`, speaking as `answering`.
-import { NAME_SPELLINGS } from '../detector.js';
-import { HANDSFREE, type RouteState } from '../handsfree/types.js';
-import { MISHEARD_FORMS } from '../handsfree/listening.js';
+import { NAME_SPELLINGS } from '../name.js';
+import { HANDSFREE, type RouteState } from './listening-types.js';
+import { MISHEARD_FORMS } from './listening.js';
 import type { TurnSentence } from './types.js';
 
 /** The usual length of a follow-up window, for a tenant that sets one (`TurnPolicy.followUpMs`). The floor's own default is none. */

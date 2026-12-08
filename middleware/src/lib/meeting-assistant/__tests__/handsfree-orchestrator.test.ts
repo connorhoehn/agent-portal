@@ -47,7 +47,7 @@ import { setAssistantStore } from '../store-select.js';
 import { DEFAULT_POLICY, registerMeetingAssistantPolicy, type MeetingAssistantPolicy } from '../policy.js';
 import type { AudioSink } from '../audio-intake.js';
 import { OwnerSession } from '../turn/owner-session.js';
-import type { HandsfreeClock } from '../handsfree/types.js';
+import type { HandsfreeClock } from '../turn/listening-types.js';
 import { FakeListening, type FakeClock } from './handsfree-fakes.js';
 import { TurnOwner } from '../turn/turn-owner.js';
 import { _setTextFetch } from '../../voice/openai-text.js';

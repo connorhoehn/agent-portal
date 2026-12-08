@@ -2,7 +2,7 @@
 import { performance } from 'node:perf_hooks';
 
 export const HANDSFREE_FRAME_MS = 100;
-export const HANDSFREE_FRAME_BYTES = 4_800; // 24 kHz mono PCM16, 100 ms (handsfree/types.ts HANDSFREE)
+export const HANDSFREE_FRAME_BYTES = 4_800; // 24 kHz mono PCM16, 100 ms (turn/listening-types.ts HANDSFREE)
 
 export interface Clock { now(): number; sleepUntil(ms: number): Promise<void> }
 

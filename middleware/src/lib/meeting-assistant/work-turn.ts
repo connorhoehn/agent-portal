@@ -21,7 +21,7 @@ import { ASSISTANT_NAME } from './chat-types.js';
 import { MEETING_EXCLUDED_TOOLS, meetingTools, meetingWrites } from './instructions.js';
 import type { PolicyCall } from './policy.js';
 import { assistantStore } from './store-select.js';
-import { HANDSFREE } from './handsfree/types.js';
+import { HANDSFREE } from './turn/listening-types.js';
 import type { MiloTool, SpokenLine, TurnPerson, TurnPolicy } from './turn/types.js';
 
 /** The neutral line for a request Milo cannot do from this call (the asker's role, or no tool for it). */

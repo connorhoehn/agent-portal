@@ -12,7 +12,7 @@ import type { TextToolReply, TextToolRequest } from '../../voice/openai-text.js'
 import type { SpeechBackend } from '../../voice/speech.js';
 import type { PolicyCall } from '../policy.js';
 import type { MiloTool, SpokenLine, SpokenOutcome, TurnPolicy } from '../turn/types.js';
-import type { HandsfreeClock, HeardLine } from '../handsfree/types.js';
+import type { HandsfreeClock, HeardLine } from '../turn/listening-types.js';
 
 const CALL = { tenant: 'test', callId: 'c1', lobby: 'test:lobby' } as unknown as PolicyCall;
 const CAN_DO = 'I can tell you the time left or repeat the question.';

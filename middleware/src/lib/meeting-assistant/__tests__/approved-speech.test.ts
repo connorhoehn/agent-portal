@@ -29,7 +29,7 @@ import { AssistantRuntime, type RuntimeDeps, type StartContext } from '../orches
 import { newAssistantSession } from '../types.js';
 import { setAssistantStore } from '../store-select.js';
 import { DEFAULT_POLICY, registerMeetingAssistantPolicy, type MeetingAssistantPolicy } from '../policy.js';
-import type { HandsfreeClock } from '../handsfree/types.js';
+import type { HandsfreeClock } from '../turn/listening-types.js';
 import { FakeListening, type FakeClock } from './handsfree-fakes.js';
 import { NOT_SAID_ALOUD, numberWords, ordinalWords, speakableText, spokenWords } from '../approved-speech.js';
 

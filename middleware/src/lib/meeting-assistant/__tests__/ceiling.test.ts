@@ -20,7 +20,7 @@ import { LineIntake } from '../intake.js';
 import { MemoryAssistantStore } from '../store.js';
 import { MockTranscriptSource } from '../transcript-source.js';
 import { AssistantRuntime, type RuntimeDeps } from '../orchestrator.js';
-import type { HandsfreeClock } from '../handsfree/types.js';
+import type { HandsfreeClock } from '../turn/listening-types.js';
 import { FakeListening, type FakeClock } from './handsfree-fakes.js';
 import { _setTextFetch } from '../../voice/openai-text.js';
 import { setAssistantStore } from '../store-select.js';

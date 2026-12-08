@@ -28,7 +28,7 @@ import { observeCallPageLifecycle } from '../../lib/call-pages.js';
 import { assistantStore, assistantIntake, setAssistantStore, setAssistantIntake, LineIntake, MemoryAssistantStore, setTranscriptSource, MockTranscriptSource } from '../../lib/meeting-assistant/index.js';
 import { AssistantRuntime, setAssistantRuntime, defaultRolesOf } from '../../lib/meeting-assistant/orchestrator.js';
 import type { RuntimeDeps } from '../../lib/meeting-assistant/orchestrator.js';
-import type { HandsfreeClock } from '../../lib/meeting-assistant/handsfree/types.js';
+import type { HandsfreeClock } from '../../lib/meeting-assistant/turn/listening-types.js';
 import { FakeListening, type FakeClock } from '../../lib/meeting-assistant/__tests__/handsfree-fakes.js';
 import { settleFinished } from '../../lib/meeting-assistant/spend.js';
 import { reconcileAfterRestart, settleAtShutdown, startReconcileTimer, RESTART_NOTICE } from '../../lib/meeting-assistant/reconcile.js';

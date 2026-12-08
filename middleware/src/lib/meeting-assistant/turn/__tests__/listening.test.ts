@@ -1,6 +1,6 @@
 // The listening side on a scripted transcriber and a fake clock: the name on a delta, misheard forms, consent, bounded reopen.
 import { createListeningSide, normaliseName } from '../listening.js';
-import { HANDSFREE, type HandsfreeClock, type ListeningEvents, type PersonTranscriber } from '../types.js';
+import { HANDSFREE, type HandsfreeClock, type ListeningEvents, type PersonTranscriber } from '../listening-types.js';
 
 class FakeClock implements HandsfreeClock {
   t = 0; private timers: Array<{ at: number; fn: () => void; id: number }> = []; private n = 0;

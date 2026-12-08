@@ -1,6 +1,6 @@
 // The hands-free voice gate: the scenario set, the observations a driver reports, and the pass/fail scoring.
 // The thresholds are the plan's "Measurement" table (HANDSFREE-BUILD-PLAN.md); nothing here talks to a provider, so the
-// scoring is unit-tested without a key (gate.test.mts). Times are session ms (the mixer's timeline, handsfree/types.ts).
+// scoring is unit-tested without a key (gate.test.mts). Times are session ms (the mixer's timeline, turn/listening-types.ts).
 //
 // Observations are driver-neutral: a driver (fake, direct probe-style session, or the real HandsfreeRun) is fed the same
 // scenario by gate-player.mts and reports what Milo did; scoring never knows which driver ran.

@@ -24,7 +24,7 @@ import { tenantFor } from '../milo-judge/owner-adapter.mts';
 import { scenarioClock } from '../milo-judge/interviews-world.mts';
 import type { Scenario } from '../milo-judge/types.mts';
 import type { TurnOwner, TurnOwnerDeps, TurnRecord } from '../../middleware/src/lib/meeting-assistant/turn/turn-owner.ts';
-import type { ListeningEvents, ListeningSide } from '../../middleware/src/lib/meeting-assistant/handsfree/types.ts';
+import type { ListeningEvents, ListeningSide } from '../../middleware/src/lib/meeting-assistant/turn/listening-types.ts';
 import type { MiloTool } from '../../middleware/src/lib/meeting-assistant/turn/types.ts';
 import type { TextToolReply, TextToolRequest } from '../../middleware/src/lib/voice/openai-text.ts';
 

@@ -36,11 +36,12 @@ import type { TurnPolicy } from './turn/types.js';
 import { VoicedTimeline } from './voiced.js';
 import { OUT_RATE } from './mixer.js';
 import { AssistantSpeech, VOICE_FRAME_MS, VoiceRelay, voiceChannel, type VoiceSink } from './voice.js';
-import { floorOf, type FloorView } from './handsfree/surface.js';
+import { floorOf, type FloorView } from './turn/surface.js';
 import type { AudioIntake } from './audio-intake.js';
 import type { TapArmer } from './media.js';
 import { assistantAudio } from './audio-select.js';
-import { findAddress, NAME_ALTERNATION, type DetectorEvent } from './detector.js';
+import { findAddress, NAME_ALTERNATION } from './name.js';
+import type { DetectorEvent } from './request-counter.js';
 import { assistantIntake } from './intake-select.js';
 import { assistantStore } from './store-select.js';
 import { callChatRuntime } from '../call-chat.js';
@@ -61,10 +62,10 @@ import { checkBeforeClaim, expireProposalTurn, finishProposal, startProposal, ty
 import { DecisionWatcher, defaultWatcherDeps } from './decision-watcher.js';
 import { type LiveMeetingSession, type ProviderErrorInfo, type SayOptions } from './session.js';
 import { trace } from './trace.js';
-import { createListeningSide } from './handsfree/listening.js';
+import { createListeningSide } from './turn/listening.js';
 import { transcriptionMeter } from './usage-meter.js';
 import { openAiTranscriberFactory } from '../voice/openai-transcribe.js';
-import { type HandsfreeClock, type HandsfreeRun, type HeardLine, type ListeningSide } from './handsfree/types.js';
+import { type HandsfreeClock, type HandsfreeRun, type HeardLine, type ListeningSide } from './turn/listening-types.js';
 import { type SayOutcome, type SayResult, type SayWithheldWhy } from './approved-speech.js';
 import { periodOf, periodRequests, sessionOf, type AssistantRecord, type AssistantTurn, type TurnKind, type TurnStatus } from './types.js';
 
@@ -75,7 +76,7 @@ export const WRITE_TURN_TTL_MS = 10 * 60_000;
 export const TYPED_PAUSED_REPLY = `${ASSISTANT_NAME} is paused and did not take that. Ask again once it is listening.`;
 const TYPED_MENTION = new RegExp(`(^|[^\\w])@(?:${NAME_ALTERNATION})\\b`, 'i');
 /**
- * A call chat message that addresses the assistant: an @Milo mention, or the name as speech addresses it (detector.ts `findAddress`),
+ * A call chat message that addresses the assistant: an @Milo mention, or the name as speech addresses it (name.ts `findAddress`),
  * so the typed path and the spoken one share one rule ("Milo grain prices are up" typed is not a request; "Hey Milo, ..." is).
  */
 export const addressesAssistant = (text: string): boolean => TYPED_MENTION.test(text) || findAddress(text) !== null;
@@ -173,7 +174,7 @@ export interface RuntimeDeps {
   /** Who holds or held a seat in the call (lib/call-chat.ts `seatedUsers`). Default: the call chat runtime's. */
   seats?: (callId: string) => Promise<Array<{ userId: string; active: boolean }>>;
   /**
-   * The per-person listening side for one call (handsfree/listening.ts), used by the turn owner for a call whose policy has the turn
+   * The per-person listening side for one call (turn/listening.ts), used by the turn owner for a call whose policy has the turn
    * contract. Absent (or null for this call): nothing hears the call, and the invite fails.
    */
   handsfree?: (call: PolicyCall, clock: HandsfreeClock, roster: () => readonly string[]) => { listening: ListeningSide } | null;
@@ -1060,7 +1061,7 @@ export class AssistantRuntime {
     if (!run) return;
     for (const e of events) {
       if (e.type === 'request') {
-        // Hands-free: the rules judged this sentence as it was said (handsfree/rules.ts: a held answer is a `fixed` verdict, a
+        // Hands-free: the rules judged this sentence as it was said (turn/rules.ts: a held answer is a `fixed` verdict, a
         // request is routed to the model), so the stored line's detector answers nothing; it still counts toward the cap below.
         await this.noticeRequestCap(callId);
       } else if (e.type === 'command') {

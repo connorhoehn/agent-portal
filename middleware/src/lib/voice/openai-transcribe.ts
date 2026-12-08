@@ -9,7 +9,7 @@
 // Times are the stream's own ms: byte count of audio appended / 48. The key stays here (read from the environment at open, put in
 // the socket's header, never in a return value, an error or a log line). Audio is never logged; only counts are.
 
-import type { PersonTranscriber } from '../meeting-assistant/handsfree/types.js';
+import type { PersonTranscriber } from '../meeting-assistant/turn/listening-types.js';
 
 const RATE = 24_000;
 const BYTES_PER_MS = (RATE * 2) / 1000;

@@ -63,7 +63,7 @@ import { moveAction, nameOf, noticeText, postNoticeQuietly } from '../lib/meetin
 import { eraseCall } from '../lib/meeting-assistant/erase.js';
 import { assistantRuntime, describeCall, MAX_RESULT_BYTES, RunStillStopping, turnOwnerAvailable, type StartContext } from '../lib/meeting-assistant/orchestrator.js';
 import { assistantAudio } from '../lib/meeting-assistant/audio-select.js';
-import { floorOf, holdAction, mayHold, HOLD_ACTIONS, type HoldAction } from '../lib/meeting-assistant/handsfree/surface.js';
+import { floorOf, holdAction, mayHold, HOLD_ACTIONS, type HoldAction } from '../lib/meeting-assistant/turn/surface.js';
 import { NOT_SET_UP, preflightAudio, tapArmer, type Preflight } from '../lib/meeting-assistant/media.js';
 import { actionCardTurnId, AUTO_ATTEMPTS, MAX_ATTEMPTS, meetingNameOf, minutesWriting, onCallEnded, rewriteMinutes, trackMinutes } from '../lib/meeting-assistant/minutes-service.js';
 import { minutesCounts, summaryParts, summaryWithProposals } from '../lib/meeting-assistant/minutes.js';
@@ -946,7 +946,7 @@ meetingAssistantRouter.post('/proposals/:proposalId/raise-again', asyncHandler(a
 }));
 
 /**
- * The hold button (hands-free only): press, release or cancel, as the seated person; the run admits them (handsfree/rules.ts) and holds
+ * The hold button (hands-free only): press, release or cancel, as the seated person; the run admits them (turn/rules.ts) and holds
  * one floor (a second holder is 409 BUSY). No hands-free run in this call: 409 NOT_HANDSFREE.
  */
 meetingAssistantRouter.post('/hold/:action', asyncHandler(async (req, res) => {

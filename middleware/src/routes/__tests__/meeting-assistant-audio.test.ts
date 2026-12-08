@@ -28,7 +28,7 @@ import { TapArmer, setTapArmer, setChannelResolver, type MediaClient } from '../
 import { assistantIntake } from '../../lib/meeting-assistant/intake-select.js';
 import { setAssistantAudio, assistantAudio } from '../../lib/meeting-assistant/audio-select.js';
 import type { RuntimeDeps } from '../../lib/meeting-assistant/orchestrator.js';
-import type { HandsfreeClock } from '../../lib/meeting-assistant/handsfree/types.js';
+import type { HandsfreeClock } from '../../lib/meeting-assistant/turn/listening-types.js';
 import { FakeListening, type FakeClock } from '../../lib/meeting-assistant/__tests__/handsfree-fakes.js';
 import { AssistantRuntime, defaultRolesOf } from '../../lib/meeting-assistant/orchestrator.js';
 import { setAssistantRuntime } from '../../lib/meeting-assistant/orchestrator.js';

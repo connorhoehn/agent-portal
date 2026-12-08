@@ -1,4 +1,4 @@
-// Hands-free Milo's floor in the browser (middleware handsfree/surface.ts): the hold button's words, a refusal in words, and the
+// Hands-free Milo's floor in the browser (middleware turn/surface.ts): the hold button's words, a refusal in words, and the
 // ring on the tile of whoever has Milo's ear. Pure, so node:test reads it. The floor itself is pushed (lib/miloFloor.ts:
 // realtime-modules `useAssistantFloor`); the bar is the library's `AssistantBar`.
 

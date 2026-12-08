@@ -27,7 +27,7 @@ import { respondToProposal } from '../proposals.js';
 import { forgetProposalNotices } from '../proposal-notify.js';
 import { consentStatus, PERSON_ARGUMENTS, peopleSaid, resolvePeople, updateStatement } from '../named-people.js';
 import { meetingTools } from '../instructions.js';
-import type { HandsfreeClock } from '../handsfree/types.js';
+import type { HandsfreeClock } from '../turn/listening-types.js';
 import { FakeListening, type FakeClock } from './handsfree-fakes.js';
 import { _setTextFetch } from '../../voice/openai-text.js';
 import { setAssistantStore } from '../store-select.js';

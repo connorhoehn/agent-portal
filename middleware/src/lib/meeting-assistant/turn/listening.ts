@@ -10,7 +10,7 @@
 //     per sentence, then `sentence` and `line` at the final.
 // Nothing outside this file sees stream ms. Nothing here stores audio.
 
-import { NAME_SPELLINGS, findAddress } from '../detector.js';
+import { NAME_SPELLINGS, findAddress } from '../name.js';
 import { PersonRing } from './person-buffer.js';
 import {
   HANDSFREE,
@@ -19,7 +19,7 @@ import {
   type ListeningSide,
   type PersonTranscriber,
   type TranscriberFactory,
-} from './types.js';
+} from './listening-types.js';
 
 /**
  * How the provider has written the name that `NAME_SPELLINGS` does not hold (the probe: "Nilo", "Nylo", and "Mylo" without the

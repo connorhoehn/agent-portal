@@ -20,7 +20,7 @@
 //
 // It stands where the hands-free runtime stood (`HandsfreeRun`: the sink, the floor view, the hold button, `say`), so the routes and
 // the portal bar do not change. Timers and time are the clock's (session ms), so the judge drives it on a fake clock.
-import type { HandsfreeClock, HandsfreeRun, HeardLine as StoredLine, HoldResult, ListeningSide, RouteState, RouterEvents, WordsEvent } from '../handsfree/types.js';
+import type { HandsfreeClock, HandsfreeRun, HeardLine as StoredLine, HoldResult, ListeningSide, RouteState, RouterEvents, WordsEvent } from './listening-types.js';
 import type { PolicyCall } from '../policy.js';
 import type { SpeechBackend } from '../../voice/speech.js';
 import { act, type ActDeps, type ActResult } from './act.js';

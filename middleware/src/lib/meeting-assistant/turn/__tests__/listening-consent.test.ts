@@ -12,7 +12,7 @@ import type { AssistantStore } from '../../store.js';
 import type { AssistantRecord } from '../../types.js';
 import { createListeningSide } from '../listening.js';
 import { productionHandsfree } from '../../orchestrator.js';
-import { HANDSFREE, type HandsfreeClock, type ListeningEvents, type PersonTranscriber } from '../types.js';
+import { HANDSFREE, type HandsfreeClock, type ListeningEvents, type PersonTranscriber } from '../listening-types.js';
 
 const CALL = 'call-consent';
 const ARN = 'arn:test:channel/consent';

@@ -32,7 +32,7 @@ import { assistantStore, assistantIntake, setAssistantStore, setAssistantIntake,
 import { AssistantRuntime, setAssistantRuntime, defaultRolesOf } from '../../lib/meeting-assistant/orchestrator.js';
 import { policyFamilies } from '../../lib/meeting-assistant/policy.js';
 import type { RuntimeDeps } from '../../lib/meeting-assistant/orchestrator.js';
-import type { HandsfreeClock } from '../../lib/meeting-assistant/handsfree/types.js';
+import type { HandsfreeClock } from '../../lib/meeting-assistant/turn/listening-types.js';
 import { FakeListening, type FakeClock } from '../../lib/meeting-assistant/__tests__/handsfree-fakes.js';
 import { setAssistantSpend, type ReserveInput } from '../../lib/meeting-assistant/spend.js';
 import { CANNOT_LISTEN_PAST_ROUND, INTERVIEW_FAMILY, LEAD_ONLY, MILO_OFF_NO_TRANSCRIPT, setInterviewConsentSource } from '../../lib/interviews/milo-policy.js';

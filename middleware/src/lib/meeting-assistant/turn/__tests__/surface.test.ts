@@ -1,7 +1,7 @@
 // Hands-free Milo, lane D: what the routes do with a call's run (surface.ts). The run is a fake of types.ts `HandsfreeRun`.
 jest.mock('../../../../config.js', () => ({ config: { region: 'us-east-1', auth: {}, cognito: {}, mock: { aurora: true }, meetingAssistant: { enabled: true, transcriptRetentionDays: 30 } } }));
 import { floorOf, holdAction, mayHold } from '../surface.js';
-import type { HandsfreeRun, HoldResult, RouteState } from '../types.js';
+import type { HandsfreeRun, HoldResult, RouteState } from '../listening-types.js';
 
 function fakeRun(state: RouteState, press: HoldResult = { ok: true }) {
   const calls: string[] = [];

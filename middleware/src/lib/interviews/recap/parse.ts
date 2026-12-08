@@ -42,7 +42,7 @@
 //                              personal trait, or speaking to Milo (a repeat or time request), stay out. What remains: which ANSWERS a competency cites is still the
 //                              writer's choice, and the cap can cut a long answer short. That is why every statement is
 //                              shown beside its quote, and why the person rates before they read it.
-import { findAddress } from '../../meeting-assistant/detector.js';
+import { findAddress } from '../../meeting-assistant/name.js';
 import { extractJson } from '../../meeting-assistant/decision-prompt.js';
 import { guardSuggestion, PERSONAL, quotedFrom } from '../coach/parse.js';
 import type { CoachLine } from '../coach/prompt.js';

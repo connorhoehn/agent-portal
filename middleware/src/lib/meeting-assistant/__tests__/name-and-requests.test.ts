@@ -1,9 +1,7 @@
-// The detector, built from captions observed in the 13 November measurement run
+// The name rules and the request counter, built from captions observed in the 13 November measurement run
 // (docs/meeting-assistant-design.md, "Spike result"). Time is a hand-driven clock: no sleeping.
-import {
-  RequestDetector, DETECTOR_LIMITS, nameLock, findAddress, isFillerSliver, looksCut, parseCommand, appendText, NAME_FORMS, NAME_SPELLINGS, nameTwins,
-  type DetectorEvent,
-} from '../detector.js';
+import { nameLock, findAddress, isFillerSliver, looksCut, parseCommand, NAME_FORMS, NAME_SPELLINGS, nameTwins } from '../name.js';
+import { RequestDetector, DETECTOR_LIMITS, appendText, type DetectorEvent } from '../request-counter.js';
 import type { TranscriptLine } from '../types.js';
 
 let now = 0;

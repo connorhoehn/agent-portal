@@ -1,6 +1,6 @@
 // Fakes of the hands-free lanes' interfaces (types.ts) for lane B's tests: a fake clock, a scripted listening side, scripted rules,
 // and a recording talking side and relay. No audio leaves memory; frames are tagged by their fill byte (one byte per person).
-import { HANDSFREE, type Admission, type HandsfreeClock, type HandsfreeRules, type ListeningEvents, type ListeningSide, type OverlapVerdict, type TalkingSide, type TriggerVerdict } from '../handsfree/types.js';
+import { HANDSFREE, type Admission, type HandsfreeClock, type HandsfreeRules, type ListeningEvents, type ListeningSide, type OverlapVerdict, type TalkingSide, type TriggerVerdict } from '../turn/listening-types.js';
 
 export class FakeClock implements HandsfreeClock {
   t = 0;

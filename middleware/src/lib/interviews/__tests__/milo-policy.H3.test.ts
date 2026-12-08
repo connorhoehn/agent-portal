@@ -27,7 +27,7 @@ import { LineIntake } from '../../meeting-assistant/intake.js';
 import { int16ToPcm } from '../../meeting-assistant/mixer.js';
 import { AssistantRuntime, type RuntimeDeps } from '../../meeting-assistant/orchestrator.js';
 import { limitsOfCall, payerFields, type PolicyCall } from '../../meeting-assistant/policy.js';
-import type { HandsfreeClock } from '../../meeting-assistant/handsfree/types.js';
+import type { HandsfreeClock } from '../../meeting-assistant/turn/listening-types.js';
 import { FakeListening, type FakeClock } from '../../meeting-assistant/__tests__/handsfree-fakes.js';
 import { realWatcherSpend, watcherSourceId } from '../../meeting-assistant/spend.js';
 import { MemoryAssistantStore } from '../../meeting-assistant/store.js';

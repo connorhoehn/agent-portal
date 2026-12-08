@@ -30,7 +30,7 @@ import { setNotificationSink } from '../../lib/social-notify.js';
 import { assistantStore, assistantIntake, setAssistantStore, setAssistantIntake, LineIntake, MemoryAssistantStore, setTranscriptSource, MockTranscriptSource } from '../../lib/meeting-assistant/index.js';
 import { AssistantRuntime, setAssistantRuntime, defaultRolesOf } from '../../lib/meeting-assistant/orchestrator.js';
 import type { RuntimeDeps } from '../../lib/meeting-assistant/orchestrator.js';
-import type { HandsfreeClock } from '../../lib/meeting-assistant/handsfree/types.js';
+import type { HandsfreeClock } from '../../lib/meeting-assistant/turn/listening-types.js';
 import { FakeListening, type FakeClock } from '../../lib/meeting-assistant/__tests__/handsfree-fakes.js';
 import { createProposal, onProposalConsented, PROPOSAL_AFTER_CALL_MS } from '../../lib/meeting-assistant/proposals.js';
 import { getUser } from '../../providers/identity.js';

@@ -1,6 +1,6 @@
 // The per-person ring: re-cuts any placed piece into session frames, keeps 10 s, never returns more.
 import { PersonRing } from '../person-buffer.js';
-import { HANDSFREE } from '../types.js';
+import { HANDSFREE } from '../listening-types.js';
 
 const ms = (n: number, v = 1000): Buffer => { const b = Buffer.alloc(n * 48); for (let i = 0; i < b.length; i += 2) b.writeInt16LE(v, i); return b; };
 

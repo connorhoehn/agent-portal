@@ -23,8 +23,8 @@ import { interviewsStore } from '../lib/interviews/store-select.js';
 import { answerCandidate, candidateLine } from '../lib/interviews/speak/index.js';
 import { interviewsNowMs } from '../lib/interviews/clock.js';
 import { interviewsFlagGate } from './interviews.js';
-import { floorOf, holdAction, mayHold, HOLD_ACTIONS, type HoldAction } from '../lib/meeting-assistant/handsfree/surface.js';
-import type { HandsfreeRun } from '../lib/meeting-assistant/handsfree/types.js';
+import { floorOf, holdAction, mayHold, HOLD_ACTIONS, type HoldAction } from '../lib/meeting-assistant/turn/surface.js';
+import type { HandsfreeRun } from '../lib/meeting-assistant/turn/listening-types.js';
 import type { PolicyCall } from '../lib/meeting-assistant/policy.js';
 import type { Interview } from '../lib/interviews/types.js';
 

@@ -237,7 +237,7 @@ describe('no audio is written anywhere', () => {
   it('the audio path (sink route, intake, mixer, the listening side, the turn owner\'s voice) has no file write and no audio in a log line', () => {
     const files = ['mixer.ts', 'audio-intake.ts', 'media.ts', '../../routes/meeting-assistant-sink.ts',
       // The listening side hears each person; the turn owner says the line (its voice relay, its session slot, the orchestrator).
-      'handsfree/listening.ts', 'handsfree/person-buffer.ts', 'turn/owner-session.ts', 'turn/speak.ts', 'voice.ts', 'session.ts', 'orchestrator.ts'];
+      'turn/listening.ts', 'turn/person-buffer.ts', 'turn/owner-session.ts', 'turn/speak.ts', 'voice.ts', 'session.ts', 'orchestrator.ts'];
     for (const f of files) {
       const src = readFileSync(join(__dirname, '..', f), 'utf8');
       const code = src.split('\n').filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l)).join('\n').replace(/'[^'\n]*'|"[^"\n]*"|`[^`]*`/g, "''");

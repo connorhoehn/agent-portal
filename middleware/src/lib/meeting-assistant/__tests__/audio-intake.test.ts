@@ -15,7 +15,7 @@ import { LineIntake } from '../intake.js';
 import { MemoryAssistantStore } from '../store.js';
 import { MockTranscriptSource } from '../transcript-source.js';
 import { AssistantRuntime, type RuntimeDeps, type StartContext } from '../orchestrator.js';
-import type { HandsfreeClock } from '../handsfree/types.js';
+import type { HandsfreeClock } from '../turn/listening-types.js';
 import { FakeListening, type FakeClock } from './handsfree-fakes.js';
 import { newAssistantSession, sessionOf } from '../types.js';
 import { setAssistantStore } from '../store-select.js';

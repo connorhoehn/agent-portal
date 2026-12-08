@@ -258,7 +258,7 @@ describe('the Decide model and its request on the wire', () => {
 
 it('the turn core imports nothing from a tenant folder', () => {
   const dir = join(__dirname, '..', 'turn');
-  for (const f of readdirSync(dir)) expect(readFileSync(join(dir, f), 'utf8')).not.toMatch(/from '[^']*interviews\//);
+  for (const f of readdirSync(dir).filter((n) => n.endsWith('.ts'))) expect(readFileSync(join(dir, f), 'utf8')).not.toMatch(/from '[^']*interviews\//);
 });
 
 it('every Decide call that reached the model is metered with its tokens; a timeout books nothing (ledger M-5)', async () => {

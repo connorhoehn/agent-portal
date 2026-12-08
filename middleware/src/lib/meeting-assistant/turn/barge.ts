@@ -1,6 +1,6 @@
 // Echo and barge-in: what a microphone heard while Milo speaks (docs/milo-rebuild/REBUILD-REVIEW.md risk 4).
 //
-// MOVED, not rewritten, from the hands-free router and rules (handsfree/router.ts, handsfree/rules.ts), which now import it from
+// MOVED, not rewritten, from the hands-free router and rules (turn/router.ts, turn/rules.ts), which now import it from
 // here: the word check (`overlapOf`: his own voice coming back, someone talking over him, or too little to tell), each mic's
 // loudness against his playout (`MicWatch`: a mic that follows his voice is an open speaker), voiced onsets and where a sentence's
 // speech began.
@@ -11,11 +11,11 @@
 //   two-lane  the same sentence on two lanes is one turn. It is credited to the lane where it began first and, when the starts are
 //             too close to tell, to the person who may ask for less, so a candidate heard through the lead's open speaker never
 //             gets the lead's tools.
-import { HANDSFREE, type OverlapVerdict } from '../handsfree/types.js';
+import { HANDSFREE, type OverlapVerdict } from './listening-types.js';
 
 const TICK_MS = HANDSFREE.frameMs;
 
-// ── Words: echo vs barge-in (from handsfree/rules.ts) ───────────────────────────────────────────────────────────────────
+// ── Words: echo vs barge-in (from turn/rules.ts) ───────────────────────────────────────────────────────────────────
 
 export const wordsOf = (s: string): string[] => s.toLowerCase().replace(/['’]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim().split(' ').filter(Boolean);
 const words = wordsOf;
@@ -50,7 +50,7 @@ export function overlapOf(heard: string, saying: string): OverlapVerdict {
   return mine.length >= 5 ? 'barge-in' : 'unclear';
 }
 
-// ── Loudness: does a mic carry his playout (from handsfree/router.ts) ───────────────────────────────────────────────────
+// ── Loudness: does a mic carry his playout (from turn/router.ts) ───────────────────────────────────────────────────
 
 // Barge-in by voice (review 1, item 8). Words confirm a barge-in about a second after it starts; a voiced onset in a mic that does
 // not carry Milo's playout pauses the relay at once (what has not played is kept), and the words then confirm it (cleared) or not

@@ -7,7 +7,8 @@ export { assistantStore };
 export { assistantIntake, setAssistantIntake } from './intake-select.js';
 
 export * from './types.js';
-export * from './detector.js';
+export * from './name.js';
+export * from './request-counter.js';
 export { setAssistantStore } from './store-select.js';
 export { transcriptSource, setTranscriptSource, theMockTranscriptSource, mockTranscriptEnabled, TranscriptSourceNotConfigured } from './transcript-source.js';
 export { sweepTranscripts, startRetentionSweep, lastGoodRetentionSweepAt } from './retention.js';

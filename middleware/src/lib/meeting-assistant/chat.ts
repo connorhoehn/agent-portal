@@ -24,7 +24,7 @@ import { notify, retractAssistantPrivateReplies } from '../social-notify.js';
 import { postThreadMessage, updateThreadMessage } from '../social-chat.js';
 import { assistantStore } from './store-select.js';
 import { assistantLimits } from './limits.js';
-import { nameTwins } from './detector.js';
+import { nameTwins } from './name.js';
 import { onProposalChanged } from './proposals.js';
 import type { Proposal } from './types.js';
 import { policyCallOf, policyForLobby } from './policy.js';
@@ -95,7 +95,7 @@ export const noticeText = {
     `${ASSISTANT_NAME}'s voice is off until someone turns it on. Anyone here can pause ${ASSISTANT_NAME}, or dismiss it for everyone.`,
   /**
    * Added to the join and the rejoin notice: of the seated people's display names, those whose first name is a way Milo's name is
-   * heard (detector.ts `nameTwins`), in one sentence; nothing when there is nobody. Leads with a space so it can be appended.
+   * heard (name.ts `nameTwins`), in one sentence; nothing when there is nobody. Leads with a space so it can be appended.
    */
   nameTwins: (seated: readonly string[]): string => {
     const names = nameTwins(seated);

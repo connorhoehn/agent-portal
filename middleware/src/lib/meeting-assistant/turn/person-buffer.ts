@@ -5,7 +5,7 @@
 // handed back from `write` the moment it is complete, in session order; a short gap (up to `fillGapMs`) is filled with silence so
 // the person's frames stay contiguous, a longer one starts a fresh run (the ring holds no silence for a person who was away).
 
-import { HANDSFREE } from './types.js';
+import { HANDSFREE } from './listening-types.js';
 
 const BYTES_PER_MS = (HANDSFREE.sampleRate * 2) / 1000; // 48
 const FRAME_BYTES = HANDSFREE.frameBytes;

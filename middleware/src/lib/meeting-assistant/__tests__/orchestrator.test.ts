@@ -48,7 +48,7 @@ import { newAssistantSession, type AssistantRecord } from '../types.js';
 import { setAssistantStore } from '../store-select.js';
 import { createProposal } from '../proposals.js';
 import type { AudioSink } from '../audio-intake.js';
-import type { HandsfreeClock } from '../handsfree/types.js';
+import type { HandsfreeClock } from '../turn/listening-types.js';
 import { FakeListening, type FakeClock } from './handsfree-fakes.js';
 import { TurnOwner } from '../turn/turn-owner.js';
 import { OwnerSession } from '../turn/owner-session.js';

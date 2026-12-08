@@ -13,7 +13,8 @@
 // command is applied to the state as the speaker who said it.
 import { createHash } from 'node:crypto';
 import { transcriptSource, type TranscriptSource, type Unsubscribe } from './transcript-source.js';
-import { findAddress, RequestDetector, type DetectorEvent } from './detector.js';
+import { findAddress } from './name.js';
+import { RequestDetector, type DetectorEvent } from './request-counter.js';
 import { MAX_LINE_CHARS, type AssistantStore } from './store.js';
 import type { AssistantRecord, RawLine, TranscriptLine } from './types.js';
 

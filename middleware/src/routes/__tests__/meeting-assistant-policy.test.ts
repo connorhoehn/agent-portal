@@ -40,7 +40,7 @@ import { assistantStore, assistantIntake, setAssistantStore, setAssistantIntake,
 import { AssistantRuntime, setAssistantRuntime, defaultRolesOf } from '../../lib/meeting-assistant/orchestrator.js';
 import { DEFAULT_POLICY, registerMeetingAssistantPolicy, type MeetingAssistantPolicy } from '../../lib/meeting-assistant/policy.js';
 import type { RuntimeDeps } from '../../lib/meeting-assistant/orchestrator.js';
-import type { HandsfreeClock } from '../../lib/meeting-assistant/handsfree/types.js';
+import type { HandsfreeClock } from '../../lib/meeting-assistant/turn/listening-types.js';
 import { FakeListening, type FakeClock } from '../../lib/meeting-assistant/__tests__/handsfree-fakes.js';
 import { _setTextFetch } from '../../lib/voice/openai-text.js';
 import { setAssistantSpend, type ReserveInput, type SettleInput } from '../../lib/meeting-assistant/spend.js';

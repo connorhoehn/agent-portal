@@ -5,7 +5,7 @@
 //             (routing, answering) is shown; the follow-up window is the asker's courtesy, not a hold.
 //   holdAction  the hold button's press / release / cancel, as the person the route authenticated.
 //   mayHold   whether this person sees the button: the same admission the run asks at a press (turn-owner.ts `mayHold`).
-import type { HandsfreeRun } from './types.js';
+import type { HandsfreeRun } from './listening-types.js';
 
 export interface FloorView {
   /** The call runs hands-free now (the bar shows the hold button and polls the floor). */

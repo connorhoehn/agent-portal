@@ -89,7 +89,7 @@ export type HeardLine = Omit<TranscriptLine, 'seq' | 'speakers'> & { userId: str
 
 /**
  * Milo's name heard in one person's live transcript (a delta, before the sentence is final). Emitted at most once per sentence per
- * person, on the first delta in which `findAddress` (detector.ts) finds an address, using every spelling in `NAME_SPELLINGS`.
+ * person, on the first delta in which `findAddress` (name.ts) finds an address, using every spelling in `NAME_SPELLINGS`.
  */
 export interface NameEvent {
   userId: string;
