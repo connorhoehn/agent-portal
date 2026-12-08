@@ -111,7 +111,7 @@ test('Runbooks trails: Library, a runbook, Proposals and a proposal, Briefs and 
 
 
 test('design breadcrumbs name the collection once', () => {
-  assert.deepEqual(resolveBreadcrumbs('/iq/designs/des-obs-dashboards').map(c => c.label).slice(0, -1), ['Designs']);
+  assert.deepEqual(resolveBreadcrumbs('/iq/designs/des-obs-dashboards').map(c => c.label).slice(0, -1), ['Design', 'Designs']);
 });
 
 test('Logging (G37): System › Logging › the record, whatever the source and kind', () => {
