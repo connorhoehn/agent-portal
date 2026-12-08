@@ -12,7 +12,7 @@ Keeping it: when a row is done, delete it and name the row id in the commit mess
 - **A defect that reached `main` on 2 December and was fixed the same day:** from 10:23 every question in an initiative's Agent pane briefly showed "No result received", and a reload in that moment lost the answer; the pane now counts a turn as running until its run ends, and the walks require answer text.
 - **What is left is mostly large:** the agent acts on an initiative but nowhere else (CO-2), Pipelines is read-only (PL-2), several features cannot leave the mock (P-23), and Milo's rebuild is half landed (M-1 to M-3).
 - **Dependencies are level:** every repository released and pinned forward on 1 December, and the portal pins the current release of each.
-- **49 rows are open** (8 December).
+- **48 rows are open** (8 December).
 
 ## Closed since the first sweep
 
@@ -199,7 +199,6 @@ On 1 December every repository released its unreleased work and pinned the other
 | D-8 | Bundled frontends carry old library archives: realtime-examples' own frontend and gateway (realtime-modules 0.148.0, ui-components 2.522.0; its root, `src/` and `cell-router/` pins moved forward in 0.2.16 on 1 December), live-video-streaming's UI (2.520.0 and 0.147.1) and event-catalog's admin (2.509.0). | realtime-examples `frontend/package.json:28-29`, `package.json:58`; the others' `ui/package.json` and `src/admin/package.json` | Open, not urgent | Re-pack each when its UI is next changed; the portal uses its own frontend. The `social` compose gateway also needs realtime-modules 0.160.0 for the call grace on last-socket drop (D-9, done in the library 8 December) | M |
 | D-10 | live-video-streaming has a list of owner decisions and deploy prerequisites that nobody has acted on: Actions disabled in the repository, the media server's secrets before deploy, node size, webhook signature v2 in receivers, one real transcription, publishing the two client packages, the bucket allowlist, recording defaults. | live-video-streaming's `BACKLOG-PROGRESS.md:190` (in its docs folder), "Needs Connor" | Open since 11 November | Work the list top-down before any cloud deploy of the media server; CI and secrets first | L |
 | D-15 | dc-k8s-operator has been dormant since August on distributed-core 0.42.1. | Head `c1f8047d`, 18 August | Dormant | Decide whether it is still on the deploy path; if not, mark it retired | S |
-| D-16 | Dependency CI: realtime-modules exceeds its 45-minute limit, so its releases have no finished run; ui-components publishes with no test or lint step. (pipeline-runtime compiles its own tests again since 1.8.2 on 1 December.) | Audit EH-15 to EH-18 | Open | Raise or split the realtime-modules job; add test and lint to the ui-components publish workflow | M |
 
 ## Documents and housekeeping
 
