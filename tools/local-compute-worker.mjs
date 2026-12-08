@@ -84,7 +84,9 @@
 //                          Either way the repository's own .claude/ settings never load.
 //   ORGIQ_PRESENCE_CONFIG  path of the pairing file to read instead of the
 //                          default — for running a second worker (or a mock-mode
-//                          audit with MOCK_NODE_TOKEN) without touching the real one
+//                          audit with MOCK_NODE_TOKEN) without touching the real one.
+//                          The everyday form is `--profile <name>`, which keeps the
+//                          pairing in ~/.claude-mem/orgiq-presence.<name>.json
 //
 // THE DEBRIEF (lane C, docs/learning-loop-design.md Stage 2). The work turn runs with a
 // --session-id the worker chose (the stream's own session_id wins if it differs). When the
@@ -109,7 +111,26 @@ import { prepareWorkspace, removeWorkspace } from './local-compute-workspace.mjs
 import { join, dirname } from 'node:path';
 import { homedir, hostname, platform, arch, loadavg, cpus, totalmem, freemem, uptime } from 'node:os';
 
-const CONFIG_PATH = process.env.ORGIQ_PRESENCE_CONFIG ?? join(homedir(), '.claude-mem', 'orgiq-presence.json');
+// W-13 (WB-55): named profiles. `--profile <name>` keeps a pairing in its own file
+// (~/.claude-mem/orgiq-presence.<name>.json), so one computer can stay paired with two
+// servers (`--profile work`, `--profile lab`) and a second pairing replaces nothing. With no
+// profile the default file is used, as before. ORGIQ_PRESENCE_CONFIG, an explicit path,
+// still wins over both.
+function profileConfigName(profile) {
+  return profile ? `orgiq-presence.${profile}.json` : 'orgiq-presence.json';
+}
+function profileFromArgv(argv) {
+  const i = argv.indexOf('--profile');
+  if (i < 0) return null;
+  const name = argv[i + 1] ?? '';
+  if (!/^[a-z0-9][a-z0-9-]{0,31}$/i.test(name)) {
+    console.error(`--profile needs a short name of letters, digits and dashes (got "${name}")`);
+    process.exit(2);
+  }
+  return name;
+}
+const PROFILE = profileFromArgv(process.argv.slice(2));
+const CONFIG_PATH = process.env.ORGIQ_PRESENCE_CONFIG ?? join(homedir(), '.claude-mem', profileConfigName(PROFILE));
 const REPOS_DIR = process.env.REPOS_DIR ?? join(homedir(), 'repos-worker');
 // One fresh folder per job under here (local-compute-workspace.mjs), removed when the run ends.
 const JOBS_ROOT = join(REPOS_DIR, 'jobs');
@@ -410,6 +431,7 @@ function parseArgs(argv) {
   for (let i = 0; i < argv.length; i += 1) {
     if (argv[i] === '--pair') { out.pairCode = argv[i + 1] ?? null; i += 1; }
     else if (argv[i] === '--replace') { out.replace = true; }
+    else if (argv[i] === '--profile') { i += 1; } // read before startup (profileFromArgv)
     else if (argv[i] === '--base') { out.baseUrl = (argv[i + 1] ?? '').replace(/\/$/, '') || null; i += 1; }
   }
   return out;
@@ -426,7 +448,7 @@ async function pairWithCode(code, baseUrl, replace = false) {
   const otherServer = Boolean(existing.nodeToken) && existing.baseUrl && existing.baseUrl !== base;
   if (otherServer && !replace) {
     log.err(`this computer is already paired with ${existing.baseUrl} as ${existing.label ?? label}; pairing with ${base} would replace that token and the earlier pairing would stop working.`);
-    log.info('run the same command with --replace to replace it, or set ORGIQ_PRESENCE_CONFIG to another file to keep both pairings. The code is not spent.', 1);
+    log.info(`run the same command with --replace to replace it, or with --profile <name> (for example --profile ${PROFILE ? 'other' : 'second'}) to keep both pairings. The code is not spent.`, 1);
     process.exit(1);
   }
   const res = await fetch(`${base}/api/local-compute/pair/claim`, {
