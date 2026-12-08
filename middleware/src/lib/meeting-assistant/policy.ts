@@ -20,6 +20,7 @@ import { assistantLimits, type AssistantLimits } from './limits.js';
 import { assistantStore } from './store-select.js';
 import type { AssistantRecord, MinutesRecord } from './types.js';
 import type { TurnPolicy } from './turn/types.js';
+import { WORK_TURN_POLICY } from './work-turn.js';
 
 /** The call a decision is about. */
 export interface PolicyCall {
@@ -153,7 +154,7 @@ export const MINUTES_WORDING: MinutesWording = Object.freeze({
 /** The wording a lobby's policy gives its notices. */
 export const minutesWordingOf = (lobby: string | null | undefined): MinutesWording => policyForLobby(lobby).minutesWording ?? MINUTES_WORDING;
 
-/** Today's behaviour, for every lobby Milo can be invited into. */
+/** Work's behaviour, for every lobby Milo can be invited into that has no family policy of its own. */
 export const DEFAULT_POLICY: MeetingAssistantPolicy = Object.freeze<MeetingAssistantPolicy>({
   id: 'default',
   // Anyone whose role holds InviteMeetingAssistant (the routes ask Cedar first).
@@ -175,6 +176,8 @@ export const DEFAULT_POLICY: MeetingAssistantPolicy = Object.freeze<MeetingAssis
   listsMeeting: () => true,
   relaysLiveSpeech: () => true,
   keepsOwnRetention: false,
+  // The turn contract (work-turn.ts): every call without a family policy of its own is heard and answered by the turn owner.
+  ...WORK_TURN_POLICY,
 });
 
 const FAMILY = /^([a-z][a-z0-9-]{0,31}):([a-z][a-z0-9-]{0,31})(?::|$)/;

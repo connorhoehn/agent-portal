@@ -3,7 +3,8 @@
 // session `makeSession` gives. The listening side is a fake of lane A (handsfree-fakes.ts). The chat module is the same recorder as
 // orchestrator.test.ts.
 jest.mock('../../../config.js', () => ({ config: { region: 'us-east-1', auth: {}, cognito: {}, mock: { aurora: true }, meetingAssistant: { enabled: true, transcriptRetentionDays: 30 } } }));
-jest.mock('../../../providers/identity.js', () => ({ getUser: jest.fn(async () => null) }));
+// Everyone is a member of the Work tenant (the default policy's roles are a person's grants).
+jest.mock('../../../providers/identity.js', () => ({ getUser: jest.fn(async () => ({ grants: { orgiq: ['member'] } })) }));
 // Notifications go nowhere here (the absent-people step of a dismiss would otherwise reach for a real inbox).
 jest.mock('../../social-notify.js', () => ({ notify: jest.fn(async () => []) }));
 // The turn owner's voice (the last block): a tone that says the logged words, so nothing reaches a provider.
@@ -154,18 +155,20 @@ describe('the turn owner seam', () => {
     expect(made).toBe(0);
   });
 
-  it('a policy without the turn contract, or no listening side in this process: the room mix through the session it is given', async () => {
-    await boot();
-    expect(runtime.handsfreeRun(CALL)).toBeNull();
-    expect(runtime.sessionOf(CALL)).toBeInstanceOf(FakeSession);
-    audioTap.sink!.append(pcm(5));
-    expect((runtime.sessionOf(CALL) as unknown as FakeSession).audio).toHaveLength(1);
-    expect(listening).toBeNull();
-    await runtime.dispose();
+  it('no listening side in this process: the room mix through the session it is given', async () => {
     off = registerMeetingAssistantPolicy('orgiq:initiative', contract);
     await boot(false);
     expect(runtime.handsfreeRun(CALL)).toBeNull();
     expect(runtime.sessionOf(CALL)).toBeInstanceOf(FakeSession);
+    audioTap.sink!.append(pcm(5));
+    expect((runtime.sessionOf(CALL) as unknown as FakeSession).audio).toHaveLength(1);
+  });
+
+  it("a Work call (the default policy) runs on the turn owner too: no speech-to-speech session", async () => {
+    await boot();
+    expect(runtime.handsfreeRun(CALL)).toBeInstanceOf(TurnOwner);
+    expect(runtime.sessionOf(CALL)).toBeInstanceOf(OwnerSession);
+    expect(made).toBe(0);
   });
 
   it('a named sentence is decided once (store: false), its fixed line is logged, posted and then said; the room mix reaches no session', async () => {
@@ -227,5 +230,85 @@ describe('the turn owner seam', () => {
     expect(l.closed).toBe(true);
     expect(runtime.handsfreeRun(CALL)).toBeNull();
     expect(floors.at(-1)).toMatchObject({ handsfree: false, floor: null });
+  });
+});
+
+describe('Work on the turn owner (the default policy, catalogue tools in the asker\'s browser)', () => {
+  let pick: { name: string; args: object } = { name: 'stay_silent', args: {} };
+  const savedKey = process.env['OPENAI_API_KEY'];
+  const until = async (ok: () => boolean | Promise<boolean>) => { for (let i = 0; i < 100 && !(await ok()); i += 1) { await new Promise<void>((r) => setTimeout(r, 20)); await flush(); } };
+  beforeEach(() => {
+    process.env['OPENAI_API_KEY'] = 'test-key';
+    _setTextFetch(async () => ({ status: 200, text: async () => JSON.stringify({ output: [{ type: 'function_call', name: pick.name, arguments: JSON.stringify(pick.args) }] }) }));
+  });
+  afterEach(() => {
+    _setTextFetch(null);
+    if (savedKey === undefined) delete process.env['OPENAI_API_KEY']; else process.env['OPENAI_API_KEY'] = savedKey;
+  });
+  const ask = (who: string, text: string, id: string) => listening!.emit('sentence', { userId: who, sentenceId: id, text, startMs: 0, endMs: 1200, named: true });
+  const miloLines = async () => (await store.lines(CALL, 0, 100)).filter((l) => l.speakerName === 'Milo').map((l) => l.text);
+
+  it('a member asks for a work-item search: the turn runs as them in their browser, and the line Milo says names the results', async () => {
+    pick = { name: 'search', args: { query: 'login' } };
+    await boot();
+    now += 5_000;
+    await store.setVoice(CALL, true); runtime.setVoice(CALL, true);
+    ask(ALICE, 'Milo, find the work items about login.', 's1');
+    await until(async () => (await runtime.turnsFor(CALL, ALICE)).length === 1);
+    const [turn] = await runtime.turnsFor(CALL, ALICE);
+    expect(turn).toMatchObject({ askedBy: ALICE, kind: 'read', tool: { name: 'search', args: { query: 'login' } } });
+    expect(await runtime.turnsFor(CALL, BOB)).toEqual([]);
+    const claimed = await runtime.claimTurn(CALL, turn!.turnId, ALICE);
+    const claimId = (claimed as { turn: { claimId: string } }).turn.claimId;
+    const say = 'Two work items match: Login timeout and Token refresh.';
+    await runtime.submitResult(CALL, turn!.turnId, ALICE, { ok: true, claimId, output: { say, items: [] } });
+    await until(() => sent.length === 1);
+    expect(await miloLines()).toEqual([say]);
+    expect(mockPosts.replies).toEqual([{ text: say, askedBy: ALICE, askedByName: 'Alice' }]);
+    expect(sent).toHaveLength(1);
+    expect(made).toBe(0);
+  });
+
+  it('a write: a confirm card for the asker, and nothing said or posted as done before it is confirmed', async () => {
+    pick = { name: 'create', args: { kind: 'work-item', title: 'Fix the login timeout' } };
+    await boot();
+    now += 5_000;
+    ask(ALICE, 'Milo, create a work item to fix the login timeout.', 's1');
+    await until(() => mockPosts.actions.length === 1);
+    expect(mockPosts.actions[0]).toMatchObject({ askedBy: ALICE, tool: { name: 'create' } });
+    await flush();
+    expect(mockPosts.replies).toEqual([]);
+    expect(await miloLines()).toEqual([]);
+    // Pending until confirmed: the browser is given nothing to run.
+    expect(await runtime.turnsFor(CALL, ALICE)).toEqual([]);
+  });
+
+  it('a private read: the answer goes to the asker\'s notifications, never aloud', async () => {
+    pick = { name: 'budget', args: {} };
+    await boot();
+    now += 5_000;
+    await store.setVoice(CALL, true); runtime.setVoice(CALL, true);
+    ask(BOB, 'Milo, how much of my budget is left?', 's1');
+    await until(async () => (await runtime.turnsFor(CALL, BOB)).length === 1);
+    const [turn] = await runtime.turnsFor(CALL, BOB);
+    expect(turn!.kind).toBe('private-read');
+    const claimed = await runtime.claimTurn(CALL, turn!.turnId, BOB);
+    await runtime.submitResult(CALL, turn!.turnId, BOB, { ok: true, claimId: (claimed as { turn: { claimId: string } }).turn.claimId, output: { say: 'You have 40 dollars left this month.' } });
+    await until(() => mockPosts.privates.length === 1);
+    expect(mockPosts.privates).toEqual([{ userId: BOB, text: 'You have 40 dollars left this month.' }]);
+    await flush();
+    expect(mockPosts.replies).toEqual([]);
+    expect(sent).toEqual([]);
+  });
+
+  it('two colleagues talking: silence, no turn, no line', async () => {
+    pick = { name: 'stay_silent', args: {} };
+    await boot();
+    now += 5_000;
+    ask(ALICE, 'Bob, I think Milo got the date wrong yesterday.', 's1');
+    await new Promise<void>((r) => setTimeout(r, 200)); await flush();
+    expect(await runtime.turnsFor(CALL, ALICE)).toEqual([]);
+    expect(mockPosts.replies).toEqual([]);
+    expect(await miloLines()).toEqual([]);
   });
 });

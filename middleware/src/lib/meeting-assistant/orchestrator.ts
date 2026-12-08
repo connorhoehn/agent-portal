@@ -31,6 +31,7 @@ import { isPrivateRead, meetingInstructions, meetingWrites } from './instruction
 import { NOT_PERMITTED_PUBLIC } from './work-turn.js';
 import { limitsOfCall, linesForModels, payerOf, policyCallOf, policyForLobby, turnPolicyOf, type MeetingAssistantPolicy, type PolicyCall } from './policy.js';
 import { TurnOwner } from './turn/turn-owner.js';
+import type { CatalogueRun } from './turn/act.js';
 import { OwnerSession } from './turn/owner-session.js';
 import type { TurnPolicy } from './turn/types.js';
 import { VoicedTimeline, TranscriptLag, attribute, splitBySpeaker } from './attribution.js';
@@ -418,6 +419,8 @@ interface CallRun {
   /** When the seats were last read for leavers, and the people already let go (until they hold a seat again). */
   hfSeatsAt: number;
   hfGone: Set<string>;
+  /** The turn owner's catalogue reads waiting on the asker's browser, by turn id: settled by `submitResult`, or by their own bound. */
+  ownerWaits: Map<string, (line: string | null) => void>;
 }
 
 /**
@@ -447,6 +450,12 @@ export const PRIVATE_FALLBACK = 'Your answer is in your notifications.';
 /** What a private read posts when it did not work. */
 export const PRIVATE_FAILED = `${ASSISTANT_NAME} could not get that. Ask again.`;
 export const PRIVATE_SAY_MAX = 600;
+/** How long the turn owner waits for the asker's browser to answer a read before it gives the floor back (a later answer is posted). */
+export const OWNER_READ_WAIT_MS = 20_000;
+/** The longest line the turn owner says for a read: two short sentences. */
+export const OWNER_SAY_MAX = 300;
+/** A read whose browser sent no sentence. */
+export const OWNER_NOTHING_TO_SAY = `${ASSISTANT_NAME} looked it up, but there was nothing to say.`;
 /** One plain-text line of at most `max` characters: control characters dropped, whitespace collapsed. */
 const plainSentence = (v: unknown, max: number): string => (typeof v === 'string' ? v : '').replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
 
@@ -752,7 +761,7 @@ export class AssistantRuntime {
       intentionalClose: false, heardAt: -Infinity, transcribedAt: -Infinity, watchFrom: this.now(), deaf: null, usageSeconds: 0, tokens: { input: 0, output: 0, cached: 0 },
       totals: { seconds: 0, input: 0, output: 0, cached: 0 }, replacements: 0, stallReplacements: 0, voice: false, voiceHeld: false, approvals: [],
       relay: new VoiceRelay(ctx.callId, voiceChannel(ctx.callId), () => this.deps.voiceSink ?? defaultVoiceSink), gate: null as unknown as VoiceGate, playhead: 0, addressedAt: -Infinity, addressedCalls: new Set(), newsAt: -Infinity, speech: new AssistantSpeech(), expiresAt: null, sessionKind: 'scripted', chain: Promise.resolve(), lineChain: Promise.resolve(), providerErrorCount: 0, echoLinesDropped: 0, providerErrors: [], finished: false,
-      handsfree: false, owner: null, hfTurns: 0, floorSent: '', hfSeatsAt: -Infinity, hfGone: new Set(),
+      handsfree: false, owner: null, hfTurns: 0, floorSent: '', hfSeatsAt: -Infinity, hfGone: new Set(), ownerWaits: new Map(),
     };
     run.gate = this.makeGate(run);
     this.runs.set(ctx.callId, run);
@@ -1008,6 +1017,7 @@ export class AssistantRuntime {
       nameOf: (userId) => nameOf(userId),
       onPause: (by) => quietly(moved('paused', by)),
       onLeave: (by) => quietly(moved('left', by)),
+      act: { runCatalogue: (_c, by, name, args) => this.runCatalogueTurn(run, by, name, args) },
       trace: (event, data) => trace(event, data as Parameters<typeof trace>[1]),
     });
     owner.on('state', () => { void this.pushFloor(run); });
@@ -2143,6 +2153,71 @@ export class AssistantRuntime {
     run.holding.add(e.callId);
   }
 
+  /**
+   * A catalogue tool the turn owner's Act chose (Work, Social), run as the meeting turn in the asker's browser: the same checks, turn
+   * and card as a live session's call, with no session to answer. A write offers its card and says nothing (the card says what was
+   * done once the asker confirms); a write that names someone else becomes a proposal; a private read goes to the asker's
+   * notifications; a read waits up to OWNER_READ_WAIT_MS for the browser's sentence, which is the line Milo says. A read that comes
+   * back later is posted to the chat instead.
+   */
+  private async runCatalogueTurn(run: CallRun, asker: string, name: string, args: Record<string, unknown>): Promise<CatalogueRun | null> {
+    const { callId } = run.ctx;
+    const record = await this.store.get(callId);
+    if (!record || record.state !== 'listening' || !canSpeakOnRecord(record, asker)) return null;
+    if (periodRequests(record) > assistantLimits().maxRequests) { await this.noticeRequestCap(callId); return null; }
+    if (Buffer.byteLength(JSON.stringify(args)) > MAX_ARGS_BYTES) return null;
+    const kind = classifyCall(name, args);
+    if (!kind) return null;
+    const askerName = await nameOf(asker);
+    if (kind === 'write') {
+      const said = peopleSaid(name, args);
+      if (said === null) return null;
+      if (said.length) {
+        const found = await resolvePeople(said, asker, await this.rosterOf(record), this.deps.directory ?? defaultDirectory);
+        if (!found.ok) return null;
+        if (found.others.length) return this.proposeNamedFor(run, asker, name, args, found.others);
+      }
+    }
+    const now = this.now();
+    const turnId = `t-${newId()}`;
+    const actionId = kind === 'write' ? `a-${turnId}` : undefined;
+    const turn: AssistantTurn = {
+      turnId, callId, askedBy: asker, tool: { name, args }, kind, status: 'pending', ...(actionId ? { actionId } : {}),
+      createdAt: now, expiresAt: now + (kind === 'write' ? WRITE_TURN_TTL_MS : READ_TURN_TTL_MS),
+    };
+    await this.store.createTurn(turn);
+    trace('call.turn', { call: turnId, turn: turnId, kind, private: kind === 'private-read' });
+    if (kind === 'write') {
+      const { summary, detail, title, does } = describeCall(name, args);
+      const posted = await postAction(callId, { actionId: actionId!, askedBy: asker, askedByName: askerName, summary, ...(title ? { title } : {}), ...(does ? { does } : {}), ...(detail.length ? { detail } : {}), tool: { name, argsDigest: hashToolArgs(args) } });
+      if (posted) return { line: null };
+      await this.store.moveTurn(callId, turnId, { from: ['pending'], to: 'expired' });
+      return { line: `${ASSISTANT_NAME} could not offer that action.` };
+    }
+    return new Promise<CatalogueRun | null>((resolve) => {
+      const timer = setTimeout(() => { if (run.ownerWaits.delete(turnId)) resolve({ line: null }); }, OWNER_READ_WAIT_MS);
+      (timer as { unref?: () => void }).unref?.();
+      run.ownerWaits.set(turnId, (line) => { clearTimeout(timer); run.ownerWaits.delete(turnId); resolve({ line }); });
+    });
+  }
+
+  /** A turn owner's write that names someone other than the asker: their consent first, as a proposal (named-people.ts). */
+  private async proposeNamedFor(run: CallRun, asker: string, name: string, args: Record<string, unknown>, others: ReadonlyArray<RosterEntry & { role: PersonRole }>): Promise<CatalogueRun | null> {
+    if (others.length > MAX_NAMED) return { line: `${ASSISTANT_NAME} can ask at most ${MAX_NAMED} people at once.` };
+    const people = await Promise.all(others.map(async (o) => ({ ...o, name: o.name && o.name !== o.userId ? o.name : await nameOf(o.userId) })));
+    const base = name === 'update' ? updateStatement(args) : describeCall(name, args).summary;
+    try {
+      await createProposal(this.store, {
+        callId: run.ctx.callId, tenant: run.ctx.tenant, statement: namedStatement(base, people, MAX_STATEMENT_CHARS),
+        outcome: { kind: 'tool', name, args }, named: people.map((p) => p.userId), executor: asker, source: 'asked', askedBy: asker, at: this.now(),
+      });
+    } catch (err) {
+      if (!(err instanceof ProposalInputError)) throw err;
+      return { line: `${ASSISTANT_NAME} could not offer that.` };
+    }
+    return { line: consentStatus(people.map((p) => p.name)) };
+  }
+
   /** Everyone who held a seat while Milo was in the call, everyone seated now and the inviter, by display name. */
   private async rosterOf(record: AssistantRecord): Promise<RosterEntry[]> {
     let seated: string[] = [];
@@ -2236,6 +2311,20 @@ export class AssistantRuntime {
       return { turn: moved };
     }
     const modelCallId = run?.turnCalls.get(turnId);
+    const ownerWait = run?.ownerWaits.get(turnId);
+    if (run?.owner || ownerWait) {
+      // The turn owner's read: its sentence is the line Milo says (a private one goes to the asker's notifications, unsaid).
+      const say = result.ok ? plainSentence((result.output as { say?: unknown } | null)?.say, turn.kind === 'private-read' ? PRIVATE_SAY_MAX : OWNER_SAY_MAX) : '';
+      if (turn.kind === 'private-read') {
+        await postPrivately(callId, userId, { text: result.ok ? (say || PRIVATE_FALLBACK) : PRIVATE_FAILED }).catch(() => false);
+        ownerWait?.(null);
+        return { turn: moved };
+      }
+      const line = result.ok ? (say || OWNER_NOTHING_TO_SAY) : PRIVATE_FAILED;
+      if (ownerWait) ownerWait(line);
+      else await postReply(callId, { text: line, askedBy: userId, askedByName: await nameOf(userId) }).catch(() => null);
+      return { turn: moved };
+    }
     if (turn.kind === 'private-read') {
       // Decision 6, audit B2: a private answer never passes through the shared session. The model is told only that it was
       // answered privately (its continuation is muted); the asker gets their own sentence in the chat, and the call a fixed line.
