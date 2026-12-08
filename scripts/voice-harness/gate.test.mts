@@ -49,15 +49,16 @@ test('a skipped scenario is not a pass, and requireAll fails on it', async () =>
   assert.equal(res.ok, false); assert.equal(res.skipped, 1); assert.equal(scoreGate([r]).ok, true);
 });
 
-test('name-first: slow answers fail p50 and p90; one over 2.5 s fails "all under"', async () => {
-  assert.deepEqual(failing(scoreScenario('name-first', await run('name-first', { latencyMs: () => 1500 }))), ['name-first.p50']);
-  assert.deepEqual(failing(scoreScenario('name-first', await run('name-first', { latencyMs: () => 2000 }))), ['name-first.p50', 'name-first.p90', 'name-first.max'].filter((x) => x !== 'name-first.max'));
-  assert.deepEqual(failing(scoreScenario('name-first', await run('name-first', { latencyMs: (_s, i) => (i === 3 ? 2600 : 1100) }))), ['name-first.max']);
+test('name-first: a 2.0 s median fails p50 only; a slow tenth fails p90', async () => {
+  assert.deepEqual(failing(scoreScenario('name-first', await run('name-first', { latencyMs: () => 1500 }))), []);
+  assert.deepEqual(failing(scoreScenario('name-first', await run('name-first', { latencyMs: () => 2000 }))), ['name-first.p50']);
+  assert.deepEqual(failing(scoreScenario('name-first', await run('name-first', { latencyMs: () => 2600 }))), ['name-first.p50', 'name-first.p90']);
+  assert.deepEqual(failing(scoreScenario('name-first', await run('name-first', { latencyMs: (_s, i) => (i < 3 ? 2600 : 1100) }))), ['name-first.p90']);
   assert.deepEqual(failing(scoreScenario('name-first', await run('name-first', { latencyMs: (_s, i) => (i === 3 ? null : 1100) }))).includes('name-first.answered'), true);
 });
 
-test('name-last: 2.9 s median fails; a wrong answer fails understood', async () => {
-  assert.deepEqual(failing(scoreScenario('name-last', await run('name-last', { latencyMs: () => 2900 }))), ['name-last.p50']);
+test('name-last: a 2.0 s median fails p50; a wrong answer fails understood', async () => {
+  assert.deepEqual(failing(scoreScenario('name-last', await run('name-last', { latencyMs: () => 2000 }))), ['name-last.p50']);
   const bad = await run('name-last'); bad.steps[1]!.text = 'Go ahead, what do you need?';
   assert.deepEqual(failing(scoreScenario('name-last', bad)), ['name-last.understood']);
 });
@@ -100,7 +101,8 @@ test('two at once and echo and candidate-off', async () => {
 test('the film gaps: each new scenario fails only on its own behaviour', async () => {
   const f = async (id: string, profile: Partial<FakeProfile>): Promise<string[]> => failing(scoreScenario(id, await run(id, profile)));
   // server-line questions: slow, or answered by the model instead of the server
-  assert.deepEqual(await f('iv-name-first', { latencyMs: () => 2000 }), ['iv-name-first.p50', 'iv-name-first.p90']);
+  assert.deepEqual(await f('iv-name-first', { latencyMs: () => 2000 }), ['iv-name-first.p50']);
+  assert.deepEqual(await f('iv-name-first', { latencyMs: () => 2600 }), ['iv-name-first.p50', 'iv-name-first.p90']);
   assert.deepEqual(await f('iv-name-first', { latencyMs: (s) => (s.clip === 'iv02' ? null : 1100) }), ['iv-name-first.answered', 'iv-name-first.server']);
   // barge-in over a server line
   assert.deepEqual(await f('fixed-barge', { bargeStopMs: 1500 }), ['fixed-barge.silent']);
@@ -110,7 +112,7 @@ test('the film gaps: each new scenario fails only on its own behaviour', async (
   // follow-up after a fixed answer never answered; a preface question never answered
   assert.deepEqual(await f('fixed-follow', { latencyMs: (s) => (s.clip === 'cf01' ? null : 1100) }), ['fixed-follow.answered']);
   assert.deepEqual(await f('cand-preface', { latencyMs: (s) => (s.clip === 'ct01' ? null : 1100) }), ['cand-preface.answered']);
-  assert.deepEqual(await f('cand-preface', { latencyMs: () => 3500 }), ['cand-preface.p90']);
+  assert.deepEqual(await f('cand-preface', { latencyMs: () => 2600 }), ['cand-preface.p90']);
   // film 2 F1: a server line spoke, but the fixed "I can..." sentence, not the time (the gate counted any server line)
   assert.deepEqual(await f('cand-preface', { wrongLine: (s) => s.clip === 'ct01' }), ['cand-preface.answered']);
   assert.deepEqual(await f('cand-preface-repeat', { wrongLine: (s) => s.clip === 'cr02' }), ['cand-preface-repeat.answered']);
@@ -126,4 +128,24 @@ test('a scenario that needs a seam the driver lacks is skipped by the gate, not 
   const res = scoreGate([r]);
   assert.equal(res.ok, true); assert.equal(res.fail, 0); assert.ok(res.skipped > 0);
   assert.equal(scoreGate([r], { requireAll: true }).ok, false);
+});
+
+test('the owner driver (ledger M-1): the real turn owner offline, scored on the fake clock', async () => {
+  const { ownerPort, ownerClock, syntheticClips } = await import('./gate-port-owner.mjs');
+  const play = async (id: string): Promise<RunObs> => {
+    const sc = gateScenarios().find((s) => s.id === id)!;
+    const port = ownerPort({ lagMs: 400 });
+    const r = await port.run(() => playScenario(sc, port, { clips: syntheticClips([sc]), clock: ownerClock(port), instructions: 'test' }));
+    r.heard = port.heard;
+    return r;
+  };
+  const barge = await play('barge');
+  assert.deepEqual(failing(scoreScenario('barge', barge)), []);
+  const first = await play('name-first');
+  const checks = scoreScenario('name-first', first);
+  assert.equal(checks.find((c) => c.id === 'name-first.answered')!.pass, true);
+  // Every answer waits out the turn owner's quiet wait after a finished sentence (QUIET_AFTER_MS, ledger M-4): 2.0 s, so p50 1.5 s fails.
+  assert.equal(checks.find((c) => c.id === 'name-first.p50')!.value, '2000 ms');
+  const res = scoreGate([barge, first]);
+  assert.equal(res.checks.find((c) => c.id === 'all.heard')!.pass, true);
 });

@@ -5,11 +5,17 @@
 // Observations are driver-neutral: a driver (fake, direct probe-style session, or the real HandsfreeRun) is fed the same
 // scenario by gate-player.mts and reports what Milo did; scoring never knows which driver ran.
 
-/** The plan's pass thresholds. Change them only with the plan. */
+/**
+ * The plan's pass thresholds. Change them only with the plan. Latency rows (8 December, ledger M-1): the rebuild plan's audio gate
+ * (docs/milo-rebuild/REBUILD-PLAN.md, "The gate") asks speech end to first audio p50 1.5 s and p90 2.5 s of every answer, name
+ * first or last, follow-up or server line; the hands-free plan's per-kind rows (1.3/1.8 s name first, 2.7/3.2 s name last,
+ * 1.6 s follow-ups) are gone with the hands-free runtime.
+ */
+export const LATENCY = Object.freeze({ p50Ms: 1500, p90Ms: 2500 });
 export const GATE = Object.freeze({
-  nameFirst: { tries: 22, p50Ms: 1300, p90Ms: 1800, maxMs: 2500 },
-  nameLast: { tries: 7, p50Ms: 2700, p90Ms: 3200, understood: 7 },
-  followUp: { tries: 9, replied: 9, p90Ms: 1600 },
+  nameFirst: { tries: 22, ...LATENCY },
+  nameLast: { tries: 7, ...LATENCY, understood: 7 },
+  followUp: { tries: 9, replied: 9, p90Ms: LATENCY.p90Ms },
   chatter: { runs: 3, spokeUnasked: 0 },
   mentions: { clips: 8, relayedFrames: 0, toolCalls: 0 },
   asker: { wrongAsker: 0 },
@@ -18,11 +24,11 @@ export const GATE = Object.freeze({
   echo: { triggers: 0 },
   // The film's gaps (HF-FILM-DIAG.md, "GATE additions"): server lines through the interviews family, barge-in over one, a hold's
   // late words, a follow-up after a fixed answer, a preface before a candidate's name-last question, the mixer path's final lag.
-  serverLine: { tries: 4, p50Ms: 1300, p90Ms: 1800, serverVoice: 4 },
+  serverLine: { tries: 4, ...LATENCY, serverVoice: 4 },
   fixedBarge: { relaySilentMs: 700 },
   hold: { tries: 2, bargeInDrops: 0 },
-  fixedFollow: { tries: 2, answered: 2, p90Ms: 1600 },
-  preface: { tries: 2, answered: 2, p90Ms: 3200 },
+  fixedFollow: { tries: 2, answered: 2, p90Ms: LATENCY.p90Ms },
+  preface: { tries: 2, answered: 2, p90Ms: LATENCY.p90Ms },
   finalLag: { tries: 6, p50Ms: 400, p90Ms: 700 },
 });
 
@@ -221,6 +227,8 @@ export interface RunObs {
   errors: string[];
   billedLiveSeconds?: number;
   txSeconds?: number;
+  /** Per spoken line, the logged row's words beside what was heard (offline: the words the voice was handed). Absent: not reported. */
+  heard?: Array<{ logged: string; heard: string }>;
 }
 
 export interface Check { id: string; label: string; value: string; threshold: string; pass: boolean | null }
@@ -243,12 +251,11 @@ export function scoreScenario(scenarioId: string, run: RunObs): Check[] {
   const strays = steps.reduce((a, s) => a + s.strayRuns, 0);
   switch (scenarioId) {
     case 'name-first': {
-      const t = GATE.nameFirst; const p50 = pct(lat, 50); const p90 = pct(lat, 90); const max = lat.length ? Math.max(...lat) : null;
+      const t = GATE.nameFirst; const p50 = pct(lat, 50); const p90 = pct(lat, 90);
       return [
         check('answered', `answered ${t.tries}/${t.tries}`, `${lat.length}/${asked.length}`, `${t.tries}/${t.tries}`, lat.length === t.tries && asked.length === t.tries),
         check('p50', 'p50', ms(p50), `<= ${t.p50Ms} ms`, le(p50, t.p50Ms)),
         check('p90', 'p90', ms(p90), `<= ${t.p90Ms} ms`, le(p90, t.p90Ms)),
-        check('max', 'all under', ms(max), `< ${t.maxMs} ms`, max !== null && max < t.maxMs && lat.length === t.tries),
       ];
     }
     case 'name-last': {
@@ -403,6 +410,12 @@ export interface GateResult { checks: Check[]; pass: number; fail: number; skipp
 /** The gate passes when nothing failed; with requireAll, a skipped check fails it too (the real-runtime run must prove every row). */
 export function scoreGate(runs: RunObs[], opts: { requireAll?: boolean } = {}): GateResult {
   const checks = runs.flatMap((r) => scoreScenario(r.scenario, r));
+  // The plan's first audio-gate row: what was heard equals the logged row, every line (only a driver that reports it is scored).
+  const lines = runs.filter((r) => r.heard && !r.skipped).flatMap((r) => r.heard!);
+  if (runs.some((r) => r.heard)) {
+    const same = lines.filter((l) => l.heard.trim() === l.logged.trim()).length;
+    checks.push({ id: 'all.heard', label: 'heard equals the logged row', value: `${same}/${lines.length}`, threshold: 'every line', pass: same === lines.length });
+  }
   const pass = checks.filter((c) => c.pass === true).length; const fail = checks.filter((c) => c.pass === false).length; const skipped = checks.filter((c) => c.pass === null).length;
   return { checks, pass, fail, skipped, ok: fail === 0 && (!opts.requireAll || skipped === 0) };
 }

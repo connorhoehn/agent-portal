@@ -35,7 +35,7 @@ export interface FakeProfile {
 }
 
 export const idealProfile: FakeProfile = {
-  latencyMs: (s) => (s.answer && /tokyo|madrid/.test(s.answer) ? 1200 : s.clip && /^n\d\d$|^h0[12]$/.test(s.clip) ? 2400 : s.clip && /^f\d\d$/.test(s.clip) ? 1100 : 1150),
+  latencyMs: (s) => (s.answer && /tokyo|madrid/.test(s.answer) ? 1200 : s.clip && /^n\d\d$|^h0[12]$/.test(s.clip) ? 1400 : s.clip && /^f\d\d$/.test(s.clip) ? 1100 : 1150),
   talkMs: 1800,
   leakFrames: () => 0,
   askedBy: (s) => s.speaker,

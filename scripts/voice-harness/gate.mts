@@ -4,8 +4,9 @@
 //   cd middleware && npx tsx ../scripts/voice-harness/gate.mts --driver fake                         scripted, no key, instant
 //   cd middleware && npx tsx ../scripts/voice-harness/gate.mts --driver direct --clips <dir> --env-file <path> --out <rows.jsonl>
 //        [--only id,id] [--ledger <spend.json>] [--cap 1] [--yes]                                     live, probe-style baseline
-//   --driver runtime: the old hands-free runtime it drove was deleted (ledger M-3); every scenario is skipped until a turn-owner
-//   port exists (ledger M-1, the audio gate).
+//   cd middleware && npx tsx ../scripts/voice-harness/gate.mts --driver owner [--lag 400] [--clips <dir>] [--out <rows.jsonl>]
+//        the real turn owner on the fake clock, offline (gate-port-owner.mts): scripted Decide, tone voice, no spend
+//   --driver runtime: the old hands-free runtime it drove was deleted (ledger M-3); use --driver owner.
 // Drivers: fake = gate-port-fake.mts (the plan's ideal behaviour; proves the harness); direct = gate-port-direct.mts (one Live
 // session + a transcription stream per person + a small router: the BASELINE the runtime must beat).
 // Without --yes a live run only prints its plan and cost estimate. The cost is about $0.7 a full direct run (one live session
@@ -51,6 +52,25 @@ async function main(): Promise<number> {
       const clips: Record<string, Buffer> = {};
       for (const s of sc.steps) if (s.clip) clips[s.clip] = Buffer.alloc(4_800 * 20);
       runs.push(await playScenario(sc, fakePort(), { clips, clock: virtualClock(), instructions: INSTRUCTIONS }));
+    }
+  } else if (driver === 'owner') {
+    // The turn owner offline (ledger M-1). Recorded clips when given (their lengths), else 400 ms a word of loud frames.
+    const { ownerPort, ownerClock, syntheticClips } = await import('./gate-port-owner.mjs');
+    const clipsDir = opt('--clips'); const lagMs = Number(opt('--lag', '400'));
+    const { readWav } = clipsDir ? await import('./lib.mjs') : { readWav: null };
+    const synth = syntheticClips(scenarios);
+    for (const sc of scenarios) {
+      // The final's lag is set here, not measured: those two rows are the live run's.
+      if (sc.id === 'final-lag' || sc.id === 'mixer-lag') {
+        runs.push({ scenario: sc.id, steps: sc.steps.map((s, i) => emptyStep(i, s)), skipped: 'the final lag is set offline (--lag), not measured', errors: [] });
+        continue;
+      }
+      const clips: Record<string, Buffer> = {};
+      for (const s of sc.steps) if (s.clip) clips[s.clip] ??= readWav ? readWav(`${clipsDir}/${s.clip}.wav`) : synth[s.clip]!;
+      const port = ownerPort({ lagMs });
+      const r = await port.run(() => playScenario(sc, port, { clips, clock: ownerClock(port), instructions: INSTRUCTIONS }));
+      r.heard = port.heard;
+      runs.push(r);
     }
   } else if (driver === 'direct' || driver === 'runtime') {
     const clipsDir = opt('--clips'); const envFile = opt('--env-file');
