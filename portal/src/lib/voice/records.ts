@@ -966,7 +966,16 @@ async function planUpdateKind(kind: string, field: string, value: unknown, field
       return mk(`Resolve the follow-up ${named}`, [response], 'POST', `/api/assessment/feedback/${id}/resolve`, { response }, `Resolved ${row.title}`);
     }
     case 'request.status':
-      if (value !== 'withdrawn') return { result: refused('An access request is only withdrawn by voice.') };
+      if (value === 'revoked') {
+        // CO-2: an active grant is revoked through Access's record actions: proposed (nothing written), applied on the confirm.
+        const reason = str(fields['reason']) ?? str(fields['note']);
+        const checked = await registryCheckAt(ctx, '/api/access/actions', { action: 'access.revoke', args: { requestId: row.id, ...(reason ? { reason } : {}) } });
+        if ('result' in checked) return checked;
+        const send = checked.send;
+        return card(`Revoke ${row.title}`, ['The person loses this access now and is told why.', `Why: ${reason}`],
+          { key: `${send.method} ${send.url} ${JSON.stringify(send.body)}`, send, done: `Revoked ${row.title}`, result: { ref: `${kind}:${row.id}`, status: 'revoked' }, ...(row.href ? { href: row.href } : {}), registry: true });
+      }
+      if (value !== 'withdrawn') return { result: refused('An access request is withdrawn or, an active grant, revoked by voice.') };
       if (dig(row.raw, 'can.withdraw') !== true) return { result: refused(`${named} cannot be withdrawn now.`) };
       return mk(`Withdraw your request for ${row.title}`, ['Its approvers stop seeing it.'], 'POST', `/api/access/requests/${id}/withdraw`, {}, `Withdrew ${row.title}`);
     case 'delegation.status':
@@ -988,7 +997,11 @@ async function planUpdateKind(kind: string, field: string, value: unknown, field
  * asks for, and its card sends the registry's apply only once the person confirms.
  */
 async function registryCheck(ctx: ToolContext, initiativeId: string, operation: { action: string; args: Rec }): Promise<{ send: Send } | { result: ToolResult }> {
-  const base = `/api/graph/projects/${enc(initiativeId)}/actions`;
+  return registryCheckAt(ctx, `/api/graph/projects/${enc(initiativeId)}/actions`, operation);
+}
+
+/** The same propose-then-apply check against any registry's routes (the initiative's, or Access's /api/access/actions). */
+async function registryCheckAt(ctx: ToolContext, base: string, operation: { action: string; args: Rec }): Promise<{ send: Send } | { result: ToolResult }> {
   let res: Response;
   try {
     res = await ctx.fetch(`${base}/proposal`, { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ operations: [operation] }) });
@@ -1148,8 +1161,9 @@ const planUpdate: VoiceToolPlanner = async (args, ctx) => {
   const fields = (args['fields'] as Rec | undefined) ?? {};
   const given = Object.keys(fields).filter((k) => k !== 'response' && k !== 'reason');
   const field = given[0];
-  // `reason` goes only with a work item's cancel: the registry asks for it (CO-2, AG-8).
-  const reasonFits = fields['reason'] === undefined || (parsed.kind === 'work-item' && fields['status'] === 'cancelled');
+  // `reason` goes only with a work item's cancel or an access grant's revoke: the registry asks for it (CO-2, AG-8).
+  const reasonFits = fields['reason'] === undefined || (parsed.kind === 'work-item' && fields['status'] === 'cancelled')
+    || (parsed.kind === 'request' && fields['status'] === 'revoked');
   if (given.length !== 1 || !field || !(field in allowed) || !reasonFits || (fields['response'] !== undefined && parsed.kind !== 'feedback')) {
     return { result: refused(`A ${parsed.kind.replace(/-/g, ' ')} takes one change here: ${Object.keys(allowed).join(' or ')}.`) };
   }

@@ -1019,14 +1019,14 @@ export const VOICE_TOOLS: readonly VoiceTool[] = [
     parameters: obj({
       ref: str('A ref, a position in the last result, a row in view by name, or "report:program" (Assessment\'s program report).', { minLength: 1, maxLength: 200 }),
       fields: obj({
-        status: str('work-item: open to cancelled; finding: dismissed; run: stopped (Assessment), cancelled (Pipelines); feedback: resolved, dismissed; request: withdrawn; delegation: ended.', { enum: ['open', 'in_progress', 'in_review', 'done', 'cancelled', 'dismissed', 'stopped', 'resolved', 'withdrawn', 'ended'] }),
+        status: str('work-item: open to cancelled; finding: dismissed; run: stopped (Assessment), cancelled (Pipelines); feedback: resolved, dismissed; request: withdrawn, revoked; delegation: ended.', { enum: ['open', 'in_progress', 'in_review', 'done', 'cancelled', 'dismissed', 'stopped', 'resolved', 'withdrawn', 'revoked', 'ended'] }),
         assignee: str('The owner by name ("me": the user).', { minLength: 1, maxLength: 120 }),
         sprint: str('"this", "next", "none" or a name.', { minLength: 1, maxLength: 80 }),
         note: str('A brief note.', { minLength: 1, maxLength: 2000 }),
         context: str('A decision, ref or topic.', { minLength: 1, maxLength: 200 }),
         lead: str('initiative: by name.', { minLength: 1, maxLength: 120 }),
         response: str('feedback resolved: the response.', { minLength: 1, maxLength: 2000 }),
-        reason: str('cancel: why.'),
+        reason: str('cancel, revoke: why.'),
         paused: { type: 'boolean', description: 'true pauses, false resumes.' },
         reviewed: str('Its result.', { enum: ['accept', 'reject'] }),
         requeued: { type: 'boolean', description: 'true reruns a failed or cancelled job.' },
