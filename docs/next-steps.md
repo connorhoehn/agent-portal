@@ -390,7 +390,7 @@ The rule everywhere: `INSECURE_DEV_MODE=true` is the opt-in, `NODE_ENV=productio
 
 ### Still open, in order
 
-Removed on 2 December 2026: this was the open list as of 8 November. Its open items are ledger rows now (deploy P-1 and P-22, the microVM runner, CI, the k8s manifests P-7, known flakes); the closed ones are recorded in the sweeps below and in the version history.
+Removed on 2 December 2026: this was the open list as of 8 November. Its open items are ledger rows now (deploy P-1 and P-22, the microVM runner, CI, the k8s manifests' placeholders, now noted in `k8s/README.md`, known flakes); the closed ones are recorded in the sweeps below and in the version history.
 
 ### Sweep 9 (9 November, evening)
 
