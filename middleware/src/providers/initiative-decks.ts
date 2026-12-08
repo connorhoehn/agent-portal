@@ -39,6 +39,7 @@ import { str, maybe, iso, summaryOf, type DeckPreviewOut, type DeckRevisionSumma
 import { clip } from '../lib/deck-shared/plan.js';
 import { buildInitiativeDeckFacts, buildInitiativeDraftInput, type InitiativeDeckSource } from '../lib/initiative-deck/facts.js';
 import { canReadBudgets } from '../lib/budget-read-tier.js';
+import { DECK_PREVIEW_EXPIRED, heldDeckPreview, holdDeckPreview, markDeckPreviewSaved, type HeldDeckBuild } from '../lib/tenant-deck-previews.js';
 import { briefLine, readBrief, resolveBrief, type DeckBrief } from '../lib/initiative-deck/brief.js';
 
 /** The agent that drafts this tenant's narrative slides. */
@@ -189,9 +190,10 @@ export const getRevisionSpec = (deckId: string, revisionId: string, viewer: Deck
  * in the title slide's notes and the revision summary, and answered back as
  * `brief: { words, window }`. The facts stay the record's.
  */
-export async function createDeck(
-  projectId: string, body: { title?: unknown; narrative?: unknown; includeBudget?: unknown; brief?: unknown }, viewer: DeckViewer, sub: string | null,
-): Promise<Result<{ deckId: string; revisionId: string; includesBudget: boolean; narrative: NarrativeOutcome; brief: DeckBrief | null }>> {
+type InitiativeBuildBody = { title?: unknown; narrative?: unknown; includeBudget?: unknown; brief?: unknown };
+
+/** The status deck as the record and the drafter make it now — validated, nothing stored. */
+async function buildDeck(projectId: string, body: InitiativeBuildBody, viewer: DeckViewer, sub: string | null): Promise<Result<HeldDeckBuild & { includesBudget: boolean; brief: DeckBrief | null }>> {
   if (body.title !== undefined && (typeof body.title !== 'string' || body.title.length > 120)) {
     return { ok: false, status: 400, reason: 'title must be a string of at most 120 characters' };
   }
@@ -215,11 +217,18 @@ export async function createDeck(
   const summary = brief ? `${drafted.summary} ${briefLine(brief)}` : drafted.summary;
   const valid = validateDeckSpec(spec);
   if (!valid.ok) return { ok: false, status: 400, reason: 'the generated deck is not valid', details: { errors: valid.errors } };
+  return { ok: true, value: {
+    spec: valid.spec, summary, outcome, includesBudget: includeBudget, brief,
+    label: requested && outcome.status !== 'unavailable' ? 'Generated with narrative' : 'Generated from initiative',
+  } };
+}
 
+/** Stores a built status deck as a new deck with its first version. */
+async function storeDeck(projectId: string, built: HeldDeckBuild & { includesBudget: boolean }, sub: string | null): Promise<Result<{ deckId: string; revisionId: string }>> {
   const deckId = initiativeDeckRevisions.newArtifactId();
   const finishCreation = trackInitiativeDeckCreation(deckId);
   try {
-    await initiativeDeckStore.insertDeck({ id: deckId, projectId, title: valid.spec.title, includesBudget: includeBudget, createdBy: sub, headRevisionId: null });
+    await initiativeDeckStore.insertDeck({ id: deckId, projectId, title: built.spec.title, includesBudget: built.includesBudget, createdBy: sub, headRevisionId: null });
     const removeNewMockOrphan = () => {
       if (!config.mock.aurora) return;
       const rows = initiativeDecksFixture.rows();
@@ -229,14 +238,54 @@ export async function createDeck(
     let appended: Awaited<ReturnType<typeof initiativeDeckStore.appendRevision>>;
     try {
       appended = await initiativeDeckStore.appendRevision({
-        id: initiativeDeckRevisions.newRevisionId(), deckId, baseRevisionId: null,
-        label: requested && outcome.status !== 'unavailable' ? 'Generated with narrative' : 'Generated from initiative',
-        spec: valid.spec, lockedSlideIds: [], producedBy: 'generated', createdBy: sub, summary: clip(summary, 800),
+        id: initiativeDeckRevisions.newRevisionId(), deckId, baseRevisionId: null, label: built.label,
+        spec: built.spec, lockedSlideIds: [], producedBy: 'generated', createdBy: sub, summary: clip(built.summary, 800),
       });
     } catch (error) { removeNewMockOrphan(); throw error; }
     if (!appended.ok) { removeNewMockOrphan(); return { ok: false, status: 409, reason: 'the deck changed while it was generated' }; }
-    return { ok: true, value: { deckId, revisionId: appended.revision.id, includesBudget: includeBudget, narrative: outcome, brief } };
+    return { ok: true, value: { deckId, revisionId: appended.revision.id } };
   } finally { finishCreation(); }
+}
+
+export async function createDeck(
+  projectId: string, body: InitiativeBuildBody, viewer: DeckViewer, sub: string | null,
+): Promise<Result<{ deckId: string; revisionId: string; includesBudget: boolean; narrative: NarrativeOutcome; brief: DeckBrief | null }>> {
+  const built = await buildDeck(projectId, body, viewer, sub);
+  if (!built.ok) return built;
+  const stored = await storeDeck(projectId, built.value, sub);
+  if (!stored.ok) return stored;
+  return { ok: true, value: { ...stored.value, includesBudget: built.value.includesBudget, narrative: built.value.outcome, brief: built.value.brief } };
+}
+
+/**
+ * A dry run (`/deck` before Save deck, CO-6): the deck built and drawn, held for this requester, nothing stored.
+ * Save deck sends `previewId` back to `savePreviewedDeck`.
+ */
+export async function previewNewDeck(
+  projectId: string, body: InitiativeBuildBody, viewer: DeckViewer, sub: string | null,
+): Promise<Result<DeckPreviewOut & { previewId: string; title: string; includesBudget: boolean; narrative: NarrativeOutcome; brief: DeckBrief | null }>> {
+  const built = await buildDeck(projectId, body, viewer, sub);
+  if (!built.ok) return built;
+  const drawn = shared.previewSpec(built.value.spec, 'orgiq');
+  if (!drawn.ok) return drawn;
+  const previewId = holdDeckPreview('orgiq', projectId, sub, built.value);
+  return { ok: true, value: { ...drawn.value, previewId, title: built.value.spec.title, includesBudget: built.value.includesBudget, narrative: built.value.outcome, brief: built.value.brief } };
+}
+
+/** Save deck: stores the held preview as it was seen; a repeated save answers with the same deck (`created: false`). */
+export async function savePreviewedDeck(
+  projectId: string, previewId: string, viewer: DeckViewer, sub: string | null,
+): Promise<Result<{ deckId: string; revisionId: string; created: boolean }>> {
+  const hold = heldDeckPreview('orgiq', projectId, sub, previewId);
+  if (!hold) return { ok: false, status: 404, reason: DECK_PREVIEW_EXPIRED };
+  if (hold.saved) return { ok: true, value: { ...hold.saved, created: false } };
+  const build = hold.build as HeldDeckBuild & { includesBudget: boolean };
+  // Budget figures read at build time are stored only while the caller still reads at the budgets tier.
+  if (build.includesBudget && !viewer.canReadBudgets) return { ok: false, status: 409, reason: 'This preview carries budget figures you can no longer read. Run /deck again.' };
+  const stored = await storeDeck(projectId, build, sub);
+  if (!stored.ok) return stored;
+  markDeckPreviewSaved(previewId, stored.value);
+  return { ok: true, value: { ...stored.value, created: true } };
 }
 
 // ─── Person edits, preview, file ─────────────────────────────────────────────

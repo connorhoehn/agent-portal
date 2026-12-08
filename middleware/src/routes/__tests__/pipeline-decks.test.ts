@@ -556,3 +556,33 @@ describe('run report deck — template reads, the layout gallery and a checked p
     expect((await request(app).get(`/api/pipelines/decks/${made.body.deckId}`)).body.activeRevisionId).toBe(made.body.revisionId);
   });
 });
+
+// CO-6: `/deck` previews first — a dry run draws the slides and stores nothing; Save deck stores what was seen.
+describe('run report deck — a dry run before Save deck', () => {
+  it('a dry run stores nothing; Save deck stores it once, for its requester only; a reader can do neither', async () => {
+    const runId = await pickRun();
+    const url = `/api/pipelines/runs/${encodeURIComponent(runId)}/decks`;
+    const op = as('operator');
+    const before = (await request(op).get('/api/pipelines/decks')).body.length;
+    const dry = await request(op).post(url).send({ dryRun: true, title: 'Weekly run review' });
+    expect(dry.status).toBe(200);
+    expect(dry.body.previewId).toMatch(/^dpv-/);
+    expect(dry.body.title).toBe('Weekly run review');
+    expect(dry.body.slides.length).toBeGreaterThan(0);
+    expect(typeof dry.body.slides[0].svg).toBe('string');
+    expect((await request(op).get('/api/pipelines/decks')).body.length).toBe(before);
+
+    expect((await request(as('author')).post(url).send({ previewId: dry.body.previewId })).status).toBe(404); // another person's preview
+    expect((await request(as('pipeline-reader')).post(url).send({ dryRun: true })).status).toBe(403);
+    expect((await request(op).post(url).send({ previewId: 'nope' })).status).toBe(400);
+
+    const saved = await request(op).post(url).send({ previewId: dry.body.previewId });
+    expect(saved.status).toBe(201);
+    const again = await request(op).post(url).send({ previewId: dry.body.previewId });
+    expect(again.status).toBe(200);
+    expect(again.body).toMatchObject({ deckId: saved.body.deckId, created: false });
+    expect((await request(op).get('/api/pipelines/decks')).body.length).toBe(before + 1);
+    const detail = (await request(op).get(`/api/pipelines/decks/${saved.body.deckId}`)).body;
+    expect(detail.title).toBe('Weekly run review');
+  });
+});

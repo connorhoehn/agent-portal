@@ -21,6 +21,7 @@ import * as decks from '../providers/pipeline-decks.js';
 import { notifyPipelinesWorkGraphChanged } from '../lib/work-graph/live.js';
 import { inPipelinesScope, pipelinesScope } from '../lib/pipelines-scope.js';
 import { loadProjection } from '../providers/pipeline-runs.js';
+import { isDeckPreviewId } from '../lib/tenant-deck-previews.js';
 
 export const pipelineDecksRouter: Router = Router();
 
@@ -76,11 +77,29 @@ const h = makeDeckHandlers({
 pipelineDecksRouter.post('/runs/:id/decks', asyncHandler(async (req, res) => {
   await deckWriteAuthority('pipelines', { tenant: 'pipelines', runId: String(req.params['id'] ?? '') }, req, 'build');
   const body = (req.body ?? {}) as Record<string, unknown>;
+  const runId = String(req.params['id'] ?? '');
+  const sub = req.session?.sub ?? null;
+  // CO-6: `/deck` previews first. `dryRun` builds and draws the deck and stores nothing (200); Save deck sends the
+  // preview's id back and the held build is stored as it was seen (201, or 200 with created: false on a repeat).
+  if (body['dryRun'] === true) {
+    const drawn = await decks.previewNewDeck(runId, body, sub);
+    if (!drawn.ok) { sendFail(res, drawn); return; }
+    res.json(drawn.value);
+    return;
+  }
+  if (body['previewId'] !== undefined) {
+    if (!isDeckPreviewId(body['previewId'])) { res.status(400).json({ error: 'previewId is not a deck preview id' }); return; }
+    const saved = await decks.savePreviewedDeck(runId, body['previewId'], sub);
+    if (!saved.ok) { sendFail(res, saved); return; }
+    if (saved.value.created) void notifyPipelinesWorkGraphChanged(runId, 'deck');
+    res.status(saved.value.created ? 201 : 200).json(saved.value);
+    return;
+  }
   const result = body['templateId'] !== undefined
-    ? await decks.createDeckFromTemplate(String(req.params['id'] ?? ''), body, req.session?.sub ?? null)
-    : await decks.createDeck(String(req.params['id'] ?? ''), body, req.session?.sub ?? null);
+    ? await decks.createDeckFromTemplate(runId, body, sub)
+    : await decks.createDeck(runId, body, sub);
   if (!result.ok) { sendFail(res, result); return; }
-  void notifyPipelinesWorkGraphChanged(String(req.params['id'] ?? ''), 'deck');
+  void notifyPipelinesWorkGraphChanged(runId, 'deck');
   res.status(201).json(result.value);
 }));
 

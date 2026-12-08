@@ -538,3 +538,26 @@ describe('initiative status deck — a brief and its sprint window (G55)', () =>
     expect((await request(as('member')).post(`${BASE}/projects/${PID}`).send({ narrative: true, brief: 'progress this past sprint' })).status).toBe(403);
   });
 });
+
+// CO-6: `/deck` previews first — a dry run draws the slides and stores nothing; Save deck stores what was seen.
+describe('initiative status deck — a dry run before Save deck', () => {
+  it('a dry run stores nothing; Save deck stores it once, for its requester only; a member can do neither', async () => {
+    const sme = as('sme');
+    const before = (await request(sme).get(`${BASE}?projectId=${PID}`)).body.length;
+    const dry = await request(sme).post(`${BASE}/projects/${PID}`).send({ dryRun: true, title: 'Auth status' });
+    expect(dry.status).toBe(200);
+    expect(dry.body).toMatchObject({ title: 'Auth status', includesBudget: false });
+    expect(dry.body.previewId).toMatch(/^dpv-/);
+    expect(dry.body.slides.length).toBeGreaterThan(0);
+    expect((await request(sme).get(`${BASE}?projectId=${PID}`)).body.length).toBe(before);
+
+    expect((await request(as('member')).post(`${BASE}/projects/${PID}`).send({ dryRun: true })).status).toBe(403);
+    expect((await request(as('program-owner')).post(`${BASE}/projects/${PID}`).send({ previewId: dry.body.previewId })).status).toBe(404);
+
+    const saved = await request(sme).post(`${BASE}/projects/${PID}`).send({ previewId: dry.body.previewId });
+    expect(saved.status).toBe(201);
+    expect((await request(sme).post(`${BASE}/projects/${PID}`).send({ previewId: dry.body.previewId })).body).toMatchObject({ deckId: saved.body.deckId, created: false });
+    expect((await request(sme).get(`${BASE}?projectId=${PID}`)).body.length).toBe(before + 1);
+    expect((await request(sme).get(`${BASE}/${saved.body.deckId}`)).body.title).toBe('Auth status');
+  });
+});

@@ -34,6 +34,7 @@ import {
 } from '../lib/flow-runs/index.js';
 import { buildRunDeckFacts, buildRunDraftInput, runName, type RunDeckSource } from '../lib/pipeline-deck/facts.js';
 import type { Run } from '../lib/pipeline-runs.js';
+import { DECK_PREVIEW_EXPIRED, heldDeckPreview, holdDeckPreview, markDeckPreviewSaved, type HeldDeckBuild } from '../lib/tenant-deck-previews.js';
 
 /** The agent that drafts this tenant's narrative slides. */
 const DRAFTER_AGENT_ID = 'orgiq-assessment-drafter';
@@ -126,9 +127,10 @@ export const getRevisionSpec = (deckId: string, revisionId: string): Promise<Dec
 
 // ─── Generation ──────────────────────────────────────────────────────────────
 
-export async function createDeck(
-  runId: string, body: { title?: unknown; narrative?: unknown }, sub: string | null,
-): Promise<Result<{ deckId: string; revisionId: string; narrative: NarrativeOutcome }>> {
+type RunBuildBody = { title?: unknown; narrative?: unknown };
+
+/** The run report deck as the run projection and the drafter make it now — validated, nothing stored. */
+async function buildDeck(runId: string, body: RunBuildBody, sub: string | null): Promise<Result<HeldDeckBuild>> {
   if (body.title !== undefined && (typeof body.title !== 'string' || body.title.length > 120)) {
     return { ok: false, status: 400, reason: 'title must be a string of at most 120 characters' };
   }
@@ -144,16 +146,51 @@ export async function createDeck(
   );
   const valid = validateDeckSpec(spec);
   if (!valid.ok) return { ok: false, status: 400, reason: 'the generated deck is not valid', details: { errors: valid.errors } };
+  return { ok: true, value: { spec: valid.spec, summary, outcome, label: requested && outcome.status !== 'unavailable' ? 'Generated with narrative' : 'Generated from run' } };
+}
 
+async function storeDeck(runId: string, built: HeldDeckBuild, sub: string | null): Promise<Result<{ deckId: string; revisionId: string }>> {
   const deckId = pipelineDeckRevisions.newArtifactId();
-  await pipelineDeckStore.insertDeck({ id: deckId, runId, title: valid.spec.title, createdBy: sub, headRevisionId: null });
+  await pipelineDeckStore.insertDeck({ id: deckId, runId, title: built.spec.title, createdBy: sub, headRevisionId: null });
   const appended = await pipelineDeckStore.appendRevision({
-    id: pipelineDeckRevisions.newRevisionId(), deckId, baseRevisionId: null,
-    label: requested && outcome.status !== 'unavailable' ? 'Generated with narrative' : 'Generated from run',
-    spec: valid.spec, lockedSlideIds: [], producedBy: 'generated', createdBy: sub, summary: clip(summary, 800),
+    id: pipelineDeckRevisions.newRevisionId(), deckId, baseRevisionId: null, label: built.label,
+    spec: built.spec, lockedSlideIds: [], producedBy: 'generated', createdBy: sub, summary: clip(built.summary, 800),
   });
   if (!appended.ok) return { ok: false, status: 409, reason: 'the deck changed while it was generated' };
-  return { ok: true, value: { deckId, revisionId: appended.revision.id, narrative: outcome } };
+  return { ok: true, value: { deckId, revisionId: appended.revision.id } };
+}
+
+export async function createDeck(
+  runId: string, body: RunBuildBody, sub: string | null,
+): Promise<Result<{ deckId: string; revisionId: string; narrative: NarrativeOutcome }>> {
+  const built = await buildDeck(runId, body, sub);
+  if (!built.ok) return built;
+  const stored = await storeDeck(runId, built.value, sub);
+  if (!stored.ok) return stored;
+  return { ok: true, value: { ...stored.value, narrative: built.value.outcome } };
+}
+
+/** A dry run (`/deck` before Save deck, CO-6): built and drawn, held for this requester, nothing stored. */
+export async function previewNewDeck(
+  runId: string, body: RunBuildBody, sub: string | null,
+): Promise<Result<DeckPreviewOut & { previewId: string; title: string; narrative: NarrativeOutcome }>> {
+  const built = await buildDeck(runId, body, sub);
+  if (!built.ok) return built;
+  const drawn = shared.previewSpec(built.value.spec, 'pipelines');
+  if (!drawn.ok) return drawn;
+  const previewId = holdDeckPreview('pipelines', runId, sub, built.value);
+  return { ok: true, value: { ...drawn.value, previewId, title: built.value.spec.title, narrative: built.value.outcome } };
+}
+
+/** Save deck: stores the held preview as it was seen; a repeated save answers with the same deck (`created: false`). */
+export async function savePreviewedDeck(runId: string, previewId: string, sub: string | null): Promise<Result<{ deckId: string; revisionId: string; created: boolean }>> {
+  const hold = heldDeckPreview('pipelines', runId, sub, previewId);
+  if (!hold) return { ok: false, status: 404, reason: DECK_PREVIEW_EXPIRED };
+  if (hold.saved) return { ok: true, value: { ...hold.saved, created: false } };
+  const stored = await storeDeck(runId, hold.build, sub);
+  if (!stored.ok) return stored;
+  markDeckPreviewSaved(previewId, stored.value);
+  return { ok: true, value: { ...stored.value, created: true } };
 }
 
 // ─── Person edits, preview, file ─────────────────────────────────────────────

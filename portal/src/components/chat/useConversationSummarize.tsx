@@ -21,7 +21,7 @@ import ConversationApprovalCard from './ConversationApprovalCard';
 import { useWaitingApprovals } from './useWaitingApprovals';
 import SocialDeckCard from '../../pages/social/decks/SocialDeckCard';
 import TenantDeckCard from './TenantDeckCard';
-import { TENANT_DECK_PIPELINE_ID, tenantDeckAdapterOf, tenantDeckCommand, parseTenantDeckText } from './tenantDeck';
+import { TENANT_DECK_PIPELINE_ID, tenantDeckAdapterOf, tenantDeckCommand, type TenantDeckDraft } from './tenantDeck';
 import { DECK_WRITE_ACTION } from '../decks/deckApi';
 import { useCapabilities } from '../../lib/capabilities';
 import { DECK_PIPELINE_ID } from '../../pages/social/decks/socialDecksApi';
@@ -35,7 +35,7 @@ import { ASSISTANT_NAME } from '../../lib/assistantName.ts';
 
 const COMMANDS = [...CONVERSATION_CHAT_COMMANDS];
 
-interface HeldRun { runId: string; instruction: string; kind: 'summary' | 'deck' | 'tenantDeck' | 'agent' | ArtifactCommandName; at: string; notice?: string | null; preview?: boolean }
+interface HeldRun { runId: string; instruction: string; kind: 'summary' | 'deck' | 'tenantDeck' | 'agent' | ArtifactCommandName; at: string; notice?: string | null; draft?: TenantDeckDraft | null }
 
 export interface ConversationSummarize {
   /** The composer's slash commands with their handlers (ConversationComposer `commands`). */
@@ -63,11 +63,6 @@ const rememberDismissed = (runId: string): void => {
 };
 
 const RECENT_KIND = { summarize: 'summary', diagram: 'diagram', doc: 'doc', deck: 'deck', agent: 'agent' } as const;
-
-const parseTenantDeckPreview = (text: string): boolean => {
-  const request = parseTenantDeckText(text.trim().replace(/^\/deck\b/i, ''));
-  return typeof request !== 'string' && request.preview;
-};
 
 type RunOutcome = Awaited<ReturnType<ChatCommand['run']>> | null;
 
@@ -156,7 +151,7 @@ export function useConversationSummarize({ channel, userId, displayName, post, c
         const instruction = outcome.echo ?? text.trim();
         const kind = isAgentPipeline(outcome.pipelineId) ? 'agent' as const : outcome.pipelineId === TENANT_DECK_PIPELINE_ID ? 'tenantDeck' as const : outcome.pipelineId === DECK_PIPELINE_ID ? 'deck' as const : artifactKindOf(outcome.pipelineId) ?? 'summary' as const;
         setHeld(state => ({ channel, runs: [...(state.channel === channel ? state.runs : []), { runId: outcome.runId, instruction, kind, at: new Date().toISOString(),
-          ...(kind === 'tenantDeck' ? { notice: (outcome.card as { notice?: string | null } | undefined)?.notice ?? null, preview: parseTenantDeckPreview(text) } : {}) }] }));
+          ...(kind === 'tenantDeck' ? { notice: (outcome.card as { notice?: string | null } | undefined)?.notice ?? null, draft: (outcome.card as { draft?: TenantDeckDraft } | undefined)?.draft ?? null } : {}) }] }));
       }
       setError(null);
       return true;
@@ -206,7 +201,7 @@ export function useConversationSummarize({ channel, userId, displayName, post, c
       <ConversationSummaryCard bare runId={run.runId} instruction={withoutTrigger(run.instruction)} requestedBy={displayName}
         api={summarizeApi} onPost={post} onDismiss={() => dismiss(run.runId)} testIdPrefix={`${testIdPrefix}-summary`} />
     ) : run.kind === 'tenantDeck' ? (
-      <TenantDeckCard bare deckId={run.runId} channel={channel ?? ''} instruction={run.instruction} notice={run.notice ?? null} preview={!!run.preview}
+      <TenantDeckCard bare deckId={run.draft ? null : run.runId} draft={run.draft ?? null} channel={channel ?? ''} instruction={run.instruction} notice={run.notice ?? null}
         onPost={post} onDismiss={() => dismiss(run.runId)} />
     ) : run.kind === 'deck' ? (
       <SocialDeckCard bare runId={run.runId} instruction={withoutTrigger(run.instruction)} requestedBy={displayName}

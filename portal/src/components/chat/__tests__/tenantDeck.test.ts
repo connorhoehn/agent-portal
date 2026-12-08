@@ -21,11 +21,36 @@ test('/deck is routed per tenant by the channel, and nowhere else', () => {
   }
 });
 
-test('the library grammar: prompt is the title, --preview is read anywhere, #page tokens are dropped, --from is refused', () => {
-  assert.deepEqual(parseTenantDeckText(''), { preview: false });
-  assert.deepEqual(parseTenantDeckText('Q4 status --preview'), { title: 'Q4 status', preview: true });
-  assert.deepEqual(parseTenantDeckText('--preview Q4 #initiative:p-1 status'), { title: 'Q4 status', preview: true });
+test('the library grammar: prompt is the title, a preview unless --save, #page tokens are dropped, --from is refused', () => {
+  assert.deepEqual(parseTenantDeckText(''), { preview: true, save: false });
+  assert.deepEqual(parseTenantDeckText('Q4 status --preview'), { title: 'Q4 status', preview: true, save: false });
+  assert.deepEqual(parseTenantDeckText('--preview Q4 #initiative:p-1 status'), { title: 'Q4 status', preview: true, save: false });
+  assert.deepEqual(parseTenantDeckText('Q4 status --save'), { title: 'Q4 status', preview: false, save: true });
   assert.match(String(parseTenantDeckText('--from transcript')), /--from does not apply/);
+});
+
+test('CO-6: a typed /deck asks for a dry run and stores nothing; --save stores at once; Save deck sends the preview id back', async () => {
+  const calls: Array<{ url: string; body: unknown }> = [];
+  const prior = globalThis.fetch;
+  globalThis.fetch = (async (url: string, init: RequestInit) => {
+    const body = init.body ? JSON.parse(String(init.body)) : undefined;
+    calls.push({ url, body });
+    const out = body?.dryRun ? { previewId: 'dpv-1', title: 'Q4 status', slides: [{ id: 's1', svg: '<svg/>' }], warnings: [] }
+      : body?.previewId ? { deckId: 'ideck-1', revisionId: 'r1', created: true } : { deckId: 'ideck-2', revisionId: 'r2' };
+    return new Response(JSON.stringify(out), { status: body?.dryRun ? 200 : 201 });
+  }) as never;
+  try {
+    const ctx = { channel: 'orgiq:initiative:p-1', text: '/deck Q4 status', argumentText: 'Q4 status', deckWriter: true } as never;
+    const previewed = await tenantDeckCommand.run(ctx) as { runId: string; card: { draft: { previewId: string; slides: unknown[] } } };
+    assert.equal(previewed.runId, 'dpv-1');
+    assert.equal(previewed.card.draft.slides.length, 1);
+    assert.deepEqual(calls[0], { url: '/api/initiative-decks/projects/p-1', body: { dryRun: true, title: 'Q4 status', narrative: true } });
+    assert.deepEqual(await tenantDeckAdapterOf('orgiq:initiative:p-1')!.save('dpv-1'), { deckId: 'ideck-1', revisionId: 'r1', created: true });
+    assert.deepEqual(calls[1]!.body, { previewId: 'dpv-1' });
+    const stored = await tenantDeckCommand.run({ ...(ctx as object), argumentText: 'Q4 status --save' } as never) as { runId: string };
+    assert.equal(stored.runId, 'ideck-2');
+    assert.deepEqual(calls[2]!.body, { title: 'Q4 status', narrative: true });
+  } finally { globalThis.fetch = prior; }
 });
 
 test('a reader is refused with the reason, before any request', async () => {

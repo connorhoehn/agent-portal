@@ -28,6 +28,7 @@ import { requireSession, resolveSession } from '../lib/authz.js';
 import { applyDeckOperations, deckChartResolver, deckWriteAuthority, listDeckReports, makeDeckHandlers, makeTemplateHandlers, proposeDeckOperations, sendFail, type ApplyOperationsInput } from '../lib/deck-shared/index.js';
 import * as decks from '../providers/initiative-decks.js';
 import { stewardsInitiative } from '../lib/initiative-scope.js';
+import { isDeckPreviewId } from '../lib/tenant-deck-previews.js';
 
 export const initiativeDecksRouter: Router = Router();
 
@@ -83,9 +84,26 @@ initiativeDecksRouter.post('/projects/:projectId', asyncHandler(async (req, res)
   // deckWriteAuthority asks stewardsInitiative: the initiative's own people build its decks.
   await deckWriteAuthority('orgiq', { tenant: 'orgiq', projectId: String(req.params['projectId'] ?? '') }, req, 'build');
   const body = (req.body ?? {}) as Record<string, unknown>;
+  const projectId = String(req.params['projectId'] ?? '');
+  const sub = req.session?.sub ?? null;
+  // CO-6: `/deck` previews first. `dryRun` builds and draws the deck and stores nothing (200); Save deck sends the
+  // preview's id back and the held build is stored as it was seen (201, or 200 with created: false on a repeat).
+  if (body['dryRun'] === true) {
+    const drawn = await decks.previewNewDeck(projectId, body, await viewerOf(req), sub);
+    if (!drawn.ok) { sendFail(res, drawn); return; }
+    res.json(drawn.value);
+    return;
+  }
+  if (body['previewId'] !== undefined) {
+    if (!isDeckPreviewId(body['previewId'])) { res.status(400).json({ error: 'previewId is not a deck preview id' }); return; }
+    const saved = await decks.savePreviewedDeck(projectId, body['previewId'], await viewerOf(req), sub);
+    if (!saved.ok) { sendFail(res, saved); return; }
+    res.status(saved.value.created ? 201 : 200).json(saved.value);
+    return;
+  }
   const result = body['templateId'] !== undefined
-    ? await decks.createDeckFromTemplate(String(req.params['projectId'] ?? ''), body, req.session?.sub ?? null)
-    : await decks.createDeck(String(req.params['projectId'] ?? ''), body, await viewerOf(req), req.session?.sub ?? null);
+    ? await decks.createDeckFromTemplate(projectId, body, sub)
+    : await decks.createDeck(projectId, body, await viewerOf(req), sub);
   if (!result.ok) { sendFail(res, result); return; }
   res.status(201).json(result.value);
 }));
