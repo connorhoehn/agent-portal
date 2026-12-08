@@ -130,6 +130,10 @@ test('Logging in the pipelines tenant (G37b): System › Logging › the record'
 test('a run crumb names the record by its decoded id and never shows the raw id (walk, 9 November)', () => {
   // The run page registers its title under the router's decoded id; the crumb must carry the same id.
   assert.deepEqual(resolveBreadcrumbs('/iq/runs/agent-run%3A79eed77e-7aee'), [{ label: 'Operate' }, { label: 'Runs', path: '/iq/runs' }, { label: 'Run', id: 'agent-run:79eed77e-7aee' }]);
+  // A Work member opens only a queue job they read: the trail starts at My work, not the Runs list they are refused (S-13).
+  assert.deepEqual(resolveBreadcrumbs('/iq/runs/job-1', 'hr-admin')[1], { label: 'Runs', path: '/iq/runs' });
+  assert.deepEqual(resolveBreadcrumbs('/iq/runs/job-1', 'admin')[1], { label: 'Runs', path: '/iq/runs' });
+  assert.deepEqual(resolveBreadcrumbs('/iq/runs/job-1', 'member'), [{ label: 'Plan' }, { label: 'My work', path: '/iq/my-work' }, { label: 'Run', id: 'job-1' }]);
   // A malformed escape stays as written rather than throwing.
   assert.equal(resolveBreadcrumbs('/iq/decisions/50%25%zz').at(-1)?.id, '50%25%zz');
 });

@@ -28,6 +28,7 @@ import { isNotFoundError } from '../../components/notFound';
 import { UnavailableNotice } from '../../components/UnavailableNotice';
 import { useFetch } from '../../hooks/useFetch';
 import { useCrumbLabel } from '../../lib/crumbLabels';
+import { opensEveryRun } from '../../lib/runRoles';
 import { usd } from '../../lib/format';
 import { relativeTime } from '../../lib/relativeTime';
 import { RecordLink } from '../decisions/RecordLink';
@@ -54,7 +55,7 @@ import {
 const DEMO_SENTENCE = 'This run was simulated. Its report, and any runbook it filed, are hand-written demo data.';
 
 /** The roles that open every run (the Runs list's gate, the façade's read gate). */
-export const RUN_ROLES = ['hr-admin', 'sme', 'program-owner', 'org-leader'] as const;
+export { RUN_ROLES } from '../../lib/runRoles';
 
 export default function RunPage({ refused }: { refused: ReactNode }) {
   const { id } = useParams();
@@ -69,7 +70,7 @@ function RunContent({ refused }: { refused: ReactNode }) {
   const { session } = useSession();
   const nameOf = usePeopleNames();
   const { pathname } = useLocation();
-  const automation = session?.role === 'admin' || (RUN_ROLES as readonly string[]).includes(session?.role ?? '');
+  const automation = opensEveryRun(session?.role);
   const [params, setParams] = useSearchParams();
   const ref = runRefOf(id);
   const facadeId = id ? facadeIdOf(id) : null;

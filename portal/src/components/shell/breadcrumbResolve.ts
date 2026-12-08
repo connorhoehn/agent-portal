@@ -2,6 +2,8 @@
 // free of React so `__tests__/breadcrumbResolve.test.ts` can assert every
 // rail path resolves to a trail — a route with no case here silently renders
 // no trail at all.
+import { opensEveryRun } from '../../lib/runRoles.ts';
+
 /** 'p-design-system-api' → 'Design System Api' — readable without a fetch. */
 function initiativeName(id: string): string {
   return id.replace(/^p-/, '').split('-')
@@ -202,6 +204,8 @@ export function resolveBreadcrumbs(pathname: string, role?: string | null): Crum
       case 'runs':
         if (!b) return [{ label: 'Operate' }, { label: 'Runs' }];
         // Until the run page registers its title the crumb says what it is, not its id.
+        // A Work member opens only a queue job they read; their trail starts at My work, not the Runs list they are refused.
+        if (role && !opensEveryRun(role)) return [{ label: 'Plan' }, { label: 'My work', path: '/iq/my-work' }, { label: 'Run', id: b }];
         return [{ label: 'Operate' }, { label: 'Runs', path: '/iq/runs' }, { label: 'Run', id: b }];
       case 'communication': return [{ label: 'Engage' }, { label: 'Communication' }];
       // Logging (G37): /iq/logging/<source>[/<kind>]/<id>; the record is the last segment.
