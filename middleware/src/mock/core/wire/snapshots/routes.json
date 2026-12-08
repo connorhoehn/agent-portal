@@ -2098,22 +2098,22 @@
     {
       "method": "GET",
       "path": "/api/graph/entities",
-      "source": "src/routes/graph.ts:25"
+      "source": "src/routes/graph.ts:26"
     },
     {
       "method": "GET",
       "path": "/api/graph/help",
-      "source": "src/routes/graph.ts:44"
+      "source": "src/routes/graph.ts:51"
     },
     {
       "method": "GET",
       "path": "/api/graph/people/:personId",
-      "source": "src/routes/graph.ts:63"
+      "source": "src/routes/graph.ts:70"
     },
     {
       "method": "GET",
       "path": "/api/graph/people/:personId/evidence",
-      "source": "src/routes/graph.ts:72"
+      "source": "src/routes/graph.ts:79"
     },
     {
       "method": "GET",
@@ -2133,7 +2133,7 @@
     {
       "method": "GET",
       "path": "/api/graph/projects-graph",
-      "source": "src/routes/graph.ts:35"
+      "source": "src/routes/graph.ts:36"
     },
     {
       "method": "GET",
@@ -2228,7 +2228,7 @@
     {
       "method": "GET",
       "path": "/api/graph/skills-graph",
-      "source": "src/routes/graph.ts:30"
+      "source": "src/routes/graph.ts:31"
     },
     {
       "method": "GET",
