@@ -420,7 +420,7 @@ function SearchWorkspace({ api }: {api: SearchConversationAPI}) {
         railHeading="caption"
         railCountStyle="plain"
         railTitle="Search"
-        railLabel="Search navigation"
+        railLabel="searches"
         railActions={<IconButton aria-label="New search" size="sm" variant="ghost" disabled={api.isStreaming} onClick={newSearch}>+</IconButton>}
         railHeader={<RailNavList aria-label="Search types" currentStyle="tint" items={typeRows} data-testid="search-type-rail" />}
         rail={<>
