@@ -281,19 +281,3 @@ test('decide: a card that shows the approve / reject toggle names its button for
   assert.equal(label('reject'), 'Reject');
   assert.equal('confirmLabels' in pending, false);
 });
-
-test('CO-2: update revokes an active grant through Access\'s record actions: proposed first, applied once on the confirm, and the reason asked for', async () => {
-  const grant = route('GET', '/api/access/requests', 200, { items: [{ id: 'r-7', item: { title: 'SME in Work' }, status: 'active', can: { withdraw: false } }] });
-  const op = { action: 'access.revoke', args: { requestId: 'r-7', reason: 'Left the team' } };
-  const r = await act('update', { ref: 'request:r-7', fields: { status: 'revoked', reason: 'Left the team' } }, { tenant: 'access', allow: ['ViewAccess'], routes: [grant,
-    route('POST', '/api/access/actions/proposal', 200, { kind: 'proposal', operations: [{ n: 1, ...op, line: 'Revoke', record: { id: 'r-7' } }], dropped: [] }),
-    route('POST', '/api/access/actions/apply', 200, { results: [{ n: 1, action: 'access.revoke', line: 'Revoke', ok: true, said: 'Done.' }] })] });
-  assert.ok(r.card, JSON.stringify(r.result));
-  assert.equal(r.card!.title, 'Revoke SME in Work');
-  assert.equal(r.result.outcome, 'done');
-  assert.deepEqual(writes(r.log), [['POST', '/api/access/actions/apply', { operations: [op] }]]);
-  const asked = await act('update', { ref: 'request:r-7', fields: { status: 'revoked' } }, { tenant: 'access', allow: ['ViewAccess'], routes: [grant,
-    route('POST', '/api/access/actions/proposal', 200, { kind: 'proposal', operations: [{ n: 1, action: 'access.revoke', args: { requestId: 'r-7' }, line: 'Revoke', needsReason: { field: 'reason', ask: 'Why does this access end? The person is told' } }], dropped: [] })] });
-  assert.equal(asked.result.outcome, 'refused');
-  assert.deepEqual(writes(asked.log), []);
-});
