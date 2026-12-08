@@ -42,6 +42,7 @@ import type { DeckSpec } from '@connorhoehn/realtime-modules/deck';
 import { config } from '../../config.js';
 import { agentcore } from '../../providers/index.js';
 import { flowRunsFixture } from '../../mock/flow-runs.js';
+import { recentRuns } from '../agent-loop.js';
 import { flowRunStore, pendingFlowRuns } from '../../lib/flow-runs/index.js';
 import { hidePptxNodeDetection } from '../../test-support/pptxTestEnv.js';
 import { expectDeckExports, sourcesPages } from '../../test-support/deck-exports.js';
@@ -571,6 +572,17 @@ describe('run report deck — a dry run before Save deck', () => {
     expect(dry.body.slides.length).toBeGreaterThan(0);
     expect(typeof dry.body.slides[0].svg).toBe('string');
     expect((await request(op).get('/api/pipelines/decks')).body.length).toBe(before);
+    // Held durably (a completed flow run in the thread's scope), so a reload brings the private card back.
+    const held = flowRunsFixture.rows().find(r => r.id === dry.body.previewId)!;
+    expect(held).toMatchObject({ kind: 'pipelines.deck-preview', status: 'completed', scope: `pipelines:run:${runId}`, requestedBy: 'u-operator' });
+    expect(recentRuns(flowRunsFixture.rows(), Date.parse(held.createdAt) + 1000)).toEqual([expect.objectContaining({ runId: dry.body.previewId, command: 'deck-preview' })]);
+    expect(recentRuns(flowRunsFixture.rows(), Date.parse(held.createdAt) + 31 * 60_000)).toEqual([]); // expired: no card
+    const reread = await request(op).get(`${url}/previews/${dry.body.previewId}`);
+    expect(reread.status).toBe(200);
+    expect(reread.body).toMatchObject({ previewId: dry.body.previewId, title: 'Weekly run review' });
+    expect(reread.body.slides.map((x: { id: string }) => x.id)).toEqual(dry.body.slides.map((x: { id: string }) => x.id));
+    expect((await request(as('author')).get(`${url}/previews/${dry.body.previewId}`)).status).toBe(404);
+    expect((await request(as('pipeline-reader')).get(`${url}/previews/${dry.body.previewId}`)).status).toBe(403);
 
     expect((await request(as('author')).post(url).send({ previewId: dry.body.previewId })).status).toBe(404); // another person's preview
     expect((await request(as('pipeline-reader')).post(url).send({ dryRun: true })).status).toBe(403);
@@ -581,6 +593,8 @@ describe('run report deck — a dry run before Save deck', () => {
     const again = await request(op).post(url).send({ previewId: dry.body.previewId });
     expect(again.status).toBe(200);
     expect(again.body).toMatchObject({ deckId: saved.body.deckId, created: false });
+    expect((await request(op).get(`${url}/previews/${dry.body.previewId}`)).status).toBe(404); // saved: the card shows the deck now
+    expect(recentRuns(flowRunsFixture.rows(), Date.parse(held.createdAt) + 1000)).toEqual([]);
     expect((await request(op).get('/api/pipelines/decks')).body.length).toBe(before + 1);
     const detail = (await request(op).get(`/api/pipelines/decks/${saved.body.deckId}`)).body;
     expect(detail.title).toBe('Weekly run review');

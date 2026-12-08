@@ -21,6 +21,8 @@ export interface TenantDeckCardProps {
   deckId?: string | null;
   /** A dry run's slides, shown until Save deck stores them. */
   draft?: TenantDeckDraft | null;
+  /** A held draft to read back (the card after a reload brings it from the server); ignored when `draft` is given. */
+  previewId?: string | null;
   channel: string;
   instruction: string;
   /** How Nova's prose was used, when it was asked for. */
@@ -33,7 +35,7 @@ export interface TenantDeckCardProps {
 
 interface Loaded { title: string; slides: DeckPreviewResult['slides']; warnings: string[]; postWithheld: string | null }
 
-export default function TenantDeckCard({ deckId: storedId = null, draft = null, channel, instruction, notice = null, onPost, onDismiss, bare = false }: TenantDeckCardProps) {
+export default function TenantDeckCard({ deckId: storedId = null, draft: givenDraft = null, previewId = null, channel, instruction, notice = null, onPost, onDismiss, bare = false }: TenantDeckCardProps) {
   const navigate = useNavigate();
   const adapter = useMemo(() => tenantDeckAdapterOf(channel), [channel]);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
@@ -42,6 +44,14 @@ export default function TenantDeckCard({ deckId: storedId = null, draft = null, 
   const [posted, setPosted] = useState(false);
   const [slideIndex, setSlideIndex] = useState(1);
   const [savedId, setSavedId] = useState<string | null>(null);
+  const [heldDraft, setHeldDraft] = useState<TenantDeckDraft | null>(null);
+  const draft = givenDraft ?? heldDraft;
+  useEffect(() => {
+    if (!adapter || givenDraft || !previewId) return;
+    let live = true;
+    adapter.readDraft(previewId).then(d => { if (live) setHeldDraft(d); }, (cause: unknown) => { if (live) setError(cause instanceof Error ? cause.message : 'The preview could not be read.'); });
+    return () => { live = false; };
+  }, [adapter, givenDraft, previewId]);
   const deckId = storedId ?? savedId;
   const unsaved = !deckId && !!draft;
 

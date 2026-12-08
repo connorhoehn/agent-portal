@@ -52,7 +52,7 @@ export interface AgentRunStatusBody {
 /** The message that tells the conversation what a finished loop created (the requester sends it). */
 export interface AgentAnnouncement { channel: string; text: string; metadata: Record<string, unknown> }
 /** One of the requester's own command runs in a conversation that still wants something from them (`GET /agent/recent`). */
-export interface AgentRecentRun { runId: string; command: 'summarize' | 'diagram' | 'doc' | 'deck' | 'agent'; instruction: string; at: string }
+export interface AgentRecentRun { runId: string; command: 'summarize' | 'diagram' | 'doc' | 'deck' | 'deck-preview' | 'agent'; instruction: string; at: string }
 export interface AgentStarted { runId: string; pipelineId: string; card: Record<string, unknown> }
 
 type Fetch = typeof fetch;

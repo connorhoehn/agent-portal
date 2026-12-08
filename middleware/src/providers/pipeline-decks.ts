@@ -178,19 +178,28 @@ export async function previewNewDeck(
   if (!built.ok) return built;
   const drawn = shared.previewSpec(built.value.spec, 'pipelines');
   if (!drawn.ok) return drawn;
-  const previewId = holdDeckPreview('pipelines', runId, sub, built.value);
+  const previewId = await holdDeckPreview('pipelines', runId, sub, built.value);
   return { ok: true, value: { ...drawn.value, previewId, title: built.value.spec.title, narrative: built.value.outcome } };
 }
 
 /** Save deck: stores the held preview as it was seen; a repeated save answers with the same deck (`created: false`). */
 export async function savePreviewedDeck(runId: string, previewId: string, sub: string | null): Promise<Result<{ deckId: string; revisionId: string; created: boolean }>> {
-  const hold = heldDeckPreview('pipelines', runId, sub, previewId);
+  const hold = await heldDeckPreview('pipelines', runId, sub, previewId);
   if (!hold) return { ok: false, status: 404, reason: DECK_PREVIEW_EXPIRED };
   if (hold.saved) return { ok: true, value: { ...hold.saved, created: false } };
   const stored = await storeDeck(runId, hold.build, sub);
   if (!stored.ok) return stored;
-  markDeckPreviewSaved(previewId, stored.value);
+  await markDeckPreviewSaved(previewId, sub, stored.value);
   return { ok: true, value: { ...stored.value, created: true } };
+}
+
+/** A held preview drawn again for its requester (the card after a reload); 404 once saved, expired or not theirs. */
+export async function readPreviewedDeck(runId: string, previewId: string, sub: string | null): Promise<Result<DeckPreviewOut & { previewId: string; title: string }>> {
+  const hold = await heldDeckPreview('pipelines', runId, sub, previewId);
+  if (!hold || hold.saved) return { ok: false, status: 404, reason: DECK_PREVIEW_EXPIRED };
+  const drawn = shared.previewSpec(hold.build.spec, 'pipelines');
+  if (!drawn.ok) return drawn;
+  return { ok: true, value: { ...drawn.value, previewId, title: hold.build.spec.title } };
 }
 
 // ─── Person edits, preview, file ─────────────────────────────────────────────

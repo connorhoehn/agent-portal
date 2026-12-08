@@ -35,7 +35,7 @@ import { ASSISTANT_NAME } from '../../lib/assistantName.ts';
 
 const COMMANDS = [...CONVERSATION_CHAT_COMMANDS];
 
-interface HeldRun { runId: string; instruction: string; kind: 'summary' | 'deck' | 'tenantDeck' | 'agent' | ArtifactCommandName; at: string; notice?: string | null; draft?: TenantDeckDraft | null }
+interface HeldRun { runId: string; instruction: string; kind: 'summary' | 'deck' | 'tenantDeck' | 'agent' | ArtifactCommandName; at: string; notice?: string | null; draft?: TenantDeckDraft | null; heldPreview?: boolean }
 
 export interface ConversationSummarize {
   /** The composer's slash commands with their handlers (ConversationComposer `commands`). */
@@ -62,7 +62,7 @@ const rememberDismissed = (runId: string): void => {
   try { globalThis.localStorage?.setItem(DISMISSED_KEY, JSON.stringify([...readDismissed(), runId].slice(-200))); } catch { /* storage unavailable: the card returns on reload */ }
 };
 
-const RECENT_KIND = { summarize: 'summary', diagram: 'diagram', doc: 'doc', deck: 'deck', agent: 'agent' } as const;
+const RECENT_KIND = { summarize: 'summary', diagram: 'diagram', doc: 'doc', deck: 'deck', 'deck-preview': 'tenantDeck', agent: 'agent' } as const;
 
 type RunOutcome = Awaited<ReturnType<ChatCommand['run']>> | null;
 
@@ -126,7 +126,9 @@ export function useConversationSummarize({ channel, userId, displayName, post, c
       if (cancelled) return;
       const gone = readDismissed();
       adopt(list.filter(r => !gone.has(r.runId)).map(r => ({
-        runId: r.runId, kind: RECENT_KIND[r.command], at: r.at, instruction: `/${r.command}${r.instruction ? ` ${r.instruction}` : ''}`,
+        // A held tenant `/deck` preview (`deck-preview`) comes back as its draft card; the card reads its slides from the server.
+        runId: r.runId, kind: RECENT_KIND[r.command], at: r.at, instruction: `/${r.command === 'deck-preview' ? 'deck' : r.command}${r.instruction ? ` ${r.instruction}` : ''}`,
+        ...(r.command === 'deck-preview' ? { heldPreview: true } : {}),
       })));
     }, () => undefined);
     return () => { cancelled = true; };
@@ -201,7 +203,7 @@ export function useConversationSummarize({ channel, userId, displayName, post, c
       <ConversationSummaryCard bare runId={run.runId} instruction={withoutTrigger(run.instruction)} requestedBy={displayName}
         api={summarizeApi} onPost={post} onDismiss={() => dismiss(run.runId)} testIdPrefix={`${testIdPrefix}-summary`} />
     ) : run.kind === 'tenantDeck' ? (
-      <TenantDeckCard bare deckId={run.draft ? null : run.runId} draft={run.draft ?? null} channel={channel ?? ''} instruction={run.instruction} notice={run.notice ?? null}
+      <TenantDeckCard bare deckId={run.draft || run.heldPreview ? null : run.runId} draft={run.draft ?? null} previewId={run.heldPreview ? run.runId : null} channel={channel ?? ''} instruction={run.instruction} notice={run.notice ?? null}
         onPost={post} onDismiss={() => dismiss(run.runId)} />
     ) : run.kind === 'deck' ? (
       <SocialDeckCard bare runId={run.runId} instruction={withoutTrigger(run.instruction)} requestedBy={displayName}

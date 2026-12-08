@@ -268,7 +268,7 @@ export async function previewNewDeck(
   if (!built.ok) return built;
   const drawn = shared.previewSpec(built.value.spec, 'orgiq');
   if (!drawn.ok) return drawn;
-  const previewId = holdDeckPreview('orgiq', projectId, sub, built.value);
+  const previewId = await holdDeckPreview('orgiq', projectId, sub, built.value);
   return { ok: true, value: { ...drawn.value, previewId, title: built.value.spec.title, includesBudget: built.value.includesBudget, narrative: built.value.outcome, brief: built.value.brief } };
 }
 
@@ -276,7 +276,7 @@ export async function previewNewDeck(
 export async function savePreviewedDeck(
   projectId: string, previewId: string, viewer: DeckViewer, sub: string | null,
 ): Promise<Result<{ deckId: string; revisionId: string; created: boolean }>> {
-  const hold = heldDeckPreview('orgiq', projectId, sub, previewId);
+  const hold = await heldDeckPreview('orgiq', projectId, sub, previewId);
   if (!hold) return { ok: false, status: 404, reason: DECK_PREVIEW_EXPIRED };
   if (hold.saved) return { ok: true, value: { ...hold.saved, created: false } };
   const build = hold.build as HeldDeckBuild & { includesBudget: boolean };
@@ -284,8 +284,21 @@ export async function savePreviewedDeck(
   if (build.includesBudget && !viewer.canReadBudgets) return { ok: false, status: 409, reason: 'This preview carries budget figures you can no longer read. Run /deck again.' };
   const stored = await storeDeck(projectId, build, sub);
   if (!stored.ok) return stored;
-  markDeckPreviewSaved(previewId, stored.value);
+  await markDeckPreviewSaved(previewId, sub, stored.value);
   return { ok: true, value: { ...stored.value, created: true } };
+}
+
+/** A held preview drawn again for its requester (the card after a reload); 404 once saved, expired, not theirs, or carrying budget figures they can no longer read. */
+export async function readPreviewedDeck(
+  projectId: string, previewId: string, viewer: DeckViewer, sub: string | null,
+): Promise<Result<DeckPreviewOut & { previewId: string; title: string; includesBudget: boolean }>> {
+  const hold = await heldDeckPreview('orgiq', projectId, sub, previewId);
+  if (!hold || hold.saved) return { ok: false, status: 404, reason: DECK_PREVIEW_EXPIRED };
+  const build = hold.build as HeldDeckBuild & { includesBudget?: boolean };
+  if (build.includesBudget && !viewer.canReadBudgets) return { ok: false, status: 404, reason: DECK_PREVIEW_EXPIRED };
+  const drawn = shared.previewSpec(build.spec, 'orgiq');
+  if (!drawn.ok) return drawn;
+  return { ok: true, value: { ...drawn.value, previewId, title: build.spec.title, includesBudget: !!build.includesBudget } };
 }
 
 // ─── Person edits, preview, file ─────────────────────────────────────────────

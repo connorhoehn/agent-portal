@@ -17,7 +17,7 @@
 
 import type { ChatCommand } from '@connorhoehn/ui-components/social';
 import { parseDeckText } from '@connorhoehn/ui-components/doc-editor';
-import { DECK_WRITE_ACTION, deckPost, type NarrativeOutcome, type DeckSpec, type DeckPreviewResult, type DeckDetailCore, type DeckTenantId } from '../decks/deckApi.ts';
+import { DECK_WRITE_ACTION, deckCall, deckPost, type NarrativeOutcome, type DeckSpec, type DeckPreviewResult, type DeckDetailCore, type DeckTenantId } from '../decks/deckApi.ts';
 import {
   createInitiativeDeck, getInitiativeDeck, getInitiativeDeckSpec, initiativeDeckPaths, narrativeNotice as initiativeNotice, previewInitiativeDeck,
   shareWithheldReason, type InitiativeDeckDetail,
@@ -41,6 +41,8 @@ export interface TenantDeckAdapter {
   dryRun(input: { title?: string; narrative: boolean }): Promise<TenantDeckDraft & { notice: string | null }>;
   /** Stores the held dry run as it was seen; a repeat answers with the same deck. */
   save(previewId: string): Promise<{ deckId: string }>;
+  /** The held dry run drawn again (its card after a reload); rejects once saved or expired. */
+  readDraft(previewId: string): Promise<TenantDeckDraft>;
   detail(deckId: string): Promise<DeckDetailCore & { includesBudget?: boolean }>;
   spec(deckId: string, revisionId: string): Promise<DeckSpec>;
   preview(deckId: string, spec: DeckSpec): Promise<DeckPreviewResult>;
@@ -81,6 +83,7 @@ export function tenantDeckAdapterOf(channel: string | null): TenantDeckAdapter |
         return { ...draftOf(out), notice: initiativeNotice(out.narrative) };
       },
       save: previewId => deckPost<{ deckId: string }>(initiativeDeckPaths.create(initiative), { previewId }),
+      readDraft: async previewId => draftOf(await deckCall<DryRunOut>(`${initiativeDeckPaths.create(initiative)}/previews/${encodeURIComponent(previewId)}`)),
       detail: deckId => getInitiativeDeck(deckId) as Promise<InitiativeDeckDetail>,
       spec: getInitiativeDeckSpec, preview: previewInitiativeDeck, page: initiativeDeckPaths.page,
       postWithheld: detail => shareWithheldReason({ includesBudget: !!detail.includesBudget }),
@@ -99,6 +102,7 @@ export function tenantDeckAdapterOf(channel: string | null): TenantDeckAdapter |
         return { ...draftOf(out), notice: runNotice(out.narrative) };
       },
       save: previewId => deckPost<{ deckId: string }>(runDeckPaths.create(run), { previewId }),
+      readDraft: async previewId => draftOf(await deckCall<DryRunOut>(`${runDeckPaths.create(run)}/previews/${encodeURIComponent(previewId)}`)),
       detail: getRunDeck, spec: getRunDeckSpec, preview: previewRunDeck, page: runDeckPaths.page,
       postWithheld: () => null,
     };

@@ -75,6 +75,17 @@ const h = makeDeckHandlers({
   chartReports: async (id) => (await decks.pipelineDeckStore.getDeck(id)) ? { reports: [] } : null,
 });
 
+/** A held `/deck` preview drawn again for its requester (the private card after a reload); the build rule, asked fresh. */
+pipelineDecksRouter.get('/runs/:id/decks/previews/:previewId', asyncHandler(async (req, res) => {
+  const runId = String(req.params['id'] ?? '');
+  await deckWriteAuthority('pipelines', { tenant: 'pipelines', runId }, req, 'build');
+  const previewId = req.params['previewId'];
+  if (!isDeckPreviewId(previewId)) throw new NotFoundError('preview not found');
+  const drawn = await decks.readPreviewedDeck(runId, previewId, req.session?.sub ?? null);
+  if (!drawn.ok) { sendFail(res, drawn); return; }
+  res.set('Cache-Control', 'no-store').json(drawn.value);
+}));
+
 pipelineDecksRouter.post('/runs/:id/decks', asyncHandler(async (req, res) => {
   await deckWriteAuthority('pipelines', { tenant: 'pipelines', runId: String(req.params['id'] ?? '') }, req, 'build');
   const body = (req.body ?? {}) as Record<string, unknown>;

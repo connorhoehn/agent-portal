@@ -81,6 +81,17 @@ const h = makeDeckHandlers<decks.DeckViewer>({
   chartReports: async (id, viewer, req) => (await decks.visibleDeck(id, viewer)) ? { reports: await listDeckReports(req, 'orgiq') } : null,
 });
 
+/** A held `/deck` preview drawn again for its requester (the private card after a reload); the build rule, asked fresh. */
+initiativeDecksRouter.get('/projects/:projectId/previews/:previewId', asyncHandler(async (req, res) => {
+  const projectId = String(req.params['projectId'] ?? '');
+  await deckWriteAuthority('orgiq', { tenant: 'orgiq', projectId }, req, 'build');
+  const previewId = req.params['previewId'];
+  if (!isDeckPreviewId(previewId)) throw new NotFoundError('preview not found');
+  const drawn = await decks.readPreviewedDeck(projectId, previewId, await viewerOf(req), req.session?.sub ?? null);
+  if (!drawn.ok) { sendFail(res, drawn); return; }
+  res.set('Cache-Control', 'no-store').json(drawn.value);
+}));
+
 initiativeDecksRouter.post('/projects/:projectId', asyncHandler(async (req, res) => {
   // deckWriteAuthority asks stewardsInitiative: the initiative's own people build its decks.
   await deckWriteAuthority('orgiq', { tenant: 'orgiq', projectId: String(req.params['projectId'] ?? '') }, req, 'build');

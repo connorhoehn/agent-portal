@@ -29,6 +29,7 @@
 // that flow's own start function as the requester's freshly reloaded session
 // (lib/agent-loop `executePhase`), so its tenant guard and 403/404/429 are unchanged.
 
+import { DECK_PREVIEW_TTL_MS, deckPreviewKind } from '../lib/tenant-deck-previews.js';
 import { ASSISTANT_NAME } from '../lib/meeting-assistant/chat-types.js';
 import { ACCESS_THREAD_PREFIX } from '../lib/access/thread.js';
 import { randomUUID } from 'node:crypto';
@@ -185,6 +186,8 @@ const tenantAuthority: Authority = {
     const tenant = conversationTenant(channel);
     const kinds = [CONVERSATION_SUMMARIZE_KINDS, CONVERSATION_ARTIFACT_KINDS, CONVERSATION_AGENT_KINDS]
       .flatMap(map => Object.values(map).filter(k => k.tenant === tenant).map(k => k.kind));
+    // A held tenant `/deck` preview (orgiq, pipelines) comes back as its private card until it is saved or expires.
+    if (tenant === 'orgiq' || tenant === 'pipelines') kinds.push(deckPreviewKind(tenant));
     return { userId: session.sub, tenant, kinds };
   },
   async waiting(req, channel) {
@@ -349,10 +352,10 @@ const waitingHandler = (authority: Authority): RequestHandler => asyncHandler(as
 // ─── Recent runs (a reload keeps the requester's cards) ──────────────────────
 
 export const RECENT_WINDOW_MS = 24 * 60 * 60 * 1000;
-export type RecentCommand = 'summarize' | 'diagram' | 'doc' | 'deck' | 'agent';
+export type RecentCommand = 'summarize' | 'diagram' | 'doc' | 'deck' | 'deck-preview' | 'agent';
 const commandOfKind = (kind: string): RecentCommand | null => {
   const tail = kind.slice(kind.indexOf('.') + 1);
-  return tail === 'summarize' || tail === 'diagram' || tail === 'doc' || tail === 'deck' || tail === 'agent' ? tail : null;
+  return tail === 'summarize' || tail === 'diagram' || tail === 'doc' || tail === 'deck' || tail === 'deck-preview' || tail === 'agent' ? tail : null;
 };
 
 /**
@@ -369,6 +372,7 @@ export function recentRuns(rows: readonly FlowRunRow[], nowMs: number): Array<{ 
     if (!command || stepIds.has(run.id)) continue;
     if (run.meta['postedAt'] || run.meta['savedAs'] || run.meta['deckId']) continue;
     if (command === 'agent' && agentStage(run) === 'discarded') continue;
+    if (command === 'deck-preview' && nowMs - Date.parse(run.createdAt) > DECK_PREVIEW_TTL_MS) continue;
     out.push({ runId: run.id, command, instruction: typeof run.meta['instruction'] === 'string' ? run.meta['instruction'] : commandTextOf(run.input), at: run.createdAt });
   }
   return out.reverse();
