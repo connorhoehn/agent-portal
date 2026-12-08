@@ -126,6 +126,11 @@ describe('the mock devbox shell', () => {
     expect(selectWorkProduct('Rotate the signing key\nWork item AUTH-12 [wi-auth-e1-s9] (story)')?.id).toBe('signing-key');
     expect(selectWorkProduct('Backfill the late window\nWork item [wi-rta-e2-s1] (story)')?.id).toBe('feed-dedupe');
     expect(selectWorkProduct('Tune the dashboard\nWork item [wi-obs-e2-s3] (story)')?.id).toBe('sampler');
+    expect(selectWorkProduct('Consolidate collections\nWork item [wi-cost-e1-s2] (story)')?.id).toBe('idle-collections');
+    expect(selectWorkProduct('Fix the stampede\nWork item [wi-llm-e1-b3] (bug)')?.id).toBe('prompt-cache');
+    expect(selectWorkProduct('Autoscale\nWork item [wi-inf-e1-s1] (story)')?.id).toBe('queue-scaling');
+    expect(selectWorkProduct('Back swipe\nWork item [wi-mob-e1-b3] (bug)')?.id).toBe('back-gesture');
+    expect(selectWorkProduct('Hybrid retrieval\nWork item [wi-rag-e1-s1] (story)')?.id).toBe('rank-fusion');
     // A keyword still wins over the area.
     expect(selectWorkProduct('Session cookie fix\nWork item [wi-auth-e1-s3] (story)')?.id).toBe('auth-cookie');
   });

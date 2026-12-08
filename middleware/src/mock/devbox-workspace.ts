@@ -167,6 +167,148 @@ index 0000000..5a6b7c8
 +});
 `;
 
+const IDLE_COLLECTIONS_DIFF = `diff --git a/src/reports/idle-collections.ts b/src/reports/idle-collections.ts
+index 1a2b3c4..5d6e7f9 100644
+--- a/src/reports/idle-collections.ts
++++ b/src/reports/idle-collections.ts
+@@ -6,5 +6,9 @@ export function idleCollections(stats: CollectionStats[]): CollectionStats[] {
+   return stats
+-    .filter((c) => c.queriesLastWeek === 0)
++    // A collection bills the floor of its key group whether or not anyone
++    // queries it, so a nearly quiet one costs the same as an empty one.
++    .filter((c) => c.queriesLastWeek < QUIET_QUERIES_PER_WEEK)
++    .sort((a, b) => a.queriesLastWeek - b.queriesLastWeek);
++ }
+diff --git a/src/reports/idle-collections.test.ts b/src/reports/idle-collections.test.ts
+new file mode 100644
+index 0000000..5d6e7f9
+--- /dev/null
++++ b/src/reports/idle-collections.test.ts
+@@ -0,0 +1,8 @@
++import { idleCollections } from './idle-collections';
++
++describe('idleCollections', () => {
++  it('lists a collection with fewer than 100 queries a week', () => {
++    const quiet = { name: 'hr-archive', queriesLastWeek: 12 };
++    expect(idleCollections([quiet, { name: 'search', queriesLastWeek: 9000 }])).toEqual([quiet]);
++  });
++});
+`;
+
+const PROMPT_CACHE_DIFF = `diff --git a/src/prompts/prompt-cache.ts b/src/prompts/prompt-cache.ts
+index 2b3c4d5..6e7f8a0 100644
+--- a/src/prompts/prompt-cache.ts
++++ b/src/prompts/prompt-cache.ts
+@@ -14,6 +14,10 @@ export class PromptCache {
+   async get(name: string): Promise<Prompt> {
+     const hit = this.entries.get(name);
+     if (hit && hit.expiresAt > Date.now()) return hit.prompt;
+-    return this.load(name);
++    // On expiry under load every caller used to reload at once. One load per
++    // name is in flight; the rest wait on it.
++    const pending = this.inFlight.get(name) ?? this.load(name).finally(() => this.inFlight.delete(name));
++    this.inFlight.set(name, pending);
++    return pending;
++  }
+diff --git a/src/prompts/prompt-cache.test.ts b/src/prompts/prompt-cache.test.ts
+new file mode 100644
+index 0000000..6e7f8a0
+--- /dev/null
++++ b/src/prompts/prompt-cache.test.ts
+@@ -0,0 +1,10 @@
++import { PromptCache } from './prompt-cache';
++
++describe('PromptCache on expiry', () => {
++  it('loads an expired prompt once for many callers', async () => {
++    const load = jest.fn(async () => ({ name: 'supervisor', text: 'v2' }));
++    const cache = new PromptCache(load);
++    await Promise.all([cache.get('supervisor'), cache.get('supervisor'), cache.get('supervisor')]);
++    expect(load).toHaveBeenCalledTimes(1);
++  });
++});
+`;
+
+const QUEUE_SCALING_DIFF = `diff --git a/src/scaling/desired-replicas.ts b/src/scaling/desired-replicas.ts
+index 3c4d5e6..7f8a9b1 100644
+--- a/src/scaling/desired-replicas.ts
++++ b/src/scaling/desired-replicas.ts
+@@ -4,5 +4,8 @@ export function desiredReplicas(m: ServingMetrics, limits: Limits): number {
+-  const wanted = Math.ceil(m.cpuPercent / limits.targetCpuPercent * m.replicas);
++  // CPU stays low while requests queue behind a model load, so scale on the
++  // queue: one replica per \`requestsPerReplica\` waiting requests.
++  const wanted = Math.ceil(m.queueDepth / limits.requestsPerReplica);
++  return Math.min(limits.max, Math.max(limits.min, wanted));
++ }
+diff --git a/src/scaling/desired-replicas.test.ts b/src/scaling/desired-replicas.test.ts
+new file mode 100644
+index 0000000..7f8a9b1
+--- /dev/null
++++ b/src/scaling/desired-replicas.test.ts
+@@ -0,0 +1,8 @@
++import { desiredReplicas } from './desired-replicas';
++
++describe('desiredReplicas', () => {
++  it('scales on queue depth even when CPU is idle', () => {
++    const limits = { min: 1, max: 20, requestsPerReplica: 8 };
++    expect(desiredReplicas({ queueDepth: 40, cpuPercent: 5, replicas: 2 }, limits)).toBe(5);
++  });
++});
+`;
+
+const BACK_GESTURE_DIFF = `diff --git a/src/navigation/back-handler.ts b/src/navigation/back-handler.ts
+index 4d5e6f7..8a9b0c2 100644
+--- a/src/navigation/back-handler.ts
++++ b/src/navigation/back-handler.ts
+@@ -7,5 +7,8 @@ export function onBack(nav: NavState): BackResult {
+-  return nav.canGoBack ? 'pop' : 'exit';
++  // An open drawer takes the back gesture first, so the Android back swipe
++  // closes it instead of leaving the screen behind it.
++  if (nav.drawerOpen) return 'close-drawer';
++  return nav.canGoBack ? 'pop' : 'exit';
++ }
+diff --git a/src/navigation/back-handler.test.ts b/src/navigation/back-handler.test.ts
+new file mode 100644
+index 0000000..8a9b0c2
+--- /dev/null
++++ b/src/navigation/back-handler.test.ts
+@@ -0,0 +1,7 @@
++import { onBack } from './back-handler';
++
++describe('onBack', () => {
++  it('closes an open drawer before leaving the screen', () => {
++    expect(onBack({ drawerOpen: true, canGoBack: true })).toBe('close-drawer');
++  });
++});
+`;
+
+const FUSION_DIFF = `diff --git a/src/retrieval/fuse.ts b/src/retrieval/fuse.ts
+index 5e6f7a8..9b0c1d3 100644
+--- a/src/retrieval/fuse.ts
++++ b/src/retrieval/fuse.ts
+@@ -3,6 +3,9 @@ export function fuse(dense: Hit[], keyword: Hit[], k = 60): Hit[] {
+   const score = new Map<string, number>();
+   for (const list of [dense, keyword]) {
+-    list.forEach((h, i) => score.set(h.id, Math.max(score.get(h.id) ?? 0, h.score)));
++    // Reciprocal rank fusion: the two retrievers score on different scales,
++    // so a passage's rank in each list counts, not its raw score.
++    list.forEach((h, i) => score.set(h.id, (score.get(h.id) ?? 0) + 1 / (k + i + 1)));
++   }
+diff --git a/src/retrieval/fuse.test.ts b/src/retrieval/fuse.test.ts
+new file mode 100644
+index 0000000..9b0c1d3
+--- /dev/null
++++ b/src/retrieval/fuse.test.ts
+@@ -0,0 +1,8 @@
++import { fuse } from './fuse';
++
++describe('fuse', () => {
++  it('ranks a passage both retrievers found above one only dense found', () => {
++    const both = { id: 'a', score: 0.2 }, denseOnly = { id: 'b', score: 0.9 };
++    expect(fuse([denseOnly, both], [both]).map((h) => h.id)).toEqual(['a', 'b']);
++  });
++});
+`;
+
 /**
  * What a run that changed nothing still cost.
  *
@@ -269,6 +411,71 @@ function defaultProducts(): WorkProduct[] {
       costUsd: 0.1,
     },
     {
+      id: 'idle-collections',
+      keyword: null,
+      areas: ['cost'],
+      summary: 'Lists every search collection with fewer than 100 queries a week as idle, since each one bills the floor of its key group either way, and pinned it with a test.',
+      toolCalls: [
+        { name: 'Read', target: 'src/reports/idle-collections.ts' },
+        { name: 'Edit', target: 'src/reports/idle-collections.ts' },
+        { name: 'Write', target: 'src/reports/idle-collections.test.ts' },
+      ],
+      diff: IDLE_COLLECTIONS_DIFF,
+      costUsd: 0.06,
+    },
+    {
+      id: 'prompt-cache',
+      keyword: null,
+      areas: ['llm'],
+      summary: 'Made an expired prompt load once for every waiting caller instead of once each, so a TTL expiry under load no longer stampedes the registry, and pinned it with a test.',
+      toolCalls: [
+        { name: 'Read', target: 'src/prompts/prompt-cache.ts' },
+        { name: 'Edit', target: 'src/prompts/prompt-cache.ts' },
+        { name: 'Write', target: 'src/prompts/prompt-cache.test.ts' },
+      ],
+      diff: PROMPT_CACHE_DIFF,
+      costUsd: 0.08,
+    },
+    {
+      id: 'queue-scaling',
+      keyword: null,
+      areas: ['inf'],
+      summary: 'Scaled serving replicas on queue depth instead of CPU, which stays low while requests wait on a model load, and pinned it with a test.',
+      toolCalls: [
+        { name: 'Read', target: 'src/scaling/desired-replicas.ts' },
+        { name: 'Edit', target: 'src/scaling/desired-replicas.ts' },
+        { name: 'Write', target: 'src/scaling/desired-replicas.test.ts' },
+      ],
+      diff: QUEUE_SCALING_DIFF,
+      costUsd: 0.07,
+    },
+    {
+      id: 'back-gesture',
+      keyword: null,
+      areas: ['mob'],
+      summary: 'Let an open drawer take the Android back gesture before the screen behind it does, and pinned it with a test.',
+      toolCalls: [
+        { name: 'Read', target: 'src/navigation/back-handler.ts' },
+        { name: 'Edit', target: 'src/navigation/back-handler.ts' },
+        { name: 'Write', target: 'src/navigation/back-handler.test.ts' },
+      ],
+      diff: BACK_GESTURE_DIFF,
+      costUsd: 0.05,
+    },
+    {
+      id: 'rank-fusion',
+      keyword: null,
+      areas: ['rag'],
+      summary: 'Fused dense and keyword results by rank instead of raw score, so a passage both retrievers find ranks first, and pinned it with a test.',
+      toolCalls: [
+        { name: 'Read', target: 'src/retrieval/fuse.ts' },
+        { name: 'Edit', target: 'src/retrieval/fuse.ts' },
+        { name: 'Write', target: 'src/retrieval/fuse.test.ts' },
+      ],
+      diff: FUSION_DIFF,
+      costUsd: 0.07,
+    },
+    {
       id: 'sampler',
       keyword: null,
       summary: 'Made trace sampling deterministic per trace id and pinned it with a test.',
@@ -288,8 +495,9 @@ function defaultProducts(): WorkProduct[] {
  *
  * `default` — three products covering the three branches `evaluate()` has:
  *             `sampler` is clean and untouched by any policy (auto-approves),
- *             and so are `signing-key` and `feed-dedupe`, the same clean
- *             change for auth and data work items (picked by area),
+ *             and so are `signing-key`, `feed-dedupe` and the cost, LLM,
+ *             inference, mobile and RAG products, the same clean change for
+ *             each initiative's work items (picked by area),
  *             `throttle` earns real reviewer findings (comes back
  *             changes_requested), and `auth-cookie` is clean but lands on a
  *             `**​/auth/**` path the protected-paths policy routes to a human.
