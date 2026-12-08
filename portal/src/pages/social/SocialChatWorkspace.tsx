@@ -232,7 +232,10 @@ export default function SocialChatWorkspace({ route, embedding }: { route: Socia
   const recordingsFetch = useFetch<RecordingsResponse>(`${api}/recordings`, 30_000, { share: true });
 
   const channels = useMemo(() => channelsFetch.data?.channels ?? [], [channelsFetch.data]);
-  const conversations = useMemo(() => dmsFetch.data?.conversations ?? [], [dmsFetch.data]);
+  // A DM you just hid stays out of the list until the refetch that no longer carries it (S-10).
+  const [justHidden, setJustHidden] = useState<string | null>(null);
+  useEffect(() => { setJustHidden(null); }, [dmsFetch.data]);
+  const conversations = useMemo(() => (dmsFetch.data?.conversations ?? []).filter((c) => c.channel !== justHidden), [dmsFetch.data, justHidden]);
   const roster: SocialPeer[] = useMemo(() => peopleFetch.data?.people ?? [], [peopleFetch.data]);
   const teams = useMemo(() => teamsFetch.data?.teams ?? [], [teamsFetch.data]);
   const rooms = useMemo(() => roomsFetch.data?.rooms ?? [], [roomsFetch.data]);
@@ -354,7 +357,7 @@ export default function SocialChatWorkspace({ route, embedding }: { route: Socia
   const messageHits = useMemo(() => messageHitRailItems(searchMessages ? messageFetch.data?.results ?? [] : []), [searchMessages, messageFetch.data]);
   // Controlled: the tree mounts before the teams load, and an uncontrolled
   // tree takes its open set from the first render (none). Open unless folded.
-  const tree = useMemo(() => teamTreeItems(teams).map((t) => ({ ...t, expanded: !rail.collapsedSections[`team:${t.teamId}`] })), [teams, rail.collapsedSections]);
+  const tree = useMemo(() => teamTreeItems(teams, mayManageTeams).map((t) => ({ ...t, expanded: !rail.collapsedSections[`team:${t.teamId}`] })), [teams, mayManageTeams, rail.collapsedSections]);
 
   const selected: RailSelection | null = shelf ? { kind: 'shelf', id: shelf }
     : picking ? null
@@ -429,6 +432,18 @@ export default function SocialChatWorkspace({ route, embedding }: { route: Socia
   // Reading an open channel you are in moves your cursor too (CM-6), and the channel list
   // is refetched so the other rows' counts stay honest.
   const refreshChannels = channelsFetch.refresh;
+  // Your own mute and hide for the open DM (S-10, CM-33): mute stops its bell items and unread count;
+  // hide drops it from your list until a new message arrives. The other person sees nothing of either.
+  const openDm = lobby ? conversations.find((c) => c.channel === lobby) ?? null : null;
+  async function setDmPreference(channel: string, patch: { muted?: boolean; hidden?: boolean }): Promise<void> {
+    setBusy(true);
+    setProblem(null);
+    const res = await writeJson('/api/social/dms/preferences', 'PATCH', { channel, ...patch });
+    setBusy(false);
+    if (!res.ok) { setProblem(res.error ?? 'The conversation could not be changed.'); return; }
+    if (patch.hidden) { setJustHidden(channel); navigate(`${base}/dms`); }
+    refreshDms();
+  }
   const markChannelRead = useCallback((count: number) => {
     if (!slug || count === 0) return;
     void writeJson(`${api}/channels/${encodeURIComponent(slug)}/read`, 'POST', {}).then((res) => { if (res.ok) refreshChannels(); });
@@ -748,7 +763,7 @@ export default function SocialChatWorkspace({ route, embedding }: { route: Socia
     }
     if (picking) {
       return <NewConversationPanel className="min-w-0 flex-1" people={dmCandidates(peopleFetch.data?.people ?? [], peopleFetch.data?.selfId ?? me)}
-        peopleError={peopleFetch.error} busy={busy} onStartDm={startDm} onCancel={closeNewDm} data-testid="social-dm-picker" />;
+        peopleError={peopleFetch.error} busy={busy} onStartDm={startDm} onCancel={closeNewDm} canCreateChannel={false} data-testid="social-dm-picker" />;
     }
     if (route === 'channels') {
       if (!slug && embedding?.landing) {
@@ -818,6 +833,13 @@ export default function SocialChatWorkspace({ route, embedding }: { route: Socia
         callInProgress={call.activeLobby === lobby}
         recordings={recordingsFor(lobby)} onOpenRecording={openRecording}
         {...(summarizeRecording ? { autoRun: `/summarize --recording ${summarizeRecording}`, onAutoRunDone: finishSummarizeRecording } : {})}
+        {...(openDm?.muted ? { description: 'Muted: no notifications from this conversation' } : {})}
+        menu={[
+          openDm?.muted
+            ? { label: 'Unmute conversation', disabled: busy, onSelect: () => void setDmPreference(lobby, { muted: false }), 'data-testid': 'social-dm-unmute' }
+            : { label: 'Mute conversation', disabled: busy || !openDm, onSelect: () => void setDmPreference(lobby, { muted: true }), 'data-testid': 'social-dm-mute' },
+          { label: 'Hide conversation', disabled: busy || !openDm, onSelect: () => void setDmPreference(lobby, { hidden: true }), 'data-testid': 'social-dm-hide' },
+        ]}
         placeholder={`Message ${dmTitle(dmPeople)}`} onMessages={markDmRead} />;
     }
     if (route === 'rooms') {

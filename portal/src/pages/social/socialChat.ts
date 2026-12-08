@@ -71,8 +71,10 @@ export interface SocialDm {
   lastMessageAt: string | null;
   lastMessagePreview: string | null;
   lastMessageUserId: string | null;
-  /** Messages from the others you have not read (`POST /api/social/dms/read` clears it). */
+  /** Messages from the others you have not read (`POST /api/social/dms/read` clears it); 0 while muted. */
   unreadCount?: number;
+  /** You muted it (S-10): no bell items, no unread count (`PATCH /api/social/dms/preferences`). */
+  muted?: boolean;
 }
 
 /** A row's person, with the presence dot the rail draws (undefined: no dot). */

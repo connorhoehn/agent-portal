@@ -76,6 +76,9 @@
 --   tenants, app_users — the directory; a user spans tenants.
 --   voice_settings — a person's voice choice, the same in every workspace
 --     (no tenant column); the route reads and writes only the caller's row.
+--   social_dm_preferences — a person's mute and hide for their own DMs, which
+--     show in every tenant's bottom bar (no tenant column); the routes read and
+--     write only the caller's rows.
 --   social_decks, social_deck_revisions — built from conversations (dm:,
 --     team:) that live in every tenant's bottom bar, not only in Social.
 --   the org graph and the other Work tables (projects, people, budgets, work

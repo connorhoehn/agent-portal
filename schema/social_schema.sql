@@ -95,3 +95,16 @@ CREATE TABLE IF NOT EXISTS social_recording_shares (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS social_recording_shares_token ON social_recording_shares (token_hash);
 CREATE INDEX IF NOT EXISTS social_recording_shares_recording ON social_recording_shares (tenant, recording_id, created_at DESC);
+
+-- S-10 (CM-33): a person's own mute and hide for one of their direct messages
+-- (middleware/src/lib/social-dm-preferences.ts). Keyed by the person, no tenant:
+-- the DM shows in every tenant's bottom bar; the routes touch only the caller's rows.
+-- hidden_at: the DM leaves the person's list until a message newer than it arrives.
+CREATE TABLE IF NOT EXISTS social_dm_preferences (
+  user_sub    TEXT        NOT NULL,
+  channel     TEXT        NOT NULL,
+  muted       BOOLEAN     NOT NULL DEFAULT false,
+  hidden_at   TIMESTAMPTZ,
+  updated_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (user_sub, channel)
+);

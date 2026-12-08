@@ -172,14 +172,19 @@ export function hangoutRoomsFrom(input: {
 
 // ── Teams → TeamChannelTree ─────────────────────────────────────────────────
 
-export interface TeamTreeRow { teamId: string; name: string; expanded?: boolean; pinned?: boolean; channels: Array<{ channel: string; name: string; private?: boolean }> }
+export interface TeamTreeRow { teamId: string; name: string; expanded?: boolean; pinned?: boolean; canManage?: boolean; channels: Array<{ channel: string; name: string; private?: boolean }> }
 
 /** Teams open on arrival: a person is on a handful, and a folded team hides every channel. */
-export function teamTreeItems(teams: readonly SocialTeam[]): TeamTreeRow[] {
+/**
+ * The library tree's rows. `mayManageTeams` (ManageTeams): with it, a team's ⋯ says "Manage team" only on a
+ * team you own, as adding and removing members needs both (CM-38); everywhere else it says "Team details".
+ */
+export function teamTreeItems(teams: readonly SocialTeam[], mayManageTeams = false): TeamTreeRow[] {
   return teams.map((t) => ({
     teamId: t.teamId,
     name: t.name,
     expanded: true,
+    canManage: mayManageTeams && t.role === 'owner',
     ...(t.favorite ? { pinned: true } : {}),
     channels: t.channels.map((c) => ({ channel: teamChannelName(t, c), name: c.name, ...(c.channelPrivacy === 'private' ? { private: true } : {}) })),
   }));

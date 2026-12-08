@@ -22,6 +22,8 @@
 //   POST /dms {userId}             open a DM → its lobby `social:dm:<sorted ids>`
 //                                  (socialEmbedRouter, below: grant-gated, lane E)
 //   POST /dms/read {channel}       you have read the DM up to now (its unread count → 0)
+//   GET  /dms/preferences          your own mute and hide per DM (S-10)
+//   PATCH /dms/preferences {channel, muted?, hidden?}  mute / hide one of your DMs; hidden until a new message
 //   GET  /people                   everyone holding a social grant
 //   GET  /resolve?kind=team|channel|person&name=  the channel to post to, by name (voice navigator)
 //
@@ -59,6 +61,7 @@ import { currentSocialActionSession, socialGate } from '../lib/social-authority.
 import { requiredName, NAME_MAX } from '../lib/social-names.js';
 import { channelForSlug, dmChannelFor, dmMembers, isValidSlug, slugForChannel, slugify, socialChat, SOCIAL_DM_PREFIX } from '../lib/social-chat.js';
 import { recordUserId } from '../lib/record-owner.js';
+import { dmPreferenceStore, dmPreferencesFor, dmVisible, type DmPreferencePatch } from '../lib/social-dm-preferences.js';
 import { notifySocialTeamRemoval, resolveConversationItems } from '../lib/social-notify.js';
 import { clock } from '../mock/core/index.js';
 import { unreadFor } from '../mock/social-channels.js';
@@ -113,6 +116,9 @@ socialRouter.use('/work-graph', socialWorkGraphRouter);
  *   POST   /dms {userId}                  open a DM → its lobby
  *                                         `social:dm:<sorted ids>` (PostMessage
  *                                         in social) — Search's people → Message
+ *   POST   /dms/read {channel}            mark your DM read (ViewSocial)
+ *   GET    /dms/preferences               your own mute and hide per DM (ViewSocial)
+ *   PATCH  /dms/preferences {channel, …}  mute or hide one of your DMs (ViewSocial)
  *
  * Only these; everything else under /api/social stays behind the tenant gate.
  */
@@ -645,8 +651,11 @@ socialRouter.patch('/settings', socialGate('ManageSocialConfig'), socialHandler(
 export async function socialDirectMessages(userId: string, names: Map<string, string>, limit = Infinity,
   fences?: Set<SocialMembershipProof>, bounds?: { hasMore: boolean }) {
   const chat = socialChat();
+  // The person's own mute and hide (S-10, CM-33): a hidden DM is left out until a newer message arrives.
+  const prefs = await dmPreferencesFor(userId);
   const indexed = (await chat.conversations.listForUser(userId))
     .filter((r) => r.channel.startsWith(SOCIAL_DM_PREFIX) && (dmMembers(r.channel) ?? []).includes(userId))
+    .filter((r) => dmVisible(prefs.get(r.channel), r.lastMessageAt))
     .sort((a, b) => (b.lastMessageAt ?? '').localeCompare(a.lastMessageAt ?? '') || a.channel.localeCompare(b.channel));
   if (bounds) bounds.hasMore = indexed.length > limit;
   const rows = indexed.slice(0, limit);
@@ -665,8 +674,9 @@ export async function socialDirectMessages(userId: string, names: Map<string, st
         lastMessageAt: r.lastMessageAt,
         lastMessagePreview: r.lastMessagePreview,
         lastMessageUserId: r.lastMessageUserId,
-        // Counted from the messages and your cursor (capped at the window read).
-        unreadCount: unreadFor(recent, r.channel, userId, readAt),
+        // Counted from the messages and your cursor (capped at the window read); a muted DM counts nothing.
+        unreadCount: prefs.get(r.channel)?.muted ? 0 : unreadFor(recent, r.channel, userId, readAt),
+        muted: prefs.get(r.channel)?.muted ?? false,
       };
     } finally { if (!retained) proof.dispose(); }
   }));
@@ -732,14 +742,20 @@ function withPeerAvatars<Row extends { peers: Array<{ userId: string; displayNam
   return rows.map((row) => ({ ...row, peers: row.peers.map((peer) => ({ ...peer, avatarUrl: avatars.get(peer.userId) ?? null })) }));
 }
 
-socialEmbedRouter.post('/dms/read', socialGate('ViewSocial'), asyncHandler(async (req, res) => {
-  const session = sessionOf(req);
-  const userId = session.sub; // a clone's DMs are its own copies (lib/clone-dms.ts)
+/** The body's `channel` as one of the caller's own DMs: a sorted, distinct DM that names them (else 400 / 404). */
+function ownDmChannel(req: Request, userId: string): string {
   const channel = typeof (req.body as { channel?: unknown } | undefined)?.channel === 'string' ? String((req.body as { channel: string }).channel) : '';
   const ids = dmMembers(channel);
   if (!ids || new Set(ids).size < 2 || dmChannelFor(ids) !== channel) throw new ValidationError('name a sorted, distinct DM (channel: social:dm:<ids>)');
   // A DM that does not name you does not exist for you.
   if (!ids.includes(userId)) throw new NotFoundError('no such conversation');
+  return channel;
+}
+
+socialEmbedRouter.post('/dms/read', socialGate('ViewSocial'), asyncHandler(async (req, res) => {
+  const session = sessionOf(req);
+  const userId = session.sub; // a clone's DMs are its own copies (lib/clone-dms.ts)
+  const channel = ownDmChannel(req, userId);
   const membership = await currentSocialMembershipProof(channel, userId);
   try {
     if (!membership.allows()) throw new NotFoundError('no such conversation');
@@ -750,6 +766,49 @@ socialEmbedRouter.post('/dms/read', socialGate('ViewSocial'), asyncHandler(async
     // Reading the conversation clears its bell items (S-1, CM-29), as a socket read does.
     void resolveConversationItems(userId, channel, now);
     res.json({ channel, readAt: now });
+  } finally { membership.dispose(); }
+}));
+
+/** Your own mute and hide for your DMs (S-10, CM-33): only the DMs you changed; anything else reads as shown and not muted. */
+socialEmbedRouter.get('/dms/preferences', socialGate('ViewSocial'), asyncHandler(async (req, res) => {
+  const userId = sessionOf(req).sub;
+  const preferences = (await dmPreferenceStore().listForUser(userId))
+    .filter((p) => (dmMembers(p.channel) ?? []).includes(userId))
+    .map((p) => ({ channel: p.channel, muted: p.muted, hidden: !!p.hiddenAt, hiddenAt: p.hiddenAt }));
+  res.set('Cache-Control', 'no-store');
+  res.json({ preferences });
+}));
+
+/**
+ * Mute or hide one of your own DMs (S-10, CM-33). `muted`: no bell item and no unread count for you;
+ * `hidden`: it leaves your list until a new message arrives (or you open it again). Only ever the
+ * caller's own row; the other person sees nothing of it.
+ */
+socialEmbedRouter.patch('/dms/preferences', socialGate('ViewSocial'), asyncHandler(async (req, res) => {
+  const session = sessionOf(req);
+  const userId = session.sub;
+  const channel = ownDmChannel(req, userId);
+  const body = (req.body ?? {}) as { muted?: unknown; hidden?: unknown };
+  const patch: DmPreferencePatch = {};
+  if (body.muted !== undefined) {
+    if (typeof body.muted !== 'boolean') throw new ValidationError('muted is true or false');
+    patch.muted = body.muted;
+  }
+  if (body.hidden !== undefined) {
+    if (typeof body.hidden !== 'boolean') throw new ValidationError('hidden is true or false');
+    patch.hiddenAt = body.hidden ? clock.nowIso() : null;
+  }
+  if (patch.muted === undefined && body.hidden === undefined) throw new ValidationError('say muted, hidden or both');
+  const membership = await currentSocialMembershipProof(channel, userId);
+  try {
+    if (!membership.allows()) throw new NotFoundError('no such conversation');
+    await currentSocialActionSession(session, 'ViewSocial');
+    if (!membership.allows()) throw new NotFoundError('no such conversation');
+    const now = clock.nowIso();
+    const p = await dmPreferenceStore().set(userId, channel, patch, now);
+    // Muting clears the DM's bell items, as reading it does: nothing it raised stays asking for attention.
+    if (patch.muted) void resolveConversationItems(userId, channel, now);
+    res.json({ preference: { channel, muted: p.muted, hidden: !!p.hiddenAt, hiddenAt: p.hiddenAt } });
   } finally { membership.dispose(); }
 }));
 
@@ -1172,6 +1231,10 @@ socialEmbedRouter.post('/dms', socialGate('PostMessage'), asyncHandler(async (re
   const channel = dmChannelFor([userId, target]);
   const chat = socialChat();
   await currentSocialActionSession(gate.session, 'PostMessage');
-  await Promise.all([userId, target].map((u) => chat.conversations.recordJoin(channel, u).catch(() => undefined)));
+  // Only the opener's row (CM-32): the other person's list gains the DM with its first message, which
+  // indexes both members (lib/social-chat.ts recordDmMessage). Opening a DM you hid shows it again.
+  await chat.conversations.recordJoin(channel, userId).catch(() => undefined);
+  const hidden = (await dmPreferencesFor(userId)).get(channel)?.hiddenAt;
+  if (hidden) await dmPreferenceStore().set(userId, channel, { hiddenAt: null }, clock.nowIso()).catch(() => undefined);
   res.json({ channel, peers: [{ userId: peer.userId, displayName: peer.displayName }] });
 }));

@@ -76,6 +76,11 @@ test('the team tree names each channel social:team:<team>:<channel>, and a selec
   const tree = teamTreeItems(teams);
   assert.deepEqual(tree[0]!.channels.map((c) => c.channel), ['social:team:community:general', 'social:team:community:events']);
   assert.equal(tree[0]!.pinned, true);
+  // CM-38: "Manage team" only on a team you own, and only with ManageTeams.
+  assert.equal(tree[0]!.canManage, false);
+  assert.equal(teamTreeItems([team('mine', ['general'], { role: 'owner' })], true)[0]!.canManage, true);
+  assert.equal(teamTreeItems([team('mine', ['general'], { role: 'owner' })], false)[0]!.canManage, false);
+  assert.equal(teamTreeItems(teams, true)[0]!.canManage, false);
   const hit = findTeamChannel(teams, 'social:team:community:events');
   assert.equal(hit?.team.slug, 'community');
   assert.equal(hit?.channel.name, 'events');

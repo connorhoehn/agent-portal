@@ -23,6 +23,7 @@ import { chatMessageItemId, conversationHref, notify, notifyTenantChannelMention
 import type { ChatMessage } from '@connorhoehn/realtime-modules/chat';
 import { currentPageReaders, pageCursorMode, pageThreadUnread } from '../page-thread-unread.js';
 import { socialChat, slugForChannel, type MirroredMembershipStore } from '../social-chat.js';
+import { dmPreferencesFor } from '../social-dm-preferences.js';
 import { pageCursorFamily } from '../tenant-channels.js';
 
 /** What the producers ask of the router: the authenticated user of a
@@ -121,7 +122,9 @@ export function dmNotifyPlugin(getRouter: () => LiveRouter | null) {
       const dm = parseDmLobby(channel);
       if (!dm || !dm.members.includes(sender)) return;
       const live = await liveSubscribersForUsers(router, channel, dm.members.filter(user => user !== sender), liveScope(args));
-      const recipients = dm.members.filter((u) => u !== sender && !(live?.has(u) ?? false));
+      const unmuted = await Promise.all(dm.members.map(async (u) => !(await dmPreferencesFor(u)).get(channel)?.muted));
+      // Someone who muted the DM (S-10, CM-33) gets no bell item; the message still lists for them.
+      const recipients = dm.members.filter((u, i) => u !== sender && !(live?.has(u) ?? false) && unmuted[i]);
       if (!recipients.length) return;
       const name = frame.displayName ?? sender;
       const { id, at } = messageRef(message);

@@ -22,6 +22,7 @@ import { channelGuard, channelNotifyPlugin, dmNotifyPlugin, tenantMentionNotifyP
 import { createMemorySocialChatBackend, MirroredMembershipStore, setSocialChatBackend } from '../social-chat.js';
 import { setNotificationSink } from '../social-notify.js';
 import { admitChannel } from '../gateway/authority.js';
+import { dmPreferenceStore, MemoryDmPreferenceStore, setDmPreferenceStore } from '../social-dm-preferences.js';
 
 const CH = 'social:ch:private';
 const DM = 'social:dm:alice:bob:carol';
@@ -145,6 +146,17 @@ describe('one chat send, one membership read across authorize and plugins', () =
     expect(alerts).toEqual([{ userId: 'carol', type: 'message' }]);
     expect(probes.filter(p => p.clientId === 'bob-s' && p.result)).not.toHaveLength(0);
     expect(probes.every(p => p.scoped)).toBe(true);
+  });
+
+  it('a DM someone muted raises no bell item for them (S-10, CM-33)', async () => {
+    setDmPreferenceStore(new MemoryDmPreferenceStore());
+    await dmPreferenceStore().set('carol', DM, { muted: true }, '2026-10-06T00:00:00.000Z');
+    const { router, connect } = setup({ [DM]: ['alice', 'bob'] });
+    await connect();
+    await send(router, 'alice', DM, 'hello both');
+    await settle();
+    expect(alerts).toEqual([]);
+    setDmPreferenceStore(null);
   });
 
   it('a tenant discussion mention: each mentioned reader’s membership read shares one read', async () => {
