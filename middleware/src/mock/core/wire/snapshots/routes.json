@@ -2788,7 +2788,7 @@
     {
       "method": "GET",
       "path": "/api/interviews/candidates/:id/consents",
-      "source": "src/routes/interviews/records.ts:45"
+      "source": "src/routes/interviews/records.ts:52"
     },
     {
       "method": "GET",
@@ -2804,6 +2804,11 @@
       "method": "GET",
       "path": "/api/interviews/candidates/:id/deletions",
       "source": "src/routes/interviews/retention.ts:88"
+    },
+    {
+      "method": "GET",
+      "path": "/api/interviews/candidates/:id/export",
+      "source": "src/routes/interviews/records.ts:103"
     },
     {
       "method": "PUT",
@@ -2938,7 +2943,7 @@
     {
       "method": "GET",
       "path": "/api/interviews/interviews/:id/milo-export",
-      "source": "src/routes/interviews/records.ts:75"
+      "source": "src/routes/interviews/records.ts:82"
     },
     {
       "method": "POST",
@@ -3108,7 +3113,7 @@
     {
       "method": "PUT",
       "path": "/api/interviews/interviews/:id/time",
-      "source": "src/routes/interviews/assignments.ts:224"
+      "source": "src/routes/interviews/assignments.ts:225"
     },
     {
       "method": "GET",

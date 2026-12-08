@@ -217,7 +217,8 @@ assignmentsRouter.put('/interviews/:id/panel', assign, asyncHandler(async (req, 
   const after = await answerWrite(req, res, written, 200, true);
   if (after && written.ok) {
     void notifyInterviewSeated({ interviewId: i.id, ...bellWords(after, i), userIds: newlySeated(i, checked.value), actorId: session.sub, reassigned: true });
-    void notifyInterviewUnseated({ interviewId: i.id, ...bellWords(after, i), userIds: unseated(i, checked.value), actorId: session.sub });
+    // Someone who declined the seat asked to be off it: only the people taken off unasked are told (CA-27).
+    void notifyInterviewUnseated({ interviewId: i.id, ...bellWords(after, i), userIds: unseated(i, checked.value).filter((p) => !i.declines.some((d) => d.userId === p)), actorId: session.sub });
   }
 }));
 

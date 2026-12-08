@@ -289,6 +289,18 @@ describe('reassigning', () => {
     expect(res.body.interview).toMatchObject({ state: 'accepted', seats: [{ seat: 'lead', accepted: true }, { person: { id: 'u-third' }, seat: 'panel', accepted: false }] });
   });
 
+  it('a lead who accepted and is taken off is rung that they were taken off; the new lead is rung as seated (CA-27)', async () => {
+    const id = (await assign()).body.interview.id;
+    readNotice('u-hugo');
+    await HUGO.post(`/interviews/${id}/answer`, { revision: 1, answer: 'accept' });
+    await flush(); sent.length = 0;
+    expect((await GRETA.put(`/interviews/${id}/panel`, { revision: 2, leadId: 'u-third', panelIds: ['u-wen'] })).status).toBe(200);
+    await flush();
+    const hugo = sent.find((s) => s.userId === 'u-hugo');
+    expect(hugo?.item.title).toBe('You were taken off: Coding for Senior Backend Engineer');
+    expect(sent.find((s) => s.userId === 'u-third')?.item.title).toBe('You are now on: Coding for Senior Backend Engineer');
+  });
+
   it('a stale revision is 409 with the row; the interviewer and the hiring manager cannot reassign; a live round cannot change', async () => {
     const stale = await GRETA.put('/interviews/iv-h4m7c3vu/panel', { revision: 7, leadId: 'u-wen', panelIds: [] });
     expect(stale.status).toBe(409);
