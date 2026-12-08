@@ -2,6 +2,7 @@
 // middleware/src/routes/meeting-assistant.ts (`GET /api/calls/:id/assistant/minutes`, `GET /api/meetings`).
 // Pure functions only: the pages stay thin and these are unit tested.
 
+import { resolveCollectionTarget, type CollectionGrammar } from '../../components/collections/collectionCommands.ts';
 import { ASSISTANT_NAME } from '../../lib/meetingAssistantModel.ts';
 
 export interface MeetingListRow {
@@ -379,4 +380,27 @@ export function outcomeShort(outcome: { kind: 'decision' | 'tool'; name?: string
       : outcome.name === 'update' ? 'Update' : outcome.name === 'message' ? 'Message' : outcome.name === 'create' ? 'New record' : 'Action';
   }
   return target ? `${kind} · ${target}` : kind;
+}
+
+/**
+ * The Meetings composer (AG-16, ledger CO-8: the page had none): search the loaded meetings, show the ones
+ * waiting on you, open one by its exact name. It never answers a proposal or changes minutes.
+ */
+export const MEETINGS_GRAMMAR: CollectionGrammar = { noun: 'meetings', filters: { 'waiting on me': 'waiting', 'waiting on you': 'waiting' } };
+
+/** What the composer's search reads: the meeting's name, its summary and who was there. */
+export function matchesMeeting(row: MeetingListRow, query: string): boolean {
+  const q = query.trim().toLowerCase();
+  if (!q) return true;
+  return [row.callName, row.summaryLead ?? '', row.summary, ...row.attendees].some((v) => v.toLowerCase().includes(q));
+}
+
+/** The rows a composer view shows: the search, and `waiting` keeps only meetings with proposals waiting on the viewer. */
+export function meetingsView(rows: readonly MeetingListRow[], query: string, view: string): MeetingListRow[] {
+  return rows.filter((r) => matchesMeeting(r, query) && (view !== 'waiting' || (r.waitingOnYou ?? 0) > 0));
+}
+
+/** `open <name>`: one meeting by its exact name; two meetings with that name ask for the newer one to be picked from the table. */
+export function resolveMeeting(target: string, rows: readonly MeetingListRow[]): MeetingListRow {
+  return resolveCollectionTarget(target, rows.map((r) => ({ ...r, id: r.callId, title: r.callName })));
 }

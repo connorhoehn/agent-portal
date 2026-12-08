@@ -213,3 +213,15 @@ test('faces for a proposal come from the people it names as well as the attendee
   const people = [{ name: 'Vera Green', avatarUrl: '/a/vera.png' }, { name: 'Tess Cole', avatarUrl: '/a/tess.png' }];
   assert.deepEqual(facesFor(['Tess Cole', 'Eli'], people), [{ name: 'Tess Cole', src: '/a/tess.png' }, { name: 'Eli' }]);
 });
+
+test('the Meetings composer searches, shows what waits on you and opens one by name (AG-16)', async () => {
+  const { meetingsView, resolveMeeting, MEETINGS_GRAMMAR } = await import('../meetingsModel.ts');
+  const { parseCollectionCommand } = await import('../../../components/collections/collectionCommands.ts');
+  const base = { lobby: 'l', initiativeId: null, startedAt: 1, endedAt: 2, decisionCount: 0, actionItemCount: 0 };
+  const a = { ...base, callId: 'c1', callName: 'Auth sync', attendees: ['Vera Green'], summary: 'Key rotation plan.', waitingOnYou: 1 };
+  const b = { ...base, callId: 'c2', callName: 'Platform review', attendees: ['Simone Diaz'], summary: 'Budgets.' };
+  assert.deepEqual(meetingsView([a, b], 'simone', '').map((r) => r.callId), ['c2']);
+  assert.deepEqual(meetingsView([a, b], '', 'waiting').map((r) => r.callId), ['c1']);
+  assert.deepEqual(parseCollectionCommand('show waiting on me', MEETINGS_GRAMMAR), { kind: 'filter', value: 'waiting' });
+  assert.equal(resolveMeeting('platform review', [a, b]).callId, 'c2');
+});

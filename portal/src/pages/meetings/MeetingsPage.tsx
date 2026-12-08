@@ -6,11 +6,13 @@ import { useNavigate } from 'react-router';
 import { Button, Chip, DataTable, Inline, T, type DataTableColumn } from '@connorhoehn/ui-components/shared';
 import { Faces } from './Faces';
 import { CollectionCommandPage } from '../../components/collections/CollectionCommandPage';
+import { CollectionCommandHost } from '../../components/collections/CollectionCommandHost';
+import { collectionCommandAdapter } from '../../components/collections/collectionCommands';
 import { useFetch } from '../../hooks/useFetch';
 import { responseFailure } from '../../lib/apiFailure';
 import { relativeTime } from '../../lib/relativeTime';
 import { ASSISTANT_NAME } from '../../lib/meetingAssistantModel';
-import { MEETINGS_URL, facesFor, listenedLabel, listLead, meetingHref, meetingsUrl, mergeMeetings, outcomesLabel, peopleLabel, waitingLabel, type MeetingListRow } from './meetingsModel';
+import { MEETINGS_GRAMMAR, meetingsView, resolveMeeting, MEETINGS_URL, facesFor, listenedLabel, listLead, meetingHref, meetingsUrl, mergeMeetings, outcomesLabel, peopleLabel, waitingLabel, type MeetingListRow } from './meetingsModel';
 
 interface MeetingsPage { meetings: MeetingListRow[]; next: number | null }
 
@@ -19,7 +21,11 @@ export default function MeetingsPage() {
   const feed = useFetch<MeetingsPage>(MEETINGS_URL, 60_000);
   // Older pages, loaded on request; `older.next` is the cursor for the page after them (undefined until one was loaded).
   const [older, setOlder] = useState<{ rows: MeetingListRow[]; next: number | null | undefined; loading: boolean; error: string | null }>({ rows: [], next: undefined, loading: false, error: null });
-  const rows = mergeMeetings(feed.data?.meetings ?? [], older.rows);
+  const loaded = mergeMeetings(feed.data?.meetings ?? [], older.rows);
+  // The composer's search and view (AG-16): they narrow the loaded meetings; Load older still pages the server.
+  const [query, setQuery] = useState('');
+  const [view, setView] = useState('');
+  const rows = meetingsView(loaded, query, view);
   const next = older.next === undefined ? feed.data?.next ?? null : older.next;
   const loadOlder = useCallback(async () => {
     if (!next) return;
@@ -64,6 +70,16 @@ export default function MeetingsPage() {
     } },
   ];
 
+  const adapter = collectionCommandAdapter(MEETINGS_GRAMMAR, {
+    placeholder: 'Search meetings, show waiting on me, open one…', setQuery, setFilter: setView, refresh: feed.refresh, id: 'meetings-commands',
+    scopeNote: 'Commands search the loaded meetings, show the ones waiting on you and open one; they never answer a proposal or change minutes.',
+    open: (target) => {
+      const meeting = resolveMeeting(target, rows);
+      navigate(meetingHref(meeting.callId));
+      return `Opening ${meeting.callName}.`;
+    },
+  });
+
   return (
     <CollectionCommandPage
       data-testid="iq-meetings"
@@ -90,7 +106,7 @@ export default function MeetingsPage() {
         pageSize={1000}
         onRowClick={(r) => navigate(meetingHref(r.callId))}
         data-testid="iq-meetings-table"
-        emptyMessage={`No meetings yet. When ${ASSISTANT_NAME} leaves a call you were in, its minutes are kept here.`}
+        emptyMessage={loaded.length && (query.trim() || view) ? 'No loaded meeting matches. Clear the search to see them all.' : `No meetings yet. When ${ASSISTANT_NAME} leaves a call you were in, its minutes are kept here.`}
       />
       {(next || older.error) && (
         <Inline justify="center" gap="sm" className="pt-2">
@@ -100,6 +116,7 @@ export default function MeetingsPage() {
           {older.error && <T size="sm" tone="danger">{older.error}</T>}
         </Inline>
       )}
+      <CollectionCommandHost adapter={adapter} />
     </CollectionCommandPage>
   );
 }
