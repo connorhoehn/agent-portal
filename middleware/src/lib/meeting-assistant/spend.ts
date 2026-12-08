@@ -235,3 +235,50 @@ export const realWatcherSpend: WatcherSpend = {
 let watcherSpendImpl: WatcherSpend = realWatcherSpend;
 export function watcherSpend(): WatcherSpend { return watcherSpendImpl; }
 export function setWatcherSpend(next: WatcherSpend | null): void { watcherSpendImpl = next ?? realWatcherSpend; }
+
+// ---------------------------------------------------------------------------------------------------------------
+// A turn's hold (ledger M-6, 2C): on a Work or Social call every line Milo is about to say first holds TURN_HOLD_USD against the
+// call's payer (policy.ts `payerOf`, the same person, initiative and source the listening rows and the per-unit meters book
+// against), keyed `ma:<callId>:turn:<key>`, exactly as an interview holds each line against its cap (interviews/speak
+// `holdSpeechMoney`). The line's Decide tokens and speech characters are then booked by usage-meter.ts against the same payer, and
+// the hold is released once the line ends: the meter rows are its settlement. A refused hold (the payer's budget, a brake, the
+// initiative's allocation) leaves the line in the chat unsaid; no record for the call names no payer, so nothing is said either.
+
+/** What one turn holds while its line is said: one Decide call and one short line of speech, rounded up. */
+export const TURN_HOLD_USD = 0.01;
+/** How long a turn hold lives if nothing releases it (as SPEECH_HOLD_TTL_MS: the longest say, twice). */
+export const TURN_HOLD_TTL_MS = 180_000;
+
+export const turnHoldSourceId = (callId: string, key: string): string => `${sourceIdFor(callId)}:turn:${key}`;
+
+export interface TurnSpend {
+  /** Hold one turn's money against the call's payer: its release, or null when refused (or when no record names a payer). */
+  hold(callId: string, key: string): Promise<{ release: () => Promise<void> } | null>;
+}
+
+export const realTurnSpend: TurnSpend = {
+  async hold(callId, key) {
+    try {
+      const record = await assistantStore().get(callId);
+      if (!record) return null;
+      const payer = payerOf(record);
+      const { reserveSpend, HOLD_GRACE_MS } = await import('../spend-holds.js');
+      const forecast = { costUsdP75: TURN_HOLD_USD, costUsdP25: Math.round((TURN_HOLD_USD / 4) * 10_000) / 10_000, confidence: 'prior' as const };
+      const held = await reserveSpend({
+        initiativeId: payer.initiativeId, actorId: payer.actorId, source: payer.source, sourceId: turnHoldSourceId(callId, key), forecast,
+        expiresInMs: TURN_HOLD_TTL_MS + HOLD_GRACE_MS, tenant: record.tenant,
+      });
+      if (held.kind !== 'held') return null;
+      const holdId = held.holdId;
+      return { release: async () => { if (holdId) await realSpend.release([holdId]); } };
+    } catch (e) {
+      // Still a refusal (nothing is said without the hold), but a broken money door is told apart from a reached budget here.
+      console.warn('[meeting-assistant] turn hold failed', (e as Error)?.name ?? 'error', (e as Error)?.message ?? '');
+      return null;
+    }
+  },
+};
+
+let turnSpendImpl: TurnSpend = realTurnSpend;
+export function turnSpend(): TurnSpend { return turnSpendImpl; }
+export function setTurnSpend(next: TurnSpend | null): void { turnSpendImpl = next ?? realTurnSpend; }
