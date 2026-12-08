@@ -1965,7 +1965,7 @@ export class AssistantRuntime {
   // A typed request in the call chat (after the message is stored; the caller never waits for this)
 
   /**
-   * A seated person typed a message to Milo. A session that takes text (the scripted one) gets it as the person's own
+   * A seated person typed a message to Milo. On the turn owner it is the person's finished sentence. A session that takes text (the scripted one) gets it as the person's own
    * line, so the detector and the name lock treat it like speech; one that cannot (the real one) is told once per person
    * per listening stretch (again after a resume or an invitation back), in chat, that only spoken requests are heard. While
    * Milo is paused the person is told so, once per pause.
@@ -1982,6 +1982,13 @@ export class AssistantRuntime {
       return;
     }
     if (!run.session || record.state !== 'listening') return;
+    // The turn owner takes a typed request as the person's own finished sentence: the same role, name and Decide rules as speech,
+    // and the answer is posted and said like any other line (ledger M-6 (c)).
+    if (run.owner) {
+      const atMs = this.now() - run.sessionStartedAt;
+      await run.owner.sentence({ userId, sentenceId: `typed:${userId}:${atMs}`, text, startMs: atMs, endMs: atMs });
+      return;
+    }
     if (run.session.acceptsText) { await this.deps.intake().handle(callId, { userId, text, at: this.now() }); return; }
     if (run.typedNoticed.has(userId)) return;
     run.typedNoticed.add(userId);

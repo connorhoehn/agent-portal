@@ -40,7 +40,7 @@ jest.mock('../chat.js', () => {
 import { LineIntake } from '../intake.js';
 import { MemoryAssistantStore } from '../store.js';
 import { MockTranscriptSource } from '../transcript-source.js';
-import { AssistantRuntime, type StartContext } from '../orchestrator.js';
+import { AssistantRuntime, TYPED_UNSUPPORTED_REPLY, type StartContext } from '../orchestrator.js';
 import { SessionEmitter, SessionTextUnsupported, type LiveMeetingSession, type SessionEvents, type SessionStartInput } from '../session.js';
 import { newAssistantSession } from '../types.js';
 import { setAssistantStore } from '../store-select.js';
@@ -267,6 +267,17 @@ describe('Work on the turn owner (the default policy, catalogue tools in the ask
     expect(mockPosts.replies).toEqual([{ text: say, askedBy: ALICE, askedByName: 'Alice' }]);
     expect(sent).toHaveLength(1);
     expect(made).toBe(0);
+  });
+
+  it('a typed "@Milo" request is the person\'s own sentence: the same turn runs as them, with no "only spoken requests" reply', async () => {
+    pick = { name: 'search', args: { query: 'login' } };
+    await boot();
+    now += 5_000;
+    await runtime.onTypedMessage(CALL, ALICE, '@Milo find the work items about login');
+    await until(async () => (await runtime.turnsFor(CALL, ALICE)).length === 1);
+    const [turn] = await runtime.turnsFor(CALL, ALICE);
+    expect(turn).toMatchObject({ askedBy: ALICE, kind: 'read', tool: { name: 'search', args: { query: 'login' } } });
+    expect(mockPosts.replies.map((r) => r.text)).not.toContain(TYPED_UNSUPPORTED_REPLY);
   });
 
   it('a write: a confirm card for the asker, and nothing said or posted as done before it is confirmed', async () => {
