@@ -72,7 +72,15 @@ const sum = (xs: Iterable<number | null | undefined>): number => {
   for (const x of xs) if (typeof x === 'number' && Number.isFinite(x)) t += x;
   return Math.round(t * 10_000) / 10_000;
 };
-const day = (iso: string | null): string => (iso ? iso.slice(0, 10) : 'not set');
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+/** "29 Nov", as a person writes it (audit AG-14: no ISO dates on a slide); a date-only value is read as that day. */
+const day = (iso: string | null): string => {
+  if (!iso) return 'not set';
+  const d = new Date(iso.length === 10 ? `${iso}T00:00:00Z` : iso);
+  return Number.isNaN(d.getTime()) ? iso.slice(0, 10) : `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`;
+};
+/** A sprint is named "Sprint 10 — …" already: no second "Sprint" in its source line. */
+const sprintTitle = (name: string): string => (/^sprint\b/i.test(name.trim()) ? name.trim() : `Sprint ${name}`);
 
 function lines(all: string[], noun: string): string[] {
   if (all.length <= MAX_BULLETS_PER_SLIDE) return all.map((l) => clip(l));
@@ -193,7 +201,7 @@ export function buildInitiativeDeckFacts(src: InitiativeDeckSource, options: { t
       factBullets: lines(rows, 'sprints'), templateProse: [],
     }, {
       id: 'sprints', layout: 'bullets', title: 'Sprints',
-      sources: [initSrc, ...sprints.slice(0, MAX_SOURCES_PER_SLIDE - 1).map((s) => ({ documentId: `sprint:${s.id}`, title: clip(`Sprint ${s.name}`, 160) }))],
+      sources: [initSrc, ...sprints.slice(0, MAX_SOURCES_PER_SLIDE - 1).map((s) => ({ documentId: `sprint:${s.id}`, documentLabel: clip(`${project.name} sprints`, 160), title: clip(sprintTitle(s.name), 160) }))],
     }));
   }
 
@@ -245,7 +253,7 @@ export function buildInitiativeDeckFacts(src: InitiativeDeckSource, options: { t
       slideId: 'decisions', kind: 'initiative-decisions', facts: { decisions: decisions.length, open: openDecisions.length },
       evidence: evidenceOf(decisions.map((d) => ({ id: `decision:${d.id}`, text: d.summary }))).slice(0, 6),
       prose: 'bullets', maxProse: MAX_BULLETS_PER_SLIDE - factBullets.length, factBullets,
-      templateProse: ['Decisions above are as recorded on the initiative.'],
+      templateProse: [decisions.length === 1 ? (openDecisions.length ? 'The decision is still open.' : 'The decision is settled.') : openDecisions.length ? `${openDecisions.length} of ${decisions.length} decisions are still open.` : `All ${decisions.length} decisions are settled.`],
     }, {
       id: 'decisions', layout: 'bullets', title: 'Decisions',
       sources: [initSrc, ...decisions.slice(0, MAX_SOURCES_PER_SLIDE - 1).map((d) => ({ documentId: `decision:${d.id}`, documentLabel: clip(`Decision: ${d.topic}`, 160), title: clip(`Decision ${d.topic}`, 160) }))],
