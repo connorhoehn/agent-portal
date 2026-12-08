@@ -6,7 +6,6 @@ import { useCallback, useMemo, useState } from 'react';
 import { useAssistantFloor, type AssistantFloorView } from '@connorhoehn/realtime-modules/client';
 import type { AssistantBarFloor, AssistantBarHold } from '@connorhoehn/ui-components/video';
 import { useGatewayFrames } from './gatewayFrames';
-import { useCallHost } from './conversationCall';
 import { HOLD_LABEL, HOLD_MAX_MS, HOLD_TALKING_LABEL, floorHighlightFor, holdRefusalWords, miloChannel } from './miloFloorModel';
 
 export type HoldAction = 'press' | 'release' | 'cancel';
@@ -77,8 +76,7 @@ export function useMiloHoldBar({ base, callId, on, mayHold }: { base: string | n
   };
 }
 
-/** The outlet's `highlightFor` for `floor`: the ring on the tile of whoever has Milo's ear, matched through the call's participants. */
+/** The outlet's `highlightFor` for `floor`: the ring on the tile of whoever has Milo's ear (the dock asks by user id). */
 export function useMiloFloorRing(floor: AssistantFloorView['floor']): ReturnType<typeof floorHighlightFor> {
-  const people = useCallHost()?.call.call?.participants;
-  return useMemo(() => floorHighlightFor(floor, people ?? []), [floor, people]);
+  return useMemo(() => floorHighlightFor(floor), [floor]);
 }

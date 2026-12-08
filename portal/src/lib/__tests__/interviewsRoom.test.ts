@@ -263,6 +263,7 @@ test('the lost call: a server end of the joined call is a loss, the viewer\'s ow
   const { nextCallLoss } = await import('../interviewsRoom.ts');
   assert.deepEqual(nextCallLoss(null, { kind: 'ended', callId: 'c-1', reason: 'peer-disconnected' }, 'c-1'), { callId: 'c-1' });
   assert.deepEqual(nextCallLoss(null, { kind: 'ended', callId: 'c-1', reason: 'rejoin-grace-expired' }, 'c-1'), { callId: 'c-1' });
+  assert.deepEqual(nextCallLoss(null, { kind: 'ended', callId: 'c-1', reason: 'call-gone' }, 'c-1'), { callId: 'c-1' });
   for (const reason of ['left', 'switched', 'declined', 'no-answer', null]) {
     assert.equal(nextCallLoss(null, { kind: 'ended', callId: 'c-1', reason }, 'c-1'), null, String(reason));
   }

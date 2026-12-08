@@ -766,8 +766,12 @@ export type CallLossEvent =
   /** The interview is no longer live (ended, or the room closed): nothing is lost any more. */
   | { kind: 'closed' };
 
-/** The ends the call service makes itself (realtime-modules CallService): nobody in the call chose them. */
-const SERVER_ENDS = new Set(['peer-disconnected', 'rejoin-grace-expired']);
+/**
+ * The ends the call service makes itself (realtime-modules CallService): nobody in the call chose them. `call-gone` is the library's
+ * own end since 0.160.0 (D-9): after a reconnect the server said the call it held is no longer on. The `refused` and `lobby` events
+ * below stay as the rare path, for a client whose hook never re-announced.
+ */
+const SERVER_ENDS = new Set(['peer-disconnected', 'rejoin-grace-expired', 'call-gone']);
 
 /** The call service's refusal of a frame for a call, from a raw gateway frame: that call's id; null for any other frame. */
 export function refusedCallOf(frame: unknown): string | null {

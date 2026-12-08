@@ -13,18 +13,16 @@ export const FLOOR_TILE_LABEL = 'Talking to Milo';
 export const miloChannel = (callId: string): string => `orgiq:huddle:${callId}`;
 
 /**
- * The tile ring for the floor's holder (or routed person), for every viewer; undefined with nobody on the floor. The call's tiles are
- * keyed by media participant id (`<userId>-<stamp>` once media is up; realtime-modules `conversationCallDockProps`), the floor by
- * user id, so `people` (the call's participants) says whose tile is whose (ledger M-10: no ring on either seat without it).
+ * The tile ring for the floor's holder (or routed person), for every viewer; undefined with nobody on the floor. The dock asks by
+ * the tile's user id (realtime-modules 0.160.0 `conversationCallDockProps` keeps the media id apart, ledger M-10), so the floor's
+ * user id matches directly.
  */
 export function floorHighlightFor(
   floor: { userId: string } | null | undefined,
-  people: ReadonlyArray<{ id: string; userId: string }> = [],
-): ((tileId: string) => { label: string } | undefined) | undefined {
+): ((userId: string) => { label: string } | undefined) | undefined {
   if (!floor) return undefined;
   const holder = floor.userId;
-  const tiles = new Set(people.filter((p) => p.userId === holder).map((p) => p.id));
-  return (tileId) => (tileId === holder || tiles.has(tileId) ? { label: FLOOR_TILE_LABEL } : undefined);
+  return (userId) => (userId === holder ? { label: FLOOR_TILE_LABEL } : undefined);
 }
 
 /** A refused press, in words for the person (the server's sentence when it sent one). */
