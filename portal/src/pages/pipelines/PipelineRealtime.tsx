@@ -27,7 +27,7 @@ export function PipelinePresence({ channel }: { channel: string }) {
  * lobby is this channel — as the composer's call block.
  * `focusTarget`: the footer's Message lands in this composer (the run page).
  */
-export function PipelineDiscussion({ channel, focusTarget = false }: { channel: string; focusTarget?: boolean }) {
+export function PipelineDiscussion({ channel, focusTarget = false, dock = false }: { channel: string; focusTarget?: boolean; dock?: boolean }) {
   const { can } = useCapabilities();
   // The run/definition families publish under ViewPipelines, the same authority as reading.
   const conversation = useConversation(channel, { maySend: can('ViewPipelines') });
@@ -35,7 +35,9 @@ export function PipelineDiscussion({ channel, focusTarget = false }: { channel: 
   const anchor = useRef<HTMLDivElement | null>(null);
   return (
     <Stack gap="sm" ref={anchor} data-testid="pipeline-discussion">
-      <ConversationThread conversation={conversation} title="Discussion" pins={{ canPin: true }} attachments reactions fill={false} notices
+      {/* CO-8 (AG-16): `dock` (the run page, whose discussion is its last section below a long record) draws the
+          composer at the content column's bottom, on screen at once; elsewhere it sits under the thread. */}
+      <ConversationThread conversation={conversation} title="Discussion" pins={{ canPin: true }} attachments reactions fill={false} notices input={dock ? 'dock' : 'own'}
         composer={{ callBlock: block, answersFocus: focusTarget, onReveal: () => anchor.current?.scrollIntoView({ block: 'nearest' }) }}
         data-testid="pipeline-discussion-panel" />
     </Stack>

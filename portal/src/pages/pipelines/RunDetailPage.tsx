@@ -220,7 +220,7 @@ export default function RunDetailPage({ apiBase = '/api/pipelines/runs', listPat
       // composer is the column's last content with nothing laid out below it.
       ...(realtime && !onActivity ? { conversation: (
         <DetailSection as="h2" title="Discussion" data-testid="pipeline-run-discussion">
-          <PipelineDiscussion channel={runChannel(run.id)} focusTarget />
+          <PipelineDiscussion channel={runChannel(run.id)} focusTarget dock />
         </DetailSection>
       ) } : {}),
     },

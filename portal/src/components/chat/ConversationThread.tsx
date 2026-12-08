@@ -29,7 +29,7 @@ import { WrappedChatPanel, type WrappedChatPanelProps } from '@connorhoehn/ui-co
 import { attachmentViewerProps, useAttachmentOpener } from '../../hooks/useAttachmentOpener';
 import { AttachmentImageViewer } from '@connorhoehn/ui-components/social';
 import { documentRecordHref } from '../../lib/workDocuments';
-import { Button, EmptyState, Inline, InlineAlert, LoadingState, LockIcon, Stack, T } from '@connorhoehn/ui-components/shared';
+import { Button, ColumnDock, EmptyState, Inline, InlineAlert, LoadingState, LockIcon, Stack, T } from '@connorhoehn/ui-components/shared';
 import { ThreadInputHandoff, useThreadInput, type ConversationComposerProps } from '@connorhoehn/ui-components/social/rich-composer';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useChannelFiles } from '../../hooks/useChannelFiles';
@@ -194,8 +194,10 @@ export interface ConversationThreadProps {
   typingUsers?: string[];
   /** Fill the parent's height (default); false lays the thread out inline. */
   fill?: boolean;
-  /** `below`: the page's composer sits right under this thread — draw no input and no hand-off. */
-  input?: 'own' | 'below';
+  /** `below`: the page's composer sits right under this thread — draw no input and no hand-off.
+   *  `dock`: the thread's own composer, docked at the bottom of the content column (`ColumnDock`) instead of
+   *  under the thread, for a page whose discussion is its last section below a long record (CO-8, AG-16). */
+  input?: 'own' | 'below' | 'dock';
   /** The thread's own composer: what the host adds (a recipient with a confirmed send, a draft, chips). */
   composer?: Partial<ConversationComposerProps>;
   /** Chat placeholder for the own composer. */
@@ -243,15 +245,19 @@ export function ConversationThread({ conversation, title, readOnlyReason = null,
   // Why Send is off (ui-components 2.515.6): read-only here, or the socket is down. A pending read stays quiet.
   const submitDisabledReason = conversationSubmitReason({ destinationChosen: true, maySend: maySend && !readError, pending: readPending,
     readOnlyReason: readOnlyReason ?? readError?.message ?? null, connected, offlineReason: OFFLINE_REASON });
-  const field = input === 'below' ? <Fragment />
-    : elsewhere ? <ThreadInputHandoff label={elsewhere.label} onFocus={() => owner.focus()} {...(testId ? { 'data-testid': `${testId}-input-elsewhere` } : {})} />
-    : <ConversationComposer channel={channel} chat={chat} context={{ kind: 'conversation', id: channel, title }}
+  const docked = input === 'dock' && !elsewhere;
+  const composerField = <ConversationComposer channel={channel} chat={chat} context={{ kind: 'conversation', id: channel, title }}
         capabilities={{ maySend: canWrite, ...(readOnlyReason ? { readOnlyReason } : {}), mayAttach: attachments && canWrite }}
         offline={connected ? null : OFFLINE_REASON} identity={{ userId, displayName }} commands={summarize.commands} reply={quote}
         {...(submitDisabledReason ? { submitDisabledReason } : {})}
         draftKey={`${channel}:summarizable`} modePlaceholders={{ chat: placeholder ?? 'Write a message, or /summarize…' }}
         {...(onSearchPeople ? { onSearchPeople } : {})}
         {...(testId ? { 'data-testid': `${testId}-composer-dock`, composerTestId: `${testId}-composer` } : {})} {...composer} />;
+  const field = input === 'below' || docked ? <Fragment />
+    : elsewhere ? <ThreadInputHandoff label={elsewhere.label} onFocus={() => owner.focus()} {...(testId ? { 'data-testid': `${testId}-input-elsewhere` } : {})} />
+    : composerField;
+  // `dock`: the same composer, drawn at the bottom of the content column instead of under the thread.
+  const own = docked ? composerField : null;
   const gateway = useGatewayOptional();
   const noMessages = chat.messages.length === 0 && summarize.localMessages.length === 0;
   const waitingState = readError ? <Inline gap="sm" align="start" wrap={false} role="status"
@@ -280,11 +286,11 @@ export function ConversationThread({ conversation, title, readOnlyReason = null,
       {...(channel.startsWith('orgiq:') ? { onOpenDocument: (id: string) => navigate(documentRecordHref(id)) } : {})} {...(reactions && canWrite ? { reactions: conversation.reactions } : {})}
       {...(pinned.messagePins ? { pins: pinned.messagePins } : {})} currentUserId={userId} displayName={displayName}
       editable={editable && canWrite && connected} {...(forward.onForwardMessage && canWrite ? { onForwardMessage: forward.onForwardMessage } : {})}
-      {...(fill ? { fill: true } : {})} showHeader={false} contentAlign={input === 'below' || elsewhere ? 'start' : 'end'} {...(summarize.localMessages.length ? { localMessages: summarize.localMessages } : {})}
+      {...(fill ? { fill: true } : {})} showHeader={false} contentAlign={input !== 'own' || elsewhere ? 'start' : 'end'} {...(summarize.localMessages.length ? { localMessages: summarize.localMessages } : {})}
       threaded {...(postRhythm ? { postRhythm } : {})} {...(unreadFrom ? { unreadFrom } : {})} readReceipts={receipts.receipts} readReceiptsEnabled={receipts.enabled} disabled={!connected}
       onReply={input === 'below' ? undefined : elsewhere ? (elsewhere.replies ? message => { quote.start(message); owner.focus(true); } : undefined) : quote.start}
       {...(renderMessageReferences ? { renderMessageReferences } : {})} {...(renderSystemMessage ? { renderSystemMessage } : {})} renderMessageBody={message => renderMessageBody?.(message) ?? postedResultBody(message)} {...(isAssistantMessage ? { isAssistantMessage } : {})} typingUsers={typingUsers ?? chat.typingUsers}
-      flushComposer={input !== 'below' && !elsewhere} composer={field}
+      flushComposer={input === 'own' && !elsewhere} composer={field}
       {...(dock ? { dock } : {})} {...(transformMessages ? { transformMessages } : {})} />
   );
   return (
@@ -308,6 +314,7 @@ export function ConversationThread({ conversation, title, readOnlyReason = null,
         // Jump looks for the row inside this wrapper; the Pinned view hides the thread without unmounting it.
         ? <Stack gap="none" ref={pinned.threadRef} className={pinned.view !== 'chat' ? 'hidden' : fill ? 'min-h-0 flex-1' : undefined}>{thread}</Stack>
         : thread}
+      {own && !readError && <ColumnDock>{own}</ColumnDock>}
     </Stack>
   );
 }
