@@ -168,6 +168,9 @@ export const OBSERVED_ROUTES: readonly ParamRoute[] = [
   { tenant: 'orgiq', pattern: '/iq/communication/dms/:lobby', template: '/iq/communication/dms/:id', id: 'social:dm:u-operator:u-sana' },
   { tenant: 'assessment', pattern: '/assessment/communication/dms/:lobby', template: '/assessment/communication/dms/:id', id: 'social:dm:u-operator:u-sana' },
   { tenant: 'pipelines', pattern: '/pipelines/communication/dms/:lobby', template: '/pipelines/communication/dms/:id', id: 'social:dm:u-operator:u-sana' },
+  // A meeting Milo listened to (the meeting-assistant walk makes one; the mock seeds none): the newest the sweep user attended,
+  // else the not-found record. Only listed while the meeting assistant is on, so a refused list falls back too.
+  { tenant: 'orgiq', pattern: '/iq/meetings/:callId', template: '/iq/meetings/:id', resolve: { url: '/api/meetings?limit=1', pick: first('meetings', 'callId') }, fallback: 'meeting-missing' },
 ];
 
 // ── Scenario lists (each was a private list in a spec or a validator) ──────

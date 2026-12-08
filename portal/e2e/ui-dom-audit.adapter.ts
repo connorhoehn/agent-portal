@@ -120,6 +120,7 @@ const DECK_API: Record<string, (id: string) => string> = {
 const RECORD_API: Record<string, (path: string) => string> = {
   '/iq/work/:jobId': path => `/api/work/jobs/${path.split('/').pop()}`,
   '/iq/library/:assetId': path => `/api/library/${path.split('/').pop()}`,
+  '/iq/meetings/:callId': path => `/api/calls/${path.split('/').pop()}/assistant/minutes`,
 };
 async function assertRoute(page: Page, spec: InventoryRoute) {
   // The tenant root intentionally opens Runs. Other redirects cannot certify the requested page.
