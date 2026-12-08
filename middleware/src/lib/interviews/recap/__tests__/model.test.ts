@@ -54,7 +54,7 @@ describe('the scripted recap', () => {
     };
     const out = scriptedRecap(input);
     expect(out.notCovered).toEqual([]);
-    const seqs = out.competencies[0]!.evidence.map((e) => e.seq);
+    const seqs = out.competencies[0]!.evidence.map((e) => e.seq!);
     expect(seqs.length).toBeLessThanOrEqual(4);
     // The Two Sum answer (14, 15) and the testing answer (24) are both cited; requests to Milo never are.
     expect(seqs).toEqual(expect.arrayContaining([14, 15, 24]));

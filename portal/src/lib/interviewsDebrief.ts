@@ -91,7 +91,7 @@ export interface RecapBody {
   state: 'ready' | 'none' | 'no-transcript' | 'paused';
   paused: null | 'budget';
   writtenAt: string | null;
-  competencies: Array<{ id: string; name: string; evidence: Array<{ text: string; source: { kind: 'transcript'; seq: number; quote: string } }> }>;
+  competencies: Array<{ id: string; name: string; evidence: Array<{ text: string; source: { kind: 'transcript'; seq: number; quote: string } | { kind: 'pad' | 'run' | 'board'; label: string; quote: string } }> }>;
   notCovered: Array<{ id: string; name: string }>;
 }
 

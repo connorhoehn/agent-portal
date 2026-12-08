@@ -134,3 +134,13 @@ test('the words: "Milo recommends" and the pill with one sentence that names the
   const none = adviceWords(miloAdvice({ required: REQ, ratings: r(4, 4, 4, 4), recap: all, leadIn: false }));
   assert.deepEqual(none, { heading: 'Milo has no recommendation yet', pill: null, sentence: 'The lead interviewer\'s scorecard is not in yet.' });
 });
+
+test('a statement on the work at the end is placed by its label, and the stand-in sentence is not repeated (row C-8)', () => {
+  const pad = evidenceRow({ text: 'The final pad holds this code.', source: { kind: 'pad', label: 'Final pad (Python)', quote: 'seen = {}' } });
+  assert.equal(pad.where, 'Final pad (Python)');
+  assert.equal(pad.context, null);
+  assert.equal(isGenericClaim('This run printed this.'), true);
+  const run = evidenceRow({ text: 'Run 3 printed the pair of indices.', source: { kind: 'run', label: 'Run 3', quote: '[0, 1]' } });
+  assert.equal(run.where, 'Run 3');
+  assert.equal(run.context, 'Run 3 printed the pair of indices.');
+});

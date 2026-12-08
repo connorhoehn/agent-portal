@@ -301,9 +301,9 @@ function RecapInPlace({ path }: { path: string }) {
                   <Stack key={c.id} gap="xs">
                     <T size="sm" weight="medium">{c.name}</T>
                     {c.evidence.map((e) => (
-                      <Stack key={`${e.source.seq}:${e.text}`} gap="none">
+                      <Stack key={`${e.source.kind === 'transcript' ? e.source.seq : e.source.label}:${e.text}`} gap="none">
                         <T size="sm">{e.text}</T>
-                        <T size="xs" tone="tertiary">{`“${e.source.quote}”`}</T>
+                        <T size="xs" tone="tertiary">{e.source.kind === 'transcript' ? `“${e.source.quote}”` : `${e.source.label}: “${e.source.quote}”`}</T>
                       </Stack>
                     ))}
                   </Stack>

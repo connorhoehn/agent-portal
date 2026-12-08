@@ -27,8 +27,13 @@ const oneDecimal = (n: number): string => (Math.round(n * 10) / 10).toString();
  * SAME_ANSWER_TEXT): they say only that the line was an answer, so a row never repeats them.
  */
 const GENERIC = /^the candidate (also )?said this( in answer to the question| in the same answer)?\.?$/i;
+/** The stand-in's sentences for the work at the end (recap model.ts WORK_TEXT, row C-8): the row's label already says which work. */
+const GENERIC_WORK = /^(?:the final pad holds this code|this run printed this|the final board shows this)\.?$/i;
 
-export const isGenericClaim = (text: string): boolean => GENERIC.test(text.replace(/\s+/g, ' ').trim());
+export const isGenericClaim = (text: string): boolean => {
+  const t = text.replace(/\s+/g, ' ').trim();
+  return GENERIC.test(t) || GENERIC_WORK.test(t);
+};
 
 /** How long the one-line quote in a row may be before it is cut. */
 export const ROW_QUOTE_CHARS = 110;
@@ -58,7 +63,10 @@ export function evidenceRow(claim: RecapClaim, max: number = ROW_QUOTE_CHARS): E
   const text = claim.text.replace(/\s+/g, ' ').trim();
   const context = text && !isGenericClaim(text) && text.toLowerCase() !== full.toLowerCase() ? text : null;
   const fullQuote = quote === full ? null : full;
-  return { quote, where: `Line ${claim.source.seq}`, seq: claim.source.seq, fullQuote, context, expandable: fullQuote !== null || context !== null };
+  const src = claim.source;
+  // A statement on the work at the end (the pad, a run, the board) is placed by its label, not a line (row C-8).
+  const where = src.kind === 'transcript' ? `Line ${src.seq}` : src.label;
+  return { quote, where, seq: src.kind === 'transcript' ? src.seq : 0, fullQuote, context, expandable: fullQuote !== null || context !== null };
 }
 
 // ── Milo's recommendation ───────────────────────────────────────────────────

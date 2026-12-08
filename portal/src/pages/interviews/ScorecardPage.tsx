@@ -581,7 +581,7 @@ function EvidenceList({ claims }: { claims: readonly RecapClaim[] }) {
             <T size="sm" truncate>{`“${row.quote}”`}</T>
           </Inline>
         );
-        const key = `${row.seq}:${c.text}`;
+        const key = `${row.where}:${row.quote}:${c.text}`;
         if (!row.expandable) return <Stack key={key} gap="xs" data-testid="interviews-recap-claim">{line}</Stack>;
         return (
           <Disclosure key={key} variant="plain" summary={line} data-testid="interviews-recap-claim">

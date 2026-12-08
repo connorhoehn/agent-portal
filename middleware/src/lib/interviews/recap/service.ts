@@ -41,6 +41,8 @@ import { competenciesOfRound, competencyIdsOfRound } from '../kit.js';
 import { estimateRecapTokens, makeRecapModel, RECAP_TIMEOUT_MS, type RecapModel } from './model.js';
 import { parseRecapAnswer, type RecapContent } from './parse.js';
 import { RECAP_MAX_LINES, RECAP_PROMPT_VERSION, type RecapInput, type RecapQuestion } from './prompt.js';
+import { readInterviewWork, workSources } from './work.js';
+import type { WorkSource } from './prompt.js';
 import { recapStore, type OpenRating, type RecapAttemptCode, type RecapOpen, type RecapRecord, type RecapStore } from './store.js';
 import { interviewsNowMs } from '../clock.js';
 
@@ -52,9 +54,14 @@ export interface RecapBody {
   state: 'ready' | 'none' | 'no-transcript' | 'paused';
   paused: null | 'budget';
   writtenAt: string | null;
-  competencies: { id: string; name: string; evidence: { text: string; source: { kind: 'transcript'; seq: number; quote: string } }[] }[];
+  competencies: { id: string; name: string; evidence: { text: string; source: RecapSource }[] }[];
   notCovered: { id: string; name: string }[];
 }
+
+/** What a statement rests on: a transcript line, or a piece of the work at the end with the label the screen shows (row C-8). */
+export type RecapSource =
+  | { kind: 'transcript'; seq: number; quote: string }
+  | { kind: 'pad' | 'run' | 'board'; label: string; quote: string };
 
 export interface RecapDeps {
   store: () => RecapStore;
@@ -64,6 +71,8 @@ export interface RecapDeps {
   taken: (interviewId: string) => Promise<{ id?: string; text: string; competencyId: string; answer: 'ask' | 'milo-ask' }[]>;
   /** The questions Milo put in the call (the said log, decision 9): its words and when. */
   said: (interviewId: string) => Promise<SaidQuestion[]>;
+  /** The work left at the end: the pad's final snapshot, the newest runs, the board as text (row C-8). */
+  work: (ref: RecapRef) => Promise<WorkSource[]>;
   model: () => RecapModel;
   reserve: (i: InterviewReserveInput) => Promise<InterviewReserveOutcome>;
   settle: (i: InterviewSettleInput) => Promise<void>;
@@ -94,6 +103,7 @@ const DEFAULTS: RecapDeps = {
   transcript: recordOrAssistantTranscript,
   taken: defaultTaken,
   said: saidInCall,
+  work: async (ref) => workSources(await readInterviewWork(ref.interview.id), ref),
   model: makeRecapModel,
   reserve: reserveInterviewSpend,
   settle: settleInterviewSpend,
@@ -132,7 +142,10 @@ export function recapBody(row: RecapRecord | null, opening: Opening, interview?:
     state: 'ready', paused: null, writtenAt: row.writtenAt,
     competencies: kit.filter((k) => byId.get(k.id)?.evidence.length).map((k) => ({
       id: k.id, name: k.name,
-      evidence: byId.get(k.id)!.evidence.map((e) => ({ text: e.text, source: { kind: 'transcript' as const, seq: e.seq, quote: e.quote } })),
+      evidence: byId.get(k.id)!.evidence.map((e) => ({
+        text: e.text,
+        source: e.work ? { kind: e.work.kind, label: e.work.label, quote: e.quote } : { kind: 'transcript' as const, seq: e.seq, quote: e.quote },
+      })),
     })),
     notCovered: kit.filter((k) => !byId.get(k.id)?.evidence.length && (!round || round.has(k.id))).map((k) => ({ id: k.id, name: k.name })),
   };
@@ -141,6 +154,7 @@ export function recapBody(row: RecapRecord | null, opening: Opening, interview?:
 /** What the recap reads: the kit, the questions asked (chosen first, then the suggestions taken), the lines. */
 export function recapInput(
   ref: RecapRef, lines: readonly RecapSourceLine[], taken: Awaited<ReturnType<RecapDeps['taken']>>, said: readonly SaidQuestion[] = [],
+  work: readonly WorkSource[] = [],
 ): RecapInput {
   const kit = ref.opening.kit;
   const bank = new Map(kit.questions.map((q) => [q.id, q]));
@@ -150,6 +164,7 @@ export function recapInput(
     competencies: competenciesOfRound(kit, ref.interview.roundId).map((c) => ({ id: c.id, name: c.name, lookFor: c.lookFor, anchors: c.anchors })),
     questions: [...chosen, ...taken.map((t): RecapQuestion => ({ text: t.text, competencyId: t.competencyId, how: t.answer }))],
     lines: withMiloQuestions(lines.filter((l) => l.text.trim().length > 0).slice(-RECAP_MAX_LINES), said),
+    ...(work.length ? { work } : {}),
   };
 }
 
@@ -210,7 +225,8 @@ async function write(d: RecapDeps, ref: RecapRef, actor: string): Promise<RecapB
   if (!consent?.transcription) return emptyBody('no-transcript');
   if (!consent.milo) return emptyBody('none');
   const transcript = await d.transcript({ id: interview.id, callId: interview.callId });
-  const input = recapInput(ref, transcript?.lines ?? [], await d.taken(interview.id), await d.said(interview.id));
+  const work = await d.work(ref).catch(() => []);
+  const input = recapInput(ref, transcript?.lines ?? [], await d.taken(interview.id), await d.said(interview.id), work);
   if (!input.lines.length) return emptyBody('no-transcript');
 
   const model = d.model();
@@ -234,7 +250,7 @@ async function write(d: RecapDeps, ref: RecapRef, actor: string): Promise<RecapB
     try { result = await model.write(input); } catch { result = { raw: null, code: 'error', sent: false, usage: null }; }
     await book(d, model, input, held, result, actor);
     const parsed = result.code === 'ok'
-      ? parseRecapAnswer(result.raw, { competencyIds: input.competencies.map((c) => c.id), lines: input.lines })
+      ? parseRecapAnswer(result.raw, { competencyIds: input.competencies.map((c) => c.id), lines: input.lines, work: input.work })
       : { ok: false as const, code: (result.code === 'timeout' ? 'timeout' : 'error') as RecapAttemptCode };
     if (parsed.ok) {
       const row: RecapRecord = {

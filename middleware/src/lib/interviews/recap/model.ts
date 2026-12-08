@@ -10,7 +10,7 @@
 import type { ConverseCommandInput } from '@aws-sdk/client-bedrock-runtime';
 import { converseOnce, type ConverseSend } from '../bedrock.js';
 import { COACH_TIMEOUT_MS, coachModelId, makeCoachModel, type CoachModelResult, type TokenCounts } from '../coach/model.js';
-import { buildRecapRequest, MAX_CLAIMS_PER_COMPETENCY, MAX_QUOTE_CHARS, RECAP_SYSTEM_PROMPT, recapUserText, type RecapInput } from './prompt.js';
+import { buildRecapRequest, MAX_CLAIMS_PER_COMPETENCY, MAX_QUOTE_CHARS, RECAP_SYSTEM_PROMPT, recapUserText, type RecapInput, type WorkSource } from './prompt.js';
 import { addressesMilo, courtesyOnly } from './parse.js';
 import { OpenAIRecapModel } from './openai-model.js';
 
@@ -117,11 +117,29 @@ function quoteOf(text: string): string {
 /** The stand-in's one statement: reporting words only, so the drift limit has nothing to check and nothing is invented. */
 export const ANSWER_TEXT = 'The candidate said this in answer to the question.';
 
+/** The stand-in's statement for a piece of work: which work it is, in reporting words only (parse.ts WORK_REPORTING). */
+export const WORK_TEXT: Readonly<Record<WorkSource['kind'], string>> = {
+  pad: 'The final pad holds this code.',
+  run: 'This run printed this.',
+  board: 'The final board shows this.',
+};
+/** Pieces of work one competency may carry in the stand-in's recap, so the transcript keeps most of the room. */
+const MAX_WORK_PER_COMPETENCY = 2;
+
+/** The stand-in's quote from a piece of work: the pad's longest line, a run's last line (where its output ends), the board's first. */
+export function workQuote(w: WorkSource): string {
+  const lines = w.text.split('\n').map((l) => l.replace(/\s+/g, ' ').trim()).filter((l) => l.length > 0);
+  if (!lines.length) return '';
+  const pick = w.kind === 'pad' ? [...lines].sort((a, b) => b.length - a.length)[0]! : w.kind === 'run' ? lines.at(-1)! : lines[0]!;
+  return quoteOf(pick);
+}
+
 /** Competencies judged on the whole conversation, with no question of their own to open a window. */
 const CROSS_CUTTING: readonly string[] = ['communication'];
 
-export function scriptedRecap(input: RecapInput): { competencies: { id: string; evidence: { text: string; seq: number; quote: string }[] }[]; notCovered: string[] } {
-  const competencies: { id: string; evidence: { text: string; seq: number; quote: string }[] }[] = [];
+type ScriptedClaim = { text: string; seq: number; quote: string; source?: never } | { text: string; source: string; quote: string; seq?: never };
+export function scriptedRecap(input: RecapInput): { competencies: { id: string; evidence: ScriptedClaim[] }[]; notCovered: string[] } {
+  const competencies: { id: string; evidence: ScriptedClaim[] }[] = [];
   const notCovered: string[] = [];
   const openingsOf = (competencyId: string | null) => input.questions.filter((q) => competencyId === null || q.competencyId === competencyId)
     .flatMap((q) => openingsOfText(q.text));
@@ -152,15 +170,20 @@ export function scriptedRecap(input: RecapInput): { competencies: { id: string; 
         windows.push(all.sort((a, b) => input.lines[b]!.text.length - input.lines[a]!.text.length || a - b));
       }
     }
+    // The work filed under this competency (row C-8): the pad first, then the newest run or the board.
+    const pieces = (input.work ?? []).filter((w) => w.competencyId === c.id && workQuote(w).length > 0);
+    const work = [...pieces.filter((w) => w.kind !== 'run'), ...pieces.filter((w) => w.kind === 'run').slice(-1)].slice(0, MAX_WORK_PER_COMPETENCY);
+    const cap = MAX_CLAIMS_PER_COMPETENCY - work.length;
     const taken = new Set<number>();
-    for (let round = 0; taken.size < MAX_CLAIMS_PER_COMPETENCY && windows.some((w) => w.some((k) => !taken.has(k))); round += 1) {
+    for (let round = 0; taken.size < cap && windows.some((w) => w.some((k) => !taken.has(k))); round += 1) {
       for (const w of windows) {
-        if (taken.size >= MAX_CLAIMS_PER_COMPETENCY) break;
+        if (taken.size >= cap) break;
         const next = w.find((k) => !taken.has(k));
         if (next !== undefined) taken.add(next);
       }
     }
-    const evidence = [...taken].sort((a, b) => a - b).map((k) => ({ text: ANSWER_TEXT, seq: input.lines[k]!.seq, quote: quoteOf(input.lines[k]!.text) }));
+    const evidence: ScriptedClaim[] = [...taken].sort((a, b) => a - b).map((k) => ({ text: ANSWER_TEXT, seq: input.lines[k]!.seq, quote: quoteOf(input.lines[k]!.text) }));
+    for (const w of work) evidence.push({ text: WORK_TEXT[w.kind], source: w.id, quote: workQuote(w) });
     if (evidence.length) competencies.push({ id: c.id, evidence });
     else notCovered.push(c.id);
   }

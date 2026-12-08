@@ -1,6 +1,9 @@
 // How Milo's recap is read (docs/interviews-tenant-plan.md decisions 6 and 14; row I5.2).
 //
-// The answer is strict JSON, exactly `{ competencies: [{ id, evidence: [{ text, seq, quote }] }], notCovered: [id] }`.
+// The answer is strict JSON, exactly `{ competencies: [{ id, evidence: [{ text, seq, quote }] }], notCovered: [id] }`; an
+// evidence item may carry `source` (a piece of the work at the end: the pad, a run, the board; row C-8) in place of `seq`.
+// A work claim is held to the same bar against its piece of work: the quote in it, Milo's other words on it (reporting
+// words such as "the final pad shows" aside), no personal trait, the same guard; the rest-of-answer guard is the transcript's.
 // Any other shape anywhere in it is `malformed` and the whole answer is dropped.
 //
 // The row's bar, in code:
@@ -43,9 +46,13 @@ import { findAddress } from '../../meeting-assistant/detector.js';
 import { extractJson } from '../../meeting-assistant/decision-prompt.js';
 import { guardSuggestion, PERSONAL, quotedFrom } from '../coach/parse.js';
 import type { CoachLine } from '../coach/prompt.js';
-import { MAX_CLAIM_CHARS, MAX_CLAIMS_PER_COMPETENCY, MAX_QUOTE_CHARS } from './prompt.js';
+import { MAX_CLAIM_CHARS, MAX_CLAIMS_PER_COMPETENCY, MAX_QUOTE_CHARS, type WorkKind, type WorkSource } from './prompt.js';
 
-export interface RecapClaim { text: string; seq: number; quote: string }
+/**
+ * One statement and what it rests on: a transcript line (`seq`), or a piece of the work left at the end (`work`, row C-8;
+ * `seq` is 0 then). The work's label is kept on the claim so a stored recap reads the same after the pad or board is erased.
+ */
+export interface RecapClaim { text: string; seq: number; quote: string; work?: { id: string; kind: WorkKind; label: string } }
 export interface RecapCompetency { id: string; evidence: RecapClaim[] }
 /** What a recap holds: evidence per competency (kit order, only those with evidence) and the ids nothing bore on. */
 export interface RecapContent { competencies: RecapCompetency[]; notCovered: string[] }
@@ -119,6 +126,13 @@ const REPORTING = new Set([
   'answered', 'answer', 'replied', 'recalled', 'referred', 'example', 'account', 'words', 'quote', 'quoted', 'line', 'question', 'asked',
   'in', 'same', 'other', 'went', 'on',
 ]);
+/** How a statement frames a piece of work (row C-8): which work it is and that it holds, shows or printed something. */
+const WORK_REPORTING = new Set([
+  'pad', 'pads', 'code', 'final', 'last', 'end', 'interview', 'run', 'runs', 'ran', 'printed', 'prints', 'print', 'output', 'outputs', 'board', 'whiteboard',
+  'holds', 'hold', 'held', 'shows', 'show', 'showed', 'contains', 'contain', 'contained', 'wrote', 'written', 'drew', 'drawn', 'drawing', 'diagram', 'reads', 'read',
+  'includes', 'include', 'included', 'lists', 'list', 'listed', 'labelled', 'labeled', 'this', 'exit', 'exited', 'status',
+]);
+
 const stem = (w: string): string => {
   let s = w.replace(/[’']s$/u, '');
   for (const suf of ['ing', 'ed', 'es', 's']) if (s.length > suf.length + 2 && s.endsWith(suf)) { s = s.slice(0, -suf.length); break; }
@@ -127,9 +141,10 @@ const stem = (w: string): string => {
 const sameStem = (a: string, b: string): boolean => a === b || (Math.min(a.length, b.length) >= 5 && (a.startsWith(b) || b.startsWith(a)));
 
 /** True when every content word of `words` (Milo's statement with its quote out) is on `line`, compared by stem. */
-export function grounded(words: string, line: string): boolean {
+export function grounded(words: string, line: string, work = false): boolean {
   const have = wordsOf(line).map(stem);
-  return wordsOf(words).filter((w) => !REPORTING.has(w)).every((w) => { const s = stem(w); return have.some((h) => sameStem(s, h)); });
+  return wordsOf(words).filter((w) => !REPORTING.has(w) && !(work && WORK_REPORTING.has(w)))
+    .every((w) => { const s = stem(w); return have.some((h) => sameStem(s, h)); });
 }
 
 /** The fixed statement beside a line the guard adds from the rest of a cited answer. */
@@ -171,7 +186,7 @@ const exactKeys = (o: Record<string, unknown>, keys: readonly string[]): boolean
 };
 
 /** The model's text read as one recap, checked against the kit's competencies and the transcript it was given. */
-export function parseRecapAnswer(raw: string | null, ctx: { competencyIds: readonly string[]; lines: readonly CoachLine[] }): RecapParseResult {
+export function parseRecapAnswer(raw: string | null, ctx: { competencyIds: readonly string[]; lines: readonly CoachLine[]; work?: readonly WorkSource[] }): RecapParseResult {
   const json = raw === null ? null : extractJson(raw);
   if (!isPlainObject(json) || !exactKeys(json, ['competencies', 'notCovered'])) return { ok: false, code: 'malformed' };
   const { competencies, notCovered } = json;
@@ -185,18 +200,23 @@ export function parseRecapAnswer(raw: string | null, ctx: { competencyIds: reado
   for (const c of competencies) {
     if (!isPlainObject(c) || !exactKeys(c, ['id', 'evidence']) || typeof c['id'] !== 'string' || !Array.isArray(c['evidence'])) return { ok: false, code: 'malformed' };
     for (const e of c['evidence'] as unknown[]) {
-      if (!isPlainObject(e) || !exactKeys(e, ['text', 'seq', 'quote']) || typeof e['text'] !== 'string' || typeof e['quote'] !== 'string'
-        || typeof e['seq'] !== 'number' || !Number.isInteger(e['seq'])) return { ok: false, code: 'malformed' };
+      if (!isPlainObject(e) || typeof e['text'] !== 'string' || typeof e['quote'] !== 'string') return { ok: false, code: 'malformed' };
+      const onLine = exactKeys(e, ['text', 'seq', 'quote']) && typeof e['seq'] === 'number' && Number.isInteger(e['seq']);
+      const onWork = exactKeys(e, ['text', 'source', 'quote']) && typeof e['source'] === 'string';
+      if (!onLine && !onWork) return { ok: false, code: 'malformed' };
     }
   }
 
-  for (const c of competencies as Array<{ id: string; evidence: Array<{ text: string; seq: number; quote: string }> }>) {
+  const workById = new Map((ctx.work ?? []).map((w) => [w.id, w]));
+  const workLine = (w: WorkSource): CoachLine => ({ seq: 0, side: 'candidate', text: w.text });
+  for (const c of competencies as Array<{ id: string; evidence: Array<{ text: string; seq?: number; source?: string; quote: string }> }>) {
     // Judging is checked on every statement, even those dropped for other reasons: one judging statement rejects all.
     for (const e of c.evidence) {
       const text = squash(e.text);
       const quote = squash(e.quote);
-      const line = bySeq.get(e.seq);
-      const sourced = !!line && line.side === 'candidate' && quote.length > 0 && quotedFrom(quote, [line]);
+      const work = e.source !== undefined ? workById.get(e.source) : undefined;
+      const line = e.seq !== undefined ? bySeq.get(e.seq) : undefined;
+      const sourced = quote.length > 0 && (work ? quotedFrom(quote, [workLine(work)]) : !!line && line.side === 'candidate' && quotedFrom(quote, [line]));
       const guard = guardRecapText(sourced ? withoutQuote(text, quote) : text);
       if (guard) return { ok: false, code: guard };
     }
@@ -204,14 +224,26 @@ export function parseRecapAnswer(raw: string | null, ctx: { competencyIds: reado
     for (const e of c.evidence) {
       const text = squash(e.text);
       const quote = squash(e.quote);
-      const line = bySeq.get(e.seq);
+      if (e.source !== undefined) {
+        // A statement on the work: its quote must be in THAT piece, and Milo's words must be on it too.
+        const work = workById.get(e.source);
+        const keep = !!work && text.length > 0 && text.length <= MAX_CLAIM_CHARS && quote.length > 0 && quote.length <= MAX_QUOTE_CHARS
+          && quotedFrom(quote, [workLine(work)]) && !PERSONAL.some((r) => r.test(quote)) && grounded(withoutQuote(text, quote), `${work.label} ${work.text}`, true);
+        const list = found.get(c.id) ?? [];
+        const repeat = list.some((x) => x.work?.id === e.source && x.text.toLowerCase() === text.toLowerCase() && x.quote === quote);
+        if (!keep || repeat || list.length >= MAX_CLAIMS_PER_COMPETENCY) { droppedClaims += 1; continue; }
+        list.push({ text, seq: 0, quote, work: { id: work.id, kind: work.kind, label: work.label } });
+        found.set(c.id, list);
+        continue;
+      }
+      const line = bySeq.get(e.seq!);
       const keep = text.length > 0 && text.length <= MAX_CLAIM_CHARS && quote.length > 0 && quote.length <= MAX_QUOTE_CHARS
         && !!line && line.side === 'candidate' && !addressesMilo(line.text) && !courtesyOnly(line.text) && !courtesyOnly(quote) && quotedFrom(quote, [line]) && !PERSONAL.some((r) => r.test(quote))
         && grounded(withoutQuote(text, quote), line.text);
       const list = found.get(c.id) ?? [];
-      const repeat = list.some((x) => x.seq === e.seq && x.text.toLowerCase() === text.toLowerCase());
+      const repeat = list.some((x) => !x.work && x.seq === e.seq && x.text.toLowerCase() === text.toLowerCase());
       if (!keep || repeat || list.length >= MAX_CLAIMS_PER_COMPETENCY) { droppedClaims += 1; continue; }
-      list.push({ text, seq: e.seq, quote });
+      list.push({ text, seq: e.seq!, quote });
       found.set(c.id, list);
     }
   }
@@ -222,11 +254,11 @@ export function parseRecapAnswer(raw: string | null, ctx: { competencyIds: reado
   for (const l of ctx.lines) {
     if (l.side === 'candidate') { run.push(l.seq); answerOf.set(l.seq, run); } else run = [];
   }
-  const cited = new Set([...found.values()].flatMap((list) => list.map((x) => x.seq)));
+  const cited = new Set([...found.values()].flatMap((list) => list.filter((x) => !x.work).map((x) => x.seq)));
   for (const id of ctx.competencyIds) {
     const list = found.get(id);
     if (!list?.length) continue;
-    for (const seq of [...new Set(list.flatMap((x) => answerOf.get(x.seq) ?? []))].sort((a, b) => a - b)) {
+    for (const seq of [...new Set(list.flatMap((x) => (x.work ? [] : answerOf.get(x.seq) ?? [])))].sort((a, b) => a - b)) {
       if (list.length >= MAX_CLAIMS_PER_COMPETENCY) break;
       const line = bySeq.get(seq)!;
       const quote = quoteOfLine(line.text);

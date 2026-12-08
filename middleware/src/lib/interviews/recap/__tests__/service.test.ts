@@ -60,6 +60,7 @@ beforeEach(() => {
     transcript: jest.fn(async () => transcript),
     taken: jest.fn(async () => []),
     said: jest.fn(async () => []),
+    work: jest.fn(async () => []),
     model: jest.fn(() => new ScriptedRecapModel()),
     reserve: jest.fn(async (i) => ({ ok: true, holdId: `h-${i.key}`, sourceId: `iv:op:${IV}:coach:${i.key}`, amountUsd: i.estimateUsd })),
     settle: jest.fn(async () => undefined),
@@ -104,7 +105,7 @@ describe('a question Milo asked aloud (Have Milo ask): its answer is evidence, u
     deps.taken.mockResolvedValue(taken());
     deps.said.mockResolvedValue(said());
     const body = await openRecap(refOf(), WEN, ratings(3));
-    const by = Object.fromEntries(body.competencies.map((c) => [c.id, c.evidence.map((e) => e.source.seq)]));
+    const by = Object.fromEntries(body.competencies.map((c) => [c.id, c.evidence.map((e) => (e.source.kind === 'transcript' ? e.source.seq : e.source.label))]));
     // Communication has no question of its own: it reads everything the candidate said (recap/model.ts CROSS_CUTTING).
     expect(by).toEqual({ 'people-leadership': [2], delivery: [4], communication: [2, 4] });
   });
@@ -155,7 +156,7 @@ describe('the first open', () => {
     expect(deps.reserve).toHaveBeenCalledWith(expect.objectContaining({ interviewId: IV, part: 'coach', key: 'recap-1-abcd' }));
     expect(deps.settle).toHaveBeenCalledWith(expect.objectContaining({ costUsd: 0, provider: 'local' }));
     const row = await store.getRecap(IV);
-    expect(row).toMatchObject({ state: 'ready', attempts: 1, droppedCodes: [], modelId: 'scripted-recap', promptVersion: 'recap-2026-11-18.1' });
+    expect(row).toMatchObject({ state: 'ready', attempts: 1, droppedCodes: [], modelId: 'scripted-recap', promptVersion: 'recap-2026-12-08.1' });
   });
 
   it('a later open stores that person\'s ratings, never changes the first, and makes no second call', async () => {

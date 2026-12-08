@@ -214,7 +214,9 @@ export async function submitScorecard(interviewId: string, body: Record<string, 
 
 // ── Milo's recap (row I5.2, contract E3) ────────────────────────────────────
 
-export interface RecapClaim { text: string; source: { kind: 'transcript'; seq: number; quote: string } }
+/** Where a statement rests: a transcript line, or a piece of the work at the end with its label ("Final pad (Python)", "Run 3"; row C-8). */
+export type RecapSource = { kind: 'transcript'; seq: number; quote: string } | { kind: 'pad' | 'run' | 'board'; label: string; quote: string };
+export interface RecapClaim { text: string; source: RecapSource }
 /** E3: what POST …/recap/open and GET …/recap answer. Milo's evidence carries no rating, tone or score. */
 export interface RecapBody {
   state: 'ready' | 'none' | 'no-transcript' | 'paused';
