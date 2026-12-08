@@ -2628,12 +2628,12 @@
     {
       "method": "POST",
       "path": "/api/initiative-decks/:id/images",
-      "source": "src/routes/initiative-decks.ts:153"
+      "source": "src/routes/initiative-decks.ts:152"
     },
     {
       "method": "GET",
       "path": "/api/initiative-decks/:id/images/:assetId",
-      "source": "src/routes/initiative-decks.ts:154"
+      "source": "src/routes/initiative-decks.ts:153"
     },
     {
       "method": "POST",

@@ -1,7 +1,7 @@
 {
-  "capturedAt": "2026-12-08T21:45:31.204Z",
-  "serverHandlerSha": "76af95050190c1f3814f82c3617ce3720d4f83d699cde382bea96697fe1beb34",
-  "baseUrl": "http://127.0.0.1:3984",
+  "capturedAt": "2026-12-08T22:53:04.556Z",
+  "serverHandlerSha": "b87ba154788cb3dcf1bce22d41b7a0192a638fc3aee97bae2f07bbb5abd6d7f6",
+  "baseUrl": "http://127.0.0.1:3982",
   "personas": [
     "orgiq/admin",
     "assessment/admin",
@@ -1681,6 +1681,9 @@
         "reports": "array"
       },
       "values": {}
+    },
+    "GET /api/assessment/decks/:id/images/:assetId": {
+      "skipped": "no value found for :assetId under /api/assessment/decks/deck-5a301e00-0000-4000-8000-000000000005/images (orgiq/admin); no value found for :assetId under /api/assessment/decks/deck-5a301e00-0000-4000-8000-000000000005/images (assessment/admin); no value found for :id under /api/assessment/decks (anonymous)"
     },
     "GET /api/assessment/decks/:id/revisions/:rid/file": {
       "skipped": "no value found for :rid under /api/assessment/decks/deck-5a301e00-0000-4000-8000-000000000005/revisions (orgiq/admin); no value found for :rid under /api/assessment/decks/deck-5a301e00-0000-4000-8000-000000000005/revisions (assessment/admin); no value found for :id under /api/assessment/decks (anonymous)"
@@ -4009,6 +4012,9 @@
     "GET /api/chat/decks/:id/chart-reports": {
       "skipped": "no value found for :id under /api/chat/decks (orgiq/admin); no value found for :id under /api/chat/decks (assessment/admin); no value found for :id under /api/chat/decks (anonymous)"
     },
+    "GET /api/chat/decks/:id/images/:assetId": {
+      "skipped": "no value found for :id under /api/chat/decks (orgiq/admin); no value found for :id under /api/chat/decks (assessment/admin); no value found for :id under /api/chat/decks (anonymous)"
+    },
     "GET /api/chat/decks/:id/revisions/:rid/file": {
       "skipped": "no value found for :id under /api/chat/decks (orgiq/admin); no value found for :id under /api/chat/decks (assessment/admin); no value found for :id under /api/chat/decks (anonymous)"
     },
@@ -4247,12 +4253,12 @@
         "boxes[].status": "string",
         "boxes[].stopsInMs": "number",
         "boxes[].taskMsLeft": "number",
+        "boxes[].taskStartedAt": "string",
         "boxes[].tokensUsed": "number"
       },
       "values": {
         "boxes[].status": [
           "idle",
-          "provisioning",
           "running",
           "waiting"
         ]
@@ -6395,6 +6401,9 @@
       },
       "values": {}
     },
+    "GET /api/initiative-decks/:id/images/:assetId": {
+      "skipped": "no value found for :assetId under /api/initiative-decks/idk-5a301e00-0000-4000-8000-000000000001/images (orgiq/admin); no value found for :assetId under /api/initiative-decks/idk-5a301e00-0000-4000-8000-000000000001/images (assessment/admin); no value found for :assetId under /api/initiative-decks/idk-5a301e00-0000-4000-8000-000000000001/images (anonymous)"
+    },
     "GET /api/initiative-decks/:id/revisions/:rid/file": {
       "skipped": "no value found for :rid under /api/initiative-decks/idk-5a301e00-0000-4000-8000-000000000001/revisions (orgiq/admin); no value found for :rid under /api/initiative-decks/idk-5a301e00-0000-4000-8000-000000000001/revisions (assessment/admin); no value found for :rid under /api/initiative-decks/idk-5a301e00-0000-4000-8000-000000000001/revisions (anonymous)"
     },
@@ -6913,6 +6922,9 @@
           "bar"
         ]
       }
+    },
+    "GET /api/initiative-decks/projects/:projectId/previews/:previewId": {
+      "skipped": "no value found for :projectId under /api/initiative-decks/projects (orgiq/admin); no value found for :projectId under /api/initiative-decks/projects (assessment/admin); no value found for :projectId under /api/initiative-decks/projects (anonymous)"
     },
     "GET /api/initiatives/:id/run-reports": {
       "skipped": "no value found for :id under /api/initiatives (orgiq/admin); no value found for :id under /api/initiatives (assessment/admin); no value found for :id under /api/initiatives (anonymous)"
@@ -9204,7 +9216,7 @@
         "points[].bucketStart": "string",
         "points[].count": "number",
         "points[].driftP95": "number",
-        "points[].judgeP50": "number",
+        "points[].judgeP50": "null|number",
         "windowHours": "number"
       },
       "values": {}
@@ -10761,6 +10773,9 @@
     "GET /api/pipelines/decks/:id/chart-reports": {
       "skipped": "no value found for :id under /api/pipelines/decks (orgiq/admin); no value found for :id under /api/pipelines/decks (assessment/admin); no value found for :id under /api/pipelines/decks (anonymous)"
     },
+    "GET /api/pipelines/decks/:id/images/:assetId": {
+      "skipped": "no value found for :id under /api/pipelines/decks (orgiq/admin); no value found for :id under /api/pipelines/decks (assessment/admin); no value found for :id under /api/pipelines/decks (anonymous)"
+    },
     "GET /api/pipelines/decks/:id/revisions/:rid/file": {
       "skipped": "no value found for :id under /api/pipelines/decks (orgiq/admin); no value found for :id under /api/pipelines/decks (assessment/admin); no value found for :id under /api/pipelines/decks (anonymous)"
     },
@@ -11231,6 +11246,9 @@
           "orgiq"
         ]
       }
+    },
+    "GET /api/pipelines/runs/:id/decks/previews/:previewId": {
+      "skipped": "no value found for :previewId under /api/pipelines/runs/agent-run%3A79eed77e-7aee-4911-a7ee-d45878eed5eb/decks/previews (orgiq/admin); no value found for :previewId under /api/pipelines/runs/agent-run%3A79eed77e-7aee-4911-a7ee-d45878eed5eb/decks/previews (assessment/admin); no value found for :id under /api/pipelines/runs (anonymous)"
     },
     "GET /api/pipelines/runs/:id/events": {
       "skipped": "server-sent event stream (orgiq/admin); server-sent event stream (assessment/admin); no value found for :id under /api/pipelines/runs (anonymous)"
