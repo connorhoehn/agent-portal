@@ -182,4 +182,39 @@ describe('collectTestCalls — argument resolution, on a throwaway fixture file'
     write(`it('t', () => { const m = new Map(); m.get('/api/not-a-route'); });`);
     expect(collectTestCalls(root)).toEqual([]);
   });
+
+  const helperPaths = () => collectTestCalls(root).filter((c) => c.resolvedVia === 'helper-prefix')
+    .map((c) => `${c.method} /${c.segments.map((s) => (s.kind === 'literal' ? s.value : '*')).join('/')}`);
+
+  it('credits the callers of an object of forwarding helpers with the helper prefix (`HUGO.get(...)`)', () => {
+    write([
+      "const API = '/api/interviews';",
+      'const who = (id: string) => ({ get: (p: string) => request(app).get(`${API}${p}`).set(\'x-user\', id), put: (p: string, body: unknown) => request(app).put(`${API}${p}`).send(body as object) });',
+      "const HUGO = who('u-hugo');",
+      "it('t', async () => { await HUGO.get(`/interviews/${LIVE}/my-notes`); await HUGO.put('/interviews/i-1/scorecard-draft', {}); });",
+    ].join('\n'));
+    expect(helperPaths()).toEqual(['GET /api/interviews/interviews/*/my-notes', 'PUT /api/interviews/interviews/i-1/scorecard-draft']);
+  });
+
+  it('credits a bare forwarding function by its parameter position (`get(url, user)`), and only by its own method', () => {
+    write([
+      "const get = (url: string, user: string) => request(app).get(url).set('x-user', user);",
+      "it('t', async () => { await get('/api/voice/sessions/latest', 'u-1'); });",
+    ].join('\n'));
+    expect(helperPaths()).toEqual(['GET /api/voice/sessions/latest']);
+  });
+
+  it('credits nothing by name in a file with no forwarding helper of that name', () => {
+    write([
+      "const get = (url: string) => request(app).get(url);",
+      "it('t', () => { const m = new Map(); m.put('/api/not-a-route'); post('/api/also-not'); });",
+    ].join('\n'));
+    expect(helperPaths()).toEqual([]);
+  });
+
+  it('reads a same-file path function in place of its call (`request(app).get(path())`)', () => {
+    write("const path = (id = 'w-1') => `/api/bots/work-items/${id}/job-draft`; it('t', async () => { await request(app).delete(path()); });");
+    const calls = collectTestCalls(root);
+    expect(calls.map((c) => [c.method, c.segments.length, c.resolvedVia])).toEqual([['DELETE', 5, 'template']]);
+  });
 });
