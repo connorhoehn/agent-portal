@@ -214,6 +214,8 @@ function SocialPlaneMount({ route, tenant, base, crumbs, pageCalls, pageMissed }
     <>
       <SocialChatWorkspace route={route} embedding={{
         breadcrumbs: crumbs, title: 'Communication', pageCalls, pageMissed,
+        // Work's plane keeps Social's shared hangouts; Assessment's and Pipelines' Communication is their own (S-13).
+        hangouts: tenant === 'orgiq',
         // The plane's home keeps every section (org context, Teams, Rooms, DMs, Channels, arrangeable);
         // its sub-routes show one section each, like the Social tenant (the user, 2026-10-13).
         overview: location.pathname.replace(/\/+$/, '') === base,

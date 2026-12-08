@@ -3,11 +3,13 @@
 // — a landing shows real content, never a
 // "Pick a channel" placeholder. The user's own default conversation opens
 // directly: the first of their groups whose bound Social channel they are in,
+// else, in a tenant other than Work, the tenant's own channel: its first group's
+// discussion (ledger S-13, audit AS-11; never another product's latest DM),
 // else their most recent conversation (a joined channel or a DM). With none,
 // the plane shows its overview (CommunicationLanding). No React, so
 // `__tests__/landingModel.test.ts` runs under plain `node --test`.
 
-import { groupBindingContext, type PlaneGroup } from './planeRailModel.ts';
+import { groupBindingContext, planeViewHref, type PlaneGroup } from './planeRailModel.ts';
 
 export interface LandingInput {
   /** The workspace's channel and DM lists have answered. */
@@ -23,6 +25,11 @@ export interface LandingInput {
    * "All conversations" would land back on the same conversation (second regression walk, 10 November).
    */
   narrow?: boolean;
+  /**
+   * The host tenant's own groups come before the person's recent conversations (Assessment, Pipelines): the
+   * plane is embedded whole, so their latest DM is usually about another product (ledger S-13).
+   */
+  groupsFirst?: boolean;
 }
 
 export type LandingDecision =
@@ -49,6 +56,8 @@ export function landingDecision(input: LandingInput, base: string, waitedLong = 
     if (slug && facts.joined && joined.has(slug)) return { kind: 'open', href: `${base}/channels/${encodeURIComponent(slug)}`, reason: 'group' };
   }
   if (unanswered && !waitedLong) return { kind: 'wait' };
+  const own = input.groupsFirst ? input.groups[0] : undefined;
+  if (own) return { kind: 'open', href: planeViewHref(base, { kind: 'group', group: own }), reason: 'group' };
   const recent = [
     ...input.channels.filter((c) => c.joined).map((c) => ({ href: `${base}/channels/${encodeURIComponent(c.slug)}`, t: at(c.lastMessageAt) })),
     ...input.conversations.map((d) => ({ href: `${base}/dms/${encodeURIComponent(d.channel)}`, t: at(d.lastMessageAt) })),

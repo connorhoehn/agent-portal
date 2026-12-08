@@ -56,3 +56,14 @@ test('at phone width nothing opens on its own: the workspace shows its list (sec
   assert.deepEqual(landingDecision({ ...wide, narrow: true }, base), { kind: 'overview' });
   assert.deepEqual(landingDecision({ ...wide, ready: false, narrow: true }, base, true), { kind: 'overview' });
 });
+
+test("Assessment opens its own team's discussion, not the person's latest DM (ledger S-13)", () => {
+  const team = { kind: 'team' as const, id: 't-north', name: 'North' };
+  const d = landingDecision(input({
+    groups: [team], groupsFirst: true,
+    bindings: new Map([['assessment-team:t-north', { binding: null, joined: false }]]),
+    channels: [{ slug: 'general', joined: true, lastMessageAt: '2026-10-07T12:00:00Z' }],
+    conversations: [{ channel: 'dm:u-a:u-b', lastMessageAt: '2026-10-07T13:00:00Z' }],
+  }), '/assessment/communication');
+  assert.deepEqual(d, { kind: 'open', href: '/assessment/communication?group=team%3At-north', reason: 'group' });
+});

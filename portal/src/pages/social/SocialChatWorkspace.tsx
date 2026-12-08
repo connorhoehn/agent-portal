@@ -164,6 +164,11 @@ export interface WorkspaceEmbedding {
    * shows one section, as in the Social tenant.
    */
   overview?: boolean;
+  /**
+   * The Social tenant's hangout rooms are one set shared by every product; a host whose Communication is its
+   * own (Assessment, Pipelines) leaves them out of its rail (ledger S-13, audit SW-26). Default: shown.
+   */
+  hangouts?: boolean;
 }
 
 /** What the workspace hands the host's landing: its own lists and Active now tiles, no second fetch. */
@@ -576,13 +581,13 @@ export default function SocialChatWorkspace({ route, embedding }: { route: Socia
         </Stack>
       ),
     },
-    {
+    ...(embedding?.hangouts === false ? [] : [{
       id: 'rooms', label: 'Hangouts',
       node: <SocialRoomsSection rooms={roomsFetch} mayCreate={mayCreateChannel}
         collapsed={rail.isFolded('Rooms')} onToggleCollapse={(next) => rail.setFolded('Rooms', next)}
         onBrowse={() => navigate(`${base}/rooms`)} onCreate={() => setCreatingRoom(true)}
         onOpen={(slug) => navigate(`${base}/rooms?room=${encodeURIComponent(slug)}`)} />,
-    },
+    }]),
   ];
   const railNode = (
     <ConversationRail

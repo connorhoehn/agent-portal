@@ -47,7 +47,7 @@ export function CommunicationLanding(props: CommunicationLandingProps) {
     const timer = window.setTimeout(() => setWaitedLong(true), BINDINGS_WAIT_MS);
     return () => window.clearTimeout(timer);
   }, []);
-  const decision = landingDecision({ ready, groups: org.groups, groupsLoading: org.groupsLoading, bindings: org.bindings, channels, conversations, narrow }, base, waitedLong);
+  const decision = landingDecision({ ready, groups: org.groups, groupsLoading: org.groupsLoading, bindings: org.bindings, channels, conversations, narrow, groupsFirst: org.tenant !== 'orgiq' }, base, waitedLong);
   const href = decision.kind === 'open' ? decision.href : null;
   useEffect(() => { if (href) navigate(href, { replace: true }); }, [href, navigate]);
 

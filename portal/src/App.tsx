@@ -418,7 +418,8 @@ export function App() {
               <Route path="dms" element={<Page element={<CommunicationPlane route="dms" />} />} />
               <Route path="dms/:lobby" element={<Page element={<CommunicationPlane route="dms" />} />} />
               <Route path="teams" element={<Page element={<CommunicationPlane route="teams" />} />} />
-              <Route path="rooms" element={<Page element={<CommunicationPlane route="rooms" />} />} />
+              {/* Social's hangouts are shared by every product; Assessment's Communication is its own (ledger S-13). */}
+              <Route path="rooms" element={<Navigate to="/assessment/communication" replace />} />
               <Route path="calls" element={<Page element={<CommunicationPlane route="calls" />} />} />
               <Route path="recordings" element={<Page element={<CommunicationPlane route="recordings" />} />} />
             </Route>
