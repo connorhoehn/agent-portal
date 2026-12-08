@@ -104,12 +104,11 @@ export default function RecordingsPane({ me, nameOf, rooms, mayManage, postTarge
               selectedKey={selectedId ?? null}
               onRowClick={(item) => select(item.id)}
               rowTestId={(item) => `recording-row-${item.id}`}
-              size="sm"
               columns={[
-                { key: 'call', header: 'Call', render: (item) => <Stack gap="none" className="min-w-0">
-                  <T size="sm" weight="semibold" className="truncate" title={item.label}>{item.label}</T>
-                  <T size="xs" tone="secondary">{whenLabel(item.startIso)}</T>
-                </Stack> },
+                { key: 'call', header: 'Call', render: (item) => <Inline gap="xs" align="baseline" wrap={false} className="min-w-0">
+                  <T size="sm" weight="semibold" truncate title={item.label}>{item.label}</T>
+                  <T size="xs" tone="secondary" className="shrink-0">{whenLabel(item.startIso)}</T>
+                </Inline> },
                 { key: 'length', header: 'Length', render: (item) => <T size="sm" tone="secondary">{formatDuration(item.durationSec * 1000)}</T> },
                 { key: 'status', header: 'Status', render: (item) => item.status === 'ready' || !item.status
                   ? <T size="sm" tone="secondary">Ready</T>

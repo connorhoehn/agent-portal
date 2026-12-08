@@ -57,7 +57,7 @@ export default function RoomDirectory({ rooms, read, nameOf, activeLobby, mayCre
       : matches.length === 0 ? <EmptyState align="start" testId="social-room-search-empty" title="No matching hangouts" description="Try another name or show all hangouts available to you."
         action={<Button variant="secondary" size="sm" onClick={() => { setQuery(''); setAccess(''); }}>Clear filters</Button>} />
         // Table-first (CM-19): one row per hangout; a row, or its Open, opens the hangout (joining stays its own step).
-        : <DataTable data={matches} keyField={room => room.slug} onRowClick={room => onOpen(room.slug)} size="sm"
+        : <DataTable data={matches} keyField={room => room.slug} onRowClick={room => onOpen(room.slug)}
             rowTestId={() => 'social-room-card'} data-testid="social-room-cards"
             columns={[
               { key: 'name', header: 'Hangout', render: room => <Stack gap="none" className="min-w-0">

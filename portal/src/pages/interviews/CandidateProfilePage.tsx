@@ -83,11 +83,11 @@ const ROUND_COLUMNS: DataTableColumn<ProfileRound>[] = [
       const s = roundStatus(r.state, r.missed);
       const why = cancelledLine(r);
       return (
-        <Stack gap="xs">
+        <Inline gap="xs" align="center" wrap={false} className="min-w-0">
           <Chip tone={s.tone} size="sm" data-testid="interviews-profile-round-status">{s.label}</Chip>
-          {why && <T size="sm" tone="secondary" wrap data-testid="interviews-profile-round-cancelled">{why}</T>}
+          {why && <T size="sm" tone="secondary" truncate title={why} data-testid="interviews-profile-round-cancelled">{why}</T>}
           <CantMakeCell notice={r.cantMake} ago={(iso) => dateLabel(iso)} />
-        </Stack>
+        </Inline>
       );
     },
   },

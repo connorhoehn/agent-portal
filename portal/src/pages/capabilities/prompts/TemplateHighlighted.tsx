@@ -4,10 +4,12 @@
 // Not `CodeBlock` — the library highlighter has no notion of a mustache
 // placeholder, and picking those out is the entire point of this view. The
 // gutter and the code column share `leading-[1.7]`; changing one without the
-// other slides the numbers off their lines. Queued in
-// docs/ui-components-queue.md; the `<pre>`/`<span>` per-line markup below is
-// the actual highlighting technique, not hand-rolled chrome, so it stays raw.
+// other slides the numbers off their lines. A template viewer with placeholder
+// highlighting is a library gap (CodeBlock `language="template"`); until it
+// ships, both columns are drawn with `T` (an Inline underneath, so each
+// column and line says `block` and a placeholder says `inline`).
 
+import { Fragment } from 'react';
 import { Inline, T } from '@connorhoehn/ui-components/shared';
 
 const LINE_CLASS = 'block min-h-[1.7em]';
@@ -18,8 +20,8 @@ function HighlightedLine({ line }: { line: string }) {
     <>
       {parts.map((part, i) =>
         /^{{[^}]+}}$/.test(part)
-          ? <T key={i} className="font-semibold text-[var(--color-optimize)]">{part}</T>
-          : <span key={i}>{part}</span>,
+          ? <T key={i} weight="semibold" className="inline text-[var(--color-optimize)]">{part}</T>
+          : <Fragment key={i}>{part}</Fragment>,
       )}
     </>
   );
@@ -31,19 +33,26 @@ export function TemplateHighlighted({ text }: { text: string }) {
 
   return (
     <Inline gap="none" wrap={false} align="stretch" className="min-h-full">
-      <div
+      <T
+        as="div"
+        size="sm"
+        tone="tertiary"
         aria-hidden
-        className="flex-none select-none border-r border-border bg-surface-inset py-5 pl-5 pr-3 text-right font-mono text-sm leading-[1.7] text-text-tertiary"
+        className="block flex-none select-none border-r border-border bg-surface-inset py-5 pl-5 pr-3 text-right font-mono leading-[1.7]"
       >
         {lines.map((_, i) => (
           <T key={i} className={LINE_CLASS}>{String(i + 1).padStart(gutterWidth, ' ')}</T>
         ))}
-      </div>
-      <pre className="m-0 min-w-0 flex-1 whitespace-pre-wrap break-words px-6 py-5 font-mono text-sm leading-[1.7] text-text-primary">
+      </T>
+      <T
+        as="div"
+        size="sm"
+        className="block min-w-0 flex-1 whitespace-pre-wrap break-words px-6 py-5 font-mono leading-[1.7]"
+      >
         {lines.map((line, i) => (
-          <span key={i} className={LINE_CLASS}><HighlightedLine line={line} /></span>
+          <T key={i} className={LINE_CLASS}><HighlightedLine line={line} /></T>
         ))}
-      </pre>
+      </T>
     </Inline>
   );
 }

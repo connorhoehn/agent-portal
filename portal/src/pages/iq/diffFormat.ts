@@ -54,3 +54,21 @@ export function diffStats(lines: DiffLine[]): DiffStats {
   }
   return { added, removed, unchanged };
 }
+
+/**
+ * The same lines as one unified diff of a single file, so the library's
+ * `DiffViewer` (which reads real `git diff` text) can draw them. `path` is the
+ * name shown in the viewer's file header.
+ */
+export function toUnifiedDiff(lines: DiffLine[], path: string): string {
+  const oldCount = lines.filter((l) => l.kind !== 'add').length;
+  const newCount = lines.filter((l) => l.kind !== 'remove').length;
+  const mark: Record<DiffLineKind, string> = { same: ' ', add: '+', remove: '-' };
+  return [
+    `diff --git a/${path} b/${path}`,
+    `--- a/${path}`,
+    `+++ b/${path}`,
+    `@@ -1,${oldCount} +1,${newCount} @@`,
+    ...lines.map((l) => mark[l.kind] + l.text),
+  ].join('\n');
+}

@@ -8,7 +8,7 @@
 
 import { useState } from 'react';
 import {
-  Button, DataTable, ErrorState, FormField, Inline, InlineAlert, KeyValue, LoadingState, PageSection, Stack, T, Textarea,
+  Button, DataTable, ErrorState, EyeIcon, EyeOffIcon, FormField, IconButton, Inline, InlineAlert, KeyValue, LoadingState, PageSection, Stack, T, Textarea,
 } from '@connorhoehn/ui-components/shared';
 import { useFetch } from '../../../hooks/useFetch';
 import { useCapabilities } from '../../../lib/capabilities';
@@ -119,9 +119,10 @@ export function RoundsPanel({ teamId, teamName, dimensionTitle, onChanged, linke
             { key: 'published_by_name', header: 'By', render: (p) => p.published_by_name },
             { key: 'note', header: 'Note', render: (p) => <T size="sm" tone="secondary" className="truncate">{p.note ?? '—'}</T> },
             { key: 'open', header: '', render: (p) => (
-              <Button size="sm" variant="ghost" onClick={() => setOpenId(openId === p.id ? null : p.id)} aria-label={`Open the publication of ${lifecycleDate(p.published_at)}`} data-testid="team-publication-open">
-                {openId === p.id ? 'Close' : 'Open'}
-              </Button>
+              <IconButton size="sm" variant="ghost" icon={openId === p.id ? <EyeOffIcon size={14} /> : <EyeIcon size={14} />}
+                onClick={() => setOpenId(openId === p.id ? null : p.id)} aria-pressed={openId === p.id}
+                aria-label={`${openId === p.id ? 'Close' : 'Open'} the publication of ${lifecycleDate(p.published_at)}`}
+                title={openId === p.id ? 'Close' : 'Open'} data-testid="team-publication-open" />
             ) },
           ]}
         />

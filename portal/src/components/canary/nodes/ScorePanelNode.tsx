@@ -5,7 +5,7 @@
 import { memo } from 'react';
 import { Handle, Position, type Node, type NodeProps } from '@xyflow/react';
 import { ResponsiveContainer, LineChart, Line } from 'recharts';
-import { Card, Chip, EntityCell, Inline, MetaLine } from '@connorhoehn/ui-components/shared';
+import { Card, Chip, EntityCell, Inline, MetaLine, T } from '@connorhoehn/ui-components/shared';
 import type { ScorePanelNodeData } from '../types.js';
 
 export type ScorePanelNodeType = Node<
@@ -25,6 +25,12 @@ const SIDE_COLOR: Record<'A' | 'B', string> = {
   B: '#f59e0b',
 };
 
+// The mean in the same colour as the sparkline, as static classes.
+const SIDE_TEXT: Record<'A' | 'B', string> = {
+  A: 'text-[#6366f1]',
+  B: 'text-[#f59e0b]',
+};
+
 function ScorePanelNodeImpl({ data }: NodeProps<ScorePanelNodeType>) {
   const color = SIDE_COLOR[data.side];
   const hasData = data.sparkline.length > 0;
@@ -35,16 +41,9 @@ function ScorePanelNodeImpl({ data }: NodeProps<ScorePanelNodeType>) {
         <Chip tone={SIDE_TONE[data.side]} size="xs">{data.side}</Chip>
       </Inline>
 
-      {/* `color` is a runtime value from SIDE_COLOR, so it stays a style —
-          Tailwind cannot build a class from it. */}
-      <Inline
-        as="span"
-        gap="none"
-        className="text-sm font-bold tabular-nums leading-tight mb-1"
-        style={{ color }}
-      >
+      <T size="sm" weight="bold" tabular className={`mb-1 leading-tight ${SIDE_TEXT[data.side]}`}>
         {data.rollingMean.toFixed(3)}
-      </Inline>
+      </T>
 
       <Inline gap="none" className="w-[140px] h-10">
         {hasData ? (

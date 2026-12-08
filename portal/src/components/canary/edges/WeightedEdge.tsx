@@ -5,12 +5,10 @@
 import { memo } from 'react';
 import {
   BaseEdge,
-  EdgeLabelRenderer,
   getBezierPath,
   type Edge,
   type EdgeProps,
 } from '@xyflow/react';
-import { Inline } from '@connorhoehn/ui-components/shared';
 import type { WeightedEdgeData } from '../types.js';
 
 // React Flow's Edge<T> requires T to satisfy Record<string, unknown>; the
@@ -21,6 +19,10 @@ export type WeightedEdgeType = Edge<WeightedEdgeData & Record<string, unknown>, 
 // `src/animations.css`. They used to be injected into document.head at
 // module scope, which meant importing this file mutated the document before
 // anything rendered.
+
+const LABEL_PADDING: [number, number] = [6, 1];
+const LABEL_TEXT = { fill: 'var(--color-text-secondary)', fontSize: 12, fontWeight: 600, fontVariantNumeric: 'tabular-nums' } as const;
+const LABEL_BG = { fill: 'var(--color-surface)', stroke: 'var(--color-border)' } as const;
 
 function WeightedEdgeImpl({
   sourceX,
@@ -51,6 +53,16 @@ function WeightedEdgeImpl({
       <BaseEdge
         path={edgePath}
         markerEnd={markerEnd}
+        // The weight label is React Flow's own SVG edge label, placed from
+        // getBezierPath's midpoint, so no runtime transform is needed.
+        label={`${Math.round(weight)}%`}
+        labelX={labelX}
+        labelY={labelY - 18}
+        labelShowBg
+        labelBgPadding={LABEL_PADDING}
+        labelBgBorderRadius={10}
+        labelStyle={LABEL_TEXT}
+        labelBgStyle={LABEL_BG}
         className={isAnimated ? 'canary-weighted-edge canary-weighted-edge--animated' : 'canary-weighted-edge'}
         // Data-driven geometry (traffic weight -> stroke width), not presentation:
         // see the `@xyflow/react` edge helpers row in docs/ui-components-queue.md.
@@ -59,21 +71,6 @@ function WeightedEdgeImpl({
           ...style,
         }}
       />
-      <EdgeLabelRenderer>
-        {/* Everything static about this label is a class now; only the
-            transform is left in `style`, because labelX/labelY come from
-            getBezierPath at render time and Tailwind cannot build a class
-            from them. */}
-        <Inline
-          gap="none"
-          className="nodrag nopan absolute rounded-[10px] border border-border bg-surface px-1.5 py-px text-xs font-semibold tabular-nums text-text-secondary pointer-events-auto"
-          style={{
-            transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY - 18}px)`,
-          }}
-        >
-          {`${Math.round(weight)}%`}
-        </Inline>
-      </EdgeLabelRenderer>
     </>
   );
 }

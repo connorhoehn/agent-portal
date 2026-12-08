@@ -130,9 +130,9 @@ function CapabilityEventsPage() {
                       {/* The agent that ran it when the event names one (every
                           seeded event and every launch does); the session id
                           otherwise, which is all a manual run carries. */}
-                      {ev.detail?.['agentName']
-                        ? <T>{String(ev.detail['agentName'])}</T>
-                        : <T className="font-mono">{ev.sessionId ? ev.sessionId.slice(0, 12) + '…' : '—'}</T>}
+                      <T className={ev.detail?.['agentName'] ? undefined : 'font-mono'}>
+                        {ev.detail?.['agentName'] ? String(ev.detail['agentName']) : ev.sessionId ? ev.sessionId.slice(0, 12) + '…' : '—'}
+                      </T>
                     </TableTd>
                     <TableTd className="text-[var(--color-text-tertiary)] whitespace-nowrap" title={new Date(ev.startedAt).toLocaleString()}>
                       {relativeTime(ev.startedAt)}

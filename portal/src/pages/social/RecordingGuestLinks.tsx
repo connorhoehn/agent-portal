@@ -7,7 +7,7 @@
 
 import { useState } from 'react';
 import {
-  Button, Card, CardHeader, DataTable, EmptyState, Inline, InlineAlert, Input, MetaLine, SegmentedControl, Stack, T,
+  Button, Card, CardHeader, DataTable, EmptyState, IconButton, Inline, InlineAlert, Input, MetaLine, SegmentedControl, Stack, T, TrashIcon,
 } from '@connorhoehn/ui-components/shared';
 import { useFetch } from '../../hooks/useFetch';
 import { writeJson } from '../../lib/writeJson';
@@ -58,7 +58,7 @@ export default function RecordingGuestLinks({ api, recordingId }: { api: string;
         subtitle="A link opens this recording and its transcript for someone without an account, and nothing else."
         action={(
           <Inline gap="sm">
-            <SegmentedControl size="sm" aria-label="How long the link works" options={LENGTHS} value={days} onChange={setDays} />
+            <SegmentedControl aria-label="How long the link works" options={LENGTHS} value={days} onChange={setDays} />
             <Button variant="secondary" size="sm" disabled={busy} onClick={() => void create()} data-testid="social-recording-share-create">Create link</Button>
           </Inline>
         )} />
@@ -76,20 +76,20 @@ export default function RecordingGuestLinks({ api, recordingId }: { api: string;
           </Stack>
         )}
         {error && !data ? <InlineAlert tone="error">{error}</InlineAlert> : links.length === 0 ? (
-          <EmptyState align="start" size="sm" testId="social-recording-guest-links-empty" title="No live links"
+          <EmptyState align="start" testId="social-recording-guest-links-empty" title="No live links"
             description="Nobody outside can open this recording." />
         ) : (
           <DataTable
             data={links}
             keyField={(l) => l.id}
-            size="sm"
             rowTestId={(l) => `social-recording-guest-link-${l.id}`}
             columns={[
-              { key: 'by', header: 'Shared by', render: (l) => <Stack gap="none"><T size="sm">{l.createdByName}</T><T size="xs" tone="secondary">{dayLabel(l.createdAt)}</T></Stack> },
+              { key: 'by', header: 'Shared by', render: (l) => <Inline gap="xs" align="baseline" wrap={false}><T size="sm">{l.createdByName}</T><T size="xs" tone="secondary">{dayLabel(l.createdAt)}</T></Inline> },
               { key: 'expires', header: 'Works until', render: (l) => <T size="sm" tone="secondary">{dayLabel(l.expiresAt)}</T> },
               { key: 'opened', header: 'Opened', render: (l) => <T size="sm" tone="secondary">{openedLabel(l.openCount)}</T> },
             ]}
-            rowActions={(l) => <Button variant="ghost" size="sm" onClick={() => void revoke(l)} data-testid="social-recording-share-revoke">Revoke</Button>}
+            rowActions={(l) => <IconButton variant="ghost" size="sm" icon={<TrashIcon size={14} />} title="Revoke"
+              aria-label={`Revoke the link ${l.createdByName} shared ${dayLabel(l.createdAt)}`} onClick={() => void revoke(l)} data-testid="social-recording-share-revoke" />}
           />
         )}
       </Stack>

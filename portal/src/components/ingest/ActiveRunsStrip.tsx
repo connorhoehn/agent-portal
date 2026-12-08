@@ -69,7 +69,6 @@ function ActiveRunCard({
             crawlId={session.id}
             pageIdx={latestPageIdx}
             hasScreenshot={!!latestPage.s3ScreenshotKey}
-            width={140}
             onClick={() => onOpen(session.id)}
           />
         ) : (

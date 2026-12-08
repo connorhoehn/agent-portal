@@ -37,16 +37,21 @@ interface VersionRowProps {
   side: 'A' | 'B';
 }
 
+const SIDE_CLASS = {
+  A: { border: 'border-l-[#3b82f6]', accent: 'accent-[#3b82f6]' },
+  B: { border: 'border-l-[#a855f7]', accent: 'accent-[#a855f7]' },
+} as const;
+
 function VersionRow({ entry, selected, onSelect, radioName, side }: VersionRowProps): React.ReactElement {
   const [hovered, setHovered] = useState(false);
 
-  const sideColor = side === 'A' ? '#3b82f6' : '#a855f7';
+  const sideClass = SIDE_CLASS[side];
 
   return (
     // `as="label"` keeps the whole row a click target for its radio, which the
-    // native <label> gave for free. The radio itself keeps ONE style prop:
-    // `accentColor` is the A/B side colour, a runtime value Tailwind cannot
-    // build a class from. RadioGroup cannot express this row — its
+    // native <label> gave for free. The A/B side colour (the column headings'
+    // and the graph edges' blue and purple) is static classes; `accent-color`
+    // inherits, so the row carries it for its radio. RadioGroup cannot express this row — its
     // RadioOption.label is a plain string, and this row carries a version
     // label, an "(editable)" tag, a description and a date.
     <Inline
@@ -59,15 +64,15 @@ function VersionRow({ entry, selected, onSelect, radioName, side }: VersionRowPr
       className={[
         'px-3 py-2 cursor-pointer border-l-[3px]',
         hovered || selected ? 'bg-bg' : 'bg-surface',
+        sideClass.accent,
+        selected ? sideClass.border : 'border-l-transparent',
       ].join(' ')}
-      style={{ borderLeftColor: selected ? sideColor : 'transparent' }}
     >
       <input
         type="radio"
         name={radioName}
         checked={selected}
         onChange={onSelect}
-        style={{ accentColor: sideColor }}
       />
       <Stack gap="none" className="flex-1 min-w-0">
         <Inline gap="xs" wrap={false}>

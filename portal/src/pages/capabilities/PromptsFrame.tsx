@@ -3,9 +3,8 @@
 // No composite in the library expresses a two-column rail+pane shell with the
 // rail on the left and no `aside` — `RailLayout` puts its rail on the right,
 // and `ExplorerFrame` (assessment/knowledge) is the closest shape but bakes in
-// a 300px rail width and an xl-only aside neither of which apply here. Kept to
-// two raw elements (well under the ≤12 budget) and queued once rather than
-// hand-rolled at the PromptsPage call site.
+// a 300px rail width and an xl-only aside neither of which apply here. Drawn with
+// `Inline` and `Stack` rather than raw elements.
 //
 // No negative margin here: `app.css`'s `[data-shell-nav] main { padding: 0 }`
 // already zeroes the nested "Prompt Management" SubNavLayout's own
@@ -15,6 +14,7 @@
 // column) 24px left of the content box — under the nested sub-rail — clipping
 // the first character of every row.
 import type { ReactNode } from 'react';
+import { Inline, Stack } from '@connorhoehn/ui-components/shared';
 
 export interface PromptsFrameProps {
   /** Left rail content — flush to the pane's left edge, scrolls independently. */
@@ -25,12 +25,12 @@ export interface PromptsFrameProps {
 
 export function PromptsFrame({ rail, children }: PromptsFrameProps) {
   return (
-    <div className="flex h-full min-h-0">
+    <Inline gap="none" wrap={false} align="stretch" className="h-full min-h-0">
       {rail}
-      <div className="flex min-w-0 flex-1 flex-col overflow-auto bg-surface">
+      <Stack gap="none" className="min-w-0 flex-1 overflow-auto bg-surface">
         {children}
-      </div>
-    </div>
+      </Stack>
+    </Inline>
   );
 }
 

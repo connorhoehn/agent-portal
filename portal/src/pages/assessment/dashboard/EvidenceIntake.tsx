@@ -270,10 +270,10 @@ const roundColumn = (round: AssessmentRound | undefined): DataTableColumn<Ledger
   render: (item) => {
     const r = evidenceRound(item.captured_at, round, item.provenance_id);
     return (
-      <Stack gap="none" align="start" data-testid="evidence-round" data-counts={r.counts ? 'yes' : 'no'}>
+      <Inline gap="xs" align="center" wrap={false} className="min-w-0" data-testid="evidence-round" data-counts={r.counts ? 'yes' : 'no'}>
         <Chip size="xs" tone={r.counts ? 'neutral' : 'warning'}>{r.label}</Chip>
-        {r.note && <T size="xs" tone="tertiary">{r.note}</T>}
-      </Stack>
+        {r.note && <T size="xs" tone="tertiary" truncate title={r.note}>{r.note}</T>}
+      </Inline>
     );
   },
 });
@@ -303,10 +303,10 @@ const LEDGER_COLUMNS: DataTableColumn<LedgerItem>[] = [
     render: (item) => {
       const path = sourcePlace(item.source_uri);
       return (
-        <Stack gap="none" className="min-w-0">
-          <T size="sm" weight="medium">{item.name}</T>
-          {path && <T size="xs" tone="tertiary" className="block max-w-[24rem] truncate" title={path}>{path}</T>}
-        </Stack>
+        <Inline gap="xs" align="baseline" wrap={false} className="min-w-0">
+          <T size="sm" weight="medium" className="shrink-0">{item.name}</T>
+          {path && <T size="xs" tone="tertiary" truncate className="max-w-[24rem]" title={path}>{path}</T>}
+        </Inline>
       );
     },
   },

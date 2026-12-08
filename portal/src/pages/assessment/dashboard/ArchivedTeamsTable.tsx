@@ -3,7 +3,7 @@
 // shows the filter to nobody else, and the server gates the read the same way.
 
 import { useState } from 'react';
-import { Button, DataTable, ErrorState, Inline, LoadingState, MetaLine, T } from '@connorhoehn/ui-components/shared';
+import { DataTable, ErrorState, IconButton, Inline, LoadingState, MetaLine, T, UndoIcon } from '@connorhoehn/ui-components/shared';
 import { useFetch } from '../../../hooks/useFetch';
 import { sendJson } from '../../../lib/writeJson';
 import { toastError, toastSuccess } from '../../../lib/toastStore';
@@ -54,9 +54,8 @@ export function ArchivedTeamsTable({ onRestored }: { onRestored: () => void }) {
         {
           key: 'restore', header: '',
           render: (t) => (
-            <Button size="sm" variant="secondary" disabled={busy === t.id} onClick={() => void restore(t)} aria-label={`Restore ${t.name}`}>
-              {busy === t.id ? 'Restoring…' : 'Restore'}
-            </Button>
+            <IconButton size="sm" variant="ghost" icon={<UndoIcon size={14} />} disabled={busy === t.id} onClick={() => void restore(t)}
+              aria-label={busy === t.id ? `Restoring ${t.name}` : `Restore ${t.name}`} title={busy === t.id ? 'Restoring…' : 'Restore'} />
           ),
         },
       ]}

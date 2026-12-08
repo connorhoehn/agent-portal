@@ -654,20 +654,7 @@ export default function BotDetailPage() {
               <DetailSection
                 title="Run"
                 hint="one firing, as a pipeline run"
-                actions={(
-                  <Select
-                    aria-label="Pipeline run"
-                    size="sm"
-                    className="max-w-[280px]"
-                    value={pipelineRunId ?? ''}
-                    onChange={(e) => setPickedRunId(e.target.value)}
-                    // When it fired and how it ended: the source row's id ("job-obs-maint-1") is no name.
-                    options={pipelineRuns.map((r) => ({
-                      value: r.id,
-                      label: `${r.startedAt ? relativeTime(r.startedAt) : 'not started'} · ${runStatusChip(r.status).label}`,
-                    }))}
-                  />
-                )}
+                actions={<PipelineRunPicker runs={pipelineRuns} value={pipelineRunId ?? ''} onPick={setPickedRunId} />}
                 data-testid="pipeline-run"
               >
                 {pipelineRun.run
@@ -884,5 +871,27 @@ export default function BotDetailPage() {
       </DetailSection>
 
     </PageSection>
+  );
+}
+
+/** The Run section's picker: one firing per option, named by when it fired and how it ended. */
+function PipelineRunPicker({ runs, value, onPick }: {
+  runs: RunListResponse['runs'];
+  value: string;
+  onPick: (id: string) => void;
+}) {
+  return (
+    <Select
+      aria-label="Pipeline run"
+      size="sm"
+      className="max-w-[280px]"
+      value={value}
+      onChange={(e) => onPick(e.target.value)}
+      // When it fired and how it ended: the source row's id ("job-obs-maint-1") is no name.
+      options={runs.map((r) => ({
+        value: r.id,
+        label: `${r.startedAt ? relativeTime(r.startedAt) : 'not started'} · ${runStatusChip(r.status).label}`,
+      }))}
+    />
   );
 }

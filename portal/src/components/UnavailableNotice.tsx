@@ -21,7 +21,7 @@
 // and its ordinary empty state is saying "there is genuinely nothing here",
 // and that distinction is the entire point of the marker.
 
-import { Card, Button, ErrorState, PageSection } from '@connorhoehn/ui-components/shared';
+import { Card, Button, ErrorState, Inline, PageSection, T } from '@connorhoehn/ui-components/shared';
 
 export { isNotFoundError } from './notFound';
 
@@ -56,8 +56,8 @@ export function UnavailableNotice({
       data-testid={testId ?? 'unavailable-notice'}
       role="alert"
     >
-      <div className="text-sm font-semibold text-danger">Could not load {what}</div>
-      <div className="text-xs text-text-secondary mt-1 leading-snug">
+      <T as="div" size="sm" weight="semibold" tone="danger">Could not load {what}</T>
+      <T as="div" size="xs" tone="secondary" className="mt-1 leading-snug">
         {/* Server error lines sometimes end in a period of their own
             ("…request is invalid."), and appending ours produced "invalid.. Score
             history lives in Aurora". Trim one before joining.
@@ -73,11 +73,11 @@ export function UnavailableNotice({
         {source
           ? `${/…\s*$/.test(message) ? ' ' : '. '}${source}, so this is unknown rather than empty.`
           : /…\s*$/.test(message) ? '' : '.'}
-      </div>
+      </T>
       {onRetry && (
-        <div className="mt-3">
+        <Inline gap="sm" className="mt-3">
           <Button variant="secondary" size="sm" onClick={onRetry}>Try again</Button>
-        </div>
+        </Inline>
       )}
     </Card>
   );

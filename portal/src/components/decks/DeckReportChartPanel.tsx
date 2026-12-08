@@ -72,7 +72,7 @@ export function DeckReportChartPanel({ tenant, deckId, headRevisionId, slide, re
                   {({ id }) => <Select id={id} size="sm" value={period} onChange={(e) => setPeriod(e.target.value)} options={PERIODS} />}
                 </FormField>
               )}
-              <SegmentedControl size="sm" aria-label="Chart kind" value={kind} onChange={(v) => setKind(v as DeckChartKindId)}
+              <SegmentedControl aria-label="Chart kind" value={kind} onChange={(v) => setKind(v as DeckChartKindId)}
                 options={DECK_CHART_KINDS.map((k) => ({ value: k, label: DECK_CHART_KIND_LABELS[k] }))} />
               <Button size="sm" variant="primary" disabled={disabled} onClick={() => { void apply(); }} data-testid={`${testIdPrefix}-report-apply`}>
                 {busy ? 'Filling…' : 'Apply'}

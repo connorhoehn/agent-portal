@@ -1,16 +1,15 @@
 // Hour-of-week traffic heatmap — 7 rows (Mon..Sun) x 24 columns (0..23).
 //
-// No composite in ui-components renders a data grid with per-cell CSS Grid
-// placement and a fixed 40px label column ahead of `repeat(24, minmax(...))`
-// tracks — `Stack`/`Inline` are flex-only and cannot host that column
-// template. Composed here once, fed pre-bucketed cell classes from
-// `trafficFormat.ts` (so no runtime `style=` is needed for the color scale).
-// ≤ 12 raw elements: 1 header-row grid + 1 per-day-row grid template (map) = 2.
+// No heatmap composite in ui-components. Each row is an `Inline` with a fixed
+// 40px label ahead of 24 equal flex cells (at least 20px each), fed
+// pre-bucketed cell classes from `trafficFormat.ts` (so no runtime `style=` is
+// needed for the color scale).
 import { plural } from '../../lib/plural';
 import { Inline, Stack, T } from '@connorhoehn/ui-components/shared';
 import { heatmapBucketClass } from './trafficFormat';
 
-const GRID_COLS = 'grid-cols-[40px_repeat(24,minmax(20px,1fr))]';
+const ROW_CLASS = 'gap-0.5';
+const CELL_CLASS = 'min-w-[20px] flex-1 basis-0';
 const DOW_LABELS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const LEGEND_STOPS = [0.1, 0.3, 0.5, 0.75, 0.95];
 
@@ -19,7 +18,9 @@ function HeatmapCell({
   max,
   title,
   ariaLabel,
+  className = CELL_CLASS,
 }: {
+  className?: string;
   count: number;
   max: number;
   title?: string;
@@ -28,7 +29,7 @@ function HeatmapCell({
   return (
     <T
       as="div"
-      className={`h-[22px] rounded-sm border border-border cursor-default ${heatmapBucketClass(count, max)}`}
+      className={`${className} h-[22px] rounded-sm border border-border cursor-default ${heatmapBucketClass(count, max)}`}
       title={title}
       aria-label={ariaLabel}
     />
@@ -38,17 +39,17 @@ function HeatmapCell({
 export function TrafficHeatmapFrame({ grid, max }: { grid: number[][]; max: number }) {
   return (
     <Stack gap="xs" className="overflow-x-auto">
-      <div className={`grid ${GRID_COLS} gap-0.5 items-center`}>
-        <T className="w-10" />
+      <Inline gap="none" align="center" wrap={false} className={ROW_CLASS}>
+        <T className="w-10 shrink-0" />
         {Array.from({ length: 24 }).map((_, h) => (
-          <T key={h} as="div" size="xs" tone="tertiary" className="text-center">
+          <T key={h} as="div" size="xs" tone="tertiary" className={`${CELL_CLASS} justify-center`}>
             {h % 3 === 0 ? h : ''}
           </T>
         ))}
-      </div>
+      </Inline>
       {grid.map((row, rIdx) => (
-        <div key={rIdx} className={`grid ${GRID_COLS} gap-0.5 items-center`}>
-          <T size="xs" weight="semibold" tone="secondary" className="w-10">{DOW_LABELS[rIdx]}</T>
+        <Inline key={rIdx} gap="none" align="center" wrap={false} className={ROW_CLASS}>
+          <T size="xs" weight="semibold" tone="secondary" className="w-10 shrink-0">{DOW_LABELS[rIdx]}</T>
           {row.map((count, h) => (
             <HeatmapCell
               key={h}
@@ -58,12 +59,12 @@ export function TrafficHeatmapFrame({ grid, max }: { grid: number[][]; max: numb
               ariaLabel={`${DOW_LABELS[rIdx]} ${h}:00, ${plural(count, 'invocation')}`}
             />
           ))}
-        </div>
+        </Inline>
       ))}
       <Inline gap="xs" align="center" className="mt-2 ml-[42px]">
         <T size="xs" tone="tertiary" tabular>0</T>
         {LEGEND_STOPS.map((t) => (
-          <HeatmapCell key={t} count={Math.ceil(t * max)} max={max} />
+          <HeatmapCell key={t} count={Math.ceil(t * max)} max={max} className="w-5" />
         ))}
         <T size="xs" tone="tertiary" tabular>{max.toLocaleString()}</T>
       </Inline>

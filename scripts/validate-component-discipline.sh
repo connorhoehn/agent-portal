@@ -51,7 +51,7 @@ count_raw() { dc_count_raw "$@"; }
 area_files() { dc_area_files "$1" portal/src/; }
 
 AREAS=(
-  "portal/src:0:0:7"
+  "portal/src:0:0:5"
   "portal/src/components/runs:0:0:0"
   "portal/src/components/codebases:0:0:0"
   "portal/src/components/scores:0:0:4"
@@ -62,7 +62,7 @@ AREAS=(
   "portal/src/components/shell:0:0:0"
   "portal/src/components/knowledge:0:0:0"
   "portal/src/components/sdlc:0:0:0"
-  "portal/src/components/kb:0:0:2"
+  "portal/src/components/kb:0:0:0"
   "portal/src/components/observability:0:0:0"
   "portal/src/pages:0:0:0"
 )

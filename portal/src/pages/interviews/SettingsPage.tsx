@@ -3,7 +3,7 @@
 // and the admin read it (ManageCandidates); it is reached from the Openings header, as the tenant's rail has no admin
 // group. A setting changes in the deployment's environment, never here.
 
-import { Chip, CollectionToolbar, DataTable, Stack, T, type DataTableColumn } from '@connorhoehn/ui-components/shared';
+import { Chip, CollectionToolbar, DataTable, Inline, Stack, T, type DataTableColumn } from '@connorhoehn/ui-components/shared';
 import { useState } from 'react';
 import { CollectionCommandHost } from '../../components/collections/CollectionCommandHost';
 import { CollectionCommandPage } from '../../components/collections/CollectionCommandPage';
@@ -20,10 +20,10 @@ const COLUMNS: DataTableColumn<SettingRow>[] = [
   {
     key: 'about', header: 'Setting',
     render: (r) => (
-      <Stack gap="none">
-        <T size="sm">{r.about}</T>
-        <T size="xs" tone="tertiary">{r.name}</T>
-      </Stack>
+      <Inline gap="xs" align="baseline" wrap={false} className="min-w-0">
+        <T size="sm" truncate title={r.about}>{r.about}</T>
+        <T size="xs" tone="tertiary" className="shrink-0">{r.name}</T>
+      </Inline>
     ),
   },
   { key: 'group', header: 'Group', width: '144px', render: (r) => <T size="sm">{SETTING_GROUP_LABELS[r.group]}</T> },

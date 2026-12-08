@@ -83,7 +83,7 @@ function WorkspaceSettings({ mayConfigure, onChanged }: { mayConfigure: boolean;
               </T>
             </Stack>
             <Stack gap="none" data-testid="social-setting-channel-creation" data-value={current.channelCreation}>
-              <SegmentedControl size="sm" options={CREATION_OPTIONS} value={current.channelCreation} onChange={(v) => void change(v)}
+              <SegmentedControl options={CREATION_OPTIONS} value={current.channelCreation} onChange={(v) => void change(v)}
                 disabled={!mayConfigure || busy} aria-labelledby="social-setting-channel-creation" />
             </Stack>
           </Inline>

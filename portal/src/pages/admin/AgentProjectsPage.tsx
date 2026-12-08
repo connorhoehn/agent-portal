@@ -516,7 +516,6 @@ export default function AgentProjectsPage() {
           selectedKey={focusProject}
           onRowClick={(p) => focus(p.id === focusProject ? null : p.id)}
           rowTestId={(p) => `codebase-row-${p.id}`}
-          size="sm"
           data-testid="codebases-table"
           columns={[
             { key: 'repo', header: 'Repository', render: (p) => (

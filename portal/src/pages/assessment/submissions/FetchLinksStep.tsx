@@ -257,10 +257,10 @@ function CollectedPages({ links }: { links: CommitLinkRow[] }) {
           key: 'page',
           header: 'Page',
           render: (l) => (
-            <Stack gap="none">
-              <T size="sm" tone="primary" weight="medium" wrap>{l.fetched?.title ?? linkAddress(l.url)}</T>
-              <T size="xs" tone="secondary">{l.fetched ? `Read ${lifecycleDate(l.fetched.fetched_at)}` : 'Not collected'}</T>
-            </Stack>
+            <Inline gap="xs" align="baseline" wrap={false} className="min-w-0">
+              <T size="sm" tone="primary" weight="medium" truncate>{l.fetched?.title ?? linkAddress(l.url)}</T>
+              <T size="xs" tone="secondary" className="shrink-0">{l.fetched ? `Read ${lifecycleDate(l.fetched.fetched_at)}` : 'Not collected'}</T>
+            </Inline>
           ),
         },
         {

@@ -7,7 +7,7 @@
 // — so this is composed once per docs/ui-components-queue.md rather than
 // fought into a shape it doesn't fit.
 
-import { Chip, Inline, SectionLabel, Stack } from '@connorhoehn/ui-components/shared';
+import { Chip, Inline, SectionLabel, Stack, T } from '@connorhoehn/ui-components/shared';
 import type { Dimension } from '../types';
 import { railTracks } from '../assessmentFormat';
 import { LevelBadge } from './LevelBadge';
@@ -20,7 +20,7 @@ export function DimensionDetailHeader({ dimension, index }: { dimension: Dimensi
     <Inline align="start" justify="between" wrap gap="md" className="p-5 pb-4">
       <Stack gap="none" className="min-w-0">
         <SectionLabel as="div">Dimension {String(index + 1).padStart(2, '0')}</SectionLabel>
-        <h2 className="mt-0.5 text-sm font-semibold text-text-primary">{dimension.title}</h2>
+        <h2><T size="sm" weight="semibold" tone="primary" className="mt-0.5">{dimension.title}</T></h2>
       </Stack>
       <Inline gap="sm" align="center" wrap={false} className="shrink-0">
         <SectionLabel as="div" className="hidden sm:block">

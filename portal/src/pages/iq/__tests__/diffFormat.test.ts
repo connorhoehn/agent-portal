@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { diffStats, lineDiff } from '../diffFormat.ts';
+import { diffStats, lineDiff, toUnifiedDiff } from '../diffFormat.ts';
 
 test('lineDiff reports identical texts as entirely unchanged', () => {
   const lines = lineDiff('a\nb\nc', 'a\nb\nc');
@@ -34,4 +34,17 @@ test('lineDiff finds the common subsequence around a changed middle line', () =>
   assert.deepEqual(diffStats(lines), { added: 1, removed: 1, unchanged: 2 });
   assert.equal(lines[0]!.kind, 'same');
   assert.equal(lines[lines.length - 1]!.kind, 'same');
+});
+
+test('toUnifiedDiff writes one file with a hunk sized to each side', () => {
+  const diff = toUnifiedDiff(lineDiff('a\nb', 'a\nc'), 'template');
+  assert.equal(diff, [
+    'diff --git a/template b/template',
+    '--- a/template',
+    '+++ b/template',
+    '@@ -1,2 +1,2 @@',
+    ' a',
+    '+c',
+    '-b',
+  ].join('\n'));
 });

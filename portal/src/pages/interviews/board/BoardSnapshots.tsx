@@ -30,7 +30,7 @@ export function BoardSnapshots({ interviewId, startedAt, onMoveTo }: BoardSnapsh
   return (
     <Stack gap="xs" className="h-full min-h-0 flex-1" data-testid="interviews-record-board">
       {moments.length > 1 && (
-        <SegmentedControl size="sm" aria-label="The board at" value={String(shown.seq)}
+        <SegmentedControl aria-label="The board at" value={String(shown.seq)}
           options={moments.map((m) => ({ value: String(m.seq), label: m.label }))}
           onChange={(v) => {
             const m = moments.find((x) => String(x.seq) === v);
