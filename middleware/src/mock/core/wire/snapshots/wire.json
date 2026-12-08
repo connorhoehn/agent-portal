@@ -1,7 +1,7 @@
 {
-  "capturedAt": "2026-12-08T16:40:53.046Z",
-  "serverHandlerSha": "f089fbadc4223a9ecf27e769f15657e5ff7da2be88d68d3bf530b85f3dde425b",
-  "baseUrl": "http://127.0.0.1:3981",
+  "capturedAt": "2026-12-08T17:30:16.981Z",
+  "serverHandlerSha": "4db54850571fb42d173ae1dcfdb4d2e32e7b2c5939bbc51f08e82a786da6699e",
+  "baseUrl": "http://127.0.0.1:3982",
   "personas": [
     "orgiq/admin",
     "assessment/admin",
@@ -4247,12 +4247,12 @@
         "boxes[].status": "string",
         "boxes[].stopsInMs": "number",
         "boxes[].taskMsLeft": "number",
-        "boxes[].taskStartedAt": "string",
         "boxes[].tokensUsed": "number"
       },
       "values": {
         "boxes[].status": [
           "idle",
+          "provisioning",
           "running",
           "waiting"
         ]
