@@ -395,7 +395,9 @@ function SessionRecoveryGate({ onRetry, onSignIn }: { onRetry: () => Promise<voi
         <Inline gap="sm" align="center"><LockIcon size={18} /><T size="sm" weight="semibold">Workspace access</T></Inline>
         <Stack gap="xs">
           <h1><T as="span" size="lg" weight="semibold">Sign in again</T></h1>
-          <T size="sm" tone="secondary" wrap>Your session is no longer current. Sign in to return to your workspace.</T>
+          {/* W-13 (WB-21): switching role or signing out in another tab or window ends this one too (the account's
+              session epoch moves on); say so, so a second session does not read as a fault. */}
+          <T size="sm" tone="secondary" wrap>Your session is no longer current. Switching role or signing out in another tab or window ends this one too, as does a session that expired. Sign in to return to your workspace.</T>
         </Stack>
         <Inline gap="sm">
           <Button size="sm" variant="primary" disabled={busy} onClick={onSignIn}>Sign in</Button>
