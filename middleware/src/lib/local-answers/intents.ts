@@ -14,7 +14,7 @@ import type { SprintRow } from '../../providers/sprints.js';
 import type { Maintenance30d } from '../../providers/budgets.js';
 import type { Finding } from '../../providers/org-sweeps.js';
 import type { LocalIntent, IntentMatch } from './match.js';
-import { usd, pct, sumUsd, monthLabel, monthName, plural, listing } from './format.js';
+import { usd, pct, sumUsd, monthLabel, monthName, plural, listing, dayLabel } from './format.js';
 import { BUDGET_READ_ITEM_ID } from '../budget-read-tier.js';
 
 export interface LocalViewer { canReadBudgets: boolean; role: string }
@@ -285,7 +285,7 @@ export function statusAnswer(input: IntentInput): LocalAnswer {
     lines.push(behind.length
       ? `**Behind** — ${plural(behind.length, 'active sprint is', 'active sprints are')} behind${scopeNote}:\n${behind.map(s => {
         const p = byId.get(s.orgProjectId)!;
-        return `- ${p.name} ${c.initiative(p)}, ${s.name}: ${s.pointsDone} of ${s.pointsTotal} points done with ${pct(sprintElapsed(s, asOf) ?? 0)} of the sprint elapsed (ends ${s.endsOn?.slice(0, 10)})`;
+        return `- ${p.name} ${c.initiative(p)}, ${s.name}: ${s.pointsDone} of ${s.pointsTotal} points done with ${pct(sprintElapsed(s, asOf) ?? 0)} of the sprint elapsed${dayLabel(s.endsOn) ? ` (ends ${dayLabel(s.endsOn)})` : ''}`;
       }).join('\n')}`
       : `**Behind** — no active sprint is behind${scopeNote}.`);
     lines.push(`_An active sprint is behind when its share of points done trails its share of days elapsed by more than ${pct(BEHIND_SLACK)}._`);
@@ -367,7 +367,7 @@ export function sprintsAnswer(input: IntentInput): LocalAnswer {
     lines.push(active.slice(0, 12).map(s => {
       const p = byId.get(s.orgProjectId);
       const money = viewer.canReadBudgets && s.grantedUsd > 0 ? `; envelope ${usd(s.grantedUsd)}, initiative spend in the window ${usd(s.initiativeSpendInWindowUsd)}` : '';
-      return `- ${p ? `${p.name} ${c.initiative(p)}` : s.orgProjectName ?? s.orgProjectId}, ${s.name}: ${s.pointsDone} of ${s.pointsTotal} points, ${s.doneItemCount} of ${s.itemCount} items done; ends ${s.endsOn?.slice(0, 10) ?? 'undated'}${sprintBehind(s, asOf) ? ' — behind' : ''}${money}`;
+      return `- ${p ? `${p.name} ${c.initiative(p)}` : s.orgProjectName ?? s.orgProjectId}, ${s.name}: ${s.pointsDone} of ${s.pointsTotal} points, ${s.doneItemCount} of ${s.itemCount} items done; ${dayLabel(s.endsOn) ? `ends ${dayLabel(s.endsOn)}` : 'no end date'}${sprintBehind(s, asOf) ? ' — behind' : ''}${money}`;
     }).join('\n') + (active.length > 12 ? `\n- …and ${active.length - 12} more on the Sprints page` : ''));
   }
   if (input.match.facets.behind || active.some(s => sprintBehind(s, asOf))) lines.push(`_An active sprint is behind when its share of points done trails its share of days elapsed by more than ${pct(BEHIND_SLACK)}._`);

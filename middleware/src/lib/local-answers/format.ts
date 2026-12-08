@@ -27,6 +27,13 @@ export function monthName(at: Date): string {
   return at.toLocaleDateString('en-US', { month: 'long', timeZone: 'UTC' });
 }
 
+/** "December 7" from a stored date ("2026-12-07" or an ISO time), never the stored form (AG-14, ledger CO-8). Null when unreadable. */
+export function dayLabel(stored: string | null | undefined): string | null {
+  if (!stored) return null;
+  const at = new Date(`${stored.slice(0, 10)}T00:00:00Z`);
+  return Number.isNaN(at.getTime()) ? null : at.toLocaleDateString('en-US', { month: 'long', day: 'numeric', timeZone: 'UTC' });
+}
+
 export function plural(n: number, one: string, many = `${one}s`): string {
   return `${n} ${n === 1 ? one : many}`;
 }

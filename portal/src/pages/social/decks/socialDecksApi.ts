@@ -146,8 +146,8 @@ export function postMetadata(post: DeckPostMessage, attachments: Record<string, 
 export const socialDeckCommand: ChatCommand = {
   trigger: '/deck',
   label: 'Build a presentation from this conversation',
-  hint: '<what it is about> · #initiative:<id> to cite a page · --from recording:<id> · --preview',
-  description: `${ASSISTANT_NAME} builds a deck from what you can read of this conversation, or from a recorded call when you pick one, and every slide cites its messages. Add --preview to see the slides first; nothing is saved until you save it.`,
+  hint: '<what it is about> · --preview',
+  description: `${ASSISTANT_NAME} builds a deck from what you can read of this conversation, or from a recorded call when you pick one, and every slide cites its messages. Add --preview to see the slides first; nothing is saved until you save it. To cite an initiative or a work item, add #initiative: or #work-item: followed by the last part of its page address.`,
   scope: 'always',
   async run(ctx) {
     const started = await startDeck(ctx.channel, ctx.argumentText);

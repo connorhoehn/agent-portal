@@ -29,7 +29,10 @@ const sensitiveItems: AnswerIntent = {
 const REQUESTS_RE = /\brequests?\b|\basked for\b|\brequested\b|\bwants?\b|\bask(?:s|ed)?\b/;
 const REPORTS_RE = /\b(?:my\s+)?(?:direct\s+)?reports?\b/;
 
-const line = (d: SearchDoc) => `${str(d, 'item') || d.title} (${d.id}, ${str(d, 'status') || 'open'})`;
+// The request's id stays out of the sentence (AG-14, ledger CO-8: "SME in Work (req-0001, submitted)"): each
+// request is a linked row under the answer. For your reports' requests, the line says whose it is.
+const line = (d: SearchDoc) => `${str(d, 'item') || d.title} (${str(d, 'status') || 'open'})`;
+const lineFor = (d: SearchDoc) => { const who = str(d, 'beneficiary'); return who ? `${who}: ${line(d)}` : line(d); };
 
 const reportRequests: AnswerIntent = {
   id: 'report-requests',
@@ -52,7 +55,7 @@ const reportRequests: AnswerIntent = {
     const sorted = [...docs].sort((a, b) => a.id.localeCompare(b.id));
     const subject = name ?? 'Your reports';
     const text = sorted.length
-      ? `${subject} ${name ? 'has' : 'have'} ${plural(sorted.length, 'request')}: ${listing(sorted.slice(0, 8).map(line))}${sorted.length > 8 ? ` and ${sorted.length - 8} more` : ''}.`
+      ? `${subject} ${name ? 'has' : 'have'} ${plural(sorted.length, 'request')}: ${listing(sorted.slice(0, 8).map(name ? line : lineFor))}${sorted.length > 8 ? ` and ${sorted.length - 8} more` : ''}.`
       : `${subject} ${name ? 'has' : 'have'} no requests that you can open.`;
     return mk('report-requests', text, sorted.slice(0, 8), [name ? 'request rows you may open, by beneficiary' : 'request rows for your reports (manager)']);
   },
