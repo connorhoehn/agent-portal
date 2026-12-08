@@ -14,7 +14,6 @@ import { PAD_ADD_HELPER } from './pad-add-helper.js';
 import { PAD_ADD_IMPORT } from './pad-add-import.js';
 import { PAD_ADD_TESTS } from './pad-add-tests.js';
 import { CONFIRM_PAD_WRITE, DECLINE_PAD_WRITE, PAD_WRITE } from './pad-request.js';
-import { notePadSeen } from './pad-notes.js';
 import { REPEAT_QUESTION } from './repeat-question.js';
 import { TIME_LEFT } from './time-left.js';
 
@@ -35,16 +34,13 @@ export function whatICanDo(standing: Standing, padHelp: boolean, surface: RoundS
 
 /**
  * What the background agent is told: the round's questions and the pad as it is now (read through Milo's own seat, which writes
- * nothing). The pad seen is noted, so a later change of its language is told the session (pad-notes.ts).
+ * nothing). The turn owner reads the pad afresh for every turn, so nothing of it is noted here.
  */
 async function backendInstructions(interview: MiloInterview): Promise<string> {
   const d = deps();
   const pad = hasPad(interview);
   let seen: { text: string; language: PadLanguage } | null = null;
   if (pad) await d.write(interview.id, ({ text, language }) => { seen = { text, language }; return null; }).catch(() => null);
-  // What the session starts with: a later change of the pad is told it (notePadChange).
-  const start = seen as { text: string; language: PadLanguage } | null;
-  if (start) notePadSeen(interview.id, start);
   const questions = pad ? await d.questions(interview).catch(() => []) : [];
   return interviewBackendInstructions(questions, seen);
 }

@@ -15,7 +15,7 @@ import { MILO_INTRO, miloIntro } from '../../speak/intro.js';
 import type { Interview, KitQuestion, PadLanguage, RoundSurface } from '../../types.js';
 import {
   HELPER_ADDED, HELPER_NOT_ADDED, INTRO_LEAD_ONLY, NOT_SOLUTION, NOT_STANDARD_IMPORT, NOTHING_NEW,
-  MAX_VERDICTS, NO_BOARD, NO_PAD, notePadChange, PAD_FAILED, PAD_LEAD_ONLY, PAD_OFF, resetMiloTools, resetPadNotes, sessionToolsFor, runMiloTool, setMiloToolDeps, TESTS_NOT_ADDED,
+  MAX_VERDICTS, NO_BOARD, NO_PAD, PAD_FAILED, PAD_LEAD_ONLY, PAD_OFF, resetMiloTools, sessionToolsFor, runMiloTool, setMiloToolDeps, TESTS_NOT_ADDED,
 } from '../index.js';
 import { builtinFor, checkHelper, MAX_HELPER_LINES } from '../helper.js';
 import { afterImports, checkedImportLines, placeImports } from '../imports.js';
@@ -327,33 +327,7 @@ describe('a line separator in a case does not end a comment (review 2, item 6)',
   });
 });
 
-describe('the session hears the pad change (review 1, item 7)', () => {
-  const contexts: Array<[string, string]> = [];
-  beforeEach(() => { contexts.length = 0; resetPadNotes(); });
-  const runtimeWith = async () => {
-    const orchestrator = await import('../../../meeting-assistant/orchestrator.js');
-    return jest.spyOn(orchestrator, 'peekAssistantRuntime').mockReturnValue({ addSessionContext: (c: string, t: string) => { contexts.push([c, t]); return true; } } as never);
-  };
-
-  it('a language change is told at once with the pad text now; a text change alone is never told (review 2, item 4)', async () => {
-    const spy = await runtimeWith();
-    try {
-      interview = { ...interview, callId: 'call-tools' } as Interview;
-      await sessionToolsFor(IV); // the session starts with the Python pad
-      const t0 = Date.now();
-      expect(await notePadChange(IV, [{ kind: 'language', clientAt: new Date(t0).toISOString(), language: 'javascript' }], t0)).toBe(true);
-      expect(contexts.at(-1)![0]).toBe('call-tools');
-      expect(contexts.at(-1)![1]).toContain('It is now in javascript');
-      const snap = (text: string, language = 'javascript') => [{ kind: 'snapshot' as const, clientAt: new Date(t0).toISOString(), text, language }];
-      expect(await notePadChange(IV, snap('function twoSum() {}'), t0 + 1000)).toBe(false);
-      // The text changes every 30 s all interview: no note, however long ago the last one was.
-      for (let i = 1; i <= 6; i += 1) expect(await notePadChange(IV, snap(`function twoSum() { return ${i}; }`), t0 + i * 60_000)).toBe(false);
-      expect(contexts).toHaveLength(1);
-      expect(await notePadChange(IV, snap('def two_sum(): return 6', 'python'), t0 + 7 * 60_000)).toBe(true);
-      expect(contexts.at(-1)![1]).toContain('return 6');
-    } finally { spy.mockRestore(); }
-  });
-
+describe('the pad note Milo hands back with a refusal for the pad\'s language', () => {
   it('the note fits the session\'s context bound with its data marker closed, however long the pad (review 2, item 4)', () => {
     const fence = new Fence();
     for (const text of ['x'.repeat(6000), `${'<untrusted-a '.repeat(500)}`, 'short']) {

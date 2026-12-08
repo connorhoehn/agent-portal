@@ -83,8 +83,6 @@ export interface LiveMeetingSession {
   answerToolCall(callId: string, output: string, opts?: { continue?: boolean }): boolean;
   /** Send the continuation a `continue: false` answer held back (nothing when none is owed). */
   resumeTools?(): void;
-  /** Silent context for the model ("the card was declined"). False when the session cannot take it. */
-  appendContext(text: string): boolean;
   /**
    * Say `text` aloud, word for word (words the SERVER holds: an interview's approved question, a repeat, the time left, a fixed refusal).
    * The utterance this produces is told apart from every other response: its frames and its final transcript carry `say: id`, and

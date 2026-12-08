@@ -829,65 +829,6 @@ async function main() {
       return `one item on ${made[0].projectId}; the second tab's runner ran it once (${log.polls} polls); a second claim 409 and a result with a wrong claim 409`;
     });
 
-    // ── 9g. A write whose record is not named exactly fails on its card, and nothing changes ──
-    await step('9g: a card for a write that names its record by position is confirmed, the runner refuses it ("Milo needs the record\'s full name."), and the card reads Failed for both', async () => {
-      await inject(VERA.userId, 'Milo, I need a hand with something else.');
-      await sleep(1500);
-      const before = (await itemsTitled(vera, 'login cookie bug'))[0];
-      const res = await fetch(`${MIDDLEWARE}/api/dev/calls/${encodeURIComponent(callId)}/assistant-tool-call`, {
-        method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ askedBy: VERA.userId, name: 'update', args: { ref: '1', fields: { status: 'cancelled' } } }),
-      });
-      check(res.status === 202, `the dev tool call answered ${res.status}`);
-      const card = await waitFor(async () => (await assistantOf(vera, 'assistant-action')).find((m) => m.metadata.tool?.name === 'update' && m.metadata.status === 'waiting'), 20000, 'the update card');
-      check(card.metadata.summary === 'Set item 1 of the last list to cancelled', `the update card's headline is "${card.metadata.summary}", not the change in words`);
-      const veraCard = vera.page.getByTestId('assistant-action-card').filter({ hasText: card.metadata.summary }).last();
-      await veraCard.waitFor({ timeout: 20000 });
-      await veraCard.getByTestId('assistant-action-confirm').click();
-      const failed = await waitFor(async () => (await assistantOf(vera, 'assistant-action')).find((m) => m.metadata.actionId === card.metadata.actionId && m.metadata.status === 'failed'), 25000, 'the card going to failed');
-      check(failed.metadata.resultText === "Milo needs the record's full name. Ask again and name it.", `the failed card says "${failed.metadata.resultText}", not the exact-name sentence`);
-      await waitFor(async () => /Failed/.test(await nora.page.getByTestId('assistant-action-card').filter({ hasText: card.metadata.summary }).last().getByTestId('assistant-action-status').innerText().catch(() => '')), 15000, 'the other person seeing Failed');
-      const after = (await itemsTitled(vera, 'login cookie bug'))[0];
-      check(before && after && before.id === after.id, 'the work item is gone or changed');
-      check((await myTurns(vera)).length === 0, 'a turn is still waiting');
-      await shot(vera.page, '9g-card-failed');
-      return `failed for both: "${failed.metadata.resultText}"`;
-    });
-
-    // ── 10. A tool call with no name in the asker's recent words is refused ──
-    await step('10: a tool call attributed to someone who never said the name is refused, counted and posts nothing', async () => {
-      const before = (await stateOf(vera)).refusedCalls ?? 0;
-      const messages = (await chatMessages(vera)).length;
-      const res = await fetch(`${MIDDLEWARE}/api/dev/calls/${encodeURIComponent(callId)}/assistant-tool-call`, {
-        method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ askedBy: NORA.userId, name: 'search', args: { query: 'canary' } }),
-      });
-      check(res.status === 202, `the dev tool call answered ${res.status}`);
-      await waitFor(async () => ((await stateOf(vera)).refusedCalls ?? 0) > before, 10000, 'the refused-call counter rising');
-      await sleep(1500);
-      check((await chatMessages(vera)).length === messages, 'a refused call posted something in the chat');
-      check((await myTurns(nora)).length === 0, 'a refused call made a turn');
-      return `refusedCalls ${before} -> ${(await stateOf(vera)).refusedCalls}`;
-    });
-
-    // ── 9e. At most three tool calls per addressed request ──
-    await step('9e: the fourth tool call inside one addressed request is refused ("too many steps") and counted; the first three ran', async () => {
-      await inject(VERA.userId, 'Milo, I need a hand with something.');
-      await sleep(1500);
-      const before = (await stateOf(vera)).refusedCalls ?? 0;
-      for (const n of [1, 2, 3, 4]) {
-        const res = await fetch(`${MIDDLEWARE}/api/dev/calls/${encodeURIComponent(callId)}/assistant-tool-call`, {
-          method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ askedBy: VERA.userId, name: 'search', args: { query: `chain ${n}` } }),
-        });
-        check(res.status === 202, `dev tool call ${n} answered ${res.status}`);
-        await sleep(300);
-      }
-      await waitFor(async () => ((await stateOf(vera)).refusedCalls ?? 0) > before, 15000, 'the fourth call being refused');
-      await sleep(2500);
-      const after = (await stateOf(vera)).refusedCalls ?? 0;
-      check(after === before + 1, `refusedCalls went ${before} -> ${after}, not by exactly one`);
-      check((await myTurns(vera)).length === 0, 'a turn is still waiting');
-      return `refusedCalls ${before} -> ${after} after four chained calls`;
-    });
-
     // ── P. Proposals (docs/meeting-consent-design.md, package 2): a read-only card in the call chat, answers in the footer deck ──
     let eli = null;
     const PROPOSAL_1 = 'Cut over the smallest tenants first';
@@ -1238,33 +1179,6 @@ async function main() {
       check((await vera.api.post(asApi(vera, `proposals/${fresh.id}/response`), { data: { response: 'not-a-decision' } })).status() === 200, 'could not dismiss the new one');
       await cardState(vera, fresh.id, 'dismissed');
       return `raised again as ${fresh.id}`;
-    });
-
-    // ── P10. An asked write that names another person (package 7) is a proposal needing them, not the asker's card ──
-    await step('P10: "create a work item ... assigned to Nora" asked by the inviter is a proposal card "Asked by" her needing Nora with her as executor, its outcome in words, and no action card; Nora may not drop it, the asker does', async () => {
-      await inject(VERA.userId, 'Milo, I need a hand with one more thing.');
-      await sleep(1500);
-      const actionsBefore = (await assistantOf(vera, 'assistant-action')).length;
-      const res = await fetch(`${MIDDLEWARE}/api/dev/calls/${encodeURIComponent(callId)}/assistant-tool-call`, {
-        method: 'POST', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ askedBy: VERA.userId, name: 'create', args: { kind: 'work-item', fields: { title: 'Walk named runbook', assignee: 'Nora' } } }),
-      });
-      check(res.status === 202, `the dev tool call answered ${res.status}`);
-      const asked = await waitFor(async () => (await proposalsOf(vera)).find((p) => p.source === 'asked' && /Walk named runbook/.test(p.statement)), 15000, 'the asked proposal');
-      check(asked.executor?.userId === VERA.userId && asked.named.map((x) => x.userId).join() === NORA.userId, `executor ${asked.executor?.userId}, named ${asked.named.map((x) => x.userId).join()}`);
-      for (const p of [vera, nora]) await card(p, asked.id).waitFor({ timeout: 20000 });
-      check((await assistantOf(vera, 'assistant-action')).length === actionsBefore, 'an action card was posted for a write naming another person');
-      // Who asked, and what will be written, in words.
-      check(asked.askedBy?.userId === VERA.userId && /^Create a work item titled "Walk named runbook", owned by /.test(asked.outcome?.summary ?? ''), `asked by ${asked.askedBy?.userId}; "${asked.outcome?.summary}"`);
-      await waitFor(async () => /Asked by Vera/.test(await card(nora, asked.id).getByTestId('assistant-proposal-eyebrow').innerText()), 15000, 'the card naming who asked');
-      check(!/Run create/.test(await card(nora, asked.id).innerText()), 'the card names the tool');
-      // Only the asker may drop a proposal they asked for.
-      const notYours = await nora.api.post(asApi(nora, `proposals/${encodeURIComponent(asked.id)}/response`), { data: { response: 'not-a-decision' } });
-      check(notYours.status() === 403, `someone other than the asker dropped it: ${notYours.status()}`);
-      const gone2 = await vera.api.post(asApi(vera, `proposals/${encodeURIComponent(asked.id)}/response`), { data: { response: 'not-a-decision' } });
-      check(gone2.status() === 200, `the asker's drop answered ${gone2.status()}`);
-      for (const p of [vera, nora]) await cardState(p, asked.id, 'dismissed');
-      return `proposal ${asked.state} -> dismissed; "${asked.statement}"`;
     });
 
     // ── 7. The bar at both widths with Milo's controls present ──

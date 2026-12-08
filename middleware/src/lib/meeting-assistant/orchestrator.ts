@@ -1027,21 +1027,12 @@ export class AssistantRuntime {
     return own ?? nameOf(userId);
   }
 
-  /**
-   * Silent context for the call's live session (a pad's language or text changed: interviews/milo-tools `notePadChange`): what
-   * its background agent works from next. Not news to speak about (no gate poke). False when Milo has no session in the call.
-   */
   /** Is Milo answering in this call: its voice going out now? (The watcher waits while it is.) */
   assistantAnswering(callId: string): boolean {
     const run = this.runs.get(callId);
     return !!run && !run.finished && run.speech.speakingAt(this.now());
   }
 
-  addSessionContext(callId: string, text: string): boolean {
-    const run = this.runs.get(callId);
-    if (!run || run.finished || !run.session) return false;
-    return run.session.appendContext(text.slice(0, 6000));
-  }
 
 
 

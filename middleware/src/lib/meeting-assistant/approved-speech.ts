@@ -90,9 +90,6 @@ export function spokenWords(text: string | null | undefined): string {
 }
 
 
-/** The words that open every line the system hands the voice to read aloud. */
-export const READ_ALOUD_MARK = 'READ ALOUD, word for word, exactly this line and nothing else:';
-
 /** The longest time an approved utterance may take, from the request to its last frame. */
 export const SAY_MAX_BOUND_MS = 45_000;
 

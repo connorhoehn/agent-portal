@@ -27,7 +27,6 @@ import { resetVerdicts } from './pad-write.js';
 
 export * from './deps.js';
 export { whatICanDo, INTERVIEW_TOOLS, INTERVIEW_TOOL_FAMILY } from './family.js';
-export { notePadChange, resetPadNotes } from './pad-notes.js';
 export type { PadLanguage };
 
 /** The call of an interview, as the tools see it (the lobby names the interview). */

@@ -14,7 +14,6 @@ export class OwnerSession extends SessionEmitter implements LiveMeetingSession {
   appendAudio(_pcm: Buffer): void { /* nothing hears the room mix */ }
   sendText(_userId: string, _text: string): void { throw new Error('the turn owner takes no typed requests through a session'); }
   answerToolCall(_callId: string, _output: string): boolean { return false; }
-  appendContext(_text: string): boolean { return false; }
   pendingInputText(): string { return ''; }
 
   close(): Promise<void> {

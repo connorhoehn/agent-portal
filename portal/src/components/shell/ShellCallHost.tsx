@@ -204,8 +204,8 @@ export function ShellCallMedia({ id }: { id?: string }) {
   const paneClaimed = useCallBlockPlacement() === 'pane';
   // Hands-free Milo: the tile of whoever has its ear rings for every viewer (pushed on the call's channel, lib/miloFloor.ts).
   const callId = useLiveCallId();
-  const handsfree = useMeetingAssistant(callId).view.handsfree;
-  const floorRing = useMiloFloorRing(useMiloFloor(staffFloorBase(callId), callId, handsfree).view.floor);
+  const listening = useMeetingAssistant(callId).view.phase === 'listening';
+  const floorRing = useMiloFloorRing(useMiloFloor(staffFloorBase(callId), callId, listening).view.floor);
   return <>
     <CallMediaOutlet {...(id ? { id } : {})} {...(paneClaimed ? { recordingConsent: false as const } : {})} overlay={<HuddleReactionOverlay />} header={<ShellMeetingStage />}
       extras={<MeetingStageActions react={react} />}

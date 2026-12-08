@@ -82,7 +82,7 @@ export function AssistantBarControls() {
   const focus = useComposerFocus();
   const transcriptOn = useLiveTranscriptOn(callId);
   const selfId = useSession().session?.sub ?? null;
-  const miloBar = useMiloHoldBar({ base: staffFloorBase(callId), callId, on: assistant.view.handsfree, mayHold: assistant.view.mayHold });
+  const miloBar = useMiloHoldBar({ base: staffFloorBase(callId), callId, on: assistant.view.phase === 'listening', mayHold: assistant.view.mayHold });
   // Nothing is drawn until the first state read answers: no "Invite Milo" while Milo may already be here.
   if (controls.hidden || view.phase === 'loading') return null;
   const cards = myWaitingActions(view);
@@ -103,7 +103,7 @@ export function AssistantBarControls() {
   // A standing reason Milo can never come back to this call (its record was deleted, the call's listening time is used up) goes in the tooltip.
   const refused = controls.left ? rejoinRefusedWords(view) : null;
   // Hands-free (the library AssistantBar): the hold button for someone the call's rules route, and who has Milo's ear for everyone.
-  const showFloor = miloBar.handsfree && view.handsfree && !controls.left;
+  const showFloor = miloBar.handsfree && view.phase === 'listening' && !controls.left;
   return <AssistantBar assistantName={ASSISTANT_NAME} divided selfId={selfId}
     floor={showFloor ? miloBar.floor : null} hold={showFloor ? miloBar.hold : null} refusal={showFloor ? miloBar.refusal : null}
     leading={<>
