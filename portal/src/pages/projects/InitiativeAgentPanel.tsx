@@ -30,9 +30,12 @@ function stepLabel(name: string): string {
 
 // The central composer owns input; this pane owns the run and its output.
 // Mounted even while hidden and keyed by initiative + identity, never by leaf.
-export function InitiativeAgentPanel({ ref, projectId, onOpenWorkItem, onRecordsChanged, recordActions = false, assistantTitle = 'Work Assistant', emptyTitle = 'Run an Agent task beside your work' }: {
+export function InitiativeAgentPanel({ ref, projectId: initiativeId, transcriptSubject, onOpenWorkItem, onRecordsChanged, recordActions = false, assistantTitle = 'Work Assistant', emptyTitle = 'Run an Agent task beside your work' }: {
   ref?: Ref<InitiativeAgentHandle>;
-  projectId: string;
+  /** The initiative the pane answers about; absent on the Initiatives list (CO-9), which files its
+   *  conversation under `transcriptSubject` and offers no record actions. */
+  projectId?: string;
+  transcriptSubject?: string;
   onOpenWorkItem: (id: string) => void;
   /** Offer requests to act as proposal cards (CO-2): the initiative page's own pane only. */
   recordActions?: boolean;
@@ -61,7 +64,9 @@ export function InitiativeAgentPanel({ ref, projectId, onOpenWorkItem, onRecords
   const [runIdByMessage, setRunIdByMessage] = useState<Record<string, string>>({});
   const [restoring, setRestoring] = useState(true);
   const [restoreError, setRestoreError] = useState<string | null>(null);
-  const subject = initiativeTranscriptSubject(projectId);
+  const projectId = initiativeId ?? '';
+  const subject = transcriptSubject ?? initiativeTranscriptSubject(projectId);
+  const offersActions = recordActions && !!initiativeId; // proposals are filed against one initiative
   // CO-2: requests to act, answered as proposal cards; and the one-line advise-only note (AG-3).
   const [actionTurns, setActionTurns] = useState<ActionTurn[]>([]);
   const [lastWasAction, setLastWasAction] = useState(false);
@@ -101,7 +106,7 @@ export function InitiativeAgentPanel({ ref, projectId, onOpenWorkItem, onRecords
         if (live && sessionId) {
           proposalSession.current = sessionId;
           // Proposal cards come back with the conversation: pending ones as pending, the rest as a record (CO-2 slice 2).
-          const [, kept] = await Promise.all([loadHistory(sessionId), recordActions ? listKeptProposals(projectId, sessionId) : Promise.resolve([])]);
+          const [, kept] = await Promise.all([loadHistory(sessionId), offersActions ? listKeptProposals(projectId, sessionId) : Promise.resolve([])]);
           if (live && kept.length) {
             setActionTurns(kept.map(k => restoredTurn(k, sessionId)));
             setLastWasAction(true);
@@ -180,7 +185,7 @@ export function InitiativeAgentPanel({ ref, projectId, onOpenWorkItem, onRecords
     setAdviseNote(null);
     void (async () => {
       let answer: Awaited<ReturnType<typeof proposeRecordActions>> = { kind: 'question' };
-      if (recordActions) {
+      if (offersActions) {
         const sessionId = streamSession ?? proposalSession.current ?? crypto.randomUUID();
         proposalSession.current = sessionId;
         try { answer = await proposeRecordActions(projectId, captured.question, { sessionId, contextLabel: captured.contextLabel }); } catch { answer = { kind: 'question' }; }
@@ -278,7 +283,7 @@ export function InitiativeAgentPanel({ ref, projectId, onOpenWorkItem, onRecords
           </T>}
           {!!evidence.length && <Inline gap="xs" wrap aria-label="Referenced records">
             {evidence.map(record => <Button key={`${record.type}:${record.id}`} size="sm" variant="secondary" className="max-w-full"
-              onClick={() => record.type === 'work' && record.href.split('?')[0] === `/iq/projects/${projectId}` ? onOpenWorkItem(record.id) : navigate(record.href)}>
+              onClick={() => record.type === 'work' && initiativeId && record.href.split('?')[0] === `/iq/projects/${projectId}` ? onOpenWorkItem(record.id) : navigate(record.href)}>
               <T className="block min-w-0 truncate">{record.title}</T>
             </Button>)}
           </Inline>}

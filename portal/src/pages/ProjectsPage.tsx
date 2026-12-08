@@ -17,7 +17,7 @@ import { UnavailableNotice } from '../components/UnavailableNotice';
 import { useCapabilities } from '../lib/capabilities';
 import { InitiativesExplorer } from './projects/InitiativesExplorer';
 import { useInitiativeListRail } from './projects/InitiativeListRail';
-import { InitiativeComposer } from './projects/InitiativeComposer';
+import { InitiativesListComposer } from './projects/InitiativesListComposer';
 import { NewInitiativeForm } from './projects/NewInitiativeForm';
 import { NEW_PARAM } from './projects/newInitiativeModel';
 import { initiativeBreadcrumbs, initiativeHref } from './projects/initiativeNavigation';
@@ -52,7 +52,8 @@ import type { PersonDetail } from './project-detail/types';
 //              rather than guessing. A failed read is a failure, never
 //              "nothing linked".
 //   Sprints  — the Sprints lens, unchanged, beside a rail of the same sprints.
-// Under all of them, the light Agent composer about the initiatives.
+// Under all of them, the light Agent composer about the initiatives, which
+// answers in place above itself (InitiativesListComposer, CO-9).
 
 const EVERYONE_TITLE = 'All initiatives';
 const EVERYONE_DESCRIPTION = 'Every initiative in the program: its owner, live agents, delivery and spend.';
@@ -290,7 +291,7 @@ function ProjectsPage() {
         sprint: lens === 'sprints' ? sprints.data?.sprints.find((s) => s.id === sprints.openId)?.name : undefined,
       })}
       paneHeader={paneHeader}
-      composer={<InitiativeComposer subject={{ kind: 'initiatives', rows }} />}
+      composer={<InitiativesListComposer rows={rows} />}
       data-testid="initiatives-page"
     >
       <Stack gap="md" className="px-6 py-5">{showBudgetForm && budgetAccess.form}{body}</Stack>

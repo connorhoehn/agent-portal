@@ -60,6 +60,21 @@ export function routeAgentText(text: string): { action: AgentAction | null; rest
 /** Agent here asks: a command, or a question this workspace answers from its records (CO-3, AG-5). */
 export const AGENT_HELP = 'Agent runs /summarize, /followups or /deck, and answers questions such as which teams have no assessment lead or which exceptions are still open. Switch to Chat to message the team.';
 
+/** A workspace answer as `askTenantAnswer` gives it (lib/tenantAnswer.ts): the fact, or null for "no answer here". */
+export type WorkspaceAsk = (tenant: 'assessment', question: string) => Promise<{ text: string } | null>;
+
+/**
+ * Agent-mode text that is not a command (CO-3, AG-5): the workspace's answer
+ * becomes the composer's note and the send counts; no answer keeps the draft
+ * and says what Agent does here instead.
+ */
+export async function answerAgentQuestion(text: string, ask: WorkspaceAsk): Promise<{ note: string; accepted: boolean }> {
+  const answer = await ask('assessment', text);
+  return answer
+    ? { note: answer.text, accepted: true }
+    : { note: `That isn’t a command or a question this workspace answers. ${AGENT_HELP}`, accepted: false };
+}
+
 export interface ComposerAccess { canChat: boolean; canAgent: boolean; readOnlyReason: string | null }
 
 export const READER_REASON = 'Your role can read this team’s assessment but not score it or run the agent, so this composer is read-only.';

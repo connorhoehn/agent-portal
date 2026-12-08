@@ -19,6 +19,22 @@ beforeEach(() => { fixtureRegistry.resetAll(); __resetSearchIndex(); });
 const ask = (tenant: 'assessment' | 'access', who: { sub: string; tenant: string; role: string }, q: string) => answerTenant(tenant, who, q);
 
 describe('assessment', () => {
+  // CO-9: the Assessment team page's Agent mode sends a non-command straight
+  // here (portal dimensionComposerModel.answerAgentQuestion). These are the
+  // questions its help offers, verbatim from the portal's TENANT_ANSWER_POLICY
+  // (portal/src/lib/tenantAnswer.ts): each must be answered, never left as a rejection.
+  test('every question the team page offers in Agent mode is answered', async () => {
+    for (const q of [
+      'Which teams have no assessment lead?',
+      'Which exceptions are still open?',
+      'Who approved the exceptions?',
+      'Which submissions are staged but not committed?',
+    ]) {
+      const a = await ask('assessment', asha, q);
+      expect({ q, answered: !!a?.text.trim() }).toEqual({ q, answered: true });
+    }
+  });
+
   test('teams without a lead: the count and names come from the team rows', async () => {
     const teams = await listTeams();
     const bare = teams.filter(t => !t.assessment_lead?.trim());
