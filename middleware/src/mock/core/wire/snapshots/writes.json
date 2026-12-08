@@ -1,7 +1,7 @@
 {
-  "capturedAt": "2026-12-08T15:09:03.124Z",
-  "serverHandlerSha": "995d8aa13768a8905c1be74c7df3a8727de14bf7e9df77647dc00fe882bbd5b1",
-  "baseUrl": "http://127.0.0.1:3982",
+  "capturedAt": "2026-12-08T15:36:46.393Z",
+  "serverHandlerSha": "4405e8bef84ec1817bd01bf9304737370ccadf6600bdac74cac318d6b5843ec3",
+  "baseUrl": "http://127.0.0.1:3985",
   "policy": "middleware/src/mock/core/wire/write-policy.ts",
   "intercepted": [
     "agentcore",

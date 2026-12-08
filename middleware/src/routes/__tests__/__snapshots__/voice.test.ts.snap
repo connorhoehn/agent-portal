@@ -1378,7 +1378,7 @@ exports[`POST /api/voice/sessions — the mint the session object names exactly 
                     ],
                   },
                   "slide": {
-                    "description": "By position ("3"); "this" is the selected.",
+                    "description": "By position ("3"); "this" is the selected; "new" one added above.",
                     "type": [
                       "string",
                       "null",
