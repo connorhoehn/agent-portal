@@ -269,7 +269,8 @@ describe('scenarios', () => {
 
   it('rebuilds a row from its graph person, so the projection has one author', () => {
     const person = mockPeople.find((p) => p.id === 'p-017')!;
-    expect(toScoreEntry(person)).toEqual(mockScores.find((s) => s.personId === 'p-017'));
+    const row = mockScores.find((s) => s.personId === 'p-017')!;
+    expect(toScoreEntry(person, row.scoredAt!)).toEqual(row);
   });
 
   it('keeps a person\'s sparkline stable across builds and tied to their composite', () => {

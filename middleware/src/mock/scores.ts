@@ -115,7 +115,7 @@ function trend(personId: string, composite: number): number[] {
  * comes off the graph's own row and the numbers off that person's score
  * columns, so there is no third place for either to drift to.
  */
-export function toScoreEntry(person: Person): ScoreEntry {
+export function toScoreEntry(person: Person, scoredAt: string = clock.hoursAgo(SCORING_PASS_HOURS_AGO)): ScoreEntry {
   const columns = scoreColumnsFor(person.id);
   return {
     personId: person.id,
@@ -128,7 +128,7 @@ export function toScoreEntry(person: Person): ScoreEntry {
     quality: UNMEASURED_AXIS,
     composite: columns.compositeScore,
     trend: trend(person.id, columns.compositeScore),
-    scoredAt: clock.hoursAgo(SCORING_PASS_HOURS_AGO),
+    scoredAt,
   };
 }
 
@@ -147,7 +147,11 @@ export function toScoreEntry(person: Person): ScoreEntry {
 export const scores = defineFixture<ScoreEntry>({
   key: 'scores',
   scenarios: {
-    default: () => mockPeople.map(toScoreEntry),
+    // One pass scored everyone, so every row carries the same instant.
+    default: () => {
+      const at = clock.hoursAgo(SCORING_PASS_HOURS_AGO);
+      return mockPeople.map((p) => toScoreEntry(p, at));
+    },
     empty: () => [],
     // A leaderboard with no rows reads as "nobody has been scored"; a failed
     // read means the ranking you are about to act on is simply unknown.
