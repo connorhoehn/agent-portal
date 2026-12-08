@@ -21,6 +21,7 @@ import { useOptionalSession } from '../../lib/auth';
 import { ShareToSocialAction, ShareToSocialPanel } from './ShareToSocialAction';
 import { DeckPresenceSource } from './useDeckPresence';
 import { useDeckPreview } from './useDeckPreview';
+import { regionEmphases } from './regionEmphases';
 import { deckStyleOf, useDeckInPlaceEdits, withDeckStyle, type DeckStyleName } from './useDeckInPlaceEdits';
 import { DeckFindingsLine } from './DeckFindingsLine';
 import { deckSlideFindings, withPlaceholderSources } from './deckFindings';
@@ -146,12 +147,20 @@ function DeckEditorDocumentPage<D extends DeckDocumentShape & { title: string }>
   const huddlePage = huddle?.channel.startsWith('orgiq:initiative:') ? { kind: 'initiative' as const, id: huddle.channel.slice('orgiq:initiative:'.length) } : undefined;
   const { preview, renderedKey, request, colors } = useDeckPreview(deckId, setWarnings, previewDeck);
   // Edit in place: each slide's regions come with its preview image (the engine's `editableRegions`, in 960 x 540 points).
+  // A text region on a full-colour field offers no gradient (regionEmphases).
+  const deckStyle = deckStyleOf(spec?.theme);
+  const slideLayouts = spec?.slides;
   const slideRegions = useMemo(() => {
     if (typeof preview !== 'object' || !('slides' in preview)) return undefined;
+    const layoutOf = new Map((slideLayouts ?? []).map(s => [s.id, s.layout]));
     const out: Record<string, readonly SlideRegion[]> = {};
-    for (const slide of preview.slides as ReadonlyArray<{ id: string; regions?: readonly SlideRegion[] }>) if (slide.regions) out[slide.id] = slide.regions;
+    for (const slide of preview.slides as ReadonlyArray<{ id: string; regions?: readonly SlideRegion[] }>) {
+      if (!slide.regions) continue;
+      const emphases = regionEmphases(layoutOf.get(slide.id), deckStyle);
+      out[slide.id] = emphases ? slide.regions.map(r => (r.kind === 'runs' ? { ...r, emphases } : r)) : slide.regions;
+    }
     return out;
-  }, [preview]);
+  }, [preview, slideLayouts, deckStyle]);
   // The graphic picker draws each graphic in the deck's own colours (realtime-modules 0.156.0 `graphicSvg`).
   const graphicArtwork = useMemo(() => (colors ? (name: string) => graphicSvg(name as DeckGraphicName, colors) : undefined), [colors]);
   const latestSpec = useRef<DeckSpec | null>(null);
