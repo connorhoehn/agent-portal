@@ -27,7 +27,8 @@ import { ASSISTANT_NAME, CANNOT_HEAR_NOTICE, NO_WORDS_NOTICE } from './chat-type
 import {
   nameOf, noticeText, postAction, postApprovedAnswer, postNoticeQuietly, postPrivately, postReply, moveAction,
 } from './chat.js';
-import { isPrivateRead, meetingInstructions } from './instructions.js';
+import { isPrivateRead, meetingInstructions, meetingWrites } from './instructions.js';
+import { NOT_PERMITTED_PUBLIC } from './work-turn.js';
 import { limitsOfCall, linesForModels, payerOf, policyCallOf, policyForLobby, turnPolicyOf, type MeetingAssistantPolicy, type PolicyCall } from './policy.js';
 import { TurnOwner } from './turn/turn-owner.js';
 import { OwnerSession } from './turn/owner-session.js';
@@ -439,7 +440,7 @@ export const EXPIRY_WORDS: Readonly<Record<ExpiryCause, { model: string; chat: (
 };
 
 /** A request the asker's role does not allow: the call reads the first line, the asker alone the second. */
-export const NOT_PERMITTED_PUBLIC = `${ASSISTANT_NAME} can't do that from this call.`;
+export { NOT_PERMITTED_PUBLIC };
 export const NOT_PERMITTED_PRIVATE = `${ASSISTANT_NAME} did not do that because it needs a permission your role here does not include. Someone who has it can ask ${ASSISTANT_NAME}, or an admin can help.`;
 /** What a private read posts when the asker's browser sent no sentence of its own. */
 export const PRIVATE_FALLBACK = 'Your answer is in your notifications.';
@@ -460,7 +461,7 @@ const capText = (v: unknown, n: number): string => (typeof v === 'string' ? v : 
 export function classifyCall(name: string, args: unknown): TurnKind | null {
   const tool = voiceTool(name);
   if (!tool) return null;
-  if (tool.kind !== 'read' || tool.confirm) return 'write';
+  if (meetingWrites(tool)) return 'write';
   return isPrivateRead(name, args) ? 'private-read' : 'read';
 }
 

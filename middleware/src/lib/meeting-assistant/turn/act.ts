@@ -3,8 +3,10 @@
 // The code, not the model, has the last word: the tool must be one Decide offered AND one the tenant still gives this person now;
 // a free answer only for a role that answers freely; pause, leave and cancel only for a role the tenant lets use them. A writing tool
 // runs only while its sentence is still the current turn (a new onset from the asker cancels it). Each sentence is acted on once,
-// however often it is handed over (the idempotency key is the sentence id). `cannot_help` speaks the tenant's fixed line only when
-// Milo was named or held; inside the follow-up window it is silence. Act returns the line; Speak logs and says it.
+// however often it is handed over (the idempotency key is the sentence id). A server tool runs here and returns its line; a
+// catalogue tool (Work, Social) runs as the meeting turn in the asker's browser (`runCatalogue`), a write only once its card is
+// confirmed. `cannot_help` speaks the tenant's fixed line only when Milo was named or held; inside the follow-up window it is
+// silence. Act returns the line; Speak logs and says it.
 import { runServerTool, type ServerToolRun } from '../server-tools.js';
 import type { PolicyCall } from '../policy.js';
 import { trace } from '../trace.js';
@@ -37,8 +39,17 @@ export interface ActInput {
   isCurrent?: () => boolean;
 }
 
+/**
+ * A catalogue tool's run (Work, Social): the asker's own browser runs it as the meeting turn, a write only after its confirm card.
+ * `line`: what Milo says of the result (a read's answer), or null (a write waits on its card, a private read went to the asker's
+ * notifications, nothing came back in time). `logged`: the line is already in the tenant's log.
+ */
+export interface CatalogueRun { line: string | null; logged?: boolean }
+
 export interface ActDeps {
   runServer?: (call: PolicyCall, askedBy: string, name: string, args: unknown) => Promise<ServerToolRun | null>;
+  /** Runs a catalogue tool as the asker (orchestrator.ts gives the meeting turn). Absent: catalogue tools are not served (`skipped: 'catalogue'`). */
+  runCatalogue?: (call: PolicyCall, askedBy: string, name: string, args: Record<string, unknown>, writes: boolean) => Promise<CatalogueRun | null>;
   now?: () => number;
 }
 
@@ -94,7 +105,12 @@ export async function act(input: ActInput, deps: ActDeps = {}): Promise<ActResul
   const tool = tools.find((t) => t.name === name);
   if (!tool) { note('not-allowed', name); return cannotHelp(); }
   if (tool.writes && input.isCurrent && !input.isCurrent()) { note('stale', name); return nothing('stale'); }
-  if (tool.kind !== 'server') { note('catalogue', name); return nothing('catalogue'); }
+  if (tool.kind === 'catalogue') {
+    if (!deps.runCatalogue) { note('catalogue', name); return nothing('catalogue'); }
+    const out = await deps.runCatalogue(call, sentence.who, name, decision.args, tool.writes).catch(() => null);
+    note(out?.line ? 'ran' : 'nothing', name);
+    return { tool: name, line: out?.line ?? null, logged: out?.logged === true, effect: null, action: actionOf(name, decision.args, out?.line ?? null) };
+  }
   const run = deps.runServer ?? ((c, who, n, a) => runServerTool(c, who, n, a, 'model', { heardOnce: true }));
   const out = await run(call, sentence.who, name, decision.args);
   note(out ? 'ran' : 'nothing', name);

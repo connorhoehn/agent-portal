@@ -122,6 +122,14 @@ export function meetingTools(tenant: string, role?: string): VoiceTool[] {
   return toolsForTenant(tenant, role ? { role } : {}).filter((t) => !MEETING_EXCLUDED_TOOLS.has(t.name));
 }
 
+/**
+ * Does this catalogue tool change anything, in a meeting? Every tool that is not a plain read goes through a card, whatever the
+ * catalogue's `confirm` / `noConfirm` flags say (they are for one person's own dock).
+ */
+export function meetingWrites(tool: Pick<VoiceTool, 'kind' | 'confirm'>): boolean {
+  return tool.kind !== 'read' || tool.confirm;
+}
+
 export function meetingFunctionTools(tenant: string): ResponsesFunctionTool[] {
   return responsesFunctionTools(meetingTools(tenant));
 }
