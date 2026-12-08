@@ -38,6 +38,7 @@ import { firstDegraded, readDegraded } from '../../lib/degraded';
 import { RowEmpty } from './ReadState';
 import { parsePgTimestampAsUtc } from '../../lib/pgTimestamp';
 import { WindowPicker, useWindowUrlState } from './WindowPicker';
+import { agentDisplayName } from '../../lib/agentDisplayName';
 
 interface DriftSummary {
   agentId: string;
@@ -256,7 +257,7 @@ function DriftPage() {
             <TableBody>
               {rows.map((r) => (
                 <TableRow key={r.agentId}>
-                  <TableTd className="whitespace-nowrap">{r.agentId}</TableTd>
+                  <TableTd className="whitespace-nowrap" title={r.agentId}>{agentDisplayName(r.agentId)}</TableTd>
                   <TableTd numeric>{r.count}</TableTd>
                   <TableTd>
                     <Chip tone={schemaTone(r.schemaConformance)} size="xs">
@@ -363,7 +364,7 @@ function DriftPage() {
                     }}
                     className={focused ? 'bg-[var(--color-surface-hover)]' : ''}
                   >
-                    <TableTd className="whitespace-nowrap">{t.agentId}</TableTd>
+                    <TableTd className="whitespace-nowrap" title={t.agentId}>{agentDisplayName(t.agentId)}</TableTd>
                     <TableTd className="whitespace-nowrap">
                       <T className="font-mono">{t.templateId}</T>
                     </TableTd>
@@ -406,7 +407,7 @@ function DriftPage() {
             options={
               rows.length === 0
                 ? [{ value: '', label: '(no agents)' }]
-                : rows.map((r) => ({ value: r.agentId, label: r.agentId }))
+                : rows.map((r) => ({ value: r.agentId, label: agentDisplayName(r.agentId) }))
             }
           />
         </Inline>

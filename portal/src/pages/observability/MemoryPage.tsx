@@ -41,6 +41,7 @@ import { relativeTime } from '../../lib/relativeTime';
 import { collectionCommandAdapter, resolveCollectionTarget } from '../../components/collections/collectionCommands';
 import { ObservabilityCommandSection } from './ObservabilityCommandSection';
 import { OBSERVABILITY_GRAMMARS, matchesAny, memoryEventTarget } from './observabilityCommands';
+import { agentDisplayName } from '../../lib/agentDisplayName';
 
 // ── Types (mirrored from middleware/src/routes/memory.ts) ──────────────────
 
@@ -260,7 +261,7 @@ function MemoryPage() {
             <TableBody>
               {stats.map((s) => (
                 <TableRow key={s.agentId}>
-                  <TableTd className="whitespace-nowrap">{s.agentId}</TableTd>
+                  <TableTd className="whitespace-nowrap" title={s.agentId}>{agentDisplayName(s.agentId)}</TableTd>
                   <TableTd numeric>{s.retrieves}</TableTd>
                   <TableTd numeric>{s.writes}</TableTd>
                   <TableTd>
@@ -310,7 +311,7 @@ function MemoryPage() {
                 onChange={(e) => { setAgentFilter(e.target.value); setExpanded(null); }}
                 options={[
                   { value: '', label: 'all agents' },
-                  ...stats.map((s) => ({ value: s.agentId, label: s.agentId })),
+                  ...stats.map((s) => ({ value: s.agentId, label: agentDisplayName(s.agentId) })),
                 ]}
               />
               <Select
@@ -347,7 +348,7 @@ function MemoryPage() {
                       onClick={() => setExpanded(isOpen ? null : e.memoryEventId)}
                       className="cursor-pointer"
                     >
-                      <TableTd className="whitespace-nowrap">{e.agentId}</TableTd>
+                      <TableTd className="whitespace-nowrap" title={e.agentId}>{agentDisplayName(e.agentId)}</TableTd>
                       <TableTd className="whitespace-nowrap" title={new Date(e.ts).toLocaleString()}>
                         {relativeTime(e.ts)}
                       </TableTd>

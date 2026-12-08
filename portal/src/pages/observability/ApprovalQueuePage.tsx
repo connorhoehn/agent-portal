@@ -19,6 +19,7 @@ import { collectionCommandAdapter, resolveCollectionTarget } from '../../compone
 import { ObservabilityCommandSection } from './ObservabilityCommandSection';
 import { RowEmpty } from './ReadState';
 import { OBSERVABILITY_GRAMMARS, approvalTarget, matchesAny } from './observabilityCommands';
+import { agentDisplayName } from '../../lib/agentDisplayName';
 
 interface Approval {
   approvalId: string;
@@ -286,7 +287,7 @@ function ApprovalQueuePage() {
                 return (
                   <Fragment key={a.approvalId}>
                     <TableRow>
-                      <TableTd className="whitespace-nowrap">{a.agentId}</TableTd>
+                      <TableTd className="whitespace-nowrap" title={a.agentId}>{agentDisplayName(a.agentId)}</TableTd>
                       {/* title=, because this is the approvals queue: adjudicating
                           "requested 2h ago" needs the real clock time, and there was
                           nowhere else on the row to read it. */}
@@ -328,7 +329,7 @@ function ApprovalQueuePage() {
                               icon={<CheckIcon />}
                               disabled={busy.has(a.approvalId)}
                               onClick={() => decide(a.approvalId, 'APPROVED')}
-                              aria-label={`Approve ${a.agentId} request`}
+                              aria-label={`Approve ${agentDisplayName(a.agentId)} request`}
                               title={busy.has(a.approvalId) ? 'Approving…' : 'Approve'}
                             />
                           )}
@@ -339,7 +340,7 @@ function ApprovalQueuePage() {
                               icon={<CloseIcon />}
                               disabled={busy.has(a.approvalId)}
                               onClick={() => decide(a.approvalId, 'REJECTED')}
-                              aria-label={`Reject ${a.agentId} request`}
+                              aria-label={`Reject ${agentDisplayName(a.agentId)} request`}
                               title={busy.has(a.approvalId) ? 'Rejecting…' : 'Reject'}
                             />
                           )}
