@@ -221,7 +221,7 @@ async function view(record: AssistantRecord | null, callId: string, session: Ses
     pendingRequests: record.pendingRequests,
     voice: record.voice === true,
     hearing: hearingOf(record.state, runtime.sessionOpen(callId), tapArmer().hearing(callId)),
-    // Hands-free (MEETING_ASSISTANT_HANDSFREE): the call runs it now, and whether this person gets the hold button (the run's own
+    // Hands-free (the turn owner, every call whose policy has the turn contract): the call runs it now, and whether this person gets the hold button (the run's own
     // admission: a candidate without pad help gets fixed lines, so no button). The floor itself is read at /floor.
     ...(record.state === 'listening' ? await handsfreeOf(callId, record, session.sub) : { handsfree: false, mayHold: false }),
     ...turns,

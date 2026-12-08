@@ -3,7 +3,6 @@
 jest.mock('../../../../config.js', () => ({ config: { region: 'us-east-1', mock: { aurora: true, cloudwatch: true, guardrails: true, agentcore: true } } }));
 import { fixtureRegistry } from '../../../../mock/core/index.js';
 import { MemoryInviteStore, setInviteStore } from '../../invite/store.js';
-import { INTERVIEWS_MILO_POLICY as P } from '../../milo-policy.js';
 import { MemoryMiloSettingsStore, setMiloSettingsStore } from '../../milo-settings.js';
 import { setInterviewConsentSource } from '../../milo-policy.js';
 import { resetMiloTools } from '../../milo-tools/index.js';
@@ -67,28 +66,6 @@ describe('the button (introduceMilo)', () => {
     setSpeakDeps({ callOf: async () => CALL.callId, post: async () => true, say: async () => ({ outcome: 'spoken' as const, why: null }),
       holdSpeech: async () => ({ ok: true as const, release: async () => undefined }) });
     expect(await introduceMilo({ id: IV, callId: CALL.callId }, 'u-hugo')).toEqual({ said: 'spoken', line: MILO_INTRO });
-  });
-});
-
-describe('the policy\'s held answers', () => {
-  it('the lead saying it: the fixed words, logged unposted for the orchestrator; once; nobody else can', async () => {
-    expect(await P.answerFromHeldText!(CALL, { askedBy: 'u-wen', text: 'here as our AI support' })).toBeNull();
-    expect(await P.answerFromHeldText!(CALL, { askedBy: 'u-hugo', text: 'what time is it' })).toBeNull();
-    expect(await P.answerFromHeldText!(CALL, { askedBy: 'u-hugo', text: 'here as our AI support' })).toBe(MILO_INTRO);
-    expect((await said.list(IV)).map((r) => [r.source, r.posted])).toEqual([['intro', false]]);
-    // The orchestrator posted and said it; heard again, it is no held answer any more.
-    await P.heldTextSaid!(CALL, { askedBy: 'u-hugo', text: MILO_INTRO, posted: true, spoken: true });
-    expect((await said.list(IV))[0]).toMatchObject({ posted: true, spoken: true });
-    // Heard again: handled, nothing to say.
-    expect(await P.answerFromHeldText!(CALL, { askedBy: 'u-hugo', text: 'introduce yourself' })).toBe('');
-  });
-
-  it('the candidate asking for test cases is not held text: it goes to the live model (its tool call is judged in milo-tools)', async () => {
-    setInterviewConsentSource(async () => ({ transcription: true, milo: true }));
-    const { inviteStore } = await import('../../invite/store.js');
-    const inv = await inviteStore().issueInvite({ interviewId: IV, tokenHash: 'c'.repeat(64), issuedBy: 'u-greta', issuedAt: new Date().toISOString(), expiresAt: new Date(Date.now() + 86_400_000).toISOString() });
-    expect(await P.answerFromHeldText!(CALL, { askedBy: `guest:${inv.id}`, text: 'Hey Milo, can you generate another dozen test cases for me?' })).toBeNull();
-    expect(await said.list(IV)).toEqual([]);
   });
 });
 

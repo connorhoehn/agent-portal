@@ -1,14 +1,13 @@
 // Milo's interview tools as one server-tool family (meeting-assistant/server-tools.ts): the six tools, in the order the live session
 // is offered them, and what is about the interview rather than one tool: the interview behind a call (a LIVE one), what the
-// background agent is told (the round's coding questions as the thing not to solve, and the pad as the session starts), the
-// fallback sentence for what THIS asker may ask, and the said log. Importing this module registers the family.
-import { registerServerTools, registeredServerTools, type ServerToolFamily, type ToolSaid } from '../../meeting-assistant/server-tools.js';
+// background agent is told (the round's coding questions as the thing not to solve, and the pad as the session starts), and the
+// said log. Importing this module registers the family.
+import { registerServerTools, registeredServerTools, type ServerToolFamily } from '../../meeting-assistant/server-tools.js';
 import { interviewOfLobby } from './call.js';
-import { MILO_CAN_DO } from '../speak/index.js';
 import type { SaidSource } from '../speak/store.js';
 import type { PadLanguage, RoundSurface } from '../types.js';
 import { hasPad, interviewBackendInstructions } from './context.js';
-import { candidateMayAsk, deps, liveInterview, logLine, NO_BOARD, ON_IT, PAD_BUSY, PAD_FAILED, standingOf, type MiloInterview, type Standing } from './deps.js';
+import { deps, liveInterview, logLine, NO_BOARD, PAD_BUSY, PAD_FAILED, type MiloInterview, type Standing } from './deps.js';
 import { ASK_PROBE } from './ask-probe.js';
 import { INTRODUCE } from './introduce.js';
 import { PAD_ADD_HELPER } from './pad-add-helper.js';
@@ -32,14 +31,6 @@ export function whatICanDo(standing: Standing, padHelp: boolean, surface: RoundS
   return standing === 'lead'
     ? "I can add test cases, imports or a helper to the pad, introduce myself, or tell you how much time is left. I can't write the solution."
     : "I can repeat the question, tell you how much time is left, or add test cases, imports or a helper to the pad. I can't write the solution.";
-}
-
-/** The fallback for this asker in this interview: what they may ask; `candidateLine` for the candidate without pad help; null for a panel member or a stranger. */
-export async function whatICanDoIn(interview: MiloInterview, askedBy: string, candidateLine: string): Promise<string | null> {
-  const standing = await standingOf(interview, askedBy);
-  if (!standing || standing === 'panel') return null;
-  const padHelp = standing === 'lead' || (await candidateMayAsk(interview));
-  return whatICanDo(standing, padHelp, interview.surface) ?? candidateLine;
 }
 
 /**
@@ -68,11 +59,9 @@ export const INTERVIEW_TOOL_FAMILY: ServerToolFamily<MiloInterview, SaidSource> 
     return interviewId ? liveInterview(interviewId) : null;
   },
   backendInstructions,
-  whatICanDo: (interview, askedBy) => whatICanDoIn(interview, askedBy, MILO_CAN_DO),
   log: async (interview, askedBy, said) => { await logLine(interview, askedBy, { line: said.line, source: said.kind }); },
   busy: PAD_BUSY,
   failed: PAD_FAILED,
-  acknowledgement: ON_IT,
   now: () => deps().now(),
 };
 

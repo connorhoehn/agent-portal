@@ -211,17 +211,6 @@ describe('what Milo says and answers', () => {
     await ask('alice', 'Milo, what is two plus two?');
     expect(await replies()).toEqual([]);
   });
-
-  it('a fixed request is answered from held text and never reaches the model; anything else still does', async () => {
-    const heard: string[] = [];
-    use({ answerFromHeldText: async (_call, r) => { heard.push(r.text); return /time is left/i.test(r.text) ? 'There are 12 minutes left.' : null; } });
-    expect((await post('invite')).status).toBe(201);
-    await ask('alice', 'Milo, how much time is left?');
-    expect(await replies()).toEqual([['There are 12 minutes left.', 'alice']]);
-    await ask('alice', 'Milo, what is two plus two?');
-    expect(await replies()).toEqual([['There are 12 minutes left.', 'alice'], ['Four.', 'alice']]);
-    expect(heard).toHaveLength(2);
-  });
 });
 
 describe('where an acknowledgement comes from', () => {

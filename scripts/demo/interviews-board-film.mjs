@@ -63,11 +63,10 @@ if (process.platform === 'darwin') spawn('caffeinate', ['-dimsu', '-w', String(p
 // --no-call (a check of the board alone, without a media server): the round is started by its route and nobody joins the call.
 const NO_CALL = args.includes('--no-call');
 const MILO = args.includes('--milo') && !NO_CALL;
-// --handsfree (with --milo): the middleware runs Milo hands-free (MEETING_ASSISTANT_HANDSFREE=1); people talk to him by name, and
-// Hugo holds the bar's talk button once.
+// --handsfree (with --milo): the film's hands-free beats; people talk to Milo by name, and Hugo holds the bar's talk button once.
+// Every interview call runs on the turn owner now, so this and --turn-owner pick the film's beats and nothing in the middleware.
 const HANDSFREE = MILO && args.includes('--handsfree');
-// --turn-owner (with --handsfree): the middleware runs MILO_TURN_OWNER=1, so the interviews call is heard and answered by the turn
-// owner (floor, Decide, Act, Speak) in the hands-free runtime's place. The report says which path the take ran on.
+// --turn-owner (with --handsfree): the turn owner's beats (floor, Decide, Act, Speak); the report records the flag.
 const TURN_OWNER = HANDSFREE && args.includes('--turn-owner');
 // --name-required (with --turn-owner): the 20 November beats. Milo acts only on his name or the hold: Hugo reads the round's opening
 // line, has Milo ask a probe, the follow-up without the name is met with silence (Hugo reads the question himself), and Hugo cuts
@@ -132,7 +131,7 @@ function miloEnv() {
   const key = line.replace(/^\s*OPENAI_API_KEY\s*=\s*/, '').trim().replace(/^['"]|['"]$/g, '');
   if (!key) { console.error('film: no provider key in IVFILM_KEY_FILE'); process.exit(2); }
   return {
-    OPENAI_API_KEY: key, MEETING_ASSISTANT_ENABLED: 'true', MEETING_ASSISTANT_LIVE: '1', ...(HANDSFREE ? { MEETING_ASSISTANT_HANDSFREE: '1' } : {}), MILO_TURN_OWNER: TURN_OWNER ? '1' : '0',
+    OPENAI_API_KEY: key, MEETING_ASSISTANT_ENABLED: 'true', MEETING_ASSISTANT_LIVE: '1',
     MEETING_ASSISTANT_MAX_MINUTES: String(MAX_MINUTES), MEETING_ASSISTANT_HARD_MAX_MINUTES: String(MAX_MINUTES),
     MEETING_ASSISTANT_TRACE_FILE: path.join(WORK, 'trace.jsonl'),
     MEETING_ASSISTANT_MEDIA_URL: process.env.IVFILM_MEDIA_URL || 'http://127.0.0.1:3911',

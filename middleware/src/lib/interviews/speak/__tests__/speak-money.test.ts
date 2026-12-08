@@ -130,18 +130,6 @@ describe('why a logged line was not said aloud (sayLogged)', () => {
   });
 });
 
-it('a spoken request\'s held answer (the policy\'s holdHeldSpeech): refused under the cap, granted with a release otherwise', async () => {
-  const { INTERVIEWS_MILO_POLICY } = await import('../../milo-policy.js');
-  const call = { callId: 'call-money', lobby: `interviews:interview:${IV.id}` } as Parameters<NonNullable<typeof INTERVIEWS_MILO_POLICY.holdHeldSpeech>>[0];
-  expect(await INTERVIEWS_MILO_POLICY.holdHeldSpeech!(call, { askedBy: 'guest:inv-1', text: 'x' })).toBeNull();
-  expect(reserve).toHaveBeenLastCalledWith(expect.objectContaining({ interviewId: IV.id, part: 'speech' }));
-  reserve.mockResolvedValue({ ok: true, holdId: 'hold-2', sourceId: 's', amountUsd: SPEECH_HOLD_USD });
-  const granted = await INTERVIEWS_MILO_POLICY.holdHeldSpeech!(call, { askedBy: 'guest:inv-1', text: 'x' });
-  await granted!.release();
-  expect(release).toHaveBeenCalledWith(['hold-2']);
-  expect(await INTERVIEWS_MILO_POLICY.holdHeldSpeech!({ ...call, lobby: 'work:x' }, { askedBy: 'guest:inv-1', text: 'x' })).toBeNull();
-});
-
 describe('the speech hold outlives the longest say', () => {
   it('the longest wait for quiet, the longest bound and the longest wait for a silence to begin in stay well inside the hold\'s lifetime, so the money is held for the whole say', () => {
     expect(SAY_QUIET_MAX_WAIT_MS + SAY_MAX_BOUND_MS + SAY_SILENCE_WAIT_MS + SAY_BREATH_WAIT_MS).toBeLessThan(SPEECH_HOLD_TTL_MS / 2);

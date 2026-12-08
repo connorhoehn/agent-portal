@@ -2,7 +2,7 @@
 // Frozen at step 0. A change goes through the talking-side lane (it owns the runtime that wires them) and is a reviewed commit, never
 // a drive-by edit from another lane.
 //
-// Shape (MEETING_ASSISTANT_HANDSFREE=1, read once per call in `AssistantRuntime.start`; see ../handsfree-flag.ts):
+// Shape (the original design; the runtime, router and talking side are gone, the turn owner took their place, turn/turn-owner.ts):
 //
 //   mixer.onPlaced ──► ListeningSide ──(line)──► store rows (coach, minutes read them unchanged)
 //                       │  per person: transcription stream + 10 s ring

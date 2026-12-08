@@ -253,10 +253,6 @@ export const REPLY_CONTEXT_TTL_MS = 20_000;
  * before that first item is the short acknowledgement the voice gives as it hands the work over (the real provider speaks it at
  * once, before the function call arrives). `asker` is who addressed Milo at `at` (judged then, audit S2), for a delegated plain answer.
  */
-interface PendingAsk { at: number; ran: boolean; fellBack: boolean }
-/** A delegation up to this long before the request's words ended still counts as its own (the paid runs saw 0.2 to 2 s). */
-const ASK_DELEGATION_SKEW_MS = 3_000;
-
 interface Delegation {
   at: number;
   /**
@@ -395,16 +391,6 @@ interface CallRun {
    * one before it has finished going out through the gate and the relay (`releaseNext`), so two lines never play at once.
    */
   approvals: ApprovedHold[];
-  /** What Milo last answered each asker in the chat (held text or a reply): the fixed refusal is not posted twice in a row (`heldRefusal`). */
-  lastAnswerTo?: Map<string, string>;
-  /** When each asker's latest tool call reached the server: a request the held text left to the model waits for one (`heldFallback`). */
-  /**
-   * Each asker's latest request the held text left to the model (`awaitToolCallOrFallback`): `ran` once a call of theirs actually
-   * runs; `fellBack` once the family's fallback line is due, after which a late call of theirs does not run (review 1, item 6).
-   */
-  asks?: Map<string, PendingAsk>;
-  /** The server tools already run, by request (`asker|addressing seq|tool`): one request runs a tool once however often it is called. */
-  serverRuns?: Set<string>;
   /** True only while the held frames of a checked approved utterance are being handed to the gate (its reason is then `approved`). */
   releasingApproved?: boolean;
   /** When the provider says the open session ends (epoch ms), or null when it did not say. */
@@ -414,11 +400,6 @@ interface CallRun {
   chain: Promise<void>;
   /** Every stored line of this run, in the order it arrived: a tool call is judged only after the lines that came before it are written. */
   lineChain: Promise<void>;
-  /**
-   * The detector's held answers, said one after another in the order their requests closed. Apart from `lineChain`: a held answer
-   * resolves only once it is spoken, and the lines heard meanwhile are stored as they arrive.
-   */
-  heldChain: Promise<void>;
   /** Provider error events across this run's sessions: how many, and the latest few as codes only. */
   providerErrorCount: number;
   /** Transcript pieces judged to be Milo's own voice and not stored. */
@@ -769,7 +750,7 @@ export class AssistantRuntime {
       calls: new Map(), turnCalls: new Map(), requestCalls: new Map(), typedNoticed: new Set(), typedPausedNoticed: new Set(), holding: new Set(), reply: null, replyById: new Map(), callTimes: new Map(), answeredLines: new Set(), claimedLines: new Map(), delegations: [], lastUnaskedNoticeAt: -Infinity, attendanceAt: -Infinity, heartbeatAt: -Infinity,
       intentionalClose: false, heardAt: -Infinity, transcribedAt: -Infinity, watchFrom: this.now(), deaf: null, usageSeconds: 0, tokens: { input: 0, output: 0, cached: 0 },
       totals: { seconds: 0, input: 0, output: 0, cached: 0 }, replacements: 0, stallReplacements: 0, voice: false, voiceHeld: false, approvals: [],
-      relay: new VoiceRelay(ctx.callId, voiceChannel(ctx.callId), () => this.deps.voiceSink ?? defaultVoiceSink), gate: null as unknown as VoiceGate, playhead: 0, addressedAt: -Infinity, addressedCalls: new Set(), newsAt: -Infinity, speech: new AssistantSpeech(), expiresAt: null, sessionKind: 'scripted', chain: Promise.resolve(), lineChain: Promise.resolve(), heldChain: Promise.resolve(), providerErrorCount: 0, echoLinesDropped: 0, providerErrors: [], finished: false,
+      relay: new VoiceRelay(ctx.callId, voiceChannel(ctx.callId), () => this.deps.voiceSink ?? defaultVoiceSink), gate: null as unknown as VoiceGate, playhead: 0, addressedAt: -Infinity, addressedCalls: new Set(), newsAt: -Infinity, speech: new AssistantSpeech(), expiresAt: null, sessionKind: 'scripted', chain: Promise.resolve(), lineChain: Promise.resolve(), providerErrorCount: 0, echoLinesDropped: 0, providerErrors: [], finished: false,
       handsfree: false, owner: null, hfTurns: 0, floorSent: '', hfSeatsAt: -Infinity, hfGone: new Set(),
     };
     run.gate = this.makeGate(run);
@@ -837,8 +818,6 @@ export class AssistantRuntime {
     const run = this.runs.get(callId);
     if (!run || run.finished) return;
     run.finished = true; this.dropVoice(run, true);
-    // The held lines still waiting their turn are dropped (`sayHeld`); nothing waits behind them any more.
-    run.heldChain = Promise.resolve();
     this.deps.watcher?.stop(callId);
     // Whatever a step before it throws, the audio and the tap are released and the settlement is told: money is booked once, here.
     const guarded = async (step: () => Promise<void>): Promise<void> => {
@@ -1919,7 +1898,6 @@ export class AssistantRuntime {
     // The call's policy may keep everything the live model says out of the call (an interview: only approved words are said).
     if (!run.policy.relaysLiveSpeech(run.call)) { decide('drop.policy'); return; }
     if (asker === null) { await postNoticeQuietly(run.ctx.callId, e.text.slice(0, 1500)); return; }
-    (run.lastAnswerTo ??= new Map()).set(asker, e.text);
     await postReply(run.ctx.callId, { text: e.text.slice(0, 1500), askedBy: asker, askedByName: await this.nameIn(run, asker) });
   }
 
@@ -1934,17 +1912,6 @@ export class AssistantRuntime {
         // Hands-free: the rules judged this sentence as it was said (handsfree/rules.ts: a held answer is a `fixed` verdict, a
         // request is routed to the model), so the stored line's detector answers nothing; it still counts toward the cap below.
         if (run.handsfree) { await this.noticeRequestCap(callId); continue; }
-        // A fixed request of the call's policy is answered with text the server holds, and no model hears it from here.
-        const held = run.policy.answerFromHeldText ? await run.policy.answerFromHeldText(run.call, { askedBy: e.askedBy, text: e.text }).catch(() => null) : null;
-        // An empty held answer: one of the family's requests, handled, with nothing to say (a request heard twice).
-        // It is said after the held answers before it, but not awaited here: this runs inside storing the request's line, and the
-        // lines after it must not wait for Milo to finish speaking.
-        if (held !== null) {
-          if (held) void this.queueHeld(run, e.askedBy, held);
-          continue;
-        }
-        // Not one of the family's fixed requests: the model may answer it with a tool call; with none in time, the family's line.
-        this.awaitToolCallOrFallback(run, e.askedBy, e.text, e.endedAt);
         if (await this.noticeRequestCap(callId)) continue;
         // The scripted session answers typed text; the real one hears the same request in the audio and needs nothing.
         const session = run.session;
@@ -2101,16 +2068,7 @@ export class AssistantRuntime {
       return;
     }
     trace('call.asker', { call: e.callId, asker, judgedAt: atMs });
-    // A server tool's call that is refused leaves its asker's request unanswered: the family's fallback is said now, not after
-    // the wait (a refused call never counts as the request answered; review 1, item 6).
-    const serverCall = !voiceTool(e.name) && !!serverToolDef(e.name) && !!run.policy.runTool;
-    const refused = async (why: string, text = ''): Promise<void> => {
-      if (serverCall) this.answer(run, e.callId, { refused: why }, null, { continue: false }); else await this.refuse(run, e.callId, why);
-      if (serverCall) {
-        trace('call.refused', { call: e.callId, why: why.replace(/ /g, '-') });
-        try { await this.store.bumpRefused(callId); await this.fallBackNow(run, asker, text); } finally { run.session?.resumeTools?.(); }
-      }
-    };
+    const refused = (why: string): Promise<void> => this.refuse(run, e.callId, why);
     if (!canSpeakOnRecord(record, asker)) { await refused('not addressed'); return; }
     // (b) The name lock: the asker said the name in the window before the call.
     const lines = (await this.store.lines(callId, Math.max(0, record.nextSeq - 1 - 100), 100)).filter((l) => !this.echoOf(run, l));
@@ -2124,24 +2082,18 @@ export class AssistantRuntime {
     const made = (run.requestCalls.get(requestKey) ?? 0) + 1;
     run.requestCalls.set(requestKey, made);
     if (run.requestCalls.size > 200) run.requestCalls.delete(run.requestCalls.keys().next().value as string);
-    if (made > MAX_CALLS_PER_REQUEST) { await refused('too many steps', addressing?.text); return; }
+    if (made > MAX_CALLS_PER_REQUEST) { await refused('too many steps'); return; }
     const askerName = await nameOf(asker);
     const name = e.name;
-    // A server tool (server-tools.ts, registered by its family) runs only in a family that runs them (`runTool`).
-    const serverDef = voiceTool(name) ? undefined : serverToolDef(name);
-    const onServer = !!serverDef && !!run.policy.runTool;
-    if (!voiceTool(name) && !onServer) { await this.refuse(run, e.callId, 'unknown tool'); return; }
-    // The arguments are model output: an object, and small (the family may allow more for its own tools: a pad's test cases).
-    const maxArgs = run.policy.maxToolArgsBytes?.(run.call, name) ?? (onServer ? serverDef?.maxArgsBytes : undefined) ?? MAX_ARGS_BYTES;
+    if (!voiceTool(name)) { await this.refuse(run, e.callId, 'unknown tool'); return; }
+    // The arguments are model output: an object, and small.
+    const maxArgs = MAX_ARGS_BYTES;
     const argsOk = e.args !== null && typeof e.args === 'object' && !Array.isArray(e.args) && (e.argsBytes ?? Buffer.byteLength(JSON.stringify(e.args))) <= maxArgs;
     // (c) The asker's own role.
     const roles = await this.deps.rolesOf(asker, tenant);
     const allowed = await run.policy.mayUseTool(run.call, { userId: asker, roles }, name);
     if (!allowed) {
       trace('call.refused', { call: e.callId, why: 'role' });
-      // The refusal below answers the asker: no fallback after it.
-      const ask = run.asks?.get(asker);
-      if (ask && !ask.ran) ask.fellBack = true;
       this.answer(run, e.callId, { refused: `not allowed for ${askerName}` });
       await this.store.bumpRefused(callId);
       // The reason goes to the asker alone (their notifications); the call sees only a neutral line that puts nothing on them.
@@ -2149,19 +2101,7 @@ export class AssistantRuntime {
       await postReply(callId, { text: NOT_PERMITTED_PUBLIC, askedBy: asker, askedByName: askerName });
       return;
     }
-    if (!argsOk) { await refused('invalid arguments', addressing?.text); return; }
-    if (onServer) {
-      // A server tool that writes runs with no confirm card, so the request must be the asker's beyond doubt (review 1, item 1).
-      // Lines from the live transcript are credited by its measured lag behind the voices; unmeasured, the asker is not known.
-      if (serverDef?.writes && run.lag.used && !run.lag.measured) { await this.refuseUnmeasured(run, e.callId, asker); return; }
-      if (serverDef?.writes && !run.handsfree && !clearlyAsked(lines, addressing ?? null, asker, atMs)) { await refused('not clearly asked', addressing?.text); return; }
-      // The asker's request already got the fallback line: a call that lands after it does not run (it would contradict it).
-      const ask = run.asks?.get(asker);
-      if (ask?.fellBack) { trace('call.refused', { call: e.callId, why: 'after-fallback' }); this.answer(run, e.callId, { refused: 'too late' }, null, { continue: false }); run.session?.resumeTools?.(); return; }
-      if (ask) ask.ran = true;
-      await this.runServerTool(run, e, asker, `${requestKey}|${name}`);
-      return;
-    }
+    if (!argsOk) { await refused('invalid arguments'); return; }
     // (d) Read or write; private tools are decision 6's list.
     const kind = classifyCall(name, e.args);
     if (!kind) { await this.refuse(run, e.callId, 'unknown tool'); return; }
@@ -2200,136 +2140,6 @@ export class AssistantRuntime {
     }
     run.turnCalls.set(turnId, e.callId);
     run.holding.add(e.callId);
-  }
-
-  /**
-   * A writing server tool's call while the transcript lag is not measured (attribution.ts `TranscriptLag.measured`: before the first
-   * estimate, or while the voices have no pause to pin it down): the line that asked may be on the wrong person, so nothing is
-   * written. The call is told to ask again (the "could not tell who asked" line), and the request is settled with no fallback: the
-   * family's line of what the asker may ask would go to someone who perhaps did not ask.
-   */
-  private async refuseUnmeasured(run: CallRun, callId: string, asker: string): Promise<void> {
-    trace('call.refused', { call: callId, why: 'lag-not-measured' });
-    const ask = run.asks?.get(asker);
-    if (ask && !ask.ran) ask.fellBack = true;
-    this.answer(run, callId, { refused: 'could not tell who asked' }, null, { continue: false });
-    try {
-      await this.store.bumpRefused(run.ctx.callId);
-      await postReply(run.ctx.callId, { text: UNASKED_REPLY, askedBy: 'unknown', askedByName: 'the call' }).catch(() => null);
-    } finally { run.session?.resumeTools?.(); }
-  }
-
-  /**
-   * A server tool (policy.ts `runTool`): no turn and no card. One request runs a tool once. The model is answered first, told the
-   * system says what was done, so whatever it says about the call (an interview drops it: `relaysLiveSpeech`) is over sooner; then
-   * the family runs the tool and its line is posted and said as approved words, as a held answer is.
-   */
-  private async runServerTool(run: CallRun, e: SessionEvents['toolCall'], asker: string, key: string): Promise<void> {
-    const runs = (run.serverRuns ??= new Set());
-    // Answered with no continuation: the server says what was done, so the model is not asked to go on (no reply to wait for).
-    if (runs.has(key)) { trace('call.server', { call: e.callId, repeat: true }); this.answer(run, e.callId, { status: 'done', already: true }, null, { continue: false }); run.session?.resumeTools?.(); return; }
-    runs.add(key);
-    if (runs.size > 200) runs.delete(runs.values().next().value as string);
-    this.answer(run, e.callId, { status: 'done', note: 'The system tells the call what was done. Say nothing about it.' }, null, { continue: false });
-    const out = await run.policy.runTool!(run.call, { askedBy: asker, name: e.name, args: e.args }).catch((err: unknown) => {
-      console.warn('[meeting-assistant] server tool failed', (err as Error).message);
-      return null;
-    });
-    // Refused for something the model can put right: the run is not used up, and the model is told what changed (review 1, item 7).
-    const retry = out !== null && typeof out === 'object';
-    if (retry) { runs.delete(key); if (out.note) run.session?.appendContext(out.note); }
-    const line = retry ? out.line : out;
-    trace('call.server', { call: e.callId, said: line !== null, ...(retry ? { retry: true } : {}) });
-    try {
-      if (line !== null) await this.queueHeld(run, asker, line);
-    } finally {
-      // The line is said (or there is none): the delegated work gets its held-back continuation now (session.ts `resumeTools`).
-      run.session?.resumeTools?.();
-    }
-  }
-
-  /**
-   * Every line the family holds (a held answer, a server tool's line, an acknowledgement, a fallback) is said after the ones queued
-   * before it, so the chat and the voice keep the order they were asked in, and the refusal said once per asker is judged against
-   * the answer before it. Resolves when this line is done; never rejects.
-   */
-  private queueHeld(run: CallRun, askedBy: string, line: string, opts?: SayOptions): Promise<void> {
-    run.heldChain = run.heldChain.then(() => this.sayHeld(run, askedBy, line, opts)).catch((err: unknown) => { console.warn('[meeting-assistant] held answer failed', (err as Error).message); });
-    return run.heldChain;
-  }
-
-  /**
-   * A line the family holds (a held answer, a server tool's line, a fallback), for one asker: posted with the approved mark, then
-   * said as approved words behind the family's money check, and the family told how it went. The family's fixed refusal is not
-   * posted twice in a row to the same asker.
-   */
-  private async sayHeld(run: CallRun, askedBy: string, held: string, opts?: SayOptions): Promise<void> {
-    const callId = run.ctx.callId;
-    // A line still waiting its turn when the call stopped (Milo left, the call ended): not posted, said or paid for.
-    if (run.finished) { trace('held.dropped', {}); return; }
-    // The fixed refusal for an asker whose last answer from Milo was already that refusal (the same request heard again, however
-    // long after): not posted or said again. Once Milo has answered that asker something else, the refusal is posted again.
-    if (run.policy.heldRefusal !== undefined && held === run.policy.heldRefusal && run.lastAnswerTo?.get(askedBy) === held) { trace('held.repeat', {}); return; }
-    (run.lastAnswerTo ??= new Map()).set(askedBy, held);
-    // Posted first with the approved mark (the candidate reads it), then said aloud as approved words when Milo's voice is on.
-    const posted = await postApprovedAnswer(callId, held, {}, { askedBy, askedByName: await this.nameIn(run, askedBy) }).catch(() => null);
-    // The family's money check for the speech (interviews: a hold under the interview's cap); refused, the answer stays in the chat.
-    // None once the call has stopped while the line was being posted.
-    const speechHold = run.finished ? null : posted && run.policy.holdHeldSpeech
-      ? await run.policy.holdHeldSpeech(run.call, { askedBy, text: held }).catch(() => null)
-      : posted ? { release: async () => undefined } : null;
-    let said: SayResult = { outcome: 'posted', why: null };
-    if (speechHold) {
-      try { said = await this.sayHeldTextWhy(callId, held, askedBy, opts); } finally { await speechHold.release().catch(() => undefined); }
-    }
-    await run.policy.heldTextSaid?.(run.call, { askedBy, text: held, posted: posted !== null, spoken: said.outcome === 'spoken', ...(said.partly ? { partly: said.partly } : {}) }).catch(() => undefined);
-  }
-
-  /**
-   * A request the held text left to the model (policy.ts `heldFallback`): wait for a tool call from its asker, `quietMs` while the
-   * model has not handed anything to its background agent and `delegatedMs` once it has (a call that writes a dozen test cases takes
-   * seconds to arrive); with none, the family's fixed line. Never blocks the detector.
-   */
-  private awaitToolCallOrFallback(run: CallRun, askedBy: string, text: string, requestEndedAt: number = this.now()): void {
-    const policy = run.policy;
-    if (!policy.heldFallback && !policy.heldAcknowledgement) return;
-    const wait = policy.heldFallbackWait ?? { quietMs: 4_000, delegatedMs: 15_000 };
-    // From when the request's words ended, not when they were stored: storing can take over a second, and the delegation that
-    // came before it must still count (review 1, item 6). The lines' clock and the server's differ by up to the skew.
-    const askedAt = Math.min(this.now(), requestEndedAt);
-    const ask: PendingAsk = { at: askedAt, ran: false, fellBack: false };
-    (run.asks ??= new Map()).set(askedBy, ask);
-    if (run.asks.size > 200) run.asks.delete(run.asks.keys().next().value as string);
-    const settled = () => ask.ran || ask.fellBack || run.asks?.get(askedBy) !== ask;
-    const delegated = () => run.delegations.some((d) => d.at >= askedAt - ASK_DELEGATION_SKEW_MS);
-    const step = 250;
-    void (async () => {
-      let acknowledged = false;
-      // Polled, so the acknowledgement follows the delegation at once (it lands 1 to 2 s after the words, measured 18 November).
-      for (let waited = 0; !settled() && !run.finished && waited < (acknowledged ? wait.delegatedMs : wait.quietMs); waited += step) {
-        if (!acknowledged && delegated()) {
-          acknowledged = true;
-          // A slow tool's call is on its way: the family's short acknowledgement now, not after the call lands.
-          const ack = policy.heldAcknowledgement ? await policy.heldAcknowledgement(run.call, { askedBy, text }).catch(() => null) : null;
-          if (ack !== null && !settled()) void this.queueHeld(run, askedBy, ack);
-        }
-        await this.wait(step);
-      }
-      if (settled() || run.finished) return;
-      await this.fallBackNow(run, askedBy, text);
-    })().catch((err: unknown) => console.warn('[meeting-assistant] fallback failed', (err as Error).message));
-  }
-
-  /**
-   * The family's fallback line for the asker's request, once: the request is marked fallen back first (so a call landing while the
-   * line is fetched or said does not run), then the line is said. Nothing when the request already ran or already fell back.
-   */
-  private async fallBackNow(run: CallRun, askedBy: string, text: string): Promise<void> {
-    const ask = run.asks?.get(askedBy);
-    if (ask && (ask.ran || ask.fellBack)) return;
-    if (ask) ask.fellBack = true;
-    const line = run.policy.heldFallback ? await run.policy.heldFallback(run.call, { askedBy, text }).catch(() => null) : null;
-    if (line !== null && !run.finished) await this.queueHeld(run, askedBy, line);
   }
 
   /** Everyone who held a seat while Milo was in the call, everyone seated now and the inviter, by display name. */
@@ -2796,15 +2606,3 @@ export function startTurnSweep(everyMs = 30_000, runtimeOf: () => AssistantRunti
 export function peekAssistantRuntime(): AssistantRuntime | null { return runtime; }
 export function setAssistantRuntime(next: AssistantRuntime | null): void { void runtime?.dispose(); runtime = next; if (next) hookProposals(); }
 
-/**
- * Is `request` (the line that addressed Milo, as the asker's) beyond doubt the asker's own request at `atMs` (when the model
- * began the work)? A server tool that writes (its definition's `writes`, server-tools.ts) has no confirm card, so: the line is heard from the asker
- * alone (no overlapped speech), it carries Milo's name itself, and nobody else spoke between it and `atMs`. Anything else is
- * not run: someone else's words after the name (a candidate's "and add a helper…" after the lead's question) could be what the
- * model is acting on.
- */
-export function clearlyAsked(lines: readonly TranscriptLine[], request: TranscriptLine | null, asker: string, atMs: number): boolean {
-  if (!request || request.userId !== asker || findAddress(request.text) === null) return false;
-  if (request.speakers && request.speakers.some((u) => u !== asker)) return false;
-  return !lines.some((l) => l.seq > request.seq && l.at <= atMs && (l.userId !== asker || (l.speakers ?? []).some((u) => u !== asker)));
-}

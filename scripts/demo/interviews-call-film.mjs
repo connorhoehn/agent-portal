@@ -94,8 +94,8 @@ const PORTAL_PORT = Number(process.env.IVFILM_PORTAL_PORT || 5280);
 const PORTAL = `http://localhost:${PORTAL_PORT}`;
 const MIDDLEWARE = `http://127.0.0.1:${MW_PORT}`;
 const MAX_MINUTES = Number(flag('--max-minutes') ?? 12);
-// The live path the board film takes (interviews-board-film.mjs): --handsfree (MEETING_ASSISTANT_HANDSFREE=1: people talk to Milo
-// by name, the lead may hold the bar's talk button), --turn-owner (MILO_TURN_OWNER=1: the turn owner hears and answers the call),
+// The live path the board film takes (interviews-board-film.mjs): --handsfree (people talk to Milo
+// by name, the lead may hold the bar's talk button), --turn-owner (the turn owner's beats; every interview call runs on it now),
 // --name-required (with --turn-owner: the 20 November coding round, below: Milo acts only on his name or the hold), --barge-on
 // (none | cand | hold). IVFILM_KEY_FILE: a file holding OPENAI_API_KEY, read here and handed only to the middleware's environment
 // (without it the middleware reads its own middleware/.env, as before).
@@ -222,7 +222,7 @@ start('middleware', process.execPath, [path.join(ROOT, 'middleware', 'node_modul
   INTERVIEWS_COACH_MODEL: 'scripted',
   // A reproducible suggestion deck, but real model-generated test cases and recap in the new coding scenario.
   ...(NAME_REQUIRED && !SCRIPTED ? { MILO_PAD_WRITER_LIVE: '1', INTERVIEWS_RECAP_MODEL: 'openai' } : {}),
-  ...(HANDSFREE ? { MEETING_ASSISTANT_HANDSFREE: '1' } : {}), MILO_TURN_OWNER: TURN_OWNER ? '1' : '0', ...keyEnv(),
+  ...keyEnv(),
 }, path.join(WORK, 'middleware.log'));
 start('portal', process.execPath, [path.join(ROOT, 'scripts', 'journeys', 'journey-vite.mjs'), '--port', String(PORTAL_PORT)], path.join(ROOT, 'portal'), {
   VITE_GATEWAY_URL: `http://localhost:${MW_PORT}`, API_PROXY_TARGET: MIDDLEWARE,

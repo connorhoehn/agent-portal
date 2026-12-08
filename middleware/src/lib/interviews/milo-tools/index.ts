@@ -21,8 +21,7 @@ import type { PolicyCall, ServerToolRetry } from '../../meeting-assistant/policy
 import { INTERVIEW_FAMILY, lobbyOfInterview } from './call.js';
 import { INTERVIEWS_TENANT, type PadLanguage } from '../types.js';
 import type { ResponsesFunctionTool } from '../../voice/catalogue.js';
-import { whatICanDoIn } from './family.js';
-import { liveInterview, logLine, standingOf } from './deps.js';
+import { liveInterview, standingOf } from './deps.js';
 import { pendingPadWrite } from './pad-request.js';
 import { resetVerdicts } from './pad-write.js';
 
@@ -62,22 +61,6 @@ export async function sessionToolsFor(interviewId: string): Promise<{ tools: Res
 /** May this person have Milo run `name` here at all (policy `mayUseTool`)? One of the interview's people, in a live interview. */
 export async function mayAsk(interviewId: string, userId: string, name: string): Promise<boolean> {
   return policy.mayUseTool(interviewCall(interviewId), { userId, roles: [] }, name);
-}
-
-/**
- * The line for a request nothing answered (policy `heldFallback`): what THIS asker may ask, logged; the candidate without pad
- * help gets `candidateLine` (their own fixed sentence, speak/index.ts MILO_CAN_DO); a panel member, nothing.
- */
-export async function fallbackLine(interviewId: string, askedBy: string, candidateLine: string): Promise<string | null> {
-  const interview = await liveInterview(interviewId);
-  if (!interview) return null;
-  const line = await whatICanDoIn(interview, askedBy, candidateLine);
-  return line === null ? null : logLine(interview, askedBy, { line, source: 'refusal' });
-}
-
-/** "On it." for a slow pad request (test cases, a helper) from someone allowed to make it (policy `heldAcknowledgement`), logged. */
-export async function acknowledgementLine(interviewId: string, askedBy: string, text: string): Promise<string | null> {
-  return (await policy.heldAcknowledgement!(interviewCall(interviewId), { askedBy, text })) ?? null;
 }
 
 /** Is Milo writing in this interview's pad now? */

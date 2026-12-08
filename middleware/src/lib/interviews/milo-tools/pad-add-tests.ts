@@ -41,7 +41,6 @@ export const PAD_ADD_TESTS: ServerToolDef<MiloInterview, SaidSource> = {
   mapsTo: 'server: lib/interviews/milo-tools pad_add_tests (the pad, as Milo)',
   writes: true,
   spend: null,
-  slow: /\btest\s*(?:cases?|inputs?)\b/i,
   maxArgsBytes: PAD_TOOL_ARGS_BYTES,
   offered: hasPad,
   mayAsk: padMayAsk,

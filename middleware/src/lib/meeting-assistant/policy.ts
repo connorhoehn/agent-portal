@@ -92,27 +92,6 @@ export interface MeetingAssistantPolicy extends Partial<TurnPolicy> {
    */
   mayUseTool(call: PolicyCall, asker: { userId: string; roles: readonly string[] }, tool: string): boolean | Promise<boolean>;
   /**
-   * Run one of the family's SERVER tools (server-tools.ts; `serverToolPolicy` derives this from a registered family) for this
-   * asker, after every check the orchestrator makes of a call: no browser turn and no confirm card. The answer is the line to post with the approved mark and say as approved
-   * words (logged by the family, unposted, as `answerFromHeldText` logs its own), or null for nothing to say. Absent: the family
-   * has no server tools, and a call naming one is refused as unknown.
-   */
-  runTool?(call: PolicyCall, request: { askedBy: string; name: string; args: unknown }): Promise<string | ServerToolRetry | null>;
-  /** The largest arguments, in bytes, a call to `tool` may carry in this family's calls. Absent: MAX_ARGS_BYTES (orchestrator.ts). */
-  maxToolArgsBytes?(call: PolicyCall, tool: string): number;
-  /**
-   * A request `answerFromHeldText` did not answer goes to the live model, which may answer it with a tool call. When no call from
-   * that asker arrives in time (`heldFallbackWait`: before any delegation, and once the model has handed the request to its
-   * background agent), this is asked for the fixed line to post and say instead; null: nothing. Absent: nothing is said.
-   */
-  heldFallback?(call: PolicyCall, request: { askedBy: string; text: string }): Promise<string | null>;
-  readonly heldFallbackWait?: { quietMs: number; delegatedMs: number };
-  /**
-   * While waiting for that call: once the model has handed the request to its background agent, a short line to say at once (a
-   * slow tool's "On it."), logged by the family like its other held lines; null: nothing. Asked once a request. Absent: nothing.
-   */
-  heldAcknowledgement?(call: PolicyCall, request: { askedBy: string; text: string }): Promise<string | null>;
-  /**
    * Where this person's acknowledgement that Milo transcribes them comes from: the notice in the call (they press it; the inviter
    * acknowledges by inviting), or somewhere else, which `acknowledgedElsewhere` answers. Until a person has acknowledged, nothing they
    * say is stored or heard.
@@ -140,33 +119,11 @@ export interface MeetingAssistantPolicy extends Partial<TurnPolicy> {
   /** Whether what the live model says reaches the call: its voice through the relay, and its words posted in the call chat. */
   relaysLiveSpeech(call: PolicyCall): boolean;
   /**
-   * A request answered from text the server holds, never by a model: the sentence to post for it, or null when it is not one of
-   * the policy's fixed requests (it then goes to the model as usual). An empty string: one of them, handled, with nothing to say.
-   * Absent: there are none.
-   */
-  answerFromHeldText?(call: PolicyCall, request: { askedBy: string; text: string }): Promise<string | null>;
-  /**
    * Are these words (what followed Milo's name on one heard line) a whole request the family knows by its words, such as one of
    * its fixed phrases? The request detector then closes the request at once instead of waiting for more words: a two-word
    * "introduce yourself" otherwise waits out the detector's long wait. Absent: none are known.
    */
   wholeRequest?(call: PolicyCall, request: string): Promise<boolean>;
-  /**
-   * After a held answer was posted (with the approved mark) and offered to the call's voice as approved words (orchestrator.ts
-   * `sayHeldText`): whether it was relayed. For the family's own log. Absent: nothing is noted.
-   */
-  heldTextSaid?(call: PolicyCall, said: { askedBy: string; text: string; posted: boolean; spoken: boolean; partly?: string }): Promise<void>;
-  /**
-   * Before a posted held answer is offered to the call's voice: the family's money check for the speech. A release to call once
-   * the say is over, or null to keep the answer in the chat only (a reached cap). Absent: said with no check.
-   */
-  holdHeldSpeech?(call: PolicyCall, said: { askedBy: string; text: string }): Promise<{ release: () => Promise<void> } | null>;
-  /**
-   * The one fixed sentence `answerFromHeldText` answers a request it will not serve with. The same sentence for the same asker is
-   * posted (and said) once, and again only after Milo has answered that asker something else: a request heard again (audio that
-   * loops, a repeat minutes later) is not refused twice.
-   */
-  readonly heldRefusal?: string;
   /** How Milo's chat names a person this family knows and the directory does not (an interview's candidate); null: the directory's name. */
   displayName?(call: PolicyCall, userId: string): Promise<string | null>;
   /**

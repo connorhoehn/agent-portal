@@ -14,7 +14,7 @@ import { MemorySaidStore, setSaidStore, setSpeakDeps } from '../../speak/index.j
 import { MILO_INTRO, miloIntro } from '../../speak/intro.js';
 import type { Interview, KitQuestion, PadLanguage, RoundSurface } from '../../types.js';
 import {
-  acknowledgementLine, fallbackLine, HELPER_ADDED, HELPER_NOT_ADDED, INTRO_LEAD_ONLY, NOT_SOLUTION, NOT_STANDARD_IMPORT, NOTHING_NEW, ON_IT,
+  HELPER_ADDED, HELPER_NOT_ADDED, INTRO_LEAD_ONLY, NOT_SOLUTION, NOT_STANDARD_IMPORT, NOTHING_NEW,
   MAX_VERDICTS, NO_BOARD, NO_PAD, notePadChange, PAD_FAILED, PAD_LEAD_ONLY, PAD_OFF, resetMiloTools, resetPadNotes, sessionToolsFor, runMiloTool, setMiloToolDeps, TESTS_NOT_ADDED,
 } from '../index.js';
 import { builtinFor, checkHelper, MAX_HELPER_LINES } from '../helper.js';
@@ -443,7 +443,7 @@ describe('introduce, time_left, repeat_question', () => {
 });
 
 describe('a whiteboard round (review WB-1, item 4)', () => {
-  it('offers no pad tool, refuses a pad change with the board sentence, and the fallback says Milo cannot add to the board yet', async () => {
+  it('offers no pad tool and refuses a pad change with the board sentence', async () => {
     surface = 'board';
     const offered = (await sessionToolsFor(IV)).tools.map((t) => t.name);
     expect(offered.filter((n) => n.startsWith('pad_'))).toEqual([]);
@@ -452,30 +452,11 @@ describe('a whiteboard round (review WB-1, item 4)', () => {
     expect(await runMiloTool(IV, LEAD, 'pad_add_import', { lines: ['import math'] })).toBe(NO_BOARD);
     expect(pad.text).toBe(before);
     expect(logged).toEqual([]);
-    expect(await fallbackLine(IV, LEAD, 'CANDIDATE')).toBe(`I can introduce myself, repeat the question or tell you how much time is left. ${NO_BOARD}`);
-    expect(await acknowledgementLine(IV, LEAD, 'it would be helpful to have another dozen test cases')).toBeNull();
   });
 
   it('a behavioural round still has no pad: the pad sentence, not the board one', async () => {
     surface = null;
     expect(await runMiloTool(IV, LEAD, 'pad_add_tests', { cases: dozen(), count: 3 })).toBe(NO_PAD);
-  });
-});
-
-describe('the fallback and the acknowledgement', () => {
-  it('a request nothing served: what THIS asker may ask; the candidate without pad help their own sentence; a panel member nothing', async () => {
-    expect(await fallbackLine(IV, LEAD, 'CANDIDATE')).toMatch(/^I can add test cases, imports or a helper to the pad, introduce myself/);
-    expect(await fallbackLine(IV, GUEST, 'CANDIDATE')).toBe('CANDIDATE');
-    await settings.setCandidateMayAsk(IV, true, LEAD, new Date().toISOString());
-    expect(await fallbackLine(IV, GUEST, 'CANDIDATE')).toMatch(/^I can repeat the question, tell you how much time is left, or add test cases/);
-    expect(await fallbackLine(IV, PANEL, 'CANDIDATE')).toBeNull();
-  });
-
-  it('"On it." for a slow pad request from someone allowed; never for an import or a refused asker', async () => {
-    expect(await acknowledgementLine(IV, LEAD, 'it would be helpful to have another dozen test cases')).toBe(ON_IT);
-    expect(await acknowledgementLine(IV, LEAD, 'add the import for him at the top')).toBeNull();
-    expect(await acknowledgementLine(IV, GUEST, 'can I have some test cases')).toBeNull();
-    expect((await said.list(IV)).map((r) => r.source)).toEqual(['ack']);
   });
 });
 

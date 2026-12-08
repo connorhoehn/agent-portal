@@ -292,14 +292,13 @@ describe('rings and listsMeeting: the panel side, never a guest', () => {
   });
 });
 
-describe('relaysLiveSpeech and fixed requests', () => {
-  it('relays nothing the live model says (decision 9); the fixed requests are answered from held text (row I3.8, speak.test.ts)', () => {
+describe('relaysLiveSpeech', () => {
+  it('relays nothing the live model says (decision 9)', () => {
     expect(P.relaysLiveSpeech(CALL)).toBe(false);
-    expect(typeof P.answerFromHeldText).toBe('function');
   });
 });
 
-describe('how Milo\'s chat names the candidate, and the fixed refusal', () => {
+describe('how Milo\'s chat names the candidate', () => {
   it('names this interview\'s guest by the candidate\'s name on the record; a stranger guest is "Candidate"; staff are left to the directory', async () => {
     const name = await P.displayName!(CALL, guestId);
     expect(name).toBeTruthy();
@@ -307,11 +306,6 @@ describe('how Milo\'s chat names the candidate, and the fixed refusal', () => {
     expect(name).not.toBe('Candidate');
     expect(await P.displayName!(CALL, 'guest:inv-unknown')).toBe('Candidate');
     expect(await P.displayName!(CALL, LEAD)).toBeNull();
-  });
-
-  it('declares its one fixed refusal, so a request heard again is refused once until Milo answers something else', async () => {
-    const { MILO_CAN_DO } = await import('../speak/index.js');
-    expect(P.heldRefusal).toBe(MILO_CAN_DO);
   });
 });
 

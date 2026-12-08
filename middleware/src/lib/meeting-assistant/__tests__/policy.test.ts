@@ -151,7 +151,6 @@ describe('the default policy answers what the code decided before the seam', () 
     }
     expect(DEFAULT_POLICY.relaysLiveSpeech(call)).toBe(true);
     expect(DEFAULT_POLICY.acknowledgedElsewhere).toBeUndefined();
-    expect(DEFAULT_POLICY.answerFromHeldText).toBeUndefined();
   });
 });
 

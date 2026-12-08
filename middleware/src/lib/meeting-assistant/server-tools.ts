@@ -3,13 +3,13 @@
 // and every trigger ends in the one runner below.
 //
 // A tool is one object (`ServerToolDef`): its schema for the background agent, the inventory's words, and the facts the generic code
-// asks of it (`writes`, `slow`, `maxArgsBytes`, `repeatWindowMs`, `mayAsk`, `run`). A family (`ServerToolFamily`) is its lobby
+// asks of it (`writes`, `maxArgsBytes`, `repeatWindowMs`, `mayAsk`, `run`). A family (`ServerToolFamily`) is its lobby
 // family, its tenants, its tools, and the few answers that are about the call rather than one tool (`context`, the background agent's
-// instructions, the fallback sentence, the log of what Milo said). `registerServerTools` adds a family; `serverToolPolicy` derives the
-// policy seam's tool answers from it (policy.ts `sessionTools`, `mayUseTool`, `runTool`, `maxToolArgsBytes`, `heldFallback`,
-// `heldAcknowledgement`), so a family's policy spreads it in and writes no tool code of its own.
+// instructions, the log of what Milo said). `registerServerTools` adds a family; `serverToolPolicy` derives the policy seam's tool
+// answers from it (policy.ts `sessionTools`, `mayUseTool`, `wholeRequest`), so a family's policy spreads it in and writes no tool
+// code of its own.
 //
-// The triggers: the live model's function call (the orchestrator's checks of a call, then the policy's `runTool`: via `model`), an
+// The triggers: the turn owner's decision (turn/act.ts: via `model`), an
 // exact phrase heard (`phraseTool`, then the runner: via `phrase`), a button on a page (via `button`), and later a typed request in
 // the call chat (via `typed`). Each is `runServerTool`; nothing in it assumes a voice.
 //
@@ -45,12 +45,9 @@ export interface ServerToolDef<Ctx, Kind extends string = string> {
   says: string;
   mapsTo: string;
   /**
-   * It changes something. True: the call that runs it must be the asker's request beyond doubt (orchestrator.ts `clearlyAsked`:
-   * one speaker, the name in the line, nobody between), and one writing tool runs at a time in a call (`ServerToolFamily.busy`).
+   * It changes something. True: one writing tool runs at a time in a call (`ServerToolFamily.busy`).
    */
   writes: boolean;
-  /** A slow tool: a request whose words match this gets the family's `acknowledgement` once the model has handed it over. */
-  slow?: RegExp;
   /** The exact phrase that runs it with no model (argument-less tools only): true for an utterance that asks for it. */
   phrase?(text: string): boolean | Promise<boolean>;
   /** The largest arguments a call may carry. Absent: 4096 bytes. */
@@ -77,16 +74,12 @@ export interface ServerToolFamily<Ctx, Kind extends string = string> {
   context(call: PolicyCall): Promise<Ctx | null>;
   /** What the live session's background agent is told about the tools in this call. */
   backendInstructions(ctx: Ctx): string | Promise<string>;
-  /** The sentence for a request nothing answered: what this asker may ask, or null for nothing. */
-  whatICanDo(ctx: Ctx, askedBy: string): Promise<string | null>;
   /** The family's log of what Milo is about to say (posted and said after it by whoever triggered the run). */
-  log(ctx: Ctx, askedBy: string, said: ToolSaid<Kind>, via: ServerToolVia | 'held'): Promise<void>;
+  log(ctx: Ctx, askedBy: string, said: ToolSaid<Kind>, via: ServerToolVia): Promise<void>;
   /** Said when a writing tool is asked for while another is still running in the call. Absent: nothing. */
   busy?: string;
   /** Said when a writing tool fails. Absent: the failure is the caller's. */
   failed?: string;
-  /** Said at once for a slow tool's request (`ServerToolDef.slow`), logged with the kind `ack`. Absent: nothing. */
-  acknowledgement?: string;
   /** The family's clock (the repeat window). Absent: Date.now. */
   now?(): number;
 }
@@ -231,12 +224,11 @@ export function resetServerTools(): void { recent.clear(); writing.clear(); }
 const NO_TOOLS: SessionTools = Object.freeze({ tools: [], backendInstructions: '' });
 
 /**
- * The six tool answers of the policy seam for one family, derived from its registration. `load`: imports the module that registers
- * the family (a policy that loads its tools lazily); asked before every answer but the synchronous `maxToolArgsBytes`, which is
- * only asked once a session that was offered the tools makes a call.
+ * The three tool answers of the policy seam for one family, derived from its registration. `load`: imports the module that registers
+ * the family (a policy that loads its tools lazily); asked before every answer.
  */
 export function serverToolPolicy(family: string, load?: () => Promise<unknown>): Pick<MeetingAssistantPolicy,
-  'sessionTools' | 'mayUseTool' | 'runTool' | 'maxToolArgsBytes' | 'heldFallback' | 'heldAcknowledgement' | 'wholeRequest'> {
+  'sessionTools' | 'mayUseTool' | 'wholeRequest'> {
   const fam = async (): Promise<ServerToolFamily<unknown> | null> => { await load?.(); return families.get(family) ?? null; };
   const ofCall = async (call: PolicyCall): Promise<ServerToolFamily<unknown> | null> => (familyOfLobby(call.lobby) === family ? fam() : null);
   return {
@@ -259,40 +251,9 @@ export function serverToolPolicy(family: string, load?: () => Promise<unknown>):
         return ctx !== null && (await def.mayAsk(ctx, asker.userId)) !== null;
       } catch { return false; }
     },
-    runTool: async (call, request) => {
-      await ofCall(call);
-      return policyAnswer(await runServerTool(call, request.askedBy, request.name, request.args, 'model'));
-    },
     // A tool's phrase is a whole request (it matches the utterance word for word): heard, it needs no wait for more words.
     wholeRequest: async (call, request) => {
       try { return (await ofCall(call)) !== null && (await phraseTool(family, request)) !== null; } catch { return false; }
-    },
-    maxToolArgsBytes: (_call, tool) => families.get(family)?.tools.find((t) => t.name === tool)?.maxArgsBytes ?? DEFAULT_TOOL_ARGS_BYTES,
-    heldFallback: async (call, request) => {
-      try {
-        const f = await ofCall(call);
-        const ctx = f && f.tenants.includes(call.tenant) ? await f.context(call) : null;
-        if (!f || ctx === null) return null;
-        const line = await f.whatICanDo(ctx, request.askedBy);
-        if (line === null) return null;
-        await f.log(ctx, request.askedBy, { line, kind: 'refusal' }, 'held');
-        return line;
-      } catch { return null; }
-    },
-    heldAcknowledgement: async (call, request) => {
-      try {
-        const f = await ofCall(call);
-        const slow = (f?.tools ?? []).filter((t) => t.slow?.test(request.text));
-        if (!f || !f.tenants.includes(call.tenant) || f.acknowledgement === undefined || !slow.length) return null;
-        const ctx = await f.context(call);
-        if (ctx === null || serverToolBusy(call)) return null;
-        for (const t of slow) {
-          if ((await t.mayAsk(ctx, request.askedBy)) !== true) continue;
-          await f.log(ctx, request.askedBy, { line: f.acknowledgement, kind: 'ack' }, 'held');
-          return f.acknowledgement;
-        }
-        return null;
-      } catch { return null; }
     },
   };
 }

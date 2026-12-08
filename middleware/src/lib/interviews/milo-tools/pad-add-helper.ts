@@ -25,7 +25,6 @@ export const PAD_ADD_HELPER: ServerToolDef<MiloInterview, SaidSource> = {
   mapsTo: 'server: lib/interviews/milo-tools pad_add_helper (the pad, as Milo)',
   writes: true,
   spend: 'tools',
-  slow: /\bhelper\b|\b(?:class|data structure|cache|trie|heap|linked list)\b/i,
   maxArgsBytes: PAD_TOOL_ARGS_BYTES,
   offered: hasPad,
   mayAsk: padMayAsk,

@@ -17,10 +17,8 @@
 //                         spoken ones (time left, repeat the question, introduce) in every round, the pad tools (test cases,
 //                         imports, a helper) in a coding round; the background agent is told the round's coding questions as
 //                         the thing not to solve, and the pad as it was when the session started. No data tools, ever.
-//   mayUseTool / runTool  only those tools, for the interview's own people (lead, panel, candidate), run on the server
-//                         (meeting-assistant/server-tools.ts `runServerTool`: each tool's `mayAsk`, its checks, the pad write as
-//                         Milo, the line logged); these six answers are `serverToolPolicy` of the registered family;
-//                         the orchestrator posts and says the line. Pad tools' arguments may be up to 12 KB.
+//   mayUseTool            only those tools, for the interview's own people (lead, panel, candidate); with `sessionTools` and
+//                         `wholeRequest`, `serverToolPolicy` of the registered family. The turn owner runs them (milo-turn.ts).
 //   acknowledgement       the panel side acknowledges with the notice in the call; the candidate (a guest, `guest:<inviteId>`)
 //                         acknowledged in the portal's consent (row I2.3), which `acknowledgedElsewhere` asks through
 //                         `setInterviewConsentSource`: the transcript accepted is enough. With no source set, nobody has,
@@ -30,24 +28,12 @@
 //                         the private answers, the recap and the notes already refuse or read the panel's lines only.
 //   rings, listsMeeting   the panel side only, never a guest (a guest has no bell and no Meetings list).
 //   relaysLiveSpeech      never (decision 9: nothing the live model says reaches an interview, by voice or in chat).
-//   answerFromHeldText    row I3.8 (decision 10), now trigger (a) of Milo's tools: an exact phrase for a tool that takes no
-//                         arguments ("how much time is left", "repeat the question", "Milo, introduce yourself", the lead's
-//                         "Milo's here as our AI support") runs it at once through the same path as a call, no model. The
-//                         line is logged there; the orchestrator posts it with the approved mark and says it as approved
-//                         words; `heldTextSaid` marks the log row spoken. An empty answer: handled, nothing to say (a repeat).
-//                         A guest of no live interview: the fixed sentence. Anything else: null, for the live model's call.
-//   heldFallback          no call in time: the fixed sentence of what THIS asker may ask (the family's `whatICanDo`); the
-//                         candidate without pad help gets MILO_CAN_DO as before; a panel member nothing.
-//   heldAcknowledgement   "On it." while a slow pad tool's call is on its way (test cases, a helper; not an import).
-//   holdHeldSpeech        the speech's money (decision 18): a held answer said aloud first holds a little under the interview's
-//                         cap (speak/index.ts `holdSpeechMoney`); refused, the answer stays in the chat and nothing is said.
 //   listeningLimitMinutes the round's minutes plus 15, the first ceiling and the most; no extension past it (60 + 15 when unreadable).
 //   keepsOwnRetention     yes: the interviews retention removes an interview call's words (decision 17), not Milo's 30-day sweep.
 //   minutesWording        "writes notes for the interview panel only": the candidate is in the call and never reads them (E4 #33).
 //   the turn contract     (milo-turn.ts) roleOf, toolsFor, answersFreely, instructions, cannotHelp, context, mayHold, mayUseCore,
-//                         logSpoken, markSpoken, holdSpeech: what the turn owner asks of an interview call. Nothing reads them
-//                         until the turn owner serves interviews.
-import { randomBytes } from 'node:crypto';
+//                         logSpoken, markSpoken, holdSpeech: what the turn owner asks of an interview call, which every
+//                         interview call runs on. Its fixed phrases, fallback line and speech money are there.
 import { registerMeetingAssistantPolicy, type MeetingAssistantPolicy, type PolicyCall, type ReadAccess } from '../meeting-assistant/policy.js';
 import { interviewsEnabled } from './flag.js';
 import { guestOfInterview, isGuestId } from './guest-id.js';
@@ -57,16 +43,12 @@ import { loadWorld } from './store.js';
 import { interviewsStore } from './store-select.js';
 import { INTERVIEWS_TENANT, type Interview } from './types.js';
 import { interviewRunsWith } from './consent/effects.js';
-import { candidateRequestOf, logCandidateLine, MILO_CAN_DO } from './speak/index.js';
-import { isIntroduction } from './speak/intro.js';
-import { utterance } from './speak/utterance.js';
 import { GUEST_DISPLAY_NAME } from './invite/realtime.js';
-import { interviewsNowMs } from './clock.js';
 import { addScriptRules } from '../meeting-assistant/scripted-session.js';
 import { onPadEventsAppended } from './pad/log/service.js';
 import { INTERVIEW_SCRIPT_RULES } from './milo-tools/scripted.js';
 import { INTERVIEW_FAMILY, interviewOfLobby } from './milo-tools/call.js';
-import { phraseTool, runServerTool, serverToolPolicy } from '../meeting-assistant/server-tools.js';
+import { serverToolPolicy } from '../meeting-assistant/server-tools.js';
 import { interviewsTurnPolicy } from './milo-turn.js';
 
 export { INTERVIEW_FAMILY, interviewOfLobby } from './milo-tools/call.js';
@@ -178,7 +160,7 @@ export const INTERVIEWS_MILO_POLICY: MeetingAssistantPolicy = Object.freeze<Meet
     return panel ? { record: true, transcript: true, minutes: true } : NONE;
   },
   payer: (_call, period) => interviewsPayer(period),
-  // The six tool answers come from the registered family (meeting-assistant/server-tools.ts `serverToolPolicy`).
+  // The tool answers come from the registered family (meeting-assistant/server-tools.ts `serverToolPolicy`).
   ...serverToolPolicy(INTERVIEW_FAMILY, loadTools),
   acknowledgement: (_call, userId) => (isGuestId(userId) ? 'elsewhere' : 'in-call-notice'),
   acknowledgedElsewhere: async (call, userIds) => {
@@ -211,22 +193,6 @@ export const INTERVIEWS_MILO_POLICY: MeetingAssistantPolicy = Object.freeze<Meet
   relaysLiveSpeech: () => false,
   // The turn owner's contract for an interview call (milo-turn.ts).
   ...interviewsTurnPolicy(candidateAcceptedMilo),
-  answerFromHeldText: async (call, request) => {
-    const interviewId = interviewOfLobby(call.lobby);
-    const interview = interviewId ? await interviewById(interviewId).catch(() => null) : null;
-    // A guest's request never reaches a model without a live interview of its own behind the call: the fixed sentence (not logged).
-    if (isGuestId(request.askedBy) && (!interview || interview.state !== 'live' || !(await guestOfInterview(request.askedBy, interview.id).catch(() => false)))) return MILO_CAN_DO;
-    if (!interview || interview.state !== 'live') return null;
-    await loadTools();
-    const tool = await phraseTool(INTERVIEW_FAMILY, request.text);
-    // Only the lead's words introduce Milo; anyone else saying them is left to the model (which may call `introduce`, refused).
-    if (!tool || (tool.name === 'introduce' && request.askedBy !== interview.leadId)) return null;
-    const out = await runServerTool(call, request.askedBy, tool.name, {}, 'phrase').catch(() => null);
-    return out?.line ?? '';
-  },
-  heldFallbackWait: { quietMs: 4_000, delegatedMs: 15_000 },
-  // The same fixed sentence for a request heard again (looping audio) is posted once per asker until Milo answers them something else (orchestrator.ts).
-  heldRefusal: MILO_CAN_DO,
   // The candidate is not in the directory: Milo's chat names them by the interview's own record (seated as "Candidate" otherwise).
   displayName: async (call, userId) => {
     if (!isGuestId(userId)) return null;
@@ -234,20 +200,6 @@ export const INTERVIEWS_MILO_POLICY: MeetingAssistantPolicy = Object.freeze<Meet
     if (!interviewId || !(await guestOfInterview(userId, interviewId).catch(() => false))) return GUEST_DISPLAY_NAME;
     const { candidateName } = await import('./record/transcript.js');
     return (await candidateName(interviewId).catch(() => null)) ?? GUEST_DISPLAY_NAME;
-  },
-  // The speech's money (speak/index.ts): a held answer said aloud holds SPEECH_HOLD_USD under the interview's cap; refused, chat only.
-  holdHeldSpeech: async (call) => {
-    const interviewId = interviewOfLobby(call.lobby);
-    if (!interviewId) return null;
-    const { holdSpeechMoney } = await import('./speak/index.js');
-    const hold = await holdSpeechMoney(interviewId, `held-${randomBytes(6).toString('hex')}`);
-    return hold.ok ? { release: hold.release } : null;
-  },
-  heldTextSaid: async (call, said) => {
-    const interviewId = interviewOfLobby(call.lobby);
-    if (!interviewId) return;
-    const { noteHeldSaid } = await import('./speak/index.js');
-    await noteHeldSaid(interviewId, said.text, said.askedBy, said);
   },
   // Decision 17: an interview's transcript and minutes are media, kept 90 days by default or until a deletion request, and removed
   // by the interviews retention (retention/erasers.ts `transcript-and-minutes`), never by the meeting assistant's 30-day sweep.
