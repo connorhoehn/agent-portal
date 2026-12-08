@@ -435,7 +435,7 @@ interface CallRun {
   handsfree: boolean;
   /** The open session's hands-free run (null when the run is not hands-free or no session is open). */
   hf: HandsfreeRuntime | null;
-  /** The turn owner in the hands-free runtime's place (turn/turn-owner.ts), when MILO_TURN_OWNER is on and the call's policy has the turn contract. */
+  /** The turn owner in the hands-free runtime's place (turn/turn-owner.ts), when the call's policy has the turn contract (MILO_TURN_OWNER=0 opts out). */
   owner: TurnOwner | null;
   /** Hands-free turns opened so far (a request, for the per-request call cap, is the asker plus this number). */
   hfTurns: number;
@@ -978,8 +978,9 @@ export class AssistantRuntime {
     run.sessionStartedAt = this.now();
     run.heartbeatAt = -Infinity; // the first tick writes one at once
     run.watchFrom = run.sessionStartedAt; // a new session is given its own minute
-    // The seam: with the switch on, a call whose policy has the turn contract is heard and answered by the turn owner, and the
-    // session opened above hears nothing and none of its speech is relayed. Off (or no contract): the hands-free runtime, as before.
+    // The seam: a call whose policy has the turn contract is heard and answered by the turn owner (the default; MILO_TURN_OWNER=0
+    // opts out for one release), and the session opened above hears nothing and none of its speech is relayed. Opted out, or no
+    // contract: the hands-free runtime, as before.
     const turnPolicy = session instanceof HandsfreeTalking && turnOwnerEnabled() ? turnPolicyOf(run.policy) : null;
     const owner = turnPolicy ? this.startTurnOwner(run, turnPolicy) : null;
     const hf = owner ?? (session instanceof HandsfreeTalking ? this.startHandsfree(run, session) : null);

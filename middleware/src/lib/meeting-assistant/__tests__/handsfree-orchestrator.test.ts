@@ -380,14 +380,21 @@ describe('the turn owner seam (MILO_TURN_OWNER)', () => {
     for (const [k, v] of [['MILO_TURN_OWNER', saved.owner], ['OPENAI_API_KEY', saved.key]] as const) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
   });
 
-  it('switch off, or a policy without the turn contract: the hands-free runtime, as today', async () => {
+  it('the turn owner is the default for a policy with the turn contract (M-2)', async () => {
     off = registerMeetingAssistantPolicy('orgiq:initiative', contract);
     delete process.env['MILO_TURN_OWNER'];
+    await boot('1');
+    expect(runtime.handsfreeRun(CALL)).toBeInstanceOf(TurnOwner);
+  });
+
+  it('opted out (MILO_TURN_OWNER=0), or a policy without the turn contract: the hands-free runtime', async () => {
+    off = registerMeetingAssistantPolicy('orgiq:initiative', contract);
+    process.env['MILO_TURN_OWNER'] = '0';
     await boot('1');
     expect(runtime.handsfreeRun(CALL)).not.toBeInstanceOf(TurnOwner);
     await runtime.dispose();
     off(); off = null;
-    process.env['MILO_TURN_OWNER'] = '1';
+    delete process.env['MILO_TURN_OWNER'];
     await boot('1');
     expect(runtime.handsfreeRun(CALL)).not.toBeNull();
     expect(runtime.handsfreeRun(CALL)).not.toBeInstanceOf(TurnOwner);

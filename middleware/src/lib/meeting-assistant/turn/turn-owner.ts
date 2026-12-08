@@ -52,10 +52,14 @@ const KEPT_MS = 30_000;
 type Via = TurnSentence['via'];
 let owners = 0;
 
-/** The one switch: MILO_TURN_OWNER=1 puts a call whose policy has the turn contract (interviews) on the turn owner. Off: today's path. */
+/**
+ * The one switch. A call whose policy has the turn contract (interviews) is on the turn owner by default (ledger M-2, decided
+ * 7 December 2026: every film since phase 1 ran on it). `MILO_TURN_OWNER=0` (or `false`) puts it back on the old hands-free path;
+ * that opt-out lasts one release and goes with the old path's deletion (M-3).
+ */
 export function turnOwnerEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
-  const v = (env['MILO_TURN_OWNER'] ?? '').trim();
-  return v === '1' || v === 'true';
+  const v = (env['MILO_TURN_OWNER'] ?? '').trim().toLowerCase();
+  return !(v === '0' || v === 'false' || v === 'off');
 }
 
 /** One finished sentence from one person's lane (the listening side's `sentence` event). */
