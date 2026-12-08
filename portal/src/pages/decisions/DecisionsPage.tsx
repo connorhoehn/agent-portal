@@ -10,10 +10,11 @@ import { useMemo, useState } from 'react';
 import type { ComposerPrompt } from '@connorhoehn/ui-components/social/rich-composer';
 import { useNavigate, useParams } from 'react-router';
 import {
-  ActionRowPerson, Chip, CollectionToolbar, DataTable, EmptyState, LoadingState, Stack, T,
+  ActionRowPerson, Chip, CollectionToolbar, DataTable, EmptyState, LoadingState, Select, Stack, T,
   type DataTableColumn,
 } from '@connorhoehn/ui-components/shared';
 import { StackedCatalogLayout } from '../../components/shell/StackedCatalogLayout';
+import { CollectionRecordFrame } from '../../components/collections/CollectionRecordFrame';
 import { CollectionCommandHost } from '../../components/collections/CollectionCommandHost';
 import { collectionCommandAdapter, resolveCollectionTarget } from '../../components/collections/collectionCommands';
 import { UnavailableNotice } from '../../components/UnavailableNotice';
@@ -115,6 +116,31 @@ export default function DecisionsPage() {
   ];
 
   const current = FILTERS.find((f) => f.value === filter)?.label ?? 'All decisions';
+  if (id) {
+    // One record frame (ledger S-13), the shape of the Access records: the register as the flush list rail, grouped
+    // by status and narrowed by the same Status view, the record beside it with the trail first. On a waiting
+    // decision the docked composer is the decision dialogue (G57).
+    const statuses = [...new Set(rows.map((d) => statusLabel(d.status)))];
+    return (
+      <CollectionRecordFrame
+        title="Decisions" listTitle={current} listLabel="decisions" {...(data ? { count: rows.length } : {})}
+        search={{ value: query, onChange: setQuery, placeholder: 'Find a decision' }}
+        filter={<Select size="sm" aria-label="Status" value={filter} onChange={(e) => setFilter(e.target.value)}
+          options={FILTERS.map((f) => ({ value: f.value, label: f.label }))} data-testid="decisions-rail-status" />}
+        groups={statuses.map((st) => ({ id: st, title: st, count: rows.filter((d) => statusLabel(d.status) === st).length }))}
+        rows={rows.map((d) => ({ id: d.id, groupId: statusLabel(d.status), title: d.topic, subline: nameOf(d.projectId) ?? 'Organisation-wide' }))}
+        currentId={id} onOpen={open}
+        loading={isLoading && !data} error={failure ?? null} onRetry={refresh}
+        // Keyed on whether a dialogue rides it: once the decision is settled (or the record has none)
+        // the host mounts afresh as the plain one-line table-command composer, never the expanded
+        // rich-text box the dialogue left behind (walk, 9 November).
+        footer={<CollectionCommandHost key={recordPrompt ? 'dialogue' : 'commands'} inPlace adapter={adapter} prompts={recordPrompt ? [recordPrompt] : undefined} />}
+        narrow={{ onBack: () => navigate(filter === 'all' ? '/iq/decisions' : `/iq/decisions?status=${filter}`), backLabel: 'All decisions' }}
+        railType="app" data-testid="decisions-record-frame">
+        <DecisionRecordPage key={id} onDecided={refresh} onPrompt={setRecordPrompt} />
+      </CollectionRecordFrame>
+    );
+  }
   return (
     <StackedCatalogLayout
       catalogOverview navigation="combined" narrow title="Decisions" group="Plan" basePath="/iq/decisions" listTitle={current}
@@ -124,17 +150,15 @@ export default function DecisionsPage() {
       // initiative, and a settled row adds its outcome's first line under it.
       rows={rows.map((d) => ({ id: d.id, title: d.topic, subline: statusLabel(d.status), description: nameOf(d.projectId) ?? 'Organisation-wide',
         ...(outcomeFirstLine(d) ? { detail: outcomeFirstLine(d)! } : {}) }))}
-      selectedId={id} selectedTitle={data?.find((d) => d.id === id)?.topic}
       onSelect={open}
       // Keyed on whether a dialogue rides it: once the decision is settled (or the record has none)
       // the host mounts afresh as the plain one-line table-command composer, never the expanded
       // rich-text box the dialogue left behind (walk, 9 November).
-      footer={id ? <CollectionCommandHost key={recordPrompt ? 'dialogue' : 'commands'} inPlace adapter={adapter} prompts={recordPrompt ? [recordPrompt] : undefined} /> : undefined}
       railNotice={failure ? <UnavailableNotice error={failure} what="decisions" source={DECISIONS_SOURCE} onRetry={refresh} />
         : isLoading && !data ? <LoadingState label="Loading decisions…" />
         : rows.length === 0 ? <EmptyState align="start" title="No decisions in this view" /> : undefined}
     >
-      {id ? <DecisionRecordPage key={id} onDecided={refresh} onPrompt={setRecordPrompt} /> : (
+      {(
         <Stack gap="sm" className="min-w-0">
           <CollectionToolbar label="Decision filters"
             search={{ value: query, onChange: setQuery, placeholder: 'Search decisions', 'aria-label': 'Search decisions' }}

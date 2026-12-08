@@ -152,10 +152,9 @@ export default function DecisionRecordPage({ onDecided, onPrompt }: {
   );
 
   return (
-    <PageSection size="sm" title={decision.topic}
-      // Under 40rem the frame's own back control ("All decisions", StackedCatalogLayout narrow) says this once.
-      actions={<RecordLink to="/iq/decisions" className="@max-[40rem]:hidden">← All decisions</RecordLink>}
-      data-testid="decision-record">
+    // The decision's own headline is the record's first section heading; the frame's title stays "Decisions" and
+    // its list rail (with the narrow form's back control) is the way back to the register (ledger S-13).
+    <PageSection size="sm" title={decision.topic} data-testid="decision-record">
       <Stack gap="md">
         <Inline align="center" gap="sm">
           <Chip tone={STATUS_TONE[decision.status] ?? 'neutral'} size="sm" dot="static">{statusLabel(decision.status)}</Chip>
