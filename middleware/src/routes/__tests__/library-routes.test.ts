@@ -20,17 +20,24 @@ jest.mock('../../providers/prompt-library.js', () => ({
   listAssets: jest.fn(),
   getAsset: jest.fn(),
   relatedAssets: jest.fn(),
+  renameAsset: jest.fn(),
+  setAssetRetired: jest.fn(),
+  AssetNotFound: class AssetNotFound extends Error {},
 }));
+// The gate is Cedar's (ManageCanary); here it lets every request through, so what is pinned is the route's own checks.
+jest.mock('../../lib/authz.js', () => ({ requireAction: () => (_req: unknown, _res: unknown, next: () => void) => next() }));
 
 import express from 'express';
 import request from '../../test-support/http.js';
 import { libraryRouter } from '../library.js';
 import { errorHandler } from '../../lib/async-handler.js';
-import { listAssets, getAsset, relatedAssets } from '../../providers/prompt-library.js';
+import { listAssets, getAsset, relatedAssets, renameAsset, setAssetRetired } from '../../providers/prompt-library.js';
 
 const listMock = listAssets as unknown as jest.Mock;
 const getMock = getAsset as unknown as jest.Mock;
 const relatedMock = relatedAssets as unknown as jest.Mock;
+const renameMock = renameAsset as unknown as jest.Mock;
+const retireMock = setAssetRetired as unknown as jest.Mock;
 
 function asset(over: Record<string, unknown> = {}) {
   return {
@@ -59,7 +66,7 @@ function buildApp() {
 }
 
 beforeEach(() => {
-  listMock.mockReset(); getMock.mockReset(); relatedMock.mockReset();
+  listMock.mockReset(); getMock.mockReset(); relatedMock.mockReset(); renameMock.mockReset(); retireMock.mockReset();
   relatedMock.mockResolvedValue([]);
 });
 
@@ -82,14 +89,14 @@ describe('GET /api/library', () => {
   it('defaults every facet to "all" and the limit to 100', async () => {
     listMock.mockResolvedValue({ assets: [], facets: { kind: {}, tier: {}, role: {} }, total: 0 });
     await request(buildApp()).get('/api/library');
-    expect(listMock).toHaveBeenCalledWith({ q: '', kind: 'all', tier: 'all', role: 'all', limit: 100 });
+    expect(listMock).toHaveBeenCalledWith({ q: '', kind: 'all', tier: 'all', role: 'all', status: 'all', limit: 100 });
   });
 
   it('falls back to 100 on a non-numeric limit and forwards the query text', async () => {
     listMock.mockResolvedValue({ assets: [], facets: { kind: {}, tier: {}, role: {} }, total: 0 });
     await request(buildApp()).get('/api/library?limit=abc&q=guardrail&tier=internal');
     expect(listMock).toHaveBeenCalledWith({
-      q: 'guardrail', kind: 'all', tier: 'internal', role: 'all', limit: 100,
+      q: 'guardrail', kind: 'all', tier: 'internal', role: 'all', status: 'all', limit: 100,
     });
   });
 
@@ -159,5 +166,69 @@ describe('GET /api/library/:id', () => {
     expect(res.status).toBe(404);
     expect(res.body.error).toMatch(/asset not found/);
     expect(relatedMock).not.toHaveBeenCalled();
+  });
+});
+
+// W-7: the write path, and the registry section the composer speaks.
+describe('rename, retire and restore', () => {
+  it('renames with a trimmed one-line name and answers the asset as it now stands', async () => {
+    renameMock.mockResolvedValue(asset({ name: 'Router prompt' }));
+    const res = await request(buildApp()).patch('/api/library/asset-1').send({ name: '  Router   prompt ' });
+    expect(res.status).toBe(200);
+    expect(renameMock).toHaveBeenCalledWith('asset-1', 'Router prompt');
+    expect(res.body.asset.name).toBe('Router prompt');
+  });
+
+  it('refuses an empty name', async () => {
+    const res = await request(buildApp()).patch('/api/library/asset-1').send({ name: ' ' });
+    expect(res.status).toBe(400);
+    expect(renameMock).not.toHaveBeenCalled();
+  });
+
+  it('retires and restores', async () => {
+    retireMock.mockResolvedValue(asset({ lifecycleStatus: 'retired' }));
+    expect((await request(buildApp()).post('/api/library/asset-1/retire')).body.asset.lifecycleStatus).toBe('retired');
+    expect(retireMock).toHaveBeenLastCalledWith('asset-1', true);
+    await request(buildApp()).post('/api/library/asset-1/restore');
+    expect(retireMock).toHaveBeenLastCalledWith('asset-1', false);
+  });
+});
+
+describe('the composer: proposal, then apply', () => {
+  it('maps a short instruction to one action said in a plain line, changing nothing', async () => {
+    getMock.mockResolvedValue(asset());
+    const res = await request(buildApp()).post('/api/library/asset-1/actions/proposal').send({ instruction: 'rename to "Router prompt"' });
+    expect(res.body.operations).toEqual([{ action: 'asset.rename', args: { name: 'Router prompt' }, line: 'Rename “Supervisor system prompt” to “Router prompt”' }]);
+    expect(renameMock).not.toHaveBeenCalled();
+  });
+
+  it('says what an asset takes when the instruction is not one of them', async () => {
+    getMock.mockResolvedValue(asset());
+    const res = await request(buildApp()).post('/api/library/asset-1/actions/proposal').send({ instruction: 'make it better' });
+    expect(res.body.operations).toEqual([]);
+    expect(res.body.note).toMatch(/rename it to a new name, retire it, or restore it/);
+  });
+
+  it('will not propose retiring what is already retired', async () => {
+    getMock.mockResolvedValue(asset({ lifecycleStatus: 'retired' }));
+    const res = await request(buildApp()).post('/api/library/asset-1/actions/proposal').send({ instruction: 'retire' });
+    expect(res.body.operations).toEqual([]);
+    expect(res.body.note).toMatch(/already retired/);
+  });
+
+  it('applies through the route itself, as the person', async () => {
+    getMock.mockResolvedValue(asset());
+    retireMock.mockResolvedValue(asset({ lifecycleStatus: 'retired' }));
+    const res = await request(buildApp()).post('/api/library/asset-1/actions/apply').send({ operations: [{ action: 'asset.retire', args: {} }] });
+    expect(res.status).toBe(200);
+    expect(retireMock).toHaveBeenCalledWith('asset-1', true);
+    expect(res.body.applied).toMatch(/^Retire “Supervisor system prompt”/);
+    expect(res.body.asset.lifecycleStatus).toBe('retired');
+  });
+
+  it('refuses an action outside the section', async () => {
+    getMock.mockResolvedValue(asset());
+    const res = await request(buildApp()).post('/api/library/asset-1/actions/apply').send({ operations: [{ action: 'work_item.set_status', args: {} }] });
+    expect(res.status).toBe(400);
   });
 });

@@ -30,7 +30,11 @@ async function routerFor(name: RouteCall['router']): Promise<RequestHandler> {
 export interface Dispatched { status: number; body: unknown }
 
 export async function dispatchAs(req: Request, call: RouteCall): Promise<Dispatched> {
-  const router = await routerFor(call.router);
+  return dispatchInto(req, await routerFor(call.router), call);
+}
+
+/** Send one request into any router, in process, as the person (W-7: the Agent library's actions). */
+export function dispatchInto(req: Request, router: RequestHandler, call: Pick<RouteCall, 'method' | 'path' | 'body'>): Promise<Dispatched> {
   return new Promise<Dispatched>((resolve) => {
     let status = 200;
     let done = false;

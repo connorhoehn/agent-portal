@@ -55,6 +55,8 @@ export interface MockPrompt {
   name: string;
   description: string;
   versions: MockPromptVersion[]; // DRAFT first
+  /** W-7: retired from the Agent library. Kept (a restore brings it back) but listed nowhere. */
+  retired?: boolean;
 }
 
 function draft(
@@ -291,4 +293,24 @@ export function mockPublishVersion(
   // draft, and the router's own list is DRAFT-first too.
   prompt.versions.splice(1, 0, frozen);
   return { prompt, version: frozen };
+}
+
+// ─── W-7: rename and retire, as the Agent library asks for them ─────────────
+
+/** UpdatePrompt with only the name changed. Null when there is no such prompt. */
+export function mockRenamePrompt(promptId: string, name: string): MockPrompt | null {
+  const prompt = findMockPrompt(promptId);
+  if (!prompt) return null;
+  prompt.name = name;
+  const draftVersion = prompt.versions.find((v) => v.version === 'DRAFT');
+  if (draftVersion) draftVersion.updatedAt = clock.nowIso();
+  return prompt;
+}
+
+/** Retire (or restore) a prompt: Prompt Studio and the library stop (or start again) listing it. */
+export function mockSetPromptRetired(promptId: string, retired: boolean): MockPrompt | null {
+  const prompt = findMockPrompt(promptId);
+  if (!prompt) return null;
+  if (retired) prompt.retired = true; else delete prompt.retired;
+  return prompt;
 }

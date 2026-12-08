@@ -8,7 +8,9 @@
 // Selecting an asset opens the next pane beside the catalog rails. URL state
 // restores both the selection and its filters through breadcrumbs and Back.
 
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
+import type { ComposerPrompt } from '@connorhoehn/ui-components/social/rich-composer';
+import { sendJson } from '../../lib/writeJson';
 import { StackedCatalogLayout } from '../../components/shell/StackedCatalogLayout';
 import { Link, useSearchParams, useParams, useNavigate } from 'react-router';
 import {
@@ -38,7 +40,7 @@ import {
 import type { AssetKind, AssetTier, LibraryAsset, LibraryResponse } from './types';
 import { CollectionCommandHost } from '../../components/collections/CollectionCommandHost';
 import { collectionCommandAdapter, resolveCollectionTarget } from '../../components/collections/collectionCommands';
-import { LIBRARY_GRAMMAR, libraryTargets } from './libraryCommands';
+import { ASSET_INSTRUCTION_EXAMPLES, LIBRARY_GRAMMAR, libraryTargets, looksLikeAssetInstruction, type AssetProposal } from './libraryCommands';
 
 // Same cadence TiersPage.tsx set for this exact pattern.
 const SEARCH_DEBOUNCE_MS = 250;
@@ -82,7 +84,8 @@ export default function LibraryPage() {
   };
 
 
-  const url = `/api/library?limit=200&kind=${kind}&tier=${tier}${query ? `&q=${encodeURIComponent(query)}` : ''}`;
+  // A retired asset is off the shelf: the API lists it only when Status asks for it (W-7).
+  const url = `/api/library?limit=200&kind=${kind}&tier=${tier}${status === 'retired' ? '&status=retired' : ''}${query ? `&q=${encodeURIComponent(query)}` : ''}`;
   const { data, isLoading, error, degraded, refresh } = useFetch<LibraryResponse>(url, 60_000);
   const libraryFailure = error ?? degraded;
 
@@ -102,7 +105,7 @@ export default function LibraryPage() {
     next.delete('nav'); next.delete('kind'); next.delete('q');
     navigate(`/iq/library?${next}`);
   };
-  const adapter = collectionCommandAdapter(LIBRARY_GRAMMAR, {
+  const tableAdapter = collectionCommandAdapter(LIBRARY_GRAMMAR, {
     setQuery: (value) => { cancelPending(); setQuery(value); }, setFilter: commandKind, refresh,
     label: 'Agent library', id: 'agent-library-commands',
     scopeNote: 'Commands search the library, pick a Kind and open one asset; Tier and Status stay in the filter row, and nothing edits, promotes or retires an asset.',
@@ -112,6 +115,44 @@ export default function LibraryPage() {
       return `Opening ${asset.title}.`;
     },
   });
+  // W-7: with an asset open, an author's short instruction (rename, retire,
+  // restore) is proposed by the library's record actions and applied from the
+  // composer's own card — no form under the asset, no dialog.
+  const [proposal, setProposal] = useState<AssetProposal | null>(null);
+  const [detailVersion, setDetailVersion] = useState(0);
+  const openAsset = assets.find((a) => a.id === openId);
+  const adapter = openId && canAuthor ? {
+    ...tableAdapter, does: 'commands' as const,
+    examples: [...tableAdapter.examples, ...ASSET_INSTRUCTION_EXAMPLES],
+    placeholder: 'Rename or retire this asset, search, or open another…',
+    scopeNote: 'Commands search the library, pick a Kind and open one asset; on the open asset, rename it, retire it or restore it — each is proposed first and changes nothing until you apply it.',
+    async execute(text: string) {
+      if (!looksLikeAssetInstruction(text)) return tableAdapter.execute(text);
+      const out = await sendJson<{ operations: Array<{ action: string; args: Record<string, unknown>; line: string }>; note?: string }>(
+        `/api/library/${encodeURIComponent(openId)}/actions/proposal`, 'POST', { instruction: text });
+      const op = out.operations[0];
+      if (!op) throw new Error(out.note ?? 'Nothing to propose. No changes were made.');
+      setProposal({ assetId: openId, assetName: openAsset?.name ?? openId, operation: { action: op.action, args: op.args }, line: op.line });
+      return { message: `Proposed: ${op.line}. Apply it in the card, or keep the asset as it is.` };
+    },
+  } : tableAdapter;
+  const prompts = useMemo<ComposerPrompt[]>(() => {
+    if (!proposal || proposal.assetId !== openId) return [];
+    return [{
+      id: `library-action:${proposal.assetId}:${proposal.operation.action}:${JSON.stringify(proposal.operation.args)}`,
+      scope: 'agent-library', kind: 'confirm', eyebrow: 'Agent library', title: proposal.assetName,
+      question: `${proposal.line}?`,
+      options: [{ id: 'apply', label: 'Apply', emphasis: proposal.operation.action === 'asset.retire' ? 'danger' : 'primary' }, { id: 'keep', label: 'Keep it' }],
+      onAnswer: async (answer) => {
+        if (answer.kind !== 'confirm' || !answer.confirmed) { setProposal(null); return { receipt: 'Kept. Nothing was changed.' }; }
+        try {
+          const done = await sendJson<{ applied: string }>(`/api/library/${encodeURIComponent(proposal.assetId)}/actions/apply`, 'POST', { operations: [proposal.operation] });
+          setProposal(null); setDetailVersion((v) => v + 1); refresh();
+          return { receipt: `Done: ${done.applied}.` };
+        } catch (err) { return { error: err instanceof Error ? err.message : 'The change was refused.' }; }
+      },
+    }];
+  }, [proposal, openId, refresh]);
   const kindOptions = useMemo(() => facetOptions(data?.facets.kind ?? {}, KIND_ORDER), [data]);
 
   const columns: DataTableColumn<LibraryAsset>[] = [
@@ -171,11 +212,11 @@ export default function LibraryPage() {
       rows={assets.map((asset) => ({ id: asset.id, title: asset.name, subline: KIND_LABEL[asset.kind] }))}
       selectedId={openId} selectedTitle={assets.find((asset) => asset.id === openId)?.name}
       onSelect={setOpenId}
-      footer={openId ? <CollectionCommandHost inPlace adapter={adapter} /> : undefined}
+      footer={openId ? <CollectionCommandHost inPlace adapter={adapter} prompts={prompts} /> : undefined}
       railHeader={<SearchInput value={searchText} onChange={onSearchChange} placeholder="Search assets…" aria-label="Search Agent library" className="w-full" />}
       railNotice={libraryFailure ? <UnavailableNotice error={libraryFailure} what="library assets" source={LIBRARY_SOURCE} onRetry={refresh} /> : isLoading && !data ? <EmptyState title="Loading assets…" /> : assets.length === 0 ? <EmptyState title="No assets in this view" /> : undefined}
     >
-    {openId ? <AssetDetail key={openId} id={openId} onOpenAsset={setOpenId} onBack={() => setOpenId(null)} /> :
+    {openId ? <AssetDetail key={`${openId}:${detailVersion}`} id={openId} onOpenAsset={setOpenId} onBack={() => setOpenId(null)} canAuthor={canAuthor} onChanged={refresh} /> :
     // The overview owns the table's command input; the input docks at the
     // bottom of the content column (CollectionCommandHost → ColumnDock).
     <Stack gap="none" className="min-w-0">

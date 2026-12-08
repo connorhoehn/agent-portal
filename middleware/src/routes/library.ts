@@ -8,8 +8,16 @@
 // canary-library.ts).
 
 import { Router } from 'express';
-import { asyncHandler, NotFoundError } from '../lib/async-handler.js';
-import { listAssets, getAsset, relatedAssets } from '../providers/prompt-library.js';
+import type { Request, RequestHandler } from 'express';
+import { AppError, asyncHandler, NotFoundError, ValidationError } from '../lib/async-handler.js';
+import { requireAction } from '../lib/authz.js';
+import {
+  listAssets, getAsset, relatedAssets, renameAsset, setAssetRetired, AssetNotFound, type LibraryAsset,
+} from '../providers/prompt-library.js';
+import {
+  checkAssetName, checkLibraryOperation, libraryActionCatalogue, mapLibraryInstruction,
+} from '../lib/record-actions/library-actions.js';
+import { dispatchInto } from '../lib/record-actions/dispatch.js';
 import { decideDeploy, contractDrift } from '../lib/prompt-contract.js';
 
 export const libraryRouter: Router = Router();
@@ -23,9 +31,13 @@ libraryRouter.get('/', asyncHandler(async (req, res) => {
     kind: String(req.query['kind'] ?? 'all'),
     tier: String(req.query['tier'] ?? 'all'),
     role: String(req.query['role'] ?? 'all'),
+    status: String(req.query['status'] ?? 'all'),
     limit: Number.isNaN(rawLimit) ? 100 : rawLimit,
   }));
 }));
+
+// GET /api/library/actions — the registry section an asset's composer speaks (W-7).
+libraryRouter.get('/actions', (_req, res) => { res.json({ actions: libraryActionCatalogue() }); });
 
 // GET /api/library/:id — the asset, its release readiness, and its top-k
 // neighbours (each carrying the reason it is a neighbour).
@@ -72,4 +84,79 @@ libraryRouter.get('/:id', asyncHandler(async (req, res) => {
     },
     related: await relatedAssets(id),
   });
+}));
+
+// ─── W-7: the write path — rename, retire, restore ─────────────────────────
+//
+// Create is Prompt Studio's ("New asset"); these are what comes after it, on
+// the same gate as Prompt Studio's writes. Each answers the asset as it now
+// stands, so the page shows the change without a second read.
+
+const manage = requireAction('ManageCanary');
+
+async function assetOr404(work: Promise<LibraryAsset>): Promise<LibraryAsset> {
+  try { return await work; } catch (err) {
+    if (err instanceof AssetNotFound) throw new NotFoundError('asset not found');
+    // Bedrock refuses a name it will not hold (its names are letters, digits, "-" and "_").
+    if ((err as { name?: string }).name === 'ValidationException') throw new ValidationError((err as Error).message);
+    throw err;
+  }
+}
+
+// PATCH /api/library/:id { name }
+libraryRouter.patch('/:id', manage, asyncHandler(async (req, res) => {
+  const name = checkAssetName((req.body as Record<string, unknown> | undefined)?.['name']);
+  if (!name.ok) throw new ValidationError(name.error);
+  res.json({ asset: await assetOr404(renameAsset(String(req.params['id'] ?? ''), name.value)) });
+}));
+
+// POST /api/library/:id/retire — off the shelf: the library, Prompt Studio and Search stop listing it.
+libraryRouter.post('/:id/retire', manage, asyncHandler(async (req, res) => {
+  res.json({ asset: await assetOr404(setAssetRetired(String(req.params['id'] ?? ''), true)) });
+}));
+
+// POST /api/library/:id/restore — back on the shelf.
+libraryRouter.post('/:id/restore', manage, asyncHandler(async (req, res) => {
+  res.json({ asset: await assetOr404(setAssetRetired(String(req.params['id'] ?? ''), false)) });
+}));
+
+// POST /api/library/:id/actions/proposal { instruction } — the composer's short
+// instruction, mapped to one registry action and said in a plain line. Nothing
+// changes until the person applies it.
+libraryRouter.post('/:id/actions/proposal', manage, asyncHandler(async (req, res) => {
+  const instruction = String((req.body as Record<string, unknown> | undefined)?.['instruction'] ?? '').trim();
+  if (!instruction || instruction.length > 500) throw new ValidationError('instruction is required (at most 500 characters)');
+  const asset = await getAsset(String(req.params['id'] ?? ''));
+  if (!asset) throw new NotFoundError('asset not found');
+  const op = mapLibraryInstruction(instruction);
+  if (!op) {
+    res.json({ operations: [], note: 'An asset takes three instructions here: rename it to a new name, retire it, or restore it. Nothing was changed.' });
+    return;
+  }
+  const checked = checkLibraryOperation(op, asset);
+  if (!checked.ok) {
+    res.json({ operations: [], note: `That cannot be done: ${checked.error}. Nothing was changed.` });
+    return;
+  }
+  res.json({ operations: [{ action: checked.value.action, args: checked.value.args, line: checked.value.def.line(checked.value.args, asset) }] });
+}));
+
+// POST /api/library/:id/actions/apply { operations } — the person applies what
+// was proposed. Each operation is checked again and sent into the route above
+// as the person, so the gate and the validation run as they do for a click.
+libraryRouter.post('/:id/actions/apply', manage, asyncHandler(async (req: Request, res) => {
+  const id = String(req.params['id'] ?? '');
+  const ops = (req.body as Record<string, unknown> | undefined)?.['operations'];
+  if (!Array.isArray(ops) || ops.length !== 1) throw new ValidationError('operations must hold exactly one action');
+  const asset = await getAsset(id);
+  if (!asset) throw new NotFoundError('asset not found');
+  const checked = checkLibraryOperation(ops[0], asset);
+  if (!checked.ok) throw new ValidationError(checked.error);
+  const line = checked.value.def.line(checked.value.args, asset);
+  const out = await dispatchInto(req, libraryRouter as unknown as RequestHandler, checked.value.def.call(checked.value.args, id));
+  if (out.status >= 400) {
+    const message = (out.body as { error?: string } | null)?.error ?? 'refused';
+    throw new AppError(out.status, message);
+  }
+  res.json({ applied: line, asset: (out.body as { asset?: LibraryAsset } | null)?.asset ?? null });
 }));

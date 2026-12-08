@@ -8,9 +8,11 @@
 //   RELATED    — the top-k neighbours, each carrying WHY it is a neighbour.
 //                An unexplained similarity list is not actionable.
 
+import { useState } from 'react';
 import {
-  Card, Chip, ChoiceList, ChoiceRow, DetailSection, Inline, InlinePlaceholder, LoadingState, MetaLine, PageHeader, ProgressBar, Stack, T,
+  Card, Chip, ChoiceList, ChoiceRow, ConfirmButton, DetailSection, Inline, InlineAlert, InlinePlaceholder, LoadingState, MetaLine, PageHeader, ProgressBar, Stack, T,
 } from '@connorhoehn/ui-components/shared';
+import { sendJson } from '../../lib/writeJson';
 import { useFetch } from '../../hooks/useFetch';
 import { RecordNotFound, UnavailableNotice, isNotFoundError } from '../../components/UnavailableNotice';
 import { AssetEvals } from './AssetEvals';
@@ -32,8 +34,35 @@ function RatifyingDesign({ id }: { id: string }) {
   );
 }
 
-export function AssetDetail({ id, onOpenAsset, onBack }: { id: string; onOpenAsset: (id: string) => void; onBack: () => void }) {
+/**
+ * W-7: rename (the title edits in place) and retire / restore, for those who
+ * may author. The composer under the asset takes the same three as a short
+ * instruction (LibraryPage); this is the fallback for a click.
+ */
+function useAssetWrites(id: string, onChanged: () => void) {
+  const [error, setError] = useState<string | null>(null);
+  const write = async (path: string, method: 'PATCH' | 'POST', body?: unknown) => {
+    setError(null);
+    try { await sendJson(`/api/library/${encodeURIComponent(id)}${path}`, method, body); onChanged(); }
+    catch (err) { setError(err instanceof Error ? err.message : 'The change was refused.'); }
+  };
+  return {
+    rename: (name: string) => write('', 'PATCH', { name }),
+    retire: () => write('/retire', 'POST'),
+    restore: () => write('/restore', 'POST'),
+    error: error ? <InlineAlert tone="error" onDismiss={() => setError(null)} data-testid="asset-write-error">{error}</InlineAlert> : null,
+  };
+}
+
+export function AssetDetail({ id, onOpenAsset, onBack, canAuthor = false, onChanged }: {
+  id: string; onOpenAsset: (id: string) => void; onBack: () => void;
+  /** May rename and retire (ManageCanary, the gate Prompt Studio's writes use). */
+  canAuthor?: boolean;
+  /** The asset changed: the list beside it reads again. */
+  onChanged?: () => void;
+}) {
   const { data, isLoading, error, refresh } = useFetch<AssetDetail>(`/api/library/${encodeURIComponent(id)}`, 0);
+  const writes = useAssetWrites(id, () => { refresh(); onChanged?.(); });
 
   if (error && isNotFoundError(error)) {
     return <RecordNotFound heading="Asset" size="md" title="Asset not found" body={`No library asset has the id "${id}".`} backLabel="All assets" onBack={onBack} />;
@@ -45,6 +74,7 @@ export function AssetDetail({ id, onOpenAsset, onBack }: { id: string; onOpenAss
   const rows = readinessRows(readiness);
   const vars = a.contract?.variables ?? [];
   const fencedCount = vars.filter((v) => isFenced(v.source)).length;
+  const retired = a.lifecycleStatus === 'retired';
 
   return (
     <Stack gap="lg">
@@ -54,14 +84,20 @@ export function AssetDetail({ id, onOpenAsset, onBack }: { id: string; onOpenAss
           as="h2"
           size="sm"
           title={a.name}
+          {...(canAuthor ? { onTitleChange: (name: string) => { if (name.trim() && name !== a.name) void writes.rename(name); }, titleEditLabel: 'Asset name' } : {})}
           badge={(
             <Inline gap="xs" wrap>
               <Chip tone={KIND_TONE[a.kind]} size="xs" title={KIND_HINT[a.kind]}>{KIND_LABEL[a.kind]}</Chip>
               <Chip tone={TIER_TONE[a.tier]} size="xs" title={TIER_HINT[a.tier]}>{TIER_LABEL[a.tier]}</Chip>
+              {retired && <Chip tone="neutral" size="xs" title="Off the shelf: the library, Prompt Studio and Search do not list it">Retired</Chip>}
             </Inline>
           )}
+          actions={canAuthor ? (retired
+            ? <ConfirmButton label="Restore" question="Put this asset back in the library, Prompt Studio and Search?" confirmLabel="Restore" size="sm" onConfirm={writes.restore} data-testid="asset-restore" />
+            : <ConfirmButton label="Retire" question="Retire this asset? The library, Prompt Studio and Search stop listing it; Restore brings it back." confirmLabel="Retire" tone="destructive" size="sm" onConfirm={writes.retire} data-testid="asset-retire" />) : undefined}
           description={a.description}
         />
+        {writes.error}
         <MetaLine
           className="mt-1.5"
           items={[`v${a.version}`, a.lifecycleStatus, a.ownerName ?? 'no owner', `updated ${relativeTime(a.updatedAt)}`]}

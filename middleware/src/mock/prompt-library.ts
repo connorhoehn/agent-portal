@@ -29,6 +29,7 @@
 
 import { clock, defineFixture } from './core/index.js';
 import { promptEvalRuns } from './prompt-evals.js';
+import { promptLibrary, mockRenamePrompt, mockSetPromptRetired, type MockPrompt } from './canary-library.js';
 // Type-only, so it is erased at compile: providers/prompt-library.ts imports
 // the fixture below at run time, and a value import back the other way would
 // be a genuine cycle rather than a shared shape. Same pattern as
@@ -187,8 +188,50 @@ function latestRunRate(assetId: string, version: string): number | null | undefi
   return latest ? latest.passRate : undefined;
 }
 
+/** The same inference the live merge makes (providers/prompt-library.ts): an
+ *  `orgiq-<agent>-system-prompt` is that agent's system prompt. Offline the
+ *  seeded Studio ids are `mock-<agent>-system-prompt`; the id is read, not the
+ *  name, so a renamed system prompt stays one. */
+const SYSTEM_PROMPT_RE = /^(?:orgiq|mock)-(.+)-system-prompt$/;
+
+/** "graph-builder" → "Graph Builder · system prompt": the label the governed rows use. */
+const systemLabel = (agent: string): string =>
+  `${agent.split('-').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ')} · system prompt`;
+
+/**
+ * W-7: a Prompt Studio prompt as a library asset — what the live merge does
+ * with a Bedrock prompt that has no governance row (assetFromBedrock with no
+ * meta). Its template is the DRAFT's, its version the newest published one.
+ */
+function assetFromStudio(p: MockPrompt): LibraryAsset {
+  const draftVersion = p.versions.find((v) => v.version === 'DRAFT') ?? p.versions[0];
+  const published = p.versions.filter((v) => v.version !== 'DRAFT');
+  const system = SYSTEM_PROMPT_RE.exec(p.id);
+  const kind: PromptKind = system ? 'system' : 'prompt';
+  // A seeded prompt still under its Bedrock name reads as the governed rows do; a name a person gave it is kept.
+  const name = system && SYSTEM_PROMPT_RE.test(p.name) ? systemLabel(system[1] ?? '') : p.name;
+  return {
+    id: p.id, name, description: p.description, kind, tier: 'sandbox',
+    roles: [], tags: [], ownerName: null,
+    version: published[0]?.version ?? 'DRAFT',
+    lifecycleStatus: p.retired ? 'retired' : published.length ? 'published' : 'draft',
+    contract: { ...EMPTY_CONTRACT, kind, tier: 'sandbox' },
+    evalPassRate: null,
+    usedBy: system ? [`orgiq-${system[1]}`] : [],
+    updatedAt: draftVersion?.updatedAt ?? clock.nowIso(),
+    template: draftVersion?.variant.templateText ?? '',
+    signoffs: 0, designReviewId: null,
+  };
+}
+
+/**
+ * The catalog offline: the governed assets above, then every Prompt Studio
+ * prompt they do not already describe (one list, as the live merge is one
+ * list over Bedrock). A Studio prompt is the same asset as a governed row when
+ * its id or its Bedrock name is that row's id.
+ */
 export function mockLibraryAssets(): LibraryAsset[] {
-  return libraryAssets.rows().map((row) => {
+  const governed = libraryAssets.rows().map((row) => {
     // Health & usage, Release readiness and the Evals panel used to disagree
     // on one asset's pass rate — the asset carried a seeded literal while the
     // panel read the latest run. The run corpus is the source; the seeded
@@ -197,4 +240,38 @@ export function mockLibraryAssets(): LibraryAsset[] {
     const evalPassRate = fromRuns === undefined ? row.evalPassRate : fromRuns;
     return { ...row, evalPassRate };
   });
+  const known = new Set(governed.map((a) => a.id));
+  const describedAlready = (p: MockPrompt): boolean => {
+    const system = SYSTEM_PROMPT_RE.exec(p.id);
+    return known.has(p.id) || known.has(p.name) || (!!system && known.has(`orgiq-${system[1]}-system-prompt`));
+  };
+  const studio = promptLibrary.rows().filter((p) => !describedAlready(p)).map(assetFromStudio);
+  return [...governed, ...studio];
+}
+
+/** Rename an asset in whichever store holds it. False when neither does. */
+export function mockRenameAsset(id: string, name: string): boolean {
+  const row = libraryAssets.rows().find((a) => a.id === id);
+  if (row) { row.name = name; row.updatedAt = clock.nowIso(); return true; }
+  return mockRenamePrompt(id, name) != null;
+}
+
+/** The status a governed row had before it was retired. Keyed by the row, so a
+ *  fixture reset (new rows) forgets it along with the retirement. */
+const statusBeforeRetire = new WeakMap<LibraryAssetRow, string>();
+
+/**
+ * Retire or restore an asset. A governed row is restored to the status it had
+ * (`published` when that is unknown); a Studio prompt carries the mark itself.
+ * False when neither store holds the id.
+ */
+export function mockSetAssetRetired(id: string, retired: boolean): boolean {
+  const row = libraryAssets.rows().find((a) => a.id === id);
+  if (row) {
+    if (retired && row.lifecycleStatus !== 'retired') statusBeforeRetire.set(row, row.lifecycleStatus);
+    row.lifecycleStatus = retired ? 'retired' : statusBeforeRetire.get(row) ?? 'published';
+    row.updatedAt = clock.nowIso();
+    return true;
+  }
+  return mockSetPromptRetired(id, retired) != null;
 }

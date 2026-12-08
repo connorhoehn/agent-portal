@@ -522,6 +522,7 @@ export const V2_RULES = [
   [/^PUT \/api\/bots\/:[^/]+\/essential$/, 'never', null, 'ManageBudgets'],
   // Observability administration: never
   [/^(PUT|PATCH|POST|DELETE) \/api\/(observability\/(canary|calibration|memory|harness|evaluations|prompt-versions|approvals\/request)|iq\/prompts|capabilities|library\/evals|agents)/, 'never', null, 'canary, judges, pointers, guardrails, browser and interpreter sessions, agent invoke'],
+  [/^(PATCH \/api\/library\/:[^/]+|POST \/api\/library\/:[^/]+\/(retire|restore|actions\/(proposal|apply)))$/, 'never', null, 'renaming and retiring an Agent library asset is authoring (ManageCanary, as Prompt Studio\'s writes are); the open asset\'s composer proposes it and the person applies it (ledger W-7)'],
   [/^POST \/api\/scores\/analysis$/, 'never', null, 'leadership analysis run'],
   [/^POST \/api\/observability\/(invocations\/:[^/]+\/replay|quality\/feedback)$/, 'never', null, 'a replay spends; labelling is the page\'s row control'],
   // Knowledge, ingestion, connections: never (admin and spend)

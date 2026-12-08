@@ -51,8 +51,11 @@
 import { config } from '../config.js';
 import {
   BedrockAgentClient,
+  GetPromptCommand,
   ListPromptsCommand,
+  UpdatePromptCommand,
 } from '@aws-sdk/client-bedrock-agent';
+import { noteSearchWrite } from '../lib/search-index/writes.js';
 import { exec as auroraExec } from './aurora.js';
 import {
   EMPTY_CONTRACT, type PromptContract, type PromptKind, type PromptTier,
@@ -61,7 +64,7 @@ import {
 // `GET /api/__mock/state` can see it and an auditor can ask for the empty
 // or the failed-load world over HTTP. `mockLibraryAssets` is where a stored
 // row meets the latest eval run's pass rate.
-import { mockLibraryAssets } from '../mock/prompt-library.js';
+import { mockLibraryAssets, mockRenameAsset, mockSetAssetRetired } from '../mock/prompt-library.js';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -105,6 +108,8 @@ export interface LibraryQuery {
   kind?: string;
   tier?: string;
   role?: string;
+  /** A lifecycle status. Retired assets are listed only when this is `retired` (W-7). */
+  status?: string;
   limit?: number;
 }
 
@@ -344,6 +349,9 @@ function matches(a: LibraryAsset, q: LibraryQuery): boolean {
   if (q.kind && q.kind !== 'all' && a.kind !== q.kind) return false;
   if (q.tier && q.tier !== 'all' && a.tier !== q.tier) return false;
   if (q.role && q.role !== 'all' && !a.roles.includes(q.role)) return false;
+  // W-7: a retired asset is off the shelf — listed only when asked for by name of its status.
+  if (q.status && q.status !== 'all') { if (a.lifecycleStatus !== q.status) return false; }
+  else if (a.lifecycleStatus === 'retired') return false;
   const term = (q.q ?? '').trim().toLowerCase();
   if (!term) return true;
   // Description is searched deliberately: it is what a model matches on for
@@ -364,8 +372,10 @@ export async function listAssets(q: LibraryQuery = {}): Promise<{
   facets: LibraryFacets;
   total: number;
 }> {
-  const all = await loadAllAssets();
-  const filtered = all.filter((a) => matches(a, q));
+  const everything = await loadAllAssets();
+  // Facets describe the shelf, which a retired asset is not on.
+  const all = everything.filter((a) => a.lifecycleStatus !== 'retired');
+  const filtered = everything.filter((a) => matches(a, q));
   // Facets count the WHOLE catalog, not the filtered slice — a facet that
   // vanishes once you use it cannot be used to widen a search back out.
   return {
@@ -417,4 +427,77 @@ export async function relatedAssets(id: string, k = 5): Promise<Array<{
     .filter((r) => r.score > 0)
     .sort((a, b) => b.score - a.score)
     .slice(0, k);
+}
+
+// ─── W-7: the library's write path — rename, retire, restore ────────────────
+//
+// Create is Prompt Studio's (POST /api/observability/canary/library); these are
+// what comes after. Offline both fixtures answer (a governed row or a Studio
+// prompt). Live, a rename is Bedrock's (the display name lives only there) and
+// a retirement is governance metadata in `prompt_version_meta`
+// (schema/prompt_retire_schema.sql allows the status); Bedrock keeps the
+// prompt, so a restore loses nothing.
+
+export class AssetNotFound extends Error {}
+
+/** Live: the prompt ids `prompt_version_meta` marks retired. Empty when Aurora cannot say. */
+export async function retiredPromptIds(): Promise<Set<string>> {
+  if (config.mock.aurora) return new Set(mockLibraryAssets().filter((a) => a.lifecycleStatus === 'retired').map((a) => a.id));
+  try {
+    const rows = await auroraExec(
+      `SELECT DISTINCT prompt_id FROM observability.prompt_version_meta WHERE lifecycle_status = 'retired'`,
+    );
+    return new Set(rows.map((r) => str(r['prompt_id'])).filter(Boolean));
+  } catch {
+    return new Set();
+  }
+}
+
+export async function renameAsset(id: string, name: string): Promise<LibraryAsset> {
+  if (config.mock.aurora) {
+    if (!mockRenameAsset(id, name)) throw new AssetNotFound(id);
+  } else {
+    // UpdatePrompt replaces the whole prompt, so the variants are sent back as they are.
+    const current = await bedrockAgent().send(new GetPromptCommand({ promptIdentifier: id }))
+      .catch((err: Error & { name?: string }) => { if (err.name === 'ResourceNotFoundException') throw new AssetNotFound(id); throw err; });
+    await bedrockAgent().send(new UpdatePromptCommand({
+      promptIdentifier: id, name,
+      ...(current.description ? { description: current.description } : {}),
+      ...(current.defaultVariant ? { defaultVariant: current.defaultVariant } : {}),
+      ...(current.variants ? { variants: current.variants } : {}),
+    }));
+  }
+  await noteSearchWrite({ type: 'asset', id });
+  const asset = await getAsset(id);
+  if (!asset) throw new AssetNotFound(id);
+  return asset;
+}
+
+export async function setAssetRetired(id: string, retired: boolean): Promise<LibraryAsset> {
+  if (config.mock.aurora) {
+    if (!mockSetAssetRetired(id, retired)) throw new AssetNotFound(id);
+  } else {
+    if (!(await getAsset(id))) throw new AssetNotFound(id);
+    const param = [{ name: 'id', value: { stringValue: id } }];
+    if (retired) {
+      const updated = await auroraExec(
+        `UPDATE observability.prompt_version_meta SET lifecycle_status = 'retired' WHERE prompt_id = :id RETURNING prompt_id`, param);
+      if (!updated.length) {
+        await auroraExec(
+          `INSERT INTO observability.prompt_version_meta (prompt_id, version, kind, lifecycle_status) VALUES (:id, 'DRAFT', :kind, 'retired')`,
+          [...param, { name: 'kind', value: { stringValue: inferredKind(id) } }]);
+      }
+    } else {
+      // The retired mark carries no memory of the status before it: a published version comes back published, the draft a draft.
+      await auroraExec(
+        `UPDATE observability.prompt_version_meta
+            SET lifecycle_status = CASE WHEN version = 'DRAFT' THEN 'draft' ELSE 'published' END
+          WHERE prompt_id = :id AND lifecycle_status = 'retired'`, param);
+    }
+  }
+  // Retired leaves Search; restored comes back (lib/search-index/orgiq.ts projects only assets on the shelf).
+  await noteSearchWrite({ type: 'asset', id });
+  const asset = await getAsset(id);
+  if (!asset) throw new AssetNotFound(id);
+  return asset;
 }

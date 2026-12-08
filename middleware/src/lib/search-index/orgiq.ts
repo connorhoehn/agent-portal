@@ -394,7 +394,8 @@ export async function projectOrgiqRecord(tenant: string, type: OrgiqDocType, id:
     }
     case 'asset': {
       const a = await getAsset(id);
-      return a ? assetDoc(tenant, a) : null;
+      // W-7: a retired asset is off the shelf, so it leaves Search too.
+      return a && a.lifecycleStatus !== 'retired' ? assetDoc(tenant, a) : null;
     }
     case 'run': {
       const r = await runReportStore().getReport(id);

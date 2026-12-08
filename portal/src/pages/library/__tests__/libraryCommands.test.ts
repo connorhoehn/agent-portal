@@ -30,3 +30,14 @@ test('library: Kind phrases, search, reset and refresh drive the URL-backed stat
 test('library: open only sees the rows the table currently shows', () => {
   assert.throws(() => resolveCollectionTarget('prompt-triage', libraryTargets(assets.slice(0, 1))), /No matching/);
 });
+
+// W-7: an open asset's short instructions go to the library's record actions, not the table grammar.
+test('library: rename, retire and restore are asset instructions; table phrases are not', async () => {
+  const { looksLikeAssetInstruction } = await import('../libraryCommands.ts');
+  for (const text of ['rename to "Router prompt"', 'Rename it Router', 'call it Router', 'retire', 'Please retire this asset', 'archive it', 'restore', 'bring it back']) {
+    assert.equal(looksLikeAssetInstruction(text), true, text);
+  }
+  for (const text of ['search assets for triage', 'open PR review', 'show evaluator assets', 'refresh', 'retirement plan']) {
+    assert.equal(looksLikeAssetInstruction(text), false, text);
+  }
+});

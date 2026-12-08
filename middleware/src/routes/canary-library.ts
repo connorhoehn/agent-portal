@@ -32,6 +32,8 @@ import { requireAction } from '../lib/authz.js';
 import { prepareValues, EMPTY_CONTRACT, type PromptContract } from '../lib/prompt-contract.js';
 import { exec as auroraExec } from '../providers/aurora.js';
 import { config } from '../config.js';
+import { noteSearchWriteSoon } from '../lib/search-index/writes.js';
+import { retiredPromptIds } from '../providers/prompt-library.js';
 import {
   MOCK_PROMPT_LIBRARY,
   findMockPrompt,
@@ -77,7 +79,8 @@ canaryLibraryRouter.get('/library', asyncHandler(async (_req, res) => {
   // mock/canary-library.ts and DEFECTS.md #8.
   if (config.mock.aurora) {
     res.json({
-      prompts: MOCK_PROMPT_LIBRARY.map((p) => {
+      // W-7: a prompt retired from the Agent library is listed nowhere.
+      prompts: MOCK_PROMPT_LIBRARY.filter((p) => !p.retired).map((p) => {
         const d = p.versions[0]!;
         return {
           id: p.id, arn: d.arn, name: p.name, description: p.description,
@@ -119,7 +122,9 @@ canaryLibraryRouter.get('/library', asyncHandler(async (_req, res) => {
       pages += 1;
     } while (nextToken && pages < MAX_PAGES);
 
-    res.json({ prompts });
+    // W-7: a prompt retired from the Agent library is listed nowhere.
+    const retired = await retiredPromptIds();
+    res.json({ prompts: prompts.filter((p) => !retired.has(p.id)) });
   } catch (err) {
     console.warn('[canary-library] ListPrompts failed:', (err as Error).message);
     res.status(503).json({ error: 'Bedrock unavailable', detail: (err as Error).message });
@@ -335,6 +340,7 @@ canaryLibraryRouter.post(
         temperature: inferenceConfiguration.text?.temperature ?? 0.7,
         maxTokens: inferenceConfiguration.text?.maxTokens ?? 2048,
       });
+      noteSearchWriteSoon({ type: 'asset', id: created.id }); // W-7: the library's Search follows Prompt Studio's writes
       res.json({
         ok: true,
         id: created.id,
@@ -365,6 +371,7 @@ canaryLibraryRouter.post(
         }),
       );
 
+      noteSearchWriteSoon({ type: 'asset', id: out.id ?? '' }); // W-7: the library's Search follows Prompt Studio's writes
       res.json({ ok: true, id: out.id ?? '', arn: out.arn ?? '', name: out.name ?? name, version: 'DRAFT' });
     } catch (err) {
       console.warn('[canary-library] CreatePrompt failed:', (err as Error).message);
@@ -422,6 +429,7 @@ canaryLibraryRouter.put(
         res.status(404).json({ error: `No prompt with id "${promptId}"` });
         return;
       }
+      noteSearchWriteSoon({ type: 'asset', id: promptId }); // W-7: the library's Search follows Prompt Studio's writes
       res.json({ ok: true, version: 'DRAFT' });
       return;
     }
@@ -496,6 +504,7 @@ canaryLibraryRouter.put(
         }),
       );
 
+      noteSearchWriteSoon({ type: 'asset', id: promptId }); // W-7: the library's Search follows Prompt Studio's writes
       res.json({ ok: true, version: 'DRAFT' });
     } catch (err) {
       console.warn('[canary-library] UpdatePrompt failed:', (err as Error).message);
@@ -528,6 +537,7 @@ canaryLibraryRouter.post(
         res.status(404).json({ error: `No prompt with id "${promptId}"` });
         return;
       }
+      noteSearchWriteSoon({ type: 'asset', id: promptId }); // W-7: the library's Search follows Prompt Studio's writes
       res.json({ ok: true, version: published.version.version, arn: published.version.arn });
       return;
     }
@@ -540,6 +550,7 @@ canaryLibraryRouter.post(
         }),
       );
 
+      noteSearchWriteSoon({ type: 'asset', id: promptId }); // W-7: the library's Search follows Prompt Studio's writes
       res.json({ ok: true, version: out.version ?? '', arn: out.arn ?? '' });
     } catch (err) {
       console.warn('[canary-library] CreatePromptVersion failed:', (err as Error).message);
