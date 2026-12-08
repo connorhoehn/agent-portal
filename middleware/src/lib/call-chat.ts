@@ -719,6 +719,8 @@ const finishListeners = new Set<FinishListener>();
 export function onCallChatFinished(listener: FinishListener): () => void { finishListeners.add(listener); return () => { finishListeners.delete(listener); }; }
 let runtime: CallChatRuntime | null = null;
 export function setCallChatRuntime(value: CallChatRuntime | null) { runtime = value; }
+/** Whether this deployment runs calls at all (a gateway wired the runtime). */
+export function hasCallChatRuntime(): boolean { return runtime !== null; }
 export function callChatRuntime(): CallChatRuntime {
   if (!runtime) throw new AppError(503, 'Huddle chat is unavailable'); return runtime;
 }

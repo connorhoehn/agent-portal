@@ -125,7 +125,8 @@ test('before the call: the panel with the lead first, and where the candidate is
   assert.equal(candidateLine({ state: 'admitted', knockedAt: 'x', decidedAt: 'y' }), 'Let in');
   assert.equal(candidateLine({ state: 'turned-away', knockedAt: 'x', decidedAt: 'y' }), 'Asked to wait');
   // A panel member reads the same, and who lets the candidate in.
-  assert.equal(candidateLine({ state: 'waiting', knockedAt: 'x', decidedAt: null }, 'panel'), 'Waiting for the lead to let them in');
+  assert.equal(candidateLine({ state: 'waiting', knockedAt: 'x', decidedAt: null }, 'panel'), 'Waiting: join the call to let them in');
+  assert.equal(candidateLine({ state: 'waiting', knockedAt: 'x', decidedAt: null }, 'panel', true), 'Waiting to be let in');
   assert.equal(candidateLine({ state: 'not-knocked', knockedAt: null, decidedAt: null }, 'panel'), 'Not here yet');
 });
 

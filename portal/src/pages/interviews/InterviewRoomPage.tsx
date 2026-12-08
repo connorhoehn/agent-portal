@@ -273,7 +273,7 @@ function InterviewRoom({ id }: { id: string }) {
     {notHeld && <Stack gap="none" className="shrink-0 px-[var(--ui-page-gutter,1.5rem)] pt-3">
       <RoundCloseSection round={room} mode="not-held" onClose={() => setNotHeld(false)} onDone={() => { void closedNotHeld(); }} />
     </Stack>}
-    <RoomWorkspace room={room} here={call.here} joined={joined} live={call.live} admission={admission} off={offForFact(consents.error ? null : consents.data?.off)}
+    <RoomWorkspace room={room} here={call.here} joined={joined} live={call.live} admission={admission} mayAdmit={mayAdmit} off={offForFact(consents.error ? null : consents.data?.off)}
       onBack={() => navigate(MY_INTERVIEWS_HREF)} lost={lost.loss ? callLossWords(room.seat === 'lead' ? 'lead' : 'panel') : null} onRestart={lost.restart}
       miloLine={lost.loss ? miloLostLine(lostMilo.view, room.seat) : null} onBoardCheckpoints={setBoardCheckpoints}
       folded={drawn} onNotHeld={() => setNotHeld(true)}
@@ -301,9 +301,11 @@ function roomStateTitle(room: RoomView, live: boolean, lost: { title: string } |
  * the call is this room's, the room is the huddle pane's owner (pages/social/RoomPane.tsx's pattern): the shell's own
  * chat pane never opens, and a focus request for the call's chat (the footer's Message) selects the Chat tab.
  */
-function RoomWorkspace({ room, here, joined, live, admission, off, onBack, lost, onRestart, miloLine, onBoardCheckpoints, folded, onNotHeld, callsOff = false, onStartWithoutCall, startError = null }: {
+function RoomWorkspace({ room, here, joined, live, admission, mayAdmit = false, off, onBack, lost, onRestart, miloLine, onBoardCheckpoints, folded, onNotHeld, callsOff = false, onStartWithoutCall, startError = null }: {
   /** Ledger C-31: this site has no video calls; the lead starts (`onStartWithoutCall`) and ends the round from the header. */
   callsOff?: boolean; onStartWithoutCall?: () => void; startError?: string | null;
+  /** This seat may let the waiting candidate in now (the server's answer): a panel member who may not is told how. */
+  mayAdmit?: boolean;
   /** The lead's "Did not take place" (gap audit 2026-11-20 §1): offered on a live round, or one past its start. */
   onNotHeld?: () => void;
   room: RoomView; here: boolean; /** This person is in the call (not only bound to its lobby). */ joined: boolean; live: boolean; admission: Admission | null; off: string | null; onBack(): void;
@@ -336,7 +338,7 @@ function RoomWorkspace({ room, here, joined, live, admission, off, onBack, lost,
   const over = room.state === 'ended' || room.state === 'scored' || room.state === 'reviewed';
   const lead = room.seat === 'lead';
   // Any seat reads whether the candidate is here (the panel waits with them for the lead).
-  const waiting = candidateLine(admission, room.seat);
+  const waiting = candidateLine(admission, room.seat, mayAdmit);
   const hint = roomHeaderHint({ open, over, lostBody: lost ? lost.body : null, here: joined, live, roomLive: room.state === 'live', lead, callsOff })
     + (startError ? ` ${startError}` : '');
   const offAction = callsOff && open && !lost && lead ? callsOffWords('lead', room.state === 'live').action : null;

@@ -71,7 +71,7 @@ admissionRouter.post('/interviews/:id/admit', conduct, asyncHandler(async (req, 
   res.setHeader('Cache-Control', 'no-store');
   if (seat !== 'lead') {
     const here = await seatsInRoom(interview);
-    const may = admitAuthority(seat, admit, { lead: here.lead, self: here.panel.has(userId) });
+    const may = admitAuthority(seat, admit, { lead: here.lead, self: here.panel.has(userId), callsOn: here.callsOn });
     if (may !== true) { res.status(403).json({ error: ADMIT_REFUSAL[may] }); return; }
   }
   const { inviteId, admission: before } = await currentAdmission(interview);

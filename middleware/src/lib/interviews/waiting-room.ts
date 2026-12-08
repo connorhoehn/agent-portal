@@ -35,12 +35,16 @@ let reader: RoomPresenceReader = fromCallStore;
 /** For tests: who the call store says is in a lobby's call. Null puts the call store back. */
 export function setRoomPresenceReader(fn: RoomPresenceReader | null): void { reader = fn ?? fromCallStore; }
 
-/** Which of the round's seats are in its call now. No gateway, or any failed read: nobody. */
-export async function seatsInRoom(interview: Pick<Interview, 'id' | 'leadId' | 'panelIds'>): Promise<{ lead: boolean; panel: Set<string> }> {
-  let here: string[] = [];
+/**
+ * Which of the round's seats are in its call now. Any failed read: nobody. `callsOn` is false only when the deployment
+ * has no calls at all (the plain mock, no gateway): nobody can be in a call there, so the panel's rule cannot hinge on it.
+ */
+export async function seatsInRoom(interview: Pick<Interview, 'id' | 'leadId' | 'panelIds'>): Promise<{ lead: boolean; panel: Set<string>; callsOn: boolean }> {
+  let here: string[] | null = [];
   try { here = await reader(interviewLobbyName(interview.id)); } catch { here = []; }
+  if (here === null) return { lead: false, panel: new Set(), callsOn: false };
   const set = new Set(here);
-  return { lead: set.has(interview.leadId), panel: new Set(interview.panelIds.filter((p) => set.has(p))) };
+  return { lead: set.has(interview.leadId), panel: new Set(interview.panelIds.filter((p) => set.has(p))), callsOn: true };
 }
 
 // ── Who may admit, pure ──────────────────────────────────────────────────────
@@ -53,10 +57,14 @@ export const ADMIT_REFUSAL: Record<AdmitRefusal, string> = {
   'not-in-call': 'Join the call first. A panel member can let the candidate in from the call while the lead is not in it.',
 };
 
-/** May this seat answer the knock (`admit`: let in, else turn away), given who is in the call? */
-export function admitAuthority(seat: Seat, admit: boolean, here: { lead: boolean; self: boolean }): true | AdmitRefusal {
+/**
+ * May this seat answer the knock (`admit`: let in, else turn away), given who is in the call? Where there are no calls
+ * at all (`callsOn: false`), a seated panel member may let the candidate in from the room (CA-25).
+ */
+export function admitAuthority(seat: Seat, admit: boolean, here: { lead: boolean; self: boolean; callsOn?: boolean }): true | AdmitRefusal {
   if (seat === 'lead') return true;
   if (!admit) return 'lead-only';
+  if (here.callsOn === false) return true;
   if (here.lead) return 'lead-here';
   return here.self ? true : 'not-in-call';
 }
@@ -66,7 +74,7 @@ export async function mayAdmitNow(interview: Pick<Interview, 'id' | 'leadId' | '
   if (!seat) return false;
   if (seat === 'lead') return true;
   const here = await seatsInRoom(interview);
-  return admitAuthority(seat, true, { lead: here.lead, self: here.panel.has(userId) }) === true;
+  return admitAuthority(seat, true, { lead: here.lead, self: here.panel.has(userId), callsOn: here.callsOn }) === true;
 }
 
 // ── The bell ─────────────────────────────────────────────────────────────────
@@ -109,7 +117,7 @@ export async function ringWaiting(interviewId: string, knockedAt: string | null)
     if (!titles) return [];
     // One waiting bell per seat at a time: an earlier spell's (the link opened again) leaves first.
     await resolveInterviewWaiting(interviewId, seatedOf(interview), null);
-    const sent = await notifyInterviewWaiting({ interviewId, ...titles, userIds: seatedOf(interview), knockedAt });
+    const sent = await notifyInterviewWaiting({ interviewId, ...titles, userIds: seatedOf(interview), leadId: interview.leadId, knockedAt });
     if (sent.length) markTold(spellKey(interviewId, knockedAt));
     return sent;
   } catch {

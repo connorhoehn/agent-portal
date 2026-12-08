@@ -594,11 +594,12 @@ export function panelLine(seats: RoomView['seats']): string {
 
 /**
  * Before the call: whether the candidate is here, for any seat (the waiting read answers every seat; only the lead
- * may let them in, so a panel member reads who does). Null when the room does not know yet.
+ * may let them in, and a panel member reads how they can). Null when the room does not know yet.
  */
-export function candidateLine(admission: Admission | null, seat: 'lead' | 'panel' = 'lead'): string | null {
+export function candidateLine(admission: Admission | null, seat: 'lead' | 'panel' = 'lead', mayAdmit = false): string | null {
   if (!admission) return null;
-  if (admission.state === 'waiting') return seat === 'lead' ? 'Waiting to be let in' : 'Waiting for the lead to let them in';
+  // A panel member who may not let them in yet is told how to (CA-25): the server lets them once they are in the call.
+  if (admission.state === 'waiting') return seat === 'lead' || mayAdmit ? 'Waiting to be let in' : 'Waiting: join the call to let them in';
   if (admission.state === 'admitted') return 'Let in';
   if (admission.state === 'turned-away') return 'Asked to wait';
   return 'Not here yet';

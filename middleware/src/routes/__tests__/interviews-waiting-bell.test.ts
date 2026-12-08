@@ -388,5 +388,8 @@ describe('admitAuthority, the rule', () => {
     expect(admitAuthority('panel', true, { lead: true, self: true })).toBe('lead-here');
     expect(admitAuthority('panel', true, { lead: false, self: false })).toBe('not-in-call');
     expect(admitAuthority('panel', false, { lead: false, self: true })).toBe('lead-only');
+    // CA-25: with no calls at all (the plain mock) a panel member lets the candidate in from the room; turning away stays the lead's.
+    expect(admitAuthority('panel', true, { lead: false, self: false, callsOn: false })).toBe(true);
+    expect(admitAuthority('panel', false, { lead: false, self: false, callsOn: false })).toBe('lead-only');
   });
 });

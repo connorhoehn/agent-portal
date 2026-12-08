@@ -1771,6 +1771,8 @@ export interface InterviewWaitingEvent {
   roundName: string;
   /** The lead and the panel of the round. */
   userIds: readonly string[];
+  /** The round's lead: the panel's bell says when they may let the candidate in (CA-25). */
+  leadId?: string;
   /** The knock's instant: the waiting spell this bell is for. */
   knockedAt: string;
 }
@@ -1789,7 +1791,9 @@ export async function notifyInterviewWaiting(ev: InterviewWaitingEvent): Promise
         id,
         type: 'system',
         title: `The candidate is waiting: ${snippet(ev.roundName, 60)} for ${snippet(ev.openingTitle, 80)}`,
-        body: 'They are in the waiting room. Open the room to let them in.',
+        body: ev.leadId === undefined || userId === ev.leadId
+          ? 'They are in the waiting room. Open the room to let them in.'
+          : 'They are in the waiting room. The lead lets them in; if the lead is not in the call, open the room and join it to let them in.',
         payload: { tenant: 'interviews', kind: 'interview-waiting', audience: 'interviewer' },
         action: { label: 'Open the room', href: `/interviews/rounds/${encodeURIComponent(ev.interviewId)}/room` },
       }));
