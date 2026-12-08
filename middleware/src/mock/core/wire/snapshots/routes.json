@@ -2798,7 +2798,7 @@
     {
       "method": "GET",
       "path": "/api/interviews/candidates",
-      "source": "src/routes/interviews.ts:90"
+      "source": "src/routes/interviews.ts:92"
     },
     {
       "method": "POST",
@@ -2808,7 +2808,7 @@
     {
       "method": "GET",
       "path": "/api/interviews/candidates/:id",
-      "source": "src/routes/interviews.ts:99"
+      "source": "src/routes/interviews.ts:101"
     },
     {
       "method": "PATCH",
@@ -2883,7 +2883,7 @@
     {
       "method": "GET",
       "path": "/api/interviews/interviews",
-      "source": "src/routes/interviews.ts:115"
+      "source": "src/routes/interviews.ts:117"
     },
     {
       "method": "POST",
@@ -2893,7 +2893,7 @@
     {
       "method": "GET",
       "path": "/api/interviews/interviews/:id",
-      "source": "src/routes/interviews.ts:127"
+      "source": "src/routes/interviews.ts:129"
     },
     {
       "method": "POST",
@@ -3168,7 +3168,7 @@
     {
       "method": "GET",
       "path": "/api/interviews/openings",
-      "source": "src/routes/interviews.ts:68"
+      "source": "src/routes/interviews.ts:69"
     },
     {
       "method": "POST",
@@ -3178,7 +3178,7 @@
     {
       "method": "GET",
       "path": "/api/interviews/openings/:id",
-      "source": "src/routes/interviews.ts:76"
+      "source": "src/routes/interviews.ts:77"
     },
     {
       "method": "PUT",
@@ -3194,6 +3194,11 @@
       "method": "GET",
       "path": "/api/interviews/openings/:id/spend",
       "source": "src/routes/interviews/openings.ts:127"
+    },
+    {
+      "method": "GET",
+      "path": "/api/interviews/search",
+      "source": "src/routes/interviews/search.ts:67"
     },
     {
       "method": "GET",
