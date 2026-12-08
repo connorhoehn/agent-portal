@@ -83,6 +83,27 @@ export const socialDeckStore = {
       : await exec(`SELECT ${DECK_COLS} FROM social_decks WHERE created_by = :u ORDER BY updated_at DESC LIMIT 100`, [str('u', userId)]);
     return rows.map(deckFromRow);
   },
+
+  /**
+   * Deletes the deck and its versions (the revisions cascade on Aurora). The route has already asked the write rule's
+   * `delete` (only the owner); the owner is re-checked in the statement so a stale caller deletes nothing.
+   */
+  async deleteOwned(id: string, userId: string): Promise<boolean> {
+    if (config.mock.aurora) {
+      const decks = socialDecksFixture.rows();
+      const at = decks.findIndex((d) => d.id === id && d.createdBy === userId);
+      if (at < 0) return false;
+      const [gone] = decks.splice(at, 1);
+      const revisions = socialDeckRevisionsFixture.rows();
+      for (let i = revisions.length - 1; i >= 0; i--) if (revisions[i]!.deckId === id) revisions.splice(i, 1);
+      deckChanged(gone!.channel);
+      return true;
+    }
+    const rows = await exec(`DELETE FROM social_decks WHERE id = :id AND created_by = :u RETURNING channel`, [str('id', id), str('u', userId)]);
+    if (!rows[0]) return false;
+    deckChanged(String(rows[0]['channel']));
+    return true;
+  },
 };
 
 export async function getDeckDetail(id: string): Promise<SocialDeckDetail | null> {

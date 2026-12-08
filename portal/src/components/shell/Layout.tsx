@@ -207,6 +207,7 @@ const NAV_ITEMS: NavItem[] = [
   { path: '/social/teams',         label: 'Teams',           tenant: 'social', group: 'People' },
   { path: '/social/profile',       label: 'Profile',         tenant: 'social', group: 'People' },
   { path: '/social/recordings',    label: 'Recordings',      tenant: 'social', group: 'Library' },
+  { path: '/social/decks',         label: 'Decks',           tenant: 'social', group: 'Library' },
   // Milo's meetings in Social (ledger S-6): the calls Milo listened to, only where the server advertises Milo.
   { path: '/social/meetings',      label: 'Meetings',        tenant: 'social', group: 'Library', needsMeetingAssistant: true },
   // The work graph: ViewSocial, which every social role holds (route and API), so no roles.

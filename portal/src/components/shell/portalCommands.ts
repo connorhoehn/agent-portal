@@ -307,6 +307,8 @@ export const PAGES: readonly PageEntry[] = [
     keywords: ['profile', 'status', 'avatar', 'me', 'presence', 'away', 'busy', 'do not disturb'] },
   { label: 'Recordings',         hint: 'Call recordings and their guest links', path: '/social/recordings',                          tenant: 'social', group: 'Library', pageId: 'recordings',
     keywords: ['recording', 'video', 'playback', 'share'] },
+  { label: 'Decks',              hint: 'Presentations built from your conversations', path: '/social/decks',                        tenant: 'social', group: 'Library', pageId: 'decks',
+    keywords: ['deck', 'presentation', 'slides', 'delete'] },
   { label: 'Meetings',           hint: `Minutes and transcripts of calls ${ASSISTANT_NAME} listened to`, path: '/social/meetings',          tenant: 'social', group: 'Library', pageId: 'meetings', feature: 'meetingAssistant',
     keywords: ['meeting', 'minutes', 'transcript', 'summary', 'action item', 'assistant', ASSISTANT_NAME.toLowerCase()] },
   { label: 'Work graph',         hint: 'Your conversations, calls, recordings and decks for the day', path: '/social/work-graph', tenant: 'social', group: 'Library', pageId: 'work-graph',

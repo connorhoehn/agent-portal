@@ -8,7 +8,7 @@
 import type { AgentRunStatus, ChatCommand } from '@connorhoehn/ui-components/social';
 import { parseDeckText } from '@connorhoehn/ui-components/doc-editor';
 import {
-  deckCall, deckPost, makeDeckApi, makeNarrativeNotice,
+  DeckApiError, deckCall, deckPost, makeDeckApi, makeNarrativeNotice,
   type DeckDetailCore, type DeckSpec, type Fetch, type NarrativeOutcome as DeckNarrative,
 } from '../../../components/decks/deckApi.ts';
 import { ASSISTANT_NAME } from '../../../lib/assistantName.ts';
@@ -86,6 +86,26 @@ export const socialChannelSlug = (slugOrId: string): string => slugOrId.replace(
 export const createSocialDeckFromTemplate = (channel: string, input: { templateId: string; title?: string }, doFetch?: Fetch): Promise<{ deckId: string; revisionId: string }> =>
   deckPost(`${BASE}/decks`, { channel: socialChatChannel(channel), ...input }, undefined, doFetch);
 /** The new-deck page, for one conversation (or none: the page asks). */
+/** A row of the /social/decks list: a deck the reader may open; `owner` says they built it and may delete it. */
+export interface SocialDeckListRow {
+  id: string; channel: string; source: string; title: string; headRevisionId: string | null; updatedAt: string; owner: boolean; builtBy: string;
+}
+/** CO-6: the decks the reader built plus those of conversations they are a current member of, newest first. */
+export const socialDeckListPath = `${BASE}/decks?scope=readable`;
+/** Deletes a deck the reader built (the server refuses anyone else); its versions go with it. */
+export async function deleteSocialDeck(deckId: string, doFetch: Fetch = fetch): Promise<void> {
+  const res = await doFetch(`${BASE}/decks/${encodeURIComponent(deckId)}`, { method: 'DELETE', credentials: 'include' });
+  if (res.ok) return;
+  let message = res.status === 403 ? 'Only the person who built this deck can delete it.' : 'The deck could not be deleted.';
+  try { const body = await res.json() as { error?: unknown }; if (typeof body.error === 'string' && body.error.trim()) message = body.error.trim(); } catch { /* not JSON */ }
+  throw new DeckApiError(res.status, message);
+}
+/** The rows whose title or conversation matches the search. */
+export function filterSocialDecks(rows: readonly SocialDeckListRow[], query: string): SocialDeckListRow[] {
+  const want = query.trim().toLowerCase();
+  return want ? rows.filter((r) => r.title.toLowerCase().includes(want) || r.source.toLowerCase().includes(want)) : [...rows];
+}
+
 export const socialNewDeckPage = (channel?: string) => `/social/decks/new${channel ? `?channel=${encodeURIComponent(channel)}` : ''}`;
 export const getSocialDeck = api.getDeck;
 export const getSocialDeckSpec = api.getRevisionSpec;

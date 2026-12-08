@@ -65,6 +65,7 @@ const SocialConfigurationPage = lazy(() => import('./pages/social/ConfigurationP
 const SocialWorkGraphPage = lazy(() => import('./pages/social/WorkGraphPage'));
 const SocialDeckPage = lazy(() => import('./pages/social/decks/SocialDeckPage'));
 const SocialNewDeckPage = lazy(() => import('./pages/social/decks/NewSocialDeckPage'));
+const SocialDecksListPage = lazy(() => import('./pages/social/decks/SocialDecksListPage'));
 const PipelinesLayout = lazy(() => import('./pages/pipelines/PipelinesLayout'));
 const PipelinesRunsPage = lazy(() => import('./pages/pipelines/RunsPage'));
 const PipelinesRunDetailPage = lazy(() => import('./pages/pipelines/RunDetailPage'));
@@ -458,6 +459,7 @@ export function App() {
             {/* The work graph: open to every social role (ViewSocial), like /api/social/work-graph. */}
             <Route path="work-graph" element={<Page element={<SocialWorkGraphPage />} />} />
             <Route path="configuration" element={<Page element={<SocialConfigurationPage />} />} />
+            <Route path="decks" element={<Page element={<SocialDecksListPage />} />} />
             <Route path="decks/new" element={<Page element={<SocialNewDeckPage />} />} />
             <Route path="decks/:deckId" element={<Page element={<SocialDeckPage />} />} />
             {/* Social settings was a registration stub (UX walk D): presence and do-not-disturb live on Profile, so the old URL lands there. */}

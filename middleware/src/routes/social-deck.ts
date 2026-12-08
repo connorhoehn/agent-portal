@@ -6,7 +6,8 @@
 //   POST /commands/deck/run               {channel, text}  202 {runId, pipelineId, card}
 //   GET  /commands/deck/runs/:id          the requester's own run
 //   POST /commands/deck/runs/:id/save     PostMessage; the ONLY write for a --preview run
-//   GET  /decks?channel=                  the caller's own decks
+//   GET  /decks?channel=&scope=readable   the caller's own decks (+ their conversations' decks with scope=readable)
+//   DELETE /decks/:id                     the owner only (deckWriteAuthority 'delete'); the versions go with it
 //   GET  /decks/:id                       owner, or a CURRENT member of the source conversation
 //   GET  /decks/:id/revisions/:rid/spec   same read authority
 //   POST /decks/:id/revisions             deckWriteAuthority (PostMessage + current member); CAS 409
@@ -204,11 +205,41 @@ const h = makeDeckHandlers<DeckAccess>({
   chartReports: () => Promise.resolve({ reports: [] }),
 });
 
+/**
+ * The caller's decks; `?scope=readable` adds the decks of conversations they are a CURRENT member of (the same read
+ * rule as GET /decks/:id), each marked with whether the caller owns it and so may delete it.
+ */
 socialDeckRouter.get('/decks', asyncHandler(async (req, res) => {
   const userId = await socialSubject(req, 'ViewSocial');
   const channel = typeof req.query['channel'] === 'string' && req.query['channel'] ? req.query['channel'] : undefined;
-  const rows = await decks.socialDeckStore.listOwned(userId, channel);
-  res.json(rows.map(d => ({ id: d.id, channel: d.channel, title: d.title, headRevisionId: d.headRevisionId, updatedAt: d.updatedAt })));
+  const owned = await decks.socialDeckStore.listOwned(userId, channel);
+  let rows = owned;
+  if (req.query['scope'] === 'readable') {
+    const others = (await decks.socialDeckStore.listDecks(channel)).filter(d => d.createdBy !== userId);
+    const member = new Map<string, boolean>();
+    for (const c of new Set(others.map(d => d.channel))) {
+      try { await chatAccess(req, c, 'ViewSocial'); member.set(c, true); }
+      catch (error) { if (error instanceof AppError && [401, 403, 404].includes(error.status)) member.set(c, false); else throw error; }
+    }
+    rows = [...owned, ...others.filter(d => member.get(d.channel))].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  }
+  // The builder by name (never an id); someone the directory no longer knows reads as "A former member".
+  const names = new Map<string, string>();
+  for (const sub of new Set(rows.map(d => d.createdBy))) {
+    names.set(sub, await getUser(sub).then(u => u?.displayName || 'A former member', () => 'A former member'));
+  }
+  res.json(rows.map(d => ({
+    id: d.id, channel: d.channel, source: conversationLabel(d.channel), title: d.title, headRevisionId: d.headRevisionId,
+    updatedAt: d.updatedAt, owner: d.createdBy === userId, builtBy: names.get(d.createdBy) ?? 'A former member',
+  })));
+}));
+
+/** Delete: a reader who is not the owner is refused by the write rule (`delete`: only the person who built it). */
+socialDeckRouter.delete('/decks/:id', asyncHandler(async (req, res) => {
+  const access = await readableDeck(req, req.params['id']);
+  const { sub } = await deckWriteAuthority('social', { tenant: 'social', channel: access.deck.channel, ownerId: access.deck.createdBy }, req, 'delete');
+  if (!await decks.socialDeckStore.deleteOwned(access.deck.id, sub)) throw new NotFoundError('deck not found');
+  res.status(204).end();
 }));
 
 // Templates and the layout gallery (docs/deck-edit-operations.md): any Social reader.

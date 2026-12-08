@@ -153,6 +153,7 @@ export const NAVIGATE_PAGE_IDS: ReadonlyArray<{ id: string; tenants: readonly st
   { id: 'teams', tenants: ['social'] },
   { id: 'profile', tenants: ['social'] },
   { id: 'recordings', tenants: ['social'] },
+  { id: 'decks', tenants: ['social'] },
   { id: 'meetings', tenants: ['social'] },
   { id: 'work-graph', tenants: ['social'] },
   { id: 'deck-templates', tenants: ['social'] },

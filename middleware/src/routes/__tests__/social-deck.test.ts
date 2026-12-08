@@ -576,3 +576,28 @@ describe('social deck — template reads, the layout gallery and a checked propo
     expect((await request(app).get(`/api/chat/decks/${made.body.deckId}`).set(await auth('u-sana'))).body.activeRevisionId).toBe(made.body.revisionId);
   });
 });
+
+// CO-6: the /social/decks list and delete.
+describe('social deck — the readable list and delete', () => {
+  it('a member lists the conversation\'s decks as not theirs; only the owner deletes, and the deck and its versions are gone', async () => {
+    const made = await request(app).post('/api/chat/decks').set(await auth('u-sana')).send({ channel: CHANNEL, templateId: 'proposal', title: 'Van lease' });
+    expect(made.status).toBe(201);
+    const id = made.body.deckId as string;
+    const mine = (await request(app).get('/api/chat/decks?scope=readable').set(await auth('u-sana'))).body as Array<{ id: string; owner: boolean; source: string }>;
+    expect(mine.find(d => d.id === id)).toMatchObject({ owner: true });
+    const theirs = (await request(app).get('/api/chat/decks?scope=readable').set(await auth('u-theo'))).body as Array<{ id: string; owner: boolean }>;
+    expect(theirs.find(d => d.id === id)).toMatchObject({ owner: false });
+    expect((await listDecks('u-theo')).body.map((d: { id: string }) => d.id)).not.toContain(id);
+    const outsider = (await request(app).get('/api/chat/decks?scope=readable').set(await auth('u-outsider'))).body as Array<{ id: string }>;
+    expect(Array.isArray(outsider) ? outsider.map(d => d.id) : []).not.toContain(id);
+
+    expect((await request(app).delete(`/api/chat/decks/${id}`).set(await auth('u-theo'))).status).toBe(403);
+    expect((await request(app).delete(`/api/chat/decks/${id}`).set(await auth('u-outsider'))).status).toBeGreaterThanOrEqual(403);
+    expect((await getDeck('u-sana', id)).status).toBe(200);
+    expect((await request(app).delete(`/api/chat/decks/${id}`).set(await auth('u-sana'))).status).toBe(204);
+    expect((await getDeck('u-sana', id)).status).toBe(404);
+    expect(socialDeckRevisionsFixture.rows().some(r => r.deckId === id)).toBe(false);
+    expect(socialDecksFixture.rows().some(d => d.id === id)).toBe(false);
+    expect((await request(app).delete(`/api/chat/decks/${id}`).set(await auth('u-sana'))).status).toBe(404);
+  });
+});

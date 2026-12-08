@@ -219,6 +219,7 @@ export const NAVIGATE_PAGES: ReadonlyArray<{ id: string; path: string; tenants: 
   { id: 'teams', path: '/social/teams', tenants: ['social'] },
   { id: 'profile', path: '/social/profile', tenants: ['social'] },
   { id: 'recordings', path: '/social/recordings', tenants: ['social'] },
+  { id: 'decks', path: '/social/decks', tenants: ['social'] },
   { id: 'meetings', path: '/social/meetings', tenants: ['social'] },
   { id: 'work-graph', path: '/social/work-graph', tenants: ['social'] },
   { id: 'deck-templates', path: '/social/decks/new', tenants: ['social'] },
