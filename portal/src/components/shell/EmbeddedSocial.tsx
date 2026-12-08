@@ -305,10 +305,8 @@ function SocialEntryRow({ social }: { social: EmbeddedSocialContextValue }) {
   return <Inline gap="sm" align="center" wrap={false} className="shrink-0" data-testid="shell-social-bar">
     <Inline gap="none" align="center" wrap={false}>
       <Button variant="ghost" size="sm" onClick={openSocial} title="Social — Alt-click for the quick message panel"
-        aria-pressed={messagesOn} data-testid="shell-social-open">
-        {/* Below 40rem the footer is one row: the label gives way to the icon (the button keeps its name). */}
-        <Inline gap="xs" align="center" wrap={false}><ChatIcon size={16} /><T className="max-sm:sr-only">Social</T></Inline>
-      </Button>
+        // Below 40rem the footer is one row: the label gives way to the icon (the button keeps its name).
+        aria-pressed={messagesOn} icon={<ChatIcon size={16} />} labelHiddenBelow="sm" data-testid="shell-social-open">Social</Button>
       {socialRole && showSocialTenantDoor(session?.tenant, true) && <IconButton variant="ghost" size="sm" aria-label="Open the Social tenant" title="Open the Social tenant (reloads the app)"
         icon={<ExternalLinkIcon size={14} />} onClick={() => void enterContext('social', socialRole, '/social/channels')}
         className="max-sm:hidden" data-testid="shell-social-workspace" />}
