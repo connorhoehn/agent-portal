@@ -152,3 +152,22 @@ export function computersRedirect(search: string): string {
   const q = next.toString();
   return q ? `/iq/computers?${q}` : '/iq/computers';
 }
+
+/** The part of an initiative the start section needs: its name and its budget, where one is set. */
+export interface StartLabInitiative { name: string; budgetUsd?: number; spentUsd?: number }
+
+const usd = (n: number) => `$${n.toFixed(2)}`;
+
+/**
+ * W-13 (WB-56): who pays for a lab machine and who sees it, said before it starts. Charging a
+ * machine to an initiative shares it with that initiative's people; with none it is the
+ * starter's alone.
+ */
+export function startLabWho(initiative: StartLabInitiative | null): string[] {
+  const idle = 'Nothing runs or costs until you send it a command or a task, and it stops by itself when left idle.';
+  if (!initiative) return ['Charged to no initiative: only you will see it, and its spend counts against no initiative budget.', idle];
+  const budget = initiative.budgetUsd != null
+    ? `${initiative.name} has spent ${usd(initiative.spentUsd ?? 0)} of ${usd(initiative.budgetUsd)} this period.`
+    : `${initiative.name} has no budget set.`;
+  return [`Charged to ${initiative.name}: everyone on that initiative will see it and can stop it.`, budget, idle];
+}

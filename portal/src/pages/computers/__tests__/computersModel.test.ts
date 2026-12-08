@@ -1,7 +1,7 @@
 // Run with:  cd portal && node --test 'src/pages/computers/__tests__/computersModel.test.ts'
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { computerRows, computersRedirect, filterComputers, localRow, labRow } from '../computersModel.ts';
+import { computerRows, computersRedirect, filterComputers, localRow, labRow, startLabWho } from '../computersModel.ts';
 import { computersCommandAdapter } from '../computersCommands.ts';
 import { runsListHref } from '../../iq/runsModel.ts';
 
@@ -58,4 +58,13 @@ test('commands search, filter by kind, refresh and open by exact name; they neve
   assert.deepEqual(calls, ['kind:lab', 'open:local:n-1']);
   for (const text of ['stop alpha-1', 'start a lab machine', 'unpair Laptop', 'pair a machine']) await assert.rejects(async () => adapter.execute(text));
   assert.equal(calls.length, 2);
+});
+
+test('W-13 WB-56: starting a lab machine says who pays and who sees it', () => {
+  const none = startLabWho(null);
+  assert.match(none[0]!, /only you will see it/);
+  const funded = startLabWho({ name: 'Payments', budgetUsd: 20, spentUsd: 3.5 });
+  assert.match(funded[0]!, /Charged to Payments: everyone on that initiative/);
+  assert.equal(funded[1], 'Payments has spent $3.50 of $20.00 this period.');
+  assert.equal(startLabWho({ name: 'Payments' })[1], 'Payments has no budget set.');
 });

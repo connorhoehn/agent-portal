@@ -12,8 +12,9 @@ import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import {
   Banner, Button, Chip, CloseIcon, CollectionToolbar, ConfirmDialog, DataTable, DetailSection,
-  EmptyState, EntityCell, IconButton, Inline, InlineAlert, MetaLine, PauseCircleIcon, Stack, Switch, T, type DataTableColumn,
+  EmptyState, EntityCell, IconButton, Inline, InlineAlert, MetaLine, PauseCircleIcon, Stack, Switch, T, TrashIcon, type DataTableColumn,
 } from '@connorhoehn/ui-components/shared';
+import { InlineEditableText } from '@connorhoehn/ui-components';
 import { ComputerWorkspace, useComputeOptional } from '@connorhoehn/ui-components/compute';
 import { CollectionCommandPage } from '../../components/collections/CollectionCommandPage';
 import { CollectionCommandHost } from '../../components/collections/CollectionCommandHost';
@@ -36,6 +37,7 @@ import { computerRows, filterComputers, KIND_LABEL, LOCAL_KEY_PREFIX, type Compu
 import { READ_ONLY_REASON, refuseInstruction } from './devboxReadOnly';
 import { createLabInstructRoute, fetchLabTask } from './labInstruct';
 import { SessionAnswers } from './SessionAnswers';
+import { StartLabSection } from './StartLabSection';
 
 const KIND_OPTIONS = [
   { value: '', label: 'All computers' },
@@ -79,6 +81,11 @@ export default function ComputersPage() {
   const [unpairBusy, setUnpairBusy] = useState<string | null>(null);
   const [stopBusy, setStopBusy] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
+  // W-13 (WB-56): Start asks for an initiative first; Stop and Remove are confirmed.
+  const [startOpen, setStartOpen] = useState(false);
+  const [stopTarget, setStopTarget] = useState<ComputerRow | null>(null);
+  const [removeTarget, setRemoveTarget] = useState<ComputerRow | null>(null);
+  const [removeBusy, setRemoveBusy] = useState(false);
 
   const nodes = useMemo(
     () => (nodesData?.nodes ?? []).map((n) => (n.id in pendingAccept ? { ...n, acceptJobs: pendingAccept[n.id]! } : n)),
@@ -137,17 +144,46 @@ export default function ComputersPage() {
   const stopLab = async (row: ComputerRow) => {
     if (!compute || !row.sessionId || stopBusy) return;
     setStopBusy(row.key);
-    try { await compute.stop(row.sessionId); await compute.refresh(); } catch (e) {
+    try { await compute.stop(row.sessionId); await compute.refresh(); setStopTarget(null); } catch (e) {
       toastError(null, `Could not stop ${row.name}`, e instanceof Error ? e.message : 'request failed');
     }
     setStopBusy(null);
   };
 
-  const startLab = async () => {
+  // A stopped lab machine can be taken off the list; its workspace is kept server-side.
+  const removeLab = async (row: ComputerRow) => {
+    if (!compute || removeBusy) return;
+    setRemoveBusy(true);
+    try {
+      await compute.remove(row.key);
+      await compute.refresh();
+      setRemoveTarget(null);
+      if (selectedKey === row.key) setParam('computer', null);
+    } catch (e) {
+      toastError(null, `Could not remove ${row.name}`, e instanceof Error ? e.message : 'request failed');
+    }
+    setRemoveBusy(false);
+  };
+
+  // W-13 (WB-57): rename in place, so two laptops with one hostname can be told apart.
+  const renameLocal = async (node: ComputeNode, label: string) => {
+    const res = await writeJson<ComputeNode>(`/api/local-compute/nodes/${node.id}`, 'PATCH', { label });
+    if (!res.ok) toastError(null, `Could not rename ${node.label}`, res.error ?? 'request failed');
+    await refreshNodes();
+  };
+  const renameLab = async (row: ComputerRow, label: string) => {
+    if (!compute) return;
+    try { await compute.rename(row.key, label); await compute.refresh(); } catch (e) {
+      toastError(null, `Could not rename ${row.name}`, e instanceof Error ? e.message : 'request failed');
+    }
+  };
+
+  const startLab = async (projectId: string | null) => {
     if (!compute || starting) return;
     setStarting(true);
     try {
-      const created = await compute.create();
+      const created = await compute.create(projectId ? { projectId } : undefined);
+      setStartOpen(false);
       setParam('computer', created.id);
     } catch (e) {
       toastError(null, 'Could not start a lab machine', e instanceof Error ? e.message : 'request failed');
@@ -209,18 +245,30 @@ export default function ComputersPage() {
             </Inline>
           );
         }
-        return canDriveLab && r.stoppable ? (
+        if (!canDriveLab) return null;
+        return (
           <Inline gap="xs" align="center" justify="end" wrap={false}>
-            <IconButton
-              size="sm"
-              icon={<PauseCircleIcon />}
-              disabled={stopBusy === r.key}
-              onClick={(e) => { e.stopPropagation(); void stopLab(r); }}
-              aria-label={`Stop ${r.name}`}
-              title={stopBusy === r.key ? 'Stopping…' : 'Stop'}
-            />
+            {r.stoppable ? (
+              <IconButton
+                size="sm"
+                icon={<PauseCircleIcon />}
+                disabled={stopBusy === r.key}
+                onClick={(e) => { e.stopPropagation(); setStopTarget(r); }}
+                aria-label={`Stop ${r.name}`}
+                title={stopBusy === r.key ? 'Stopping…' : 'Stop'}
+              />
+            ) : (
+              <IconButton
+                size="sm"
+                icon={<TrashIcon />}
+                disabled={removeBusy && removeTarget?.key === r.key}
+                onClick={(e) => { e.stopPropagation(); setRemoveTarget(r); }}
+                aria-label={`Remove ${r.name}`}
+                title="Remove"
+              />
+            )}
           </Inline>
-        ) : null;
+        );
       },
     },
   ];
@@ -233,7 +281,7 @@ export default function ComputersPage() {
     <Inline gap="xs" align="center">
       {mayReadRuns && <Button size="sm" variant="link" onClick={() => navigate(runsListHref({ executor: 'local' }))} data-testid="local-runs-link">Runs on your machines</Button>}
       {canPair && <Button size="sm" variant="secondary" onClick={() => setPairOpen(true)} disabled={pairOpen}>Pair a machine</Button>}
-      {canDriveLab && <Button size="sm" variant="primary" disabled={starting} onClick={() => { void startLab(); }}>{starting ? 'Starting…' : 'Start a lab machine'}</Button>}
+      {canDriveLab && <Button size="sm" variant="primary" disabled={starting || startOpen} onClick={() => setStartOpen(true)}>{starting ? 'Starting…' : 'Start a lab machine'}</Button>}
     </Inline>
   );
 
@@ -258,6 +306,13 @@ export default function ComputersPage() {
           {labError && <InlineAlert tone="warning">The lab's machines could not be read ({labError}); the list below shows your paired machines only.</InlineAlert>}
           {acceptError && <Banner variant="error">{acceptError}</Banner>}
           <PairMachineSection open={pairOpen} onClose={() => setPairOpen(false)} onPaired={() => { void refreshNodes(); }} />
+          <StartLabSection
+            open={startOpen && canDriveLab}
+            projects={compute?.projects ?? []}
+            starting={starting}
+            onStart={(projectId) => { void startLab(projectId); }}
+            onClose={() => setStartOpen(false)}
+          />
 
           {nothingAtAll ? (
             <EmptyState
@@ -297,6 +352,10 @@ export default function ComputersPage() {
 
           {selectedRow?.kind === 'local' && selectedNode && (
             <DetailSection data-testid="computer-detail" title={selectedNode.label} hint={KIND_LABEL.local} actions={<Button size="sm" variant="ghost" onClick={() => setParam('computer', null)}>Close</Button>}>
+              {canPair && (
+                <InlineEditableText label="Name" required maxLength={80} value={selectedNode.label}
+                  onCommit={(v) => { if (v.trim() && v !== selectedNode.label) void renameLocal(selectedNode, v.trim()); }} data-testid="computer-rename" />
+              )}
               <LocalMachineDetail
                 node={selectedNode}
                 runs={runs}
@@ -312,6 +371,10 @@ export default function ComputersPage() {
           {selectedRow?.kind === 'lab' && (
             <DetailSection data-testid="computer-detail" title={selectedRow.name} hint={KIND_LABEL.lab} actions={<Button size="sm" variant="ghost" onClick={() => setParam('computer', null)}>Close</Button>}>
               <Stack gap="sm">
+                {canDriveLab && (
+                  <InlineEditableText label="Name" required maxLength={80} value={selectedRow.name}
+                    onCommit={(v) => { if (v.trim() && v !== selectedRow.name) void renameLab(selectedRow, v.trim()); }} data-testid="computer-rename" />
+                )}
                 {labReadOnly && <InlineAlert tone="info">{READ_ONLY_REASON}</InlineAlert>}
                 <ComputerWorkspace computerId={selectedRow.key} onInstruct={labReadOnly ? refuseInstruction : instructLab} />
                 {/* Ledger W-14: what this session asked and who answered it. */}
@@ -339,6 +402,26 @@ export default function ComputersPage() {
         confirmDisabled={unpairTarget !== null && unpairBusy === unpairTarget.id}
         onConfirm={() => void handleUnpair()}
         onCancel={() => setUnpairTarget(null)}
+      />
+      <ConfirmDialog
+        open={stopTarget !== null}
+        tone="destructive"
+        title={stopTarget ? `Stop ${stopTarget.name}?` : 'Stop this machine?'}
+        body="Whatever it is running ends now, for everyone who can see it. Its files are kept, and you can remove it from the list once it has stopped."
+        confirmLabel={stopTarget && stopBusy === stopTarget.key ? 'Stopping…' : 'Stop'}
+        confirmDisabled={stopTarget !== null && stopBusy === stopTarget.key}
+        onConfirm={() => { if (stopTarget) void stopLab(stopTarget); }}
+        onCancel={() => setStopTarget(null)}
+      />
+      <ConfirmDialog
+        open={removeTarget !== null}
+        tone="destructive"
+        title={removeTarget ? `Remove ${removeTarget.name}?` : 'Remove this machine?'}
+        body="It leaves the list for everyone who could see it. Start a new lab machine when you need one again."
+        confirmLabel={removeBusy ? 'Removing…' : 'Remove'}
+        confirmDisabled={removeBusy}
+        onConfirm={() => { if (removeTarget) void removeLab(removeTarget); }}
+        onCancel={() => setRemoveTarget(null)}
       />
     </CollectionCommandPage>
   );
