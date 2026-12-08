@@ -3268,12 +3268,42 @@
     {
       "method": "GET",
       "path": "/api/library",
-      "source": "src/routes/library.ts:19"
+      "source": "src/routes/library.ts:27"
     },
     {
       "method": "GET",
       "path": "/api/library/:id",
-      "source": "src/routes/library.ts:37"
+      "source": "src/routes/library.ts:49"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/library/:id",
+      "source": "src/routes/library.ts:107"
+    },
+    {
+      "method": "POST",
+      "path": "/api/library/:id/actions/apply",
+      "source": "src/routes/library.ts:147"
+    },
+    {
+      "method": "POST",
+      "path": "/api/library/:id/actions/proposal",
+      "source": "src/routes/library.ts:126"
+    },
+    {
+      "method": "POST",
+      "path": "/api/library/:id/restore",
+      "source": "src/routes/library.ts:119"
+    },
+    {
+      "method": "POST",
+      "path": "/api/library/:id/retire",
+      "source": "src/routes/library.ts:114"
+    },
+    {
+      "method": "GET",
+      "path": "/api/library/actions",
+      "source": "src/routes/library.ts:40"
     },
     {
       "method": "GET",
@@ -3553,42 +3583,42 @@
     {
       "method": "GET",
       "path": "/api/observability/canary/library",
-      "source": "src/routes/canary-library.ts:74"
+      "source": "src/routes/canary-library.ts:76"
     },
     {
       "method": "POST",
       "path": "/api/observability/canary/library",
-      "source": "src/routes/canary-library.ts:278"
+      "source": "src/routes/canary-library.ts:283"
     },
     {
       "method": "PUT",
       "path": "/api/observability/canary/library/:promptId/draft",
-      "source": "src/routes/canary-library.ts:387"
+      "source": "src/routes/canary-library.ts:394"
     },
     {
       "method": "POST",
       "path": "/api/observability/canary/library/:promptId/invoke",
-      "source": "src/routes/canary-library.ts:593"
+      "source": "src/routes/canary-library.ts:604"
     },
     {
       "method": "POST",
       "path": "/api/observability/canary/library/:promptId/optimize",
-      "source": "src/routes/canary-library.ts:729"
+      "source": "src/routes/canary-library.ts:740"
     },
     {
       "method": "POST",
       "path": "/api/observability/canary/library/:promptId/publish",
-      "source": "src/routes/canary-library.ts:516"
+      "source": "src/routes/canary-library.ts:525"
     },
     {
       "method": "GET",
       "path": "/api/observability/canary/library/:promptId/version/:version",
-      "source": "src/routes/canary-library.ts:206"
+      "source": "src/routes/canary-library.ts:211"
     },
     {
       "method": "GET",
       "path": "/api/observability/canary/library/:promptId/versions",
-      "source": "src/routes/canary-library.ts:134"
+      "source": "src/routes/canary-library.ts:139"
     },
     {
       "method": "GET",
