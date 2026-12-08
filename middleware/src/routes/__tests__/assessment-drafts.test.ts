@@ -294,6 +294,8 @@ describe('authz and privacy', () => {
     const done = await get(bo);
     expect(done.revision).toBe(2); expect(done.phase).toBe('completed'); expect(done.revisedBy).toBe('u-ada');
     expect(done.result.summary).toContain('Revised: Shorter, lead with gaps');
+    // AT-8 (AS-16): the offline mock's text is marked as a sample, never passed off as the model's.
+    expect(done.result.offline).toBe(true);
     // bo still holds revision 1: refused, and told a newer version exists
     const stale = await request(bo).post(url).send({ instruction: 'Add numbers', baseRevision: 1, requestId: 'req-00000002' });
     expect(stale.status).toBe(409); expect(stale.body.error).toMatch(/newer|first/i);

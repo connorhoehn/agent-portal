@@ -121,3 +121,9 @@ test('a 409 from accept or discard (a teammate decided first) becomes the newer-
   await assert.rejects(acceptDraft('adr-1', undefined, 1, fakeFetch(409, { error: 'Someone decided this draft first.' })), NewerVersionError);
   await assert.rejects(discardDraft('adr-1', fakeFetch(409, { error: 'This draft was already accepted' })), NewerVersionError);
 });
+
+test('AT-8 AS-16: an offline draft is credited as a sample, a model draft to the model', async () => {
+  const { draftAuthor } = await import('../evidenceDrafts.ts');
+  assert.equal(draftAuthor('Milo', true), 'Milo (offline sample, no model was called)');
+  assert.equal(draftAuthor('Milo', undefined), 'Milo (powered by Amazon Nova Pro)');
+});

@@ -50,9 +50,11 @@ export interface DraftSource {
   existing_questions: string[];
 }
 export interface SummaryBullet { text: string; sourceSpans: EvidenceSpan[] }
-export interface SummaryDraft { kind: 'summary'; teamId: string; dimensionId: string; dimensionTitle: string; facts: DraftFacts; summary: string; bullets: SummaryBullet[]; fallback: boolean; revisionNote?: string }
+export interface SummaryDraft { kind: 'summary'; teamId: string; dimensionId: string; dimensionTitle: string; facts: DraftFacts; summary: string; bullets: SummaryBullet[]; fallback: boolean; revisionNote?: string;
+  /** AT-8 (AS-16): written by the offline mock, not the model; the panel marks it as a sample. */
+  offline?: boolean }
 export interface QuestionDraft { text: string; criterionId: string | null; criterionText: string | null; sourceSpans: EvidenceSpan[] }
-export interface FollowupsDraft { kind: 'followups'; teamId: string; dimensionId: string; dimensionTitle: string; facts: DraftFacts; summary: string; questions: QuestionDraft[]; fallback: boolean; revisionNote?: string }
+export interface FollowupsDraft { kind: 'followups'; teamId: string; dimensionId: string; dimensionTitle: string; facts: DraftFacts; summary: string; questions: QuestionDraft[]; fallback: boolean; revisionNote?: string; offline?: boolean }
 export type DraftResult = SummaryDraft | FollowupsDraft;
 
 /** Everything the model may say about a dimension, from the provider and nowhere else. */
@@ -233,7 +235,7 @@ export async function draftExecutor(ctx: FlowExecutionContext): Promise<{ result
   }
   steps = withStatus(withStatus(steps, 'draft', 'completed'), 'check', 'running');
   await ctx.report(steps);
-  const base = { teamId, dimensionId, dimensionTitle: source.title, facts: source.facts };
+  const base = { teamId, dimensionId, dimensionTitle: source.title, facts: source.facts, ...(config.mock.agentcore ? { offline: true } : {}) };
   if (revision && prior && envelope === null) {
     // A failed revision keeps the draft the assessors already have, and says so.
     return { result: { ...prior, revisionNote: 'The revision could not be generated, so the earlier draft is unchanged.' } as DraftResult, progress: withStatus(steps, 'check', 'completed') };

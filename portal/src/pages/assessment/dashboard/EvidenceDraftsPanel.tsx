@@ -13,7 +13,7 @@ import { useFlowRun } from '../../../hooks/useFlowRun';
 import { isDocumentHidden } from '../../../hooks/pollSchedule';
 import { Can, useCapabilities } from '../../../lib/capabilities';
 import {
-  MAX_POLLS, NewerVersionError, acceptDraft, acceptPayload, acceptSummary, savedLine, agentRunStatusOf, canAccept, canRevise, commandOf, discardDraft, factsLine, fetchDraft,
+  MAX_POLLS, NewerVersionError, acceptDraft, acceptPayload, acceptSummary, draftAuthor, savedLine, agentRunStatusOf, canAccept, canRevise, commandOf, discardDraft, factsLine, fetchDraft,
   isLive, isNewer, isTerminal, kindLabel, listDrafts, newRequestId, pollDelayMs, reviseDraft, startDraft, summaryMarkdown, type DraftView,
 } from './evidenceDrafts';
 import { ASSISTANT_NAME } from '../../../lib/assistantName.ts';
@@ -101,6 +101,7 @@ function DraftCard({ runId, onGone, onAccepted, listed, onRefresh, notice }: Dra
       <Stack gap="sm">
         <Inline gap="xs" align="center" wrap>
           <Chip tone="warning" size="xs" uppercase>Draft</Chip>
+          {draft?.result?.offline && <Chip tone="neutral" size="xs" title="Written by the offline mock from this dimension's facts; no model was called and nothing was spent." data-testid="evidence-draft-offline">Offline sample</Chip>}
           <MetaLine size="sm" items={[draft ? `${kindLabel(draft.kind)} · version ${draft.revision}` : 'Starting', 'Shared with assessors on this team until someone adds or discards it']} />
         </Inline>
         <AgentRunCard runId={runId} instruction={draft ? kindLabel(draft.kind) : 'Draft'} agentName={ASSISTANT_NAME}
@@ -134,7 +135,7 @@ function DraftCard({ runId, onGone, onAccepted, listed, onRefresh, notice }: Dra
                     {...(canResolve && chosen.length > 0 ? { onAcceptAll: () => { void accept(chosen); } } : {})}>
                     {questions.map((q, i) => (
                       <li key={i} data-testid={`evidence-draft-pick-${i}`}>
-                        <SuggestionCard kind="insert" author={`${ASSISTANT_NAME} (powered by Amazon Nova Pro)`} when={Date.parse(draft.createdAt) || null}
+                        <SuggestionCard kind="insert" author={draftAuthor(ASSISTANT_NAME, draft.result?.offline)} when={Date.parse(draft.createdAt) || null}
                           insertedBlocks={[q.text, ...q.sourceSpans.map(sp => `\u201C${sp.text}\u201D`)]}
                           {...(q.criterionText ? { context: `Closes: ${q.criterionText}` } : {})}
                           {...(canResolve ? {

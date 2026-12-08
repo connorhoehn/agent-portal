@@ -12,7 +12,15 @@ export interface EvidenceSpan { evidenceId: string; text: string }
 export interface DraftFacts { verifiedLevel: number | null; claimedLevel: number | null; targetLevel: number; openClaim: boolean; evidenceCount: number }
 export interface SummaryBullet { text: string; sourceSpans: EvidenceSpan[] }
 export interface QuestionDraft { text: string; criterionId: string | null; criterionText: string | null; sourceSpans: EvidenceSpan[] }
-interface ResultBase { revisionNote?: string; teamId: string; dimensionId: string; dimensionTitle: string; facts: DraftFacts; summary: string; fallback: boolean }
+interface ResultBase {
+  revisionNote?: string; teamId: string; dimensionId: string; dimensionTitle: string; facts: DraftFacts; summary: string; fallback: boolean;
+  /** AT-8 (AS-16): written offline by the mock, not the model. */
+  offline?: boolean;
+}
+
+/** AT-8 (AS-16): who a draft's suggestion is credited to: the model, or an offline sample. */
+export const draftAuthor = (assistant: string, offline: boolean | undefined): string =>
+  offline ? `${assistant} (offline sample, no model was called)` : `${assistant} (powered by Amazon Nova Pro)`;
 export interface SummaryDraft extends ResultBase { kind: 'summary'; bullets: SummaryBullet[] }
 export interface FollowupsDraft extends ResultBase { kind: 'followups'; questions: QuestionDraft[] }
 export interface DraftView {
