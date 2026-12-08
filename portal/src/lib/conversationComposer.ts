@@ -8,7 +8,9 @@
 import * as client from '@connorhoehn/realtime-modules/client';
 import { ComposerSurface } from '@connorhoehn/ui-components/shared';
 import { attachmentOnlyText, createConversationComposer, useConversationUploads } from '@connorhoehn/ui-components/social/rich-composer';
-import { createElement, useCallback, useEffect, useMemo, useState, type ComponentProps } from 'react';
+import { createElement, useCallback, useEffect, useMemo, useRef, useState, type ComponentProps, type Ref } from 'react';
+import type { RichChatComposerHandle } from '@connorhoehn/ui-components/social/rich-composer';
+import { focusWasLost, returningFocus } from './composerFocus';
 import { useMentionCandidates } from '../components/chat/useMentionCandidates';
 import { CallBlock, callDrawn, useCallHost } from './conversationCall';
 import { attachmentMetadata } from './shareToSocial';
@@ -67,10 +69,27 @@ export function ConversationComposer(props: ComponentProps<typeof BoundConversat
   // Hosts rebuild `commands` every render, and the library re-derives its command bar whenever the
   // array changes: with a host that writes state per keystroke, fast typing threw "Maximum update
   // depth exceeded" (lib/stableCommands.ts). Same content, same array; functions stay current.
-  const commands = useStableCommands(props.commands);
+  const stableCommands = useStableCommands(props.commands);
   const files = useFileRules();
+  // Focus returns to the editor after a send, an Agent question or a command (AG-34): the composer
+  // disables its editor while one is pending and the browser drops focus to <body>.
+  const own = useRef<RichChatComposerHandle | null>(null);
+  const hostRef = props.composerRef;
+  const composerRef = useCallback((handle: RichChatComposerHandle | null) => {
+    own.current = handle;
+    assignRef(hostRef, handle);
+  }, [hostRef]);
+  const refocus = useCallback(() => {
+    // After the editor is enabled again: a frame for the library's re-render, then only if nothing took focus.
+    setTimeout(() => { if (focusWasLost(typeof document === 'undefined' ? undefined : document)) own.current?.focus(); }, 60);
+  }, []);
+  const commands = useMemo(() => stableCommands?.map((c) => ({ ...c, run: returningFocus(c.run, refocus) })), [stableCommands, refocus]);
+  const onAgent = useMemo(() => props.onAgent && returningFocus(props.onAgent, refocus), [props.onAgent, refocus]);
+  const chat = useMemo(() => props.chat && { ...props.chat, sendMessage: returningFocus(props.chat.sendMessage, refocus) }, [props.chat, refocus]);
   const status = files.refusal ? { text: files.refusal, tone: 'danger' as const, wrap: true, onDismiss: files.dismiss, 'data-testid': 'composer-file-refused' } : props.status;
-  return createElement(ComposerSurface, null, createElement(BoundConversationComposer, { ...files.props, ...props, console: false,
+  return createElement(ComposerSurface, null, createElement(BoundConversationComposer, { ...files.props, ...props, console: false, composerRef,
+    ...(onAgent ? { onAgent } : {}),
+    ...(chat ? { chat } : {}),
     ...(status ? { status } : {}),
     ...(commands ? { commands } : {}),
     // A central/external input needs the same directory as a thread's input.
@@ -81,6 +100,11 @@ export function ConversationComposer(props: ComponentProps<typeof BoundConversat
     callBlock: carriesCall ? createElement(CallBlock, { placement: 'composer', compact: true }) : props.callBlock,
     className: [props.className, carriesCall && 'conversation-call-composer'].filter(Boolean).join(' '),
   }));
+}
+
+function assignRef<T>(ref: Ref<T> | undefined, value: T | null) {
+  if (typeof ref === 'function') ref(value);
+  else if (ref) (ref as { current: T | null }).current = value;
 }
 
 /** Resolves a bearer-authenticated attachment download to an <img>-usable source (a thread's images). */
