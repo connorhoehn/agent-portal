@@ -71,7 +71,7 @@ import { HttpError, sendJson } from '../lib/writeJson';
 import type { BotRun } from './bots/BotsPage';
 import { AddNoteForm, LinkDecisionForm } from './project-detail/BriefForms';
 import { briefFacts } from './project-detail/briefModel';
-import { workflowPrompt, type ComposerSetup, type ComposerSubject } from './project-detail/composerPrompts';
+import { changePlaceholder, workflowPrompt, type ComposerSetup, type ComposerSubject } from './project-detail/composerPrompts';
 import { ContributorsTable } from './project-detail/ContributorsTable';
 import { DecisionQueue } from './project-detail/DecisionQueue';
 import { InitiativeOverview } from './project-detail/InitiativeOverview';
@@ -303,6 +303,8 @@ function ProjectDetailPage() {
 
   const [actionDraft, setActionDraft] = useState<{ text: string; n: number } | null>(null);
   const pickAction = useCallback((text: string) => { setActionDraft(previous => ({ text, n: (previous?.n ?? 0) + 1 })); }, []);
+  // CO-2: whether this person can apply the agent's proposals here (the actions read), for the composer's placeholder.
+  const [canChange, setCanChange] = useState<boolean | null>(null);
   const { data: project, isLoading: projLoading, error: projError, refresh: refreshProject } =
     useFetch<ProjectDetail>(id ? `/api/graph/projects/${encodeURIComponent(id)}` : '');
   // Ledger W-4: the header's title renames the initiative, for those its read says may.
@@ -831,7 +833,7 @@ function ProjectDetailPage() {
   const actionSetup = actionDraft && !composerSetup ? { draft: actionDraft.text, draftKey: `initiative:${project.id}:action:${actionDraft.n}` } : undefined;
   const composer = (
     <>
-    <RecordActionCommands projectId={project.id} onPick={pickAction} />
+    <RecordActionCommands projectId={project.id} onPick={pickAction} onCanChange={setCanChange} />
     <InitiativeComposer
       subject={subject}
       // W-16: an instruction the page put in the item's composer ("Ask: add context", "New story …") keeps the
@@ -847,7 +849,7 @@ function ProjectDetailPage() {
       defaultMode="agent"
       expanded={!narrowWindow}
       dock={<Stack gap="none" className="max-h-64 overflow-y-auto">{initiativeCall.dock}</Stack>}
-      setup={{ draft: '', draftKey: `initiative:${project.id}:discussion`, ...(composerSetup ?? actionSetup) }}
+      setup={{ draft: '', draftKey: `initiative:${project.id}:discussion`, placeholder: changePlaceholder(subject.kind === 'item' ? 'item' : 'initiative', canChange), ...(composerSetup ?? actionSetup) }}
       // Chat → the Discussion posts to the same conversation the pane shows: the bound channel, else the thread.
       conversation={initiativeThread}
       discussionLabel={discussion.kind === 'loading' ? 'Initiative discussion' : discussion.label}

@@ -93,6 +93,17 @@ describe('the registry', () => {
   });
 });
 
+describe('whether this person can change anything here (the composer\'s placeholder)', () => {
+  it('says yes to the initiative\'s people and its owner, and no to a member on no initiative', async () => {
+    const read = (app: express.Express) => request(app).get(`/api/graph/projects/${INIT}/actions`);
+    expect((await read(vera())).body).toMatchObject({ canChange: true });
+    expect((await read(nora())).body).toMatchObject({ canChange: true });
+    const theoRead = (await read(theo())).body;
+    expect(theoRead.canChange).toBe(false);
+    expect(theoRead.actions.length).toBeGreaterThan(0);
+  });
+});
+
 describe('the mock mapper', () => {
   it('tells an instruction from a question', () => {
     expect(looksLikeInstruction(MOVE)).toBe(true);

@@ -9,13 +9,14 @@ import { listRecordActions, paletteActions, type RecordActionInfo } from './reco
 const RECORD_WORDS: Record<string, string> = { work_item: 'work item', decision: 'decision', initiative: 'initiative' };
 
 /** The registry's actions as palette rows, registered in one call (ui-components 2.554.0 useRegisterCommands). */
-export function RecordActionCommands({ projectId, onPick }: { projectId: string; onPick: (starter: string) => void }) {
+/** `onCanChange` hears whether this person can apply any of them here, so the composer's placeholder can say so. */
+export function RecordActionCommands({ projectId, onPick, onCanChange }: { projectId: string; onPick: (starter: string) => void; onCanChange?: (canChange: boolean | null) => void }) {
   const [actions, setActions] = useState<RecordActionInfo[]>([]);
   useEffect(() => {
     let live = true;
-    void listRecordActions(projectId).then(list => { if (live) setActions(list); });
+    void listRecordActions(projectId).then(read => { if (live) { setActions(read.actions); onCanChange?.(read.canChange); } });
     return () => { live = false; };
-  }, [projectId]);
+  }, [projectId, onCanChange]);
   useRegisterCommands(useMemo<Command[]>(() => paletteActions(actions).map(action => ({
     id: `record-action:${action.name}`,
     label: `Ask the agent: ${action.label}`,

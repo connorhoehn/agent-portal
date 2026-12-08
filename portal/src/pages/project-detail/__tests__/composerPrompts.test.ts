@@ -7,8 +7,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
-  askHref, commandIn, composerCommands, composerScope, composerPageReference, composerSetup, itemPrefill, workflowMenu, workflowMenuRows, workflowPrompt,
-  type ComposerSubject,
+  askHref, changePlaceholder, commandIn, composerCommands, composerScope, composerPageReference, composerSetup, itemPrefill, workflowMenu, workflowMenuRows, workflowPrompt,
+  INITIATIVE_PLACEHOLDER, ITEM_PLACEHOLDER, type ComposerSubject,
 } from '../composerPrompts.ts';
 import { briefFacts } from '../briefModel.ts';
 import { workRows } from '../workListModel.ts';
@@ -170,4 +170,11 @@ test('an item linked to a pending decision but not marked blocked offers "What d
   assert.equal(workflowMenuRows(decided).find((r) => r.id === 'unblock')?.disabled, true);
   // A blocked item keeps "Unblock this item".
   assert.equal(workflowMenuRows(itemSubject).find((r) => r.id === 'unblock')?.label, 'Unblock this item');
+});
+
+test('CO-2: the placeholder says the person can say what to change, or can only read, and claims neither when unknown', () => {
+  assert.equal(changePlaceholder('initiative', true), 'Ask about this initiative, or say what to change…');
+  assert.equal(changePlaceholder('item', false), 'Ask about this work item; you can read it here but not change it…');
+  assert.equal(changePlaceholder('initiative', null), INITIATIVE_PLACEHOLDER);
+  assert.equal(changePlaceholder('item', null), ITEM_PLACEHOLDER);
 });

@@ -76,6 +76,18 @@ export const INITIATIVE_PLACEHOLDER = 'Ask about this initiative…';
 export const ITEM_PLACEHOLDER = 'Ask about this work item…';
 
 /**
+ * Ledger CO-2: the placeholder once the actions read says whether this person can apply the
+ * agent's proposals here. Yes: they can ask, or say what to change. No: the agent only advises.
+ * Not known (the read failed or is pending): the plain placeholder, which claims neither.
+ */
+export function changePlaceholder(kind: 'initiative' | 'item', canChange: boolean | null): string {
+  const what = kind === 'item' ? 'this work item' : 'this initiative';
+  if (canChange === true) return `Ask about ${what}, or say what to change…`;
+  if (canChange === false) return `Ask about ${what}; you can read it here but not change it…`;
+  return kind === 'item' ? ITEM_PLACEHOLDER : INITIATIVE_PLACEHOLDER;
+}
+
+/**
  * The item prefill, built from what the brief is missing:
  * no criteria + blocked → "Help me define acceptance criteria and identify
  * what Eli needs before this work can start." Unknown criteria (read pending

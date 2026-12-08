@@ -1,6 +1,7 @@
 // Ledger CO-2 (audit AG-1, AG-3, AG-8): the initiative's typed record actions.
 //
-//   GET  /api/graph/projects/:id/actions             the registry's actions (the palette and the voice list these)
+//   GET  /api/graph/projects/:id/actions             the registry's actions (the palette and the voice list these),
+//                                                    and canChange: whether this person can apply any of them here
 //   POST /api/graph/projects/:id/actions/proposal    { instruction } → a proposal card, a question, or an advise-only line; writes nothing
 //                                                     { operations: [{ action, args }] } → the same check of typed operations (the voice, AG-8)
 //   POST /api/graph/projects/:id/actions/apply       { operations: [{ action, args }], proposalId?, sessionId? } → each applied as the person through its own route
@@ -23,6 +24,8 @@ import { applyOperations, checkOperations } from '../lib/record-actions/check.js
 import { MAX_REQUEST_CHARS, proposeRecordActions, proposeTypedOperations } from '../lib/record-actions/propose.js';
 import { findProposal, listProposals, personName, recordOutcome, saveProposal, validSessionId } from '../lib/record-actions/proposals.js';
 import { memoryActor } from '../lib/memory-actor.js';
+import { stewardsInitiative } from '../lib/initiative-scope.js';
+import { ownsOrOrgWide } from '../lib/initiative-manage.js';
 
 /** Proposals being applied right now, so two clicks cannot both get past the already-applied check. */
 const applying = new Set<string>();
@@ -30,9 +33,16 @@ const applying = new Set<string>();
 export const recordActionsRouter = Router();
 const readGate = requireAction('ViewWorkItems');
 
-recordActionsRouter.get('/:id/actions', readGate, (_req, res) => {
-  res.json({ actions: actionCatalogue() });
-});
+recordActionsRouter.get('/:id/actions', readGate, asyncHandler(async (req, res) => {
+  // canChange: whether the agent's proposals here can be applied by this person at all, so the
+  // composer can say "ask, or say what to change" or that the agent only advises. It is the
+  // registry's widest authority: one of the initiative's people (every work write and the notes),
+  // or its owner and the org-wide roles (closing and reopening). Each Apply still checks its own.
+  const session = resolveSession(req);
+  const initiativeId = String(req.params['id']);
+  const canChange = !!session && (await stewardsInitiative(session, initiativeId) || await ownsOrOrgWide(session, initiativeId));
+  res.json({ actions: actionCatalogue(), canChange });
+}));
 
 recordActionsRouter.post('/:id/actions/proposal', readGate, asyncHandler(async (req, res) => {
   const session = resolveSession(req);

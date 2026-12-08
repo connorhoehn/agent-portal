@@ -109,11 +109,12 @@ export function restoredTurn(kept: KeptRecordProposal, sessionId: string): Recor
 }
 
 /** The registry's actions, for the palette (and next, the voice). */
-export async function listRecordActions(projectId: string): Promise<RecordActionInfo[]> {
-  const response = await fetch(base(projectId), { credentials: 'include' });
-  if (!response.ok) return [];
-  const body = await response.json().catch(() => null) as { actions?: RecordActionInfo[] } | null;
-  return Array.isArray(body?.actions) ? body.actions : [];
+/** The registry's actions, and whether this person can apply any of them here (null: the read failed, so say nothing). */
+export async function listRecordActions(projectId: string): Promise<{ actions: RecordActionInfo[]; canChange: boolean | null }> {
+  const response = await fetch(base(projectId), { credentials: 'include' }).catch(() => null);
+  if (!response?.ok) return { actions: [], canChange: null };
+  const body = await response.json().catch(() => null) as { actions?: RecordActionInfo[]; canChange?: unknown } | null;
+  return { actions: Array.isArray(body?.actions) ? body.actions : [], canChange: typeof body?.canChange === 'boolean' ? body.canChange : null };
 }
 
 const sentence = (s: string): string => (/[.!?]$/.test(s) ? s : `${s}.`);
