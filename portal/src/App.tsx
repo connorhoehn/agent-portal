@@ -20,7 +20,7 @@ import { LoadingState } from '@connorhoehn/ui-components/shared';
 // the chunk out of production builds (cast: this repo has no vite-env.d.ts).
 const ReferenceSheet = (import.meta as unknown as { env: { DEV: boolean } }).env.DEV ? lazy(() => import('./dev/ReferenceSheet')) : null;
 // System › Logging (G37; the Voice log of G20 is its Voice source): the dev server with the voice navigator on, as the dock itself.
-const LoggingPage = (import.meta as unknown as { env: { DEV: boolean } }).env.DEV && features.voiceLog ? lazy(() => import('./pages/logging/LoggingPage')) : null;
+const LoggingPage = features.voiceLog ? lazy(() => import('./pages/logging/LoggingPage')) : null;
 const AgentFlowPage = lazy(() => import('./pages/AgentFlowPage'));
 const AgentDetailPage = lazy(() => import('./pages/iq/AgentDetailPage'));
 const ScoresPage = lazy(() => import('./pages/ScoresPage'));
@@ -424,6 +424,8 @@ export function App() {
             </Route>
             <Route path="calls" element={<Navigate to="/assessment/communication/calls" replace />} />
             <Route path="configuration" element={<Page element={<AssessmentConfigurationPage />} />} />
+            {/* System › Logging (ledger S-6): this tenant's voice sessions; every voice tenant has it. */}
+            {LoggingPage && <Route path="logging/*" element={<Page element={<LoggingPage />} />} />}
           </Route>
         ) : (
           <Route path="assessment/*" element={<Navigate to="/" replace />} />
@@ -459,6 +461,11 @@ export function App() {
             <Route path="decks/:deckId" element={<Page element={<SocialDeckPage />} />} />
             {/* Social settings was a registration stub (UX walk D): presence and do-not-disturb live on Profile, so the old URL lands there. */}
             <Route path="settings" element={<Navigate to="/social/profile" replace />} />
+            {/* System › Logging (ledger S-6): this tenant's voice sessions; every voice tenant has it. */}
+            {LoggingPage && <Route path="logging/*" element={<Page element={<LoggingPage />} />} />}
+            {/* Milo's meetings in Social (ledger S-6: Social's calls run Milo since M-6). */}
+            <Route path="meetings" element={<MeetingAssistantGate><Page element={<MeetingsPage />} /></MeetingAssistantGate>} />
+            <Route path="meetings/:callId" element={<MeetingAssistantGate><Page element={<MeetingPage />} /></MeetingAssistantGate>} />
           </Route>
         ) : (
           <Route path="social/*" element={<Navigate to="/" replace />} />
@@ -511,7 +518,7 @@ export function App() {
             } />
             {/* Pipeline settings was a registration stub with no preferences behind it (UX walk D): the old URL lands on the shared Settings page. */}
             <Route path="settings" element={<Navigate to="/settings" replace />} />
-            {/* System › Logging in this tenant (G37b): the voice sessions and the pipeline runs it can read; dev server with the voice navigator on. */}
+            {/* System › Logging in this tenant (G37b): the voice sessions and the pipeline runs it can read; wherever the voice navigator is on. */}
             {LoggingPage && <Route path="logging/*" element={<Page element={<LoggingPage />} />} />}
           </Route>
         ) : (
@@ -554,6 +561,8 @@ export function App() {
               </Gate>
             } />
             <Route path="settings" element={<Page element={<AccessSettingsPage />} />} />
+            {/* System › Logging (ledger S-6): this tenant's voice sessions; every voice tenant has it. */}
+            {LoggingPage && <Route path="logging/*" element={<Page element={<LoggingPage />} />} />}
           </Route>
         ) : (
           <Route path="access/*" element={<Navigate to="/" replace />} />

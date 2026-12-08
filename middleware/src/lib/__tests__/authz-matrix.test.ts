@@ -249,17 +249,17 @@ const MATRIX: Record<string, { tenant: string | null; granted: string[] }> = {
   // community admin owns configuration and the tenant's users.
   'social/participant': {
     tenant: 'social',
-    granted: ['ViewSocial', 'PostMessage', 'StartCall', 'VoiceNavigate'],
+    granted: ['ViewSocial', 'PostMessage', 'StartCall', 'VoiceNavigate', 'InviteMeetingAssistant'],
   },
   'social/moderator': {
     tenant: 'social',
-    granted: ['ViewSocial', 'PostMessage', 'StartCall', 'ManageChannels', 'ManageTeams', 'ManageRecordings', 'VoiceNavigate'],
+    granted: ['ViewSocial', 'PostMessage', 'StartCall', 'ManageChannels', 'ManageTeams', 'ManageRecordings', 'VoiceNavigate', 'InviteMeetingAssistant'],
   },
   'social/community-admin': {
     tenant: 'social',
     granted: [
       'ViewSocial', 'PostMessage', 'StartCall', 'ManageChannels', 'ManageTeams', 'ManageRecordings',
-      'ManageSocialConfig', 'ManageUsers', 'VoiceNavigate',
+      'ManageSocialConfig', 'ManageUsers', 'VoiceNavigate', 'InviteMeetingAssistant',
     ],
   },
   // The pipelines tenant (seeds/roles/pipelines/):
@@ -1028,11 +1028,11 @@ describe('CreateInitiative', () => {
 // Inviting the meeting assistant into a call (docs/meeting-assistant-design.md, decision 13).
 // ---------------------------------------------------------------------------
 describe('InviteMeetingAssistant', () => {
-  test('exactly the five orgiq roles and the interviews interviewer hold it; admin passes as an override; no other tenant', () => {
+  test('exactly the five orgiq roles, the three social roles (S-6) and the interviews interviewer hold it; admin passes as an override; no other tenant', () => {
     const holders = [...roles.entries()]
       .filter(([key, r]) => key !== '*/admin' && r.granted.includes('InviteMeetingAssistant'))
       .map(([key]) => key).sort();
-    expect(holders).toEqual(['interviews/interviewer', 'orgiq/hr-admin', 'orgiq/member', 'orgiq/org-leader', 'orgiq/program-owner', 'orgiq/sme']);
+    expect(holders).toEqual(['interviews/interviewer', 'orgiq/hr-admin', 'orgiq/member', 'orgiq/org-leader', 'orgiq/program-owner', 'orgiq/sme', 'social/community-admin', 'social/moderator', 'social/participant']);
   });
 
   test('interviews: the interviewer holds it in its own tenant only; the recruiter and the hiring manager never', () => {

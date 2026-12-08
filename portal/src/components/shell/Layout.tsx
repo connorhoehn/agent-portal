@@ -194,6 +194,7 @@ const NAV_ITEMS: NavItem[] = [
   // the tenant-nav filter has no admin bypass (the PLATFORM_ITEMS one does).
   { path: '/assessment/configuration', label: 'Configuration', tenant: 'assessment', group: 'System',
     requireRoles: ['program-lead', 'assessor', 'lead-assessor', 'admin'] },
+  ...(features.voiceLog ? [{ path: '/assessment/logging', label: 'Logging', tenant: 'assessment' as const, group: 'System' }] : []),
   // The social tenant's own map: TALK
   // (channels, DMs) → MEET (calls, rooms) → PEOPLE → LIBRARY (recordings) →
   // SYSTEM. Every social role reads every page (ViewSocial); writes are gated
@@ -206,9 +207,12 @@ const NAV_ITEMS: NavItem[] = [
   { path: '/social/teams',         label: 'Teams',           tenant: 'social', group: 'People' },
   { path: '/social/profile',       label: 'Profile',         tenant: 'social', group: 'People' },
   { path: '/social/recordings',    label: 'Recordings',      tenant: 'social', group: 'Library' },
+  // Milo's meetings in Social (ledger S-6): the calls Milo listened to, only where the server advertises Milo.
+  { path: '/social/meetings',      label: 'Meetings',        tenant: 'social', group: 'Library', needsMeetingAssistant: true },
   // The work graph: ViewSocial, which every social role holds (route and API), so no roles.
   { path: '/social/work-graph',       label: 'Work graph',      tenant: 'social', group: 'Library' },
   { path: '/social/configuration', label: 'Configuration',   tenant: 'social', group: 'System' },
+  ...(features.voiceLog ? [{ path: '/social/logging', label: 'Logging', tenant: 'social' as const, group: 'System' }] : []),
   // The pipelines tenant's own map:
   // CATALOG (what can run) → RUNS (what ran, what waits on a person, what it
   // produced) → SOURCES (the three producers) → SYSTEM. Every pipelines role
@@ -245,6 +249,7 @@ const NAV_ITEMS: NavItem[] = [
   { path: '/access/reviews',       label: 'Reviews',       tenant: 'access', group: 'Govern' },
   { path: '/access/audit',         label: 'Audit',         tenant: 'access', group: 'Govern' },
   { path: '/access/configuration', label: 'Configuration', tenant: 'access', group: 'System', requireRoles: ['access-admin', 'admin'] },
+  ...(features.voiceLog ? [{ path: '/access/logging', label: 'Logging', tenant: 'access' as const, group: 'System' }] : []),
   // The interviews tenant (docs/interviews-tenant-plan.md "Pages"): each role's
   // own home. HIRE is the recruiter's Candidates and the hiring manager's
   // openings; INTERVIEW is the interviewer's desk. `admin` is listed because

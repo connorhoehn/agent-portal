@@ -283,6 +283,8 @@ export const PAGES: readonly PageEntry[] = [
   // legitimately readable by every assessment role; only writes are gated.
   { label: 'Configuration',      hint: 'Certification target level',      path: '/assessment/configuration',                   tenant: 'assessment', group: 'System', pageId: 'assessment-configuration', roles: ASSESSMENT_ROLES,
     keywords: ['configuration', 'target level', 'certification'] },
+  { label: 'Logging',            hint: 'Your voice sessions',                 path: '/assessment/logging',                         tenant: 'assessment', group: 'System', pageId: 'system-logging', feature: 'voiceLog',
+    keywords: ['logging', 'log', 'voice', 'session', 'history', 'tool call'] },
   // Social tenant — its own map (Talk / Meet / People / Library / System),
   // mirroring NAV_ITEMS in Layout.tsx. Every route is readable by every
   // social role (ViewSocial); writes are gated inside the pages.
@@ -302,12 +304,16 @@ export const PAGES: readonly PageEntry[] = [
     keywords: ['profile', 'status', 'avatar', 'me', 'presence', 'away', 'busy', 'do not disturb'] },
   { label: 'Recordings',         hint: 'Call recordings and their guest links', path: '/social/recordings',                          tenant: 'social', group: 'Library', pageId: 'recordings',
     keywords: ['recording', 'video', 'playback', 'share'] },
+  { label: 'Meetings',           hint: `Minutes and transcripts of calls ${ASSISTANT_NAME} listened to`, path: '/social/meetings',          tenant: 'social', group: 'Library', pageId: 'meetings', feature: 'meetingAssistant',
+    keywords: ['meeting', 'minutes', 'transcript', 'summary', 'action item', 'assistant', ASSISTANT_NAME.toLowerCase()] },
   { label: 'Work graph',         hint: 'Your conversations, calls, recordings and decks for the day', path: '/social/work-graph', tenant: 'social', group: 'Library', pageId: 'work-graph',
     keywords: ['activity', 'graph', 'conversations', 'calls', 'recordings', 'decks', 'today'] },
   { label: 'New deck',           hint: 'A deck on a conversation, from an example', path: '/social/decks/new',                       tenant: 'social', group: 'Library', pageId: 'deck-templates',
     keywords: ['deck', 'presentation', 'slides', 'template', 'example', 'new'] },
   { label: 'Configuration',      hint: 'Retention, rooms and integrations',   path: '/social/configuration',                       tenant: 'social', group: 'System', pageId: 'social-configuration',
     keywords: ['configuration', 'retention', 'policy', 'integration'] },
+  { label: 'Logging',            hint: 'Your voice sessions',                 path: '/social/logging',                             tenant: 'social', group: 'System', pageId: 'system-logging', feature: 'voiceLog',
+    keywords: ['logging', 'log', 'voice', 'session', 'history', 'tool call'] },
   // Pipelines tenant — its own map (Catalog / Runs / Sources / System),
   // mirroring NAV_ITEMS in Layout.tsx. Every route is readable by every
   // pipelines role (ViewPipelines); writes are gated inside the pages.
@@ -363,6 +369,8 @@ export const PAGES: readonly PageEntry[] = [
     keywords: ['audit', 'event', 'history', 'log', 'trail'] },
   { label: 'Configuration',      hint: 'Durations, stewards and sensitive items', path: '/access/configuration',                     tenant: 'access', group: 'System', pageId: 'access-configuration', roles: ['access-admin'],
     keywords: ['configuration', 'duration', 'steward', 'sensitive'] },
+  { label: 'Logging',            hint: 'Your voice sessions',                 path: '/access/logging',                             tenant: 'access', group: 'System', pageId: 'system-logging', feature: 'voiceLog',
+    keywords: ['logging', 'log', 'voice', 'session', 'history', 'tool call'] },
   { label: 'Delegation',         hint: 'Hand your access decisions to someone while you are away', path: '/access/settings',                           tenant: 'access', group: 'System', pageId: 'access-settings',
     keywords: ['settings', 'preferences', 'notifications'] },
   // Interviews tenant — each role's own home (docs/interviews-tenant-plan.md

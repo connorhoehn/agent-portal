@@ -3,7 +3,7 @@
 //
 //   GET /api/voice/sessions?since=&limit=
 //     the caller's sessions in every tenant, newest first: 200 { sessions: [
-//       { id, tenant, mock, startedAt, endedAt, seconds, maxSeconds, costUsd, costBasis,
+//       { mine, owner, id, tenant, mock, startedAt, endedAt, seconds, maxSeconds, costUsd, costBasis,
 //         toolCallCount, lastOutcome, stopReason } ] }
 //     since: an ISO time (sessions started at or after it); limit: 1..100, default 20.
 //   GET /api/voice/sessions/latest
@@ -18,8 +18,9 @@
 //     an attachment (`voice-session-<id>.json`) for a bug report.
 //
 // Owner-only: a session is the caller's when its `user_sub` is the caller's
-// sub. Anyone else (an admin included: nothing extra for any role) gets 404,
-// whether or not the id exists. The rows sit under row-level security and a
+// sub. Anyone else gets 404, whether or not the id exists. The one exception
+// is the platform admin (ledger S-6): the list holds everyone's sessions and
+// any one opens, each row saying whose it is (`mine`, `owner`). The rows sit under row-level security and a
 // session may be in a tenant the caller has since left, so the session row is
 // read as the system and the owner check is the boundary (routes/voice.ts
 // close does the same); its tool calls and events are read only after it.
@@ -31,7 +32,8 @@
 import { Router, type Request, type Response } from 'express';
 import { asyncHandler } from '../lib/async-handler.js';
 import { requireSession, resolveSession } from '../lib/authz.js';
-import type { Session } from '../lib/session.js';
+import { ADMIN_ROLE, type Session } from '../lib/session.js';
+import { displayNameForSubject } from '../providers/identity.js';
 import { rateLimit } from '../lib/rate-limit.js';
 import { clock } from '../mock/core/index.js';
 import { runAsSystem } from '../providers/db-tenant.js';
@@ -52,8 +54,13 @@ const reads = rateLimit('voice-log-reads', 120, 60_000, bySub);
 /** The export's format tag; bump it when the document's shape changes. */
 export const VOICE_LOG_EXPORT_FORMAT = 'voice-session-log/1';
 
-function listItem(row: VoiceSessionRow, lastOutcome: VoiceToolOutcome | null) {
+/** Whose sessions the caller reads: their own, or everyone's for the platform admin. */
+const readerScope = (session: Session): string | null => (session.role === ADMIN_ROLE ? null : session.sub);
+
+function listItem(row: VoiceSessionRow, lastOutcome: VoiceToolOutcome | null, viewerSub: string) {
+  const mine = row.user_sub === viewerSub;
   return {
+    mine, owner: mine ? null : displayNameForSubject(row.user_sub) ?? 'Someone else',
     id: row.id, tenant: row.tenant, mock: row.mock, startedAt: row.started_at, endedAt: row.ended_at,
     seconds: row.seconds, maxSeconds: row.max_seconds, costUsd: row.cost_usd, costBasis: row.cost_basis,
     toolCallCount: row.tool_calls, lastOutcome, stopReason: row.stop_reason, resumeOf: row.resume_of ?? null,
@@ -61,11 +68,11 @@ function listItem(row: VoiceSessionRow, lastOutcome: VoiceToolOutcome | null) {
 }
 
 /** The session, its tool calls and its events, as /:id answers. Read as the system: the caller owns it. */
-async function sessionLog(row: VoiceSessionRow) {
+async function sessionLog(row: VoiceSessionRow, viewerSub: string) {
   const [calls, events] = await runAsSystem(() => Promise.all([listVoiceToolCalls(row.id), listVoiceSessionEvents(row.id)]));
   return {
     session: {
-      ...listItem(row, calls.length ? calls[calls.length - 1]!.outcome : null),
+      ...listItem(row, calls.length ? calls[calls.length - 1]!.outcome : null, viewerSub),
       model: row.model, voice: row.voice, usdPerMinute: row.usd_per_minute, holdId: row.hold_id,
       provider: {
         seconds: row.provider_seconds, inputTokens: row.provider_tokens_in,
@@ -85,7 +92,7 @@ async function ownSession(req: Request): Promise<VoiceSessionRow | null> {
   if (!SESSION_ID.test(id)) return null;
   const session = resolveSession(req) as Session;
   const row = await runAsSystem(() => getVoiceSession(id));
-  return row && row.user_sub === session.sub ? row : null;
+  return row && (row.user_sub === session.sub || readerScope(session) === null) ? row : null;
 }
 
 voiceLogRouter.get('/sessions', reads, asyncHandler(async (req, res) => {
@@ -99,8 +106,8 @@ voiceLogRouter.get('/sessions', reads, asyncHandler(async (req, res) => {
   }
   const rawLimit = typeof req.query['limit'] === 'string' ? Number(req.query['limit']) : 20;
   if (!Number.isInteger(rawLimit) || rawLimit < 1 || rawLimit > 100) { res.status(400).json({ error: 'limit must be an integer from 1 to 100' }); return; }
-  const rows = await listUserVoiceSessions(session.sub, { since, limit: rawLimit });
-  res.json({ sessions: rows.map((r) => listItem(r, r.last_outcome)) });
+  const rows = await listUserVoiceSessions(readerScope(session), { since, limit: rawLimit });
+  res.json({ sessions: rows.map((r) => listItem(r, r.last_outcome, session.sub)) });
 }));
 
 // Before /sessions/:id, so `latest` is never read as an id (it would fail the id pattern anyway).
@@ -108,13 +115,13 @@ voiceLogRouter.get('/sessions/latest', reads, asyncHandler(async (req, res) => {
   const session = resolveSession(req) as Session;
   const [latest] = await listUserVoiceSessions(session.sub, { limit: 1 });
   if (!latest) { notFound(res); return; }
-  res.json(await sessionLog(latest));
+  res.json(await sessionLog(latest, session.sub));
 }));
 
 voiceLogRouter.get('/sessions/:id', reads, asyncHandler(async (req, res) => {
   const row = await ownSession(req);
   if (!row) { notFound(res); return; }
-  res.json(await sessionLog(row));
+  res.json(await sessionLog(row, resolveSession(req)!.sub));
 }));
 
 voiceLogRouter.get('/sessions/:id/export', reads, asyncHandler(async (req, res) => {
@@ -123,7 +130,7 @@ voiceLogRouter.get('/sessions/:id/export', reads, asyncHandler(async (req, res) 
   const doc = {
     format: VOICE_LOG_EXPORT_FORMAT, exportedAt: clock.nowIso(),
     note: 'Structured events only: no audio, transcript or tool arguments are stored (arguments as sha256).',
-    ...(await sessionLog(row)),
+    ...(await sessionLog(row, resolveSession(req)!.sub)),
   };
   res.set('Content-Disposition', `attachment; filename="voice-session-${row.id}.json"`);
   res.set('Cache-Control', 'no-store');

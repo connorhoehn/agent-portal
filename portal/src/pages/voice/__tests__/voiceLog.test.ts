@@ -200,3 +200,13 @@ test('G63 the view: a Conversation table with the health line; the Said column o
   assert.match(on, /Open the docs tab/);
   assert.doesNotMatch(await renderView({ sessions: [ITEM], selectedId: ID, detail: DETAIL, keep: false, transcript: null }), /logging-conversation/);
 });
+
+test('S-6: an admin\'s log names whose session it is; the reader\'s own rows do not', async () => {
+  const { sessionOwner, sessionSubline } = await import('../voiceLogModel.ts');
+  const base = { id: 'vs_x', tenant: 'social', mock: false, startedAt: '2026-12-01T10:00:00Z', endedAt: '2026-12-01T10:01:00Z', seconds: 60, maxSeconds: 1800, costUsd: null, costBasis: null, toolCallCount: 0, lastOutcome: null, stopReason: 'closed' };
+  assert.equal(sessionOwner({ mine: true, owner: null }), null);
+  assert.equal(sessionOwner({}), null);
+  assert.equal(sessionOwner({ mine: false, owner: 'Nora DaSilva' }), 'Nora DaSilva');
+  assert.match(sessionSubline({ ...base, mine: false, owner: 'Nora DaSilva' }), /^Nora DaSilva · social/);
+  assert.match(sessionSubline({ ...base, mine: true, owner: null }), /^social/);
+});

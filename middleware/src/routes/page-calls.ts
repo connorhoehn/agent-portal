@@ -24,6 +24,7 @@ import { tenantChannelFamily, TENANT_PARTITIONS } from '../lib/tenant-channels.j
 import { listCallRows, socialPlatformBackend, type SocialCallLogRow } from '../providers/social-platform.js';
 import { candidateLiveLobbies, liveCallIn, namesFor, type LiveCall } from '../lib/live-calls.js';
 import type { LiveGatewayAuth } from '../lib/live-principal.js';
+import { assistantStore, meetingAssistantEnabled } from '../lib/meeting-assistant/index.js';
 
 export const pageCallsRouter = Router();
 
@@ -111,8 +112,22 @@ pageCallsRouter.get('/live', requireSession('ReadLiveCalls'), asyncHandler(async
   const readable = lobbies.filter((_, i) => verdicts[i] === 'ok');
   const found = (await Promise.all(readable.map((lobby) => liveCallIn(lobby)))).filter((c): c is LiveCall => !!c);
   const names = await namesFor(found.flatMap((c) => c.participantUserIds));
-  res.json({ calls: found.map((c) => ({ ...c, participants: c.participantUserIds.map((userId) => ({ userId, displayName: names[userId] ?? userId })) })) });
+  const assistants = await Promise.all(found.map((c) => assistantInCall(c.callId)));
+  res.json({ calls: found.map((c, i) => ({ ...c, participants: c.participantUserIds.map((userId) => ({ userId, displayName: names[userId] ?? userId })), assistant: assistants[i] })) });
 }));
+
+/**
+ * Whether Milo is in this call, for someone not yet in it (ledger S-6, audit CM-58): `listening` while Milo
+ * transcribes (or has been invited and is about to), `paused` while paused, null when Milo is not there or the
+ * assistant is off. Only the state is told: nothing of what was said, and the transcript stays behind the seat.
+ */
+async function assistantInCall(callId: string): Promise<{ state: 'listening' | 'paused' } | null> {
+  if (!meetingAssistantEnabled()) return null;
+  const record = await assistantStore().get(callId).catch(() => null);
+  if (!record) return null;
+  if (record.state === 'paused') return { state: 'paused' };
+  return record.state === 'listening' || record.state === 'invited' ? { state: 'listening' } : null;
+}
 
 async function liveReadVerdict(session: Session, lobby: string): Promise<'ok' | 'denied' | 'not-found'> {
   if (lobby.startsWith('social:')) {

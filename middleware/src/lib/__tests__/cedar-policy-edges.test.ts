@@ -453,8 +453,8 @@ describe('§9 item 8: the program-owner budget forbid and the new org-leader gra
     expect(Object.keys(schema.OrgIQ.actions)).toContain('RaiseDecision');
   });
 
-  test('InviteMeetingAssistant sits on the general permit of every orgiq role and nowhere else, and is in the schema', () => {
-    for (const key of ['orgiq/member', 'orgiq/sme', 'orgiq/hr-admin', 'orgiq/org-leader', 'orgiq/program-owner']) {
+  test('InviteMeetingAssistant sits on the general permit of every orgiq and social role (S-6), and is in the schema', () => {
+    for (const key of ['orgiq/member', 'orgiq/sme', 'orgiq/hr-admin', 'orgiq/org-leader', 'orgiq/program-owner', 'social/participant', 'social/moderator', 'social/community-admin']) {
       expect(permits(role(key))[0]!).toContain('OrgIQ::Action::"InviteMeetingAssistant"');
     }
     expect(Object.keys(schema.OrgIQ.actions)).toContain('InviteMeetingAssistant');

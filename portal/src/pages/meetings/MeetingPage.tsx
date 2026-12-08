@@ -33,6 +33,7 @@ import {
   actionStatus, actionWaitsOn, canCreateFor, decisionRows, goneCopy, headerMeta, minutesWritten, orderProposals, proposalClosed, proposalPill,
   quietMeta, summaryOf, actionText, additionNote, retryLabel, facesFor, outcomeShort, transcriptSegments, minutesUrl, proposalsLive, proposalsUrl, rewriteUrl, createWorkItemUrl, workItemLink,
   MINUTES_UNAVAILABLE, ADDITION_FOLLOW_MS as FOLLOW_MS, type DecisionRow, type MinutesActionItem, type MinutesView,
+  meetingsBase,
 } from './meetingsModel';
 import { useMeetingTranscript } from './useMeetingTranscript';
 import { Faces, PersonName } from './Faces';
@@ -162,7 +163,7 @@ export default function MeetingPage() {
     options: [{ id: 'delete', label: 'Delete the meeting', emphasis: 'danger' }, { id: 'keep', label: 'Keep it' }],
     onAnswer: async (a) => {
       if (!('optionId' in a) || a.optionId !== 'delete') { setAnswered(asked); return; }
-      try { await sendJson(`/api/calls/${encodeURIComponent(callId)}/assistant/minutes`, 'DELETE'); navigate('/iq/meetings'); } catch (err) {
+      try { await sendJson(`/api/calls/${encodeURIComponent(callId)}/assistant/minutes`, 'DELETE'); navigate(meetingsBase(session?.tenant)); } catch (err) {
         return { error: `Could not delete this meeting: ${err instanceof Error ? err.message : String(err)}` };
       }
     },

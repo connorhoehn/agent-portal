@@ -35,7 +35,7 @@ import { cognitoEnabled } from '../lib/oidc.js';
 import { demoModeEnabled, ssoAvailable } from '../lib/session.js';
 import { listUsers, getUser, bumpSessionEpoch } from '../providers/identity.js';
 import { userAvatars } from '../providers/user-avatars.js';
-import { insecureDevMode } from '../lib/insecure-dev-mode.js'; import { meetingAssistantEnabled } from '../lib/meeting-assistant/index.js';
+import { insecureDevMode } from '../lib/insecure-dev-mode.js'; import { meetingAssistantEnabled } from '../lib/meeting-assistant/index.js'; import { assistantTenant } from '../lib/assistant-tenants.js';
 
 export const sessionRouter = Router();
 
@@ -75,7 +75,7 @@ function publicView(session: Session) {
     switchable: switchableGrants(session.sub, session.grants),
     availableRoles: rolesForTenant(session.grants, session.tenant),
     availableTenants: TENANTS.filter(t => rolesForTenant(session.grants, t).length > 0),
-    masquerading: session.act ? { asUser: session.sub, actor: session.act.sub } : null, meetingAssistant: meetingAssistantEnabled(), // the call assistant's server flag; the portal hides every Milo control when false
+    masquerading: session.act ? { asUser: session.sub, actor: session.act.sub } : null, meetingAssistant: meetingAssistantEnabled() && assistantTenant(session.tenant), // the call assistant's server flag, and a tenant whose sessions reach Milo (lib/assistant-tenants.ts); the portal hides every Milo control and polls nothing when false
   };
 }
 

@@ -440,11 +440,11 @@ export async function deleteVoiceSessionEventsBefore(before: Date): Promise<numb
 export type VoiceSessionListRow = VoiceSessionRow & { last_outcome: VoiceToolOutcome | null };
 
 /**
- * `userSub`'s own sessions in every tenant, newest first, started at or after
+ * `userSub`'s own sessions in every tenant (everyone's when null: the admin's read, ledger S-6), newest first, started at or after
  * `since` when given. Read as the system, like the daily minutes: the
  * statement is filtered by the user, and the user is the boundary.
  */
-export async function listUserVoiceSessions(userSub: string, opts: { since?: Date | null; limit: number }): Promise<VoiceSessionListRow[]> {
+export async function listUserVoiceSessions(userSub: string | null, opts: { since?: Date | null; limit: number }): Promise<VoiceSessionListRow[]> {
   const limit = Math.max(1, Math.min(100, Math.floor(opts.limit)));
   const from = opts.since ? opts.since.getTime() : null;
   const { runAsSystem } = await import('./db-tenant.js');
@@ -452,7 +452,7 @@ export async function listUserVoiceSessions(userSub: string, opts: { since?: Dat
     return runAsSystem(() => {
       const calls = voiceToolCalls.rows();
       return voiceSessions.rows()
-        .filter((r) => r.user_sub === userSub && (from == null || Date.parse(r.started_at) >= from))
+        .filter((r) => (userSub == null || r.user_sub === userSub) && (from == null || Date.parse(r.started_at) >= from))
         .sort((a, b) => Date.parse(b.started_at) - Date.parse(a.started_at) || (a.id < b.id ? 1 : -1))
         .slice(0, limit)
         .map((r) => {
@@ -464,9 +464,9 @@ export async function listUserVoiceSessions(userSub: string, opts: { since?: Dat
   const rows = await runAsSystem(() => exec(
     `SELECT ${SELECT},
         (SELECT t.outcome FROM voice_tool_calls t WHERE t.session_id = voice_sessions.id ORDER BY t.at DESC LIMIT 1) AS last_outcome
-       FROM voice_sessions WHERE user_sub = :sub${from == null ? '' : ' AND started_at >= :since::timestamptz'}
+       FROM voice_sessions WHERE ${userSub == null ? 'TRUE' : 'user_sub = :sub'}${from == null ? '' : ' AND started_at >= :since::timestamptz'}
       ORDER BY started_at DESC, id DESC LIMIT ${limit}`,
-    [s('sub', userSub), ...(from == null ? [] : [s('since', new Date(from).toISOString())])],
+    [...(userSub == null ? [] : [s('sub', userSub)]), ...(from == null ? [] : [s('since', new Date(from).toISOString())])],
   ));
   return rows.map((r) => ({ ...toRow(r), last_outcome: (r['last_outcome'] ?? null) as VoiceToolOutcome | null }));
 }

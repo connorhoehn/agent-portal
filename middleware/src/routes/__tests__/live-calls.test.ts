@@ -16,6 +16,12 @@ jest.mock('../../lib/gateway/authority.js', () => ({
   admitSocialConversation: jest.fn(async (userId: string, conversation: string) => conversation === 'social:ch:general' && ['lena', 'mira', 'sana'].includes(userId)),
 }));
 
+const assistantRecords = new Map<string, { state: string }>();
+let assistantOn = false;
+jest.mock('../../lib/meeting-assistant/index.js', () => ({
+  meetingAssistantEnabled: () => assistantOn,
+  assistantStore: () => ({ get: async (callId: string) => assistantRecords.get(callId) ?? null }),
+}));
 import express from 'express';
 import request from '../../test-support/http.js';
 import { pageCallsRouter } from '../page-calls.js';
@@ -72,6 +78,24 @@ describe('GET /api/calls/live', () => {
     expect(res.status).toBe(200);
     expect(res.body.calls).toEqual([expect.objectContaining({ lobbyName: TEAM, callId: 'call-team', source: 'gateway',
       participants: [{ userId: 'ana', displayName: 'ANA' }, { userId: 'bo', displayName: 'BO' }] })]);
+  });
+
+  it('S-6: a reader outside the call is told Milo is in it (listening, invited or paused), never when Milo has left or is off', async () => {
+    users.set('cy', user('cy', { assessment: ['assessor'] }));
+    const milo = async () => (await live('cy/assessment/assessor', TEAM)).body.calls[0].assistant;
+    try {
+      assistantOn = true;
+      expect(await milo()).toBeNull();
+      for (const [state, told] of [['listening', 'listening'], ['invited', 'listening'], ['paused', 'paused']] as const) {
+        assistantRecords.set('call-team', { state });
+        expect(await milo()).toEqual({ state: told });
+      }
+      assistantRecords.set('call-team', { state: 'left' });
+      expect(await milo()).toBeNull();
+      assistantRecords.set('call-team', { state: 'listening' });
+      assistantOn = false;
+      expect(await milo()).toBeNull();
+    } finally { assistantOn = false; assistantRecords.clear(); }
   });
 
   it('a same-tenant caller who may not read the conversation is refused', async () => {

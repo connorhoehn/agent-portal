@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  ASSISTANT_POLL_MS, assistantControls, assistantPresent, assistantStateWords, noticeText, noticeVisible, NO_ASSISTANT, parseAssistantState, rosterEntry, markWords, timeLeftWords,
+  assistantInCallWords, ASSISTANT_POLL_MS, assistantControls, assistantPresent, assistantStateWords, noticeText, noticeVisible, NO_ASSISTANT, parseAssistantState, rosterEntry, markWords, timeLeftWords,
   DISMISS_LABEL, dismissQuestion, ERROR_CLEAR_MS, errorStale, expiresWords, leftWords, LOADING_ASSISTANT, myWaitingActions, standingFacts, voiceWords, workingWords,
   INVITE_AGAIN_LABEL, INVITE_HINT, rejoinRefusedWords, budgetAskWords, extendWords, inviteAgainLabel, LEAVING_LABEL,
 } from '../meetingAssistantModel.ts';
@@ -264,4 +264,12 @@ test('a refusal or a failed start is asked in full above the footer row, once pe
   assert.equal(assistantErrorAsk('c1', cause).id, ask.id);
   assert.notEqual(assistantErrorAsk('c1', 'Another refusal.').id, ask.id);
   assert.notEqual(assistantErrorAsk('c2', cause).id, ask.id);
+});
+
+test('S-6: someone outside a live call is told Milo is in it, and nothing when it is not', () => {
+  assert.equal(assistantInCallWords({ assistant: { state: 'listening' } }), 'Milo is listening and transcribing');
+  assert.equal(assistantInCallWords({ assistant: { state: 'paused' } }), 'Milo is in the call, paused');
+  assert.equal(assistantInCallWords({ assistant: null }), null);
+  assert.equal(assistantInCallWords({}), null);
+  assert.equal(assistantInCallWords(null), null);
 });

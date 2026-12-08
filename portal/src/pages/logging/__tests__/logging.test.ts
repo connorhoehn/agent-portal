@@ -6,7 +6,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  LOGGING_PATH, dayGroupsBy, gatedReads, inRange, legacyVoiceLogTarget, lifecycleEvents, loggingBase, loggingHref, offeredSources, parseLoggingPath, pipelineRunsBase,
+  LOGGING_PATH, dayGroupsBy, gatedReads, inRange, legacyVoiceLogTarget, lifecycleEvents, loggingBase, loggingBaseForTenant, loggingHref, offeredSources, parseLoggingPath, pipelineRunsBase,
   readOutcome, rowKey, sourceInTenant, sourceOptions, type LogSource, type ReadOutcome,
 } from '../loggingModel.ts';
 import { BOT_RUN, INVOCATION, agentRows, botRunRecord, botRunsApi, invocationRecord, type BotRunRow, type InvocationDetail, type InvocationRow } from '../agentsLogModel.ts';
@@ -74,6 +74,15 @@ test('paths: each source and kind round-trips, the bare page names no source', (
   // The pipelines tenant mounts the same page at /pipelines/logging.
   assert.equal(loggingBase('/pipelines/logging/voice/vs_1'), '/pipelines/logging');
   assert.equal(loggingBase('/iq/logging/voice/vs_1'), '/iq/logging');
+  // S-6: every voice tenant has the page under its own base.
+  for (const t of ['social', 'assessment', 'access']) {
+    assert.equal(loggingBase(`/${t}/logging/voice/vs_1`), `/${t}/logging`);
+    assert.deepEqual(parseLoggingPath(`/${t}/logging/voice/vs_1`), { source: 'voice', kind: null, id: 'vs_1' });
+  }
+  assert.equal(loggingBase('/settings'), '/iq/logging');
+  assert.equal(loggingBaseForTenant('orgiq'), '/iq/logging');
+  assert.equal(loggingBaseForTenant('access'), '/access/logging');
+  assert.equal(loggingBaseForTenant('interviews'), null);
   assert.equal(loggingHref('pipelines', null, 'r-1', '/pipelines/logging'), '/pipelines/logging/pipelines/r-1');
   assert.deepEqual(parseLoggingPath('/pipelines/logging/pipelines/agent_jobs%3Ajob-7'), { source: 'pipelines', kind: null, id: 'agent_jobs:job-7' });
   assert.deepEqual(parseLoggingPath('/pipelines/logging/voice/vs_1'), { source: 'voice', kind: null, id: 'vs_1' });

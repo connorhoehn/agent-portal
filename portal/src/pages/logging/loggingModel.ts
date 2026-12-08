@@ -18,9 +18,23 @@ export const LOGGING_PATH = '/iq/logging';
 /** The pipelines tenant mounts the same page under its own base (App.tsx), page id `system-logging`. */
 export const PIPELINES_LOGGING_PATH = '/pipelines/logging';
 
+/**
+ * Every voice tenant mounts the page under its own base, page id `system-logging` (ledger S-6, audit CM-59): the footer's
+ * Voice control is in each of them, so each has the log of its sessions. Path prefix → the tenant tree it opens in.
+ */
+export const LOGGING_BASES: Readonly<Record<string, string>> = {
+  iq: LOGGING_PATH, social: '/social/logging', assessment: '/assessment/logging', pipelines: PIPELINES_LOGGING_PATH, access: '/access/logging',
+};
+
+/** A tenant's own base for the page, or null for a tenant without it (interviews, which has no Voice control). */
+export function loggingBaseForTenant(tenant: string | null | undefined): string | null {
+  if (!tenant) return null;
+  return LOGGING_BASES[tenant === 'orgiq' ? 'iq' : tenant] ?? null;
+}
+
 /** The base the page is mounted at, from the path it is open on. */
 export function loggingBase(pathname: string): string {
-  return pathname === '/pipelines' || pathname.startsWith('/pipelines/') ? PIPELINES_LOGGING_PATH : LOGGING_PATH;
+  return LOGGING_BASES[pathname.split('/').filter(Boolean)[0] ?? ''] ?? LOGGING_PATH;
 }
 
 export type LogSource = 'voice' | 'agents' | 'pipelines' | 'jobs';
@@ -28,7 +42,7 @@ export type LogSource = 'voice' | 'agents' | 'pipelines' | 'jobs';
 /** The filter row's first control, in this order; the first offered one is the page's default. */
 export const LOG_SOURCES: ReadonlyArray<{ value: LogSource; label: string; listTitle: string; listLabel: string; description: string }> = [
   { value: 'voice', label: 'Voice', listTitle: 'Sessions', listLabel: 'voice sessions',
-    description: 'Your own voice sessions: what ran, what was refused, and every event in order. The server keeps no audio, words or tool arguments.' },
+    description: 'Your own voice sessions (an admin reads everyone\'s): what ran, what was refused, and every event in order. The server keeps no audio, words or tool arguments.' },
   { value: 'agents', label: 'Agents', listTitle: 'Runs', listLabel: 'agent runs',
     description: 'Bot runs and the agent runtime\'s invocation traces: each run\'s tool calls, its events in order and what it cost.' },
   { value: 'pipelines', label: 'Pipelines', listTitle: 'Runs', listLabel: 'pipeline runs',
@@ -53,7 +67,7 @@ export function loggingHref(source: LogSource, kind?: string | null, id?: string
 /** The record a path names; nulls where the path stops short (or names no source). */
 export function parseLoggingPath(pathname: string): { source: LogSource | null; kind: string | null; id: string | null } {
   const segs = pathname.split('/').filter(Boolean);
-  if ((segs[0] !== 'iq' && segs[0] !== 'pipelines') || segs[1] !== 'logging') return { source: null, kind: null, id: null };
+  if (!segs[0] || !(segs[0] in LOGGING_BASES) || segs[1] !== 'logging') return { source: null, kind: null, id: null };
   const source = isLogSource(segs[2]) ? segs[2] : null;
   if (!source) return { source: null, kind: null, id: null };
   const dec = (s: string | undefined) => { if (!s) return null; try { return decodeURIComponent(s); } catch { return s; } };

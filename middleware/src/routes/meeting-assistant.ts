@@ -73,7 +73,7 @@ import { endAbandonedCall, settleFromRecord } from '../lib/meeting-assistant/rec
 import { ackedBefore, newAssistantSession, periodOf, sessionOf as recordSession, type AssistantSession } from '../lib/meeting-assistant/types.js';
 import { assistantLimits, type AssistantLimits } from '../lib/meeting-assistant/limits.js';
 import { assistantSpend, listeningSecondsOf, type ReserveOutcome } from '../lib/meeting-assistant/spend.js';
-import { ASSISTANT_NAME } from '../lib/meeting-assistant/chat-types.js'; import { familyOfLobby, hasFamilyPolicies, payerFields, policyCallOf, policyFamilies, limitsOfCall, minutesWordingOf, policyForLobby, type PolicyCall, type ReadAccess } from '../lib/meeting-assistant/policy.js'; import { CANNOT_LISTEN_PAST_ROUND, INTERVIEW_FAMILY, registerInterviewsMiloPolicy } from '../lib/interviews/milo-policy.js'; import { interviewsEnabled } from '../lib/interviews/flag.js'; import { registerSocialMiloPolicy } from '../lib/social/milo-policy.js';
+import { ASSISTANT_NAME } from '../lib/meeting-assistant/chat-types.js'; import { familyOfLobby, hasFamilyPolicies, payerFields, policyCallOf, policyFamilies, limitsOfCall, minutesWordingOf, policyForLobby, type PolicyCall, type ReadAccess } from '../lib/meeting-assistant/policy.js'; import { CANNOT_LISTEN_PAST_ROUND, INTERVIEW_FAMILY, registerInterviewsMiloPolicy } from '../lib/interviews/milo-policy.js'; import { registerSocialMiloPolicy } from '../lib/social/milo-policy.js'; import { assistantTenant, isSocialLobby, SOCIAL_TENANT } from '../lib/assistant-tenants.js';
 type SpendRefusal = Extract<ReserveOutcome, { ok: false }>['refusal'];
 import { notifyOpenProposals } from '../lib/meeting-assistant/proposal-notify.js';
 import {
@@ -1368,7 +1368,9 @@ const workTenant = requireTenant('orgiq');
  * and is refused here (401), as everyone else is (403).
  */
 function staffTenantGate(req: Request, res: Response, next: NextFunction): void {
-  if (resolveSession(req)?.tenant === INTERVIEWS && interviewsEnabled()) { next(); return; }
+  const tenant = resolveSession(req)?.tenant;
+  // Social (ledger S-6, since M-6) and interviews while on: `callTenantAgrees` then holds them to their own calls.
+  if (tenant !== 'orgiq' && assistantTenant(tenant)) { next(); return; }
   workTenant(req, res, next);
 }
 
@@ -1380,6 +1382,7 @@ function staffTenantGate(req: Request, res: Response, next: NextFunction): void 
 export function lobbyAgrees(tenant: string, lobby: string | null | undefined): boolean {
   const interview = familyOfLobby(lobby) === INTERVIEW_FAMILY;
   if (tenant === INTERVIEWS) return interview && policyFamilies().includes(INTERVIEW_FAMILY);
+  if (tenant === SOCIAL_TENANT) return isSocialLobby(lobby);
   return !interview;
 }
 
@@ -1390,7 +1393,7 @@ export function lobbyAgrees(tenant: string, lobby: string | null | undefined): b
  */
 function callTenantAgrees(req: Request, _res: Response, next: NextFunction): void {
   const session = resolveSession(req); const callId = req.params['callId'];
-  if (!session || typeof callId !== 'string' || (session.tenant !== INTERVIEWS && !hasFamilyPolicies())) { next(); return; }
+  if (!session || typeof callId !== 'string' || (session.tenant !== INTERVIEWS && session.tenant !== SOCIAL_TENANT && !hasFamilyPolicies())) { next(); return; }
   void (async () => {
     const record = await assistantStore().get(callId).catch(() => null);
     const lobby = record?.lobby ?? await callChatRuntime().lobbyOf(callId).catch(() => null);

@@ -58,8 +58,8 @@ const VOICE_NAVIGATOR = voiceNavigatorEnabled((import.meta as unknown as { env?:
 
 export const features = {
   voiceNavigator: VOICE_NAVIGATOR,
-  /** System › Logging (/iq/logging, G37; was the Voice log): the dev server with the voice navigator on — the route, its rail item and the dock's log control. */
-  voiceLog: (import.meta as unknown as { env?: { DEV?: boolean } }).env?.DEV === true && VOICE_NAVIGATOR,
+  /** System › Logging (G37; was the Voice log): wherever the voice navigator is on, production builds included (ledger S-6) — the route in every voice tenant, its rail item and the dock's log control. */
+  voiceLog: VOICE_NAVIGATOR,
 } as const;
 
 /** Whether a tenant's portal surfaces are switched on: its manifest

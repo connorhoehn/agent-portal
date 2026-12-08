@@ -13,6 +13,7 @@ import { useLobbyCall } from '@connorhoehn/realtime-modules/client/video';
 import { ActiveCallBanner, Chip, Stack, T, activeCallParticipantsLabel } from '@connorhoehn/ui-components/shared';
 import { useFetch } from '../../hooks/useFetch';
 import { useCallHost } from '../../lib/conversationCall';
+import { ASSISTANT_NAME, assistantInCallWords } from '../../lib/meetingAssistantModel';
 
 export interface LiveCallView {
   lobbyName: string;
@@ -20,7 +21,10 @@ export interface LiveCallView {
   participants: { userId: string; displayName: string }[];
   startedAt: string | null;
   source: 'gateway' | 'seeded';
+  /** Milo in the call (ledger S-6, audit CM-58): told before joining, so nobody walks into a transcribed call unaware. */
+  assistant?: { state: 'listening' | 'paused' } | null;
 }
+
 
 const POLL_MS = 20_000;
 
@@ -46,7 +50,8 @@ export function useLiveCall(lobbyName: string | null): LiveCallView | null {
 export function LiveCallMarker({ call }: { call: LiveCallView | null | undefined }) {
   if (!call) return null;
   const names = call.participants.map((p) => p.displayName).join(', ');
-  return <Chip tone="success" size="xs" title={`Live call: ${names}`} data-testid="live-call-marker">Live · {call.participants.length}</Chip>;
+  const milo = assistantInCallWords(call);
+  return <Chip tone="success" size="xs" title={`Live call: ${names}${milo ? `. ${milo}` : ''}`} data-testid="live-call-marker" data-assistant={call.assistant?.state ?? undefined}>Live · {call.participants.length}{milo ? ` · ${ASSISTANT_NAME}` : ''}</Chip>;
 }
 
 /**
@@ -76,6 +81,7 @@ export function LiveCallStrip({ lobbyName, onJoin }: { lobbyName: string | null;
   const blocked = host?.unavailableReason ?? host?.lobby?.startBlockedReason ?? null;
   const elapsedMs = live.startedAt ? Math.max(0, Date.now() - Date.parse(live.startedAt)) : 0;
   const names = live.participants.map((p) => p.displayName);
+  const milo = assistantInCallWords(live);
   const join = () => {
     if (blocked) return;
     setFailed(null);
@@ -87,11 +93,16 @@ export function LiveCallStrip({ lobbyName, onJoin }: { lobbyName: string | null;
     else host.startBound?.();
   };
   return (
-    <Stack gap="xs" data-testid="live-call-strip" data-call-id={live.callId} data-participants={names.join('|')}>
+    <Stack gap="xs" data-testid="live-call-strip" data-call-id={live.callId} data-participants={names.join('|')} data-assistant={live.assistant?.state ?? undefined}>
       <ActiveCallBanner open onJoin={join} onDismiss={() => setDismissed(live.callId)} lobbyLabel=""
         participants={live.participants.map((p) => ({ userId: p.userId, name: p.displayName }))} elapsedMs={elapsedMs} loading={joining}
         participantsLabel={`${activeCallParticipantsLabel(names)} ${names.length === 1 ? 'is' : 'are'} in the call`}
         joinDisabledReason={blocked ? `${blocked}, so you cannot join from here` : null} />
+      {milo && (
+        <T size="xs" tone="secondary" wrap data-testid="live-call-strip-assistant">
+          {live.assistant?.state === 'listening' ? `${milo}. What you say after joining goes into its transcript.` : `${milo}.`}
+        </T>
+      )}
       {failed !== null && (
         <T size="xs" tone="danger" role="alert" data-testid="live-call-strip-failed">
           {failed}

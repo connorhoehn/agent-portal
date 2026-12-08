@@ -35,7 +35,14 @@ export interface VoiceSessionListItem {
   stopReason: string | null;
   /** The dropped session this one resumed (G35), when the server linked it. */
   resumeOf?: string | null;
+  /** The reader's own session; false only in an admin's log, which holds everyone's (ledger S-6). */
+  mine?: boolean;
+  /** Whose session it is when it is not the reader's own. */
+  owner?: string | null;
 }
+
+/** Whose session, for an admin reading someone else's; null for the reader's own. */
+export const sessionOwner = (s: Pick<VoiceSessionListItem, 'mine' | 'owner'>): string | null => (s.mine === false ? s.owner || 'Someone else' : null);
 
 export interface VoiceSessionDetail {
   session: VoiceSessionListItem & {
@@ -99,7 +106,7 @@ export function duration(seconds: number | null | undefined): string {
 
 /** The rail row's second line: workspace, length, tool calls, how it ended. */
 export function sessionSubline(s: VoiceSessionListItem): string {
-  return [s.tenant, duration(s.seconds), plural(s.toolCallCount, 'tool call'), s.stopReason ?? (s.endedAt ? 'closed' : 'open'), s.mock ? 'scripted' : null]
+  return [sessionOwner(s), s.tenant, duration(s.seconds), plural(s.toolCallCount, 'tool call'), s.stopReason ?? (s.endedAt ? 'closed' : 'open'), s.mock ? 'scripted' : null]
     .filter(Boolean).join(' · ');
 }
 
@@ -110,6 +117,7 @@ export function sessionFacts(d: VoiceSessionDetail): Array<{ label: string; valu
   return [
     // 'Id', not 'Session': the section heading over these facts already says Session.
     { label: 'Id', value: s.id, mono: true },
+    ...(sessionOwner(s) ? [{ label: 'Person', value: sessionOwner(s)! }] : []),
     { label: 'Workspace', value: s.tenant },
     { label: 'Started', value: when(s.startedAt) },
     { label: 'Ended', value: s.endedAt ? when(s.endedAt) : 'still open' },

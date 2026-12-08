@@ -179,6 +179,12 @@ describe('who reaches which call', () => {
     expect(lobbyAgrees('orgiq', IV_LOBBY)).toBe(false);
     expect(lobbyAgrees('orgiq', WORK_LOBBY)).toBe(true);
     expect(lobbyAgrees('orgiq', null)).toBe(true);
+    // S-6: a Social session reaches Social's own calls only.
+    expect(lobbyAgrees('social', 'social:ch:general')).toBe(true);
+    expect(lobbyAgrees('social', 'social:dm:a:b')).toBe(true);
+    expect(lobbyAgrees('social', WORK_LOBBY)).toBe(false);
+    expect(lobbyAgrees('social', IV_LOBBY)).toBe(false);
+    expect(lobbyAgrees('social', null)).toBe(false);
   });
 });
 

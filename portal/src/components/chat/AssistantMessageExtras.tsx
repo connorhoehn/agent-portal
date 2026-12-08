@@ -24,7 +24,9 @@ import { useNavigate } from 'react-router';
 import { Avatar, Button, Card, Disclosure, Inline, InlineAlert, Link, Stack, StatusPill, T, Tooltip } from '@connorhoehn/ui-components/shared';
 import { useFetch } from '../../hooks/useFetch';
 import { usePeopleDirectory } from '../../hooks/usePageCalls';
-import { meetingHref } from '../../pages/meetings/meetingsModel';
+import { meetingHref as meetingHrefIn } from '../../pages/meetings/meetingsModel';
+import { useSession } from '../../lib/auth';
+
 import { answerProposal, raiseProposalAgain, useMeetingAssistant } from '../../lib/meetingAssistant';
 import { ASSISTANT_NAME, expiresWords } from '../../lib/meetingAssistantModel';
 import {
@@ -44,6 +46,12 @@ type DataAttrs = Record<`data-${string}`, string | undefined>;
 // ---- the shared anatomy ---------------------------------------------------------------------------------------------------------
 
 /** The card's surface: Milo's accent (opaque) when it waits on the viewer, the plain surface otherwise. Tight, even padding. */
+/** The meeting page in the viewer's own tenant (Social's or Work's). */
+function useMeetingHref(): (callId: string) => string {
+  const { session } = useSession();
+  return (callId) => meetingHrefIn(callId, session?.tenant);
+}
+
 function surface(layout: CardLayout): { tone: 'assistant' | 'default'; className: string } {
   return layout === 'you'
     ? { tone: 'assistant', className: 'mt-1 max-w-md bg-accent-callout px-3 py-2.5' }
@@ -280,6 +288,7 @@ export function ProposalCard({ proposalId, state, statement, view, surface: wher
   surface?: 'default' | 'assistant';
 }) {
   const navigate = useNavigate();
+  const meetingHref = useMeetingHref();
   const initiativeName = useInitiativeName(view?.outcome.kind === 'decision' ? view.outcome.initiativeId : null);
   const [pill, tone] = PROPOSAL_PILL[state];
   // A dismissed one reads for what happened to it: raised again, dropped by its asker, or not needed / not a decision.
@@ -410,6 +419,7 @@ export function AssistantMessageExtras({ metadata }: Pick<AssistantMessageExtras
  */
 function MeetingLink({ callId }: { callId: string }) {
   const navigate = useNavigate();
+  const meetingHref = useMeetingHref();
   const href = meetingHref(callId);
   return (
     <Link href={href} data-testid="assistant-notice-meeting-link" onClick={(e) => { if (e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey) { e.preventDefault(); navigate(href); } }}>
@@ -453,6 +463,7 @@ function NoticeBlock({ content, callId }: { content: string; callId: string | un
  */
 export function MinutesCard({ summary, counts, callId }: { summary: string; counts: MinutesCounts; callId: string | undefined }) {
   const navigate = useNavigate();
+  const meetingHref = useMeetingHref();
   return (
     <Card tone="default" padding="none" className="mt-1 max-w-md px-3 py-2.5" data-testid="assistant-minutes-card" data-layout="others">
       <Stack gap="xs">

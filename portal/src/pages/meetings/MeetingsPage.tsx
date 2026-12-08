@@ -12,12 +12,14 @@ import { useFetch } from '../../hooks/useFetch';
 import { responseFailure } from '../../lib/apiFailure';
 import { relativeTime } from '../../lib/relativeTime';
 import { ASSISTANT_NAME } from '../../lib/meetingAssistantModel';
+import { useSession } from '../../lib/auth';
 import { MEETINGS_GRAMMAR, meetingsView, resolveMeeting, MEETINGS_URL, facesFor, listenedLabel, listLead, meetingHref, meetingsUrl, mergeMeetings, outcomesLabel, peopleLabel, waitingLabel, type MeetingListRow } from './meetingsModel';
 
 interface MeetingsPage { meetings: MeetingListRow[]; next: number | null }
 
 export default function MeetingsPage() {
   const navigate = useNavigate();
+  const { session } = useSession();
   const feed = useFetch<MeetingsPage>(MEETINGS_URL, 60_000);
   // Older pages, loaded on request; `older.next` is the cursor for the page after them (undefined until one was loaded).
   const [older, setOlder] = useState<{ rows: MeetingListRow[]; next: number | null | undefined; loading: boolean; error: string | null }>({ rows: [], next: undefined, loading: false, error: null });
@@ -75,7 +77,7 @@ export default function MeetingsPage() {
     scopeNote: 'Commands search the loaded meetings, show the ones waiting on you and open one; they never answer a proposal or change minutes.',
     open: (target) => {
       const meeting = resolveMeeting(target, rows);
-      navigate(meetingHref(meeting.callId));
+      navigate(meetingHref(meeting.callId, session?.tenant));
       return `Opening ${meeting.callName}.`;
     },
   });
@@ -104,7 +106,7 @@ export default function MeetingsPage() {
         keyField={(r) => r.callId}
         loading={feed.isLoading && !feed.data}
         pageSize={1000}
-        onRowClick={(r) => navigate(meetingHref(r.callId))}
+        onRowClick={(r) => navigate(meetingHref(r.callId, session?.tenant))}
         data-testid="iq-meetings-table"
         emptyMessage={loaded.length && (query.trim() || view) ? 'No loaded meeting matches. Clear the search to see them all.' : `No meetings yet. When ${ASSISTANT_NAME} leaves a call you were in, its minutes are kept here.`}
       />

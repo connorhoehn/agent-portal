@@ -194,7 +194,7 @@ describe('the event log, written by the mint, the dock and the close', () => {
 });
 
 describe('the read routes are the owner\'s only', () => {
-  it('answers 404 for another user\'s session, an admin included, and lists only the caller\'s', async () => {
+  it('answers 404 for another user\'s session and lists only the caller\'s', async () => {
     const mine = await mint();
     as(OTHER);
     expect((await get(`/sessions/${mine}`)).status).toBe(404);
@@ -202,12 +202,21 @@ describe('the read routes are the owner\'s only', () => {
     expect((await get('/sessions')).body).toEqual({ sessions: [] });
     expect((await get('/sessions/latest')).status).toBe(404);
     expect((await post(mine, { kind: 'client', note: 'hi' })).status).toBe(404);
-    as(OTHER, { role: 'admin' });
-    expect((await get(`/sessions/${mine}`)).status).toBe(404);
-    expect((await get('/sessions')).body).toEqual({ sessions: [] });
     as(USER);
     expect((await get(`/sessions/${mine}`)).status).toBe(200);
     expect((await get('/sessions/vs_not-an-id')).status).toBe(404);
+  });
+
+  it('the platform admin reads everyone\'s sessions, each naming whose it is; latest stays the admin\'s own (S-6)', async () => {
+    const theirs = await mint();
+    as(OTHER, { role: 'admin' });
+    expect((await get(`/sessions/${theirs}`)).status).toBe(200);
+    expect((await get(`/sessions/${theirs}/export`)).status).toBe(200);
+    const [row] = (await get('/sessions')).body.sessions;
+    expect(row).toEqual(expect.objectContaining({ id: theirs, mine: false }));
+    expect(typeof row.owner).toBe('string');
+    expect((await get('/sessions/latest')).status).toBe(404);
+    expect((await post(theirs, { kind: 'client', note: 'hi' })).status).toBe(404);
   });
 
   it('reads the caller\'s own session from another tenant', async () => {
@@ -228,7 +237,7 @@ describe('the read routes are the owner\'s only', () => {
     expect(all.map((s: { id: string }) => s.id)).toEqual([b, a]);
     expect(all[0]).toEqual({
       id: b, tenant: 'orgiq', mock: false, startedAt: '2026-11-08T10:00:00.000Z', endedAt: null, seconds: null, maxSeconds: 1800,
-      costUsd: null, costBasis: null, toolCallCount: 1, lastOutcome: 'refused', stopReason: null, resumeOf: null,
+      costUsd: null, costBasis: null, toolCallCount: 1, lastOutcome: 'refused', stopReason: null, resumeOf: null, mine: true, owner: null,
     });
     expect(all[1]).toEqual(expect.objectContaining({ id: a, stopReason: 'closed', costBasis: 'estimated', lastOutcome: null }));
     expect((await get('/sessions?limit=1')).body.sessions.map((s: { id: string }) => s.id)).toEqual([b]);

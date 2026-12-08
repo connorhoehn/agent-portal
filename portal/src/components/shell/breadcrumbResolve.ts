@@ -159,6 +159,16 @@ export function resolveBreadcrumbs(pathname: string, role?: string | null): Crum
   const segs = pathname.split('/').filter(Boolean).map((seg) => { try { return decodeURIComponent(seg); } catch { return seg; } });
   const [root, a, b, c, d] = segs;
 
+  // System › Logging in Social, Assessment and Access (ledger S-6): /<tenant>/logging/<source>/<id>, as in orgiq.
+  if ((root === 'social' || root === 'assessment' || root === 'access') && a === 'logging') {
+    const rec = segs.length > 3 ? segs[segs.length - 1] : undefined;
+    return rec ? [{ label: 'System' }, { label: 'Logging', path: `/${root}/logging` }, { label: shortId(rec), id: rec }] : [{ label: 'System' }, { label: 'Logging' }];
+  }
+  // Milo's meetings in Social (ledger S-6).
+  if (root === 'social' && a === 'meetings') {
+    return b ? [{ label: 'Library' }, { label: 'Meetings', path: '/social/meetings' }, { label: 'Meeting' }] : [{ label: 'Library' }, { label: 'Meetings' }];
+  }
+
   if (root === 'iq') {
     switch (a) {
       case 'search': return [{ label: 'Engage' }, { label: 'Search' }];

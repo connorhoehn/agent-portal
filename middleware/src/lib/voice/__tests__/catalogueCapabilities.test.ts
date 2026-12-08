@@ -1,6 +1,7 @@
 // V-1: the catalogue is cut per tenant (each session carries only the arguments and values its tenant's kinds take),
 // and no tenant lost a capability. fixtures/voice-capabilities-v1.json is every tenant and role's capability set
-// (tools, argument paths, enum values) as the catalogue stood before the cut. Against it, today's set is the same
+// (tools, argument paths, enum values) as the catalogue stood before the cut, plus the pages added since on purpose (S-6: Logging in
+// Social, Assessment and Access, and Social's Meetings). Against it, today's set is the same
 // except for lines the tenant's own tables say it could never use; and every line those tables say it can use is there.
 
 jest.mock('../../../config.js', () => ({ config: { region: 'us-east-1', mock: { aurora: true }, auth: {}, cognito: {} } }));

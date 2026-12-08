@@ -75,7 +75,7 @@ import { toastError, toastInfo, toastPending, toastSuccess } from '../../lib/toa
 import { useFetch } from '../../hooks/useFetch';
 import { browserMedia } from '../../lib/voice/client';
 import { keepTranscripts, setKeepTranscripts, subscribeKeepTranscripts, transcriptStore } from '../../lib/voice/transcriptKeep';
-import { VOICE_LOG_PATH, sessionHref } from '../../pages/voice/voiceLogModel';
+import { loggingBaseForTenant, loggingHref } from '../../pages/logging/loggingModel';
 import { pageContextFor, pageContextNote, pageIdFor, pageTabsFor, subscribePageContext } from '../../lib/voice/pageContext';
 import { voiceVerbosity } from '../../lib/voice/contextWindow';
 import { VoiceController, type ResumeRecord, type ResumeStore } from '../../lib/voice/controller';
@@ -117,7 +117,7 @@ const PLANE_ACTIONS: ReadonlySet<Action> = new Set<Action>(['PostMessage', 'Star
 /** Sweep 15 (L2): the phases of a session whose microphone may be hot: on a phone the dock then leads the footer, whole. */
 const LIVE_DOCK_PHASES: ReadonlySet<string> = new Set(['connecting', 'listening', 'thinking', 'executing', 'speaking', 'confirming']);
 
-/** System › Logging (G37) is registered under the dev server only (App.tsx features.voiceLog), as is this control; it is an orgiq page, so other tenants' footers leave it out. */
+/** System › Logging (G37) is mounted in every voice tenant wherever the voice navigator is on (ledger S-6, App.tsx features.voiceLog), as is this control. */
 const VOICE_LOG_AVAILABLE = features.voiceLog;
 /** How often a kept transcript is saved while the words stream in. */
 const KEEP_SAVE_MS = 1000;
@@ -510,7 +510,11 @@ function VoiceFooterPane() {
 
   // G26: CC toggles the strip inline above the dock (the library's `transcriptOpen`), never a popover.
   const [stripOpen, setStripOpen] = useState(false);
-  const openLog = useCallback(() => { void navigate(voiceLogHref(snap.sessionId, { list: VOICE_LOG_PATH, session: sessionHref })); }, [navigate, snap.sessionId]);
+  const logBase = loggingBaseForTenant(tenant);
+  const openLog = useCallback(() => {
+    if (!logBase) return;
+    void navigate(voiceLogHref(snap.sessionId, { list: loggingHref('voice', null, null, logBase), session: (id) => loggingHref('voice', null, id, logBase) }));
+  }, [navigate, snap.sessionId, logBase]);
   // G40: the who-may-answer line is the card's own `hint` (2.514.1); decide's `fields` hand back { decision, note }.
   const pending: VoicePending | null = snap.pending ? dockPending<VoiceConfirmResult>(snap.pending, {
     confirm: (result) => controller.confirm('click', result),
@@ -556,7 +560,7 @@ function VoiceFooterPane() {
       {...dockTranscriptProps({
         open: stripOpen, toggle: () => setStripOpen((open) => !open), turns,
         keep, setKeep: (on) => { void setKeepTranscripts(on, keptStore); },
-        openLog: VOICE_LOG_AVAILABLE && tenant === 'orgiq' ? openLog : null,
+        openLog: VOICE_LOG_AVAILABLE && logBase ? openLog : null,
       })}
       {...(snap.reason ? { unavailableReason: snap.reason } : {})}
       className="min-w-0 flex-1"

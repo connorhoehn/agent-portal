@@ -335,3 +335,14 @@ export function markWords(v: AssistantView, noticeClosed: boolean): string | nul
   if (v.phase === 'listening' && v.hearing === 'ok') return workingWords(v) ?? assistantStateWords(v);
   return assistantStateWords(v);
 }
+
+/**
+ * Milo in a live call, for someone outside it (ledger S-6, audit CM-58: GET /api/calls/live carries the assistant's state):
+ * "Milo is listening and transcribing", or that it is paused; null when Milo is not in the call.
+ */
+export function assistantInCallWords(call: { assistant?: { state: 'listening' | 'paused' } | null } | null | undefined): string | null {
+  const state = call?.assistant?.state;
+  if (state === 'listening') return `${ASSISTANT_NAME} is listening and transcribing`;
+  if (state === 'paused') return `${ASSISTANT_NAME} is in the call, paused`;
+  return null;
+}

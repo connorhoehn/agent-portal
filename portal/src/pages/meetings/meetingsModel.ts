@@ -140,7 +140,9 @@ export const rewriteUrl = (callId: string): string => `/api/calls/${encodeURICom
 export const minutesUrl = (callId: string): string => `/api/calls/${encodeURIComponent(callId)}/assistant/minutes`;
 export const transcriptUrl = (callId: string, after: number, limit: number): string => `/api/calls/${encodeURIComponent(callId)}/assistant/transcript?after=${after}&limit=${limit}`;
 export const proposalsUrl = (callId: string): string => `/api/calls/${encodeURIComponent(callId)}/assistant/proposals`;
-export const meetingHref = (callId: string): string => `/iq/meetings/${encodeURIComponent(callId)}`;
+/** Where a tenant's meetings list lives: Social's own (ledger S-6, Social's calls run Milo since M-6), else Work's. */
+export const meetingsBase = (tenant?: string | null): string => (tenant === 'social' ? '/social/meetings' : '/iq/meetings');
+export const meetingHref = (callId: string, tenant?: string | null): string => `${meetingsBase(tenant)}/${encodeURIComponent(callId)}`;
 export const TRANSCRIPT_PAGE = 100;
 
 /** "12 min" or "1 h 5 min"; under a minute reads "less than a minute". */
