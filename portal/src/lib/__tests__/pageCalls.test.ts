@@ -37,7 +37,9 @@ test('a call card carries duration and participants; a missed one carries its ou
 
 test('tenant rows read "<page> · <others>", format the duration and count only incoming misses', () => {
   const [a, b] = tenantCallEntries([row(), row({ callId: 'c2', direction: 'incoming', outcome: 'missed', durationMs: undefined as never })], 'u-jonas', nameOf);
-  assert.equal(a!.who, 'Team TEAM-001 · Asha Nair');
+  assert.equal(a!.who, 'Team · Asha Nair');
+  const [named] = tenantCallEntries([row()], 'u-jonas', nameOf, (kind, id) => (kind === 'Team' && id === 'TEAM-001' ? 'Platform' : undefined));
+  assert.equal(named!.who, 'Team: Platform · Asha Nair');
   assert.equal(a!.duration, '12m 34s');
   assert.equal(a!.missed, false);
   assert.equal(b!.missed, true);

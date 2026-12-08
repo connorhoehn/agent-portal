@@ -76,14 +76,23 @@ export interface TenantCallEntry {
 
 const OUTCOME: Record<PageCallRow['outcome'], string> = { ringing: 'Ringing', answered: 'Answered', missed: 'Missed', declined: 'Declined', cancelled: 'Cancelled' };
 
+/** The page a call happened on, by its name: "Initiative: Auth migration". Without a known name
+ *  an initiative, team or document reads as its kind alone, never its id; a run keeps its id,
+ *  which is how runs are named everywhere. */
+export function contextLabel(context: { kind: string; id: string; label: string }, titleOf?: (kind: string, id: string) => string | undefined): string {
+  const title = titleOf?.(context.kind, context.id);
+  if (title) return `${context.kind}: ${title}`;
+  return context.kind === 'Run' ? context.label : context.kind;
+}
+
 /** CallLogList rows for the tenant's Calls page: the context, then who was there. */
-export function tenantCallEntries(rows: readonly PageCallRow[], me: string, nameOf: NameOf): TenantCallEntry[] {
+export function tenantCallEntries(rows: readonly PageCallRow[], me: string, nameOf: NameOf, titleOf?: (kind: string, id: string) => string | undefined): TenantCallEntry[] {
   return rows.map((row) => {
     const context = lobbyContext(row.lobbyName);
     const others = rowPeople(row, me, nameOf).filter((p) => p.userId !== me).map((p) => p.displayName);
     return {
       id: `${row.callId}:${row.startedAt}`,
-      who: `${context?.label ?? row.lobbyName}${others.length ? ` · ${others.join(', ')}` : ''}`,
+      who: `${context ? contextLabel(context, titleOf) : 'A page'}${others.length ? ` · ${others.join(', ')}` : ''}`,
       direction: row.direction === 'joined' ? 'Huddle' : row.direction === 'incoming' ? 'Incoming' : 'Outgoing',
       outcome: OUTCOME[row.outcome] ?? row.outcome,
       missed: row.outcome === 'missed' && row.direction === 'incoming',
