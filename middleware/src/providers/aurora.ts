@@ -43,6 +43,7 @@ import {
 import { mockScores } from '../mock/scores.js';
 import { decisionParticipantRows } from '../mock/decisions.js';
 import { mockAvatarUrl } from '../mock/avatars.js';
+import { SHAREABLE_DOCUMENTS_SQL } from '../lib/personal-documents.js';
 import {
   mockSkills, mockPersonSkills, mockProjects, mockProjectContributions,
 } from '../mock/graph-taxonomy.js';
@@ -1015,6 +1016,7 @@ async function realFetchPersonEvidence(personId: string): Promise<EvidenceDoc[]>
        FROM mentions m
        JOIN documents d ON d.id = m.document_id
       WHERE m.entity_type = 'person' AND m.entity_id = :pid
+        AND ${SHAREABLE_DOCUMENTS_SQL}
       ORDER BY m.count DESC, d.ingested_at DESC
       LIMIT 12`,
     [strParam('pid', personId)],

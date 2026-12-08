@@ -76,6 +76,12 @@ class SynthConfig:
 
     s3_internal_prefix: str = "synth/internal/"
 
+    # Personal documents (performance reviews) live here, outside every prefix
+    # in tenants/kb-prefixes.json, so no knowledge-base data source ingests
+    # them and no agent can retrieve them. Only the scoring job reads their
+    # signal, through the `review_mentions` table (load.load_restricted).
+    s3_restricted_prefix: str = "restricted/"
+
     # The `knowledge_bases.slug` every corpus doc is attributed to.
     #
     # `documents.kb_registry_slug` is a nullable FK to that registry, and the

@@ -184,7 +184,8 @@ class QueryShapeTests(_Base):
         # A missing UNION branch silently under-counts one whole relationship
         # class — the scores still look plausible, they are just wrong.
         for table in ("person_skills", "team_memberships", "project_contributions",
-                      "decision_participants", "collaborations", "mentions"):
+                      "decision_participants", "collaborations", "mentions",
+                      "review_mentions"):
             self.assertIn(table, sc._IN_DEGREE_CTE)
         # Collaborations are undirected, so BOTH endpoints must contribute.
         self.assertIn("person_a_id", sc._IN_DEGREE_CTE)

@@ -475,7 +475,7 @@ export const approvalRequests = defineFixture<MockApprovalRow>({
       {
         approval_id: '7c1e9a20-0f41-4d8e-9a11-000000000002',
         payload: { source: 'slack-export', files: 3, flagged: 'possible-pii' },
-        tx_id: 'ing-sync-perf-reviews-09',
+        tx_id: 'ing-sync-slack-export-09',
         agent_id: 'orgiq-ingestion',
         reason: 'New Slack export batch has 3 files flagged as possible PII ahead of re-embedding.',
         status: 'REJECTED',

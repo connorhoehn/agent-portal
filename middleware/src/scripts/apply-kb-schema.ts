@@ -135,7 +135,7 @@ INSERT INTO knowledge_bases (
 ) VALUES (
   ${kbIdVal}, NULL,
   'OrgIQ Documents', 'default', 'orgiq', 'default',
-  'General org docs — ADRs, postmortems, perf reviews, Slack threads, all-hands recaps',
+  'General org docs — ADRs, postmortems, Slack threads, all-hands recaps',
   'orgiq/uploads/', 'bedrock_kb',
   'amazon.titan-embed-text-v2:0', 'SEMANTIC', 512, 'ACTIVE',
   ${kbRoleVal}

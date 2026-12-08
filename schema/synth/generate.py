@@ -267,7 +267,7 @@ def plan_perf_reviews(graph: dict, personas_by_pid: dict[str, dict]) -> list[Gen
                 source="perf_review",
                 body_markdown=pr.body_markdown,
                 mentions=mentions,
-                s3_prefix=CONFIG.s3_internal_prefix + "perf_review",
+                s3_prefix=CONFIG.s3_restricted_prefix + "perf_review",
                 doc_type="perf_review",
                 headline=f"Perf Review: {_person['name']} — {_period}",
                 section="people",
@@ -278,7 +278,7 @@ def plan_perf_reviews(graph: dict, personas_by_pid: dict[str, dict]) -> list[Gen
             model_id=NOVA_PRO, temperature=CONFIG.temperature_structured,
             system=perf_prompts.SYSTEM, user_prompt=prompt,
             output_model=PerfReviewGen, finalize=_finalize,
-            s3_prefix=CONFIG.s3_internal_prefix + "perf_review",
+            s3_prefix=CONFIG.s3_restricted_prefix + "perf_review",
         ))
     return tasks
 

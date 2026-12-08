@@ -250,3 +250,36 @@ describe('per-person scores reach only the leaderboard audience', () => {
     expect((await request(buildApp(role)).get('/api/graph/people/p-004')).body.influenceScore).toBe(0.9582);
   });
 });
+
+// P-27: performance reviews left the shared corpus. A cluster loaded before
+// the move can still hold them in `documents`, so the routes refuse them by
+// kind, title and location — no review title reaches a reader.
+describe('personal documents never reach the help or evidence routes (P-27)', () => {
+  const review = {
+    id: 'perf-p-004', title: 'Perf Review: Nora Vance — Q1 2026', source: 'perf_review',
+    sourceUri: 's3://bucket/synth/internal/perf_review/perf-p-004.md',
+    ingestedAt: '2026-08-01T00:00:00Z', mentionCount: 9,
+  };
+  const movedReview = { ...doc('r2'), source: 'notes', sourceUri: 's3://bucket/restricted/perf_review/r2.md' };
+  const titledReview = { ...doc('r3'), source: 'upload', title: 'Performance review — Nora Vance' };
+
+  it('GET /people/:id/evidence returns no review titles', async () => {
+    a['fetchPersonEvidence']!.mockResolvedValue([review, doc('d1'), movedReview, titledReview]);
+    const res = await request(buildApp()).get('/api/graph/people/p-004/evidence');
+    expect(res.status).toBe(200);
+    expect(res.body.documents.map((d: { id: string }) => d.id)).toEqual(['d1']);
+    expect(JSON.stringify(res.body)).not.toMatch(/review/i);
+  });
+
+  it('GET /help attaches no review as evidence, and the top three are filled from shareable docs', async () => {
+    findHelpMock.mockReturnValue([{ ...PERSON, matchedOn: [] }]);
+    a['fetchGraph']!.mockResolvedValue({ nodes: [], edges: [] });
+    a['fetchSkillsGraph']!.mockResolvedValue({});
+    a['fetchProjectsGraph']!.mockResolvedValue({});
+    a['fetchPersonEvidence']!.mockResolvedValue([review, doc('d1'), doc('d2'), movedReview, doc('d3')]);
+    const res = await request(buildApp()).get('/api/graph/help?q=platform');
+    expect(res.status).toBe(200);
+    expect(res.body.people[0].documents.map((d: { id: string }) => d.id)).toEqual(['d1', 'd2', 'd3']);
+    expect(JSON.stringify(res.body)).not.toMatch(/review/i);
+  });
+});

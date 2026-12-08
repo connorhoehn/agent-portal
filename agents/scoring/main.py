@@ -119,6 +119,11 @@ WITH inbound AS (
   UNION ALL
   SELECT entity_id   AS target_id, count::numeric AS weight
     FROM mentions WHERE entity_type = 'person'
+  UNION ALL
+  -- Performance reviews: personal, so kept out of `documents`/`mentions` and
+  -- the knowledge base; this job is their only reader (schema/orgiq_schema.sql).
+  SELECT entity_id   AS target_id, count::numeric AS weight
+    FROM review_mentions WHERE entity_type = 'person'
 )
 """
 

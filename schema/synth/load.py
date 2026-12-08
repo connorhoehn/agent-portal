@@ -167,8 +167,83 @@ def upsert_mentions(doc: LoadableDoc) -> None:
     )
 
 
+# Doc types that are personal to one person and must never enter the shared
+# corpus: not the knowledge base (any declared prefix), not `documents`, not
+# `mentions` — all three are readable by agents and by the evidence routes.
+RESTRICTED_DOC_TYPES: frozenset[str] = frozenset({"perf_review"})
+
+
+def is_restricted(doc: LoadableDoc) -> bool:
+    return doc.doc_type in RESTRICTED_DOC_TYPES or doc.source in RESTRICTED_DOC_TYPES
+
+
+def restricted_key(doc: LoadableDoc) -> str:
+    """Where a restricted doc's body lives. Derived from the doc type, never
+    from the staged `s3_prefix`: staged JSON outlives the code that wrote it,
+    and reviews staged before the move still carry a synth/ prefix."""
+    kind = doc.doc_type or doc.source
+    key = f"{CONFIG.s3_restricted_prefix}{kind}/{doc.id}.md"
+    if declared_owner(key) is not None:
+        raise ValueError(f"restricted key {key!r} falls under a knowledge-base prefix")
+    return key
+
+
+def load_restricted(doc: LoadableDoc) -> str:
+    """A personal doc: body under the restricted prefix (no KB data source
+    covers it, no tenant metadata), its person signal into `review_mentions`
+    (read only by the scoring job), and any copy an older load left in the
+    shared corpus removed — the `documents` row (its `mentions` cascade) and
+    the S3 object under synth/ that the knowledge base would keep indexing."""
+    bucket = CONFIG.s3_bucket
+    key = restricted_key(doc)
+    _s3().put_object(
+        Bucket=bucket,
+        Key=key,
+        Body=doc.body_markdown.encode("utf-8"),
+        ContentType="text/markdown; charset=utf-8",
+        Metadata={"orgiq-doc-id": doc.id, "orgiq-source": doc.source},
+    )
+    aurora.execute(
+        "DELETE FROM review_mentions WHERE review_id = :doc_id",
+        params=[{"name": "doc_id", "value": {"stringValue": doc.id}}],
+    )
+    if doc.mentions:
+        aurora.execute_many(
+            """
+            INSERT INTO review_mentions (review_id, entity_type, entity_id, count)
+            VALUES (:doc_id, :entity_type, :entity_id, :count)
+            ON CONFLICT (review_id, entity_type, entity_id) DO UPDATE
+              SET count = EXCLUDED.count
+            """,
+            [
+                [
+                    {"name": "doc_id",      "value": {"stringValue": doc.id}},
+                    {"name": "entity_type", "value": {"stringValue": m["entity_type"]}},
+                    {"name": "entity_id",   "value": {"stringValue": m["entity_id"]}},
+                    {"name": "count",       "value": {"longValue": int(m.get("count", 1))}},
+                ]
+                for m in doc.mentions
+            ],
+        )
+    # The move: a review loaded before this change sits in the shared corpus.
+    aurora.execute(
+        "DELETE FROM documents WHERE id = :doc_id",
+        params=[{"name": "doc_id", "value": {"stringValue": doc.id}}],
+    )
+    legacy = f"{CONFIG.s3_internal_prefix}{doc.doc_type or doc.source}/{doc.id}.md"
+    _s3().delete_objects(
+        Bucket=bucket,
+        Delete={"Objects": [{"Key": legacy}, {"Key": f"{legacy}.metadata.json"}], "Quiet": True},
+    )
+    log.info("loaded %s → restricted s3://%s/%s", doc.id, bucket, key)
+    return f"s3://{bucket}/{key}"
+
+
 def load_one(doc: LoadableDoc) -> str:
-    """Full path for a single doc — S3 upload, Aurora upsert, mentions upsert."""
+    """Full path for a single doc — S3 upload, Aurora upsert, mentions upsert.
+    Restricted (personal) docs take their own path and never reach the corpus."""
+    if is_restricted(doc):
+        return load_restricted(doc)
     uri = upload_body(doc)
     upsert_document(doc, uri)
     upsert_mentions(doc)
@@ -246,9 +321,10 @@ def reconcile_kb_registry(kb_id: str, ds_id: str) -> None:
     This runs on the corpus load because that is the one step that already holds
     both live ids, so the link repairs itself on every run instead of needing a
     hand-driven adoption after each rebuild. `s3_prefix` is deliberately left
-    alone: it describes the portal's *upload* landing zone, and the CDK data
-    source sets no inclusion prefix, so the whole bucket is indexed regardless
-    of where the corpus happens to sit.
+    alone: it describes the portal's *upload* landing zone. The CDK creates one
+    data source per prefix in tenants/kb-prefixes.json, each with that prefix
+    as its inclusion prefix, so only declared prefixes are indexed (and
+    restricted/ is never declared).
     """
     # RETURNING, not numberOfRecordsUpdated: `aurora.execute` maps the Data API
     # response to rows and discards the update count, so a bare UPDATE would

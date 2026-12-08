@@ -176,6 +176,21 @@ CREATE TABLE IF NOT EXISTS mentions (
   PRIMARY KEY (document_id, entity_type, entity_id)
 );
 
+-- REVIEW_MENTIONS: a performance review → the nodes it names. Personal, so it
+-- is NOT a `documents` row: reviews are kept out of the shared corpus (the
+-- knowledge base, `documents`, `mentions`) that agents and the evidence routes
+-- read. The body sits under the bucket's restricted/ prefix, which no
+-- knowledge-base data source covers. Read only by the scoring job
+-- (agents/scoring/main.py); deliberately absent from orgiq_graph_reader's
+-- grants (schema/graph_readonly_role.sql). Written by schema/synth/load.py.
+CREATE TABLE IF NOT EXISTS review_mentions (
+  review_id    TEXT NOT NULL,
+  entity_type  TEXT NOT NULL,
+  entity_id    TEXT NOT NULL,
+  count        INTEGER NOT NULL DEFAULT 1,
+  PRIMARY KEY (review_id, entity_type, entity_id)
+);
+
 -- ---------------------------------------------------------------------------
 -- Vector embeddings for graph nodes (Titan V2, 1024d)
 -- ---------------------------------------------------------------------------

@@ -116,7 +116,7 @@ describe('mockOncallHitlAlarmProbe — unwindowed, matches computeAlarms\' SQL',
 describe('mockOncallHitlSla — matches the route\'s decision_seconds SQL', () => {
   it('excludes EXPIRED from `decided` but counts it in `sla_total`/`expired`', () => {
     const [row] = mockOncallHitlSla(24);
-    // Within the default 24h window: REJECTED (ap-ing-perf-reviews-09),
+    // Within the default 24h window: REJECTED (ap-ing-slack-export-09),
     // APPROVED (ap-ing-adr-batch-14) and EXPIRED (ap-ing-allhands-recap-22).
     // The 30h-old APPROVED row falls outside the window entirely.
     expect(row!['decided']).toBe(2);
@@ -126,7 +126,7 @@ describe('mockOncallHitlSla — matches the route\'s decision_seconds SQL', () =
 
   it('within_sla counts the one decision under the 5-minute threshold', () => {
     const [row] = mockOncallHitlSla(24);
-    // adr-batch-14 decided in 3 minutes (180s, < 300s); perf-reviews-09 took
+    // adr-batch-14 decided in 3 minutes (180s, < 300s); slack-export-09 took
     // 15 minutes (900s); allhands-recap-22 EXPIRED at exactly 5 minutes
     // (300s, not < 300s).
     expect(row!['within_sla']).toBe(1);
@@ -160,7 +160,7 @@ describe('mockOncallHitlDecisionEvents — decided (incl. EXPIRED), no status fi
     // Newest-first by decided_at, not requested_at: allhands-recap-22 was
     // REQUESTED after adr-batch-14 but DECIDED (expired) before it was.
     expect(rows.map((r) => r['approval_id'])).toEqual([
-      idOf('ing-sync-allhands-recap-22'), idOf('ing-sync-adr-batch-14'), idOf('ing-sync-perf-reviews-09'),
+      idOf('ing-sync-allhands-recap-22'), idOf('ing-sync-adr-batch-14'), idOf('ing-sync-slack-export-09'),
     ]);
   });
 

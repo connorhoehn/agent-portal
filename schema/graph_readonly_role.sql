@@ -149,7 +149,8 @@ DECLARE
   --     is told about, and therefore the only schema it has any business
   --     querying), and
   --   * knowledge_bases, read by agents/_shared/kb_resolver.py.
-  -- Not here, on purpose: node_embeddings (never described to the model),
+  -- Not here, on purpose: review_mentions (personal performance-review
+  -- signal, read only by the scoring job), node_embeddings (never described to the model),
   -- every identity table (app_users, tenants, user_tenant_roles), every
   -- program/budget table, every observability table, and every table the
   -- write agents own. If a query needs one of those, adding it here is a
