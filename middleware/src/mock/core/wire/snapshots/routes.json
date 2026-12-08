@@ -1313,22 +1313,22 @@
     {
       "method": "DELETE",
       "path": "/api/calls/:callId/assistant/minutes",
-      "source": "src/routes/meeting-assistant.ts:1218"
+      "source": "src/routes/meeting-assistant.ts:1221"
     },
     {
       "method": "GET",
       "path": "/api/calls/:callId/assistant/minutes",
-      "source": "src/routes/meeting-assistant.ts:1090"
+      "source": "src/routes/meeting-assistant.ts:1093"
     },
     {
       "method": "POST",
       "path": "/api/calls/:callId/assistant/minutes/action-items/:index/work-item",
-      "source": "src/routes/meeting-assistant.ts:1150"
+      "source": "src/routes/meeting-assistant.ts:1153"
     },
     {
       "method": "POST",
       "path": "/api/calls/:callId/assistant/minutes/rewrite",
-      "source": "src/routes/meeting-assistant.ts:1184"
+      "source": "src/routes/meeting-assistant.ts:1187"
     },
     {
       "method": "POST",
@@ -1368,12 +1368,12 @@
     {
       "method": "DELETE",
       "path": "/api/calls/:callId/assistant/transcript",
-      "source": "src/routes/meeting-assistant.ts:1219"
+      "source": "src/routes/meeting-assistant.ts:1222"
     },
     {
       "method": "GET",
       "path": "/api/calls/:callId/assistant/transcript",
-      "source": "src/routes/meeting-assistant.ts:1010"
+      "source": "src/routes/meeting-assistant.ts:1013"
     },
     {
       "method": "GET",
@@ -2823,7 +2823,7 @@
     {
       "method": "GET",
       "path": "/api/interviews/candidates/:id/consents",
-      "source": "src/routes/interviews/records.ts:52"
+      "source": "src/routes/interviews/records.ts:53"
     },
     {
       "method": "GET",
@@ -2843,7 +2843,7 @@
     {
       "method": "GET",
       "path": "/api/interviews/candidates/:id/export",
-      "source": "src/routes/interviews/records.ts:103"
+      "source": "src/routes/interviews/records.ts:110"
     },
     {
       "method": "PUT",
@@ -2978,7 +2978,7 @@
     {
       "method": "GET",
       "path": "/api/interviews/interviews/:id/milo-export",
-      "source": "src/routes/interviews/records.ts:82"
+      "source": "src/routes/interviews/records.ts:83"
     },
     {
       "method": "POST",
@@ -3113,12 +3113,12 @@
     {
       "method": "GET",
       "path": "/api/interviews/interviews/:id/scorecard",
-      "source": "src/routes/interviews/scorecards.ts:129"
+      "source": "src/routes/interviews/scorecards.ts:197"
     },
     {
       "method": "POST",
       "path": "/api/interviews/interviews/:id/scorecard",
-      "source": "src/routes/interviews/scorecards.ts:148"
+      "source": "src/routes/interviews/scorecards.ts:216"
     },
     {
       "method": "GET",
@@ -3129,6 +3129,11 @@
       "method": "PUT",
       "path": "/api/interviews/interviews/:id/scorecard-draft",
       "source": "src/routes/interviews/private-notes.ts:101"
+    },
+    {
+      "method": "POST",
+      "path": "/api/interviews/interviews/:id/scorecard/advice",
+      "source": "src/routes/interviews/scorecards.ts:178"
     },
     {
       "method": "POST",
@@ -3518,7 +3523,7 @@
     {
       "method": "GET",
       "path": "/api/meetings",
-      "source": "src/routes/meeting-assistant.ts:1252"
+      "source": "src/routes/meeting-assistant.ts:1255"
     },
     {
       "method": "GET",
@@ -5203,12 +5208,12 @@
     {
       "method": "DELETE",
       "path": "/api/voice/mock-script",
-      "source": "src/routes/voice.ts:639"
+      "source": "src/routes/voice.ts:641"
     },
     {
       "method": "PUT",
       "path": "/api/voice/mock-script",
-      "source": "src/routes/voice.ts:627"
+      "source": "src/routes/voice.ts:629"
     },
     {
       "method": "GET",
@@ -5218,7 +5223,7 @@
     {
       "method": "POST",
       "path": "/api/voice/sessions",
-      "source": "src/routes/voice.ts:240"
+      "source": "src/routes/voice.ts:241"
     },
     {
       "method": "GET",
@@ -5228,12 +5233,12 @@
     {
       "method": "POST",
       "path": "/api/voice/sessions/:id/close",
-      "source": "src/routes/voice.ts:532"
+      "source": "src/routes/voice.ts:534"
     },
     {
       "method": "POST",
       "path": "/api/voice/sessions/:id/events",
-      "source": "src/routes/voice.ts:465"
+      "source": "src/routes/voice.ts:467"
     },
     {
       "method": "GET",
@@ -5248,12 +5253,12 @@
     {
       "method": "GET",
       "path": "/api/voice/settings",
-      "source": "src/routes/voice.ts:192"
+      "source": "src/routes/voice.ts:193"
     },
     {
       "method": "PUT",
       "path": "/api/voice/settings",
-      "source": "src/routes/voice.ts:197"
+      "source": "src/routes/voice.ts:198"
     },
     {
       "method": "GET",

@@ -704,6 +704,7 @@ export const V2_RULES = [
   [/^POST \/api\/interviews\/candidates\/:[^/]+\/deletion$/, 'never', null, 'deleting a candidate\'s data is confirmed on the profile, never by voice'],
   [/^(GET|PUT) \/api\/interviews\/interviews\/:[^/]+\/(my-notes|scorecard-draft)$/, 'never', null, 'an interviewer\'s private notes and scorecard draft are theirs alone; the voice navigator never reads them aloud or writes them'],
   [/^POST \/api\/interviews\/interviews\/:[^/]+\/scorecard$/, 'never', null, 'a scorecard is the interviewer\'s own judgement; Milo never scores (decision 6)'],
+  [/^POST \/api\/interviews\/interviews\/:[^/]+\/scorecard\/advice$/, 'never', null, 'Milo\'s recommendation on a draft is read on the scorecard page while its author rates, behind a setting that is off (ledger C-9); never by voice'],
   [/^POST \/api\/interviews\/interviews\/:[^/]+\/suggestion\/:[^/]+\/answer$/, 'never', null, 'answering Milo\'s suggestion is the lead\'s act in the room'],
   [/^PUT \/api\/interviews\/interviews\/:[^/]+\/questions$/, 'not-yet', 'update', 'choose a round\'s questions (Prepare)'],
   [/^(PUT|DELETE) \/api\/interviews\/candidates\/:[^/]+\/resume$/, 'never', null, 'a résumé file is uploaded or removed on the candidate page'],
