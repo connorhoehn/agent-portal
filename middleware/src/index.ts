@@ -266,13 +266,16 @@ const queueProbe = inProcessQueue() ? null : createHealthProbe(15_000, async () 
   await queue.ready({ timeoutMs: 2000 });
   return { ok: true };
 }, (error) => `message-queue not ready: ${error instanceof Error ? error.message.split('\n')[0]?.slice(0, 120) : 'unknown'}`);
-const healthHandler = createHealthHandler({ readRealtime: () => realtimeGatewayStatus(),
+const healthOptions = { readRealtime: () => realtimeGatewayStatus(),
   readAws: () => Object.values(config.mock).every(Boolean) ? { ok: true } : readAwsCredentialsStatus(),
   readDatastore: readDatastoreStatus, readJobSchema: jobSchemaProbe.snapshot,
   ...(queueProbe ? { readQueue: queueProbe.snapshot } : {}),
-  profile: runtimeProfile.profile, mocks: config.mock, region: config.region, insecureDevMode: insecureDev });
-app.get('/health', healthHandler);
-app.get('/api/health', healthHandler);
+  profile: runtimeProfile.profile, mocks: config.mock, region: config.region, insecureDevMode: insecureDev };
+// /health is the load balancer's and the deploy's readiness check: a
+// configured datastore that cannot be reached is a 503 in every profile (P-22).
+// /api/health is the portal's status read and keeps the profile's verdict.
+app.get('/health', createHealthHandler({ ...healthOptions, strict: true }));
+app.get('/api/health', createHealthHandler(healthOptions));
 app.get('/livez', livezHandler);
 
 // Dev-only mock control plane (/api/__mock/*). Mounted at the root so it can

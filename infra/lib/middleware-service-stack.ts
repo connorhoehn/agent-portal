@@ -1753,6 +1753,10 @@ export class MiddlewareServiceStack extends cdk.Stack {
     }
 
     // ── Health check ──────────────────────────────────────────────────────
+    // /health answers 503 when the configured datastore (Aurora, or a durable
+    // DynamoDB table the task selects) cannot be reached, in every runtime
+    // profile (P-22), so a task that cannot log in to its database never goes
+    // healthy. It reads a cached probe bounded at 3s, inside this 5s timeout.
     fargateService.targetGroup.configureHealthCheck({
       path: '/health',
       healthyHttpCodes: '200',

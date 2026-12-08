@@ -1,4 +1,5 @@
-// Aurora liveness probe for /api/health.
+// Datastore liveness probe for /health and /api/health: Aurora and the
+// durable DynamoDB tables the environment selects.
 //
 // Credentials being valid says nothing about the database being there. With a
 // live AWS session and a torn-down cluster, /api/health reported "ok" while
@@ -14,11 +15,19 @@
 // Cached like the credential probe: a health poll every few seconds must not
 // turn into a Data API call every few seconds.
 
+import { DescribeTableCommand, type DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { exec } from '../providers/aurora.js';
 import { config } from '../config.js';
 import { createHealthProbe } from './health-probe.js';
+import { accessStoreConfig, createAccessDynamoClient } from './access/store-dynamo.js';
+import { createRunbookDynamoClient, runbookStoreConfig } from './runbooks/store-dynamo.js';
+import { createDesignReviewDynamoClient, designReviewStoreConfig } from './design-reviews/store-dynamo.js';
 
 const TTL_MS = 15_000;
+/** One probe round (every store, in parallel) gives up after this, well inside
+ * the load balancer's 5s check timeout. /health itself never waits on it: it
+ * reads the cached verdict, so a slow database cannot make health hang. */
+export const DATASTORE_PROBE_TIMEOUT_MS = 3_000;
 
 export interface DatastoreStatus {
   ok: boolean;
@@ -45,17 +54,63 @@ function summarize(err: unknown): string {
   return first.slice(0, 140);
 }
 
-const probe = createHealthProbe(TTL_MS, async () => {
-  await exec('SELECT 1');
-  return { ok: true };
-}, summarize);
+/** A DynamoDB failure, short: the table is missing, refused, or unreachable. */
+function summarizeDynamo(err: unknown): string {
+  const name = (err as { name?: string }).name ?? '';
+  const first = String((err as { message?: string }).message ?? name).split('\n')[0] ?? '';
+  if (name === 'ResourceNotFoundException') return 'table not found';
+  if (/AccessDenied|not authorized/i.test(name + first)) return 'not authorized';
+  if (/ECONNREFUSED|ENOTFOUND|EHOSTUNREACH|socket|connect/i.test(name + first)) return 'unreachable';
+  if (/TimeoutError|timed out|RequestTimeout/i.test(name + first)) return 'did not answer in time';
+  return first.slice(0, 100) || 'unknown error';
+}
+
+/** One store the process is configured to keep its data in. */
+export interface DatastoreTarget {
+  name: string;
+  check: () => Promise<void>;
+  summarize: (err: unknown) => string;
+}
+
+/**
+ * The durable stores the environment selects, each probed by /health: Aurora
+ * unless its mock is on, and the Access, runbook and design-review DynamoDB
+ * tables when their *_TABLE / *_DYNAMODB_ENDPOINT / *_STORE settings choose
+ * them. On the mock with none of those set the list is empty: healthy.
+ */
+export function configuredDatastores(env: NodeJS.ProcessEnv = process.env, mockAurora: boolean = config.mock.aurora): DatastoreTarget[] {
+  const targets: DatastoreTarget[] = [];
+  if (!mockAurora) targets.push({ name: 'Aurora', check: async () => { await exec('SELECT 1'); }, summarize });
+  const table = (name: string, client: () => DynamoDBClient, tableName: string): DatastoreTarget => {
+    let c: DynamoDBClient | undefined;
+    return { name: `${name} table ${tableName}`, summarize: summarizeDynamo,
+      check: async () => { c ??= client(); await c.send(new DescribeTableCommand({ TableName: tableName })); } };
+  };
+  const access = accessStoreConfig(env);
+  if (access.store === 'dynamo') targets.push(table('access', () => createAccessDynamoClient(access), access.table));
+  const runbooks = runbookStoreConfig(env);
+  if (runbooks.store === 'dynamo') targets.push(table('runbook', () => createRunbookDynamoClient(runbooks), runbooks.table));
+  const reviews = designReviewStoreConfig(env);
+  if (reviews.store === 'dynamo') targets.push(table('design review', () => createDesignReviewDynamoClient(reviews), reviews.table));
+  return targets;
+}
+
+/** Probe every target at once; the error names each one that failed. */
+export async function probeDatastores(targets: DatastoreTarget[]): Promise<DatastoreStatus> {
+  const results = await Promise.all(targets.map(t => t.check().then(() => null, (e: unknown) => `${t.name}: ${t.summarize(e)}`)));
+  const failed = results.filter((r): r is string => r !== null);
+  return failed.length ? { ok: false, error: failed.join('; ') } : { ok: true };
+}
+
+const targets = configuredDatastores();
+const probe = createHealthProbe(TTL_MS, () => probeDatastores(targets), summarize, DATASTORE_PROBE_TIMEOUT_MS);
 
 export async function checkDatastore(): Promise<DatastoreStatus> {
-  return config.mock.aurora ? { ok: true } : probe.check();
+  return targets.length === 0 ? { ok: true } : probe.check();
 }
 
 export function readDatastoreStatus() {
-  return config.mock.aurora ? { ok: true } : probe.snapshot();
+  return targets.length === 0 ? { ok: true } : probe.snapshot();
 }
 
 /** Test hook — drop the cached verdict. */

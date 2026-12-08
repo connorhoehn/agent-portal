@@ -18,6 +18,15 @@ export function createHealthHandler(options: {
   region: string;
   /** INSECURE_DEV_MODE is on: reported so nobody mistakes a dev process for a deployment. */
   insecureDevMode?: boolean;
+  /**
+   * The readiness check the load balancer and the deploy's verify step read
+   * (`/health`): a failed, unproven or stale datastore answers 503 in every
+   * profile, naming it under `failed`. Without it (`/api/health`, the portal's
+   * status read) the local profile keeps its 200 "degraded", so a partial
+   * stack's status line still has a body to show. A mocked datastore is
+   * always ok, so dev:mock stays healthy either way.
+   */
+  strict?: boolean;
 }) {
   const profile = options.profile ?? 'local-ephemeral';
   return (req: Request, res: Response): void => {
@@ -28,7 +37,8 @@ export function createHealthHandler(options: {
     const detailed = healthDetailAllowed(req);
     const send = (code: number, body: Record<string, unknown>) => {
       res.set('Cache-Control', 'no-store');
-      res.status(code).json(detailed ? body : { status: body['status'], service: 'orgiq-middleware' });
+      res.status(code).json(detailed ? body : { status: body['status'], service: 'orgiq-middleware',
+        ...(body['failed'] ? { failed: body['failed'] } : {}) });
     };
     const realtime = options.readRealtime();
     const base = { service: 'orgiq-middleware', profile, mocks: options.mocks, region: options.region, realtime,
@@ -52,14 +62,18 @@ export function createHealthHandler(options: {
       judge('jobSchema', options.readJobSchema?.(), 'job-attempt schema is not probed');
     if (options.readQueue || durable)
       judge('messageQueue', options.readQueue?.(), 'pipeline queues are in-process, not durable');
+    if (options.strict) capabilities['datastore']!.mandatory = true;
     const unavailable = Object.values(capabilities).some(c => c.mandatory && !c.ok);
+    // The names (never the errors) of the mandatory dependencies that failed:
+    // what an operator reading a load-balancer or deploy failure needs first.
+    const failed = Object.entries(capabilities).filter(([, c]) => c.mandatory && !c.ok).map(([name]) => name);
     // The local profile keeps its historical verdict: stale or failed
     // diagnostics are degraded, never a 503, so partial stacks keep serving.
     const healthy = durable ? !unavailable && Object.values(capabilities).every(c => c.ok)
       : awsCredentials.ok && !awsCredentials.stale && datastore.ok && !datastore.stale
         && Object.values(capabilities).every(c => c.ok);
     send(unavailable ? 503 : 200, { status: healthy ? 'ok' : 'degraded',
-      ...base, awsCredentials, datastore, capabilities });
+      ...(failed.length ? { failed } : {}), ...base, awsCredentials, datastore, capabilities });
   };
 }
 
