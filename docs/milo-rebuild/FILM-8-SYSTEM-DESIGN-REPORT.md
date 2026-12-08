@@ -4,7 +4,7 @@
 
 ## What the old film got wrong
 
-The preserved baseline is `~/Projects/milo-film-handoff/system-design/baseline/`, copied from Claude's Film 3 take 2 before modification. Its whole mixed audio was transcribed again with Whisper and plotted with speaker lanes, waveform, response gaps, and an adjacent-response table.
+The preserved baseline (outside the repository, like every delivered film; ask the owner) was copied from Claude's Film 3 take 2 before modification. Its whole mixed audio was transcribed again with Whisper and plotted with speaker lanes, waveform, response gaps, and an adjacent-response table.
 
 The old film combined a design interview with voice-contract stress tests. It asked the time twice, repeated the problem, deliberately waited for silence after an unnamed request, then deliberately interrupted a repeated probe. The probe was generic and Mateo's prepared response did not directly explain what he would change. The graph identifies the known two-second Hugo/Milo overlap and the deliberate five-to-six-second waits. The old scorecard had no evidence for either competency. These checks were useful as isolated tests, but produced a confusing demonstration.
 
@@ -28,7 +28,7 @@ The graph flags gaps below 0.2 seconds and above 1.5 seconds for human review; t
 
 ## Final verification
 
-Final delivery: `~/Projects/milo-film-handoff/system-design/t3/system-design.mp4`, **3:55**, **28 checks passed, zero failed**, and no browser page errors. All 235.4 recorded seconds are retained; there are no cuts. The saved record has the same 143 elements as the live board and three snapshots. Both competencies have four source quotes and the scorecard displays Advance. Both expanded quotes fit their containers.
+Final delivery: `system-design/t3/system-design.mp4` in the film handoff, **3:55**, **28 checks passed, zero failed**, and no browser page errors. The handoff is outside the repository; ask the owner where. All 235.4 recorded seconds are retained; there are no cuts. The saved record has the same 143 elements as the live board and three snapshots. Both competencies have four source quotes and the scorecard displays Advance. Both expanded quotes fit their containers.
 
 The full Whisper transcript and response table were read; the timing graph and rendered prompt, drawing, follow-up, source-evidence, and closing frames were inspected. The worker-visibility check passed on both sides and the frames confirm the worker is visible during the discussion. Hugo's provided design is visible only on his side. The normal drawing properties panel remains in the candidate editor; it does not cover the fan-out components.
 

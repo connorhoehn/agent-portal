@@ -65,7 +65,7 @@ The automated output explicitly requires a full transcript read and visual inspe
 
 ## Final artifacts and review
 
-The revised delivery is `~/Projects/milo-film-handoff/film7/t8/`:
+The revised delivery is `film7/t8/` in the film handoff, which is kept outside the repository (ask the owner where):
 
 - `interviews-call.mp4`: 373.1 seconds from 376.5 seconds recorded. Its only cut removes 3.4 seconds while the invitation opens. No work or closing exchange is cut.
 - `report.json`, `timeline.json`, `composition.json`, `milo-pad.py`, and `product-transcript.txt`: checks, timing provenance, actual generated cases, and saved product transcript.
