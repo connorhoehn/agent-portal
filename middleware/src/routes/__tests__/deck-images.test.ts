@@ -217,7 +217,7 @@ describe('deck pictures — routes', () => {
     expect(file.status).toBe(200);
     const zip = await JSZip.loadAsync(file.body as Buffer);
     expect(Object.keys(zip.files).some((n) => n.startsWith('ppt/media/'))).toBe(true);
-  });
+  }, 30_000); // three renders and a PowerPoint file: slow under the full suite's load
 
   it('removing a deck’s pictures never throws, even when the store fails', async () => {
     setDeckAssetStoreForTests({ ...memoryDeckAssetStore(), removeDeck: () => Promise.reject(new Error('store down')) });

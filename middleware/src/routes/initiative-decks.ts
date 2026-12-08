@@ -149,6 +149,5 @@ initiativeDecksRouter.post('/:id/operations/proposal', h.propose); // writeDeck 
 initiativeDecksRouter.get('/:id/chart-reports', readGate, h.chartReports);
 initiativeDecksRouter.post('/:id/preview', readGate, h.preview);
 initiativeDecksRouter.get('/:id/revisions/:rid/file', readGate, h.file);
-// Slide pictures (K-1): upload through writeDeck → stewardsInitiative; read by the deck's own read rule, bytes proxied.
-initiativeDecksRouter.post('/:id/images', h.uploadImage);
+initiativeDecksRouter.post('/:id/images', h.uploadImage); // slide pictures (K-1): writeDeck → stewardsInitiative; read below by the deck's read rule, bytes proxied
 initiativeDecksRouter.get('/:id/images/:assetId', readGate, h.image);

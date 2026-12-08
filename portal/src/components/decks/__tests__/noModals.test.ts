@@ -123,5 +123,5 @@ test('Share to Social is an inline panel in the page flow, not a Modal', async (
   assert.match(share, /data-testid="deck-share-panel"/);
   // The page renders it under the toolbar, beside Fill from a report.
   const page = readFileSync(`${PORTAL}src/components/decks/DeckEditorPage.tsx`, 'utf8');
-  assert.match(page, /const toolbarPanel = reportPanelNode \?\? sharePanelNode;/);
+  assert.match(page, /const toolbarPanel = reportPanelNode \?\? sharePanelNode \?\? picturePanelNode;/);
 });

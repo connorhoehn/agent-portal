@@ -453,67 +453,77 @@
     {
       "method": "GET",
       "path": "/api/assessment/deck-layouts",
-      "source": "src/routes/assessment-decks.ts:73"
+      "source": "src/routes/assessment-decks.ts:74"
     },
     {
       "method": "GET",
       "path": "/api/assessment/deck-templates",
-      "source": "src/routes/assessment-decks.ts:71"
-    },
-    {
-      "method": "GET",
-      "path": "/api/assessment/deck-templates/:templateId",
       "source": "src/routes/assessment-decks.ts:72"
     },
     {
       "method": "GET",
+      "path": "/api/assessment/deck-templates/:templateId",
+      "source": "src/routes/assessment-decks.ts:73"
+    },
+    {
+      "method": "GET",
       "path": "/api/assessment/decks",
-      "source": "src/routes/assessment-decks.ts:75"
+      "source": "src/routes/assessment-decks.ts:76"
     },
     {
       "method": "GET",
       "path": "/api/assessment/decks/:id",
-      "source": "src/routes/assessment-decks.ts:81"
+      "source": "src/routes/assessment-decks.ts:82"
     },
     {
       "method": "GET",
       "path": "/api/assessment/decks/:id/chart-reports",
-      "source": "src/routes/assessment-decks.ts:87"
+      "source": "src/routes/assessment-decks.ts:88"
+    },
+    {
+      "method": "POST",
+      "path": "/api/assessment/decks/:id/images",
+      "source": "src/routes/assessment-decks.ts:100"
+    },
+    {
+      "method": "GET",
+      "path": "/api/assessment/decks/:id/images/:assetId",
+      "source": "src/routes/assessment-decks.ts:101"
     },
     {
       "method": "POST",
       "path": "/api/assessment/decks/:id/operations",
-      "source": "src/routes/assessment-decks.ts:85"
-    },
-    {
-      "method": "POST",
-      "path": "/api/assessment/decks/:id/operations/proposal",
       "source": "src/routes/assessment-decks.ts:86"
     },
     {
       "method": "POST",
+      "path": "/api/assessment/decks/:id/operations/proposal",
+      "source": "src/routes/assessment-decks.ts:87"
+    },
+    {
+      "method": "POST",
       "path": "/api/assessment/decks/:id/preview",
-      "source": "src/routes/assessment-decks.ts:84"
+      "source": "src/routes/assessment-decks.ts:85"
     },
     {
       "method": "POST",
       "path": "/api/assessment/decks/:id/revise",
-      "source": "src/routes/assessment-decks.ts:89"
+      "source": "src/routes/assessment-decks.ts:90"
     },
     {
       "method": "POST",
       "path": "/api/assessment/decks/:id/revisions",
-      "source": "src/routes/assessment-decks.ts:83"
+      "source": "src/routes/assessment-decks.ts:84"
     },
     {
       "method": "GET",
       "path": "/api/assessment/decks/:id/revisions/:rid/file",
-      "source": "src/routes/assessment-decks.ts:97"
+      "source": "src/routes/assessment-decks.ts:98"
     },
     {
       "method": "GET",
       "path": "/api/assessment/decks/:id/revisions/:rid/spec",
-      "source": "src/routes/assessment-decks.ts:82"
+      "source": "src/routes/assessment-decks.ts:83"
     },
     {
       "method": "GET",
@@ -1078,7 +1088,7 @@
     {
       "method": "POST",
       "path": "/api/assessment/teams/:teamId/decks",
-      "source": "src/routes/assessment-decks.ts:54"
+      "source": "src/routes/assessment-decks.ts:55"
     },
     {
       "method": "GET",
@@ -1553,47 +1563,47 @@
     {
       "method": "GET",
       "path": "/api/chat/commands/agent/recent",
-      "source": "src/routes/agent-loop.ts:414"
+      "source": "src/routes/agent-loop.ts:418"
     },
     {
       "method": "POST",
       "path": "/api/chat/commands/agent/run",
-      "source": "src/routes/agent-loop.ts:409"
+      "source": "src/routes/agent-loop.ts:413"
     },
     {
       "method": "GET",
       "path": "/api/chat/commands/agent/runs/:id",
-      "source": "src/routes/agent-loop.ts:410"
+      "source": "src/routes/agent-loop.ts:414"
     },
     {
       "method": "POST",
       "path": "/api/chat/commands/agent/runs/:id/announce",
-      "source": "src/routes/agent-loop.ts:415"
+      "source": "src/routes/agent-loop.ts:419"
     },
     {
       "method": "POST",
       "path": "/api/chat/commands/agent/runs/:id/approval/approve",
-      "source": "src/routes/agent-loop.ts:416"
+      "source": "src/routes/agent-loop.ts:420"
     },
     {
       "method": "POST",
       "path": "/api/chat/commands/agent/runs/:id/approval/reject",
-      "source": "src/routes/agent-loop.ts:417"
+      "source": "src/routes/agent-loop.ts:421"
     },
     {
       "method": "POST",
       "path": "/api/chat/commands/agent/runs/:id/approve",
-      "source": "src/routes/agent-loop.ts:411"
+      "source": "src/routes/agent-loop.ts:415"
     },
     {
       "method": "POST",
       "path": "/api/chat/commands/agent/runs/:id/discard",
-      "source": "src/routes/agent-loop.ts:412"
+      "source": "src/routes/agent-loop.ts:416"
     },
     {
       "method": "GET",
       "path": "/api/chat/commands/agent/waiting",
-      "source": "src/routes/agent-loop.ts:413"
+      "source": "src/routes/agent-loop.ts:417"
     },
     {
       "method": "POST",
@@ -1658,82 +1668,92 @@
     {
       "method": "GET",
       "path": "/api/chat/deck-layouts",
-      "source": "src/routes/social-deck.ts:250"
+      "source": "src/routes/social-deck.ts:251"
     },
     {
       "method": "GET",
       "path": "/api/chat/deck-templates",
-      "source": "src/routes/social-deck.ts:248"
-    },
-    {
-      "method": "GET",
-      "path": "/api/chat/deck-templates/:templateId",
       "source": "src/routes/social-deck.ts:249"
     },
     {
       "method": "GET",
+      "path": "/api/chat/deck-templates/:templateId",
+      "source": "src/routes/social-deck.ts:250"
+    },
+    {
+      "method": "GET",
       "path": "/api/chat/decks",
-      "source": "src/routes/social-deck.ts:212"
+      "source": "src/routes/social-deck.ts:213"
     },
     {
       "method": "POST",
       "path": "/api/chat/decks",
-      "source": "src/routes/social-deck.ts:253"
+      "source": "src/routes/social-deck.ts:254"
     },
     {
       "method": "DELETE",
       "path": "/api/chat/decks/:id",
-      "source": "src/routes/social-deck.ts:238"
+      "source": "src/routes/social-deck.ts:239"
     },
     {
       "method": "GET",
       "path": "/api/chat/decks/:id",
-      "source": "src/routes/social-deck.ts:262"
+      "source": "src/routes/social-deck.ts:263"
     },
     {
       "method": "GET",
       "path": "/api/chat/decks/:id/chart-reports",
-      "source": "src/routes/social-deck.ts:269"
+      "source": "src/routes/social-deck.ts:270"
+    },
+    {
+      "method": "POST",
+      "path": "/api/chat/decks/:id/images",
+      "source": "src/routes/social-deck.ts:273"
+    },
+    {
+      "method": "GET",
+      "path": "/api/chat/decks/:id/images/:assetId",
+      "source": "src/routes/social-deck.ts:274"
     },
     {
       "method": "POST",
       "path": "/api/chat/decks/:id/operations",
-      "source": "src/routes/social-deck.ts:267"
-    },
-    {
-      "method": "POST",
-      "path": "/api/chat/decks/:id/operations/proposal",
       "source": "src/routes/social-deck.ts:268"
     },
     {
       "method": "POST",
+      "path": "/api/chat/decks/:id/operations/proposal",
+      "source": "src/routes/social-deck.ts:269"
+    },
+    {
+      "method": "POST",
       "path": "/api/chat/decks/:id/post",
-      "source": "src/routes/social-deck.ts:279"
+      "source": "src/routes/social-deck.ts:283"
     },
     {
       "method": "POST",
       "path": "/api/chat/decks/:id/preview",
-      "source": "src/routes/social-deck.ts:266"
+      "source": "src/routes/social-deck.ts:267"
     },
     {
       "method": "POST",
       "path": "/api/chat/decks/:id/revise",
-      "source": "src/routes/social-deck.ts:265"
+      "source": "src/routes/social-deck.ts:266"
     },
     {
       "method": "POST",
       "path": "/api/chat/decks/:id/revisions",
-      "source": "src/routes/social-deck.ts:264"
+      "source": "src/routes/social-deck.ts:265"
     },
     {
       "method": "GET",
       "path": "/api/chat/decks/:id/revisions/:rid/file",
-      "source": "src/routes/social-deck.ts:270"
+      "source": "src/routes/social-deck.ts:271"
     },
     {
       "method": "GET",
       "path": "/api/chat/decks/:id/revisions/:rid/spec",
-      "source": "src/routes/social-deck.ts:263"
+      "source": "src/routes/social-deck.ts:264"
     },
     {
       "method": "GET",
@@ -1793,47 +1813,47 @@
     {
       "method": "GET",
       "path": "/api/conversations/agent/recent",
-      "source": "src/routes/agent-loop.ts:426"
+      "source": "src/routes/agent-loop.ts:430"
     },
     {
       "method": "POST",
       "path": "/api/conversations/agent/run",
-      "source": "src/routes/agent-loop.ts:421"
+      "source": "src/routes/agent-loop.ts:425"
     },
     {
       "method": "GET",
       "path": "/api/conversations/agent/runs/:id",
-      "source": "src/routes/agent-loop.ts:422"
+      "source": "src/routes/agent-loop.ts:426"
     },
     {
       "method": "POST",
       "path": "/api/conversations/agent/runs/:id/announce",
-      "source": "src/routes/agent-loop.ts:427"
+      "source": "src/routes/agent-loop.ts:431"
     },
     {
       "method": "POST",
       "path": "/api/conversations/agent/runs/:id/approval/approve",
-      "source": "src/routes/agent-loop.ts:428"
+      "source": "src/routes/agent-loop.ts:432"
     },
     {
       "method": "POST",
       "path": "/api/conversations/agent/runs/:id/approval/reject",
-      "source": "src/routes/agent-loop.ts:429"
+      "source": "src/routes/agent-loop.ts:433"
     },
     {
       "method": "POST",
       "path": "/api/conversations/agent/runs/:id/approve",
-      "source": "src/routes/agent-loop.ts:423"
+      "source": "src/routes/agent-loop.ts:427"
     },
     {
       "method": "POST",
       "path": "/api/conversations/agent/runs/:id/discard",
-      "source": "src/routes/agent-loop.ts:424"
+      "source": "src/routes/agent-loop.ts:428"
     },
     {
       "method": "GET",
       "path": "/api/conversations/agent/waiting",
-      "source": "src/routes/agent-loop.ts:425"
+      "source": "src/routes/agent-loop.ts:429"
     },
     {
       "method": "POST",
@@ -2593,72 +2613,87 @@
     {
       "method": "GET",
       "path": "/api/initiative-decks",
-      "source": "src/routes/initiative-decks.ts:117"
+      "source": "src/routes/initiative-decks.ts:129"
     },
     {
       "method": "GET",
       "path": "/api/initiative-decks/:id",
-      "source": "src/routes/initiative-decks.ts:125"
+      "source": "src/routes/initiative-decks.ts:137"
     },
     {
       "method": "GET",
       "path": "/api/initiative-decks/:id/chart-reports",
-      "source": "src/routes/initiative-decks.ts:137"
+      "source": "src/routes/initiative-decks.ts:149"
+    },
+    {
+      "method": "POST",
+      "path": "/api/initiative-decks/:id/images",
+      "source": "src/routes/initiative-decks.ts:153"
+    },
+    {
+      "method": "GET",
+      "path": "/api/initiative-decks/:id/images/:assetId",
+      "source": "src/routes/initiative-decks.ts:154"
     },
     {
       "method": "POST",
       "path": "/api/initiative-decks/:id/operations",
-      "source": "src/routes/initiative-decks.ts:135"
+      "source": "src/routes/initiative-decks.ts:147"
     },
     {
       "method": "POST",
       "path": "/api/initiative-decks/:id/operations/proposal",
-      "source": "src/routes/initiative-decks.ts:136"
+      "source": "src/routes/initiative-decks.ts:148"
     },
     {
       "method": "POST",
       "path": "/api/initiative-decks/:id/preview",
-      "source": "src/routes/initiative-decks.ts:138"
+      "source": "src/routes/initiative-decks.ts:150"
     },
     {
       "method": "POST",
       "path": "/api/initiative-decks/:id/revise",
-      "source": "src/routes/initiative-decks.ts:134"
+      "source": "src/routes/initiative-decks.ts:146"
     },
     {
       "method": "POST",
       "path": "/api/initiative-decks/:id/revisions",
-      "source": "src/routes/initiative-decks.ts:133"
+      "source": "src/routes/initiative-decks.ts:145"
     },
     {
       "method": "GET",
       "path": "/api/initiative-decks/:id/revisions/:rid/file",
-      "source": "src/routes/initiative-decks.ts:139"
+      "source": "src/routes/initiative-decks.ts:151"
     },
     {
       "method": "GET",
       "path": "/api/initiative-decks/:id/revisions/:rid/spec",
-      "source": "src/routes/initiative-decks.ts:131"
+      "source": "src/routes/initiative-decks.ts:143"
     },
     {
       "method": "GET",
       "path": "/api/initiative-decks/deck-layouts",
-      "source": "src/routes/initiative-decks.ts:115"
+      "source": "src/routes/initiative-decks.ts:127"
     },
     {
       "method": "GET",
       "path": "/api/initiative-decks/deck-templates",
-      "source": "src/routes/initiative-decks.ts:113"
+      "source": "src/routes/initiative-decks.ts:125"
     },
     {
       "method": "GET",
       "path": "/api/initiative-decks/deck-templates/:templateId",
-      "source": "src/routes/initiative-decks.ts:114"
+      "source": "src/routes/initiative-decks.ts:126"
     },
     {
       "method": "POST",
       "path": "/api/initiative-decks/projects/:projectId",
-      "source": "src/routes/initiative-decks.ts:83"
+      "source": "src/routes/initiative-decks.ts:95"
+    },
+    {
+      "method": "GET",
+      "path": "/api/initiative-decks/projects/:projectId/previews/:previewId",
+      "source": "src/routes/initiative-decks.ts:85"
     },
     {
       "method": "GET",
@@ -4093,72 +4128,82 @@
     {
       "method": "GET",
       "path": "/api/pipelines/deck-layouts",
-      "source": "src/routes/pipeline-decks.ts:109"
-    },
-    {
-      "method": "GET",
-      "path": "/api/pipelines/deck-templates",
-      "source": "src/routes/pipeline-decks.ts:107"
-    },
-    {
-      "method": "GET",
-      "path": "/api/pipelines/deck-templates/:templateId",
-      "source": "src/routes/pipeline-decks.ts:108"
-    },
-    {
-      "method": "GET",
-      "path": "/api/pipelines/decks",
-      "source": "src/routes/pipeline-decks.ts:111"
-    },
-    {
-      "method": "GET",
-      "path": "/api/pipelines/decks/:id",
-      "source": "src/routes/pipeline-decks.ts:120"
-    },
-    {
-      "method": "GET",
-      "path": "/api/pipelines/decks/:id/chart-reports",
-      "source": "src/routes/pipeline-decks.ts:126"
-    },
-    {
-      "method": "POST",
-      "path": "/api/pipelines/decks/:id/operations",
-      "source": "src/routes/pipeline-decks.ts:124"
-    },
-    {
-      "method": "POST",
-      "path": "/api/pipelines/decks/:id/operations/proposal",
-      "source": "src/routes/pipeline-decks.ts:125"
-    },
-    {
-      "method": "POST",
-      "path": "/api/pipelines/decks/:id/preview",
-      "source": "src/routes/pipeline-decks.ts:123"
-    },
-    {
-      "method": "POST",
-      "path": "/api/pipelines/decks/:id/revise",
-      "source": "src/routes/pipeline-decks.ts:132"
-    },
-    {
-      "method": "POST",
-      "path": "/api/pipelines/decks/:id/revisions",
-      "source": "src/routes/pipeline-decks.ts:122"
-    },
-    {
-      "method": "GET",
-      "path": "/api/pipelines/decks/:id/revisions/:rid/file",
-      "source": "src/routes/pipeline-decks.ts:127"
-    },
-    {
-      "method": "GET",
-      "path": "/api/pipelines/decks/:id/revisions/:rid/spec",
       "source": "src/routes/pipeline-decks.ts:121"
     },
     {
       "method": "GET",
+      "path": "/api/pipelines/deck-templates",
+      "source": "src/routes/pipeline-decks.ts:119"
+    },
+    {
+      "method": "GET",
+      "path": "/api/pipelines/deck-templates/:templateId",
+      "source": "src/routes/pipeline-decks.ts:120"
+    },
+    {
+      "method": "GET",
+      "path": "/api/pipelines/decks",
+      "source": "src/routes/pipeline-decks.ts:123"
+    },
+    {
+      "method": "GET",
+      "path": "/api/pipelines/decks/:id",
+      "source": "src/routes/pipeline-decks.ts:132"
+    },
+    {
+      "method": "GET",
+      "path": "/api/pipelines/decks/:id/chart-reports",
+      "source": "src/routes/pipeline-decks.ts:138"
+    },
+    {
+      "method": "POST",
+      "path": "/api/pipelines/decks/:id/images",
+      "source": "src/routes/pipeline-decks.ts:141"
+    },
+    {
+      "method": "GET",
+      "path": "/api/pipelines/decks/:id/images/:assetId",
+      "source": "src/routes/pipeline-decks.ts:142"
+    },
+    {
+      "method": "POST",
+      "path": "/api/pipelines/decks/:id/operations",
+      "source": "src/routes/pipeline-decks.ts:136"
+    },
+    {
+      "method": "POST",
+      "path": "/api/pipelines/decks/:id/operations/proposal",
+      "source": "src/routes/pipeline-decks.ts:137"
+    },
+    {
+      "method": "POST",
+      "path": "/api/pipelines/decks/:id/preview",
+      "source": "src/routes/pipeline-decks.ts:135"
+    },
+    {
+      "method": "POST",
+      "path": "/api/pipelines/decks/:id/revise",
+      "source": "src/routes/pipeline-decks.ts:147"
+    },
+    {
+      "method": "POST",
+      "path": "/api/pipelines/decks/:id/revisions",
+      "source": "src/routes/pipeline-decks.ts:134"
+    },
+    {
+      "method": "GET",
+      "path": "/api/pipelines/decks/:id/revisions/:rid/file",
+      "source": "src/routes/pipeline-decks.ts:139"
+    },
+    {
+      "method": "GET",
+      "path": "/api/pipelines/decks/:id/revisions/:rid/spec",
+      "source": "src/routes/pipeline-decks.ts:133"
+    },
+    {
+      "method": "GET",
       "path": "/api/pipelines/decks/:id/runs/:runId",
-      "source": "src/routes/pipeline-decks.ts:140"
+      "source": "src/routes/pipeline-decks.ts:155"
     },
     {
       "method": "GET",
@@ -4213,7 +4258,12 @@
     {
       "method": "POST",
       "path": "/api/pipelines/runs/:id/decks",
-      "source": "src/routes/pipeline-decks.ts:77"
+      "source": "src/routes/pipeline-decks.ts:89"
+    },
+    {
+      "method": "GET",
+      "path": "/api/pipelines/runs/:id/decks/previews/:previewId",
+      "source": "src/routes/pipeline-decks.ts:79"
     },
     {
       "method": "GET",
