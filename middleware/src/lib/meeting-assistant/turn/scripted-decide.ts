@@ -23,6 +23,9 @@ export interface ScriptRule {
   run(m: RegExpMatchArray): ScriptStep;
 }
 
+/** The model name the mock's Decide is traced and metered under (it reports no usage, so nothing is charged). */
+export const SCRIPTED_DECIDE_MODEL = 'scripted-decide';
+
 export const SCRIPT_FALLBACK = 'I can help with work items, search and budgets in this walk.';
 
 /** The whole rule table; first match wins. Exported so tests and the journey read the same rules. */

@@ -28,7 +28,7 @@ import { settleFinished } from './spend.js';
 import { liveForced } from './live-flag.js';
 import { mockTranscriptEnabled, theMockTranscriptSource } from './transcript-source.js';
 import { createScriptedListeningSide } from './turn/scripted-listening.js';
-import { scriptedDecideRequest } from './turn/scripted-decide.js';
+import { SCRIPTED_DECIDE_MODEL, scriptedDecideRequest } from './turn/scripted-decide.js';
 import { scriptedSpeech } from '../voice/scripted-speech.js';
 import { canSpeakOnRecord } from './intake.js';
 import type { TurnSides } from './call-run.js';
@@ -79,7 +79,7 @@ export function mockHandsfree(call: PolicyCall, clock: HandsfreeClock): TurnSide
       callId: call.callId, clock, source: theMockTranscriptSource(),
       consented: async (userId) => { const r = await assistantStore().get(call.callId); return !!r && canSpeakOnRecord(r, userId); },
     }),
-    decide: { request: (req) => scriptedDecideRequest(req) },
+    decide: { request: (req) => scriptedDecideRequest(req), model: SCRIPTED_DECIDE_MODEL },
     voice: scriptedSpeech(),
   };
 }

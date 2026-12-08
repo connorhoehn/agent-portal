@@ -5,7 +5,8 @@
 //   3 the notice shows to the second person only      4 nothing stored before the acknowledgement, lines after it
 //   5 pause and resume from the second person         7 nothing clipped or scrolling in the call bar at 1280 (run before 6)
 //   6 dismiss: the mark goes, one control stays: "Invite Milo again" with why as its tooltip; the open proposal is still asked in the call
-//   8 to 11 (package 4a, API level: the scripted session answers, no model): a spoken read lands in the call chat labelled with
+//   8 to 11 (package 4a, API level: the mock world's turn owner hears the injected lines and its scripted Decide answers, no model;
+//     ledger M-7): a spoken read lands in the call chat labelled with
 //     the asker; a write is a card only the asker confirms and shows as a running turn only after that; a tool call from someone
 //     who never said the name is refused and counted; after dismissal the inviter's spend has a meeting_assistant entry.
 //   P1 to P9 (meeting consent, packages 2, 3 and 6): a third person joins; a proposal Milo heard shows its lines only to people who
@@ -568,7 +569,7 @@ async function main() {
       return `"${head}"; "${rowText.slice(0, 90)}"; followed ${JSON.stringify(atEnd)}, held ${JSON.stringify(held)}; composer ${hadComposer ? 'kept' : 'owned by the page'}`;
     });
 
-    // ── 8. A spoken read is answered in the call chat, labelled with who asked (the scripted session: no model) ──
+    // ── 8. A spoken read is answered in the call chat, labelled with who asked (the scripted Decide: no model) ──
     await step('8: "Milo, what is two plus two?" from the inviter lands in the call chat as Milo\'s reply to that person; nothing else was asked of the browser', async () => {
       await inject(VERA.userId, 'Milo, what is two plus two?');
       const reply = await waitFor(async () => (await assistantOf(vera, 'assistant-reply')).find((m) => m.message === 'Four.'), 20000, 'the reply "Four."');
@@ -617,15 +618,17 @@ async function main() {
     await step('8a: "Milo, search for login" from the inviter: the inviter\'s browser runs the read and posts the result, and Milo\'s reply appears in the chat labelled with the asker', async () => {
       const beforeReplies = (await assistantOf(vera, 'assistant-reply')).length;
       const refusedBefore = (await stateOf(vera)).refusedCalls ?? 0;
+      const sentBefore = results_.length;
       await inject(VERA.userId, 'Milo, search for login');
-      const reply = await waitFor(async () => (await assistantOf(vera, 'assistant-reply')).slice(beforeReplies).find((m) => m.message === 'Here is the result.'), 25000, 'the reply to the search');
+      // The turn owner says the read's own sentence: what the asker's browser sent back as `say` (ledger M-6, M-7).
+      const posted = await waitFor(() => results_.slice(sentBefore).filter((r) => r.by === VERA.userId && r.ok && r.answered === 'done').at(-1), 25000, 'the asker\'s browser posting the search result');
+      const said = (posted.say ?? '').replace(/\s+/g, ' ').trim();
+      const reply = await waitFor(async () => (await assistantOf(vera, 'assistant-reply')).slice(beforeReplies).find((m) => said && m.message.startsWith(said.slice(0, 60))), 25000, 'the reply to the search');
       check(reply.metadata.askedBy === VERA.userId, `the reply is labelled for ${reply.metadata.askedBy}`);
       check((await myTurns(vera)).length === 0, 'the read is still waiting for the browser');
-      const posted = results_.filter((r) => r.by === VERA.userId && r.ok && r.answered === 'done');
-      check(posted.length >= 1, `no result post of the asker's browser was answered "done": ${JSON.stringify(results_)}`);
       check(((await stateOf(vera)).refusedCalls ?? 0) === refusedBefore, 'the read was refused');
       await seen(vera.page, 'huddle-thread');
-      const label = await waitFor(async () => /Here is the result\.[\s\S]*Asked by Vera/.test(await chatPanel(vera).innerText()), 15000, 'the reply and its "Asked by" line on the inviter\'s screen');
+      const label = await waitFor(async () => (await chatPanel(vera).innerText()).replace(/\s+/g, ' ').includes(reply.message.slice(0, 40)) && /Asked by Vera/.test(await chatPanel(vera).innerText()), 15000, 'the reply and its "Asked by" line on the inviter\'s screen');
       await shot(vera.page, '8a-read-reply-labelled');
       await shot(vera.page, '8a-read-reply-labelled', 1440);
       return `reply "${reply.message}" labelled "${reply.metadata.askedByName}"; shown with "Asked by"`;
