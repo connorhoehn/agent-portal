@@ -53,7 +53,9 @@ import { BedrockMiloModel, ScriptedMiloModel } from '../../lib/interviews/milo-n
 import { FIXED_ANSWER, setCoachLogStore, setMiloDeps } from '../../lib/interviews/milo-notes/index.js';
 import type { LiveLine } from '../../lib/interviews/milo-notes/transcript.js';
 import { MemorySaidStore, setSpeakDeps } from '../../lib/interviews/speak/index.js';
-import { MILO_NOT_IN_CALL, SAID_ALOUD } from '../interviews/milo.js';
+import { INTRODUCED_ALOUD, MILO_NOT_IN_CALL, SAID_ALOUD } from '../interviews/milo.js';
+import { ALREADY_INTRODUCED } from '../../lib/interviews/speak/intro.js';
+import { setSaidStore } from '../../lib/interviews/speak/store.js';
 
 const u = (id: string, displayName: string, grants: Record<string, string[]>): UserInfo =>
   ({ id, displayName, email: null, personId: null, epoch: 0, grants });
@@ -361,6 +363,53 @@ describe('POST /interviews/:id/say (I3.5)', () => {
     for (const as of [HUGO, GUEST]) expect((await sayQ(as, { questionId: 'q-em-slip' })).status).toBeGreaterThanOrEqual(400);
     interviewsFixture.rows().find((i) => i.id === IV)!.state = 'accepted';
     expect((await sayQ(WEN, { questionId: 'q-em-slip' })).status).toBe(404);
+    expect(steps).toEqual([]);
+  });
+});
+
+describe('POST /interviews/:id/milo-intro (ledger C-23)', () => {
+  let said = new MemorySaidStore();
+  const steps: string[] = [];
+  let voice: 'spoken' | 'posted' | 'no-call' = 'spoken';
+  let inCall = true;
+  beforeEach(() => {
+    steps.length = 0; voice = 'spoken'; inCall = true;
+    // One store for the log the button writes and the "already introduced" read (speak/intro.ts reads saidStore()).
+    said = new MemorySaidStore();
+    setSaidStore(said);
+    setSpeakDeps({
+      store: () => said,
+      post: async () => { steps.push('post'); return inCall; },
+      say: async () => { steps.push('say'); return { outcome: voice, why: null }; },
+      now: () => now,
+    });
+    interviewsFixture.rows().find((i) => i.id === IV)!.callId = 'call-1';
+  });
+  afterAll(() => { setSpeakDeps(null); setSaidStore(null); });
+  const intro = (as: ReturnType<typeof who>, id = IV) => as.post(`/interviews/${id}/milo-intro`, {});
+
+  it('the lead: Milo\'s fixed introduction is posted and said once; a second press is 409 with a sentence', async () => {
+    const res = await intro(WEN);
+    expect([res.status, res.body]).toEqual([200, { said: 'spoken', line: INTRODUCED_ALOUD }]);
+    expect(steps).toEqual(['post', 'say']);
+    const again = await intro(WEN);
+    expect([again.status, again.body.error]).toEqual([409, ALREADY_INTRODUCED]);
+    expect(steps).toEqual(['post', 'say']);
+  });
+
+  it('Milo not in the call: 409 with a sentence, and it may be pressed again once he is', async () => {
+    inCall = false;
+    const res = await intro(WEN);
+    expect([res.status, res.body.error]).toEqual([409, MILO_NOT_IN_CALL]);
+    inCall = true;
+    expect((await intro(WEN)).status).toBe(200);
+  });
+
+  it('only the lead of a live round: the panel, the recruiter, the hiring manager, a guest and a round not live find nothing', async () => {
+    for (const as of [HUGO, GRETA, AMARA, GUEST]) expect((await intro(as)).status).toBeGreaterThanOrEqual(400);
+    for (const as of [HUGO, GRETA, AMARA]) expect((await intro(as)).status).toBe(404);
+    interviewsFixture.rows().find((i) => i.id === IV)!.state = 'accepted';
+    expect((await intro(WEN)).status).toBe(404);
     expect(steps).toEqual([]);
   });
 });

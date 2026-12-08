@@ -102,6 +102,8 @@ ROWS=(
   "I2.5|I2|declined consent"
   "I2.6|I2|recording only with consent; panel-only playback"
   "I2.7|I2|panel seats"
+  "C1|I2|the call chat's unread marks on the room's tabs (ledger C-23)"
+  "C3|I2|the room's call floating, docked and minimised (ledger C-23)"
   "I3.1|I3|a policy seam in the meeting assistant"
   "I3.2|I3|the interviews policy"
   "I3.3|I3|the coach with a scripted stand-in; the suggestion log"
