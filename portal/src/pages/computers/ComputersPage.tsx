@@ -34,6 +34,7 @@ import { runsListHref } from '../iq/runsModel';
 import { computersCommandAdapter } from './computersCommands';
 import { computerRows, filterComputers, KIND_LABEL, LOCAL_KEY_PREFIX, type ComputerRow, type KindFilter } from './computersModel';
 import { READ_ONLY_REASON, refuseInstruction } from './devboxReadOnly';
+import { createLabInstructRoute, fetchLabTask } from './labInstruct';
 import { SessionAnswers } from './SessionAnswers';
 
 const KIND_OPTIONS = [
@@ -56,6 +57,8 @@ export default function ComputersPage() {
   // an org leader does both. The shell is a third right (ManageDevbox + OpenDevboxShell), and
   // ComputeHost withholds the terminal pane on its own.
   const labReadOnly = ready && !(can('OperateDevbox') || can('RunDevboxTask'));
+  // Ledger CO-7: every refusal says why and what to do next; one route per page keeps the "send it again" memory.
+  const instructLab = useMemo(() => createLabInstructRoute(fetchLabTask), []);
 
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
@@ -309,7 +312,7 @@ export default function ComputersPage() {
                     title={null}
                     onClose={() => {}}
                     focusComputerId={selectedRow.key}
-                    {...(labReadOnly ? { onInstruct: refuseInstruction } : {})}
+                    onInstruct={labReadOnly ? refuseInstruction : instructLab}
                   />
                 </Card>
                 {/* Ledger W-14: what this session asked and who answered it. */}
