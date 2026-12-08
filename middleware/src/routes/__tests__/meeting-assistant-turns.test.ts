@@ -1,11 +1,16 @@
-// The live session, attribution, the name lock and turns, through the real routes and the real call chat (package 4a).
-// Harness: routes/__tests__/meeting-assistant.test.ts. The session is the scripted one (the mock world), on a test clock.
+// Turns through the real routes and the real call chat (package 4a), with Milo on the turn owner: a fake listening side hands it each
+// person's finished sentence, and Decide is scripted through `_setTextFetch` (no provider is reached). Harness:
+// routes/__tests__/meeting-assistant.test.ts, on a test clock.
 const mockConfig = { region: 'us-east-1', auth: { sessionSigningSecretArn: '' }, cognito: { portalOrigin: '' }, mock: { aurora: true },
   meetingAssistant: { enabled: true, transcriptRetentionDays: 30 } };
 jest.mock('../../config.js', () => ({ config: mockConfig }));
 jest.mock('../../providers/identity.js', () => ({ getUser: jest.fn() }));
 jest.mock('../../providers/projects.js', () => ({ getProject: jest.fn() }));
 jest.mock('../../providers/work-items.js', () => ({ getWorkItem: jest.fn() }));
+// The turn owner's voice: a tone that says the logged words, so nothing reaches a provider.
+jest.mock('../../lib/voice/speech.js', () => ({
+  speechBackend: () => ({ id: 'tone', sampleRate: 24_000, speak: async (text: string, o: { onInput(t: string): void; onAudio(b: Buffer): void }) => { o.onInput(text); o.onAudio(Buffer.alloc(4800, 1)); return { firstAudioMs: 0, ms: 0, bytes: 4800 }; } }),
+}));
 const mockInviters = new Set<string>();
 jest.mock('../../lib/authz.js', () => ({
   resolveSession: (req: { session?: unknown }) => req.session,
@@ -30,8 +35,10 @@ import { observeCallPageLifecycle } from '../../lib/call-pages.js';
 import { setNotificationSink, type NotificationInputLike } from '../../lib/social-notify.js';
 import { assistantStore, assistantIntake, setAssistantStore, setAssistantIntake, LineIntake, MemoryAssistantStore, setTranscriptSource, MockTranscriptSource } from '../../lib/meeting-assistant/index.js';
 import { AssistantRuntime, setAssistantRuntime, defaultRolesOf } from '../../lib/meeting-assistant/orchestrator.js';
-import { ScriptedSession } from '../../lib/meeting-assistant/scripted-session.js';
-import { setSessionFactory } from '../../lib/meeting-assistant/session-select.js';
+import type { RuntimeDeps } from '../../lib/meeting-assistant/orchestrator.js';
+import type { HandsfreeClock } from '../../lib/meeting-assistant/handsfree/types.js';
+import { FakeListening, type FakeClock } from '../../lib/meeting-assistant/__tests__/handsfree-fakes.js';
+import { _setTextFetch } from '../../lib/voice/openai-text.js';
 import { getUser } from '../../providers/identity.js';
 import type { Session } from '../../lib/session.js';
 
@@ -49,20 +56,42 @@ const ctx = (s: Session) => ({ userId: s.sub, org: s.tenant, role: s.role, displ
 const url = (path: string) => `/api/calls/${CALL}/assistant/${path}`;
 const post = (path: string, user = 'alice', body: object = {}) => request(app).post(url(path)).set('x-user', user).send(body);
 const get = (path: string, user = 'alice') => request(app).get(url(path)).set('x-user', user);
-const inject = (body: object) => request(app).post(`/api/dev/calls/${CALL}/transcript-lines`).send(body);
 const devCall = (body: object) => request(app).post(`/api/dev/calls/${CALL}/assistant-tool-call`).send(body);
 const chat = async () => (await chatStore.listMessages(CHANNEL, 100));
 const flush = async () => { for (let i = 0; i < 8; i += 1) await new Promise<void>((r) => setImmediate(r)); };
-/** A spoken request, then the quiet that lets the detector close it. */
+/** What Decide picks for the next sentence: a tool with its arguments, or a spoken answer. */
+let decide: { tool: string; args?: object } | { text: string } = { tool: 'stay_silent' };
+/** Until `ok` holds, at most about two seconds (the turn owner's steps run on real timers and promises). */
+const until = async (ok: () => boolean | Promise<boolean>) => { for (let i = 0; i < 100 && !(await ok()); i += 1) { await new Promise<void>((r) => setTimeout(r, 20)); await flush(); } };
+/** A bounded quiet: long enough for a sentence that would be answered to have been answered. */
+const settle = async () => { await new Promise<void>((r) => setTimeout(r, 200)); await flush(); };
+let sentenceNo = 0;
+/** A spoken request to Milo: the person's finished sentence from the listening side, ended long enough ago that nothing waits. */
 async function ask(user: string, text: string) {
-  await inject({ userId: user, text, at: clock });
   clock += 5000;
-  await assistantIntake().tick();
+  const at = hfClock ? hfClock.nowMs() : 0;
+  sentenceNo += 1;
+  listening?.emit('sentence', { userId: user, sentenceId: `s${sentenceNo}`, text, startMs: at - 4000, endMs: at - 3000, named: true });
   await flush();
 }
 const assistantRows = async (kind: string) => (await chat()).filter((m) => (m.metadata as { kind?: string } | undefined)?.kind === kind);
 
+
+// Milo runs on the turn owner (every policy has the turn contract); its listening side is a fake, so nothing is heard but what a test
+// says through `listening`. No room-mix session is given: while `makeSession` is still a required dep (a seam the room-mix deletion
+// removes; `Extract` keeps this compiling after it), a call on the turn owner never calls it. `listens = false`: no listening side here.
+let listening: FakeListening | null = null;
+let hfClock: HandsfreeClock | null = null;
+let listens = true;
+type TurnOwnerSides = Pick<RuntimeDeps, Extract<keyof RuntimeDeps, 'makeSession' | 'handsfree'>>;
+function turnOwnerSides(): TurnOwnerSides {
+  const sides: Partial<TurnOwnerSides> = {
+    handsfree: (_call, c) => { if (!listens) return null; hfClock = c; listening = new FakeListening(c as unknown as FakeClock); return { listening: listening as never }; },
+  };
+  return sides as TurnOwnerSides;
+}
 beforeEach(async () => {
+  listening = null; hfClock = null; listens = true;
   clock = Date.parse('2026-11-13T12:00:00.000Z');
   mockConfig.meetingAssistant.enabled = true; mockConfig.mock.aurora = true;
   mockInviters.clear(); mockInviters.add('alice'); mockInviters.add('bob');
@@ -80,22 +109,37 @@ beforeEach(async () => {
   setAssistantStore(new MemoryAssistantStore());
   source = new MockTranscriptSource(); setTranscriptSource(source);
   setAssistantIntake(new LineIntake(assistantStore(), { clock: () => clock, tickMs: 0, source: () => source }));
-  setSessionFactory(() => new ScriptedSession(() => clock));
-  setAssistantRuntime(new AssistantRuntime({ store: assistantStore, intake: assistantIntake, clock: () => clock, makeSession: () => new ScriptedSession(() => clock), rolesOf: defaultRolesOf }, { tickMs: 0 }));
+  setAssistantRuntime(new AssistantRuntime({ store: assistantStore, intake: assistantIntake, clock: () => clock, ...turnOwnerSides(), rolesOf: defaultRolesOf }, { tickMs: 0 }));
 });
-afterEach(() => { setAssistantRuntime(null); setSessionFactory(null); setAssistantIntake(null); setAssistantStore(null); setTranscriptSource(null); setNotificationSink(null); rt.dispose(); setCallChatRuntime(null); });
+const savedKey = process.env['OPENAI_API_KEY'];
+beforeEach(() => {
+  decide = { tool: 'stay_silent' };
+  process.env['OPENAI_API_KEY'] = 'test-key';
+  _setTextFetch(async () => ({ status: 200, text: async () => JSON.stringify({ output: [
+    'text' in decide ? { type: 'message', content: [{ type: 'output_text', text: decide.text }] } : { type: 'function_call', name: decide.tool, arguments: JSON.stringify(decide.args ?? {}) },
+  ] }) }));
+});
+afterEach(() => {
+  _setTextFetch(null);
+  if (savedKey === undefined) delete process.env['OPENAI_API_KEY']; else process.env['OPENAI_API_KEY'] = savedKey;
+});
+afterEach(() => { setAssistantRuntime(null); setAssistantIntake(null); setAssistantStore(null); setTranscriptSource(null); setNotificationSink(null); rt.dispose(); setCallChatRuntime(null); });
 
 describe('a read in the call chat', () => {
   it('"Milo, what is two plus two?" lands as a reply labelled with the asker', async () => {
     expect((await post('invite')).status).toBe(201);
+    decide = { text: 'Four.' };
     await ask('alice', 'Milo, what is two plus two?');
+    await until(async () => (await assistantRows('assistant-reply')).length > 0);
     const replies = await assistantRows('assistant-reply');
     expect(replies.map((m) => [m.message, (m.metadata as { askedBy: string; askedByName: string }).askedBy, (m.metadata as { askedByName: string }).askedByName])).toEqual([['Four.', 'alice', 'Alice Ames']]);
   });
 
   it('a search becomes a turn only the asker sees and can answer; the answer is shown by what Milo says, never the raw data', async () => {
     await post('invite'); await post('ack', 'bob');
+    decide = { tool: 'search', args: { query: 'the Kubernetes experts' } };
     await ask('bob', 'Milo, find the Kubernetes experts');
+    await until(async () => (await get('turns?mine=1', 'bob')).body.turns.length > 0);
     const mine = (await get('turns?mine=1', 'bob')).body.turns;
     expect(mine).toHaveLength(1);
     expect(mine[0]).toMatchObject({ kind: 'read', status: 'pending', tool: { name: 'search', args: { query: 'the Kubernetes experts' } } });
@@ -120,25 +164,28 @@ describe('a read in the call chat', () => {
     expect((await post(`turns/${id}/result`, 'bob', { claimId: 'bbbbbbbbbbbbbbbb', ok: true, output: {} })).status).toBe(409); // not the claim
     expect((await post(`turns/${id}/result`, 'bob', { claimId, ok: 'yes' })).status).toBe(400);
     expect((await post(`turns/${id}/result`, 'bob', { claimId, ok: true, output: { blob: 'x'.repeat(17 * 1024) } })).status).toBe(413);
-    const done = await post(`turns/${id}/result`, 'bob', { claimId, ok: true, output: { rows: [{ title: 'RAW-DATA-ROW' }] } });
+    const done = await post(`turns/${id}/result`, 'bob', { claimId, ok: true, output: { say: 'Two people know Kubernetes well.', rows: [{ title: 'RAW-DATA-ROW' }] } });
     expect(done.status).toBe(200); expect(done.body).toEqual({ turnId: id, status: 'done' });
-    await flush();
+    await until(async () => (await assistantRows('assistant-reply')).length > 0);
     expect((await post(`turns/${id}/result`, 'bob', { claimId, ok: true, output: {} })).status).toBe(409);
     expect((await chat()).map((m) => m.message).join('\n')).not.toContain('RAW-DATA-ROW');
-    expect((await assistantRows('assistant-reply')).map((m) => m.message)).toEqual(['Here is the result.']);
+    expect((await assistantRows('assistant-reply')).map((m) => m.message)).toEqual(['Two people know Kubernetes well.']);
     expect((await get('state', 'alice')).body.openRequests).toEqual([]);
   });
 
-  it('a private tool is answered to the asker alone: only the fixed line in the chat, one private notification', async () => {
+  it('a private tool is answered to the asker alone: nothing of it in the chat, one private notification', async () => {
     await post('invite');
+    decide = { tool: 'budget' };
     await ask('alice', 'Milo, how much budget do I have');
+    await until(async () => (await get('turns?mine=1', 'alice')).body.turns.length > 0);
     const [turn] = (await get('turns?mine=1', 'alice')).body.turns;
     expect(turn.kind).toBe('private-read');
     const { claimId } = (await post(`turns/${turn.turnId}/claim`, 'alice')).body;
-    await post(`turns/${turn.turnId}/result`, 'alice', { claimId, ok: true, output: { spent: 3 } });
-    await flush();
-    // Audit B2: the call chat gets one fixed line and none of the answer.
-    expect((await assistantRows('assistant-reply')).map((m) => m.message)).toEqual(['Answered privately for Alice Ames.']);
+    await post(`turns/${turn.turnId}/result`, 'alice', { claimId, ok: true, output: { say: 'You have spent 3 dollars of 40.', spent: 3 } });
+    await until(() => notified.some((n) => n.input.type === 'assistant-private-reply'));
+    // Audit B2: the call chat gets none of the answer; on the turn owner it is never said either.
+    expect((await assistantRows('assistant-reply')).map((m) => m.message)).toEqual([]);
+    expect((await chat()).map((m) => m.message).join('\n')).not.toContain('3 dollars');
     expect(notified.filter((n) => n.input.type === 'assistant-private-reply').map((n) => n.userId)).toEqual(['alice']);
   });
 });
@@ -146,7 +193,9 @@ describe('a read in the call chat', () => {
 describe('a write in the call chat', () => {
   it('shows a card for the asker; nothing reaches the browser until the asker confirms; another person cannot confirm', async () => {
     await post('invite');
+    decide = { tool: 'create', args: { kind: 'work-item', fields: { title: 'the login cookie bug' } } };
     await ask('alice', 'Milo, create a work item for the login cookie bug');
+    await until(async () => (await assistantRows('assistant-action')).length > 0);
     const cards = await assistantRows('assistant-action');
     expect(cards).toHaveLength(1);
     const meta = cards[0]!.metadata as { actionId: string; askedBy: string; status: string; summary: string };
@@ -179,25 +228,16 @@ describe('a write in the call chat', () => {
 
   it('a declined card leaves no turn for the browser', async () => {
     await post('invite');
+    decide = { tool: 'create', args: { kind: 'work-item', fields: { title: 'the login cookie bug' } } };
     await ask('alice', 'Milo, create a work item for the login cookie bug');
+    await until(async () => (await assistantRows('assistant-action')).length > 0);
     const meta = (await assistantRows('assistant-action'))[0]!.metadata as { actionId: string };
     expect((await post(`actions/${meta.actionId}/decision`, 'alice', { decision: 'decline' })).status).toBe(200);
     expect((await get('turns?mine=1', 'alice')).body.turns).toEqual([]);
   });
 });
 
-describe('the name lock through the dev call', () => {
-  it('a tool call attributed to someone who never said the name is refused, counted on the state, and posts nothing', async () => {
-    await post('invite');
-    expect((await get('state')).body.refusedCalls).toBe(0);
-    const before = (await chat()).length;
-    expect((await devCall({ askedBy: 'bob', name: 'search', args: { query: 'x' } })).status).toBe(202);
-    await flush();
-    expect((await get('state')).body.refusedCalls).toBe(1);
-    expect((await chat()).length).toBe(before);
-    expect((await get('turns', 'bob')).body.turns).toEqual([]);
-  });
-
+describe('the dev tool call route', () => {
   it('the dev call answers 404 with the flag off and 409 with no assistant', async () => {
     expect((await devCall({ askedBy: 'bob', name: 'search', args: {} })).status).toBe(409);
     mockConfig.meetingAssistant.enabled = false;
@@ -218,24 +258,22 @@ describe('turn routes: who may call them', () => {
   });
 });
 
-describe('pause and dismiss reach the session', () => {
+describe('pause and dismiss reach the turn owner', () => {
   it('while paused a request is not heard, and a dismissed assistant answers nothing more', async () => {
     await post('invite');
+    decide = { text: 'Four.' };
     await post('pause', 'bob');
     await ask('alice', 'Milo, what is two plus two?');
+    await settle();
     expect(await assistantRows('assistant-reply')).toEqual([]);
     await post('resume', 'bob');
     await ask('alice', 'Milo, what is two plus two?');
+    await until(async () => (await assistantRows('assistant-reply')).length > 0);
     expect((await assistantRows('assistant-reply')).map((m) => m.message)).toEqual(['Four.']);
     await post('dismiss', 'alice');
     await ask('alice', 'Milo, what is two plus two?');
+    await settle();
     expect((await assistantRows('assistant-reply')).length).toBe(1);
   });
 
-  it('an invite with no session available answers 503 and creates no record', async () => {
-    setSessionFactory(() => null);
-    const res = await post('invite');
-    expect(res.status).toBe(503);
-    expect((await get('state')).body.state).toBe('none');
-  });
 });

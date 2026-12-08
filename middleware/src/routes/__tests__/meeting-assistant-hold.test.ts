@@ -30,8 +30,9 @@ import { observeCallPageLifecycle } from '../../lib/call-pages.js';
 import { setNotificationSink, type NotificationInputLike } from '../../lib/social-notify.js';
 import { assistantStore, assistantIntake, setAssistantStore, setAssistantIntake, LineIntake, MemoryAssistantStore, setTranscriptSource, MockTranscriptSource } from '../../lib/meeting-assistant/index.js';
 import { AssistantRuntime, setAssistantRuntime, defaultRolesOf } from '../../lib/meeting-assistant/orchestrator.js';
-import { ScriptedSession } from '../../lib/meeting-assistant/scripted-session.js';
-import { setSessionFactory } from '../../lib/meeting-assistant/session-select.js';
+import type { RuntimeDeps } from '../../lib/meeting-assistant/orchestrator.js';
+import type { HandsfreeClock } from '../../lib/meeting-assistant/handsfree/types.js';
+import { FakeListening, type FakeClock } from '../../lib/meeting-assistant/__tests__/handsfree-fakes.js';
 import { getUser } from '../../providers/identity.js';
 import type { Session } from '../../lib/session.js';
 
@@ -62,7 +63,22 @@ async function ask(user: string, text: string) {
 }
 const assistantRows = async (kind: string) => (await chat()).filter((m) => (m.metadata as { kind?: string } | undefined)?.kind === kind);
 
+
+// Milo runs on the turn owner (every policy has the turn contract); its listening side is a fake, so nothing is heard but what a test
+// says through `listening`. No room-mix session is given: while `makeSession` is still a required dep (a seam the room-mix deletion
+// removes; `Extract` keeps this compiling after it), a call on the turn owner never calls it. `listens = false`: no listening side here.
+let listening: FakeListening | null = null;
+let hfClock: HandsfreeClock | null = null;
+let listens = true;
+type TurnOwnerSides = Pick<RuntimeDeps, Extract<keyof RuntimeDeps, 'makeSession' | 'handsfree'>>;
+function turnOwnerSides(): TurnOwnerSides {
+  const sides: Partial<TurnOwnerSides> = {
+    handsfree: (_call, c) => { if (!listens) return null; hfClock = c; listening = new FakeListening(c as unknown as FakeClock); return { listening: listening as never }; },
+  };
+  return sides as TurnOwnerSides;
+}
 beforeEach(async () => {
+  listening = null; hfClock = null; listens = true;
   clock = Date.parse('2026-11-13T12:00:00.000Z');
   mockConfig.meetingAssistant.enabled = true; mockConfig.mock.aurora = true;
   mockInviters.clear(); mockInviters.add('alice'); mockInviters.add('bob');
@@ -80,10 +96,9 @@ beforeEach(async () => {
   setAssistantStore(new MemoryAssistantStore());
   source = new MockTranscriptSource(); setTranscriptSource(source);
   setAssistantIntake(new LineIntake(assistantStore(), { clock: () => clock, tickMs: 0, source: () => source }));
-  setSessionFactory(() => new ScriptedSession(() => clock));
-  setAssistantRuntime(new AssistantRuntime({ store: assistantStore, intake: assistantIntake, clock: () => clock, makeSession: () => new ScriptedSession(() => clock), rolesOf: defaultRolesOf }, { tickMs: 0 }));
+  setAssistantRuntime(new AssistantRuntime({ store: assistantStore, intake: assistantIntake, clock: () => clock, ...turnOwnerSides(), rolesOf: defaultRolesOf }, { tickMs: 0 }));
 });
-afterEach(() => { setAssistantRuntime(null); setSessionFactory(null); setAssistantIntake(null); setAssistantStore(null); setTranscriptSource(null); setNotificationSink(null); rt.dispose(); setCallChatRuntime(null); });
+afterEach(() => { setAssistantRuntime(null); setAssistantIntake(null); setAssistantStore(null); setTranscriptSource(null); setNotificationSink(null); rt.dispose(); setCallChatRuntime(null); });
 
 import type { HandsfreeRun, HoldResult, RouteState } from '../../lib/meeting-assistant/handsfree/types.js';
 import { assistantRuntime } from '../../lib/meeting-assistant/orchestrator.js';
@@ -107,6 +122,7 @@ function fakeRun() {
 
 describe('the hold button', () => {
   it('without a hands-free run: no button in the state, and a press is 409 NOT_HANDSFREE', async () => {
+    listens = false;
     await post('invite');
     expect((await get('state')).body).toMatchObject({ handsfree: false, mayHold: false });
     expect((await post('hold/press')).status).toBe(409);

@@ -27,9 +27,10 @@ import { MemoryCallChatStateStore } from '../../lib/call-chat-state.js';
 import { observeCallPageLifecycle } from '../../lib/call-pages.js';
 import { assistantStore, assistantIntake, setAssistantStore, setAssistantIntake, LineIntake, MemoryAssistantStore, setTranscriptSource, MockTranscriptSource } from '../../lib/meeting-assistant/index.js';
 import { AssistantRuntime, RunStillStopping, setAssistantRuntime, defaultRolesOf } from '../../lib/meeting-assistant/orchestrator.js';
-import { ScriptedSession } from '../../lib/meeting-assistant/scripted-session.js';
+import type { RuntimeDeps } from '../../lib/meeting-assistant/orchestrator.js';
+import type { HandsfreeClock } from '../../lib/meeting-assistant/handsfree/types.js';
+import { FakeListening, type FakeClock } from '../../lib/meeting-assistant/__tests__/handsfree-fakes.js';
 import { settleFinished, setAssistantSpend, realSpend } from '../../lib/meeting-assistant/spend.js';
-import { setSessionFactory } from '../../lib/meeting-assistant/session-select.js';
 import { sessionOf } from '../../lib/meeting-assistant/types.js';
 import { CALL_ENDED, coverageOf, DELETE_WHILE_BACK, heardSoFar, REJOIN_ALMOST, REJOIN_DELETED, REJOIN_LIMIT, REJOIN_STILL_LEAVING, rejoinStandingByTime, setRejoinWaitMs } from '../meeting-assistant.js';
 import { settleFromRecord } from '../../lib/meeting-assistant/reconcile.js';
@@ -60,7 +61,22 @@ const entries = () => spendEntries.rows().filter((r) => r.source === 'meeting_as
 const budget = (userId: string, allocatedUsd = 1000, hardCapUsd: number | null = null) => userBudgets.rows().push({ userId, allocatedUsd, hardCapUsd, note: null, setBy: 'u-release' });
 const flush = async () => { for (let i = 0; i < 6; i += 1) await new Promise<void>((r) => setImmediate(r)); };
 
+
+// Milo runs on the turn owner (every policy has the turn contract); its listening side is a fake, so nothing is heard but what a test
+// says through `listening`. No room-mix session is given: while `makeSession` is still a required dep (a seam the room-mix deletion
+// removes; `Extract` keeps this compiling after it), a call on the turn owner never calls it. `listens = false`: no listening side here.
+let listening: FakeListening | null = null;
+let hfClock: HandsfreeClock | null = null;
+let listens = true;
+type TurnOwnerSides = Pick<RuntimeDeps, Extract<keyof RuntimeDeps, 'makeSession' | 'handsfree'>>;
+function turnOwnerSides(): TurnOwnerSides {
+  const sides: Partial<TurnOwnerSides> = {
+    handsfree: (_call, c) => { if (!listens) return null; hfClock = c; listening = new FakeListening(c as unknown as FakeClock); return { listening: listening as never }; },
+  };
+  return sides as TurnOwnerSides;
+}
 beforeEach(async () => {
+  listening = null; hfClock = null; listens = true;
   clock = Date.parse('2026-11-13T12:00:00.000Z');
   for (const f of [spendHolds, spendEntries, userBudgets]) f.reset();
   for (const k of ENV) delete process.env[k];
@@ -77,7 +93,7 @@ beforeEach(async () => {
   setAssistantStore(new MemoryAssistantStore());
   const source = new MockTranscriptSource(); setTranscriptSource(source);
   setAssistantIntake(new LineIntake(assistantStore(), { clock: () => clock, tickMs: 0, source: () => source }));
-  runtime = new AssistantRuntime({ store: assistantStore, intake: assistantIntake, clock: () => clock, makeSession: () => new ScriptedSession(() => clock), rolesOf: defaultRolesOf,
+  runtime = new AssistantRuntime({ store: assistantStore, intake: assistantIntake, clock: () => clock, ...turnOwnerSides(), rolesOf: defaultRolesOf,
     onFinished: (e) => settleFinished(e, clock) }, { tickMs: 0 });
   setAssistantRuntime(runtime);
 });
@@ -211,14 +227,10 @@ describe('inviting Milo back', () => {
     expect(holds().filter((h) => h.status === 'held')).toEqual([]);
   });
 
-  it('with no session provider, or a session that does not start, Milo stays out and the hold goes back', async () => {
+  it('when Milo does not start, Milo stays out and the hold goes back', async () => {
     budget('alice'); budget('bob');
     await post('invite', 'alice'); await post('dismiss', 'alice'); await flush();
-    setSessionFactory(() => null);
-    expect((await post('invite', 'bob')).status).toBe(503);
-    setSessionFactory(null);
-    expect(holds().filter((h) => h.status === 'held')).toEqual([]);
-    runtime.deps.makeSession = () => { throw new Error('provider down'); };
+    jest.spyOn(runtime, 'start').mockRejectedValueOnce(new Error('provider down'));
     const failed = await post('invite', 'bob');
     expect([failed.status, failed.body.error]).toEqual([503, 'Milo could not start. Try again in a moment.']);
     expect(holds().map((h) => [h.sourceId, h.status])).toEqual([['ma:call-1', 'settled'], ['ma:call-1:x1', 'released']]);
@@ -288,7 +300,7 @@ describe('inviting Milo back', () => {
     // The process died while listening: the record says left (the call-end path) but nothing settled and the period is still open.
     await assistantStore().transition(CALL, { from: ['listening'], to: 'left', by: 'system', at: clock });
     setAssistantRuntime(null);
-    runtime = new AssistantRuntime({ store: assistantStore, intake: assistantIntake, clock: () => clock, makeSession: () => new ScriptedSession(() => clock), rolesOf: defaultRolesOf,
+    runtime = new AssistantRuntime({ store: assistantStore, intake: assistantIntake, clock: () => clock, ...turnOwnerSides(), rolesOf: defaultRolesOf,
       onFinished: (e) => settleFinished(e, clock) }, { tickMs: 0 });
     setAssistantRuntime(runtime);
     expect(sessionOf(await record()).settled).toBe(false);
@@ -307,7 +319,7 @@ describe('inviting Milo back', () => {
     clock += 1_800_000;
     await assistantStore().transition(CALL, { from: ['listening'], to: 'left', by: 'system', at: clock });
     setAssistantRuntime(null);
-    runtime = new AssistantRuntime({ store: assistantStore, intake: assistantIntake, clock: () => clock, makeSession: () => new ScriptedSession(() => clock), rolesOf: defaultRolesOf,
+    runtime = new AssistantRuntime({ store: assistantStore, intake: assistantIntake, clock: () => clock, ...turnOwnerSides(), rolesOf: defaultRolesOf,
       onFinished: (e) => settleFinished(e, clock) }, { tickMs: 0 });
     setAssistantRuntime(runtime);
     clock += 3_600_000;                                                           // an hour later still

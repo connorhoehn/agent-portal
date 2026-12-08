@@ -6,6 +6,10 @@ jest.mock('../../config.js', () => ({ config: mockConfig }));
 jest.mock('../../providers/identity.js', () => ({ getUser: jest.fn() }));
 jest.mock('../../providers/projects.js', () => ({ getProject: jest.fn() }));
 jest.mock('../../providers/work-items.js', () => ({ getWorkItem: jest.fn() }));
+// The invite, resume and invite-back routes still ask the room-mix session factory whether a session could be made
+// (routes/meeting-assistant.ts `sessionAvailable`), and under the forced-live flag that factory wants the provider's key. The call runs on the
+// turn owner, which needs no such session, so the gate says yes and no session module is loaded. (A seam the room-mix deletion removes.)
+jest.mock('../../lib/meeting-assistant/session-select.js', () => ({ sessionAvailable: () => true, makeSession: () => null }));
 const mockInviters = new Set<string>();
 jest.mock('../../lib/authz.js', () => ({
   resolveSession: (req: { session?: unknown }) => req.session,
@@ -25,10 +29,11 @@ import { meetingAssistantRouter } from '../meeting-assistant.js';
 import { meetingAssistantSinkRouter } from '../meeting-assistant-sink.js';
 import { AudioIntake } from '../../lib/meeting-assistant/audio-intake.js';
 import { TapArmer, setTapArmer, setChannelResolver, type MediaClient } from '../../lib/meeting-assistant/media.js';
-import { setSessionFactory } from '../../lib/meeting-assistant/session-select.js';
 import { assistantIntake } from '../../lib/meeting-assistant/intake-select.js';
 import { setAssistantAudio, assistantAudio } from '../../lib/meeting-assistant/audio-select.js';
-import { ScriptedSession } from '../../lib/meeting-assistant/scripted-session.js';
+import type { RuntimeDeps } from '../../lib/meeting-assistant/orchestrator.js';
+import type { HandsfreeClock } from '../../lib/meeting-assistant/handsfree/types.js';
+import { FakeListening, type FakeClock } from '../../lib/meeting-assistant/__tests__/handsfree-fakes.js';
 import { AssistantRuntime, defaultRolesOf } from '../../lib/meeting-assistant/orchestrator.js';
 import { setAssistantRuntime } from '../../lib/meeting-assistant/orchestrator.js';
 import { meetingAssistantDevRouter } from '../meeting-assistant-dev.js';
@@ -58,7 +63,22 @@ const post = (path: string, user = 'alice', body: object = {}) => request(app).p
 const get = (path: string, user = 'alice') => request(app).get(url(path)).set('x-user', user);
 const inject = (body: object | object[]) => request(app).post(`/api/dev/calls/${CALL}/transcript-lines`).send(body);
 
+
+// Milo runs on the turn owner (every policy has the turn contract); its listening side is a fake, so nothing is heard but what a test
+// says through `listening`. No room-mix session is given: while `makeSession` is still a required dep (a seam the room-mix deletion
+// removes; `Extract` keeps this compiling after it), a call on the turn owner never calls it. `listens = false`: no listening side here.
+let listening: FakeListening | null = null;
+let hfClock: HandsfreeClock | null = null;
+let listens = true;
+type TurnOwnerSides = Pick<RuntimeDeps, Extract<keyof RuntimeDeps, 'makeSession' | 'handsfree'>>;
+function turnOwnerSides(): TurnOwnerSides {
+  const sides: Partial<TurnOwnerSides> = {
+    handsfree: (_call, c) => { if (!listens) return null; hfClock = c; listening = new FakeListening(c as unknown as FakeClock); return { listening: listening as never }; },
+  };
+  return sides as TurnOwnerSides;
+}
 beforeEach(async () => {
+  listening = null; hfClock = null; listens = true;
   clock = Date.parse('2026-11-13T12:00:00.000Z');
   mockConfig.meetingAssistant.enabled = true; mockConfig.mock.aurora = true;
   mockInviters.clear(); mockInviters.add('alice'); mockInviters.add('bob');
@@ -91,7 +111,7 @@ beforeEach(() => {
   audio = new AudioIntake(() => assistantStore(), { clock: () => clock, tickMs: 0 });
   setAssistantAudio(audio);
   setAssistantRuntime(new AssistantRuntime({ store: assistantStore, intake: assistantIntake,
-    clock: () => clock, makeSession: () => new ScriptedSession(() => clock), rolesOf: defaultRolesOf, audio }, { tickMs: 0 }));
+    clock: () => clock, ...turnOwnerSides(), rolesOf: defaultRolesOf, audio }, { tickMs: 0 }));
 });
 afterEach(() => { setAssistantAudio(null); });
 
@@ -239,11 +259,10 @@ describe('arming the tap from invite, pause and resume (the real audio path)', (
     calls.length = 0; asked.length = 0; channel = ARN;
     process.env['MEETING_ASSISTANT_LIVE'] = '1'; // the mock world with the forced-live flag: real audio is the path, budgets stay mock
     (mockConfig.meetingAssistant as unknown as { media: object }).media = { url: 'http://media.local', adminToken: 'admin-token', sinkBaseUrl: 'http://host.docker.internal:3953' };
-    setSessionFactory(() => new ScriptedSession(() => clock));
-    setChannelResolver({ channelOf: async (_s, callId, lobby) => { asked.push(`${callId}|${lobby}`); return channel; } });
+      setChannelResolver({ channelOf: async (_s, callId, lobby) => { asked.push(`${callId}|${lobby}`); return channel; } });
     setTapArmer(new TapArmer({ client, audio: () => audio, clock: () => clock, sleep: async () => undefined, notify: async () => undefined }));
   });
-  afterEach(() => { setTapArmer(null); setChannelResolver(null); setSessionFactory(null); delete process.env['MEETING_ASSISTANT_LIVE']; });
+  afterEach(() => { setTapArmer(null); setChannelResolver(null); delete process.env['MEETING_ASSISTANT_LIVE']; });
 
   it('invite derives the channel from the call on the server (a channel in the body is ignored), arms one tap, and pause deletes it', async () => {
     const res = await post('invite', 'alice', { channelArn: 'arn:evil' });

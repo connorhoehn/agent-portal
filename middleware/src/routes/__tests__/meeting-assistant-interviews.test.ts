@@ -31,8 +31,9 @@ import { setNotificationSink } from '../../lib/social-notify.js';
 import { assistantStore, assistantIntake, setAssistantStore, setAssistantIntake, LineIntake, MemoryAssistantStore, setTranscriptSource, MockTranscriptSource } from '../../lib/meeting-assistant/index.js';
 import { AssistantRuntime, setAssistantRuntime, defaultRolesOf } from '../../lib/meeting-assistant/orchestrator.js';
 import { policyFamilies } from '../../lib/meeting-assistant/policy.js';
-import { ScriptedSession } from '../../lib/meeting-assistant/scripted-session.js';
-import { setSessionFactory } from '../../lib/meeting-assistant/session-select.js';
+import type { RuntimeDeps } from '../../lib/meeting-assistant/orchestrator.js';
+import type { HandsfreeClock } from '../../lib/meeting-assistant/handsfree/types.js';
+import { FakeListening, type FakeClock } from '../../lib/meeting-assistant/__tests__/handsfree-fakes.js';
 import { setAssistantSpend, type ReserveInput } from '../../lib/meeting-assistant/spend.js';
 import { CANNOT_LISTEN_PAST_ROUND, INTERVIEW_FAMILY, LEAD_ONLY, MILO_OFF_NO_TRANSCRIPT, setInterviewConsentSource } from '../../lib/interviews/milo-policy.js';
 import { lobbyGuard } from '../../lib/gateway/authority.js';
@@ -89,7 +90,22 @@ const ROUTES: Array<[string, string, object?]> = [
   ['post', 'minutes/rewrite'], ['delete', 'minutes'], ['delete', 'transcript'],
 ];
 
+
+// Milo runs on the turn owner (every policy has the turn contract); its listening side is a fake, so nothing is heard but what a test
+// says through `listening`. No room-mix session is given: while `makeSession` is still a required dep (a seam the room-mix deletion
+// removes; `Extract` keeps this compiling after it), a call on the turn owner never calls it. `listens = false`: no listening side here.
+let listening: FakeListening | null = null;
+let hfClock: HandsfreeClock | null = null;
+let listens = true;
+type TurnOwnerSides = Pick<RuntimeDeps, Extract<keyof RuntimeDeps, 'makeSession' | 'handsfree'>>;
+function turnOwnerSides(): TurnOwnerSides {
+  const sides: Partial<TurnOwnerSides> = {
+    handsfree: (_call, c) => { if (!listens) return null; hfClock = c; listening = new FakeListening(c as unknown as FakeClock); return { listening: listening as never }; },
+  };
+  return sides as TurnOwnerSides;
+}
 beforeEach(async () => {
+  listening = null; hfClock = null; listens = true;
   delete process.env['INTERVIEWS_ENABLED'];
   clock = Date.parse('2026-11-16T12:00:00.000Z');
   fixtureRegistry.resetAll('default');
@@ -115,12 +131,11 @@ beforeEach(async () => {
   setAssistantStore(new MemoryAssistantStore());
   const source = new MockTranscriptSource(); setTranscriptSource(source);
   setAssistantIntake(new LineIntake(assistantStore(), { clock: () => clock, tickMs: 0, source: () => source }));
-  setSessionFactory(() => new ScriptedSession(() => clock));
-  setAssistantRuntime(new AssistantRuntime({ store: assistantStore, intake: assistantIntake, clock: () => clock, makeSession: () => new ScriptedSession(() => clock), rolesOf: defaultRolesOf }, { tickMs: 0 }));
+  setAssistantRuntime(new AssistantRuntime({ store: assistantStore, intake: assistantIntake, clock: () => clock, ...turnOwnerSides(), rolesOf: defaultRolesOf }, { tickMs: 0 }));
 });
 afterEach(() => {
   setInterviewConsentSource(null);
-  setAssistantRuntime(null); setSessionFactory(null); setAssistantIntake(null); setAssistantStore(null); setTranscriptSource(null); setNotificationSink(null); setAssistantSpend(null);
+  setAssistantRuntime(null); setAssistantIntake(null); setAssistantStore(null); setTranscriptSource(null); setNotificationSink(null); setAssistantSpend(null);
   rt.dispose(); setCallChatRuntime(null);
   delete process.env['INTERVIEWS_ENABLED'];
 });

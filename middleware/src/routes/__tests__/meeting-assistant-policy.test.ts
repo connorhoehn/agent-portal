@@ -1,14 +1,19 @@
 // The meeting assistant's policy seam (lib/meeting-assistant/policy.ts, interviews plan row I3.1), observed through the real routes: a
 // stub policy registered for the call's lobby family denies an invite, narrows who reads, switches who pays, empties the tools, keeps
-// the live model's words out of the call, answers a fixed request from held text, takes an acknowledgement from elsewhere, and keeps a
-// meeting out of a person's list. With nothing registered every call keeps the default (the other suites prove that is today's).
-// Harness: routes/__tests__/meeting-assistant-turns.test.ts (the scripted session on a test clock, the real call chat).
+// Milo's own words out of the call, takes an acknowledgement from elsewhere, and keeps a meeting out of a person's list. With nothing
+// registered every call keeps the default (the other suites prove that is today's).
+// Harness: routes/__tests__/meeting-assistant-turns.test.ts (Milo on the turn owner with a fake listening side and a scripted Decide, on
+// a test clock, the real call chat).
 const mockConfig = { region: 'us-east-1', auth: { sessionSigningSecretArn: '' }, cognito: { portalOrigin: '' }, mock: { aurora: true },
   meetingAssistant: { enabled: true, transcriptRetentionDays: 30 } };
 jest.mock('../../config.js', () => ({ config: mockConfig }));
 jest.mock('../../providers/identity.js', () => ({ getUser: jest.fn() }));
 jest.mock('../../providers/projects.js', () => ({ getProject: jest.fn() }));
 jest.mock('../../providers/work-items.js', () => ({ getWorkItem: jest.fn() }));
+// The turn owner's voice: a tone that says the logged words, so nothing reaches a provider.
+jest.mock('../../lib/voice/speech.js', () => ({
+  speechBackend: () => ({ id: 'tone', sampleRate: 24_000, speak: async (text: string, o: { onInput(t: string): void; onAudio(b: Buffer): void }) => { o.onInput(text); o.onAudio(Buffer.alloc(4800, 1)); return { firstAudioMs: 0, ms: 0, bytes: 4800 }; } }),
+}));
 const mockInviters = new Set<string>();
 jest.mock('../../lib/authz.js', () => ({
   resolveSession: (req: { session?: unknown }) => req.session,
@@ -34,9 +39,10 @@ import { setNotificationSink, type NotificationInputLike } from '../../lib/socia
 import { assistantStore, assistantIntake, setAssistantStore, setAssistantIntake, LineIntake, MemoryAssistantStore, setTranscriptSource, MockTranscriptSource } from '../../lib/meeting-assistant/index.js';
 import { AssistantRuntime, setAssistantRuntime, defaultRolesOf } from '../../lib/meeting-assistant/orchestrator.js';
 import { DEFAULT_POLICY, registerMeetingAssistantPolicy, type MeetingAssistantPolicy } from '../../lib/meeting-assistant/policy.js';
-import { ScriptedSession } from '../../lib/meeting-assistant/scripted-session.js';
-import { setSessionFactory } from '../../lib/meeting-assistant/session-select.js';
-import type { SessionStartInput } from '../../lib/meeting-assistant/session.js';
+import type { RuntimeDeps } from '../../lib/meeting-assistant/orchestrator.js';
+import type { HandsfreeClock } from '../../lib/meeting-assistant/handsfree/types.js';
+import { FakeListening, type FakeClock } from '../../lib/meeting-assistant/__tests__/handsfree-fakes.js';
+import { _setTextFetch } from '../../lib/voice/openai-text.js';
 import { setAssistantSpend, type ReserveInput, type SettleInput } from '../../lib/meeting-assistant/spend.js';
 import { getUser } from '../../providers/identity.js';
 import type { Session } from '../../lib/session.js';
@@ -46,7 +52,7 @@ const NAMES: Record<string, string> = { alice: 'Alice Ames', bob: 'Bob Baker', c
 const mk = (sub: string): Session => ({ sub, name: NAMES[sub] ?? sub, tenant: 'orgiq', role: 'member', epoch: 0, grants: { orgiq: ['member'], social: ['participant'] }, iat: 100 });
 let sessions: Map<string, Session>; let contexts: Map<string, Record<string, unknown>>;
 let calls: InMemoryCallStateStore; let rt: CallChatRuntime; let source: MockTranscriptSource; let clock: number; let chatStore: InMemoryChatStore;
-let notified: Array<{ userId: string; input: NotificationInputLike }>; let started: SessionStartInput[];
+let notified: Array<{ userId: string; input: NotificationInputLike }>; 
 let reserved: ReserveInput[]; let settled: SettleInput[];
 let unregister: Array<() => void>;
 const app = express(); app.use(express.json());
@@ -60,12 +66,39 @@ const get = (path: string, user = 'alice') => request(app).get(url(path)).set('x
 const inject = (body: object) => request(app).post(`/api/dev/calls/${CALL}/transcript-lines`).send(body);
 const chat = async () => (await chatStore.listMessages(CHANNEL, 100));
 const flush = async () => { for (let i = 0; i < 8; i += 1) await new Promise<void>((r) => setImmediate(r)); };
-async function ask(user: string, text: string) {
+/** A line said in the call: the transcript's own path, then the quiet that closes it. */
+async function say(user: string, text: string) {
   await inject({ userId: user, text, at: clock });
   clock += 5000;
   await assistantIntake().tick();
   await flush();
 }
+/** What Decide picks for the next sentence: a tool with its arguments, or a spoken answer. */
+let decide: { tool: string; args?: object } | { text: string } = { tool: 'stay_silent' };
+const until = async (ok: () => boolean | Promise<boolean>) => { for (let i = 0; i < 100 && !(await ok()); i += 1) { await new Promise<void>((r) => setTimeout(r, 20)); await flush(); } };
+/** A bounded quiet: long enough for a sentence that would be answered to have been answered. */
+const settle = async () => { await new Promise<void>((r) => setTimeout(r, 200)); await flush(); };
+let sentenceNo = 0;
+/** A spoken request to Milo: the person's finished sentence from the listening side, ended long enough ago that nothing waits. */
+async function ask(user: string, text: string) {
+  clock += 5000;
+  const at = hfClock ? hfClock.nowMs() : 0;
+  sentenceNo += 1;
+  listening?.emit('sentence', { userId: user, sentenceId: `s${sentenceNo}`, text, startMs: at - 4000, endMs: at - 3000, named: true });
+  await flush();
+}
+const savedKey = process.env['OPENAI_API_KEY'];
+beforeEach(() => {
+  decide = { tool: 'stay_silent' };
+  process.env['OPENAI_API_KEY'] = 'test-key';
+  _setTextFetch(async () => ({ status: 200, text: async () => JSON.stringify({ output: [
+    'text' in decide ? { type: 'message', content: [{ type: 'output_text', text: decide.text }] } : { type: 'function_call', name: decide.tool, arguments: JSON.stringify(decide.args ?? {}) },
+  ] }) }));
+});
+afterEach(() => {
+  _setTextFetch(null);
+  if (savedKey === undefined) delete process.env['OPENAI_API_KEY']; else process.env['OPENAI_API_KEY'] = savedKey;
+});
 const replies = async () => (await chat()).filter((m) => (m.metadata as { kind?: string } | undefined)?.kind === 'assistant-reply')
   .map((m) => [m.message, (m.metadata as { askedBy: string }).askedBy]);
 /** Register a policy for the call's family: the default with these answers changed. */
@@ -75,7 +108,22 @@ const use = (over: Partial<MeetingAssistantPolicy>): MeetingAssistantPolicy => {
   return policy;
 };
 
+
+// Milo runs on the turn owner (every policy has the turn contract); its listening side is a fake, so nothing is heard but what a test
+// says through `listening`. No room-mix session is given: while `makeSession` is still a required dep (a seam the room-mix deletion
+// removes; `Extract` keeps this compiling after it), a call on the turn owner never calls it. `listens = false`: no listening side here.
+let listening: FakeListening | null = null;
+let hfClock: HandsfreeClock | null = null;
+let listens = true;
+type TurnOwnerSides = Pick<RuntimeDeps, Extract<keyof RuntimeDeps, 'makeSession' | 'handsfree'>>;
+function turnOwnerSides(): TurnOwnerSides {
+  const sides: Partial<TurnOwnerSides> = {
+    handsfree: (_call, c) => { if (!listens) return null; hfClock = c; listening = new FakeListening(c as unknown as FakeClock); return { listening: listening as never }; },
+  };
+  return sides as TurnOwnerSides;
+}
 beforeEach(async () => {
+  listening = null; hfClock = null; listens = true;
   clock = Date.parse('2026-11-13T12:00:00.000Z');
   mockConfig.meetingAssistant.enabled = true; mockConfig.mock.aurora = true;
   mockInviters.clear(); mockInviters.add('alice'); mockInviters.add('bob');
@@ -83,7 +131,7 @@ beforeEach(async () => {
   sessions = new Map(people.map((s) => [s.sub, s]));
   contexts = new Map([['a', ctx(mk('alice'))], ['b', ctx(mk('bob'))], ['c', ctx(mk('carol'))]]);
   jest.mocked(getUser).mockImplementation(async (id: string) => ({ id, displayName: NAMES[id] ?? id, email: null, personId: null, epoch: 0, grants: mk(id).grants }) as never);
-  calls = new InMemoryCallStateStore(); chatStore = new InMemoryChatStore(); notified = []; started = []; reserved = []; settled = []; unregister = [];
+  calls = new InMemoryCallStateStore(); chatStore = new InMemoryChatStore(); notified = []; reserved = []; settled = []; unregister = [];
   setNotificationSink({ notifyUser: async (userId, input) => { notified.push({ userId, input }); } });
   setAssistantSpend({
     reserve: async (i) => { reserved.push(i); return { ok: true, holdId: `h${reserved.length}` }; },
@@ -98,17 +146,11 @@ beforeEach(async () => {
   setAssistantStore(new MemoryAssistantStore());
   source = new MockTranscriptSource(); setTranscriptSource(source);
   setAssistantIntake(new LineIntake(assistantStore(), { clock: () => clock, tickMs: 0, source: () => source }));
-  setSessionFactory(() => new ScriptedSession(() => clock));
-  const makeSession = () => {
-    const s = new ScriptedSession(() => clock); const start = s.start.bind(s);
-    s.start = async (input) => { started.push(input); return start(input); };
-    return s;
-  };
-  setAssistantRuntime(new AssistantRuntime({ store: assistantStore, intake: assistantIntake, clock: () => clock, makeSession, rolesOf: defaultRolesOf }, { tickMs: 0 }));
+  setAssistantRuntime(new AssistantRuntime({ store: assistantStore, intake: assistantIntake, clock: () => clock, ...turnOwnerSides(), rolesOf: defaultRolesOf }, { tickMs: 0 }));
 });
 afterEach(() => {
   for (const off of unregister.splice(0)) off();
-  setAssistantRuntime(null); setSessionFactory(null); setAssistantIntake(null); setAssistantStore(null); setTranscriptSource(null); setNotificationSink(null); setAssistantSpend(null);
+  setAssistantRuntime(null); setAssistantIntake(null); setAssistantStore(null); setTranscriptSource(null); setNotificationSink(null); setAssistantSpend(null);
   rt.dispose(); setCallChatRuntime(null);
 });
 
@@ -121,7 +163,7 @@ describe('who may invite', () => {
     expect(refused.body.error).toBe('Only the person leading this call can invite Milo.');
     expect(asked).toEqual([['alice', LOBBY]]);
     expect((await get('state')).body).toEqual({ callId: CALL, state: 'none' });
-    expect(reserved).toEqual([]); expect(started).toEqual([]);
+    expect(reserved).toEqual([]); expect(listening).toBeNull();
     // The person it allows invites as usual; the one it refuses cannot turn the voice on or add time either.
     expect((await post('invite', 'bob')).status).toBe(201);
     expect((await post('voice', 'alice', { on: true })).status).toBe(403);
@@ -142,7 +184,7 @@ describe('who reads', () => {
     use({ reads: (viewer, record) => (viewer.userId === 'bob' ? { record: false, transcript: false, minutes: false } : DEFAULT_POLICY.reads(viewer, record)) });
     expect((await post('invite')).status).toBe(201);
     await post('ack', 'bob');
-    await ask('bob', 'We should ship on Friday.');
+    await say('bob', 'We should ship on Friday.');
     expect((await assistantStore().get(CALL))!.attendees).toContain('bob');
     expect((await get('transcript', 'alice')).body.lines.map((l: { text: string }) => l.text)).toEqual(['We should ship on Friday.']);
     expect((await get('transcript', 'bob')).status).toBe(404);
@@ -185,31 +227,43 @@ describe('who pays', () => {
 });
 
 describe('which tools', () => {
-  it('a family\'s policy can empty the tools: the session is offered none, and a tool call is refused without a turn', async () => {
-    use({ sessionTools: () => ({ tools: [], backendInstructions: '' }), mayUseTool: () => false });
+  it('a family\'s policy can empty the tools: Decide is offered none of them, and a request for one leaves no turn', async () => {
+    use({ toolsFor: async () => [], cannotHelp: () => null });
     expect((await post('invite')).status).toBe(201);
-    expect(started.map((s) => s.tools.length)).toEqual([0]);
     await post('ack', 'bob');
+    decide = { tool: 'search', args: { query: 'the Kubernetes experts' } };
     await ask('bob', 'Milo, find the Kubernetes experts');
+    await settle();
     expect((await get('turns?mine=1', 'bob')).body.turns).toEqual([]);
-    expect((await get('state', 'alice')).body.refusedCalls).toBe(1);
+    expect(await replies()).toEqual([]);
   });
 
-  it('with no policy of its own the session is offered the tenant\'s meeting tools and the same request becomes a turn', async () => {
+  it('with no policy of its own Decide is offered the tenant\'s meeting tools and the same request becomes a turn', async () => {
     expect((await post('invite')).status).toBe(201);
-    expect(started[0]!.tools.length).toBeGreaterThan(0);
     await post('ack', 'bob');
+    decide = { tool: 'search', args: { query: 'the Kubernetes experts' } };
     await ask('bob', 'Milo, find the Kubernetes experts');
+    await until(async () => (await get('turns?mine=1', 'bob')).body.turns.length > 0);
     expect((await get('turns?mine=1', 'bob')).body.turns).toHaveLength(1);
   });
 });
 
 describe('what Milo says and answers', () => {
-  it('a family\'s policy can keep the live model\'s words out of the call', async () => {
-    use({ relaysLiveSpeech: () => false });
+  it('a family\'s policy can keep the model\'s own words out of the call', async () => {
+    use({ answersFreely: () => false, cannotHelp: () => null });
     expect((await post('invite')).status).toBe(201);
+    decide = { text: 'Four.' };
     await ask('alice', 'Milo, what is two plus two?');
+    await settle();
     expect(await replies()).toEqual([]);
+  });
+
+  it('with no policy of its own the same answer is posted for the asker', async () => {
+    expect((await post('invite')).status).toBe(201);
+    decide = { text: 'Four.' };
+    await ask('alice', 'Milo, what is two plus two?');
+    await until(async () => (await replies()).length > 0);
+    expect(await replies()).toEqual([['Four.', 'alice']]);
   });
 });
 
@@ -224,11 +278,11 @@ describe('where an acknowledgement comes from', () => {
     expect((await get('state', 'alice')).body.mustAck).toEqual(['carol']);
     const ack = await post('ack', 'bob');
     expect(ack.status).toBe(409); expect(ack.body.error).toBe(ACKED_ELSEWHERE);
-    await ask('bob', 'Not stored yet.');
+    await say('bob', 'Not stored yet.');
     gave.add('bob');
     expect((await get('state', 'bob')).body.youMustAck).toBe(false);
     expect((await assistantStore().get(CALL))!.acked).toContain('bob');
-    await ask('bob', 'Stored now.');
+    await say('bob', 'Stored now.');
     expect((await get('transcript', 'alice')).body.lines.map((l: { text: string }) => l.text)).toEqual(['Stored now.']);
   });
 
@@ -244,12 +298,14 @@ describe('the bell', () => {
   it('a family\'s policy can keep a person\'s bell quiet: a private answer is not sent to them', async () => {
     use({ rings: (_call, userId) => userId !== 'alice' });
     expect((await post('invite')).status).toBe(201);
+    decide = { tool: 'budget' };
     await ask('alice', 'Milo, how much budget do I have');
+    await until(async () => (await get('turns?mine=1', 'alice')).body.turns.length > 0);
     const [turn] = (await get('turns?mine=1', 'alice')).body.turns;
     expect(turn.kind).toBe('private-read');
     const { claimId } = (await post(`turns/${turn.turnId}/claim`, 'alice')).body;
-    await post(`turns/${turn.turnId}/result`, 'alice', { claimId, ok: true, output: { spent: 3 } });
-    await flush();
+    await post(`turns/${turn.turnId}/result`, 'alice', { claimId, ok: true, output: { say: 'You have spent 3 dollars of 40.', spent: 3 } });
+    await settle();
     expect(notified.filter((n) => n.userId === 'alice')).toEqual([]);
   });
 });

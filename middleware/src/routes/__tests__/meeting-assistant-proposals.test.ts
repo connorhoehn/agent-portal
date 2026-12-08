@@ -29,8 +29,9 @@ import { observeCallPageLifecycle } from '../../lib/call-pages.js';
 import { setNotificationSink } from '../../lib/social-notify.js';
 import { assistantStore, assistantIntake, setAssistantStore, setAssistantIntake, LineIntake, MemoryAssistantStore, setTranscriptSource, MockTranscriptSource } from '../../lib/meeting-assistant/index.js';
 import { AssistantRuntime, setAssistantRuntime, defaultRolesOf } from '../../lib/meeting-assistant/orchestrator.js';
-import { ScriptedSession } from '../../lib/meeting-assistant/scripted-session.js';
-import { setSessionFactory } from '../../lib/meeting-assistant/session-select.js';
+import type { RuntimeDeps } from '../../lib/meeting-assistant/orchestrator.js';
+import type { HandsfreeClock } from '../../lib/meeting-assistant/handsfree/types.js';
+import { FakeListening, type FakeClock } from '../../lib/meeting-assistant/__tests__/handsfree-fakes.js';
 import { createProposal, onProposalConsented, PROPOSAL_AFTER_CALL_MS } from '../../lib/meeting-assistant/proposals.js';
 import { getUser } from '../../providers/identity.js';
 import { callChatChannel } from '../../lib/call-chat.js';
@@ -53,7 +54,22 @@ const get = (path: string, user: string) => request(app).get(url(path)).set('x-u
 const propose = (body: object = {}) => request(app).post(`/api/dev/calls/${CALL}/assistant-proposals`).send({ id: 'p-1', statement: 'Cut over the smallest tenants first', outcome: { kind: 'decision' }, executor: 'priya', ...body });
 const respond = (user: string, response: string, reason?: string, id = 'p-1') => post(`proposals/${id}/response`, user, { response, ...(reason !== undefined ? { reason } : {}) });
 
+
+// Milo runs on the turn owner (every policy has the turn contract); its listening side is a fake, so nothing is heard but what a test
+// says through `listening`. No room-mix session is given: while `makeSession` is still a required dep (a seam the room-mix deletion
+// removes; `Extract` keeps this compiling after it), a call on the turn owner never calls it. `listens = false`: no listening side here.
+let listening: FakeListening | null = null;
+let hfClock: HandsfreeClock | null = null;
+let listens = true;
+type TurnOwnerSides = Pick<RuntimeDeps, Extract<keyof RuntimeDeps, 'makeSession' | 'handsfree'>>;
+function turnOwnerSides(): TurnOwnerSides {
+  const sides: Partial<TurnOwnerSides> = {
+    handsfree: (_call, c) => { if (!listens) return null; hfClock = c; listening = new FakeListening(c as unknown as FakeClock); return { listening: listening as never }; },
+  };
+  return sides as TurnOwnerSides;
+}
 beforeEach(async () => {
+  listening = null; hfClock = null; listens = true;
   clock = Date.parse('2026-11-14T10:00:00.000Z');
   mockConfig.meetingAssistant.enabled = true;
   const people = [mk('priya'), mk('sam'), mk('lee'), mk('dave'), mk('erin'), mk('olga', { tenant: 'assessment' }), mk('priya', { act: { sub: 'root', epoch: 0 } } as Partial<Session>)];
@@ -70,11 +86,10 @@ beforeEach(async () => {
   setAssistantStore(new MemoryAssistantStore());
   const source = new MockTranscriptSource(); setTranscriptSource(source);
   setAssistantIntake(new LineIntake(assistantStore(), { clock: () => clock, tickMs: 0, source: () => source }));
-  setSessionFactory(() => new ScriptedSession(() => clock));
-  setAssistantRuntime(new AssistantRuntime({ store: assistantStore, intake: assistantIntake, clock: () => clock, makeSession: () => new ScriptedSession(() => clock), rolesOf: defaultRolesOf }, { tickMs: 0 }));
+  setAssistantRuntime(new AssistantRuntime({ store: assistantStore, intake: assistantIntake, clock: () => clock, ...turnOwnerSides(), rolesOf: defaultRolesOf }, { tickMs: 0 }));
   expect((await post('invite', 'priya')).status).toBe(201);
 });
-afterEach(() => { setAssistantRuntime(null); setSessionFactory(null); setAssistantIntake(null); setAssistantStore(null); setTranscriptSource(null); setNotificationSink(null); rt.dispose(); setCallChatRuntime(null); });
+afterEach(() => { setAssistantRuntime(null); setAssistantIntake(null); setAssistantStore(null); setTranscriptSource(null); setNotificationSink(null); rt.dispose(); setCallChatRuntime(null); });
 
 describe('creating one (dev route)', () => {
   it('creates an open proposal with nobody consented, on the call\'s initiative, once', async () => {
