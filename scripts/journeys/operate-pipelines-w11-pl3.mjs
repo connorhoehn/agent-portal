@@ -223,9 +223,15 @@ if (!only || only.startsWith('PL3')) {
     await page.getByTestId('activity-inspector').getByRole('button', { name: 'View run' }).click();
     await page.waitForURL(/\/pipelines\/runs\/[^/]+/, { timeout: 20_000 });
     await settle(page);
-    const detail = `cards=${cards} landed=${new URL(page.url()).pathname} ${await shot(page, 'pl3-graph-run')}`;
+    // S-13: the run opens in the one record frame, the runs list as its flush rail with the open run marked.
+    const frame = page.getByTestId('pipeline-run-frame');
+    await frame.waitFor({ timeout: 15_000 }).catch(() => undefined);
+    await page.getByTestId('pipeline-run').waitFor({ timeout: 15_000 }).catch(() => undefined);
+    const framed = await frame.count() > 0;
+    const current = framed ? await frame.locator('[aria-current="true"], [aria-current="page"]').count() : 0;
+    const detail = `cards=${cards} landed=${new URL(page.url()).pathname} framed=${framed} currentRow=${current} ${await shot(page, 'pl3-graph-run')}`;
     await noor.close();
-    return { ok: true, detail };
+    return { ok: framed && current > 0, detail };
   });
 
   await step('PL3.c no Communication in the Pipelines rail or palette, and its old address lands on Runs', async () => {
