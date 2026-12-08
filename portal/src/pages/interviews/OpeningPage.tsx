@@ -97,6 +97,8 @@ function OpeningFrame({ id, title, head, guard, footer, children }: { id: string
       search={{ value: rail.query, onChange: rail.setQuery, placeholder: 'Find an opening' }}
       groups={model.groups} rows={model.rows} currentId={id}
       onOpen={(to) => { const href = `/interviews/openings/${encodeURIComponent(to)}`; if (!guard?.(href)) void navigate(href); }}
+      // At phone width the rail folds away and the opening takes the width, under a way back to the list (CA-8).
+      narrow={{ onBack: () => { if (!guard?.('/interviews/openings')) void navigate('/interviews/openings'); }, backLabel: 'All openings' }}
       loading={rail.loading} error={rail.error} onRetry={rail.retry} footer={footer} railType="app">
       {children}
     </CollectionRecordFrame>

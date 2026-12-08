@@ -175,6 +175,8 @@ function ProfileFrame({ id, role, footer, listVersion = 0, head, children }: { i
       onOpen={(next) => void navigate(candidateHref(next))}
       loading={source.isLoading && !source.data} error={source.error} onRetry={source.refresh}
       {...(footer ? { footer } : {})}
+      // At phone width the rail folds away and the record takes the width, under a way back to the list (CA-8).
+      narrow={{ onBack: () => void navigate(kind === 'openings' ? '/interviews/my-openings' : '/interviews/candidates'), backLabel: kind === 'openings' ? 'My openings' : 'All candidates' }}
       railType="app" data-testid="interviews-candidate-frame">
       {children}
     </CollectionRecordFrame>
