@@ -353,6 +353,7 @@ export abstract class CallLifecycle {
     const quietly = (p: Promise<void>): void => { void p.catch((err: unknown) => console.warn('[meeting-assistant] turn owner step failed', (err as Error).message)); };
     const owner = new TurnOwner({
       call: run.call, policy, clock, listening: sides.listening,
+      ...(sides.decide ? { decide: sides.decide } : {}), ...(sides.voice ? { voice: sides.voice } : {}),
       relay: {
         push: (pcm, last) => this.sendVoice(run, pcm, last),
         clear: () => { run.relay.clear(); run.playhead = 0; run.speech.forgetUnheard(); },

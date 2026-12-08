@@ -3,7 +3,9 @@
 // docs/meeting-assistant-design.md is the plan; scenarios/*.mjs are the calls, one file each.
 //
 //   node scripts/meeting-assistant/scenarios.mjs --list
-//   node scripts/meeting-assistant/scenarios.mjs --scenario all --dry            NO PROVIDER, NO COST: a fake provider scripted per scenario
+//   node scripts/meeting-assistant/scenarios.mjs --scenario all --dry            NO PROVIDER, NO COST: the mock world hears each planned
+//                                                                                line through the dev injector and its scripted Decide answers
+//                                                                                (lib/text-lane.mjs); the audio scenarios (paidOnly) are skipped
 //   node scripts/meeting-assistant/scenarios.mjs --scenario private-read --yes   THE PAID RUN of one scenario (real provider)
 //   options: --scenario <id>[,<id>...]|all   --budget-usd <n> (default 1, at most 10)   --port-base <n> (default 3953)
 //            --minutes <n> (the long scenario's length)   --out <file> (JSON summary)   --keep-logs
@@ -74,13 +76,18 @@ let currentGuard = null;
 installSafetyHandlers(() => currentGuard);
 const summary = { mode: DRY ? 'dry' : 'paid', budgetUsd: budget, scenarios: [] };
 
-console.log(`scenarios: ${DRY ? 'DRY RUN (fake provider, no cost)' : 'PAID RUN (real provider sessions)'}; ${chosen.length} scenario(s); ports ${ports.mw}-${ports.spare}; speech: ${hasSay ? 'say' : 'tones'}`);
+console.log(`scenarios: ${DRY ? 'DRY RUN (the mock world: injected lines, scripted Decide, no provider, no cost)' : 'PAID RUN (real provider sessions)'}; ${chosen.length} scenario(s); ports ${ports.mw}-${ports.spare}; speech: ${hasSay ? 'say' : 'tones'}`);
 
 for (const s of chosen) {
   const limitSeconds = limitOf(s);
   reporter.begin(s.id);
   const entry = { id: s.id, limitSeconds, billedSeconds: null, costUsd: 0, estimatedCost: false, wallSeconds: 0, skipped: false };
   summary.scenarios.push(entry);
+  if (DRY && s.paidOnly) {
+    // The mock world hears injected words, not audio (ledger M-7): a scenario about sound is judged only on a paid run.
+    reporter.note(`paid run only: ${s.paidOnly}`);
+    entry.skipped = true; continue;
+  }
   if (!DRY && !budgetState.allows(limitSeconds)) {
     reporter.harness('the budget allows this scenario', false, `running total $${budgetState.spentUsd.toFixed(2)} + worst case $${worstCaseUsd(limitSeconds).toFixed(2)} passes $${budget.toFixed(2)}; not started`);
     entry.skipped = true; continue;

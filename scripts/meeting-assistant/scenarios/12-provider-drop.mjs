@@ -8,7 +8,7 @@
 import { sleep, waitFor } from '../lib/harness.mjs';
 
 export default {
-  order: 12, id: 'provider-drop', proxy: true, limitSeconds: 120, title: 'a cut provider connection is replaced; billing stops with the dead session',
+  order: 12, id: 'provider-drop', paidOnly: 'it cuts the provider connection; a dry run carries words only', proxy: true, limitSeconds: 120, title: 'a cut provider connection is replaced; billing stops with the dead session',
   async run(ctx) {
     const { r } = ctx;
     const { p, call } = await ctx.setup({ people: ['vera', 'nora', 'mia'] });

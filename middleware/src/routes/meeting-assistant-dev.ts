@@ -2,6 +2,8 @@
 //
 //   POST /api/dev/calls/:callId/transcript-lines
 //   body: { userId, text, at?, captionId?, startMs?, endMs?, speakers?, participantId?, speakerName? } or an array of those
+//   A line may carry `decide: { tool, args? } | { say }`: the mock's scripted Decide (turn/scripted-decide.ts) then answers that
+//   sentence so, whenever the turn owner hears it, instead of from its rule table. Ignored by MEETING_ASSISTANT_LIVE=1 runs.
 //
 //   POST /api/dev/calls/:callId/assistant-messages
 //   body: { kind: 'notice', text }
@@ -39,6 +41,7 @@ import { createProposal, ProposalInputError } from '../lib/meeting-assistant/pro
 import { assistantStore } from '../lib/meeting-assistant/store-select.js';
 import { assistantAudio } from '../lib/meeting-assistant/audio-select.js';
 import { tapArmer } from '../lib/meeting-assistant/media.js';
+import { scriptDecision, type ScriptStep } from '../lib/meeting-assistant/turn/scripted-decide.js';
 import { meetingAssistantEnabled, MockTranscriptSource, mockTranscriptEnabled, transcriptSource, type RawLine } from '../lib/meeting-assistant/index.js';
 
 export const meetingAssistantDevRouter = Router();
@@ -59,6 +62,19 @@ const optStr = (v: unknown, name: string, max: number): string | undefined => {
   if (typeof v !== 'string' || v.length > max) throw new ValidationError(`${name} must be a string of at most ${max} characters`);
   return v;
 };
+
+/** A line's scripted decision, if it carries one. */
+function parseDecide(v: unknown): ScriptStep | null {
+  if (v === undefined) return null;
+  if (!v || typeof v !== 'object' || Array.isArray(v)) throw new ValidationError('decide must be an object');
+  const d = v as Record<string, unknown>;
+  if (typeof d['say'] === 'string' && d['say'].trim() && d['say'].length <= 400) return { say: d['say'].trim() };
+  const args = d['args'] ?? {};
+  if (typeof d['tool'] !== 'string' || !/^[a-z][a-z0-9_]{0,63}$/.test(d['tool']) || !args || typeof args !== 'object' || Array.isArray(args) || JSON.stringify(args).length > 4096) {
+    throw new ValidationError('decide is { tool, args? } or { say }');
+  }
+  return { call: { name: d['tool'], args: args as Record<string, unknown> } };
+}
 
 function parseLine(raw: unknown): RawLine {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new ValidationError('each line must be an object');
@@ -88,6 +104,8 @@ meetingAssistantDevRouter.post('/api/dev/calls/:callId/transcript-lines', gate,
     const items = Array.isArray(body) ? body : [body];
     if (!items.length || items.length > MAX_BATCH) throw new ValidationError(`send between 1 and ${MAX_BATCH} lines`);
     const lines = items.map(parseLine);
+    const decides = items.map((x) => parseDecide((x as Record<string, unknown>)['decide']));
+    lines.forEach((l, i) => { const d = decides[i]; if (d) scriptDecision(l.text, d); });
     let listeners = 0;
     const target = transcriptSource();
     if (!(target instanceof MockTranscriptSource)) { res.status(404).json({ error: 'Not found' }); return; }

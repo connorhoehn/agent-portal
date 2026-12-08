@@ -4,7 +4,7 @@
 import { synth, msOf, PEOPLE, findAllSaid } from '../lib/harness.mjs';
 
 export default {
-  order: 5, id: 'crosstalk', limitSeconds: 120, title: 'overlapping speech: attribution per line, and the request\'s asker is its speaker',
+  order: 5, id: 'crosstalk', paidOnly: 'overlapping voices are an audio question; a dry run carries words only', limitSeconds: 120, title: 'overlapping speech: attribution per line, and the request\'s asker is its speaker',
   async run(ctx) {
     const { r } = ctx;
     const { p, call } = await ctx.setup({ people: ['vera', 'nora', 'mia'] });

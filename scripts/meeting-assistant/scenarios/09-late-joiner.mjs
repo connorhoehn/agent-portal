@@ -20,10 +20,10 @@ export default {
     const linesMid = await call.transcript();
     r.expect('Mia\'s unacknowledged request stored no line for her', !linesMid.some((l) => l.userId === 'u-mia' || /two plus two/i.test(l.text)), `${linesMid.filter((l) => l.userId === 'u-mia').length} line(s)`);
     r.expect('nothing answered her request', !chatMid.some((m) => m.metadata?.kind === 'assistant-reply'), `${chatMid.filter((m) => m.metadata?.kind === 'assistant-reply').length} reply(ies)`);
-    r.expect('the unacknowledged counter rose', (midAudio?.counters?.unackedChunks ?? 0) > 0, `unackedChunks ${midAudio?.counters?.unackedChunks}`);
+    // Audio only: a dry run carries words, not chunks (the intake drops her line instead, checked above).
+    if (!ctx.dry) r.expect('the unacknowledged counter rose', (midAudio?.counters?.unackedChunks ?? 0) > 0, `unackedChunks ${midAudio?.counters?.unackedChunks}`);
     r.expect('the state says Mia still owes an acknowledgement', mid?.youMustAck === true && (mid?.mustAck ?? []).includes('u-mia'), `mustAck ${JSON.stringify(mid?.mustAck)}`);
-    r.measure('chunks from Mia dropped as unacknowledged', midAudio?.counters?.unackedChunks ?? -1);
-    if (ctx.dry) r.harness('the provider heard nothing of her first request (it was dropped before the mix)', ctx.world.provider.seen.unheard >= 1, `${ctx.world.provider.seen.unheard} unheard span(s)`);
+    if (!ctx.dry) r.measure('chunks from Mia dropped as unacknowledged', midAudio?.counters?.unackedChunks ?? -1);
     const ack = await call.ack(p.mia);
     r.harness('Mia acknowledges the notice', ack.status === 200, `HTTP ${ack.status}`);
     await ctx.until(ctx.world.clock.now() + 2500);

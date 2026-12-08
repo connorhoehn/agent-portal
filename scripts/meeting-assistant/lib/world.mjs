@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { Guard, DEADMAN_PATH, deadmanMsFor, maxMinutesFor, PRICE_PER_MINUTE } from './safety.mjs';
 import { FakeProvider, PassThroughProxy, startFakeMedia } from './fakes.mjs';
 import { Lane } from './audio.mjs';
+import { TextLane } from './text-lane.mjs';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 export const MW = path.join(ROOT, 'middleware');
@@ -86,16 +87,15 @@ export function startMiddleware({ dir, ports, dry, limitSeconds, useProxy = fals
     INSECURE_DEV_MODE: 'true', AUTH_DEMO_MODE: 'true', DEV_OFFLINE: 'true', SPEND_HOLDS_UNATTRIBUTED: 'allow',
     MOCK_AURORA: 'true', MOCK_AGENTCORE: 'true', MOCK_GUARDRAILS: 'true', MOCK_CLOUDWATCH: 'true', MOCK_QUEUE: 'true',
     POLICY_STORE_ID: '', SESSION_SIGNING_SECRET_ARN: '', COGNITO_USER_POOL_ID: '', COGNITO_CLIENT_ID: '', COGNITO_CLIENT_SECRET: '', COGNITO_DOMAIN: '', COGNITO_CALLBACK_URL: '',
-    PORT: String(ports.mw), MEETING_ASSISTANT_ENABLED: 'true', MEETING_ASSISTANT_LIVE: '1', VOICE_LOG_DIR: path.join(dir, 'voice-log'),
+    // A dry run is the mock world as it is (ledger M-7): the injector's lines, the scripted Decide and voice, no provider and no audio.
+    // A paid run asks for the real listening side, Decide and voice with MEETING_ASSISTANT_LIVE.
+    PORT: String(ports.mw), MEETING_ASSISTANT_ENABLED: 'true', ...(dry ? {} : { MEETING_ASSISTANT_LIVE: '1' }), VOICE_LOG_DIR: path.join(dir, 'voice-log'),
     // The decision trace (event types, times, ids; no text): honoured only under INSECURE_DEV_MODE, kept with --keep-logs.
     MEETING_ASSISTANT_TRACE_FILE: path.join(dir, 'trace.jsonl'),
     // The safety: the server ends the session by itself one minute after the scenario's limit, and the preload ends the whole process.
     MEETING_ASSISTANT_MAX_MINUTES: String(maxMinutesFor(limitSeconds)),
     NODE_OPTIONS: `--require ${DEADMAN_PATH}`, MA_DEADMAN_MS: String(deadmanMsFor(limitSeconds)),
-    ...(dry ? {
-      OPENAI_API_KEY: 'dry-run-key', OPENAI_BASE_URL: `http://127.0.0.1:${ports.provider}/v1`,
-      MEETING_ASSISTANT_MEDIA_URL: `http://127.0.0.1:${ports.media}`, MEETING_ASSISTANT_MEDIA_ADMIN_TOKEN: 'dry-admin-token', MEETING_ASSISTANT_SINK_BASE_URL: sinkBase, MEETING_ASSISTANT_SINK_SECRET: SINK_SECRET,
-    } : { ...providerKeyEnv(), ...(useProxy ? { OPENAI_BASE_URL: `http://127.0.0.1:${ports.proxy}/v1` } : {}) }), // paid: the key is read by the middleware itself from its own env file (in a worktree: the main checkout's)
+    ...(dry ? {} : { ...providerKeyEnv(), ...(useProxy ? { OPENAI_BASE_URL: `http://127.0.0.1:${ports.proxy}/v1` } : {}) }), // paid: the key is read by the middleware itself from its own env file (in a worktree: the main checkout's)
   };
   const logFile = fs.openSync(path.join(dir, 'middleware.log'), 'w');
   return spawn(process.execPath, [path.join(MW, 'node_modules', 'tsx', 'dist', 'cli.mjs'), 'src/index.ts'], { cwd: MW, env, stdio: ['ignore', logFile, logFile] });
@@ -212,10 +212,7 @@ export class World {
     Object.assign(w, { dry, ports, limitSeconds, dir, base: `http://127.0.0.1:${ports.mw}`, people: new Map(), lanes: [], startedAt: Date.now(), provider: null, media: null, proxy: null });
     w.guard = new Guard({ dir, keep, say });
     w.clock = { t0Wall: 0, t0Perf: 0, started: false, now() { return this.started ? performance.now() - this.t0Perf : 0; } };
-    if (dry) {
-      w.provider = new FakeProvider({ port: ports.provider }); await w.provider.listen(); w.guard.onClose(() => w.provider.close());
-      w.media = await startFakeMedia(ports.media); w.guard.onClose(() => w.media.close());
-    } else if (useProxy) {
+    if (!dry && useProxy) {
       w.proxy = new PassThroughProxy({ port: ports.proxy }); await w.proxy.listen(); w.guard.onClose(() => w.proxy.close());
     }
     w.child = startMiddleware({ dir, ports, dry, limitSeconds, useProxy, sinkBase: w.base });
@@ -241,6 +238,7 @@ export class World {
   }
 
   lane(person, call, opts = {}) {
+    if (this.dry) { const lane = new TextLane({ clock: this.clock, base: this.base, callId: call.callId, userId: person.userId, ...(opts.stopAt !== undefined ? { stopAt: opts.stopAt } : {}) }); this.lanes.push(lane); return lane; }
     const lane = new Lane({ clock: this.clock, base: this.base, sink: call.sink, participantId: call.participantIds[person.userId], secret: this.dry ? SINK_SECRET : undefined, provider: this.provider, who: person.p, ...opts });
     this.lanes.push(lane);
     return lane;
@@ -333,7 +331,7 @@ export class Call {
     for (const p of c.seated) await c.bind(p);
     for (const p of ack) await c.ack(p);
     if (voice) await inviter.call('POST', `${c.A}/voice`, { on: true });
-    await c.discoverSink();
+    if (!world.dry) await c.discoverSink(); // a dry run has no audio and no tap
     return c;
   }
 }

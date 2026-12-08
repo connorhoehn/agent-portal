@@ -5,7 +5,7 @@
 import { synth, msOf, rms, gained, PEOPLE, findSaid } from '../lib/harness.mjs';
 
 export default {
-  order: 6, id: 'loud-neighbour', limitSeconds: 90, title: 'a quiet request next to a loud neighbour is still Vera\'s',
+  order: 6, id: 'loud-neighbour', paidOnly: 'loudness is an audio question; a dry run carries words only', limitSeconds: 90, title: 'a quiet request next to a loud neighbour is still Vera\'s',
   async run(ctx) {
     const { r } = ctx;
     const { p, call } = await ctx.setup({ people: ['vera', 'nora', 'mia'] });

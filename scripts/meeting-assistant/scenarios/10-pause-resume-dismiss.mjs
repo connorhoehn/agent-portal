@@ -40,7 +40,8 @@ export default {
     r.expect('the request during the pause was not answered', !chatPaused.some((m) => m.metadata?.kind === 'assistant-reply'));
     r.expect('the pause posted the named notice (the path a spoken pause shares)', chatPaused.some((m) => m.metadata?.kind === 'assistant-notice' && /paused Milo\. Nothing is being heard or stored\./.test(String(m.message))));
     const lane = ctx.lanes.nora;
-    r.expect('the sink refused the audio during the pause (a dead token answers 404)', (lane.answers['404'] ?? 0) > 0, `answers ${JSON.stringify(lane.answers)}; counters ${JSON.stringify(audioPaused?.counters ?? null)}`);
+    // The sink, its tokens and chunks are audio: a dry run carries words only, so those checks are the paid run's.
+    if (!ctx.dry) r.expect('the sink refused the audio during the pause (a dead token answers 404)', (lane.answers['404'] ?? 0) > 0, `answers ${JSON.stringify(lane.answers)}; counters ${JSON.stringify(audioPaused?.counters ?? null)}`);
     if (framesBefore !== null) r.expect('no audio reached the provider during the pause', framesAtPause - framesBefore <= 12, `${framesAtPause - framesBefore} frames between the pause and ${Math.round((Date.now() - pausedAt) / 1000)} s later (a few can be in flight)`);
     r.measure('listening seconds frozen at the pause', stPaused?.listeningSeconds ?? -1);
     // Resume: a fresh sink, as the media server is told again.
@@ -48,9 +49,11 @@ export default {
     const resumedAt = Date.now();
     const resume = await p.vera.call('POST', `${call.A}/resume`);
     r.harness('Vera resumes Milo', resume.status === 200 && resume.json?.state === 'listening', `HTTP ${resume.status}, ${resume.json?.state}`);
-    const oldToken = call.sink.token;
-    await call.discoverSink();
-    r.harness('the resumed call has a fresh sink token', call.sink.token !== oldToken);
+    if (!ctx.dry) {
+      const oldToken = call.sink.token;
+      await call.discoverSink();
+      r.harness('the resumed call has a fresh sink token', call.sink.token !== oldToken);
+    }
     for (const l of Object.values(ctx.lanes)) l.sink = call.sink;
     const pausedMs = resumedAt - pausedAt;
     await ctx.until(after.endMs + 9000);
@@ -60,15 +63,17 @@ export default {
     const answer = chat.find((m) => m.metadata?.kind === 'assistant-reply' && /four/i.test(String(m.message)));
     r.expect('after the resume the same request is answered, labelled with Nora', !!answer && answer.metadata.askedBy === 'u-nora', answer ? `labelled ${answer.metadata.askedBy}` : 'no reply');
     const listeningBefore = (await call.state())?.listeningSeconds ?? 0;
-    const lastToken = call.sink.token;
+    const lastToken = call.sink?.token;
     const dismiss = await call.dismiss();
     r.harness('Vera dismisses Milo', dismiss.status === 200 && dismiss.json?.state === 'left', `HTTP ${dismiss.status}`);
     await sleep(500);
+    if (!ctx.dry) {
     const post = await fetch(`${ctx.world.base}/api/internal/meeting-assistant/pcm/${encodeURIComponent(lastToken)}`, {
       method: 'POST', body: Buffer.alloc(6400),
       headers: { 'Content-Type': 'application/octet-stream', 'X-Tap-Id': 'tap-sim', 'X-Channel-Arn': call.sink.channelArn, 'X-Participant-Id': call.participantIds['u-nora'], 'X-Producer-Id': 'producer-late', 'X-Sample-Rate': '16000', 'X-Encoding': 'pcm_s16le', 'X-Channels': '1', ...(ctx.dry ? { 'X-Live-Captions-Secret': 'dry-sink-secret' } : {}) },
     });
     r.expect('a chunk after the dismissal gets 404', post.status === 404, `HTTP ${post.status}`);
+    }
     const state = await call.state();
     r.expect('the call is left and its spend is settled', state?.state === 'left', `state ${state?.state}`);
     const { billingOf } = await import('../lib/harness.mjs');
@@ -95,9 +100,11 @@ export default {
     // Who was who was forgotten when Milo left: each person binds their media id again, and the others acknowledge again.
     for (const k of ['vera', 'nora', 'mia']) await call.bind(p[k]);
     for (const k of ['vera', 'mia']) await call.ack(p[k]);
-    const leftToken = call.sink.token;
-    await call.discoverSink();
-    r.harness('the period after the invitation back has a fresh sink token', call.sink.token !== leftToken);
+    if (!ctx.dry) {
+      const leftToken = call.sink.token;
+      await call.discoverSink();
+      r.harness('the period after the invitation back has a fresh sink token', call.sink.token !== leftToken);
+    }
     const t0 = ctx.world.clock.now();
     const again = ctx.say('vera', t0 + 1500, 'Milo, what is three plus three?', { dry: { reply: { text: 'Three plus three is six.', frames: 12 } } });
     for (const l of Object.values(ctx.lanes)) { l.sink = call.sink; l.startAt = t0; l.stopAt = Infinity; l.start(); }

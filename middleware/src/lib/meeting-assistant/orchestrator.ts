@@ -26,7 +26,12 @@ import { assistantStore } from './store-select.js';
 import { finishMinutes } from './minutes-service.js';
 import { settleFinished } from './spend.js';
 import { liveForced } from './live-flag.js';
-import { mockTranscriptEnabled } from './transcript-source.js';
+import { mockTranscriptEnabled, theMockTranscriptSource } from './transcript-source.js';
+import { createScriptedListeningSide } from './turn/scripted-listening.js';
+import { scriptedDecideRequest } from './turn/scripted-decide.js';
+import { scriptedSpeech } from '../voice/scripted-speech.js';
+import { canSpeakOnRecord } from './intake.js';
+import type { TurnSides } from './call-run.js';
 import { voiceProviderConfigured } from '../voice/openai.js';
 import { onProposalConsented } from './proposals.js';
 import { hookProposalNotices } from './proposal-notify.js';
@@ -34,7 +39,7 @@ import { DecisionWatcher, defaultWatcherDeps } from './decision-watcher.js';
 import { createListeningSide } from './turn/listening.js';
 import { transcriptionMeter } from './usage-meter.js';
 import { openAiTranscriberFactory } from '../voice/openai-transcribe.js';
-import { type HandsfreeClock, type ListeningSide } from './turn/listening-types.js';
+import { type HandsfreeClock } from './turn/listening-types.js';
 import { defaultRolesOf } from './runtime-defaults.js';
 import { CallWatch } from './call-watch.js';
 
@@ -58,9 +63,24 @@ function hookProposals(): void {
  * audio intake's gate (the record's acknowledgements) per speaker at every lane open and every placed frame, so it drops audio for
  * anyone not acknowledged, on its own, and stops at once when an acknowledgement goes; the turn owner asks the role at every turn.
  */
-export function productionHandsfree(call: PolicyCall, clock: HandsfreeClock, _roster: () => readonly string[], hears: (callId: string, userId: string) => boolean = (c, u) => assistantAudio().hears(c, u)): { listening: ListeningSide } {
+export function productionHandsfree(call: PolicyCall, clock: HandsfreeClock, _roster: () => readonly string[], hears: (callId: string, userId: string) => boolean = (c, u) => assistantAudio().hears(c, u)): TurnSides {
   return {
     listening: createListeningSide({ callId: call.callId, transcriber: openAiTranscriberFactory(), clock, consented: (userId) => hears(call.callId, userId), meter: transcriptionMeter(call.callId) }),
+  };
+}
+/**
+ * The mock world's sides for one call (ledger M-7): the turn owner hears the lines the dev injector delivers, Decide answers from the
+ * rule table (turn/scripted-decide.ts) and the voice is a quiet tone. No provider, no key, no spend. Only when the mock world is on and
+ * MEETING_ASSISTANT_LIVE is not; `mockTranscriptEnabled()` is false in production, so production never reaches it.
+ */
+export function mockHandsfree(call: PolicyCall, clock: HandsfreeClock): TurnSides {
+  return {
+    listening: createScriptedListeningSide({
+      callId: call.callId, clock, source: theMockTranscriptSource(),
+      consented: async (userId) => { const r = await assistantStore().get(call.callId); return !!r && canSpeakOnRecord(r, userId); },
+    }),
+    decide: { request: (req) => scriptedDecideRequest(req) },
+    voice: scriptedSpeech(),
   };
 }
 /**
@@ -82,7 +102,7 @@ export function assistantRuntime(): AssistantRuntime {
   return (runtime = new AssistantRuntime({
     store: assistantStore, intake: assistantIntake, clock: Date.now, rolesOf: defaultRolesOf, onFinished: async (e) => { await settleFinished(e); void finishMinutes(e.callId); },
     audio: assistantAudio(), watcher,
-    handsfree: productionHandsfree,
+    handsfree: mockTranscriptEnabled() && !liveForced() ? mockHandsfree : productionHandsfree,
     // As the restart reconcile does: only a process with the media settings has taps of its own to arm again.
     taps: async () => { const media = await import('./media.js'); return media.mediaConfig() ? media.tapArmer() : null; },
   }));

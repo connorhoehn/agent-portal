@@ -5,7 +5,7 @@
 import { attachEcho } from '../lib/harness.mjs';
 
 export default {
-  order: 7, id: 'echo', limitSeconds: 120, title: 'Milo\'s voice heard back through a microphone is not a person\'s line',
+  order: 7, id: 'echo', paidOnly: 'Milo heard through a speaker is an audio question; a dry run carries words only', limitSeconds: 120, title: 'Milo\'s voice heard back through a microphone is not a person\'s line',
   async run(ctx) {
     const { r } = ctx;
     const { p, call } = await ctx.setup({ people: ['vera', 'nora', 'mia'], voice: true });

@@ -2,7 +2,8 @@
 // (orchestrator.ts sayHeldText, docs/interviews-tenant-plan.md decision 9). Each utterance is held whole until the session's transcript
 // of it is complete, then relayed only when it is the same words. The real provider streams the words as the audio plays and stalls
 // part way through a sentence; a stall must not cut the utterance short (that withheld every approved line, 17 November). The fake
-// provider (lib/fakes.mjs) speaks the same way. With --dry it also says one line in other words: that one must be withheld whole.
+// provider spoke the same way. A dry run speaks through the mock world's scripted voice, which says exactly what it is given; a voice
+// that says other words is withheld whole, which middleware/src/lib/meeting-assistant/__tests__/turn-speak.test.ts proves.
 const enc = encodeURIComponent;
 
 export default {
@@ -23,7 +24,7 @@ export default {
       { id: 'time left', text: 'About 59 minutes are left in this round.', want: 'spoken' },
       { id: 'question', text: 'Can you walk me through how you would design a rate limiter for an API that serves many customers?', want: 'spoken' },
     ];
-    if (ctx.dry) lines.push({ id: 'paraphrase', text: 'What would you change about the design if the traffic doubled overnight?', want: 'posted', rewrite: (t) => t.replace('change about', 'do differently with') });
+    if (ctx.world.provider) lines.push({ id: 'paraphrase', text: 'What would you change about the design if the traffic doubled overnight?', want: 'posted', rewrite: (t) => t.replace('change about', 'do differently with') });
     for (const l of lines) {
       if (ctx.world.provider) ctx.world.provider.sayStyle = l.rewrite ? { rewrite: l.rewrite } : {};
       const before = await relayed();

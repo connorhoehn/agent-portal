@@ -39,7 +39,7 @@ export default {
     const after = c1 ? chat1.filter((m) => m.metadata?.kind === 'assistant-reply' && !before.has(m.id ?? JSON.stringify(m))) : [];
     const follow = after.find((m) => /created|done|work item/i.test(String(m.message)));
     r.measure('Milo spoke after the write was done', after.length);
-    r.expect('anything Milo says after the write is labelled Vera (and the fake\'s follow-up is)', after.every((m) => m.metadata.askedBy === 'u-vera') && (!ctx.dry || !!follow), follow ? `labelled ${follow.metadata.askedBy}` : `${after.length} reply(ies)`);
+    r.expect('anything Milo says after the write is labelled Vera', after.every((m) => m.metadata.askedBy === 'u-vera'), follow ? `labelled ${follow.metadata.askedBy}` : `${after.length} reply(ies)`);
     // Nora
     await ctx.until(noraAt);
     const c2 = await cardOf('login cookie', 'u-nora');

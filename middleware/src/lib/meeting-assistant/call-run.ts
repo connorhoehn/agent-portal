@@ -18,7 +18,12 @@ import { type ProposalRunDeps } from './proposal-run.js';
 import { DecisionWatcher } from './decision-watcher.js';
 import { type LiveMeetingSession, type ProviderErrorInfo } from './session.js';
 import { type HandsfreeClock, type ListeningSide } from './turn/listening-types.js';
+import type { DecideDeps } from './turn/decide.js';
+import type { SpeechBackend } from '../voice/speech.js';
 import { periodOf } from './types.js';
+
+/** What hears a call for the turn owner, and (in the mock world only) what decides and speaks in place of the provider. */
+export interface TurnSides { listening: ListeningSide; decide?: DecideDeps; voice?: SpeechBackend }
 
 export const READ_TURN_TTL_MS = 90_000;
 export const WRITE_TURN_TTL_MS = 10 * 60_000;
@@ -126,9 +131,10 @@ export interface RuntimeDeps {
   seats?: (callId: string) => Promise<Array<{ userId: string; active: boolean }>>;
   /**
    * The per-person listening side for one call (turn/listening.ts), used by the turn owner for a call whose policy has the turn
-   * contract. Absent (or null for this call): nothing hears the call, and the invite fails.
+   * contract. Absent (or null for this call): nothing hears the call, and the invite fails. The mock world's sides (orchestrator.ts
+   * `mockHandsfree`) also bring a scripted Decide and voice; absent, the turn owner uses the provider's.
    */
-  handsfree?: (call: PolicyCall, clock: HandsfreeClock, roster: () => readonly string[]) => { listening: ListeningSide } | null;
+  handsfree?: (call: PolicyCall, clock: HandsfreeClock, roster: () => readonly string[]) => TurnSides | null;
 }
 
 export interface FinishedEvent {

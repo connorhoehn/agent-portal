@@ -44,6 +44,7 @@ export function makeContext({ world, reporter, minutes = null, dry }) {
   ctx.lane = (key, opts = {}) => (ctx.lanes[key] ??= world.lane(ctx.p[key], ctx.call, opts));
   ctx.say = (key, atMs, text, { gain = 1, rate, dry: dryBehaviour = null, voice, label = '' } = {}) => {
     const lane = ctx.lane(key);
+    if (dry) return lane.say(atMs, null, { dry: dryBehaviour, text, label });
     const { pcm } = synth(text, { voice: voice ?? PEOPLE[key].voice, rate, dir: world.dir });
     return lane.say(atMs, pcm, { gain, dry: dryBehaviour, text, label });
   };
