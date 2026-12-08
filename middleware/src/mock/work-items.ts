@@ -804,9 +804,39 @@ function reservedWorkKeyNumber(prefix: string): number {
 }
 
 /** Mirrors the database namespace rule; resets restore the same seeded keys. */
+/** The initiative's short key from its name, the rule the portal's list uses (projectFormat.ts deriveProjectKey):
+ *  initials of the words of two or more letters, up to four; "Billing Ledger Rewrite" is BLR. */
+function initialsOf(name: string): string {
+  const initials = name.split(/\s+/).filter((w) => w.length >= 2).map((w) => w[0]!.toUpperCase()).join('');
+  return initials.length >= 2 ? initials.slice(0, 4) : name.replace(/[^a-zA-Z]/g, '').toUpperCase().slice(0, 4);
+}
+
+/** W-13 (WP-16): a hand-made initiative's items are keyed by its short key ("ORG-BLR-1"), as the list shows it,
+ *  not by its slug and a hash. An initiative keeps the prefix its first item got; a new one takes its initials,
+ *  numbered on when another initiative already holds them, so a key names one item everywhere. */
+function prefixFor(projectId: string): string {
+  const seeded = WORK_KEY_PREFIXES[projectId];
+  if (seeded) return seeded;
+  const own = workItems.rows().find((item) => item.projectId === projectId && /-\d+$/.test(item.key ?? ''));
+  if (own?.key) return own.key.replace(/-\d+$/, '');
+  const taken = new Set<string>([
+    ...Object.entries(WORK_KEY_PREFIXES).filter(([id]) => id !== projectId).map(([, prefix]) => prefix),
+    ...workItems.rows().filter((item) => item.projectId !== projectId && item.key).map((item) => item.key!.replace(/-\d+$/, '')),
+  ]);
+  const name = findInitiative(projectId)?.name;
+  const base = name ? initialsOf(name) : '';
+  if (!base) {
+    const slug = projectId.replace(/^p-/, '').replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-+|-+$/g, '').toUpperCase() || 'WORK';
+    return `ORG-${slug}-${createHash('md5').update(projectId).digest('hex').slice(0, 6).toUpperCase()}`;
+  }
+  for (let n = 1; ; n += 1) {
+    const candidate = `ORG-${base}${n === 1 ? '' : n}`;
+    if (!taken.has(candidate)) return candidate;
+  }
+}
+
 export function nextMockWorkItemKey(projectId: string): string {
-  const name = projectId.replace(/^p-/, '').replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-+|-+$/g, '').toUpperCase() || 'WORK';
-  const prefix = WORK_KEY_PREFIXES[projectId] ?? `ORG-${name}-${createHash('md5').update(projectId).digest('hex').slice(0, 6).toUpperCase()}`;
+  const prefix = prefixFor(projectId);
   const live = workItems.rows().filter(item => item.projectId === projectId && item.key?.startsWith(`${prefix}-`));
   const high = Math.max(reservedWorkKeyNumber(prefix), ...live.map(item => Number(item.key!.slice(prefix.length + 1))));
   return `${prefix}-${high + 1}`;

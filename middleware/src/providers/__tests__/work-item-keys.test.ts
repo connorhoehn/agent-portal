@@ -31,3 +31,17 @@ it('large scenarios have unique keys and resets restore exactly the original map
   fixtureRegistry.resetAll('default');
   expect(workItems.rows().map(row => [row.id, row.key])).toEqual(initial);
 });
+
+it("keys a hand-made initiative's items by its initials, numbered on past an initiative that holds them (W-13, WP-16)", async () => {
+  const { createProject } = await import('../projects.js');
+  const owner = workItems.rows().find(row => row.assigneeId)?.assigneeId ?? 'p-001';
+  const made = await createProject({ name: 'Billing Ledger Rewrite', ownerPersonId: owner });
+  if (!made.ok) throw new Error(made.error);
+  const epic = await createWorkItem({ projectId: made.project.id, type: 'epic', title: 'Ledger' });
+  const story = await createWorkItem({ projectId: made.project.id, type: 'story', title: 'Post entries', parentId: epic.id });
+  expect(epic.key).toBe('ORG-BLR-1');
+  expect(story.key).toBe('ORG-BLR-2');
+  const twin = await createProject({ name: 'Batch Ledger Reconciler', ownerPersonId: owner });
+  if (!twin.ok) throw new Error(twin.error);
+  expect((await createWorkItem({ projectId: twin.project.id, type: 'epic', title: 'Batches' })).key).toBe('ORG-BLR2-1');
+});
