@@ -136,6 +136,51 @@ test('create by voice: an epic, a story and a sprint go through the record-actio
   assert.deepEqual(writes(l2), []);
 });
 
+// W-16: the brief's note and context, and the initiative's lead, said aloud: the registry checks them before the card
+// and its apply makes them after the confirm, as the composer proposes them. Nothing is written before the confirm.
+test('update by voice: a brief note, a decision as context and the lead go through the record-action registry (W-16)', async () => {
+  const { ctx, log } = ctxFor();
+  const apply = `/api/graph/projects/${P}/actions/apply`;
+  const note = await plan('update', { ref: 'the logout bug', fields: { note: 'Repro needs the shim cookie set before logout.' } }, ctx);
+  assert.equal(note.card!.title, 'Add a note to the brief of "Logout leaves the legacy shim cookie alive"', JSON.stringify(note.result));
+  const context = await plan('update', { ref: 'work-item:wi-auth-e2-b3', fields: { context: 'the cutover order decision' } }, ctx);
+  assert.equal(context.card!.title, 'Add "Cutover order for legacy SSO tenants" to the brief of "Logout leaves the legacy shim cookie alive"', JSON.stringify(context.result));
+  const lead = await plan('update', { ref: 'this-page', fields: { lead: 'Nora' } }, ctx);
+  assert.equal(lead.card!.title, 'Make Nora DaSilva the lead of Auth Migration', JSON.stringify(lead.result));
+  assert.deepEqual(writes(log), [], 'nothing changes before the confirm');
+  for (const r of [note, context, lead]) assert.equal((await r.run()).outcome, 'done');
+  assert.deepEqual(writes(log), [
+    ['POST', apply, { operations: [{ action: 'work_item.add_note', args: { workItemId: 'wi-auth-e2-b3', text: 'Repro needs the shim cookie set before logout.' } }] }],
+    ['POST', apply, { operations: [{ action: 'work_item.link_decision', args: { workItemId: 'wi-auth-e2-b3', decisionId: 'd-cognito-cutover' } }] }],
+    ['POST', apply, { operations: [{ action: 'initiative.set_owner', args: { ownerId: 'p-004' } }] }],
+  ]);
+  // The initiative by its ref names the same lead, with the strict schema's other fields null.
+  const byRef = await plan('update', { ref: `initiative:${P}`, fields: { lead: 'Simone', note: null, context: null, status: null } }, ctx);
+  assert.equal(byRef.card!.title, 'Make Simone Chang the lead of Auth Migration');
+});
+
+test('update by voice (W-16): a decision from elsewhere, a stranger as lead, the current lead and someone off the initiative are refused before any write', async () => {
+  const { ctx, log } = ctxFor();
+  const elsewhere = await plan('update', { ref: 'work-item:wi-auth-e2-b3', fields: { context: 'Pick a vector store' } }, ctx);
+  assert.equal(elsewhere.result!.output['code'], 'not-found');
+  const stranger = await plan('update', { ref: 'this-page', fields: { lead: 'Zed Nobody' } }, ctx);
+  assert.equal(stranger.result!.output['code'], 'not-found');
+  const current = await plan('update', { ref: 'this-page', fields: { lead: 'Vera' } },
+    ctxFor({ extra: [route('GET', `/api/graph/projects/${P}`, 200, { ...DETAIL, ownerId: 'p-002', ownerName: 'Vera Green' })] }).ctx);
+  assert.match(String(current.result!.output['reason']), /Vera Green already leads Auth Migration/);
+  const off = await plan('update', { ref: 'this-page', fields: { lead: 'Nora' } },
+    ctxFor({ extra: [route('GET', `/api/graph/projects/${P}`, 200, { ...DETAIL, canWriteWork: false })] }).ctx);
+  assert.equal(off.result!.output['code'], 'not-on-initiative');
+  const noPage = await plan('update', { ref: 'this-page', fields: { lead: 'Nora' } }, ctxFor({ page: () => null }).ctx);
+  assert.equal(noPage.result!.output['code'], 'not-on-this-page');
+  const refusedByRegistry = await plan('update', { ref: 'work-item:wi-auth-e2-b3', fields: { note: 'x' } },
+    ctxFor({ extra: registryRoutes(P, { refusal: 'Only the initiative\'s people write its briefs.' }) }).ctx);
+  assert.match(String(refusedByRegistry.result!.output['reason']), /initiative's people write its briefs/);
+  const twoFields = await plan('update', { ref: 'work-item:wi-auth-e2-b3', fields: { note: 'x', context: 'cutover' } }, ctx);
+  assert.equal(twoFields.result!.outcome, 'refused');
+  assert.deepEqual(writes(log), []);
+});
+
 test('get: a work item\'s brief is one terse line; its criteria and history come back count first, history newest first', async () => {
   const { ctx } = ctxFor({ extra: [
     route('GET', '/api/graph/work-items/wi-auth-e2-b3/criteria', 200, { criteria: [{ id: 'c1', text: 'Logout clears the shim cookie', done: true }, { id: 'c2', text: 'A test proves it', done: false }] }),

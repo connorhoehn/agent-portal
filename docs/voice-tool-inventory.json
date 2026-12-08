@@ -1217,7 +1217,7 @@
    ],
    "mapsTo": "useNavigate() to the palette entry's path, the kept row's href, or the kind's href built from a typed ref; a name through the kind's list read (list's routes)",
    "routes": [],
-   "line": 735
+   "line": 738
   },
   {
    "name": "search",
@@ -1280,7 +1280,7 @@
      "path": "/api/interviews/search/answer"
     }
    ],
-   "line": 757
+   "line": 760
   },
   {
    "name": "list",
@@ -1535,7 +1535,7 @@
      "path": "/api/initiative-decks/:id/chart-reports"
     }
    ],
-   "line": 775
+   "line": 778
   },
   {
    "name": "get",
@@ -1778,7 +1778,7 @@
      "path": "/api/access/reviews/:id"
     }
    ],
-   "line": 798
+   "line": 801
   },
   {
    "name": "computer",
@@ -1837,7 +1837,7 @@
      "path": "/api/local-compute/nodes/:nodeId/work"
     }
    ],
-   "line": 811
+   "line": 814
   },
   {
    "name": "summary",
@@ -1960,7 +1960,7 @@
      "path": "/api/access/summary"
     }
    ],
-   "line": 835
+   "line": 838
   },
   {
    "name": "budget",
@@ -2015,7 +2015,7 @@
      "path": "/api/observability/cost/summary"
     }
    ],
-   "line": 849
+   "line": 852
   },
   {
    "name": "activity",
@@ -2044,7 +2044,7 @@
      "path": "/api/search"
     }
    ],
-   "line": 866
+   "line": 869
   },
   {
    "name": "message",
@@ -2075,7 +2075,7 @@
      "path": "/api/social/plane/work-sharing"
     }
    ],
-   "line": 880
+   "line": 883
   },
   {
    "name": "call",
@@ -2106,7 +2106,7 @@
      "path": "/api/social/plane/search"
     }
    ],
-   "line": 897
+   "line": 900
   },
   {
    "name": "set_status",
@@ -2122,7 +2122,7 @@
    ],
    "mapsTo": "usePresence('<tenant>:lobby') (the shell's tenant lobby, manifest presenceLobby) then usePresence('social:lobby') with a Social grant: setStatus(status) and updateMetadata({ statusMessage })",
    "routes": [],
-   "line": 913
+   "line": 916
   },
   {
    "name": "queue_work",
@@ -2339,7 +2339,7 @@
      "path": "/api/pipelines/runs/:id/events"
     }
    ],
-   "line": 925
+   "line": 928
   },
   {
    "name": "decide",
@@ -2456,7 +2456,7 @@
      "path": "/api/assessment/drafts/:runId/discard"
     }
    ],
-   "line": 948
+   "line": 951
   },
   {
    "name": "create",
@@ -2469,7 +2469,7 @@
     "social",
     "access"
    ],
-   "mapsTo": "work-item: GET /api/graph/projects (or the initiative in view); an epic, or a story with no owner, as the initiative's record actions (W-16): POST /api/graph/projects/:id/actions/proposal { operations } checks before the card, POST /api/graph/projects/:id/actions/apply { operations } on confirm; a bug or an owned story POST /api/graph/work-items { projectId, type, title, priority }; document and whiteboard: GET /api/graph/projects/:projectId/workspace-documents (canWrite), POST /api/graph/projects/:projectId/workspace-documents { title, kind: page | whiteboard }, then the editor opens; deck: as queue_work's deck, POST /api/initiative-decks/projects/:projectId { narrative, brief }; comment: GET /api/graph/work, POST /api/graph/work-items/:id/comments { body }; saved-search: POST /api/saved-searches { name, query, scope }; sprint: the initiative's record action sprint.create (W-16), through POST /api/graph/projects/:id/actions/proposal then /actions/apply, which applies through POST /api/sprints { initiativeId, name, startsOn, endsOn }; channel, team, room: POST /api/social/channels, POST /api/social/teams, POST /api/social/rooms; access-request: GET /api/access/catalog, POST /api/access/requests/preview, POST /api/access/requests { itemId, justification, duration }; delegation: GET /api/access/delegates, POST /api/access/delegations { delegateId, startsAt, endsAt, reason }; decision: GET /api/graph/projects (or the initiative in view), POST /api/graph/decisions { initiativeId, statement, state: resolved | waiting, participants?, source: call | manual, callId? }",
+   "mapsTo": "work-item: GET /api/graph/projects (or the initiative in view); an epic, or a story with no owner, as the initiative's record actions (W-16): POST /api/graph/projects/:id/actions/proposal { operations } checks before the card, POST /api/graph/projects/:id/actions/apply { operations } on confirm; a bug or an owned story POST /api/graph/work-items { projectId, type, title, priority }; document and whiteboard: GET /api/graph/projects/:projectId/workspace-documents (canWrite), POST /api/graph/projects/:projectId/workspace-documents { title, kind: page | whiteboard }, then the editor opens; deck: as queue_work's deck, POST /api/initiative-decks/projects/:projectId { narrative, brief }; comment: GET /api/graph/work, POST /api/graph/work-items/:id/comments { body }; saved-search: POST /api/saved-searches { name, query, scope }; sprint: the initiative's record action sprint.create (W-16), through POST /api/graph/projects/:id/actions/proposal then /actions/apply, which applies through POST /api/sprints { initiativeId, name, startsOn, endsOn }; channel, team, room: POST /api/social/channels, POST /api/social/teams, POST /api/social/rooms; access-request: GET /api/access/catalog, POST /api/access/requests/preview, POST /api/access/requests { itemId, justification, duration }; delegation: GET /api/access/delegates, POST /api/access/delegations { delegateId, startsAt, endsAt, reason }; decision: GET /api/graph/projects (or the initiative in view); raised by hand, the initiative's record action decision.raise (W-16) through POST /api/graph/projects/:id/actions/proposal then /actions/apply; recorded as decided or agreed in a call, POST /api/graph/decisions { initiativeId, statement, state: resolved | waiting, participants?, source: call | manual, callId? }",
    "routes": [
     {
      "method": "GET",
@@ -2557,10 +2557,14 @@
     },
     {
      "method": "POST",
+     "path": "/api/graph/projects/:id/actions/proposal"
+    },
+    {
+     "method": "POST",
      "path": "/api/graph/decisions"
     }
    ],
-   "line": 965
+   "line": 968
   },
   {
    "name": "update",
@@ -2575,7 +2579,7 @@
     "pipelines",
     "access"
    ],
-   "mapsTo": "work-item: GET /api/graph/work, status and owner as the initiative's record actions (CO-2): POST /api/graph/projects/:id/actions/proposal { operations } checks before the card, POST /api/graph/projects/:id/actions/apply { operations } on confirm (the owner from GET /api/graph/projects/:id contributors), GET /api/sprints, PATCH /api/sprints/:sprintId/items { workItemId }, DELETE /api/sprints/:sprintId/items/:itemId; bot: GET /api/bots, POST /api/bots/:id/pause, POST /api/bots/:id/resume; finding: GET /api/work/findings, POST /api/work/findings/:id/dismiss; job: GET /api/work/jobs, POST /api/work/jobs/:id/review { decision }, POST /api/work/jobs/:id/requeue; channel: GET /api/social/channels, POST /api/social/channels/:slug/join, POST /api/social/channels/:slug/leave, GET /api/social/plane/channels, POST /api/social/plane/channels/:slug/join, POST /api/social/plane/channels/:slug/leave; dm: GET /api/social/dms, GET /api/social/plane/dms, POST /api/social/dms/read { channel }; run: GET /api/assessment/runs, POST /api/assessment/runs/:runId/stop, GET /api/pipelines/runs, POST /api/pipelines/runs/:id/cancel; feedback: GET /api/assessment/feedback, POST /api/assessment/feedback/:taskId/resolve { response }, POST /api/assessment/feedback/:taskId/dismiss; report: POST /api/assessment/reports/publish; request: GET /api/access/requests, POST /api/access/requests/:id/withdraw; delegation: GET /api/access/delegations, POST /api/access/delegations/:id/end; deck (the deck in view, its editor's page context): GET <deck>/:id/chart-reports for set_chart, then POST /api/initiative-decks/:id/operations, POST /api/assessment/decks/:id/operations, POST /api/pipelines/decks/:id/operations, POST /api/chat/decks/:id/operations { baseRevisionId, operations }",
+   "mapsTo": "work-item: GET /api/graph/work, status and owner as the initiative's record actions (CO-2): POST /api/graph/projects/:id/actions/proposal { operations } checks before the card, POST /api/graph/projects/:id/actions/apply { operations } on confirm (the owner from GET /api/graph/projects/:id contributors), and so the brief's note (work_item.add_note) and context (work_item.link_decision, the decision from GET /api/graph/projects/:id/decisions) (W-16), GET /api/sprints, PATCH /api/sprints/:sprintId/items { workItemId }, DELETE /api/sprints/:sprintId/items/:itemId; initiative: its lead as the record action initiative.set_owner (W-16), GET /api/graph/projects/:id for its people, then /actions/proposal and /actions/apply; bot: GET /api/bots, POST /api/bots/:id/pause, POST /api/bots/:id/resume; finding: GET /api/work/findings, POST /api/work/findings/:id/dismiss; job: GET /api/work/jobs, POST /api/work/jobs/:id/review { decision }, POST /api/work/jobs/:id/requeue; channel: GET /api/social/channels, POST /api/social/channels/:slug/join, POST /api/social/channels/:slug/leave, GET /api/social/plane/channels, POST /api/social/plane/channels/:slug/join, POST /api/social/plane/channels/:slug/leave; dm: GET /api/social/dms, GET /api/social/plane/dms, POST /api/social/dms/read { channel }; run: GET /api/assessment/runs, POST /api/assessment/runs/:runId/stop, GET /api/pipelines/runs, POST /api/pipelines/runs/:id/cancel; feedback: GET /api/assessment/feedback, POST /api/assessment/feedback/:taskId/resolve { response }, POST /api/assessment/feedback/:taskId/dismiss; report: POST /api/assessment/reports/publish; request: GET /api/access/requests, POST /api/access/requests/:id/withdraw; delegation: GET /api/access/delegations, POST /api/access/delegations/:id/end; deck (the deck in view, its editor's page context): GET <deck>/:id/chart-reports for set_chart, then POST /api/initiative-decks/:id/operations, POST /api/assessment/decks/:id/operations, POST /api/pipelines/decks/:id/operations, POST /api/chat/decks/:id/operations { baseRevisionId, operations }",
    "routes": [
     {
      "method": "GET",
@@ -2595,6 +2599,10 @@
     },
     {
      "method": "GET",
+     "path": "/api/graph/projects/:id/decisions"
+    },
+    {
+     "method": "GET",
      "path": "/api/sprints"
     },
     {
@@ -2604,6 +2612,10 @@
     {
      "method": "DELETE",
      "path": "/api/sprints/:sprintId/items/:itemId"
+    },
+    {
+     "method": "GET",
+     "path": "/api/graph/projects/:id"
     },
     {
      "method": "GET",
@@ -2738,7 +2750,7 @@
      "path": "/api/chat/decks/:id/operations"
     }
    ],
-   "line": 1011
+   "line": 1014
   },
   {
    "name": "access_request_status",
@@ -2769,7 +2781,7 @@
      "path": "/api/access/approvals"
     }
    ],
-   "line": 1058
+   "line": 1064
   }
  ],
  "serverTools": [
@@ -5508,7 +5520,7 @@
   {"method":"GET","path":"/api/graph/projects/:id/activity/series","source":"src/routes/work-items.ts:408","declaredAt":"src/routes/work-items.ts:408","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"read","family":"work","cedarAction":null,"actions":[],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"get","note":"one record"}},
   {"method":"GET","path":"/api/graph/projects/:id/add-contributor","source":"src/routes/projects.ts:161","declaredAt":"src/routes/projects.ts:161","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"read","family":"work","cedarAction":null,"actions":[],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"get","note":"whom the caller may request an initiative membership for, each with the Access form prefilled (Access decides the request; ledger W-4)"}},
   {"method":"PATCH","path":"/api/graph/projects/:id/contributors/:personId","source":"src/routes/projects.ts:283","declaredAt":"src/routes/projects.ts:283","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"write","family":"work","cedarAction":"DispatchAgentRun","actions":["DispatchAgentRun"],"holders":["orgiq/hr-admin","orgiq/org-leader","orgiq/program-owner","orgiq/sme"],"writePolicy":"skipped","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"initiative governance edits"}},
-  {"method":"GET","path":"/api/graph/projects/:id/decisions","source":"src/routes/work-items.ts:423","declaredAt":"src/routes/work-items.ts:423","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"read","family":"work","cedarAction":null,"actions":[],"writePolicy":null,"pageId":null,"coveredBy":["get"],"v2":{"decision":"read","tool":"get","note":"mapsTo"}},
+  {"method":"GET","path":"/api/graph/projects/:id/decisions","source":"src/routes/work-items.ts:423","declaredAt":"src/routes/work-items.ts:423","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"read","family":"work","cedarAction":null,"actions":[],"writePolicy":null,"pageId":null,"coveredBy":["get","update"],"v2":{"decision":"read","tool":"get","note":"mapsTo"}},
   {"method":"PATCH","path":"/api/graph/projects/:id/devbox-profile","source":"src/routes/projects.ts:313","declaredAt":"src/routes/projects.ts:313","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"write","family":"work","cedarAction":"ManageBudgets","actions":["ManageBudgets"],"holders":["orgiq/hr-admin","orgiq/org-leader","orgiq/program-owner"],"writePolicy":"skipped","pageId":null,"coveredBy":[],"v2":{"decision":"never","tool":null,"note":"ManageBudgets"}},
   {"method":"GET","path":"/api/graph/projects/:id/discussion","source":"src/routes/work-items.ts:167","declaredAt":"src/routes/work-items.ts:167","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"read","family":"work","cedarAction":"ViewWorkItems","actions":["ViewWorkItems"],"holders":["orgiq/hr-admin","orgiq/member","orgiq/org-leader","orgiq/program-owner","orgiq/sme"],"writePolicy":null,"pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"get","note":"one record"}},
   {"method":"POST","path":"/api/graph/projects/:id/discussion/comments","source":"src/routes/work-items.ts:175","declaredAt":"src/routes/work-items.ts:175","stale":false,"snapshot":true,"tenants":["orgiq"],"kind":"write","family":"work","cedarAction":"ViewWorkItems","actions":["ViewWorkItems"],"holders":["orgiq/hr-admin","orgiq/member","orgiq/org-leader","orgiq/program-owner","orgiq/sme"],"writePolicy":"refused:unclassified","pageId":null,"coveredBy":[],"v2":{"decision":"not-yet","tool":"create","note":"a comment (ViewWorkItems)"}},

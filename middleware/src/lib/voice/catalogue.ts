@@ -664,7 +664,10 @@ export const CREATE_FIELDS: Readonly<Record<string, readonly [readonly string[],
 export const UPDATE_ACTIONS: Readonly<Record<string, Readonly<Record<string, Readonly<Record<string, CapabilityAction | null>>>>>> = {
   orgiq: {
     // Coverage (10 November): the item drawer's owner picker (PATCH assigneeId) and the sprint board's move (ManageSprints).
-    'work-item': { status: 'DispatchAgentRun', assignee: 'DispatchAgentRun', sprint: 'ManageSprints' }, bot: { paused: 'ManageBots' }, finding: { status: 'ManageDevbox' },
+    // W-16: the brief's note (the initiative's conversation; the route asks ViewWorkItems and its people) and context
+    // (a decision linked, DispatchAgentRun), and the initiative's lead (the header's owner control), all record actions.
+    'work-item': { status: 'DispatchAgentRun', assignee: 'DispatchAgentRun', sprint: 'ManageSprints', note: null, context: 'DispatchAgentRun' },
+    initiative: { lead: 'DispatchAgentRun' }, bot: { paused: 'ManageBots' }, finding: { status: 'ManageDevbox' },
     job: { reviewed: 'ManageDevbox', requeued: 'ManageDevbox' }, channel: { member: 'PostMessage' }, dm: { read: null },
     // The deck in view (its editor's context): the deck write rule's action (deckApi DECK_WRITE_ACTION).
     deck: { operations: 'DispatchAgentRun' },
@@ -965,18 +968,18 @@ export const VOICE_TOOLS: readonly VoiceTool[] = [
   {
     name: 'create',
     // toolsForTenant lists the tenant's own kinds and the fields each takes in the description it renders.
-    description: 'Create a record of one kind through the form its page uses, with the fields that kind takes.',
+    description: 'Create a record through its page\'s form, with the fields its kind takes.',
     voiceAdds: 'The user confirms on a card that shows exactly what will be created (an access request\'s approvers and conflicts first).',
     // Which kind takes which field is the description's "kinds here and their fields" (toolsForTenant), so a field's
     // own description names a kind only where its meaning differs by kind.
     parameters: obj({
       kind: str('What to create.', { enum: createKinds(null) }),
       fields: obj({
-        initiative: str('By name or ref; "this-page" (or left out) is the one in view, except for a sprint or a meeting.', { minLength: 1, maxLength: 200 }),
-        title: str('Its title (a document or whiteboard without one is "Untitled").', { minLength: 1, maxLength: 200 }),
-        focus: str('What the deck should cover, in the user\'s words.', { minLength: 1, maxLength: 200 }),
+        initiative: str('By name or ref; "this-page" or left out: the one in view (not for a sprint or meeting).', { minLength: 1, maxLength: 200 }),
+        title: str('Its title (a page or board defaults to "Untitled").', { minLength: 1, maxLength: 200 }),
+        focus: str('What the deck covers, in the user\'s words.', { minLength: 1, maxLength: 200 }),
         type: str('story (default), bug or epic.', { enum: ['story', 'bug', 'epic'] }),
-        assignee: str('work-item: who owns it, by name ("me" for the user); left out, nobody yet.', { minLength: 1, maxLength: 120 }),
+        assignee: str('work-item: its owner by name ("me": the user); left out, nobody.', { minLength: 1, maxLength: 120 }),
         on: str('The work item it is on (ref or position).', { minLength: 1, maxLength: 200 }),
         text: str('The comment.', { minLength: 1, maxLength: 2000 }),
         name: str('Its name.', { minLength: 1, maxLength: 80 }),
@@ -985,40 +988,43 @@ export const VOICE_TOOLS: readonly VoiceTool[] = [
         endsOn: str('Last day, YYYY-MM-DD.', { minLength: 10, maxLength: 10 }),
         description: str('One line about it.', { minLength: 1, maxLength: 280 }),
         privacy: str('public (default) or private.', { enum: ['public', 'private'] }),
-        item: str('The catalog item, by name or ref; outside Access, the requestItemId a refusal named.', { minLength: 1, maxLength: 200 }),
+        item: str('The catalog item, by name or ref; outside Access, a refusal\'s requestItemId.', { minLength: 1, maxLength: 200 }),
         justification: str('Why (in Access at least 20 characters).', { minLength: 1, maxLength: 2000 }),
-        duration: str('How long (outside Access, a week when not said).', { enum: ['8h', '24h', '7d', '30d'] }),
+        duration: str('How long (outside Access, a week if unsaid).', { enum: ['8h', '24h', '7d', '30d'] }),
         time: str('When ("5 pm", "tomorrow at 10").', { minLength: 1, maxLength: 40 }),
-        thread: str('The inbound message it answers ("message:<id>"); the time and the room go back there.', { minLength: 9, maxLength: 200 }),
+        thread: str('The inbound message it answers ("message:<id>"); the time and room go back there.', { minLength: 9, maxLength: 200 }),
         delegate: str('Who decides for the user.', { minLength: 1, maxLength: 120 }),
         window: str('For how long.', { enum: ['1d', '3d', '7d', '14d'] }),
         reason: str('Why (at least 10 characters).', { minLength: 1, maxLength: 2000 }),
-        statement: str('What was agreed, one sentence; it is the decision\'s title and its one option.', { minLength: 1, maxLength: 280 }),
-        state: str('resolved: record it as decided, with the user as decider (only the initiative\'s owner or an org-leader); waiting: raise it for the initiative\'s owner to decide.', { enum: ['resolved', 'waiting'] }),
+        statement: str('What was agreed, one sentence: the decision\'s title.', { minLength: 1, maxLength: 280 }),
+        state: str('resolved: decided, the user deciding (owner or org-leader only); waiting: raised for the owner.', { enum: ['resolved', 'waiting'] }),
         participants: {
           type: 'array', minItems: 1, maxItems: 25,
-          description: 'The user ids of the people who agreed (a call\'s roster gives them); left out, only the user is named.',
+          description: 'Who agreed, by user id (a call\'s roster); left out, the user.',
           items: str('A user id.', { minLength: 1, maxLength: 200 }),
         },
-        call: str('The id of the call it was agreed in; left out, it was agreed by hand.', { minLength: 1, maxLength: 200 }),
+        call: str('The call it was agreed in; left out, by hand.', { minLength: 1, maxLength: 200 }),
       }),
     }, ['kind', 'fields']),
     kind: 'action', backing: 'work', confirm: true, confirmBy: 'voice', clickFor: { kind: ['access-request', 'decision'] }, sayToConfirm: 'create it', action: null,
     gate: "per tenant and kind, the form's submit action (CREATE_ACTIONS): DispatchAgentRun for a work item and a deck, ViewWorkItems + the initiative's own people (owner, contributor, org-wide role; the route) for a document or a whiteboard, the initiative's own conversation for a comment (the route checks ViewWorkItems and the initiative), Search for a saved search, ManageSprints + stewardship for a sprint, ManageChannels / ManageTeams in Social, RequestAccess for an access request, DecideAccess for a delegation, RaiseDecision + the initiative's own people for a decision (recording one as decided also takes the decide rule: the initiative's owner, an org-leader or admin; the route)",
     spend: 'none', idempotent: false, says: 'Creating that once you confirm.', tenants: ['orgiq', 'social', 'access'],
-    mapsTo: "work-item: GET /api/graph/projects (or the initiative in view); an epic, or a story with no owner, as the initiative's record actions (W-16): POST /api/graph/projects/:id/actions/proposal { operations } checks before the card, POST /api/graph/projects/:id/actions/apply { operations } on confirm; a bug or an owned story POST /api/graph/work-items { projectId, type, title, priority }; document and whiteboard: GET /api/graph/projects/:projectId/workspace-documents (canWrite), POST /api/graph/projects/:projectId/workspace-documents { title, kind: page | whiteboard }, then the editor opens; deck: as queue_work's deck, POST /api/initiative-decks/projects/:projectId { narrative, brief }; comment: GET /api/graph/work, POST /api/graph/work-items/:id/comments { body }; saved-search: POST /api/saved-searches { name, query, scope }; sprint: the initiative's record action sprint.create (W-16), through POST /api/graph/projects/:id/actions/proposal then /actions/apply, which applies through POST /api/sprints { initiativeId, name, startsOn, endsOn }; channel, team, room: POST /api/social/channels, POST /api/social/teams, POST /api/social/rooms; access-request: GET /api/access/catalog, POST /api/access/requests/preview, POST /api/access/requests { itemId, justification, duration }; delegation: GET /api/access/delegates, POST /api/access/delegations { delegateId, startsAt, endsAt, reason }; decision: GET /api/graph/projects (or the initiative in view), POST /api/graph/decisions { initiativeId, statement, state: resolved | waiting, participants?, source: call | manual, callId? }",
+    mapsTo: "work-item: GET /api/graph/projects (or the initiative in view); an epic, or a story with no owner, as the initiative's record actions (W-16): POST /api/graph/projects/:id/actions/proposal { operations } checks before the card, POST /api/graph/projects/:id/actions/apply { operations } on confirm; a bug or an owned story POST /api/graph/work-items { projectId, type, title, priority }; document and whiteboard: GET /api/graph/projects/:projectId/workspace-documents (canWrite), POST /api/graph/projects/:projectId/workspace-documents { title, kind: page | whiteboard }, then the editor opens; deck: as queue_work's deck, POST /api/initiative-decks/projects/:projectId { narrative, brief }; comment: GET /api/graph/work, POST /api/graph/work-items/:id/comments { body }; saved-search: POST /api/saved-searches { name, query, scope }; sprint: the initiative's record action sprint.create (W-16), through POST /api/graph/projects/:id/actions/proposal then /actions/apply, which applies through POST /api/sprints { initiativeId, name, startsOn, endsOn }; channel, team, room: POST /api/social/channels, POST /api/social/teams, POST /api/social/rooms; access-request: GET /api/access/catalog, POST /api/access/requests/preview, POST /api/access/requests { itemId, justification, duration }; delegation: GET /api/access/delegates, POST /api/access/delegations { delegateId, startsAt, endsAt, reason }; decision: GET /api/graph/projects (or the initiative in view); raised by hand, the initiative's record action decision.raise (W-16) through POST /api/graph/projects/:id/actions/proposal then /actions/apply; recorded as decided or agreed in a call, POST /api/graph/decisions { initiativeId, statement, state: resolved | waiting, participants?, source: call | manual, callId? }",
   },
   {
     name: 'update',
     // toolsForTenant lists the tenant's own ref kinds and the field each takes in the description it renders.
-    description: 'Change one thing on a record a result named (by its ref or position): one field per kind, through the button its page uses.',
+    description: 'Change one field on a record a result named (by ref or position), as its page\'s button does.',
     voiceAdds: 'The user confirms on a card that shows the change.',
     parameters: obj({
       ref: str('A ref, a position in the last result, a row in view by name, or "report:program" (Assessment\'s program report).', { minLength: 1, maxLength: 200 }),
       fields: obj({
         status: str('work-item: open to cancelled; finding: dismissed; run: stopped (Assessment), cancelled (Pipelines); feedback: resolved, dismissed; request: withdrawn; delegation: ended.', { enum: ['open', 'in_progress', 'in_review', 'done', 'cancelled', 'dismissed', 'stopped', 'resolved', 'withdrawn', 'ended'] }),
         assignee: str('The owner by name ("me": the user).', { minLength: 1, maxLength: 120 }),
-        sprint: str('"this", "next", "none" or a sprint name.', { minLength: 1, maxLength: 80 }),
+        sprint: str('"this", "next", "none" or a name.', { minLength: 1, maxLength: 80 }),
+        note: str('A brief note.', { minLength: 1, maxLength: 2000 }),
+        context: str('A decision, ref or topic.', { minLength: 1, maxLength: 200 }),
+        lead: str('initiative: by name.', { minLength: 1, maxLength: 120 }),
         response: str('feedback resolved: the response.', { minLength: 1, maxLength: 2000 }),
         reason: str('cancel: why.'),
         paused: { type: 'boolean', description: 'true pauses, false resumes.' },
@@ -1051,9 +1057,9 @@ export const VOICE_TOOLS: readonly VoiceTool[] = [
       }),
     }, ['ref', 'fields']),
     kind: 'action', backing: 'work', confirm: true, confirmBy: 'voice', clickFor: { 'fields.status': ['cancelled'], 'fields.operations.op': ['remove_slide', 'change_layout'] }, sayToConfirm: 'save it', action: null,
-    gate: "per tenant, ref kind and field, the page button's action (UPDATE_ACTIONS): DispatchAgentRun for a work item's status and owner, ManageSprints + stewardship to move it between sprints, ManageBots to pause a bot, ManageDevbox for findings and jobs, PostMessage to join a channel (ViewSocial to leave), ViewSocial to mark a DM read, RunAssessmentAgent to stop a run, ScoreAssessment for follow-ups, PublishReport, CancelRun, the request's own withdraw and the delegation's own end; a deck's operations the deck write rule's action (DispatchAgentRun, RunAssessmentAgent, RunPipeline, PostMessage), which the route asks again",
+    gate: "per tenant, ref kind and field, the page button's action (UPDATE_ACTIONS): DispatchAgentRun for a work item's status, owner and context and an initiative's lead (the registry asks the initiative's own people again), the initiative's people for a brief note, ManageSprints + stewardship to move it between sprints, ManageBots to pause a bot, ManageDevbox for findings and jobs, PostMessage to join a channel (ViewSocial to leave), ViewSocial to mark a DM read, RunAssessmentAgent to stop a run, ScoreAssessment for follow-ups, PublishReport, CancelRun, the request's own withdraw and the delegation's own end; a deck's operations the deck write rule's action (DispatchAgentRun, RunAssessmentAgent, RunPipeline, PostMessage), which the route asks again",
     spend: 'none', idempotent: false, says: 'Changing that once you confirm.', tenants: ['orgiq', 'social', 'assessment', 'pipelines', 'access'],
-    mapsTo: "work-item: GET /api/graph/work, status and owner as the initiative's record actions (CO-2): POST /api/graph/projects/:id/actions/proposal { operations } checks before the card, POST /api/graph/projects/:id/actions/apply { operations } on confirm (the owner from GET /api/graph/projects/:id contributors), GET /api/sprints, PATCH /api/sprints/:sprintId/items { workItemId }, DELETE /api/sprints/:sprintId/items/:itemId; bot: GET /api/bots, POST /api/bots/:id/pause, POST /api/bots/:id/resume; finding: GET /api/work/findings, POST /api/work/findings/:id/dismiss; job: GET /api/work/jobs, POST /api/work/jobs/:id/review { decision }, POST /api/work/jobs/:id/requeue; channel: GET /api/social/channels, POST /api/social/channels/:slug/join, POST /api/social/channels/:slug/leave, GET /api/social/plane/channels, POST /api/social/plane/channels/:slug/join, POST /api/social/plane/channels/:slug/leave; dm: GET /api/social/dms, GET /api/social/plane/dms, POST /api/social/dms/read { channel }; run: GET /api/assessment/runs, POST /api/assessment/runs/:runId/stop, GET /api/pipelines/runs, POST /api/pipelines/runs/:id/cancel; feedback: GET /api/assessment/feedback, POST /api/assessment/feedback/:taskId/resolve { response }, POST /api/assessment/feedback/:taskId/dismiss; report: POST /api/assessment/reports/publish; request: GET /api/access/requests, POST /api/access/requests/:id/withdraw; delegation: GET /api/access/delegations, POST /api/access/delegations/:id/end; deck (the deck in view, its editor's page context): GET <deck>/:id/chart-reports for set_chart, then POST /api/initiative-decks/:id/operations, POST /api/assessment/decks/:id/operations, POST /api/pipelines/decks/:id/operations, POST /api/chat/decks/:id/operations { baseRevisionId, operations }",
+    mapsTo: "work-item: GET /api/graph/work, status and owner as the initiative's record actions (CO-2): POST /api/graph/projects/:id/actions/proposal { operations } checks before the card, POST /api/graph/projects/:id/actions/apply { operations } on confirm (the owner from GET /api/graph/projects/:id contributors), and so the brief's note (work_item.add_note) and context (work_item.link_decision, the decision from GET /api/graph/projects/:id/decisions) (W-16), GET /api/sprints, PATCH /api/sprints/:sprintId/items { workItemId }, DELETE /api/sprints/:sprintId/items/:itemId; initiative: its lead as the record action initiative.set_owner (W-16), GET /api/graph/projects/:id for its people, then /actions/proposal and /actions/apply; bot: GET /api/bots, POST /api/bots/:id/pause, POST /api/bots/:id/resume; finding: GET /api/work/findings, POST /api/work/findings/:id/dismiss; job: GET /api/work/jobs, POST /api/work/jobs/:id/review { decision }, POST /api/work/jobs/:id/requeue; channel: GET /api/social/channels, POST /api/social/channels/:slug/join, POST /api/social/channels/:slug/leave, GET /api/social/plane/channels, POST /api/social/plane/channels/:slug/join, POST /api/social/plane/channels/:slug/leave; dm: GET /api/social/dms, GET /api/social/plane/dms, POST /api/social/dms/read { channel }; run: GET /api/assessment/runs, POST /api/assessment/runs/:runId/stop, GET /api/pipelines/runs, POST /api/pipelines/runs/:id/cancel; feedback: GET /api/assessment/feedback, POST /api/assessment/feedback/:taskId/resolve { response }, POST /api/assessment/feedback/:taskId/dismiss; report: POST /api/assessment/reports/publish; request: GET /api/access/requests, POST /api/access/requests/:id/withdraw; delegation: GET /api/access/delegations, POST /api/access/delegations/:id/end; deck (the deck in view, its editor's page context): GET <deck>/:id/chart-reports for set_chart, then POST /api/initiative-decks/:id/operations, POST /api/assessment/decks/:id/operations, POST /api/pipelines/decks/:id/operations, POST /api/chat/decks/:id/operations { baseRevisionId, operations }",
   },
   {
     name: 'access_request_status',
@@ -1206,7 +1212,7 @@ export function toolsForTenant(tenant: string, opts: { commandAllowlist?: readon
       // The status values and the report ref named only where this tenant has them.
       const statuses = kinds.map((k) => updateStatusSays(k, tenant)).filter((s): s is string => !!s);
       let narrowed = statuses.length ? withPropDescription(t, 'fields.status', `${statuses.join('; ')}.`) : t;
-      if (!kinds.includes('report')) narrowed = withPropDescription(narrowed, 'ref', 'The row: a ref, a position in the last result, or a row in view by name.');
+      if (!kinds.includes('report')) narrowed = withPropDescription(narrowed, 'ref', 'A ref, a position in the last result, or a row in view by name.');
       return [{ ...narrowed, description: `${t.description} The ref kinds here and their field: ${kinds.map((k) => `${k} (${Object.keys(UPDATE_ACTIONS[tenant]![k]!).join(' or ')})`).join('; ')}.` }];
     }
     if (t.name === 'decide') {

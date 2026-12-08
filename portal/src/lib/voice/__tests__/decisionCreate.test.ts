@@ -9,12 +9,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { planPreparedCall, prepareToolCall, runPreparedCall, type ConfirmPlan, type ToolResult } from '../tools.ts';
 import type { PublishedPage } from '../pageContext.ts';
-import { fakeFetch, route, toolContext, type LoggedRequest, type Route } from './voiceHarness.ts';
+import { fakeFetch, isWrite, registryRoutes, route, toolContext, type LoggedRequest, type Route } from './voiceHarness.ts';
 import type { Action } from '../../capabilities';
 
 const PAGE: PublishedPage = { path: '/iq/projects/p-auth', record: { ref: 'initiative:p-auth', title: 'Auth Migration' }, rowsLabel: 'work items', rows: [] };
 const STATEMENT = 'Cut over the smallest tenants first';
-const writes = (log: readonly LoggedRequest[]) => log.filter((l) => l.method !== 'GET').map((l) => [l.method, l.url, l.body]);
+// The registry's proposal check writes nothing (voiceHarness isWrite).
+const writes = (log: readonly LoggedRequest[]) => log.filter(isWrite).map((l) => [l.method, l.url, l.body]);
 const PROJECT = (canWriteWork: boolean): Route => route('GET', '/api/graph/projects/p-auth', 200, { id: 'p-auth', name: 'Auth Migration', canWriteWork });
 const CREATED: Route = (req) => (req.method === 'POST' && req.url === '/api/graph/decisions'
   ? { status: 201, body: { id: 'd-new', topic: STATEMENT, status: (req.body as { state: string }).state === 'resolved' ? 'resolved' : 'open' } } : undefined);
@@ -64,4 +65,26 @@ test('someone not on the initiative is refused before a card; a role without Rai
   const role = await plan({ initiative: 'this-page', statement: STATEMENT, state: 'waiting' }, { allow: [] });
   assert.equal(role.card, null);
   assert.deepEqual(writes(role.log), []);
+});
+
+// W-16: raised by hand (no call, nobody named), the decision is the initiative's record action decision.raise, as the
+// composer raises it: the registry checks it before the card, its apply makes it, and the result links the new record.
+test('a decision raised by hand goes through the record-action registry and links the record it made (W-16)', async () => {
+  const [check, apply] = registryRoutes('p-auth');
+  const made: Route = (req) => {
+    const r = apply!(req);
+    return r ? { ...r, body: { results: [{ n: 1, ok: true, said: 'Done.', recordId: 'd-raised' }], dropped: [] } } : undefined;
+  };
+  const r = await plan({ initiative: 'this-page', statement: STATEMENT, state: 'waiting' }, { allow: ['RaiseDecision'], routes: [PROJECT(true), check!, made] });
+  assert.equal(r.card!.title, 'Raise a decision on Auth Migration');
+  assert.ok(r.log.some((l) => l.url.endsWith('/actions/proposal')), 'the registry checked it before the card');
+  assert.deepEqual(writes(r.log), [
+    ['POST', '/api/graph/projects/p-auth/actions/apply', { operations: [{ action: 'decision.raise', args: { statement: STATEMENT } }] }],
+  ]);
+  assert.equal(r.run!.outcome, 'done');
+  assert.equal(r.run!.output['href'], '/iq/decisions/d-raised');
+  const refused = await plan({ initiative: 'this-page', statement: STATEMENT, state: 'waiting' },
+    { routes: [PROJECT(true), ...registryRoutes('p-auth', { refusal: 'Only its people raise decisions here.' })] });
+  assert.equal(refused.card, null);
+  assert.match(String(refused.result.output['reason']), /Only its people raise decisions/);
 });

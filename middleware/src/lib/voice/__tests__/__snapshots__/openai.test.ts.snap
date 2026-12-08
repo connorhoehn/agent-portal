@@ -1022,7 +1022,7 @@ exports[`the mint body snapshot of the orgiq delegation tools as sent 1`] = `
     "type": "function",
   },
   {
-    "description": "Create a record of one kind through the form its page uses, with the fields that kind takes. The kinds here and their fields: work-item (title, initiative?, type?, assignee?); comment (on, text); saved-search (name, query); sprint (initiative, name, startsOn, endsOn); meeting (initiative, time, thread?); access-request (item, justification, duration?); document (initiative?, title?); whiteboard (initiative?, title?); deck (initiative?, focus?); decision (initiative, statement, state, participants?, call?).",
+    "description": "Create a record through its page's form, with the fields its kind takes. The kinds here and their fields: work-item (title, initiative?, type?, assignee?); comment (on, text); saved-search (name, query); sprint (initiative, name, startsOn, endsOn); meeting (initiative, time, thread?); access-request (item, justification, duration?); document (initiative?, title?); whiteboard (initiative?, title?); deck (initiative?, focus?); decision (initiative, statement, state, participants?, call?).",
     "name": "create",
     "parameters": {
       "additionalProperties": false,
@@ -1031,14 +1031,14 @@ exports[`the mint body snapshot of the orgiq delegation tools as sent 1`] = `
           "additionalProperties": false,
           "properties": {
             "assignee": {
-              "description": "work-item: who owns it, by name ("me" for the user); left out, nobody yet.",
+              "description": "work-item: its owner by name ("me": the user); left out, nobody.",
               "type": [
                 "string",
                 "null",
               ],
             },
             "call": {
-              "description": "The id of the call it was agreed in; left out, it was agreed by hand.",
+              "description": "The call it was agreed in; left out, by hand.",
               "type": [
                 "string",
                 "null",
@@ -1059,7 +1059,7 @@ exports[`the mint body snapshot of the orgiq delegation tools as sent 1`] = `
               ],
             },
             "duration": {
-              "description": "How long (outside Access, a week when not said).",
+              "description": "How long (outside Access, a week if unsaid).",
               "enum": [
                 "8h",
                 "24h",
@@ -1080,21 +1080,21 @@ exports[`the mint body snapshot of the orgiq delegation tools as sent 1`] = `
               ],
             },
             "focus": {
-              "description": "What the deck should cover, in the user's words.",
+              "description": "What the deck covers, in the user's words.",
               "type": [
                 "string",
                 "null",
               ],
             },
             "initiative": {
-              "description": "By name or ref; "this-page" (or left out) is the one in view, except for a sprint or a meeting.",
+              "description": "By name or ref; "this-page" or left out: the one in view (not for a sprint or meeting).",
               "type": [
                 "string",
                 "null",
               ],
             },
             "item": {
-              "description": "The catalog item, by name or ref; outside Access, the requestItemId a refusal named.",
+              "description": "The catalog item, by name or ref; outside Access, a refusal's requestItemId.",
               "type": [
                 "string",
                 "null",
@@ -1122,7 +1122,7 @@ exports[`the mint body snapshot of the orgiq delegation tools as sent 1`] = `
               ],
             },
             "participants": {
-              "description": "The user ids of the people who agreed (a call's roster gives them); left out, only the user is named.",
+              "description": "Who agreed, by user id (a call's roster); left out, the user.",
               "items": {
                 "description": "A user id.",
                 "type": "string",
@@ -1166,7 +1166,7 @@ exports[`the mint body snapshot of the orgiq delegation tools as sent 1`] = `
               ],
             },
             "state": {
-              "description": "resolved: record it as decided, with the user as decider (only the initiative's owner or an org-leader); waiting: raise it for the initiative's owner to decide.",
+              "description": "resolved: decided, the user deciding (owner or org-leader only); waiting: raised for the owner.",
               "enum": [
                 "resolved",
                 "waiting",
@@ -1178,7 +1178,7 @@ exports[`the mint body snapshot of the orgiq delegation tools as sent 1`] = `
               ],
             },
             "statement": {
-              "description": "What was agreed, one sentence; it is the decision's title and its one option.",
+              "description": "What was agreed, one sentence: the decision's title.",
               "type": [
                 "string",
                 "null",
@@ -1192,7 +1192,7 @@ exports[`the mint body snapshot of the orgiq delegation tools as sent 1`] = `
               ],
             },
             "thread": {
-              "description": "The inbound message it answers ("message:<id>"); the time and the room go back there.",
+              "description": "The inbound message it answers ("message:<id>"); the time and room go back there.",
               "type": [
                 "string",
                 "null",
@@ -1206,7 +1206,7 @@ exports[`the mint body snapshot of the orgiq delegation tools as sent 1`] = `
               ],
             },
             "title": {
-              "description": "Its title (a document or whiteboard without one is "Untitled").",
+              "description": "Its title (a page or board defaults to "Untitled").",
               "type": [
                 "string",
                 "null",
@@ -1296,7 +1296,7 @@ exports[`the mint body snapshot of the orgiq delegation tools as sent 1`] = `
     "type": "function",
   },
   {
-    "description": "Change one thing on a record a result named (by its ref or position): one field per kind, through the button its page uses. The ref kinds here and their field: work-item (status or assignee or sprint); bot (paused); finding (status); job (reviewed or requeued); channel (member); dm (read); deck (operations).",
+    "description": "Change one field on a record a result named (by ref or position), as its page's button does. The ref kinds here and their field: work-item (status or assignee or sprint or note or context); initiative (lead); bot (paused); finding (status); job (reviewed or requeued); channel (member); dm (read); deck (operations).",
     "name": "update",
     "parameters": {
       "additionalProperties": false,
@@ -1311,10 +1311,31 @@ exports[`the mint body snapshot of the orgiq delegation tools as sent 1`] = `
                 "null",
               ],
             },
+            "context": {
+              "description": "A decision, ref or topic.",
+              "type": [
+                "string",
+                "null",
+              ],
+            },
+            "lead": {
+              "description": "initiative: by name.",
+              "type": [
+                "string",
+                "null",
+              ],
+            },
             "member": {
               "description": "true joins, false leaves.",
               "type": [
                 "boolean",
+                "null",
+              ],
+            },
+            "note": {
+              "description": "A brief note.",
+              "type": [
+                "string",
                 "null",
               ],
             },
@@ -1587,7 +1608,7 @@ exports[`the mint body snapshot of the orgiq delegation tools as sent 1`] = `
               ],
             },
             "sprint": {
-              "description": ""this", "next", "none" or a sprint name.",
+              "description": ""this", "next", "none" or a name.",
               "type": [
                 "string",
                 "null",
@@ -1618,6 +1639,9 @@ exports[`the mint body snapshot of the orgiq delegation tools as sent 1`] = `
             "status",
             "assignee",
             "sprint",
+            "note",
+            "context",
+            "lead",
             "response",
             "reason",
             "paused",
@@ -1631,7 +1655,7 @@ exports[`the mint body snapshot of the orgiq delegation tools as sent 1`] = `
           "type": "object",
         },
         "ref": {
-          "description": "The row: a ref, a position in the last result, or a row in view by name.",
+          "description": "A ref, a position in the last result, or a row in view by name.",
           "type": "string",
         },
       },

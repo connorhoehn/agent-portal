@@ -703,6 +703,14 @@ async function planCreateKind(kind: string, f: Rec, ctx: ToolContext): Promise<{
       const callId = str(f['call']);
       const body = { initiativeId: where.id, statement, state: resolved ? 'resolved' : 'waiting', source: callId ? 'call' : 'manual', ...(callId ? { callId } : {}), ...(participants.length ? { participants } : {}) };
       const agreed = participants.length ? `Agreed by ${participants.length} ${participants.length === 1 ? 'person' : 'people'}${callId ? ' in the call' : ''}.` : null;
+      // W-16: a decision raised by hand (no call, nobody named as agreeing) is the initiative's record action, as the
+      // composer raises it; one recorded as decided, or agreed in a call, keeps the route, which the registry does not carry.
+      if (!resolved && !callId && !participants.length) {
+        const checked = await registryCheck(ctx, where.id, { action: 'decision.raise', args: { statement } });
+        if ('result' in checked) return checked;
+        return card(`Raise a decision on ${where.title}`, [`"${statement}"`, `It waits on the owner of ${where.title} to decide.`],
+          { key: `POST ${checked.send.url} ${JSON.stringify(checked.send.body)}`, send: checked.send, done: `Raised "${statement}" for the owner of ${where.title}`, result: { kind: 'decision', statement, state: 'waiting', initiative: where.title }, href: '/iq/decisions', recordAt: { at: 'results.0.recordId', base: '/iq/decisions/' }, registry: true });
+      }
       return card(resolved ? `Record the decision on ${where.title}` : `Raise a decision on ${where.title}`, [
         `"${statement}"`,
         resolved ? 'It is recorded as decided, with you as the decider.' : `It waits on the owner of ${where.title} to decide.`,
@@ -906,6 +914,7 @@ async function planUpdateKind(kind: string, field: string, value: unknown, field
       { key: 'POST /api/assessment/reports/publish', send: { method: 'POST', url: '/api/assessment/reports/publish', body: {} }, done: 'Published the program report', result: { ref }, href: '/assessment/reports' });
   }
   if (kind === 'work-item') return planWorkItemUpdate(field, value, ref, ctx, fields);
+  if (kind === 'initiative') return planInitiativeLead(value, ref, ctx);
   const found = await findByName(ctx, kind, ref);
   if ('result' in found) return found;
   const row = found.row;
@@ -999,6 +1008,41 @@ async function registryCheck(ctx: ToolContext, initiativeId: string, operation: 
   return { send: { method: 'POST', url: `${base}/apply`, body: { operations: [{ action: op['action'], args: op['args'] }] } } };
 }
 
+/** One of an initiative's own decisions, by its ref or its topic (whole, else a part); none or several are refused. */
+async function initiativeDecision(ctx: ToolContext, projectId: string, value: unknown): Promise<{ decision: { id: string; topic: string } } | { result: ToolResult }> {
+  const read = await readJson<Array<{ id?: unknown; topic?: unknown }>>(ctx, `/api/graph/projects/${enc(projectId)}/decisions`);
+  if (!read.ok) return { result: readFailure('the initiative\'s decisions', read.status) };
+  const rows = (Array.isArray(read.body) ? read.body : [])
+    .filter((d): d is { id: string; topic: string } => typeof d.id === 'string' && typeof d.topic === 'string');
+  const said = String(value).trim();
+  const ref = parseRef(said);
+  const want = said.toLowerCase().replace(/^the\s+/, '').replace(/\s+decision$/, '');
+  let hits = ref?.kind === 'decision' ? rows.filter((d) => d.id === ref.id) : rows.filter((d) => d.topic.toLowerCase() === want);
+  if (!hits.length && ref?.kind !== 'decision' && want) hits = rows.filter((d) => d.topic.toLowerCase().includes(want));
+  if (!hits.length) return { result: refused(`No decision on this initiative matches "${said}"; only its own decisions are context for its work.`, { code: 'not-found' }) };
+  if (hits.length > 1) return { result: ambiguous(`Several of this initiative's decisions match "${said}". Ask which.`, hits.map((d) => ({ ref: `decision:${d.id}`, topic: d.topic }))) };
+  return { decision: hits[0]! };
+}
+
+/** W-16: the initiative's lead, as the header's owner control sets it, through the registry; one of its people. */
+async function planInitiativeLead(value: unknown, ref: string, ctx: ToolContext): Promise<{ plan: ConfirmPlan } | { result: ToolResult }> {
+  const id = parseRef(ref)!.id;
+  const read = await readJson<{ name?: unknown; ownerId?: unknown; ownerName?: unknown; canWriteWork?: unknown }>(ctx, `/api/graph/projects/${enc(id)}`);
+  if (!read.ok) return { result: read.status === 404 ? refused('There is no initiative by that ref that you can read.', { code: 'not-found' }) : readFailure('that initiative', read.status) };
+  const title = str(read.body.name) ?? 'this initiative';
+  if (read.body.canWriteWork === false) return { result: refused(`Only the people on ${title} (its owner and contributors) change its lead, and you are not one of them.`, { code: 'not-on-initiative', requestItemId: `initiative:${id}` }) };
+  const found = await initiativePerson(ctx, id, value, `the lead of ${title}`);
+  if ('result' in found) return found;
+  const { who } = found;
+  if (read.body.ownerId === who.personId) return { result: refused(`${who.name} already leads ${title}.`) };
+  const checked = await registryCheck(ctx, id, { action: 'initiative.set_owner', args: { ownerId: who.personId } });
+  if ('result' in checked) return checked;
+  const now = str(read.body.ownerName);
+  const send = checked.send;
+  return { plan: { title: `Make ${who.name} the lead of ${title}`, detail: [now ? `${now} leads it now.` : 'Nobody leads it now.'],
+    data: { key: `${send.method} ${send.url} ${JSON.stringify(send.body)}`, send, done: `${who.name} now leads ${title}`, result: { ref: `initiative:${id}`, lead: who.name }, href: `/iq/projects/${enc(id)}`, registry: true } satisfies ActPlan } };
+}
+
 async function planWorkItemUpdate(field: string, value: unknown, ref: string, ctx: ToolContext, fields?: Rec): Promise<{ plan: ConfirmPlan } | { result: ToolResult }> {
   const id = parseRef(ref)!.id;
   const found = await workItemRow(ctx, id);
@@ -1036,6 +1080,24 @@ async function planWorkItemUpdate(field: string, value: unknown, ref: string, ct
     return plan(`Give ${named} to ${who.name}`, [`It is ${w.assigneeName ? `${w.assigneeName}'s` : 'unassigned'} now; ${who.name} is told.`], checked.send,
       `${w.title}: assigned to ${who.name}`, { assignee: who.name });
   }
+  if (field === 'note') {
+    // W-16: the brief's "Add a note", through the registry the composer proposes from.
+    const note = String(value).replace(/\s+/g, ' ').trim();
+    if (!note) return { result: refused('Say the note.') };
+    const checked = await registryCheck(ctx, w.projectId, { action: 'work_item.add_note', args: { workItemId: w.id, text: note } });
+    if ('result' in checked) return checked;
+    return plan(`Add a note to the brief of ${named}`, [`"${note}"`, 'Everyone on the initiative reads it.'], checked.send, `Noted on the brief of ${w.title}`, { note });
+  }
+  if (field === 'context') {
+    // W-16: the brief's "Add context": one of the item's own initiative's decisions, by ref or topic.
+    const found = await initiativeDecision(ctx, w.projectId, value);
+    if ('result' in found) return found;
+    const d = found.decision;
+    const checked = await registryCheck(ctx, w.projectId, { action: 'work_item.link_decision', args: { workItemId: w.id, decisionId: d.id } });
+    if ('result' in checked) return checked;
+    return plan(`Add "${d.topic}" to the brief of ${named}`, ['As context: whoever works on it reads the decision with it.'], checked.send,
+      `${w.title}: "${d.topic}" added as context`, { context: `decision:${d.id}` });
+  }
   // sprint: the sprint board's own move in (PATCH) or out (DELETE), on the item's own initiative.
   const said = String(value).trim();
   if (/^(none|no sprint|backlog|out|remove)$/i.test(said)) {
@@ -1056,6 +1118,16 @@ const planUpdate: VoiceToolPlanner = async (args, ctx) => {
   // The deck in view (its editor's page context): typed operations, never a row the page lists (its slides).
   const deckFields = (args['fields'] as Rec | undefined) ?? {};
   if (deckFields['operations'] !== undefined || ref.startsWith('deck:')) return planDeckOperations(ref, deckFields, ctx);
+  // W-16: "make Nora the lead" on an initiative's page names the initiative in view.
+  if (deckFields['lead'] !== undefined && THIS_PAGE.test(ref)) {
+    const record = ctx.page?.()?.record ?? null;
+    if (!record || !record.ref.startsWith('initiative:')) return { result: refused('Name the initiative, or open its page and ask again.', { code: 'not-on-this-page' }) };
+    ref = record.ref;
+  } else if (deckFields['lead'] !== undefined && !parseRef(ref)) {
+    const found = await findByName(ctx, 'initiative', ref);
+    if ('result' in found) return found;
+    ref = `initiative:${found.row.id}`;
+  }
   if (/^\d{1,2}$/.test(ref)) {
     const strict = positionRefusal(ctx, ref);
     if (strict) return { result: strict };
