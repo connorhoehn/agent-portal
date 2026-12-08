@@ -22,3 +22,12 @@ export function lineStarts(slots: ReadonlyArray<{ visible: boolean; top: number;
     return starts;
   });
 }
+
+/**
+ * Whether the footer row shows anything a person can see or use (CM-35): a control, an image or
+ * words, laid out larger than a pixel. A screen-reader-only announcement (1px, clipped) and an
+ * empty slot wrapper do not count, so a Candidates recruiter with no Social grant gets no empty bar.
+ */
+export function rowHasContent(nodes: ReadonlyArray<{ control: boolean; text: boolean; width: number; height: number }>): boolean {
+  return nodes.some((n) => (n.control || n.text) && n.width > 1 && n.height > 1);
+}

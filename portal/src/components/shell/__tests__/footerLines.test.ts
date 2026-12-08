@@ -2,7 +2,7 @@
 // Run with:  cd portal && node --test src/components/shell/__tests__/footerLines.test.ts
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { lineStarts } from '../footerLines.ts';
+import { lineStarts, rowHasContent } from '../footerLines.ts';
 
 const slot = (top: number, height = 28, visible = true) => ({ visible, top, bottom: top + height });
 const hidden = { visible: false, top: 0, bottom: 0 };
@@ -22,4 +22,11 @@ test('one line at 1440: only the first visible slot starts it, even when centred
 
 test('a hidden slot between two slots on a line does not break the count', () => {
   assert.deepEqual(lineStarts([slot(4), hidden, slot(4), slot(40)]), [true, false, false, true]);
+});
+
+test('a row of empty wrappers and a screen-reader-only announcement is empty; a button or words are content (CM-35)', () => {
+  assert.equal(rowHasContent([]), false);
+  assert.equal(rowHasContent([{ control: false, text: false, width: 300, height: 36 }, { control: false, text: true, width: 1, height: 1 }]), false);
+  assert.equal(rowHasContent([{ control: true, text: false, width: 32, height: 32 }]), true);
+  assert.equal(rowHasContent([{ control: false, text: true, width: 80, height: 16 }]), true);
 });

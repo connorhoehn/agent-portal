@@ -51,7 +51,7 @@ import { ShellCallMedia } from './ShellCallHost';
 import { callScopeKey, footerCallItems, hasJoinedCall, idleHuddleControls } from './callShellModel';
 import { BAR_PRIORITY, useInterviewRoomAskAction, useInterviewRoomBarActions, useInterviewRoomReturnAction } from './InterviewRoomFooter';
 import { VoiceFooterSlot } from './VoiceFooterPane';
-import { lineStarts } from './footerLines';
+import { lineStarts, rowHasContent } from './footerLines';
 import { usePhoneFooter } from './phoneFooter';
 import './socialFooter.css';
 
@@ -254,6 +254,22 @@ export function markLineStarts(row: HTMLElement): void {
   });
 }
 
+/**
+ * Marks the footer empty (`data-empty`) when its row shows nothing (CM-35): the row then
+ * folds to no height and the bar's top rule goes, while the slots stay mounted and measurable
+ * (a folded row clips them, it does not hide them), so the row comes back when one fills in.
+ */
+function markEmpty(footer: HTMLElement, row: HTMLElement): void {
+  const nodes = Array.from(row.querySelectorAll<HTMLElement>('*')).map((el) => {
+    const rect = el.getBoundingClientRect();
+    const control = el.matches('button, a[href], input, select, textarea, img, svg, [role="button"], [role="img"]');
+    const text = Array.from(el.childNodes).some((n) => n.nodeType === Node.TEXT_NODE && (n.textContent ?? '').trim() !== '');
+    return { control, text, width: rect.width, height: rect.height };
+  });
+  if (rowHasContent(nodes)) footer.removeAttribute('data-empty');
+  else footer.setAttribute('data-empty', '');
+}
+
 export function SocialFooter() {
   const footer = useRef<HTMLElement>(null);
   const row = useRef<HTMLElement>(null);
@@ -269,22 +285,23 @@ export function SocialFooter() {
     const measure = () => {
       document.documentElement.style.setProperty('--shell-collaboration-floor',
         `${Math.max(0, Math.ceil(window.innerHeight - element.getBoundingClientRect().top))}px`);
-      if (row.current) markLineStarts(row.current);
+      if (row.current) { markLineStarts(row.current); markEmpty(element, row.current); }
     };
     const observer = new ResizeObserver(measure);
     observer.observe(element); if (row.current) observer.observe(row.current);
     // A slot that mounts, unmounts or changes size can move the line breaks without the row
-    // itself resizing (the voice slot arriving on a one-line row): watch the slots too.
+    // itself resizing (the voice slot arriving on a one-line row): watch the slots too. A slot
+    // filling in later (the today strip's first answer) changes the row's content, not its children.
     const watchSlots = () => { for (const child of Array.from(row.current?.children ?? [])) observer.observe(child); measure(); };
     const slots = new MutationObserver(watchSlots);
-    if (row.current) slots.observe(row.current, { childList: true });
+    if (row.current) slots.observe(row.current, { childList: true, subtree: true, characterData: true });
     window.addEventListener('resize', measure); watchSlots();
     return () => {
       observer.disconnect(); slots.disconnect(); window.removeEventListener('resize', measure);
       document.documentElement.style.removeProperty('--shell-collaboration-floor');
     };
   }, []);
-  return <Stack as="footer" ref={footer} gap="none" aria-label="Social and huddle" className="shell-social-footer shrink-0 border-t border-border bg-surface"
+  return <Stack as="footer" ref={footer} gap="none" aria-label="Social and huddle" className="shell-social-footer group shrink-0 border-t border-border bg-surface data-[empty]:border-t-0"
     data-testid="shell-footer">
     <ShellCallMedia id={mediaId} />
     <AssistantConsentNotice />
@@ -294,7 +311,7 @@ export function SocialFooter() {
     <AssistantPrivateAnswers />
     {/* From 40rem up: one row of one height, never wrapped. The HuddleBar is a size container with no intrinsic width, so it takes the width the other slots leave (`flex-[3_1_0%]`) and collapses its own actions to fit it. */}
     {/* Phone width only: whole slots wrap onto a second line and a slot that starts a wrapped line drops its left rule (markLineStarts). */}
-    <Inline ref={row} gap="sm" align="center" justify="between" wrap={false} className="h-11 min-w-0 overflow-hidden px-4 py-1 max-sm:h-auto max-sm:min-h-11 max-sm:flex-wrap max-sm:overflow-visible [&>[data-line-start]]:border-l-0 [&>[data-line-start]]:pl-0" data-testid="shell-footer-row">
+    <Inline ref={row} gap="sm" align="center" justify="between" wrap={false} className="h-11 min-w-0 overflow-hidden px-4 py-1 max-sm:h-auto max-sm:min-h-11 max-sm:flex-wrap max-sm:overflow-visible [&>[data-line-start]]:border-l-0 [&>[data-line-start]]:pl-0 group-data-[empty]:!h-0 group-data-[empty]:!min-h-0 group-data-[empty]:!py-0 group-data-[empty]:!overflow-hidden" data-testid="shell-footer-row">
       {(!drawn || footerCallItems(host?.lobby?.lobbyName).socialEntry) && <EmbeddedSocialEntry />}
       {(!drawn || footerCallItems(host?.lobby?.lobbyName).todayStrip) && <TodayStripSlot placement="footer" activeCall={drawn} />}
       {/* The voice navigator (docs/voice-navigator-spec.md §5): renders nothing unless features.voiceNavigator and can('VoiceNavigate'). */}
