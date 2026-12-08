@@ -20,6 +20,7 @@ import { BUILTIN_THEMES, DECK_STYLES, GRAPHIC_NAMES, isGraphicName, isEditablePa
 import type { ArtifactRevisionStore } from '../flow-artifacts/index.js';
 import { hostSpecErrors } from './host-rules.js';
 import { layoutSpec } from './render.js';
+import { gradientFallsBack } from './emphasis-probe.js';
 
 export { hostSpecErrors };
 import { REPORT_NOTE_LINE } from './reports.js';
@@ -113,6 +114,9 @@ export interface OperationsOut {
 class OpError extends Error {
   constructor(readonly status: 400 | 404 | 409 | 413 | 429 | 503, message: string, readonly errors?: string[]) { super(message); }
 }
+
+/** An add_slide's handle for the slide it adds, usable as a slideId or `after` later in the same list. */
+export const SLIDE_REF_PATTERN = /^new(?:-[a-z0-9]+){1,4}$/;
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const isLayout = (v: unknown): v is SlideLayout => typeof v === 'string' && (SLIDE_LAYOUTS as readonly string[]).includes(v);
@@ -313,8 +317,12 @@ export async function planDeckOperations(input: ApplyOperationsInput): Promise<R
     }
     throw new OpError(400, 'could not mint a slide id');
   };
-  const indexOf = (id: unknown, key = 'slideId'): number => {
-    if (typeof id !== 'string') throw new OpError(400, `${key} must name a slide`);
+  // A slide added earlier in this list, by the handle its add_slide gave (`ref: 'new-chart'`): later operations of the
+  // same list name it so, since its id is minted only here (a chart or KPI slide added and filled in one proposal).
+  const refs = new Map<string, string>();
+  const indexOf = (said: unknown, key = 'slideId'): number => {
+    if (typeof said !== 'string') throw new OpError(400, `${key} must name a slide`);
+    const id = refs.get(said) ?? said;
     const i = spec.slides.findIndex((s) => s.id === id);
     if (i < 0) throw new OpError(404, `no slide ${id} in this deck`);
     return i;
@@ -337,8 +345,13 @@ export async function planDeckOperations(input: ApplyOperationsInput): Promise<R
         const op = raw;
         switch (op['op'] as DeckOperationKind) {
           case 'add_slide': {
-            only(op, ['layout', 'after', 'title', 'fields', 'sources']);
+            only(op, ['layout', 'after', 'title', 'fields', 'sources', 'ref']);
             if (!isLayout(op['layout'])) throw new OpError(400, `layout must be one of ${SLIDE_LAYOUTS.join(', ')}`);
+            const ref = op['ref'];
+            if (ref !== undefined) {
+              if (typeof ref !== 'string' || !SLIDE_REF_PATTERN.test(ref)) throw new OpError(400, "ref must be a handle like 'new-chart' (new-, then lowercase letters, digits and dashes)");
+              if (refs.has(ref) || spec.slides.some((s) => s.id === ref)) throw new OpError(400, `ref ${ref} already names a slide`);
+            }
             if (spec.slides.length >= MAX_SLIDES) throw new OpError(400, `a deck holds at most ${MAX_SLIDES} slides`);
             const layout = op['layout'];
             const at = op['after'] === undefined || op['after'] === 'end' ? spec.slides.length : indexOf(op['after'], 'after') + 1;
@@ -358,6 +371,7 @@ export async function planDeckOperations(input: ApplyOperationsInput): Promise<R
             }
             fillStarters(slide);
             spec.slides.splice(at, 0, slide);
+            if (typeof ref === 'string') refs.set(ref, slide.id);
             touched.add(slide.id);
             phrases.push(`added a ${layout} slide at ${position(at)}`);
             break;
@@ -377,7 +391,7 @@ export async function planDeckOperations(input: ApplyOperationsInput): Promise<R
             const slide = editable(op);
             if ((op['after'] === undefined) === (op['to'] === undefined)) throw new OpError(400, "give either after (a slide id) or to: 'start'");
             if (op['to'] !== undefined && op['to'] !== 'start') throw new OpError(400, "to must be 'start'");
-            if (op['after'] === slide.id) throw new OpError(400, 'a slide cannot move after itself');
+            if ((typeof op['after'] === 'string' ? refs.get(op['after']) ?? op['after'] : op['after']) === slide.id) throw new OpError(400, 'a slide cannot move after itself');
             const from = named(slide);
             spec.slides.splice(spec.slides.indexOf(slide), 1);
             const at = op['to'] === 'start' ? 0 : indexOf(op['after'], 'after') + 1;
@@ -539,6 +553,11 @@ export async function planDeckOperations(input: ApplyOperationsInput): Promise<R
             const e = emphasis as DeckEmphasis | null;
             if (bullet === null) slide.title = emphasiseWords(slide.title, from as number, to as number, e);
             else slide.bullets![bullet - 1] = emphasiseWords(slide.bullets![bullet - 1]!, from as number, to as number, e);
+            // A gradient the slide cannot show (no colour holds its contrast over a full-colour cover) would draw as
+            // plain bold: refused, so the card never offers what the slide will not paint (ledger K-1).
+            if (e === 'gradient' && gradientFallsBack(spec, slide.id, bullet === null ? 'title' : `bullets[${bullet - 1}]`, resolveDeckTheme(spec.theme, input.tenant))) {
+              throw new OpError(400, `a gradient cannot show on the ${bullet === null ? 'title' : `bullet ${bullet}`} of ${named(slide)}: no colour stands out enough against its background, so it would draw as plain bold; use highlight, bold or underline`);
+            }
             touched.add(slide.id);
             const words = from === to ? `word ${String(from)}` : `words ${String(from)} to ${String(to)}`;
             phrases.push(`${e === null ? 'cleared the emphasis on' : `gave ${e} emphasis to`} ${words} of the ${bullet === null ? 'title' : `bullet ${bullet}`} on ${named(slide)}`);

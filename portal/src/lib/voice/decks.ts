@@ -72,6 +72,10 @@ function slideAt(deck: PageDeck, said: unknown, what: string): { index: number }
   const s = typeof said === 'string' ? said.trim().toLowerCase() : '';
   if (!s || /^(this|this one|current|selected|here)( slide)?$/.test(s)) return { index: Math.max(0, deck.selectedPosition - 1) };
   if (/^(last|the last)( slide)?$/.test(s)) return { index: deck.slides.length - 1 };
+  // A slide added earlier in the same list ("add a chart slide, then fill the new one").
+  if (/^(?:the )?new(?: one| slide)?$/.test(s)) {
+    for (let i = deck.slides.length - 1; i >= 0; i -= 1) if (deck.slides[i]!.id.startsWith('new-')) return { index: i };
+  }
   const n = /^(?:slide\s*)?(\d{1,2})$/.exec(s);
   if (n) {
     const i = Number(n[1]) - 1;
@@ -98,7 +102,9 @@ function planOne(op: Rec, deck: PageDeck, tenant: string): { op: DeckOperation; 
       else if (said === 'start') return { result: refused('A new slide goes after a slide; say "after slide 1" or move it to the start afterwards.') };
       else { const a = slideAt(deck, op['after'], 'it goes after'); if ('result' in a) return a; after = deck.slides[a.index]!.id; where = `after ${pos(a.index)}`; }
       const w = layoutWords(layout);
-      return { op: { op: 'add_slide', layout, ...(after ? { after } : {}), ...(title ? { title } : {}) }, line: `Add ${article(w)} ${w} slide ${where}${title ? ` titled ${quoted(title)}` : ''}` };
+      // A handle later operations of this list name the new slide by (the server mints its id only on save).
+      const ref = `new-${deck.slides.filter((x) => x.id.startsWith('new-')).length + 1}`;
+      return { op: { op: 'add_slide', layout, ...(after ? { after } : {}), ...(title ? { title } : {}), ref }, line: `Add ${article(w)} ${w} slide ${where}${title ? ` titled ${quoted(title)}` : ''}` };
     }
     case 'set_title': {
       const s = at('slide', 'to rename'); if ('result' in s) return s;
@@ -208,10 +214,20 @@ export function planDeckOperations(ref: string, fields: Rec, ctx: ToolContext): 
   const said = Array.isArray(fields['operations']) ? fields['operations'] as Rec[] : [];
   if (!said.length) return { result: refused('Say what to change on the deck.') };
   const ops: DeckOperation[] = []; const lines: string[] = [];
+  // Each operation is read against the deck as the ones before it leave it: a slide added earlier in the list
+  // stands at its place under its handle, so "slide 3" or "the new slide" can be filled in the same list (ledger K-1).
+  let view: PageDeck = open.deck;
   for (const o of said) {
-    const one = planOne(o, open.deck, ctx.tenant);
+    const one = planOne(o, view, ctx.tenant);
     if ('result' in one) return one;
     ops.push(one.op); lines.push(one.line);
+    const added = one.op;
+    if (added.op === 'add_slide' && added.ref) {
+      const slides = [...view.slides];
+      const at = !added.after || added.after === 'end' ? slides.length : slides.findIndex((x) => x.id === added.after) + 1;
+      slides.splice(at, 0, { id: added.ref, title: added.title ?? '', layout: added.layout });
+      view = { ...view, slides };
+    }
   }
   const deck = open.deck;
   const title = ctx.page?.()?.record?.title ?? 'this deck';

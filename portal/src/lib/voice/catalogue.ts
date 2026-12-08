@@ -752,7 +752,7 @@ export const VOICE_TOOLS: readonly VoiceToolSpec[] = [
           description: 'deck in view: edits, in order.',
           items: obj({
             op: str('The edit; set_chart is from a report.', { enum: DECK_VOICE_OPS }),
-            slide: str('By position ("3"); "this" is the selected.', { maxLength: 40 }),
+            slide: str('By position ("3"); "this" is the selected; "new" one added above.', { maxLength: 40 }),
             after: str('A position, "start" or "end".', { maxLength: 40 }),
             layout: str('add_slide, change_layout.', { enum: DECK_LAYOUTS }),
             title: str('As said.', { minLength: 1, maxLength: 120 }),

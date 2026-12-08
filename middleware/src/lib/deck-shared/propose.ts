@@ -22,7 +22,8 @@ import { MAX_INSTRUCTION_CHARS } from './revise.js';
 import { DECK_OPERATIONS_MODE_BY_TENANT, operationsModeAllowed } from './narrative-modes.js';
 import { DECK_OPERATION_KINDS, MAX_DECK_OPERATIONS, SLIDE_LAYOUTS, planDeckOperations, type ApplyOperationsInput, type OperationsOut } from './operations.js';
 import { meteredDeckInvoke } from './spend.js';
-import { deckStyleOf, themeChoice, type DeckHostTenant } from './themes.js';
+import { deckStyleOf, resolveDeckTheme, themeChoice, type DeckHostTenant } from './themes.js';
+import { titlesWithoutGradient } from './emphasis-probe.js';
 import type { Result } from './types.js';
 
 type Rec = Record<string, unknown>;
@@ -33,7 +34,11 @@ export interface DeckOutline {
   title: string;
   theme: string;
   style: string;
-  slides: Array<{ position: number; slideId: string; layout: string; title: string; bullets?: string[]; locked?: true }>;
+  slides: Array<{
+    position: number; slideId: string; layout: string; title: string; bullets?: string[]; locked?: true;
+    /** The title cannot show a gradient here (it would draw as plain bold), so none is proposed for it. */
+    noGradientTitle?: true;
+  }>;
 }
 
 export interface ProposeInput {
@@ -83,6 +88,7 @@ export interface ProposeOptions {
 /** The deck as the model reads it. Bullets are kept so an emphasis can name word numbers. */
 export function deckOutline(spec: DeckSpec, tenant: DeckHostTenant, locked: readonly string[]): DeckOutline {
   const choice = themeChoice(spec.theme);
+  const noGradient = titlesWithoutGradient(spec, resolveDeckTheme(spec.theme, tenant));
   return {
     title: plainText(spec.title as never) || 'Untitled deck',
     theme: choice.base ?? 'product',
@@ -91,6 +97,7 @@ export function deckOutline(spec: DeckSpec, tenant: DeckHostTenant, locked: read
       position: i + 1, slideId: s.id, layout: s.layout, title: plainText(s.title).slice(0, 160),
       ...(s.bullets?.length ? { bullets: s.bullets.slice(0, 8).map((b) => plainText(b).slice(0, 160)) } : {}),
       ...(locked.includes(s.id) ? { locked: true as const } : {}),
+      ...(noGradient.has(s.id) ? { noGradientTitle: true as const } : {}),
     })),
   };
 }
@@ -116,6 +123,22 @@ function slideNamed(outline: DeckOutline, said: string | undefined, selected?: s
   if (n) return outline.slides[Number(n[1]) - 1]?.slideId ?? null;
   const hit = outline.slides.find((x) => x.title.toLowerCase().includes(s) || x.layout === s);
   return hit?.slideId ?? null;
+}
+
+/**
+ * The report a new chart reads: one whose name the person said ("spend by model"), else the one that reads the
+ * deck's own record (the initiative's runs), else the first listed. None when the deck may chart no report.
+ */
+function chartReport(reports: ProposeInput['schema']['reports'], said: string | undefined): { id: string } | null {
+  const words = (said ?? '').toLowerCase();
+  if (words) {
+    // The report sharing the most of its words with what was said; a stem is enough ("finding" for findings).
+    const score = (r: { id: string }) => r.id.split('-').filter((w) => w.length > 3 && words.includes(w.replace(/s$/, ''))).length;
+    const own = (r: { id: string }) => (r.id === 'runs-by-outcome' ? 1 : 0);
+    const best = [...reports].sort((a, b) => score(b) - score(a) || own(b) - own(a))[0];
+    return best && score(best) > 0 ? best : null;
+  }
+  return reports.find((r) => r.id === 'runs-by-outcome') ?? reports[0] ?? null;
 }
 
 /**
@@ -149,6 +172,23 @@ export function offlineProposal(input: ProposeInput): { reply: string; operation
       // A chart or KPI slide needs its chart in the same list: the first report this caller may read.
       const report = input.schema.reports[0];
       if ((layout === 'kpi' || layout === 'chart') && report) ops.push({ op: 'set_chart', slideId, kind: layout === 'kpi' ? 'line' : 'bar', report: { report: report.id } });
+    }
+  } else if ((m = /\badd\s+(?:an?\s+)?(?:(pie|bar|line|stacked[- ]bar)\s+)?(chart|kpi)(?:\s+slide)?(?:\s+(?:of|for|showing|with)\s+(?:the\s+)?(.+?))?(?:\s+(?:after|following)\s+(.+))?$/i.exec(text))) {
+    // A chart or KPI slide added and filled in one list: the add names its slide by a handle the chart then uses.
+    const layout = m[2]!.toLowerCase();
+    const after = m[4] ? slideNamed(outline, m[4]) : null;
+    const report = chartReport(input.schema.reports, m[3]);
+    if (!report) {
+      return { reply: input.schema.reports.length
+        ? 'I could not match that to a report this deck can chart. Name one of the reports in the chart picker, or add the slide and pick its chart there.'
+        : 'This deck has no report to chart yet, so I cannot add a chart slide with real figures. Add the slide from the layout gallery and fill its chart there.', operations: [] };
+    }
+    if (!m[4] || after) {
+      const kind = m[1] ? m[1].toLowerCase().replace(' ', '-') : layout === 'kpi' ? 'line' : 'bar';
+      ops.push(
+        { op: 'add_slide', layout, ref: 'new-chart', ...(after ? { after } : {}) },
+        { op: 'set_chart', slideId: 'new-chart', kind, report: { report: report.id } },
+      );
     }
   } else if ((m = /\badd\s+(?:an?\s+)?([a-z -]+?)\s+slide(?:\s+(?:after|following)\s+(.+))?$/i.exec(text))) {
     const layout = layoutFrom(m[1]!);

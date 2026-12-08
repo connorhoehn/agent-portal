@@ -52,6 +52,7 @@ import { errorHandler } from '../../lib/async-handler.js';
 import type { Session } from '../../lib/session.js';
 import { initiativeDecksFixture, initiativeDeckRevisionsFixture } from '../../mock/initiative-decks.js';
 import type { DeckSpec } from '@connorhoehn/realtime-modules/deck';
+import { deckOutline } from '../../lib/deck-shared/propose.js';
 import { hidePptxNodeDetection } from '../../test-support/pptxTestEnv.js';
 import { config } from '../../config.js';
 import { agentcore } from '../../providers/index.js';
@@ -106,6 +107,76 @@ describe('the composer\'s operations proposal', () => {
     expect(applied.status).toBe(201);
     const spec: DeckSpec = (await request(app).get(`${BASE}/${made.deckId}/revisions/${applied.body.revision.id}/spec`)).body;
     expect(spec.slides[1]).toMatchObject({ layout: 'kpi', chart: { kind: 'line' } });
+  });
+
+  it('adds a chart slide and fills it from the deck\'s own initiative in one proposal (ledger K-1)', async () => {
+    const app = as('sme');
+    const made = await build(app);
+    const after = made.spec.slides[1]!.id;
+    const res = await propose(app, made.deckId, made.revisionId, 'add a chart slide after slide 2');
+    expect(res.status).toBe(200);
+    // The add names its new slide by a handle; the chart in the same list fills that slide.
+    expect(res.body).toMatchObject({ engine: 'offline', operations: [
+      { op: 'add_slide', layout: 'chart', ref: 'new-chart', after },
+      { op: 'set_chart', slideId: 'new-chart', kind: 'bar', report: { report: 'runs-by-outcome' } },
+    ] });
+    expect(res.body.refusal).toBeUndefined();
+    expect(res.body.lines[0]).toMatch(/^Add a chart slide at slide 3/);
+    expect(res.body.lines[1]).toMatch(/^Set a bar chart on slide 3 from /);
+    expect(await headOf(app, made.deckId)).toBe(made.revisionId);
+    const applied = await request(app).post(`${BASE}/${made.deckId}/operations`).send({ baseRevisionId: res.body.baseRevisionId, operations: res.body.operations });
+    expect(applied.status).toBe(201);
+    const spec: DeckSpec = (await request(app).get(`${BASE}/${made.deckId}/revisions/${applied.body.revision.id}/spec`)).body;
+    expect(spec.slides).toHaveLength(made.spec.slides.length + 1);
+    expect(spec.slides[2]).toMatchObject({ layout: 'chart', chart: { kind: 'bar' } });
+    expect(spec.slides[2]!.id).toMatch(/^s-/);
+    expect(spec.slides[2]!.sources[0]!.documentId).toBe('report:runs-by-outcome');
+  });
+
+  it('a chart slide named by its report takes that report; a deck with nothing to chart says so and proposes nothing', async () => {
+    const app = as('sme');
+    const made = await build(app);
+    const res = await propose(app, made.deckId, made.revisionId, 'add a pie chart of findings by severity');
+    expect(res.body.operations).toEqual([
+      { op: 'add_slide', layout: 'chart', ref: 'new-chart' },
+      { op: 'set_chart', slideId: 'new-chart', kind: 'pie', report: { report: 'findings-by-severity' } },
+    ]);
+    const none = await propose(app, made.deckId, made.revisionId, 'add a chart slide of the weather');
+    expect(none.body.operations).toEqual([]);
+    expect(none.body.reply).toMatch(/could not match that to a report/);
+  });
+
+  it('refuses a handle that is malformed or used twice, and a later operation that names an unknown one', async () => {
+    const app = as('sme');
+    const made = await build(app);
+    const send = (operations: unknown[]) => request(app).post(`${BASE}/${made.deckId}/operations`).send({ baseRevisionId: made.revisionId, operations });
+    expect((await send([{ op: 'add_slide', layout: 'bullets', ref: 'Chart' }])).body.error).toMatch(/operation 1 \(add_slide\): ref must be a handle/);
+    expect((await send([{ op: 'add_slide', layout: 'bullets', ref: 'new-a' }, { op: 'add_slide', layout: 'bullets', ref: 'new-a' }])).body.error).toMatch(/operation 2 \(add_slide\): ref new-a already names a slide/);
+    expect((await send([{ op: 'set_title', slideId: 'new-b', title: 'x' }])).status).toBe(404);
+    // A handle is also a place to add after.
+    const ok = await send([{ op: 'add_slide', layout: 'bullets', ref: 'new-a', title: 'First' }, { op: 'add_slide', layout: 'section', after: 'new-a', title: 'Second' }]);
+    expect(ok.status).toBe(201);
+    expect(ok.body.summary).toMatch(/added a section slide at slide \d+/);
+  });
+
+  it('refuses a gradient where the slide would draw it as plain bold, and keeps it where it shows (ledger K-1)', async () => {
+    const app = as('sme');
+    const made = await build(app);
+    const send = (base: string, operations: unknown[]) => request(app).post(`${BASE}/${made.deckId}/operations`).send({ baseRevisionId: base, operations });
+    const styled = await send(made.revisionId, [{ op: 'set_style', style: 'bold' }]);
+    expect(styled.status).toBe(201);
+    const cover = made.spec.slides[0]!;
+    const refused = await send(styled.body.revision.id, [{ op: 'set_emphasis', slideId: cover.id, target: 'title', from: 1, emphasis: 'gradient' }]);
+    expect(refused.status).toBe(400);
+    expect(refused.body.error).toMatch(/a gradient cannot show on the title of slide 1: .*use highlight, bold or underline/);
+    const inner = made.spec.slides.find((s, i) => i > 0 && s.layout === 'bullets') ?? made.spec.slides[1]!;
+    const kept = await send(styled.body.revision.id, [{ op: 'set_emphasis', slideId: inner.id, target: 'title', from: 1, emphasis: 'gradient' }]);
+    expect(kept.status).toBe(201);
+    // The drafter is told the same: its outline marks the cover's title, not the inner slide's.
+    const spec: DeckSpec = (await request(app).get(`${BASE}/${made.deckId}/revisions/${styled.body.revision.id}/spec`)).body;
+    const outline = deckOutline(spec, 'orgiq', []);
+    expect(outline.slides[0]!.noGradientTitle).toBe(true);
+    expect(outline.slides.find((s) => s.slideId === inner.id)!.noGradientTitle).toBeUndefined();
   });
 
   it('marks a removal destructive and still saves nothing', async () => {

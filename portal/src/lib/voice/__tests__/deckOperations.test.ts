@@ -59,11 +59,23 @@ test('add_slide: the card says what changes in words, and the request is the con
   assert.equal(r.card!.title, 'Change "Auth migration: status"');
   assert.deepEqual(r.card!.detail, ['Add a timeline slide after slide 3 titled "Plan".', 'It saves a new version; the current one stays in the history.']);
   assert.equal(r.mode, 'voice');
-  assert.deepEqual(writes(r.log), [['/api/initiative-decks/idk-1/operations', { baseRevisionId: 'irev-7', operations: [{ op: 'add_slide', layout: 'timeline', after: 'summary', title: 'Plan' }] }]]);
+  assert.deepEqual(writes(r.log), [['/api/initiative-decks/idk-1/operations', { baseRevisionId: 'irev-7', operations: [{ op: 'add_slide', layout: 'timeline', after: 'summary', title: 'Plan', ref: 'new-1' }] }]]);
   assert.equal(r.result.outcome, 'done');
   assert.equal(r.result.output['revisionId'], 'irev-9');
   // Said in the card's own words, past tense: never the server's ids.
   assert.equal(String(r.result.output['say']), 'Added a timeline slide after slide 3 titled "Plan". One slide still cites example content.');
+});
+
+test('a chart slide is added and filled in one list: the fill names the new slide by its place or as "the new slide" (ledger K-1)', async () => {
+  for (const slide of ['4', 'the new slide']) {
+    const r = await update({ operations: [{ op: 'add_slide', layout: 'chart', after: '3' }, { op: 'set_chart', slide, kind: 'bar', report: 'runs-by-outcome' }] });
+    assert.equal(r.card?.detail?.[0], 'Add a chart slide after slide 3.');
+    assert.match(String(r.card?.detail?.[1]), /^Fill slide 4 with a bar chart from Runs by outcome/);
+    assert.deepEqual(writes(r.log), [['/api/initiative-decks/idk-1/operations', { baseRevisionId: 'irev-7', operations: [
+      { op: 'add_slide', layout: 'chart', after: 'summary', ref: 'new-1' },
+      { op: 'set_chart', slideId: 'new-1', kind: 'bar', report: { report: 'runs-by-outcome' } },
+    ] }]]);
+  }
 });
 
 test('every operation reads as a sentence on the card, and each maps to its typed operation', async () => {
@@ -75,7 +87,7 @@ test('every operation reads as a sentence on the card, and each maps to its type
     [{ op: 'move_slide', slide: '3', after: 'start' }, 'Move slide 3 to the start.', { op: 'move_slide', slideId: 'summary', to: 'start' }],
     [{ op: 'set_theme', theme: 'engineering' }, 'Use the engineering theme.', { op: 'set_theme', theme: 'engineering' }],
     [{ op: 'set_theme', theme: 'workspace' }, 'Use this workspace\'s own theme.', { op: 'set_theme', theme: { ref: 'orgiq' } }],
-    [{ op: 'add_slide', layout: 'key-figures', after: 'end' }, 'Add a key figures slide at the end.', { op: 'add_slide', layout: 'key-figures', after: 'end' }],
+    [{ op: 'add_slide', layout: 'key-figures', after: 'end' }, 'Add a key figures slide at the end.', { op: 'add_slide', layout: 'key-figures', after: 'end', ref: 'new-1' }],
   ];
   for (const [op, line, sent] of cases) {
     const r = await update({ operations: [op] });
@@ -94,7 +106,7 @@ test('style, layout change, decoration, an item\'s icon and emphasis read as sen
     [{ op: 'set_icon', slide: '5', n: 2, icon: 'shield-check' }, 'Give item 2 on slide 5 ("Safer") the shield-check icon.', { op: 'set_fields', slideId: 'cards', fields: { items: [{ title: 'Faster', icon: 'zap' }, { title: 'Safer', text: 'Keys rotate', icon: 'shield-check' }] } }],
     [{ op: 'set_emphasis', slide: '3', words: '2-3', emphasis: 'highlight' }, 'Give words 2 to 3 of the title on slide 3 highlight emphasis.', { op: 'set_emphasis', slideId: 'summary', target: 'title', from: 2, to: 3, emphasis: 'highlight' }],
     [{ op: 'set_emphasis', slide: '3', n: 1, words: '1', emphasis: 'none' }, 'Clear the emphasis on word 1 of bullet 1 on slide 3.', { op: 'set_emphasis', slideId: 'summary', target: { bullet: 1 }, from: 1, emphasis: null }],
-    [{ op: 'add_slide', layout: 'big-number', after: 'end' }, 'Add a big number slide at the end.', { op: 'add_slide', layout: 'big-number', after: 'end' }],
+    [{ op: 'add_slide', layout: 'big-number', after: 'end' }, 'Add a big number slide at the end.', { op: 'add_slide', layout: 'big-number', after: 'end', ref: 'new-1' }],
   ];
   for (const [op, line, sent] of cases) {
     const r = await update({ operations: [op] }, { page: withCards });

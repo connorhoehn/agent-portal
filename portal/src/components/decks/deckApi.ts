@@ -323,7 +323,7 @@ export interface DeckChartReport { id: string; description: string; params: Arra
 
 export type DeckChartKindId = 'bar' | 'line' | 'stacked-bar' | 'pie';
 export type DeckOperation =
-  | { op: 'add_slide'; layout: string; after?: string; title?: string }
+  | { op: 'add_slide'; layout: string; after?: string; title?: string; ref?: string }
   | { op: 'remove_slide'; slideId: string }
   | { op: 'move_slide'; slideId: string; after?: string; to?: 'start' }
   | { op: 'set_title'; slideId: string; title: string }
