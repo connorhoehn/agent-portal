@@ -17,6 +17,11 @@ export interface RecurringObstacle {
   workItems: number;
   /** How many of those runs ended failed. */
   failedRuns: number;
+  /**
+   * W-13 (WB-39): the work item of the newest run that had one, so a runbook written from this
+   * obstacle carries its initiative. The proposal route still checks the proposer is on it.
+   */
+  workItemId: string | null;
   firstSeen: string;
   lastSeen: string;
   /** The most recent five, newest first. */
@@ -68,6 +73,7 @@ export function groupRecurringObstacles(reports: readonly RunReport[], opts: Rec
       runs: rs.length,
       workItems: new Set(rs.map((r) => r.workItemId).filter((x): x is string => !!x)).size,
       failedRuns: rs.filter((r) => r.outcome === 'failed').length,
+      workItemId: rs.find((r) => r.workItemId)?.workItemId ?? null,
       firstSeen: rs[rs.length - 1]!.endedAt,
       lastSeen: rs[0]!.endedAt,
       runRefs: rs.slice(0, 5).map((r) => r.runRef),

@@ -28,6 +28,7 @@ import { RecordLink } from '../decisions/RecordLink';
 import { workItemHref } from '../project-detail/overviewModel';
 import { briefReadingMarkdown } from '../runbooks/runbookTitles';
 import { runbookSaid } from '../runbooks/runbooksModel';
+import { runWriteRunbookHref } from '../runbooks/obstaclesModel';
 import type { Brief, BriefOffer } from '../runbooks/types';
 import { useRunbookNames } from '../runbooks/useRunbookNames';
 import type { Names } from '../runbooks/runbookNames';
@@ -207,6 +208,7 @@ function ReportSection({ report, changeStatus, endedWithoutReport, missing, who,
   }
   const noReport = didNotReport(report);
   const why = failureWords(report.failureCode);
+  const writeHref = runWriteRunbookHref(report);
   return (
     <Stack gap="md" data-testid="run-report">
       {noReport && <Banner variant="warning" layout="callout" data-testid="run-did-not-report">{noReport}</Banner>}
@@ -237,6 +239,10 @@ function ReportSection({ report, changeStatus, endedWithoutReport, missing, who,
         <DetailSection as="h2" title="Obstacles" hint={`${report.obstacles.length}`} data-testid="run-obstacles">
           <DataTable narrow data={report.obstacles.map((text) => ({ text }))} columns={OBSTACLE_COLUMNS} keyField={(o) => o.text} staticRows="What got in the way, as the run wrote it." />
         </DetailSection>
+      )}
+      {/* W-13 (WB-39): a single failed run can start a runbook, without waiting for a second run to hit the same wall. */}
+      {writeHref && (
+        <RecordLink to={writeHref} data-testid="run-write-runbook"><T size="sm">Write a runbook from this run</T></RecordLink>
       )}
     </Stack>
   );

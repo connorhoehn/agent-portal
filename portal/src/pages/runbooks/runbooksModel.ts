@@ -378,7 +378,11 @@ export const NEW_RUNBOOK_BODY_STARTER = [
   '## Verify', '', '- How you know it worked',
 ].join('\n');
 
-export interface NewRunbookDraft { name: string; description: string; scopeKind: 'repo' | 'initiative'; scopeRef: string; body: string; rationale: string }
+export interface NewRunbookDraft {
+  name: string; description: string; scopeKind: 'repo' | 'initiative'; scopeRef: string; body: string; rationale: string;
+  /** W-13 (WB-39): the work item it came from; the server takes its initiative as the proposal's area only when the proposer is on it. */
+  workItemId?: string;
+}
 
 /** The request body for a person's `new` proposal, or the one thing missing from the form. */
 export function newRunbookRequest(d: NewRunbookDraft): { ok: true; body: Record<string, unknown> } | { ok: false; error: string } {
@@ -396,6 +400,7 @@ export function newRunbookRequest(d: NewRunbookDraft): { ok: true; body: Record<
       markdown: `# ${name.replace(/\s+/g, ' ')}\n\n${description}\n\n${d.body.trim()}\n`,
       rationale: d.rationale.trim(),
       scope: { kind: d.scopeKind, ref: d.scopeRef.trim() },
+      ...(d.workItemId ? { source: { work_item_id: d.workItemId } } : {}),
     },
   };
 }

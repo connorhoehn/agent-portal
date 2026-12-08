@@ -15,6 +15,8 @@ export interface RecurringObstacle {
   lastSeen: string;
   runRefs: string[];
   initiativeIds: string[];
+  /** W-13 (WB-39): the newest run's work item, carried into the proposal so it has an area. */
+  workItemId?: string | null;
 }
 export interface RecurringObstaclesResponse { obstacles: RecurringObstacle[]; windowDays: number; since: string; runsRead: number }
 
@@ -37,9 +39,21 @@ export function obstaclesQuery(f: { initiative: string; repo: string; days: stri
 export const repoName = (repo: string): string => repo.replace(/\.git$/, '').split('/').pop() ?? repo;
 
 /** The Library URL that opens the New runbook form for this obstacle: description and scope filled in. */
-export function writeRunbookHref(o: Pick<RecurringObstacle, 'text' | 'scope'>): string {
+export function writeRunbookHref(o: Pick<RecurringObstacle, 'text' | 'scope' | 'workItemId'>): string {
   const p = new URLSearchParams({ new: '1', description: o.text, scopeKind: o.scope.kind, scopeRef: o.scope.ref });
+  if (o.workItemId) p.set('workItem', o.workItemId);
   return `${RUNBOOKS}?${p.toString()}`;
+}
+
+/**
+ * W-13 (WB-39): the same form from one failed run's Report tab, so a wall hit once can become a
+ * runbook without waiting for a second run to hit it. Null when the run did not fail or belongs to
+ * no initiative (a runbook needs somewhere to apply).
+ */
+export function runWriteRunbookHref(r: { outcome: string; initiativeId: string | null; workItemId: string | null; obstacles: string[]; summary?: string | null }): string | null {
+  if (r.outcome !== 'failed' || !r.initiativeId) return null;
+  const text = r.obstacles[0] ?? r.summary ?? '';
+  return writeRunbookHref({ text, scope: { kind: 'initiative', ref: r.initiativeId }, workItemId: r.workItemId });
 }
 
 /** The form's starting values from the Library URL's query; null when the URL does not ask for the form. */
@@ -52,5 +66,7 @@ export function draftFromParams(p: URLSearchParams): Partial<NewRunbookDraft> | 
   if (kind === 'repo' || kind === 'initiative') out.scopeKind = kind;
   const ref = p.get('scopeRef');
   if (ref) out.scopeRef = ref.slice(0, 200);
+  const workItem = p.get('workItem');
+  if (workItem) out.workItemId = workItem.slice(0, 200);
   return out;
 }
