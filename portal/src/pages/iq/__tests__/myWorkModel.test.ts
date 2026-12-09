@@ -5,8 +5,8 @@ import { myWorkEmptyMessage } from '../myWorkModel.ts';
 
 test('the empty message names a missing person link only when the session says unlinked', () => {
   assert.match(myWorkEmptyMessage(false, false), /not linked to a person/);
-  assert.equal(myWorkEmptyMessage(false, true), 'Nothing is assigned to you right now.');
-  assert.equal(myWorkEmptyMessage(false, null), 'Nothing is assigned to you right now.');
+  assert.equal(myWorkEmptyMessage(false, true), 'Nothing is assigned to you right now. To take something on, open an initiative and ask its composer, for example "assign the logout bug to me".');
+  assert.equal(myWorkEmptyMessage(false, null), 'Nothing is assigned to you right now. To take something on, open an initiative and ask its composer, for example "assign the logout bug to me".');
   assert.equal(myWorkEmptyMessage(true, false), 'No open work item matches these filters.');
 });
 

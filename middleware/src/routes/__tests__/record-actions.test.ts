@@ -129,7 +129,7 @@ describe('propose, then apply', () => {
     expect((await propose(vera(), 'Who knows auth best?')).body).toEqual({ kind: 'question' });
     const advise = await propose(vera(), 'Make the team happier');
     expect(advise.body.kind).toBe('advise');
-    expect(advise.body.note).toMatch(/^I can only advise on that here\./);
+    expect(advise.body.note).toMatch(/^I can't do that from here/);
   });
 
   it('proposes the org leader\'s change as a card and changes nothing until Apply', async () => {
@@ -209,7 +209,7 @@ describe('what the model invents is dropped or refused, never applied', () => {
       [1, 'not something the agent can do here'],
       [2, 'status must be one of open, in_progress, in_review, done, cancelled'],
       [3, 'unknown field: storyPoints'],
-      [4, 'no work item wi-llm-e1-s2 on this initiative'],
+      [4, 'that work item is not on this initiative (it was removed, or moved to another initiative)'],
     ]);
     const results = applied.body.results as Array<{ n: number; ok: boolean; said: string }>;
     expect(results.find((r) => r.n === 6)).toMatchObject({ ok: false, said: expect.stringMatching(/^As this item's assignee you can change its status/) });
@@ -431,7 +431,7 @@ describe('W-16: creating by instruction', () => {
     ]);
     expect(res.body.results).toEqual([]);
     expect(res.body.dropped.map((d: { reason: string }) => d.reason)).toEqual([
-      'p-090 is not one of this initiative\'s people', 'no decision d-nova on this initiative',
+      'the person named is not one of this initiative\'s people', 'that decision is not on this initiative',
     ]);
   });
 

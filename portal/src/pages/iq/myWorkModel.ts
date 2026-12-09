@@ -66,7 +66,7 @@ export function myWorkEmptyMessage(filtered: boolean, linked: boolean | null): s
   if (linked === false) {
     return 'Your account is not linked to a person in the org directory, so no work can be assigned to you here. A workspace admin links it in Identity, under Users.';
   }
-  return 'Nothing is assigned to you right now.';
+  return 'Nothing is assigned to you right now. To take something on, open an initiative and ask its composer, for example "assign the logout bug to me".';
 }
 
 /**
