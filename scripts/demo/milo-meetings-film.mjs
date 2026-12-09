@@ -323,12 +323,13 @@ const MIC = () => {
 // ── Live: Milo's voice as Vera's browser receives it, each frame with its arrival time (the compose step places it) ──
 const assistantAudioLog = LIVE ? fs.createWriteStream(path.join(DIR, 'assistant-voice.jsonl')) : null;
 let assistantFrames = 0;
+let lastVoiceAt = 0;
 function keepAssistantVoice(page) {
   page.on('websocket', (ws) => ws.on('framereceived', ({ payload }) => {
     if (typeof payload !== 'string' || !payload.includes('assistant-audio')) return;
     let f; try { f = JSON.parse(payload); } catch { return; }
     if (f?.type !== 'assistant-audio' || typeof f.data?.pcm !== 'string') return;
-    assistantFrames += 1;
+    assistantFrames += 1; lastVoiceAt = Date.now();
     assistantAudioLog.write(`${JSON.stringify({ atMs: Date.now(), runId: f.data.runId, seq: f.data.seq, sampleRate: f.data.sampleRate, last: f.data.last === true, pcm: f.data.pcm })}\n`);
   }));
 }
@@ -419,7 +420,13 @@ async function miloReply(re, { kind = 'assistant-reply', ms = 20000 } = {}) {
   }
   seenMilo.add(m.id ?? m.messageId ?? m.message);
   console.log(`  Milo (${kind}): ${String(m.message).slice(0, 160)}`);
-  await sleep(LIVE ? 2500 : 500);
+  if (LIVE) {
+    // Live Milo says its reply aloud: the next person waits until it has finished (anyone talking over it stops it, a barge-in).
+    const seen = Date.now();
+    await waitFor(async () => lastVoiceAt >= seen - 3000, 6000, 'Milo starting to speak').catch(() => undefined);
+    await waitFor(async () => Date.now() - lastVoiceAt > 1200, 30000, 'Milo finishing its reply').catch(() => undefined);
+    await sleep(800);
+  } else await sleep(500);
   return String(m.message);
 }
 /** Shows what is about to be clicked: scroll into view, hover, a ring in the edited video, then the click. */
@@ -584,7 +591,7 @@ async function film() {
   await sleep(1500);
 
   // ── 2. Milo joins on its own ──
-  beginScene(2, 'Milo joins on its own', 'The weekly sync starts. Vera starts the call on the initiative and Nora joins. Nobody invites Milo: it joins by itself and says why in the call chat.');
+  beginScene(2, 'Milo joins on its own', 'The weekly sync starts. Vera starts the call on the initiative and Nora joins. Nobody invites Milo: it joins by itself and says why in the call chat, and Vera turns its voice on.');
   cut('split', [V('vera'), V('nora')]);
   await hold(1500);
   await press(vera, vera.page.getByTestId('initiative-start-call'));
@@ -598,7 +605,12 @@ async function film() {
   brisk(3);
   await miloReply(/on its own/, { kind: 'assistant-notice', ms: 40000 });
   normal();
-  await hold(2500);
+  await hold(1500);
+  // Milo's voice is off until someone with the invite right turns it on (the server's per-call switch): Vera, who invited it.
+  await press(vera, vera.page.getByTestId('assistant-status-mark'), { lead: 550 });
+  await press(vera, vera.page.getByRole('menuitem', { name: "Turn Milo's voice on" }), { lead: 650 });
+  await waitFor(async () => (await vera.page.getByTestId('assistant-status-mark').first().getAttribute('data-voice')) === 'true', 15000, 'Milo\'s voice on');
+  await hold(1500);
   await speak(nora, 'n04', { heard: false });
   await acknowledge(nora);
   await acknowledge(vera);

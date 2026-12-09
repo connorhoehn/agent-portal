@@ -8,12 +8,13 @@ outside the repository.
 
 ## Which film to show
 
-- `<film folder>/milo-meetings-real-call.mp4`, 2 min 37 s, 1920x1080, one video and one audio stream (mean -22 dB, peak -1.9 dB).
-  The full story works on screen. Milo here is the scripted stand-in: it gets each line as text, answers in the call chat and does
-  not speak. This is the film to show.
-- `<film folder>/milo-meetings.mp4`, 2 min 52 s, the live take. The real Milo joined on its own and heard the real call audio:
-  the "Notes so far" pane filled in from what it heard, and the minutes were written from it. But every direct question to Milo was
-  answered with "Milo can't do that from this call." and Milo never spoke (see "Live: where it stopped").
+- `<film folder>/milo-meetings.mp4`, 2 min 56 s, 1920x1080, one video and one audio stream (mean -22 dB, peak -1.9 dB): the live
+  take (take 4). The provider's Milo joins on its own, hears the real call through the media server's taps, notes Mia's action,
+  reads the actions back and answers Mia privately, each time in its own voice. This is the film to show.
+- `<film folder>/milo-meetings-real-call.mp4`, 2 min 37 s: the same story with the scripted stand-in (chat text, no voice). Kept as
+  the fallback.
+- `<film folder>/milo-meetings-live-take2.mp4` (every ask refused, no voice) and `milo-meetings-live-takeA.mp4` (take 3: answers
+  spoken, the note misheard and the list cut short) are kept for reference.
 
 ## Scene by scene (real-call film)
 
@@ -25,7 +26,7 @@ outside the repository.
    cameras). Nobody invites Milo; the call chat reads 'Milo joined "Observability weekly sync" on its own as it started, because
    Vera Green invited it ahead of time.'
 3. Milo keeps the list (0:56-1:34). The "Notes so far" pane fills in: the decision, Nora's action (owner and Friday filled in), then
-   "Noted as an action." for Vera's "Milo, note that ...", then "2 actions so far: ..." when Nora asks.
+   "Noted as an action." for Vera's "Milo, write down that ...", then "2 actions so far: ..." when Nora asks.
 4. Mia joins late (1:34-2:00). Mia joins from the footer and asks "Milo, what did I miss?". The call reads "Answered privately for
    Mia Singh."; Mia's toast ("Only you can see this") and bell hold the catch-up.
 5. The call ends (2:00-2:09). Mia and Nora leave; the call ends for Vera as the last person; Milo writes the minutes.
@@ -34,39 +35,48 @@ outside the repository.
    under her action items.
 7. A deck from the meeting (2:28-2:34, then the closing card). "Make a deck" opens the drafted 8-slide deck in the Work deck editor.
 
-## Live: what Milo did, turn by turn (take 2)
+## Live: what Milo did, turn by turn (take 4)
 
-- Joined on its own when Vera's call started (scene 2), with the notice above.
-- Heard the call through the media server's taps: "Notes so far" showed the decision (heard as "Quick recap on the collector from
-  Tuesday: we decided to ship ...") and Nora's runbook action with owner and Friday, each marked New.
-- "Milo, note that Mia owns the holiday on-call rota.": "Milo can't do that from this call."
-- "Milo, what are the actions so far?": "Milo can't do that from this call."
-- "Milo, what did I miss?" (Mia): no private answer; the next message was "Milo leaves in 5 minutes. ..." (its time notice).
-- After the call: minutes with 1 decision and 1 action (the scripted take has 2 actions because the noted one is missing live).
-- Milo's voice: 0 frames on the call socket, so the film has no Milo audio.
+Times are from the end of the person's clip to the first frame of Milo's voice on Vera's call socket. Decide is `gpt-5.4-mini`.
 
-## Live: where it stopped
+| Asked | Decide (model time) | Milo said | End of request to first audio |
+| --- | --- | --- | --- |
+| Vera: "Milo, write down that Mia Singh owns the holiday on-call rotation." | `meeting_note` (0.8 s) | "Noted as an action." | 3.0 s |
+| Nora: "Milo, what are the actions so far?" | `meeting_list_so_far` (0.7 s) | "2 actions so far: Nora will update the alert routing runbook by Friday; Mia owns the holiday on-call rotation." (6.7 s, said whole) | 3.3 s |
+| Mia: "Milo, what did I miss?" | `meeting_catch_up` (0.8 s) | "Answered privately for Mia Singh." (the catch-up is in her toast and bell) | 3.1 s |
 
-- Take 1 (stopped by hand in scene 3): Milo never joined. The middleware log repeated "[lobby-access] refused lobby
-  'orgiq:initiative:p-observability' for user 'u-vera'". The scheduled join built the inviter's session without its session epoch
-  (`sessionFor` in `middleware/src/lib/meeting-assistant/schedule.ts`); after a persona switch the user's epoch is above 0, so the
-  token signed for platform-api's lobby check was stale, the media lookup returned nothing and the join retried silently every 10 s.
-  Fixed in this branch (the session now carries `user.epoch`); take 2 joined.
-- Take 2: every named request went to `cannotHelp` in `middleware/src/lib/meeting-assistant/turn/act.ts`. Decide falls back to
-  `cannot_help` when its text-model request fails or times out, when the model answers in free text where free answers are not
-  allowed, or when it calls a tool not offered. No trace file was set, so which one is unknown; the script now sets
-  `MEETING_ASSISTANT_TRACE_FILE` to `<take>/work/milo-trace.jsonl`, and the next live take's `turn.decide` lines will say. The
-  middleware log also repeats "[devbox] could not read runtime capability: The security token included in the request is invalid."
-  (stale AWS credentials; probably unrelated to Decide, which uses the text-model provider).
-- Whisper hears "holiday on-call rota" in the Qwen clip as "holiday on Core Router"; the live transcriber may mishear it too. If the
-  next take still misses that ask after Decide is fixed, re-voice `v05` with "rotation".
+One more Decide call answered `stay_silent` (Vera's "And one more for the list."). A whisper pass over the finished mix hears all
+three of Milo's replies. The turn trace is `<film folder>/live/work/milo-trace.jsonl`.
+
+## Live: what was wrong, and what changed
+
+- Take 1: Milo never joined. The scheduled join built the inviter's session without its session epoch (`sessionFor` in
+  `middleware/src/lib/meeting-assistant/schedule.ts`), so platform-api's lobby check refused the token; fixed before take 2.
+- Milo never spoke in take 2 because its voice was never turned on. Speaking aloud is a per-call switch, off by default, that only
+  someone with the invite right turns on (`POST /api/meeting-assistant/voice`); a scheduled join leaves it off. The script now has
+  Vera turn it on from Milo's menu in scene 2, right after the join notice.
+- Take 2's "Milo can't do that from this call." for every ask was not reproduced. Decide called directly with the same policy, tool
+  list and instructions as the call (a scratch script, the real model) picked the right meeting tool for all three asks and for
+  "what did we decide about the collector?" (`meeting_past_decisions`), in 0.6 to 1.4 s; takes 3 and 4 did the same live. The
+  code and the key were the same as in take 2; take 2 ran while the host's load average was around 17, so a Decide request past
+  its 4 s timeout is the likeliest cause, but take 2 kept no trace, so that is unproven. Decide's trace line for a failed request
+  now carries the HTTP status and the model, so a recurrence names itself.
+- Decide filed "Mia owns the rota" as a decision; the `meeting_note` description now says an owned or assigned item is an action.
+- Take 3: the transcriber heard "Milo, note that Mia owns the holiday on-call rota" as "Milo not that Maya owns the holiday on core
+  router", and the note kept those words. The line is re-voiced as "Milo, write down that Mia Singh owns the holiday on-call
+  rotation." (the take kept by hand is the one whisper heard word for word).
+- Take 3: Vera's next line talked over Milo's list and stopped it (a barge-in). The script now waits, live, until Milo's voice
+  has stopped for 1.2 s before the next person speaks.
 
 ## Cost
 
-Take 1: nothing (Milo never started). Take 2: about 4 minutes of listening for three people at the transcription rate
-(0.017 dollars a minute), the failed Decide requests and no speech: an estimate of 0.25 dollars at most. The middleware's spend rows
-were in its in-memory store and went with it; next time read them before the script stops the middleware. People's voices are
-local Qwen clips: no provider spend.
+Estimates (the middleware's spend rows live in its in-memory store and go with it): transcription at 0.017 dollars a minute for
+each person Milo hears, Decide at about 5,600 input tokens a call, speech at a few hundred characters.
+
+- Takes 1 and 2: at most 0.25 dollars (take 1 nothing; take 2 about 4 minutes for three people, no speech).
+- Direct Decide checks: 9 calls, under 0.01 dollars.
+- Take 3 and take 4: about 0.17 dollars each (about 9 person-minutes of listening, 3 to 4 Decide calls, 3 spoken replies).
+- In all: about 0.60 dollars.
 
 ## How to record again
 
@@ -95,12 +105,14 @@ Voices: `<mlx-audio venv>/bin/python scripts/demo/interviews-film-voices.py scri
 - Script: Leave takes the first visible control; the last person in the call has no Leave (the call ends for them when the others
   go) and is skipped.
 - Script: the deck shot waits for the editor to finish "Reading the slides…" before holding on the deck.
-- Product: scheduled Milo signs with the inviter's current session epoch (above).
+- Product: scheduled Milo signs with the inviter's current session epoch (take 1).
+- Product: Decide's trace names a failed request's status; the `meeting_note` description files owned items as actions.
+- Script: Vera turns Milo's voice on; live, the next line waits for Milo's spoken reply to end; line v05 re-voiced.
 
 ## Seen on screen, not fixed
 
-- Live Milo refuses every named request (above).
-- "Mia owns the holiday on-call rota" is noted with no owner ("Nobody named") although Mia is in the meeting.
+- "Mia owns the holiday on-call rotation" is noted with no owner ("Nobody named") although Mia Singh is in the meeting: "Noted as
+  an action.", not "as an action for Mia".
 - Action text keeps "by Friday" while Due also says Friday; the summary reads "Agreed: We decided to ...".
 - Deck: the slide footer reads "1 / 9" while the editor says "Slide 1 of 8"; the breadcrumb is "Plan > Initiatives > <meeting>".
 - The meetings page's Upcoming table renders as stacked cards (one field per row) at 1440 px wide.
