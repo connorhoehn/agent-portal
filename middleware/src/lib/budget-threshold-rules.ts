@@ -21,22 +21,30 @@ export interface ThresholdSubject {
   id: string;
 }
 
-const round1 = (n: number): number => Math.round(n * 10) / 10;
+/**
+ * The percentage a budget row shows, to one decimal: truncated, never rounded
+ * up, so a row can never read a threshold it has not reached ($79.96 of $100
+ * shows 79.9, not 80). The 1e-6 lets a float hair under a tenth count as at
+ * it ($80.00 of $100 computing as 79.99999999 shows 80). The mark is judged on
+ * this same number, so what the row says and what the bell does agree. Pure.
+ */
+export function shownPercent(usedUsd: number, budgetUsd: number): number {
+  return Math.floor(((Math.max(0, usedUsd) / budgetUsd) * 100) * 10 + 1e-6) / 10;
+}
 
 /**
  * Where a budget stands: the percentage used (spent + held over the budget,
- * one decimal) and the highest threshold reached (0 = under the first). Null
- * percent = no budget to measure against. Pure.
+ * one decimal, by `shownPercent`) and the highest threshold that percentage has
+ * reached (0 = under the first). Null percent = no budget to measure against. Pure.
  */
 export function thresholdState(
   usedUsd: number, budgetUsd: number | null | undefined, thresholds: readonly number[] = configuredThresholds(),
 ): { percent: number | null; reached: number } {
   if (budgetUsd == null || !(budgetUsd > 0)) return { percent: null, reached: 0 };
-  const pct = (Math.max(0, usedUsd) / budgetUsd) * 100;
+  const percent = shownPercent(usedUsd, budgetUsd);
   let reached = 0;
-  // A float hair under the line still counts as at it ($80.00 of $100 is 80 %).
-  for (const t of thresholds) if (pct + 1e-9 >= t) reached = t;
-  return { percent: round1(pct), reached };
+  for (const t of thresholds) if (percent >= t) reached = t;
+  return { percent, reached };
 }
 
 /** Every threshold `used` has reached of `budget`, lowest first. Pure. */

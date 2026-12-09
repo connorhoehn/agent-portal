@@ -30,7 +30,8 @@ export function nearLine(thresholds: readonly number[] = DEFAULT_THRESHOLDS): nu
 
 export function thresholdView(mark: ThresholdMark | null | undefined, thresholds: readonly number[] = DEFAULT_THRESHOLDS): ThresholdView {
   if (!mark || mark.percent == null) return { label: null, tone: 'neutral', meta: null, near: false, atCap: false };
-  const meta = `${Math.round(mark.percent)}% spent or held`;
+  // Whole percent, truncated like the middleware's one decimal: rounding 79.9 up would read "80%" on a row the 80 mark has not reached.
+  const meta = `${Math.floor(mark.percent)}% spent or held`;
   const first = thresholds.length > 0 ? Math.min(...thresholds) : 50;
   if (mark.reached >= 100) return { label: 'at cap', tone: 'danger', meta, near: true, atCap: true };
   if (mark.reached <= 0) return { label: `under ${first}%`, tone: 'neutral', meta, near: false, atCap: false };

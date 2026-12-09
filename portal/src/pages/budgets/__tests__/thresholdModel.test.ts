@@ -9,6 +9,13 @@ test('thresholds: each row reads under 50%, 50%, 80% or at cap', () => {
   assert.deepEqual(thresholdView({ percent: 106, reached: 100 }), { label: 'at cap', tone: 'danger', meta: '106% spent or held', near: true, atCap: true });
 });
 
+test('thresholds: a row just under a line never reads the line (79.9 is "79%", under the 80 mark)', () => {
+  assert.equal(thresholdView({ percent: 79.9, reached: 50 }).meta, '79% spent or held');
+  assert.equal(thresholdView({ percent: 79.9, reached: 50 }).label, '50%');
+  assert.equal(thresholdView({ percent: 80, reached: 80 }).meta, '80% spent or held');
+  assert.equal(thresholdView({ percent: 80, reached: 80 }).label, '80%');
+});
+
 test('thresholds: no budget, or an older BFF, reads as nothing', () => {
   assert.equal(thresholdView({ percent: null, reached: 0 }).label, null);
   assert.equal(thresholdView(undefined).label, null);

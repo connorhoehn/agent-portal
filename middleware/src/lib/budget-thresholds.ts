@@ -46,7 +46,7 @@ import { emitFleetMetric } from './fleet-metrics.js';
 import type { SqlParameter } from '@aws-sdk/client-rds-data';
 
 export {
-  DEFAULT_THRESHOLDS, configuredThresholds, thresholdState, thresholdsReached, budgetsRowHref,
+  DEFAULT_THRESHOLDS, configuredThresholds, shownPercent, thresholdState, thresholdsReached, budgetsRowHref,
   type ThresholdSubject, type ThresholdSubjectKind,
 } from './budget-threshold-rules.js';
 import { configuredThresholds, thresholdsReached, budgetsRowHref, type ThresholdSubject, type ThresholdSubjectKind } from './budget-threshold-rules.js';

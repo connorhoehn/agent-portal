@@ -9,7 +9,7 @@ jest.mock('../../config.js', () => ({
 import { reserveSpend } from '../spend-holds.js';
 import {
   announceCrossing, budgetsRowHref, checkBudgetThresholds, configuredThresholds, thresholdChecksSettled,
-  thresholdState, thresholdsReached,
+  shownPercent, thresholdState, thresholdsReached,
 } from '../budget-thresholds.js';
 import { setNotificationSink } from '../social-notify.js';
 import { getBudget } from '../../providers/budgets.js';
@@ -78,6 +78,16 @@ describe('pure rules', () => {
     expect(thresholdState(130, 100)).toEqual({ percent: 130, reached: 100 });
     expect(thresholdState(10, null)).toEqual({ percent: null, reached: 0 });
     expect(thresholdsReached(85, 100)).toEqual([50, 80]);
+  });
+
+  it('never shows a threshold it has not reached: 79.96 reads 79.9 under the 80 mark, 80.0 reads 80 at it', () => {
+    expect(thresholdState(79.96, 100, [50, 80, 100])).toEqual({ percent: 79.9, reached: 50 });
+    expect(thresholdState(80.0, 100, [50, 80, 100])).toEqual({ percent: 80, reached: 80 });
+    // The learning-loop shape: spent plus held over an allocation that is not a round figure.
+    expect(thresholdState(1599.2, 2000, [50, 80, 100])).toEqual({ percent: 79.9, reached: 50 });
+    expect(thresholdState(0.8 * 3, 3, [50, 80, 100])).toEqual({ percent: 80, reached: 80 });
+    expect(shownPercent(79.999, 100)).toBe(79.9);
+    expect(shownPercent(0.7 * 300, 300)).toBe(70);
   });
 
   it('links each kind of budget to its Budgets row', () => {

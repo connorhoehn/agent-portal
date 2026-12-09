@@ -232,14 +232,15 @@ async function main() {
         check(put.status() === 200, `PUT /api/budgets/${PROJECT} answered ${put.status()}`);
         return (await getJson('/api/budgets')).budgets.find((b) => b.orgProjectId === PROJECT);
       };
-      // The run's own cost and hold add about half a percent of the narrowed allocation, and less the more the month has already
-      // spent (the seeded spend lands in this month and counts through the spend ledger), so the allocation is set from the exact
-      // figures the threshold reads (spent plus held) to read 79.9%: under 80 before the dispatch, over it once the run counts.
+      // The allocation is set from the exact figures the threshold reads (spent plus held) to read 79.75%: the run's own cost and
+      // hold add about 0.55 of a point at this allocation, so the dispatch has to carry it over 80 by about 0.3, with 0.25 to spare
+      // below the line before it (870163a0e had cut that to 0.1). The row's percentage is truncated, never rounded up
+      // (budget-threshold-rules.ts shownPercent), so a row that reads 80% has always rung the 80 mark; L11 checks both agree.
       seededAllocation = (await getJson('/api/budgets')).budgets.find((b) => b.orgProjectId === PROJECT)?.allocatedUsd ?? null;
       const first = await narrow(ALLOCATION);
       check(first?.threshold?.percent != null, `no threshold on ${NAME}'s budget`);
       const used = first.spentThisPeriodUsd + (first.floorHeldUsd ?? 0) + (first.discretionaryHeldUsd ?? 0);
-      const before = await narrow(Math.ceil((used / 0.799) * 100) / 100);
+      const before = await narrow(Math.ceil((used / 0.7975) * 100) / 100);
       check(before.threshold.percent < 80, `before the dispatch ${NAME} already reads ${before.threshold.percent}%`);
 
       const { ref, report } = await dispatch(ITEMS.bug, 'bug');
@@ -474,6 +475,7 @@ async function main() {
 
     // ── 11. The bell holds one item for the 80 percent crossing, and it opens the Budgets row with its mark ──
     await step('L11: Auth Migration crossed 80% of its allocation: one bell item for Vera, and it opens the Budgets row', async () => {
+      check((after80?.threshold?.percent >= 80) === (after80?.threshold?.reached >= 80), `${NAME} reads ${after80?.threshold?.percent}% but its mark is ${after80?.threshold?.reached}`);
       check(after80?.threshold?.reached >= 80, `after the first dispatch ${NAME} read ${after80?.threshold?.percent}% (reached ${after80?.threshold?.reached})`);
       await go(page, '/iq/projects');
       const want = new RegExp(`^${NAME} has used 80%`);
