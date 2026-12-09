@@ -54,13 +54,33 @@ export class AccessStoreConflictError extends Error {
   }
 }
 
+/**
+ * The most rows one commit may carry: DynamoDB's TransactWriteItems limit. A commit is one transaction, so "every
+ * write, or none" holds; a larger one is refused before anything is written (AccessCommitTooLargeError), never
+ * split into transactions that could half-land (audit D-7). The first-boot seed is the one multi-transaction write,
+ * and it is resumable instead (tables.ts useAccessRowStore).
+ */
+export const ACCESS_COMMIT_MAX_ROWS = 100;
+
+export class AccessCommitTooLargeError extends Error {
+  constructor(readonly rows: number) {
+    super(`Access store: one commit carries at most ${ACCESS_COMMIT_MAX_ROWS} rows; this one had ${rows}, so nothing was written`);
+    this.name = 'AccessCommitTooLargeError';
+  }
+}
+
 export interface AccessRowStore {
   readonly kind: 'memory' | 'dynamo';
-  /** Every row with its revision, or null when the store has never been seeded. */
+  /** Every row with its revision, or null until the store is marked seeded (a half-copied seed reads null). */
   load(): Promise<AccessSnapshot | null>;
-  /** Mark the store seeded (the first boot copies the seed in, once). */
+  /** Every row present, seeded or not: what a first boot that died part-way left behind. */
+  loadRows(): Promise<AccessSnapshot>;
+  /** Mark the store seeded: written only after the whole seed is in. */
   markSeeded(): Promise<void>;
-  /** Apply every write, or none: a stale revision throws AccessStoreConflictError. */
+  /**
+   * Apply every write, or none: one transaction. A stale revision throws AccessStoreConflictError; more than
+   * ACCESS_COMMIT_MAX_ROWS rows throws AccessCommitTooLargeError before anything is written.
+   */
   commit(writes: readonly AccessWrite[]): Promise<void>;
   close?(): Promise<void>;
 }
@@ -78,7 +98,9 @@ export class MemoryAccessRowStore implements AccessRowStore {
   failNext: Error | null = null;
 
   async load(): Promise<AccessSnapshot | null> {
-    if (!this.seeded && this.rows.size === 0) return null;
+    return this.seeded ? this.loadRows() : null;
+  }
+  async loadRows(): Promise<AccessSnapshot> {
     const out = emptySnapshot();
     for (const r of this.rows.values()) (out[r.table] as Array<{ row: unknown; rev: number }>).push({ row: structuredClone(r.row), rev: r.rev });
     return out;
@@ -86,6 +108,7 @@ export class MemoryAccessRowStore implements AccessRowStore {
   async markSeeded(): Promise<void> { this.seeded = true; }
   async commit(writes: readonly AccessWrite[]): Promise<void> {
     if (this.failNext) { const e = this.failNext; this.failNext = null; throw e; }
+    if (writes.length > ACCESS_COMMIT_MAX_ROWS) throw new AccessCommitTooLargeError(writes.length);
     for (const w of writes) {
       const have = this.rows.get(`${w.table}|${w.key}`);
       if ((have?.rev ?? 0) !== w.rev) throw new AccessStoreConflictError(w.table, w.key);

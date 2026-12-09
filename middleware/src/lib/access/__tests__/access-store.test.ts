@@ -16,10 +16,10 @@ import {
   casRequest, endDelegation, findRequest, insertDelegation, insertReview, listEvents, listRequests, listReviewItems,
   listReviews, listDelegations, casReviewItem, ACCESS_STORE_UNAVAILABLE,
 } from '../../../providers/access.js';
-import { MemoryAccessRowStore, type AccessRowStore } from '../store.js';
+import { ACCESS_COMMIT_MAX_ROWS, AccessCommitTooLargeError, ACCESS_TABLE_NAMES, accessRowKey, MemoryAccessRowStore, type AccessRowStore, type AccessWrite } from '../store.js';
 import { accessStoreConfig, createAccessDynamoClient, dropAccessTable, DynamoAccessRowStore, ensureAccessTable } from '../store-dynamo.js';
 import {
-  accessTables, durableAccessTables, initAccessStore, settleAccessWrites, accessWriteSeq, useAccessRowStore, useMockAccessTables,
+  accessTables, durableAccessTables, fixtureSnapshot, initAccessStore, settleAccessWrites, accessWriteSeq, useAccessRowStore, useMockAccessTables,
 } from '../tables.js';
 import { settleAccessReply, ACCESS_STORE_WRITE_FAILED } from '../settle-reply.js';
 import { fixtureRegistry } from '../../../mock/core/index.js';
@@ -153,5 +153,67 @@ describe('selection', () => {
     expect(accessStoreConfig({ ACCESS_DYNAMODB_ENDPOINT: 'http://127.0.0.1:8000' })).toMatchObject({ store: 'dynamo', table: 'orgiq-access' });
     expect(accessStoreConfig({ ACCESS_TABLE: 't' })).toMatchObject({ store: 'dynamo', table: 't' });
     expect(accessStoreConfig({ ACCESS_TABLE: 't', ACCESS_STORE: 'mock' }).store).toBe('mock');
+  });
+});
+
+// ── D-6, D-7: a failed commit never lands later; every write or none; a half-copied seed completes ─────────────
+
+const seedWrites = (): AccessWrite[] => {
+  const seed = fixtureSnapshot();
+  return ACCESS_TABLE_NAMES.flatMap((t) => seed[t].map((e) => ({ op: 'put' as const, table: t, key: accessRowKey(t, e.row), row: e.row, rev: 0 })));
+};
+
+describe.each(backends)('$name: the store\'s limits', ({ open }) => {
+  it(`refuses a commit of more than ${ACCESS_COMMIT_MAX_ROWS} rows and writes none of it`, async () => {
+    const { store, close } = await open();
+    try {
+      const base = fixtureSnapshot().requests[0]!.row as { id: string };
+      const writes: AccessWrite[] = Array.from({ length: ACCESS_COMMIT_MAX_ROWS + 1 }, (_, i) => {
+        const row = { ...base, id: `${base.id}-bulk-${i}` };
+        return { op: 'put', table: 'requests', key: accessRowKey('requests', row), row, rev: 0 };
+      });
+      await expect(store.commit(writes)).rejects.toBeInstanceOf(AccessCommitTooLargeError);
+      const rows = await store.loadRows();
+      expect(ACCESS_TABLE_NAMES.reduce((n, t) => n + rows[t].length, 0)).toBe(0);
+    } finally { await close(); }
+  });
+
+  it('a first boot that died part-way reads as unseeded, and the next boot copies only what is missing', async () => {
+    const { store, reopen, close } = await open();
+    try {
+      const writes = seedWrites();
+      await store.commit(writes.slice(0, Math.floor(writes.length / 2))); // one chunk landed, then the process died
+      expect(await store.load()).toBeNull();
+      const t = await useAccessRowStore(reopen());
+      const all = await reopen().load();
+      expect(all).not.toBeNull();
+      expect(ACCESS_TABLE_NAMES.reduce((n, tb) => n + all![tb].length, 0)).toBe(writes.length);
+      expect(t.rows('policies').length).toBe(fixtureSnapshot().policies.length);
+    } finally { await close(); }
+  });
+});
+
+describe('a failed commit whose reload also fails (D-6)', () => {
+  it('puts back the last committed rows, so the refused change neither shows nor lands with the next write', async () => {
+    const store = new MemoryAccessRowStore();
+    await useAccessRowStore(store);
+    const target = listRequests()[0]!;
+    const realLoad = store.load.bind(store);
+    store.failNext = new Error('store offline');
+    store.load = async () => { throw new Error('still offline'); };
+    const seq = accessWriteSeq();
+    casRequest(target.id, { from: [target.status] }, { justification: 'refused' }, [], null, at);
+    await expect(settleAccessWrites(seq)).rejects.toThrow('store offline');
+    expect(findRequest(target.id)?.justification).toBe(target.justification);
+
+    // The store is back; an unrelated write commits, and the refused change is not in it.
+    store.load = realLoad;
+    const other = listRequests()[1]!;
+    const seq2 = accessWriteSeq();
+    casRequest(other.id, { from: [other.status] }, { justification: 'later write' }, [], null, at);
+    await settleAccessWrites(seq2);
+    const stored = (await store.load())!.requests;
+    expect(stored.find((e) => e.row.id === target.id)!.row.justification).toBe(target.justification);
+    expect(stored.find((e) => e.row.id === other.id)!.row.justification).toBe('later write');
   });
 });

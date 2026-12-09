@@ -61,6 +61,7 @@ import {
   listPolicies, listRequests, listReviewItems, listReviews, listSteps, loadDirectory, nextRequestId, saveTransition, updateCatalogItem, updatePolicy, withDirectoryUser,
   type AccessCatalogRow, type AccessDelegationRow, type AccessPolicyRow, type AccessRequestRow, type AccessReviewItemRow, type AccessReviewRow, type AccessStepRow,
 } from '../providers/access.js';
+import { ACCESS_COMMIT_MAX_ROWS } from '../lib/access/store.js';
 
 export const accessRouter = Router();
 
@@ -600,6 +601,12 @@ accessRouter.post('/reviews', requireAction('ManageAccessPolicy'), asyncHandler(
   const grants = ctx.dir.users.flatMap((u) => (u.grants[tenant] ?? []).filter((role) => role !== 'admin').map((role) => ({ userId: u.id, role })));
   if (grants.length === 0) {
     res.status(409).json({ error: `Nobody holds a standing grant in ${tenant}; there is nothing to review` });
+    return;
+  }
+  // A campaign is stored in one transaction: the campaign, one item per grant and its trail event (D-7). Past the
+  // store's row limit it is refused here, before anything changes, rather than half-written or answered 503.
+  if (grants.length + 2 > ACCESS_COMMIT_MAX_ROWS) {
+    res.status(409).json({ error: `${tenant} has ${grants.length} standing grants, more than the ${ACCESS_COMMIT_MAX_ROWS - 2} one campaign can hold; splitting a campaign is not built yet` });
     return;
   }
   const made = insertReview(

@@ -8,14 +8,14 @@
 //
 // A commit is TransactWriteItems with a revision condition on every item, so
 // a row another writer changed fails the batch (AccessStoreConflictError).
-// DynamoDB caps a transaction at 100 items: a larger batch (a review campaign
-// over more than ~95 people) commits in chunks of 100, each atomic.
+// DynamoDB caps a transaction at 100 items: a commit is one transaction, so a
+// larger one is refused before any write (store.ts ACCESS_COMMIT_MAX_ROWS).
 import {
   CreateTableCommand, DeleteTableCommand, DescribeTableCommand, DynamoDBClient, ResourceNotFoundException,
 } from '@aws-sdk/client-dynamodb';
 import { DynamoDBDocumentClient, GetCommand, PutCommand, QueryCommand, TransactWriteCommand } from '@aws-sdk/lib-dynamodb';
 import {
-  ACCESS_TABLE_NAMES, AccessStoreConflictError, emptySnapshot,
+  ACCESS_COMMIT_MAX_ROWS, ACCESS_TABLE_NAMES, AccessCommitTooLargeError, AccessStoreConflictError, emptySnapshot,
   type AccessRowStore, type AccessSnapshot, type AccessWrite,
 } from './store.js';
 
@@ -61,7 +61,6 @@ export async function dropAccessTable(client: DynamoDBClient, table: string): Pr
 }
 
 const SEEDED_KEY = { PK: 'META', SK: 'seeded' };
-const TX_MAX = 100;
 
 export class DynamoAccessRowStore implements AccessRowStore {
   readonly kind = 'dynamo' as const;
@@ -73,8 +72,13 @@ export class DynamoAccessRowStore implements AccessRowStore {
 
   async load(): Promise<AccessSnapshot | null> {
     const seeded = await this.doc.send(new GetCommand({ TableName: this.table, Key: SEEDED_KEY, ConsistentRead: true }));
+    // Not seeded until the marker is in: rows without it are a first boot that died part-way (D-7), which the
+    // next boot completes (tables.ts useAccessRowStore) rather than taking as the whole truth.
+    return seeded.Item ? this.loadRows() : null;
+  }
+
+  async loadRows(): Promise<AccessSnapshot> {
     const out = emptySnapshot();
-    let any = false;
     for (const name of ACCESS_TABLE_NAMES) {
       let start: Record<string, unknown> | undefined;
       do {
@@ -83,13 +87,12 @@ export class DynamoAccessRowStore implements AccessRowStore {
           ConsistentRead: true, ...(start ? { ExclusiveStartKey: start } : {}),
         }));
         for (const item of page.Items ?? []) {
-          any = true;
           (out[name] as Array<{ row: unknown; rev: number }>).push({ row: item['row'], rev: Number(item['rev']) });
         }
         start = page.LastEvaluatedKey;
       } while (start);
     }
-    return seeded.Item || any ? out : null;
+    return out;
   }
 
   async markSeeded(): Promise<void> {
@@ -97,19 +100,19 @@ export class DynamoAccessRowStore implements AccessRowStore {
   }
 
   async commit(writes: readonly AccessWrite[]): Promise<void> {
-    for (let i = 0; i < writes.length; i += TX_MAX) {
-      const chunk = writes.slice(i, i + TX_MAX);
-      try {
-        await this.doc.send(new TransactWriteCommand({ TransactItems: chunk.map((w) => this.item(w)) }));
-      } catch (e) {
-        const reasons = (e as { CancellationReasons?: Array<{ Code?: string }> }).CancellationReasons;
-        const at = reasons?.findIndex((r) => r.Code === 'ConditionalCheckFailed') ?? -1;
-        if (at >= 0) throw new AccessStoreConflictError(chunk[at]!.table, chunk[at]!.key);
-        if ((e as { name?: string }).name === 'TransactionCanceledException' && /ConditionalCheckFailed/.test((e as Error).message)) {
-          throw new AccessStoreConflictError(chunk[0]!.table, chunk[0]!.key);
-        }
-        throw e;
+    if (!writes.length) return;
+    // One transaction or nothing: never chunked, so a conflict or outage cannot leave part of a commit stored.
+    if (writes.length > ACCESS_COMMIT_MAX_ROWS) throw new AccessCommitTooLargeError(writes.length);
+    try {
+      await this.doc.send(new TransactWriteCommand({ TransactItems: writes.map((w) => this.item(w)) }));
+    } catch (e) {
+      const reasons = (e as { CancellationReasons?: Array<{ Code?: string }> }).CancellationReasons;
+      const at = reasons?.findIndex((r) => r.Code === 'ConditionalCheckFailed') ?? -1;
+      if (at >= 0) throw new AccessStoreConflictError(writes[at]!.table, writes[at]!.key);
+      if ((e as { name?: string }).name === 'TransactionCanceledException' && /ConditionalCheckFailed/.test((e as Error).message)) {
+        throw new AccessStoreConflictError(writes[0]!.table, writes[0]!.key);
       }
+      throw e;
     }
   }
 

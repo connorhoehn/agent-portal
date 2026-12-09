@@ -22,7 +22,7 @@ import { accessEventsFixture, accessRequestsFixture, accessStepsFixture } from '
 import { accessReviewItemsFixture, accessReviewsFixture } from '../../mock/access-reviews.js';
 import { accessDelegationsFixture } from '../../mock/access-delegations.js';
 import {
-  ACCESS_TABLE_NAMES, accessRowKey,
+  ACCESS_COMMIT_MAX_ROWS, ACCESS_TABLE_NAMES, accessRowKey,
   type AccessRowStore, type AccessRowsByTable, type AccessSnapshot, type AccessTableName, type AccessWrite,
 } from './store.js';
 import { accessStoreConfig, createAccessDynamoClient, DynamoAccessRowStore, ensureAccessTable, type AccessStoreConfig } from './store-dynamo.js';
@@ -139,9 +139,24 @@ export class DurableAccessTables implements AccessTables {
       try {
         const snap = await this.store.load();
         if (snap) this.hydrate(snap);
+        else this.restoreCommitted();
       } catch (reloadErr) {
-        console.warn('[access] reload after a failed commit failed too:', (reloadErr as Error).message);
+        // The store cannot say what it holds: put back what this process last committed (D-6). Without this the
+        // arrays keep the failed change, readers see it, and the next commit lands it under another request after
+        // the first caller was told it was not saved. A commit is one transaction, so nothing of it is stored.
+        console.warn('[access] reload after a failed commit failed too; restoring the last committed rows:', (reloadErr as Error).message);
+        this.restoreCommitted();
       }
+    }
+  }
+
+  /** The arrays back to exactly what this process last committed (or loaded). */
+  private restoreCommitted(): void {
+    const byTable = new Map<AccessTableName, unknown[]>(ACCESS_TABLE_NAMES.map((t) => [t, []]));
+    for (const c of this.committed.values()) byTable.get(c.table)!.push(JSON.parse(c.json));
+    for (const t of ACCESS_TABLE_NAMES) {
+      const arr = this.rows(t) as unknown[];
+      arr.splice(0, arr.length, ...byTable.get(t)!);
     }
   }
 
@@ -172,10 +187,20 @@ export function accessStoreUnavailable(): string | null { return unavailable; }
 export async function useAccessRowStore(store: AccessRowStore): Promise<DurableAccessTables> {
   let snap = await store.load();
   if (!snap) {
+    // The first boot copies the seed in. It is larger than one transaction, so it commits in chunks; a boot that
+    // dies part-way leaves rows but no seeded mark, and the next boot copies only the rows still missing (D-7).
+    // Until the mark is written, load() reads null and nothing serves from a half-copied seed.
+    const present = await store.loadRows();
+    const have = new Set(ACCESS_TABLE_NAMES.flatMap((t) => present[t].map((e) => `${t}|${accessRowKey(t, e.row)}`)));
     const seed = fixtureSnapshot();
     const writes: AccessWrite[] = [];
-    for (const t of ACCESS_TABLE_NAMES) for (const e of seed[t]) writes.push({ op: 'put', table: t, key: accessRowKey(t, e.row), row: e.row, rev: 0 });
-    await store.commit(writes);
+    for (const t of ACCESS_TABLE_NAMES) {
+      for (const e of seed[t]) {
+        const key = accessRowKey(t, e.row);
+        if (!have.has(`${t}|${key}`)) writes.push({ op: 'put', table: t, key, row: e.row, rev: 0 });
+      }
+    }
+    for (let i = 0; i < writes.length; i += ACCESS_COMMIT_MAX_ROWS) await store.commit(writes.slice(i, i + ACCESS_COMMIT_MAX_ROWS));
     await store.markSeeded();
     snap = (await store.load())!;
   }

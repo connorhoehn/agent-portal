@@ -67,7 +67,7 @@ if (which === 'memory' || which === 'dynamo') {
     // Commit whatever the test left (including its direct fixture edits), then read the store back.
     t.noteWrite();
     await tables.settleAccessWrites(0);
-    const snap = (await t.store.load()) as unknown as Snap | null;
+    const snap = (await t.store.loadRows()) as unknown as Snap | null;
     if (!snap) throw new Error('access store contract: the store is empty after a commit');
     for (const name of ACCESS_TABLE_NAMES) {
       const key = (r: unknown) => accessRowKey(name, r);
