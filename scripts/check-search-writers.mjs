@@ -46,6 +46,10 @@ const TENANT_TABLE_WRITES = [
 ];
 const INDEXED_TABLE_WRITE = /\b(?:INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+(?:orgiq\.)?(projects|project_contributions|work_items|decisions|decision_participants|people|person_skills|collaborations|teams|team_memberships)\b/i;
 const HOOK = /\bnoteSearchWrite(?:Soon)?\(/;
+/** `module:function` of a module-local helper that calls noteSearchWrite for its callers → what else it does. */
+const HOOK_WRAPPERS = {
+  'access.ts:wrote': 'notes the search write and marks the durable Access rows dirty for the route to commit (P-23)',
+};
 /** `module:function` → why it changes no searchable field. */
 const EXEMPT = {
   // ── social (S2): who changes what, and why a writer is exempt ──
@@ -92,9 +96,8 @@ const EXEMPT = {
 };
 
 /** The body of `export (async) function name(` — walks braces, skipping strings and template literals roughly. */
-function functions(src) {
+function functions(src, re = /export\s+(?:async\s+)?function\s+([A-Za-z0-9_]+)\s*\(/g) {
   const out = [];
-  const re = /export\s+(?:async\s+)?function\s+([A-Za-z0-9_]+)\s*\(/g;
   let m;
   while ((m = re.exec(src))) {
     // find the body's opening brace after the parameter list
@@ -131,11 +134,23 @@ for (const rel of MODULES) {
   const file = rel.split('/').pop();
   let src;
   try { src = readFileSync(resolve(ROOT, rel), 'utf8'); } catch { failures.push(`${rel}: missing`); continue; }
+  // A module-local helper listed in HOOK_WRAPPERS counts as a hook, but only while its own
+  // body still calls noteSearchWrite (checked here, so the list cannot go stale silently).
+  const local = functions(src, /(?:^|\n)\s*(?:async\s+)?function\s+([A-Za-z0-9_]+)\s*\(/g);
+  const wrappers = [];
+  for (const [key] of Object.entries(HOOK_WRAPPERS).filter(([k]) => k.startsWith(`${file}:`))) {
+    const name = key.slice(file.length + 1);
+    const fn = local.find((f) => f.name === name);
+    if (!fn) failures.push(`${key} is listed as a hook wrapper but no such function exists — drop it`);
+    else if (!HOOK.test(fn.body)) failures.push(`${key} is listed as a hook wrapper but no longer calls noteSearchWrite`);
+    else wrappers.push(name);
+  }
+  const hook = wrappers.length ? new RegExp(`${HOOK.source}|\\b(?:${wrappers.join('|')})\\(`) : HOOK;
   for (const fn of functions(src)) {
     const writes = WRITER_NAME.test(fn.name) || INDEXED_TABLE_WRITE.test(fn.body) || TENANT_TABLE_WRITES.some((re) => re.test(fn.body));
     if (!writes) continue;
     const key = `${file}:${fn.name}`;
-    const hooked = HOOK.test(fn.body);
+    const hooked = hook.test(fn.body);
     checked.push({ key, hooked, exempt: EXEMPT[key] ?? null });
     if (!hooked && !EXEMPT[key]) failures.push(`${key} writes but never calls noteSearchWrite (hook it after the commit, or exempt it with a reason in scripts/check-search-writers.mjs)`);
   }
