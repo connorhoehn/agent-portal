@@ -41,6 +41,7 @@ import { randomUUID } from 'node:crypto';
 import { Router } from 'express';
 import type { Request, Response, NextFunction } from 'express';
 import { asyncHandler } from '../lib/async-handler.js';
+import { insecureDevMode } from '../lib/insecure-dev-mode.js';
 import { reasonLine } from '../lib/upstream.js';
 import { initSSE, writeSSE, endSSE } from '../lib/sse.js';
 import { rateLimit } from '../lib/rate-limit.js';
@@ -377,6 +378,8 @@ function parseMetrics(body: unknown): NodeMetrics | null | false {
     }
     out.trustedRepos = repos;
   }
+  // A worker paired with a server on its own machine trusts every repository (local runs).
+  if (m['trustsAll'] === true) out.trustsAll = true;
   return out;
 }
 
@@ -627,7 +630,9 @@ localComputeRouter.post('/claim', workLoopLimit, requireNodeToken(async (req, re
   if (typeof repo === 'string' && repo) {
     const claimedVersion = (req.body as { workerVersion?: unknown } | undefined)?.workerVersion;
     const workerVersion = typeof claimedVersion === 'string' ? claimedVersion : (metricsOf(node.id)?.workerVersion ?? null);
-    if (!workerVersionAtLeast(workerVersion)) {
+    // A local development server (the insecure-dev convention) takes any worker: an older one
+    // there is the developer's own, on their own machine.
+    if (!insecureDevMode() && !workerVersionAtLeast(workerVersion)) {
       const reason = `this machine's worker (${typeof workerVersion === 'string' ? workerVersion.slice(0, MAX_WORKER_VERSION_LEN) : 'version not reported'}) must be updated to ${MIN_REPO_WORKER_VERSION} or newer before it runs repository jobs: update this repository's checkout on that machine and restart the worker`;
       const at = clock.now().getTime();
       await unclaimJob(claim.job.id, claim.claimToken, {

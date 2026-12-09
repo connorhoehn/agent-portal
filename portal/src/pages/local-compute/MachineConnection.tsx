@@ -43,6 +43,7 @@ export interface MachineMetrics {
   activeJobs?: number;
   /** Repositories the operator trusts on this machine to run their own tests; absent from older workers. */
   trustedRepos?: string[];
+  trustsAll?: boolean;
   /** The worker is too old to be sent repository jobs (the server's MIN_REPO_WORKER_VERSION). */
   workerUpdateRequired?: boolean;
   at?: string;
@@ -51,6 +52,7 @@ export interface MachineMetrics {
 /** Which repositories may run their own tests on this machine, in words (the worker's `--trust` list). */
 export function trustLabel(metrics: MachineMetrics | null): string {
   if (!metrics) return 'not reported while the machine is offline';
+  if (metrics.trustsAll) return 'every repository: this worker is paired with a server on its own machine, so a repository\'s tests run here as its operator';
   if (!metrics.trustedRepos) return 'not reported — this worker predates repository trust; update it';
   if (metrics.trustedRepos.length === 0) return 'none: every run edits files only, with no commands; the worker commits the changes and tests are not run';
   return `${metrics.trustedRepos.map((r) => r.replace(/^https:\/\/github\.com\//, '')).join(', ')} — their code runs on this machine as its operator, for anyone who can send a job for them; every other repository runs with no commands`;

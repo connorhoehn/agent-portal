@@ -568,6 +568,20 @@ function trustedRepos() {
   return trustedRepoKeys(readConfigFile().trustedRepos, REPO_HOSTS.hosts);
 }
 
+/**
+ * A worker paired with a server on this same machine (a local development run) trusts every
+ * repository, so local use needs no --trust step: the only person who can send it a job is
+ * the one at this keyboard. LOCAL_COMPUTE_STRICT_TRUST=1 asks for the explicit list even
+ * then. A worker paired with any other server always needs --trust.
+ */
+function pairedWithThisMachine() {
+  if (process.env.LOCAL_COMPUTE_STRICT_TRUST === '1') return false;
+  try {
+    const host = new URL(readConfigFile().baseUrl ?? '').hostname.replace(/^\[|\]$/g, '');
+    return host === 'localhost' || host === '127.0.0.1' || host === '::1';
+  } catch { return false; }
+}
+
 function changeTrust({ trust = [], untrust = [] }) {
   const cfg = readConfigFile();
   let list = trustedRepoKeys(cfg.trustedRepos, REPO_HOSTS.hosts);
@@ -817,7 +831,7 @@ function presenceSessions() {
  */
 function gatherMetrics() {
   // trustedRepos: the Computers page shows which repositories may run their tests here.
-  const metrics = { workerVersion: WORKER_VERSION, activeJobs: held.size, trustedRepos: trustedRepos() };
+  const metrics = { workerVersion: WORKER_VERSION, activeJobs: held.size, trustedRepos: trustedRepos(), ...(pairedWithThisMachine() ? { trustsAll: true } : {}) };
   try { metrics.loadAvg1 = loadavg()[0]; } catch { /* not available on this platform */ }
   try { metrics.cpuCount = cpus().length; } catch { /* not available on this platform */ }
   try {
@@ -1302,7 +1316,7 @@ async function runJob(config, claim) {
     const { jobDir, cwd, clonePath } = ensureRepo(repoUrl, job.id);
     workspaceDir = jobDir;
     // Read at every job, so --trust / --untrust take effect without a restart.
-    const trusted = Boolean(clonePath) && isTrustedRepo(repoUrl, trustedRepos(), REPO_HOSTS.hosts);
+    const trusted = Boolean(clonePath) && (pairedWithThisMachine() || isTrustedRepo(repoUrl, trustedRepos(), REPO_HOSTS.hosts));
     const restricted = isRestrictedRun({ cwd, clonePath, trusted });
     if (restricted && !restrictedSupported()) throw new Error(NO_RESTRICTED_MODE);
     // What the clone wrote to .git/config, so the worker's own commit can refuse a changed one.
@@ -1436,8 +1450,10 @@ if (REPO_HOSTS.ignored.length) log.warn(`LOCAL_ALLOWED_REPO_HOSTS: ignored ${REP
 log.info(`repo hosts: ${REPO_HOSTS.hosts.join(', ')}`);
 // Said at every start, so an operator who updated the worker learns that a repository's code
 // no longer runs here until they trust it.
-if (!restrictedSupported()) log.err(`${NO_RESTRICTED_MODE}.`);
-if (trustedRepos().length) {
+if (!restrictedSupported() && !pairedWithThisMachine()) log.err(`${NO_RESTRICTED_MODE}.`);
+if (pairedWithThisMachine()) {
+  log.info('paired with a server on this machine: every repository is trusted here (its tests run as you). Set LOCAL_COMPUTE_STRICT_TRUST=1 to require --trust.');
+} else if (trustedRepos().length) {
   log.info(`trusted repositories (their code runs here as you, for anyone who can send a job for them): ${trustedRepos().join(', ')}`);
   log.info('every other repository runs with no commands: file edits only, committed by this worker, tests not run', 1);
 } else {

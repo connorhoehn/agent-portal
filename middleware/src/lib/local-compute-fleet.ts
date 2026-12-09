@@ -134,6 +134,8 @@ export interface NodeMetrics {
    * worker built before repository trust, which the portal says rather than guessing.
    */
   trustedRepos?: string[];
+  /** True when the worker is paired with a server on its own machine and so trusts every repository. */
+  trustsAll?: boolean;
 }
 
 /** A `NodeMetrics` plus the server-stamped instant it was observed. */
