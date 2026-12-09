@@ -9,7 +9,7 @@ import { callChatRuntime } from '../call-chat.js';
 import { CEILING_WARNING_SECONDS } from './limits.js';
 import { assistantSpend, listeningSecondsOf, type ReserveOutcome } from './spend.js';
 import { sessionOf } from './types.js';
-import { MAX_STALL_REPLACEMENTS, DEAF_AFTER_MS, DEAF_VOICED_MS, voicedSince, ATTENDANCE_EVERY_MS, HANDSFREE_SEATS_EVERY_MS, HEARTBEAT_EVERY_MS, type CallRun } from './call-run.js';
+import { MAX_STALL_REPLACEMENTS, DEAF_AFTER_MS, DEAF_VOICED_MS, voicedSince, ATTENDANCE_EVERY_MS, HANDSFREE_SEATS_EVERY_MS, HEARTBEAT_EVERY_MS, BUDGET_RETRY_MS, type CallRun } from './call-run.js';
 import { ToolTurns } from './tool-turns.js';
 
 export abstract class CallWatch extends ToolTurns {
@@ -29,10 +29,19 @@ export abstract class CallWatch extends ToolTurns {
     if (now - run.heartbeatAt >= HEARTBEAT_EVERY_MS) await this.heartbeat(run);
     await this.checkCeiling(run);
     if (run.finished) return;
-    await this.checkHearing(run, now);
+    // Paused for budget nothing is transcribed on purpose, so the deaf watch has nothing to judge; the budget is tried again instead.
+    if (run.budgetPaused) await this.retryBudget(run, now);
+    else await this.checkHearing(run, now);
     if (run.finished) return;
     const due = (await this.store.listTurns(run.ctx.callId, { statuses: ['pending', 'running'] })).filter((t) => t.expiresAt <= now);
     for (const t of due) await this.expireTurn(run, t);
+  }
+
+  /** Paused for budget: every BUDGET_RETRY_MS a turn hold is tried (and given back); taken, the budget has returned and Milo listens again. */
+  protected async retryBudget(run: CallRun, now: number): Promise<void> {
+    if (now - run.budgetTriedAt < BUDGET_RETRY_MS) return;
+    run.budgetTriedAt = now;
+    if (await this.budgetTry(run.ctx.callId, run.budgetConfirmed)) await this.budgetResume(run.ctx.callId);
   }
 
   /**
@@ -190,7 +199,7 @@ export abstract class CallWatch extends ToolTurns {
     if (added <= 0) return { ok: false, why: 'at-maximum' };
     const payer = payerOf(record);
     const held = await assistantSpend().reserve({
-      callId, tenant: record.tenant, inviterId: payer.actorId, initiativeId: payer.initiativeId, source: payer.source, seconds: added, part: s.extensions + 1,
+      callId, tenant: record.tenant, inviterId: payer.actorId, initiativeId: payer.initiativeId, source: payer.source, seconds: added, part: s.extensions + 1, people: Math.max(1, record.attendees.length), requests: 0,
       // Going past a budget is the budget owner's choice: only the person the hold is against (the inviter) can confirm it (audit M6).
       ...(confirmOverUserBudget && by.sub === payer.actorId ? { confirmOverUserBudget: true } : {}),
     });

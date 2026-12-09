@@ -5,7 +5,7 @@
 // For every record in `listening` or `paused` with no live run in this process:
 //   (a) the open listening period closes at the last moment the process is known to have been alive (`session.lastAliveAt`, written by
 //       the orchestrator's tick; `invitedAt` when there is none), so `listeningSeconds` stops growing;
-//   (b) spend is settled from the persisted figures, once (`settleFinished` guards on `session.settled`), and extension holds are released;
+//   (b) the call's listening holds are released, once (`settleFinished` guards on `session.settled`);
 //   (c) the call's media taps that point at this server's sink are deleted when media is configured (a failure is logged and tried again
 //       on the next pass; the channel stays on the record until it works);
 //   (d) a `listening` record becomes `paused` by `system` with one notice in the call chat; a call that is already over becomes `left` and
@@ -98,7 +98,7 @@ export async function reconcileAfterRestart(overrides: Partial<ReconcileDeps> = 
       let record = await closePeriod(store, listed, now);
       let s = sessionOf(record);
       if (!s.settled) {
-        await deps.settle({ callId, usageSeconds: s.usageSeconds, tokens: { input: s.tokensIn, output: s.tokensOut, cached: s.tokensCached }, sessionKind: s.sessionKind ?? 'scripted' }, now);
+        await deps.settle({ callId }, now);
         if (sessionOf((await store.get(callId)) ?? record).settled) result.settled += 1;
       }
       const taps = s.channelArn ? deps.taps() : null;
@@ -139,8 +139,7 @@ export async function settleFromRecord(callId: string, overrides: Partial<Pick<R
     const record = await closePeriod(store, found, now, overrides.period);
     const s = sessionOf(record);
     if (s.settled) return;
-    await settle({ callId, usageSeconds: s.usageSeconds, tokens: { input: s.tokensIn, output: s.tokensOut, cached: s.tokensCached }, sessionKind: s.sessionKind ?? 'scripted',
-      ...(overrides.period !== undefined ? { period: overrides.period } : {}) }, now);
+    await settle({ callId, ...(overrides.period !== undefined ? { period: overrides.period } : {}) }, now);
   } catch (e) { console.warn('[meeting-assistant] settling a call from its record failed', (e as Error).message); }
 }
 

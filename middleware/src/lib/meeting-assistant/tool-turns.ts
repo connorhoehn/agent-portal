@@ -30,11 +30,16 @@ export abstract class ToolTurns extends CallLines {
   protected async runCatalogueTurn(run: CallRun, asker: string, name: string, args: Record<string, unknown>): Promise<CatalogueRun | null> {
     const { callId } = run.ctx;
     const record = await this.store.get(callId);
-    if (!record || record.state !== 'listening' || !canSpeakOnRecord(record, asker)) return null;
+    if (!record || record.state !== 'listening') return null;
+    // Refused calls are counted (`refusedCalls`, the state view; audit C-12): one nobody can be credited with (the asker may not be
+    // heard on this record), oversized arguments, a call no rule classifies, and a write naming nobody or several people (below).
+    // A tool the asker was not offered or may not use is counted by Act (`refused`).
+    const refuse = async (): Promise<null> => { await this.store.bumpRefused(callId).catch(() => undefined); return null; };
+    if (!canSpeakOnRecord(record, asker)) return refuse();
     if (await this.pastRequestCap(callId, record)) return null;
-    if (Buffer.byteLength(JSON.stringify(args)) > MAX_ARGS_BYTES) return null;
+    if (Buffer.byteLength(JSON.stringify(args)) > MAX_ARGS_BYTES) return refuse();
     const kind = classifyCall(name, args);
-    if (!kind) return null;
+    if (!kind) return refuse();
     const askerName = await nameOf(asker);
     if (kind === 'write') {
       const said = peopleSaid(name, args);
@@ -42,7 +47,7 @@ export abstract class ToolTurns extends CallLines {
       if (said.length) {
         const found = await resolvePeople(said, asker, await this.rosterOf(record), this.deps.directory ?? defaultDirectory);
         // Nobody, or more than one person, by that name: refused, and counted like any refused call (ledger M-6, seam 7).
-        if (!found.ok) { await this.store.bumpRefused(callId); return null; }
+        if (!found.ok) return refuse();
         if (found.others.length) return this.proposeNamedFor(run, asker, name, args, found.others);
       }
     }
@@ -158,8 +163,9 @@ export abstract class ToolTurns extends CallLines {
     const say = result.ok ? plainSentence((result.output as { say?: unknown } | null)?.say, turn.kind === 'private-read' ? PRIVATE_SAY_MAX : OWNER_SAY_MAX) : '';
     if (turn.kind === 'private-read') {
       // Decision 6, audit B2: the asker gets their own sentence privately; the call sees only that it was answered, never what.
-      await postPrivately(callId, userId, { text: result.ok ? (say || PRIVATE_FALLBACK) : PRIVATE_FAILED }).catch(() => false);
-      if (result.ok) await postReply(callId, { text: privatelyAnswered(await nameOf(userId)), askedBy: userId, askedByName: await nameOf(userId) }).catch(() => null);
+      const delivered = await postPrivately(callId, userId, { text: result.ok ? (say || PRIVATE_FALLBACK) : PRIVATE_FAILED }).catch(() => false);
+      // The call is told it was answered only when the private answer arrived (audit C-14).
+      if (result.ok && delivered) await postReply(callId, { text: privatelyAnswered(await nameOf(userId)), askedBy: userId, askedByName: await nameOf(userId) }).catch(() => null);
       ownerWait?.(null);
       return { turn: moved };
     }

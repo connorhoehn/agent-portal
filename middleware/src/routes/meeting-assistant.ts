@@ -191,6 +191,8 @@ async function view(record: AssistantRecord | null, callId: string, session: Ses
   return {
     callId, state: record.state, lobby: record.lobby, initiativeId: record.initiativeId,
     invitedBy: record.invitedBy, invitedByName, invitedAt: record.invitedAt, pausedBy: record.pausedBy, leftAt: record.leftAt, leftBy: record.leftBy,
+    // Paused for budget (audit C-3): nothing is heard or decided; only the payer (`youPay`) can resume it.
+    budgetPaused: present && recordSession(record).budgetPaused === true, youPay: payerFields(record).inviterId === session.sub,
     // Who dismissed Milo, by name, so the bar can say why it left ('system' is Milo itself leaving: its time limit or a lost connection).
     leftByName: record.leftBy && record.leftBy !== 'system' ? await nameOf(record.leftBy).catch(() => null) : null,
     // Why, when the record knows more than who: 'call-ended' is Milo leaving with the call (null otherwise).
@@ -330,10 +332,11 @@ meetingAssistantRouter.post('/invite', leadSeat, requireAction('InviteMeetingAss
   // Money first (decision 10): the ceiling's minutes are held against the inviter. A refusal ends the invite here, in the shape
   // the voice mint gives, and Milo never joins.
   const initiativeId = initiativeOfLobby(lobby);
-  const ceilingSeconds = (await limitsOfCall({ callId, lobby, tenant: session.tenant })).maxSeconds;
+  const callLimits = await limitsOfCall({ callId, lobby, tenant: session.tenant }); const ceilingSeconds = callLimits.maxSeconds;
   const spend = assistantSpend(); const payer = payerFields({ callId, lobby, tenant: session.tenant, initiativeId, invitedBy: session.sub }); // the call's policy says whose
+  // What the call can spend to its ceiling at the meters' rates: everyone seated transcribed, and every request the cap allows (spend.ts `callHoldUsd`).
   const held = await spend.reserve({
-    callId, tenant: session.tenant, ...payer, seconds: ceilingSeconds, part: 0,
+    callId, tenant: session.tenant, ...payer, seconds: ceilingSeconds, part: 0, people: new Set(present).size, requests: callLimits.maxRequests,
     ...(confirmOverBudget(req) && payer.inviterId === session.sub ? { confirmOverUserBudget: true } : {}),
   });
   if (!held.ok) {
@@ -451,7 +454,7 @@ async function rejoin(req: Request, res: Response, session: Session, read: Assis
   const spend = assistantSpend(); const payer = payerFields(prior, session.sub);
   // The person inviting Milo back owns this hold (the call's policy may say otherwise), so their own confirmation past their budget counts (as on a first invite).
   const held = await spend.reserve({
-    callId, tenant: prior.tenant, ...payer, seconds: grant, part,
+    callId, tenant: prior.tenant, ...payer, seconds: grant, part, people: new Set(present).size, requests: limits.maxRequests,
     ...(confirmOverBudget(req) && payer.inviterId === session.sub ? { confirmOverUserBudget: true } : {}),
   });
   const stopIntakeIfLeft = async () => { if ((await store.get(callId).catch(() => null))?.state === 'left') assistantIntake().stop(callId); };
@@ -549,8 +552,9 @@ function move(to: 'paused' | 'listening' | 'left', from: AssistantRecord['state'
     if (to === 'listening' && before?.state === 'paused' && recordSession(before).settled) {
       const prior = recordSession(before); const limits = assistantLimits();
       const part = Math.max(prior.extensions, prior.ledgerPart ?? 0) + 1; const payer = payerFields(before);
+      const seated = (await callChatRuntime().seatedUsers(callId).catch(() => [])).filter((u) => u.active).length;
       const held = await assistantSpend().reserve({
-        callId, tenant: before.tenant, ...payer, seconds: limits.maxSeconds, part,
+        callId, tenant: before.tenant, ...payer, seconds: limits.maxSeconds, part, people: Math.max(1, seated), requests: limits.maxRequests,
         // As on invite and extend: going past a budget is the budget owner's choice, so only the confirmation of the person it counts against (the inviter) counts.
         ...(confirmOverBudget(req) && session.sub === payer.inviterId ? { confirmOverUserBudget: true } : {}),
       });
@@ -602,6 +606,32 @@ function move(to: 'paused' | 'listening' | 'left', from: AssistantRecord['state'
 }
 meetingAssistantRouter.post('/pause', move('paused', ['listening']));
 meetingAssistantRouter.post('/resume', move('listening', ['paused']));
+
+/**
+ * Lift a pause for budget (audit C-3). Only the payer can: it is their money. A turn hold is tried first (with their go-ahead past their
+ * own budget when they send it, the confirm band invite and extend use); refused, the answer is the spend refusal (the bar turns it
+ * into the over-budget question) and Milo stays paused. Taken, it is given back at once and Milo listens again.
+ */
+meetingAssistantRouter.post('/budget-resume', asyncHandler(async (req, res) => {
+  const { session, callId } = await seatOf(req);
+  const store = assistantStore();
+  const record = await store.get(callId);
+  if (!record) throw new NotFoundError(NOT_HERE);
+  if (!recordSession(record).budgetPaused) { res.json(await view(record, callId, session)); return; }
+  const payer = payerFields(record);
+  if (session.sub !== payer.inviterId) throw new AppError(403, `Only ${await nameOf(payer.inviterId)} can resume ${ASSISTANT_NAME}: it is their budget.`);
+  const confirmed = confirmOverBudget(req);
+  // The call's own turn hold decides (an interview's cap, or the payer's budget); refused, the payer's refusal is the answer when it is theirs.
+  if (!(await assistantRuntime().budgetTry(callId, confirmed))) {
+    const { reserveTurn } = await import('../lib/meeting-assistant/spend.js');
+    const own = await reserveTurn(callId, `resume-${Date.now().toString(36)}`, { confirmed });
+    if (!own.ok && own.refusal) { sendRefusal(res, own.refusal, 'resume'); return; }
+    if (own.ok) await own.release();
+    throw new AppError(402, `${ASSISTANT_NAME} is still paused: this call's budget can't cover another answer.`);
+  }
+  if (!(await assistantRuntime().budgetResume(callId, { confirmed }))) await store.patchSession(callId, { budgetPaused: false }); // no run here: the next one starts unpaused
+  res.json(await view(await store.get(callId), callId, session));
+}));
 meetingAssistantRouter.post('/dismiss', move('left', ['invited', 'listening', 'paused']));
 
 meetingAssistantRouter.post('/ack', asyncHandler(async (req, res) => {

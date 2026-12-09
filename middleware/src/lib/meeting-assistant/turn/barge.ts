@@ -81,6 +81,10 @@ const LEAK_EARLY_MIN_BINS = 3;
 const LEAK_EARLY_SKIP_BINS = 3;
 /** A voiced stretch after this much quiet is a new stretch of speech (where a sentence heard later probably began). */
 const SPEECH_GAP_MS = 600;
+/** Voiced 100 ms bins each mic needs inside a sentence before two lanes can be shown to be two voices (`twoVoices`). */
+const TWO_VOICE_MIN_BINS = 5;
+/** How far apart (100 ms bins) one voice's loudness can sit on two lanes' clocks. */
+const TWO_VOICE_MAX_LAG = 2;
 /** A stretch of speech that ends within this of a sentence's start is the tail of the sentence before it. */
 const SENTENCE_TAIL_MS = 200;
 /** A person counts as speaking this long after their mic's last voice: the gaps between words are shorter, a gap this long is room for a line. */
@@ -242,6 +246,27 @@ export class MicWatch {
     return out;
   }
 
+  /**
+   * Did two mics carry two voices between `fromMs` and `toMs`, not one voice heard twice? Each mic must be voiced through at least
+   * TWO_VOICE_MIN_BINS of the window, and their loudness must not follow each other at any lag up to TWO_VOICE_MAX_LAG bins either
+   * way (one voice reaching a far mic rises and falls with the near one, within a frame or two of the lanes' clocks). Too little of
+   * either mic: not shown, so false.
+   */
+  twoVoices(a: string, b: string, fromMs: number, toMs: number): boolean {
+    const ma = this.micBins.get(a); const mb = this.micBins.get(b);
+    if (!ma || !mb) return false;
+    const from = Math.floor(fromMs / TICK_MS); const to = Math.ceil(toMs / TICK_MS);
+    const voicedIn = (m: Map<number, number>): number => { let n = 0; for (let i = from; i <= to; i++) if ((m.get(i) ?? 0) > VOICED_LOUDNESS) n += 1; return n; };
+    if (voicedIn(ma) < TWO_VOICE_MIN_BINS || voicedIn(mb) < TWO_VOICE_MIN_BINS) return false;
+    let best = -1;
+    for (let lag = -TWO_VOICE_MAX_LAG; lag <= TWO_VOICE_MAX_LAG; lag++) {
+      const xs: number[] = []; const ys: number[] = [];
+      for (let i = from; i <= to; i++) { const x = ma.get(i); const y = mb.get(i + lag); if (x !== undefined && y !== undefined) { xs.push(x); ys.push(y); } }
+      if (xs.length >= TWO_VOICE_MIN_BINS) best = Math.max(best, pearson(xs, ys));
+    }
+    return best > -1 && best < LEAK_CLEAN_CORR;
+  }
+
   /** Where the speech heard at `atMs` probably began: the start of the mic's voiced stretch (voiced in the last 2 s), else unknown. */
   speechStartBefore(userId: string, atMs: number): number | null {
     const last = this.lastVoiced.get(userId);
@@ -298,23 +323,25 @@ function swapsAWord(x: readonly string[], y: readonly string[]): boolean {
 
 /**
  * Are two lanes' texts one sentence: the same words, one inside the other, or nearly all words shared both ways (two
- * transcriptions of one voice)? Near-identical requests that swap a word ("capital of Spain" / "capital of Egypt") are two.
+ * transcriptions of one voice)? Near-identical requests that swap a word ("capital of Spain" / "capital of Egypt") are two only
+ * when `twoVoices`: both mics carried a voice of their own (MicWatch `twoVoices`). Without that, a far mic's mis-heard copy
+ * ("capital of space") is the same sentence, so one person's words never run a second time under a bystander's name (audit C-11).
  */
-export function sameSentence(a: string, b: string): boolean {
+export function sameSentence(a: string, b: string, twoVoices = false): boolean {
   const x = wordsOf(a); const y = wordsOf(b);
   if (!x.length || !y.length) return false;
   const [short, long] = x.length <= y.length ? [x, y] : [y, x];
   if (short.join(' ') === long.join(' ')) return true;
   if (short.length < 3) return false;
   if (` ${long.join(' ')} `.includes(` ${short.join(' ')} `)) return short.length * 2 >= long.length;
-  if (swapsAWord(short, long)) return false;
+  if (twoVoices && swapsAWord(short, long)) return false;
   const inLong = new Set(long); const inShort = new Set(short);
   return short.filter((w) => inLong.has(w)).length / short.length >= 0.8 && long.filter((w) => inShort.has(w)).length / long.length >= 0.8;
 }
 
 /** Could two lanes' sentences be one voice: the same words, begun within the window? */
-export const onTwoLanes = (a: LaneSentence, b: LaneSentence): boolean =>
-  a.who !== b.who && Math.abs(a.startMs - b.startMs) <= TWO_LANE_WINDOW_MS && sameSentence(a.text, b.text);
+export const onTwoLanes = (a: LaneSentence, b: LaneSentence, twoVoices = false): boolean =>
+  a.who !== b.who && Math.abs(a.startMs - b.startMs) <= TWO_LANE_WINDOW_MS && sameSentence(a.text, b.text, twoVoices);
 
 /**
  * Which copy of one sentence is the speaker's. The lane where it began first (a voice through a speaker arrives later); starts too

@@ -105,6 +105,10 @@ export const noticeText = {
     return ` ${who} ${one ? 'is' : 'are'} also in this call. ${ASSISTANT_NAME} takes anything said to "${ASSISTANT_NAME}" as a request for itself, so call ${one ? 'them by their last name' : 'them by their last names'}.`;
   },
   paused: (name: string): string => `${name} paused ${ASSISTANT_NAME}. Nothing is being heard or stored.`,
+  /** Milo paused itself for budget (audit C-3): one chat line, never spoken, naming whose budget it is and who can lift it. */
+  budgetPaused: (payerName: string | null): string =>
+    `${ASSISTANT_NAME} is paused: ${payerName ? `${payerName}'s` : "the inviter's"} budget can't cover another answer. Nothing is being heard or stored until ${payerName ?? 'they'} ${payerName ? 'resumes' : 'resume'} ${ASSISTANT_NAME} or the budget returns.`,
+  budgetResumed: (): string => `${ASSISTANT_NAME} is listening again.`,
   resumed: (name: string): string => `${name} resumed ${ASSISTANT_NAME}. ${ASSISTANT_NAME} is listening again.`,
   dismissed: (name: string, recordedNothing = false): string => `${name} dismissed ${ASSISTANT_NAME}.${recordedNothing ? ' Nothing was recorded, so there are no minutes.' : ''}`,
   voiceOn: (name: string): string => `${name} turned ${ASSISTANT_NAME}'s voice on. Each person can mute it for themselves.`,

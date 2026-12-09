@@ -377,16 +377,50 @@ describe('lanes: a mic does not hold only its owner', () => {
 });
 
 describe('two lanes: one sentence or two requests', () => {
-  it('near-identical questions that swap a word are two requests; one voice blurred on two mics is still one sentence', () => {
-    expect(sameSentence("Milo, what's the capital of Spain?", "Milo, what's the capital of Egypt?")).toBe(false);
-    expect(sameSentence('Milo, add Dana to the review', 'Milo, add Omar to the review')).toBe(false);
+  it('near-identical questions that swap a word are two requests only from two voices; one voice blurred on two mics is still one sentence', () => {
+    expect(sameSentence("Milo, what's the capital of Spain?", "Milo, what's the capital of Egypt?", true)).toBe(false);
+    expect(sameSentence('Milo, add Dana to the review', 'Milo, add Omar to the review', true)).toBe(false);
+    // Without two voices shown, a swapped word is a mis-heard copy (audit C-11): "Spain" heard as "space" on the far mic.
+    expect(sameSentence("Milo, what's the capital of Spain?", "Milo, what's the capital of space?")).toBe(true);
     expect(sameSentence("Milo, what's the capital of Spain?", 'milo whats the capitol of spain')).toBe(true);
     expect(sameSentence("Milo, what's the capital of Spain?", 'mylo whats the capital of spain')).toBe(true);
     expect(sameSentence("Milo, what's the capital of Spain?", 'milo whats the capital spain')).toBe(true);
     expect(onTwoLanes(
       { who: 'hugo', text: "Milo, what's the capital of Spain?", startMs: 1_000, endMs: 2_500 },
       { who: 'cand', text: "Milo, what's the capital of Egypt?", startMs: 1_150, endMs: 2_650 },
+      true,
     )).toBe(false);
+  });
+
+  // The mics as the turn owner hears them: one voice reaching a far mic rises and falls with the near one (a bin later, quieter);
+  // a second person's voice does not.
+  const amp = (n: number): Buffer => { const b = Buffer.alloc(1_600); for (let i = 0; i < b.length; i += 2) b.writeInt16LE(i % 4 ? n : -n, i); return b; };
+  const NEAR = [3000, 600, 4200, 900, 2600, 6000, 1200, 3500, 700, 5000, 2200, 800, 4600, 1500, 3900, 1000, 5200, 2400, 900, 3300];
+  const OTHER = [4000, 700, 6400, 4000, 1600, 1100, 6400, 700, 2300, 3100, 1600, 2300, 5200, 5200, 6400, 1100, 1600, 6400, 5200, 3100];
+  const feedMics = (r: Rig, tracks: Array<[who: string, levels: number[]]>, fromMs: number): void => {
+    const mics = (r.owner as unknown as { mics: { trackMic(u: string, p: Buffer, at: number): void } }).mics;
+    for (const [who, levels] of tracks) levels.forEach((n, i) => mics.trackMic(who, amp(n), fromMs + i * 100));
+  };
+
+  it('one voice heard on a second mic with a word mis-heard is one request, credited to its speaker, never to the bystander (audit C-11)', async () => {
+    const r = rig();
+    await r.to(10_000);
+    // Cara speaks; the lead's laptop hears her a bin later at half the level.
+    feedMics(r, [['cara', NEAR], ['lead', [400, ...NEAR.slice(0, -1).map((n) => Math.max(400, n / 2))]]], 8_000);
+    await r.say('cara', "Milo, what's the capital of Spain?", { start: 8_000 });
+    await r.say('lead', "Milo, what's the capital of space?", { start: 8_100 });
+    await r.by(6_000);
+    expect(r.turns.map((t) => t.sentence.who)).toEqual(['cara']);
+  });
+
+  it('two people asking near-identical questions at once, each in their own voice, are two requests (audit C-11)', async () => {
+    const r = rig();
+    await r.to(10_000);
+    feedMics(r, [['cara', NEAR], ['lead', OTHER]], 8_000);
+    await r.say('cara', "Milo, what's the capital of Spain?", { start: 8_000 });
+    await r.say('lead', "Milo, what's the capital of Egypt?", { start: 8_100 });
+    await r.by(6_000);
+    expect(r.turns.map((t) => t.sentence.who).sort()).toEqual(['cara', 'lead']);
   });
 });
 

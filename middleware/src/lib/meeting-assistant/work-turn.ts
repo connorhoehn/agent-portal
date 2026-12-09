@@ -14,8 +14,10 @@
 //   mayHold        every role.
 //   logSpoken      the assistant store: the line is stored as one of the call's lines, spoken by Milo (no person), before it is posted
 //                  or said, so the attendees read it with the transcript and the 30-day sweep removes it with the call.
-//   holdSpeech     the turn's money (spend.ts `turnSpend`): TURN_HOLD_USD held against the call's payer before the line is said,
-//                  released when it ends, its Decide tokens and speech characters booked by the meters; refused: chat only.
+//   holdTurn       the turn's money (spend.ts `turnSpend`): TURN_HOLD_USD held against the call's payer before Decide, released
+//                  when the turn ends, its Decide tokens and speech characters booked by the meters; refused: nothing is decided and
+//                  Milo pauses for budget.
+//   holdSpeech     the same hold for a line said outside a turn; refused: chat only.
 import { getUser } from '../../providers/identity.js';
 import { ASSISTANT_NAME } from './chat-types.js';
 import { MEETING_EXCLUDED_TOOLS, meetingTools, meetingWrites } from './instructions.js';
@@ -86,6 +88,10 @@ export function catalogueTurnPolicy(opts: CatalogueTurnOptions = {}): TurnPolicy
     holdSpeech: async (call, line: SpokenLine) => {
       const { turnSpend } = await import('./spend.js');
       return turnSpend().hold(call.callId, turnHoldKey(line.sentenceId));
+    },
+    holdTurn: async (call, turn, opts) => {
+      const { turnSpend } = await import('./spend.js');
+      return turnSpend().hold(call.callId, turnHoldKey(turn.sentenceId), opts);
     },
   };
 }

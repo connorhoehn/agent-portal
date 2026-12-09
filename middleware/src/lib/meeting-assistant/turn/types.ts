@@ -105,8 +105,14 @@ export interface TurnPolicy {
   logSpoken(call: PolicyCall, line: SpokenLine): Promise<string | null>;
   /** How a logged line ended (row id from `logSpoken`, or from a server tool's own log when it returns one). Absent: not recorded. */
   markSpoken?(call: PolicyCall, rowId: string | null, line: SpokenLine, outcome: SpokenOutcome): Promise<void>;
-  /** The money for saying one line: a release to call after, or null (refused: the line goes to the chat only). Absent: no hold. */
+  /** The money for saying one line outside a turn: a release to call after, or null (refused: the line goes to the chat only). Absent: no hold. */
   holdSpeech?(call: PolicyCall, line: SpokenLine): Promise<{ release: () => Promise<void> } | null>;
+  /**
+   * The money for one turn, taken before its Decide call and kept until its line ends (audit C-3): a release, or null when the payer's
+   * money cannot cover it (nothing is decided, and Milo pauses for budget). `confirmed`: the payer went ahead past their own budget.
+   * Absent: no hold.
+   */
+  holdTurn?(call: PolicyCall, turn: { sentenceId: string; askedBy: string }, opts?: { confirmed?: boolean }): Promise<{ release: () => Promise<void> } | null>;
   /**
    * How long, after Milo answers someone, their sentences reach Decide without the name (ms). Absent or 0: never, the name or the
    * hold is required every time (interviews: the owner's decision of 20 November). A tenant that sets it gets `via: 'follow-up'`.

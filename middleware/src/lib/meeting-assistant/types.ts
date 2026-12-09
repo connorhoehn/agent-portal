@@ -80,6 +80,11 @@ export interface AssistantRecord {
 export interface AssistantSession {
   /** Tool calls the server refused (no asker, name not said, not allowed for the asker). */
   refusedCalls: number;
+  /**
+   * Milo is paused for budget (audit C-3): the payer's money could not cover the next turn, so nothing is decided and nobody's speech
+   * is transcribed until the payer goes ahead past their budget or the budget returns. Absent: no.
+   */
+  budgetPaused?: boolean;
   /** Listening seconds in finished listening periods; the open one is `listeningSince`. */
   listeningSeconds: number;
   /** Listening seconds of earlier settled periods of this call (a restart settled them and a resume started again); the ceiling counts them. */

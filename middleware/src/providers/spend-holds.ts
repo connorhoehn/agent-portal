@@ -399,6 +399,29 @@ export async function releaseHold(holdId: string | null | undefined): Promise<vo
 }
 
 /**
+ * Release the open holds taken under exactly this source and source id (a hold no ledger row settles: Milo's listening hold,
+ * whose real costs are booked as rows of their own). Answers how many it released.
+ */
+export async function releaseHoldsForSource(source: HoldSource, sourceId: string): Promise<number> {
+  const ids: string[] = [];
+  try {
+    if (config.mock.aurora) {
+      ids.push(...openMockHolds((h) => h.source === source && h.sourceId === sourceId).map((h) => h.id));
+    } else {
+      const rows = await exec(
+        `SELECT id::text AS id FROM spend_holds WHERE source = :source AND source_id = :sid AND status = 'held'`,
+        [s('source', source), s('sid', sourceId)],
+      );
+      ids.push(...rows.map((r) => toStr(r['id'])));
+    }
+  } catch (err) {
+    console.warn(`[spend-holds] could not read the holds of ${sourceId}: ${(err as Error).message}`);
+  }
+  for (const id of ids) await releaseHold(id);
+  return ids.length;
+}
+
+/**
  * Release every open hold a cancelled job carries (ledger W-6): its own attempt
  * holds (`job` source, `<jobId>:<attempt>` and their top-ups) and the hold of the
  * bot run that owns it. Answers how many it released.

@@ -22,6 +22,7 @@
 //   logSpoken      the said log, before anything is posted or said (a throw: neither). A tool's own line is logged by the tool.
 //   markSpoken     the row marked posted, and spoken when it was heard whole.
 //   holdSpeech     the speech's money under the interview's cap (speak/index.ts `holdSpeechMoney`); refused: chat only.
+//   holdTurn       the same hold, taken before a turn's Decide call and kept until its line ends; refused: nothing is decided.
 import type { PolicyCall } from '../meeting-assistant/policy.js';
 import type { CoreToolName, MiloTool, SpokenLine, SpokenOutcome, TurnPerson, TurnPolicy } from '../meeting-assistant/turn/types.js';
 import { runWithDbTenant } from '../../providers/db-tenant.js';
@@ -177,6 +178,14 @@ export function interviewsTurnPolicy(candidateAcceptedMilo: (interviewId: string
       const interviewId = interviewOfLobby(call.lobby);
       if (!interviewId) return null;
       const hold = await holdSpeechMoney(interviewId, speechHoldKey(line.sentenceId));
+      return hold.ok ? { release: hold.release } : null;
+    },
+    // A turn's Decide and line are held under the interview's cap before Decide (audit C-3); the cap is the interview's, so the
+    // payer's confirmation past their own budget does not move it.
+    holdTurn: async (call, turn) => {
+      const interviewId = interviewOfLobby(call.lobby);
+      if (!interviewId) return null;
+      const hold = await holdSpeechMoney(interviewId, speechHoldKey(turn.sentenceId));
       return hold.ok ? { release: hold.release } : null;
     },
   };

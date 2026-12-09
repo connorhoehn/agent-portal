@@ -16,10 +16,10 @@ import {
   type AssistantControls, type AssistantPhase, type AssistantView,
 } from './meetingAssistantModel';
 
-export type AssistantAction = 'invite' | 'pause' | 'resume' | 'dismiss' | 'ack' | 'extend';
+export type AssistantAction = 'invite' | 'pause' | 'resume' | 'budget-resume' | 'dismiss' | 'ack' | 'extend';
 
 /** An over-budget refusal the person may confirm past: the action to send again and the sentence that asks. */
-export interface BudgetAsk { action: 'invite' | 'extend' | 'resume'; title: string; detail: string }
+export interface BudgetAsk { action: 'invite' | 'extend' | 'resume' | 'budget-resume'; title: string; detail: string }
 
 interface Slot {
   view: AssistantView; error: string | null; ask: BudgetAsk | null; busy: boolean;
@@ -115,7 +115,7 @@ export async function actOnAssistant(callId: string, action: AssistantAction, op
   const result = await writeJson<unknown>(`${base(callId)}/${action}`, 'POST', opts.confirmOverUserBudget ? { confirmOverUserBudget: true } : {});
   if (result.ok) { publish(slot, { busy: false, view: parseAssistantState(callId, result.data) }); return true; }
   const confirm = opts.mayConfirm && !opts.confirmOverUserBudget ? budgetConfirmOf(result.status, result.data) : null;
-  if (confirm && (action === 'invite' || action === 'extend' || action === 'resume')) {
+  if (confirm && (action === 'invite' || action === 'extend' || action === 'resume' || action === 'budget-resume')) {
     // What is being bought and by whom: the hold, its listening time and how far past the budget it goes (the refusal carries them).
     const body = result.data && typeof result.data === 'object' ? result.data as Record<string, unknown> : {};
     const seconds = typeof body['listeningSeconds'] === 'number' && Number.isFinite(body['listeningSeconds']) ? body['listeningSeconds'] : null;
@@ -157,6 +157,8 @@ export interface MeetingAssistantHandle {
   invite(): Promise<boolean>;
   pause(): Promise<boolean>;
   resume(): Promise<boolean>;
+  /** Resume after a pause for budget (the payer only; over their budget it asks first). */
+  budgetResume(): Promise<boolean>;
   dismiss(): Promise<boolean>;
   acknowledge(): Promise<boolean>;
   extend(): Promise<boolean>;
@@ -211,7 +213,7 @@ export function useMeetingAssistant(callId: string | null): MeetingAssistantHand
 
   const mayConfirm = !!session?.sub && snap.view.invitedBy === session.sub;
   // Invite: the person inviting owns the budget. Extend and resume: the hold is the inviter's, so only the inviter is asked to confirm.
-  const run = (action: AssistantAction) => (callId && enabled ? actOnAssistant(callId, action, { mayConfirm: action === 'invite' || mayConfirm }) : Promise.resolve(false));
+  const run = (action: AssistantAction) => (callId && enabled ? actOnAssistant(callId, action, { mayConfirm: action === 'invite' || (action === 'budget-resume' ? snap.view.youPay : mayConfirm) }) : Promise.resolve(false));
   const view = active ? snap.view : NO_ASSISTANT(callId ?? '');
   // The role's capability, or the seat: a hiring manager or recruiter leading this interview round (ledger C-7).
   const mayInvite = can('InviteMeetingAssistant') || view.seatLeadMayInvite === true;
@@ -224,7 +226,7 @@ export function useMeetingAssistant(callId: string | null): MeetingAssistantHand
     },
     clearError: () => publish(slot, { error: null }),
     controls: assistantControls({ enabled, inCall: !!callId, canInvite: mayInvite, view }),
-    invite: () => run('invite'), pause: () => run('pause'), resume: () => run('resume'),
+    invite: () => run('invite'), pause: () => run('pause'), resume: () => run('resume'), budgetResume: () => run('budget-resume'),
     dismiss: () => run('dismiss'),
     confirmingDismiss: active && snap.confirmingDismiss && assistantPresent(view),
     askDismiss: () => publish(slot, { confirmingDismiss: true }),

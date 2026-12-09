@@ -69,7 +69,9 @@ it('defaults the caption id, speaker name and time, and keeps offsets and overla
   expect(l!.captionId).toHaveLength(24);
 });
 
-it('a request split across lines becomes one pending request once the speaker goes quiet', async () => {
+it('a request split across lines is found once the speaker goes quiet, and is not counted here (the turn owner counts it, audit C-2)', async () => {
+  const found: string[] = [];
+  intake.onEvents(async (_c, events) => { for (const e of events) if (e.type === 'request') found.push(e.text); });
   await inject('u-vera', 'we are done. Milo, please.');
   now += 1000;
   await inject('u-vera', 'write up a short incident summary and');
@@ -79,8 +81,9 @@ it('a request split across lines becomes one pending request once the speaker go
   now += 1500;
   await intake.tick();
   const r = await get();
-  expect(r.requests).toBe(1);
-  expect(r.pendingRequests[0]).toMatchObject({ askedBy: 'u-vera', lines: [1, 2, 3], text: 'please. write up a short incident summary and assign it to Priya.' });
+  expect(found).toEqual(['please. write up a short incident summary and assign it to Priya.']);
+  expect(r.requests).toBe(0);
+  expect(r.pendingRequests).toEqual([]);
 });
 
 it('"Milo, stop listening" pauses as that speaker; "Milo, leave" dismisses and stops listening', async () => {

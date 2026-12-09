@@ -51,6 +51,8 @@ export interface ActDeps {
   /** Runs a catalogue tool as the asker (orchestrator.ts gives the meeting turn). Absent: catalogue tools are not served (`skipped: 'catalogue'`). */
   runCatalogue?: (call: PolicyCall, askedBy: string, name: string, args: Record<string, unknown>, writes: boolean) => Promise<CatalogueRun | null>;
   now?: () => number;
+  /** A tool call refused for the asker (not offered, not allowed): counted in the call's refused calls (`refusedCalls`). */
+  refused?: () => void;
 }
 
 const SEEN_MAX = 2000;
@@ -91,9 +93,12 @@ export async function act(input: ActInput, deps: ActDeps = {}): Promise<ActResul
   }
 
   const name = decision.tool;
-  if (!decision.offered.includes(name)) return cannotHelp();
+  const refuse = (): ActResult => { try { deps.refused?.(); } catch { /* a count never stops the turn */ } return cannotHelp(); };
+  // Decide already turned a call to a tool it did not offer into cannot_help (`reason: 'not-offered'`): still a refused call.
+  if (decision.reason === 'not-offered') { note('not-offered', name); return refuse(); }
+  if (!decision.offered.includes(name)) { note('not-offered', name); return refuse(); }
   if (isCoreTool(name)) {
-    if (!coreToolsFor(policy, call, role).includes(name)) { note('not-allowed', name); return cannotHelp(); }
+    if (!coreToolsFor(policy, call, role).includes(name)) { note('not-allowed', name); return refuse(); }
     if (name === 'stay_silent') { note('silent', name); return { tool: name, line: null, logged: false, effect: null, action: null }; }
     if (name === 'cannot_help') return cannotHelp();
     note('effect', name);
@@ -103,7 +108,7 @@ export async function act(input: ActInput, deps: ActDeps = {}): Promise<ActResul
   // A tenant tool: the tenant must still give it to this person now (the list Decide offered may be a moment old).
   const tools = await policy.toolsFor(call, { userId: sentence.who, role }).catch(() => []);
   const tool = tools.find((t) => t.name === name);
-  if (!tool) { note('not-allowed', name); return cannotHelp(); }
+  if (!tool) { note('not-allowed', name); return refuse(); }
   if (tool.writes && input.isCurrent && !input.isCurrent()) { note('stale', name); return nothing('stale'); }
   if (tool.kind === 'catalogue') {
     if (!deps.runCatalogue) { note('catalogue', name); return nothing('catalogue'); }

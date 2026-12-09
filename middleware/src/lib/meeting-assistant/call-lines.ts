@@ -15,37 +15,15 @@ export abstract class CallLines extends CallLifecycle {
     return !!run && !run.finished && run.speech.speakingAt(this.now());
   }
 
-
-
-
-
   // -------------------------------------------------------------------------------------------------------------
-  // What the session says
-
-
-
-
-
-
-
-
-
-
-
-
-
-  // -------------------------------------------------------------------------------------------------------------
-  // The detector's requests (and pause or dismiss spoken in the call)
+  // Pause or dismiss spoken in the call (the detector's commands). Its requests answer nothing and count nothing: the turn owner
+  // judges every sentence as it is said, and counts each request when it admits it (`admitRequest`).
 
   protected async onDetector(callId: string, events: DetectorEvent[], applied: ReadonlySet<DetectorEvent> = new Set()): Promise<void> {
     const run = this.runs.get(callId);
     if (!run) return;
     for (const e of events) {
-      if (e.type === 'request') {
-        // Hands-free: the rules judged this sentence as it was said (turn/rules.ts: a held answer is a `fixed` verdict, a
-        // request is routed to the model), so the stored line's detector answers nothing; it still counts toward the cap below.
-        await this.noticeRequestCap(callId);
-      } else if (e.type === 'command') {
+      if (e.type === 'command') {
         // Only a command that moved the record is followed up (a repeat changes nothing and says nothing), through the same steps
         // as the buttons.
         if (!applied.has(e)) continue;
@@ -58,19 +36,29 @@ export abstract class CallLines extends CallLifecycle {
   }
 
   /**
-   * Past the cap Milo says so once and ignores further requests (the cap counts what the detector found); true when it is past. The
-   * cap is per listening period, as each is paid for on its own: an invitation back starts a fresh count, and its notices can be said
-   * again. A few requests before the cap is said once a period (the count only rises, so it equals that once).
+   * One request reaches the turn owner, however it came (said with the name, typed, a follow-up, held; audit C-2): it is counted here,
+   * before anything is paid for, and refused once the period has had `maxRequests` (the cap admits exactly that many, audit C-8).
+   * Past it Milo says so once. The cap is per listening period, as each is paid for on its own: an invitation back starts a fresh
+   * count, and its notices can be said again. A few requests before the cap is said once a period (the count only rises).
    */
-  protected async noticeRequestCap(callId: string): Promise<boolean> {
+  protected async admitRequest(callId: string, request: { who: string; text: string; sentenceId: string; atMs: number }): Promise<boolean> {
     const record = await this.store.get(callId);
     if (!record) return false;
-    if (await this.pastRequestCap(callId, record)) return true;
-    if (periodRequests(record) === assistantLimits().maxRequests - REQUESTS_WARNING_LEFT) await postNoticeQuietly(callId, requestsLeftNotice(periodOf(record)));
-    return false;
+    const max = assistantLimits().maxRequests;
+    if (periodRequests(record) >= max) {
+      if (!sessionOf(record).limitNoticed) {
+        await this.store.patchSession(callId, { limitNoticed: true });
+        await postNoticeQuietly(callId, requestLimitNotice(periodOf(record)));
+      }
+      return false;
+    }
+    const at = this.now();
+    await this.store.addRequest(callId, { id: `rq-${request.sentenceId}`, askedBy: request.who, text: request.text.slice(0, 500), lines: [], startedAt: at, endedAt: at });
+    if (periodRequests(record) + 1 === max - REQUESTS_WARNING_LEFT) await postNoticeQuietly(callId, requestsLeftNotice(periodOf(record)));
+    return true;
   }
 
-  /** Is the call past its request cap this period? Past it, the cap notice is posted once (no "requests left" warning here). */
+  /** Has the call admitted more requests than its cap this period (never, through `admitRequest`)? Past it, the cap notice is posted once. */
   protected async pastRequestCap(callId: string, known?: AssistantRecord): Promise<boolean> {
     const record = known ?? await this.store.get(callId);
     if (!record || periodRequests(record) <= assistantLimits().maxRequests) return false;
@@ -85,10 +73,8 @@ export abstract class CallLines extends CallLifecycle {
   // A typed request in the call chat (after the message is stored; the caller never waits for this)
 
   /**
-   * A seated person typed a message to Milo. On the turn owner it is the person's finished sentence. A session that takes text (the scripted one) gets it as the person's own
-   * line, so the detector and the name lock treat it like speech; one that cannot (the real one) is told once per person
-   * per listening stretch (again after a resume or an invitation back), in chat, that only spoken requests are heard. While
-   * Milo is paused the person is told so, once per pause.
+   * A seated person typed a message to Milo: the turn owner takes it as the person's finished sentence, so it is admitted, counted
+   * against the cap and held for exactly as a spoken one. While Milo is paused the person is told so, once per pause.
    */
   async onTypedMessage(callId: string, userId: string, text: string): Promise<void> {
     const run = this.runs.get(callId);

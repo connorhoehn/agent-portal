@@ -1,9 +1,9 @@
 // Milo's per-unit meters (ledger M-5, audit F8): transcription seconds, speech characters and Decide tokens.
 //
-// Listening (the voice's minutes) and delegated tokens are held at the invite and booked at settlement (spend.ts). These three
-// are spent along the way, by the hands-free listening side (one transcription stream per consenting person), Speak (each line
-// sent to the text-to-speech model) and Decide (one text-model call per final sentence). Each is booked as its own ledger row
-// after it is spent, never held first:
+// These rows are what a Milo call costs (no speech-to-speech session runs, so listening itself books nothing; spend.ts). They are
+// spent along the way, by the hands-free listening side (one transcription stream per consenting person), Speak (each line sent to
+// the text-to-speech model) and Decide (one text-model call per admitted request). Each is booked as its own ledger row after it
+// is spent:
 //
 //   ma:<callId>:transcribe:<key>   streamed seconds, flushed every TRANSCRIBE_FLUSH_MS of audio and when a person's stream or
 //                                  the listening side closes
@@ -14,10 +14,10 @@
 // the call's initiative, under `meeting_assistant`; on an interview call the `interviews` source, where the `ma:<callId>` prefix
 // ties the row to its interview (interviews/spend.ts `callOfMeetingSourceId`) and so counts against the interview and opening caps.
 //
-// Never blocking: a meter is fire-and-forget, a failure is logged, and nothing here refuses or stops anything. When the money runs
-// out, Milo stops the way it already does for its other spend: the invite's hold buys the call's listening ceiling, and at the
-// ceiling Milo leaves with a notice and the call stays up (orchestrator.ts); in an interview, each spoken line holds against the
-// interview's cap first and a refused hold leaves the words in the chat unsaid (interviews/speak), and these rows count toward it.
+// A meter never blocks: it is fire-and-forget and a failure is logged. The gates are elsewhere: the invite holds what the call can
+// spend to its ceiling at these rates (spend.ts `callHoldUsd`); every turn holds TURN_HOLD_USD before its Decide call and a refused
+// turn hold pauses Milo for budget, which also stops the transcription streams (call-lifecycle.ts `budgetPause`, audit C-3); in an
+// interview each turn and each line holds against the interview's cap first, and these rows count toward it.
 // A call with no Milo record names no payer: the row is skipped.
 //
 // Rates: lib/model-prices-defaults.ts (MILO_TRANSCRIBE_USD_PER_MINUTE, MILO_TTS_USD_PER_1M_CHARS, the Decide model's row), each an

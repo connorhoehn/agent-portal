@@ -30,6 +30,12 @@ export interface SpeakRequest {
   line: SpokenLine;
   /** The line was already logged by whoever produced it (a server tool's family log): the row id, or null when it gave none. */
   logged?: { rowId: string | null };
+  /**
+   * The line's money is already held by the caller, who releases it (a turn's hold, taken before Decide; words a tenant held before
+   * asking them said): true, the line is said without a second hold; false, there is no money for it (the call's voice is off or
+   * the hold was refused) and it goes to the chat only. Absent: the policy's `holdSpeech` is asked here.
+   */
+  held?: boolean;
 }
 
 export interface SpeakResult {
@@ -93,7 +99,9 @@ async function run(req: SpeakRequest, deps: SpeakDeps, stopSignal: AbortSignal):
   const sleep = deps.sleep ?? realSleep;
   const result: SpeakResult = { outcome: 'unspoken', rowId: null, playStartMs: null, playEndMs: null, tts: null };
 
-  const hold = policy.holdSpeech ? await policy.holdSpeech(call, line).catch(() => null) : { release: async () => {} };
+  const noHold = { release: async () => {} };
+  const hold = req.held !== undefined ? (req.held ? noHold : null)
+    : policy.holdSpeech ? await policy.holdSpeech(call, line).catch(() => null) : noHold;
   try {
     if (req.logged) result.rowId = req.logged.rowId;
     else {

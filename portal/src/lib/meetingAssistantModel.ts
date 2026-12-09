@@ -57,6 +57,10 @@ export interface AssistantView {
   period: number;
   /** Whether this person gets the hold button while Milo listens (the call's rules route them). Every listening call is hands-free. */
   mayHold: boolean;
+  /** Milo paused itself because the payer's budget can't cover another answer: nothing is heard or decided until the payer resumes it or the budget returns. */
+  budgetPaused: boolean;
+  /** This person pays for Milo in this call (only they can resume it after a pause for budget). */
+  youPay: boolean;
   /**
    * The server says this person leads the interview round this call belongs to while working as a hiring manager or recruiter
    * who also holds `interviewer` (ledger C-7): they may invite Milo here though their role's capabilities have no invite.
@@ -106,6 +110,8 @@ export function parseAssistantState(callId: string, body: unknown): AssistantVie
     youAckedBefore: b['youAckedBefore'] === true,
     ...wordingOf(b['minutesWording']),
     mayHold: phase === 'listening' && b['mayHold'] === true,
+    budgetPaused: present(phase) && b['budgetPaused'] === true,
+    youPay: b['youPay'] === true,
     ...(b['seatLeadMayInvite'] === true ? { seatLeadMayInvite: true } : {}),
     period: typeof b['period'] === 'number' && Number.isInteger(b['period']) && b['period'] >= 1 ? b['period'] : 1,
     openRequests: present(phase) ? list(b['openRequests'], (r) => {
@@ -167,6 +173,7 @@ export const INVITE_HINT = `${ASSISTANT_NAME} listens to this call and answers w
 /** The state in words, for the call bar and the roster line. Null when there is nothing to say. */
 export function assistantStateWords(v: AssistantView): string | null {
   if (v.phase === 'invited') return `${ASSISTANT_NAME} is joining`;
+  if (v.phase === 'listening' && v.budgetPaused) return `${ASSISTANT_NAME} is paused for budget`;
   if (v.phase === 'listening' && v.hearing === 'connecting') return `${ASSISTANT_NAME} is connecting`;
   if (v.phase === 'listening' && v.hearing === 'no-audio') return `${ASSISTANT_NAME} cannot hear the call`;
   if (v.phase === 'listening') return `${ASSISTANT_NAME} is listening`;
@@ -227,8 +234,8 @@ const usd = (v: number): string => `$${v < 1 ? v.toFixed(2) : v.toFixed(2).repla
  * The over-budget ask for Milo's time, saying what is bought and by whom: "Inviting Milo holds up to $3 of your budget for 60 minutes of
  * listening, which goes past it by $1.50. Go ahead anyway?" Missing figures drop their clause; the question stays.
  */
-export function budgetAskWords(action: 'invite' | 'extend' | 'resume', b: { estimateUsd: number | null; remainingUsd: number | null; seconds: number | null }): { title: string; detail: string } {
-  const lead = action === 'invite' ? `Inviting ${ASSISTANT_NAME}` : action === 'extend' ? `Extending ${ASSISTANT_NAME}'s time` : `Resuming ${ASSISTANT_NAME}`;
+export function budgetAskWords(action: 'invite' | 'extend' | 'resume' | 'budget-resume', b: { estimateUsd: number | null; remainingUsd: number | null; seconds: number | null }): { title: string; detail: string } {
+  const lead = action === 'invite' ? `Inviting ${ASSISTANT_NAME}` : action === 'extend' ? `Extending ${ASSISTANT_NAME}'s time` : action === 'budget-resume' ? `Each answer ${ASSISTANT_NAME} gives` : `Resuming ${ASSISTANT_NAME}`;
   const m = b.seconds !== null ? Math.round(b.seconds / 60) : null;
   const time = m === null ? '' : ` for ${m >= 1 ? `${m} ${m === 1 ? 'minute' : 'minutes'}` : 'less than a minute'} of listening`;
   const over = b.estimateUsd !== null && b.remainingUsd !== null ? Math.max(0, b.estimateUsd - Math.max(0, b.remainingUsd)) : null;
@@ -247,6 +254,8 @@ export interface AssistantControls {
   invite: boolean;
   pause: boolean;
   resume: boolean;
+  /** Resume after a pause for budget: only the person who pays. */
+  budgetResume: boolean;
   dismiss: boolean;
   /** This person has not acknowledged yet: Milo cannot hear them, and the mark says so and offers the acknowledgement. */
   acknowledge: boolean;
@@ -260,7 +269,7 @@ export interface AssistantControls {
 
 /** What the call bar offers. Invite needs the capability; pause, resume and dismiss are for everyone in the call. */
 export function assistantControls(input: { enabled: boolean; inCall: boolean; canInvite: boolean; view: AssistantView }): AssistantControls {
-  const off: AssistantControls = { hidden: true, invite: false, pause: false, resume: false, dismiss: false, acknowledge: false, extend: false, left: false, inviteAgain: false };
+  const off: AssistantControls = { hidden: true, invite: false, pause: false, resume: false, budgetResume: false, dismiss: false, acknowledge: false, extend: false, left: false, inviteAgain: false };
   if (!input.enabled || !input.inCall) return off;
   const { phase } = input.view;
   if (phase === 'loading') return { ...off, hidden: false };
@@ -269,6 +278,7 @@ export function assistantControls(input: { enabled: boolean; inCall: boolean; ca
     invite: phase === 'none' && input.canInvite,
     pause: phase === 'listening' || phase === 'invited',
     resume: phase === 'paused',
+    budgetResume: phase === 'listening' && input.view.budgetPaused && input.view.youPay,
     dismiss: assistantPresent(input.view),
     acknowledge: assistantPresent(input.view) && input.view.youMustAck,
     // Not offered at the call's hard maximum, where it would only fail.

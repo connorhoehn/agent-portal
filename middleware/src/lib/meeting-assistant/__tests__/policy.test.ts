@@ -154,19 +154,22 @@ describe('the default policy answers what the code decided before the seam', () 
   });
 });
 
-describe('settling the ledger asks the call\'s policy whose money it was', () => {
+describe('settling asks the call\'s policy whose hold it was, and books no row (audit C-1)', () => {
   beforeEach(() => jest.mocked(recordSpend).mockClear());
-  const settle = (record: AssistantRecord) => realSpend.settle({ record, usageSeconds: 120, tokens: { input: 0, output: 0, cached: 0 }, sessionKind: 'scripted', listeningSeconds: 120 });
+  const settle = async (record: AssistantRecord) => {
+    const holds = await import('../../../providers/spend-holds.js');
+    const spy = jest.spyOn(holds, 'releaseHoldsForSource').mockResolvedValue(1);
+    try { await realSpend.settle({ record }); return spy.mock.calls; } finally { spy.mockRestore(); }
+  };
 
-  it('books against the inviter on the initiative under meeting_assistant by default', async () => {
-    await settle(rec());
-    expect(recordSpend).toHaveBeenCalledTimes(1);
-    expect(jest.mocked(recordSpend).mock.calls[0]![0]).toMatchObject({ source: 'meeting_assistant', actorId: 'u-alice', initiativeId: 'p-auth', sourceId: 'ma:call-1' });
+  it('releases the inviter\'s hold under meeting_assistant by default, and books nothing for listening', async () => {
+    expect(await settle(rec())).toEqual([['meeting_assistant', 'ma:call-1']]);
+    expect(recordSpend).not.toHaveBeenCalled();
   });
 
-  it('books against the payer a family\'s policy names', async () => {
+  it('releases the hold under the payer a family\'s policy names', async () => {
     unregister.push(registerMeetingAssistantPolicy('orgiq:initiative', stub({ payer: () => ({ actorId: 'u-owner', initiativeId: 'p-budget', source: 'voice_session' }) })));
-    await settle(rec());
-    expect(jest.mocked(recordSpend).mock.calls[0]![0]).toMatchObject({ source: 'voice_session', actorId: 'u-owner', initiativeId: 'p-budget' });
+    expect(await settle(rec())).toEqual([['voice_session', 'ma:call-1']]);
+    expect(recordSpend).not.toHaveBeenCalled();
   });
 });

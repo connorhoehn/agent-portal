@@ -71,7 +71,7 @@ export function AssistantBarControls() {
   // in place of Invite. Null in any other call, so a work call's Invite is unchanged.
   const miloBlock = useInterviewRoomMiloBlock(interviewLobby);
   const { view, busy } = assistant;
-  const controls = panelSeat ? { ...assistant.controls, invite: false, pause: false, resume: false, dismiss: false, extend: false, inviteAgain: false } : assistant.controls;
+  const controls = panelSeat ? { ...assistant.controls, invite: false, pause: false, resume: false, budgetResume: false, dismiss: false, extend: false, inviteAgain: false } : assistant.controls;
   const canSetVoice = assistant.canSetVoice && !panelSeat;
   const noticeClosed = useAssistantNoticeHidden(noticeKey(callId, view.period));
   const voice = useAssistantVoice(callId, assistant.view);
@@ -130,6 +130,8 @@ export function AssistantBarControls() {
         ...(controls.acknowledge ? [{ label: 'Acknowledge', description: `${ASSISTANT_NAME} cannot hear you until you do`, icon: <CheckIcon size={14} />, onSelect: () => void assistant.acknowledge() }] : []),
         ...(controls.pause ? [{ label: `Pause ${ASSISTANT_NAME}`, icon: <PauseCircleIcon size={14} />, onSelect: () => void assistant.pause() }] : []),
         ...(controls.resume ? [{ label: `Resume ${ASSISTANT_NAME}`, icon: <PlayCircleIcon size={14} />, onSelect: () => void assistant.resume() }] : []),
+        // Paused for budget: only the payer resumes it; past their budget the bar asks before going ahead.
+        ...(controls.budgetResume ? [{ label: `Resume ${ASSISTANT_NAME}`, description: 'Answers are charged to your budget', icon: <PlayCircleIcon size={14} />, onSelect: () => void assistant.budgetResume() }] : []),
         ...(voiceMenu && canSetVoice ? [{ label: view.voice ? `Turn ${ASSISTANT_NAME}'s voice off` : `Turn ${ASSISTANT_NAME}'s voice on`, description: view.voice ? `${ASSISTANT_NAME}'s voice is on in this call` : `${ASSISTANT_NAME} answers aloud when asked`, icon: <SpeakerIcon size={14} />, onSelect: () => void assistant.setVoice(!view.voice) }] : []),
         ...(voiceMenu ? [{ label: voice.muted ? `Unmute ${ASSISTANT_NAME} for me` : `Mute ${ASSISTANT_NAME} for me`, description: 'Only for you, in this call', icon: <SpeakerIcon size={14} />, onSelect: () => voice.setMuted(!voice.muted) }] : []),
         // What one extend buys and whose budget holds it; not offered at the call's hard maximum (controls.extend).

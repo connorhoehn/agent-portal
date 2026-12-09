@@ -83,10 +83,15 @@ export interface TurnOwnerDeps {
   decide?: DecideDeps;
   act?: ActDeps;
   /**
-   * May this sentence be decided at all (the call's request cap, ledger M-6)? Checked before Decide, so a call past its cap spends
-   * nothing on any sentence, catalogue tool or not. False: the turn ends quietly (the caller posts the cap notice). Absent: yes.
+   * May this request be decided at all (the call's request cap, ledger M-6)? Asked once for every request, however it came (said
+   * with the name, typed, a follow-up, held), before anything is paid for; the answer counts it. A sentence merged into the same
+   * request is not asked again. False: the turn ends quietly (the caller posts the cap notice). Absent: yes.
    */
-  admit?: (who: string) => Promise<boolean>;
+  admit?: (request: { who: string; text: string; sentenceId: string; atMs: number }) => Promise<boolean>;
+  /** The turn's money was refused (the policy's `holdTurn`): nothing was decided. The caller pauses Milo for budget. */
+  onBudget?: (who: string) => void;
+  /** Has the payer gone ahead past their own budget for this call (the confirm band)? Passed to `holdTurn`. */
+  budgetConfirmed?: () => boolean;
   /** A person's line to store: never Milo's echo, never a second lane's copy. */
   onLine?: (l: StoredLine) => void;
   nameOf?: (userId: string) => Promise<string>;
@@ -113,6 +118,10 @@ interface Turn {
   /** Its line has started to play. */
   audio: boolean;
   line: string | null;
+  /** Counted against the request cap. A sentence merged into it before its Decide call keeps the count; after it, the next Decide is counted again. */
+  admitted: boolean;
+  /** Its Decide call has been made (paid for). */
+  decided: boolean;
 }
 
 interface Final extends LaneSentence { id: string; turn: Turn | null }
@@ -125,7 +134,7 @@ export class TurnOwner implements HandsfreeRun {
   private turn: Turn | null = null;
   private queued: { s: Final; via: Via; recent: HeardLine[]; atMs: number } | null = null;
   /** After keep_listening: the words so far, waiting for the rest. */
-  private readonly waiting = new Map<string, { text: string; via: Via; timer: unknown }>();
+  private readonly waiting = new Map<string, { text: string; via: Via; timer: unknown; admitted: boolean }>();
   private recent: HeardLine[] = [];
   private lastAction: MiloAction | null = null;
   private played: PlayedLine[] = [];
@@ -323,14 +332,14 @@ export class TurnOwner implements HandsfreeRun {
     const t = this.turn;
     if (t && t.who === s.who && !t.dead && !t.audio && !t.committed) {
       this.kill(t);
-      this.open(s, `${t.text} ${s.text}`, t.via, before);
+      this.open(s, `${t.text} ${s.text}`, t.via, before, t.admitted && !t.decided);
       return;
     }
     const w = this.waiting.get(s.who);
     if (w) {
       this.deps.clock.clearTimeout(w.timer);
       this.waiting.delete(s.who);
-      this.open(s, `${w.text} ${s.text}`, w.via, before);
+      this.open(s, `${w.text} ${s.text}`, w.via, before, w.admitted);
       return;
     }
 
@@ -385,7 +394,10 @@ export class TurnOwner implements HandsfreeRun {
     if (this.turn === ot) { this.turn = null; this.floor.free(); }
     return true;
   }
-  private copyOf(s: Final): Final | null { return this.finals.find((f) => f !== s && onTwoLanes(f, s)) ?? null; }
+  /** Another lane's copy of this sentence. Words that differ by a swapped word are a copy unless both mics carried a voice of their own (audit C-11). */
+  private copyOf(s: Final): Final | null {
+    return this.finals.find((f) => f !== s && onTwoLanes(f, s, this.mics.twoVoices(f.who, s.who, Math.min(f.startMs, s.startMs), Math.max(f.endMs, s.endMs)))) ?? null;
+  }
   /** How much a person may ask for: their tools; -1 for someone the tenant gives no role. */
   private async authority(who: string): Promise<number> {
     const { call, policy } = this.deps;
@@ -399,8 +411,8 @@ export class TurnOwner implements HandsfreeRun {
 
   private kill(t: Turn): void { t.dead = true; this.unsuspend(t); }
 
-  private open(s: Final, text: string, via: Via, recent: HeardLine[]): void {
-    const turn: Turn = { who: s.who, via, text, sentence: { id: `${this.scope}/${s.id}`, who: s.who, text, atMs: s.endMs, via }, dead: false, suspended: null, committed: false, audio: false, line: null };
+  private open(s: Final, text: string, via: Via, recent: HeardLine[], admitted = false): void {
+    const turn: Turn = { who: s.who, via, text, sentence: { id: `${this.scope}/${s.id}`, who: s.who, text, atMs: s.endMs, via }, dead: false, suspended: null, committed: false, audio: false, line: null, admitted, decided: false };
     s.turn = turn;
     this.turn = turn;
     // They started again between the sentence's end and now (the transcript lags the mic): the turn waits for what they say.
@@ -422,8 +434,24 @@ export class TurnOwner implements HandsfreeRun {
 
   private async run(turn: Turn, recent: HeardLine[]): Promise<void> {
     const { call, policy } = this.deps;
-    if (this.deps.admit && !(await this.deps.admit(turn.who))) { this.trace('turn.over-cap', {}); return; }
+    // 1. The request cap: every request is counted here, the one place every path (said, typed, follow-up, held) passes before Decide.
+    if (!turn.admitted) {
+      if (this.deps.admit && !(await this.deps.admit({ who: turn.who, text: turn.text, sentenceId: turn.sentence.id, atMs: turn.sentence.atMs }))) { this.trace('turn.over-cap', {}); return; }
+      turn.admitted = true;
+    }
     if (turn.dead || this.closed) return;
+    // 2. The turn's money, before anything is paid for: it covers Decide and the line, and is released however the turn ends.
+    const hold = policy.holdTurn
+      ? await policy.holdTurn(call, { sentenceId: turn.sentence.id, askedBy: turn.who }, { confirmed: this.deps.budgetConfirmed?.() === true }).catch(() => null)
+      : { release: async () => {} };
+    if (!hold) { this.trace('turn.no-budget', {}); this.deps.onBudget?.(turn.who); return; }
+    try { await this.decideAndAct(turn, recent); } finally { await hold.release().catch(() => {}); }
+  }
+
+  private async decideAndAct(turn: Turn, recent: HeardLine[]): Promise<void> {
+    const { call, policy } = this.deps;
+    if (turn.dead || this.closed) return;
+    turn.decided = true;
     const decision = await decide({ call, policy, sentence: turn.sentence, recent, lastAction: this.lastAction }, this.deps.decide);
     await this.quietAfter(turn); // an onset in this wait suspends the turn, and the next sentence merges with it
     await this.settled(turn);
@@ -453,7 +481,8 @@ export class TurnOwner implements HandsfreeRun {
     this.floor.speaking(turn.who, turn.via);
     const line: SpokenLine = { text: result.line, askedBy: turn.who, tool: result.tool, sentenceId: turn.sentence.id };
     turn.audio = true; // from here a new sentence is a new turn, and talking over him is a barge-in
-    const said = await this.mouth.say({ call, policy: this.speakPolicy(), line, ...(result.logged ? { logged: { rowId: null } } : {}) });
+    // The turn's hold pays for the line; with the call's voice off it is posted and not said.
+    const said = await this.mouth.say({ call, policy: this.speakPolicy(), line, held: this.deps.voiceOn?.() !== false, ...(result.logged ? { logged: { rowId: null } } : {}) });
     if (this.playing?.text === line.text) this.endPlaying(said.playEndMs ?? this.now());
     if (said.outcome !== 'not-logged' && !this.floor.paused) this.floor.answered(turn.who, said.playEndMs ?? this.now());
     record(said);
@@ -477,7 +506,7 @@ export class TurnOwner implements HandsfreeRun {
     const old = this.waiting.get(turn.who);
     if (old) this.deps.clock.clearTimeout(old.timer);
     const timer = this.deps.clock.setTimeout(() => { if (this.waiting.get(turn.who)?.timer === timer) { this.waiting.delete(turn.who); this.trace('turn.rest-never-came', {}); } }, KEEP_LISTENING_MS);
-    this.waiting.set(turn.who, { text: turn.text, via: turn.via, timer });
+    this.waiting.set(turn.who, { text: turn.text, via: turn.via, timer, admitted: false }); // its Decide was paid: the rest is counted again
   }
 
   /** The tenant's log and money hold for a line; with the call's voice off no hold is asked for, so the line is posted and not said. */
@@ -658,11 +687,15 @@ export class TurnOwner implements HandsfreeRun {
     this.emit('drop', { userId, reason: 'hold-cancel', atMs: this.now() });
   }
 
-  /** Server-approved words (already logged and posted by whoever asked), said now through the same mouth, outside any turn. */
-  sayLine(text: string, askedBy: string): Promise<SpeakResult> {
+  /**
+   * Server-approved words (already logged and posted by whoever asked), said now through the same mouth, outside any turn. `held`:
+   * the caller already holds their money (an interview's approved question), so no second hold is asked for (audit C-10).
+   */
+  sayLine(text: string, askedBy: string, opts: { held?: boolean } = {}): Promise<SpeakResult> {
     this.sayNo += 1;
     const line: SpokenLine = { text, askedBy, tool: 'say', sentenceId: `say:${this.sayNo}` };
-    return this.mouth.say({ call: this.deps.call, policy: this.speakPolicy(), line, logged: { rowId: null } }).then((said) => {
+    const held = opts.held ? { held: this.deps.voiceOn?.() !== false } : {};
+    return this.mouth.say({ call: this.deps.call, policy: this.speakPolicy(), line, logged: { rowId: null }, ...held }).then((said) => {
       if (this.playing?.text === text) this.endPlaying(said.playEndMs ?? this.now());
       return said;
     });

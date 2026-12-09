@@ -3,7 +3,7 @@
 // tool-turns → call-watch, and orchestrator.ts's `AssistantRuntime` is the last of it.
 import { ASSISTANT_NAME } from './chat-types.js';
 import { nameOf, noticeText, postApprovedAnswer, postNoticeQuietly } from './chat.js';
-import { linesForModels, policyForLobby, turnPolicyOf, type PolicyCall } from './policy.js';
+import { linesForModels, payerOf, policyForLobby, turnPolicyOf, type PolicyCall } from './policy.js';
 import { TurnOwner } from './turn/turn-owner.js';
 import { OwnerSession } from './turn/owner-session.js';
 import type { TurnPolicy } from './turn/types.js';
@@ -119,7 +119,7 @@ export abstract class CallLifecycle {
       ctx, call, policy: policyForLobby(call.lobby), period: ctx.period ?? 1, session: null, sessionStartedAt: 0, callStartedAt: this.now(), sessionNo: 0, pieceNo: 0, timeline: new VoicedTimeline(),
       typedPausedNoticed: new Set(), attendanceAt: -Infinity, heartbeatAt: -Infinity,
       heardAt: -Infinity, transcribedAt: -Infinity, watchFrom: this.now(), deaf: null, usageSeconds: 0, tokens: { input: 0, output: 0, cached: 0 },
-      totals: { seconds: 0, input: 0, output: 0, cached: 0 }, stallReplacements: 0, voice: false, voiceHeld: false,
+      totals: { seconds: 0, input: 0, output: 0, cached: 0 }, stallReplacements: 0, voice: false, voiceHeld: false, budgetPaused: false, budgetConfirmed: false, budgetTriedAt: 0,
       relay: new VoiceRelay(ctx.callId, voiceChannel(ctx.callId), () => this.deps.voiceSink ?? defaultVoiceSink), playhead: 0, speech: new AssistantSpeech(), sessionKind: 'scripted', chain: Promise.resolve(), lineChain: Promise.resolve(), providerErrorCount: 0, echoLinesDropped: 0, providerErrors: [], finished: false,
       handsfree: false, owner: null, hfTurns: 0, floorSent: '', hfSeatsAt: -Infinity, hfGone: new Set(), ownerWaits: new Map(),
     };
@@ -131,6 +131,8 @@ export abstract class CallLifecycle {
       if (record) run.callStartedAt = record.invitedAt;
       if (record && ctx.lobby === undefined) { run.call = { ...call, lobby: record.lobby }; run.policy = policyForLobby(record.lobby); }
       if (ctx.period === undefined && record) run.period = periodOf(record);
+      // A new run starts unpaused for budget (its first refused turn pauses it again): a flag a dead run left is cleared.
+      if (record && sessionOf(record).budgetPaused) await this.store.patchSession(ctx.callId, { budgetPaused: false });
     } catch { /* off, period 1 */ }
     // The call's policy is settled now: one with the turn contract is heard and answered by the turn owner for the run's whole life.
     run.handsfree = !!this.deps.handsfree && turnPolicyOf(run.policy) !== null;
@@ -263,12 +265,7 @@ export abstract class CallLifecycle {
     const offEvents = intake.onEvents((callId, events, applied) => this.onDetector(callId, events, applied));
     // A spoken dismiss: whoever holds a seat is recorded as present before the record becomes `left` (as the Dismiss button does).
     const offLeave = intake.onBeforeDismiss(async (callId) => { if (this.isRunning(callId)) await this.snapshotAttendance(callId); });
-    // The call's family knows some requests whole by their words (its fixed phrases): those need no wait for more words.
-    const offWhole = intake.onWholeRequest(async (callId, request) => {
-      const run = this.runs.get(callId);
-      return !!run && !run.finished && !!run.policy.wholeRequest && (await run.policy.wholeRequest(run.call, request));
-    });
-    this.unsubscribeIntake = () => { offEvents(); offLeave(); offWhole(); };
+    this.unsubscribeIntake = () => { offEvents(); offLeave(); };
     this.unsubscribeLines?.();
     this.unsubscribeLines = this.deps.watcher ? intake.onStored((line) => { if (this.isRunning(line.callId)) this.deps.watcher?.onLine(line); }) : null;
   }
@@ -299,6 +296,8 @@ export abstract class CallLifecycle {
     // opens nothing with the provider (turn/owner-session.ts), so nothing is kept alive or billed.
     const turnPolicy = run.handsfree ? turnPolicyOf(run.policy) : null;
     if (!turnPolicy) throw new Error('this call has no turn owner: its policy has no turn contract or no listening side is available');
+    // No listening side: nothing could hear the call, so no session opens (a listening call that hears nothing would still run its clock).
+    if (!this.deps.handsfree) throw new Error('this call has no turn owner: no listening side is available');
     if (run.owner) await this.endHandsfree(run);
     const session: LiveMeetingSession = new OwnerSession();
     run.sessionNo += 1; run.pieceNo = 0; run.timeline = new VoicedTimeline();
@@ -309,18 +308,72 @@ export abstract class CallLifecycle {
     run.sessionStartedAt = this.now();
     run.heartbeatAt = -Infinity; // the first tick writes one at once
     run.watchFrom = run.sessionStartedAt; // a new session is given its own minute
-    const owner = turnPolicy ? this.startTurnOwner(run, turnPolicy) : null;
-    // The mixer's clock starts with the session's: its frames are the provider's audio timeline, and the timeline below is fed on it.
+    // Paused for budget: the session slot opens, but no turn owner (nothing is transcribed or decided) until the budget allows a turn.
+    if (!run.budgetPaused) this.attachOwner(run, turnPolicy);
+  }
+
+  /** A turn owner for the open session, and the call's audio fed to it per person (the listening side). */
+  protected attachOwner(run: CallRun, turnPolicy: TurnPolicy): void {
+    const owner = this.startTurnOwner(run, turnPolicy);
+    if (!owner) throw new Error('this call has no turn owner: no listening side is available');
+    // The mixer's clock starts with the owner's: its frames are the audio timeline, and the timeline below is fed on it.
     this.deps.audio?.attach(run.ctx.callId, {
-      // The turn owner hears per person (the listening side); otherwise the room mix is what the session hears.
-      append: (pcm) => { try { if (owner) owner.sink.append(pcm); else run.session?.appendAudio(pcm); } catch { /* the close handler reports it */ } },
+      append: (pcm) => { try { owner.sink.append(pcm); } catch { /* the close handler reports it */ } },
       placed: (userId, pcm, atMs) => {
         run.heardAt = this.now();
         if (run.deaf?.kind === 'audio') run.deaf = null;
         run.timeline.feed(userId, pcm, OUT_RATE, atMs);
-        owner?.sink.placed(userId, pcm, atMs);
+        owner.sink.placed(userId, pcm, atMs);
       },
     });
+  }
+
+  /**
+   * The payer's money could not cover the next turn (audit C-3): Milo decides nothing and stops paid listening (the turn owner and its
+   * per-person transcription close; the audio tap stays armed, and the call's clock runs on), and says so once in the chat, unpaid
+   * and not spoken. The bar shows it (`session.budgetPaused`). Only the payer lifts it (the route's budget resume), or the budget
+   * returning (the watch tries a turn hold every BUDGET_RETRY_MS).
+   */
+  async budgetPause(callId: string): Promise<void> {
+    const run = this.runs.get(callId);
+    if (!run || run.finished || run.budgetPaused) return;
+    run.budgetPaused = true; run.budgetTriedAt = this.now();
+    await this.serial(run, async () => { if (run.owner) await this.endHandsfree(run); });
+    trace('budget.paused', {});
+    await this.store.patchSession(callId, { budgetPaused: true }, { period: run.period }).catch(() => null);
+    const record = await this.store.get(callId).catch(() => null);
+    const payer = record ? payerOf(record).actorId : null;
+    await postNoticeQuietly(callId, noticeText.budgetPaused(payer ? await this.nameIn(run, payer) : null));
+  }
+
+  /** Would the payer's money cover a turn now? A turn hold is taken through the call's own policy and given back at once. */
+  async budgetTry(callId: string, confirmed = false): Promise<boolean> {
+    const run = this.runs.get(callId);
+    if (!run || run.finished) return false;
+    const policy = run.handsfree ? turnPolicyOf(run.policy) : null;
+    if (!policy?.holdTurn) return true;
+    const hold = await policy.holdTurn(run.call, { sentenceId: `budget-${this.now().toString(36)}`, askedBy: '' }, { confirmed }).catch(() => null);
+    if (!hold) return false;
+    await hold.release().catch(() => {});
+    return true;
+  }
+
+  /**
+   * Lift a budget pause: a turn owner listens again. `confirmed`: the payer went ahead past their own budget, so every turn hold from
+   * now on is taken with their confirmation. The caller has checked the budget (a turn hold taken and given back). False when the run
+   * is not paused for budget.
+   */
+  async budgetResume(callId: string, opts: { confirmed?: boolean } = {}): Promise<boolean> {
+    const run = this.runs.get(callId);
+    if (!run || run.finished || !run.budgetPaused) return false;
+    if (opts.confirmed) run.budgetConfirmed = true;
+    run.budgetPaused = false;
+    const turnPolicy = run.handsfree ? turnPolicyOf(run.policy) : null;
+    await this.serial(run, async () => { if (run.session && !run.owner && turnPolicy) this.attachOwner(run, turnPolicy); });
+    trace('budget.resumed', { confirmed: run.budgetConfirmed });
+    await this.store.patchSession(callId, { budgetPaused: false }, { period: run.period }).catch(() => null);
+    await postNoticeQuietly(callId, noticeText.budgetResumed());
+    return true;
   }
 
   /** Stop the turn owner and close its listening side (the session slot is closed by its own path). */
@@ -364,9 +417,12 @@ export abstract class CallLifecycle {
       nameOf: (userId) => nameOf(userId),
       onPause: (by) => quietly(moved('paused', by)),
       onLeave: (by) => quietly(moved('left', by)),
-      act: { runCatalogue: (_c, by, name, args) => this.runCatalogueTurn(run, by, name, args) },
-      // The request cap stops every turn before Decide is paid for, not only a catalogue tool's (ledger M-6, seam 6).
-      admit: async () => !(await this.pastRequestCap(callId)),
+      act: { runCatalogue: (_c, by, name, args) => this.runCatalogueTurn(run, by, name, args), refused: () => { void this.store.bumpRefused(callId).catch(() => undefined); } },
+      // Every request is counted and the cap stops it before Decide is paid for, not only a catalogue tool's (ledger M-6; audit C-2).
+      admit: (request) => this.admitRequest(callId, request),
+      // The payer's money could not cover a turn: nothing was decided, and Milo pauses for budget (audit C-3).
+      onBudget: () => quietly(this.budgetPause(callId)),
+      budgetConfirmed: () => run.budgetConfirmed,
       trace: (event, data) => trace(event, data as Parameters<typeof trace>[1]),
     });
     owner.on('state', () => { void this.pushFloor(run); });
@@ -554,13 +610,16 @@ export abstract class CallLifecycle {
     return (await this.sayHeldTextWhy(callId, text, by)).outcome;
   }
 
-  /** `sayHeldText` with why the words were not relayed, for a caller that tells the asker (interviews' "Have Milo ask" receipt). */
   /** The call's hands-free run (hold press / release / cancel, the floor for the surface), or null when the call is not hands-free now. */
   handsfreeRun(callId: string): HandsfreeRun | null {
     const run = this.runs.get(callId);
     return run && !run.finished ? run.owner : null;
   }
 
+  /**
+   * `sayHeldText` with why the words were not relayed, for a caller that tells the asker (interviews' "Have Milo ask" receipt). The
+   * caller holds the words' money before asking (interviews/speak `sayLogged`), so no second hold is taken here (audit C-10).
+   */
   async sayHeldTextWhy(callId: string, text: string, by: string, _opts?: SayOptions): Promise<SayResult> {
     const run = this.runs.get(callId);
     if (!run || run.finished) return { outcome: 'no-call', why: null };
@@ -569,7 +628,7 @@ export abstract class CallLifecycle {
     // (paused, or between sessions) nothing can be said: paused says so.
     const off: SayWithheldWhy | null = !words ? 'empty' : !run.voice ? 'voice-off' : run.voiceHeld || !run.owner ? 'paused' : null;
     if (off || !run.owner) { trace('voice.approved', { decision: 'chat', why: off ?? 'paused' }); return { outcome: 'posted', why: off ?? 'paused' }; }
-    const said = await run.owner.sayLine(words, by);
+    const said = await run.owner.sayLine(words, by, { held: true });
     return said.outcome === 'spoken' ? { outcome: 'spoken', why: null } : { outcome: 'posted', why: said.why === 'no-hold' ? 'refused' : said.why === 'stopped' ? 'not-relayed' : 'no-audio' };
   }
 
@@ -581,7 +640,7 @@ export abstract class CallLifecycle {
 
   // Defined by the later layers of the chain (call-lines.ts, tool-turns.ts, call-watch.ts) and called from this one.
   protected abstract onDetector(callId: string, events: DetectorEvent[], applied?: ReadonlySet<DetectorEvent>): Promise<void>;
-  protected abstract pastRequestCap(callId: string, known?: AssistantRecord): Promise<boolean>;
+  protected abstract admitRequest(callId: string, request: { who: string; text: string; sentenceId: string; atMs: number }): Promise<boolean>;
   protected abstract runCatalogueTurn(run: CallRun, asker: string, name: string, args: Record<string, unknown>): Promise<CatalogueRun | null>;
   protected abstract expireOpenTurns(run: CallRun, readsOnly: boolean, cause: ExpiryCause): Promise<void>;
   protected abstract snapshotAttendance(callId: string): Promise<void>;

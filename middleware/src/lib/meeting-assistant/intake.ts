@@ -174,10 +174,9 @@ export class LineIntake {
   private async applyEvents(callId: string, events: DetectorEvent[]): Promise<Set<DetectorEvent>> {
     const applied = new Set<DetectorEvent>();
     for (const e of events) {
-      if (e.type === 'request') {
-        await this.store.addRequest(callId, { id: `rq-${e.lines[0]}-${e.lines[e.lines.length - 1]}`, askedBy: e.askedBy, text: e.text,
-          lines: e.lines, startedAt: e.startedAt, endedAt: e.endedAt });
-      } else if (e.type === 'command') {
+      // A request the counter finds is not counted here: the turn owner counts every request as it admits it (call-lines.ts
+      // `admitRequest`), typed and follow-up ones too, so counting the stored line's request as well would count it twice.
+      if (e.type === 'command') {
         const change = e.command === 'pause'
           ? { from: ['listening'] as const, to: 'paused' as const }
           : { from: ['invited', 'listening', 'paused'] as const, to: 'left' as const };

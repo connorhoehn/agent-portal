@@ -273,3 +273,15 @@ test('S-6: someone outside a live call is told Milo is in it, and nothing when i
   assert.equal(assistantInCallWords({}), null);
   assert.equal(assistantInCallWords(null), null);
 });
+
+test('C-3: paused for budget, the bar says so and only the payer is offered Resume', () => {
+  const body = { state: 'listening', budgetPaused: true, youPay: false };
+  const bystander = parseAssistantState('c1', body);
+  assert.equal(assistantStateWords(bystander), 'Milo is paused for budget');
+  assert.equal(assistantControls({ enabled: true, inCall: true, canInvite: true, view: bystander }).budgetResume, false);
+  const payer = parseAssistantState('c1', { ...body, youPay: true });
+  assert.equal(assistantControls({ enabled: true, inCall: true, canInvite: true, view: payer }).budgetResume, true);
+  const listening = parseAssistantState('c1', { state: 'listening', youPay: true });
+  assert.equal(assistantStateWords(listening), 'Milo is listening');
+  assert.equal(assistantControls({ enabled: true, inCall: true, canInvite: true, view: listening }).budgetResume, false);
+});

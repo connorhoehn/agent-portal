@@ -58,6 +58,8 @@ export const voicedSince = (timeline: VoicedTimeline, fromMs: number): number =>
 /** The most a tool call's arguments may weigh, as JSON, and the most a browser's result may weigh. */
 export const MAX_ARGS_BYTES = 4096;
 export const MAX_RESULT_BYTES = 16 * 1024;
+/** While paused for budget, the budget is tried again this often (call-watch.ts `retryBudget`). */
+export const BUDGET_RETRY_MS = 60_000;
 export const RECENT_TRANSCRIPT_MS = 5 * 60_000;
 export const RECENT_TRANSCRIPT_LINES = 60;
 
@@ -196,6 +198,12 @@ export interface CallRun {
   voice: boolean;
   /** Set the moment a pause begins and cleared when a session is open again, so no frame is relayed in between. */
   voiceHeld: boolean;
+  /** Paused for budget (call-lifecycle.ts `budgetPause`): no turn owner, so nothing is transcribed or decided; the session slot stays. */
+  budgetPaused: boolean;
+  /** The payer went ahead past their own budget for this run (the confirm band): every turn hold is taken with their confirmation. */
+  budgetConfirmed: boolean;
+  /** When the budget was last tried while paused for it (the watch tries again every BUDGET_RETRY_MS). */
+  budgetTriedAt: number;
   relay: VoiceRelay;
   /** When the last relayed frame ends playing (epoch ms): frames released together after a hold play one after another. 0 when nothing is queued to play. */
   playhead: number;

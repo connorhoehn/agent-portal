@@ -1,21 +1,24 @@
-// What listening costs (docs/meeting-assistant-design.md, decision 10). The spend source is `meeting_assistant`.
+// What a Milo call costs (docs/meeting-assistant-design.md, decision 10; ledger M-6). The spend source is `meeting_assistant`.
 //
-//   invite   reserve the ceiling's minutes at the voice rate against the INVITER, on the call's initiative when it has one
-//            (lib/spend-holds.ts reserveSpend, the same chokepoint voice uses). Refused: the invite fails with the refusal
-//            voice would give, and Milo does not join.
+// A call opens no speech-to-speech session (turn/owner-session.ts): what it really spends is booked as it is spent, one ledger
+// row per real cost, by usage-meter.ts (transcription seconds per consenting person, each Decide call's tokens, each line's speech
+// characters) and by the decision watcher and the minutes below. Listening itself costs nothing and is never booked.
+//
+//   invite   reserve what the call can spend up to its ceiling, at the meters' own rates (`callHoldUsd`: the ceiling's
+//            transcription for the people seated at the invite, plus one turn hold for every request the cap allows), against
+//            the payer (lib/spend-holds.ts reserveSpend, the same chokepoint voice uses). Refused: the invite fails with the
+//            refusal voice would give, and Milo does not join.
 //   extend   reserve the added minutes the same way, under a second source id.
-//   settle   when Milo leaves, two ledger rows keyed by the call, as lib/voice/ledger.ts books a voice session: the listening
-//            seconds (`ma:<callId>`, which settles the invite's hold) and the delegated tokens (`ma:<callId>:tokens`).
-//            Extension holds are released; the invite's hold is settled by its ledger row.
+//   settle   when Milo leaves, every listening hold is released (the invite's by its source id, the extensions by id): no row is
+//            booked for the hold, because the meter rows already carry the call's real cost.
 //
-// The provider's own seconds win (the session reports them cumulatively); with none, the seconds Milo was listening are the
-// estimate, floored at the provider's 15-second minimum. The mock world's scripted session reports elapsed seconds, so the
-// ledger shows a realistic entry without a paid call.
+// Each turn also holds TURN_HOLD_USD before Decide (`turnSpend`, below); a payer whose budget cannot cover it pauses Milo for
+// budget (call-lifecycle.ts `budgetPause`).
 //
 // Whose money it is comes from the call's policy (policy.ts `payer`): by default the inviter's, on the call's initiative, under
 // `meeting_assistant`. The callers pass the payer's person as `inviterId` and its source as `source`; settling reads it from the record.
 import type { SpendSource } from '../../providers/spend-ledger.js';
-import { MIN_BILLED_SECONDS, voiceConfig, voiceCostUsd } from '../voice/config.js';
+import { transcriptionCostUsd } from './usage-meter.js';
 import { payerOf } from './policy.js';
 import { assistantStore } from './store-select.js';
 import { periodOf, sessionOf, type AssistantRecord } from './types.js';
@@ -35,18 +38,15 @@ export interface ReserveInput {
   confirmOverUserBudget?: boolean;
   /** The spend source the call's policy charges (policy.ts `payer`); `meeting_assistant` when absent. */
   source?: SpendSource;
+  /** How many people's speech is transcribed over those seconds (at least 1). */
+  people?: number;
+  /** How many requests the hold also covers, a turn hold each (0 for an extension). */
+  requests?: number;
 }
 
 export interface SettleInput {
   record: AssistantRecord;
-  /** The provider's (or scripted) seconds, summed over the call's sessions; 0 when none reported. */
-  usageSeconds: number;
-  tokens: { input: number; output: number; cached: number };
-  /** The session that ran: only the provider's figures are `reported`. */
-  sessionKind: 'openai' | 'scripted';
-  /** What Milo was listening for, as the server counted it. */
-  listeningSeconds: number;
-  /** The ledger part to book under (0, or the part of the fresh hold a resume after a settlement reserved). */
+  /** The ledger part to settle (0, or the part of the fresh hold a resume after a settlement reserved). */
   part?: number;
 }
 
@@ -64,8 +64,7 @@ const HOLD_EXTRA_MS = 2 * 60 * 60_000;
 export const realSpend: AssistantSpend = {
   async reserve(i) {
     const { reserveSpend, HOLD_GRACE_MS, spendRefusalResponse } = await import('../spend-holds.js');
-    const cfg = voiceConfig();
-    const p75 = voiceCostUsd(i.seconds, cfg.usdPerMinute);
+    const p75 = callHoldUsd(i.seconds, i.people ?? 1, i.requests ?? 0);
     const forecast = { costUsdP75: p75, costUsdP25: Math.round((p75 / 4) * 10_000) / 10_000, confidence: 'prior' as const };
     const held = await reserveSpend({
       initiativeId: i.initiativeId, actorId: i.inviterId, source: i.source ?? 'meeting_assistant', sourceId: sourceIdFor(i.callId, i.part), forecast,
@@ -85,36 +84,27 @@ export const realSpend: AssistantSpend = {
   },
 
   async settle(i) {
-    const { recordSpend } = await import('../../providers/spend-ledger.js');
-    const { delegationCostUsd, delegationModel } = await import('../voice/ledger.js');
-    const cfg = voiceConfig();
-    const known = i.usageSeconds > 0;
-    const raw = known ? i.usageSeconds : Math.round(i.listeningSeconds);
-    const seconds = raw > 0 ? Math.max(MIN_BILLED_SECONDS, Math.ceil(raw)) : 0;
-    const reported = known && i.sessionKind === 'openai';
-    const r = i.record; const payer = payerOf(r);
-    await recordSpend({
-      source: payer.source, sourceId: sourceIdFor(r.callId, i.part ?? 0), initiativeId: payer.initiativeId, boxId: null, actorId: payer.actorId,
-      trigger: `meeting-assistant:${r.tenant}`, model: cfg.model, costUsd: voiceCostUsd(seconds, cfg.usdPerMinute),
-      costBasis: reported ? 'reported' : 'estimated', provider: 'openai',
-    });
-    if (i.tokens.input + i.tokens.output > 0) {
-      const model = delegationModel();
-      const costUsd = await delegationCostUsd(model, { inputTokens: i.tokens.input, outputTokens: i.tokens.output, cachedTokens: Math.min(i.tokens.cached, i.tokens.input), responses: 0 });
-      await recordSpend({
-        source: payer.source, sourceId: `${sourceIdFor(r.callId, i.part ?? 0)}:tokens`, initiativeId: payer.initiativeId, boxId: null, actorId: payer.actorId,
-        trigger: 'meeting-assistant-delegation', model, costUsd, costBasis: costUsd == null ? 'unknown' : reported ? 'reported' : 'estimated', provider: 'openai',
-        inputTokens: i.tokens.input, outputTokens: i.tokens.output, estimatedCostUsd: costUsd,
-      });
-    }
+    // Nothing is booked: the call's real spend is already in its meter rows. The invite's (or a fresh resume's) hold, which no row
+    // settles, is released so it stops counting against the payer.
+    const { releaseHoldsForSource } = await import('../../providers/spend-holds.js');
+    await releaseHoldsForSource(payerOf(i.record).source, sourceIdFor(i.record.callId, i.part ?? 0));
   },
 };
+
+/**
+ * What a call can spend over `seconds` of listening, at the rates its meter rows book (usage-meter.ts): every person's speech
+ * transcribed for the whole time, and one turn hold for each request the cap allows. Rounded up to the cent.
+ */
+export function callHoldUsd(seconds: number, people: number, requests: number): number {
+  const usd = transcriptionCostUsd(Math.max(0, seconds)) * Math.max(1, Math.floor(people)) + Math.max(0, Math.floor(requests)) * TURN_HOLD_USD;
+  return Math.ceil(usd * 100) / 100;
+}
 
 let spend: AssistantSpend = realSpend;
 export function assistantSpend(): AssistantSpend { return spend; }
 export function setAssistantSpend(next: AssistantSpend | null): void { spend = next ?? realSpend; }
 
-/** Listening seconds of the current ledger period as of `now`: its closed periods plus the open one. This is what a settlement bills. */
+/** Listening seconds of the current ledger period as of `now`: its closed periods plus the open one. */
 export function currentListeningSecondsOf(record: Pick<AssistantRecord, 'session'>, now: number): number {
   const s = sessionOf(record);
   return s.listeningSeconds + (s.listeningSince != null ? Math.max(0, (now - s.listeningSince) / 1000) : 0);
@@ -126,12 +116,12 @@ export function listeningSecondsOf(record: Pick<AssistantRecord, 'session'>, now
 }
 
 /**
- * Milo left: release the extension holds and book the ledger rows, once (`session.settled`). Called by the runtime when a
+ * Milo left: release the call's listening holds, once (`session.settled`). Called by the runtime when a
  * call's run ends. A failure is logged and leaves `settled` false; the hold then expires on its own. `period` is the period the run
  * served: once the record has moved to a newer one (Milo was invited back), this settles nothing, so a late stop never books an
  * earlier period's figures under the newer period's part (the invitation back settled the earlier one from the record).
  */
-export async function settleFinished(e: { callId: string; usageSeconds: number; tokens: { input: number; output: number; cached: number }; sessionKind: 'openai' | 'scripted'; period?: number }, now: number = Date.now()): Promise<void> {
+export async function settleFinished(e: { callId: string; period?: number }, _now: number = Date.now()): Promise<void> {
   const store = assistantStore();
   const record = await store.get(e.callId);
   if (!record) return;
@@ -143,7 +133,7 @@ export async function settleFinished(e: { callId: string; usageSeconds: number; 
   // record is still in the run's period.
   if (!(await store.patchSession(e.callId, { settled: true }, when))) return;
   try {
-    await assistantSpend().settle({ record, usageSeconds: e.usageSeconds, tokens: e.tokens, sessionKind: e.sessionKind, listeningSeconds: currentListeningSecondsOf(record, now), part: s.ledgerPart ?? 0 });
+    await assistantSpend().settle({ record, part: s.ledgerPart ?? 0 });
     await assistantSpend().release(s.holds);
   } catch (err) {
     await store.patchSession(e.callId, { settled: false }, when);
@@ -237,45 +227,58 @@ export function watcherSpend(): WatcherSpend { return watcherSpendImpl; }
 export function setWatcherSpend(next: WatcherSpend | null): void { watcherSpendImpl = next ?? realWatcherSpend; }
 
 // ---------------------------------------------------------------------------------------------------------------
-// A turn's hold (ledger M-6, 2C): on a Work or Social call every line Milo is about to say first holds TURN_HOLD_USD against the
-// call's payer (policy.ts `payerOf`, the same person, initiative and source the listening rows and the per-unit meters book
-// against), keyed `ma:<callId>:turn:<key>`, exactly as an interview holds each line against its cap (interviews/speak
-// `holdSpeechMoney`). The line's Decide tokens and speech characters are then booked by usage-meter.ts against the same payer, and
-// the hold is released once the line ends: the meter rows are its settlement. A refused hold (the payer's budget, a brake, the
-// initiative's allocation) leaves the line in the chat unsaid; no record for the call names no payer, so nothing is said either.
+// A turn's hold (ledger M-6, 2C; audit C-3): on a Work or Social call every turn first holds TURN_HOLD_USD against the call's payer
+// (policy.ts `payerOf`, the same person, initiative and source the per-unit meters book against), keyed `ma:<callId>:turn:<key>`,
+// before its Decide call and for as long as its line is said; a turn that ends without a line releases it too. The turn's Decide
+// tokens and speech characters are booked by usage-meter.ts, and those rows are its settlement. A refused hold (the payer's
+// budget, a brake, the initiative's allocation) decides nothing: Milo pauses for budget (call-lifecycle.ts `budgetPause`) until the
+// payer confirms past their budget (`confirmed`, the confirm band every Milo hold uses) or the budget returns.
 
-/** What one turn holds while its line is said: one Decide call and one short line of speech, rounded up. */
+/** What one turn holds from before its Decide call until its line ends: one Decide call and one short line of speech, rounded up. */
 export const TURN_HOLD_USD = 0.01;
 /** How long a turn hold lives if nothing releases it (as SPEECH_HOLD_TTL_MS: the longest say, twice). */
 export const TURN_HOLD_TTL_MS = 180_000;
 
 export const turnHoldSourceId = (callId: string, key: string): string => `${sourceIdFor(callId)}:turn:${key}`;
 
+export type TurnHoldOutcome = { ok: true; release: () => Promise<void> } | { ok: false; refusal: SpendRefusal | null };
+
 export interface TurnSpend {
   /** Hold one turn's money against the call's payer: its release, or null when refused (or when no record names a payer). */
-  hold(callId: string, key: string): Promise<{ release: () => Promise<void> } | null>;
+  hold(callId: string, key: string, opts?: { confirmed?: boolean }): Promise<{ release: () => Promise<void> } | null>;
+}
+
+/** One turn hold, with the refusal the spend chokepoint gave (null: no record, or a broken money door). */
+export async function reserveTurn(callId: string, key: string, opts?: { confirmed?: boolean }): Promise<TurnHoldOutcome> {
+  try {
+    const record = await assistantStore().get(callId);
+    if (!record) return { ok: false, refusal: null };
+    const payer = payerOf(record);
+    const { reserveSpend, HOLD_GRACE_MS, spendRefusalResponse } = await import('../spend-holds.js');
+    const forecast = { costUsdP75: TURN_HOLD_USD, costUsdP25: Math.round((TURN_HOLD_USD / 4) * 10_000) / 10_000, confidence: 'prior' as const };
+    const held = await reserveSpend({
+      initiativeId: payer.initiativeId, actorId: payer.actorId, source: payer.source, sourceId: turnHoldSourceId(callId, key), forecast,
+      expiresInMs: TURN_HOLD_TTL_MS + HOLD_GRACE_MS, tenant: record.tenant,
+      // The payer's own go-ahead past their budget (the confirm band); a brake or the initiative's allocation still refuses.
+      ...(opts?.confirmed ? { confirmed: { userBudget: true } } : {}),
+    });
+    if (held.kind !== 'held') {
+      const out = spendRefusalResponse(held, { reason: 'budget', estimateUsd: TURN_HOLD_USD });
+      return { ok: false, refusal: { status: out.status, body: out.body, ...(out.headers ? { headers: out.headers as Record<string, string> } : {}) } };
+    }
+    const holdId = held.holdId;
+    return { ok: true, release: async () => { if (holdId) await realSpend.release([holdId]); } };
+  } catch (e) {
+    // Still a refusal (nothing is decided without the hold), but a broken money door is told apart from a reached budget here.
+    console.warn('[meeting-assistant] turn hold failed', (e as Error)?.name ?? 'error', (e as Error)?.message ?? '');
+    return { ok: false, refusal: null };
+  }
 }
 
 export const realTurnSpend: TurnSpend = {
-  async hold(callId, key) {
-    try {
-      const record = await assistantStore().get(callId);
-      if (!record) return null;
-      const payer = payerOf(record);
-      const { reserveSpend, HOLD_GRACE_MS } = await import('../spend-holds.js');
-      const forecast = { costUsdP75: TURN_HOLD_USD, costUsdP25: Math.round((TURN_HOLD_USD / 4) * 10_000) / 10_000, confidence: 'prior' as const };
-      const held = await reserveSpend({
-        initiativeId: payer.initiativeId, actorId: payer.actorId, source: payer.source, sourceId: turnHoldSourceId(callId, key), forecast,
-        expiresInMs: TURN_HOLD_TTL_MS + HOLD_GRACE_MS, tenant: record.tenant,
-      });
-      if (held.kind !== 'held') return null;
-      const holdId = held.holdId;
-      return { release: async () => { if (holdId) await realSpend.release([holdId]); } };
-    } catch (e) {
-      // Still a refusal (nothing is said without the hold), but a broken money door is told apart from a reached budget here.
-      console.warn('[meeting-assistant] turn hold failed', (e as Error)?.name ?? 'error', (e as Error)?.message ?? '');
-      return null;
-    }
+  async hold(callId, key, opts) {
+    const out = await reserveTurn(callId, key, opts);
+    return out.ok ? { release: out.release } : null;
   },
 };
 

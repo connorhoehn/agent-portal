@@ -1,11 +1,12 @@
-// Work and Social turns hold their money first (ledger M-6, 2C): each line Milo is about to say holds TURN_HOLD_USD against the
-// call's payer, keyed by the call and the sentence, released when it ends; a refused hold leaves the line in the chat unsaid.
+// Work and Social turns hold their money first (ledger M-6, 2C; audit C-3, C-16): each turn holds TURN_HOLD_USD against the call's
+// payer before Decide, keyed by the call and the sentence, released when it ends. These run the real hold (lib/spend-holds.ts
+// reserveSpend) against the mock spend store and its user budgets, so a refusal here is the budget rules' own.
 jest.mock('../../../config.js', () => ({ config: { region: 'us-east-1', auth: {}, cognito: {}, mock: { aurora: true }, meetingAssistant: { enabled: true, transcriptRetentionDays: 30 } } }));
-jest.mock('../../spend-holds.js', () => ({ HOLD_GRACE_MS: 300_000, reserveSpend: jest.fn() }));
-jest.mock('../../../providers/spend-holds.js', () => ({ releaseHold: jest.fn(async () => undefined) }));
+jest.mock('../../../providers/identity.js', () => ({ getUser: jest.fn(async () => null), displayNameForSubject: jest.fn(async () => null) }));
 
-import { reserveSpend } from '../../spend-holds.js';
-import { releaseHold } from '../../../providers/spend-holds.js';
+import { mockHolds } from '../../../providers/spend-holds.js';
+import { spendHolds } from '../../../mock/spend-holds.js';
+import { userBudgets } from '../../../mock/user-budgets.js';
 import { SOCIAL_MILO_POLICY } from '../../social/milo-policy.js';
 import { TURN_HOLD_USD } from '../spend.js';
 import { MemoryAssistantStore } from '../store.js';
@@ -15,7 +16,6 @@ import type { SpokenLine, TurnPolicy } from '../turn/types.js';
 import { newAssistantSession } from '../types.js';
 import { WORK_TURN_POLICY } from '../work-turn.js';
 
-const reserve = jest.mocked(reserveSpend);
 const line: SpokenLine = { text: 'Two items are open.', askedBy: 'u-bob', tool: 'answer', sentenceId: 'call-1/s:4' };
 
 async function record(callId: string, lobby: string, initiativeId: string | null): Promise<void> {
@@ -26,7 +26,12 @@ async function record(callId: string, lobby: string, initiativeId: string | null
   } as never);
 }
 
-beforeEach(() => { setAssistantStore(new MemoryAssistantStore()); reserve.mockReset(); jest.mocked(releaseHold).mockClear(); });
+function setUserBudget(userId: string, allocatedUsd: number, hardCapUsd: number | null = null): void {
+  userBudgets.rows().push({ userId, allocatedUsd, hardCapUsd, note: null, setBy: 'u-release' });
+}
+const turnHolds = () => mockHolds().filter((h) => h.sourceId?.startsWith('ma:call-1:turn:'));
+
+beforeEach(() => { setAssistantStore(new MemoryAssistantStore()); spendHolds.reset(); userBudgets.reset(); });
 afterEach(() => setAssistantStore(null));
 
 describe.each([
@@ -37,32 +42,44 @@ describe.each([
 
   it('holds TURN_HOLD_USD against the inviter, on the call\'s initiative, keyed by the call and sentence; releasing frees it', async () => {
     await record('call-1', lobby, initiativeId);
-    reserve.mockResolvedValue({ kind: 'held', holdId: 'h-1', initiativeId, grantId: null, amountUsd: TURN_HOLD_USD });
-    const hold = await policy.holdSpeech!(call, line);
+    setUserBudget('u-alice', 50); // a payer with a budget: the hold is a row against it (with neither an initiative nor a budget nothing is held)
+    const hold = await policy.holdTurn!(call, { sentenceId: line.sentenceId, askedBy: 'u-bob' });
     expect(hold).not.toBeNull();
-    const input = reserve.mock.calls[0]![0];
-    expect(input).toMatchObject({ actorId: 'u-alice', initiativeId, source: 'meeting_assistant', forecast: { costUsdP75: TURN_HOLD_USD } });
-    expect(input.sourceId).toMatch(/^ma:call-1:turn:call-1_s_4-[a-z0-9]+$/);
+    expect(turnHolds()).toHaveLength(1);
+    const [held] = turnHolds();
+    expect(held).toMatchObject({ actorId: 'u-alice', initiativeId, source: 'meeting_assistant', amountUsd: TURN_HOLD_USD, status: 'held' });
+    expect(held!.sourceId).toMatch(/^ma:call-1:turn:call-1_s_4-[a-z0-9]+$/);
     await hold!.release();
-    expect(releaseHold).toHaveBeenCalledWith('h-1');
+    expect(turnHolds()[0]!.status).toBe('released');
   });
 
-  it('a refused hold (over budget) is null: the line goes to the chat and is not said', async () => {
+  it('a payer with no budget left is refused; their own go-ahead (the confirm band) holds past it, up to the hard cap', async () => {
     await record('call-1', lobby, initiativeId);
-    reserve.mockResolvedValue({ kind: 'refused', reason: 'user-budget' } as never);
+    setUserBudget('u-alice', 0.001, 5);
+    expect(await policy.holdTurn!(call, { sentenceId: line.sentenceId, askedBy: 'u-bob' })).toBeNull();
+    expect(turnHolds()).toEqual([]);
+    const confirmed = await policy.holdTurn!(call, { sentenceId: line.sentenceId, askedBy: 'u-bob' }, { confirmed: true });
+    expect(confirmed).not.toBeNull();
+    expect(turnHolds()[0]).toMatchObject({ basis: 'confirmed_over', status: 'held' });
+  });
+
+  it('a refused line hold leaves the line in the chat, and nothing is synthesized or sent', async () => {
+    await record('call-1', lobby, initiativeId);
+    setUserBudget('u-alice', 0, 0);
     expect(await policy.holdSpeech!(call, line)).toBeNull();
-    const posted: string[] = []; const push = jest.fn(); const synth = jest.fn();
+    const posted: string[] = []; const push = jest.fn(); const speak = jest.fn();
     const { done } = speakLine({ call, policy, line }, {
-      push, clear: () => {}, post: async (l: SpokenLine) => { posted.push(l.text); }, meter: () => {}, voice: { synthesize: synth } as never,
+      push, clear: () => {}, post: async (l: SpokenLine) => { posted.push(l.text); }, voice: { id: 'tone', sampleRate: 24_000, speak } as never,
     });
     expect(await done).toMatchObject({ outcome: 'unspoken', why: 'no-hold' });
     expect(posted).toEqual([line.text]);
+    expect(speak).not.toHaveBeenCalled();
     expect(push).not.toHaveBeenCalled();
-    expect(synth).not.toHaveBeenCalled();
   });
 
   it('no record for the call names no payer: nothing is held and nothing is said', async () => {
     expect(await policy.holdSpeech!(call, line)).toBeNull();
-    expect(reserve).not.toHaveBeenCalled();
+    expect(await policy.holdTurn!(call, { sentenceId: line.sentenceId, askedBy: 'u-bob' })).toBeNull();
+    expect(turnHolds()).toEqual([]);
   });
 });

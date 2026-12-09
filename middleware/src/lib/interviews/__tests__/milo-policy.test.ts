@@ -187,14 +187,13 @@ describe('payer: the opening pays (decision 18, row I0.6)', () => {
     const during = await interviewSpendState(ref);
     expect(during.interview.heldUsd).toBeGreaterThan(0);
     expect(during.opening.heldUsd).toBe(during.interview.heldUsd);
-    // The settlement books the period under the same id, which settles the hold.
-    await realSpend.settle({ record: rec, usageSeconds: 0, tokens: { input: 0, output: 0, cached: 0 }, sessionKind: 'scripted', listeningSeconds: 300 });
-    const row = spendEntries.rows().find((e) => e.sourceId === sourceIdFor(CALL.callId));
-    expect(row).toMatchObject({ source: 'interviews', initiativeId: null });
+    // The settlement releases the hold and books nothing for listening (audit C-1): the call's real costs are its meter rows.
+    await realSpend.settle({ record: rec });
+    expect(spendEntries.rows().find((e) => e.sourceId === sourceIdFor(CALL.callId))).toBeUndefined();
     const after = await interviewSpendState(ref);
     expect(after.interview.heldUsd).toBe(0);
-    expect(after.interview.spentUsd).toBeGreaterThan(0);
-    expect(after.opening.spentUsd).toBe(after.interview.spentUsd);
+    expect(after.interview.spentUsd).toBe(0);
+    expect(after.opening.spentUsd).toBe(0);
     expect((await userSpendThisPeriod(LEAD)).spentUsd).toBe(0);
   });
 
