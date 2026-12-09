@@ -23,7 +23,7 @@ const obj = (properties: Record<string, unknown>, required: string[] = []) => ({
 
 export const MEETING_TOOLS: readonly MiloTool[] = Object.freeze([
   { name: 'meeting_note', kind: 'server', writes: true,
-    description: 'Add something to this meeting\'s running list of decisions and actions, when the speaker asks you to note, record or remember it. text: what to note, in the speaker\'s words. kind: decision, action or question.',
+    description: 'Add something to this meeting\'s running list of decisions and actions, when the speaker asks you to note, record or remember it. text: what to note, in the speaker\'s words. kind: action when someone owns, will do or is assigned something ("Mia owns the rota"), decision for what the group agreed, question for an open question.',
     parameters: obj({ text: { type: 'string', maxLength: 300 }, kind: { type: 'string', enum: ['decision', 'action', 'question'] } }, ['text']) },
   { name: 'meeting_list_so_far', kind: 'server', writes: false,
     description: 'Read out this meeting\'s running list: what has been decided and the actions so far. only: "action" or "decision" when the speaker asks for just one.',

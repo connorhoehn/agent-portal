@@ -150,7 +150,7 @@ export async function decide(input: DecideInput, deps: DecideDeps = {}): Promise
     reply = await (deps.request ?? requestToolChoice)(req, { timeoutMs: deps.timeoutMs ?? decideTimeoutMs() });
   } catch (e) {
     const reason: DecisionReason = e instanceof TextToolError && e.kind === 'timeout' ? 'timeout' : 'error';
-    trace('turn.decide', { outcome: reason, kind: e instanceof TextToolError ? e.kind : 'error' });
+    trace('turn.decide', { outcome: reason, kind: e instanceof TextToolError ? e.kind : 'error', status: e instanceof TextToolError ? e.status : undefined, model: req.model });
     return fallback(reason);
   }
   // The model answered, so its tokens were spent, whatever Decide makes of the reply.
