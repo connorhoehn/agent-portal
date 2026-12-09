@@ -800,6 +800,9 @@ export async function rerunRun(runId: string, input: {
   return out.ok ? { ...out, original: run.id } : out;
 }
 
+export const PROMOTION_STORE_UNAVAILABLE =
+  'Promoting a workflow to a skill is not stored on this server yet, so it can\'t be done here. It works on the local mock.';
+
 export type PromoteResult =
   | { ok: true; definitionId: string; candidateId: string; runId: string; promotedBy: string | null; promotedAt: string }
   | { ok: false; status: number; error: string };
@@ -813,6 +816,16 @@ export async function promoteRunbook(definitionId: string, input: { sub: string 
   const def = await getDefinition(definitionId);
   if (!def || !inPipelinesScope(input.scope, def.contextTenant)) return { ok: false, status: 404, error: `No definition ${definitionId}` };
   if (def.kind !== 'runbook') return { ok: false, status: 409, error: `Only a workflow is promoted to a skill; ${def.title} is a ${def.kind} definition.` };
+  // Promotion candidates live only in the in-process fixture (providers/promotions.ts): off the mock a promotion
+  // would be lost on restart and differ between instances, so it is refused rather than half-kept (PL-2, audit B-5).
+  if (!config.mock.aurora) return { ok: false, status: 503, error: PROMOTION_STORE_UNAVAILABLE };
+  if (!input.sub) return { ok: false, status: 401, error: 'Promoting a workflow needs a signed-in person.' };
+  // Separation of duties, checked here and not left to the role table: whoever wrote the workflow (its owner, or
+  // whoever recorded its current version) does not promote it, whatever roles they hold, the cross-tenant admin too.
+  const recorded = (await listStoredDefinitions()).find((r) => r.id === def.id);
+  if (input.sub === def.owner || input.sub === recorded?.updatedBy) {
+    return { ok: false, status: 403, error: `You wrote ${def.title}, so someone else promotes it.` };
+  }
   const candidateId = candidateIdOf(def.id) ?? def.source.id;
   const { promotionCandidates } = await import('../mock/promotions.js');
   const row = promotionCandidates.rows().find((c) => c.id === candidateId);

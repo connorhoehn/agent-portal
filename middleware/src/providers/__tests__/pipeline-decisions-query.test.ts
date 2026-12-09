@@ -10,7 +10,7 @@ jest.mock('../../config.js', () => ({
 jest.mock('../aurora.js', () => ({ exec: jest.fn() }));
 
 import { exec } from '../aurora.js';
-import { decisionsQuery, listDecisions } from '../pipeline-definitions.js';
+import { decisionsQuery, listDecisions, promoteRunbook, PROMOTION_STORE_UNAVAILABLE } from '../pipeline-definitions.js';
 import { ALL_PIPELINES_SCOPE, NO_PIPELINES_SCOPE, type PipelinesScope } from '../../lib/pipelines-scope.js';
 
 const auroraExec = exec as unknown as jest.Mock;
@@ -75,5 +75,12 @@ describe('listDecisions off the mock', () => {
     auroraExec.mockRejectedValueOnce(new Error('down'));
     const out = await listDecisions({ scope: orgiqOnly });
     expect(out.unavailable).toEqual([{ source: 'pipeline_decisions', error: 'down' }]);
+  });
+});
+
+describe('promote off the mock (audit B-5)', () => {
+  it('says plainly that promotion is not stored, instead of writing an in-process fixture', async () => {
+    const out = await promoteRunbook('runbook:promo-aurora-cold-start', { sub: 'u-kofi', scope: ALL_PIPELINES_SCOPE });
+    expect(out).toEqual({ ok: false, status: 503, error: PROMOTION_STORE_UNAVAILABLE });
   });
 });

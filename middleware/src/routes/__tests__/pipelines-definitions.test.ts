@@ -408,6 +408,20 @@ describe('PL-2 — promote a workflow on its passed dry-run (ApproveStep)', () =
     const twice = await request(kofi()).post(`/api/pipelines/definitions/${enc(RUNBOOK)}/promote`).send({});
     expect(twice.status).toBe(409);
   });
+
+  it('whoever recorded the workflow\'s version is refused even when their role may approve (audit B-5)', async () => {
+    const admin = () => appAs({ role: 'admin' as Role, tenant: 'pipelines' as Tenant, sub: 'u-admin' });
+    const recorded = await request(admin()).put(`/api/pipelines/definitions/${enc(RUNBOOK)}/approvers`).send({ roles: ['operator'] });
+    expect(recorded.status).toBe(200);
+    const started = await request(ines()).post(`/api/pipelines/definitions/${enc(RUNBOOK)}/dry-run`).send({});
+    const claim = await claimJob(started.body.jobId, 'test-box', 'test-session');
+    await completeJob(started.body.jobId, { claimToken: claim!.claimToken, status: 'done', result: {} });
+    await new Promise((r) => setImmediate(r));
+    const own = await request(admin()).post(`/api/pipelines/definitions/${enc(RUNBOOK)}/promote`).send({});
+    expect(own.status).toBe(403);
+    expect(own.body.error).toMatch(/someone else promotes it/);
+    expect((await request(kofi()).post(`/api/pipelines/definitions/${enc(RUNBOOK)}/promote`).send({})).status).toBe(200);
+  });
 });
 
 describe('cancel notifications never reach the canceller', () => {
