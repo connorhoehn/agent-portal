@@ -274,13 +274,13 @@ function cannotMoveNow(state: AssistantRecord['state']): string {
  * replaced by a plain sentence for the person who clicked: what happened, and whether trying again helps. The original reason
  * goes to the server log.
  */
-function sendRefusal(res: Response, refusal: SpendRefusal, action: 'invite' | 'resume' | 'extend'): void {
+function sendRefusal(res: Response, refusal: SpendRefusal, action: 'invite' | 'resume' | 'budget-resume' | 'extend'): void {
   const body = refusal.body as Record<string, unknown>;
-  const lead = action === 'invite' ? `${ASSISTANT_NAME} can't join` : action === 'resume' ? `${ASSISTANT_NAME} can't resume` : `${ASSISTANT_NAME} can't get more time`;
+  const lead = action === 'invite' ? `${ASSISTANT_NAME} can't join` : action === 'resume' || action === 'budget-resume' ? `${ASSISTANT_NAME} can't resume` : `${ASSISTANT_NAME} can't get more time`;
   const gate = typeof body['gate'] === 'string' ? body['gate'] : '';
   const retryAfter = typeof body['retryAfterS'] === 'number' ? body['retryAfterS'] : null;
   const words =
-    refusal.status === 409 && body['confirmFlag'] ? (action === 'invite' ? `This would put ${ASSISTANT_NAME}'s time over your budget.` : `This would put ${ASSISTANT_NAME}'s time over the budget of the person who invited it. Only they can choose to go ahead.`)
+    refusal.status === 409 && body['confirmFlag'] ? (action === 'invite' || action === 'budget-resume' ? `This would put ${ASSISTANT_NAME}'s time over your budget.` : `This would put ${ASSISTANT_NAME}'s time over the budget of the person who invited it. Only they can choose to go ahead.`)
     : refusal.status === 429 ? `${lead} right now because too much is already running. Try again${retryAfter ? ` in about ${Math.max(1, Math.round(retryAfter / 60))} minute${Math.round(retryAfter / 60) > 1 ? 's' : ''}` : ' shortly'}.`
     : refusal.status === 423 ? `${lead} because spending is paused here. Ask an admin.`
     : refusal.status === 503 ? `${lead} right now because its budget could not be checked. Try again in a few minutes; if it keeps happening, ask an admin.`
@@ -625,7 +625,7 @@ meetingAssistantRouter.post('/budget-resume', asyncHandler(async (req, res) => {
   if (!(await assistantRuntime().budgetTry(callId, confirmed))) {
     const { reserveTurn } = await import('../lib/meeting-assistant/spend.js');
     const own = await reserveTurn(callId, `resume-${Date.now().toString(36)}`, { confirmed });
-    if (!own.ok && own.refusal) { sendRefusal(res, own.refusal, 'resume'); return; }
+    if (!own.ok && own.refusal) { sendRefusal(res, own.refusal, 'budget-resume'); return; }
     if (own.ok) await own.release();
     throw new AppError(402, `${ASSISTANT_NAME} is still paused: this call's budget can't cover another answer.`);
   }

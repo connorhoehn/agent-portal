@@ -114,6 +114,12 @@ export interface TurnPolicy {
    */
   holdTurn?(call: PolicyCall, turn: { sentenceId: string; askedBy: string }, opts?: { confirmed?: boolean }): Promise<{ release: () => Promise<void> } | null>;
   /**
+   * What a refused turn hold does: 'pause' (the default) pauses Milo for budget until the payer resumes it or the budget returns;
+   * 'leave' is for a cap no confirmation can move (an interview's): Milo leaves as at its time ceiling, so the call never sits in a
+   * pause nobody can lift.
+   */
+  atCap?: 'pause' | 'leave';
+  /**
    * How long, after Milo answers someone, their sentences reach Decide without the name (ms). Absent or 0: never, the name or the
    * hold is required every time (interviews: the owner's decision of 20 November). A tenant that sets it gets `via: 'follow-up'`.
    */

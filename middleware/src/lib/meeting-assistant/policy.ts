@@ -119,12 +119,6 @@ export interface MeetingAssistantPolicy extends Partial<TurnPolicy> {
   listsMeeting(minutes: MinutesRecord, userId: string): boolean;
   /** Whether what the live model says reaches the call: its voice through the relay, and its words posted in the call chat. */
   relaysLiveSpeech(call: PolicyCall): boolean;
-  /**
-   * Are these words (what followed Milo's name on one heard line) a whole request the family knows by its words, such as one of
-   * its fixed phrases? The request detector then closes the request at once instead of waiting for more words: a two-word
-   * "introduce yourself" otherwise waits out the detector's long wait. Absent: none are known.
-   */
-  wholeRequest?(call: PolicyCall, request: string): Promise<boolean>;
   /** How Milo's chat names a person this family knows and the directory does not (an interview's candidate); null: the directory's name. */
   displayName?(call: PolicyCall, userId: string): Promise<string | null>;
   /**

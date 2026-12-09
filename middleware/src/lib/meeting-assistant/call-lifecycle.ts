@@ -337,6 +337,7 @@ export abstract class CallLifecycle {
   async budgetPause(callId: string): Promise<void> {
     const run = this.runs.get(callId);
     if (!run || run.finished || run.budgetPaused) return;
+    if (turnPolicyOf(run.policy)?.atCap === 'leave') { await this.leaveAtCap(run); return; }
     run.budgetPaused = true; run.budgetTriedAt = this.now();
     await this.serial(run, async () => { if (run.owner) await this.endHandsfree(run); });
     trace('budget.paused', {});
@@ -344,6 +345,21 @@ export abstract class CallLifecycle {
     const record = await this.store.get(callId).catch(() => null);
     const payer = record ? payerOf(record).actorId : null;
     await postNoticeQuietly(callId, noticeText.budgetPaused(payer ? await this.nameIn(run, payer) : null));
+  }
+
+  /**
+   * A cap no confirmation moves (an interview's) was reached: Milo leaves as at its time ceiling (call-watch.ts `checkCeiling`): the
+   * attendance is kept, the record moves to left, one notice, the transcript stops as it does at the ceiling, and the run settles.
+   */
+  protected async leaveAtCap(run: CallRun): Promise<void> {
+    const callId = run.ctx.callId;
+    await this.snapshotAttendance(callId);
+    const done = await this.store.transition(callId, { from: ['listening'], to: 'left', by: 'system', at: this.now() });
+    if (!done) return;
+    trace('budget.cap-left', {});
+    await postNoticeQuietly(callId, noticeText.capLeft(), { leaving: true });
+    this.deps.intake().stop(callId);
+    await this.stop(callId, 'limit');
   }
 
   /** Would the payer's money cover a turn now? A turn hold is taken through the call's own policy and given back at once. */

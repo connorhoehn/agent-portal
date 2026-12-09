@@ -119,7 +119,7 @@ interface Turn {
   audio: boolean;
   line: string | null;
   /** Counted against the request cap. A sentence merged into it before its Decide call keeps the count; after it, the next Decide is counted again. */
-  admitted: boolean;
+  admitted: Promise<boolean> | null;
   /** Its Decide call has been made (paid for). */
   decided: boolean;
 }
@@ -134,7 +134,7 @@ export class TurnOwner implements HandsfreeRun {
   private turn: Turn | null = null;
   private queued: { s: Final; via: Via; recent: HeardLine[]; atMs: number } | null = null;
   /** After keep_listening: the words so far, waiting for the rest. */
-  private readonly waiting = new Map<string, { text: string; via: Via; timer: unknown; admitted: boolean }>();
+  private readonly waiting = new Map<string, { text: string; via: Via; timer: unknown; admitted: Promise<boolean> | null }>();
   private recent: HeardLine[] = [];
   private lastAction: MiloAction | null = null;
   private played: PlayedLine[] = [];
@@ -332,7 +332,7 @@ export class TurnOwner implements HandsfreeRun {
     const t = this.turn;
     if (t && t.who === s.who && !t.dead && !t.audio && !t.committed) {
       this.kill(t);
-      this.open(s, `${t.text} ${s.text}`, t.via, before, t.admitted && !t.decided);
+      this.open(s, `${t.text} ${s.text}`, t.via, before, t.decided ? null : t.admitted);
       return;
     }
     const w = this.waiting.get(s.who);
@@ -411,7 +411,7 @@ export class TurnOwner implements HandsfreeRun {
 
   private kill(t: Turn): void { t.dead = true; this.unsuspend(t); }
 
-  private open(s: Final, text: string, via: Via, recent: HeardLine[], admitted = false): void {
+  private open(s: Final, text: string, via: Via, recent: HeardLine[], admitted: Promise<boolean> | null = null): void {
     const turn: Turn = { who: s.who, via, text, sentence: { id: `${this.scope}/${s.id}`, who: s.who, text, atMs: s.endMs, via }, dead: false, suspended: null, committed: false, audio: false, line: null, admitted, decided: false };
     s.turn = turn;
     this.turn = turn;
@@ -435,10 +435,12 @@ export class TurnOwner implements HandsfreeRun {
   private async run(turn: Turn, recent: HeardLine[]): Promise<void> {
     const { call, policy } = this.deps;
     // 1. The request cap: every request is counted here, the one place every path (said, typed, follow-up, held) passes before Decide.
+    // Set before the await (the review's P3): a sentence merged into this turn while it is being admitted shares this one count.
     if (!turn.admitted) {
-      if (this.deps.admit && !(await this.deps.admit({ who: turn.who, text: turn.text, sentenceId: turn.sentence.id, atMs: turn.sentence.atMs }))) { this.trace('turn.over-cap', {}); return; }
-      turn.admitted = true;
+      const admit = this.deps.admit;
+      turn.admitted = admit ? admit({ who: turn.who, text: turn.text, sentenceId: turn.sentence.id, atMs: turn.sentence.atMs }).catch(() => false) : Promise.resolve(true);
     }
+    if (!(await turn.admitted)) { this.trace('turn.over-cap', {}); return; }
     if (turn.dead || this.closed) return;
     // 2. The turn's money, before anything is paid for: it covers Decide and the line, and is released however the turn ends.
     const hold = policy.holdTurn
@@ -506,7 +508,7 @@ export class TurnOwner implements HandsfreeRun {
     const old = this.waiting.get(turn.who);
     if (old) this.deps.clock.clearTimeout(old.timer);
     const timer = this.deps.clock.setTimeout(() => { if (this.waiting.get(turn.who)?.timer === timer) { this.waiting.delete(turn.who); this.trace('turn.rest-never-came', {}); } }, KEEP_LISTENING_MS);
-    this.waiting.set(turn.who, { text: turn.text, via: turn.via, timer, admitted: false }); // its Decide was paid: the rest is counted again
+    this.waiting.set(turn.who, { text: turn.text, via: turn.via, timer, admitted: null }); // its Decide was paid: the rest is counted again
   }
 
   /** The tenant's log and money hold for a line; with the call's voice off no hold is asked for, so the line is posted and not said. */

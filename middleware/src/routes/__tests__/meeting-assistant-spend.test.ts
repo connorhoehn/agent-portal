@@ -206,6 +206,55 @@ describe('extension', () => {
   });
 });
 
+describe('resuming after a budget pause (POST budget-resume)', () => {
+  // A payer out of budget mid-call: the next request's turn hold is refused before Decide, and Milo pauses for budget.
+  async function pausedForBudget(allocatedUsd: number, hardCapUsd: number): Promise<void> {
+    budget('alice');
+    expect((await post('invite')).status).toBe(201);
+    const row = userBudgets.rows().find((r) => r.userId === 'alice')!;
+    row.allocatedUsd = allocatedUsd; row.hardCapUsd = hardCapUsd;
+    clock += 5_000;
+    listening!.emit('sentence', { userId: 'bob', sentenceId: 's1', text: 'Milo, what is on the agenda?', startMs: 0, endMs: 1200, named: true });
+    for (let i = 0; i < 40 && !(await get('state')).body.budgetPaused; i += 1) { await new Promise<void>((r) => setTimeout(r, 20)); await flush(); }
+    expect((await get('state')).body).toMatchObject({ state: 'listening', budgetPaused: true, youPay: true });
+  }
+
+  it('only the payer may resume; their resume asks for the same over-budget confirmation as invite and extend, and confirming lifts the pause', async () => {
+    await pausedForBudget(0, 100);                       // nothing left of the allocation, room under the hard cap: the confirm band
+    const byBob = await post('budget-resume', 'bob', { confirmOverUserBudget: true });
+    expect(byBob.status).toBe(403);
+    expect(byBob.body.error).toBe('Only alice can resume Milo: it is their budget.');
+    expect((await get('state', 'bob')).body).toMatchObject({ budgetPaused: true, youPay: false });
+    const asked = await post('budget-resume', 'alice');
+    expect(asked.status).toBe(409);
+    expect(asked.body).toMatchObject({ reason: 'budget', confirmFlag: 'confirmOverUserBudget' });
+    expect(asked.body.error).toBe("This would put Milo's time over your budget.");
+    expect((await get('state')).body.budgetPaused).toBe(true);
+    const ok = await post('budget-resume', 'alice', { confirmOverUserBudget: true });
+    expect(ok.status).toBe(200);
+    expect(ok.body).toMatchObject({ state: 'listening', budgetPaused: false });
+    expect(holds().filter((h) => h.sourceId?.includes(':turn:') && h.status === 'held')).toEqual([]); // the trial hold was given back
+  });
+
+  it('a payer with no budget at all stays paused, even with their confirmation', async () => {
+    await pausedForBudget(0, 0);                         // the hard cap is reached: nothing can go past it
+    const res = await post('budget-resume', 'alice', { confirmOverUserBudget: true });
+    expect(res.status).toBe(403);
+    expect(res.body).toMatchObject({ reason: 'budget' });
+    expect((await get('state')).body.budgetPaused).toBe(true);
+  });
+
+  it('a call that is not paused for budget is answered with its state, and nothing is held', async () => {
+    budget('alice');
+    await post('invite');
+    const before = holds().length;
+    const res = await post('budget-resume', 'bob');
+    expect(res.status).toBe(200);
+    expect(res.body.budgetPaused).toBe(false);
+    expect(holds()).toHaveLength(before);
+  });
+});
+
 describe('two invites at once', () => {
   it('leave one record, one hold, one join notice; the second request gets the record that exists', async () => {
     budget('alice'); budget('bob');

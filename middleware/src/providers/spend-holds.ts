@@ -415,10 +415,66 @@ export async function releaseHoldsForSource(source: HoldSource, sourceId: string
       ids.push(...rows.map((r) => toStr(r['id'])));
     }
   } catch (err) {
-    console.warn(`[spend-holds] could not read the holds of ${sourceId}: ${(err as Error).message}`);
+    // Thrown, not swallowed: the caller's settlement gives its claim back and a later pass retries, so the hold is never left
+    // standing against the payer until it expires.
+    throw new Error(`[spend-holds] could not read the holds of ${sourceId}: ${(err as Error).message}`);
   }
   for (const id of ids) await releaseHold(id);
   return ids.length;
+}
+
+/**
+ * A call's envelope: the open holds under `source` whose source id is `base` or starts with one of `prefixes` (Milo's invite hold,
+ * its extensions and the holds for people who joined later). What is left of them, and whether the payer took any of them past
+ * their own budget (`confirmed_over`).
+ */
+export interface Envelope { leftUsd: number; confirmed: boolean; holds: Array<{ id: string; amountUsd: number }> }
+export async function openEnvelope(source: HoldSource, base: string, prefixes: readonly string[]): Promise<Envelope> {
+  const inEnvelope = (sid: string | null): boolean => !!sid && (sid === base || prefixes.some((p) => sid.startsWith(p)));
+  let rows: Array<{ id: string; amountUsd: number; basis: string; sourceId: string | null; createdAt: string }>;
+  if (config.mock.aurora) {
+    const now = clock.nowIso();
+    rows = openMockHolds((h) => h.source === source && inEnvelope(h.sourceId) && h.expiresAt > now)
+      .map((h) => ({ id: h.id, amountUsd: h.amountUsd, basis: h.basis, sourceId: h.sourceId, createdAt: h.createdAt }));
+  } else {
+    const found = await exec(
+      `SELECT id::text AS id, amount_usd::float8 AS amount_usd, basis, source_id, created_at::text AS created_at FROM spend_holds
+        WHERE source = :source AND status = 'held' AND expires_at > NOW()
+          AND (source_id = :base ${prefixes.map((_, i) => `OR source_id LIKE :p${i}`).join(' ')})`,
+      [s('source', source), s('base', base), ...prefixes.map((p, i) => s(`p${i}`, `${p.replace(/[\\%_]/g, (c) => `\\${c}`)}%`))],
+    );
+    rows = found.map((r) => ({ id: toStr(r['id']), amountUsd: toNum(r['amount_usd']), basis: toStr(r['basis']), sourceId: toStr(r['source_id']), createdAt: toStr(r['created_at']) }));
+  }
+  rows.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  const leftUsd = Math.round(rows.reduce((acc, h) => acc + h.amountUsd, 0) * 10_000) / 10_000;
+  return { leftUsd, confirmed: rows.some((h) => h.basis === 'confirmed_over'), holds: rows.map((h) => ({ id: h.id, amountUsd: h.amountUsd })) };
+}
+
+/**
+ * Draw `usd` of real, booked spend down from a call's envelope (oldest hold first, never below zero), so the payer's budget counts
+ * that money once: as spent, no longer also as held. Answers how much of it the envelope covered.
+ */
+export async function drawDownEnvelope(source: HoldSource, base: string, prefixes: readonly string[], usd: number): Promise<number> {
+  if (!(usd > 0)) return 0;
+  const env = await openEnvelope(source, base, prefixes);
+  let left = usd; let covered = 0;
+  for (const h of env.holds) {
+    if (left <= 0) break;
+    const take = Math.min(h.amountUsd, left);
+    if (take <= 0) continue;
+    if (config.mock.aurora) {
+      const row = spendHolds.rows().find((x) => x.id === h.id);
+      if (!row || row.status !== 'held') continue;
+      row.amountUsd = Math.round((row.amountUsd - take) * 10_000) / 10_000;
+    } else {
+      await exec(
+        `UPDATE spend_holds SET amount_usd = GREATEST(0, amount_usd - :take) WHERE id = :id::uuid AND status = 'held'`,
+        [num('take', take), s('id', h.id)],
+      );
+    }
+    left = Math.round((left - take) * 10_000) / 10_000; covered = Math.round((covered + take) * 10_000) / 10_000;
+  }
+  return covered;
 }
 
 /**

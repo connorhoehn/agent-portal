@@ -182,9 +182,14 @@ export function interviewsTurnPolicy(candidateAcceptedMilo: (interviewId: string
     },
     // A turn's Decide and line are held under the interview's cap before Decide (audit C-3); the cap is the interview's, so the
     // payer's confirmation past their own budget does not move it.
+    // The interview's cap is not the payer's to move: at it Milo leaves as at its time limit, never pausing for good (review M1).
+    atCap: 'leave',
     holdTurn: async (call, turn) => {
       const interviewId = interviewOfLobby(call.lobby);
       if (!interviewId) return null;
+      // Inside the interview's envelope (its invite hold, drawn down as the rows are booked) the turn holds nothing more (review M1).
+      const { envelopeCoversTurn } = await import('../meeting-assistant/spend.js');
+      if (await envelopeCoversTurn(call.callId)) return { release: async () => {} };
       const hold = await holdSpeechMoney(interviewId, speechHoldKey(turn.sentenceId));
       return hold.ok ? { release: hold.release } : null;
     },

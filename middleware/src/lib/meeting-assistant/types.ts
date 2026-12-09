@@ -85,6 +85,10 @@ export interface AssistantSession {
    * is transcribed until the payer goes ahead past their budget or the budget returns. Absent: no.
    */
   budgetPaused?: boolean;
+  /** How many people the call's envelope covers the transcription of (the invite's seated people, plus any later holds). Absent: `presentAtInvite`. */
+  heldPeople?: number;
+  /** How many holds were taken for people who joined after the invite; names the next one (`ma:<callId>:join<n>`). */
+  joinHolds?: number;
   /** Listening seconds in finished listening periods; the open one is `listeningSince`. */
   listeningSeconds: number;
   /** Listening seconds of earlier settled periods of this call (a restart settled them and a resume started again); the ceiling counts them. */

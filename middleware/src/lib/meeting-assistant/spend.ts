@@ -42,6 +42,8 @@ export interface ReserveInput {
   people?: number;
   /** How many requests the hold also covers, a turn hold each (0 for an extension). */
   requests?: number;
+  /** A hold for people who joined after the invite: its number (`ma:<callId>:join<n>`), in place of `part`. */
+  join?: number;
 }
 
 export interface SettleInput {
@@ -67,7 +69,7 @@ export const realSpend: AssistantSpend = {
     const p75 = callHoldUsd(i.seconds, i.people ?? 1, i.requests ?? 0);
     const forecast = { costUsdP75: p75, costUsdP25: Math.round((p75 / 4) * 10_000) / 10_000, confidence: 'prior' as const };
     const held = await reserveSpend({
-      initiativeId: i.initiativeId, actorId: i.inviterId, source: i.source ?? 'meeting_assistant', sourceId: sourceIdFor(i.callId, i.part), forecast,
+      initiativeId: i.initiativeId, actorId: i.inviterId, source: i.source ?? 'meeting_assistant', sourceId: i.join ? `${sourceIdFor(i.callId)}:join${i.join}` : sourceIdFor(i.callId, i.part), forecast,
       expiresInMs: i.seconds * 1000 + HOLD_EXTRA_MS + HOLD_GRACE_MS, tenant: i.tenant,
       ...(i.confirmOverUserBudget ? { confirmed: { userBudget: true } } : {}),
     });
@@ -248,12 +250,34 @@ export interface TurnSpend {
   hold(callId: string, key: string, opts?: { confirmed?: boolean }): Promise<{ release: () => Promise<void> } | null>;
 }
 
-/** One turn hold, with the refusal the spend chokepoint gave (null: no record, or a broken money door). */
+/**
+ * The call's envelope (the review's M1): the invite's hold, its extensions and the holds for people who joined later. Real costs
+ * draw it down as their meter rows are booked (usage-meter.ts), so the payer's budget counts each dollar once.
+ */
+export const envelopePrefixes = (callId: string): string[] => [`${sourceIdFor(callId)}:x`, `${sourceIdFor(callId)}:join`];
+export async function callEnvelope(record: AssistantRecord): Promise<import('../../providers/spend-holds.js').Envelope> {
+  const { openEnvelope } = await import('../../providers/spend-holds.js');
+  return openEnvelope(payerOf(record).source, sourceIdFor(record.callId), envelopePrefixes(record.callId));
+}
+/** Does what is left of the call's envelope cover one more turn? Then the turn takes no hold of its own. */
+export async function envelopeCoversTurn(callId: string): Promise<boolean> {
+  const record = await assistantStore().get(callId);
+  return !!record && (await callEnvelope(record)).leftUsd >= TURN_HOLD_USD;
+}
+
+/**
+ * One turn's money, with the refusal the spend chokepoint gave (null: no record, or a broken money door). While the call's envelope
+ * still covers a turn nothing more is held (the turn's rows draw the envelope down); past it the turn holds TURN_HOLD_USD against
+ * the payer, with their confirmation when they gave one at the invite, an extension or a resume (an envelope hold `confirmed_over`).
+ */
 export async function reserveTurn(callId: string, key: string, opts?: { confirmed?: boolean }): Promise<TurnHoldOutcome> {
   try {
     const record = await assistantStore().get(callId);
     if (!record) return { ok: false, refusal: null };
     const payer = payerOf(record);
+    const env = await callEnvelope(record);
+    if (env.leftUsd >= TURN_HOLD_USD) return { ok: true, release: async () => {} };
+    if (env.confirmed) opts = { ...opts, confirmed: true };
     const { reserveSpend, HOLD_GRACE_MS, spendRefusalResponse } = await import('../spend-holds.js');
     const forecast = { costUsdP75: TURN_HOLD_USD, costUsdP25: Math.round((TURN_HOLD_USD / 4) * 10_000) / 10_000, confidence: 'prior' as const };
     const held = await reserveSpend({

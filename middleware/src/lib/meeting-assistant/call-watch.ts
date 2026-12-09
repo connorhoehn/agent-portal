@@ -7,7 +7,7 @@ import { limitsOfCall, payerOf, policyCallOf } from './policy.js';
 import { VoicedTimeline } from './voiced.js';
 import { callChatRuntime } from '../call-chat.js';
 import { CEILING_WARNING_SECONDS } from './limits.js';
-import { assistantSpend, listeningSecondsOf, type ReserveOutcome } from './spend.js';
+import { assistantSpend, callEnvelope, listeningSecondsOf, TURN_HOLD_USD, type ReserveOutcome } from './spend.js';
 import { sessionOf } from './types.js';
 import { MAX_STALL_REPLACEMENTS, DEAF_AFTER_MS, DEAF_VOICED_MS, voicedSince, ATTENDANCE_EVERY_MS, HANDSFREE_SEATS_EVERY_MS, HEARTBEAT_EVERY_MS, BUDGET_RETRY_MS, type CallRun } from './call-run.js';
 import { ToolTurns } from './tool-turns.js';
@@ -31,10 +31,41 @@ export abstract class CallWatch extends ToolTurns {
     if (run.finished) return;
     // Paused for budget nothing is transcribed on purpose, so the deaf watch has nothing to judge; the budget is tried again instead.
     if (run.budgetPaused) await this.retryBudget(run, now);
-    else await this.checkHearing(run, now);
+    else { await this.checkMoney(run, now); if (!run.budgetPaused && !run.finished) await this.checkHearing(run, now); }
     if (run.finished) return;
     const due = (await this.store.listTurns(run.ctx.callId, { statuses: ['pending', 'running'] })).filter((t) => t.expiresAt <= now);
     for (const t of due) await this.expireTurn(run, t);
+  }
+
+  /**
+   * While listening, every BUDGET_RETRY_MS (review M1): people who joined after the invite get their transcription held to the
+   * ceiling (a `join` hold in the call's envelope, with the payer's confirmation when they gave one); and once the envelope is used
+   * up, a turn hold is tried, so a payer out of money pauses Milo without waiting for someone to ask him something.
+   */
+  protected async checkMoney(run: CallRun, now: number): Promise<void> {
+    if (!run.handsfree || now - run.budgetTriedAt < BUDGET_RETRY_MS) return;
+    run.budgetTriedAt = now;
+    const callId = run.ctx.callId;
+    const record = await this.store.get(callId);
+    if (!record || record.state !== 'listening') return;
+    const s = sessionOf(record);
+    const env = await callEnvelope(record);
+    const confirmed = env.confirmed || run.budgetConfirmed;
+    const covered = s.heldPeople ?? Math.max(1, record.presentAtInvite.length);
+    const extra = record.attendees.length - covered;
+    if (extra > 0) {
+      const seconds = Math.max(0, Math.ceil(s.ceilingSeconds - listeningSecondsOf(record, now)));
+      const payer = payerOf(record); const join = (s.joinHolds ?? 0) + 1;
+      const held = seconds > 0 ? await assistantSpend().reserve({
+        callId, tenant: record.tenant, inviterId: payer.actorId, initiativeId: payer.initiativeId, source: payer.source, seconds, part: 0, join, people: extra, requests: 0,
+        ...(confirmed ? { confirmOverUserBudget: true } : {}),
+      }) : { ok: true as const, holdId: null };
+      if (!held.ok) { await this.budgetPause(callId); return; }
+      await this.store.patchSession(callId, { heldPeople: covered + extra, joinHolds: join, holds: held.holdId ? [...s.holds, held.holdId] : s.holds });
+      return;
+    }
+    if (env.leftUsd >= TURN_HOLD_USD) return;
+    if (!(await this.budgetTry(callId, confirmed))) await this.budgetPause(callId);
   }
 
   /** Paused for budget: every BUDGET_RETRY_MS a turn hold is tried (and given back); taken, the budget has returned and Milo listens again. */

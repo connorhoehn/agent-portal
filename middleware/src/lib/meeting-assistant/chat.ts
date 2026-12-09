@@ -109,6 +109,7 @@ export const noticeText = {
   budgetPaused: (payerName: string | null): string =>
     `${ASSISTANT_NAME} is paused: ${payerName ? `${payerName}'s` : "the inviter's"} budget can't cover another answer. Nothing is being heard or stored until ${payerName ?? 'they'} ${payerName ? 'resumes' : 'resume'} ${ASSISTANT_NAME} or the budget returns.`,
   budgetResumed: (): string => `${ASSISTANT_NAME} is listening again.`,
+  capLeft: (): string => `${ASSISTANT_NAME} left because this call reached its spending limit.`,
   resumed: (name: string): string => `${name} resumed ${ASSISTANT_NAME}. ${ASSISTANT_NAME} is listening again.`,
   dismissed: (name: string, recordedNothing = false): string => `${name} dismissed ${ASSISTANT_NAME}.${recordedNothing ? ' Nothing was recorded, so there are no minutes.' : ''}`,
   voiceOn: (name: string): string => `${name} turned ${ASSISTANT_NAME}'s voice on. Each person can mute it for themselves.`,

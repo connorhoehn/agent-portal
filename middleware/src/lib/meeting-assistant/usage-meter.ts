@@ -90,6 +90,11 @@ export const ledgerSink: MeterSink = {
       ...(row.costUsd != null ? { estimatedCostUsd: row.costUsd } : {}),
       ...(row.tokensIn !== undefined ? { inputTokens: row.tokensIn } : {}), ...(row.tokensOut !== undefined ? { outputTokens: row.tokensOut } : {}),
     });
+    // The row is real spend the call's envelope set aside: drawn down from it, so the budget never counts it twice (spent and held).
+    if (row.costUsd != null && row.costUsd > 0) {
+      const [{ drawDownEnvelope }, { sourceIdFor, envelopePrefixes }] = await Promise.all([import('../../providers/spend-holds.js'), import('./spend.js')]);
+      await drawDownEnvelope(source, sourceIdFor(row.callId), envelopePrefixes(row.callId), row.costUsd);
+    }
   },
 };
 

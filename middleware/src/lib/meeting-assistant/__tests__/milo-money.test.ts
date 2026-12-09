@@ -51,7 +51,7 @@ import { FakeListening, type FakeClock } from './handsfree-fakes.js';
 import { TurnOwner } from '../turn/turn-owner.js';
 import { _setTextFetch } from '../../voice/openai-text.js';
 import { realSpend, settleFinished, callHoldUsd, sourceIdFor, TURN_HOLD_USD } from '../spend.js';
-import { transcriptionCostUsd } from '../usage-meter.js';
+import { transcriptionCostUsd, ledgerSink } from '../usage-meter.js';
 import { mockHolds } from '../../../providers/spend-holds.js';
 import { spendHolds } from '../../../mock/spend-holds.js';
 import { spendEntries } from '../../../mock/spend-ledger.js';
@@ -159,6 +159,47 @@ describe('the request cap counts every request, at the one place every path pass
     expect(decides).toBe(2);
     expect((await store.get(CALL))!.requests).toBe(2);
   }, 20_000);
+
+  it('a follow-up-window sentence, a held request and a typed request are each counted, and each is refused past the cap before Decide', async () => {
+    process.env['MEETING_ASSISTANT_MAX_REQUESTS'] = '4';
+    await boot();
+    const requests = async () => (await store.get(CALL))!.requests;
+    const typed = async (who: string, text: string) => { await runtime.onTypedMessage(CALL, who, text); await new Promise<void>((r) => setTimeout(r, 2_300)); await settle(); };
+    const held = async (who: string, text: string, id: string) => {
+      expect((await runtime.handsfreeRun(CALL)!.holdPress(who)).ok).toBe(true);
+      listening!.emit('sentence', { userId: who, sentenceId: id, text, startMs: 0, endMs: 1200, named: false });
+      await settle();
+      runtime.handsfreeRun(CALL)!.holdRelease(who);
+      await settle();
+    };
+    const followUp = async (who: string, text: string, id: string) => { listening!.emit('sentence', { userId: who, sentenceId: id, text, startMs: 0, endMs: 1200, named: false }); await settle(); };
+
+    // Under the cap: each path is counted as it is admitted.
+    pick = { name: 'cannot_help', args: {} }; // a line for the name: Alice's follow-up window opens
+    now += 5_000;
+    ask(ALICE, 'Milo, can you book the room?', 's1'); await settle();
+    expect([decides, await requests()]).toEqual([1, 1]);
+    pick = { name: 'stay_silent', args: {} };
+    expect(runtime.handsfreeRun(CALL)!.state()).toMatchObject({ phase: 'follow-up', userId: ALICE });
+    await followUp(ALICE, 'and the projector too?', 's2'); // no name: only the follow-up window lets it through
+    expect([decides, await requests()]).toEqual([2, 2]);
+    now += 30_000; // Alice's window has closed
+    await held(BOB, 'what is next on the list', 's3'); // no name: only the held button lets it through
+    expect([decides, await requests()]).toEqual([3, 3]);
+    pick = { name: 'cannot_help', args: {} }; // a line for Bob: his follow-up window opens
+    await typed(BOB, '@Milo can you book the room?');
+    expect([decides, await requests()]).toEqual([4, 4]);
+
+    // At the cap: each path is refused before Decide, and not counted.
+    expect(runtime.handsfreeRun(CALL)!.state()).toMatchObject({ phase: 'follow-up', userId: BOB }); // the window is open: only the cap refuses
+    await followUp(BOB, 'and the projector too?', 's5');
+    expect([decides, await requests()]).toEqual([4, 4]);
+    await held(CAROL, 'what is next on the list', 's6');
+    expect([decides, await requests()]).toEqual([4, 4]);
+    await typed(ALICE, '@Milo one more question');
+    expect([decides, await requests()]).toEqual([4, 4]);
+    expect(mockPosts.notices.filter((n) => /reached its limit of 4 requests/.test(n))).toHaveLength(1);
+  }, 30_000);
 });
 
 describe('the turn hold comes before Decide (audit C-3)', () => {
@@ -240,6 +281,76 @@ describe('a finished call is billed what it spent, and nothing for listening (au
     await settleFinished({ callId: CALL });
     expect(spendEntries.rows().filter((e) => e.sourceId === sourceIdFor(CALL))).toEqual([]);
     expect(mockHolds().find((h) => h.sourceId === sourceIdFor(CALL))!.status).toBe('released');
+  });
+});
+
+describe('the invite hold is the call\'s envelope: real costs draw it down, and turns inside it hold nothing more (review M1)', () => {
+  const invite = async (confirm = false) => realSpend.reserve({ callId: CALL, tenant: 'orgiq', inviterId: ALICE, initiativeId: 'p-auth', source: 'meeting_assistant',
+    seconds: 3600, part: 0, people: 1, requests: 60, ...(confirm ? { confirmOverUserBudget: true } : {}) });
+  const booked = (key: string, usd: number) => ledgerSink.book({ callId: CALL, kind: 'transcribe', key, model: 'transcribe', costUsd: usd });
+  const callRows = () => spendEntries.rows().filter((e) => e.sourceId?.startsWith(`${sourceIdFor(CALL)}:`));
+  const heldForCall = () => mockHolds().filter((h) => h.status === 'held' && h.sourceId?.startsWith(sourceIdFor(CALL)));
+  const sum = (xs: number[]) => Math.round(xs.reduce((a, b) => a + b, 0) * 10_000) / 10_000;
+
+  it('a $2.00 budget and a $1.62 invite hold: the call runs on, and each dollar counts once (spent or held, never both)', async () => {
+    setUserBudget(ALICE, 2);
+    expect((await invite()).ok).toBe(true);
+    await boot();
+    now += 5_000; ask(BOB, 'Milo, what is on the agenda?', 's1'); await settle();
+    await booked('t1', 0.408); // 24 minutes of one person's transcription
+    now += 5_000; ask(BOB, 'Milo, and after that?', 's2'); await settle();
+    await booked('t2', 0.6);
+    now += 5_000; ask(BOB, 'Milo, who owns the login item?', 's3'); await settle();
+    expect(decides).toBe(3);
+    expect((await store.get(CALL))!.session!.budgetPaused).not.toBe(true);
+    expect(turnHolds()).toEqual([]); // inside the envelope no turn holds again
+    expect(sum([...callRows().map((e) => e.costUsd ?? 0), ...heldForCall().map((h) => h.amountUsd)])).toBe(callHoldUsd(3600, 1, 60));
+  });
+
+  it('an invite the payer confirmed past their budget answers its first request', async () => {
+    setUserBudget(ALICE, 1.5, 100);
+    expect((await invite()).ok).toBe(false);
+    expect((await invite(true)).ok).toBe(true);
+    await boot();
+    now += 5_000; ask(BOB, 'Milo, what is on the agenda?', 's1'); await settle();
+    expect(decides).toBe(1);
+    expect((await store.get(CALL))!.session!.budgetPaused).not.toBe(true);
+  });
+
+  it('the envelope runs out mid-call: Milo pauses once, and the payer\'s resume works', async () => {
+    setUserBudget(ALICE, 2, 100);
+    expect((await invite()).ok).toBe(true);
+    setUserBudget(ALICE, 1, 100); // the payer's allocation was cut after the invite
+    await boot();
+    now += 5_000; ask(BOB, 'Milo, are you there?', 's0'); await settle();
+    expect(decides).toBe(1); // inside the envelope the cut allocation does not matter
+    await booked('t1', callHoldUsd(3600, 1, 60)); // the envelope is used up
+    now += 5_000; ask(BOB, 'Milo, what is on the agenda?', 's1');
+    await until(() => runtime.handsfreeRun(CALL) === null); await settle();
+    expect(decides).toBe(1);
+    expect(mockPosts.notices.filter((n) => /Milo is paused/.test(n))).toHaveLength(1);
+    expect(await runtime.budgetTry(CALL, true)).toBe(true);
+    expect(await runtime.budgetResume(CALL, { confirmed: true })).toBe(true);
+    now += 5_000; ask(BOB, 'Milo, what is on the agenda now?', 's2'); await settle();
+    expect(decides).toBe(2);
+    expect(mockPosts.notices.filter((n) => /Milo is paused/.test(n))).toHaveLength(1);
+  });
+
+  it('a cap no confirmation moves (an interview\'s): at it Milo leaves as at its time limit, never paused for good', async () => {
+    const off = registerMeetingAssistantPolicy('orgiq:initiative', {
+      ...DEFAULT_POLICY, id: 'capped', ...({ atCap: 'leave' } as object),
+      roleOf: async () => 'lead', toolsFor: async () => [], answersFreely: () => false, instructions: () => 'A test call.', cannotHelp: () => null,
+      context: async () => '', mayHold: () => true, logSpoken: async () => 'row', holdTurn: async () => null,
+    });
+    try {
+      await boot();
+      now += 5_000; ask(BOB, 'Milo, what is on the agenda?', 's1');
+      await until(async () => (await store.get(CALL))!.state === 'left'); await settle();
+      expect(decides).toBe(0);
+      const r = (await store.get(CALL))!;
+      expect([r.state, r.session!.budgetPaused === true]).toEqual(['left', false]);
+      expect(mockPosts.notices).toContain('Milo left because this call reached its spending limit.');
+    } finally { off(); }
   });
 });
 

@@ -18,7 +18,7 @@
 //                         imports, a helper) in a coding round; the background agent is told the round's coding questions as
 //                         the thing not to solve, and the pad as it was when the session started. No data tools, ever.
 //   mayUseTool            only those tools, for the interview's own people (lead, panel, candidate); with `sessionTools` and
-//                         `wholeRequest`, `serverToolPolicy` of the registered family. The turn owner runs them (milo-turn.ts).
+//                         `serverToolPolicy` of the registered family. The turn owner runs them (milo-turn.ts).
 //   acknowledgement       the panel side acknowledges with the notice in the call; the candidate (a guest, `guest:<inviteId>`)
 //                         acknowledged in the portal's consent (row I2.3), which `acknowledgedElsewhere` asks through
 //                         `setInterviewConsentSource`: the transcript accepted is enough. With no source set, nobody has,

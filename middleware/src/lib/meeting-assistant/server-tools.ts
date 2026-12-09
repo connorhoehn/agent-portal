@@ -6,7 +6,7 @@
 // asks of it (`writes`, `maxArgsBytes`, `repeatWindowMs`, `mayAsk`, `run`). A family (`ServerToolFamily`) is its lobby
 // family, its tenants, its tools, and the few answers that are about the call rather than one tool (`context`, the background agent's
 // instructions, the log of what Milo said). `registerServerTools` adds a family; `serverToolPolicy` derives the policy seam's tool
-// answers from it (policy.ts `sessionTools`, `mayUseTool`, `wholeRequest`), so a family's policy spreads it in and writes no tool
+// answers from it (policy.ts `sessionTools`, `mayUseTool`), so a family's policy spreads it in and writes no tool
 // code of its own.
 //
 // The triggers: the turn owner's decision (turn/act.ts: via `model`), an
@@ -228,7 +228,7 @@ const NO_TOOLS: SessionTools = Object.freeze({ tools: [], backendInstructions: '
  * the family (a policy that loads its tools lazily); asked before every answer.
  */
 export function serverToolPolicy(family: string, load?: () => Promise<unknown>): Pick<MeetingAssistantPolicy,
-  'sessionTools' | 'mayUseTool' | 'wholeRequest'> {
+  'sessionTools' | 'mayUseTool'> {
   const fam = async (): Promise<ServerToolFamily<unknown> | null> => { await load?.(); return families.get(family) ?? null; };
   const ofCall = async (call: PolicyCall): Promise<ServerToolFamily<unknown> | null> => (familyOfLobby(call.lobby) === family ? fam() : null);
   return {
@@ -250,10 +250,6 @@ export function serverToolPolicy(family: string, load?: () => Promise<unknown>):
         const ctx = await f.context(call);
         return ctx !== null && (await def.mayAsk(ctx, asker.userId)) !== null;
       } catch { return false; }
-    },
-    // A tool's phrase is a whole request (it matches the utterance word for word): heard, it needs no wait for more words.
-    wholeRequest: async (call, request) => {
-      try { return (await ofCall(call)) !== null && (await phraseTool(family, request)) !== null; } catch { return false; }
     },
   };
 }
