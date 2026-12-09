@@ -151,3 +151,14 @@ initiativeDecksRouter.post('/:id/preview', readGate, h.preview);
 initiativeDecksRouter.get('/:id/revisions/:rid/file', readGate, h.file);
 initiativeDecksRouter.post('/:id/images', h.uploadImage); // slide pictures (K-1): writeDeck → stewardsInitiative; read below by the deck's read rule, bytes proxied
 initiativeDecksRouter.get('/:id/images/:assetId', readGate, h.image);
+/** Delete (K-1): the deck's author, while they may still write the initiative's decks; its revisions and pictures go with it. */
+initiativeDecksRouter.delete('/:id', asyncHandler(async (req, res) => {
+  const id = String(req.params['id'] ?? '');
+  const raw = await decks.initiativeDeckStore.getDeck(id);
+  // The write rule first, as writeDeck asks it: a non-writer is 403 whether or not the deck exists.
+  await deckWriteAuthority('orgiq', { tenant: 'orgiq', projectId: raw?.projectId ?? '' }, req, 'save');
+  if (!raw || !await decks.visibleDeck(id, await viewerOf(req))) throw new NotFoundError('deck not found');
+  const { sub } = await deckWriteAuthority('orgiq', { tenant: 'orgiq', projectId: raw.projectId, ownerId: raw.createdBy }, req, 'delete');
+  if (!await decks.initiativeDeckStore.deleteOwned(id, sub)) throw new NotFoundError('deck not found');
+  res.status(204).end();
+}));

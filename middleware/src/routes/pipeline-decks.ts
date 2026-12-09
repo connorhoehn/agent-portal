@@ -140,6 +140,16 @@ pipelineDecksRouter.get('/decks/:id/revisions/:rid/file', viewGate, h.file);
 // Slide pictures (K-1): upload through writeDeck → deckWriteAuthority; read by the deck's read rule, bytes proxied.
 pipelineDecksRouter.post('/decks/:id/images', h.uploadImage);
 pipelineDecksRouter.get('/decks/:id/images/:assetId', viewGate, h.image);
+/** Delete (K-1): the deck's author, while they may still run the run's pipelines; its revisions and pictures go with it. */
+pipelineDecksRouter.delete('/decks/:id', asyncHandler(async (req, res) => {
+  const id = String(req.params['id'] ?? '');
+  const deck = await decks.pipelineDeckStore.getDeck(id);
+  if (!deck) throw new NotFoundError('deck not found');
+  const { sub } = await deckWriteAuthority('pipelines', { tenant: 'pipelines', runId: deck.runId, ownerId: deck.createdBy }, req, 'delete');
+  if (!await decks.pipelineDeckStore.deleteOwned(id, sub)) throw new NotFoundError('deck not found');
+  void notifyPipelinesWorkGraphChanged(deck.runId, 'deck');
+  res.status(204).end();
+}));
 
 // Agent revise: a requester-private durable flow run (`pdr-…`, lib/flow-runs).
 // The run's push channel is `pipelines:flowrun:<runId>`, admitted to its

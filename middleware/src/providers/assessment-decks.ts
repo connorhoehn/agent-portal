@@ -27,6 +27,8 @@ import { createArtifactRevisionStore } from '../lib/flow-artifacts/index.js';
 import { getRun, getTeamDeckSource, launchRun } from './assessment.js';
 import { validateDeckSpec, type DeckSpec } from '@connorhoehn/realtime-modules/deck';
 import * as shared from '../lib/deck-shared/index.js';
+import { DECK_PREVIEW_EXPIRED, heldDeckPreview, holdDeckPreview, markDeckPreviewSaved, type HeldDeckBuild } from '../lib/tenant-deck-previews.js';
+import type { NarrativeOutcome } from '../lib/deck-shared/index.js';
 import { createDeckStore } from '../lib/deck-shared/index.js';
 import { str, maybe, json, parse, iso, summaryOf, type DeckPreviewOut, type DeckRevisionSummary, type Result } from '../lib/deck-shared/index.js';
 import { buildDeckFacts, clip, type DeckFacts } from '../lib/assessment-deck/facts.js';
@@ -197,6 +199,74 @@ export async function createDeck(
     id: deckId, teamId, title, audience, dimensionIds, createdBy: sub, headRevisionId: null, lastRunId: launched.run_id,
   });
   return { ok: true, value: { deckId, runId: launched.run_id } };
+}
+
+// ─── The team page's `/deck`: preview first, Save deck stores (ledger K-1) ────
+//
+// The run above drafts in the background and writes the deck when it lands, so
+// the deck exists before anyone has seen it. The team page's `/deck` instead
+// builds the same review deck synchronously as a dry run: the scorecard facts,
+// with the drafter's prose asked for once through the shared narrative call
+// (the template prose stays when it is unavailable), held for the requester
+// alone (lib/tenant-deck-previews.ts). Save deck stores the held build as it was
+// seen, so saving never asks the drafter again.
+
+const DRAFTER_AGENT_ID = 'orgiq-assessment-drafter';
+
+async function buildReviewDeck(teamId: string, body: { title?: unknown }, sub: string | null): Promise<Result<HeldDeckBuild>> {
+  if (body.title !== undefined && (typeof body.title !== 'string' || body.title.length > 120)) {
+    return { ok: false, status: 400, reason: 'title must be a string of at most 120 characters' };
+  }
+  const source = await getTeamDeckSource(teamId);
+  if (!source) return { ok: false, status: 404, reason: `team ${teamId} not found` };
+  const title = typeof body.title === 'string' && body.title.trim() ? body.title.trim() : `${source.team.name} — assessment review`;
+  const facts = buildDeckFacts(source, { asOf: config.mock.aurora ? clock.nowIso() : new Date().toISOString(), title });
+  const { spec, outcome, summary } = await shared.applyNarrative(
+    facts, buildDraftInput(facts), true, sub,
+    { tenant: 'assessment', mode: 'draft-review-deck', message: 'Execute assessment review deck command draft-review-deck', agentId: DRAFTER_AGENT_ID },
+    'Review deck built from the scorecard.', null,
+  );
+  const valid = validateDeckSpec(spec);
+  if (!valid.ok) return { ok: false, status: 400, reason: 'the generated deck is not valid', details: { errors: valid.errors } };
+  return { ok: true, value: { spec: valid.spec, summary, outcome, label: outcome.status === 'unavailable' ? 'Generated from the scorecard' : 'Draft by agent' } };
+}
+
+/** `/deck` on the team page: builds and draws the review deck, stores nothing, and holds it for Save deck. */
+export async function previewNewDeck(
+  teamId: string, body: { title?: unknown }, sub: string | null,
+): Promise<Result<DeckPreviewOut & { previewId: string; title: string; narrative: NarrativeOutcome }>> {
+  const built = await buildReviewDeck(teamId, body, sub);
+  if (!built.ok) return built;
+  const drawn = shared.previewSpec(built.value.spec, 'assessment');
+  if (!drawn.ok) return drawn;
+  const previewId = await holdDeckPreview('assessment', teamId, sub, built.value);
+  return { ok: true, value: { ...drawn.value, previewId, title: built.value.spec.title, narrative: built.value.outcome } };
+}
+
+/** Save deck: stores the held preview as it was seen; a repeated save answers with the same deck (`created: false`). */
+export async function savePreviewedDeck(teamId: string, previewId: string, sub: string | null): Promise<Result<{ deckId: string; revisionId: string; created: boolean }>> {
+  const hold = await heldDeckPreview('assessment', teamId, sub, previewId);
+  if (!hold) return { ok: false, status: 404, reason: DECK_PREVIEW_EXPIRED };
+  if (hold.saved) return { ok: true, value: { ...hold.saved, created: false } };
+  const deckId = deckRevisions.newArtifactId();
+  await deckStore.insertDeck({ id: deckId, teamId, title: hold.build.spec.title, audience: null, dimensionIds: [], createdBy: sub, headRevisionId: null, lastRunId: null });
+  const appended = await deckStore.appendRevision({
+    id: deckRevisions.newRevisionId(), deckId, baseRevisionId: null, label: hold.build.label,
+    spec: hold.build.spec, lockedSlideIds: [], producedBy: 'generated', createdBy: sub, summary: clip(hold.build.summary, 800),
+  });
+  if (!appended.ok) return { ok: false, status: 409, reason: 'the deck changed while it was saved' };
+  const saved = { deckId, revisionId: appended.revision.id };
+  await markDeckPreviewSaved(previewId, sub, saved);
+  return { ok: true, value: { ...saved, created: true } };
+}
+
+/** A held preview drawn again for its requester; 404 once saved, expired or not theirs. */
+export async function readPreviewedDeck(teamId: string, previewId: string, sub: string | null): Promise<Result<DeckPreviewOut & { previewId: string; title: string }>> {
+  const hold = await heldDeckPreview('assessment', teamId, sub, previewId);
+  if (!hold || hold.saved) return { ok: false, status: 404, reason: DECK_PREVIEW_EXPIRED };
+  const drawn = shared.previewSpec(hold.build.spec, 'assessment');
+  if (!drawn.ok) return drawn;
+  return { ok: true, value: { ...drawn.value, previewId, title: hold.build.spec.title } };
 }
 
 export async function reviseDeck(

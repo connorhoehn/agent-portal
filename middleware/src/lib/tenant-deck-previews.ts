@@ -18,7 +18,7 @@ import { flowRunStore, nodeId, type FlowRunRow } from './flow-runs/index.js';
 import { clock } from '../mock/core/index.js';
 import type { DeckSpec } from '@connorhoehn/realtime-modules/deck';
 import type { NarrativeOutcome } from './deck-shared/index.js';
-export type TenantDeckPreviewTenant = 'orgiq' | 'pipelines';
+export type TenantDeckPreviewTenant = 'orgiq' | 'pipelines' | 'assessment';
 
 /** What a dry run built: everything the store needs, nothing stored. */
 export interface HeldDeckBuild {

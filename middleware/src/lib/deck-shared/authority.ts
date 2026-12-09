@@ -13,6 +13,7 @@
 //     social      PostMessage         + CURRENT conversation membership
 //                                       (routes/chat-pins.ts chatAccess); only
 //                                       the owner may delete.
+//   delete, on every tenant: the write rule AND the deck's author (ownerId).
 //
 // Every deck route (routes/assessment-decks.ts, pipeline-decks.ts,
 // initiative-decks.ts, social-deck.ts) and the share-to-social path asks this
@@ -30,9 +31,9 @@ import type { Session } from '../session.js';
 
 export type DeckTenant = 'assessment' | 'pipelines' | 'orgiq' | 'social';
 export type DeckSubject =
-  | { tenant: 'assessment'; teamId: string }
-  | { tenant: 'pipelines'; runId: string }
-  | { tenant: 'orgiq'; projectId: string }
+  | { tenant: 'assessment'; teamId: string; ownerId?: string | null }
+  | { tenant: 'pipelines'; runId: string; ownerId?: string | null }
+  | { tenant: 'orgiq'; projectId: string; ownerId?: string | null }
   | { tenant: 'social'; channel: string; ownerId?: string | null };
 export type DeckWriteOp = 'build' | 'save' | 'revise' | 'share' | 'delete';
 
@@ -75,6 +76,11 @@ export async function deckWriteAuthority(
     if (subject.projectId && !await stewardsInitiative(live, subject.projectId)) {
       throw new AppError(403, `you can only ${op} decks on initiatives you own or contribute to`);
     }
+  }
+  // Delete (K-1): the tenant's write rule above, and only the person who built the deck. A deck nobody built
+  // (seeded, or drafted with no requester) has no author, so nobody deletes it here.
+  if (op === 'delete' && (!subject.ownerId || subject.ownerId !== live.sub)) {
+    throw new AppError(403, 'Only the person who built this deck can delete it');
   }
   return { sub: live.sub, session: live };
 }

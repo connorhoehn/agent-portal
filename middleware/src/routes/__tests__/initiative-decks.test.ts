@@ -605,3 +605,26 @@ describe('initiative status deck — slide pictures', () => {
     expect((await request(as('program-owner')).get(`${BASE}/${made.deckId}/images/${up.body.assetId}`)).status).toBe(200);
   });
 });
+
+// K-1: a deck's author deletes it, and its revisions and pictures go with it.
+describe('initiative status deck — delete', () => {
+  it('only the author deletes; the deck, its revisions and its pictures are gone after', async () => {
+    const sme = as('sme');
+    const dry = await request(sme).post(`${BASE}/projects/${PID}`).send({ dryRun: true, title: 'To delete' });
+    const saved = await request(sme).post(`${BASE}/projects/${PID}`).send({ previewId: dry.body.previewId });
+    const deckId = saved.body.deckId as string;
+    const store = memoryDeckAssetStore();
+    setDeckAssetStoreForTests(store);
+    try {
+      await store.put('orgiq', deckId, 'img-' + 'a'.repeat(32), { bytes: Buffer.from('x'), contentType: 'image/png' });
+      expect((await request(as('member')).delete(`${BASE}/${deckId}`)).status).toBe(403);
+      expect((await request(as('program-owner')).delete(`${BASE}/${deckId}`)).status).toBe(403); // a writer, not the author
+      expect((await request(sme).delete(`${BASE}/idk-00000000-0000-4000-8000-000000000000`)).status).toBe(404);
+      expect((await request(sme).delete(`${BASE}/${deckId}`)).status).toBe(204);
+      expect((await request(sme).get(`${BASE}/${deckId}`)).status).toBe(404);
+      expect(initiativeDeckRevisionsFixture.rows().filter((r) => r.deckId === deckId)).toEqual([]);
+      expect(await store.count('orgiq', deckId)).toBe(0);
+      expect((await request(sme).delete(`${BASE}/${deckId}`)).status).toBe(404);
+    } finally { setDeckAssetStoreForTests(null); }
+  });
+});

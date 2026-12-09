@@ -10,6 +10,8 @@ import { clock } from '../../mock/core/index.js';
 import { exec } from '../../providers/aurora.js';
 import type { DeckSpec } from '@connorhoehn/realtime-modules/deck';
 import type { ArtifactRevision, ArtifactRevisionStore } from '../flow-artifacts/index.js';
+import { removeDeckAssets } from './assets.js';
+import type { DeckHostTenant } from './themes.js';
 
 /** The minimum a deck row carries for the shared store. */
 export interface StoredDeckRow { id: string; createdAt: string; updatedAt: string }
@@ -74,6 +76,29 @@ export function createDeckStore<Row extends StoredDeckRow>(o: DeckStoreOptions<R
         ? await exec(`SELECT ${o.cols} FROM ${o.table} WHERE ${o.subject.col} = :${o.subject.col} ORDER BY updated_at DESC LIMIT 200`, [str(o.subject.col, subject)])
         : await exec(`SELECT ${o.cols} FROM ${o.table} ORDER BY updated_at DESC LIMIT 200`);
       return rows.map(o.fromRow);
+    },
+
+    /**
+     * Deletes a deck its author built, with its revisions (ON DELETE CASCADE;
+     * the mock drops them by hand) and its pictures. False when the deck is
+     * missing or someone else built it, so the route answers 404 either way.
+     */
+    async deleteOwned(id: string, userId: string): Promise<boolean> {
+      const tenant = o.revisions.config.tenant as DeckHostTenant;
+      if (config.mock.aurora) {
+        const rows = o.fixture.rows();
+        const at = rows.findIndex((d) => d.id === id && (d as StoredDeckRow & { createdBy?: string | null }).createdBy === userId);
+        if (at < 0) return false;
+        rows.splice(at, 1);
+        const revisions = o.revisions.config.mock.revisions();
+        for (let i = revisions.length - 1; i >= 0; i--) if (revisions[i]!.deckId === id) revisions.splice(i, 1);
+        await removeDeckAssets(tenant, id);
+        return true;
+      }
+      const rows = await exec(`DELETE FROM ${o.table} WHERE id = :id AND created_by = :u RETURNING id`, [str('id', id), str('u', userId)]);
+      if (!rows[0]) return false;
+      await removeDeckAssets(tenant, id);
+      return true;
     },
 
     listRevisions: (deckId: string) => o.revisions.listRevisions(deckId),

@@ -635,3 +635,26 @@ describe('run report deck — slide pictures', () => {
     expect((await request(as('pipeline-reader')).get(`/api/pipelines/decks/${made.deckId}/images/img-${'0'.repeat(32)}`)).status).toBe(404);
   });
 });
+
+// K-1: a deck's author deletes it, and its revisions and pictures go with it.
+describe('run report deck — delete', () => {
+  it('only the author deletes; the deck, its revisions and its pictures are gone after', async () => {
+    const runId = await pickRun();
+    const url = `/api/pipelines/runs/${encodeURIComponent(runId)}/decks`;
+    const op = as('operator');
+    const dry = await request(op).post(url).send({ dryRun: true, title: 'To delete' });
+    const deckId = (await request(op).post(url).send({ previewId: dry.body.previewId })).body.deckId as string;
+    const store = memoryDeckAssetStore();
+    setDeckAssetStoreForTests(store);
+    try {
+      await store.put('pipelines', deckId, 'img-' + 'b'.repeat(32), { bytes: Buffer.from('x'), contentType: 'image/png' });
+      expect((await request(as('pipeline-reader')).delete(`/api/pipelines/decks/${deckId}`)).status).toBe(403);
+      expect((await request(as('author')).delete(`/api/pipelines/decks/${deckId}`)).status).toBe(403); // a writer, not the author
+      expect((await request(op).delete(`/api/pipelines/decks/${deckId}`)).status).toBe(204);
+      expect((await request(op).get(`/api/pipelines/decks/${deckId}`)).status).toBe(404);
+      expect(pipelineDeckRevisionsFixture.rows().filter((r) => r.deckId === deckId)).toEqual([]);
+      expect(await store.count('pipelines', deckId)).toBe(0);
+      expect((await request(op).delete(`/api/pipelines/decks/${deckId}`)).status).toBe(404);
+    } finally { setDeckAssetStoreForTests(null); }
+  });
+});

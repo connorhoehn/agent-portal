@@ -89,3 +89,14 @@ describe('deckWriteAuthority — social delete is owner-only', () => {
     expect(await status(deckWriteAuthority('social', { ...subject, channel: 'social:ch:secret' }, req({ sub: 'u-writer', tenant: 'social', role: 'participant' })))).toBe(403);
   });
 });
+
+describe('deckWriteAuthority — delete on the other tenants is the author\'s alone (K-1)', () => {
+  const others = CASES.filter((c) => c.tenant !== 'social');
+  it.each(others)('$tenant: the writer who built it deletes; another writer, a deck with no author and a reader are refused', async (c) => {
+    const owned = { ...c.subject, ownerId: c.writer['sub'] } as DeckSubject;
+    expect((await deckWriteAuthority(c.tenant, owned, req(c.writer), 'delete')).sub).toBe(c.writer['sub']);
+    expect(await status(deckWriteAuthority(c.tenant, { ...c.subject, ownerId: 'u-someone-else' } as DeckSubject, req(c.writer), 'delete'))).toBe(403);
+    expect(await status(deckWriteAuthority(c.tenant, { ...c.subject, ownerId: null } as DeckSubject, req(c.writer), 'delete'))).toBe(403);
+    expect(await status(deckWriteAuthority(c.tenant, { ...c.subject, ownerId: c.reader['sub'] } as DeckSubject, req(c.reader), 'delete'))).toBe(403);
+  });
+});

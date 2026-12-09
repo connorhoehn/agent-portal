@@ -4720,7 +4720,7 @@
    "note": "editor saves and previews"
   },
   {
-   "pattern": "^DELETE \\/api\\/chat\\/decks\\/:[^/]+$",
+   "pattern": "^DELETE \\/api\\/(initiative-decks|assessment\\/decks|pipelines\\/decks|chat\\/decks)\\/:[^/]+$",
    "decision": "never",
    "tool": null,
    "note": "deleting a deck and every version is a person confirming Delete in place on the Decks list; a spoken delete is not that confirmation"

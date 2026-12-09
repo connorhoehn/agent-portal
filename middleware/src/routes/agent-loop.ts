@@ -187,7 +187,7 @@ const tenantAuthority: Authority = {
     const kinds = [CONVERSATION_SUMMARIZE_KINDS, CONVERSATION_ARTIFACT_KINDS, CONVERSATION_AGENT_KINDS]
       .flatMap(map => Object.values(map).filter(k => k.tenant === tenant).map(k => k.kind));
     // A held tenant `/deck` preview (orgiq, pipelines) comes back as its private card until it is saved or expires.
-    if (tenant === 'orgiq' || tenant === 'pipelines') kinds.push(deckPreviewKind(tenant));
+    if (tenant === 'orgiq' || tenant === 'pipelines' || tenant === 'assessment') kinds.push(deckPreviewKind(tenant));
     return { userId: session.sub, tenant, kinds };
   },
   async waiting(req, channel) {
