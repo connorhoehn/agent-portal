@@ -2713,7 +2713,7 @@
     {
       "method": "GET",
       "path": "/api/initiatives/:id/run-reports",
-      "source": "src/routes/session-briefs.ts:218"
+      "source": "src/routes/session-briefs.ts:245"
     },
     {
       "method": "POST",
@@ -4353,12 +4353,12 @@
     {
       "method": "GET",
       "path": "/api/run-reports",
-      "source": "src/routes/run-reports.ts:101"
+      "source": "src/routes/run-reports.ts:119"
     },
     {
       "method": "GET",
       "path": "/api/run-reports/recurring-obstacles",
-      "source": "src/routes/run-reports.ts:107"
+      "source": "src/routes/run-reports.ts:127"
     },
     {
       "method": "GET",
@@ -4478,27 +4478,27 @@
     {
       "method": "GET",
       "path": "/api/runs/:ref/booked",
-      "source": "src/routes/session-briefs.ts:202"
+      "source": "src/routes/session-briefs.ts:229"
     },
     {
       "method": "GET",
       "path": "/api/runs/:ref/brief",
-      "source": "src/routes/session-briefs.ts:105"
+      "source": "src/routes/session-briefs.ts:128"
     },
     {
       "method": "GET",
       "path": "/api/runs/:ref/report",
-      "source": "src/routes/session-briefs.ts:189"
+      "source": "src/routes/session-briefs.ts:216"
     },
     {
       "method": "GET",
       "path": "/api/runs/:ref/runbooks/:id",
-      "source": "src/routes/session-briefs.ts:129"
+      "source": "src/routes/session-briefs.ts:152"
     },
     {
       "method": "GET",
       "path": "/api/runs/:ref/skills",
-      "source": "src/routes/session-briefs.ts:160"
+      "source": "src/routes/session-briefs.ts:183"
     },
     {
       "method": "GET",
@@ -4733,7 +4733,7 @@
     {
       "method": "GET",
       "path": "/api/skill-library",
-      "source": "src/routes/session-briefs.ts:224"
+      "source": "src/routes/session-briefs.ts:251"
     },
     {
       "method": "DELETE",
@@ -5353,12 +5353,12 @@
     {
       "method": "GET",
       "path": "/api/work-items/:id/brief-preview",
-      "source": "src/routes/session-briefs.ts:237"
+      "source": "src/routes/session-briefs.ts:264"
     },
     {
       "method": "GET",
       "path": "/api/work-items/:id/run-reports",
-      "source": "src/routes/session-briefs.ts:212"
+      "source": "src/routes/session-briefs.ts:239"
     },
     {
       "method": "GET",
@@ -5368,42 +5368,42 @@
     {
       "method": "POST",
       "path": "/api/work/dispatch",
-      "source": "src/routes/work.ts:475"
+      "source": "src/routes/work.ts:485"
     },
     {
       "method": "GET",
       "path": "/api/work/events",
-      "source": "src/routes/work.ts:481"
+      "source": "src/routes/work.ts:491"
     },
     {
       "method": "GET",
       "path": "/api/work/findings",
-      "source": "src/routes/work.ts:490"
+      "source": "src/routes/work.ts:500"
     },
     {
       "method": "POST",
       "path": "/api/work/findings/:id/analyze",
-      "source": "src/routes/work.ts:669"
+      "source": "src/routes/work.ts:679"
     },
     {
       "method": "POST",
       "path": "/api/work/findings/:id/dismiss",
-      "source": "src/routes/work.ts:707"
+      "source": "src/routes/work.ts:717"
     },
     {
       "method": "POST",
       "path": "/api/work/findings/:id/promote",
-      "source": "src/routes/work.ts:627"
+      "source": "src/routes/work.ts:637"
     },
     {
       "method": "POST",
       "path": "/api/work/findings/analyze-batch",
-      "source": "src/routes/work.ts:697"
+      "source": "src/routes/work.ts:707"
     },
     {
       "method": "GET",
       "path": "/api/work/findings/stats",
-      "source": "src/routes/work.ts:703"
+      "source": "src/routes/work.ts:713"
     },
     {
       "method": "GET",
@@ -5418,7 +5418,7 @@
     {
       "method": "DELETE",
       "path": "/api/work/jobs/:id",
-      "source": "src/routes/work.ts:453"
+      "source": "src/routes/work.ts:463"
     },
     {
       "method": "GET",
@@ -5438,17 +5438,17 @@
     {
       "method": "GET",
       "path": "/api/work/proposals",
-      "source": "src/routes/work.ts:720"
+      "source": "src/routes/work.ts:730"
     },
     {
       "method": "POST",
       "path": "/api/work/proposals",
-      "source": "src/routes/work.ts:727"
+      "source": "src/routes/work.ts:737"
     },
     {
       "method": "POST",
       "path": "/api/work/proposals/:id/decide",
-      "source": "src/routes/work.ts:748"
+      "source": "src/routes/work.ts:758"
     },
     {
       "method": "GET",
@@ -5463,22 +5463,22 @@
     {
       "method": "GET",
       "path": "/api/work/sweeps/jobs",
-      "source": "src/routes/work.ts:570"
+      "source": "src/routes/work.ts:580"
     },
     {
       "method": "GET",
       "path": "/api/work/sweeps/jobs/:id",
-      "source": "src/routes/work.ts:561"
+      "source": "src/routes/work.ts:571"
     },
     {
       "method": "POST",
       "path": "/api/work/sweeps/run",
-      "source": "src/routes/work.ts:529"
+      "source": "src/routes/work.ts:539"
     },
     {
       "method": "GET",
       "path": "/api/work/sweeps/runs",
-      "source": "src/routes/work.ts:586"
+      "source": "src/routes/work.ts:596"
     },
     {
       "method": "GET",
