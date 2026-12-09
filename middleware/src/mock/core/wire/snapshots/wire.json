@@ -1,7 +1,7 @@
 {
-  "capturedAt": "2026-12-08T23:52:59.775Z",
-  "serverHandlerSha": "037ac80fc5fb3c5eef1926c35257d2cb99a0f4ebdfd8d9728b57f725de67f04a",
-  "baseUrl": "http://127.0.0.1:3981",
+  "capturedAt": "2026-12-09T00:57:43.690Z",
+  "serverHandlerSha": "b7be97586add6c80b9d11aa1e91a92fa34d1b34f2dec0e93e68f562e6c8aa3db",
+  "baseUrl": "http://127.0.0.1:3986",
   "personas": [
     "orgiq/admin",
     "assessment/admin",
@@ -1121,7 +1121,7 @@
       "values": {}
     },
     "GET /api/assessment/deck-layouts": {
-      "persona": "orgiq/admin",
+      "persona": "assessment/admin",
       "status": 200,
       "shape": {
         "$": "object",
@@ -3486,7 +3486,7 @@
       "skipped": "no value found for :id under /api/chat/commands/summarize/runs (orgiq/admin); no value found for :id under /api/chat/commands/summarize/runs (assessment/admin); no value found for :id under /api/chat/commands/summarize/runs (anonymous)"
     },
     "GET /api/chat/deck-layouts": {
-      "persona": "orgiq/admin",
+      "persona": "assessment/admin",
       "status": 200,
       "shape": {
         "$": "object",
@@ -4253,12 +4253,12 @@
         "boxes[].status": "string",
         "boxes[].stopsInMs": "number",
         "boxes[].taskMsLeft": "number",
+        "boxes[].taskStartedAt": "string",
         "boxes[].tokensUsed": "number"
       },
       "values": {
         "boxes[].status": [
           "idle",
-          "provisioning",
           "running",
           "waiting"
         ]
@@ -5304,8 +5304,8 @@
           "ORG-DSAPI-4",
           "ORG-FS-1",
           "ORG-FS-3",
-          "ORG-FS-4",
           "ORG-INF-1",
+          "ORG-INF-3",
           "ORG-LAKE-2",
           "ORG-LAKE-3",
           "ORG-LAKE-4",
@@ -10247,7 +10247,7 @@
       "values": {}
     },
     "GET /api/pipelines/deck-layouts": {
-      "persona": "orgiq/admin",
+      "persona": "assessment/admin",
       "status": 200,
       "shape": {
         "$": "object",
