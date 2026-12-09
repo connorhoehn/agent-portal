@@ -124,13 +124,23 @@ describe('CO-2: access decisions proposed by the agent, applied by the person', 
     expect(ops.length + dropped.length).toBe(3);
     expect(dropped.some(d => /not an access action/.test(d.reason))).toBe(true);
     expect(dropped.some(d => /req-nope/.test(d.reason))).toBe(true);
+    const before = await read('req-0002');
     const applied = await apply('u-omar', [{ action: 'access.approve', args: { requestId: 'req-0002' } }]);
     expect(applied.body.results.every((r: { ok: boolean }) => !r.ok)).toBe(true);
+    const after = await read('req-0002');
+    expect([after.status, after.steps.map((x) => x.status)]).toEqual([before.status, before.steps.map((x) => x.status)]); // nothing changed
   });
 
   it('revokes an active grant for the access admin with its reason, and refuses the approver', async () => {
     const refused = await propose('u-omar', { operations: [{ action: 'access.revoke', args: { requestId: 'req-0004', reason: 'Leaving the team.' } }] });
     expect(refused.body.operations[0]?.refusal ?? refused.body.dropped[0]?.reason).toBeTruthy();
+    // The approver's own Apply is refused too, and the grant is still active after it.
+    const statusBefore = (await read('req-0004')).status;
+    const theirs = await apply('u-omar', [{ action: 'access.revoke', args: { requestId: 'req-0004', reason: 'Leaving the team.' } }]);
+    expect(theirs.body.results).toEqual([]); // the approver cannot see another person's grant, so nothing is applied
+    expect(theirs.body.dropped).toEqual([expect.objectContaining({ action: 'access.revoke', reason: expect.stringMatching(/req-0004/) })]);
+    expect((await read('req-0004')).status).toBe(statusBefore);
+    expect(statusBefore).not.toBe('revoked');
     const card = await propose('u-priya', { instruction: 'Revoke req-0004 because Nora left the team' });
     expect(card.body.operations[0]).toMatchObject({ action: 'access.revoke', args: { reason: 'Nora left the team' } });
     expect(card.body.operations[0].refusal).toBeUndefined();

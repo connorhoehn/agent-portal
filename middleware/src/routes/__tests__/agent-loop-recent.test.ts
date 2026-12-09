@@ -1,4 +1,6 @@
-// `GET /agent/recent`: which of the requester's own command runs come back after a reload.
+// The pure halves of `GET /agent/recent` and `POST /agent/runs/:id/announce` (routes/agent-loop.ts): which of a
+// requester's runs come back after a reload, and the message a finished loop posts. Who is refused on those routes (another
+// member, another tenant, anyone but the requester) is proved over HTTP in agent-loop-tenant.test.ts.
 jest.mock('../../config.js', () => ({ config: { region: 'us-east-1', aurora: {}, auth: { sessionSigningSecretArn: '' }, cognito: { portalOrigin: '' }, mock: { aurora: true, agentcore: true } } }));
 jest.mock('../../providers/index.js', () => ({ agentcore: { invokeAgent: jest.fn() } }));
 
