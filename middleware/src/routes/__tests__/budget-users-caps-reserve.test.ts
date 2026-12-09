@@ -116,7 +116,24 @@ async function inFlight<T>(fn: () => Promise<T>): Promise<T> {
 }
 
 let P75 = 0;
-beforeAll(async () => { __setMockDispatchStepMs(0); P75 = await p75(); expect(P75).toBeGreaterThan(0); });
+// The first dispatch and the first grant write are the first calls to reach
+// the modules their paths import lazily (lib/budget-thresholds.ts,
+// providers/budget-lines.ts, ...). On a cold ts-jest cache, as after any edit
+// to one of them, compiling those inside a hook or test takes longer than
+// jest's 5 s default: the hook's timeout failed all 33 tests of the file, and
+// the warm rerun passed. So this hook makes both first calls under a limit
+// that covers a cold compile under parallel workers, and every test keeps the
+// 5 s default for what it does itself, which takes milliseconds.
+beforeAll(async () => {
+  __setMockDispatchStepMs(0);
+  P75 = await p75();
+  expect(P75).toBeGreaterThan(0);
+  const warm = await request(release()).post('/api/grants').send({
+    initiativeId: OBS, sprintId: 'spr-obs-s3', granteePersonId: 'p-011', amountUsd: 10, hardCapUsd: 15,
+  });
+  expect(warm.status).toBe(201);
+  resetWorld();
+}, 60_000);
 afterAll(() => __setMockDispatchStepMs(2_000));
 beforeEach(() => { resetWorld(); setAllocation(OBS, 1_000); setAllocation(COST, 1_000); });
 afterEach(() => {
