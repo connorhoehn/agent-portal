@@ -30,9 +30,9 @@ export default function ConversationApprovalCard({ item, api, onDecided, testIdP
   };
   const content = (
     <Stack gap="sm">
-      <T className="text-sm text-text-primary">{item.summary}</T>
+      <T size="sm">{item.summary}</T>
       <Stack gap="none" data-testid={`${testIdPrefix}-waiting-steps`}>
-        {item.steps.map(step => <T key={step.id} className="text-xs text-text-muted">{`${step.label}${step.status === 'completed' ? ' (done)' : ''}`}</T>)}
+        {item.steps.map(step => <T key={step.id} size="xs" tone="secondary">{`${step.label}${step.status === 'completed' ? ' (done)' : ''}`}</T>)}
       </Stack>
       {item.approval && !decided && (
         <AgentApprovalPrompt approval={item.approval} role={item.role} requestedBy={item.requestedBy} busy={busy} onDecide={decide} testIdPrefix={`${testIdPrefix}-waiting`} />

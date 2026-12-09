@@ -50,7 +50,7 @@ export function PageReferenceCard({
       <Card padding="sm" className="max-w-sm text-text-muted" data-testid={unavailableTestId}>
         <Inline gap="sm" align="center" wrap={false}>
           <DocumentIcon size={18} aria-hidden="true" className="shrink-0" />
-          <T className="text-xs text-text-muted">{loading ? 'Loading page…' : 'Page unavailable'}</T>
+          <T size="xs" tone="secondary">{loading ? 'Loading page…' : 'Page unavailable'}</T>
         </Inline>
       </Card>
       {action}
@@ -60,7 +60,7 @@ export function PageReferenceCard({
   const body = <Inline gap="sm" align="center" wrap={false} className="min-w-0">
     <DocumentIcon size={16} aria-hidden="true" className="shrink-0 text-primary" />
     <Stack gap="none" className="min-w-0 text-left">
-      <T className="truncate text-xs font-medium text-text-primary" data-testid={openTestId}>{reference.title}</T>
+      <T size="xs" weight="medium" className="truncate" data-testid={openTestId}>{reference.title}</T>
       <T className="truncate text-xs text-text-muted">{trail}</T>
     </Stack>
   </Inline>;

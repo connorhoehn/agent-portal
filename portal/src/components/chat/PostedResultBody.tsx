@@ -46,7 +46,7 @@ export function postedResultBody(message: { content: string; metadata?: Record<s
           edges={graph.edges} layout="flow" direction="right" height={220} data-testid="posted-result-graph" />
       )}
       <MarkdownView markdown={message.content} scale="sm" />
-      <T className="text-xs text-text-muted">{MADE_BY[kind]}</T>
+      <T size="xs" tone="secondary">{MADE_BY[kind]}</T>
     </Stack>
   );
 }
