@@ -145,9 +145,20 @@ function routing(a: ModelAsk, seed: number): string {
 }
 
 function generic(a: ModelAsk, seed: number): string {
-  const subject = Object.values(a.inputs).find((v) => v.trim()) ?? a.description;
-  const head = subject.split(/[.\n]/)[0]?.trim().slice(0, 120) || 'the request';
-  return `${pick(seed, ['Here is a first pass on', 'A short answer about', 'Working from'])} ${head}:\n- ${pick(seed >> 1, ['the main point, stated plainly', 'what changed and why it matters', 'the one thing to decide'])}\n- ${pick(seed >> 2, ['a next step with an owner', 'the open question to settle', 'what to watch next week'])}`;
+  const text = Object.values(a.inputs).filter((v) => v.trim()).join('. ') || a.description;
+  const clauses = text.split(/[.;\n]+/).map((c) => c.trim()).filter((c) => c.length > 3).slice(0, 5);
+  const tpl = a.template.toLowerCase();
+  if (/next step|action|owner|follow.?up/.test(tpl)) {
+    return ['Next steps:', ...clauses.map((c) => {
+      const owner = /\b([A-Z][a-z]+)\s+(?:will|to|should|owns)\b/.exec(c)?.[1];
+      return `- ${owner ? `${owner}: ` : 'Owner to confirm: '}${c.replace(/^([A-Z][a-z]+)\s+will\s+/, '')}`;
+    })].join('\n');
+  }
+  if (/summar|retro|recap/.test(tpl)) {
+    return [`Summary: ${clauses[0] ?? text}.`, ...(clauses.length > 1 ? ['Key points:', ...clauses.slice(1).map((c) => `- ${c}`)] : [])].join('\n');
+  }
+  const lead = pick(seed, ['Here is what stands out', 'In short', 'The main points']);
+  return [`${lead}:`, ...clauses.map((c) => `- ${c}`), pick(seed >> 2, ['Open question: who owns the next step?', 'Unsure: whether this is the whole picture.', ''])].filter(Boolean).join('\n');
 }
 
 /** Answer one input with one template, as the model would (simulated). */
@@ -225,13 +236,22 @@ export function mockDraftAsset(instruction: string): DraftProposal {
     };
   }
   const goal = text.replace(/^(?:please\s+)?(?:create|make|write|draft|new|add)?\s*(?:an?\s+)?(?:prompt|evaluator|system prompt|asset)?\s*(?:that|to|which|for)?\s*/i, '').trim() || text;
-  const name = titleCase(goal.split(/[,.;]| with | from /)[0]!.split(/\s+/).slice(0, 5).join(' '));
+  // "turns a sales call transcript into next steps" → name "Sales call transcript to next steps", instruction "You turn …".
+  const verbMatch = /^(\w+?)(?:es|s)?\s+(.*)$/.exec(goal);
+  const base = verbMatch && /s$/.test(goal.split(/\s+/)[0] ?? '') ? (goal.split(/\s+/)[0] ?? '').replace(/(ss)$/, '$1').replace(/([^s])s$/, '$1').replace(/izes$/, 'ize') : null;
+  const rest = goal.split(/\s+/).slice(1).join(' ');
+  const obj = rest.replace(/^(?:an?|the|our)\s+/i, '');
+  const into = /^(.*?)\s+(?:into|to|as)\s+(.*)$/.exec(obj);
+  const name = titleCase(base
+    ? (into ? `${into[1]} to ${into[2]!.split(/\s+/).slice(0, 3).join(' ')}` : /summari/.test(base) ? `${obj.split(/\s+/).slice(0, 4).join(' ')} summary` : `${base} ${obj.split(/\s+/).slice(0, 5).join(' ')}`)
+    : goal.split(/[,.;]| with | from /)[0]!.split(/\s+/).slice(0, 5).join(' ')).replace(/\s+(?:with|and|for|of|from|in|by)$/i, '');
+  const sentence = base ? `${base} ${rest}` : goal;
   const isNotes = /notes|transcript|thread|meeting|retro|incident/.test(lower);
   const varName = isNotes ? 'notes' : 'input';
   return {
     name, kind,
     description: `${titleCase(goal)}.`,
-    template: [`You help the team ${goal}.`, '', 'Be concrete and short. Say what you are unsure of.', '', `Input:`, `{{${varName}}}`].join('\n'),
+    template: [`You ${sentence}.`, '', 'Be concrete and short. Say what you are unsure of.', '', `Input:`, `{{${varName}}}`].join('\n'),
     variables: [{ name: varName, type: 'longtext', required: true, source: 'untrusted', description: isNotes ? 'The notes to work from' : 'What the person hands over' }],
     samples: { [varName]: isNotes ? 'The deploy at 14:02 doubled error rates. Rolled back at 14:40. The canary stage was skipped.' : 'Our onboarding checklist has grown to forty steps and new hires skip half of them.' },
     examples: [],
