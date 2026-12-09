@@ -128,7 +128,7 @@ initiativeDecksRouter.get('/deck-layouts', readGate, t.layouts);
 
 initiativeDecksRouter.get('/', readGate, asyncHandler(async (req, res) => {
   const projectId = typeof req.query['projectId'] === 'string' && req.query['projectId'] ? req.query['projectId'] : undefined;
-  res.json(await decks.listDecks(await viewerOf(req), projectId));
+  res.json(await decks.listDecks(await viewerOf(req), projectId, req.session?.sub ?? null));
 }));
 
 // The detail adds `onInitiative`: whether this reader is one of the deck's

@@ -26,11 +26,12 @@ import {
   createRunDeck, getRunDeck, getRunDeckSpec, narrativeNotice as runNotice, previewRunDeck, runDeckPaths,
 } from '../../pages/pipelines/decks/pipelineDecksApi.ts';
 import { ASSISTANT_NAME } from '../../lib/assistantName.ts';
+import { deckPaths as reviewDeckPaths, getDeck as getReviewDeck, getRevisionSpec as getReviewDeckSpec, previewDeck as previewReviewDeck } from '../../pages/assessment/decks/decksApi.ts';
 
 export const TENANT_DECK_PIPELINE_ID = 'tenant-deck';
 
 export interface TenantDeckAdapter {
-  tenant: Extract<DeckTenantId, 'orgiq' | 'pipelines'>;
+  tenant: Extract<DeckTenantId, 'orgiq' | 'pipelines' | 'assessment'>;
   /** What the deck is called in copy. */
   noun: string;
   /** The Cedar action that builds it (DECK_WRITE_ACTION). */
@@ -62,6 +63,7 @@ type DryRunOut = TenantDeckDraft & { narrative?: NarrativeOutcome };
 // A run id may itself contain a colon (`agent-run:<uuid>`), so the id is the rest of the channel.
 const INITIATIVE = /^orgiq:initiative:([^:]+)$/;
 const RUN = /^pipelines:run:(.+)$/;
+const TEAM = /^assessment:team:([^:]+)$/;
 
 const draftOf = (out: DryRunOut): TenantDeckDraft => ({
   previewId: out.previewId, title: out.title, slides: out.slides ?? [], warnings: out.warnings ?? [],
@@ -107,7 +109,35 @@ export function tenantDeckAdapterOf(channel: string | null): TenantDeckAdapter |
       postWithheld: () => null,
     };
   }
+  // Assessment's team page (K-1): the review deck previews first too. Its page draws the private card in its own
+  // layout (DimensionMasterDetail), not in a chat thread; the adapter is the same.
+  const team = channel ? TEAM.exec(channel)?.[1] : undefined;
+  if (team) {
+    const create = reviewDeckPaths.teamDecks(team);
+    return {
+      tenant: 'assessment', noun: 'review deck', action: DECK_WRITE_ACTION.assessment, targetId: team,
+      async create(input) {
+        const out = await deckPost<{ deckId: string }>(create, input.title ? { title: input.title } : {});
+        return { deckId: out.deckId, notice: null };
+      },
+      async dryRun(input) {
+        const out = await deckPost<DryRunOut>(create, { dryRun: true, ...(input.title ? { title: input.title } : {}) });
+        return { ...draftOf(out), notice: reviewNotice(out.narrative) };
+      },
+      save: previewId => deckPost<{ deckId: string }>(create, { previewId }),
+      readDraft: async previewId => draftOf(await deckCall<DryRunOut>(`${create}/previews/${encodeURIComponent(previewId)}`)),
+      detail: deckId => getReviewDeck(deckId), spec: getReviewDeckSpec, preview: previewReviewDeck,
+      page: deckId => `/assessment/decks/${encodeURIComponent(deckId)}`,
+      postWithheld: () => null,
+    };
+  }
   return null;
+}
+
+/** The review deck's dry run always asks for prose; say so only when it could not be used. */
+function reviewNotice(narrative: NarrativeOutcome | undefined): string | null {
+  if (!narrative || narrative.status !== 'unavailable') return null;
+  return `${ASSISTANT_NAME} could not write the prose this time, so the slides keep the scorecard's own words.`;
 }
 
 /** `save`: `--save` stores at once; otherwise the command previews (`--preview` is the default, still accepted). */
@@ -130,7 +160,8 @@ export function parseTenantDeckText(argumentText: string): TenantDeckRequest | s
 
 /** Why a reader may not build, or null. */
 export const deckRefusal = (adapter: TenantDeckAdapter): string =>
-  `Your role cannot build ${adapter.tenant === 'orgiq' ? 'an initiative status deck' : 'a run report deck'}. ${adapter.tenant === 'orgiq' ? 'An SME or program owner can' : 'Someone who can run pipelines can'}.`;
+  adapter.tenant === 'assessment' ? 'Your role cannot build a review deck. Someone who can run the assessment agent can.'
+    : `Your role cannot build ${adapter.tenant === 'orgiq' ? 'an initiative status deck' : 'a run report deck'}. ${adapter.tenant === 'orgiq' ? 'An SME or program owner can' : 'Someone who can run pipelines can'}.`;
 
 /** The tenant `/deck`. `ctx.deckWriter` is the hook's reading of the capability (presentation only: the server decides again). */
 export const tenantDeckCommand: ChatCommand = {

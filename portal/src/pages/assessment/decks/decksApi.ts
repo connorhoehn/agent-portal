@@ -22,6 +22,8 @@ export interface DeckSummary {
   title: string;
   latestRevision: DeckRevisionInfo | null;
   updatedAt: string;
+  /** The reader built it, so the list offers Delete (K-1). */
+  owner?: boolean;
 }
 
 export interface DeckDetail extends DeckDetailCore {
@@ -61,6 +63,8 @@ export const getRevisionSpec = api.getRevisionSpec;
 /** Person edit. Rejects with `DeckRevisionConflictError` when `baseRevisionId` is stale. */
 export const saveRevision = api.saveRevision;
 export const previewDeck = api.previewDeck;
+/** Deletes a deck the reader built; its versions and pictures go with it. */
+export const deleteDeck = api.deleteDeck;
 
 export function reviseDeck(
   deckId: string,

@@ -52,6 +52,8 @@ export type { InitiativeDeckRow, InitiativeDeckRevisionRow, DeckRevisionSummary,
 export interface DeckListItem {
   id: string; projectId: string; title: string; includesBudget: boolean;
   latestRevision: DeckRevisionSummary | null; updatedAt: string;
+  /** The reader built it, so they may delete it (K-1). */
+  owner: boolean;
 }
 export interface DeckDetail {
   id: string; projectId: string; title: string; includesBudget: boolean;
@@ -155,11 +157,11 @@ export async function loadInitiativeDeckSource(projectId: string, includeBudget:
 
 // ─── Reads ───────────────────────────────────────────────────────────────────
 
-export async function listDecks(viewer: DeckViewer, projectId?: string): Promise<DeckListItem[]> {
+export async function listDecks(viewer: DeckViewer, projectId?: string, viewerSub: string | null = null): Promise<DeckListItem[]> {
   const decks = (await initiativeDeckStore.listDecks(projectId)).filter((d) => deckVisibleTo(d, viewer));
   return Promise.all(decks.map(async (d) => {
     const latest = (await initiativeDeckStore.listRevisions(d.id))[0];
-    return { id: d.id, projectId: d.projectId, title: d.title, includesBudget: d.includesBudget, latestRevision: latest ? summaryOf(latest) : null, updatedAt: d.updatedAt };
+    return { id: d.id, projectId: d.projectId, title: d.title, includesBudget: d.includesBudget, latestRevision: latest ? summaryOf(latest) : null, updatedAt: d.updatedAt, owner: !!viewerSub && d.createdBy === viewerSub };
   }));
 }
 

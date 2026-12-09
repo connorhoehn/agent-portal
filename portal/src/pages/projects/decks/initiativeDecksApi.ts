@@ -24,6 +24,8 @@ export interface InitiativeDeckDetail extends DeckDetailCore {
 
 export interface InitiativeDeckSummary {
   id: string; projectId: string; title: string; includesBudget: boolean; latestRevision: DeckRevisionInfo | null; updatedAt: string;
+  /** The reader built it, so the deck list offers Delete (K-1). */
+  owner?: boolean;
 }
 
 /** The sprint a focus such as "this past sprint" selected (the route's `brief.window`, from the initiative's own sprint rows). */
@@ -76,6 +78,8 @@ export const createInitiativeDeck = (projectId: string, input: { title?: string;
 export const getInitiativeDeck = api.getDeck;
 export const getInitiativeDeckSpec = api.getRevisionSpec;
 export const previewInitiativeDeck = api.previewDeck;
+/** Deletes a status deck the reader built; its versions and pictures go with it. */
+export const deleteInitiativeDeck = api.deleteDeck;
 /** Person edit. Rejects with `DeckRevisionConflictError` when `baseRevisionId` is stale. */
 export const saveInitiativeDeckRevision = api.saveRevision;
 /** Agent revise (DispatchAgentRun): answered in the request; see `DeckReviseResult`. */

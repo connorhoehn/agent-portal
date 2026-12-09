@@ -21,6 +21,8 @@ export interface RunDeckSummary {
   id: string; runId: string; title: string; latestRevision: DeckRevisionInfo | null; updatedAt: string;
   /** The run by name; null when the run is no longer projected (PA-28). */
   runTitle?: string | null;
+  /** The reader built it, so the list offers Delete (K-1). */
+  owner?: boolean;
 }
 
 export interface CreatedRunDeck { deckId: string; revisionId: string; narrative: NarrativeOutcome }
@@ -41,6 +43,8 @@ export const createRunDeck = (runId: string, input: { title?: string; narrative?
 export const getRunDeck = api.getDeck;
 export const getRunDeckSpec = api.getRevisionSpec;
 export const previewRunDeck = api.previewDeck;
+/** Deletes a run report deck the reader built; its versions and pictures go with it. */
+export const deleteRunDeck = api.deleteDeck;
 /** Person edit. Rejects with `DeckRevisionConflictError` when `baseRevisionId` is stale. */
 export const saveRunDeckRevision = api.saveRevision;
 

@@ -123,7 +123,7 @@ pipelineDecksRouter.get('/deck-layouts', viewGate, t.layouts);
 pipelineDecksRouter.get('/decks', viewGate, asyncHandler(async (req, res) => {
   const runId = typeof req.query['runId'] === 'string' && req.query['runId'] ? req.query['runId'] : undefined;
   const scope = await pipelinesScope(req);
-  const listed = await decks.listDecks(runId);
+  const listed = await decks.listDecks(runId, req.session?.sub ?? null);
   if (scope.all) { res.json(listed); return; }
   const tenantOf = new Map((await loadProjection()).runs.map((r) => [r.id, r.context.tenant]));
   res.json(listed.filter((d) => inPipelinesScope(scope, tenantOf.get(d.runId))));

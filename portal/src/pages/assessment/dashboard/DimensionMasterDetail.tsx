@@ -56,7 +56,8 @@ import { usePageHuddleComposer } from '../../../components/shell/HuddleComposerD
 import type { ConversationRuntime } from '../../../components/chat/ConversationThread';
 import { ConversationComposer } from '../../../lib/conversationComposer';
 import { useCallBlock, useCallHost } from '../../../lib/conversationCall';
-import { createDeck } from '../decks/decksApi';
+import TenantDeckCard from '../../../components/chat/TenantDeckCard';
+import { parseTenantDeckText, tenantDeckAdapterOf, type TenantDeckDraft } from '../../../components/chat/tenantDeck';
 import { askTenantAnswer } from '../../../lib/tenantAnswer';
 import { AGENT_COMMANDS, AGENT_HELP, answerAgentQuestion, composerAccess, dimensionPageReference, routeAgentText, teamDiscussionChannel } from './dimensionComposerModel';
 import { useCapabilities } from '../../../lib/capabilities';
@@ -375,7 +376,9 @@ interface DimensionMasterDetailProps {
  *          title), or — while this page's huddle is live — to the huddle beside
  *          the block. On Certification it is those conversations' one input.
  *   Agent  /summarize and /followups start the assessment drafter (the cards
- *          are the drafts panel's), /deck builds the team's review deck.
+ *          are the drafts panel's), /deck previews the team's review deck: a
+ *          private card above the composer with its slides and Save deck;
+ *          nothing is stored until Save (K-1). `/deck --save` stores at once.
  *
  * The shared call block keeps tiles in the composer; the team's right pane
  * switches between the team discussion and the current call transcript.
@@ -392,13 +395,15 @@ function DimensionFooter({ teamId, teamName, dimension, onChanged, cardsShownEls
   const host = useCallHost();
   const huddleComposer = usePageHuddleComposer('agent');
   const [note, setNote] = useState<string | null>(null);
+  const deckAdapter = useMemo(() => tenantDeckAdapterOf(channel), [channel]);
+  const [deckCard, setDeckCard] = useState<{ draft: TenantDeckDraft; notice: string | null; instruction: string } | null>(null);
   const { toast } = useToast();
   const reference = useMemo(() => dimensionPageReference({ id: teamId, name: teamName }, dimension), [teamId, teamName, dimension]);
   const huddleLive = !!host?.lobby && host.lobby.lobbyName === channel && !['idle', 'ended', 'failed'].includes(host.call.phase);
   // The call bar and tiles above the input, from the caller's ring to the ended notice.
   const { block } = useCallBlock(channel, { enabled: active });
   const runAgent = async (text: string): Promise<boolean | string> => {
-    const { action } = routeAgentText(text);
+    const { action, rest } = routeAgentText(text);
     if (!access.canAgent) { setNote(AGENT_HELP); return false; }
     if (!action) {
       // Not a command: a question goes to the workspace's answers, so Agent answers here (CO-3, AG-5).
@@ -407,11 +412,20 @@ function DimensionFooter({ teamId, teamName, dimension, onChanged, cardsShownEls
       return accepted;
     }
     if (action === 'deck') {
+      if (!deckAdapter) return 'The review deck cannot be built from this page.';
+      const request = parseTenantDeckText(rest);
+      if (typeof request === 'string') return request;
       try {
-        const { deckId } = await createDeck(teamId, {});
-        navigate(`/assessment/decks/${encodeURIComponent(deckId)}`);
+        const input = { ...(request.title ? { title: request.title } : {}), narrative: true };
+        if (request.save) {
+          const { deckId } = await deckAdapter.create(input);
+          navigate(deckAdapter.page(deckId));
+          return true;
+        }
+        const { notice, ...draft } = await deckAdapter.dryRun(input);
+        setDeckCard({ draft, notice, instruction: text.trim() || '/deck' });
         return true;
-      } catch (cause) { return cause instanceof Error ? cause.message : 'The review deck could not be started.'; }
+      } catch (cause) { return cause instanceof Error ? cause.message : 'The review deck could not be built.'; }
     }
     onDraft(action);
     return true;
@@ -466,6 +480,17 @@ function DimensionFooter({ teamId, teamName, dimension, onChanged, cardsShownEls
       )}
       {access.readOnlyReason && <T size="xs" tone="secondary" className="px-5 pt-2" wrap data-testid="dimension-composer-read-only">{access.readOnlyReason}</T>}
       {note && <InlineAlert tone="info" className="mx-5" data-testid="dimension-composer-note" onDismiss={() => setNote(null)}>{note}</InlineAlert>}
+      {/* The private review deck card (K-1): slides and Save deck, only the requester sees it, in the block above the composer. */}
+      {deckCard && (
+        <Stack gap="none" className="px-5 pt-3" data-testid="dimension-composer-deck">
+          <TenantDeckCard draft={deckCard.draft} channel={channel} instruction={deckCard.instruction} notice={deckCard.notice}
+            onPost={async (message) => {
+              if (!conversation) throw new Error('The team discussion is not connected, so the deck cannot be posted.');
+              conversation.chat.sendMessage(message.text, message.metadata);
+            }}
+            onDismiss={() => setDeckCard(null)} />
+        </Stack>
+      )}
       {/* TeamScorecard owns the single right pane for both conversations. */}
       {composer}
     </Stack>

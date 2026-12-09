@@ -108,7 +108,7 @@ assessmentDecksRouter.get('/deck-layouts', viewGate, t.layouts);
 assessmentDecksRouter.get('/decks', viewGate, asyncHandler(async (req, res) => {
   const teamId = typeof req.query['teamId'] === 'string' && req.query['teamId'] ? req.query['teamId'] : undefined;
   if (teamId !== undefined && !isValidTeamId(teamId)) throw new ValidationError('teamId must match ^TEAM-[A-Za-z0-9-]+$');
-  res.json(await decks.listDecks(teamId));
+  res.json(await decks.listDecks(teamId, req.session?.sub ?? null));
 }));
 
 assessmentDecksRouter.get('/decks/:id', viewGate, h.detail);

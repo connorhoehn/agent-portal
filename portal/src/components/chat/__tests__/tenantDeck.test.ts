@@ -16,7 +16,12 @@ test('/deck is routed per tenant by the channel, and nowhere else', () => {
   assert.equal(run?.action, 'RunPipeline');
   assert.equal(run?.page('d1'), '/pipelines/decks/d1');
   assert.equal(tenantDeckAdapterOf('pipelines:run:agent-run:79eed77e')?.targetId, 'agent-run:79eed77e');
-  for (const other of ['orgiq:work:w1', 'pipelines:def:x', 'social:ch:general', 'assessment:team:t1', 'orgiq:initiative:a:b', '', null]) {
+  // K-1: an Assessment team's discussion builds the team's review deck.
+  const team = tenantDeckAdapterOf('assessment:team:TEAM-002');
+  assert.equal(team?.tenant, 'assessment');
+  assert.equal(team?.action, 'RunAssessmentAgent');
+  assert.equal(team?.page('d1'), '/assessment/decks/d1');
+  for (const other of ['orgiq:work:w1', 'pipelines:def:x', 'social:ch:general', 'assessment:team:a:b', 'orgiq:initiative:a:b', '', null]) {
     assert.equal(tenantDeckAdapterOf(other), null, String(other));
   }
 });
@@ -59,6 +64,7 @@ test('a reader is refused with the reason, before any request', async () => {
   await assert.rejects(() => tenantDeckCommand.run({ ...(ctx as object), channel: 'pipelines:run:r1' } as never), /cannot build a run report deck/);
   await assert.rejects(() => tenantDeckCommand.run({ ...(ctx as object), channel: 'orgiq:work:w1', deckWriter: true } as never), /not available/);
   assert.match(deckRefusal(tenantDeckAdapterOf('pipelines:run:r1')!), /run pipelines/);
+  assert.match(deckRefusal(tenantDeckAdapterOf('assessment:team:TEAM-002')!), /cannot build a review deck/);
 });
 
 test('the registry offers /deck to tenant conversations; Social keeps its own', () => {
@@ -75,4 +81,25 @@ test('the dock composer path: recognises /deck, refuses readers and unsupported 
   assert.match(String(await buildTenantDeckFromText('orgiq:initiative:p-1', '/deck', false)), /cannot build an initiative status deck/);
   assert.match(String(await buildTenantDeckFromText('orgiq:work:w1', '/deck', true)), /not available/);
   assert.match(String(await buildTenantDeckFromText('orgiq:initiative:p-1', '/deck --from transcript', true)), /--from does not apply/);
+});
+
+test('K-1: the team page /deck asks the review deck route for a dry run; Save deck sends the preview id back', async () => {
+  const calls: Array<{ url: string; body: unknown }> = [];
+  const prior = globalThis.fetch;
+  globalThis.fetch = (async (url: string, init: RequestInit) => {
+    const body = init.body ? JSON.parse(String(init.body)) : undefined;
+    calls.push({ url, body });
+    const out = body?.dryRun ? { previewId: 'dpv-2', title: 'Team review', slides: [{ id: 's1', svg: '<svg/>' }], warnings: [], narrative: { requested: true, status: 'unavailable', templatedSlideIds: [] } }
+      : { deckId: 'deck-1', revisionId: 'rev-1', created: true };
+    return new Response(JSON.stringify(out), { status: body?.dryRun ? 200 : 201 });
+  }) as never;
+  try {
+    const team = tenantDeckAdapterOf('assessment:team:TEAM-002')!;
+    const drafted = await team.dryRun({ title: 'Team review', narrative: true });
+    assert.equal(drafted.previewId, 'dpv-2');
+    assert.match(String(drafted.notice), /scorecard's own words/);
+    assert.deepEqual(calls[0], { url: '/api/assessment/teams/TEAM-002/decks', body: { dryRun: true, title: 'Team review' } });
+    assert.deepEqual(await team.save('dpv-2'), { deckId: 'deck-1', revisionId: 'rev-1', created: true });
+    assert.deepEqual(calls[1]!.body, { previewId: 'dpv-2' });
+  } finally { globalThis.fetch = prior; }
 });

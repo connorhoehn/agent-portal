@@ -250,6 +250,14 @@ export function makeDeckApi<Detail extends { id: string } = DeckDetailCore>(cfg:
      * `baseRevisionId`. Rejects with `DeckRevisionConflictError` when the base is
      * stale. `requestId` makes a retry of the same request a replay, not a second edit.
      */
+    /** Deletes a deck the reader built (K-1; the server refuses anyone else); its versions and pictures go with it. */
+    deleteDeck: async (deckId: string, doFetch: Fetch = fetch): Promise<void> => {
+      const res = await doFetch(paths.detail(deckId), { method: 'DELETE', credentials: 'include' });
+      if (res.ok) return;
+      const fallback = res.status === 403 ? 'Only the person who built this deck can delete it.' : 'The deck could not be deleted.';
+      const { message } = await errorBody(res);
+      throw new DeckApiError(res.status, message && !/^HTTP \d+$/.test(message) ? message : fallback);
+    },
     reviseDeck: (
       deckId: string, input: { instruction: string; slideId?: string; baseRevisionId: string; requestId?: string },
     ): Promise<DeckReviseResult> => cfg.revise

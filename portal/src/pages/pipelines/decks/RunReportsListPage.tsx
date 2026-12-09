@@ -1,14 +1,15 @@
 // /pipelines/decks — every run report deck, table first (as Assessment's review decks list is): one search row,
-// the table above the fold, New run report (a page) in the header. A run's own decks stay on its page too.
+// the table above the fold, New run report (a page) in the header. A run's own decks stay on its page too. Delete is
+// the builder's alone and confirms in place in the row (K-1).
 
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
-import { Button, CollectionPage } from '@connorhoehn/ui-components/shared';
+import { Button, CollectionPage, ConfirmButton, Inline, useToast } from '@connorhoehn/ui-components/shared';
 import { useFlushTrailItems } from '../../../components/shell/FlushPage';
 import { useFetch } from '../../../hooks/useFetch';
 import { useCapabilities } from '../../../lib/capabilities';
 import { relativeTime } from '../../../lib/relativeTime';
-import { filterRunDecks, runColumnLabel, runDeckPaths, type RunDeckSummary } from './pipelineDecksApi';
+import { deleteRunDeck, filterRunDecks, runColumnLabel, runDeckPaths, type RunDeckSummary } from './pipelineDecksApi';
 
 export default function RunReportsListPage() {
   const navigate = useNavigate();
@@ -17,6 +18,16 @@ export default function RunReportsListPage() {
   const [query, setQuery] = useState('');
   const { data, error, isLoading, refresh } = useFetch<RunDeckSummary[]>(runDeckPaths.list());
   const rows = filterRunDecks(data ?? [], query);
+  const { toast } = useToast();
+  const remove = async (deck: RunDeckSummary) => {
+    try {
+      await deleteRunDeck(deck.id);
+      toast(`Deleted "${deck.title}"`, { type: 'success' });
+      refresh();
+    } catch (e) {
+      toast(e instanceof Error ? e.message : 'The deck could not be deleted.', { type: 'error' });
+    }
+  };
   return (
     <CollectionPage<RunDeckSummary>
       title="Run reports" description="Report decks built from pipeline runs." breadcrumbs={breadcrumbs} data-testid="pipelines-run-reports"
@@ -33,6 +44,14 @@ export default function RunReportsListPage() {
           { key: 'version', header: 'Latest', render: (d) => d.latestRevision?.label ?? '—' },
           { key: 'updated', header: 'Updated', numeric: true, render: (d) => (d.updatedAt ? relativeTime(d.updatedAt) : '—') },
         ],
+        rowActionsHeader: 'Delete', rowActionsHeaderHidden: true,
+        rowActions: (d) => (d.owner ? (
+          // stopPropagation on the wrapper: the confirm's buttons must not open the row.
+          <Inline gap="xs" align="center" justify="end" wrap={false} onClick={(e) => e.stopPropagation()}>
+            <ConfirmButton label="Delete" question={`Delete "${d.title}" and its versions?`} confirmLabel="Delete" tone="destructive"
+              onConfirm={() => remove(d)} data-testid={`run-deck-delete-${d.id}`} />
+          </Inline>
+        ) : null),
       }}
     />
   );

@@ -1,11 +1,12 @@
-// /assessment/decks — every review deck, table first. `?teamId=` narrows it.
+// /assessment/decks — every review deck, table first. `?teamId=` narrows it. Delete is the builder's alone and
+// confirms in place in the row (K-1); everyone else's row has no Delete.
 
 import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
-import { Button, DataTable, ErrorState, PageHeader, Stack, StatStrip } from '@connorhoehn/ui-components/shared';
+import { Button, ConfirmButton, DataTable, ErrorState, Inline, PageHeader, Stack, StatStrip, useToast } from '@connorhoehn/ui-components/shared';
 import { useCapabilities } from '../../../lib/capabilities';
 import { formatRelativeTime } from '../secondaryFormat';
-import { deckPaths, listDecks, type DeckSummary } from './decksApi';
+import { deckPaths, deleteDeck, listDecks, type DeckSummary } from './decksApi';
 import { useTeams } from '../dashboard/useTeams';
 
 function DecksListPage() {
@@ -16,6 +17,16 @@ function DecksListPage() {
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
   const { can } = useCapabilities();
+  const { toast } = useToast();
+  const remove = async (deck: DeckSummary) => {
+    try {
+      await deleteDeck(deck.id);
+      toast(`Deleted "${deck.title}"`, { type: 'success' });
+      setAttempt((n) => n + 1);
+    } catch (e) {
+      toast(e instanceof Error ? e.message : 'The deck could not be deleted.', { type: 'error' });
+    }
+  };
   // Team names, not ids (AT-8): a deck row and the narrowed header name the team.
   const { teams } = useTeams();
   const teamName = (id: string) => teams.find((t) => t.id === id)?.name ?? id;
@@ -60,6 +71,15 @@ function DecksListPage() {
             { key: 'version', header: 'Latest', render: (d) => d.latestRevision?.label ?? '—' },
             { key: 'updated', header: 'Updated', numeric: true, render: (d) => formatRelativeTime(d.updatedAt) },
           ]}
+          rowActionsHeader="Delete"
+          rowActionsHeaderHidden
+          rowActions={(d) => (d.owner ? (
+            // stopPropagation on the wrapper: the confirm's buttons must not open the row.
+            <Inline gap="xs" align="center" justify="end" wrap={false} onClick={(e) => e.stopPropagation()}>
+              <ConfirmButton label="Delete" question={`Delete "${d.title}" and its versions?`} confirmLabel="Delete" tone="destructive"
+                onConfirm={() => remove(d)} data-testid={`assessment-deck-delete-${d.id}`} />
+            </Inline>
+          ) : null)}
         />
       )}
     </Stack>

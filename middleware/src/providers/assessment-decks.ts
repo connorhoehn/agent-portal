@@ -44,6 +44,8 @@ export interface DeckListItem {
   id: string; teamId: string; title: string;
   latestRevision: DeckRevisionSummary | null;
   updatedAt: string;
+  /** The reader built it, so they may delete it (K-1). */
+  owner: boolean;
 }
 
 export interface DeckRunRef {
@@ -133,11 +135,12 @@ async function deckFacts(deck: AssessmentDeckRow): Promise<DeckFacts | null> {
 
 // ─── Reads ───────────────────────────────────────────────────────────────────
 
-export async function listDecks(teamId?: string): Promise<DeckListItem[]> {
+/** `viewerSub` marks the decks that reader built (`owner`), the ones they may delete. */
+export async function listDecks(teamId?: string, viewerSub: string | null = null): Promise<DeckListItem[]> {
   const decks = await deckStore.listDecks(teamId);
   return Promise.all(decks.map(async (d) => {
     const latest = (await deckStore.listRevisions(d.id))[0];
-    return { id: d.id, teamId: d.teamId, title: d.title, latestRevision: latest ? summaryOf(latest) : null, updatedAt: d.updatedAt };
+    return { id: d.id, teamId: d.teamId, title: d.title, latestRevision: latest ? summaryOf(latest) : null, updatedAt: d.updatedAt, owner: !!viewerSub && d.createdBy === viewerSub };
   }));
 }
 

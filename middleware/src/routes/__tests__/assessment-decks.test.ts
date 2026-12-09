@@ -88,7 +88,7 @@ describe('review decks — generation and reads', () => {
     expect(detail.body.revisions).toEqual([{ id: detail.body.activeRevisionId, label: 'Draft by agent', createdAt: expect.any(String), producedBy: runId }]);
 
     const list = await request(app).get('/api/assessment/decks?teamId=TEAM-002');
-    expect(list.body).toEqual([{ id: deckId, teamId: 'TEAM-002', title: detail.body.title, latestRevision: detail.body.revisions[0], updatedAt: expect.any(String) }]);
+    expect(list.body).toEqual([{ id: deckId, teamId: 'TEAM-002', title: detail.body.title, latestRevision: detail.body.revisions[0], updatedAt: expect.any(String), owner: true }]);
     expect((await request(app).get('/api/assessment/decks?teamId=TEAM-003')).body).toEqual([]);
 
     const spec = await request(app).get(`/api/assessment/decks/${deckId}/revisions/${detail.body.activeRevisionId}/spec`);
