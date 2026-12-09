@@ -220,7 +220,7 @@ socialDeckRouter.get('/decks', asyncHandler(async (req, res) => {
     const member = new Map<string, boolean>();
     for (const c of new Set(others.map(d => d.channel))) {
       try { await chatAccess(req, c, 'ViewSocial'); member.set(c, true); }
-      catch (error) { if (error instanceof AppError && [401, 403, 404].includes(error.status)) member.set(c, false); else throw error; }
+      catch (error) { if (error instanceof AppError && [400, 401, 403, 404].includes(error.status)) member.set(c, false); else throw error; } // B-7: a deck on a channel that is not a Social name is left out, never the whole list
     }
     rows = [...owned, ...others.filter(d => member.get(d.channel))].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   }
