@@ -23,6 +23,9 @@ import { mockPatchLifecycle } from '../mock/prompt-pointers.js';
 // Every stamp through the one clock, so a run is pinnable under freezeClock.
 import { clock } from '../mock/core/index.js';
 import { nextMockEvalRunId, promptEvalCases, promptEvalRuns } from '../mock/prompt-evals.js';
+import { mockModelAnswer } from '../mock/library-model.js';
+import { mockLibraryAssets } from '../mock/prompt-library.js';
+import { libraryWorkbench } from '../mock/library-workbench.js';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -44,6 +47,8 @@ export interface EvalCase {
   name: string;
   variables: Record<string, string>;
   assertions: Assertion[];
+  /** W-7: where the case came from — a saved example, a failed run, or written by hand. */
+  source?: string;
 }
 
 export interface EvalCaseResult {
@@ -214,11 +219,24 @@ function simulateEmailOutput(vars: Record<string, string>): string {
   return `Subject: ${initiative} update for ${audience}\n\nHi ${audience},\n\n${boardState}\n\nTone: ${tone}.\n\nBest,\nOrgIQ`;
 }
 
-function simulateOutput(assetId: string, vars: Record<string, string>): string {
+/** W-7: the template a version holds — the workbench's numbered version, else the catalog's current text. */
+function templateAt(assetId: string, version: string): { name: string; description: string; template: string } | null {
+  const asset = mockLibraryAssets().find((a) => a.id === assetId);
+  if (!asset) return null;
+  const v = libraryWorkbench.rows().find((r) => r.assetId === assetId)?.versions.find((x) => x.version === version);
+  return { name: asset.name, description: asset.description, template: v?.template ?? asset.template };
+}
+
+function simulateOutput(assetId: string, vars: Record<string, string>, version = ''): string {
   switch (assetId) {
     case 'lib-csrf-check': return simulateCsrfOutput(vars['diff'] ?? '');
     case 'lib-stakeholder-email': return simulateEmailOutput(vars);
-    default: return '';
+    default: {
+      // Every other asset is answered by the workbench's offline model, reading
+      // THIS version's template — so a rule added to fix a failure moves the rate.
+      const t = templateAt(assetId, version);
+      return t ? mockModelAnswer({ assetName: t.name, description: t.description, template: t.template, inputs: vars }).text : '';
+    }
   }
 }
 
@@ -315,7 +333,7 @@ export async function runEvals(assetId: string, version: string, ranBy: string):
   requireEvalRunner();
   const cases = promptEvalCases.rows().filter((c) => c.assetId === assetId);
   const results: EvalCaseResult[] = cases.map((c) => {
-    const output = simulateOutput(assetId, c.variables);
+    const output = simulateOutput(assetId, c.variables, version);
     const failures = scoreCase(c.assertions, output);
     return { caseId: c.id, passed: failures.length === 0, failures, output };
   });

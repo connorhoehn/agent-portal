@@ -307,7 +307,7 @@ const FAMILY_BY_FILE = {
   'assessment-document-proposals.ts': 'documents', 'assessment-canvas.ts': 'documents', 'internal-document-grants.ts': 'documents',
   'social-deck.ts': 'documents', 'initiative-decks.ts': 'documents', 'pipeline-decks.ts': 'documents', 'assessment-decks.ts': 'documents',
   'knowledge-base.ts': 'knowledge', 'kb-admin.ts': 'knowledge', 'ingest.ts': 'knowledge', 'connections.ts': 'knowledge', 'drop.ts': 'knowledge',
-  'library.ts': 'knowledge',
+  'library.ts': 'knowledge', 'library-workbench.ts': 'knowledge',
   'runbooks.ts': 'runbooks', 'session-briefs.ts': 'runbooks',
   'bots.ts': 'bots',
   'approvals.ts': 'approvals', 'sdlc.ts': 'approvals',
@@ -526,6 +526,7 @@ export const V2_RULES = [
   [/^PUT \/api\/bots\/:[^/]+\/essential$/, 'never', null, 'ManageBudgets'],
   // Observability administration: never
   [/^(PUT|PATCH|POST|DELETE) \/api\/(observability\/(canary|calibration|memory|harness|evaluations|prompt-versions|approvals\/request)|iq\/prompts|capabilities|library\/evals|agents)/, 'never', null, 'canary, judges, pointers, guardrails, browser and interpreter sessions, agent invoke'],
+  [/^(POST \/api\/library\/new\/(proposal|apply)|(PUT|POST) \/api\/library\/:[^/]+\/(draft|versions|duplicate|playground|compare|examples|evalset\/(build|run)|runs\/:[^/]+\/mark|improve\/(proposal|apply)|release|signoff|signoff\/request|owner))$/, 'never', null, 'authoring, trying, evaluating and releasing an Agent library asset happens on the asset\'s own page (ManageCanary); a new asset starts from an instruction the agent drafts and the person applies (ledger W-7)'],
   [/^(PATCH \/api\/library\/:[^/]+|POST \/api\/library\/:[^/]+\/(retire|restore|actions\/(proposal|apply)))$/, 'never', null, 'renaming and retiring an Agent library asset is authoring (ManageCanary, as Prompt Studio\'s writes are); the open asset\'s composer proposes it and the person applies it (ledger W-7)'],
   [/^POST \/api\/scores\/analysis$/, 'never', null, 'leadership analysis run'],
   [/^POST \/api\/observability\/(invocations\/:[^/]+\/replay|quality\/feedback)$/, 'never', null, 'a replay spends; labelling is the page\'s row control'],

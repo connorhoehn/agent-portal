@@ -32,6 +32,7 @@ import { voiceRouter } from './routes/voice.js';
 import { voiceLogRouter } from './routes/voice-log.js';
 import { designsRouter } from './routes/designs.js';
 import { libraryRouter } from './routes/library.js';
+import { libraryWorkbenchRouter } from './routes/library-workbench.js';
 import { promptEvalsRouter } from './routes/prompt-evals.js';
 import { knowledgeBaseRouter } from './routes/knowledge-base.js';
 import { assessmentRouter } from './routes/assessment.js';
@@ -323,6 +324,8 @@ app.use('/api/designs', requireTenant('orgiq'), requireSession('ViewDesigns'), d
 // The asset library — prompts, system prompts and evaluators in one
 // catalog. Read-open to the tenant; authoring/deploy stay gated elsewhere.
 app.use('/api/library', requireTenant('orgiq'), requireSession('ViewLibrary'), libraryRouter);
+// W-7: the asset's workbench — author, try, evaluate, release, watch.
+app.use('/api/library', requireTenant('orgiq'), requireSession('ViewLibrary'), libraryWorkbenchRouter);
 // Per-asset eval sets — the thing that produces the pass rate decideDeploy
 // gates on. Until this existed the gate judged a number nothing computed.
 app.use('/api/library/evals', requireTenant('orgiq'), requireSession('ViewLibrary'), promptEvalsRouter);

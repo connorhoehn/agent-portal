@@ -29,6 +29,7 @@
 
 import { clock, defineFixture } from './core/index.js';
 import { promptEvalRuns } from './prompt-evals.js';
+import { mockDraftAsset } from './library-model.js';
 import { promptLibrary, mockRenamePrompt, mockSetPromptRetired, type MockPrompt } from './canary-library.js';
 // Type-only, so it is erased at compile: providers/prompt-library.ts imports
 // the fixture below at run time, and a value import back the other way would
@@ -91,9 +92,9 @@ export function seedAssets(): LibraryAssetRow[] {
       description: 'Draft an initiative status email from the board state and a tone.',
       kind: 'prompt', tier: 'internal', roles: ['program-owner', 'org-leader', 'sme'],
       tags: ['writing', 'comms'], ownerName: 'Mia Singh', version: '3',
-      lifecycleStatus: 'published', evalPassRate: 0.88, usedBy: ['portal:studio'],
+      lifecycleStatus: 'deployed', evalPassRate: 0.88, usedBy: ['portal:studio', 'bot:friday-status'],
       updatedAt: hoursAgo(6), signoffs: 1,
-      template: 'Write a status email about {{initiative}} for {{audience}}, in a {{tone}} register.\n\nBoard state:\n{{board_state}}',
+      template: 'Write a status email about {{initiative}} for {{audience}}, in a {{tone}} register.\nKeep it brief: three sentences, then the one ask, if there is one.\n\nBoard state:\n{{board_state}}',
       contract: contract('prompt', 'internal', [
         { name: 'initiative', type: 'text', required: true, source: 'caller',
           description: 'Initiative the update is about' },
@@ -115,6 +116,27 @@ export function seedAssets(): LibraryAssetRow[] {
         { name: 'thread', type: 'longtext', required: true, source: 'retrieved' },
       ]),
     }),
+
+    // ── W-7 workbench story: a prompt drafted from an instruction, live and learning ──
+    (() => {
+      const d = mockDraftAsset('a prompt that triages incoming bug reports into our three severities, with examples from last month\'s items');
+      return asset({
+        id: 'lib-bug-triage', name: d.name, description: d.description, kind: 'prompt', tier: 'internal',
+        roles: ['sme', 'program-owner', 'member'], tags: ['support', 'classifier', 'triage'], ownerName: 'Mia Singh',
+        version: '1', lifecycleStatus: 'promoted', evalPassRate: 1,
+        usedBy: ['bot:support-intake', 'pipeline:intake-triage', 'runbook:weekly-bug-review'], updatedAt: hoursAgo(2),
+        template: d.template, contract: contract('prompt', 'internal', d.variables),
+      });
+    })(),
+    (() => {
+      const d = mockDraftAsset('a prompt that turns incident notes into a short retro summary');
+      return asset({
+        id: 'lib-incident-retro', name: 'Incident retro summary', description: 'Turns incident notes into a four-line retro: what happened, impact, why, what changes.',
+        kind: 'prompt', tier: 'internal', roles: ['sme'], tags: ['incidents', 'writing'], ownerName: 'Nora DaSilva',
+        version: 'DRAFT', lifecycleStatus: 'draft', updatedAt: hoursAgo(26),
+        template: d.template, contract: contract('prompt', 'internal', d.variables),
+      });
+    })(),
 
     // ── evaluator: a pipeline runs it, no human, abbreviated governance ──
     asset({
@@ -274,4 +296,25 @@ export function mockSetAssetRetired(id: string, retired: boolean): boolean {
     return true;
   }
   return mockSetPromptRetired(id, retired) != null;
+}
+
+/**
+ * W-7 workbench: the governed row for an asset, made from its Prompt Studio
+ * prompt the first time the workbench writes to it (the row then describes
+ * the prompt, as a governance row does live). Null when no store holds it.
+ */
+export function mockGovernedRow(id: string): LibraryAssetRow | null {
+  const rows = libraryAssets.rows();
+  const hit = rows.find((a) => a.id === id);
+  if (hit) return hit;
+  const studio = mockLibraryAssets().find((a) => a.id === id);
+  if (!studio) return null;
+  const row: LibraryAssetRow = { ...studio, contract: { ...studio.contract, variables: [...studio.contract.variables] } };
+  rows.push(row);
+  return row;
+}
+
+/** W-7 workbench: a new asset (drafted from an instruction, or a duplicate). */
+export function mockAddGovernedRow(row: LibraryAssetRow): void {
+  libraryAssets.rows().push(row);
 }
