@@ -198,9 +198,11 @@ test('turn owner: an interviews scenario runs on the registered interviews polic
     const [lead, panel, candidate] = ['lead', 'panellist', 'candidate'].map((role) => t.uid(s.people.find((p) => p.role === role)!.id));
     assert.deepEqual(await Promise.all([lead!, panel!, candidate!, 'a-stranger'].map((u) => t.policy.roleOf(t.call, u))), ['lead', 'panel', 'candidate', null]);
     const names = async (userId: string, role: string): Promise<string[]> => (await t.policy.toolsFor(t.call, { userId, role })).map((x) => x.name);
-    assert.deepEqual(await names(lead!, 'lead'), ['time_left', 'repeat_question', 'introduce', 'ask_probe', 'pad_write']);
-    assert.deepEqual(await names(panel!, 'panel'), ['time_left', 'repeat_question', 'ask_probe', 'pad_write']);
-    assert.deepEqual(await names(candidate!, 'candidate'), ['time_left', 'repeat_question']); // never ask_probe: a candidate cannot have Milo ask a probe
+    // The pad round's room tools (row C-8: next_question, pad_set_language, pad_run) are the interviewers'; introduce and the
+    // pad-request confirm/decline are the lead's alone (milo-turn.ts toolsFor).
+    assert.deepEqual(await names(lead!, 'lead'), ['time_left', 'repeat_question', 'introduce', 'ask_probe', 'next_question', 'pad_write', 'pad_set_language', 'pad_run']);
+    assert.deepEqual(await names(panel!, 'panel'), ['time_left', 'repeat_question', 'ask_probe', 'next_question', 'pad_write', 'pad_set_language', 'pad_run']);
+    assert.deepEqual(await names(candidate!, 'candidate'), ['time_left', 'repeat_question']); // never ask_probe or a room tool: a candidate cannot have Milo probe, move on or run the pad
     t.close();
     assert.equal(await t.policy.roleOf(t.call, lead!), null); // the room is gone with the run
     const other = await tenantFor({ ...s, tenant: 'work' }, clock);
