@@ -43,7 +43,7 @@ test('DM rail peers keep a face and leave a null one off', () => {
   // A DM opened by URL before its first message borrows the roster's face.
   const opened = dmRailItems([], 'social:dm:u-mira:u-sana', 'u-mira', [{ userId: 'u-sana', displayName: 'Sana Iqbal', avatarUrl: '/avatars/u-sana.svg' }]);
   assert.deepEqual(opened[0]!.peers, [{ userId: 'u-sana', displayName: 'Sana Iqbal', avatarUrl: '/avatars/u-sana.svg' }]);
-  assert.deepEqual(dmPeers('social:dm:u-mira:u-sana', 'u-mira', []), [{ userId: 'u-sana', displayName: 'u-sana' }]);
+  assert.deepEqual(dmPeers('social:dm:u-mira:u-sana', 'u-mira', []), [{ userId: 'u-sana', displayName: 'A former member' }]);
   assert.deepEqual(dmCandidates([{ userId: 'u-sana', displayName: 'Sana Iqbal', roles: [], avatarUrl: '/avatars/u-sana.svg' }], 'u-mira'),
     [{ userId: 'u-sana', displayName: 'Sana Iqbal', avatarUrl: '/avatars/u-sana.svg' }]);
 });

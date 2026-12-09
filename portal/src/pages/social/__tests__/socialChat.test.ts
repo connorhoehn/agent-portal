@@ -67,7 +67,7 @@ test('a DM opened by URL before its first message still gets a named row', () =>
 });
 
 test('a DM names the other people, never the caller; unknown ids fall back to the id', () => {
-  assert.deepEqual(dmPeers('social:dm:u-lena:u-x', 'u-lena', []), [{ userId: 'u-x', displayName: 'u-x' }]);
+  assert.deepEqual(dmPeers('social:dm:u-lena:u-x', 'u-lena', []), [{ userId: 'u-x', displayName: 'A former member' }]);
   assert.equal(dmTitle([{ userId: 'u-a', displayName: 'A' }, { userId: 'u-b', displayName: 'B' }]), 'A, B');
   assert.equal(dmTitle([]), 'Direct message');
 });

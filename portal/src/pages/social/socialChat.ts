@@ -171,7 +171,7 @@ export function dmPeers(lobby: string, selfId: string, people: readonly SocialPe
   for (const p of known ?? []) byId.set(p.userId, { ...p, avatarUrl: p.avatarUrl ?? byId.get(p.userId)?.avatarUrl ?? null });
   return dmMembers(lobby).filter((id) => id !== selfId).map((id) => {
     const p = byId.get(id);
-    return { userId: id, displayName: p?.displayName ?? id, ...(p?.avatarUrl ? { avatarUrl: p.avatarUrl } : {}) };
+    return { userId: id, displayName: p?.displayName ?? 'A former member', ...(p?.avatarUrl ? { avatarUrl: p.avatarUrl } : {}) };
   });
 }
 

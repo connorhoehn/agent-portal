@@ -674,6 +674,9 @@ export default function SocialChatWorkspace({ route, embedding }: { route: Socia
   const openChannel = slug ? channels.find((c) => c.slug === slug) ?? null : null;
   const dmListed = lobby ? conversations.find((c) => c.channel === lobby) : undefined;
   const dmPeople = lobby ? dmPeers(lobby, me, roster, dmListed?.peers) : [];
+  // A DM whose other people have all left the workspace (none is in the roster any more): its history stays readable,
+  // but nothing sent or rung can reach them, so the composer and the call say so instead of failing.
+  const dmLeft = route === 'dms' && !!lobby && !!peopleFetch.data && dmPeople.length > 0 && dmPeople.every((p) => !roster.some((r) => r.userId === p.userId));
   const candidates = useMemo<Candidate[]>(
     () => teamCandidates(dmCandidates(peopleFetch.data?.people ?? [], peopleFetch.data?.selfId ?? me), members),
     [peopleFetch.data, me, members],
@@ -696,7 +699,7 @@ export default function SocialChatWorkspace({ route, embedding }: { route: Socia
         start: () => call.callConversation(embedding.footerConversation!) } : null)
     : route === 'channels' && openChannel?.joined
       ? { lobbyName: openChannel.channel, title: channelLabel(openChannel), start: () => call.callConversation({ channel: openChannel.channel, title: channelLabel(openChannel) }) }
-    : route === 'dms' && lobby && mine && dmPeople.length
+    : route === 'dms' && lobby && mine && dmPeople.length && !dmLeft
       ? { lobbyName: lobby, title: dmTitle(dmPeople), start: () => call.callPeople(dmPeople) }
     : openRoom
       ? { lobbyName: openRoom.lobbyName, title: openRoom.name, start: () => call.joinRoom(openRoom) }
@@ -825,11 +828,12 @@ export default function SocialChatWorkspace({ route, embedding }: { route: Socia
           action={<Button variant="primary" size="sm" onClick={openNewDm} data-testid="social-empty-new-dm">New message</Button>} />;
       }
       if (!mine) return <EmptyState align="start" testId="social-dm-missing" title="This conversation is not yours" description="A direct message opens only for the people it names." />;
-      return <SocialConversation focusTarget focusMessageId={landingMessage} key={lobby} channel={lobby} name={dmTitle(dmPeople)} userId={me} displayName={displayName} nameOf={nameOf} maySend={mayPost}
+      return <SocialConversation focusTarget focusMessageId={landingMessage} key={lobby} channel={lobby} name={dmTitle(dmPeople)} userId={me} displayName={displayName} nameOf={nameOf} maySend={mayPost && !dmLeft}
+        {...(dmLeft ? { readOnlyReason: `${dmTitle(dmPeople)} left this workspace, so new messages and calls cannot reach them. What you said before stays here.` } : {})}
         {...(dmPeople.length === 1 && dmPeople[0]?.avatarUrl ? { avatarUrl: dmPeople[0].avatarUrl } : {})}
         online={dmPeople.some((p) => online.has(p.userId))}
         view={graph ? 'chat' : view} onViewChange={setView} {...graphPropsFor(lobby, dmTitle(dmPeople))}
-        {...(call.unavailable ? {} : { onStartCall: (audioOnly: boolean) => call.callPeople(dmPeople, { audioOnly }) })}
+        {...(call.unavailable || dmLeft ? {} : { onStartCall: (audioOnly: boolean) => call.callPeople(dmPeople, { audioOnly }) })}
         callInProgress={call.activeLobby === lobby}
         recordings={recordingsFor(lobby)} onOpenRecording={openRecording}
         {...(summarizeRecording ? { autoRun: `/summarize --recording ${summarizeRecording}`, onAutoRunDone: finishSummarizeRecording } : {})}

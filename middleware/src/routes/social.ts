@@ -45,9 +45,10 @@
 //   GET    /recordings/:recordingId/playback  what there is to play
 //   GET    /recordings/:recordingId/transcript  speech segments (ViewSocial; same authority as playback)
 //   DELETE /recordings/:recordingId         delete (ManageRecordings; whoever started it)
-//   GET    /recordings/:recordingId/shares  its live guest links (ManageRecordings; on the call), S-12
-//   POST   /recordings/:recordingId/shares {days}  mint a guest link (ManageRecordings; on the call; not masquerading)
-//   DELETE /recordings/:recordingId/shares/:shareId  revoke one (ManageRecordings; on the call)
+//   GET    /recordings/:recordingId/shares  its live guest links (ManageRecordings, or either person on a direct call), S-12, B-13
+//   POST   /recordings/:recordingId/shares {days, sharedWith}  mint a guest link (ManageRecordings; on the call; not masquerading);
+//                                    a direct call's needs `sharedWith` and is announced in the direct message
+//   DELETE /recordings/:recordingId/shares/:shareId  revoke one (ManageRecordings, or either person on a direct call)
 //   GET    /calls                           your call log, social: lobbies only
 //
 // Messages are never written here: they go over the gateway (`/ws`, `useChat`),
@@ -671,7 +672,7 @@ export async function socialDirectMessages(userId: string, names: Map<string, st
       const readAt = cursors.find((c) => c.userId === userId)?.readAt ?? null;
       return {
         channel: r.channel,
-        peers: (dmMembers(r.channel) ?? []).filter((u) => u !== userId).map((u) => ({ userId: u, displayName: names.get(u) ?? u })),
+        peers: (dmMembers(r.channel) ?? []).filter((u) => u !== userId).map((u) => ({ userId: u, displayName: names.get(u) ?? 'A former member', ...(names.has(u) ? {} : { former: true }) })), // someone who left the tenant is never shown by id
         lastMessageAt: r.lastMessageAt,
         lastMessagePreview: r.lastMessagePreview,
         lastMessageUserId: r.lastMessageUserId,
