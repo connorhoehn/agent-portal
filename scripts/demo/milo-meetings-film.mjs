@@ -475,13 +475,18 @@ async function optionalShot(name, fn) {
 async function shotSchedule() {
   if (has('--skip-schedule')) return;
   await optionalShot('schedule by instruction', async () => {
+    // The Upcoming table renders only when Vera has upcoming meetings, so wait for the page's composer instead.
     await goInApp(vera, MEETINGS);
-    await vera.page.getByTestId('iq-upcoming-table').waitFor({ timeout: 30000 });
+    // The composer is a rich-text editor (no placeholder attribute): its contenteditable inside the command host.
+    const box = vera.page.getByTestId('collection-command-host').locator('[contenteditable="true"]').first();
+    if (!await box.isVisible({ timeout: 8000 }).catch(() => false)) {
+      await vera.page.goto(`${PORTAL}${MEETINGS}`, { waitUntil: 'domcontentloaded', timeout: 60000 });
+      await box.waitFor({ timeout: 30000 });
+    }
     await sleep(1200);
     cut('full', [V('vera')]);
     await hold(1200);
     await speak(vera, 'v00', { heard: false, after: 0 });
-    const box = vera.page.getByPlaceholder(/Schedule a meeting/).first();
     await press(vera, box);
     await box.pressSequentially('Schedule a cutover review tomorrow at 2 with Nora and Mia, and invite Milo', { delay: 22 });
     await vera.page.keyboard.press('Enter');
@@ -657,7 +662,19 @@ async function film() {
   // Leave may ask first ("Leave the call? Others stay on."): confirmed when it does.
   for (const p of [mia, nora, vera]) {
     // The initiative's call card has the dock's Leave; a person who joined from the footer may only have the footer's.
-    await press(p, p.page.getByTestId('call-dock-leave').or(p.page.getByRole('button', { name: /^Leave( the call| huddle)?$/ })), { lead: 400 });
+    // Close any open popover (Mia's bell) first; several Leave controls may exist (dock, footer, hidden copies): take the first visible one.
+    await p.page.keyboard.press('Escape').catch(() => undefined);
+    await sleep(300);
+    const leave = p.page.getByTestId('call-dock-leave').or(p.page.getByRole('button', { name: /^Leave( the call| huddle)?$/ })).filter({ visible: true });
+    if (!await leave.first().isVisible({ timeout: 10000 }).catch(() => false)) {
+      await shotPng(p, 's05-noleave');
+      const names = await p.page.getByRole('button').evaluateAll((els) => els.filter((e) => e.offsetParent).map((e) => e.getAttribute('aria-label') || e.textContent?.trim()).filter(Boolean).slice(0, 80));
+      // The last person in the call has no Leave: when everyone else has gone the call ends for them on its own.
+      console.log(`  no Leave for ${p.video} (the call already ended for them): ${names.filter((n) => /call|leave/i.test(n)).join(' | ')}`);
+      p.inCall = false;
+      continue;
+    }
+    await press(p, leave, { lead: 400 });
     const confirm = p.page.getByTestId('call-dock-leave-confirm-leave');
     if (await confirm.first().isVisible({ timeout: 3000 }).catch(() => false)) await press(p, confirm, { lead: 400 });
     p.inCall = false;
