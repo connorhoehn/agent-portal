@@ -10,7 +10,7 @@
 import type { AgentProposalOperation } from '@connorhoehn/ui-components';
 import { ASSISTANT_NAME } from '../../lib/assistantName';
 
-export type RecordType = 'work_item' | 'decision' | 'initiative';
+export type RecordType = 'work_item' | 'decision' | 'initiative' | 'sprint';
 
 export interface ProposedRecordOperation {
   n: number;
@@ -37,6 +37,8 @@ export interface RecordActionProposal {
   /** Set when the proposal was kept with a conversation (CO-2 slice 2): a reload brings it back. */
   proposalId?: string;
   sessionId?: string;
+  /** A follow-up refined an earlier proposal: the one this replaces. */
+  replaces?: string;
 }
 
 export type RecordActionAnswer = { kind: 'question' } | { kind: 'advise'; note: string } | RecordActionProposal;
@@ -64,8 +66,8 @@ async function post<T>(url: string, body: unknown): Promise<T> {
 }
 
 /** With a conversation, the proposal is kept with its transcript and comes back after a reload. */
-export const proposeRecordActions = (projectId: string, instruction: string, keep?: { sessionId: string; contextLabel?: string | null }): Promise<RecordActionAnswer> =>
-  post<RecordActionAnswer>(`${base(projectId)}/proposal`, { instruction, ...(keep ? { sessionId: keep.sessionId, contextLabel: keep.contextLabel ?? null } : {}) });
+export const proposeRecordActions = (projectId: string, instruction: string, keep?: { sessionId: string; contextLabel?: string | null; refines?: string }): Promise<RecordActionAnswer> =>
+  post<RecordActionAnswer>(`${base(projectId)}/proposal`, { instruction, ...(keep ? { sessionId: keep.sessionId, contextLabel: keep.contextLabel ?? null, ...(keep.refines ? { refines: keep.refines } : {}) } : {}) });
 
 /** With the kept proposal's id, the server records the outcome and refuses a second Apply. */
 export const applyRecordActions = (projectId: string, operations: ProposedRecordOperation[], kept?: { proposalId: string; sessionId: string }): Promise<ApplyAnswer> =>

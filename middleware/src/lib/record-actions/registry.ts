@@ -15,7 +15,7 @@
 
 import { randomUUID } from 'node:crypto';
 
-export type RecordType = 'work_item' | 'decision' | 'initiative';
+export type RecordType = 'work_item' | 'decision' | 'initiative' | 'sprint';
 
 export const WORK_ITEM_STATUSES = ['open', 'in_progress', 'in_review', 'done', 'cancelled'] as const;
 export const WORK_ITEM_PRIORITIES = ['critical', 'high', 'medium', 'low'] as const;
@@ -33,7 +33,7 @@ type Checked<T> = { ok: true; value: T } | { ok: false; error: string };
 export interface RouteCall {
   router: 'work-items' | 'decisions' | 'projects' | 'sprints' | 'access';
   /** GET only for the Access tenant's reads (what waits on this person), asked as them before a card. */
-  method: 'GET' | 'POST' | 'PATCH' | 'PUT';
+  method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
   path: string;
   body: Rec;
 }
@@ -45,6 +45,8 @@ export interface RecordNames {
   initiative?: { id: string; name: string };
   /** W-16: the second record an action names (a decision linked to a work item, the person made lead). */
   other?: { id: string; title: string };
+  /** A sprint of this initiative, for the sprint actions. */
+  sprint?: { id: string; name: string; status: string };
 }
 
 export interface ActionDef<A extends Rec = Rec> {
@@ -157,6 +159,7 @@ function setStatus(): ActionDef<{ workItemId: string } & Rec> {
   };
 }
 
+const SPRINT_STEWARD = 'requireInitiativeSteward: stewardsInitiative (lib/initiative-scope.ts) behind ManageSprints, on the sprint\'s own initiative';
 const DECIDER = 'mayDecideDecision (lib/decision-authority.ts): its decider, the initiative\'s owner, or an org-leader, behind DecideDecision';
 const MANAGE = 'initiativeManageFor (lib/initiative-manage.ts)';
 
@@ -170,8 +173,13 @@ export const RECORD_ACTIONS: readonly ActionDef[] = [
     text('description', TEXT_MAX, true), (v) => v === null ? 'Clear the description' : 'Rewrite the description'),
   itemField('work_item.set_labels', 'labels', 'Set a work item\'s labels', 'the full list of labels', labels,
     (v) => v.length ? `Set labels to ${v.join(', ')}` : 'Clear the labels'),
-  itemField('work_item.set_assignee', 'assigneeId', 'Assign a work item', 'a person id on the initiative, or null to unassign',
-    personOrNull, (v) => v === null ? 'Unassign' : `Assign to ${v}`),
+  (() => {
+    const base = itemField('work_item.set_assignee', 'assigneeId', 'Assign a work item', 'a person id on the initiative, or null to unassign',
+      personOrNull, (v) => v === null ? 'Unassign' : 'Assign to someone');
+    // The person by name (namesFor puts them in `other`), never their id.
+    return { ...base, line: (a: { workItemId: string } & Rec, n: RecordNames) => a['assigneeId'] === null
+      ? `Unassign ${itemName(n, a.workItemId)}` : `Assign ${itemName(n, a.workItemId)} to ${n.other?.title ?? 'someone not on this initiative'}` };
+  })(),
   {
     // W-16: a story goes under an epic, or straight under the initiative when no epic is named.
     name: 'work_item.create_story', record: 'work_item', label: 'Add a story', creates: true,
@@ -278,6 +286,96 @@ export const RECORD_ACTIONS: readonly ActionDef[] = [
       const sprint = body?.['sprint'] as Rec | undefined;
       return typeof sprint?.['id'] === 'string' ? sprint['id'] : null;
     },
+  },
+  // The sprint board by instruction: an item into or out of a sprint, a sprint started, completed or changed.
+  {
+    name: 'sprint.add_item', record: 'work_item', label: 'Put a work item in a sprint',
+    schema: { workItemId: 'the work item id', sprintId: 'a sprint of this initiative that has not ended' },
+    authority: SPRINT_STEWARD, route: 'PATCH /api/sprints/:sprintId/items',
+    parse(args) {
+      const stray = only(args, ['workItemId', 'sprintId']);
+      if (stray) return { ok: false, error: stray };
+      const wid = id(args['workItemId'], 'workItemId');
+      if (!wid.ok) return wid;
+      const sid = id(args['sprintId'], 'sprintId');
+      return sid.ok ? { ok: true, value: { workItemId: wid.value, sprintId: sid.value } } : sid;
+    },
+    target: (a) => ({ type: 'work_item', id: String(a['workItemId']) }),
+    line: (a, n) => `Put ${itemName(n, String(a['workItemId']))} in sprint ${n.sprint ? q(n.sprint.name) : String(a['sprintId'])}`,
+    call: (a) => ({ router: 'sprints', method: 'PATCH', path: `/${encodeURIComponent(String(a['sprintId']))}/items`, body: { workItemId: a['workItemId'] } }),
+  },
+  {
+    name: 'sprint.remove_item', record: 'work_item', label: 'Take a work item out of its sprint',
+    schema: { workItemId: 'the work item id', sprintId: 'the sprint it is in' },
+    authority: SPRINT_STEWARD, route: 'DELETE /api/sprints/:sprintId/items/:itemId',
+    parse(args) {
+      const stray = only(args, ['workItemId', 'sprintId']);
+      if (stray) return { ok: false, error: stray };
+      const wid = id(args['workItemId'], 'workItemId');
+      if (!wid.ok) return wid;
+      const sid = id(args['sprintId'], 'sprintId');
+      return sid.ok ? { ok: true, value: { workItemId: wid.value, sprintId: sid.value } } : sid;
+    },
+    target: (a) => ({ type: 'work_item', id: String(a['workItemId']) }),
+    line: (a, n) => `Take ${itemName(n, String(a['workItemId']))} out of sprint ${n.sprint ? q(n.sprint.name) : String(a['sprintId'])}, back to the backlog`,
+    call: (a) => ({ router: 'sprints', method: 'DELETE', path: `/${encodeURIComponent(String(a['sprintId']))}/items/${encodeURIComponent(String(a['workItemId']))}`, body: {} }),
+  },
+  {
+    name: 'sprint.start', record: 'sprint', label: 'Start a planned sprint',
+    schema: { sprintId: 'a planned sprint of this initiative' },
+    authority: SPRINT_STEWARD, route: 'PATCH /api/sprints/:id { status: active }',
+    parse(args) {
+      const stray = only(args, ['sprintId']);
+      if (stray) return { ok: false, error: stray };
+      const sid = id(args['sprintId'], 'sprintId');
+      return sid.ok ? { ok: true, value: { sprintId: sid.value } } : sid;
+    },
+    target: (a) => ({ type: 'sprint', id: String(a['sprintId']) }),
+    line: (a, n) => `Start sprint ${n.sprint ? q(n.sprint.name) : String(a['sprintId'])}`,
+    call: (a) => ({ router: 'sprints', method: 'PATCH', path: `/${encodeURIComponent(String(a['sprintId']))}`, body: { status: 'active' } }),
+  },
+  {
+    name: 'sprint.complete', record: 'sprint', label: 'Complete a sprint',
+    schema: { sprintId: 'the active sprint of this initiative' },
+    authority: SPRINT_STEWARD, route: 'PATCH /api/sprints/:id { status: completed }',
+    parse(args) {
+      const stray = only(args, ['sprintId']);
+      if (stray) return { ok: false, error: stray };
+      const sid = id(args['sprintId'], 'sprintId');
+      return sid.ok ? { ok: true, value: { sprintId: sid.value } } : sid;
+    },
+    target: (a) => ({ type: 'sprint', id: String(a['sprintId']) }),
+    line: (a, n) => `Complete sprint ${n.sprint ? q(n.sprint.name) : String(a['sprintId'])}; its unfinished items go back to the backlog`,
+    call: (a) => ({ router: 'sprints', method: 'PATCH', path: `/${encodeURIComponent(String(a['sprintId']))}`, body: { status: 'completed' } }),
+  },
+  {
+    name: 'sprint.update', record: 'sprint', label: 'Rename a sprint, or change its goal or dates',
+    schema: { sprintId: 'a sprint of this initiative', name: 'optional: the new name', goal: 'optional: the new goal, or null to clear', startsOn: 'optional: YYYY-MM-DD', endsOn: 'optional: YYYY-MM-DD' },
+    authority: SPRINT_STEWARD, route: 'PATCH /api/sprints/:id',
+    parse(args) {
+      const stray = only(args, ['sprintId', 'name', 'goal', 'startsOn', 'endsOn']);
+      if (stray) return { ok: false, error: stray };
+      const sid = id(args['sprintId'], 'sprintId');
+      if (!sid.ok) return sid;
+      const value: Rec = { sprintId: sid.value };
+      if (args['name'] !== undefined) { const n = text('name', 120)(args['name']); if (!n.ok) return n; value['name'] = n.value; }
+      if (args['goal'] !== undefined) { const g = text('goal', TEXT_MAX, true)(args['goal']); if (!g.ok) return g; value['goal'] = g.value; }
+      for (const k of ['startsOn', 'endsOn']) {
+        if (args[k] === undefined) continue;
+        if (typeof args[k] !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(args[k] as string)) return { ok: false, error: `${k} must be a calendar date (YYYY-MM-DD)` };
+        value[k] = args[k];
+      }
+      return Object.keys(value).length > 1 ? { ok: true, value } : { ok: false, error: 'say what to change: name, goal, startsOn or endsOn' };
+    },
+    target: (a) => ({ type: 'sprint', id: String(a['sprintId']) }),
+    line: (a, n) => {
+      const name = n.sprint ? q(n.sprint.name) : String(a['sprintId']);
+      const parts = [a['name'] !== undefined ? `rename it to ${q(String(a['name']))}` : null,
+        a['goal'] !== undefined ? (a['goal'] === null ? 'clear its goal' : `set its goal to ${q(String(a['goal']))}`) : null,
+        a['startsOn'] !== undefined ? `start it on ${String(a['startsOn'])}` : null, a['endsOn'] !== undefined ? `end it on ${String(a['endsOn'])}` : null].filter(Boolean);
+      return `Sprint ${name}: ${parts.join(', ')}`;
+    },
+    call: (a) => { const { sprintId, ...patch } = a; return { router: 'sprints', method: 'PATCH', path: `/${encodeURIComponent(String(sprintId))}`, body: patch }; },
   },
   {
     name: 'decision.raise', record: 'decision', label: 'Raise a decision', creates: true,

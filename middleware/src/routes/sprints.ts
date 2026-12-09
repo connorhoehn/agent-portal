@@ -345,6 +345,11 @@ sprintsRouter.patch('/:sprintId/items', manageSprints, asyncHandler(async (req, 
   // The target initiative is the sprint's own — scope the move to an SME who
   // owns or contributes to it (org-wide roles bypass).
   if (!await requireInitiativeSteward(resolveSession(req), sprint.orgProjectId, res)) return;
+  // A sprint that has ended takes no more work: its burn-down and review are closed.
+  if (sprint.status === 'done') {
+    res.status(409).json({ error: `Sprint "${sprint.name}" has ended; put the item in the active sprint or a planned one.` });
+    return;
+  }
   const item = await getWorkItem(workItemId);
   if (!item) throw new NotFoundError('No such work item');
   if (item.projectId !== sprint.orgProjectId) {

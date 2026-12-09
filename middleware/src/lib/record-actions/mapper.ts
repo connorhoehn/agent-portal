@@ -29,18 +29,22 @@ import { WORK_ITEM_PRIORITIES } from './registry.js';
 
 export interface MapperRecords {
   initiative: { id: string; name: string };
-  items: Array<{ id: string; title: string; type: string; priority?: string }>;
+  items: Array<{ id: string; title: string; type: string; priority?: string; status?: string; sprintId?: string | null; labels?: string[] }>;
   /** W-16: the initiative's decisions (for "link the … decision") and its people (for "make … the lead"). */
-  decisions?: Array<{ id: string; topic: string }>;
+  decisions?: Array<{ id: string; topic: string; status?: string; options?: Array<{ id: string; label: string }> }>;
   people?: Array<{ personId: string; name: string }>;
+  /** The initiative's sprints, for "put … in the next sprint". */
+  sprints?: Array<{ id: string; name: string; status: string }>;
+  /** The asker's own person, for "assign it to me". */
+  me?: { personId: string; name: string } | null;
   /** The day a sprint without dates starts on (YYYY-MM-DD); today when left out. */
   today?: string;
 }
 
 export type ProposedOperation = { action: string; args: Record<string, unknown> };
 
-const VERBS = 'cancel|move|mark|set|put|change|raise|bump|lower|rename|assign|unassign|close|reopen|create|add|decide|reject|label|make|update|retitle|start|begin|kick|note|link|attach|hand|ask|new';
-const LEAD = new RegExp(`^(?:please\\s+|(?:can|could|would) you\\s+|i want (?:you )?to\\s+|let's\\s+|we (?:need|have|ought) to\\s+|we should\\s+)?(?:${VERBS})\\b`, 'i');
+const VERBS = 'give|pull|take|remove|drop|finish|complete|end|choose|pick|go|describe|tag|untag|push|bring|send|schedule|plan|extend|wrap|launch|settle|resolve|cancel|move|mark|set|put|change|raise|bump|lower|rename|assign|unassign|close|reopen|create|add|decide|reject|label|make|update|retitle|start|begin|kick|note|link|attach|hand|ask|new';
+const LEAD = new RegExp(`^(?:(?:no|actually|instead|also|and|ok|okay|then)[,\\s]+)*(?:please\\s+|(?:can|could|would) you\\s+|i want (?:you )?to\\s+|let's\\s+|we (?:need|have|ought) to\\s+|we should\\s+)?(?:${VERBS})\\b`, 'i');
 
 /** True when the request reads as an instruction to change something, not a question. */
 export function looksLikeInstruction(text: string): boolean {
@@ -69,10 +73,84 @@ const STATUS: Record<string, string> = { open: 'open', 'to do': 'open', todo: 'o
 const PRIORITY_ORDER = [...WORK_ITEM_PRIORITIES].reverse(); // low → critical
 const unquote = (s: string): string => s.trim().replace(/^["'“]|["'”.]$/g, '').trim();
 
-/** Map a request to operations, or return an empty list when no phrasing fits. */
-export function mapRequest(text: string, records: MapperRecords): { reply: string; operations: ProposedOperation[] } {
+/** Where a run of clauses stands: the item the last clause named ("it"). */
+interface MapContext { current: MapperRecords['items'][number] | null }
+
+const TARGET_KEYS = ['workItemId', 'decisionId', 'sprintId', 'epicId'] as const;
+const sameTarget = (a: ProposedOperation, b: ProposedOperation): boolean => a.action === b.action
+  && TARGET_KEYS.every((k) => a.args[k] === b.args[k]);
+
+/** What a "drop the …" follow-up names, by the kind of change. */
+const KIND_WORDS: Array<[RegExp, (a: string) => boolean]> = [
+  [/\bpriorit/i, (a) => a === 'work_item.set_priority'],
+  [/\b(?:status|move|cancel)/i, (a) => a === 'work_item.set_status'],
+  [/\bassign|owner of the item/i, (a) => a === 'work_item.set_assignee'],
+  [/\b(?:rename|title)/i, (a) => a === 'work_item.set_title' || a === 'initiative.rename'],
+  [/\blabel|tag/i, (a) => a === 'work_item.set_labels'],
+  [/\bdescription/i, (a) => a === 'work_item.set_description'],
+  [/\bsprint/i, (a) => a.startsWith('sprint.')],
+  [/\bdecision/i, (a) => a.startsWith('decision.')],
+  [/\bnote/i, (a) => a === 'work_item.add_note'],
+  [/\b(?:story|epic)/i, (a) => a === 'work_item.create_story' || a === 'work_item.create_epic'],
+  [/\blead/i, (a) => a === 'initiative.set_owner'],
+];
+const ORDINAL: Record<string, number> = { first: 0, second: 1, third: 2, fourth: 3, fifth: 4 };
+
+/**
+ * Map a request to operations, or return an empty list when no phrasing fits. A request may hold several
+ * changes ("Move the logout bug to review. Assign it to Nora, and put it in the next sprint").
+ *
+ * With `prior` (a follow-up on a proposal still waiting for Apply), the request refines it: "make it critical
+ * instead" replaces the same change on the same record, "also assign it to Nora" adds one, and "drop the
+ * priority change" or "skip the second one" takes one out. `refined` is true when the prior list was used.
+ */
+export function mapRequest(text: string, records: MapperRecords, prior?: ProposedOperation[]): { reply: string; operations: ProposedOperation[]; refined?: boolean; unmatched?: string[] } {
   const t = text.trim().replace(/\s+/g, ' ');
+  const segments = t.split(/(?<=[.!;])\s+|\n+/).map((x) => x.replace(/[.!;]+$/, '').trim()).filter(Boolean)
+    .flatMap((x) => x.split(new RegExp(`(?:,\\s+(?:and\\s+|then\\s+|also\\s+)?|\\s+(?:and|then|also)\\s+)(?=(?:${VERBS})\\b)`, 'i')))
+    .map((x) => x.replace(/^(?:(?:no|actually|instead|also|and|ok|okay|then)[,\s]+)+/i, '').replace(/,?\s+instead$/i, '').trim()).filter(Boolean);
+  const lastItemId = [...(prior ?? [])].reverse().map((o) => o.args['workItemId']).find((v) => typeof v === 'string');
+  const ctx: MapContext = { current: records.items.find((i) => i.id === lastItemId) ?? null };
+  let ops: ProposedOperation[] = prior ? [...prior] : [];
+  let touched = false;
+  let reply = '';
+  const unmatched: string[] = [];
+  for (const seg of segments) {
+    const drop = prior ? /^(?:drop|remove|skip|forget|leave out|don't|do not|never ?mind|undo|scrap|lose)\s+(?:the\s+)?(.*)$/i.exec(seg) : null;
+    const mapped = mapOne(seg, records, ctx);
+    if (!mapped.operations.length && drop) {
+      const what = drop[1]!;
+      const nth = /\b(first|second|third|fourth|fifth|last)\b/i.exec(what)?.[1]?.toLowerCase();
+      const before = ops.length;
+      if (nth) {
+        const at = nth === 'last' ? ops.length - 1 : ORDINAL[nth]!;
+        ops = ops.filter((_o, i) => i !== at);
+      } else {
+        const kinds = KIND_WORDS.filter(([re]) => re.test(what)).map(([, f]) => f);
+        const item = kinds.length ? null : itemNamed(what, records.items);
+        ops = ops.filter((o) => !((kinds.length ? kinds.some((f) => f(o.action)) : true) && (!item || o.args['workItemId'] === item.id) && (kinds.length || item)));
+      }
+      touched ||= ops.length !== before;
+      continue;
+    }
+    for (const op of mapped.operations) {
+      ops = ops.filter((o) => !sameTarget(o, op));
+      ops.push(op);
+    }
+    if (mapped.operations.length) { touched = true; reply ||= mapped.reply; } else unmatched.push(seg);
+  }
+  if (!touched) return { reply: '', operations: [] };
+  // A clause nothing matched is said, so a request with three changes never silently becomes two.
+  const left = unmatched.length ? ` I left out ${unmatched.map((u) => `"${u}"`).join(' and ')}: I could not tell which record or change ${unmatched.length === 1 ? 'it means' : 'they mean'} here.` : '';
+  if (prior) return { reply: (ops.length ? 'Here is the proposal, changed as you asked.' : 'That leaves nothing to change.') + left, operations: ops, refined: true, ...(unmatched.length ? { unmatched } : {}) };
+  return { reply: (ops.length > 1 ? 'Here are the changes.' : reply || 'Here is the change.') + left, operations: ops, ...(unmatched.length ? { unmatched } : {}) };
+}
+
+function mapOne(t: string, records: MapperRecords, ctx: MapContext): { reply: string; operations: ProposedOperation[] } {
   const ops: ProposedOperation[] = [];
+
+  const work = mapWork(t, records, ctx);
+  if (work) return work;
 
   const created = mapCreate(t, records);
   if (created) return created;
@@ -97,7 +175,7 @@ export function mapRequest(text: string, records: MapperRecords): { reply: strin
 
   // Item clauses: "move X to in review and raise its priority" → two clauses about the same item.
   const clauses = t.split(new RegExp(`,?\\s+(?:and|then)\\s+(?=(?:${VERBS})\\b)`, 'i'));
-  let current: MapperRecords['items'][number] | null = null;
+  let current = ctx.current;
   for (const clause of clauses) {
     const rename = /\b(?:rename|retitle) (.+?) to (.+)$/i.exec(clause);
     if (rename) {
@@ -134,6 +212,7 @@ export function mapRequest(text: string, records: MapperRecords): { reply: strin
       ops.push({ action: 'work_item.set_priority', args: { workItemId: current.id, priority: value } });
     }
   }
+  ctx.current = current;
   return { reply: ops.length ? 'Here is the change.' : '', operations: ops };
 }
 
@@ -142,7 +221,7 @@ const isDay = (v: string): boolean => /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.i
 const addDays = (day: string, n: number): string => new Date(Date.parse(`${day}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 
 /** The decision a phrase names, by shared words, when one stands out. */
-function decisionNamed(phrase: string, decisions: MapperRecords['decisions'] = []): { id: string; topic: string } | null {
+function decisionNamed(phrase: string, decisions: NonNullable<MapperRecords['decisions']> = []): NonNullable<MapperRecords['decisions']>[number] | null {
   const hit = itemNamed(phrase, decisions.map((d) => ({ id: d.id, title: d.topic, type: 'decision' })));
   return hit ? decisions.find((d) => d.id === hit.id) ?? null : null;
 }
@@ -234,4 +313,166 @@ function mapCreate(t: string, records: MapperRecords): { reply: string; operatio
     return person ? one('Here is the change of lead.', 'initiative.set_owner', { ownerId: person.personId }) : none;
   }
   return null;
+}
+
+/** The sprint a phrase names: "current", "this" or "active" is the running one, "next" the first planned one, else by its name. */
+function sprintNamed(phrase: string | undefined, sprints: MapperRecords['sprints'] = []): { id: string; name: string; status: string } | null {
+  const p = (phrase ?? '').trim().toLowerCase().replace(/^(?:the|our)\s+/, '');
+  const live = sprints.filter((s) => s.status !== 'done');
+  if (!p || /^(?:current|this|active|running|present)$/.test(p)) return sprints.find((s) => s.status === 'active') ?? (!p ? live.find((s) => s.status === 'planned') ?? null : null);
+  if (/^(?:next|upcoming|planned|following)$/.test(p)) return sprints.find((s) => s.status === 'planned') ?? null;
+  if (/^(?:last|previous)$/.test(p)) return [...sprints].reverse().find((s) => s.status === 'done') ?? null;
+  const exact = sprints.find((s) => s.name.toLowerCase() === p);
+  if (exact) return exact;
+  const hit = itemNamed(p, sprints.map((s) => ({ id: s.id, title: s.name, type: 'sprint' })));
+  return hit ? sprints.find((s) => s.id === hit.id) ?? null : null;
+}
+
+/** A person: one of the initiative's people by name, or the asker for "me". */
+function personOrMe(phrase: string, records: MapperRecords): { personId: string; name: string } | null {
+  if (/^(?:me|myself)$/i.test(phrase.trim())) return records.me ?? null;
+  return personNamed(phrase, records.people);
+}
+
+/** The option of a decision a phrase names: its label, or the one sharing the most words. */
+function optionNamed(phrase: string, options: Array<{ id: string; label: string }> = []): { id: string; label: string } | null {
+  const p = unquote(phrase).toLowerCase();
+  const exact = options.find((o) => o.label.toLowerCase() === p);
+  if (exact) return exact;
+  const hit = itemNamed(p, options.map((o) => ({ id: o.id, title: o.label, type: 'option' })));
+  return hit ? options.find((o) => o.id === hit.id) ?? null : null;
+}
+
+const splitList = (s: string): string[] => s.split(/\s*(?:,|\band\b|&)\s*/i).map((x) => unquote(x).replace(/^#/, '')).filter(Boolean);
+
+/**
+ * The rest of Work by instruction: the sprint board (into and out of a sprint, start, complete, rename, goal,
+ * dates), deciding or rejecting a decision, assigning, labels, the description, and an item's own lifecycle
+ * (start, send for review, finish, reopen). Null when the clause is none of them.
+ */
+function mapWork(t: string, records: MapperRecords, ctx: MapContext): { reply: string; operations: ProposedOperation[] } | null {
+  const one = (reply: string, action: string, args: Record<string, unknown>) => ({ reply, operations: [{ action, args }] });
+  const item = (phrase: string, pool = records.items) => {
+    const named = /^(?:it|this|that|this one|that one|them)$/i.test(phrase.trim()) ? null : itemNamed(phrase, pool);
+    const hit = named ?? ctx.current;
+    if (hit) ctx.current = hit;
+    return hit;
+  };
+  const sprints = records.sprints ?? [];
+
+  // ── The sprint board ──
+  const out = /^(?:take|remove|pull|move|drop|kick|get)\s+(.+?)\s+(?:out of|off|from)\s+(?:the\s+)?(?:(.+?)\s+)?sprint$/i.exec(t)
+    ?? /^(?:move|send|put|push|return)\s+(.+?)\s+back\s+(?:to|into)\s+(?:the\s+)?backlog$/i.exec(t);
+  if (out) {
+    const it = item(out[1]!);
+    const sprint = out[2] ? sprintNamed(out[2], sprints) : sprints.find((s) => s.id === it?.sprintId) ?? null;
+    return it && sprint ? one('Here is the change to the sprint.', 'sprint.remove_item', { workItemId: it.id, sprintId: sprint.id }) : null;
+  }
+  const into = /^(?:add|put|move|pull|bring|schedule|plan|drag|push|slot)\s+(.+?)\s+(?:in|into|to|for|onto)\s+(?:the\s+)?(?:(.+?)\s+)?sprint$/i.exec(t);
+  if (into) {
+    const sprint = sprintNamed(into[2], sprints);
+    const it = item(into[1]!);
+    return it && sprint ? one('Here is the change to the sprint.', 'sprint.add_item', { workItemId: it.id, sprintId: sprint.id }) : null;
+  }
+  const start = /^(?:start|kick off|begin|launch|open)\s+(?:the\s+)?(.+?)\s+sprint$/i.exec(t) ?? /^(?:start|kick off|begin|launch)\s+sprint\s+(.+)$/i.exec(t);
+  if (start) {
+    const sprint = sprintNamed(start[1], sprints.filter((s) => s.status === 'planned'));
+    if (sprint) return one('Here is the sprint to start.', 'sprint.start', { sprintId: sprint.id });
+  }
+  const complete = /^(?:complete|finish|end|close|wrap up|wrap)\s+(?:the\s+)?(?:(.+?)\s+)?sprint$/i.exec(t);
+  if (complete) {
+    const sprint = sprintNamed(complete[1], sprints.filter((s) => s.status === 'active'));
+    return sprint ? one('Here is the sprint to complete.', 'sprint.complete', { sprintId: sprint.id }) : null;
+  }
+  const goal = /^(?:set|change|update|make)\s+(?:the\s+)?(?:(.+?)\s+)?sprint(?:'s)?\s+goal\s+(?:to|:)\s*(.+)$/i.exec(t);
+  if (goal) {
+    const sprint = sprintNamed(goal[1], sprints);
+    return sprint ? one('Here is the sprint change.', 'sprint.update', { sprintId: sprint.id, goal: unquote(goal[2]!) }) : null;
+  }
+  const renameSprint = /^rename\s+(?:the\s+)?(.+?)\s+sprint\s+to\s+(.+)$/i.exec(t);
+  if (renameSprint) {
+    const sprint = sprintNamed(renameSprint[1], sprints);
+    return sprint ? one('Here is the sprint change.', 'sprint.update', { sprintId: sprint.id, name: unquote(renameSprint[2]!) }) : null;
+  }
+  const dates = /^(?:extend|move|push|end|shorten)\s+(?:the\s+)?(?:(.+?)\s+)?sprint(?:'s end)?\s+(?:to|until|on)\s+(\d{4}-\d{2}-\d{2})$/i.exec(t);
+  if (dates) {
+    const sprint = sprintNamed(dates[1], sprints);
+    return sprint ? one('Here is the sprint change.', 'sprint.update', { sprintId: sprint.id, endsOn: dates[2] }) : null;
+  }
+
+  // ── Decisions ──
+  const reject = /^reject\s+(?:the\s+)?(?:decision\s+(?:on|about)\s+)?(.+?)(?:\s+decision)?(?:\s*(?:,|—|\s-\s|\bbecause\b|:)\s*(.+))?$/i.exec(t);
+  if (reject) {
+    const d = decisionNamed(reject[1]!, records.decisions);
+    if (d) return one('Here is the decision to reject.', 'decision.decide', { decisionId: d.id, outcome: 'rejected', rationale: reject[2] ? unquote(reject[2]) : 'Rejected' });
+  }
+  const goWith = /^(?:go with|choose|pick|take|select|settle on)\s+(.+?)\s+(?:for|on|in)\s+(?:the\s+)?(?:decision\s+(?:on|about)\s+)?(.+?)(?:\s+decision)?(?:\s*(?:,|because)\s+(.+))?$/i.exec(t);
+  const decideAs = /^(?:decide|settle|resolve)\s+(?:the\s+)?(?:decision\s+(?:on|about)\s+)?(.+?)(?:\s+decision)?\s*(?::|—|\s-\s|\bas\b|\bwith\b|\bin favou?r of\b|\bfor\b)\s*(.+)$/i.exec(t);
+  for (const [decisionPhrase, optionPhrase, why] of [goWith ? [goWith[2]!, goWith[1]!, goWith[3]] : null, decideAs ? [decideAs[1]!, decideAs[2]!, undefined] : null].filter(Boolean) as Array<[string, string, string | undefined]>) {
+    const d = decisionNamed(decisionPhrase, records.decisions);
+    if (!d) continue;
+    const opt = optionNamed(optionPhrase, d.options);
+    return one('Here is the decision.', 'decision.decide', { decisionId: d.id, outcome: 'resolved',
+      ...(opt ? { optionId: opt.id } : { rationale: unquote(optionPhrase) }), ...(opt && why ? { rationale: unquote(why) } : {}) });
+  }
+
+  // ── Who does it ──
+  const unassign = /^(?:unassign|un-assign)\s+(.+)$/i.exec(t) ?? /^assign\s+(.+?)\s+to\s+(?:no ?one|nobody)$/i.exec(t);
+  if (unassign) {
+    const it = item(unassign[1]!);
+    return it ? one('Here is the change.', 'work_item.set_assignee', { workItemId: it.id, assigneeId: null }) : null;
+  }
+  const assign = /^(?:assign|give|hand|reassign)\s+(.+?)\s+to\s+(.+)$/i.exec(t) ?? /^(?:have|let)\s+(.+?)\s+(?:take|own|pick up|do)\s+(.+)$/i.exec(t);
+  if (assign && !/\binitiative\b/i.test(assign[1]!)) {
+    const [itemPhrase, personPhrase] = /^(?:have|let)/i.test(t) ? [assign[2]!, assign[1]!] : [assign[1]!, assign[2]!];
+    const person = personOrMe(personPhrase, records);
+    const it = person ? item(itemPhrase) : null;
+    if (it && person) return one('Here is the change.', 'work_item.set_assignee', { workItemId: it.id, assigneeId: person.personId });
+  }
+
+  // ── Labels and the description ──
+  const addLabel = /^(?:label|tag)\s+(.+?)\s+(?:as|with)\s+(.+)$/i.exec(t);
+  const addLabel2 = /^add\s+(?:the\s+|a\s+)?(.+?)\s+(?:label|tag)s?\s+to\s+(.+)$/i.exec(t);
+  const dropLabel = /^(?:remove|drop|take off|untag)\s+(?:the\s+)?(.+?)\s+(?:label|tag)s?\s+(?:from|off)\s+(.+)$/i.exec(t);
+  if (addLabel || addLabel2 || dropLabel) {
+    const [labelPhrase, itemPhrase] = addLabel ? [addLabel[2]!, addLabel[1]!] : addLabel2 ? [addLabel2[1]!, addLabel2[2]!] : [dropLabel![1]!, dropLabel![2]!];
+    const it = item(itemPhrase);
+    if (!it) return null;
+    const have = it.labels ?? [];
+    const named = splitList(labelPhrase).map((l) => l.toLowerCase());
+    const next = dropLabel ? have.filter((l) => !named.includes(l.toLowerCase())) : [...new Set([...have, ...named])];
+    return one('Here is the change.', 'work_item.set_labels', { workItemId: it.id, labels: next });
+  }
+  const describe = /^(?:set|change|update|rewrite)\s+(?:the\s+)?description\s+(?:of|on|for)\s+(.+?)\s+to\s*:?\s*(.+)$/i.exec(t) ?? /^describe\s+(.+?)\s+as\s+(.+)$/i.exec(t);
+  if (describe) {
+    const it = item(describe[1]!);
+    return it ? one('Here is the change.', 'work_item.set_description', { workItemId: it.id, description: unquote(describe[2]!) }) : null;
+  }
+
+  // ── An item's own lifecycle ──
+  const makePrio = /^make\s+(.+?)\s+(critical|high|medium|low)(?:\s+priority)?$/i.exec(t);
+  if (makePrio && !/\b(?:lead|owner)\b/i.test(t)) {
+    const it = item(makePrio[1]!);
+    return it ? one('Here is the change.', 'work_item.set_priority', { workItemId: it.id, priority: makePrio[2]!.toLowerCase() }) : null;
+  }
+  const lifecycle: Array<[RegExp, string]> = [
+    [/^(?:start(?:\s+work(?:ing)?\s+on)?|pick up|begin(?:\s+work\s+on)?)\s+(.+)$/i, 'in_progress'],
+    [/^(?:send|put|submit)\s+(.+?)\s+(?:up\s+)?for\s+review$/i, 'in_review'],
+    [/^(?:finish|complete|close(?:\s+out)?|resolve|ship)\s+(.+)$/i, 'done'],
+    [/^reopen\s+(.+)$/i, 'open'],
+  ];
+  for (const [re, status] of lifecycle) {
+    const m = re.exec(t);
+    if (!m || /\b(?:sprint|initiative|decision|epic called|story called)\b/i.test(m[1]!)) continue;
+    const it = item(m[1]!);
+    if (it) return one('Here is the change.', 'work_item.set_status', { workItemId: it.id, status });
+  }
+  return null;
+}
+
+/** A request that reads as a follow-up on the proposal still waiting ("also …", "make it … instead", "drop the …"). */
+export function looksLikeFollowUp(text: string): boolean {
+  const t = text.trim();
+  return /^(?:also|and|plus|instead|actually|no\b|not\b|wait|drop|remove the|skip|forget|leave out|don't|do not|never ?mind|scrap|lose the|make it|make that|change it|change that|then|but)\b/i.test(t)
+    || /\b(?:instead|too|as well|it|them|that one)\b/i.test(t);
 }

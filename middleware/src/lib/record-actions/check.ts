@@ -27,7 +27,7 @@ export interface CheckedOperation {
   args: Rec;
   line: string;
   /** The record it touches, for the card ("Work item", its title). */
-  record: { type: 'work_item' | 'decision' | 'initiative'; id: string | null; title: string };
+  record: { type: 'work_item' | 'decision' | 'initiative' | 'sprint'; id: string | null; title: string };
   /** Set when this person may not do it: the plain reason. Apply skips it. */
   refusal?: string;
   /** The reason the route requires is missing: the card asks for it in place, and Apply refuses until it is given. */
@@ -54,6 +54,19 @@ async function namesFor(def: ActionDef, args: Rec, initiativeId: string): Promis
     if (!item || item.projectId !== initiativeId) return 'that work item is not on this initiative (it was removed, or moved to another initiative)';
     if (def.name === 'work_item.create_story' && item.type !== 'epic') return `"${item.title}" is not an epic; a story goes under an epic`;
     const names: RecordNames = { workItem: { id: item.id, title: item.title, type: item.type, projectId: item.projectId } };
+    if (def.name === 'work_item.set_assignee' && typeof args['assigneeId'] === 'string') {
+      const project = await (await import('../../providers/projects.js')).getProject(initiativeId);
+      const person = project?.contributors.find((c) => c.personId === args['assigneeId']);
+      if (person) names.other = { id: person.personId, title: person.name };
+    }
+    if (def.name === 'sprint.add_item' || def.name === 'sprint.remove_item') {
+      const sprint = await sprintOf(String(args['sprintId']), initiativeId);
+      if (typeof sprint === 'string') return sprint;
+      if (def.name === 'sprint.add_item' && sprint.status === 'done') return `sprint "${sprint.name}" has ended; put the item in the active or a planned sprint`;
+      if (def.name === 'sprint.add_item' && item.sprintId === sprint.id) return `"${item.title}" is already in sprint "${sprint.name}"`;
+      if (def.name === 'sprint.remove_item' && item.sprintId !== sprint.id) return `"${item.title}" is not in sprint "${sprint.name}"`;
+      names.sprint = sprint;
+    }
     if (def.name === 'work_item.link_decision') {
       // W-16: the decision linked as context must be one of this initiative's.
       const decision = await (await import('../../providers/decisions.js')).getDecision(String(args['decisionId']));
@@ -68,6 +81,13 @@ async function namesFor(def: ActionDef, args: Rec, initiativeId: string): Promis
     if (args['optionId'] && !decision.options.some((o) => o.id === args['optionId'])) return `the decision "${decision.topic}" does not offer that option`;
     return { decision: { id: decision.id, title: decision.topic, projectId: initiativeId, options: decision.options.map((o) => ({ id: o.id, label: o.label })) } };
   }
+  if (target.type === 'sprint') {
+    const sprint = await sprintOf(target.id, initiativeId);
+    if (typeof sprint === 'string') return sprint;
+    if (def.name === 'sprint.start' && sprint.status !== 'planned') return `sprint "${sprint.name}" is ${sprint.status === 'done' ? 'already over' : 'already running'}`;
+    if (def.name === 'sprint.complete' && sprint.status !== 'active') return `sprint "${sprint.name}" is not running`;
+    return { sprint };
+  }
   if (target.id !== initiativeId) return 'only this initiative can be changed from its page';
   const project = await (await import('../../providers/projects.js')).getProject(initiativeId);
   if (!project) return 'no such initiative';
@@ -78,6 +98,13 @@ async function namesFor(def: ActionDef, args: Rec, initiativeId: string): Promis
     return { initiative: { id: initiativeId, name: project.name }, other: { id: person.personId, title: person.name } };
   }
   return { initiative: { id: initiativeId, name: project.name } };
+}
+
+/** One of this initiative's sprints, or why not. */
+async function sprintOf(sprintId: string, initiativeId: string): Promise<{ id: string; name: string; status: string } | string> {
+  const sprint = await (await import('../../providers/sprints.js')).getSprint(sprintId).catch(() => null);
+  if (!sprint || sprint.orgProjectId !== initiativeId) return 'that sprint is not on this initiative';
+  return { id: sprint.id, name: sprint.name, status: sprint.status };
 }
 
 /** Keep the operations that name a registered action, with valid arguments, on a record of this initiative. */
@@ -102,7 +129,7 @@ export async function checkOperations(raw: unknown, initiativeId: string): Promi
     const target = def.target(parsed.value, initiativeId);
     const created = parsed.value['statement'] ?? parsed.value['title'] ?? parsed.value['name'];
     const title = def.creates && created != null ? String(created)
-      : names.workItem?.title ?? names.decision?.title ?? names.initiative?.name ?? String(created ?? '');
+      : names.workItem?.title ?? names.decision?.title ?? names.sprint?.name ?? names.initiative?.name ?? String(created ?? '');
     const before = def.creates ? undefined : await currentValue(def.name, parsed.value, initiativeId);
     operations.push({
       n, action: def.name, args: parsed.value, line: def.line(parsed.value, names),
@@ -139,6 +166,8 @@ const DOING: Record<string, string> = {
   'initiative.reopen': 'reopen this initiative', 'work_item.create_epic': 'add work to this initiative',
   'work_item.add_note': 'add notes on this initiative', 'work_item.link_decision': 'change this work item\'s brief',
   'sprint.create': 'start sprints on this initiative', 'initiative.set_owner': 'change this initiative\'s lead',
+  'sprint.add_item': 'plan sprints on this initiative', 'sprint.remove_item': 'plan sprints on this initiative',
+  'sprint.start': 'start sprints on this initiative', 'sprint.complete': 'complete sprints on this initiative', 'sprint.update': 'change sprints on this initiative',
 };
 const FIELD: Record<string, string> = {
   'work_item.set_status': 'status', 'work_item.set_priority': 'priority', 'work_item.set_title': 'title',
@@ -164,7 +193,7 @@ export async function mayApply(session: Session | null, op: CheckedOperation, in
     const c = capture();
     return await itemEditAllowed({ session }, c.res, item, [field]) ? null : no(c.out.body);
   }
-  if (op.action === 'sprint.create') {
+  if (op.action.startsWith('sprint.')) {
     // The sprint route's own checks: ManageSprints, then requireInitiativeSteward (stewardsInitiative).
     if (!await isAllowed(session, 'ManageSprints')) return no();
     const { stewardsInitiative } = await import('../initiative-scope.js');
@@ -230,6 +259,18 @@ export async function currentValue(action: string, args: Rec, initiativeId: stri
     const item = await (await import('../../providers/work-items.js')).getWorkItem(String(args['workItemId']));
     return item ? (item as unknown as Rec)[field] ?? null : undefined;
   }
+  if (action === 'sprint.add_item' || action === 'sprint.remove_item') {
+    const item = await (await import('../../providers/work-items.js')).getWorkItem(String(args['workItemId']));
+    return item ? item.sprintId ?? null : undefined;
+  }
+  if (action === 'sprint.start' || action === 'sprint.complete' || action === 'sprint.update') {
+    const sprint = await (await import('../../providers/sprints.js')).getSprint(String(args['sprintId'])).catch(() => null);
+    if (!sprint) return undefined;
+    if (action !== 'sprint.update') return sprint.status;
+    const now: Rec = {};
+    for (const k of ['name', 'goal', 'startsOn', 'endsOn'] as const) if (args[k] !== undefined) now[k] = sprint[k] ?? null;
+    return now;
+  }
   if (action === 'decision.decide' || action === 'decision.reopen') {
     const decision = await (await import('../../providers/decisions.js')).getDecision(String(args['decisionId']));
     return decision ? decision.status : undefined;
@@ -242,6 +283,7 @@ export async function currentValue(action: string, args: Rec, initiativeId: stri
   return undefined;
 }
 
+const STALE_READS = new Set(['work_item.set_status', 'work_item.set_priority', 'work_item.set_title', 'initiative.rename', 'initiative.close', 'initiative.reopen', 'decision.decide', 'decision.reopen', 'sprint.start', 'sprint.complete']);
 const sameValue = (a: unknown, b: unknown): boolean => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 
 const UNDO_REASON = 'Undoing a change made through the agent';
@@ -255,6 +297,12 @@ function inverseOf(op: CheckedOperation): { action: string; args: Rec } | null {
     if (op.action === 'work_item.set_status' && op.before === 'cancelled') args['cancelReason'] = UNDO_REASON;
     return { action: op.action, args };
   }
+  if (op.action === 'sprint.add_item') {
+    return op.before === null ? { action: 'sprint.remove_item', args: { workItemId: op.args['workItemId'], sprintId: op.args['sprintId'] } }
+      : typeof op.before === 'string' ? { action: 'sprint.add_item', args: { workItemId: op.args['workItemId'], sprintId: op.before } } : null;
+  }
+  if (op.action === 'sprint.remove_item') return { action: 'sprint.add_item', args: { workItemId: op.args['workItemId'], sprintId: op.args['sprintId'] } };
+  if (op.action === 'sprint.update' && op.before && typeof op.before === 'object') return { action: 'sprint.update', args: { sprintId: op.args['sprintId'], ...(op.before as Rec) } };
   if (op.action === 'decision.decide') return { action: 'decision.reopen', args: { decisionId: op.args['decisionId'], reason: UNDO_REASON } };
   if (op.action === 'initiative.rename' && typeof op.before === 'string') return { action: 'initiative.rename', args: { name: op.before } };
   if (op.action === 'initiative.close') return { action: 'initiative.reopen', args: { reason: UNDO_REASON } };
@@ -271,7 +319,12 @@ async function blockerOf(session: Session | null, op: CheckedOperation, initiati
   if (expected !== undefined) {
     const now = await currentValue(op.action, op.args, initiativeId);
     if (now === undefined) return { said: 'That record is gone.', stale: true };
-    if (!sameValue(now, expected)) return { said: `This changed after the proposal was made${typeof now === 'string' && now.length <= 80 ? ` (it now reads ${op.action === 'work_item.set_status' ? statusWords(now) : `"${now}"`})` : ''}. Ask again for a fresh proposal.`, stale: true };
+    if (!sameValue(now, expected)) {
+      // Only a value a person reads is quoted back (a status, a priority, a name), never an id.
+      const readable = typeof now === 'string' && now.length <= 80 && STALE_READS.has(op.action);
+      const reads = readable ? ` (it now reads ${op.action === 'work_item.set_status' ? statusWords(now) : `"${now}"`})` : '';
+      return { said: `Someone changed this since it was proposed${reads}. Ask again for a fresh proposal.`, stale: true };
+    }
   }
   const refusal = await mayApply(session, op, initiativeId);
   if (refusal) return { said: refusal };
@@ -373,6 +426,8 @@ async function noteWorkItemHistory(session: Session | null, ops: CheckedOperatio
       : a.action === 'work_item.link_decision' ? 'added a decision to its brief as context'
       : a.action === 'work_item.set_status' ? `moved it to ${statusWords(String(op.args['status']))}`
         : a.action === 'work_item.set_priority' ? `set its priority to ${String(op.args['priority'])}`
+        : a.action === 'work_item.set_assignee' ? (op.args['assigneeId'] === null ? 'unassigned it' : `assigned it to ${/ to ([^"]+)$/.exec(op.line)?.[1] ?? 'someone'}`)
+        : a.action === 'work_item.set_labels' ? `set its labels to ${(op.args['labels'] as string[]).join(', ') || 'none'}`
           : op.line.split(' on ')[0]!.toLowerCase();
     byItem.set(a.recordId, [...(byItem.get(a.recordId) ?? []), words]);
   }

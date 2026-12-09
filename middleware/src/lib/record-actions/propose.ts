@@ -39,9 +39,11 @@ export type ProposalAnswer =
     engine: 'agent' | 'offline' | 'fallback' | 'typed';
     chargeRunId: string | null;
     reason?: string;
+    /** Set when this proposal refines an earlier one (a follow-up before Apply): the id it replaces. */
+    replaces?: string;
   };
 
-export const ADVISE_NOTE = 'I can only advise on that here. From this pane I can change a work item\'s status, priority, title, description, labels or assignee, add a story under an epic, raise, decide or reopen a decision, and rename, close or reopen the initiative.';
+export const ADVISE_NOTE = 'I can\'t do that from here, so I answer it below instead. Here is what I can change, in your words: a work item\'s status, priority, title, description, labels or assignee ("move the logout bug to review and assign it to Nora"); the sprint board (put an item in the next sprint or take it out, start, complete or rename a sprint, set its goal); a decision (raise one, go with an option, reject or reopen it); a new epic, story or note; and the initiative\'s name, lead, or closing it. Several changes can go in one request, and a follow-up ("make it critical instead", "drop the second one") changes the proposal before you apply it.';
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
@@ -57,9 +59,9 @@ function readAnswer(text: string): { reply: string; operations: ProposedOperatio
 }
 
 /** The model's list, held and booked like an agent answer; the mapper when there is no model. */
-async function draft(instruction: string, records: MapperRecords, session: Session):
-  Promise<{ reply: string; operations: ProposedOperation[]; engine: 'agent' | 'offline' | 'fallback'; chargeRunId: string | null; reason?: string }> {
-  const offline = (engine: 'offline' | 'fallback', reason?: string) => ({ ...mapRequest(instruction, records), engine, chargeRunId: null, ...(reason ? { reason } : {}) });
+async function draft(instruction: string, records: MapperRecords, session: Session, prior?: ProposedOperation[]):
+  Promise<{ reply: string; operations: ProposedOperation[]; engine: 'agent' | 'offline' | 'fallback'; chargeRunId: string | null; reason?: string; refined?: boolean }> {
+  const offline = (engine: 'offline' | 'fallback', reason?: string) => ({ ...mapRequest(instruction, records, prior), engine, chargeRunId: null, ...(reason ? { reason } : {}) });
   const { config } = await import('../../config.js');
   if (config.mock.agentcore || process.env['DEV_OFFLINE'] === 'true') return offline('offline');
   const { holdAgentInvoke, recordAgentInvoke, releaseAgentInvokeHold, usageFromEvent } = await import('../agent-invoke-spend.js');
@@ -79,7 +81,9 @@ async function draft(instruction: string, records: MapperRecords, session: Sessi
         message: `Execute command ${PROPOSE_MODE}`,
         structuredInput: {
           mode: PROPOSE_MODE, instruction, maxOperations: MAX_RECORD_OPERATIONS,
-          initiative: records.initiative, workItems: records.items, decisions: records.decisions, people: records.people, actions: actionCatalogue(),
+          initiative: records.initiative, workItems: records.items, decisions: records.decisions, people: records.people, sprints: records.sprints, me: records.me, actions: actionCatalogue(),
+          // A follow-up refines the proposal still waiting for Apply: answer with the whole new list.
+          ...(prior?.length ? { proposalSoFar: prior } : {}),
           answer: '{ "reply": string, "operations": [{ "action": one of actions[].name, "args": per that action\'s schema }] }',
           auth: { tenant: 'orgiq', sub: session.sub },
         },
@@ -92,38 +96,62 @@ async function draft(instruction: string, records: MapperRecords, session: Sessi
     await recordAgentInvoke({ sourceId, actorId: session.sub, initiativeId: records.initiative.id, feature: 'actions:orgiq:propose', usage: usageFromEvent(res.raw) });
     const answer = !(res.raw && typeof res.raw === 'object' && 'error' in res.raw) ? readAnswer(res.text) : null;
     if (!answer) return { ...offline('fallback'), chargeRunId: sourceId };
-    return { reply: answer.reply, operations: answer.operations, engine: 'agent', chargeRunId: sourceId };
+    return { reply: answer.reply, operations: answer.operations, engine: 'agent', chargeRunId: sourceId, ...(prior?.length ? { refined: true } : {}) };
   } catch {
     return offline('fallback');
   }
 }
 
-async function recordsOf(initiativeId: string): Promise<MapperRecords | null> {
+async function recordsOf(initiativeId: string, session?: Session): Promise<MapperRecords | null> {
   const project = await (await import('../../providers/projects.js')).getProject(initiativeId);
   if (!project) return null;
   const workItems = await import('../../providers/work-items.js');
   const items = await workItems.getProjectWorkItems(initiativeId);
   // W-16: the decisions a brief can take as context, and the people one of whom can be made lead.
   const decisions = await workItems.getProjectDecisions(initiativeId).catch(() => []);
+  const { getDecision } = await import('../../providers/decisions.js');
+  const withOptions = await Promise.all(decisions.map(async (d) => {
+    const full = await getDecision(d.id).catch(() => null);
+    return { id: d.id, topic: d.topic, status: d.status, options: (full?.options ?? []).map((o) => ({ id: o.id, label: o.label })) };
+  }));
+  const sprints = await (await import('../../providers/sprints.js')).listSprints({ orgProjectId: initiativeId }).catch(() => []);
+  let me: MapperRecords['me'] = null;
+  if (session) {
+    const { callerPersonId } = await import('../work-item-edit.js');
+    const personId = await callerPersonId(session).catch(() => null);
+    if (personId) me = { personId, name: project.contributors.find((c) => c.personId === personId)?.name ?? session.name ?? 'me' };
+  }
   return {
-    initiative: { id: initiativeId, name: project.name }, items: items.map((i) => ({ id: i.id, title: i.title, type: i.type, priority: i.priority })),
-    decisions: decisions.map((d) => ({ id: d.id, topic: d.topic })), people: project.contributors.map((c) => ({ personId: c.personId, name: c.name })),
+    initiative: { id: initiativeId, name: project.name },
+    items: items.map((i) => ({ id: i.id, title: i.title, type: i.type, priority: i.priority, status: i.status, sprintId: i.sprintId, labels: i.labels })),
+    decisions: withOptions, people: project.contributors.map((c) => ({ personId: c.personId, name: c.name })),
+    sprints: sprints.map((sp) => ({ id: sp.id, name: sp.name, status: sp.status })), me,
   };
 }
 
-/** Answer one request. Nothing is written. */
-export async function proposeRecordActions(session: Session, initiativeId: string, instruction: string): Promise<ProposalAnswer | null> {
-  if (!looksLikeInstruction(instruction)) return { kind: 'question' };
-  const records = await recordsOf(initiativeId);
+/** Why nothing could be proposed, in plain words, when every change the request named was dropped. */
+function nothingLeft(dropped: DroppedOperation[]): string {
+  const reasons = [...new Set(dropped.map((d) => d.reason))];
+  const first = reasons[0] ?? '';
+  return `I can't make that change: ${first.charAt(0).toLowerCase()}${first.slice(1)}${/[.!?]$/.test(first) ? '' : '.'} ${ADVISE_NOTE.replace(/^I can't do that from here, so I answer it below instead\. /, '')}`;
+}
+
+/** Answer one request. Nothing is written. With `prior`, the request is a follow-up that refines that proposal. */
+export async function proposeRecordActions(session: Session, initiativeId: string, instruction: string, prior?: ProposedOperation[]): Promise<ProposalAnswer | null> {
+  if (!prior?.length && !looksLikeInstruction(instruction)) return { kind: 'question' };
+  const records = await recordsOf(initiativeId, session);
   if (!records) return null;
-  const drafted = await draft(instruction, records, session);
-  if (!drafted.operations.length) return { kind: 'advise', note: ADVISE_NOTE };
+  const drafted = await draft(instruction, records, session, prior?.length ? prior : undefined);
+  if (!drafted.operations.length) {
+    if (prior?.length && drafted.refined) return { kind: 'advise', note: 'That leaves nothing to change; the earlier proposal is still there to apply or discard.' };
+    return prior?.length && !looksLikeInstruction(instruction) ? { kind: 'question' } : { kind: 'advise', note: ADVISE_NOTE };
+  }
   const checked = await checkOperations(drafted.operations, initiativeId);
   for (const op of checked.operations) {
     const refusal = await mayApply(session, op, initiativeId);
     if (refusal) op.refusal = refusal;
   }
-  if (!checked.operations.length) return { kind: 'advise', note: ADVISE_NOTE };
+  if (!checked.operations.length) return { kind: 'advise', note: checked.dropped.length ? nothingLeft(checked.dropped) : ADVISE_NOTE };
   return {
     kind: 'proposal', reply: drafted.reply || 'Here is the change.', operations: checked.operations, dropped: checked.dropped,
     engine: drafted.engine, chargeRunId: drafted.chargeRunId, ...(drafted.reason ? { reason: drafted.reason } : {}),

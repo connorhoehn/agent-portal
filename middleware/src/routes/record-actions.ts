@@ -2,7 +2,8 @@
 //
 //   GET  /api/graph/projects/:id/actions             the registry's actions (the palette and the voice list these),
 //                                                    and canChange: whether this person can apply any of them here
-//   POST /api/graph/projects/:id/actions/proposal    { instruction } → a proposal card, a question, or an advise-only line; writes nothing
+//   POST /api/graph/projects/:id/actions/proposal    { instruction, sessionId?, refines? } → a proposal card, a question, or an advise-only line; writes nothing;
+//                                                     `refines` names a waiting proposal a follow-up changes (the new card says `replaces`)
 //                                                     { operations: [{ action, args }] } → the same check of typed operations (the voice, AG-8)
 //   POST /api/graph/projects/:id/actions/apply       { operations: [{ action, args }], proposalId?, sessionId? } → each applied as the person through its own route
 //   GET  /api/graph/projects/:id/actions/proposals?sessionId=   the asker's proposals in that conversation, in their latest state
@@ -29,6 +30,7 @@ import { requireAction, resolveSession } from '../lib/authz.js';
 import { actionCatalogue, MAX_RECORD_OPERATIONS } from '../lib/record-actions/registry.js';
 import { applyOperations, checkOperations, type CheckedOperation } from '../lib/record-actions/check.js';
 import { MAX_REQUEST_CHARS, proposeRecordActions, proposeTypedOperations } from '../lib/record-actions/propose.js';
+import { looksLikeFollowUp } from '../lib/record-actions/mapper.js';
 import { findProposal, listProposals, personName, recordOutcome, saveProposal, validSessionId } from '../lib/record-actions/proposals.js';
 import { memoryActor } from '../lib/memory-actor.js';
 import { stewardsInitiative } from '../lib/initiative-scope.js';
@@ -70,11 +72,24 @@ recordActionsRouter.post('/:id/actions/proposal', readGate, asyncHandler(async (
   if (typeof instruction !== 'string' || !instruction.trim() || instruction.length > MAX_REQUEST_CHARS) {
     throw new ValidationError(`instruction must be 1–${MAX_REQUEST_CHARS} characters`);
   }
-  const answer = await proposeRecordActions(session, initiativeId, instruction.trim());
-  if (!answer) { res.status(404).json({ error: 'Initiative not found' }); return; }
   const sessionId = (req.body ?? {})['sessionId'];
   const actorId = memoryActor(session);
+  // A follow-up while a proposal waits for Apply refines it ("make it critical instead", "also put it in the
+  // next sprint", "drop the second one"): the new card replaces the old, which is kept as discarded.
+  const refines = (req.body ?? {})['refines'];
+  let prior: Awaited<ReturnType<typeof findProposal>> = null;
+  if (typeof refines === 'string' && validSessionId(sessionId) && actorId && looksLikeFollowUp(instruction)) {
+    const found = await findProposal(actorId, sessionId, initiativeId, refines);
+    if (found?.state === 'pending') prior = found;
+  }
+  const answer = await proposeRecordActions(session, initiativeId, instruction.trim(),
+    prior?.proposal.operations.map((o) => ({ action: o.action, args: o.args })));
+  if (!answer) { res.status(404).json({ error: 'Initiative not found' }); return; }
   if (answer.kind !== 'proposal' || !validSessionId(sessionId) || !actorId) { res.json(answer); return; }
+  if (prior) {
+    answer.replaces = prior.proposalId;
+    await recordOutcome({ actorId, sessionId, initiativeId, proposalId: prior.proposalId, state: 'discarded', by: 'your follow-up' });
+  }
   const label = (req.body ?? {})['contextLabel'];
   const proposalId = await saveProposal({
     actorId, sessionId, initiativeId, question: instruction.trim(), proposal: answer,

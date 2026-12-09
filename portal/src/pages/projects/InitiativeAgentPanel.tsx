@@ -203,12 +203,16 @@ export function InitiativeAgentPanel({ ref, projectId: initiativeId, transcriptS
       if (offersActions) {
         const sessionId = streamSession ?? proposalSession.current ?? crypto.randomUUID();
         proposalSession.current = sessionId;
-        try { answer = await proposeRecordActions(projectId, captured.question, { sessionId, contextLabel: captured.contextLabel }); } catch { answer = { kind: 'question' }; }
+        // A follow-up while a proposal waits for Apply refines it; the server decides whether it reads as one.
+        const waiting = [...actionTurns].reverse().find(t => t.state === "waiting" && t.proposalId);
+        try { answer = await proposeRecordActions(projectId, captured.question, { sessionId, contextLabel: captured.contextLabel, ...(waiting?.proposalId ? { refines: waiting.proposalId } : {}) }); } catch { answer = { kind: 'question' }; }
       }
       if (answer.kind === 'proposal') {
         setLastWasAction(true);
         const kept = answer.proposalId && answer.sessionId ? { proposalId: answer.proposalId, sessionId: answer.sessionId } : {};
-        setActionTurns(turns => [...turns, { id: answer.proposalId ?? crypto.randomUUID(), question: captured.question, contextLabel: captured.contextLabel, proposal: answer, state: 'waiting', ...kept }]);
+        const replaced = answer.replaces;
+        setActionTurns(turns => [...turns.map(t => (replaced && t.proposalId === replaced ? { ...t, state: 'discarded' as const, by: 'your follow-up', at: new Date().toISOString() } : t)),
+          { id: answer.proposalId ?? crypto.randomUUID(), question: captured.question, contextLabel: captured.contextLabel, proposal: answer, state: 'waiting', ...kept }]);
         return;
       }
       setLastWasAction(false);
