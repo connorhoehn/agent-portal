@@ -306,7 +306,8 @@ async function withLiveNotes(callId: string, draft: MinutesDraft): Promise<Minut
   const notes = await liveNotes(callId).catch(() => []);
   if (!notes.length) return draft;
   const key = (t: string) => t.toLowerCase().replace(/[^a-z0-9 ]/g, '').replace(/\s+/g, ' ').trim();
-  const struck = new Set(notes.filter((n) => n.struck).map((n) => key(n.text)));
+  // Struck items, and the heard words of an item a person reworded, are dropped from what the writer drew from the same line.
+  const struck = new Set([...notes.filter((n) => n.struck).map((n) => key(n.text)), ...notes.flatMap((n) => (n.heardText && n.heardText !== n.text ? [key(n.heardText)] : []))]);
   const standing = notes.filter((n) => !n.struck);
   const decisions = draft.decisions.filter((d) => !struck.has(key(d)) && ![...struck].some((s) => s && key(d).includes(s)));
   for (const n of standing.filter((x) => x.kind === 'decision')) if (!decisions.some((d) => key(d).includes(key(n.text)))) decisions.push(n.text);

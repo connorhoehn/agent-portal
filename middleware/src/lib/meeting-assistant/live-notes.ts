@@ -12,6 +12,7 @@ import { randomUUID } from 'node:crypto';
 import { assistantStore } from './store-select.js';
 import { DECISION, LABELLED_ACTION, NAMED_ACTION, SELF_ACTION, dueOf } from './minutes.js';
 import { nameOf } from './chat.js';
+import { callChatRuntime } from '../call-chat.js';
 import type { TranscriptLine } from './types.js';
 
 export type NoteKind = 'decision' | 'action' | 'question';
@@ -29,6 +30,8 @@ export interface LiveNote {
   /** A person changed it (wording, owner, kind) or struck it out. */
   editedBy?: string;
   struck?: boolean;
+  /** A heard item a person changed: the words as they were heard (the minutes drop a writer's line that says them). */
+  heardText?: string;
 }
 
 interface Override { kind?: NoteKind; text?: string; ownerUserId?: string | null; ownerName?: string | null; due?: string | null; struck?: boolean; by: string }
@@ -92,6 +95,7 @@ export async function liveNotes(callId: string): Promise<LiveNote[]> {
 }
 
 function applyOverride(item: LiveNote, o: Override): void {
+  if ('heard' in item.source) item.heardText = item.text;
   if (o.kind) item.kind = o.kind;
   if (o.text) item.text = o.text;
   if (o.ownerUserId !== undefined) { if (o.ownerUserId) { item.ownerUserId = o.ownerUserId; item.ownerName = o.ownerName ?? undefined; } else { delete item.ownerUserId; delete item.ownerName; } }
@@ -103,16 +107,17 @@ function applyOverride(item: LiveNote, o: Override): void {
 /** A person adds an item ("Milo, note that …", or the pane's Add). The kind is read from the words when not given. */
 export async function addNote(callId: string, by: string, input: { text: string; kind?: NoteKind; ownerUserId?: string; due?: string }, at = Date.now()): Promise<LiveNote> {
   const text = clip(input.text.replace(/^(?:that|to)\s+/i, ''));
-  const kind: NoteKind = input.kind ?? (/\?\s*$/.test(text) ? 'question' : /\b(will|to do|action|needs? to|should|by (?:mon|tue|wed|thu|fri|tomorrow|next))/i.test(text) ? 'action' : 'decision');
+  const kind: NoteKind = input.kind ?? (/\?\s*$/.test(text) ? 'question' : /\b(will|owns|takes|is on|to do|action|needs? to|should|by (?:mon|tue|wed|thu|fri|tomorrow|next))\b/i.test(text) ? 'action' : 'decision');
   let ownerUserId = input.ownerUserId; let ownerName: string | undefined;
   if (!ownerUserId && kind === 'action') {
-    // "Nora will …" names the owner; otherwise it is nobody's until someone says whose.
-    const named = NAMED_ACTION.exec(text);
-    if (named) {
-      const seated = (await assistantStore().get(callId).catch(() => null))?.attendees ?? [];
+    // "Nora will …", "Mia owns …": a first name leading the words names the owner (any of the call's people, invited or since
+    // seated); otherwise it is nobody's until someone says whose.
+    const lead = /^([A-Z][\p{L}'’.-]*)\b/u.exec(text)?.[1]?.toLowerCase();
+    if (lead) {
+      const record = await assistantStore().get(callId).catch(() => null);
+      const seated = [...new Set([...(record?.attendees ?? []), ...(await callChatRuntime().seatedUsers(callId).catch(() => [])).map((u) => u.userId)])];
       const roster = await Promise.all(seated.map(async (u) => ({ userId: u, name: await nameOf(u) })));
-      const first = named[1]!.split(/\s+/)[0]!.toLowerCase();
-      ownerUserId = roster.find((r) => r.name.toLowerCase().split(/\s+/)[0] === first)?.userId;
+      ownerUserId = roster.find((r) => r.name.toLowerCase().split(/\s+/)[0] === lead)?.userId;
     }
   }
   if (ownerUserId) ownerName = await nameOf(ownerUserId);
@@ -151,7 +156,7 @@ export function sayList(notes: readonly LiveNote[], only?: NoteKind): string {
   const pick = (k: NoteKind) => notes.filter((n) => n.kind === k && !n.struck);
   const actions = pick('action'); const decisions = pick('decision');
   const act = actions.length
-    ? `${actions.length === 1 ? 'One action' : `${actions.length} actions`} so far: ${actions.slice(0, 5).map((a) => `${a.ownerName ? `${a.ownerName.split(' ')[0]} will ` : ''}${a.text}${a.due ? ` by ${a.due}` : ''}`).join('; ')}.`
+    ? `${actions.length === 1 ? 'One action' : `${actions.length} actions`} so far: ${actions.slice(0, 5).map((a) => `${a.ownerName ? `${a.ownerName.split(' ')[0]} will ` : ''}${a.text}${a.due && !a.text.toLowerCase().includes(a.due.toLowerCase()) ? ` by ${a.due}` : ''}`).join('; ')}.`
     : 'No actions so far.';
   const dec = decisions.length
     ? `${decisions.length === 1 ? 'One decision' : `${decisions.length} decisions`}: ${decisions.slice(0, 4).map((d) => d.text.replace(/[.!]+$/, '')).join('; ')}.`

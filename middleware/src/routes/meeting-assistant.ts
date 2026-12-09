@@ -84,6 +84,9 @@ import { MAX_PER_CALL, noticeIfCapReached, periodStart } from '../lib/meeting-as
 import { updateStatement } from '../lib/meeting-assistant/named-people.js';
 import type { MinutesRecord, Proposal, TranscriptLine } from '../lib/meeting-assistant/types.js';
 import { getProject } from '../providers/projects.js';
+import { isOn, liveCallIn, peopleOf, scheduleStore, seedSchedule, startScheduleSweep, type ScheduledMeeting } from '../lib/meeting-assistant/schedule.js';
+import { addNote, correctNote, liveNotes, type NoteKind } from '../lib/meeting-assistant/live-notes.js';
+import { postMinutesToChannel } from '../lib/meeting-assistant/chat.js';
 import { config } from '../config.js';
 
 export const meetingAssistantRouter = Router({ mergeParams: true });
@@ -1177,7 +1180,7 @@ meetingAssistantRouter.get('/minutes', refuseMasqueradeRead, asyncHandler(async 
     callId, callName: meetingNameOf(m, attendees.map((a) => a.name)), lobby: m.lobby, initiativeId: m.initiativeId, startedAt: m.startedAt, endedAt: m.endedAt,
     invitedBy: m.invitedBy, invitedByName: await nameOf(m.invitedBy), inviters: await namesOf(invitersOf(record)), attendees, summary: m.summary, decisions: m.decisions,
     summaryLead: parts.lead, summaryPoints: parts.points,
-    actionItems, topics: m.topics, lineCount: m.lineCount, truncated: m.truncated, writer: m.writer, createdAt: m.createdAt,
+    actionItems, topics: m.topics, openQuestions: m.openQuestions ?? [], editedBy: m.editedBy ? { userId: m.editedBy.userId, name: await nameOf(m.editedBy.userId), at: m.editedBy.at } : null, lineCount: m.lineCount, truncated: m.truncated, writer: m.writer, createdAt: m.createdAt,
     // Anyone who invited Milo into this call, in any period, may delete its record.
     youAreInviter: invitedAssistantHere(record, session.sub),
     // The retention sweep removes the call this long after it ended (retention.ts counts from the same end time).
@@ -1475,3 +1478,182 @@ function callTenantAgrees(req: Request, _res: Response, next: NextFunction): voi
 registerInterviewsMiloPolicy();
 // Milo's policy for a Social call (lib/social/milo-policy.ts): the Social catalogue on the turn contract.
 registerSocialMiloPolicy();
+
+// ── Around a meeting (ledger A-6): scheduled meetings with Milo invited ahead, the running list, minutes edited in place and sent on ──
+
+/** A person's view of one scheduled meeting. */
+async function scheduledView(m: ScheduledMeeting, viewer: Session, now: number) {
+  const people = await facesOf(peopleOf(m));
+  const liveCallId = isOn(m, now) ? await liveCallIn(m.lobby) : null;
+  const place = m.initiativeId ? (await getProject(m.initiativeId).catch(() => null))?.name ?? null : m.lobby.startsWith('social:room:') ? `#${m.lobby.slice('social:room:'.length)}` : null;
+  const miloBy = m.milo ? await nameOf(m.milo.invitedBy) : null;
+  return {
+    id: m.id, title: m.title, agenda: m.agenda, startsAt: m.startsAt, endsAt: m.endsAt, lobby: m.lobby, initiativeId: m.initiativeId, place,
+    organizer: { userId: m.organizerId, name: await nameOf(m.organizerId) }, people,
+    milo: m.milo ? {
+      invitedBy: m.milo.invitedBy, invitedByName: miloBy,
+      // Who pays, settled at the invitation: the inviter, on the initiative's budget when the meeting has one.
+      paidBy: m.milo.payer.initiativeId && place ? `${miloBy}'s budget on ${place}` : `${miloBy}'s budget`,
+      youInvited: m.milo.invitedBy === viewer.sub,
+    } : null,
+    live: !!liveCallId, liveCallId, joined: m.joined, problem: m.lastProblem,
+    state: now >= m.endsAt ? 'ended' as const : isOn(m, now) ? 'now' as const : 'upcoming' as const,
+  };
+}
+
+async function scheduledOf(req: Request): Promise<{ session: Session; m: ScheduledMeeting }> {
+  const session = sessionOf(req);
+  const id = String(req.params['id'] ?? '');
+  const m = /^[A-Za-z0-9_-]{1,80}$/.test(id) ? await scheduleStore.get(id) : null;
+  // Only the meeting's own people, in its tenant, see it: everyone else gets the same not-found.
+  if (!m || m.tenant !== session.tenant || !peopleOf(m).includes(session.sub) || !lobbyAgrees(session.tenant, m.lobby)) throw new NotFoundError('No such meeting');
+  return { session, m };
+}
+
+/** `GET /api/meetings/upcoming`: the caller's scheduled meetings that have not ended, soonest first, Milo invited or not. */
+meetingsRouter.get('/upcoming', asyncHandler(async (req, res) => {
+  const session = sessionOf(req); const now = Date.now();
+  const mine = (await scheduleStore.list(session.tenant)).filter((m) => peopleOf(m).includes(session.sub) && m.endsAt > now && lobbyAgrees(session.tenant, m.lobby))
+    .sort((a, b) => a.startsAt - b.startsAt);
+  res.json({ meetings: await Promise.all(mine.map((m) => scheduledView(m, session, now))), now });
+}));
+
+/**
+ * `POST /api/meetings/upcoming/:id/milo`: invite Milo to a scheduled meeting ahead of time. The same gates as an invite in the call
+ * (Cedar's InviteMeetingAssistant, the call family's policy), and who pays is settled now by the same rule (the inviter, on the
+ * meeting's initiative). Milo joins on its own when the meeting starts and someone is in its call. `confirmOverBudget`: the inviter
+ * agrees ahead to go over their own budget, as the in-call confirm does.
+ */
+meetingsRouter.post('/upcoming/:id/milo', requireAction('InviteMeetingAssistant'), asyncHandler(async (req, res) => {
+  const { session, m } = await scheduledOf(req);
+  if (Date.now() >= m.endsAt) throw new AppError(409, 'This meeting has ended.');
+  const call: PolicyCall = { callId: `schedule:${m.id}`, lobby: m.lobby, tenant: m.tenant };
+  const why = await policyForLobby(m.lobby).inviteRefusal({ userId: session.sub, tenant: session.tenant, role: session.role }, call);
+  if (why !== null) throw new AppError(403, why);
+  const payer = payerFields({ callId: call.callId, lobby: m.lobby, tenant: m.tenant, initiativeId: m.initiativeId, invitedBy: session.sub });
+  const body = (req.body ?? {}) as Record<string, unknown>;
+  await scheduleStore.patch(m.id, { milo: { invitedBy: session.sub, invitedAt: Date.now(), confirmOverBudget: body['confirmOverBudget'] === true, payer: { actorId: payer.inviterId, initiativeId: payer.initiativeId } }, joined: null, lastProblem: null });
+  res.json(await scheduledView((await scheduleStore.get(m.id))!, session, Date.now()));
+}));
+
+/** `DELETE /api/meetings/upcoming/:id/milo`: take the invitation back (its inviter or the organizer); a call already joined keeps Milo. */
+meetingsRouter.delete('/upcoming/:id/milo', asyncHandler(async (req, res) => {
+  const { session, m } = await scheduledOf(req);
+  if (m.milo && m.milo.invitedBy !== session.sub && m.organizerId !== session.sub) throw new AppError(403, `Only the person who invited ${ASSISTANT_NAME} or the organizer can take the invitation back.`);
+  await scheduleStore.patch(m.id, { milo: null });
+  res.json(await scheduledView((await scheduleStore.get(m.id))!, session, Date.now()));
+}));
+
+/** `GET /api/meetings/my-actions`: the caller's own action items from every meeting's minutes they attended, open first, newest first. */
+meetingsRouter.get('/my-actions', asyncHandler(async (req, res) => {
+  const session = sessionOf(req);
+  const rows = await assistantStore().listMinutes({ tenant: session.tenant, userId: session.sub, limit: 100 });
+  const items = rows.filter((m) => !m.deleted && lobbyAgrees(session.tenant, m.lobby)).flatMap((m) => m.actionItems.map((a, index) => ({ m, a, index })))
+    .filter(({ a }) => a.ownerUserId === session.sub)
+    .map(({ m, a, index }) => ({
+      callId: m.callId, meeting: m.callName, endedAt: m.endedAt, initiativeId: m.initiativeId, index, text: a.text, due: a.due ?? null,
+      done: a.done === true, workItemHref: a.workItemId && m.initiativeId ? workItemHref(m.initiativeId, a.workItemId) : null,
+    }))
+    .sort((x, y) => Number(x.done || !!x.workItemHref) - Number(y.done || !!y.workItemHref) || y.endedAt - x.endedAt);
+  res.json({ items });
+}));
+
+/** `GET /api/calls/:callId/assistant/notes`: the call's running list (decisions, actions, questions), for anyone seated or who attended. */
+meetingAssistantRouter.get('/notes', asyncHandler(async (req, res) => {
+  const session = sessionOf(req); const callId = callIdOf(req);
+  await attendeeOf(session, callId, 'record');
+  res.json({ notes: await liveNotes(callId) });
+}));
+
+const NOTE_KINDS = ['decision', 'action', 'question'] as const;
+const noteKind = (v: unknown): NoteKind | undefined => (NOTE_KINDS as readonly unknown[]).includes(v) ? v as NoteKind : undefined;
+
+/** `POST /api/calls/:callId/assistant/notes` { text, kind? }: a person adds to the running list (the side pane's Add). */
+meetingAssistantRouter.post('/notes', asyncHandler(async (req, res) => {
+  const session = sessionOf(req); const callId = callIdOf(req);
+  const record = await attendeeOf(session, callId, 'record');
+  if (record.state === 'left') throw new AppError(409, `${ASSISTANT_NAME} has left; edit the minutes instead.`);
+  const body = (req.body ?? {}) as Record<string, unknown>;
+  const text = typeof body['text'] === 'string' ? body['text'].trim() : '';
+  if (!text || text.length > 300) throw new ValidationError('text must be 1 to 300 characters');
+  const kind = noteKind(body['kind']);
+  res.status(201).json({ note: await addNote(callId, session.sub, { text, ...(kind ? { kind } : {}) }) });
+}));
+
+/** `PATCH /api/calls/:callId/assistant/notes/:noteId` { text?, kind?, ownerUserId?, due?, struck? }: a person corrects an item in place. */
+meetingAssistantRouter.patch('/notes/:noteId', asyncHandler(async (req, res) => {
+  const session = sessionOf(req); const callId = callIdOf(req);
+  await attendeeOf(session, callId, 'record');
+  const body = (req.body ?? {}) as Record<string, unknown>;
+  const change: Parameters<typeof correctNote>[3] = {};
+  if (typeof body['text'] === 'string' && body['text'].trim()) change.text = body['text'].trim().slice(0, 300);
+  if (noteKind(body['kind'])) change.kind = noteKind(body['kind'])!;
+  if (body['ownerUserId'] === null || typeof body['ownerUserId'] === 'string') change.ownerUserId = body['ownerUserId'] as string | null;
+  if (body['due'] === null || typeof body['due'] === 'string') change.due = body['due'] as string | null;
+  if (typeof body['struck'] === 'boolean') change.struck = body['struck'];
+  const note = await correctNote(callId, String(req.params['noteId'] ?? ''), session.sub, change);
+  if (!note) throw new NotFoundError('No such item');
+  res.json({ note });
+}));
+
+/**
+ * `PATCH /api/calls/:callId/assistant/minutes`: an attendee edits the minutes in place: the summary, a decision, an action item's
+ * words, owner or due date, an open question; each list is sent whole. The edit is recorded (who, when) and the page shows it.
+ */
+meetingAssistantRouter.patch('/minutes', refuseMasqueradeRead, asyncHandler(async (req, res) => {
+  const session = sessionOf(req); const callId = callIdOf(req);
+  await attendeeOf(session, callId, 'minutes');
+  const store = assistantStore();
+  const m = await store.getMinutes(callId);
+  if (!m || m.deleted) throw new NotFoundError('No minutes');
+  const body = (req.body ?? {}) as Record<string, unknown>;
+  const lines = (v: unknown, max: number): string[] | undefined => Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string').map((x) => x.replace(/\s+/g, ' ').trim().slice(0, 300)).filter(Boolean).slice(0, max) : undefined;
+  const next: MinutesRecord = { ...m, editedBy: { userId: session.sub, at: Date.now() } };
+  if (typeof body['summary'] === 'string') next.summary = body['summary'].trim().slice(0, 2000);
+  const decisions = lines(body['decisions'], 30); if (decisions) next.decisions = decisions;
+  const questions = lines(body['openQuestions'], 30); if (questions) next.openQuestions = questions;
+  if (Array.isArray(body['actionItems'])) {
+    next.actionItems = await Promise.all((body['actionItems'] as unknown[]).slice(0, 40).flatMap((raw) => {
+      if (!raw || typeof raw !== 'object') return [];
+      const r = raw as Record<string, unknown>;
+      const text = typeof r['text'] === 'string' ? r['text'].replace(/\s+/g, ' ').trim().slice(0, 300) : '';
+      if (!text) return [];
+      // An item that keeps its place keeps what the server stored for it (its work item, done in the call).
+      const was = typeof r['index'] === 'number' ? m.actionItems[r['index']] : undefined;
+      return [(async () => {
+        const owner = typeof r['ownerUserId'] === 'string' && m.attendees.includes(r['ownerUserId']) ? r['ownerUserId'] : r['ownerUserId'] === null ? null : was?.ownerUserId ?? null;
+        const due = typeof r['due'] === 'string' ? r['due'].trim().slice(0, 40) : r['due'] === null ? '' : was?.due ?? '';
+        return { text, ...(owner ? { ownerUserId: owner, ownerName: await nameOf(owner) } : {}), ...(due ? { due } : {}), ...(was?.done ? { done: true } : {}), ...(was?.workItemId ? { workItemId: was.workItemId } : {}) };
+      })()];
+    }));
+  }
+  if (!(await store.rewriteMinutes(next))) throw new AppError(409, 'The minutes changed meanwhile. Reload and edit again.');
+  res.json({ ok: true, editedBy: { userId: session.sub, name: await nameOf(session.sub), at: next.editedBy!.at } });
+}));
+
+/**
+ * `POST /api/calls/:callId/assistant/minutes/share`: "send the minutes to the channel". An attendee posts a minutes card into the
+ * conversation the call belongs to (the initiative's or the room's channel), naming them; once per minutes edit is plenty but a
+ * second send is allowed (it is the person's click or words).
+ */
+meetingAssistantRouter.post('/minutes/share', refuseMasqueradeRead, asyncHandler(async (req, res) => {
+  const session = sessionOf(req); const callId = callIdOf(req);
+  await attendeeOf(session, callId, 'minutes');
+  const m = await assistantStore().getMinutes(callId);
+  if (!m || m.deleted || m.writer === 'none') throw new NotFoundError('No minutes');
+  const lead = summaryParts(m.summary).lead;
+  const who = await nameOf(session.sub, session.name);
+  const text = `${who} shared the minutes of "${m.callName}". ${lead}`.slice(0, 600);
+  const counts = { decisions: m.decisions.length, actionItems: m.actionItems.length, proposals: 0 };
+  const posted = await postMinutesToChannel(m.lobby, callId, text, counts);
+  res.status(201).json({ channel: m.lobby, messageId: posted.id });
+}));
+
+// Scheduled meetings: the mock world's seed (past minutes included) at boot, and the sweep that has Milo join on time.
+void seedSchedule().catch(() => undefined);
+startScheduleSweep(async (session, callId, opts) => {
+  if (!meetingAssistantEnabled()) return { ok: false, words: `${ASSISTANT_NAME} is not turned on here.` };
+  const out = await inviteFresh(session, callId, opts);
+  if (out.ok) return { ok: true };
+  return { ok: false, words: String((out.refusal.body as Record<string, unknown>)['error'] ?? 'its budget refused it') };
+});

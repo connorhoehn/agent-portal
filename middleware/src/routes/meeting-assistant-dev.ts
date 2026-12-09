@@ -39,6 +39,8 @@ import { moveAction, postAction, postNotice, postPrivately, postReply } from '..
 import { assistantRuntime } from '../lib/meeting-assistant/orchestrator.js';
 import { createProposal, ProposalInputError } from '../lib/meeting-assistant/proposals.js';
 import { assistantStore } from '../lib/meeting-assistant/store-select.js';
+import { scheduleStore } from '../lib/meeting-assistant/schedule.js';
+import { initiativeOfLobby } from '../lib/meeting-assistant/store.js';
 import { assistantAudio } from '../lib/meeting-assistant/audio-select.js';
 import { tapArmer } from '../lib/meeting-assistant/media.js';
 import { scriptDecision, type ScriptStep } from '../lib/meeting-assistant/turn/scripted-decide.js';
@@ -230,4 +232,37 @@ meetingAssistantDevRouter.post('/api/dev/calls/:callId/assistant-say', gate,
     const b = (req.body ?? {}) as Record<string, unknown>;
     const outcome = await assistantRuntime().sayHeldText(callId, need(b['text'], 'text', 1500), need(b['by'], 'by', 128));
     res.json({ callId, outcome });
+  }));
+
+//   POST /api/dev/meetings/schedule
+//   body: { tenant, lobby, title, organizerId, invitees?, startsInMinutes?, minutes?, agenda?, miloBy? }
+//   Schedules a meeting in the mock world (lib/meeting-assistant/schedule.ts), Milo invited ahead by `miloBy` when given (its payer
+//   settled by the same rule as the route's). 201 with the row.
+//
+//   POST /api/dev/meetings/:id/start-now
+//   Moves a scheduled meeting's start to now (its length kept), so the next sweep (every 10 s) can have Milo join its call.
+meetingAssistantDevRouter.post('/api/dev/meetings/schedule', gate,
+  requireServiceAuth(MOCK_CONTROL_SERVICE_AUTH, 'mock control authentication required'),
+  asyncHandler(async (req, res) => {
+    const b = (req.body ?? {}) as Record<string, unknown>;
+    const lobby = need(b['lobby'], 'lobby', 200); const tenant = need(b['tenant'], 'tenant', 40);
+    const startsAt = Date.now() + (num(b['startsInMinutes'], 'startsInMinutes') ?? 0) * 60_000;
+    const invitees = Array.isArray(b['invitees']) ? b['invitees'].filter((x): x is string => typeof x === 'string').slice(0, 20) : [];
+    const miloBy = optStr(b['miloBy'], 'miloBy', 128);
+    const initiativeId = initiativeOfLobby(lobby);
+    const row = await scheduleStore.create({
+      tenant, lobby, initiativeId, title: need(b['title'], 'title', 120), agenda: Array.isArray(b['agenda']) ? b['agenda'].filter((x): x is string => typeof x === 'string').slice(0, 10) : [],
+      startsAt, endsAt: startsAt + (num(b['minutes'], 'minutes') ?? 30) * 60_000, organizerId: need(b['organizerId'], 'organizerId', 128), invitees,
+      milo: miloBy ? { invitedBy: miloBy, invitedAt: Date.now(), confirmOverBudget: false, payer: { actorId: miloBy, initiativeId } } : null,
+    });
+    res.status(201).json(row);
+  }));
+
+meetingAssistantDevRouter.post('/api/dev/meetings/:id/start-now', gate,
+  requireServiceAuth(MOCK_CONTROL_SERVICE_AUTH, 'mock control authentication required'),
+  asyncHandler(async (req, res) => {
+    const m = await scheduleStore.get(String(req.params['id'] ?? ''));
+    if (!m) { res.status(404).json({ error: 'No such meeting' }); return; }
+    const length = m.endsAt - m.startsAt; const now = Date.now();
+    res.json(await scheduleStore.patch(m.id, { startsAt: now, endsAt: now + length, joined: null, lastProblem: null }));
   }));

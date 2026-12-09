@@ -30,7 +30,7 @@ import type { Proposal } from './types.js';
 import { policyCallOf, policyForLobby } from './policy.js';
 import {
   APPROVED_QUESTION_KEY, ASSISTANT_NAME, ASSISTANT_USER_ID, DELETED_RECORD_LINE, LEGACY_DELETED_RECORD_LINES, isAssistantUserId,
-  type ActionInput, type AssistantActionStatus, type AssistantMetadata, type ReplyInput,
+  type ActionInput, type AssistantActionStatus, type AssistantMetadata, type MinutesCounts, type ReplyInput,
 } from './chat-types.js';
 
 /** The call chat's own message store: the one the seat checks and history reads use. */
@@ -295,4 +295,19 @@ export async function eraseAssistantMessages(callId: string): Promise<number> {
     if (await updateThreadMessage(channel, m.id, patch, chatStore())) changed += 1;
   }
   return changed;
+}
+
+/**
+ * A meeting's minutes sent to the conversation it belongs to (the initiative's or the room's channel, ledger A-6): one notice of Milo's
+ * with the summary's lead, carrying the counts and the meeting it is about, so the channel draws it as a minutes card linking to the
+ * meeting's page. The person who asked is named in the text.
+ */
+export async function postMinutesToChannel(channel: string, callId: string, text: string, counts: MinutesCounts): Promise<ChatMessage> {
+  const at = new Date().toISOString();
+  const row: ChatMessage = {
+    id: messageId(at), clientId: 'server:assistant', userId: ASSISTANT_USER_ID, channel, message: text,
+    metadata: { assistant: true, displayName: ASSISTANT_NAME, kind: 'assistant-notice', meetingCallId: callId, minutes: counts }, timestamp: at,
+  };
+  await postThreadMessage(row);
+  return row;
 }

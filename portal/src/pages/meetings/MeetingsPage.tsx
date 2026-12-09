@@ -16,11 +16,28 @@ import { useSession } from '../../lib/auth';
 import { MEETINGS_GRAMMAR, meetingsView, resolveMeeting, MEETINGS_URL, facesFor, listenedLabel, listLead, meetingHref, meetingsUrl, mergeMeetings, outcomesLabel, peopleLabel, waitingLabel, type MeetingListRow } from './meetingsModel';
 
 interface MeetingsPage { meetings: MeetingListRow[]; next: number | null }
+interface UpcomingRow {
+  id: string; title: string; startsAt: number; endsAt: number; place: string | null; state: 'upcoming' | 'now' | 'ended';
+  people: Array<{ name: string; avatarUrl: string | null }>; live: boolean; liveCallId: string | null; joined: { callId: string } | null; problem: string | null;
+  milo: { invitedByName: string | null; paidBy: string; youInvited: boolean } | null;
+}
+interface MyAction { callId: string; meeting: string; endedAt: number; index: number; text: string; due: string | null; done: boolean; workItemHref: string | null }
 
 export default function MeetingsPage() {
   const navigate = useNavigate();
   const { session } = useSession();
   const feed = useFetch<MeetingsPage>(MEETINGS_URL, 60_000);
+  // My meetings (ledger A-6): the scheduled ones not yet over, Milo invited or not, and my own action items from every meeting's minutes.
+  const upcoming = useFetch<{ meetings: UpcomingRow[] }>('/api/meetings/upcoming', 15_000);
+  const myActions = useFetch<{ items: MyAction[] }>('/api/meetings/my-actions', 60_000);
+  const [busy, setBusy] = useState<string | null>(null);
+  const toggleMilo = useCallback(async (row: UpcomingRow) => {
+    setBusy(row.id);
+    try {
+      await fetch(`/api/meetings/upcoming/${encodeURIComponent(row.id)}/milo`, { method: row.milo ? 'DELETE' : 'POST', credentials: 'include', headers: { 'content-type': 'application/json' }, body: '{}' });
+      upcoming.refresh();
+    } finally { setBusy(null); }
+  }, [upcoming]);
   // Older pages, loaded on request; `older.next` is the cursor for the page after them (undefined until one was loaded).
   const [older, setOlder] = useState<{ rows: MeetingListRow[]; next: number | null | undefined; loading: boolean; error: string | null }>({ rows: [], next: undefined, loading: false, error: null });
   const loaded = mergeMeetings(feed.data?.meetings ?? [], older.rows);
@@ -72,6 +89,36 @@ export default function MeetingsPage() {
     } },
   ];
 
+  const when = (r: UpcomingRow): string => r.state === 'now' ? 'Now' : new Date(r.startsAt).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' });
+  const upcomingColumns: DataTableColumn<UpcomingRow>[] = [
+    { key: 'title', header: 'Upcoming', render: (r) => (
+      <Inline gap="sm" wrap={false} className="min-w-0">
+        <T size="sm" weight="medium" truncate className="shrink-0 max-w-[18rem]" title={r.title}>{r.title}</T>
+        {r.place && <T size="sm" tone="secondary" truncate>{r.place}</T>}
+      </Inline>
+    ) },
+    { key: 'when', header: 'When', width: '128px', render: (r) => <Inline gap="sm" wrap={false}><T size="sm">{when(r)}</T>{r.live && <Chip size="xs" tone="success">Live</Chip>}</Inline> },
+    { key: 'people', header: 'People', width: '136px', priority: 1, render: (r) => <Faces faces={r.people} max={4} label={`${r.people.length} people`} testId="iq-upcoming-people" /> },
+    { key: 'milo', header: ASSISTANT_NAME, width: '320px', render: (r) => (
+      <Inline gap="sm" wrap={false} className="min-w-0">
+        <T size="sm" tone="secondary" truncate title={r.problem ?? undefined} data-testid="iq-upcoming-milo">
+          {r.problem ?? (r.joined ? `${ASSISTANT_NAME} joined on its own` : r.milo ? `Joins on its own; paid from ${r.milo.paidBy}` : 'Not invited')}
+        </T>
+        {!r.joined && (!r.milo || r.milo.youInvited) && (
+          <Button size="sm" variant="secondary" disabled={busy === r.id} data-testid="iq-upcoming-invite" onClick={(e) => { e.stopPropagation(); void toggleMilo(r); }}>
+            {r.milo ? 'Withdraw' : `Invite ${ASSISTANT_NAME}`}
+          </Button>
+        )}
+      </Inline>
+    ) },
+  ];
+  const actionColumns: DataTableColumn<MyAction>[] = [
+    { key: 'text', header: 'Your action items', render: (r) => <T size="sm" truncate title={r.text} tone={r.done ? 'secondary' : undefined}>{r.text}</T> },
+    { key: 'due', header: 'Due', width: '112px', render: (r) => <T size="sm" tone="secondary">{r.due ?? '—'}</T> },
+    { key: 'meeting', header: 'From', width: '240px', priority: 1, render: (r) => <T size="sm" tone="secondary" truncate>{r.meeting}</T> },
+    { key: 'state', header: 'State', width: '120px', render: (r) => (r.done || r.workItemHref ? <Chip size="xs" tone="success">{r.done ? 'Done' : 'Work item'}</Chip> : <Chip size="xs" tone="warning">Open</Chip>) },
+  ];
+
   const adapter = collectionCommandAdapter(MEETINGS_GRAMMAR, {
     placeholder: 'Search meetings, show waiting on me, open one…', setQuery, setFilter: setView, refresh: feed.refresh, id: 'meetings-commands',
     scopeNote: 'Commands search the loaded meetings, show the ones waiting on you and open one; they never answer a proposal or change minutes.',
@@ -97,6 +144,10 @@ export default function MeetingsPage() {
       gutter="page"
       {...(feed.error ? { error: feed.error, onRetry: feed.refresh } : {})}
     >
+      {(upcoming.data?.meetings.length ?? 0) > 0 && (
+        <DataTable narrow responsiveColumns data={upcoming.data!.meetings} columns={upcomingColumns} keyField={(r) => r.id} pageSize={20}
+          onRowClick={(r) => { if (r.joined?.callId) navigate(meetingHref(r.joined.callId, session?.tenant)); }} data-testid="iq-upcoming-table" />
+      )}
       <DataTable
         narrow
         responsiveColumns
@@ -117,6 +168,10 @@ export default function MeetingsPage() {
           </Button>}
           {older.error && <T size="sm" tone="danger">{older.error}</T>}
         </Inline>
+      )}
+      {(myActions.data?.items.length ?? 0) > 0 && (
+        <DataTable narrow responsiveColumns data={myActions.data!.items} columns={actionColumns} keyField={(r) => `${r.callId}:${r.index}`} pageSize={50}
+          onRowClick={(r) => navigate(meetingHref(r.callId, session?.tenant))} data-testid="iq-my-actions-table" />
       )}
       <CollectionCommandHost adapter={adapter} />
     </CollectionCommandPage>
