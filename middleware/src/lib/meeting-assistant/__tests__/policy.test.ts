@@ -158,18 +158,18 @@ describe('settling asks the call\'s policy whose hold it was, and books no row (
   beforeEach(() => jest.mocked(recordSpend).mockClear());
   const settle = async (record: AssistantRecord) => {
     const holds = await import('../../../providers/spend-holds.js');
-    const spy = jest.spyOn(holds, 'releaseHoldsForSource').mockResolvedValue(1);
+    const spy = jest.spyOn(holds, 'releaseEnvelope').mockResolvedValue(1);
     try { await realSpend.settle({ record }); return spy.mock.calls; } finally { spy.mockRestore(); }
   };
 
   it('releases the inviter\'s hold under meeting_assistant by default, and books nothing for listening', async () => {
-    expect(await settle(rec())).toEqual([['meeting_assistant', 'ma:call-1']]);
+    expect(await settle(rec())).toEqual([['meeting_assistant', 'ma:call-1', ['ma:call-1:x', 'ma:call-1:join']]]);
     expect(recordSpend).not.toHaveBeenCalled();
   });
 
   it('releases the hold under the payer a family\'s policy names', async () => {
     unregister.push(registerMeetingAssistantPolicy('orgiq:initiative', stub({ payer: () => ({ actorId: 'u-owner', initiativeId: 'p-budget', source: 'voice_session' }) })));
-    expect(await settle(rec())).toEqual([['voice_session', 'ma:call-1']]);
+    expect(await settle(rec())).toEqual([['voice_session', 'ma:call-1', ['ma:call-1:x', 'ma:call-1:join']]]);
     expect(recordSpend).not.toHaveBeenCalled();
   });
 });

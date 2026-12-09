@@ -289,7 +289,7 @@ function userBudgetBody(userId: string, row: UserBudgetRow, spend: UserSpend, he
   };
 }
 
-const BUDGET_STATE_REASON = 'Budget state could not be read. No work was started.';
+export const BUDGET_STATE_REASON = 'Budget state could not be read. No work was started.';
 
 function missingTable(err: unknown): boolean {
   return /does not exist|relation/i.test((err as Error)?.message ?? '');

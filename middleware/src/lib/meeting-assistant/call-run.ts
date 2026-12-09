@@ -1,5 +1,6 @@
 // One call's live state (`CallRun`), what starts a run, the runtime's injected sides, and the limits the runtime holds to.
 // Split out of orchestrator.ts (M-7); the runtime itself is the class chain call-lifecycle → call-lines → tool-turns → call-watch.
+import type { RefusedAs } from '../spend-refusal.js';
 import { listUsers } from '../../providers/identity.js';
 import { ASSISTANT_NAME } from './chat-types.js';
 import { type MeetingAssistantPolicy, type PolicyCall } from './policy.js';
@@ -202,6 +203,8 @@ export interface CallRun {
   budgetPaused: boolean;
   /** The payer went ahead past their own budget for this run (the confirm band): every turn hold is taken with their confirmation. */
   budgetConfirmed: boolean;
+  /** What the budget pause was refused (review 2, M2): the retry and the payer's resume try that same hold again. Null: not paused. */
+  pausedFor: PauseCause | null;
   /** When the budget was last tried while paused for it (the watch tries again every BUDGET_RETRY_MS). */
   budgetTriedAt: number;
   relay: VoiceRelay;
@@ -232,4 +235,18 @@ export interface CallRun {
   hfGone: Set<string>;
   /** The turn owner's catalogue reads waiting on the asker's browser, by turn id: settled by `submitResult`, or by their own bound. */
   ownerWaits: Map<string, (line: string | null) => void>;
+}
+
+/**
+ * The hold whose refusal paused Milo for budget: a late joiner's (`join`: how many people beyond the held ones, who, for how many
+ * seconds, and what was asked) or a turn's; what kind of refusal it was; and the chokepoint's answer, shown to the payer at resume.
+ */
+export interface PauseCause {
+  hold: 'join' | 'turn';
+  as: RefusedAs;
+  refusal: { status: number; body: unknown; headers?: Record<string, string> } | null;
+  people?: number;
+  userIds?: string[];
+  seconds?: number;
+  usd?: number;
 }

@@ -44,22 +44,23 @@ describe.each([
     await record('call-1', lobby, initiativeId);
     setUserBudget('u-alice', 50); // a payer with a budget: the hold is a row against it (with neither an initiative nor a budget nothing is held)
     const hold = await policy.holdTurn!(call, { sentenceId: line.sentenceId, askedBy: 'u-bob' });
-    expect(hold).not.toBeNull();
+    expect(hold).toHaveProperty('release');
     expect(turnHolds()).toHaveLength(1);
     const [held] = turnHolds();
     expect(held).toMatchObject({ actorId: 'u-alice', initiativeId, source: 'meeting_assistant', amountUsd: TURN_HOLD_USD, status: 'held' });
     expect(held!.sourceId).toMatch(/^ma:call-1:turn:call-1_s_4-[a-z0-9]+$/);
-    await hold!.release();
+    await (hold as { release: () => Promise<void> }).release();
     expect(turnHolds()[0]!.status).toBe('released');
   });
 
   it('a payer with no budget left is refused; their own go-ahead (the confirm band) holds past it, up to the hard cap', async () => {
     await record('call-1', lobby, initiativeId);
     setUserBudget('u-alice', 0.001, 5);
-    expect(await policy.holdTurn!(call, { sentenceId: line.sentenceId, askedBy: 'u-bob' })).toBeNull();
+    // Refused as the payer's budget (the confirm band), with the chokepoint's answer the payer's resume shows them.
+    expect(await policy.holdTurn!(call, { sentenceId: line.sentenceId, askedBy: 'u-bob' })).toMatchObject({ refused: 'budget', refusal: { status: 409 } });
     expect(turnHolds()).toEqual([]);
     const confirmed = await policy.holdTurn!(call, { sentenceId: line.sentenceId, askedBy: 'u-bob' }, { confirmed: true });
-    expect(confirmed).not.toBeNull();
+    expect(confirmed).toHaveProperty('release');
     expect(turnHolds()[0]).toMatchObject({ basis: 'confirmed_over', status: 'held' });
   });
 
@@ -79,7 +80,8 @@ describe.each([
 
   it('no record for the call names no payer: nothing is held and nothing is said', async () => {
     expect(await policy.holdSpeech!(call, line)).toBeNull();
-    expect(await policy.holdTurn!(call, { sentenceId: line.sentenceId, askedBy: 'u-bob' })).toBeNull();
+    // Refused, as an error (no payer to ask), never as a budget or a cap.
+    expect(await policy.holdTurn!(call, { sentenceId: line.sentenceId, askedBy: 'u-bob' })).toEqual({ refused: 'error', refusal: null });
     expect(turnHolds()).toEqual([]);
   });
 });

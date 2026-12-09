@@ -23,6 +23,7 @@
 //   markSpoken     the row marked posted, and spoken when it was heard whole.
 //   holdSpeech     the speech's money under the interview's cap (speak/index.ts `holdSpeechMoney`); refused: chat only.
 //   holdTurn       the same hold, taken before a turn's Decide call and kept until its line ends; refused: nothing is decided.
+import { refusedAsOf } from '../spend-refusal.js';
 import type { PolicyCall } from '../meeting-assistant/policy.js';
 import type { CoreToolName, MiloTool, SpokenLine, SpokenOutcome, TurnPerson, TurnPolicy } from '../meeting-assistant/turn/types.js';
 import { runWithDbTenant } from '../../providers/db-tenant.js';
@@ -182,16 +183,19 @@ export function interviewsTurnPolicy(candidateAcceptedMilo: (interviewId: string
     },
     // A turn's Decide and line are held under the interview's cap before Decide (audit C-3); the cap is the interview's, so the
     // payer's confirmation past their own budget does not move it.
-    // The interview's cap is not the payer's to move: at it Milo leaves as at its time limit, never pausing for good (review M1).
+    // The interview's cap is not the payer's to move: at it (a `cap` refusal, nothing else) Milo leaves as at its time limit (review M1).
     atCap: 'leave',
     holdTurn: async (call, turn) => {
       const interviewId = interviewOfLobby(call.lobby);
-      if (!interviewId) return null;
+      if (!interviewId) return { refused: 'error' };
       // Inside the interview's envelope (its invite hold, drawn down as the rows are booked) the turn holds nothing more (review M1).
-      const { envelopeCoversTurn } = await import('../meeting-assistant/spend.js');
-      if (await envelopeCoversTurn(call.callId)) return { release: async () => {} };
+      // A brake set after the invite still stops him there (review 2): every turn inside the envelope reads it.
+      const { envelopeTurn } = await import('../meeting-assistant/spend.js');
+      const inside = await envelopeTurn(call.callId);
+      if (inside.covered) return inside.brake ? { refused: refusedAsOf(inside.brake), refusal: inside.brake } : { release: async () => {} };
       const hold = await holdSpeechMoney(interviewId, speechHoldKey(turn.sentenceId));
-      return hold.ok ? { release: hold.release } : null;
+      // Only the cap reached makes Milo leave (atCap 'leave'); a broken money door pauses him until a retry holds again (review 2, M1).
+      return hold.ok ? { release: hold.release } : { refused: hold.refused, refusal: hold.refusal ?? null };
     },
   };
 }

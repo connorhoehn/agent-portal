@@ -5,6 +5,7 @@
 //
 // The tenant contract (`TurnPolicy`) is everything the turn needs from the kind of call it is in. The core imports nothing from a
 // tenant's folder: a tenant hands over its roles, tools, instructions, fixed lines, its log of what Milo said, and its state string.
+import type { RefusedAs } from '../../spend-refusal.js';
 import type { JsonSchemaObject } from '../../voice/catalogue.js';
 import type { PolicyCall } from '../policy.js';
 
@@ -109,10 +110,11 @@ export interface TurnPolicy {
   holdSpeech?(call: PolicyCall, line: SpokenLine): Promise<{ release: () => Promise<void> } | null>;
   /**
    * The money for one turn, taken before its Decide call and kept until its line ends (audit C-3): a release, or null when the payer's
-   * money cannot cover it (nothing is decided, and Milo pauses for budget). `confirmed`: the payer went ahead past their own budget.
-   * Absent: no hold.
+   * money cannot cover it (nothing is decided, and Milo pauses for budget). A refusal may say what kind it is (`{ refused }`: only a
+   * `cap` makes an `atCap: 'leave'` call leave) and carry the spend chokepoint's answer, which the payer's resume shows them. Null is a
+   * `budget` refusal. `confirmed`: the payer went ahead past their own budget. Absent: no hold.
    */
-  holdTurn?(call: PolicyCall, turn: { sentenceId: string; askedBy: string }, opts?: { confirmed?: boolean }): Promise<{ release: () => Promise<void> } | null>;
+  holdTurn?(call: PolicyCall, turn: { sentenceId: string; askedBy: string }, opts?: { confirmed?: boolean }): Promise<TurnHold | null>;
   /**
    * What a refused turn hold does: 'pause' (the default) pauses Milo for budget until the payer resumes it or the budget returns;
    * 'leave' is for a cap no confirmation can move (an interview's): Milo leaves as at its time ceiling, so the call never sits in a
@@ -130,3 +132,14 @@ export interface TurnPolicy {
 
 /** The longest tenant instructions Decide sends. */
 export const TENANT_INSTRUCTIONS_MAX = 600;
+
+/** A turn's money: held (its release), or refused, with what kind of refusal it was and the chokepoint's answer when there is one. */
+export type TurnHold =
+  | { release: () => Promise<void> }
+  | { refused: RefusedAs; refusal?: { status: number; body: unknown; headers?: Record<string, string> } | null };
+
+/** The kind of a turn hold's refusal; null when it was held. Null itself (the older contract) is the payer's money: `budget`. */
+export function refusalOfTurnHold(hold: TurnHold | null): RefusedAs | null {
+  if (!hold) return 'budget';
+  return 'release' in hold ? null : hold.refused;
+}

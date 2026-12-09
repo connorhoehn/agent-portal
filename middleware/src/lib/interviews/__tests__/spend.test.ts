@@ -8,6 +8,7 @@ jest.mock('../../../config.js', () => ({
   config: { region: 'us-east-1', mock: { aurora: true, cloudwatch: true, guardrails: true, agentcore: true } },
 }));
 
+import { envelopeSourceId, isEnvelopeSourceId, parseMeetingSourceId } from '../../meeting-assistant/source-ids.js';
 import { fixtureRegistry } from '../../../mock/core/index.js';
 import { interviewOpeningsFixture, interviewsFixture } from '../../../mock/interviews.js';
 import { spendHolds } from '../../../mock/spend-holds.js';
@@ -51,10 +52,22 @@ describe('source ids', () => {
 
   it('every meeting-assistant id names its call', () => {
     for (const sid of ['ma:call-7', 'ma:call-7:x2', 'ma:call-7:tokens', 'ma:call-7:x1:tokens', 'ma:call-7:minutes', 'ma:call-7:minutes:1:2', 'ma:call-7:watch:3', 'ma:call-7#topup-1',
-      'ma:call-7:transcribe:a1b2c3', 'ma:call-7:speech:a1b2c3', 'ma:call-7:decide:a1b2c3']) {
+      'ma:call-7:transcribe:a1b2c3', 'ma:call-7:speech:a1b2c3', 'ma:call-7:decide:a1b2c3', 'ma:call-7:join1', 'ma:call-7:join12#topup-1', 'ma:call-7:turn:s-1_a-x9']) {
       expect(callOfMeetingSourceId(sid)).toBe('call-7');
     }
     expect(callOfMeetingSourceId('learning:run-1')).toBeNull();
+    // A call id may hold a colon; the shortest one that leaves a known tail wins.
+    expect(callOfMeetingSourceId('ma:stand-in:iv-1:join2')).toBe('stand-in:iv-1');
+  });
+
+  it('the envelope ids the Work spend code writes are the ones this door reads (review 2, M1)', () => {
+    for (const part of [{ kind: 'invite' }, { kind: 'extension', n: 2 }, { kind: 'join', n: 3 }] as const) {
+      const sid = envelopeSourceId('call-7', part);
+      expect(parseMeetingSourceId(sid)).toEqual({ callId: 'call-7', ...part });
+      expect(isEnvelopeSourceId(sid, 'call-7')).toBe(true);
+    }
+    expect(isEnvelopeSourceId('ma:call-7:transcribe:a1', 'call-7')).toBe(false);
+    expect(isEnvelopeSourceId('ma:call-7:turn:k', 'call-7')).toBe(false);
   });
 
   it('the cap per interview defaults to a documented figure and follows the setting', () => {

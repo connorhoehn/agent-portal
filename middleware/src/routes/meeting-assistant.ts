@@ -608,9 +608,9 @@ meetingAssistantRouter.post('/pause', move('paused', ['listening']));
 meetingAssistantRouter.post('/resume', move('listening', ['paused']));
 
 /**
- * Lift a pause for budget (audit C-3). Only the payer can: it is their money. A turn hold is tried first (with their go-ahead past their
- * own budget when they send it, the confirm band invite and extend use); refused, the answer is the spend refusal (the bar turns it
- * into the over-budget question) and Milo stays paused. Taken, it is given back at once and Milo listens again.
+ * Lift a pause for budget (audit C-3). Only the payer can: it is their money. The hold whose refusal paused Milo is tried again first
+ * (with their go-ahead past their own budget when they send it, the confirm band invite and extend use); refused, the answer is the
+ * spend refusal (the bar turns it into the over-budget question for that amount) and Milo stays paused. Taken, Milo listens again.
  */
 meetingAssistantRouter.post('/budget-resume', asyncHandler(async (req, res) => {
   const { session, callId } = await seatOf(req);
@@ -621,13 +621,19 @@ meetingAssistantRouter.post('/budget-resume', asyncHandler(async (req, res) => {
   const payer = payerFields(record);
   if (session.sub !== payer.inviterId) throw new AppError(403, `Only ${await nameOf(payer.inviterId)} can resume ${ASSISTANT_NAME}: it is their budget.`);
   const confirmed = confirmOverBudget(req);
-  // The call's own turn hold decides (an interview's cap, or the payer's budget); refused, the payer's refusal is the answer when it is theirs.
-  if (!(await assistantRuntime().budgetTry(callId, confirmed))) {
+  // The hold whose refusal paused Milo is tried again (a late joiner's, or a turn's: review 2, M2), with the payer's go-ahead when
+  // given; refused, its own answer goes back, so the bar asks the payer about that amount. No run here: the payer's own turn hold decides.
+  const retried = await assistantRuntime().budgetRetry(callId, confirmed);
+  if (retried && !retried.ok) {
+    if (retried.refusal) { sendRefusal(res, retried.refusal, 'budget-resume'); return; }
+    throw new AppError(402, `${ASSISTANT_NAME} is still paused: this call's budget can't cover another answer.`);
+  }
+  if (!retried) {
     const { reserveTurn } = await import('../lib/meeting-assistant/spend.js');
     const own = await reserveTurn(callId, `resume-${Date.now().toString(36)}`, { confirmed });
     if (!own.ok && own.refusal) { sendRefusal(res, own.refusal, 'budget-resume'); return; }
-    if (own.ok) await own.release();
-    throw new AppError(402, `${ASSISTANT_NAME} is still paused: this call's budget can't cover another answer.`);
+    if (!own.ok) throw new AppError(402, `${ASSISTANT_NAME} is still paused: this call's budget can't cover another answer.`);
+    await own.release();
   }
   if (!(await assistantRuntime().budgetResume(callId, { confirmed }))) await store.patchSession(callId, { budgetPaused: false }); // no run here: the next one starts unpaused
   res.json(await view(await store.get(callId), callId, session));

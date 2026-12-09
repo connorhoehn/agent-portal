@@ -451,6 +451,32 @@ export async function openEnvelope(source: HoldSource, base: string, prefixes: r
 }
 
 /**
+ * Release every open hold of a call's envelope (the invite's, its extensions', its late joiners'), by the call's source ids, not by
+ * the ids a session remembered. Thrown, never swallowed (review 2): the caller's settlement gives its claim back and a later pass
+ * retries, so no join or extension hold is left standing against the payer until it expires. Answers how many it released.
+ */
+export async function releaseEnvelope(source: HoldSource, base: string, prefixes: readonly string[]): Promise<number> {
+  envelopeCarry.delete(`${source}|${base}`);
+  try {
+    if (config.mock.aurora) {
+      const inEnvelope = (sid: string | null): boolean => !!sid && (sid === base || prefixes.some((p) => sid.startsWith(p)));
+      const open = openMockHolds((h) => h.source === source && inEnvelope(h.sourceId));
+      for (const h of open) { h.status = 'released'; h.closedAt = clock.nowIso(); }
+      return open.length;
+    }
+    const rows = await exec(
+      `UPDATE spend_holds SET status = 'released', closed_at = NOW()
+        WHERE source = :source AND status = 'held' AND (source_id = :base ${prefixes.map((_, i) => `OR source_id LIKE :p${i}`).join(' ')})
+        RETURNING id::text AS id`,
+      [s('source', source), s('base', base), ...prefixes.map((p, i) => s(`p${i}`, `${p.replace(/[\\%_]/g, (c) => `\\${c}`)}%`))],
+    );
+    return rows.length;
+  } catch (err) {
+    throw new Error(`[spend-holds] could not release the holds of ${base}: ${(err as Error).message}`);
+  }
+}
+
+/**
  * Holds are stored to four decimals (NUMERIC(10,4)) and meter rows to six. Every draw-down converts money here and nowhere else:
  * booked spend is counted in micro-dollars, and only whole hold units (0.0001) are drawn; the part under one unit is carried, per
  * envelope, to that envelope's next row. So the held amount never drifts from (reserved - spent) by more than one unit, however

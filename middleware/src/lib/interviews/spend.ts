@@ -29,6 +29,7 @@
 // opening's hiring manager and the cross-tenant admin; an interviewer gets a not-found. Work's spend report leaves the
 // source out except for the admin (providers/spend-report.ts), and GET /api/me/spend and user budgets never count it.
 
+import { parseMeetingSourceId } from '../meeting-assistant/source-ids.js';
 import type { SpendSource } from '../../providers/spend-ledger.js';
 import type { Payer } from '../meeting-assistant/policy.js';
 import { loadWorld } from './store.js';
@@ -77,14 +78,11 @@ export function parseInterviewSourceId(sourceId: string): (InterviewRef & { part
 }
 
 /**
- * The call a meeting-assistant source id is for (`ma:<call>`, `…:x<n>`, `…:tokens`, `…:minutes…`, `…:watch:<n>`, top-ups, and
- * Milo's metered rows `…:transcribe|speech|decide:<key>`, ledger M-5).
+ * The call a meeting-assistant source id is for: any id the shared parser knows (meeting-assistant/source-ids.ts: the envelope's
+ * invite, extension and late-joiner holds, a turn's hold, the meter rows, the older ids), top-ups included.
  */
 export function callOfMeetingSourceId(sourceId: string): string | null {
-  const sid = sourceId.replace(TOPUP, '');
-  if (!sid.startsWith('ma:')) return null;
-  const m = /^ma:(.+?)(?::minutes(?::\d+:\d+)?|:watch:\d+|:(?:transcribe|speech|decide):[A-Za-z0-9]+|(?::x\d+)?(?::tokens)?)$/.exec(sid);
-  return m ? m[1]! : null;
+  return parseMeetingSourceId(sourceId.replace(TOPUP, ''))?.callId ?? null;
 }
 
 const LOBBY = /^interviews:interview:([^:]+)$/;

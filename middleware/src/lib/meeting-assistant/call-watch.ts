@@ -7,7 +7,7 @@ import { limitsOfCall, payerOf, policyCallOf } from './policy.js';
 import { VoicedTimeline } from './voiced.js';
 import { callChatRuntime } from '../call-chat.js';
 import { CEILING_WARNING_SECONDS } from './limits.js';
-import { assistantSpend, callEnvelope, listeningSecondsOf, TURN_HOLD_USD, type ReserveOutcome } from './spend.js';
+import { assistantSpend, callEnvelope, listeningSecondsOf, type ReserveOutcome } from './spend.js';
 import { sessionOf } from './types.js';
 import { MAX_STALL_REPLACEMENTS, DEAF_AFTER_MS, DEAF_VOICED_MS, voicedSince, ATTENDANCE_EVERY_MS, HANDSFREE_SEATS_EVERY_MS, HEARTBEAT_EVERY_MS, BUDGET_RETRY_MS, type CallRun } from './call-run.js';
 import { ToolTurns } from './tool-turns.js';
@@ -39,8 +39,9 @@ export abstract class CallWatch extends ToolTurns {
 
   /**
    * While listening, every BUDGET_RETRY_MS (review M1): people who joined after the invite get their transcription held to the
-   * ceiling (a `join` hold in the call's envelope, with the payer's confirmation when they gave one); and once the envelope is used
-   * up, a turn hold is tried, so a payer out of money pauses Milo without waiting for someone to ask him something.
+   * ceiling (a `join` hold in the call's envelope, with the payer's confirmation when they gave one; refused, Milo pauses and the
+   * pause remembers that hold); and a turn hold is tried (inside the envelope it only reads the brakes; past it, a payer out of money
+   * pauses Milo without waiting for someone to ask him something).
    */
   protected async checkMoney(run: CallRun, now: number): Promise<void> {
     if (!run.handsfree || now - run.budgetTriedAt < BUDGET_RETRY_MS) return;
@@ -48,31 +49,24 @@ export abstract class CallWatch extends ToolTurns {
     const callId = run.ctx.callId;
     const record = await this.store.get(callId);
     if (!record || record.state !== 'listening') return;
-    const s = sessionOf(record);
     const env = await callEnvelope(record);
     const confirmed = env.confirmed || run.budgetConfirmed;
-    const covered = s.heldPeople ?? Math.max(1, record.presentAtInvite.length);
-    const extra = record.attendees.length - covered;
-    if (extra > 0) {
-      const seconds = Math.max(0, Math.ceil(s.ceilingSeconds - listeningSecondsOf(record, now)));
-      const payer = payerOf(record); const join = (s.joinHolds ?? 0) + 1;
-      const held = seconds > 0 ? await assistantSpend().reserve({
-        callId, tenant: record.tenant, inviterId: payer.actorId, initiativeId: payer.initiativeId, source: payer.source, seconds, part: 0, join, people: extra, requests: 0,
-        ...(confirmed ? { confirmOverUserBudget: true } : {}),
-      }) : { ok: true as const, holdId: null };
-      if (!held.ok) { await this.budgetPause(callId); return; }
-      await this.store.patchSession(callId, { heldPeople: covered + extra, joinHolds: join, holds: held.holdId ? [...s.holds, held.holdId] : s.holds });
-      return;
-    }
-    if (env.leftUsd >= TURN_HOLD_USD) return;
-    if (!(await this.budgetTry(callId, confirmed))) await this.budgetPause(callId);
+    const joined = await this.takeJoinHold(run, record, confirmed);
+    if (joined && !joined.ok) { await this.budgetPause(callId, joined.cause ?? { hold: 'join', as: joined.as, refusal: joined.refusal }); return; }
+    if (joined) return;
+    const turn = await this.tryTurnHold(callId, confirmed);
+    if (!turn.ok) await this.budgetPause(callId, { hold: 'turn', as: turn.as, refusal: turn.refusal });
   }
 
-  /** Paused for budget: every BUDGET_RETRY_MS a turn hold is tried (and given back); taken, the budget has returned and Milo listens again. */
+  /**
+   * Paused for budget: every BUDGET_RETRY_MS the hold that was refused (a late joiner's, or a turn's) is tried again, never another
+   * one (review 2, M2); taken, Milo listens again. Refused, he stays paused and nothing more is said: one notice per pause.
+   */
   protected async retryBudget(run: CallRun, now: number): Promise<void> {
     if (now - run.budgetTriedAt < BUDGET_RETRY_MS) return;
     run.budgetTriedAt = now;
-    if (await this.budgetTry(run.ctx.callId, run.budgetConfirmed)) await this.budgetResume(run.ctx.callId);
+    const tried = await this.budgetRetry(run.ctx.callId);
+    if (tried?.ok) await this.budgetResume(run.ctx.callId);
   }
 
   /**

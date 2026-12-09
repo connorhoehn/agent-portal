@@ -20,6 +20,7 @@
 //
 // It stands where the hands-free runtime stood (`HandsfreeRun`: the sink, the floor view, the hold button, `say`), so the routes and
 // the portal bar do not change. Timers and time are the clock's (session ms), so the judge drives it on a fake clock.
+import type { RefusedAs } from '../../spend-refusal.js';
 import type { HandsfreeClock, HandsfreeRun, HeardLine as StoredLine, HoldResult, ListeningSide, RouteState, RouterEvents, WordsEvent } from './listening-types.js';
 import type { PolicyCall } from '../policy.js';
 import type { SpeechBackend } from '../../voice/speech.js';
@@ -30,6 +31,10 @@ import { Floor, HOLD_MAX_MS, QUEUE_KEEP_MS, asksToResume } from './floor.js';
 import { Mouth, type SpeakDeps, type SpeakResult } from './speak.js';
 import { VOICE_FRAME_MS } from '../voice.js';
 import type { Decision, HeardLine, MiloAction, SpokenLine, TurnPolicy, TurnSentence } from './types.js';
+import { refusalOfTurnHold } from './types.js';
+
+/** A request's admission: taken, refused at the cap, or not decided because the admission failed. */
+type Admission = boolean | 'error';
 
 /** A suspended turn goes on by itself this long after the asker's last onset or words (the onset was a cough, or never became a sentence). */
 export const ONSET_WAIT_MS = 2_500;
@@ -88,8 +93,8 @@ export interface TurnOwnerDeps {
    * request is not asked again. False: the turn ends quietly (the caller posts the cap notice). Absent: yes.
    */
   admit?: (request: { who: string; text: string; sentenceId: string; atMs: number }) => Promise<boolean>;
-  /** The turn's money was refused (the policy's `holdTurn`): nothing was decided. The caller pauses Milo for budget. */
-  onBudget?: (who: string) => void;
+  /** The turn's money was refused (the policy's `holdTurn`): nothing was decided. The caller pauses Milo (or leaves, at a cap). */
+  onBudget?: (who: string, refused: { as: RefusedAs; refusal: { status: number; body: unknown; headers?: Record<string, string> } | null }) => void;
   /** Has the payer gone ahead past their own budget for this call (the confirm band)? Passed to `holdTurn`. */
   budgetConfirmed?: () => boolean;
   /** A person's line to store: never Milo's echo, never a second lane's copy. */
@@ -119,7 +124,7 @@ interface Turn {
   audio: boolean;
   line: string | null;
   /** Counted against the request cap. A sentence merged into it before its Decide call keeps the count; after it, the next Decide is counted again. */
-  admitted: Promise<boolean> | null;
+  admitted: Promise<Admission> | null;
   /** Its Decide call has been made (paid for). */
   decided: boolean;
 }
@@ -134,7 +139,7 @@ export class TurnOwner implements HandsfreeRun {
   private turn: Turn | null = null;
   private queued: { s: Final; via: Via; recent: HeardLine[]; atMs: number } | null = null;
   /** After keep_listening: the words so far, waiting for the rest. */
-  private readonly waiting = new Map<string, { text: string; via: Via; timer: unknown; admitted: Promise<boolean> | null }>();
+  private readonly waiting = new Map<string, { text: string; via: Via; timer: unknown; admitted: Promise<Admission> | null }>();
   private recent: HeardLine[] = [];
   private lastAction: MiloAction | null = null;
   private played: PlayedLine[] = [];
@@ -411,7 +416,7 @@ export class TurnOwner implements HandsfreeRun {
 
   private kill(t: Turn): void { t.dead = true; this.unsuspend(t); }
 
-  private open(s: Final, text: string, via: Via, recent: HeardLine[], admitted: Promise<boolean> | null = null): void {
+  private open(s: Final, text: string, via: Via, recent: HeardLine[], admitted: Promise<Admission> | null = null): void {
     const turn: Turn = { who: s.who, via, text, sentence: { id: `${this.scope}/${s.id}`, who: s.who, text, atMs: s.endMs, via }, dead: false, suspended: null, committed: false, audio: false, line: null, admitted, decided: false };
     s.turn = turn;
     this.turn = turn;
@@ -438,15 +443,28 @@ export class TurnOwner implements HandsfreeRun {
     // Set before the await (the review's P3): a sentence merged into this turn while it is being admitted shares this one count.
     if (!turn.admitted) {
       const admit = this.deps.admit;
-      turn.admitted = admit ? admit({ who: turn.who, text: turn.text, sentenceId: turn.sentence.id, atMs: turn.sentence.atMs }).catch(() => false) : Promise.resolve(true);
+      // A failed admission (the store unreadable) refuses the request too, but as an error, never as the cap reached (review 2).
+      turn.admitted = admit
+        ? admit({ who: turn.who, text: turn.text, sentenceId: turn.sentence.id, atMs: turn.sentence.atMs }).catch((e: unknown): Admission => {
+          console.error('[meeting-assistant] a request could not be admitted', (e as Error)?.message ?? String(e));
+          return 'error';
+        })
+        : Promise.resolve(true);
     }
-    if (!(await turn.admitted)) { this.trace('turn.over-cap', {}); return; }
+    const admission = await turn.admitted;
+    if (admission === 'error') { this.trace('turn.admit-failed', {}); return; }
+    if (!admission) { this.trace('turn.over-cap', {}); return; }
     if (turn.dead || this.closed) return;
     // 2. The turn's money, before anything is paid for: it covers Decide and the line, and is released however the turn ends.
     const hold = policy.holdTurn
       ? await policy.holdTurn(call, { sentenceId: turn.sentence.id, askedBy: turn.who }, { confirmed: this.deps.budgetConfirmed?.() === true }).catch(() => null)
       : { release: async () => {} };
-    if (!hold) { this.trace('turn.no-budget', {}); this.deps.onBudget?.(turn.who); return; }
+    const refused = refusalOfTurnHold(hold);
+    if (refused || !hold || !('release' in hold)) {
+      this.trace('turn.no-budget', { refused: refused ?? 'budget' });
+      this.deps.onBudget?.(turn.who, { as: refused ?? 'budget', refusal: hold && 'refusal' in hold ? hold.refusal ?? null : null });
+      return;
+    }
     try { await this.decideAndAct(turn, recent); } finally { await hold.release().catch(() => {}); }
   }
 

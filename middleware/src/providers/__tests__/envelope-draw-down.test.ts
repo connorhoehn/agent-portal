@@ -5,9 +5,9 @@ const mockConfig = { region: 'us-east-1', mock: { aurora: true } };
 jest.mock('../../config.js', () => ({ config: mockConfig }));
 jest.mock('../aurora.js', () => ({ exec: jest.fn(), withTransaction: jest.fn() }));
 
-import { withTransaction } from '../aurora.js';
+import { exec, withTransaction } from '../aurora.js';
 import { spendHolds } from '../../mock/spend-holds.js';
-import { _resetEnvelopeCarry, drawDownEnvelope, mockHolds, type SpendHold } from '../spend-holds.js';
+import { _resetEnvelopeCarry, drawDownEnvelope, mockHolds, releaseEnvelope, type SpendHold } from '../spend-holds.js';
 
 const BASE = 'ma:call-1';
 const PREFIXES = [`${BASE}:x`, `${BASE}:join`];
@@ -100,5 +100,19 @@ describe('drawDownEnvelope, SQL branch (recorded, not run against Postgres)', ()
     }
     expect(left).toBeCloseTo(c.after.filter((_, i) => c.holds[i]!.status !== 'released' && c.holds[i]!.sid !== 'ma:call-2').reduce((a, b) => a + b, 0), 6);
     expect(calls[0]).toBe('SELECT pg_advisory_xact_lock(hashtext(:k))');
+  });
+});
+
+describe('releaseEnvelope (review 2: a join or extension hold is never left held)', () => {
+  it('releases the invite, extension and late-joiner holds by the call\'s ids; a turn hold and another call\'s are left', async () => {
+    seed([{ ...INVITE, usd: 1 }, { ...JOIN, usd: 1 }, { ...EXT, usd: 1 }, { sid: `${BASE}:turn:k1`, usd: 0.01, at: EXT.at }, { sid: 'ma:call-2', usd: 1, at: INVITE.at }]);
+    expect(await releaseEnvelope('meeting_assistant', BASE, PREFIXES)).toBe(3);
+    expect(mockHolds().map((h) => h.status)).toEqual(['released', 'released', 'released', 'held', 'held']);
+  });
+
+  it('a store that cannot be written throws, so the settlement gives its claim back and retries', async () => {
+    mockConfig.mock.aurora = false;
+    (exec as jest.Mock).mockRejectedValueOnce(new Error('connection reset'));
+    await expect(releaseEnvelope('meeting_assistant', BASE, PREFIXES)).rejects.toThrow(/could not release the holds of ma:call-1: connection reset/);
   });
 });

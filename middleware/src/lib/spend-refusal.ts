@@ -47,6 +47,22 @@ export function spendRefusalResponse(
   }
 }
 
+/**
+ * What kind of refusal an answer of `spendRefusalResponse` is (review 2, M1/M2): a cap no confirmation moves (`cap`), the payer's
+ * money short of the hold or a run limit (`budget`, a confirmation or the budget returning can lift it), a brake or an admin pause
+ * (`brake`), or nothing that is about money at all: the store unreadable, the spend tied to nobody (`error`).
+ */
+export type RefusedAs = 'cap' | 'budget' | 'brake' | 'error';
+export function refusedAsOf(refusal: { status: number; body: unknown } | null | undefined): RefusedAs {
+  if (!refusal) return 'error';
+  const gate = (refusal.body as { gate?: unknown } | null)?.gate;
+  if (refusal.status === 409 || refusal.status === 429) return 'budget';
+  if (refusal.status === 423) return 'brake';
+  if (refusal.status === 403 && typeof gate === 'string' && gate.endsWith('-cap')) return 'cap';
+  if (refusal.status === 403 && gate === 'maintenance-reserve') return 'cap';
+  return 'error';
+}
+
 // ── An interview's spend (lib/interviews/spend.ts) ───────────────────────────
 // The sentence a recruiter, a hiring manager or an interviewer reads when an interview's spend is refused: which cap
 // was reached (this interview's or the opening's), how much is left, and that the recruiter raises it. No ids, no

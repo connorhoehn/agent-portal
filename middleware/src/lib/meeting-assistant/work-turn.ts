@@ -87,7 +87,8 @@ export function catalogueTurnPolicy(opts: CatalogueTurnOptions = {}): TurnPolicy
     // Imported when needed: spend.ts reads the payer from policy.ts, whose default policy spreads this one.
     holdSpeech: async (call, line: SpokenLine) => {
       const { turnSpend } = await import('./spend.js');
-      return turnSpend().hold(call.callId, turnHoldKey(line.sentenceId));
+      const hold = await turnSpend().hold(call.callId, turnHoldKey(line.sentenceId));
+      return 'release' in hold ? hold : null;
     },
     holdTurn: async (call, turn, opts) => {
       const { turnSpend } = await import('./spend.js');

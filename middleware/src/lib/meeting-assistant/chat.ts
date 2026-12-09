@@ -106,8 +106,13 @@ export const noticeText = {
   },
   paused: (name: string): string => `${name} paused ${ASSISTANT_NAME}. Nothing is being heard or stored.`,
   /** Milo paused itself for budget (audit C-3): one chat line, never spoken, naming whose budget it is and who can lift it. */
-  budgetPaused: (payerName: string | null): string =>
-    `${ASSISTANT_NAME} is paused: ${payerName ? `${payerName}'s` : "the inviter's"} budget can't cover another answer. Nothing is being heard or stored until ${payerName ?? 'they'} ${payerName ? 'resumes' : 'resume'} ${ASSISTANT_NAME} or the budget returns.`,
+  /** `why`: what kind of refusal paused it (a brake says its own words; a failed money check says so, and that it retries). */
+  budgetPaused: (payerName: string | null, why: { as?: 'cap' | 'budget' | 'brake' | 'error'; brake?: string } = {}): string => {
+    const until = `Nothing is being heard or stored until ${payerName ?? 'they'} ${payerName ? 'resumes' : 'resume'} ${ASSISTANT_NAME} or the budget returns.`;
+    if (why.as === 'brake') return `${ASSISTANT_NAME} is paused: ${why.brake ?? 'spending is paused here'} Nothing is being heard or stored until spending is turned back on.`;
+    if (why.as === 'error') return `${ASSISTANT_NAME} is paused: this call's spending could not be checked. Nothing is being heard or stored; ${ASSISTANT_NAME} tries again every minute.`;
+    return `${ASSISTANT_NAME} is paused: ${payerName ? `${payerName}'s` : "the inviter's"} budget can't cover another answer. ${until}`;
+  },
   budgetResumed: (): string => `${ASSISTANT_NAME} is listening again.`,
   capLeft: (): string => `${ASSISTANT_NAME} left because this call reached its spending limit.`,
   resumed: (name: string): string => `${name} resumed ${ASSISTANT_NAME}. ${ASSISTANT_NAME} is listening again.`,

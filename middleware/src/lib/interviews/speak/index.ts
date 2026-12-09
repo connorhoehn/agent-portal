@@ -18,6 +18,7 @@
 // meeting assistant's detector and answered through the interviews policy (milo-policy.ts `answerFromHeldText`, which only logs:
 // the orchestrator posts and says it), and the two buttons on the candidate's page (routes/interview-invite-milo.ts), which call
 // `answerCandidate` here.
+import { refusedAsOf, type RefusedAs } from '../../spend-refusal.js';
 import { utterance } from './utterance.js';
 import { randomBytes } from 'node:crypto';
 import { interviewsNowMs } from '../clock.js';
@@ -107,19 +108,20 @@ export const SPEECH_HOLD_USD = 0.01;
 export const SPEECH_HOLD_TTL_MS = 180_000;
 
 /** A speech hold: granted with its release, or refused (the words stay in the chat). */
-export type SpeechHold = { ok: true; release: () => Promise<void> } | { ok: false };
+/** A refusal says its kind (spend-refusal.ts `refusedAsOf`): only `cap` is the interview's cap reached; `error` is a broken door. */
+export type SpeechHold = { ok: true; release: () => Promise<void> } | { ok: false; refused: RefusedAs; refusal?: { status: number; body: unknown } };
 
 /** Hold SPEECH_HOLD_USD for one line under the interview's `speech` part; never throws (a failure is a refusal). */
 export async function holdSpeechMoney(interviewId: string, key: string): Promise<SpeechHold> {
   try {
     const { reserveInterviewSpend, releaseInterviewSpend } = await import('../spend.js');
     const out = await reserveInterviewSpend({ interviewId, part: 'speech', key, estimateUsd: SPEECH_HOLD_USD, expiresInMs: SPEECH_HOLD_TTL_MS });
-    if (!out.ok) return { ok: false };
+    if (!out.ok) return { ok: false, refused: refusedAsOf(out.refusal), refusal: out.refusal };
     return { ok: true, release: async () => { await releaseInterviewSpend([out.holdId]).catch(() => undefined); } };
   } catch (e) {
     // Still a refusal (nothing is said without the hold), but a broken money door is told apart from a reached cap here.
     console.warn('[interviews] speech hold failed', (e as Error)?.name ?? 'error', (e as Error)?.message ?? '');
-    return { ok: false };
+    return { ok: false, refused: 'error' };
   }
 }
 
@@ -224,7 +226,7 @@ export async function logSaid(interview: Pick<Interview, 'id' | 'callId'>, input
  */
 export async function sayLogged(interviewId: string, row: SaidRecord, callId: string): Promise<Aloud> {
   const d = deps();
-  const hold = await d.holdSpeech(interviewId, row.id).catch((): SpeechHold => ({ ok: false }));
+  const hold = await d.holdSpeech(interviewId, row.id).catch((): SpeechHold => ({ ok: false, refused: 'error' }));
   if (!hold.ok) return { spoken: false, why: 'budget' };
   const out = await d.say(callId, row.text, row.askedBy)
     .catch((): SayResult => ({ outcome: 'posted', why: 'not-relayed' }))

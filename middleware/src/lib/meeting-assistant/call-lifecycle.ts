@@ -6,12 +6,14 @@ import { nameOf, noticeText, postApprovedAnswer, postNoticeQuietly } from './cha
 import { linesForModels, payerOf, policyForLobby, turnPolicyOf, type PolicyCall } from './policy.js';
 import { TurnOwner } from './turn/turn-owner.js';
 import { OwnerSession } from './turn/owner-session.js';
-import type { TurnPolicy } from './turn/types.js';
+import { refusalOfTurnHold, type TurnHold, type TurnPolicy } from './turn/types.js';
 import { VoicedTimeline } from './voiced.js';
 import { OUT_RATE } from './mixer.js';
 import { AssistantSpeech, VOICE_FRAME_MS, VoiceRelay, voiceChannel } from './voice.js';
 import { floorOf } from './turn/surface.js';
-import { currentListeningSecondsOf } from './spend.js';
+import { assistantSpend, currentListeningSecondsOf, listeningSecondsOf, type ReserveOutcome } from './spend.js';
+import { refusedAsOf, type RefusedAs } from '../spend-refusal.js';
+import { FLEET_SCOPE } from '../fleet-switches.js';
 import type { AssistantStore } from './store.js';
 import type { LineIntake } from './intake.js';
 import { closeProposals } from './proposals.js';
@@ -22,11 +24,14 @@ import { trace } from './trace.js';
 import { type HandsfreeClock, type HandsfreeRun, type HeardLine } from './turn/listening-types.js';
 import { type SayOutcome, type SayResult, type SayWithheldWhy } from './approved-speech.js';
 import { periodOf, sessionOf, type AssistantRecord, type AssistantTurn } from './types.js';
-import { MAX_STALL_REPLACEMENTS, REPLACEMENT_RETRY_MS, RECENT_TRANSCRIPT_MS, RECENT_TRANSCRIPT_LINES, defaultVoiceSink, type AssistantFloorFrame, defaultFloorSink, type StartContext, RunStillStopping, type RuntimeDeps, type CallRun } from './call-run.js';
+import { MAX_STALL_REPLACEMENTS, REPLACEMENT_RETRY_MS, RECENT_TRANSCRIPT_MS, RECENT_TRANSCRIPT_LINES, defaultVoiceSink, type AssistantFloorFrame, defaultFloorSink, type StartContext, RunStillStopping, type RuntimeDeps, type CallRun, type PauseCause } from './call-run.js';
 import { callOffsets, type ExpiryCause, type StopReason } from './call-words.js';
 import type { DetectorEvent } from './request-counter.js';
 import type { CatalogueRun } from './turn/act.js';
 import { defaultActionAllowed, defaultMayDecide } from './runtime-defaults.js';
+
+/** A hold tried again: taken, or refused with its kind, the chokepoint's answer and (a late joiner's) what the pause records. */
+export type HoldTry = { ok: true } | { ok: false; as: RefusedAs; refusal: { status: number; body: unknown; headers?: Record<string, string> } | null; cause?: PauseCause };
 
 export abstract class CallLifecycle {
   protected readonly runs = new Map<string, CallRun>();
@@ -119,7 +124,7 @@ export abstract class CallLifecycle {
       ctx, call, policy: policyForLobby(call.lobby), period: ctx.period ?? 1, session: null, sessionStartedAt: 0, callStartedAt: this.now(), sessionNo: 0, pieceNo: 0, timeline: new VoicedTimeline(),
       typedPausedNoticed: new Set(), attendanceAt: -Infinity, heartbeatAt: -Infinity,
       heardAt: -Infinity, transcribedAt: -Infinity, watchFrom: this.now(), deaf: null, usageSeconds: 0, tokens: { input: 0, output: 0, cached: 0 },
-      totals: { seconds: 0, input: 0, output: 0, cached: 0 }, stallReplacements: 0, voice: false, voiceHeld: false, budgetPaused: false, budgetConfirmed: false, budgetTriedAt: 0,
+      totals: { seconds: 0, input: 0, output: 0, cached: 0 }, stallReplacements: 0, voice: false, voiceHeld: false, budgetPaused: false, budgetConfirmed: false, pausedFor: null, budgetTriedAt: 0,
       relay: new VoiceRelay(ctx.callId, voiceChannel(ctx.callId), () => this.deps.voiceSink ?? defaultVoiceSink), playhead: 0, speech: new AssistantSpeech(), sessionKind: 'scripted', chain: Promise.resolve(), lineChain: Promise.resolve(), providerErrorCount: 0, echoLinesDropped: 0, providerErrors: [], finished: false,
       handsfree: false, owner: null, hfTurns: 0, floorSent: '', hfSeatsAt: -Infinity, hfGone: new Set(), ownerWaits: new Map(),
     };
@@ -329,22 +334,27 @@ export abstract class CallLifecycle {
   }
 
   /**
-   * The payer's money could not cover the next turn (audit C-3): Milo decides nothing and stops paid listening (the turn owner and its
-   * per-person transcription close; the audio tap stays armed, and the call's clock runs on), and says so once in the chat, unpaid
-   * and not spoken. The bar shows it (`session.budgetPaused`). Only the payer lifts it (the route's budget resume), or the budget
-   * returning (the watch tries a turn hold every BUDGET_RETRY_MS).
+   * A hold was refused (audit C-3; review 2): Milo decides nothing and stops paid listening (the turn owner and its per-person
+   * transcription close; the audio tap stays armed, and the call's clock runs on), and says so once in the chat, unpaid and not
+   * spoken, with the reason (the payer's budget, or a brake's own words). The pause remembers what was refused (`cause`): the watch
+   * tries that hold again every BUDGET_RETRY_MS, and the payer's resume tries it with their confirmation. A call whose policy leaves
+   * at its cap (an interview's) leaves instead, but only when the refusal is that cap; any other refusal pauses it.
    */
-  async budgetPause(callId: string): Promise<void> {
+  async budgetPause(callId: string, cause: PauseCause = { hold: 'turn', as: 'budget', refusal: null }): Promise<void> {
     const run = this.runs.get(callId);
     if (!run || run.finished || run.budgetPaused) return;
-    if (turnPolicyOf(run.policy)?.atCap === 'leave') { await this.leaveAtCap(run); return; }
-    run.budgetPaused = true; run.budgetTriedAt = this.now();
+    if (turnPolicyOf(run.policy)?.atCap === 'leave' && cause.as === 'cap') { await this.leaveAtCap(run); return; }
+    run.budgetPaused = true; run.pausedFor = cause; run.budgetTriedAt = this.now();
     await this.serial(run, async () => { if (run.owner) await this.endHandsfree(run); });
-    trace('budget.paused', {});
+    trace('budget.paused', { hold: cause.hold, refused: cause.as });
+    if (cause.as === 'error') console.error(`[meeting-assistant] ${callId}: a ${cause.hold} hold could not be taken (not a budget refusal); paused until it can`);
     await this.store.patchSession(callId, { budgetPaused: true }, { period: run.period }).catch(() => null);
     const record = await this.store.get(callId).catch(() => null);
     const payer = record ? payerOf(record).actorId : null;
-    await postNoticeQuietly(callId, noticeText.budgetPaused(payer ? await this.nameIn(run, payer) : null));
+    // A brake is named by what it covers, never by an id: the whole fleet's spending, or this initiative's.
+    const scope = cause.as === 'brake' ? (cause.refusal?.body as { scope?: unknown } | null)?.scope : undefined;
+    const brake = scope === undefined ? undefined : scope === FLEET_SCOPE ? 'all agent spending is paused.' : "spending on this call's initiative is paused.";
+    await postNoticeQuietly(callId, noticeText.budgetPaused(payer ? await this.nameIn(run, payer) : null, { as: cause.as, ...(typeof brake === 'string' ? { brake } : {}) }));
   }
 
   /**
@@ -364,26 +374,84 @@ export abstract class CallLifecycle {
 
   /** Would the payer's money cover a turn now? A turn hold is taken through the call's own policy and given back at once. */
   async budgetTry(callId: string, confirmed = false): Promise<boolean> {
+    return (await this.tryTurnHold(callId, confirmed)).ok;
+  }
+
+  /** A turn hold through the call's own policy, given back at once: taken, or refused with its kind and the chokepoint's answer. */
+  protected async tryTurnHold(callId: string, confirmed: boolean): Promise<HoldTry> {
     const run = this.runs.get(callId);
-    if (!run || run.finished) return false;
+    if (!run || run.finished) return { ok: false, as: 'error', refusal: null };
     const policy = run.handsfree ? turnPolicyOf(run.policy) : null;
-    if (!policy?.holdTurn) return true;
-    const hold = await policy.holdTurn(run.call, { sentenceId: `budget-${this.now().toString(36)}`, askedBy: '' }, { confirmed }).catch(() => null);
-    if (!hold) return false;
+    if (!policy?.holdTurn) return { ok: true };
+    const hold = await policy.holdTurn(run.call, { sentenceId: `budget-${this.now().toString(36)}`, askedBy: '' }, { confirmed })
+      .catch((): TurnHold => ({ refused: 'error', refusal: null }));
+    const refused = refusalOfTurnHold(hold);
+    if (refused || !hold || !('release' in hold)) return { ok: false, as: refused ?? 'budget', refusal: hold && 'refusal' in hold ? hold.refusal ?? null : null };
     await hold.release().catch(() => {});
-    return true;
+    return { ok: true };
   }
 
   /**
-   * Lift a budget pause: a turn owner listens again. `confirmed`: the payer went ahead past their own budget, so every turn hold from
-   * now on is taken with their confirmation. The caller has checked the budget (a turn hold taken and given back). False when the run
-   * is not paused for budget.
+   * The hold for people who joined after the invite (review M1): the transcription of everyone seated beyond the people already held
+   * for, to the ceiling, as one more envelope hold (`ma:<callId>:join<n>`), with the payer's confirmation when given. Taken, the
+   * session counts them as held. Null when nobody is beyond them (or nothing of the ceiling is left), so there is nothing to hold.
+   */
+  protected async takeJoinHold(run: CallRun, record: AssistantRecord, confirmed: boolean): Promise<HoldTry | null> {
+    const s = sessionOf(record);
+    const covered = s.heldPeople ?? Math.max(1, record.presentAtInvite.length);
+    const extra = record.attendees.length - covered;
+    if (extra <= 0) return null;
+    const seconds = Math.max(0, Math.ceil(s.ceilingSeconds - listeningSecondsOf(record, this.now())));
+    if (seconds <= 0) return null;
+    const payer = payerOf(record); const join = (s.joinHolds ?? 0) + 1;
+    let held: ReserveOutcome;
+    try {
+      held = await assistantSpend().reserve({
+        callId: record.callId, tenant: record.tenant, inviterId: payer.actorId, initiativeId: payer.initiativeId, source: payer.source,
+        seconds, part: 0, join, people: extra, requests: 0, ...(confirmed ? { confirmOverUserBudget: true } : {}),
+      });
+    } catch (e) {
+      console.error(`[meeting-assistant] ${record.callId}: the hold for people who joined late could not be taken`, (e as Error).message);
+      held = { ok: false, refusal: { status: 503, body: { error: (e as Error).message } } };
+    }
+    if (!held.ok) {
+      const usd = (held.refusal.body as { estimateUsd?: unknown } | null)?.estimateUsd;
+      return {
+        ok: false, as: refusedAsOf(held.refusal), refusal: held.refusal,
+        cause: { hold: 'join', as: refusedAsOf(held.refusal), refusal: held.refusal, people: extra, userIds: record.attendees.slice(covered), seconds, ...(typeof usd === 'number' ? { usd } : {}) },
+      };
+    }
+    await this.store.patchSession(record.callId, { heldPeople: covered + extra, joinHolds: join, holds: held.holdId ? [...s.holds, held.holdId] : s.holds });
+    return { ok: true };
+  }
+
+  /**
+   * Try again the hold whose refusal paused Milo (review 2, M2): a late joiner's, or a turn's, with the payer's confirmation when
+   * given. Null when no run of this call is paused here (the caller decides from the payer's own turn hold).
+   */
+  async budgetRetry(callId: string, confirmed = false): Promise<HoldTry | null> {
+    const run = this.runs.get(callId);
+    if (!run || run.finished || !run.budgetPaused) return null;
+    const ok = confirmed || run.budgetConfirmed;
+    if (run.pausedFor?.hold === 'join') {
+      const record = await this.store.get(callId);
+      if (!record) return { ok: false, as: 'error', refusal: null };
+      const joined = await this.takeJoinHold(run, record, ok);
+      if (joined && !joined.ok) { if (joined.cause) run.pausedFor = joined.cause; return joined; }
+      // Held, or nobody is beyond the held people any more: a turn still has to be covered (the envelope, or its own hold).
+    }
+    return this.tryTurnHold(callId, ok);
+  }
+
+  /**
+   * Lift a budget pause: a turn owner listens again. `confirmed`: the payer went ahead past their own budget, so every hold from now on
+   * is taken with their confirmation. The caller has retried the refused hold (`budgetRetry`). False when the run is not paused.
    */
   async budgetResume(callId: string, opts: { confirmed?: boolean } = {}): Promise<boolean> {
     const run = this.runs.get(callId);
     if (!run || run.finished || !run.budgetPaused) return false;
     if (opts.confirmed) run.budgetConfirmed = true;
-    run.budgetPaused = false;
+    run.budgetPaused = false; run.pausedFor = null;
     const turnPolicy = run.handsfree ? turnPolicyOf(run.policy) : null;
     await this.serial(run, async () => { if (run.session && !run.owner && turnPolicy) this.attachOwner(run, turnPolicy); });
     trace('budget.resumed', { confirmed: run.budgetConfirmed });
@@ -437,7 +505,7 @@ export abstract class CallLifecycle {
       // Every request is counted and the cap stops it before Decide is paid for, not only a catalogue tool's (ledger M-6; audit C-2).
       admit: (request) => this.admitRequest(callId, request),
       // The payer's money could not cover a turn: nothing was decided, and Milo pauses for budget (audit C-3).
-      onBudget: () => quietly(this.budgetPause(callId)),
+      onBudget: (_who, refused) => quietly(this.budgetPause(callId, { hold: 'turn', as: refused.as, refusal: refused.refusal })),
       budgetConfirmed: () => run.budgetConfirmed,
       trace: (event, data) => trace(event, data as Parameters<typeof trace>[1]),
     });

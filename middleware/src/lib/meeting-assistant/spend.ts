@@ -22,6 +22,9 @@ import { transcriptionCostUsd } from './usage-meter.js';
 import { payerOf } from './policy.js';
 import { assistantStore } from './store-select.js';
 import { periodOf, sessionOf, type AssistantRecord } from './types.js';
+import { envelopePrefixes, envelopeSourceId } from './source-ids.js';
+import { refusedAsOf } from '../spend-refusal.js';
+import type { TurnHold } from './turn/types.js';
 
 export interface SpendRefusal { status: number; body: unknown; headers?: Record<string, string> }
 export type ReserveOutcome = { ok: true; holdId: string | null } | { ok: false; refusal: SpendRefusal };
@@ -58,7 +61,7 @@ export interface AssistantSpend {
   settle(input: SettleInput): Promise<void>;
 }
 
-export const sourceIdFor = (callId: string, part = 0): string => (part === 0 ? `ma:${callId}` : `ma:${callId}:x${part}`);
+export const sourceIdFor = (callId: string, part = 0): string => envelopeSourceId(callId, part === 0 ? { kind: 'invite' } : { kind: 'extension', n: part });
 
 /** A hold is open this long past the ceiling: pauses do not count against the ceiling but the wall clock runs. */
 const HOLD_EXTRA_MS = 2 * 60 * 60_000;
@@ -69,7 +72,7 @@ export const realSpend: AssistantSpend = {
     const p75 = callHoldUsd(i.seconds, i.people ?? 1, i.requests ?? 0);
     const forecast = { costUsdP75: p75, costUsdP25: Math.round((p75 / 4) * 10_000) / 10_000, confidence: 'prior' as const };
     const held = await reserveSpend({
-      initiativeId: i.initiativeId, actorId: i.inviterId, source: i.source ?? 'meeting_assistant', sourceId: i.join ? `${sourceIdFor(i.callId)}:join${i.join}` : sourceIdFor(i.callId, i.part), forecast,
+      initiativeId: i.initiativeId, actorId: i.inviterId, source: i.source ?? 'meeting_assistant', sourceId: i.join ? envelopeSourceId(i.callId, { kind: 'join', n: i.join }) : sourceIdFor(i.callId, i.part), forecast,
       expiresInMs: i.seconds * 1000 + HOLD_EXTRA_MS + HOLD_GRACE_MS, tenant: i.tenant,
       ...(i.confirmOverUserBudget ? { confirmed: { userBudget: true } } : {}),
     });
@@ -88,8 +91,10 @@ export const realSpend: AssistantSpend = {
   async settle(i) {
     // Nothing is booked: the call's real spend is already in its meter rows. The invite's (or a fresh resume's) hold, which no row
     // settles, is released so it stops counting against the payer.
-    const { releaseHoldsForSource } = await import('../../providers/spend-holds.js');
-    await releaseHoldsForSource(payerOf(i.record).source, sourceIdFor(i.record.callId, i.part ?? 0));
+    // The whole envelope (invite, extensions, late joiners) by the call's source ids, with a read that throws (review 2): a failure
+    // gives the settlement's claim back for a later pass, never leaves a join or extension hold standing until it expires.
+    const { releaseEnvelope } = await import('../../providers/spend-holds.js');
+    await releaseEnvelope(payerOf(i.record).source, sourceIdFor(i.record.callId), envelopePrefixes(i.record.callId));
   },
 };
 
@@ -246,15 +251,15 @@ export const turnHoldSourceId = (callId: string, key: string): string => `${sour
 export type TurnHoldOutcome = { ok: true; release: () => Promise<void> } | { ok: false; refusal: SpendRefusal | null };
 
 export interface TurnSpend {
-  /** Hold one turn's money against the call's payer: its release, or null when refused (or when no record names a payer). */
-  hold(callId: string, key: string, opts?: { confirmed?: boolean }): Promise<{ release: () => Promise<void> } | null>;
+  /** Hold one turn's money against the call's payer: its release, or the refusal and its kind (`error` when no record names a payer). */
+  hold(callId: string, key: string, opts?: { confirmed?: boolean }): Promise<TurnHold>;
 }
 
 /**
  * The call's envelope (the review's M1): the invite's hold, its extensions and the holds for people who joined later. Real costs
  * draw it down as their meter rows are booked (usage-meter.ts), so the payer's budget counts each dollar once.
  */
-export const envelopePrefixes = (callId: string): string[] => [`${sourceIdFor(callId)}:x`, `${sourceIdFor(callId)}:join`];
+export { envelopePrefixes };
 export async function callEnvelope(record: AssistantRecord): Promise<import('../../providers/spend-holds.js').Envelope> {
   const { openEnvelope } = await import('../../providers/spend-holds.js');
   return openEnvelope(payerOf(record).source, sourceIdFor(record.callId), envelopePrefixes(record.callId));
@@ -263,6 +268,31 @@ export async function callEnvelope(record: AssistantRecord): Promise<import('../
 export async function envelopeCoversTurn(callId: string): Promise<boolean> {
   const record = await assistantStore().get(callId);
   return !!record && (await callEnvelope(record)).leftUsd >= TURN_HOLD_USD;
+}
+
+/**
+ * A brake set after the invite (a fleet-wide or the payer's initiative's spending pause, fleet-switches.ts) stops Milo even while
+ * the envelope still covers him (review 2): every turn inside the envelope reads it. The refusal the chokepoint would give (423,
+ * with the brake's own words), or null. Unreadable: refused as an error when budget state fails closed, else not braked.
+ */
+export async function brakeRefusal(record: AssistantRecord): Promise<SpendRefusal | null> {
+  const [{ pauseFor, pauseMessage }, { spendRefusalResponse, BUDGET_STATE_REASON }, { budgetFailClosed }] = await Promise.all([
+    import('../fleet-switches.js'), import('../spend-holds.js'), import('../budget-decisions.js'),
+  ]);
+  try {
+    const hit = await pauseFor(payerOf(record).initiativeId);
+    return hit ? spendRefusalResponse({ kind: 'paused', scope: hit.scope, reason: pauseMessage(hit) }) : null;
+  } catch (e) {
+    console.warn('[meeting-assistant] the spending brakes could not be read', (e as Error).message);
+    return budgetFailClosed() ? spendRefusalResponse({ kind: 'unavailable', gate: 'budget-state', reason: BUDGET_STATE_REASON }) : null;
+  }
+}
+
+/** A turn inside the envelope: covered (nothing more is held) unless a brake refuses it; or not covered (the turn holds its own). */
+export async function envelopeTurn(callId: string): Promise<{ covered: false } | { covered: true; brake: SpendRefusal | null }> {
+  const record = await assistantStore().get(callId);
+  if (!record || (await callEnvelope(record)).leftUsd < TURN_HOLD_USD) return { covered: false };
+  return { covered: true, brake: await brakeRefusal(record) };
 }
 
 /**
@@ -276,7 +306,10 @@ export async function reserveTurn(callId: string, key: string, opts?: { confirme
     if (!record) return { ok: false, refusal: null };
     const payer = payerOf(record);
     const env = await callEnvelope(record);
-    if (env.leftUsd >= TURN_HOLD_USD) return { ok: true, release: async () => {} };
+    if (env.leftUsd >= TURN_HOLD_USD) {
+      const brake = await brakeRefusal(record);
+      return brake ? { ok: false, refusal: brake } : { ok: true, release: async () => {} };
+    }
     if (env.confirmed) opts = { ...opts, confirmed: true };
     const { reserveSpend, HOLD_GRACE_MS, spendRefusalResponse } = await import('../spend-holds.js');
     const forecast = { costUsdP75: TURN_HOLD_USD, costUsdP25: Math.round((TURN_HOLD_USD / 4) * 10_000) / 10_000, confidence: 'prior' as const };
@@ -302,7 +335,7 @@ export async function reserveTurn(callId: string, key: string, opts?: { confirme
 export const realTurnSpend: TurnSpend = {
   async hold(callId, key, opts) {
     const out = await reserveTurn(callId, key, opts);
-    return out.ok ? { release: out.release } : null;
+    return out.ok ? { release: out.release } : { refused: refusedAsOf(out.refusal), refusal: out.refusal };
   },
 };
 

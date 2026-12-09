@@ -341,7 +341,7 @@ describe('the invite hold is the call\'s envelope: real costs draw it down, and 
     const off = registerMeetingAssistantPolicy('orgiq:initiative', {
       ...DEFAULT_POLICY, id: 'capped', ...({ atCap: 'leave' } as object),
       roleOf: async () => 'lead', toolsFor: async () => [], answersFreely: () => false, instructions: () => 'A test call.', cannotHelp: () => null,
-      context: async () => '', mayHold: () => true, logSpoken: async () => 'row', holdTurn: async () => null,
+      context: async () => '', mayHold: () => true, logSpoken: async () => 'row', holdTurn: async () => ({ refused: 'cap' as const, refusal: null }),
     });
     try {
       await boot();
