@@ -2,11 +2,14 @@
 // does not read "$0.00 spent", and the recruiter and the hiring manager do not open an empty bell on a desk with
 // scorecards in.
 //
-// Spend: one settled ledger row per part of each finished round of mock/interviews.ts, at the I3.9 answer's typical
-// figures (docs/interviews-tenant-plan.md): Milo listening at $0.05 a minute for the round's minutes, the coach's
-// suggestions, private answers, plan and recap on Nova Pro, and the runs of a round on the code pad. Source ids are the door's
-// own (`iv:<opening>:<interview>:<part>:<key>`, lib/interviews/spend.ts), so the opening's figures are attributed the
-// way live spend is. Joined to the shared ledger fixture by mock/spend-ledger.ts.
+// Spend: the settled ledger rows of each finished round of mock/interviews.ts. Milo's are the meter rows a real call books
+// (lib/meeting-assistant/usage-meter.ts, ledger M-6): the transcription of each person's speech at the meter's rate, the
+// Decide calls' tokens and the characters Milo spoke, under the round's call (`ma:<call>:<kind>:<key>`, attributed to the
+// opening through the round's call id). Listening itself costs nothing and books no row. Each person's transcription is one
+// row here where a live call books one a minute; the sum is the same. The coach's suggestions, private answers, plan and
+// recap on Nova Pro and the runs on the code pad are the door's own rows (`iv:<opening>:<interview>:<part>:<key>`,
+// lib/interviews/spend.ts), at the I3.9 answer's typical figures (docs/interviews-tenant-plan.md). Joined to the shared
+// ledger fixture by mock/spend-ledger.ts.
 //
 // Bells: what the result bells (lib/interviews/result-bells.ts) would have rung for the seeded scorecards, worded as
 // lib/social-notify.ts words them and naming no candidate: Wen's two scorecards in, to Greta; every scorecard in on
@@ -15,6 +18,7 @@
 import type { SpendEntry } from '../providers/spend-ledger.js';
 import { seedAt } from './interviews-days.js';
 import type { MockNotificationRow } from './notifications.js';
+import { transcriptionCostUsd, speechCostUsd, TRANSCRIBE_MODEL_DEFAULT, type MiloMeterKind } from '../lib/meeting-assistant/usage-meter.js';
 
 const NOVA_PRO = 'amazon.nova-pro-v1:0';
 
@@ -29,18 +33,40 @@ const FINISHED: Finished[] = [
   { interviewId: 'iv-g9r1y8lp', openingId: 'op-em', days: -1, endHour: 17, endMinute: 0, minutes: 60, technical: false, recap: false },
 ];
 
-const entry = (f: Finished, part: 'listening' | 'coach' | 'run', key: string, costUsd: number, model: string | null, minutesAfterEnd: number,
+/** The call a finished round ran on (mock/interviews.ts gives each finished round this call id). */
+export const finishedCallId = (interviewId: string): string => `call-${interviewId}`;
+/** The finished rounds' ids, for the interview seed. */
+export const FINISHED_INTERVIEW_IDS: ReadonlySet<string> = new Set(FINISHED.map((f) => f.interviewId));
+
+// A round's Milo: the lead and the candidate transcribed for the whole round; some forty Decide calls of about 3,000 tokens in
+// and 60 out (gpt-5.4-mini at $0.25 and $2.00 a million: $0.0348); about 2,400 characters of questions spoken ($15 a million).
+const PEOPLE_TRANSCRIBED = 2;
+const DECIDE_TOKENS: [number, number] = [120_000, 2_400];
+const DECIDE_USD = 0.0348;
+const SPOKEN_CHARS = 2_400;
+const DECIDE_MODEL = 'gpt-5.4-mini'; // turn/decide.ts DEFAULT_DECIDE_MODEL
+const SPEECH_MODEL = 'openai:gpt-4o-mini-tts:cedar';
+
+const meter = (f: Finished, kind: MiloMeterKind, key: string, costUsd: number, model: string, tokens: [number, number] | null = null): SpendEntry => ({
+  source: 'interviews', sourceId: `ma:${finishedCallId(f.interviewId)}:${kind}:${key}`, initiativeId: null, grantId: null, boxId: null,
+  actorId: null, trigger: `meeting-assistant-${kind === 'transcribe' ? 'transcription' : kind}`, model, costUsd, costBasis: 'estimated', estimatedCostUsd: costUsd,
+  inputTokens: tokens?.[0] ?? null, outputTokens: tokens?.[1] ?? null, occurredAt: seedAt(f.days, f.endHour, f.endMinute), provider: 'openai',
+});
+
+const entry = (f: Finished, part: 'coach' | 'run', key: string, costUsd: number, model: string | null, minutesAfterEnd: number,
   tokens: [number, number] | null = null): SpendEntry => ({
   source: 'interviews', sourceId: `iv:${f.openingId}:${f.interviewId}:${part}:${key}`, initiativeId: null, grantId: null, boxId: null,
   actorId: null, trigger: null, model, costUsd, costBasis: 'estimated', estimatedCostUsd: costUsd,
   inputTokens: tokens?.[0] ?? null, outputTokens: tokens?.[1] ?? null,
-  occurredAt: seedAt(f.days, f.endHour, f.endMinute + minutesAfterEnd), provider: part === 'listening' ? null : part === 'run' ? null : 'bedrock',
+  occurredAt: seedAt(f.days, f.endHour, f.endMinute + minutesAfterEnd), provider: part === 'run' ? null : 'bedrock',
 });
 
-/** The ledger rows of the finished rounds: about $3.10 for an hour's technical round, $2.30 for a 45-minute one. */
+/** The ledger rows of the finished rounds: about $2.20 for an hour's technical round, $1.69 for a 45-minute one. */
 export function interviewSpendEntries(): SpendEntry[] {
   return FINISHED.flatMap((f) => [
-    entry(f, 'listening', 'seed', Math.round(f.minutes * 0.05 * 100) / 100, null, 0),
+    ...Array.from({ length: PEOPLE_TRANSCRIBED }, (_, i) => meter(f, 'transcribe', `seed${i + 1}`, transcriptionCostUsd(f.minutes * 60), TRANSCRIBE_MODEL_DEFAULT)),
+    meter(f, 'decide', 'seed', DECIDE_USD, DECIDE_MODEL, DECIDE_TOKENS),
+    meter(f, 'speech', 'seed', speechCostUsd(SPOKEN_CHARS), SPEECH_MODEL),
     entry(f, 'coach', 'seed-plan', 0.004, NOVA_PRO, -f.minutes - 60, [2_200, 700]),
     entry(f, 'coach', 'seed-suggestions', f.minutes === 45 ? 0.053 : 0.044, NOVA_PRO, 0, [50_000, 1_200]),
     entry(f, 'coach', 'seed-answers', 0.023, NOVA_PRO, 0, [20_000, 2_000]),

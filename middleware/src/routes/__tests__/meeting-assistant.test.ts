@@ -216,7 +216,9 @@ describe('lines, acknowledgement and the transcript', () => {
     clock += 5000; await (await import('../../lib/meeting-assistant/index.js')).assistantIntake().tick();
     expect((await get('transcript')).body.lines.map((l: { text: string }) => l.text)).toEqual(['Milo, list the open work items.']);
     const s = (await get('state', 'bob')).body;
-    expect(s.counters).toEqual({ requests: 1, linesStored: 1 });
+    // Heard and pending, not yet counted: a request counts toward the cap when the turn owner admits it (audit C-8), and no run
+    // admits anything here.
+    expect(s.counters).toEqual({ requests: 0, linesStored: 1 });
     expect(s.pendingRequests[0]).toMatchObject({ askedBy: 'alice', text: 'list the open work items.' });
     await post('ack', 'bob');
     await inject({ userId: 'bob', text: 'now stored', speakers: ['bob', 'alice'], startMs: 5, endMs: 9 });

@@ -116,7 +116,8 @@ describe('inviting Milo back', () => {
     expect((await post('voice', 'alice', { on: true })).body.voice).toBe(true);
     clock += 600_000; await post('dismiss', 'carol'); await flush();
     const leftAt = (await record()).leftAt!;
-    expect(entries().map((e) => [e.sourceId, e.actorId])).toEqual([['ma:call-1', 'alice']]);
+    expect(entries()).toEqual([]);                                             // leaving books no listening row (ledger M-6)
+    expect(holds().map((h) => [h.sourceId, h.actorId, h.status])).toEqual([['ma:call-1', 'alice', 'released']]);
     // The bar is told it may ask again.
     expect((await get('state', 'bob')).body).toMatchObject({ state: 'left', rejoin: 'allowed', period: 1 });
 
@@ -132,12 +133,12 @@ describe('inviting Milo back', () => {
     const s = sessionOf(r);
     expect(s).toMatchObject({ settled: false, ledgerPart: 1, extensions: 1, holds: [], listeningSeconds: 0, settledListeningSeconds: 600, ceilingSeconds: 4200, periodFrom: clock,
       periods: [{ invitedBy: 'alice', from: invitedAt, leftAt, leftBy: 'carol' }] });
-    expect(holds().map((h) => [h.sourceId, h.actorId, h.status, h.amountUsd])).toEqual([['ma:call-1', 'alice', 'settled', 3], ['ma:call-1:x1', 'bob', 'held', 3]]);
+    expect(holds().map((h) => [h.sourceId, h.actorId, h.status, h.amountUsd])).toEqual([['ma:call-1', 'alice', 'released', 3.66], ['ma:call-1:x1', 'bob', 'held', 3.66]]); // 60 min × $0.017 × 3 seated + 60 requests × $0.01
     expect((await texts()).at(-1)).toMatch(/^Milo is back in this call at bob's invitation and is listening again\./);
-    // The new period is billed to bob, under its own part; the first period's row is not touched.
+    // The new period's hold is bob's, under its own part, and is released when it ends; the first period's is not touched again.
     clock += 90_000; await post('dismiss', 'alice'); await flush();
-    expect(entries().map((e) => [e.sourceId, e.actorId, e.costUsd])).toEqual([['ma:call-1', 'alice', 0.5], ['ma:call-1:x1', 'bob', 0.075]]);
-    expect(holds().map((h) => h.status)).toEqual(['settled', 'settled']);
+    expect(entries()).toEqual([]);
+    expect(holds().map((h) => [h.sourceId, h.actorId, h.status])).toEqual([['ma:call-1', 'alice', 'released'], ['ma:call-1:x1', 'bob', 'released']]);
     expect(sessionOf(await record()).periods).toHaveLength(1);
     expect((await get('state', 'bob')).body).toMatchObject({ state: 'left', leftBy: 'alice', invitedBy: 'bob', listeningSeconds: 690 });
   });
@@ -157,7 +158,7 @@ describe('inviting Milo back', () => {
     expect((await record()).state).toBe('left');
     const back = await post('invite', 'alice');
     expect(back.body).toMatchObject({ state: 'listening', listeningSeconds: 600, ceilingSeconds: 900 }); // five minutes are left under the maximum
-    expect(holds().at(-1)).toMatchObject({ sourceId: 'ma:call-1:x1', amountUsd: 0.25, status: 'held' });
+    expect(holds().at(-1)).toMatchObject({ sourceId: 'ma:call-1:x1', amountUsd: 0.86, status: 'held' }); // 5 min × $0.017 × 3 seated + 60 × $0.01, up to the cent
     expect((await post('extend', 'alice')).status).toBe(409);                  // the call is at its maximum
     clock += 300_000; await runtime.tick(); await flush();
     expect((await get('state')).body).toMatchObject({ state: 'left', rejoin: 'limit' });
@@ -233,7 +234,7 @@ describe('inviting Milo back', () => {
     jest.spyOn(runtime, 'start').mockRejectedValueOnce(new Error('provider down'));
     const failed = await post('invite', 'bob');
     expect([failed.status, failed.body.error]).toEqual([503, 'Milo could not start. Try again in a moment.']);
-    expect(holds().map((h) => [h.sourceId, h.status])).toEqual([['ma:call-1', 'settled'], ['ma:call-1:x1', 'released']]);
+    expect(holds().map((h) => [h.sourceId, h.status])).toEqual([['ma:call-1', 'released'], ['ma:call-1:x1', 'released']]);
     expect((await record()).state).toBe('left');
     expect(assistantIntake().isListening(CALL)).toBe(false);
     expect(runtime.isRunning(CALL)).toBe(false);
@@ -246,7 +247,7 @@ describe('inviting Milo back', () => {
     expect(refused.status).toBe(409);
     expect(refused.body).toMatchObject({ reason: 'budget', confirmFlag: 'confirmOverUserBudget', error: "This would put Milo's time over your budget." });
     // What is being bought rides along, so the ask can say it: the listening time of the new period, its estimate and the budget left.
-    expect(refused.body).toMatchObject({ listeningSeconds: 3600, estimateUsd: 3, userBudget: { remainingUsd: expect.any(Number) } });
+    expect(refused.body).toMatchObject({ listeningSeconds: 3600, estimateUsd: 3.66, userBudget: { remainingUsd: expect.any(Number) } });
     expect((await record()).state).toBe('left');
     expect(assistantIntake().isListening(CALL)).toBe(false);
     const ok = await post('invite', 'bob', { confirmOverUserBudget: true });
@@ -282,7 +283,8 @@ describe('inviting Milo back', () => {
     if (r.state === 'left') expect(s.periods ?? []).toEqual([]);
     else expect([r.state, s.periods?.length, r.invitedBy]).toEqual(['listening', 1, 'bob']);
     expect(holds().filter((h) => h.status === 'held')).toHaveLength(r.state === 'left' ? 0 : 1);
-    expect(entries().filter((e) => e.sourceId === 'ma:call-1')).toHaveLength(1);
+    expect(entries()).toEqual([]);
+    expect(holds().filter((h) => h.sourceId === 'ma:call-1').map((h) => h.status)).toEqual(['released']); // the first period settled once
   });
 
   it('two dismissals of the second period settle it once', async () => {
@@ -290,7 +292,9 @@ describe('inviting Milo back', () => {
     await post('invite', 'alice'); await post('dismiss', 'alice'); await flush();
     await post('invite', 'bob'); clock += 30_000;
     await Promise.all([post('dismiss', 'alice'), post('dismiss', 'carol')]); await flush();
-    expect(entries().filter((e) => e.sourceId === 'ma:call-1:x1')).toHaveLength(1);
+    expect(entries()).toEqual([]);
+    expect(holds().map((h) => [h.sourceId, h.status])).toEqual([['ma:call-1', 'released'], ['ma:call-1:x1', 'released']]);
+    expect(sessionOf(await record()).settled).toBe(true);
     expect((await record()).state).toBe('left');
   });
 
@@ -306,7 +310,8 @@ describe('inviting Milo back', () => {
     expect(sessionOf(await record()).settled).toBe(false);
     const back = await post('invite', 'bob');
     expect(back.status).toBe(200);
-    expect(entries().map((e) => [e.sourceId, e.actorId])).toEqual([['ma:call-1', 'alice']]);
+    expect(entries()).toEqual([]);                                             // settled from the record: the hold released, no listening row
+    expect(holds().map((h) => [h.sourceId, h.actorId, h.status])).toEqual([['ma:call-1', 'alice', 'released'], ['ma:call-1:x1', 'bob', 'held']]);
     expect(sessionOf(await record())).toMatchObject({ settledListeningSeconds: 120, ledgerPart: 1, settled: false });
   });
 
@@ -371,9 +376,9 @@ describe('inviting Milo back while its earlier period is still stopping', () => 
     const [d, b] = await Promise.all([dismissed, back]);
     expect(d.status).toBe(200);
     expect([b.status, b.body.state, b.body.invitedBy, b.body.period]).toEqual([200, 'listening', 'bob', 2]);
-    expect(entries().map((e) => [e.sourceId, e.costUsd])).toEqual([['ma:call-1', 0.5]]);
+    expect(entries()).toEqual([]);  // no listening row (ledger M-6)
     expect(runtime.isRunning(CALL)).toBe(true); expect(runtime.hasSession(CALL)).toBe(true);
-    expect(holds().map((h) => [h.sourceId, h.status])).toEqual([['ma:call-1', 'settled'], ['ma:call-1:x1', 'held']]);
+    expect(holds().map((h) => [h.sourceId, h.status])).toEqual([['ma:call-1', 'released'], ['ma:call-1:x1', 'held']]);
     expect(sessionOf(await record())).toMatchObject({ settled: false, ledgerPart: 1, listeningSince: clock, listeningSeconds: 0, settledListeningSeconds: 600 });
     // The second period is billed on its own when it ends.
     clock += 60_000; await post('dismiss', 'alice'); await flush();
@@ -394,7 +399,8 @@ describe('inviting Milo back while its earlier period is still stopping', () => 
     // Meanwhile the state says Milo is still leaving (the bar's "Milo is leaving…"), and no longer once it has.
     expect((await get('state', 'bob')).body).toMatchObject({ state: 'left', leaving: true });
     open(); expect((await dismissed).status).toBe(200);
-    expect(entries().map((e) => e.sourceId)).toEqual(['ma:call-1']);
+    expect(entries()).toEqual([]);  // no listening row (ledger M-6)
+    expect(holds().map((h) => [h.sourceId, h.status])).toEqual([['ma:call-1', 'released']]);
     expect((await record()).state).toBe('left');
     expect((await get('state', 'bob')).body).toMatchObject({ state: 'left', leaving: false });
     expect((await post('invite', 'bob')).status).toBe(200);                 // once it has left, the invitation back goes through
@@ -407,7 +413,8 @@ describe('inviting Milo back while its earlier period is still stopping', () => 
     // The record left and came back (as another process would) while this process's run of the first period still exists.
     await assistantStore().transition(CALL, { from: ['listening'], to: 'left', by: 'system', at: clock });
     await settleFromRecord(CALL, { clock: () => clock });
-    expect(entries().map((e) => e.sourceId)).toEqual(['ma:call-1']);
+    expect(entries()).toEqual([]);  // no listening row (ledger M-6)
+    expect(holds().map((h) => [h.sourceId, h.status])).toEqual([['ma:call-1', 'released']]);
     await assistantStore().rejoin(CALL, { leftAt: clock, by: 'bob', at: clock, present: ['bob'], session: {
       settled: false, ledgerPart: 1, extensions: 1, holds: [], listeningSeconds: 0, listeningSince: clock, settledListeningSeconds: 300, usageSeconds: 0, tokensIn: 0,
       periodFrom: clock, periods: [{ invitedBy: 'alice', from: invitedAt, leftAt: clock, leftBy: 'system' }] } });
@@ -417,7 +424,8 @@ describe('inviting Milo back while its earlier period is still stopping', () => 
     const after = sessionOf(await record());
     expect(after).toEqual(before);
     expect(after).toMatchObject({ settled: false, listeningSince: clock - 60_000, listeningSeconds: 0, usageSeconds: 0 });
-    expect(entries().map((e) => e.sourceId)).toEqual(['ma:call-1']);
+    expect(entries()).toEqual([]);
+    expect(holds().map((h) => [h.sourceId, h.status])).toEqual([['ma:call-1', 'released']]); // the late stop released nothing more
   });
 
   it('an invitation back that finds Milo already back after its wait answers with the record and touches nothing of that period', async () => {
@@ -473,7 +481,7 @@ describe('a delete racing an invitation back', () => {
     setAssistantSpend(null);
     expect([refused.status, refused.body.error]).toEqual([409, REJOIN_DELETED]);
     expect((await record()).state).toBe('left');
-    expect(holds().map((h) => [h.sourceId, h.status])).toEqual([['ma:call-1', 'settled'], ['ma:call-1:x1', 'released']]);
+    expect(holds().map((h) => [h.sourceId, h.status])).toEqual([['ma:call-1', 'released'], ['ma:call-1:x1', 'released']]);
     expect(runtime.isRunning(CALL)).toBe(false);
     expect(assistantIntake().isListening(CALL)).toBe(false);
     expect(entries().map((e) => e.sourceId)).toEqual(['ma:call-1']);
@@ -515,8 +523,8 @@ describe('the call ending during an invitation back', () => {
     const r = await record();
     expect([r.state, r.leftBy, r.invitedBy]).toEqual(['left', 'system', 'bob']);
     expect(sessionOf(r)).toMatchObject({ settled: true, listeningSince: null, ledgerPart: 1 });
-    expect(holds().map((h) => [h.sourceId, h.status])).toEqual([['ma:call-1', 'settled'], ['ma:call-1:x1', 'settled']]);
-    expect(entries().map((e) => e.sourceId)).toEqual(['ma:call-1', 'ma:call-1:x1']);
+    expect(holds().map((h) => [h.sourceId, h.status])).toEqual([['ma:call-1', 'released'], ['ma:call-1:x1', 'released']]);
+    expect(entries()).toEqual([]);  // no listening row (ledger M-6)
     expect(runtime.isRunning(CALL)).toBe(false);
     expect(assistantIntake().isListening(CALL)).toBe(false);
   });

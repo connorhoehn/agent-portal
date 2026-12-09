@@ -26,6 +26,7 @@ import { clock, defineFixture } from './core/index.js';
 import { seedAt } from './interviews-days.js';
 import { EM_KIT } from './interviews-behavioural.js';
 import { seededResumeFileId } from './interviews-resumes.js';
+import { FINISHED_INTERVIEW_IDS, finishedCallId } from './interviews-money.js';
 import type {
   Application, ApplicationStage, Candidate, CompetencyRating, Interview, InterviewState, Opening, OpeningKit, Scorecard, StageChange,
 } from '../lib/interviews/types.js';
@@ -297,7 +298,9 @@ interface InterviewSeed {
 const interview = (s: InterviewSeed): Interview => ({
   id: s.id, applicationId: s.app, roundId: s.round, type: s.type, leadId: s.lead, panelIds: s.panel ?? [],
   scheduledAt: s.start, minutes: s.minutes, state: s.state, questionIds: s.questions ?? [],
-  assignedBy: GRETA, assignedAt: clock.daysAgo(s.assignedDaysAgo), callId: null, endedAt: s.ended ?? null,
+  assignedBy: GRETA, assignedAt: clock.daysAgo(s.assignedDaysAgo), endedAt: s.ended ?? null,
+  // A finished round Milo sat in keeps the call it ran on, so Milo's meter rows (mock/interviews-money.ts) count on its opening.
+  callId: FINISHED_INTERVIEW_IDS.has(s.id) ? finishedCallId(s.id) : null,
   // A round that has run started at its scheduled time in the seed; one that hasn't, never.
   ...(s.state === 'live' || s.ended ? { startedAt: s.start } : {}),
   // Row I1.4: past `assigned`, every seat has accepted (a day after the assignment); still `assigned`, nobody has yet.

@@ -110,10 +110,10 @@ describe('the seeded world', () => {
     expect(seeded).toBeGreaterThan(0);
     spendEntries.reset();
     const money = (await spendOf(GRETA, 'op-backend')).body.spend;
-    // Four finished rounds: Ingrid's 60-minute coding and system design rounds at about $3.08 each, and two 45-minute ones
-    // (her Working together round and Mateo's technical screen) at about $2.34.
-    expect(money.spentUsd).toBeGreaterThan(10.5);
-    expect(money.spentUsd).toBeLessThan(11.2);
+    // Four finished rounds, each billed what Milo really spent (two people transcribed, Decide's tokens, the words spoken) plus
+    // the coach and the code pad: Ingrid's 60-minute coding and system design rounds at about $2.20 each, and two 45-minute ones
+    // (her Working together round and Mateo's technical screen) at about $1.69. Listening itself books nothing.
+    expect(money.spentUsd).toBeCloseTo(7.7752, 4);
     expect(money.leftUsd).toBeCloseTo(150 - money.spentUsd, 4);
   });
 });

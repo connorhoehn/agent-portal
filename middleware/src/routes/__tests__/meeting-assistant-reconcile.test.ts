@@ -109,7 +109,7 @@ const freshRuntime = () => {
 const noTaps = { taps: () => null, callOver: async () => false };
 
 describe('a restart leaves a listening record behind', () => {
-  it('closes the period at the last heartbeat, books one ledger row, pauses by the system with one notice, and does nothing the second time', async () => {
+  it('closes the period at the last heartbeat, releases its hold with no listening row, pauses by the system with one notice, and does nothing the second time', async () => {
     budget('alice');
     expect((await post('invite')).status).toBe(201);
     clock += 60_000; await runtime.tick();                 // the heartbeat: the process was alive at +60 s
@@ -121,8 +121,8 @@ describe('a restart leaves a listening record behind', () => {
     const record = (await assistantStore().get(CALL))!;
     expect(record).toMatchObject({ state: 'paused', pausedBy: 'system' });
     expect(record.session).toMatchObject({ listeningSeconds: 60, listeningSince: null, settled: true });
-    expect(entries()).toEqual([expect.objectContaining({ sourceId: 'ma:call-1', costUsd: 0.05 })]);
-    expect(holds()[0]!.status).toBe('settled');
+    expect(entries()).toEqual([]);  // no listening row: the call's real costs are its meter rows (ledger M-6)
+    expect(holds()[0]!.status).toBe('released');
     expect((await assistantTexts()).filter((t) => t === RESTART_NOTICE)).toHaveLength(1);
 
     const second = await reconcileAfterRestart({ clock: () => clock + 1000, ...noTaps });
@@ -141,18 +141,18 @@ describe('a restart leaves a listening record behind', () => {
     expect((await assistantStore().get(CALL))!.session!.listeningSeconds).toBe(0);
   });
 
-  it('resume after the settlement starts a fresh session with a fresh hold, and its own ledger row at the end', async () => {
+  it('resume after the settlement starts a fresh session with a fresh hold, released at the end with no listening row', async () => {
     budget('alice');
     await post('invite'); clock += 60_000; await runtime.tick();
     freshRuntime(); clock += 3600_000;
     await reconcileAfterRestart({ clock: () => clock, ...noTaps });
     expect(holds().map((h) => h.sourceId)).toEqual(['ma:call-1']);
     expect((await post('resume', 'bob')).status).toBe(200);
-    expect(holds().map((h) => [h.sourceId, h.status])).toEqual([['ma:call-1', 'settled'], ['ma:call-1:x1', 'held']]);
+    expect(holds().map((h) => [h.sourceId, h.status])).toEqual([['ma:call-1', 'released'], ['ma:call-1:x1', 'held']]);
     expect((await assistantStore().get(CALL))!.session).toMatchObject({ settled: false, ledgerPart: 1, listeningSeconds: 0, holds: [] });
     clock += 30_000; await post('dismiss', 'alice'); await flush();
-    expect(entries().map((e) => e.sourceId).sort()).toEqual(['ma:call-1', 'ma:call-1:x1']);
-    expect(holds().every((h) => h.status === 'settled')).toBe(true);
+    expect(entries()).toEqual([]);                             // neither period books a listening row (ledger M-6)
+    expect(holds().map((h) => [h.sourceId, h.status])).toEqual([['ma:call-1', 'released'], ['ma:call-1:x1', 'released']]);
   });
 
   it('the ceiling survives a restart: after 50 of 60 minutes, the warning comes 5 minutes after the resume and the limit at 10', async () => {
@@ -252,7 +252,7 @@ describe('records the reconcile does not move', () => {
     expect(await reconcileAfterRestart({ clock: () => clock, ...noTaps })).toMatchObject({ paused: 0, left: 0, settled: 1 });
     expect(await assistantStore().get(CALL)).toMatchObject({ state: 'paused', pausedBy: 'bob' });
     expect((await assistantTexts()).length).toBe(noticesBefore);
-    expect(entries()).toHaveLength(1); expect(holds()[0]!.status).toBe('settled');
+    expect(entries()).toEqual([]); expect(holds()[0]!.status).toBe('released');
   });
 
   it('a record whose process is still running it is left alone', async () => {
@@ -274,7 +274,7 @@ describe('a call that ended while the process was down', () => {
     expect(await assistantStore().get(CALL)).toMatchObject({ state: 'left', leftBy: 'system', leftReason: 'call-ended' });
     expect(await assistantStore().getMinutes(CALL)).toMatchObject({ callId: CALL, lineCount: 1, writer: expect.any(String) });
     expect((await assistantStore().getMinutes(CALL))!.deleted).toBeUndefined();
-    expect(entries().map((e) => e.sourceId).sort()).toEqual(['ma:call-1', 'ma:call-1:minutes']);   // the listening row once, plus the minutes' own
+    expect(entries().map((e) => e.sourceId).sort()).toEqual(['ma:call-1:minutes']);   // the minutes' own row; no listening row
     expect((await assistantTexts()).filter((t) => t === RESTART_NOTICE)).toEqual([]);
   });
 });
@@ -297,7 +297,7 @@ describe('the call\'s tap', () => {
 });
 
 describe('shutdown', () => {
-  it('settles a live run the way a restart would find it: period closed at the last heartbeat, one ledger row, paused by the system', async () => {
+  it('settles a live run the way a restart would find it: period closed at the last heartbeat, its hold released with no listening row, paused by the system', async () => {
     budget('alice'); await post('invite');
     clock += 45_000;
     await settleAtShutdown();
@@ -305,7 +305,7 @@ describe('shutdown', () => {
     expect(runtime.hasRuns()).toBe(false);
     expect(await assistantStore().get(CALL)).toMatchObject({ state: 'paused', pausedBy: 'system' });
     expect((await assistantStore().get(CALL))!.session).toMatchObject({ listeningSeconds: 45, listeningSince: null, settled: true });
-    expect(entries()).toHaveLength(1); expect(holds()[0]!.status).toBe('settled');
+    expect(entries()).toEqual([]); expect(holds()[0]!.status).toBe('released');
     await settleAtShutdown();                                  // nothing is running now: nothing happens
     expect(entries()).toHaveLength(1);
   });
@@ -332,8 +332,8 @@ describe('a dismiss or a call end that finds no run in this process', () => {
     expect((await post('dismiss')).status).toBe(200);
     await flush();
     expect((await assistantStore().get(CALL))!.session).toMatchObject({ listeningSeconds: 60, listeningSince: null, settled: true });
-    expect(entries()).toEqual([expect.objectContaining({ sourceId: 'ma:call-1', costUsd: 0.05 })]);
-    expect(holds()[0]!.status).toBe('settled');
+    expect(entries()).toEqual([]);  // no listening row: the call's real costs are its meter rows (ledger M-6)
+    expect(holds()[0]!.status).toBe('released');
   });
 
   it('a call end settles it the same way, once', async () => {
@@ -344,8 +344,8 @@ describe('a dismiss or a call end that finds no run in this process', () => {
     await onCallEnded(CALL, deps); await minutesIdle(); await flush();
     await onCallEnded(CALL, deps); await minutesIdle(); await flush();
     expect((await assistantStore().get(CALL))!.session).toMatchObject({ listeningSeconds: 60, settled: true });
-    expect(entries().filter((e) => e.sourceId === 'ma:call-1')).toHaveLength(1);
-    expect(holds()[0]!.status).toBe('settled');
+    expect(entries().filter((e) => e.sourceId === 'ma:call-1')).toEqual([]);  // no listening row: the call's real costs are its meter rows (ledger M-6)
+    expect(holds()[0]!.status).toBe('released');
   });
 
   it('a call end records why Milo left, and the state read says so; a dismissal does not', async () => {
@@ -399,7 +399,7 @@ describe('a call that ends while the feature is off', () => {
     try { await rt.finish(CALL); await minutesIdle(); await flush(); } finally { mockConfig.meetingAssistant.enabled = true; }
     expect(await assistantStore().get(CALL)).toMatchObject({ state: 'left', leftBy: 'system' });
     expect((await assistantStore().get(CALL))!.session).toMatchObject({ settled: true, listeningSeconds: 60 });
-    expect(entries().map((e) => e.sourceId)).toEqual(['ma:call-1']);
+    expect(entries().map((e) => e.sourceId)).toEqual([]);  // no listening row: the call's real costs are its meter rows (ledger M-6)
     expect(await assistantStore().getMinutes(CALL)).toBeNull();
   });
 });

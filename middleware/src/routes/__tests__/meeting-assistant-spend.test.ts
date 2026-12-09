@@ -31,6 +31,7 @@ import type { RuntimeDeps } from '../../lib/meeting-assistant/orchestrator.js';
 import type { HandsfreeClock } from '../../lib/meeting-assistant/turn/listening-types.js';
 import { FakeListening, type FakeClock } from '../../lib/meeting-assistant/__tests__/handsfree-fakes.js';
 import { settleFinished, setAssistantSpend, realSpend } from '../../lib/meeting-assistant/spend.js';
+import { transcriptionMeter, meterSettled, ledgerSink } from '../../lib/meeting-assistant/usage-meter.js';
 import { userBudgets } from '../../mock/user-budgets.js';
 import { spendHolds } from '../../mock/spend-holds.js';
 import { spendEntries } from '../../mock/spend-ledger.js';
@@ -54,6 +55,10 @@ const holds = () => spendHolds.rows().filter((h) => h.source === 'meeting_assist
 const entries = () => spendEntries.rows().filter((r) => r.source === 'meeting_assistant');
 const budget = (userId: string, allocatedUsd = 1000, hardCapUsd: number | null = null) => userBudgets.rows().push({ userId, allocatedUsd, hardCapUsd, note: null, setBy: 'u-release' });
 const flush = async () => { for (let i = 0; i < 6; i += 1) await new Promise<void>((r) => setImmediate(r)); };
+// The invite's hold is the call's envelope: the ceiling's transcription for every person seated at the invite, plus one turn hold for
+// each request the cap allows. Three people seated, 60 minutes at $0.017 a minute each, 60 requests at $0.01: $3.06 + $0.60.
+const INVITE_HOLD = 3.66;
+
 
 
 // Milo runs on the turn owner (every policy has the turn contract); its listening side is a fake, so nothing is heard but what a test
@@ -97,33 +102,41 @@ afterEach(() => {
 });
 
 describe('the invite reserves, the dismissal settles', () => {
-  it('holds the ceiling\'s minutes at the voice rate against the inviter, then books one ledger row for the seconds listened', async () => {
+  it('holds the envelope against the inviter; real costs are booked as meter rows that draw it down, and leaving books no listening row and releases what is left', async () => {
     budget('alice');
     expect((await post('invite')).status).toBe(201);
-    expect(holds()).toEqual([expect.objectContaining({ source: 'meeting_assistant', sourceId: 'ma:call-1', actorId: 'alice', amountUsd: 3, status: 'held' })]);
+    expect(holds()).toEqual([expect.objectContaining({ source: 'meeting_assistant', sourceId: 'ma:call-1', actorId: 'alice', amountUsd: INVITE_HOLD, status: 'held' })]);
     expect(entries()).toEqual([]);
     clock += 90_000;
     expect((await get('state')).body).toMatchObject({ state: 'listening', listeningSeconds: 90, ceilingSeconds: 3600, refusedCalls: 0 });
+    // 90 s of one person's speech transcribed: one row at the meter's rate, against the payer, drawn down from the envelope.
+    transcriptionMeter(CALL).streamed(90_000); await meterSettled();
+    expect(entries()).toEqual([expect.objectContaining({ source: 'meeting_assistant', sourceId: expect.stringMatching(/^ma:call-1:transcribe:/), actorId: 'alice', costUsd: 0.0255, costBasis: 'estimated', provider: 'openai', trigger: 'meeting-assistant-transcription' })]);
+    expect(holds()[0]!.amountUsd).toBe(3.6345);
     expect((await post('dismiss', 'bob')).status).toBe(200);
     await flush();
-    expect(entries()).toEqual([expect.objectContaining({ source: 'meeting_assistant', sourceId: 'ma:call-1', actorId: 'alice', costUsd: 0.075, costBasis: 'estimated', provider: 'openai', trigger: 'meeting-assistant:orgiq' })]);
-    expect(holds()[0]!.status).toBe('settled');
+    expect(entries()).toHaveLength(1);                   // no listening row: the transcription row is the call's whole bill
+    expect(holds().map((h) => h.status)).toEqual(['released']);
     await post('dismiss', 'alice');
     expect(entries()).toHaveLength(1);
+    expect(holds().map((h) => h.status)).toEqual(['released']);
   });
 
-  it('a pause is not billed as listening: the ledger row counts the seconds the session was open', async () => {
+  it('a pause is not billed: time open or paused books nothing, and the ceiling counts only the seconds the session was open', async () => {
     budget('alice');
     await post('invite');
     clock += 60_000; await post('pause', 'bob');
     clock += 3 * 3600_000; await post('resume', 'bob');
-    clock += 30_000; await post('dismiss', 'alice');
+    clock += 30_000;
+    expect((await get('state')).body).toMatchObject({ state: 'listening', listeningSeconds: 90 }); // 60 s + 30 s; the three paused hours are not counted
+    await post('dismiss', 'alice');
     await flush();
-    expect(entries()[0]!.costUsd).toBe(0.075);          // 60 s + 30 s at $0.05 a minute
+    expect(entries()).toEqual([]);                       // nothing is booked for time itself, open or paused
+    expect(holds().filter((h) => h.status === 'held')).toEqual([]);
   });
 
   it('a budget that cannot hold the minutes refuses the invite with voice\'s refusal shape: no record, no join notice, no hold left', async () => {
-    budget('alice', 1000, 0.5);                         // a hard cap of fifty cents against a $3 hold
+    budget('alice', 1000, 0.5);                         // a hard cap of fifty cents against a $3.66 envelope
     const res = await post('invite');
     expect(res.status).toBe(403);
     expect(res.body).toMatchObject({ reason: 'budget', gate: 'user-cap', capUsd: 0.5 }); // the machine-readable fields are unchanged
@@ -135,7 +148,7 @@ describe('the invite reserves, the dismissal settles', () => {
   });
 
   it('a soft brake asks to confirm; confirming goes through', async () => {
-    budget('alice', 1, 100);                         // $1 allocated against a $3 hold, a high hard cap: the user budget asks first
+    budget('alice', 1, 100);                         // $1 allocated against a $3.66 envelope, a high hard cap: the user budget asks first
     const refused = await post('invite');
     expect(refused.status).toBe(409);
     expect(refused.body).toMatchObject({ reason: 'budget', confirmFlag: 'confirmOverUserBudget' });
@@ -146,15 +159,15 @@ describe('the invite reserves, the dismissal settles', () => {
     expect(holds().filter((h) => h.status === 'held')).toHaveLength(1);
   });
 
-  it('settles at the ceiling too, when the clock passes it', async () => {
+  it('releases the envelope at the ceiling too, when the clock passes it, and books no listening row', async () => {
     process.env['MEETING_ASSISTANT_MAX_MINUTES'] = '5';
     budget('alice');
     await post('invite');
-    expect(holds()[0]!.amountUsd).toBe(0.25);
+    expect(holds()[0]!.amountUsd).toBe(0.86);           // 5 min × $0.017 × 3 people + 60 × $0.01 = $0.855, rounded up to the cent
     clock += 301_000; await runtime.tick(); await flush();
     expect((await get('state')).body.state).toBe('left');
-    expect(entries()).toHaveLength(1);
-    expect(entries()[0]!.costUsd).toBe(0.2508);         // 301 s, rounded to the ledger's four places
+    expect(entries()).toEqual([]);
+    expect(holds().map((h) => [h.sourceId, h.status])).toEqual([['ma:call-1', 'released']]);
   });
 });
 
@@ -166,18 +179,21 @@ describe('extension', () => {
     const extended = await post('extend', 'bob');
     expect(extended.status).toBe(200);
     expect(extended.body).toMatchObject({ ceilingSeconds: 7200 });
-    expect(holds().map((h) => [h.sourceId, h.status, h.amountUsd])).toEqual([['ma:call-1', 'held', 3], ['ma:call-1:x1', 'held', 3]]);
+    // The extension holds the added hour's transcription for the three seated ($3.06); the request turns are the invite's, since the
+    // cap is per call, not per hour.
+    expect(holds().map((h) => [h.sourceId, h.status, h.amountUsd])).toEqual([['ma:call-1', 'held', INVITE_HOLD], ['ma:call-1:x1', 'held', 3.06]]);
     expect(holds().every((h) => h.actorId === 'alice')).toBe(true);          // the inviter pays, whoever extended
     const again = await post('extend', 'alice');
     expect(again.status).toBe(409);
     expect(again.body.error).toMatch(/longest/);
     expect((await post('extend', 'carol')).status).toBe(403);               // a seat is not enough: InviteMeetingAssistant
     clock += 10_000; await post('dismiss', 'alice'); await flush();
-    expect(holds().map((h) => [h.sourceId, h.status])).toEqual([['ma:call-1', 'settled'], ['ma:call-1:x1', 'released']]);
+    expect(holds().map((h) => [h.sourceId, h.status])).toEqual([['ma:call-1', 'released'], ['ma:call-1:x1', 'released']]);
+    expect(entries()).toEqual([]);                       // leaving books nothing for the hold
   });
 
   it('an extension the budget refuses is refused in the same shape and the ceiling stays', async () => {
-    budget('alice', 1000, 4);                           // room for one $3 hold, not two
+    budget('alice', 1000, 4);                           // room for one $3.66 hold, not two
     await post('invite');
     const res = await post('extend', 'alice');
     expect(res.status).toBe(403);
@@ -213,6 +229,9 @@ describe('resuming after a budget pause (POST budget-resume)', () => {
     expect((await post('invite')).status).toBe(201);
     const row = userBudgets.rows().find((r) => r.userId === 'alice')!;
     row.allocatedUsd = allocatedUsd; row.hardCapUsd = hardCapUsd;
+    // The call has spent its whole envelope (one transcription row of its full amount), so the next turn needs a hold of its own.
+    await ledgerSink.book({ callId: CALL, kind: 'transcribe', key: 'whole-envelope', model: 'transcribe', costUsd: INVITE_HOLD });
+    expect(holds().find((h) => h.sourceId === 'ma:call-1')!.amountUsd).toBe(0);
     clock += 5_000;
     listening!.emit('sentence', { userId: 'bob', sentenceId: 's1', text: 'Milo, what is on the agenda?', startMs: 0, endMs: 1200, named: true });
     for (let i = 0; i < 40 && !(await get('state')).body.budgetPaused; i += 1) { await new Promise<void>((r) => setTimeout(r, 20)); await flush(); }
