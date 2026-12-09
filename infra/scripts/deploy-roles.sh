@@ -28,4 +28,4 @@ else
   echo "── Service logins (schema/apply_all_seed.py ${ARGS[*]}) ──"
 fi
 cd "$REPO_ROOT"
-AWS_REGION="$REGION" "$MIGRATE_PY" schema/apply_all_seed.py "${ARGS[@]}"
+AWS_REGION="$REGION" ENV_STACK_PREFIX="${ENV_STACK_PREFIX:-}" "$MIGRATE_PY" schema/apply_all_seed.py "${ARGS[@]}"

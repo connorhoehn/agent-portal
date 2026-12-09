@@ -519,10 +519,13 @@ def emit_statements(scale: float) -> list[str]:
 
 def get_cluster_arns() -> tuple[str, str]:
     region = os.environ.get("AWS_REGION", "us-east-1")
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from load_schema import aurora_stack_name  # the deploy's stack prefix, default OrgIQ
+    stack = aurora_stack_name()
     def cf(key: str) -> str:
         return subprocess.check_output([
             "aws", "cloudformation", "describe-stacks",
-            "--stack-name", "OrgIQ-Aurora", "--region", region,
+            "--stack-name", stack, "--region", region,
             "--query", f"Stacks[0].Outputs[?OutputKey=='{key}'].OutputValue",
             "--output", "text",
         ], text=True).strip()

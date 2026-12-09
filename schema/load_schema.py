@@ -124,9 +124,38 @@ def warm_up(rds, cluster_arn, secret_arn, db_name):
     execute_with_retry(rds, cluster_arn, secret_arn, db_name, 'SELECT 1')
     print("  ✓ cluster is warm")
 
+DEFAULT_STACK_PREFIX = 'OrgIQ'
+
+
+def stack_prefix():
+    """The stack-id prefix the deploy uses, so every loader finds the same cluster.
+
+    deploy.sh exports ENV_STACK_PREFIX from infra/environments/${ENV}.json; run by
+    hand, the same file is read here (ENV defaults to lab, like deploy.sh). With
+    neither, the prefix stays the original 'OrgIQ'.
+    """
+    explicit = os.environ.get('ENV_STACK_PREFIX', '').strip()
+    if explicit:
+        return explicit
+    env_name = os.environ.get('ENV') or 'lab'
+    env_file = Path(__file__).resolve().parent.parent / 'infra' / 'environments' / f'{env_name}.json'
+    try:
+        import json
+        value = json.loads(env_file.read_text()).get('stackPrefix')
+        if isinstance(value, str) and value.strip():
+            return value.strip()
+    except (OSError, ValueError, AttributeError):
+        pass
+    return DEFAULT_STACK_PREFIX
+
+
+def aurora_stack_name():
+    return f'{stack_prefix()}-Aurora'
+
+
 def get_cluster_info():
     cf = boto3.client('cloudformation', region_name=os.environ.get('AWS_REGION', 'us-east-1'))
-    resp = cf.describe_stacks(StackName='OrgIQ-Aurora')
+    resp = cf.describe_stacks(StackName=aurora_stack_name())
     outputs = {o['OutputKey']: o['OutputValue'] for o in resp['Stacks'][0]['Outputs']}
     return outputs['ClusterArn'], outputs['CredentialsSecretArn'], outputs['DbName']
 

@@ -861,7 +861,7 @@ kb_hit_datapi_race() {
 REPO_ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
 if [[ -x "${REPO_ROOT}/.venv-synth/bin/python" ]]; then MIGRATE_PY="${REPO_ROOT}/.venv-synth/bin/python"; else MIGRATE_PY=python3; fi
 run_migrate() {
-  (cd "$REPO_ROOT" && AWS_REGION="$REGION" "$MIGRATE_PY" -m schema.migrate "$@")
+  (cd "$REPO_ROOT" && AWS_REGION="$REGION" ENV_STACK_PREFIX="$ENV_STACK_PREFIX" "$MIGRATE_PY" -m schema.migrate "$@")
 }
 aurora_live() {
   case "$(stack_status ${STACK_PREFIX}Aurora)" in
@@ -884,7 +884,7 @@ run_roles() {
     echo "── Service logins skipped (DEPLOY_ROLES=false) ──"
     return 0
   fi
-  REGION="$REGION" MIGRATE_PY="$MIGRATE_PY" bash "${SCRIPT_DIR}/deploy-roles.sh"
+  REGION="$REGION" ENV_STACK_PREFIX="$ENV_STACK_PREFIX" MIGRATE_PY="$MIGRATE_PY" bash "${SCRIPT_DIR}/deploy-roles.sh"
 }
 MIGRATE_AFTER_DEPLOY=false
 if [[ "${DEPLOY_MIGRATE:-true}" == "true" ]]; then
