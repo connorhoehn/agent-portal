@@ -20,6 +20,9 @@ jest.mock('@aws-sdk/client-verifiedpermissions', () => ({
 import express from 'express';
 import request from '../../test-support/http.js';
 import { createRunReportsRouter } from '../run-reports.js';
+import { readsRunTextInProduction } from '../../lib/run-text.js';
+import * as agentJobs from '../../providers/agent-jobs.js';
+import { enqueueJob } from '../../providers/agent-jobs.js';
 import { requireTenant } from '../../lib/authz.js';
 import { errorHandler } from '../../lib/async-handler.js';
 import { RowsRunReportStore, privateRunReportSources } from '../../lib/run-reports/store-rows.js';
@@ -171,5 +174,46 @@ describe('GET /api/run-reports/recurring-obstacles', () => {
     expect((await request(await obstacleApp({ role: 'sme', tenant: 'orgiq', sub: 'u-nora' })).get('/api/run-reports/recurring-obstacles')).status).toBe(200);
     expect((await request(await obstacleApp({ role: 'member', tenant: 'orgiq', sub: 'u-theo' })).get('/api/run-reports/recurring-obstacles')).status).toBe(403);
     expect((await request(await obstacleApp({ role: 'assessor', tenant: 'assessment', sub: 'u-asha' })).get('/api/run-reports/recurring-obstacles')).status).toBe(403);
+  });
+});
+
+// S-13 through the production rule (lib/run-text.ts): a real machine job in the mock queue, asked for by one
+// person on another person's paired machine. The list and the obstacle grouping leave its report out for anyone
+// but its requester, the machine's owner and the everyone's-runs roles; a job store that errors refuses.
+describe("S-13: a machine job's report on /api/run-reports", () => {
+  let jobId: string;
+  async function ruled(who: { role: Role; tenant: Tenant; sub: string }) {
+    const store = new RowsRunReportStore(privateRunReportSources());
+    const job = await enqueueJob({ kind: 'local:task', title: 'Tidy notes', createdBy: 'u-asker', payload: { nodeId: 'node-operator-thinkpad', prompt: 'PRIVATE PROMPT' } });
+    jobId = job!.id;
+    const recent = new Date(Date.now() - 86_400_000).toISOString();
+    await store.putReport(report(jobId, { summary: 'Private machine output', obstacles: ['Private wall'], endedAt: recent, createdAt: recent }));
+    await store.putReport(report('cloud-1', { obstacles: ['Private wall'], endedAt: recent, createdAt: recent }));
+    const app = express();
+    app.use((req, _res, next) => { req.session = { sub: who.sub, iat: 0, grants: {}, role: who.role, tenant: who.tenant } as Session; next(); });
+    app.use('/api/run-reports', requireTenant('orgiq'), createRunReportsRouter({ reports: () => store, repoOf: async () => null, readsRunText: readsRunTextInProduction }));
+    app.use(errorHandler);
+    return app;
+  }
+  const refs = async (app: express.Express) => (await request(app).get('/api/run-reports')).body.reports.map((r: RunReport) => r.runRef);
+  const runsRead = async (app: express.Express) => (await request(app).get('/api/run-reports/recurring-obstacles')).body.runsRead;
+  afterEach(() => jest.restoreAllMocks());
+
+  it('a reader who is neither its requester nor its owner (a program owner, a ManageBots holder) does not get it', async () => {
+    for (const who of [mia, { role: 'sme' as Role, tenant: 'orgiq' as Tenant, sub: 'u-sam' }]) {
+      const app = await ruled(who);
+      expect(await refs(app)).toEqual(['cloud-1']);
+      expect(await runsRead(app)).toBe(1);
+    }
+  });
+
+  it("its requester, the machine's owner and an admin get it; a job store that errors refuses", async () => {
+    for (const who of [{ ...mia, sub: 'u-asker' }, { ...mia, sub: 'u-operator' }, { role: 'admin' as Role, tenant: 'orgiq' as Tenant, sub: 'u-adm' }]) {
+      expect(await refs(await ruled(who))).toContain(jobId);
+    }
+    const app = await ruled({ ...mia, sub: 'u-asker' });
+    jest.spyOn(agentJobs, 'getJob').mockRejectedValue(new Error('queue store down'));
+    // Fails closed: with the queue unreadable no run can be told apart from a machine job, so none is listed.
+    expect(await refs(app)).toEqual([]);
   });
 });

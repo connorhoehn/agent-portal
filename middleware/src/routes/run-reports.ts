@@ -25,7 +25,7 @@
 // gate (org-leader, hr-admin, program-owner, and anyone holding ManageBots). One report is read by
 // ref at GET /api/runs/:ref/report (routes/session-briefs.ts).
 
-import { Router } from 'express';
+import { Router, type Request } from 'express';
 import { asyncHandler, ValidationError } from '../lib/async-handler.js';
 import { readForRolesElseAction, resolveSession } from '../lib/authz.js';
 import { withBooked } from '../lib/run-reports/booked.js';
@@ -34,6 +34,7 @@ import { MAX_REPORT_SEARCH_CHARS, type ListRunReportsQuery, RunReportStore } fro
 import { groupRecurringObstacles } from '../lib/run-reports/recurring-obstacles.js';
 import type { RunReport } from '../lib/run-reports/types.js';
 import { clock } from '../mock/core/clock.js';
+import { readableRuns, readsRunTextInProduction } from '../lib/run-text.js';
 
 const DEBRIEF_STATES: readonly string[] = ['none', 'skipped', 'requested', 'filed', 'nothing-to-keep', 'lint-failed', 'refused', 'expired'];
 
@@ -42,6 +43,11 @@ export interface RunReportsDeps {
   reports?: () => RunReportStore | Promise<RunReportStore>;
   /** The repository an initiative works in (providers/projects.ts by default); injected by suites. */
   repoOf?: (initiativeId: string) => Promise<string | null>;
+  /**
+   * S-13: whether this person may read a run's text (lib/run-text.ts). A machine job's report is
+   * left out of the list, and its obstacles out of the grouping, for anyone else. Absent: none withheld.
+   */
+  readsRunText?: (req: Request, runRef: string) => Promise<boolean>;
 }
 
 const DEFAULT_WINDOW_DAYS = 30;
@@ -98,10 +104,13 @@ export function createRunReportsRouter(deps: RunReportsDeps = {}): Router {
   const store = async (): Promise<RunReportStore> =>
     deps.reports ? deps.reports() : (await import('../lib/run-reports/store-select.js')).runReportStore();
 
+  const readable = (req: Request, items: RunReport[]): Promise<RunReport[]> =>
+    deps.readsRunText ? readableRuns(items, (ref) => deps.readsRunText!(req, ref), (r) => r.runRef) : Promise.resolve(items);
+
   router.get('/', gate, asyncHandler(async (req, res) => {
     const page = await (await store()).listReports(parseRunReportsQuery(req.query));
-    // Each report with what the ledger booked for it and whom it charged (P-15).
-    res.json({ reports: await withBooked(page.items, resolveSession(req)), next: page.next });
+    // Each report this person may read (S-13; the page keeps its cursor), with what the ledger booked for it and whom it charged (P-15).
+    res.json({ reports: await withBooked(await readable(req, page.items), resolveSession(req)), next: page.next });
   }));
 
   router.get('/recurring-obstacles', gate, asyncHandler(async (req, res) => {
@@ -117,7 +126,8 @@ export function createRunReportsRouter(deps: RunReportsDeps = {}): Router {
     do {
       const page = await s.listReports({ ...(initiative ? { initiativeId: initiative } : {}), limit: 200, ...(cursor ? { cursor } : {}) });
       let older = false;
-      for (const r of page.items) { if (r.endedAt >= since) reports.push(r); else older = true; }
+      for (const r of await readable(req, page.items)) { if (r.endedAt >= since) reports.push(r); }
+      older = page.items.some((r) => r.endedAt < since);
       cursor = older ? undefined : (page.next ?? undefined);   // newest first: past the window, stop reading
     } while (cursor && reports.length < MAX_REPORTS_GROUPED);
     const repoOf = deps.repoOf ?? (async (id: string) => (await (await import('../providers/projects.js')).getProject(id))?.repoFullName ?? null);
@@ -132,4 +142,7 @@ export function createRunReportsRouter(deps: RunReportsDeps = {}): Router {
   return router;
 }
 
-export const runReportsRouter: Router = createRunReportsRouter();
+export const runReportsRouter: Router = createRunReportsRouter({
+  // S-13 in production (lib/run-text.ts): fails closed, a job store that errors withholds the run.
+  readsRunText: readsRunTextInProduction,
+});

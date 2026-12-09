@@ -34,6 +34,7 @@ import { previewBriefWithPassedOver, type PassedOverRunbook, type PreviewDecisio
 import type { RunReport } from './run-reports/types.js';
 import type { RunReportStore } from './run-reports/store.js';
 import { mintRunToken } from './run-token.js';
+import { briefAudienceReader } from './run-text.js';
 import { clock } from '../mock/core/clock.js';
 
 export interface RunTarget {
@@ -121,6 +122,12 @@ export interface PlanOptions {
   changeVerdict?: (changeRequestId: string) => Promise<ChangeVerdict | null>;
   /** The brief's fence token; a fresh random one when omitted (suites pass one to compare bytes). */
   fenceToken?: string;
+  /**
+   * S-13: whether the brief's readers may read an earlier run's report text (its summary and
+   * obstacles); a previous attempt they may not is left out. The preview asks it of the viewer;
+   * a freeze defaults to the new run's own readers (lib/run-text.ts briefAudienceReader).
+   */
+  readsAttempt?: (runRef: string) => Promise<boolean>;
 }
 
 /** How many of a work item's newest reports `previousAttempts` reads looking for ones that did not finish. */
@@ -133,7 +140,7 @@ const ATTEMPT_SCAN = 20;
  * A store that cannot be read gives no attempts rather than no brief.
  */
 export async function previousAttempts(
-  workItemId: string, excludeRunRef: string, opts: Pick<PlanOptions, 'reports' | 'changeVerdict'> = {},
+  workItemId: string, excludeRunRef: string, opts: Pick<PlanOptions, 'reports' | 'changeVerdict' | 'readsAttempt'> = {},
 ): Promise<BriefPreviousAttempt[]> {
   let reports: RunReport[];
   try {
@@ -147,6 +154,7 @@ export async function previousAttempts(
   for (const r of reports) {
     if (out.length >= MAX_PREVIOUS_ATTEMPTS) break;
     if (r.runRef === excludeRunRef) continue;
+    if (opts.readsAttempt && !(await opts.readsAttempt(r.runRef))) continue;
     let requested: string | null = null;
     if (r.outcome !== 'failed' && r.outcome !== 'cancelled') {
       if (!r.changes.changeRequestId) continue;
@@ -219,7 +227,8 @@ export async function freezeBrief(target: RunTarget, opts: PlanOptions = {}): Pr
   const store = opts.store ?? await defaultStore();
   const existing = await store.getBrief(target.run_ref);
   if (existing) return existing;
-  const brief = await composeRunBrief(target, { ...opts, store });
+  const readsAttempt = opts.readsAttempt ?? briefAudienceReader(target.run_ref);
+  const brief = await composeRunBrief(target, { ...opts, store, readsAttempt });
   try {
     await store.putBrief(brief);
   } catch (err) {

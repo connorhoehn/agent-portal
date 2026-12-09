@@ -14,6 +14,7 @@ import { ensureIndexed } from '../lib/search-index/registry.js';
 import { listMessageSearchRecords, MESSAGES_UNAVAILABLE, resolveMessageSearchRecord } from './message-search.js';
 import { BOT_ACL, KB_DOCUMENT_ACL, PEOPLE_ACL, PROPOSAL_ACL, RUN_REPORT_ACL, projectOrgiqRecord } from '../lib/search-index/orgiq.js';
 import { RUN_REPORT_READ_ACTION, RUN_REPORT_READ_ROLES } from '../lib/run-reports/types.js';
+import { runTextReader } from '../lib/run-text.js';
 import { parseQuestion, STOPWORDS, type ParsedQuestion } from '../lib/search-index/question.js';
 import { resolveQuestion, vocabulary, type AnswerReason, type ResolveContext } from '../lib/search-index/resolve.js';
 import type { SearchDoc } from '../lib/search-index/types.js';
@@ -250,6 +251,12 @@ export async function searchRecords(principal: PrincipalRef, opts: SearchOptions
   const resolutions = ctx ? await resolveQuestion(parsed, ctx) : [];
   resolutions.forEach(r => r.hits.forEach(h => keep(h.doc)));
 
+  // S-13: a run that was a job on someone's paired machine keeps its report's text for the people who read
+  // that job; for anyone else its doc (summary, obstacles) leaves the results and the related ring.
+  const readsRun = runTextReader(principal);
+  const withheld = async (d: SearchDoc): Promise<boolean> => d.type === 'run' && !(await readsRun(d.id));
+  for (const [key, d] of [...docs]) if (await withheld(d)) docs.delete(key);
+
   const records = new Map<string, RecordingSearchRecord>();
   const text = new Map<string, string>();
   const edges: SearchEdge[] = [];
@@ -330,7 +337,7 @@ export async function searchRecords(principal: PrincipalRef, opts: SearchOptions
   const relatedEdges = relatedDocs.map(n => ({ id: n.edge.id, source: n.edge.source, target: n.edge.target, label: n.edge.label }));
   for (const n of relatedDocs) {
     const key = searchKey(n.doc as unknown as SearchRef);
-    if (!records.has(key) && (n.doc.acl == null || allowedAcls.includes(n.doc.acl)) && (!opts.scope || scoped.has(key))) records.set(key, docRecord(n.doc));
+    if (!records.has(key) && !(await withheld(n.doc)) && (n.doc.acl == null || allowedAcls.includes(n.doc.acl)) && (!opts.scope || scoped.has(key))) records.set(key, docRecord(n.doc));
   }
   const allEdges = [...new Map([...validEdges, ...relatedEdges].filter(e => records.has(e.source) && records.has(e.target)).map(e => [e.id, e])).values()];
   const neighbors = new Set<string>();

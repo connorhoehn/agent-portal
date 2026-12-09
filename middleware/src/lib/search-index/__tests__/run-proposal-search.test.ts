@@ -65,3 +65,25 @@ test('a new run report is searchable on the next query without a rebuild', async
   expect((await found('sme', 'quokkaplex', 'run')).map((r) => r.id)).toEqual(['run-xyz-1']);
   expect(await found('member', 'quokkaplex', 'run')).toEqual([]);
 });
+
+test("S-13: a machine job's run is found only by its requester, the machine's owner and the everyone's-runs roles; a job store that errors hides it", async () => {
+  const { enqueueJob } = await import('../../../providers/agent-jobs.js');
+  const agentJobs = await import('../../../providers/agent-jobs.js');
+  const job = await enqueueJob({ kind: 'local:task', title: 'Tidy notes', createdBy: 'u-asker', payload: { nodeId: 'node-operator-thinkpad', prompt: 'p' } });
+  const base = (await runReportStore().listReports({ limit: 1 })).items[0]!;
+  await runReportStore().putReport({ ...base, runRef: job!.id, summary: 'Rotated the zorblequent signing key', endedAt: '2099-01-02T00:00:00.000Z' });
+  const { noteSearchWrite } = await import('../writes.js');
+  await noteSearchWrite({ type: 'run', id: job!.id });
+  const ids = async (who: { sub: string; tenant: string; role: string }) => {
+    const res = await searchRecords(who, { q: 'zorblequent' });
+    return { ids: res.results.filter((r) => r.type === 'run').map((r) => r.id), count: res.counts['run'] ?? 0 };
+  };
+  expect(await ids(as('program-owner'))).toEqual({ ids: [], count: 0 });
+  expect(await ids(as('sme'))).toEqual({ ids: [], count: 0 });
+  for (const who of [{ ...as('program-owner'), sub: 'u-asker' }, { ...as('sme'), sub: 'u-operator' }, as('org-leader')]) {
+    expect((await ids(who)).ids).toEqual([job!.id]);
+  }
+  jest.spyOn(agentJobs, 'getJob').mockRejectedValue(new Error('queue store down'));
+  expect((await ids({ ...as('program-owner'), sub: 'u-asker' })).ids).toEqual([]);
+  jest.restoreAllMocks();
+});

@@ -36,6 +36,10 @@ import request from '../../test-support/http.js';
 import { SERVICE_AUTH_HEADER, signServiceRequest } from '@connorhoehn/service-runtime';
 import { LAB_CALLBACK_SERVICE_AUTH, SERVICE_NONCE_HEADER, captureRawBody, resetServiceNonceCache } from '../../lib/service-auth.js';
 import { createSessionBriefsRouter } from '../session-briefs.js';
+import { readsRunTextInProduction } from '../../lib/run-text.js';
+import * as agentJobs from '../../providers/agent-jobs.js';
+import { enqueueJob } from '../../providers/agent-jobs.js';
+import { mockGetNode } from '../../mock/local-compute.js';
 import { RUN_TOKEN_HEADER, mintRunToken } from '../../lib/run-token.js';
 import { errorHandler } from '../../lib/async-handler.js';
 import { briefLibraryOf, loadSkillLibrary, assembleBrief, type RunbookStore } from '../../lib/runbooks/index.js';
@@ -280,5 +284,100 @@ describe("S-13: a machine job's brief and report stay with the people who read i
     const reader = appWithJobText(USERS.member!, (ref) => ref === 'job-machine');
     expect((await request(reader).get('/api/runs/job-machine/brief')).status).toBe(200);
     expect((await request(reader).get('/api/runs/job-machine/report')).body.report.summary).toBe('Private output.');
+  });
+});
+
+// S-13 through the production rule (lib/run-text.ts), not a stub: a real machine job in the mock queue,
+// asked for by one person on another person's paired machine.
+describe("S-13, production rule: a machine job's text leaves the server only for its requester, the machine's owner and the everyone's-runs roles", () => {
+  const OWNER = { sub: 'u-operator', role: 'sme', tenant: 'orgiq', personId: 'p-900' } as TestUser; // owns node-operator-thinkpad in the mock
+  const SECRET_TEXT = 'Private machine output';
+  let jobId: string;
+
+  function appWithRule(user: TestUser) {
+    const app = express();
+    app.use((req, _res, next) => {
+      (req as unknown as { session: unknown }).session = { sub: user.sub, role: user.role, tenant: user.tenant, grants: { [user.tenant]: [user.role] }, iat: 0 };
+      next();
+    });
+    app.use('/api', createSessionBriefsRouter({ store: () => store, reports: () => reports, readsRunText: readsRunTextInProduction }));
+    app.use(errorHandler);
+    return app;
+  }
+
+  beforeEach(async () => {
+    const node = mockGetNode('node-operator-thinkpad');
+    expect(node?.ownerId).toBe(OWNER.sub);
+    const job = await enqueueJob({ kind: 'local:task', title: 'Tidy notes', createdBy: USERS.smeAuth!.sub, payload: { nodeId: node!.id, prompt: 'PRIVATE PROMPT', workItemId: 'wi-auth-1' } });
+    jobId = job!.id;
+    await freeze(jobId);
+    // The library moves on after the freeze, so the brief's frozen library differs from today's.
+    const sso = (await store.getRunbook('rb-sso-new-origin'))!;
+    await store.putRunbook({ ...sso, status: 'retired', updated_at: '2026-10-15T00:00:00.000Z' }, sso.updated_at);
+    await reports.putReport(report({ runRef: jobId, outcome: 'failed', endedAt: '2026-10-14T01:00:00.000Z', summary: SECRET_TEXT, obstacles: ['Private obstacle'] }));
+    await reports.putReport(report({ runRef: 'job-cloud-1', outcome: 'done', endedAt: '2026-10-13T01:00:00.000Z', summary: 'A cloud run, read by everyone on Work.' }));
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  const lists = ['/api/work-items/wi-auth-1/run-reports', '/api/initiatives/p-auth/run-reports'];
+  const refs = (res: { body: { reports: RunReport[] } }) => res.body.reports.map((r) => r.runRef);
+
+  it('another member is refused on /brief, /report and the runbook part, and the lists and the preview leave it out', async () => {
+    const app = appWithRule(USERS.member!);
+    for (const part of ['brief', 'report', 'runbooks/rb-sso-new-origin']) {
+      const res = await request(app).get(`/api/runs/${jobId}/${part}`);
+      expect(res.status).toBe(404);
+      expect(JSON.stringify(res.body)).not.toMatch(/Private/);
+    }
+    for (const url of lists) {
+      const res = await request(app).get(url);
+      expect(res.status).toBe(200);
+      expect(refs(res)).toEqual(['job-cloud-1']);
+      expect(JSON.stringify(res.body)).not.toMatch(/Private/);
+    }
+    const preview = await request(app).get('/api/work-items/wi-auth-1/brief-preview');
+    expect(preview.status).toBe(200);
+    expect(JSON.stringify(preview.body)).not.toMatch(/Private/);
+  });
+
+  it("another member's /skills is the library a run with no brief gets, not the frozen one", async () => {
+    const app = appWithRule(USERS.member!);
+    const unknown = await request(app).get('/api/runs/job-never-ran/skills');
+    const kept = await request(app).get(`/api/runs/${jobId}/skills`);
+    expect(kept.status).toBe(200);
+    expect(kept.body.sha256).toBe(unknown.body.sha256);
+    expect(kept.body.skills.map((k: { name: string }) => k.name)).not.toContain('rb-sso-new-origin');
+    const asRequester = await request(appWithRule(USERS.smeAuth!)).get(`/api/runs/${jobId}/skills`);
+    expect(asRequester.body.skills.map((k: { name: string }) => k.name)).toContain('rb-sso-new-origin');
+  });
+
+  it("the requester, the machine's owner and an everyone's-runs role are served everywhere", async () => {
+    for (const user of [USERS.smeAuth!, OWNER, USERS.leader!]) {
+      const app = appWithRule(user);
+      expect((await request(app).get(`/api/runs/${jobId}/brief`)).status).toBe(200);
+      expect((await request(app).get(`/api/runs/${jobId}/report`)).body.report.summary).toBe(SECRET_TEXT);
+      expect((await request(app).get(`/api/runs/${jobId}/runbooks/rb-sso-new-origin`)).status).toBe(200);
+      for (const url of lists) expect(refs(await request(app).get(url))).toEqual([jobId, 'job-cloud-1']);
+      const preview = await request(app).get('/api/work-items/wi-auth-1/brief-preview');
+      expect(JSON.stringify(preview.body.previous_attempts)).toMatch(/Private machine output/);
+    }
+  });
+
+  it('a job store that errors refuses (fails closed), even the requester', async () => {
+    jest.spyOn(agentJobs, 'getJob').mockRejectedValue(new Error('queue store down'));
+    const app = appWithRule(USERS.smeAuth!);
+    expect((await request(app).get(`/api/runs/${jobId}/brief`)).status).toBe(404);
+    expect((await request(app).get(`/api/runs/${jobId}/report`)).status).toBe(404);
+    for (const url of lists) expect(refs(await request(app).get(url))).not.toContain(jobId);
+  });
+
+  it("a frozen brief carries an earlier machine job's attempt only to a run whose people already read it", async () => {
+    // A cloud run of the same item: its brief is read by everyone on Work, so the machine job's attempt stays out.
+    const cloud = await freezeBrief({ run_ref: 'job-cloud-2', box: 'devbox', work_item_id: 'wi-auth-1' }, { store, reports });
+    expect(cloud.markdown).not.toMatch(/Private/);
+    // The requester again on the same machine: both people already read it.
+    const again = await enqueueJob({ kind: 'local:task', title: 'Tidy notes again', createdBy: USERS.smeAuth!.sub, payload: { nodeId: 'node-operator-thinkpad', prompt: 'p', workItemId: 'wi-auth-1' } });
+    const mine = await freezeBrief({ run_ref: again!.id, box: 'local', work_item_id: 'wi-auth-1' }, { store, reports });
+    expect(mine.markdown).toMatch(/Private machine output/);
   });
 });
