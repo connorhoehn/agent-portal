@@ -82,6 +82,12 @@
       "why": "The prompt CONTRACT columns (kind/tier/contract/owner_email/ eval_pass_rate) that sprint6's prompt_version_meta does not create. Same bug class as the sprint schemas above, but failing softer and so harder to spot: providers/prompt-library.ts `fetchAuroraMeta` SELECTs all five by name and swallows the error, so a cluster missing this ALTER does not 500 — the prompt library just silently degrades to \"Bedrock defaults\" with every tier and contract blank. Loads directly after the file that creates the table it alters."
     },
     {
+      "id": "prompt_retire_schema",
+      "file": "prompt_retire_schema.sql",
+      "kind": "repeatable",
+      "why": "Ledger W-7: adds 'retired' to prompt_version_meta's lifecycle CHECK. Without it POST /api/library/:id/retire fails the constraint off the mock. Loads after the file that creates the table and its inline CHECK; drop-and-add is idempotent."
+    },
+    {
       "id": "observability_approvals_schema",
       "file": "observability_approvals_schema.sql",
       "kind": "repeatable"

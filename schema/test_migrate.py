@@ -318,6 +318,28 @@ class ManifestTests(unittest.TestCase):
                     self.assertTrue((sm.SCHEMA_DIR / e[key]).is_file(), e[key])
         self.assertEqual(self.data['entries'][0]['file'], 'schema_migrations_schema.sql')
 
+    # A schema file outside the manifest is never loaded by a deploy (D-2: the
+    # retire status sat in an unregistered file). Each exception says why.
+    UNREGISTERED = {
+        'seed_demo_identities.sql': 'the demo cast; only apply_all_seed.py --with-demo-users applies it',
+        'design_reviews_schema.sql': 'a dormant contract: design reviews are stored in DynamoDB (middleware/src/lib/design-reviews)',
+    }
+
+    def test_every_schema_file_is_in_the_manifest_or_named_as_an_exception(self):
+        registered = {e[k] for e in self.data['entries'] for k in ('file', 'dry_run_file') if e.get(k)}
+        on_disk = {p.relative_to(sm.SCHEMA_DIR).as_posix() for p in sm.SCHEMA_DIR.rglob('*.sql')
+                   if 'tests' not in p.relative_to(sm.SCHEMA_DIR).parts}
+        missing = sorted(on_disk - registered - set(self.UNREGISTERED))
+        self.assertEqual(missing, [], 'register these in schema/manifest.json (or name them in UNREGISTERED with a reason)')
+        for name in self.UNREGISTERED:
+            self.assertIn(name, on_disk, f'{name} is gone: drop it from UNREGISTERED')
+            self.assertNotIn(name, registered, f'{name} is registered now: drop it from UNREGISTERED')
+
+    def test_the_retire_status_loads_after_the_table_it_alters(self):
+        files = sm.schema_files()
+        self.assertLess(files.index('observability_sprint6_prompt_history_schema.sql'),
+                        files.index('prompt_retire_schema.sql'))
+
     def test_both_loaders_read_the_manifest(self):
         import apply_all_seed
         import load_schema
