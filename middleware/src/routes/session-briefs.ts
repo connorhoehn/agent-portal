@@ -36,7 +36,7 @@ import type { RunReportStore } from '../lib/run-reports/store.js';
 import type { RunReport } from '../lib/run-reports/types.js';
 import {
   answerRunTextUnavailable, kindOfBrief, kindOfReport, readableReports, runTextForRequest, RunTextUnavailableError,
-  type RunKind, type RunTextReader,
+  type RunSaidArg, type RunTextReader,
 } from '../lib/run-text.js';
 import { readablePage } from '../lib/run-reports/readable-page.js';
 
@@ -106,13 +106,15 @@ function refuseRunToken(res: Response): void {
 export function createSessionBriefsRouter(deps: SessionBriefDeps): Router {
   const router = Router();
   // A box holding this run's token reads it; a person reads it unless it is a machine job's text kept from them (S-13).
-  const personReads = async (req: Request, res: Response, ref: string, kind: () => RunKind | Promise<RunKind>): Promise<boolean> =>
+  const personReads = async (req: Request, res: Response, ref: string, kind: () => RunSaidArg | Promise<RunSaidArg>): Promise<boolean> =>
     !!res.locals['machine'] || (await deps.runTextFor(req))(ref, await kind());
   // What a brief's run was, by its own records: the brief's box, else (a brief frozen before the box was
   // stamped) its report's executor, else nothing, which the rule withholds unless the job row says.
-  const briefKind = async (ref: string, brief: SessionBrief): Promise<RunKind> => {
+  const briefKind = async (ref: string, brief: SessionBrief): Promise<RunSaidArg> => {
     const said = kindOfBrief(brief);
-    if (said !== 'unknown') return said;
+    if (said.kind === 'cloud' || said.machine) return said;
+    // A machine brief frozen before its people were stamped: the reader looks for its report's record.
+    if (said.kind === 'machine') return 'machine';
     let report: RunReport | null;
     try { report = await (await reports()).getReport(ref); } catch (err) { throw new RunTextUnavailableError(err); }
     return report ? kindOfReport(report) : 'unknown';

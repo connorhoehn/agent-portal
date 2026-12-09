@@ -54,7 +54,7 @@ import {
 import { decideDryRunGate } from '../providers/promotions.js';
 
 import { readPipelineQueues } from '../lib/pipeline-queues.js';
-import { rerunAtSource, rerunsAtSource } from '../lib/pipelines-rerun.js';
+import { agentJobRerunRefusal, rerunAtSource, rerunsAtSource } from '../lib/pipelines-rerun.js';
 import { noteSearchWrite } from '../lib/search-index/writes.js';
 import { agentWorkQueueRow } from '../lib/pipeline-queue-defs.js';
 
@@ -175,7 +175,9 @@ export function runReadHandlers(scope: { contextTenant?: ContextTenant; viewer?:
     }),
     one: asyncHandler(async (req: Request, res: Response) => {
       const { p, run } = await findRun(req);
-      res.json({ run, artifacts: p.artifacts.filter((a) => a.runId === run.id) });
+      // AU-1: a failed agent job's Re-run is offered only to those the Retry would accept; the rest read why.
+      const rerunRefusal = await agentJobRerunRefusal(run, await livePipelinesSession(req).catch(() => null));
+      res.json({ run, artifacts: p.artifacts.filter((a) => a.runId === run.id), rerunRefusal });
     }),
     steps: asyncHandler(async (req: Request, res: Response) => {
       const { p, run } = await findRun(req);

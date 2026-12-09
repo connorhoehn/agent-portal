@@ -83,3 +83,26 @@ function answer(code: number, body: Record<string, unknown>, headers: Record<str
   if (code >= 300 || !newRunId) return { status: code >= 300 ? code : 502, body: code >= 300 ? body : { error: 'The run started but its id was not returned.' }, ...(Object.keys(headers).length ? { headers } : {}) };
   return { status: 202, body: { run: { id: newRunId }, started: body } };
 }
+
+/**
+ * AU-1: why this person may not re-run an agent job, in the words the Re-run would answer with, or
+ * null when they may (or it is not a failed or cancelled agent job). The same question the Retry
+ * asks (lib/job-authority.ts `jobVerbs`), so the page never offers a button the server refuses.
+ */
+export async function agentJobRerunRefusal(run: Run, session: Session | null): Promise<string | null> {
+  const c = run.context;
+  if (!(c.table === 'agent_jobs' && c.kind === 'agent') || (run.status !== 'failed' && run.status !== 'cancelled')) return null;
+  if (!session) return 'Sign in to re-run this job.';
+  const [{ getJob }, { jobVerbs }, { machineOfJob, readsJobText }, { getNode }] = await Promise.all([
+    import('../providers/agent-jobs.js'), import('./job-authority.js'), import('./machine-jobs.js'), import('../providers/local-compute.js'),
+  ]);
+  const job = await getJob(c.id).catch(() => null);
+  if (!job) return 'The job behind this run is no longer recorded, so it cannot be re-run from here.';
+  const ownerOf = async (nodeId: string) => (await getNode(nodeId).catch(() => null))?.ownerId ?? null;
+  const as = await sessionInTenant(session, 'orgiq', async (s) => (await jobVerbs(s, job, ownerOf)).mayRequeue);
+  if (as) return null;
+  if (machineOfJob(job) && !(await readsJobText(session, job, ownerOf))) {
+    return 'This job ran on a paired machine and a re-run carries its prompt: only the person who asked for it, the machine\'s owner or someone who reads everyone\'s runs can re-run it.';
+  }
+  return 'Only the person who asked for this job, or a steward of its initiative who starts runs, can re-run it.';
+}

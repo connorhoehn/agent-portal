@@ -198,8 +198,9 @@ export const applicationId = (runRef: string, runbookId: string): string =>
 
 async function serverFacts(input: RunEndInput): Promise<{
   workItemId: string | null; initiativeId: string | null; model: string | null; startedAt: string | null;
+  machineJob: RunReport['machineJob'];
 }> {
-  let job: { payload: Record<string, unknown>; startedAt: string | null; claimedAt: string | null; result: Record<string, unknown> | null } | null = null;
+  let job: { payload: Record<string, unknown>; createdBy: string | null; startedAt: string | null; claimedAt: string | null; result: Record<string, unknown> | null } | null = null;
   if (input.executor !== 'governed') {
     try { job = await (await import('../../providers/agent-jobs.js')).getJob(input.runRef); } catch { job = null; }
   }
@@ -209,6 +210,8 @@ async function serverFacts(input: RunEndInput): Promise<{
     initiativeId: input.initiativeId ?? str(job?.payload['initiativeId']),
     model: input.model ?? str(job?.result?.['model']) ?? str(job?.payload['model']),
     startedAt: input.startedAt ?? job?.startedAt ?? job?.claimedAt ?? null,
+    // AU-1: a machine job's people, from the server's own row, so the report keeps them after the queue forgets it.
+    machineJob: input.executor === 'local' ? await (await import('../run-text.js')).machineRecordOf(job) : null,
   };
 }
 
@@ -312,6 +315,7 @@ export async function recordRunEnd(input: RunEndInput, deps: RecordDeps = {}): P
       debrief: null,
       claudeSessionId: worker.claudeSessionId,
       briefId: brief?.id ?? null,
+      ...(facts.machineJob ? { machineJob: facts.machineJob } : {}),
       createdAt: now(),
     };
 

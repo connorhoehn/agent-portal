@@ -26,11 +26,13 @@ import { RunTimeline } from './RunTimeline';
 /** Read one run and its steps from a run API base (`/api/runs` or `/api/pipelines/runs`). */
 export function usePipelineRun(base: string, runId: string | null) {
   const url = runId ? runHref(base, runId) : null;
-  const one = useFetch<{ run: PipelineRun; artifacts: PipelineArtifact[] }>(url);
+  const one = useFetch<{ run: PipelineRun; artifacts: PipelineArtifact[]; rerunRefusal?: string | null }>(url);
   const steps = useFetch<{ steps: PipelineStep[] }>(url ? `${url}/steps` : null);
   return {
     run: one.data?.run ?? null,
     artifacts: one.data?.artifacts ?? [],
+    /** Why this person may not re-run it (the server's own answer), or null. */
+    rerunRefusal: one.data?.rerunRefusal ?? null,
     steps: steps.data?.steps ?? [],
     error: one.error ?? steps.error,
     loading: one.isLoading || steps.isLoading,

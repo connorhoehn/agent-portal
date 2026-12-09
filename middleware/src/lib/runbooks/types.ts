@@ -335,6 +335,12 @@ export interface SessionBrief {
    */
   box?: 'devbox' | 'local';
   /**
+   * AU-1: a machine job's people at freeze time, read from the server's own job row (lib/run-text.ts
+   * answers who reads the brief from it once the queue row is gone). Absent on cloud runs, previews
+   * and briefs frozen before it.
+   */
+  machine_job?: { requester: string | null; node_id: string; owner: string | null } | null;
+  /**
    * R8 (assembler v2): the org-wide skill library at freeze time — its sha, where
    * the box installs it, and every skill's version. Not rendered beyond the
    * one-line pointer; `lab applied` / `lab runbook` are checked against it.

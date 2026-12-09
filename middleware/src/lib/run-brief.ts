@@ -34,7 +34,7 @@ import { previewBriefWithPassedOver, type PassedOverRunbook, type PreviewDecisio
 import type { RunReport } from './run-reports/types.js';
 import type { RunReportStore } from './run-reports/store.js';
 import { mintRunToken } from './run-token.js';
-import { briefAudienceReader, kindOfReport, type RunTextReader } from './run-text.js';
+import { briefAudienceReader, kindOfReport, machineRecordOf, type RunTextReader } from './run-text.js';
 import { clock } from '../mock/core/clock.js';
 
 export interface RunTarget {
@@ -230,6 +230,12 @@ export async function freezeBrief(target: RunTarget, opts: PlanOptions = {}): Pr
   const readsAttempt = opts.readsAttempt ?? briefAudienceReader(target.run_ref);
   // The box is stamped on the record so the brief itself says whether it was a paired machine's run (lib/run-text.ts).
   const brief: SessionBrief = { ...(await composeRunBrief(target, { ...opts, store, readsAttempt })), box: target.box };
+  // AU-1: a machine job's people, read from the server's own job row at freeze time (never the target's caller).
+  if (target.box === 'local') {
+    const { getJob } = await import('../providers/agent-jobs.js');
+    const record = await machineRecordOf(await getJob(target.run_ref).catch(() => null));
+    if (record) brief.machine_job = { requester: record.requester, node_id: record.nodeId, owner: record.owner };
+  }
   try {
     await store.putBrief(brief);
   } catch (err) {

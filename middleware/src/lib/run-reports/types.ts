@@ -189,8 +189,24 @@ export interface RunReport {
   claudeSessionId?: string | null;
   /** The frozen brief this run was given, or null when none froze. */
   briefId: string | null;
+  /**
+   * AU-1: who a paired machine's job belonged to, read from the server's own job row when the
+   * report was stored (never from the worker or a client). lib/run-text.ts answers who reads the
+   * report from it once the queue row is gone. Absent on cloud runs and on reports stored before it.
+   */
+  machineJob?: RunMachineRecord | null;
   /** When the report was stored. */
   createdAt: string;
+}
+
+/** A machine job's people at the moment its report or brief was written (lib/run-text.ts). */
+export interface RunMachineRecord {
+  /** The session that asked for the job (its `createdBy`, a requeue's person), or null when none did. */
+  requester: string | null;
+  /** The paired machine the job was addressed to. */
+  nodeId: string;
+  /** That machine's owner then, or null when it was already gone. */
+  owner: string | null;
 }
 
 /**

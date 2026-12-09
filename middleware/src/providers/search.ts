@@ -257,7 +257,7 @@ export async function searchRecords(principal: PrincipalRef, opts: SearchOptions
   // The doc's executor facet is the report's own record of its kind (lib/run-text.ts); a rule that cannot be asked
   // leaves the run out (search answers its other kinds rather than failing whole).
   const readsRun = runTextReader(principal);
-  const kindOfDoc = (d: SearchDoc): RunKind => (d.facets['executor']?.[0] ? kindOfReport({ executor: d.facets['executor'][0] as RunExecutor }) : 'unknown');
+  const kindOfDoc = (d: SearchDoc): RunKind => (d.facets['executor']?.[0] ? kindOfReport({ executor: d.facets['executor'][0] as RunExecutor }).kind : 'unknown');
   const withheld = async (d: SearchDoc): Promise<boolean> => d.type === 'run' && !(await readsRun(d.id, kindOfDoc(d)).catch(() => false));
   for (const [key, d] of [...docs]) if (await withheld(d)) docs.delete(key);
 

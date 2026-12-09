@@ -66,7 +66,7 @@ export default function RunDetailPage({ apiBase = '/api/pipelines/runs', listPat
   const [cancelError, setCancelError] = useState<string | null>(null);
   const [cancelling, setCancelling] = useState(false);
   const runId = id ?? null;
-  const { run, artifacts, steps, error, loading, eventsUrl, refresh } = usePipelineRun(apiBase, runId);
+  const { run, artifacts, rerunRefusal, steps, error, loading, eventsUrl, refresh } = usePipelineRun(apiBase, runId);
   // PL-2: a failed or cancelled dry-run, bot run, agent job or assessment command is re-run here,
   // through its own start path and money checks; the new run opens in its place.
   const rerun = useDryRun((next) => navigate(runHref(listPath, next.id)), RERUN_PATH, RERUN_WORDS);
@@ -178,7 +178,7 @@ export default function RunDetailPage({ apiBase = '/api/pipelines/runs', listPat
                 <InlineAlert tone="warning" onDismiss={rerun.dismiss} data-testid="pipeline-run-rerun-confirm">{rerun.confirm.message}</InlineAlert>
               )}
               <Inline gap="sm" align="center">
-                {canRerun(run) && can('RunPipeline') && (
+                {canRerun(run) && can('RunPipeline') && !rerunRefusal && (
                   <Button size="sm" variant="primary" disabled={rerun.busy === run.id} data-testid="pipeline-run-rerun"
                     onClick={() => (rerun.confirm ? rerun.confirmNow() : rerun.start(run.id, run.context.title))}>
                     <PlayCircleIcon />{rerun.confirm ? 'Re-run anyway' : 'Re-run'}
@@ -189,6 +189,7 @@ export default function RunDetailPage({ apiBase = '/api/pipelines/runs', listPat
                 )}
               </Inline>
               {canRerun(run) && !can('RunPipeline') && <MetaLine size="xs" tone="secondary" items={['An author or operator re-runs it.']} />}
+              {canRerun(run) && can('RunPipeline') && rerunRefusal && <MetaLine size="xs" tone="secondary" items={[rerunRefusal]} data-testid="pipeline-run-rerun-refused" />}
             </Stack>
           </DetailSection>
         )}
