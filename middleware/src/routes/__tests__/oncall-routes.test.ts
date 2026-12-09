@@ -29,14 +29,18 @@ jest.mock('../../providers/aurora.js', () => ({ exec: jest.fn() }));
 // Pins the LIVE SQL path (`config.mock.aurora === false`), same convention as
 // cost-routes.test.ts / cost-mock-branch.test.ts.
 jest.mock('../../config.js', () => ({
-  config: { region: 'us-east-1', mock: { aurora: false } },
+  config: { region: 'us-east-1', mock: { aurora: false }, auth: { policyStoreId: undefined }, cognito: null },
 }));
+// The mount guard (lib/mount-guards.ts viewObs) answers from the real Cedar seeds.
+jest.mock('../../lib/role-registry.js', () => ({ roleRegistry: () => jest.requireActual('../../test-support/seed-roles').seedRoleRegistry() }));
 
 import express from 'express';
 import request from '../../test-support/http.js';
 import { oncallRouter } from '../oncall.js';
 import { errorHandler } from '../../lib/async-handler.js';
 import { exec } from '../../providers/aurora.js';
+import { viewObs } from '../../lib/mount-guards.js';
+import { guardedApp, withoutDemoIdentity } from '../../test-support/guarded-app.js';
 
 const execMock = exec as unknown as jest.Mock;
 const sqlOf = (call: number): string => String(execMock.mock.calls[call]![0]);
@@ -457,5 +461,38 @@ describe('GET /recent-events', () => {
 
     const junk = await request(app).get('/api/observability/oncall/recent-events?limit=abc');
     expect((junk.body.events as unknown[]).length).toBeGreaterThan(1);
+  });
+});
+
+// The guard lives at the mount (index.ts → lib/mount-guards.ts viewObs), so these cases mount the
+// router behind that same chain. Every orgiq seed role holds ViewObservability (member as an
+// all-hands read), so the action leg is shown with a seed role that lacks it presented as orgiq.
+describe('GET /timeline behind the mount guard', () => {
+  const as = (session: Record<string, unknown> | null) => guardedApp(BASE, viewObs, oncallRouter, session);
+
+  it('403s another tenant\'s session, even one whose role holds ViewObservability, and runs no query', async () => {
+    const res = await request(as({ sub: 'u-pl', role: 'program-lead', tenant: 'assessment' })).get('/api/observability/oncall/timeline');
+    expect(res.status).toBe(403);
+    expect(execMock).not.toHaveBeenCalled();
+  });
+
+  it('403s an orgiq session whose role lacks ViewObservability', async () => {
+    const res = await request(as({ sub: 'u-x', role: 'assessor', tenant: 'orgiq' })).get('/api/observability/oncall/timeline');
+    expect(res.status).toBe(403);
+    expect(res.body).toMatchObject({ error: 'Forbidden', action: 'ViewObservability' });
+    expect(execMock).not.toHaveBeenCalled();
+  });
+
+  it('401s a request with no session', async () => {
+    const res = await withoutDemoIdentity(() => request(as(null)).get('/api/observability/oncall/timeline'));
+    expect(res.status).toBe(401);
+    expect(execMock).not.toHaveBeenCalled();
+  });
+
+  it('serves an orgiq member the timeline', async () => {
+    routeExec({ approvalsAgg: [{ pending: '0', oldest_age_s: null }] });
+    const res = await request(as({ sub: 'u-m', role: 'member', tenant: 'orgiq' })).get('/api/observability/oncall/timeline');
+    expect(res.status).toBe(200);
+    expect(Object.keys(res.body).sort()).toEqual(['activeAlarms', 'buckets', 'deployMarkers']);
   });
 });

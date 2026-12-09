@@ -150,6 +150,7 @@ import { botsRouter } from './routes/bots.js';
 import { mockControlRouter } from './routes/mock-control.js';
 import { assertMockRestartAdopted, completeMockRestartReplay, mockRestartSnapshot, assertMockRestartIdleDirectors, consumeMockRestartHandoff } from './mock/restart-state.js';
 import { requireAction, requireTenant, readForRolesElseAction, requireSession, resolveSession } from './lib/authz.js';
+import { viewObs, scoresGuard, ingestGuard } from './lib/mount-guards.js';
 import { HARNESS_RUNNER_SERVICE_AUTH, captureRawBody, serviceAuthOr } from './lib/service-auth.js';
 import { initScheduler } from './lib/ingest-scheduler.js';
 import { initBotScheduler } from './lib/bot-scheduler.js';
@@ -218,10 +219,9 @@ setGrantsResolver(async (id) => {
 });
 app.use(sessionMiddleware());
 
-// Observability read floor: orgiq tenant + ViewObservability. Declared here
-// (not beside its first API mount) so the harness/prompt-versions mounts above
-// the /api/observability block can share it.
-const viewObs = [requireTenant('orgiq'), requireAction('ViewObservability')];
+// Observability read floor: orgiq tenant + ViewObservability (`viewObs`, from
+// lib/mount-guards.ts so the route tests mount the same chain), shared by the
+// harness/prompt-versions mounts and the /api/observability block below.
 
 // AUTH_DEMO_MODE hands every cookie-less visitor an admin-capable demo
 // identity, so it may only ride beside INSECURE_DEV_MODE outside production;
@@ -348,7 +348,7 @@ app.use('/api/roster', requireTenant('orgiq'), requireSession('Roster'), rosterR
 // leadership data: ViewLeaderboard, held only by org-leader / hr-admin / admin.
 // Tenant guard alone previously let any orgiq member — and any anonymous
 // caller — read it.
-app.use('/api/scores', requireTenant('orgiq'), requireAction('ViewLeaderboard'), scoresRouter);
+app.use('/api/scores', scoresGuard, scoresRouter);
 // The knowledge base belongs to the orgiq tenant; scope it to that tenant.
 app.use('/api/knowledge-base', requireTenant('orgiq'), knowledgeBaseRouter);
 // KB Registry admin — CRUD + async provisioning for multi-KB support.
@@ -468,7 +468,7 @@ app.use('/api/initiative-decks', requireTenant('orgiq'), initiativeDecksRouter);
 // Ingest — reading jobs/storage/crawl status is operational visibility that the
 // Knowledge page surfaces to org-leaders; starting crawls, editing schedules and
 // other mutations still require ManageIngest (hr-admin).
-app.use('/api/ingest', requireTenant('orgiq'), readForRolesElseAction(['org-leader', 'hr-admin'], 'ManageIngest'), ingestRouter);
+app.use('/api/ingest', ingestGuard, ingestRouter);
 // Connected sources — credentials for Confluence/Jira/GitHub. Gated as an
 // ingestion decision, because that is what connecting a source is.
 app.use('/api/connections', requireAction('ManageIngest'), connectionsRouter);

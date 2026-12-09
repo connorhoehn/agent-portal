@@ -23,14 +23,18 @@ jest.mock('../../providers/aurora.js', () => ({ exec: jest.fn() }));
 // drift.ts pulls EMBEDDING_DIMENSIONS from lib/embedding.js, which reaches
 // config.ts and its `import.meta` — unloadable under the CJS test build.
 jest.mock('../../config.js', () => ({
-  config: { region: 'us-east-1', mock: { aurora: false } },
+  config: { region: 'us-east-1', mock: { aurora: false }, auth: { policyStoreId: undefined }, cognito: null },
 }));
+// The mount guard (lib/mount-guards.ts viewObs) answers from the real Cedar seeds.
+jest.mock('../../lib/role-registry.js', () => ({ roleRegistry: () => jest.requireActual('../../test-support/seed-roles').seedRoleRegistry() }));
 
 import express from 'express';
 import request from '../../test-support/http.js';
 import { driftRouter } from '../drift.js';
 import { errorHandler } from '../../lib/async-handler.js';
 import { exec } from '../../providers/aurora.js';
+import { viewObs } from '../../lib/mount-guards.js';
+import { guardedApp, withoutDemoIdentity } from '../../test-support/guarded-app.js';
 
 const execMock = exec as unknown as jest.Mock;
 
@@ -319,5 +323,38 @@ describe('GET /neighbors/:invocationId', () => {
     expect(res.body).toEqual({
       neighbors: [], degraded: true, error: 'invalid input syntax for type uuid',
     });
+  });
+});
+
+// The guard lives at the mount (index.ts → lib/mount-guards.ts viewObs), so these cases mount the
+// router behind that same chain. Every orgiq seed role holds ViewObservability (member as an
+// all-hands read), so the action leg is shown with a seed role that lacks it presented as orgiq.
+describe('GET /outliers behind the mount guard', () => {
+  const as = (session: Record<string, unknown> | null) => guardedApp('/api/observability/drift', viewObs, driftRouter, session);
+
+  it('403s another tenant\'s session, even one whose role holds ViewObservability, and runs no query', async () => {
+    const res = await request(as({ sub: 'u-la', role: 'lead-assessor', tenant: 'assessment' })).get('/api/observability/drift/outliers');
+    expect(res.status).toBe(403);
+    expect(execMock).not.toHaveBeenCalled();
+  });
+
+  it('403s an orgiq session whose role lacks ViewObservability', async () => {
+    const res = await request(as({ sub: 'u-x', role: 'assessor', tenant: 'orgiq' })).get('/api/observability/drift/outliers');
+    expect(res.status).toBe(403);
+    expect(res.body).toMatchObject({ error: 'Forbidden', action: 'ViewObservability' });
+    expect(execMock).not.toHaveBeenCalled();
+  });
+
+  it('401s a request with no session', async () => {
+    const res = await withoutDemoIdentity(() => request(as(null)).get('/api/observability/drift/outliers'));
+    expect(res.status).toBe(401);
+    expect(execMock).not.toHaveBeenCalled();
+  });
+
+  it('serves an orgiq member the outliers', async () => {
+    execMock.mockResolvedValue([]);
+    const res = await request(as({ sub: 'u-m', role: 'member', tenant: 'orgiq' })).get('/api/observability/drift/outliers');
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ outliers: [] });
   });
 });

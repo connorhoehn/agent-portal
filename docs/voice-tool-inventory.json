@@ -3,6 +3,7 @@
   "routes": "middleware/src/mock/core/wire/snapshots/routes.json",
   "writes": "middleware/src/mock/core/wire/snapshots/writes.json",
   "index": "middleware/src/index.ts",
+  "mountGuards": "middleware/src/lib/mount-guards.ts",
   "routesDir": "middleware/src/routes",
   "seeds": "middleware/seeds/roles",
   "schema": "middleware/seeds/schema.json",

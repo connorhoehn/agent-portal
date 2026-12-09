@@ -28,6 +28,10 @@ jest.mock('../../providers/index.js', () => ({
 }));
 jest.mock('../../providers/scores-history.js', () => ({ getPersonHistory: jest.fn() }));
 jest.mock('../../lib/score-analysis.js', () => ({ analyzeScores: jest.fn() }));
+// The mount guard (lib/mount-guards.ts scoresGuard) reaches lib/authz.js: config's `import.meta`
+// is unloadable under the CJS test build, and open-mode authz answers from the real Cedar seeds.
+jest.mock('../../config.js', () => ({ config: { region: 'us-east-1', mock: {}, auth: { policyStoreId: undefined }, cognito: null } }));
+jest.mock('../../lib/role-registry.js', () => ({ roleRegistry: () => jest.requireActual('../../test-support/seed-roles').seedRoleRegistry() }));
 
 import express from 'express';
 import request from '../../test-support/http.js';
@@ -36,6 +40,8 @@ import { errorHandler } from '../../lib/async-handler.js';
 import { aurora } from '../../providers/index.js';
 import { getPersonHistory } from '../../providers/scores-history.js';
 import { analyzeScores } from '../../lib/score-analysis.js';
+import { scoresGuard } from '../../lib/mount-guards.js';
+import { guardedApp, withoutDemoIdentity } from '../../test-support/guarded-app.js';
 
 const a = aurora as unknown as Record<string, jest.Mock>;
 const historyMock = getPersonHistory as unknown as jest.Mock;
@@ -282,5 +288,37 @@ describe('POST /api/scores/analysis', () => {
     const res = await request(buildApp()).post('/api/scores/analysis').send({});
     expect(res.status).toBe(503);
     expect(res.body.error).toBe('Code Interpreter not configured');
+  });
+});
+
+// The guard lives at the mount (index.ts → lib/mount-guards.ts scoresGuard): ViewLeaderboard,
+// which the seeds give org-leader and hr-admin only. These cases mount the router behind that chain.
+describe('GET /api/scores/leaderboard behind the mount guard', () => {
+  const as = (session: Record<string, unknown> | null) => guardedApp('/api/scores', scoresGuard, scoresRouter, session);
+
+  it('403s another tenant\'s session and reads nothing', async () => {
+    const res = await request(as({ sub: 'u-pl', role: 'program-lead', tenant: 'assessment' })).get('/api/scores/leaderboard');
+    expect(res.status).toBe(403);
+    expect(a['getLeaderboard']).not.toHaveBeenCalled();
+  });
+
+  it('403s an orgiq member, who does not hold ViewLeaderboard', async () => {
+    const res = await request(as({ sub: 'u-m', role: 'member', tenant: 'orgiq' })).get('/api/scores/leaderboard');
+    expect(res.status).toBe(403);
+    expect(res.body).toMatchObject({ error: 'Forbidden', action: 'ViewLeaderboard' });
+    expect(a['getLeaderboard']).not.toHaveBeenCalled();
+  });
+
+  it('401s a request with no session', async () => {
+    const res = await withoutDemoIdentity(() => request(as(null)).get('/api/scores/leaderboard'));
+    expect(res.status).toBe(401);
+    expect(a['getLeaderboard']).not.toHaveBeenCalled();
+  });
+
+  it('serves an org-leader the leaderboard', async () => {
+    a['getLeaderboard']!.mockResolvedValue({ entries: [ENTRY], total: 1, mostRecentScoredAt: '2026-08-01T00:00:00Z' });
+    const res = await request(as({ sub: 'u-ol', role: 'org-leader', tenant: 'orgiq' })).get('/api/scores/leaderboard');
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ entries: [ENTRY], total: 1, mostRecentScoredAt: '2026-08-01T00:00:00Z' });
   });
 });

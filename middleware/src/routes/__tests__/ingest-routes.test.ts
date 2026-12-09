@@ -29,8 +29,12 @@ jest.mock('../../config.js', () => ({
     region: 'us-east-1',
     foundation: { documentsBucket: 'orgiq-documents-test' },
     mock: { aurora: false },
+    auth: { policyStoreId: undefined },
+    cognito: null,
   },
 }));
+// The mount guard (lib/mount-guards.ts ingestGuard) answers from the real Cedar seeds.
+jest.mock('../../lib/role-registry.js', () => ({ roleRegistry: () => jest.requireActual('../../test-support/seed-roles').seedRoleRegistry() }));
 jest.mock('../../providers/knowledge-base.js', () => ({
   getKb: jest.fn(), lookupKb: jest.fn(), listDataSources: jest.fn(),
   listIngestionJobs: jest.fn(), getIngestionJob: jest.fn(), startIngestionJob: jest.fn(),
@@ -64,6 +68,8 @@ import express from 'express';
 import request from '../../test-support/http.js';
 import { ingestRouter } from '../ingest.js';
 import { errorHandler } from '../../lib/async-handler.js';
+import { ingestGuard } from '../../lib/mount-guards.js';
+import { guardedApp, withoutDemoIdentity } from '../../test-support/guarded-app.js';
 import {
   lookupKb, listDataSources, listIngestionJobs, getIngestionJob,
   uploadDocument, getIngestStats, triggerKbSyncForCrawl,
@@ -568,6 +574,38 @@ describe('GET /api/ingest/crawl/:id/manifest', () => {
   it('404s an unknown crawl', async () => {
     m(getCrawl).mockReturnValue(undefined);
     expect((await request(buildApp()).get('/api/ingest/crawl/cr-x/manifest')).status).toBe(404);
+  });
+
+  // The guard lives at the mount (index.ts → lib/mount-guards.ts ingestGuard): a GET is open to
+  // org-leader and hr-admin, anything else needs ManageIngest (hr-admin in the seeds).
+  describe('behind the mount guard', () => {
+    const as = (session: Record<string, unknown> | null) => guardedApp('/api/ingest', ingestGuard, ingestRouter, session);
+    beforeEach(() => { m(getCrawl).mockReturnValue(crawlSession()); });
+
+    it('403s another tenant\'s session and never reads the crawl', async () => {
+      const res = await request(as({ sub: 'u-pl', role: 'program-lead', tenant: 'assessment' })).get('/api/ingest/crawl/cr-1/manifest');
+      expect(res.status).toBe(403);
+      expect(getCrawl).not.toHaveBeenCalled();
+    });
+
+    it('403s an orgiq member, who is neither a reader role nor holds ManageIngest', async () => {
+      const res = await request(as({ sub: 'u-m', role: 'member', tenant: 'orgiq' })).get('/api/ingest/crawl/cr-1/manifest');
+      expect(res.status).toBe(403);
+      expect(res.body).toMatchObject({ error: 'Forbidden', action: 'ManageIngest' });
+      expect(getCrawl).not.toHaveBeenCalled();
+    });
+
+    it('401s a request with no session', async () => {
+      const res = await withoutDemoIdentity(() => request(as(null)).get('/api/ingest/crawl/cr-1/manifest'));
+      expect(res.status).toBe(401);
+      expect(getCrawl).not.toHaveBeenCalled();
+    });
+
+    it('serves an org-leader the manifest', async () => {
+      const res = await request(as({ sub: 'u-ol', role: 'org-leader', tenant: 'orgiq' })).get('/api/ingest/crawl/cr-1/manifest');
+      expect(res.status).toBe(200);
+      expect(res.body).toMatchObject({ crawlId: 'cr-1', pageCount: 1, prefix: 'crawled/cr-1', bucket: 'orgiq-documents-test' });
+    });
   });
 });
 

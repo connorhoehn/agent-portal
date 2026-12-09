@@ -51,6 +51,7 @@ const PATHS = {
   routes: 'middleware/src/mock/core/wire/snapshots/routes.json',
   writes: 'middleware/src/mock/core/wire/snapshots/writes.json',
   index: 'middleware/src/index.ts',
+  mountGuards: 'middleware/src/lib/mount-guards.ts',
   routesDir: 'middleware/src/routes',
   seeds: 'middleware/seeds/roles',
   schema: 'middleware/seeds/schema.json',
@@ -215,7 +216,8 @@ function parseGate(expr, consts, depth = 0) {
 function parseIndex() {
   const raw = read(PATHS.index);
   const src = stripComments(raw);
-  const consts = constTable(src);
+  // index.ts's own consts plus the shared guard chains it imports (lib/mount-guards.ts).
+  const consts = { ...constTable(stripComments(read(PATHS.mountGuards))), ...constTable(src) };
   const imports = {};                     // router variable -> routes file
   for (const m of src.matchAll(/import\s*\{([^}]+)\}\s*from\s*'\.\/routes\/([\w-]+)\.js'/g)) {
     for (const name of m[1].split(',').map((s) => s.trim()).filter(Boolean)) imports[name] = `src/routes/${m[2]}.ts`;
