@@ -287,6 +287,9 @@ services:
       - SKIP_AUTH=${SOCIAL_PLATFORM_SKIP_AUTH:-true}
       # platform-api refuses SKIP_AUTH without this explicit dev flag (and never in production).
       - INSECURE_DEV_MODE=${SOCIAL_PLATFORM_SKIP_AUTH:-true}
+      # platform-api listens on the container's network address, and refuses the bypass
+      # there without this second flag (the gateway above sets it too). Local profile only.
+      - INSECURE_DEV_MODE_ALLOW_NETWORK_BIND=${SOCIAL_PLATFORM_SKIP_AUTH:-true}
       - NODE_ENV=development
       # The secret the middleware's token bridge signs with — its dev
       # fallback by default. A forged/expired OrgIQ token is refused (401)

@@ -48,6 +48,9 @@ const composeEnv = { ...process.env,
   SOCIAL_DOCUMENT_GRANT_KEY_ID: saved.keyId, SOCIAL_DOCUMENT_GRANT_PUBLIC_KEY: saved.publicKey,
   SOCIAL_DOCUMENT_POLICY_SECRET: saved.policySecret,
   SOCIAL_DOCUMENT_SESSION_EPOCH_URL: `http://host.docker.internal:${bffPort}/internal/document-grants/session`,
+  // platform-api asks the same middleware who may enter a lobby: without this it asked
+  // :3001 whatever ORGIQ_BFF_PORT said, so a middleware on another port never admitted anyone.
+  SOCIAL_LOBBY_AUTHORITY_URL: process.env.SOCIAL_LOBBY_AUTHORITY_URL || `http://host.docker.internal:${bffPort}/api/realtime/lobby-access`,
   // platform-api reaches the SFU on the host by default: this profile runs no
   // `social-sfu` container (media through it is unproven), and the compose
   // default `http://social-sfu:3901` made every call 502 ("Lost the call").
