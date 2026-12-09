@@ -118,4 +118,5 @@ test('a release that would stand on a simulated eval never reads as a plain pass
   assert.equal(readinessHint({ ok: true, basis: 'model' }), 'shippable at this tier');
   assert.match(readinessHint({ ok: true, basis: 'simulated' })!, /development only, on a simulated eval/);
   assert.equal(readinessHint({ ok: false, reason: 'no owner' }), 'no owner');
+  assert.match(readinessHint({ ok: false, reason: 'no owner', rollbackAllowed: true })!, /live before, so going back to it is allowed/);
 });

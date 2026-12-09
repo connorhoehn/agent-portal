@@ -144,7 +144,8 @@ export function sendReleaseRefusal(res: Response, gate: GateOutcome, action: str
   res.status(409).json({
     ok: false,
     code: 'release_refused',
-    error: `${action}: version ${gate.version} cannot be released: ${gate.reason ?? 'a release check is unmet'}; nothing written`,
+    // Every unmet check, in the checklist's order, so a person sees all of what to fix at once.
+    error: `${action}: version ${gate.version} cannot be released: ${gate.unmet.map((c) => c.detail ?? c.label).join('; ')}. Nothing was written.`,
     promptId: gate.promptId,
     version: gate.version,
     unmet: gate.unmet.map((c) => ({ id: c.id, label: c.label, ...(c.detail ? { detail: c.detail } : {}) })),

@@ -19,7 +19,7 @@ import {
 } from '../lib/record-actions/library-actions.js';
 import { dispatchInto } from '../lib/record-actions/dispatch.js';
 import { contractDrift } from '../lib/prompt-contract.js';
-import { releaseGate } from '../lib/prompt-release-gate.js';
+import { releaseGate, wasLiveBefore } from '../lib/prompt-release-gate.js';
 import { evalSource } from '../providers/prompt-evals.js';
 
 export const libraryRouter: Router = Router();
@@ -76,6 +76,9 @@ libraryRouter.get('/:id', asyncHandler(async (req, res) => {
       // What a release of this version would stand on, and what the last one did.
       basis: gate.basis,
       releaseBasis: gate.meta?.releaseBasis ?? null,
+      // Live before (promoted or superseded): going back to it is a rollback,
+      // which the writes allow whatever the checks say.
+      rollbackAllowed: wasLiveBefore(gate.meta),
       gate: gate.checks,
       // Named so the drawer can show the checklist rather than one verdict —
       // "not shippable" is far less useful than "not shippable BECAUSE".

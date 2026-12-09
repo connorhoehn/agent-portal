@@ -164,7 +164,10 @@ export function readinessRows(r: {
 }
 
 /** The readiness heading's hint: the verdict, saying so when it stands on a simulated eval. */
-export function readinessHint(r: { ok: boolean; reason?: string; basis?: 'model' | 'simulated' | null }): string | undefined {
+export function readinessHint(r: {
+  ok: boolean; reason?: string; basis?: 'model' | 'simulated' | null; rollbackAllowed?: boolean;
+}): string | undefined {
+  if (!r.ok && r.rollbackAllowed) return `not releasable as a new version (${r.reason ?? 'a check is unmet'}); it was live before, so going back to it is allowed`;
   if (!r.ok) return r.reason;
   return r.basis === 'simulated'
     ? 'releasable here in development only, on a simulated eval; a release is recorded as that'

@@ -30,6 +30,22 @@ function agentParam(v: string | string[] | undefined): string {
   return a;
 }
 
+// Two people releasing at once: each agent's pointer writes run one at a
+// time in this process, and each reads the pointers inside its turn, so the
+// second sees the first's candidate and is refused ("already the candidate")
+// instead of overwriting it. SSM has no conditional put; across replicas the
+// last write wins (the pointer is one parameter per agent, written by one
+// operator role).
+const agentTurns = new Map<string, Promise<unknown>>();
+function inTurn<T>(agent: string, work: () => Promise<T>): Promise<T> {
+  const prev = agentTurns.get(agent) ?? Promise.resolve();
+  const next = prev.then(work, work);
+  const settled = next.catch(() => undefined);
+  agentTurns.set(agent, settled);
+  void settled.then(() => { if (agentTurns.get(agent) === settled) agentTurns.delete(agent); });
+  return next;
+}
+
 async function finish(plan: PointerPlan, res: import('express').Response, gate?: GateOutcome): Promise<void> {
   if (plan.refused) { res.status(409).json({ ok: false, error: plan.refused, plan }); return; }
   if (gate && !gate.ok && !wasLiveBefore(gate.meta)) { sendReleaseRefusal(res, gate, plan.action); return; }
@@ -58,21 +74,28 @@ promptPointersRouter.post('/:agent/candidate', requireAction('ManageCanary'), as
   const version = typeof body.version === 'number' ? String(body.version) : typeof body.version === 'string' ? body.version.trim() : '';
   if (!version) throw new ValidationError('version required');
   if (body.weight !== undefined && typeof body.weight !== 'number') throw new ValidationError('weight must be a number');
-  const current = await readPointers(agent);
-  const promptId = typeof body.promptId === 'string' && body.promptId ? body.promptId : (current.live?.promptId ?? await findPromptId(agent));
-  if (!promptId) { res.status(404).json({ ok: false, error: `no prompt found for agent "${agent}"` }); return; }
-  const plan = planCandidate({ agent, current, promptId, version, ...(body.weight !== undefined ? { weight: body.weight as number } : {}) });
-  await finish(plan, res, plan.refused ? undefined : await releaseGate(promptId, version));
+  await inTurn(agent, async () => {
+    const current = await readPointers(agent);
+    const promptId = typeof body.promptId === 'string' && body.promptId ? body.promptId : (current.live?.promptId ?? await findPromptId(agent));
+    if (!promptId) { res.status(404).json({ ok: false, error: `no prompt found for agent "${agent}"` }); return; }
+    const plan = planCandidate({ agent, current, promptId, version, ...(body.weight !== undefined ? { weight: body.weight as number } : {}) });
+    await finish(plan, res, plan.refused ? undefined : await releaseGate(promptId, version));
+  });
 }));
 
 promptPointersRouter.post('/:agent/promote', requireAction('ManageCanary'), asyncHandler(async (req, res) => {
   const agent = agentParam(req.params['agent']);
-  const plan = planPromote({ agent, current: await readPointers(agent) });
-  const cand = plan.refused ? undefined : plan.writes[0]?.pointer;
-  await finish(plan, res, cand ? await releaseGate(cand.promptId, cand.version) : undefined);
+  await inTurn(agent, async () => {
+    // The gate is asked again here, on the version's facts NOW: a rate
+    // recorded, replaced or typed over since the candidate was set, or a
+    // sign-off withdrawn, decides this write.
+    const plan = planPromote({ agent, current: await readPointers(agent) });
+    const cand = plan.refused ? undefined : plan.writes[0]?.pointer;
+    await finish(plan, res, cand ? await releaseGate(cand.promptId, cand.version) : undefined);
+  });
 }));
 
 promptPointersRouter.post('/:agent/rollback', requireAction('ManageCanary'), asyncHandler(async (req, res) => {
   const agent = agentParam(req.params['agent']);
-  await finish(planRollback({ agent, current: await readPointers(agent) }), res);
+  await inTurn(agent, async () => finish(planRollback({ agent, current: await readPointers(agent) }), res));
 }));

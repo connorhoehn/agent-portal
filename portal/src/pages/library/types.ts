@@ -75,6 +75,8 @@ export interface Readiness {
   basis?: 'model' | 'simulated' | null;
   /** What the last release of this version stood on. */
   releaseBasis?: 'model' | 'simulated' | null;
+  /** The version was live before, so going back to it is a rollback the writes allow. */
+  rollbackAllowed?: boolean;
 }
 
 export interface AssetDetail {
