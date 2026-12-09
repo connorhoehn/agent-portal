@@ -124,6 +124,7 @@ import { promptHistoryRouter } from './routes/prompt-history.js';
 import { promptPointersRouter } from './routes/prompt-pointers.js';
 import { workItemsRouter } from './routes/work-items.js';
 import { workDocumentsRouter } from './routes/work-documents.js';
+import { workDocumentStudioRouter } from './routes/work-document-studio.js';
 import { workGraphRouter } from './routes/work-graph.js';
 import { kbAdminRouter } from './routes/kb-admin.js';
 import { gatewayProxyRouter } from './routes/gateway-proxy.js';
@@ -331,6 +332,7 @@ app.use('/api/library/evals', requireTenant('orgiq'), requireSession('ViewLibrar
 // DispatchAgentRun so board writes need the marketplace authority, not
 // merely a seat in the tenant.
 app.use('/api/saved-searches', savedSearchesRouter);
+app.use('/api/graph', requireTenant('orgiq'), workDocumentStudioRouter);
 app.use('/api/graph', requireTenant('orgiq'), workDocumentsRouter);
 app.use('/api/graph', requireTenant('orgiq'), workItemsRouter);
 // The activity/work graph: each part is

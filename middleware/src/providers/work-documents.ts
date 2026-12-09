@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { config } from '../config.js';
 import { clock, defineFixture } from '../mock/core/index.js';
 import { kbDocumentRows } from '../mock/knowledge-base.js';
+import { SEEDED_PAGES } from '../mock/document-studio-pages.js';
 import { AppError } from '../lib/async-handler.js';
 import { exec } from './aurora.js';
 import type { IngestedDoc } from './knowledge-base.js';
@@ -144,6 +145,9 @@ function seededWorkspaceDocuments(): WorkspaceDocumentRow[] {
     { id: 'wdoc-0d7a4e93-2c5b-4f18-9e3a-7b6c1d2e8f05', projectId: 'p-auth-migration', workItemId: 'wi-auth-e1-s3',
       title: 'Session hygiene: cookie lifecycle on a tenant switch', kind: 'whiteboard', markdown: '', scene: '', createdBy: 'u-nora',
       createdAt: clock.daysAgo(4), updatedAt: clock.daysAgo(2) },
+    // The document studio's story (mock/document-studio-pages.ts): a page at each stage on the initiatives with open or recent calls.
+    ...SEEDED_PAGES.map((page): WorkspaceDocumentRow => ({ id: page.id, projectId: page.projectId, workItemId: page.workItemId, title: page.title, kind: 'page',
+      markdown: page.markdown, scene: '', createdBy: page.createdBy, createdAt: clock.daysAgo(page.ageDays), updatedAt: clock.hoursAgo(page.ageDays * 6 + 2) })),
   ];
 }
 export const workspaceDocuments = defineFixture<WorkspaceDocumentRow>({ key: 'work-documents',

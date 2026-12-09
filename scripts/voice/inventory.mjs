@@ -303,7 +303,7 @@ const FAMILY_BY_FILE = {
   'access.ts': 'access', 'access-requests-quick.ts': 'access',
   'budgets.ts': 'budgets', 'user-budgets.ts': 'budgets', 'grants.ts': 'budgets', 'me-spend.ts': 'budgets', 'spend-report.ts': 'budgets', 'ops-switches.ts': 'budgets', 'cost.ts': 'budgets', 'money.ts': 'budgets',
   'identity.ts': 'identity', 'auth.ts': 'identity', 'session.ts': 'session',
-  'work-documents.ts': 'documents', 'assessment-document-workflows.ts': 'documents', 'assessment-document-source.ts': 'documents',
+  'work-documents.ts': 'documents', 'work-document-studio.ts': 'documents', 'assessment-document-workflows.ts': 'documents', 'assessment-document-source.ts': 'documents',
   'assessment-document-proposals.ts': 'documents', 'assessment-canvas.ts': 'documents', 'internal-document-grants.ts': 'documents',
   'social-deck.ts': 'documents', 'initiative-decks.ts': 'documents', 'pipeline-decks.ts': 'documents', 'assessment-decks.ts': 'documents',
   'knowledge-base.ts': 'knowledge', 'kb-admin.ts': 'knowledge', 'ingest.ts': 'knowledge', 'connections.ts': 'knowledge', 'drop.ts': 'knowledge',
@@ -569,6 +569,7 @@ export const V2_RULES = [
   [/^POST \/api\/graph\/(work-items\/:[^/]+|projects\/:[^/]+\/discussion)\/comments$/, 'not-yet', 'create', 'a comment (ViewWorkItems)'],
   [/^(POST|PUT|PATCH|DELETE) \/api\/graph\/work-items\/:[^/]+\/(criteria|decisions|documents|runbook-pins)/, 'never', null, 'acceptance criteria, decisions, document links and runbook pins are edited on the item'],
   // G55: creating a blank page or whiteboard (a title, no content) is `create`; what is written in it stays in the editor.
+  [/^POST \/api\/graph\/projects\/:[^/]+\/workspace-documents\/draft$/, 'not-yet', 'create', 'a page drafted from an instruction (the document studio); the voice could ask for one'],
   [/^(PUT|PATCH|DELETE) \/api\/graph\/projects\/:[^/]+\/workspace-documents|^(POST|PUT|PATCH|DELETE) \/api\/graph\/documents/, 'never', null, 'document content'],
   // Ledger CO-2: the initiative's typed record actions. The composer proposes and applies them; each applied
   // operation goes through the route above it already has (work items, decisions, PATCH /projects/:id).

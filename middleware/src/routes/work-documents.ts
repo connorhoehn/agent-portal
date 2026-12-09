@@ -11,6 +11,8 @@ import {
   listWorkDocuments, listWorkspaceDocuments, searchDocumentRecords, unlinkWorkDocument, updateWorkspaceDocument, type WorkspaceDocumentKind,
 } from '../providers/work-documents.js';
 import type { Session } from '../lib/session.js';
+import { noteSaved } from '../lib/document-studio.js';
+import { getUser } from '../providers/identity.js';
 
 export const workDocumentsRouter = Router();
 function id(value: unknown): string {
@@ -97,6 +99,8 @@ workDocumentsRouter.put('/documents/:documentId', asyncHandler(async (req, res) 
     ...(fields.scene !== undefined ? { scene: fields.scene } : {}) });
   await pageAuthority(session);
   if (!updated) throw new AppError(404, 'Workspace document is no longer available');
+  // The studio's history: a checkpoint per ten minutes of writing (lib/document-studio.ts noteSaved).
+  if (updated.kind === 'page' && fields.markdown !== undefined) noteSaved(updated.id, { title: updated.title, markdown: updated.markdown, authorName: (await getUser(session.sub).catch(() => null))?.displayName ?? 'Someone' });
   void notifyWorkGraphChanged(page.projectId, 'work-document');
   res.set('Cache-Control', 'no-store').json({ document: workspaceRecord(updated) });
 }));
