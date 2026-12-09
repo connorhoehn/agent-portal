@@ -20,7 +20,7 @@ import { setInterviewsStore } from '../../store-select.js';
 import type { Interview, InterviewState } from '../../types.js';
 import { padChannel } from '../channel.js';
 import { closeMiloPadGrant, miloPadClaims, mintMiloPadToken, openMiloPadGrant } from '../milo-seat.js';
-import { atEnd, MILO_CARET, MILO_TYPE_CHUNKS, ownGatewayUrl, setMiloWriterDeps, typingChunks, writeIntoPad } from '../milo-writer.js';
+import { atEnd, MILO_CARET, MILO_TYPE_CHUNKS, MILO_TYPE_GAP_MS, ownGatewayUrl, setMiloWriterDeps, typingChunks, writeIntoPad } from '../milo-writer.js';
 import { Awareness, applyAwarenessUpdate } from 'y-protocols/awareness';
 
 const SECRET = 'test-realtime-secret';
@@ -92,6 +92,16 @@ async function hugosPad(): Promise<{ text: Y.Text; doc: Y.Doc; frames: Frame[] }
   return { text: doc.getText('code'), doc, frames };
 }
 
+/**
+ * Hugo types, and the gateway confirms it (`crdt:persisted` for his update): only then does a writer that joins see it. A fixed
+ * sleep here raced the gateway under load (audit E-10): the writer synced an empty pad and its result text missed Hugo's code.
+ */
+async function typeAndConfirm(hugo: { text: Y.Text; doc: Y.Doc; frames: Frame[] }, s: string): Promise<void> {
+  const seen = hugo.frames.length;
+  hugo.doc.transact(() => hugo.text.insert(hugo.text.length, s));
+  await until(() => hugo.frames.slice(seen).some((f) => f.type === 'crdt:persisted'), 'the gateway confirming Hugo\'s edit');
+}
+
 /** A raw socket with a Milo token: its frames, once open (or the refusal of the upgrade). */
 async function miloSocket(claim: { interviewId: string; grant: string }): Promise<{ ws: WebSocket; frames: Frame[] } | 'refused'> {
   const token = await mintMiloPadToken(claim, SECRET);
@@ -107,8 +117,10 @@ async function miloSocket(claim: { interviewId: string; grant: string }): Promis
 }
 
 describe('Milo writing into a pad', () => {
+  // At Milo's own gap (150 ms), not 20: the gateway coalesces updates inside a 10 ms window, and a busy event loop fired 20 ms
+  // gaps together, so Hugo heard three pieces, not four (audit E-10).
   it('types a block in chunks with its named caret at the end of what is typed, then takes the caret away', async () => {
-    setMiloWriterDeps({ gatewayUrl: () => `ws://127.0.0.1:${port}${REALTIME_GATEWAY_PATH}`, secret: () => SECRET, syncMs: 3000, planMs: 3000, writeMs: 3000, typeGapMs: 20 });
+    setMiloWriterDeps({ gatewayUrl: () => `ws://127.0.0.1:${port}${REALTIME_GATEWAY_PATH}`, secret: () => SECRET, syncMs: 3000, planMs: 3000, writeMs: 3000, typeGapMs: MILO_TYPE_GAP_MS });
     const hugo = await hugosPad();
     const versions: string[] = [];
     hugo.text.observe(() => versions.push(hugo.text.toString()));
@@ -120,16 +132,23 @@ describe('Milo writing into a pad', () => {
     const growing = versions.filter((v) => v.includes('# case 0'));
     expect(growing.length).toBeGreaterThanOrEqual(MILO_TYPE_CHUNKS);
     // Milo's caret: named Milo, at the end of what was typed, then gone.
-    await until(() => hugo.frames.filter((f) => f.type === 'crdt:awareness').length >= 2, 'Milo\'s caret frames');
-    const seen = new Awareness(new Y.Doc());
-    const states: Array<Record<string, unknown> | null> = [];
-    for (const f of hugo.frames.filter((x) => x.type === 'crdt:awareness')) {
-      const items = (f as { updates?: Array<{ update: string }>; update?: string }).updates ?? [{ update: (f as { update: string }).update }];
-      for (const it of items) {
-        applyAwarenessUpdate(seen, new Uint8Array(Buffer.from(it.update, 'base64')), 'gateway');
-        states.push([...seen.getStates().values()].find((st) => (st as { user?: { name?: string } }).user?.name === 'Milo') as Record<string, unknown> ?? null);
+    // Milo's state after each awareness frame Hugo has heard. The caret's removal is the writer's last frame and can still be in
+    // flight when the write resolves, so this waits for it rather than reading the frames once (audit E-10).
+    const miloStates = (): Array<Record<string, unknown> | null> => {
+      const seen = new Awareness(new Y.Doc());
+      const out: Array<Record<string, unknown> | null> = [];
+      for (const f of hugo.frames.filter((x) => x.type === 'crdt:awareness')) {
+        const items = (f as { updates?: Array<{ update: string }>; update?: string }).updates ?? [{ update: (f as { update: string }).update }];
+        for (const it of items) {
+          applyAwarenessUpdate(seen, new Uint8Array(Buffer.from(it.update, 'base64')), 'gateway');
+          out.push([...seen.getStates().values()].find((st) => (st as { user?: { name?: string } }).user?.name === 'Milo') as Record<string, unknown> ?? null);
+        }
       }
-    }
+      seen.destroy();
+      return out;
+    };
+    await until(() => { const st = miloStates(); return st.some((x) => x !== null) && st.at(-1) === null; }, 'Milo\'s caret shown, then taken away');
+    const states = miloStates();
     const milo = states.find((st) => st !== null) as { user: { name: string }; cursor: { anchor: unknown } } | undefined;
     expect(milo?.user.name).toBe(MILO_CARET.name);
     const at = Y.createAbsolutePositionFromRelativePosition(Y.createRelativePositionFromJSON(milo!.cursor.anchor), hugo.doc);
@@ -141,9 +160,7 @@ describe('Milo writing into a pad', () => {
 
   it('a write that fails after some chunks were typed takes them out again, keeps what others typed, and says what was typed (review 1, item 4)', async () => {
     const hugo = await hugosPad();
-    hugo.doc.transact(() => hugo.text.insert(hugo.text.length, 'def f():\n    pass\n'));
-    await until(() => true, 'nothing');
-    await new Promise((r) => setTimeout(r, 300));
+    await typeAndConfirm(hugo, 'def f():\n    pass\n');
     const before = hugo.text.toString();
     // The write's bound ends after the third chunk (writeMs + 4 gaps = 150 ms; three chunks, at 0, 100 and 200 ms).
     setMiloWriterDeps({ gatewayUrl: () => `ws://127.0.0.1:${port}${REALTIME_GATEWAY_PATH}`, secret: () => SECRET, syncMs: 3000, planMs: 3000, writeMs: -250, typeGapMs: 100 });
@@ -156,15 +173,15 @@ describe('Milo writing into a pad', () => {
     if (out.ok || !out.typed) return;
     expect(out.typed.inserted).toBeGreaterThan(0);
     expect(out.typed.inserted).toBeLessThan(atEnd(block)(before)!.text.length);
-    expect(typedSeen).toBe(true);
+    // Hugo's socket hears Milo's chunks on its own schedule; the writer's result does not wait for it.
+    await until(() => typedSeen, 'Milo\'s typed chunks reaching Hugo\'s pad');
     await until(() => hugo.text.toString() === before, 'the typed part taken out of Hugo\'s pad');
     expect(out.typed.text).toBe(before);
   });
 
   it('appends its block at the end of what a person typed, and the person\'s pad shows it', async () => {
     const hugo = await hugosPad();
-    hugo.doc.transact(() => hugo.text.insert(hugo.text.length, 'def two_sum(nums, target):\n    pass\n'));
-    await new Promise((r) => setTimeout(r, 300));
+    await typeAndConfirm(hugo, 'def two_sum(nums, target):\n    pass\n');
     let seen = '';
     const out = await writeIntoPad(ROUND, async ({ text, language }) => { seen = text; await new Promise((r) => setTimeout(r, 50)); return atEnd(`# Test cases from Milo (${language})\n`); });
     expect(out.ok).toBe(true);

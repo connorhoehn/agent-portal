@@ -24,11 +24,10 @@
 // reset the very world the guest stands in. Then: a staff session against the guest routes, and the guest
 // after the recruiter revokes the link. Expiry and the flag are in interviews-invite.test.ts (they need the
 // clock and the environment of a process this test does not own).
-import { spawn, type ChildProcess } from 'node:child_process';
-import { mkdtempSync, readFileSync } from 'node:fs';
+import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { createServer } from 'node:net';
 import { join } from 'node:path';
+import { spawnMockServer, type MockServer } from '../../test-support/spawn-mock-server.js';
 import { enumerateRoutes } from '../../mock/core/wire/routes.js';
 import { TWITTER_QUESTIONS, TWITTER_RED_FLAGS } from '../../mock/interviews-design-twitter.js';
 
@@ -75,36 +74,8 @@ const ROUNDS_3_TO_6 = [
 ];
 
 /** dev:mock's environment, read from package.json as the journeys read it. */
-function devMockEnv(): Record<string, string> {
-  const script = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')).scripts['dev:mock'] as string;
-  const env: Record<string, string> = {};
-  for (const tok of script.split(/\s+/)) {
-    const m = /^([A-Z_][A-Z0-9_]*)=(.*)$/.exec(tok);
-    if (!m) break;
-    env[m[1]!] = m[2]!;
-  }
-  return env;
-}
-
-const freePort = (): Promise<number> => new Promise((resolve, reject) => {
-  const s = createServer();
-  s.once('error', reject);
-  s.listen(0, '127.0.0.1', () => { const { port } = s.address() as { port: number }; s.close(() => resolve(port)); });
-});
-
-let child: ChildProcess | null = null;
+let server: MockServer | null = null;
 let base = '';
-let log = '';
-
-async function up(deadlineMs: number): Promise<boolean> {
-  const until = Date.now() + deadlineMs;
-  while (Date.now() < until) {
-    if (child?.exitCode !== null && child?.exitCode !== undefined) return false;
-    try { if ((await fetch(`${base}/api/health`)).status < 500) return true; } catch { /* not yet */ }
-    await new Promise((r) => setTimeout(r, 500));
-  }
-  return false;
-}
 
 /** The seed's rounds are tomorrow and later; this sweep is about the routes, so the waiting room is held open (C-30). */
 async function holdDoorOpen(): Promise<void> {
@@ -113,20 +84,11 @@ async function holdDoorOpen(): Promise<void> {
 }
 
 beforeAll(async () => {
-  const port = await freePort();
-  base = `http://127.0.0.1:${port}`;
-  child = spawn(process.execPath, [join(ROOT, 'node_modules', '.bin', 'tsx'), 'src/index.ts'], {
-    cwd: ROOT, detached: true, stdio: ['ignore', 'pipe', 'pipe'],
-    env: { ...process.env, ...devMockEnv(), PORT: String(port), MOCK_PERSIST_PAIRINGS: '0', MOCK_VOICE: '1', MEETING_ASSISTANT_ENABLED: 'true', VOICE_LOG_DIR: mkdtempSync(join(tmpdir(), 'guest-sweep-voice-')), JEST_WORKER_ID: '' },
-  });
-  child.stdout?.on('data', (d: Buffer) => { log = (log + d.toString()).slice(-4000); });
-  child.stderr?.on('data', (d: Buffer) => { log = (log + d.toString()).slice(-4000); });
-  if (!(await up(120_000))) throw new Error(`the server did not come up: ${log.slice(-1500)}`);
+  server = await spawnMockServer(ROOT, { MOCK_PERSIST_PAIRINGS: '0', MOCK_VOICE: '1', MEETING_ASSISTANT_ENABLED: 'true', VOICE_LOG_DIR: mkdtempSync(join(tmpdir(), 'guest-sweep-voice-')) }, { bootMs: 120_000 });
+  base = server.base;
 }, 150_000);
 
-afterAll(() => {
-  if (child?.pid) { try { process.kill(-child.pid, 'SIGTERM'); } catch { /* gone */ } }
-});
+afterAll(() => { server?.stop(); });
 
 type Answer = { status: number; body: string };
 async function call(method: string, path: string, cookie: string | null, body?: unknown): Promise<Answer> {
