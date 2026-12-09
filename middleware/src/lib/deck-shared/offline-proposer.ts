@@ -117,7 +117,7 @@ const ICON_BY_WORD: ReadonlyArray<[RegExp, string]> = [
   [/test|check|review|audit|verif/i, 'list-checks'], [/plan|roadmap|milestone|phase/i, 'milestone'], [/learn|train|skill/i, 'graduation-cap'],
   [/idea|insight|theme|why/i, 'lightbulb'], [/code|build|engineer|api/i, 'code'], [/talk|chat|message|feedback|interview/i, 'message-square'],
 ];
-const iconFor = (text: string, i: number): string => ICON_BY_WORD.find(([re]) => re.test(text))?.[1] ?? (['target', 'lightbulb', 'rocket', 'users', 'flag'][i % 5]!);
+export const iconFor = (text: string, i: number): string => ICON_BY_WORD.find(([re]) => re.test(text))?.[1] ?? (['target', 'lightbulb', 'rocket', 'users', 'flag'][i % 5]!);
 
 /** A bullet as a titled item: the words before its colon or dash, or its first few words. */
 function asItem(bullet: string, i: number): { title: string; text?: string; icon: string } {
