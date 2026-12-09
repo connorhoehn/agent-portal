@@ -10,8 +10,28 @@
 // ACCESS_CONTRACT_STORE is set, so the ordinary run is untouched. Modules are
 // imported inside the hooks, after the test file's own jest.mock calls.
 import { randomBytes } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 
 const which = (process.env['ACCESS_CONTRACT_STORE'] ?? '').trim();
+
+// Suites that open their own AccessRowStore in every test (and break it on purpose) cannot also
+// have this file's store under them: its afterEach would read back a store the test replaced, or
+// retry a write the test made conflict. They are named here, and the name only counts while the
+// file still drives a real store itself, on both backends.
+const OWNS_THE_STORE: Record<string, string> = {
+  'src/lib/access/__tests__/access-store.test.ts':
+    'the store\'s own suite: each test opens a MemoryAccessRowStore, and a DynamoAccessRowStore when ACCESS_DYNAMODB_ENDPOINT is set',
+};
+function ownsTheStore(): boolean {
+  const path = (expect.getState().testPath ?? '').replace(/\\/g, '/');
+  const key = Object.keys(OWNS_THE_STORE).find((k) => path.endsWith(`/${k}`));
+  if (!key) return false;
+  const src = readFileSync(path, 'utf8');
+  for (const must of ['useAccessRowStore(', 'new MemoryAccessRowStore(', 'new DynamoAccessRowStore(']) {
+    if (!src.includes(must)) throw new Error(`access store contract: ${key} is listed as owning the store but no longer calls ${must}`);
+  }
+  return true;
+}
 
 type Snap = Record<string, Array<{ row: unknown }>>;
 const canon = (rows: readonly unknown[], key: (r: unknown) => string) =>
@@ -19,8 +39,11 @@ const canon = (rows: readonly unknown[], key: (r: unknown) => string) =>
 
 if (which === 'memory' || which === 'dynamo') {
   let close: (() => Promise<void>) | null = null;
+  let own = false;
 
   beforeAll(async () => {
+    own = ownsTheStore();
+    if (own) return;
     const tables = await import('../lib/access/tables.js');
     if (which === 'memory') {
       const { MemoryAccessRowStore } = await import('../lib/access/store.js');
@@ -36,6 +59,7 @@ if (which === 'memory' || which === 'dynamo') {
   }, 30_000);
 
   afterEach(async () => {
+    if (own) return;
     const tables = await import('../lib/access/tables.js');
     const { ACCESS_TABLE_NAMES, accessRowKey } = await import('../lib/access/store.js');
     const t = tables.durableAccessTables();
@@ -52,6 +76,7 @@ if (which === 'memory' || which === 'dynamo') {
   }, 30_000);
 
   afterAll(async () => {
+    if (own) return;
     const tables = await import('../lib/access/tables.js');
     tables.useMockAccessTables();
     await close?.();
