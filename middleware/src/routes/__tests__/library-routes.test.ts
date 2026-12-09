@@ -26,10 +26,12 @@ jest.mock('../../providers/prompt-library.js', () => ({
 }));
 // The gate is Cedar's (ManageCanary); here it lets every request through, so what is pinned is the route's own checks.
 // The real gates (for /actions below) read config; a mock config keeps the store off.
-jest.mock('../../config.js', () => ({ config: { auth: { policyStoreId: undefined, cognito: null }, cognito: { portalOrigin: '' }, mock: { aurora: true } } }));
+jest.mock('../../config.js', () => ({ config: { auth: { policyStoreId: undefined, cognito: null }, cognito: { portalOrigin: '' }, mock: { aurora: true, agentcore: true } } }));
 jest.mock('../../lib/authz.js', () => ({ requireAction: () => (_req: unknown, _res: unknown, next: () => void) => next() }));
 
 import express from 'express';
+import { fixtureRegistry } from '../../mock/core/index.js';
+import { mockPatchLifecycle } from '../../mock/prompt-pointers.js';
 import request from '../../test-support/http.js';
 import { libraryRouter } from '../library.js';
 import { errorHandler } from '../../lib/async-handler.js';
@@ -112,17 +114,26 @@ describe('GET /api/library', () => {
 });
 
 describe('GET /api/library/:id', () => {
+  // The rate and its source are read from the version's own meta row (the
+  // offline `prompt-lifecycle` store), as every release write reads it (AU-3).
+  const savedDev = process.env['INSECURE_DEV_MODE'];
+  beforeEach(() => { fixtureRegistry.resetAll(); process.env['INSECURE_DEV_MODE'] = 'false'; });
+  afterAll(() => { process.env['INSECURE_DEV_MODE'] = savedDev; });
+
   it('ships the asset, a computed readiness checklist, and its neighbours', async () => {
     getMock.mockResolvedValue(asset());
+    mockPatchLifecycle('asset-1', '3', { evalPassRate: 0.95, evalSource: 'simulated' });
     relatedMock.mockResolvedValue([{ asset: asset({ id: 'asset-2' }), score: 0.4, reason: 'shared tag: supervisor' }]);
 
     const res = await request(buildApp()).get('/api/library/asset-1');
     expect(res.status).toBe(200);
     expect(Object.keys(res.body).sort()).toEqual(['asset', 'readiness', 'related']);
     expect(Object.keys(res.body.readiness.checks).sort()).toEqual([
-      'contractComplete', 'evalPassRate', 'evalSource', 'evaluated', 'guardrailBound', 'hasOwner', 'signoffs', 'undeclared',
+      'contractComplete', 'evalPassRate', 'evalRateSource', 'evalSource', 'evaluated', 'guardrailBound', 'hasOwner', 'signoffs', 'undeclared',
     ]);
-    // Every other check is met, but on the mock the 95% came from simulated outputs, so it releases nothing (ledger P-23).
+    // Every other check is met, but the 95% came from simulated outputs, so outside development it releases nothing (AU-3).
+    expect(res.body.readiness.gate.filter((c: { met: boolean }) => !c.met).map((c: { id: string }) => c.id)).toEqual(['eval_source']);
+    expect(res.body.readiness.checks.evalRateSource).toBe('simulated');
     expect(res.body.readiness.ok).toBe(false);
     expect(res.body.readiness.reason).toMatch(/simulated/);
     expect(res.body.readiness.checks.evalSource).toBe('simulated');
@@ -137,7 +148,7 @@ describe('GET /api/library/:id', () => {
 
   it('judges at the ASSET\'s tier, not the contract\'s stale copy of it', async () => {
     // An endpoint asset with no owner is NOT shippable. If the contract's
-    // `tier: 'sandbox'` were honoured, decideDeploy would wave it through —
+    // `tier: 'sandbox'` were honoured, the release gate would wave it through —
     // the one failure a release gate must never have.
     getMock.mockResolvedValue(asset({ ownerName: null }));
     const res = await request(buildApp()).get('/api/library/asset-1');
@@ -161,6 +172,7 @@ describe('GET /api/library/:id', () => {
   it('reports a missing eval baseline as unevaluated, not as a pass rate of 0', async () => {
     getMock.mockResolvedValue(asset({ evalPassRate: null }));
     const res = await request(buildApp()).get('/api/library/asset-1');
+    expect(res.body.readiness.reason).toMatch(/no eval rate is recorded/);
     expect(res.body.readiness.checks.evaluated).toBe(false);
     expect(res.body.readiness.checks.evalPassRate).toBeNull();
   });

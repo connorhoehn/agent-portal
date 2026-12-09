@@ -9,16 +9,15 @@
 // they return data and never touch AWS. Offline (`config.mock.agentcore` /
 // `config.mock.aurora`) the IO goes to `mock/prompt-pointers.ts`.
 
-import { evalSource } from '../providers/prompt-evals.js';
 import {
   SSMClient, GetParametersCommand, PutParameterCommand, DeleteParameterCommand,
 } from '@aws-sdk/client-ssm';
 import { BedrockAgentClient, GetPromptCommand, ListPromptsCommand } from '@aws-sdk/client-bedrock-agent';
 import { config } from '../config.js';
 import { exec } from '../providers/aurora.js';
-import { findMockPrompt, MOCK_PROMPT_LIBRARY } from '../mock/canary-library.js';
+import { MOCK_PROMPT_LIBRARY } from '../mock/canary-library.js';
 import {
-  mockGetLifecycle, mockReadPointers, mockSetLifecycle, mockWritePointers, type PointerRef,
+  mockReadPointers, mockSetLifecycle, mockWritePointers, type PointerRef,
 } from '../mock/prompt-pointers.js';
 
 export type LifecycleStatus = 'draft' | 'published' | 'deployed' | 'promoted' | 'rolled_back' | 'superseded';
@@ -37,8 +36,6 @@ export interface PointerPlan {
 
 export const PREFIX = 'orgiq';
 export const DEFAULT_CANDIDATE_WEIGHT = 10;
-/** The eval pass-rate bar, the same 80 % `decideDeploy` uses. */
-export const EVAL_FLOOR = 0.8;
 export const AGENT_RE = /^[a-z][a-z0-9-]{0,39}$/;
 const ID_RE = /^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/;
 const VERSION_RE = /^[1-9]\d*$/;
@@ -75,8 +72,10 @@ function deployable(version: string, what: string): string | undefined {
   return undefined;
 }
 
+/** The pointer plan's own refusals (shape, conflicts). The release gate
+ *  (lib/prompt-release-gate.ts) is asked by the route, after these. */
 export function planCandidate(input: {
-  agent: string; current: CurrentPointers; promptId: string; version: string; weight?: number; gate: GateResult;
+  agent: string; current: CurrentPointers; promptId: string; version: string; weight?: number;
 }): PointerPlan {
   const weight = input.weight ?? DEFAULT_CANDIDATE_WEIGHT;
   const base = { action: 'candidate' as const, agent: input.agent, writes: [], deletes: [], transitions: [], notes: [] };
@@ -84,7 +83,6 @@ export function planCandidate(input: {
   if (bad) return { ...base, refused: bad };
   if (!ID_RE.test(input.promptId)) return { ...base, refused: `candidate: "${input.promptId}" is not a prompt id` };
   if (!Number.isInteger(weight) || weight < 1 || weight > 100) return { ...base, refused: `candidate: weight must be 1–100 (got ${weight})` };
-  if (!input.gate.passed) return { ...base, refused: `candidate: version ${input.version} did not pass the offline gate: ${input.gate.reason}; nothing written` };
   const { live, candidate } = input.current;
   if (live && live.promptId === input.promptId && live.version === input.version) return { ...base, refused: `candidate: version ${input.version} is already live` };
   if (live && live.promptId !== input.promptId) return { ...base, refused: `candidate: live points at prompt ${live.promptId}, not ${input.promptId}; one prompt per agent` };
@@ -191,51 +189,4 @@ export async function findPromptId(agent: string): Promise<string | null> {
     token = out.nextToken;
   } while (token);
   return null;
-}
-
-// ─── The gate ────────────────────────────────────────────────────────────────
-
-export interface GateResult { passed: boolean; reason: string; evalPassRate: number | null }
-
-/**
- * The offline gate for a candidate. Structural, no model call: the version
- * must exist and be published, its template must be non-empty, and, when an
- * eval pass rate is recorded for it, that rate must reach the 80 % bar. An
- * unrecorded rate does not block (the full golden set is DE-5's runner).
- */
-export async function runPromotionGate(promptId: string, version: string): Promise<GateResult> {
-  let template: string | null = null;
-  let evalPassRate: number | null = null;
-  if (config.mock.agentcore) {
-    template = findMockPrompt(promptId)?.versions.find((v) => v.version === version)?.variant.templateText ?? null;
-  } else {
-    try {
-      const out = await bedrock().send(new GetPromptCommand({ promptIdentifier: promptId, promptVersion: version }));
-      template = out.variants?.[0]?.templateConfiguration?.text?.text ?? null;
-    } catch (err) {
-      if ((err as { name?: string }).name !== 'ResourceNotFoundException') throw err;
-    }
-  }
-  if (config.mock.aurora) {
-    evalPassRate = mockGetLifecycle(promptId, version)?.evalPassRate ?? null;
-  } else {
-    const rows = await exec(
-      'SELECT eval_pass_rate FROM observability.prompt_version_meta WHERE prompt_id = :promptId AND version = :version',
-      [{ name: 'promptId', value: { stringValue: promptId } }, { name: 'version', value: { stringValue: version } }],
-    ).catch(() => [] as Record<string, unknown>[]);
-    const raw = rows[0]?.['eval_pass_rate'];
-    evalPassRate = raw == null ? null : Number(raw);
-  }
-  if (template === null) return { passed: false, reason: `version ${version} of ${promptId} does not exist; publish it first`, evalPassRate };
-  if (!template.trim()) return { passed: false, reason: `version ${version} has an empty template`, evalPassRate };
-  if (evalPassRate != null && evalPassRate < EVAL_FLOOR) {
-    return { passed: false, reason: `eval pass rate ${Math.round(evalPassRate * 100)}% is below the ${Math.round(EVAL_FLOOR * 100)}% bar`, evalPassRate };
-  }
-  if (evalPassRate == null) return { passed: true, reason: 'structural checks passed; no eval rate recorded', evalPassRate };
-  // Ledger P-23: only a real eval run vouches for a version. A recorded rate from
-  // anything else (the simulator, or an older simulated run's write) is not cited as the reason it passed.
-  if (evalSource() !== 'model') {
-    return { passed: true, reason: `structural checks passed; the recorded ${Math.round(evalPassRate * 100)}% eval rate is not from a real eval run, so it was not counted`, evalPassRate };
-  }
-  return { passed: true, reason: `eval pass rate ${Math.round(evalPassRate * 100)}%`, evalPassRate };
 }

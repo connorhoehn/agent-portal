@@ -25,7 +25,15 @@ import { promptPointersRouter } from '../prompt-pointers.js';
 import { errorHandler } from '../../lib/async-handler.js';
 import { fixtureRegistry } from '../../mock/core/index.js';
 import { mockPublishVersion } from '../../mock/canary-library.js';
-import { promptLifecycle, mockGetLifecycle } from '../../mock/prompt-pointers.js';
+import { mockGetLifecycle, mockPatchLifecycle } from '../../mock/prompt-pointers.js';
+import { libraryAssets } from '../../mock/prompt-library.js';
+
+/** A published version that passes the release gate: a model rate over the bar (AU-3). */
+function releasable(): string {
+  const v = mockPublishVersion(PROMPT)!.version.version;
+  mockPatchLifecycle(PROMPT, v, { evalPassRate: 0.9, evalSource: 'model' });
+  return v;
+}
 
 const PROMPT = 'mock-search-system-prompt';
 
@@ -37,7 +45,12 @@ function buildApp() {
   return app;
 }
 
-beforeEach(() => { fixtureRegistry.resetAll(); });
+beforeEach(() => {
+  fixtureRegistry.resetAll();
+  // The search system prompt's library row declares its template's one variable, so its contract is complete.
+  const row = libraryAssets.rows().find((a) => a.id === 'orgiq-search-system-prompt')!;
+  row.contract = { ...row.contract, variables: [{ name: 'user_query', type: 'text', required: true, source: 'caller' }] };
+});
 
 describe('auth floor', () => {
   it('gates the three writes on ManageCanary', () => {
@@ -62,7 +75,7 @@ describe('candidate', () => {
 
   it('refuses a version whose recorded eval rate is under the bar', async () => {
     const v = mockPublishVersion(PROMPT)!.version.version;
-    promptLifecycle.rows().push({ promptId: PROMPT, version: v, lifecycleStatus: 'published', evalPassRate: 0.5, updatedAt: '2026-10-29T00:00:00.000Z' });
+    mockPatchLifecycle(PROMPT, v, { evalPassRate: 0.5, evalSource: 'model' });
     const res = await request(buildApp()).post('/api/iq/prompts/search/candidate').send({ version: v });
     expect(res.status).toBe(409);
     expect(res.body.error).toMatch(/50% is below the 80% bar/);
@@ -70,7 +83,7 @@ describe('candidate', () => {
   });
 
   it('writes the candidate at the default weight and marks it deployed', async () => {
-    const v = mockPublishVersion(PROMPT)!.version.version;
+    const v = releasable();
     const res = await request(buildApp()).post('/api/iq/prompts/search/candidate').send({ version: v });
     expect(res.status).toBe(200);
     expect(res.body.pointers.candidate).toEqual({ promptId: PROMPT, version: v, weight: 10 });
@@ -78,8 +91,8 @@ describe('candidate', () => {
   });
 
   it('refuses a second candidate while one is in flight', async () => {
-    const v1 = mockPublishVersion(PROMPT)!.version.version;
-    const v2 = mockPublishVersion(PROMPT)!.version.version;
+    const v1 = releasable();
+    const v2 = releasable();
     await request(buildApp()).post('/api/iq/prompts/search/candidate').send({ version: v1 });
     const res = await request(buildApp()).post('/api/iq/prompts/search/candidate').send({ version: v2 });
     expect(res.status).toBe(409);
@@ -95,8 +108,8 @@ describe('candidate', () => {
 describe('promote and rollback', () => {
   it('promote copies candidate to live, deletes it, supersedes the old live', async () => {
     const app = buildApp();
-    const v1 = mockPublishVersion(PROMPT)!.version.version;
-    const v2 = mockPublishVersion(PROMPT)!.version.version;
+    const v1 = releasable();
+    const v2 = releasable();
     await request(app).post('/api/iq/prompts/search/candidate').send({ version: v1 });
     await request(app).post('/api/iq/prompts/search/promote');
     await request(app).post('/api/iq/prompts/search/candidate').send({ version: v2, weight: 25 });
@@ -113,8 +126,8 @@ describe('promote and rollback', () => {
 
   it('rollback deletes the candidate, keeps live, marks rolled_back', async () => {
     const app = buildApp();
-    const v1 = mockPublishVersion(PROMPT)!.version.version;
-    const v2 = mockPublishVersion(PROMPT)!.version.version;
+    const v1 = releasable();
+    const v2 = releasable();
     await request(app).post('/api/iq/prompts/search/candidate').send({ version: v1 });
     await request(app).post('/api/iq/prompts/search/promote');
     await request(app).post('/api/iq/prompts/search/candidate').send({ version: v2 });
@@ -127,7 +140,7 @@ describe('promote and rollback', () => {
 
   it('a mock reset restores the no-pointer seed', async () => {
     const app = buildApp();
-    const v = mockPublishVersion(PROMPT)!.version.version;
+    const v = releasable();
     await request(app).post('/api/iq/prompts/search/candidate').send({ version: v });
     fixtureRegistry.resetAll();
     expect((await request(app).get('/api/iq/prompts/search/pointers')).body).toEqual({ agent: 'search', live: null, candidate: null });

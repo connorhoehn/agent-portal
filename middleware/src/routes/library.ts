@@ -18,7 +18,8 @@ import {
   checkAssetName, checkLibraryOperation, libraryActionCatalogue, mapLibraryInstruction,
 } from '../lib/record-actions/library-actions.js';
 import { dispatchInto } from '../lib/record-actions/dispatch.js';
-import { decideDeploy, contractDrift } from '../lib/prompt-contract.js';
+import { contractDrift } from '../lib/prompt-contract.js';
+import { releaseGate } from '../lib/prompt-release-gate.js';
 import { evalSource } from '../providers/prompt-evals.js';
 
 export const libraryRouter: Router = Router();
@@ -58,30 +59,36 @@ libraryRouter.get('/:id', asyncHandler(async (req, res) => {
   // wrong tier — the one failure a release gate must never have.
   const effective = { ...asset.contract, kind: asset.kind, tier: asset.tier };
 
-  const decision = decideDeploy(effective, asset.template, {
-    hasOwner: asset.ownerName != null,
-    evalPassRate: asset.evalPassRate,
-    signoffs: asset.signoffs,
-    evalSource: evalSource(),
-  });
+  // The same decision every release write asks (lib/prompt-release-gate.ts,
+  // ledger AU-3), for the asset's current version: the checklist below is that
+  // decision's own rows, so the page cannot call ready what a write refuses.
+  const gate = await releaseGate(asset.id, asset.version);
   const drift = contractDrift(asset.template, effective);
+  const rate = gate.meta?.evalPassRate ?? null;
 
   res.json({
     asset,
     readiness: {
-      ok: decision.ok,
-      ...(decision.ok ? {} : { reason: decision.reason }),
+      ok: gate.ok,
+      ...(gate.ok ? {} : { reason: gate.reason }),
       tier: asset.tier,
+      version: asset.version,
+      // What a release of this version would stand on, and what the last one did.
+      basis: gate.basis,
+      releaseBasis: gate.meta?.releaseBasis ?? null,
+      gate: gate.checks,
       // Named so the drawer can show the checklist rather than one verdict —
       // "not shippable" is far less useful than "not shippable BECAUSE".
       checks: {
         contractComplete: drift.undeclared.length === 0,
         undeclared: drift.undeclared,
         hasOwner: asset.ownerName != null,
-        evaluated: asset.evalPassRate != null,
-        evalPassRate: asset.evalPassRate,
-        // 'simulated' on the mock, 'none' off it until a real runner exists; only 'model' counts toward release.
+        evaluated: rate != null,
+        evalPassRate: rate,
+        // The server's runner ('simulated' on the mock, 'none' off it until a real one exists) …
         evalSource: evalSource(),
+        // … and where THIS version's recorded rate came from; only 'model' releases outside development.
+        evalRateSource: gate.meta?.evalSource ?? null,
         guardrailBound: Boolean(effective.guardrailId),
         signoffs: asset.signoffs,
       },

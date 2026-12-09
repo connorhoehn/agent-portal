@@ -18,6 +18,8 @@
 import { AppError } from '../lib/async-handler.js';
 import type { EvalSource } from '../lib/prompt-contract.js';
 import { config } from '../config.js';
+import { exec } from './aurora.js';
+import { mockPatchLifecycle } from '../mock/prompt-pointers.js';
 // Every stamp through the one clock, so a run is pinnable under freezeClock.
 import { clock } from '../mock/core/index.js';
 import { nextMockEvalRunId, promptEvalCases, promptEvalRuns } from '../mock/prompt-evals.js';
@@ -267,12 +269,47 @@ export async function getEvalRun(runId: string): Promise<EvalRun | null> {
   return promptEvalRuns.rows().find((r) => r.id === runId) ?? null;
 }
 
+// ─── The recorded rate (ledger AU-3) ─────────────────────────────────────────
+//
+// A pass rate is written to the version's meta row WITH its source, and this
+// module is the only writer of a rate a run produced: `simulated` from the
+// simulator below, `model` from `recordModelEvalRun`, the entry point a real
+// model runner calls. PUT /meta (routes/prompt-history.ts) writes `manual` and
+// can never write `model`. The release gate (lib/prompt-release-gate.ts)
+// releases outside development only on `model`.
+
+async function writeEvalRate(promptId: string, version: string, passRate: number, source: 'model' | 'simulated'): Promise<void> {
+  if (config.mock.aurora) { mockPatchLifecycle(promptId, version, { evalPassRate: passRate, evalSource: source }); return; }
+  await exec(
+    `INSERT INTO observability.prompt_version_meta (prompt_id, version, lifecycle_status, eval_pass_rate, eval_source)
+     VALUES (:promptId, :version, 'published', :rate, :source)
+     ON CONFLICT (prompt_id, version) DO UPDATE SET eval_pass_rate = EXCLUDED.eval_pass_rate, eval_source = EXCLUDED.eval_source`,
+    [
+      { name: 'promptId', value: { stringValue: promptId } },
+      { name: 'version', value: { stringValue: version } },
+      { name: 'rate', value: { doubleValue: passRate } },
+      { name: 'source', value: { stringValue: source } },
+    ],
+  );
+}
+
+/**
+ * Record a pass rate a run of the MODEL produced for a version. The one path
+ * that writes `eval_source = 'model'`; no route reaches it with a rate from a
+ * request body. Today no runner calls it (evalSource() is never 'model'); the
+ * model runner, when it exists, records through here.
+ */
+export async function recordModelEvalRun(promptId: string, version: string, passRate: number): Promise<void> {
+  if (!Number.isFinite(passRate) || passRate < 0 || passRate > 1) throw new Error('pass rate must be between 0 and 1');
+  await writeEvalRate(promptId, version, passRate, 'model');
+}
+
 /**
  * Run an asset's eval set on the simulator and record the result, marked
- * simulated. The pass rate is shown on the asset, but never written to the
- * column the promotion gate reads and never counted by decideDeploy: it grades
- * the eval machinery, not the prompt. Off the mock there is no runner, so this
- * answers 503 instead of inventing a rate.
+ * simulated, on the run and on the version's meta row (eval_source
+ * 'simulated'). The release gate never counts it outside development; in
+ * development a release on it is recorded as on a simulated eval. Off the
+ * mock there is no runner, so this answers 503 instead of inventing a rate.
  */
 export async function runEvals(assetId: string, version: string, ranBy: string): Promise<EvalRun> {
   requireEvalRunner();
@@ -291,5 +328,6 @@ export async function runEvals(assetId: string, version: string, ranBy: string):
     results, simulated: true,
   };
   promptEvalRuns.rows().unshift(run);
+  if (rate != null) await writeEvalRate(assetId, version, rate, 'simulated');
   return run;
 }

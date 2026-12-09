@@ -17,9 +17,14 @@ import { asyncHandler, ValidationError } from '../lib/async-handler.js';
 import { requireAction } from '../lib/authz.js';
 import {
   PROMPT_KINDS, PROMPT_TIERS, EMPTY_CONTRACT,
-  type PromptContract, type PromptKind, type PromptTier,
+  type PromptContract, type PromptKind, type PromptTier, type ReleaseBasis,
 } from '../lib/prompt-contract.js';
 import { exec } from '../providers/aurora.js';
+import { config } from '../config.js';
+import { mockGetLifecycle, mockPatchLifecycle } from '../mock/prompt-pointers.js';
+import {
+  recordReleaseBasis, releaseGate, sendReleaseRefusal, wasLiveBefore,
+} from '../lib/prompt-release-gate.js';
 
 export const promptHistoryRouter = Router();
 
@@ -54,7 +59,8 @@ promptHistoryRouter.get('/history/:promptId', asyncHandler(async (req, res) => {
   const metaRows = await exec(
     `SELECT version, description, author_email, published_at,
             deployed_at, superseded_at, lifecycle_status,
-            kind, tier, contract::text AS contract, owner_email, eval_pass_rate
+            kind, tier, contract::text AS contract, owner_email, eval_pass_rate,
+            eval_source, release_basis
      FROM observability.prompt_version_meta
      WHERE prompt_id = :promptId
      ORDER BY
@@ -101,6 +107,10 @@ promptHistoryRouter.get('/history/:promptId', asyncHandler(async (req, res) => {
     contract: parseContract(safeJson(row['contract'])),
     ownerEmail: row['owner_email'] != null ? str(row['owner_email']) : null,
     evalPassRate: row['eval_pass_rate'] != null ? Number(row['eval_pass_rate']) : null,
+    // Where that rate came from, and what a release of this version stood on (ledger AU-3):
+    // 'simulated' here is a release made on a simulated eval in development, never a plain pass.
+    evalSource: row['eval_source'] != null ? str(row['eval_source']) : null,
+    releaseBasis: row['release_basis'] != null ? str(row['release_basis']) : null,
     experiments: (expByVersion[str(row['version'])] ?? []).map(e => ({
       experimentId: str(e['experiment_id']),
       versionA: str(e['prompt_version_a']),
@@ -262,6 +272,16 @@ promptHistoryRouter.post(
       throw new ValidationError(`finalAction must be one of ${VALID_ACTIONS.join(', ')}`);
     }
 
+    // A PROMOTE outcome claims version B as released (lifecycle 'promoted'),
+    // so it asks the release gate first (ledger AU-3); refused, nothing is
+    // written. Going back to a version that was live before is allowed.
+    let promoteBasis: ReleaseBasis | null = null;
+    if (finalAction === 'PROMOTE') {
+      const gate = await releaseGate(promptId, versionB);
+      if (!gate.ok && !wasLiveBefore(gate.meta)) { sendReleaseRefusal(res, gate, 'promote'); return; }
+      promoteBasis = gate.ok ? gate.basis : null;
+    }
+
     const scoreA = typeof body.scoreA === 'number' ? body.scoreA : null;
     const scoreB = typeof body.scoreB === 'number' ? body.scoreB : null;
     const scoreDelta = scoreA !== null && scoreB !== null ? scoreB - scoreA : null;
@@ -322,6 +342,7 @@ promptHistoryRouter.post(
          WHERE prompt_id = :promptId AND version = :version`,
         [p('promptId', promptId), p('version', versionA)],
       ).catch(() => undefined);
+      if (promoteBasis) await recordReleaseBasis(promptId, versionB, promoteBasis);
     } else if (finalAction === 'ROLLBACK') {
       await exec(
         `INSERT INTO observability.prompt_version_meta (prompt_id, version, lifecycle_status)
@@ -350,6 +371,7 @@ interface MetaBody {
   contract?: unknown;
   ownerEmail?: unknown;
   evalPassRate?: unknown;
+  evalSource?: unknown;
 }
 
 /** A jsonb column arrives as text over the Data API. A malformed blob must
@@ -399,9 +421,26 @@ promptHistoryRouter.put(
     const description = typeof body.description === 'string' ? body.description : null;
     const authorEmail = typeof body.authorEmail === 'string' ? body.authorEmail : null;
 
-    const VALID_STATUSES = ['draft', 'published', 'deployed', 'promoted', 'rolled_back', 'superseded'];
+    // Ledger AU-3: deployed, promoted, rolled_back and superseded are moved
+    // only by the gated routes (pointers, experiment outcomes); this route
+    // may say draft or published and nothing else. Asking for one of the
+    // others is refused rather than quietly rewritten.
+    const OWN_STATUSES = ['draft', 'published'];
+    const GATED_STATUSES = ['deployed', 'promoted', 'rolled_back', 'superseded'];
     const rawStatus = str(body.lifecycleStatus, 'published');
-    const lifecycleStatus = VALID_STATUSES.includes(rawStatus) ? rawStatus : 'published';
+    if (GATED_STATUSES.includes(rawStatus)) {
+      res.status(409).json({
+        ok: false, code: 'gated_status',
+        error: `lifecycle status "${rawStatus}" is set only by a release or rollback, not by editing a version's details`,
+      });
+      return;
+    }
+    const lifecycleStatus = OWN_STATUSES.includes(rawStatus) ? rawStatus : 'published';
+    // A rate typed here is recorded as `manual` whatever the body says: only
+    // the eval runner's own path writes `model` (providers/prompt-evals.ts).
+    if (body.evalSource !== undefined && body.evalSource !== 'manual') {
+      throw new ValidationError('evalSource cannot be set here: a rate typed in is recorded as manual');
+    }
 
     // The contract rides the same upsert: it is another portal-side fact about
     // this version, and writing it separately would let the two drift.
@@ -410,22 +449,38 @@ promptHistoryRouter.put(
     const evalPassRate = typeof body.evalPassRate === 'number' && Number.isFinite(body.evalPassRate)
       ? body.evalPassRate : null;
 
+    // The mock twin: the `prompt-lifecycle` fixture holds the gate's columns.
+    if (config.mock.aurora) {
+      const held = mockGetLifecycle(promptId, version)?.lifecycleStatus;
+      mockPatchLifecycle(promptId, version, {
+        // a version a release or rollback moved keeps that status
+        ...(held && GATED_STATUSES.includes(held) ? {} : { lifecycleStatus: lifecycleStatus as 'draft' | 'published' }),
+        ...(evalPassRate != null ? { evalPassRate, evalSource: 'manual' as const } : {}),
+      });
+      res.json({ ok: true });
+      return;
+    }
+
     await exec(
       `INSERT INTO observability.prompt_version_meta
          (prompt_id, version, description, author_email, lifecycle_status, published_at,
-          kind, tier, contract, owner_email, eval_pass_rate)
+          kind, tier, contract, owner_email, eval_pass_rate, eval_source)
        VALUES
          (:promptId, :version, :description, :authorEmail, :lifecycleStatus, now(),
-          :kind, :tier, :contract::jsonb, :ownerEmail, :evalPassRate)
+          :kind, :tier, :contract::jsonb, :ownerEmail, :evalPassRate,
+          CASE WHEN CAST(:evalPassRate AS double precision) IS NULL THEN NULL ELSE 'manual' END)
        ON CONFLICT (prompt_id, version) DO UPDATE SET
          description      = COALESCE(EXCLUDED.description, prompt_version_meta.description),
          author_email     = COALESCE(EXCLUDED.author_email, prompt_version_meta.author_email),
-         lifecycle_status = EXCLUDED.lifecycle_status,
+         -- a version a release or rollback moved keeps that status (AU-3)
+         lifecycle_status = CASE WHEN prompt_version_meta.lifecycle_status IN ('deployed', 'promoted', 'rolled_back', 'superseded', 'retired')
+                                 THEN prompt_version_meta.lifecycle_status ELSE EXCLUDED.lifecycle_status END,
          kind             = EXCLUDED.kind,
          tier             = EXCLUDED.tier,
          contract         = EXCLUDED.contract,
          owner_email      = COALESCE(EXCLUDED.owner_email, prompt_version_meta.owner_email),
-         eval_pass_rate   = COALESCE(EXCLUDED.eval_pass_rate, prompt_version_meta.eval_pass_rate)`,
+         eval_pass_rate   = COALESCE(EXCLUDED.eval_pass_rate, prompt_version_meta.eval_pass_rate),
+         eval_source      = CASE WHEN EXCLUDED.eval_pass_rate IS NULL THEN prompt_version_meta.eval_source ELSE 'manual' END`,
       [
         p('promptId', promptId),
         p('version', version),

@@ -254,55 +254,126 @@ export function prepareValues(
 
 // ─── Release gating ──────────────────────────────────────────────────────────
 
-export interface DeployRefusal { ok: false; reason: string }
-export type DeployDecision = { ok: true } | DeployRefusal;
-
-/**
- * May this version be deployed at its declared tier?
- *
- * The ceremony scales with blast radius, which is the whole point of the tier:
- * a sandbox asset answers to nobody, an internal one needs an owner and a
- * green eval, and an endpoint asset — reachable from outside, quite possibly
- * fed untrusted text — also needs a bound guardrail and a fully typed
- * contract. Enforced here rather than remembered by a reviewer.
- */
-/** Where an eval pass rate came from: the real model, the mock's deterministic simulator, or nowhere (no runner on this server). */
+/** Where a server's eval runner gets its outputs: the real model, the mock's deterministic simulator, or nowhere (no runner on this server). */
 export type EvalSource = 'model' | 'simulated' | 'none';
 
-export function decideDeploy(
-  contract: PromptContract,
-  template: string,
-  ctx: {
-    hasOwner: boolean; evalPassRate: number | null; signoffs: number;
-    /** Where the pass rate came from (prompt-evals.ts evalSource): only a run of
-     *  the real model vouches for a version. A simulated run's rate grades the
-     *  eval machinery, not the prompt, so it never releases one (ledger P-23). */
-    evalSource: EvalSource;
-  },
-): DeployDecision {
-  const drift = contractDrift(template, contract);
-  if (contract.tier === 'sandbox') return { ok: true };
+/**
+ * Where ONE recorded pass rate came from, stored on its own row (ledger AU-3):
+ * `model` only from the eval runner's model path (providers/prompt-evals.ts),
+ * `simulated` from the mock's simulator, `manual` for anything typed through
+ * PUT /meta. A rate with no source (written before the column existed) counts
+ * as manual: nothing vouches for it.
+ */
+export type EvalRateSource = 'model' | 'simulated' | 'manual';
 
-  if (drift.undeclared.length > 0) {
-    return { ok: false, reason: `undeclared variables would render as untrusted: ${drift.undeclared.join(', ')}` };
-  }
-  if (!ctx.hasOwner) return { ok: false, reason: 'no owner — an internal or endpoint asset needs someone accountable' };
-  if (ctx.evalSource === 'none') {
-    return { ok: false, reason: 'this server has no eval runner, so no pass rate can vouch for this version' };
-  }
-  if (ctx.evalPassRate == null) return { ok: false, reason: 'no eval baseline — run this asset\'s eval set first' };
-  if (ctx.evalSource === 'simulated') {
-    return { ok: false, reason: 'the eval pass rate comes from simulated outputs, not the model, so it cannot release this version' };
-  }
-  if (ctx.evalPassRate < 0.8) {
-    return { ok: false, reason: `eval pass rate ${Math.round(ctx.evalPassRate * 100)}% is below the 80% bar` };
-  }
-  if (contract.tier === 'internal') return { ok: true };
+/** What a release stood on: a model eval, or (development only) a simulated one. */
+export type ReleaseBasis = 'model' | 'simulated';
 
-  // Endpoint tier only from here.
-  if (!contract.guardrailId) return { ok: false, reason: 'endpoint tier needs a bound guardrail' };
-  if (ctx.signoffs < 2) {
-    return { ok: false, reason: `endpoint tier needs 2 sign-offs, has ${ctx.signoffs}` };
+/** One row of the release checklist; `id` is the machine-readable name a 409 lists. */
+export interface ReleaseCheck {
+  id: 'version_exists' | 'contract_complete' | 'owner' | 'eval_recorded' | 'eval_source' | 'eval_bar' | 'guardrail' | 'signoffs';
+  label: string;
+  met: boolean;
+  detail?: string;
+}
+
+export interface ReleaseDecision {
+  ok: boolean;
+  /** Every check this tier requires, met or not, in the order the page lists them. */
+  checks: ReleaseCheck[];
+  /** The checks that refuse the release (empty when ok). */
+  unmet: ReleaseCheck[];
+  /** The first unmet check's sentence, for a one-line refusal. */
+  reason?: string;
+  /** What the release stands on when ok: a model eval, or a simulated one allowed in development. */
+  basis: ReleaseBasis | null;
+}
+
+/** The eval pass-rate bar. */
+export const RELEASE_EVAL_BAR = 0.8;
+
+/**
+ * The release gate (ledger AU-3): the one decision every write that moves a
+ * prompt version toward traffic asks, and the one the library page's
+ * checklist shows, so the page can never say ready for a version the write
+ * refuses, or the reverse.
+ *
+ * The ceremony scales with blast radius: every tier needs the version to exist
+ * and a recorded eval at the bar; an internal asset also needs a complete
+ * contract and an owner; an endpoint asset, reachable from outside, also needs
+ * a bound guardrail and two sign-offs.
+ *
+ * The eval counts only when its own row says it came from the model. A
+ * simulated rate grades the eval machinery, not the prompt; it is accepted
+ * only when the server runs in development (`devMode`, the one
+ * INSECURE_DEV_MODE switch), and the release is then recorded as standing on
+ * a simulated eval. A manual rate and a missing rate refuse everywhere.
+ */
+export function decideRelease(input: {
+  contract: PromptContract;
+  /** The version's template, or null when the version does not exist. */
+  template: string | null;
+  version: string;
+  hasOwner: boolean;
+  signoffs: number;
+  evalPassRate: number | null;
+  evalRateSource: EvalRateSource | null;
+  devMode: boolean;
+}): ReleaseDecision {
+  const { contract, template, version } = input;
+  const checks: ReleaseCheck[] = [];
+  const exists = version !== 'DRAFT' && template !== null && template.trim() !== '';
+  checks.push({
+    id: 'version_exists', label: 'Published version', met: exists,
+    ...(exists ? {} : {
+      detail: version === 'DRAFT' ? 'the draft is the working copy and is never released; publish a version first'
+        : template === null ? `version ${version} does not exist; publish it first` : `version ${version} has an empty template`,
+    }),
+  });
+  if (contract.tier !== 'sandbox') {
+    const drift = contractDrift(template ?? '', contract);
+    checks.push({
+      id: 'contract_complete', label: 'Contract complete', met: drift.undeclared.length === 0,
+      ...(drift.undeclared.length > 0 ? { detail: `undeclared variables would render as untrusted: ${drift.undeclared.join(', ')}` } : {}),
+    });
+    checks.push({
+      id: 'owner', label: 'Owner', met: input.hasOwner,
+      ...(input.hasOwner ? {} : { detail: 'no owner: an internal or endpoint asset needs someone accountable' }),
+    });
   }
-  return { ok: true };
+  const rate = input.evalPassRate;
+  const source: EvalRateSource | null = rate == null ? null : (input.evalRateSource ?? 'manual');
+  const pct = rate == null ? '' : `${Math.round(rate * 100)}%`;
+  checks.push({
+    id: 'eval_recorded', label: 'Eval recorded', met: rate != null,
+    ...(rate == null ? { detail: 'no eval rate is recorded for this version; run its eval set first' } : {}),
+  });
+  if (rate != null) {
+    const sourceOk = source === 'model' || (source === 'simulated' && input.devMode);
+    checks.push({
+      id: 'eval_source', label: 'Eval from the model', met: sourceOk,
+      detail: source === 'model' ? 'a run of the model'
+        : source === 'simulated'
+          ? (input.devMode ? 'simulated outputs, accepted only in development; the release is recorded as on a simulated eval'
+            : 'the rate comes from simulated outputs, not the model, so it cannot release this version')
+          : 'the rate was typed in, not produced by an eval run, so it cannot release this version',
+    });
+    checks.push({
+      id: 'eval_bar', label: `Eval pass rate ≥ ${Math.round(RELEASE_EVAL_BAR * 100)}%`, met: rate >= RELEASE_EVAL_BAR,
+      detail: rate >= RELEASE_EVAL_BAR ? pct : `eval pass rate ${pct} is below the ${Math.round(RELEASE_EVAL_BAR * 100)}% bar`,
+    });
+  }
+  if (contract.tier === 'endpoint') {
+    checks.push({
+      id: 'guardrail', label: 'Guardrail bound', met: Boolean(contract.guardrailId),
+      ...(contract.guardrailId ? {} : { detail: 'endpoint tier needs a bound guardrail' }),
+    });
+    checks.push({
+      id: 'signoffs', label: '2 sign-offs', met: input.signoffs >= 2,
+      detail: input.signoffs >= 2 ? `${input.signoffs} recorded` : `endpoint tier needs 2 sign-offs, has ${input.signoffs}`,
+    });
+  }
+  const unmet = checks.filter((c) => !c.met);
+  if (unmet.length > 0) return { ok: false, checks, unmet, reason: unmet[0]?.detail ?? unmet[0]?.label, basis: null };
+  return { ok: true, checks, unmet, basis: source === 'model' ? 'model' : 'simulated' };
 }

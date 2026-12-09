@@ -32,12 +32,18 @@ jest.mock('../../lib/authz.js', () => ({
   },
 }));
 jest.mock('../../providers/aurora.js', () => ({ exec: jest.fn() }));
+// The live (Aurora) path: SQL goes to the mocked exec. The release gate's
+// template comes from the offline Prompt Studio, and no library asset
+// describes the prompt, so it is judged at sandbox tier (ledger AU-3).
+jest.mock('../../config.js', () => ({ config: { mock: { aurora: false, agentcore: true }, region: 'us-east-1' } }));
+jest.mock('../../providers/prompt-library.js', () => ({ getAsset: jest.fn(async () => null) }));
 
 import express from 'express';
 import request from '../../test-support/http.js';
 import { promptHistoryRouter } from '../prompt-history.js';
 import { errorHandler } from '../../lib/async-handler.js';
 import { exec } from '../../providers/aurora.js';
+import { mockPublishVersion } from '../../mock/canary-library.js';
 
 const execMock = exec as unknown as jest.Mock;
 
@@ -237,18 +243,32 @@ describe('POST /experiments/:id/complete', () => {
     expect(paramOf('canary_experiments', 'scoreDelta')).toEqual({ isNull: true });
   });
 
-  it('PROMOTE marks B promoted AND A superseded', async () => {
-    execMock.mockResolvedValue([]);
+  it('PROMOTE marks B promoted AND A superseded, when B passes the release gate', async () => {
+    const vB = mockPublishVersion('mock-search-system-prompt')!.version.version;
+    // B's meta row: a model rate over the bar.
+    execMock.mockImplementation((sql: string) => Promise.resolve(String(sql).includes('SELECT lifecycle_status, eval_pass_rate, eval_source')
+      ? [{ lifecycle_status: 'deployed', eval_pass_rate: 0.9, eval_source: 'model', release_basis: null }] : []));
     const res = await request(buildApp()).post('/api/iq/prompts/experiments/ex-1/complete')
-      .send({ promptId: 'p1', versionA: '2', versionB: '3', finalAction: 'PROMOTE' });
+      .send({ promptId: 'mock-search-system-prompt', versionA: '2', versionB: vB, finalAction: 'PROMOTE' });
     expect(res.status).toBe(200);
     expect(res.body).toEqual({ ok: true, experimentId: 'ex-1' });
     const promoted = execMock.mock.calls.find((c) => String(c[0]).includes("'promoted'"))!;
     expect(((promoted[1] ?? []) as Param[]).find((p) => p.name === 'version')!.value)
-      .toEqual({ stringValue: '3' });
+      .toEqual({ stringValue: vB });
     const superseded = execMock.mock.calls.find((c) => String(c[0]).includes("'superseded'"))!;
     expect(((superseded[1] ?? []) as Param[]).find((p) => p.name === 'version')!.value)
       .toEqual({ stringValue: '2' });
+    expect(paramOf(':basis', 'basis')).toEqual({ stringValue: 'model' });
+  });
+
+  it('PROMOTE of a version with no recorded model rate is refused and writes nothing', async () => {
+    const vB = mockPublishVersion('mock-search-system-prompt')!.version.version;
+    execMock.mockResolvedValue([]);
+    const res = await request(buildApp()).post('/api/iq/prompts/experiments/ex-1/complete')
+      .send({ promptId: 'mock-search-system-prompt', versionA: '2', versionB: vB, finalAction: 'PROMOTE' });
+    expect(res.status).toBe(409);
+    expect(res.body.unmet.map((c: { id: string }) => c.id)).toEqual(['eval_recorded']);
+    expect(execMock.mock.calls.some((c) => /INSERT|UPDATE/.test(String(c[0])))).toBe(false);
   });
 
   it('ROLLBACK marks only B rolled back — A was never replaced', async () => {
@@ -295,9 +315,11 @@ describe('PUT /meta/:promptId/:version', () => {
     await request(app).put('/api/iq/prompts/meta/p1/3').send({ lifecycleStatus: 'shipped' });
     expect(paramOf('prompt_version_meta', 'lifecycleStatus')).toEqual({ stringValue: 'published' });
 
+    // The statuses a release or rollback owns are not this route's (AU-3).
     execMock.mockClear();
-    await request(app).put('/api/iq/prompts/meta/p1/3').send({ lifecycleStatus: 'rolled_back' });
-    expect(paramOf('prompt_version_meta', 'lifecycleStatus')).toEqual({ stringValue: 'rolled_back' });
+    const gated = await request(app).put('/api/iq/prompts/meta/p1/3').send({ lifecycleStatus: 'rolled_back' });
+    expect(gated.status).toBe(409);
+    expect(execMock).not.toHaveBeenCalled();
   });
 
   it('normalises the contract before storing it, and stores kind/tier FROM it', async () => {
@@ -325,7 +347,7 @@ describe('PUT /meta/:promptId/:version', () => {
   it('COALESCEs on conflict so a partial edit does not blank what it omitted', async () => {
     execMock.mockResolvedValue([]);
     const res = await request(buildApp()).put('/api/iq/prompts/meta/p1/3')
-      .send({ lifecycleStatus: 'deployed' });
+      .send({ lifecycleStatus: 'draft' });
     expect(res.status).toBe(200);
     const sql = callWith('prompt_version_meta')![0];
     for (const col of ['description', 'author_email', 'owner_email', 'eval_pass_rate']) {

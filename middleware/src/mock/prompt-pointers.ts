@@ -15,6 +15,8 @@
 // offline flow is therefore publish -> candidate -> promote, all of which work.
 
 import { clock, defineFixture } from './core/index.js';
+import { seedAssets } from './prompt-library.js';
+import type { EvalRateSource, ReleaseBasis } from '../lib/prompt-contract.js';
 
 export const PROMPT_AGENTS = [
   'supervisor', 'search', 'scoring', 'advisor', 'ingestion', 'graph-builder', 'assessment-scorer', 'assessment-drafter',
@@ -35,6 +37,10 @@ export interface PromptLifecycleRow {
   lifecycleStatus: 'draft' | 'published' | 'deployed' | 'promoted' | 'rolled_back' | 'superseded';
   /** 0..1 or null when no eval has been recorded for the version. */
   evalPassRate: number | null;
+  /** Where that rate came from (ledger AU-3): the column `eval_source`. */
+  evalSource: EvalRateSource | null;
+  /** What the last release of this version stood on (`release_basis`); null until released. */
+  releaseBasis: ReleaseBasis | null;
   updatedAt: string;
 }
 
@@ -46,10 +52,23 @@ export const promptPointers = defineFixture<PromptPointerRow>({
   },
 });
 
+/** The governed library assets' seeded versions, as their meta rows. The
+ *  seeded rates are demo figures, so they are recorded as simulated: on the
+ *  mock in development they release with that label, and nowhere as a pass. */
+function seedLifecycle(): PromptLifecycleRow[] {
+  return seedAssets().map((a) => ({
+    promptId: a.id, version: a.version,
+    lifecycleStatus: (['draft', 'published', 'deployed', 'promoted', 'rolled_back', 'superseded'] as const)
+      .find((s) => s === a.lifecycleStatus) ?? 'published',
+    evalPassRate: a.evalPassRate, evalSource: a.evalPassRate == null ? null : 'simulated',
+    releaseBasis: null, updatedAt: clock.nowIso(),
+  }));
+}
+
 export const promptLifecycle = defineFixture<PromptLifecycleRow>({
   key: 'prompt-lifecycle',
   scenarios: {
-    default: () => [],
+    default: seedLifecycle,
     empty: () => [],
   },
 });
@@ -72,7 +91,22 @@ export function mockSetLifecycle(promptId: string, version: string, lifecycleSta
   const rows = promptLifecycle.rows();
   const hit = rows.find((r) => r.promptId === promptId && r.version === version);
   if (hit) { hit.lifecycleStatus = lifecycleStatus; hit.updatedAt = clock.nowIso(); return; }
-  rows.push({ promptId, version, lifecycleStatus, evalPassRate: null, updatedAt: clock.nowIso() });
+  rows.push({ promptId, version, lifecycleStatus, evalPassRate: null, evalSource: null, releaseBasis: null, updatedAt: clock.nowIso() });
+}
+
+/** Upsert a version's meta row (the mock twin of the prompt_version_meta upserts). */
+export function mockPatchLifecycle(
+  promptId: string, version: string,
+  patch: Partial<Pick<PromptLifecycleRow, 'lifecycleStatus' | 'evalPassRate' | 'evalSource' | 'releaseBasis'>>,
+): void {
+  const rows = promptLifecycle.rows();
+  let hit = rows.find((r) => r.promptId === promptId && r.version === version);
+  if (!hit) {
+    hit = { promptId, version, lifecycleStatus: 'published', evalPassRate: null, evalSource: null, releaseBasis: null, updatedAt: clock.nowIso() };
+    rows.push(hit);
+  }
+  Object.assign(hit, patch);
+  hit.updatedAt = clock.nowIso();
 }
 
 export function mockGetLifecycle(promptId: string, version: string): PromptLifecycleRow | undefined {

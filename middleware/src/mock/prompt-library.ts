@@ -66,7 +66,7 @@ function contract(
  * exercised offline and the "all kinds of use case for all the different
  * system roles" claim is visible rather than asserted.
  */
-function seedAssets(): LibraryAssetRow[] {
+export function seedAssets(): LibraryAssetRow[] {
   return [
     // ── system: the agent prompts Bedrock Prompt Management holds ──
     asset({

@@ -3,7 +3,7 @@
 
 import {
   templateVariables, contractDrift, validateValues, renderPrompt, prepareValues,
-  defang, decideDeploy, EMPTY_CONTRACT,
+  defang, decideRelease, EMPTY_CONTRACT,
   type PromptContract, type PromptVariable,
 } from '../prompt-contract.js';
 
@@ -122,56 +122,50 @@ describe('renderPrompt — the trust boundary', () => {
   });
 });
 
-describe('decideDeploy — ceremony scales with blast radius', () => {
+// The decision alone. Whether every release write ASKS it is proved over HTTP
+// in routes/__tests__/prompt-release-refusals.test.ts and prompt-release-gate.test.ts
+// (ledger AU-3): a test of this function passes whether or not a route uses it.
+describe('decideRelease — ceremony scales with blast radius', () => {
   const clean = contract({ tier: 'internal', variables: [v({ name: 'a' })] });
-  const ok = { hasOwner: true, evalPassRate: 0.95, signoffs: 0, evalSource: 'model' as const };
+  const ok = {
+    template: '{{a}}', version: '3', hasOwner: true, signoffs: 0,
+    evalPassRate: 0.95, evalRateSource: 'model' as const, devMode: false,
+  };
+  const ids = (d: ReturnType<typeof decideRelease>) => d.unmet.map((c) => c.id);
 
-  it('lets a sandbox asset through with nothing at all', () => {
-    expect(decideDeploy(contract({ tier: 'sandbox' }), '{{anything}}',
-      { hasOwner: false, evalPassRate: null, signoffs: 0, evalSource: 'simulated' }).ok).toBe(true);
+  it('a sandbox asset still needs a published version and a model eval, nothing else', () => {
+    const sandbox = contract({ tier: 'sandbox' });
+    expect(decideRelease({ ...ok, contract: sandbox, template: '{{anything}}', hasOwner: false }).ok).toBe(true);
+    expect(ids(decideRelease({ ...ok, contract: sandbox, evalPassRate: null }))).toEqual(['eval_recorded']);
   });
 
-  it('refuses any non-sandbox asset with undeclared variables', () => {
-    const d = decideDeploy(clean, '{{a}} {{rogue}}', ok);
-    expect(d.ok).toBe(false);
-    if (!d.ok) expect(d.reason).toMatch(/rogue/);
+  it('refuses the draft and a version with no template', () => {
+    expect(ids(decideRelease({ ...ok, contract: clean, version: 'DRAFT' }))).toContain('version_exists');
+    expect(ids(decideRelease({ ...ok, contract: clean, template: null }))).toContain('version_exists');
   });
 
-  it('internal needs an owner and a green eval', () => {
-    expect(decideDeploy(clean, '{{a}}', { ...ok, hasOwner: false }).ok).toBe(false);
-    expect(decideDeploy(clean, '{{a}}', { ...ok, evalPassRate: null }).ok).toBe(false);
-    expect(decideDeploy(clean, '{{a}}', { ...ok, evalPassRate: 0.5 }).ok).toBe(false);
-    expect(decideDeploy(clean, '{{a}}', ok).ok).toBe(true);
+  it('refuses any non-sandbox asset with undeclared variables, or no owner', () => {
+    const d = decideRelease({ ...ok, contract: clean, template: '{{a}} {{rogue}}' });
+    expect(ids(d)).toEqual(['contract_complete']);
+    expect(d.reason).toMatch(/rogue/);
+    expect(ids(decideRelease({ ...ok, contract: clean, hasOwner: false }))).toEqual(['owner']);
+    expect(ids(decideRelease({ ...ok, contract: clean, evalPassRate: 0.5 }))).toEqual(['eval_bar']);
+    expect(decideRelease({ ...ok, contract: clean }).ok).toBe(true);
   });
 
-  it('endpoint additionally needs a guardrail and two sign-offs', () => {
+  it('endpoint tier also needs a guardrail and two sign-offs', () => {
     const ep = contract({ tier: 'endpoint', variables: [v({ name: 'a' })] });
-    const noGuard = decideDeploy(ep, '{{a}}', { ...ok, signoffs: 2 });
-    expect(noGuard.ok).toBe(false);
-    if (!noGuard.ok) expect(noGuard.reason).toMatch(/guardrail/);
-
+    expect(ids(decideRelease({ ...ok, contract: ep, signoffs: 2 }))).toEqual(['guardrail']);
     const guarded = { ...ep, guardrailId: 'gr-1' };
-    expect(decideDeploy(guarded, '{{a}}', { ...ok, signoffs: 1 }).ok).toBe(false);
-    expect(decideDeploy(guarded, '{{a}}', { ...ok, signoffs: 2 }).ok).toBe(true);
-  });
-});
-
-describe('decideDeploy — only a real eval releases (ledger P-23)', () => {
-  const clean = contract({ tier: 'internal', variables: [v({ name: 'a' })] });
-  const ok = { hasOwner: true, evalPassRate: 0.95, signoffs: 2, evalSource: 'model' as const };
-
-  it('refuses a green pass rate that came from simulated outputs, and says so', () => {
-    const d = decideDeploy(clean, '{{a}}', { ...ok, evalSource: 'simulated' });
-    expect(d.ok).toBe(false);
-    if (!d.ok) expect(d.reason).toMatch(/simulated/);
-    const ep = decideDeploy({ ...contract({ tier: 'endpoint', variables: [v({ name: 'a' })] }), guardrailId: 'gr-1' }, '{{a}}', { ...ok, evalSource: 'simulated' });
-    expect(ep.ok).toBe(false);
+    expect(ids(decideRelease({ ...ok, contract: guarded, signoffs: 1 }))).toEqual(['signoffs']);
+    expect(decideRelease({ ...ok, contract: guarded, signoffs: 2 })).toMatchObject({ ok: true, basis: 'model' });
   });
 
-  it('with no eval runner on the server, says so instead of passing or asking for a run it cannot do', () => {
-    const d = decideDeploy(clean, '{{a}}', { ...ok, evalSource: 'none' });
-    expect(d.ok).toBe(false);
-    if (!d.ok) expect(d.reason).toMatch(/no eval runner/);
+  it('counts a rate only by its own source: simulated in development only, manual and unknown never', () => {
+    expect(ids(decideRelease({ ...ok, contract: clean, evalRateSource: 'simulated' }))).toEqual(['eval_source']);
+    expect(decideRelease({ ...ok, contract: clean, evalRateSource: 'simulated', devMode: true })).toMatchObject({ ok: true, basis: 'simulated' });
+    expect(ids(decideRelease({ ...ok, contract: clean, evalRateSource: 'manual', evalPassRate: 1, devMode: true }))).toEqual(['eval_source']);
+    expect(ids(decideRelease({ ...ok, contract: clean, evalRateSource: null, devMode: true }))).toEqual(['eval_source']);
   });
 });
 
