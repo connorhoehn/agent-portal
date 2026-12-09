@@ -31,7 +31,7 @@ function hash(s: string): number {
   for (let i = 0; i < s.length; i += 1) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
   return h >>> 0;
 }
-const pick = <T,>(seed: number, xs: readonly T[]): T => xs[seed % xs.length] as T;
+const pick = <T,>(seed: number, xs: readonly T[]): T => xs[(seed >>> 0) % xs.length] as T;
 const words = (s: string): number => (s.match(/\S+/g) ?? []).length;
 
 /** The template with its inputs in place, as a model would receive it. */
