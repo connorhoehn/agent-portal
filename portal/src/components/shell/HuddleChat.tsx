@@ -46,6 +46,7 @@ import { useMeetingAssistant } from '../../lib/meetingAssistant';
 import { oneErasedLine } from './erasedLines';
 import { useMessagesPaneSlot } from './messagesPaneSlot';
 import { LiveTranscript } from './LiveTranscript';
+import { LiveNotes } from './LiveNotes';
 import { setLiveTranscript, useLiveTranscriptOn } from '../../lib/liveTranscript';
 
 export type RetiredHuddleDraft = SavedHuddleDraft<RichChatDraft, CallPageDescriptor>;
@@ -532,6 +533,9 @@ export function HuddleChatBody({ showCall = true }: { showCall?: boolean } = {})
   const assistantCard = useCallback((message: { content?: string; metadata?: Record<string, unknown> }) => assistantBody(message, viewerId, huddleCallId), [viewerId, huddleCallId]);
   // Milo's live transcript (the footer menu's "Show transcript") takes the body while it is on; the thread stays mounted under it.
   const transcriptOn = useLiveTranscriptOn(huddleCallId);
+  // Milo's running list (ledger A-6) sits above the thread while Milo is in the call.
+  const miloPhase = useMeetingAssistant(huddleCallId).view.phase;
+  const notesOn = miloPhase === 'listening' || miloPhase === 'paused';
   const callEnded = !!chat?.state.ended;
   useEffect(() => { if (callEnded && huddleCallId) setLiveTranscript(huddleCallId, false); }, [callEnded, huddleCallId]);
   if (!chat?.callId) return null;
@@ -620,6 +624,7 @@ export function HuddleChatBody({ showCall = true }: { showCall?: boolean } = {})
   return <Stack gap="none" className="min-h-0 flex-1">
     {error}
     {transcriptOn && <LiveTranscript callId={chat.callId} />}
+    {notesOn && !transcriptOn && <LiveNotes callId={chat.callId} participants={state.participants} />}
     <Stack gap="none" className="min-h-0 flex-1" hidden={transcriptOn}>
       {thread}
       {chat.unavailableReason && input.owner !== 'composer' && <T size="xs" tone="tertiary" className="px-3 pb-2" wrap>{chat.unavailableReason}</T>}
