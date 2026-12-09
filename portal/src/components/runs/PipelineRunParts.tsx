@@ -85,7 +85,7 @@ export function PipelineRunSummary({ run, definitionName }: { run: PipelineRun; 
           { label: 'Acts for', value: contextTenantLabel(run.context.tenant) },
           { label: 'Source', value: sourceLabel(run.context.table), title: run.context.id },
           { label: 'Source status', value: run.context.sourceStatus.replace(/_/g, ' ') },
-          { label: 'Triggered by', value: run.triggeredByName ?? run.triggeredBy ?? 'not recorded', muted: run.triggeredBy == null },
+          { label: 'Triggered by', value: run.triggeredByName ?? (run.triggeredBy ? 'Someone outside your view' : 'not recorded'), muted: run.triggeredBy == null },
           { label: 'Cost', value: run.costUsd != null ? usd(run.costUsd, { precision: 4 }) : 'not recorded', muted: run.costUsd == null },
           {
             label: 'Folds',

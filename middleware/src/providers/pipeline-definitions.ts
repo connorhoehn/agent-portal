@@ -445,7 +445,7 @@ async function startDryRunRow(input: {
   if (def.kind !== 'runbook') {
     return { ok: false, status: 409, body: { error: `A dry-run belongs to a runbook; ${def.id} is a ${def.kind} definition and runs through its own surface.` } };
   }
-  if (!def.enabled) return { ok: false, status: 409, body: { error: `${def.title} is dismissed, so it cannot be dry-run.` } };
+  if (!def.enabled) return { ok: false, status: 409, body: { error: def.meta['authored'] === true ? `${def.title} is withdrawn; its author restores it before it is dry-run.` : `${def.title} is dismissed, so it cannot be dry-run.` } };
   const inFlight = (await listRunRecords({ definitionId: def.id })).find((r) => !isTerminalRunStatus(r.status));
   if (inFlight) return { ok: false, status: 409, body: { error: `A dry-run of this runbook is already ${inFlight.status} (${inFlight.id}).`, runId: inFlight.id } };
 
