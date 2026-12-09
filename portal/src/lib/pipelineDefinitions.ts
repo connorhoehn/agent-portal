@@ -62,6 +62,13 @@ export interface RunbookState {
   /** Who promoted it in Pipelines, and when (PL-2); null for a seeded promotion or none yet. */
   promotedByName?: string | null;
   promotedAt?: string | null;
+  /** PL-2: written in Pipelines (not learned in Work), by whom, and its last edit. */
+  authored?: boolean;
+  authoredByName?: string | null;
+  editedByName?: string | null;
+  editedAt?: string | null;
+  /** Dry-runs started before the last edit: they judged the old steps and no longer count. */
+  dryRunsBeforeEdit?: number;
 }
 
 export interface RunbookRow extends PipelineDefinition { runbook: RunbookState }
@@ -168,7 +175,7 @@ export const WRITTEN_WHERE: Record<DefinitionKind, string> = {
   bot: "Written and started in Work, on the bot's page under Bots.",
   agent: "Written in Work's Agent library; a run is asked for from Work's Automate.",
   'assessment-command': "Part of Assessment; it runs from a team's page there.",
-  runbook: "Drawn from Work's Runbooks; it is dry-run, re-run and promoted to a skill here.",
+  runbook: "Written here by an author from one composer instruction, or learned from Work's Runbooks; it is dry-run, re-run and promoted to a skill here.",
 };
 
 /** Where a finished run of each kind is started again (the middleware's RESTARTED_WHERE, plus the source re-run). */
@@ -198,13 +205,15 @@ export function canPromote(state: Pick<RunbookState, 'promotionToSkill' | 'candi
 }
 
 /** Rule 1, in words: can this runbook become a skill on its dry-run? */
-export function promotionVerdict(state: Pick<RunbookState, 'promotionToSkill' | 'proposedKind' | 'candidateStatus' | 'promotedByName'>): { tone: 'success' | 'warning' | 'neutral'; label: string; detail: string } {
+export function promotionVerdict(state: Pick<RunbookState, 'promotionToSkill' | 'proposedKind' | 'candidateStatus' | 'promotedByName' | 'dryRunsBeforeEdit'>): { tone: 'success' | 'warning' | 'neutral'; label: string; detail: string } {
   if (state.candidateStatus === 'promoted') {
     return state.promotedByName
       ? { tone: 'neutral', label: 'Promoted to a skill', detail: `${state.promotedByName} promoted it on its passed dry-run.` }
       : { tone: 'neutral', label: 'Already a skill', detail: 'Promoted before this ledger recorded dry-runs.' };
   }
+  if (state.candidateStatus === 'dismissed') return { tone: 'neutral', label: 'Withdrawn', detail: 'Withdrawn by its author; it is not dry-run or promoted until it is restored.' };
   if (state.promotionToSkill.ok) return { tone: 'success', label: 'Dry-run passed', detail: 'A completed dry-run backs a promotion to skill. An operator or pipeline admin promotes it here.' };
+  if ((state.dryRunsBeforeEdit ?? 0) > 0) return { tone: 'warning', label: 'Changed since its dry-run', detail: state.promotionToSkill.reason };
   return { tone: 'warning', label: 'Needs a completed dry-run', detail: state.promotionToSkill.reason };
 }
 

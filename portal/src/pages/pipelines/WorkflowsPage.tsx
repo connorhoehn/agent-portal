@@ -46,6 +46,7 @@ import {
 } from '../../lib/pipelineDefinitions';
 import { relativeTime } from '../../lib/relativeTime';
 import { useDryRun } from './useDryRun';
+import { useWorkflowAuthoring } from './workflowAuthoring';
 
 interface WorkflowsResponse { runbooks: RunbookRow[]; total: number; unavailable: Array<{ source: string; error: string }> }
 
@@ -53,6 +54,8 @@ const BASE_COLUMNS: DataTableColumn<RunbookRow>[] = [
   // Fits at 1280 with the rail open (ledger PL-3, audit PA-15): the title truncates, and the last dry-run's state and time share a column.
   { key: 'title', header: 'Workflow', sortable: true, compare: (a, b) => a.title.localeCompare(b.title), render: (r) => <RecordLink to={definitionHref(r.id)}><T size="sm" title={r.title} className="block max-w-[16rem] truncate">{r.title}</T></RecordLink> },
   { key: 'rung', header: 'Rung', render: (r) => rungLabel(r.runbook) },
+  // PL-2: who wrote it — an author in Pipelines, or learned from Work's Runbooks.
+  { key: 'source', header: 'Written by', render: (r) => <T size="sm" tone="secondary" className="block truncate">{r.runbook.authored ? (r.runbook.authoredByName ?? 'An author') : 'Learned in Work'}</T> },
   { key: 'steps', header: 'Steps', numeric: true, render: (r) => r.steps.length },
   {
     key: 'lastDryRun', header: 'Last dry-run',
@@ -79,11 +82,15 @@ export default function WorkflowsPage() {
   const [filter, setFilter] = useState('');
   const all = data?.runbooks ?? [];
   const rows = filterRunbooks(all, query, filter);
-  const adapter = pipelineCollectionAdapter('workflows', { setQuery, setFilter, refresh,
+  const canAuthor = ready && can('AuthorDefinition');
+  const base = pipelineCollectionAdapter('workflows', { setQuery, setFilter, refresh,
     scopeNote: 'Search and filter the workflows shown. Passed means a completed dry-run. Commands never start a dry-run or promote a workflow.' });
+  const { adapter, prompts } = useWorkflowAuthoring({ base, canAuthor, definitionId: null, title: '', onApplied: (id) => { refresh(); navigate(definitionHref(id)); } });
 
   return (
-    <CollectionCommandPage data-testid="pipelines-workflows" title="Workflows" description="Workflows drawn from Work's Runbooks, and their dry-runs. A failed one is re-run from its run; a passed one is promoted to a skill from the workflow's page by an operator or pipeline admin.">
+    <CollectionCommandPage data-testid="pipelines-workflows" title="Workflows" description={canAuthor
+      ? 'Write a workflow in the composer below: “New workflow <name>: <step>; <step>”. It is dry-run here, and once a dry-run of its current version passes, an operator promotes it to a skill.'
+      : "Workflows written here by authors or learned from Work's Runbooks, and their dry-runs. A failed one is re-run from its run; a passed one is promoted to a skill from the workflow's page by an operator or pipeline admin."}>
       <Stack gap="none" className="min-h-0 min-w-0 flex-1">
       <Stack gap="md" className="min-h-0 flex-1 overflow-auto px-[var(--ui-page-gutter)]">
       <CollectionToolbar {...{ label: 'Workflow filters', search: { value: query, onChange: setQuery, placeholder: 'Search workflows', 'aria-label': 'Search workflows' },
@@ -122,7 +129,7 @@ export default function WorkflowsPage() {
               data-testid="pipelines-workflow-dry-run"
             />
           ) : null) : undefined}
-          emptyMessage={query || filter ? 'No workflows match these filters.' : 'No workflows.'}
+          emptyMessage={query || filter ? 'No workflows match these filters.' : canAuthor ? 'No workflows yet. Write the first one in the composer below.' : 'No workflows yet. An author writes them here.'}
         />
       )}
       <ConfirmDialog
@@ -135,7 +142,7 @@ export default function WorkflowsPage() {
         onCancel={dryRun.dismiss}
       />
     </Stack>
-      <CollectionCommandHost adapter={adapter} />
+      <CollectionCommandHost adapter={adapter} prompts={prompts} />
       </Stack>
     </CollectionCommandPage>
   );

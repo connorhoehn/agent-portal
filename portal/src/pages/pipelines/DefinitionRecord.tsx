@@ -56,8 +56,7 @@ const RUN_COLUMNS: DataTableColumn<PipelineRun>[] = [
 
 const DRY_RUN_COLUMNS: DataTableColumn<DryRunRecord>[] = [
   { key: 'status', header: 'Status', width: '112px', render: (r) => <PipelineRunStatusChip status={r.status} /> },
-  { key: 'id', header: 'Run', render: (r) => <MetaLine size="xs" tone="secondary" items={[r.id]} /> },
-  { key: 'by', header: 'Started by', render: (r) => r.triggeredBy ?? '—' },
+  { key: 'by', header: 'Started by', render: (r) => (r as DryRunRecord & { triggeredByName?: string | null }).triggeredByName ?? (r.triggeredBy ? 'Someone outside your view' : 'Not recorded') },
   { key: 'cost', header: 'Cost', numeric: true, render: (r) => (r.costUsd != null ? usd(r.costUsd, { precision: 4 }) : r.estimateUsd != null ? `est. ${usd(r.estimateUsd, { precision: 4 })}` : '—') },
   { key: 'startedAt', header: 'Started', numeric: true, render: (r) => relativeTime(r.startedAt) },
 ];
@@ -137,15 +136,22 @@ export function DefinitionRecord({ id, onChanged }: { id: string; onChanged: () 
             <InlineAlert tone="warning">{`Not every source could be read — ${data!.unavailable!.map((u) => `${u.source}: ${u.error}`).join('; ')}. Its dry-runs are missing below, not absent.`}</InlineAlert>
           )}
           {def.orphaned && <InlineAlert tone="warning">Recorded, but the source it described no longer exists.</InlineAlert>}
-          {!def.enabled && !def.orphaned && <InlineAlert tone="info">Listed, but it will not run as things stand (paused, dismissed or offline).</InlineAlert>}
+          {!def.enabled && !def.orphaned && <InlineAlert tone="info">{data?.runbook?.authored ? 'Withdrawn by its author: it is not dry-run or promoted until it is restored (say “restore” in the composer).' : 'Listed, but it will not run as things stand (paused, dismissed or offline).'}</InlineAlert>}
+          {(data?.runbook?.dryRunsBeforeEdit ?? 0) > 0 && (
+            <InlineAlert tone="info">{`It changed after ${data!.runbook!.dryRunsBeforeEdit === 1 ? 'its dry-run' : `${data!.runbook!.dryRunsBeforeEdit} of its dry-runs`}; ${data!.runbook!.dryRunsBeforeEdit === 1 ? 'that run' : 'those runs'} judged the old steps, so version ${def.version} needs a dry-run of its own before it can be promoted.`}</InlineAlert>
+          )}
+          {canAuthor && data?.runbook?.authored && data.runbook.candidateStatus !== 'promoted' && (
+            <MetaLine size="xs" tone="tertiary" items={['Change it in the composer below: rename it, add a step, remove step 2, withdraw or restore. Each is proposed first.']} />
+          )}
           <KeyValue
             layout="row"
             items={[
               { label: 'Acts for', value: contextTenantLabel(def.contextTenant) },
-              { label: 'Written in', value: WRITTEN_WHERE[def.kind] },
-              { label: 'Owner', value: def.ownerName ?? def.owner ?? 'Not recorded', muted: !def.owner },
-              { label: 'Version', value: `v${def.version}${def.recorded ? ' (recorded)' : ' (derived)'}` },
-              { label: 'Source', value: `${def.source.table} · ${def.source.id}`, mono: true },
+              { label: 'Written in', value: data?.runbook?.authored ? `Pipelines, by ${data.runbook.authoredByName ?? 'an author'}` : WRITTEN_WHERE[def.kind] },
+              { label: 'Owner', value: def.ownerName ?? (def.owner ? 'Someone outside your view' : 'Not recorded'), muted: !def.owner },
+              { label: 'Version', value: data?.runbook?.editedAt
+                ? `Version ${def.version}, changed ${relativeTime(data.runbook.editedAt)}${data.runbook.editedByName ? ` by ${data.runbook.editedByName}` : ''}`
+                : `Version ${def.version}` },
               { label: 'Triggers', value: def.triggers.map((t) => `${triggerSummary([t])} — ${t.detail}`).join('; ') || 'none' },
               { label: 'Approved by', value: approverSummary(def.effectiveApproverRoles, def.approversDefaulted) },
               { label: 'Runs', value: String(def.runCount) },

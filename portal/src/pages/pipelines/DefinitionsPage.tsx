@@ -40,6 +40,8 @@ import {
 import { contextTenantLabel, kindLabel } from '../../lib/pipelineRuns';
 import { relativeTime } from '../../lib/relativeTime';
 import { DefinitionDiscussion, DefinitionRecord } from './DefinitionRecord';
+import { useWorkflowAuthoring } from './workflowAuthoring';
+import { useCapabilities } from '../../lib/capabilities';
 
 const COLUMNS: DataTableColumn<PipelineDefinition>[] = [
   {
@@ -83,6 +85,15 @@ export default function DefinitionsPage() {
     scopeNote: 'Search the catalog by name, owner or kind. Commands never run or change a definition.' });
 
   const open = (id: string) => navigate(definitionHref(id));
+  // PL-2: an author writes a workflow from this composer, and changes an open one the same way.
+  const { can, ready } = useCapabilities();
+  const [recordVersion, setRecordVersion] = useState(0);
+  const openDef = all.find((d) => d.id === openId);
+  const authoring = useWorkflowAuthoring({
+    base: adapter, canAuthor: ready && can('AuthorDefinition'),
+    definitionId: openDef?.kind === 'runbook' ? openDef.id : null, title: openDef?.title ?? '',
+    onApplied: (id) => { refresh(); setRecordVersion((v) => v + 1); if (id !== openId) open(id); },
+  });
   useCrumbLabel(openId ?? undefined, all.find((d) => d.id === openId)?.title ?? null);
 
   if (legacyOpen && !openId) return <Navigate to={definitionHref(legacyOpen)} replace />;
@@ -102,17 +113,17 @@ export default function DefinitionsPage() {
         loading={isLoading && !data}
         error={error}
         onRetry={refresh}
-        footer={<CollectionCommandHost adapter={adapter} />}
+        footer={<CollectionCommandHost adapter={authoring.adapter} prompts={authoring.prompts} />}
         data-testid="pipelines-definition-explorer"
         conversation={<DefinitionDiscussion key={openId} id={openId} />}
       >
-        <DefinitionRecord key={openId} id={openId} onChanged={refresh} />
+        <DefinitionRecord key={`${openId}:${recordVersion}`} id={openId} onChanged={refresh} />
       </CollectionRecordFrame>
     );
   }
 
   return (
-    <CollectionCommandPage data-testid="pipelines-definitions" title="Definitions" description="What can run: every bot, assessment command, workflow and agent. Each is written where it lives (Work's Bots, Agent library and Runbooks, or Assessment); here you set who approves it, and dry-run, re-run and promote workflows.">
+    <CollectionCommandPage data-testid="pipelines-definitions" title="Definitions" description="What can run: every bot, assessment command, workflow and agent. Bots, agents and assessment commands are written where they live (Work's Bots and Agent library, or Assessment); workflows are written here, from the composer: “New workflow <name>: <step>; <step>”. Here you also set who approves a definition, and dry-run, re-run and promote workflows.">
       <Stack gap="none" className="min-h-0 min-w-0 flex-1">
       <Stack gap="md" className="min-h-0 flex-1 overflow-auto px-[var(--ui-page-gutter)]">
       <CollectionToolbar {...{ label: 'Definition filters', search: { value: query, onChange: setQuery, placeholder: 'Search definitions', 'aria-label': 'Search definitions' },
@@ -142,7 +153,7 @@ export default function DefinitionsPage() {
         />
       )}
     </Stack>
-      <CollectionCommandHost adapter={adapter} />
+      <CollectionCommandHost adapter={authoring.adapter} prompts={authoring.prompts} />
       </Stack>
     </CollectionCommandPage>
   );

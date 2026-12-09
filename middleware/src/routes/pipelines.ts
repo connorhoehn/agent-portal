@@ -345,7 +345,8 @@ pipelinesRouter.get('/definitions/:id', view, asyncHandler(async (req, res) => {
     unavailable,
     definition: withFacts(def, runFacts(runs), cfg.defaultApproverRole),
     runs: runs.slice(0, 20),
-    dryRuns: records,
+    // The person who started each dry-run, by name (never a raw user id on the page).
+    dryRuns: records.map((r) => ({ ...r, triggeredByName: r.triggeredBy ? userNameFor(r.triggeredBy) ?? null : null })),
     ...(def.kind === 'runbook' ? { runbook: runbookState(def, records) } : {}),
     approverRoleOptions: APPROVER_ROLE_OPTIONS,
   });
