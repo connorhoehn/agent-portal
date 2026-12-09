@@ -1,49 +1,27 @@
 # The audit findings the interviews pages and the library own (row E3, O-280). rule<TAB>route<TAB>most instances accepted<TAB>owner<TAB>why.
 # A finding the page can fix is fixed, not listed. library = ui-components (OWED O-281); not-fit = the rule does not fit the page.
-coverage.navigation-state	/interviews/my-interviews	2	not-fit	the commands-help probe waits for the editable composer while a prompt deck holds the dock; the page is right
-density.table-first	/interviews	2	not-fit	the profile is a record: its name, facts, stage tracker and tabs come before the rounds table by design; the rule is for list pages
-density.table-first	/interviews/candidates	2	not-fit	the profile is a record: its name, facts, stage tracker and tabs come before the rounds table by design; the rule is for list pages
-density.table-first	/interviews/candidates/cand-qz63q3a3	4	not-fit	the profile is a record: its name, facts, stage tracker and tabs come before the rounds table by design; the rule is for list pages
-density.table-first	/interviews/my-openings	2	not-fit	the profile is a record: its name, facts, stage tracker and tabs come before the rounds table by design; the rule is for list pages
-density.table-first	/interviews/upcoming	2	not-fit	the profile is a record: its name, facts, stage tracker and tabs come before the rounds table by design; the rule is for list pages
-record.popout	/interviews/openings/op-backend	2	not-fit	an opening is drawn beside its Openings rail by design: row activation opens no dialog and the URL stays
-record.popout	/interviews/openings/op-backend/edit	2	not-fit	an opening is drawn beside its Openings rail by design: row activation opens no dialog and the URL stays
-table.document-geometry	/interviews/my-interviews	24	library	the narrow DataTable's first cell has no right padding (0 against 12) on every row (O-281)
-align.grid	/interviews	2	library	InlineEditableText starts its text 4px in and the command input's reference item 20px in, off the inset grid (O-281)
-align.grid	/interviews/candidates	3	library	InlineEditableText starts its text 4px in and the command input's reference item 20px in, off the inset grid (O-281)
-align.grid	/interviews/candidates/cand-qz63q3a3	5	library	InlineEditableText starts its text 4px in and the command input's reference item 20px in, off the inset grid (O-281)
-align.grid	/interviews/my-openings	1	library	InlineEditableText starts its text 4px in and the command input's reference item 20px in, off the inset grid (O-281)
-align.grid	/interviews/upcoming	3	library	InlineEditableText starts its text 4px in and the command input's reference item 20px in, off the inset grid (O-281)
-control.border-style	/interviews/rounds/iv-d7q4n9xe/record	12	library	the record code-playback marker buttons draw a dashed border (O-281)
-coverage.required	/interviews/candidates	12	not-fit	the required footer is the one that folds away for a recruiter with nothing in it (S-10); the shell rule counts a drawn footer
-coverage.required	/interviews/candidates/cand-qz63q3a3	4	not-fit	the required footer is the one that folds away for a recruiter with nothing in it (S-10); the shell rule counts a drawn footer
-coverage.required	/interviews/candidates/cand-qz63q3a3/debrief	4	not-fit	the required footer is the one that folds away for a recruiter with nothing in it (S-10); the shell rule counts a drawn footer
-coverage.required	/interviews/candidates/cand-rx6tcaqj/assign	4	not-fit	the required footer is the one that folds away for a recruiter with nothing in it (S-10); the shell rule counts a drawn footer
-coverage.required	/interviews/candidates/new	6	not-fit	the required footer is the one that folds away for a recruiter with nothing in it (S-10); the shell rule counts a drawn footer
-coverage.required	/interviews/my-interviews	9	not-fit	the required footer is the one that folds away for a recruiter with nothing in it (S-10); the shell rule counts a drawn footer
-coverage.required	/interviews/my-openings	12	not-fit	the required footer is the one that folds away for a recruiter with nothing in it (S-10); the shell rule counts a drawn footer
-coverage.required	/interviews/openings	12	not-fit	the required footer is the one that folds away for a recruiter with nothing in it (S-10); the shell rule counts a drawn footer
-coverage.required	/interviews/openings/new	6	not-fit	the required footer is the one that folds away for a recruiter with nothing in it (S-10); the shell rule counts a drawn footer
-coverage.required	/interviews/openings/op-backend	4	not-fit	the required footer is the one that folds away for a recruiter with nothing in it (S-10); the shell rule counts a drawn footer
-coverage.required	/interviews/openings/op-backend/edit	8	not-fit	the required footer is the one that folds away for a recruiter with nothing in it (S-10); the shell rule counts a drawn footer
-coverage.required	/interviews/rounds/iv-d7q4n9xe/record	2	not-fit	the required footer is the one that folds away for a recruiter with nothing in it (S-10); the shell rule counts a drawn footer
-coverage.required	/interviews/rounds/iv-d7q4n9xe/scorecard	2	not-fit	the required footer is the one that folds away for a recruiter with nothing in it (S-10); the shell rule counts a drawn footer
-coverage.required	/interviews/rounds/iv-g9r1y8lp/scorecard	2	not-fit	the required footer is the one that folds away for a recruiter with nothing in it (S-10); the shell rule counts a drawn footer
-coverage.required	/interviews/rounds/iv-k1p5w8ra/prepare	2	not-fit	the required footer is the one that folds away for a recruiter with nothing in it (S-10); the shell rule counts a drawn footer
-coverage.required	/interviews/upcoming	12	not-fit	the required footer is the one that folds away for a recruiter with nothing in it (S-10); the shell rule counts a drawn footer
-shell.footer.count	/interviews/candidates	12	not-fit	a recruiter with no Social grant has nothing in the footer, so it folds away to no height (S-10); the shell rule counts a drawn footer
-shell.footer.count	/interviews/candidates/cand-qz63q3a3	4	not-fit	a recruiter with no Social grant has nothing in the footer, so it folds away to no height (S-10); the shell rule counts a drawn footer
-shell.footer.count	/interviews/candidates/cand-qz63q3a3/debrief	4	not-fit	a recruiter with no Social grant has nothing in the footer, so it folds away to no height (S-10); the shell rule counts a drawn footer
-shell.footer.count	/interviews/candidates/cand-rx6tcaqj/assign	4	not-fit	a recruiter with no Social grant has nothing in the footer, so it folds away to no height (S-10); the shell rule counts a drawn footer
-shell.footer.count	/interviews/candidates/new	6	not-fit	a recruiter with no Social grant has nothing in the footer, so it folds away to no height (S-10); the shell rule counts a drawn footer
-shell.footer.count	/interviews/my-interviews	9	not-fit	a recruiter with no Social grant has nothing in the footer, so it folds away to no height (S-10); the shell rule counts a drawn footer
-shell.footer.count	/interviews/my-openings	12	not-fit	a recruiter with no Social grant has nothing in the footer, so it folds away to no height (S-10); the shell rule counts a drawn footer
-shell.footer.count	/interviews/openings	12	not-fit	a recruiter with no Social grant has nothing in the footer, so it folds away to no height (S-10); the shell rule counts a drawn footer
-shell.footer.count	/interviews/openings/new	6	not-fit	a recruiter with no Social grant has nothing in the footer, so it folds away to no height (S-10); the shell rule counts a drawn footer
-shell.footer.count	/interviews/openings/op-backend	4	not-fit	a recruiter with no Social grant has nothing in the footer, so it folds away to no height (S-10); the shell rule counts a drawn footer
-shell.footer.count	/interviews/openings/op-backend/edit	8	not-fit	a recruiter with no Social grant has nothing in the footer, so it folds away to no height (S-10); the shell rule counts a drawn footer
-shell.footer.count	/interviews/rounds/iv-d7q4n9xe/record	2	not-fit	a recruiter with no Social grant has nothing in the footer, so it folds away to no height (S-10); the shell rule counts a drawn footer
-shell.footer.count	/interviews/rounds/iv-d7q4n9xe/scorecard	2	not-fit	a recruiter with no Social grant has nothing in the footer, so it folds away to no height (S-10); the shell rule counts a drawn footer
-shell.footer.count	/interviews/rounds/iv-g9r1y8lp/scorecard	2	not-fit	a recruiter with no Social grant has nothing in the footer, so it folds away to no height (S-10); the shell rule counts a drawn footer
-shell.footer.count	/interviews/rounds/iv-k1p5w8ra/prepare	2	not-fit	a recruiter with no Social grant has nothing in the footer, so it folds away to no height (S-10); the shell rule counts a drawn footer
-shell.footer.count	/interviews/upcoming	12	not-fit	a recruiter with no Social grant has nothing in the footer, so it folds away to no height (S-10); the shell rule counts a drawn footer
+# Re-walked 8 December on ui-components 2.562.0 at 1440 and 1280 (checks lane): every row is exact for its route and persona.
+align.grid	/interviews/candidates/cand-qz63q3a3@u-greta	1	library	the command input reference item ("Commands · Candidate") starts its text 20px in, off the inset grid (O-281)
+align.grid	/interviews/candidates@u-greta	1	library	the command input reference item ("Commands · Candidate") starts its text 20px in, off the inset grid (O-281)
+align.grid	/interviews/my-openings@u-amara	1	library	the command input reference item ("Commands · Candidate") starts its text 20px in, off the inset grid (O-281)
+align.grid	/interviews/upcoming@u-greta	1	library	the command input reference item ("Commands · Candidate") starts its text 20px in, off the inset grid (O-281)
+consistency.button	/interviews/openings/op-backend/edit@u-greta	2	library	a fully rounded (pill) button in the kit editor rounds table, fourth cell, against the 6px Button family; its component is not yet traced (O-281)
+consistency.button	/interviews/rounds/iv-d7q4n9xe/record@u-hugo	2	library	the record page code playback markers are 20px pill Buttons (size xs), not the 28px family (O-281)
+consistency.card	/interviews/rounds/iv-k1p5w8ra/prepare@u-hugo	2	library	the prepare page resume Card has no padding inside its frame (O-281)
+consistency.input	/interviews/rounds/iv-g9r1y8lp/scorecard@u-wen	6	library	the scorecard RatingInput (16px, square) and auto-sizing Textarea (14px) are not 28px/12px inputs (O-281)
+consistency.tab	/interviews/rounds/iv-k1p5w8ra/prepare@u-hugo	2	library	the prepare page resume Tabs variant differs from the family (O-281)
+consistency.table-header	/interviews/candidates/cand-qz63q3a3/debrief@u-amara	2	library	the debrief side-by-side DataTable header is 32.5px against the 33px family (O-281)
+consistency.table-row	/interviews/candidates/cand-qz63q3a3/debrief@u-amara	8	library	DataTable rows that wrap their text (questions, competencies, debrief notes, two-line names) are taller than the 44px family; the DataTable has no single-line density (O-281)
+consistency.table-row	/interviews/candidates/cand-qz63q3a3@u-greta	2	library	DataTable rows that wrap their text (questions, competencies, debrief notes, two-line names) are taller than the 44px family; the DataTable has no single-line density (O-281)
+consistency.table-row	/interviews/my-interviews@u-hugo	1	library	DataTable rows that wrap their text (questions, competencies, debrief notes, two-line names) are taller than the 44px family; the DataTable has no single-line density (O-281)
+consistency.table-row	/interviews/openings/op-backend/edit@u-greta	7	library	DataTable rows that wrap their text (questions, competencies, debrief notes, two-line names) are taller than the 44px family; the DataTable has no single-line density (O-281)
+consistency.table-row	/interviews/openings/op-backend@u-greta	2	library	DataTable rows that wrap their text (questions, competencies, debrief notes, two-line names) are taller than the 44px family; the DataTable has no single-line density (O-281)
+consistency.table-row	/interviews/rounds/iv-k1p5w8ra/prepare@u-hugo	1	library	DataTable rows that wrap their text (questions, competencies, debrief notes, two-line names) are taller than the 44px family; the DataTable has no single-line density (O-281)
+consistency.table-row	/interviews/upcoming@u-greta	2	library	DataTable rows that wrap their text (questions, competencies, debrief notes, two-line names) are taller than the 44px family; the DataTable has no single-line density (O-281)
+density.table-first	/interviews/candidates/cand-qz63q3a3@u-greta	4	not-fit	the candidate profile is a record: its name, facts, stage tracker and tabs come before the rounds table by design; the rule is for list pages (row-activate opens that profile)
+density.table-first	/interviews/candidates@u-greta	2	not-fit	the candidate profile is a record: its name, facts, stage tracker and tabs come before the rounds table by design; the rule is for list pages (row-activate opens that profile)
+density.table-first	/interviews/my-openings@u-amara	2	not-fit	the candidate profile is a record: its name, facts, stage tracker and tabs come before the rounds table by design; the rule is for list pages (row-activate opens that profile)
+density.table-first	/interviews/upcoming@u-greta	2	not-fit	the candidate profile is a record: its name, facts, stage tracker and tabs come before the rounds table by design; the rule is for list pages (row-activate opens that profile)
+density.table-first	/interviews@u-operator	2	not-fit	the candidate profile is a record: its name, facts, stage tracker and tabs come before the rounds table by design; the rule is for list pages (row-activate opens that profile)
+record.popout	/interviews/openings/op-backend/edit@u-greta	2	not-fit	an opening is drawn beside its Openings rail by design: row activation opens no dialog and the URL stays
+record.popout	/interviews/openings/op-backend@u-greta	2	not-fit	an opening is drawn beside its Openings rail by design: row activation opens no dialog and the URL stays

@@ -4,7 +4,7 @@
 # The audit is a browser run on its own stack (under the walk lock), so the judge reads its report rather than running it:
 #   node <hardening>/tools/with-stack.mjs "$PWD" <mw> <portal> -- node scripts/audit-ui-dom.cjs --tenant interviews --all --widths 1440,1280 --themes light --no-screenshots
 # The report lands in .scratch/ui-dom-audit/report.json. This row holds that every finding in it is on the list in
-# E3.findings (rule, route, the most instances accepted, who owns it, why), that no composer policy is left unclassified,
+# E3.findings (rule, route or route@persona, the most instances accepted, who owns it, why), that no composer policy is left unclassified,
 # and that the report is newer than every page it measured. A finding that is not on the list, or is more frequent than
 # listed, fails; a finding the page can fix is fixed, not listed.
 row_E3() {
@@ -23,8 +23,13 @@ row_E3() {
         const [rule, route, max, owner] = line.split("\t");
         listed.set(`${rule}\t${route}`, { max: Number(max), owner });
       }
+      // A row whose route ends "@<persona>" (u-greta) holds for that persona only; a bare route holds for every persona.
       const seen = new Map();
-      for (const c of r.cases) for (const i of c.issues) { const k = `${i.rule}\t${c.route}`; seen.set(k, (seen.get(k) ?? 0) + 1); }
+      for (const c of r.cases) for (const i of c.issues) {
+        const who = `${i.rule}\t${c.route}@${String(c.actor).split(":").pop()}`;
+        const k = listed.has(who) ? who : `${i.rule}\t${c.route}`;
+        seen.set(k, (seen.get(k) ?? 0) + 1);
+      }
       const bad = [];
       let n = 0;
       for (const [k, v] of seen) { n += v; const l = listed.get(k); if (!l) bad.push(`not listed: ${k.replace("\t", " on ")} x${v}`); else if (v > l.max) bad.push(`more than listed: ${k.replace("\t", " on ")} x${v} > ${l.max}`); }
