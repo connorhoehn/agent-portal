@@ -54,15 +54,24 @@ export class MemoryDmPreferenceStore implements DmPreferenceStore {
 }
 
 type SqlExec = (sql: string, params?: SqlParameter[]) => Promise<Record<string, unknown>[]>;
-const COLUMNS = 'channel, muted, hidden_at, updated_at';
+// The Data API hands a TIMESTAMPTZ back with no zone ("2026-12-08 10:00:00"), which JavaScript reads as local
+// time; the SELECT formats each one as UTC ISO instead (D-12), like providers/pipeline-definitions.ts.
+const utc = (col: string) => `to_char(${col} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS ${col}`;
+const COLUMNS = `channel, muted, ${utc('hidden_at')}, ${utc('updated_at')}`;
 export const LIST_DM_PREFERENCES_SQL = `SELECT ${COLUMNS} FROM social_dm_preferences WHERE user_sub = :user_sub`;
-export const SET_DM_PREFERENCE_SQL = `INSERT INTO social_dm_preferences (user_sub, ${COLUMNS})
+export const SET_DM_PREFERENCE_SQL = `INSERT INTO social_dm_preferences (user_sub, channel, muted, hidden_at, updated_at)
   VALUES (:user_sub, :channel, :muted, CAST(:hidden_at AS TIMESTAMPTZ), CAST(:updated_at AS TIMESTAMPTZ))
   ON CONFLICT (user_sub, channel) DO UPDATE SET muted = EXCLUDED.muted, hidden_at = EXCLUDED.hidden_at, updated_at = EXCLUDED.updated_at
   RETURNING ${COLUMNS}`;
 
 const text = (name: string, value: string): SqlParameter => ({ name, value: { stringValue: value } });
-const iso = (v: unknown): string | null => (v == null ? null : new Date(String(v).replace(' ', 'T')).toISOString());
+/** A timestamp as UTC ISO. One with no zone is UTC (what the database stores), never the process's local time. */
+export const iso = (v: unknown): string | null => {
+  if (v == null || v === '') return null;
+  const t = String(v).replace(' ', 'T');
+  const d = new Date(/([zZ]|[+-]\d{2}(:?\d{2})?)$/.test(t) ? t.replace(/([+-]\d{2})$/, '$1:00') : `${t}Z`);
+  return Number.isNaN(d.getTime()) ? null : d.toISOString();
+};
 const fromRow = (r: Record<string, unknown>): DmPreference => ({
   channel: String(r['channel']),
   muted: r['muted'] === true || r['muted'] === 't' || r['muted'] === 'true',
