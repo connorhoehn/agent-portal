@@ -16,6 +16,8 @@ import { sendJson } from '../../lib/writeJson';
 import { useFetch } from '../../hooks/useFetch';
 import { RecordNotFound, UnavailableNotice, isNotFoundError } from '../../components/UnavailableNotice';
 import { AssetEvals } from './AssetEvals';
+import { AssetWorkbench } from './AssetWorkbench';
+import { useSession } from '../../lib/auth';
 import { relativeTime } from '../../lib/relativeTime';
 import { Link } from 'react-router';
 import {
@@ -63,6 +65,7 @@ export function AssetDetail({ id, onOpenAsset, onBack, canAuthor = false, onChan
 }) {
   const { data, isLoading, error, refresh } = useFetch<AssetDetail>(`/api/library/${encodeURIComponent(id)}`, 0);
   const writes = useAssetWrites(id, () => { refresh(); onChanged?.(); });
+  const { session } = useSession();
 
   if (error && isNotFoundError(error)) {
     return <RecordNotFound heading="Asset" size="md" title="Asset not found" body={`No library asset has the id "${id}".`} backLabel="All assets" onBack={onBack} />;
@@ -104,8 +107,10 @@ export function AssetDetail({ id, onOpenAsset, onBack, canAuthor = false, onChan
         />
       </Stack>
 
+      {/* W-7: author, try, evaluate, release and watch it, from here. */}
+      <AssetWorkbench assetId={a.id} gate={readiness.gate ?? []} canAuthor={canAuthor && !retired} me={session?.name ?? null} onChanged={() => { refresh(); onChanged?.(); }} />
+
       <DetailSection
-        first
         title="Contract"
         hint={vars.length === 0 ? 'takes no input' : fencedCount > 0 ? `${fencedCount} fenced` : undefined}
       >

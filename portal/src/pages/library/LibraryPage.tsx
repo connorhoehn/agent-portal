@@ -40,7 +40,7 @@ import {
 import type { AssetKind, AssetTier, LibraryAsset, LibraryResponse } from './types';
 import { CollectionCommandHost } from '../../components/collections/CollectionCommandHost';
 import { collectionCommandAdapter, resolveCollectionTarget } from '../../components/collections/collectionCommands';
-import { ASSET_INSTRUCTION_EXAMPLES, LIBRARY_GRAMMAR, libraryTargets, looksLikeAssetInstruction, type AssetProposal } from './libraryCommands';
+import { ASSET_INSTRUCTION_EXAMPLES, LIBRARY_GRAMMAR, NEW_ASSET_EXAMPLE, libraryTargets, looksLikeAssetInstruction, looksLikeNewAsset, type AssetProposal } from './libraryCommands';
 
 // Same cadence TiersPage.tsx set for this exact pattern.
 const SEARCH_DEBOUNCE_MS = 250;
@@ -135,7 +135,34 @@ export default function LibraryPage() {
       setProposal({ assetId: openId, assetName: openAsset?.name ?? openId, operation: { action: op.action, args: op.args }, line: op.line });
       return { message: `Proposed: ${op.line}. Apply it in the card, or keep the asset as it is.` };
     },
+  } : !openId && canAuthor ? {
+    // W-7: on the overview an author describes a new asset; the agent drafts it
+    // and the composer's card creates it as a draft. Nothing exists until applied.
+    ...tableAdapter, does: 'commands' as const,
+    examples: [NEW_ASSET_EXAMPLE, ...tableAdapter.examples],
+    placeholder: 'Describe a new asset ("a prompt that…"), search, or open one…',
+    scopeNote: 'Describe a new prompt or evaluator and the agent drafts it for you to create; or search the library, pick a Kind and open one asset.',
+    async execute(text: string) {
+      if (!looksLikeNewAsset(text)) return tableAdapter.execute(text);
+      const out = await sendJson<{ proposal: { name: string; kind: string; line: string; examples: unknown[] } }>('/api/library/new/proposal', 'POST', { instruction: text });
+      setNewProposal({ instruction: text, name: out.proposal.name, line: out.proposal.line });
+      return { message: `Proposed: ${out.proposal.line}. Create it in the card, or leave it.` };
+    },
   } : tableAdapter;
+  const [newProposal, setNewProposal] = useState<{ instruction: string; name: string; line: string } | null>(null);
+  const newPrompts = useMemo<ComposerPrompt[]>(() => (!newProposal ? [] : [{
+    id: `library-new:${newProposal.instruction}`, scope: 'agent-library', kind: 'confirm', eyebrow: 'New asset', title: newProposal.name,
+    question: `${newProposal.line}. Create it as a draft?`,
+    options: [{ id: 'apply', label: 'Create the draft', emphasis: 'primary' }, { id: 'keep', label: 'Leave it' }],
+    onAnswer: async (answer) => {
+      if (answer.kind !== 'confirm' || !answer.confirmed) { setNewProposal(null); return { receipt: 'Nothing was created.' }; }
+      try {
+        const made = await sendJson<{ id: string }>('/api/library/new/apply', 'POST', { instruction: newProposal.instruction });
+        setNewProposal(null); refresh(); setOpenId(made.id);
+        return { receipt: `Created ${newProposal.name} as a draft. Edit it in place, try it, then save v1.` };
+      } catch (err) { return { error: err instanceof Error ? err.message : 'The draft was refused.' }; }
+    },
+  }]), [newProposal, refresh]);
   const prompts = useMemo<ComposerPrompt[]>(() => {
     if (!proposal || proposal.assetId !== openId) return [];
     return [{
@@ -200,8 +227,8 @@ export default function LibraryPage() {
   return (
     <StackedCatalogLayout
       catalogOverview narrow title="Agent library" group="Build" basePath="/iq/library" listTitle={kind === 'all' ? 'All assets' : KIND_LABEL[kind]}
-      overviewDescription="Reusable instructions and tools for your agents."
-      overviewActions={canAuthor ? <Button variant="primary" size="sm" onClick={() => navigate('/iq/prompts?mode=create')}>New asset</Button> : undefined}
+      overviewDescription={canAuthor ? 'Reusable instructions and tools for your agents. Describe a new one in the box below and the agent drafts it.' : 'Reusable instructions and tools for your agents.'}
+      overviewActions={canAuthor ? <Button variant="secondary" size="sm" onClick={() => navigate('/iq/prompts?mode=create')}>Prompt Studio</Button> : undefined}
       items={[
         ...[{ value: 'all', count: undefined }, ...kindOptions].map((option) => ({
           path: `/iq/library?${new URLSearchParams({ kind: option.value, tier, status, ...(query ? { q: query } : {}) })}`,
@@ -273,7 +300,7 @@ export default function LibraryPage() {
         />
       )}
 
-      <CollectionCommandHost adapter={adapter} />
+      <CollectionCommandHost adapter={adapter} prompts={newPrompts} />
     </Stack>}
     </StackedCatalogLayout>
   );

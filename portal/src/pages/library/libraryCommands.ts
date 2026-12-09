@@ -23,3 +23,9 @@ export function looksLikeAssetInstruction(text: string): boolean {
 }
 
 export interface AssetProposal { assetId: string; assetName: string; operation: { action: string; args: Record<string, unknown> }; line: string }
+
+/** W-7: an instruction for a NEW asset, which the agent drafts (POST /api/library/new/proposal). */
+export const NEW_ASSET_EXAMPLE = 'a prompt that triages incoming bug reports into our three severities, with examples from last month\'s items';
+export function looksLikeNewAsset(text: string): boolean {
+  return /^(?:please\s+)?(?:(?:new|create|make|draft|write|add)\b|an?\s+(?:prompt|evaluator|system prompt|skill)\b)/i.test(text.trim()) && text.trim().length >= 12;
+}
