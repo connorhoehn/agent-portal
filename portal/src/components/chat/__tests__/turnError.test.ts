@@ -41,13 +41,13 @@ test('no body means no dash and no invented detail', () => {
 test('a non-JSON body is still surfaced as text, not dropped', () => {
   assert.equal(
     describeTurnError(502, 'upstream connect error or disconnect/reset before headers'),
-    'The agent gateway had a bad response (502) — upstream connect error or disconnect/reset before headers',
+    'Milo had a bad response from its service (502) — upstream connect error or disconnect/reset before headers',
   );
 });
 
 test('status 0 (or non-finite) means the request never reached a server — no fabricated status number', () => {
-  assert.equal(describeTurnError(0), 'Could not reach the agent — check your connection and retry.');
-  assert.equal(describeTurnError(Number.NaN), 'Could not reach the agent — check your connection and retry.');
+  assert.equal(describeTurnError(0), 'Could not reach Milo. Check your connection and retry.');
+  assert.equal(describeTurnError(Number.NaN), 'Could not reach Milo. Check your connection and retry.');
 });
 
 test('a very long server detail is truncated, not left to blow up the banner', () => {
