@@ -96,6 +96,26 @@ FILM_ENV_IS_COPY=1 node scripts/demo/milo-meetings-film.mjs --out <film folder> 
 FILM_MW_PORT=3946 FILM_PORTAL_PORT=5146 node scripts/demo/milo-meetings-film.mjs --out <film folder>/rehearsal --voices <film folder>/voices --check
 ```
 
+### Bringing the stack up
+
+Nothing in the film script starts the stack. On 8 December it came up like this (Docker had no images, so the gateway and platform-api were built first, from `git archive` contexts with the SSH key passed to the build):
+
+1. `docker compose --profile social up -d social-redis social-dynamodb` (redis on 6379, DynamoDB Local on 8000, its init job creates the tables).
+2. `ORGIQ_BFF_PORT=3945 SOCIAL_LVS_ADMIN_TOKEN=<admin token> node scripts/social-documents.mjs up` (gateway on 28080, platform-api on 23001, its lobby authority and document callback on the film's middleware port). The gateway reads "unhealthy" inside the VM; calls do not use it.
+3. The media server on the host, from the live-video-streaming checkout, because the audio taps must reach the middleware on 127.0.0.1 and the VM's UDP forwarding is unreliable:
+
+```
+NODE_ENV=development PORT=3901 WEB_PORT=23020 HOST=127.0.0.1 \
+ADMIN_TOKEN=<admin token> LVS_AUTH_BYPASS=true INSECURE_DEV_MODE=true \
+CLUSTER_ENABLED=false CLUSTER_LISTEN_ADDRESS=127.0.0.1 CLUSTER_ANNOUNCE_ADDRESS=127.0.0.1 NODE_ID=sfu-local \
+REDIS_URL=redis://127.0.0.1:6379 MEDIASOUP_RTC_PORT=40000 MEDIASOUP_RTC_TCP_PORT=40010 \
+MEDIASOUP_ANNOUNCED_IP=127.0.0.1 ENABLE_UDP=true RECORDING_ENABLED=false \
+LIVE_CAPTIONS_ORIGIN=http://127.0.0.1:3945 LIVE_CAPTIONS_SHARED_SECRET=<sink secret> \
+node src/server.js
+```
+
+The cluster addresses and the fixed node id matter: bound to every interface, the media server's cluster refused its own messages, and a restart left the channel owned by a dead node. `<admin token>` and `<sink secret>` are local values of your choosing: the film reads them as `FILM_MEDIA_ADMIN_TOKEN` and `FILM_SINK_SECRET`. To stop: end the media server's process, then `node scripts/social-documents.mjs down`.
+
 Voices: `<mlx-audio venv>/bin/python scripts/demo/interviews-film-voices.py scripts/demo/milo-meetings-film-lines.json <film folder>/voices [--only <ids>]`.
 
 ## Fixed for this film
