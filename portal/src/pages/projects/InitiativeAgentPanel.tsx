@@ -16,7 +16,7 @@ import { createTurnGate } from '../search/turnGate';
 import { initiativeAgentBody, initiativeTranscriptSubject, presentationReadReceipt, type InitiativeAgentRequest } from './initiativeAgentRequest';
 import { fetchSessionTurns, latestSessionFor, SessionHistoryError } from '../../lib/chatSessions';
 import { agentTurnState } from './agentTurnState';
-import { appliedSummary, applyRecordActions, discardRecordProposal, listKeptProposals, proposalCard, proposeRecordActions, restoredTurn, type RecordActionTurn } from './recordActions';
+import { appliedSummary, applyRecordActions, canUndo, discardRecordProposal, listKeptProposals, proposalCard, proposeRecordActions, restoredTurn, undoRecordActions, type RecordActionTurn } from './recordActions';
 
 /** A request to act, answered with a proposal card (CO-2), kept with the conversation so a reload brings it back. */
 type ActionTurn = RecordActionTurn;
@@ -156,11 +156,25 @@ export function InitiativeAgentPanel({ ref, projectId: initiativeId, transcriptS
     updateTurn(turn.id, { state: 'applying', error: undefined });
     try {
       const kept = turn.proposalId && turn.sessionId ? { proposalId: turn.proposalId, sessionId: turn.sessionId } : undefined;
-      const { results } = await applyRecordActions(projectId, applicable, kept);
-      updateTurn(turn.id, { state: 'applied', applied: results, at: new Date().toISOString() });
-      if (results.some(r => r.ok)) onRecordsChanged?.();
+      const answer = await applyRecordActions(projectId, applicable, kept);
+      // All or nothing: when nothing was written (a refusal, or a record changed since: stale) the card gives way
+      // to what stopped it and an Ask again; Apply is never offered on a proposal that cannot be made.
+      updateTurn(turn.id, { state: answer.applied ? 'applied' : 'refused', applied: answer.results, at: new Date().toISOString() });
+      if (answer.results.some(r => r.ok)) onRecordsChanged?.();
     } catch (err) {
       updateTurn(turn.id, { state: 'waiting', error: err instanceof Error ? err.message : 'The changes could not be applied.' });
+    }
+  };
+  const undoTurn = async (turn: ActionTurn) => {
+    if (!turn.applied || turn.state !== 'applied') return;
+    updateTurn(turn.id, { state: 'undoing', error: undefined });
+    try {
+      const answer = await undoRecordActions(projectId, turn.applied);
+      updateTurn(turn.id, { state: answer.applied ? 'undone' : 'applied', undone: answer.results,
+        ...(answer.applied ? {} : { error: answer.stale ? 'Not undone: something changed again since. Nothing was put back.' : 'Not undone: the changes could not be put back.' }) });
+      if (answer.applied) onRecordsChanged?.();
+    } catch (err) {
+      updateTurn(turn.id, { state: 'applied', error: err instanceof Error ? err.message : 'The changes could not be undone.' });
     }
   };
 
@@ -233,7 +247,7 @@ export function InitiativeAgentPanel({ ref, projectId: initiativeId, transcriptS
   const restored = !latest && messages.length > 0;
   const lastAction = lastWasAction ? actionTurns.at(-1) : undefined;
   const actionStatus = !lastAction ? null : lastAction.state === 'waiting' && !proposalCard(lastAction.proposal).applicable.length ? 'Not allowed'
-    : ({ waiting: 'Waiting for Apply', applying: 'Applying', applied: 'Applied', discarded: 'Discarded' } as const)[lastAction.state];
+    : ({ waiting: 'Waiting for Apply', applying: 'Applying', applied: 'Applied', discarded: 'Discarded', refused: 'Not applied', undoing: 'Undoing', undone: 'Undone' } as const)[lastAction.state];
   const { status, running, noAnswer } = agentTurnState({ streaming: isStreaming, pending, stopped, error: error ?? null, asked: !!latest, answered: hasAnswer, restored, actionStatus });
   const lastStep = [...steps].reverse().find(step => step.status === 'running');
   const progressLabel = lastStep ? stepLabel(lastStep.name) : streamingText ? 'Writing the result' : activeToolCalls.length ? 'Reading the results' : 'Starting the run';
@@ -294,6 +308,8 @@ export function InitiativeAgentPanel({ ref, projectId: initiativeId, transcriptS
       }); })()}
       {adviseNote && <T size="xs" tone="secondary" wrap data-testid="agent-advise-only">{adviseNote}</T>}
       {actionTurns.map(turn => <ActionTurnView key={turn.id} turn={turn} onApply={() => { void applyTurn(turn); }}
+        onUndo={() => { void undoTurn(turn); }}
+        onAskAgain={pending || isStreaming ? undefined : () => { submit({ prompt: turn.question, question: turn.question, contextLabel: turn.contextLabel, records: [] }); }}
         onDiscard={() => {
           updateTurn(turn.id, { state: 'discarded', at: new Date().toISOString() });
           if (turn.proposalId && turn.sessionId) void discardRecordProposal(projectId, turn.proposalId, turn.sessionId).catch(() => undefined);
@@ -321,7 +337,7 @@ const whenWords = (iso: string): string => {
 };
 
 /** One request to act: the question, then the proposal card with Apply and Discard, or what Apply did (CO-2). */
-function ActionTurnView({ turn, onApply, onDiscard, onReason }: { turn: ActionTurn; onApply: () => void; onDiscard: () => void; onReason: (n: number, reason: string) => void }) {
+function ActionTurnView({ turn, onApply, onDiscard, onReason, onUndo, onAskAgain }: { turn: ActionTurn; onApply: () => void; onDiscard: () => void; onReason: (n: number, reason: string) => void; onUndo: () => void; onAskAgain?: () => void }) {
   const card = proposalCard(turn.proposal, turn.reasons);
   const done = turn.applied ? appliedSummary(turn.applied) : null;
   const summary = [card.applicable.length ? turn.proposal.reply : `${ASSISTANT_NAME} proposed only changes you are not allowed to make.`, ...card.leftOut].filter(Boolean).join(' ');
@@ -336,9 +352,20 @@ function ActionTurnView({ turn, onApply, onDiscard, onReason }: { turn: ActionTu
       onReasonChange={(id, reason) => onReason(Number(id), reason)}
       onApply={onApply} onDiscard={onDiscard} hint="Each change runs as you, with your own permissions."
       data-testid="agent-action-proposal" />}
-    {done && <InlineAlert tone={done.tone} data-testid="agent-action-applied">
+    {done && turn.state !== 'refused' && <InlineAlert tone={done.tone} data-testid="agent-action-applied">
       <Stack gap="xs">{done.lines.map(line => <T key={line} size="sm" wrap>{line}</T>)}</Stack>
     </InlineAlert>}
+    {/* All or nothing: nothing was written; say what stopped it, and offer a fresh proposal, never a second Apply. */}
+    {turn.state === 'refused' && turn.applied && <InlineAlert tone="warning" data-testid="agent-action-refused">
+      <Stack gap="xs">
+        <T size="sm" weight="semibold">{turn.applied.some(r => r.stale) ? 'This proposal is out of date; nothing was changed.' : 'Nothing was changed.'}</T>
+        {turn.applied.map(r => <T key={r.n} size="sm" wrap>{r.line}: {r.said}</T>)}
+        {onAskAgain && <Button size="sm" variant="secondary" className="self-start" onClick={onAskAgain}>Ask again</Button>}
+      </Stack>
+    </InlineAlert>}
+    {(turn.state === 'applied' || turn.state === 'undoing') && canUndo(turn.applied) && <Button size="sm" variant="secondary" className="self-start"
+      disabled={turn.state === 'undoing'} onClick={onUndo} data-testid="agent-action-undo">{turn.state === 'undoing' ? 'Undoing' : 'Undo'}</Button>}
+    {turn.state === 'undone' && <T size="sm" tone="secondary" data-testid="agent-action-undone">Undone; the records read as they did before.</T>}
     {turn.state === 'discarded' && <T size="sm" tone="secondary" data-testid="agent-action-discarded">Discarded{turn.by ? ` by ${turn.by}` : ''}{turn.at ? ` ${whenWords(turn.at)}` : ''}; nothing was changed.</T>}
     {turn.state === 'applied' && (turn.by || turn.at) && <T size="xs" tone="secondary" data-testid="agent-action-applied-by">Applied{turn.by ? ` by ${turn.by}` : ''}{turn.at ? ` ${whenWords(turn.at)}` : ''}.</T>}
     {turn.error && <InlineAlert tone="error">{turn.error}</InlineAlert>}

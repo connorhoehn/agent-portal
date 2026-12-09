@@ -32,6 +32,12 @@ export interface CheckedOperation {
   refusal?: string;
   /** The reason the route requires is missing: the card asks for it in place, and Apply refuses until it is given. */
   needsReason?: { field: string; ask: string };
+  /**
+   * The value this operation changes, as it read when the operation was checked (a status, a name, a decision's
+   * state). Apply compares it with the record now: a record changed underneath is stale and nothing is written;
+   * it is also what an Undo puts back. Absent for an action that makes a new record.
+   */
+  before?: unknown;
 }
 
 export interface DroppedOperation { n: number; action: string; reason: string }
@@ -45,21 +51,21 @@ async function namesFor(def: ActionDef, args: Rec, initiativeId: string): Promis
   if (!target) return {};
   if (target.type === 'work_item') {
     const item = await (await import('../../providers/work-items.js')).getWorkItem(target.id);
-    if (!item || item.projectId !== initiativeId) return `no work item ${target.id} on this initiative`;
-    if (def.name === 'work_item.create_story' && item.type !== 'epic') return `${target.id} is not an epic; a story goes under an epic`;
+    if (!item || item.projectId !== initiativeId) return 'that work item is not on this initiative (it was removed, or moved to another initiative)';
+    if (def.name === 'work_item.create_story' && item.type !== 'epic') return `"${item.title}" is not an epic; a story goes under an epic`;
     const names: RecordNames = { workItem: { id: item.id, title: item.title, type: item.type, projectId: item.projectId } };
     if (def.name === 'work_item.link_decision') {
       // W-16: the decision linked as context must be one of this initiative's.
       const decision = await (await import('../../providers/decisions.js')).getDecision(String(args['decisionId']));
-      if (!decision || decision.projectId !== initiativeId) return `no decision ${String(args['decisionId'])} on this initiative`;
+      if (!decision || decision.projectId !== initiativeId) return 'that decision is not on this initiative';
       names.other = { id: decision.id, title: decision.topic };
     }
     return names;
   }
   if (target.type === 'decision') {
     const decision = await (await import('../../providers/decisions.js')).getDecision(target.id);
-    if (!decision || decision.projectId !== initiativeId) return `no decision ${target.id} on this initiative`;
-    if (args['optionId'] && !decision.options.some((o) => o.id === args['optionId'])) return `the decision does not offer option ${String(args['optionId'])}`;
+    if (!decision || decision.projectId !== initiativeId) return 'that decision is not on this initiative (it was removed, or belongs to another initiative)';
+    if (args['optionId'] && !decision.options.some((o) => o.id === args['optionId'])) return `the decision "${decision.topic}" does not offer that option`;
     return { decision: { id: decision.id, title: decision.topic, projectId: initiativeId, options: decision.options.map((o) => ({ id: o.id, label: o.label })) } };
   }
   if (target.id !== initiativeId) return 'only this initiative can be changed from its page';
@@ -68,7 +74,7 @@ async function namesFor(def: ActionDef, args: Rec, initiativeId: string): Promis
   if (def.name === 'initiative.set_owner') {
     // W-16: the lead is one of the initiative's own people, as the owner control offers them.
     const person = project.contributors.find((c) => c.personId === args['ownerId']);
-    if (!person) return `${String(args['ownerId'])} is not one of this initiative's people`;
+    if (!person) return 'the person named is not one of this initiative\'s people';
     return { initiative: { id: initiativeId, name: project.name }, other: { id: person.personId, title: person.name } };
   }
   return { initiative: { id: initiativeId, name: project.name } };
@@ -97,10 +103,12 @@ export async function checkOperations(raw: unknown, initiativeId: string): Promi
     const created = parsed.value['statement'] ?? parsed.value['title'] ?? parsed.value['name'];
     const title = def.creates && created != null ? String(created)
       : names.workItem?.title ?? names.decision?.title ?? names.initiative?.name ?? String(created ?? '');
+    const before = def.creates ? undefined : await currentValue(def.name, parsed.value, initiativeId);
     operations.push({
       n, action: def.name, args: parsed.value, line: def.line(parsed.value, names),
       record: { type: def.record, id: def.creates ? null : target?.id ?? null, title },
       ...(missing ? { needsReason: missing } : {}),
+      ...(before !== undefined ? { before } : {}),
     });
   }
   return { operations, dropped };
@@ -201,29 +209,156 @@ export interface AppliedOperation {
   said: string;
   /** The record it made or changed. */
   recordId?: string | null;
+  /** Set when nothing was written because this record changed after the proposal: ask again for a fresh one. */
+  stale?: true;
+  /** The operation that puts this change back (Undo sends it to apply), when the change can be undone. */
+  undo?: { action: string; args: Rec; before: unknown };
 }
 
-/** Apply the checked operations, in order, as the person. A refusal does not stop the rest. */
-export async function applyOperations(req: Request, ops: CheckedOperation[], initiativeId: string): Promise<AppliedOperation[]> {
-  const session = (req as Request & { session?: Session | null }).session ?? null;
-  const out: AppliedOperation[] = [];
-  for (const op of ops) {
-    const def = recordAction(op.action)!;
-    if (op.needsReason) {
-      out.push({ n: op.n, action: op.action, line: op.line, ok: false, recordId: op.record.id, said: `Say why first: ${op.needsReason.ask} Nothing was changed.` });
-      continue;
+export interface ApplyOutcome {
+  results: AppliedOperation[];
+  /** Whether anything was written. False: every change was refused before any write, or rolled back. */
+  applied: boolean;
+  /** At least one record changed after the proposal was made; nothing was written. */
+  stale?: true;
+}
+
+/** The value an action changes on its record, as it reads now; undefined for an action that changes no single value. */
+export async function currentValue(action: string, args: Rec, initiativeId: string): Promise<unknown> {
+  const field = FIELD[action];
+  if (field) {
+    const item = await (await import('../../providers/work-items.js')).getWorkItem(String(args['workItemId']));
+    return item ? (item as unknown as Rec)[field] ?? null : undefined;
+  }
+  if (action === 'decision.decide' || action === 'decision.reopen') {
+    const decision = await (await import('../../providers/decisions.js')).getDecision(String(args['decisionId']));
+    return decision ? decision.status : undefined;
+  }
+  if (action === 'initiative.rename' || action === 'initiative.close' || action === 'initiative.reopen' || action === 'initiative.set_owner') {
+    const project = await (await import('../../providers/projects.js')).getProject(initiativeId);
+    if (!project) return undefined;
+    return action === 'initiative.rename' ? project.name : action === 'initiative.set_owner' ? project.ownerId ?? null : project.status ?? null;
+  }
+  return undefined;
+}
+
+const sameValue = (a: unknown, b: unknown): boolean => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+
+const UNDO_REASON = 'Undoing a change made through the agent';
+
+/** The operation that puts a just-made change back, or null when the change cannot be undone from here (a new record, a note, a link). */
+function inverseOf(op: CheckedOperation): { action: string; args: Rec } | null {
+  if (op.before === undefined) return null;
+  const field = FIELD[op.action];
+  if (field) {
+    const args: Rec = { workItemId: op.args['workItemId'], [field]: op.before };
+    if (op.action === 'work_item.set_status' && op.before === 'cancelled') args['cancelReason'] = UNDO_REASON;
+    return { action: op.action, args };
+  }
+  if (op.action === 'decision.decide') return { action: 'decision.reopen', args: { decisionId: op.args['decisionId'], reason: UNDO_REASON } };
+  if (op.action === 'initiative.rename' && typeof op.before === 'string') return { action: 'initiative.rename', args: { name: op.before } };
+  if (op.action === 'initiative.close') return { action: 'initiative.reopen', args: { reason: UNDO_REASON } };
+  if (op.action === 'initiative.reopen' && op.before === 'closed') return { action: 'initiative.close', args: { reason: UNDO_REASON } };
+  if (op.action === 'initiative.set_owner' && typeof op.before === 'string') return { action: 'initiative.set_owner', args: { ownerId: op.before } };
+  return null;
+}
+
+const quoted = (line: string): string => `"${line.replace(/\.$/, '')}"`;
+
+/** Why one operation cannot be made now, before anything is written: a missing reason, a stale record, a refusal or a move the board does not allow. */
+async function blockerOf(session: Session | null, op: CheckedOperation, initiativeId: string, expected: unknown): Promise<{ said: string; stale?: true } | null> {
+  if (op.needsReason) return { said: `Say why first: ${op.needsReason.ask}` };
+  if (expected !== undefined) {
+    const now = await currentValue(op.action, op.args, initiativeId);
+    if (now === undefined) return { said: 'That record is gone.', stale: true };
+    if (!sameValue(now, expected)) return { said: `This changed after the proposal was made${typeof now === 'string' && now.length <= 80 ? ` (it now reads ${op.action === 'work_item.set_status' ? statusWords(now) : `"${now}"`})` : ''}. Ask again for a fresh proposal.`, stale: true };
+  }
+  const refusal = await mayApply(session, op, initiativeId);
+  if (refusal) return { said: refusal };
+  if (op.action === 'work_item.set_status') {
+    // The board's transition matrix, asked before any write so a refused move stops the whole list.
+    const workItems = await import('../../providers/work-items.js');
+    const item = await workItems.getWorkItem(String(op.args['workItemId']));
+    const next = op.args['status'] as Parameters<typeof workItems.decideStatusTransition>[1];
+    if (item && item.status !== next) {
+      const openChangeRequests = next === 'done' ? await workItems.countOpenChangeRequests(item.id).catch(() => 0) : 0;
+      const verdict = workItems.decideStatusTransition(item, next, { openChangeRequests });
+      if (verdict.kind === 'refuse') return { said: plainRefusal({ error: verdict.error }, session, 'move it') };
     }
-    const call = def.call(op.args, initiativeId);
-    const answer = await dispatchAs(req, call);
+  }
+  return null;
+}
+
+/**
+ * Apply the checked operations as the person, all or nothing (CO-2 edge cases):
+ * every operation is checked first (a reason it still needs, a record changed since
+ * the proposal, a refusal, a move the board does not allow, or one the check dropped);
+ * if any cannot be made, nothing is written and each line says why. Then each runs
+ * through its own route in order; if a route still refuses one, the changes already
+ * made are put back, and the answer says which one failed.
+ *
+ * `expected(op)`: the value the proposal saw (`before`), or undefined to skip the stale check.
+ */
+export async function applyOperations(req: Request, ops: CheckedOperation[], initiativeId: string,
+  opts: { dropped?: DroppedOperation[]; expected?: (op: CheckedOperation) => unknown } = {}): Promise<ApplyOutcome> {
+  const session = (req as Request & { session?: Session | null }).session ?? null;
+  const blocked = new Map<number, { said: string; stale?: true }>();
+  for (const op of ops) {
+    const b = await blockerOf(session, op, initiativeId, opts.expected?.(op));
+    if (b) blocked.set(op.n, b);
+  }
+  const dropped = opts.dropped ?? [];
+  if (blocked.size || dropped.length) {
+    const first = ops.find((o) => blocked.has(o.n));
+    const because = first ? `${quoted(first.line)} cannot be made` : `a change could not be read (${dropped[0]!.reason})`;
+    const stale = [...blocked.values()].some((b) => b.stale);
+    return {
+      applied: false, ...(stale ? { stale: true as const } : {}),
+      results: ops.map((op) => {
+        const b = blocked.get(op.n);
+        return { n: op.n, action: op.action, line: op.line, ok: false, recordId: op.record.id,
+          said: b ? `${b.said} Nothing was changed.` : `Not applied: the changes go together, and ${because}. Nothing was changed.`,
+          ...(b?.stale ? { stale: true as const } : {}) };
+      }),
+    };
+  }
+  const out: AppliedOperation[] = [];
+  const made: Array<{ op: CheckedOperation; result: AppliedOperation }> = [];
+  for (const [i, op] of ops.entries()) {
+    const def = recordAction(op.action)!;
+    const answer = await dispatchAs(req, def.call(op.args, initiativeId));
     const ok = answer.status >= 200 && answer.status < 300;
     const body = isObj(answer.body) ? answer.body : null;
+    if (!ok) {
+      // A route refused what the checks allowed: put back what was made, newest first, and say which failed.
+      const said = plainRefusal(body, session, DOING[op.action] ?? 'do that');
+      for (const m of [...made].reverse()) {
+        const inverse = m.result.undo;
+        const back = inverse ? await dispatchAs(req, recordAction(inverse.action)!.call(inverse.args, initiativeId)) : null;
+        const undone = !!back && back.status >= 200 && back.status < 300;
+        Object.assign(m.result, undone
+          ? { ok: false, said: `Put back: ${quoted(op.line)} failed, and the changes go together.`, undo: undefined }
+          : { said: `Made, and could not be put back after ${quoted(op.line)} failed${inverse ? '' : ' (this kind of change cannot be undone from here)'}.` });
+      }
+      out.push({ n: op.n, action: op.action, line: op.line, ok: false, recordId: op.record.id, said });
+      for (const rest of ops.slice(i + 1)) {
+        out.push({ n: rest.n, action: rest.action, line: rest.line, ok: false, recordId: rest.record.id, said: `Not applied: ${quoted(op.line)} failed, and the changes go together.` });
+      }
+      await noteWorkItemHistory(session, ops, out);
+      return { results: out, applied: out.some((r) => r.ok) };
+    }
     const recordId = def.creates
       ? (def.recordIdFrom ? def.recordIdFrom(body) : typeof body?.['id'] === 'string' ? body['id'] : null)
       : op.record.id;
-    out.push({ n: op.n, action: op.action, line: op.line, ok, recordId, said: ok ? 'Done.' : plainRefusal(body, session, DOING[op.action] ?? 'do that') });
+    const inverse = inverseOf(op);
+    const after = inverse ? await currentValue(inverse.action, inverse.args, initiativeId) : undefined;
+    const result: AppliedOperation = { n: op.n, action: op.action, line: op.line, ok: true, recordId, said: 'Done.',
+      ...(inverse && after !== undefined ? { undo: { ...inverse, before: after } } : {}) };
+    out.push(result);
+    made.push({ op, result });
   }
   await noteWorkItemHistory(session, ops, out);
-  return out;
+  return { results: out, applied: true };
 }
 
 /** Each changed work item's own history (its system comments) says who changed it, through the agent, and what. */

@@ -10,7 +10,14 @@
 //
 // A proposal made with a `sessionId` is kept with that conversation's
 // transcript (lib/record-actions/proposals.ts), so a reload brings it back; only
-// the asker reads it, and one already applied or discarded is refused (409).
+// the asker reads it, and one already applied, discarded or refused is refused (409).
+//
+// Apply is all or nothing: a change that cannot be made (refused, a move the
+// board does not allow, a record removed or moved, or a record changed since the
+// proposal: stale) stops the whole list before any write, and each line says why;
+// a route that refuses midway has the earlier changes put back. Each made change
+// carries its `undo`, which the card's Undo sends back here with the value it set
+// as `before`, so an Undo after someone else changed the record is stale too.
 //
 // The gate is reading work (ViewWorkItems). Who may do each change is the
 // existing route's call: apply sends every operation into that route as the
@@ -20,7 +27,7 @@ import { Router } from 'express';
 import { asyncHandler, ValidationError } from '../lib/async-handler.js';
 import { requireAction, resolveSession } from '../lib/authz.js';
 import { actionCatalogue, MAX_RECORD_OPERATIONS } from '../lib/record-actions/registry.js';
-import { applyOperations, checkOperations } from '../lib/record-actions/check.js';
+import { applyOperations, checkOperations, type CheckedOperation } from '../lib/record-actions/check.js';
 import { MAX_REQUEST_CHARS, proposeRecordActions, proposeTypedOperations } from '../lib/record-actions/propose.js';
 import { findProposal, listProposals, personName, recordOutcome, saveProposal, validSessionId } from '../lib/record-actions/proposals.js';
 import { memoryActor } from '../lib/memory-actor.js';
@@ -87,12 +94,15 @@ recordActionsRouter.post('/:id/actions/apply', readGate, asyncHandler(async (req
   const { proposalId, sessionId } = (req.body ?? {}) as Record<string, unknown>;
   const actorId = memoryActor(session);
   let kept: { proposalId: string; sessionId: string } | null = null;
+  let stored: Awaited<ReturnType<typeof findProposal>> = null;
   if (proposalId !== undefined) {
     if (typeof proposalId !== 'string' || !validSessionId(sessionId) || !actorId) throw new ValidationError('proposalId goes with the sessionId it was made in');
-    const found = await findProposal(actorId, sessionId, initiativeId, proposalId);
-    if (!found) { res.status(404).json({ error: 'No such proposal' }); return; }
-    if (found.state !== 'pending' || applying.has(proposalId)) {
-      res.status(409).json({ error: found.state === 'discarded' ? 'This proposal was discarded; ask again to change something.' : 'This proposal was already applied.' });
+    stored = await findProposal(actorId, sessionId, initiativeId, proposalId);
+    if (!stored) { res.status(404).json({ error: 'No such proposal' }); return; }
+    if (stored.state !== 'pending' || applying.has(proposalId)) {
+      res.status(409).json({ error: stored.state === 'discarded' ? 'This proposal was discarded; ask again to change something.'
+        : stored.state === 'refused' ? 'This proposal could not be applied; ask again for a fresh one.'
+          : applying.has(proposalId) ? 'This proposal is being applied.' : 'This proposal was already applied.' });
       return;
     }
     kept = { proposalId, sessionId };
@@ -101,13 +111,31 @@ recordActionsRouter.post('/:id/actions/apply', readGate, asyncHandler(async (req
   try {
     // The list is checked again here: the card's copy is the client's, and it is not trusted.
     const checked = await checkOperations(operations, initiativeId);
-    const results = await applyOperations(req, checked.operations, initiativeId);
-    if (kept && actorId) await recordOutcome({ actorId, ...kept, initiativeId, state: 'applied', by: await personName(session), results });
-    res.json({ results, dropped: checked.dropped });
+    // The value each change expects to find (CO-2 edge cases): the kept proposal's own copy when there is one,
+    // else what the caller sent as `before` (an Undo sends the value it set). A record changed since is stale.
+    const sent = operations as unknown[];
+    const expected = (op: CheckedOperation): unknown => {
+      if (stored) {
+        const match = stored.proposal.operations.find((o) => o.action === op.action && sameArgs(o.args, op.args));
+        if (match) return match.before;
+      }
+      const raw = sent[op.n - 1];
+      return raw && typeof raw === 'object' && 'before' in raw ? (raw as Record<string, unknown>)['before'] : undefined;
+    };
+    const outcome = await applyOperations(req, checked.operations, initiativeId, { dropped: checked.dropped, expected });
+    if (kept && actorId) {
+      await recordOutcome({ actorId, ...kept, initiativeId, state: outcome.applied ? 'applied' : 'refused', by: await personName(session), results: outcome.results });
+    }
+    res.json({ ...outcome, dropped: checked.dropped });
   } finally {
     if (kept) applying.delete(kept.proposalId);
   }
 }));
+
+/** The proposal's arguments are all in the applied ones (a reason typed on the card is added, nothing else). */
+function sameArgs(proposed: Record<string, unknown>, sent: Record<string, unknown>): boolean {
+  return Object.entries(proposed).every(([k, v]) => JSON.stringify(sent[k]) === JSON.stringify(v));
+}
 
 recordActionsRouter.get('/:id/actions/proposals', readGate, asyncHandler(async (req, res) => {
   const session = resolveSession(req);

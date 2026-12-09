@@ -12,7 +12,8 @@ import { randomUUID } from 'node:crypto';
 import type { AppliedOperation } from './check.js';
 import type { ProposalAnswer } from './propose.js';
 
-export type ProposalState = 'pending' | 'applied' | 'discarded';
+/** `refused`: Apply was tried and nothing could be written (a refusal, or a record changed since: stale). */
+export type ProposalState = 'pending' | 'applied' | 'discarded' | 'refused';
 
 export interface StoredProposal {
   proposalId: string;
@@ -45,7 +46,7 @@ export async function saveProposal(opts: {
 }
 
 export async function recordOutcome(opts: {
-  actorId: string; sessionId: string; initiativeId: string; proposalId: string; state: 'applied' | 'discarded'; by: string; results?: AppliedOperation[];
+  actorId: string; sessionId: string; initiativeId: string; proposalId: string; state: 'applied' | 'discarded' | 'refused'; by: string; results?: AppliedOperation[];
 }): Promise<void> {
   const { recordProposalEvent } = await import('../../providers/memory.js');
   await recordProposalEvent({
@@ -69,7 +70,7 @@ export async function listProposals(actorId: string, sessionId: string, initiati
       continue;
     }
     const made = byId.get(id);
-    if (!made || made.state !== 'pending' || (data['type'] !== 'applied' && data['type'] !== 'discarded')) continue;
+    if (!made || made.state !== 'pending' || (data['type'] !== 'applied' && data['type'] !== 'discarded' && data['type'] !== 'refused')) continue;
     made.state = data['type'];
     made.by = String(data['by'] ?? '');
     made.at = String(data['at'] ?? timestamp);

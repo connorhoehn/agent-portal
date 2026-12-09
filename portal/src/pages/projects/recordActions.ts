@@ -21,6 +21,8 @@ export interface ProposedRecordOperation {
   refusal?: string;
   /** The reason its route requires is missing: the card asks for it on this operation (CO-2 slice 2). */
   needsReason?: { field: string; ask: string };
+  /** The value it changes, as the proposal read it: Apply refuses the change as stale if the record no longer reads so. */
+  before?: unknown;
 }
 
 export interface RecordActionProposal {
@@ -39,7 +41,16 @@ export interface RecordActionProposal {
 
 export type RecordActionAnswer = { kind: 'question' } | { kind: 'advise'; note: string } | RecordActionProposal;
 
-export interface AppliedRecordOperation { n: number; action: string; line: string; ok: boolean; said: string; recordId?: string | null }
+export interface AppliedRecordOperation {
+  n: number; action: string; line: string; ok: boolean; said: string; recordId?: string | null;
+  /** Nothing was written because this record changed after the proposal. */
+  stale?: true;
+  /** The operation that puts this change back, for Undo. */
+  undo?: { action: string; args: Record<string, unknown>; before: unknown };
+}
+
+/** What Apply did: `applied` false means nothing was written (all or nothing), `stale` that a record changed since the proposal. */
+export interface ApplyAnswer { results: AppliedRecordOperation[]; applied: boolean; stale?: true }
 
 export interface RecordActionInfo { name: string; record: RecordType; label: string }
 
@@ -57,8 +68,14 @@ export const proposeRecordActions = (projectId: string, instruction: string, kee
   post<RecordActionAnswer>(`${base(projectId)}/proposal`, { instruction, ...(keep ? { sessionId: keep.sessionId, contextLabel: keep.contextLabel ?? null } : {}) });
 
 /** With the kept proposal's id, the server records the outcome and refuses a second Apply. */
-export const applyRecordActions = (projectId: string, operations: ProposedRecordOperation[], kept?: { proposalId: string; sessionId: string }): Promise<{ results: AppliedRecordOperation[] }> =>
-  post(`${base(projectId)}/apply`, { operations: operations.map(({ action, args }) => ({ action, args })), ...(kept ?? {}) });
+export const applyRecordActions = (projectId: string, operations: ProposedRecordOperation[], kept?: { proposalId: string; sessionId: string }): Promise<ApplyAnswer> =>
+  post(`${base(projectId)}/apply`, { operations: operations.map(({ action, args, before }) => ({ action, args, ...(before !== undefined ? { before } : {}) })), ...(kept ?? {}) });
+
+/** Undo: the applied changes' own inverses, newest first, each refused as stale if the record changed again since. */
+export const undoRecordActions = (projectId: string, results: AppliedRecordOperation[]): Promise<ApplyAnswer> =>
+  post(`${base(projectId)}/apply`, { operations: [...results].reverse().flatMap(r => (r.ok && r.undo ? [r.undo] : [])) });
+
+export const canUndo = (results: AppliedRecordOperation[] | undefined): boolean => !!results?.some(r => r.ok && r.undo);
 
 export const discardRecordProposal = (projectId: string, proposalId: string, sessionId: string): Promise<unknown> =>
   post(`${base(projectId)}/proposals/${encodeURIComponent(proposalId)}/discard`, { sessionId });
@@ -69,7 +86,7 @@ export interface KeptRecordProposal {
   question: string;
   contextLabel: string | null;
   proposal: RecordActionProposal;
-  state: 'pending' | 'applied' | 'discarded';
+  state: 'pending' | 'applied' | 'discarded' | 'refused';
   createdAt: string;
   results?: AppliedRecordOperation[];
   by?: string;
@@ -90,8 +107,11 @@ export interface RecordActionTurn {
   question: string;
   contextLabel: string | null;
   proposal: RecordActionProposal;
-  state: 'waiting' | 'applying' | 'applied' | 'discarded';
+  /** `refused`: Apply wrote nothing (a refusal, or stale); `undone`: an applied proposal was put back. */
+  state: 'waiting' | 'applying' | 'applied' | 'discarded' | 'refused' | 'undoing' | 'undone';
   applied?: AppliedRecordOperation[];
+  /** What Undo did. */
+  undone?: AppliedRecordOperation[];
   error?: string;
   /** Reasons the person typed for operations whose route needs one, by operation number. */
   reasons?: Record<number, string>;
