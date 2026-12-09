@@ -209,7 +209,8 @@ export type NameOf = (userId: string) => string;
 
 export function namesFrom(people: ReadonlyArray<{ userId: string; displayName: string }>): NameOf {
   const map = new Map(people.map((p) => [p.userId, p.displayName]));
-  return (id) => map.get(id) ?? id;
+  // Never an id: once the roster is read, someone not in it has left the workspace; before that, "Someone".
+  return (id) => map.get(id) ?? (map.size ? 'A former member' : 'Someone');
 }
 
 /** "Town hall" for a room lobby (when known), "#general" for a channel huddle, the other people for a DM. */
