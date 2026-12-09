@@ -28,6 +28,12 @@ export interface DocumentWorkspaceConfig {
   grantPublicKeySecretArn: string;
   images: Record<'gateway' | 'platform' | 'catalog' | 'mq' | 'redis', ImageConfig>;
   architecture: 'ARM64' | 'X86_64';
+  /** Opt-in (ledger P-22): carry the pipelines tenant's queues on this workspace's
+   * message-queue service instead of the middleware's in-process queue, so a
+   * queued job survives a task restart. Sets MESSAGE_QUEUE_URL and the queue's
+   * signing secret on the middleware, admits `orgiq-middleware` to the queue's
+   * allowed services, and opens the queue port to the middleware only. */
+  pipelineQueues?: boolean;
 }
 
 export function attachDocumentWorkspace(scope: cdk.Stack, props: {
@@ -100,6 +106,7 @@ export function attachDocumentWorkspace(scope: cdk.Stack, props: {
   }
   const secret = (id: string) => new secretsmanager.Secret(scope, id, { generateSecretString: { passwordLength: 48, excludePunctuation: true } });
   const policySecret = secret('DocumentPolicySecret');
+  const mqAuthSecret = secret('DocumentQueueAuthSecret');
   const gatewaySecret = secret('DocumentGatewayServiceSecret');
   const publicKey = secretsmanager.Secret.fromSecretCompleteArn(scope, 'DocumentGrantPublicKey', config.grantPublicKeySecretArn);
   const privateKey = secretsmanager.Secret.fromSecretCompleteArn(scope, 'DocumentGrantPrivateKey', config.grantPrivateKeySecretArn);
@@ -114,7 +121,7 @@ export function attachDocumentWorkspace(scope: cdk.Stack, props: {
     uploads: { accessPoint, securityGroup: uploads.connections.securityGroups[0]! },
     tenantId: config.tenantId, grantIssuer: config.grantIssuer, grantKeyId: config.grantKeyId, grantPublicKey: publicKey,
     sessionEpochUrl: `http://bff.${namespace.namespaceName}:3001/internal/document-grants/session`,
-    documentPolicySecret: policySecret, mqAuthSecret: secret('DocumentQueueAuthSecret'), catalogAuthSecret: secret('DocumentCatalogAuthSecret'),
+    documentPolicySecret: policySecret, mqAuthSecret, catalogAuthSecret: secret('DocumentCatalogAuthSecret'),
     gatewayServiceAuthSecret: gatewaySecret, videoWebhookSecret: secret('DocumentVideoWebhookSecret'), videoAdminSecret: secret('DocumentVideoAdminSecret'),
     cognito: { region: scope.region, userPoolId: props.cognitoUserPoolId },
   });
@@ -170,6 +177,19 @@ export function attachDocumentWorkspace(scope: cdk.Stack, props: {
   }
   container.addSecret('DOCUMENT_GRANT_PRIVATE_KEY', ecs.Secret.fromSecretsManager(privateKey));
   container.addSecret('DOCUMENT_POLICY_SECRET', ecs.Secret.fromSecretsManager(policySecret));
+  if (config.pipelineQueues) {
+    // The pipelines' durable transport (middleware lib/pipeline-queue-transport.ts):
+    // HttpMessageQueue against this queue service, signed as orgiq-middleware.
+    // The library's MessageQueueTask lists only the workspace's own callers, so
+    // the middleware is added here; addEnvironment replaces the key it set.
+    const mqContainer = workspace.messageQueue.taskDefinition.defaultContainer!;
+    mqContainer.addEnvironment('MQ_SERVICE_AUTH_ALLOWED_SERVICES', 'platform-api,realtime-examples,event-catalog,orgiq-middleware');
+    container.addEnvironment('MESSAGE_QUEUE_URL', workspace.messageQueueUrl);
+    container.addEnvironment('MESSAGE_QUEUE_SERVICE_ID', 'orgiq-middleware');
+    container.addEnvironment('MOCK_QUEUE', 'false');
+    container.addSecret('MESSAGE_QUEUE_AUTH_SECRET', ecs.Secret.fromSecretsManager(mqAuthSecret));
+    workspace.messageQueue.connections.allowFrom(middleware.service, ec2.Port.tcp(3000), 'BFF pipeline queues');
+  }
   // The gateway mounts the uploads EFS at task start. Created alongside the
   // mount targets, its first tasks fail "Failed to resolve fs-….efs…" until
   // they are available, and only an ECS retry recovers.

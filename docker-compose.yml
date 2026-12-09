@@ -82,6 +82,13 @@ services:
       - ACCESS_TABLE=${ACCESS_TABLE:-}
       - DESIGN_REVIEW_DYNAMODB_ENDPOINT=${DESIGN_REVIEW_DYNAMODB_ENDPOINT:-}
       - DESIGN_REVIEW_TABLE=${DESIGN_REVIEW_TABLE:-}
+      # Pipeline queues (ledger P-22), in process by default: point
+      # MESSAGE_QUEUE_URL at a message-queue service (its own compose, e.g.
+      # http://host.docker.internal:3000) and queued pipeline jobs survive a
+      # restart; the secret must match the service's MQ_SERVICE_AUTH_SECRET.
+      - MESSAGE_QUEUE_URL=${MESSAGE_QUEUE_URL:-}
+      - MESSAGE_QUEUE_AUTH_SECRET=${MESSAGE_QUEUE_AUTH_SECRET:-}
+      - MOCK_QUEUE=${MOCK_QUEUE:-}
     restart: unless-stopped
     networks:
       - orgiq-network

@@ -135,11 +135,35 @@ still has the details to show.
 
 ## Known gaps in this deploy
 
-- **Pipeline queues have no deployed transport.** The middleware task sets no
-  message-queue URL, so pipeline queues run in process and a queued job is lost
-  when the task restarts. The `durable` runtime profile requires a durable queue,
-  which is why the deployed task runs the default profile. Deploying the message
-  queue is its own piece of work.
+- **Pipeline queues ride the document workspace's queue only when asked.** By
+  default the middleware task sets no message-queue URL, so pipeline queues run
+  in process and a queued job is lost when the task restarts. The transport is
+  built and tested: the middleware reads the queues through message-queue's
+  HTTP client whenever `MESSAGE_QUEUE_URL` is set and `MOCK_QUEUE` is off, and
+  one contract suite (`middleware/src/lib/__tests__/pipeline-queue-contract.test.ts`)
+  holds the in-process queue and the HTTP client against a fake of the service
+  to the same behaviour. To turn it on, add `"pipelineQueues": true` to the
+  `documentWorkspace` context (it needs `deployDocumentWorkspace=true`). The
+  stack then gives the middleware `MESSAGE_QUEUE_URL` (the workspace's
+  `workspace-mq` Cloud Map name, port 3000), `MOCK_QUEUE=false` and the queue's
+  signing secret, admits `orgiq-middleware` to the queue's allowed services,
+  and opens port 3000 from the middleware only (`infra/lib/document-workspace.ts`).
+  Still to do on the deploy machine:
+  1. Deploy with `pipelineQueues` on, then from inside the middleware task
+     check `curl -s localhost:3001/api/health`: the `messageQueue` check should
+     pass, not read "pipeline queues are in-process, not durable".
+  2. Only then set `ORGIQ_RUNTIME_PROFILE=durable` on the task. The profile also
+     requires the other durable stores, so read `/api/health` for any other
+     provider it names before you leave it on.
+  3. The library's `MessageQueueTask` lists its allowed callers itself; the
+     stack overrides that list. When realtime-examples-cdk takes an extra
+     callers option, move `orgiq-middleware` there and drop the override.
+  4. Without the document workspace there is no queue service in the stack;
+     a standalone message-queue service (the same `MessageQueueTask` with its
+     own table) is the remaining CDK work for that case.
+  Locally, `docker-compose.yml` passes `MESSAGE_QUEUE_URL`,
+  `MESSAGE_QUEUE_AUTH_SECRET` and `MOCK_QUEUE` through to the middleware;
+  all three empty keep the in-process queue.
 - **The service logins have no default privileges.** Every later migration that
   adds a table needs step 4 again. `deploy.sh` does that, but a migration run by
   hand outside the deploy must be followed by

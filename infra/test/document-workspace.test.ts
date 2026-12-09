@@ -173,3 +173,28 @@ test('document tables and uploads are retained, except when their own creation r
   assert.ok(kept.length > 10);
   for (const r of kept) assert.equal(r.DeletionPolicy, 'RetainExceptOnCreate', `${r.Properties?.TableName ?? r.Type}`);
 });
+
+test('pipeline queues ride the workspace message-queue only when asked (ledger P-22)', () => {
+  const containersOf = (cfg: DocumentWorkspaceConfig) => Object.values<any>(Template.fromStack(middlewareServiceStack(context, { ...props, documentWorkspace: cfg }))
+    .findResources('AWS::ECS::TaskDefinition')).flatMap(task => task.Properties.ContainerDefinitions);
+  const env = (c: any, name: string) => c.Environment?.find((e: any) => e.Name === name)?.Value;
+
+  const off = containersOf(config);
+  const offBff = off.find(c => c.Name === 'middleware');
+  assert.equal(env(offBff, 'MESSAGE_QUEUE_URL'), undefined);
+  assert.ok(!offBff.Secrets.some((s: any) => s.Name === 'MESSAGE_QUEUE_AUTH_SECRET'));
+  assert.ok(!String(env(off.find(c => c.Name === 'message-queue'), 'MQ_SERVICE_AUTH_ALLOWED_SERVICES')).includes('orgiq-middleware'));
+
+  const on = containersOf({ ...config, pipelineQueues: true });
+  const bff = on.find(c => c.Name === 'middleware');
+  const mq = on.find(c => c.Name === 'message-queue');
+  assert.match(String(env(bff, 'MESSAGE_QUEUE_URL')), /^http:\/\/workspace-mq\..*:3000$/);
+  assert.equal(env(bff, 'MESSAGE_QUEUE_SERVICE_ID'), 'orgiq-middleware');
+  assert.equal(env(bff, 'MOCK_QUEUE'), 'false');
+  assert.ok(bff.Secrets.some((s: any) => s.Name === 'MESSAGE_QUEUE_AUTH_SECRET'));
+  // The middleware signs with the same secret the queue verifies with.
+  const mqSecret = mq.Secrets.find((s: any) => s.Name === 'MQ_SERVICE_AUTH_SECRET').ValueFrom;
+  assert.deepEqual(bff.Secrets.find((s: any) => s.Name === 'MESSAGE_QUEUE_AUTH_SECRET').ValueFrom, mqSecret);
+  assert.deepEqual(String(env(mq, 'MQ_SERVICE_AUTH_ALLOWED_SERVICES')).split(',').sort(),
+    ['event-catalog', 'orgiq-middleware', 'platform-api', 'realtime-examples']);
+});
