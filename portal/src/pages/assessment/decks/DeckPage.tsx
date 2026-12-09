@@ -20,7 +20,7 @@ import { DeckRevisionConflictError } from '../../../components/decks/deckApi';
 import { deckReadOnly, hasPendingRun } from '../../../components/decks/decksModel';
 import { useDeckAgentRun } from '../../../components/decks/useDeckAgentRun';
 
-const INSTRUCT_HINTS = ['Tighten the bullets', 'Make the title shorter', 'Add speaker notes'] as const;
+const INSTRUCT_HINTS = ['Tighten the wording', 'Add a slide on risks after this one', 'Turn these bullets into a timeline', 'Switch to the editorial style'] as const;
 
 const DECK_API: DeckDocumentApi<DeckDetail> = {
   getDeck: (id) => getDeck(id),

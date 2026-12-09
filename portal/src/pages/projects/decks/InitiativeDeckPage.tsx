@@ -35,7 +35,7 @@ const DECK_API: DeckDocumentApi<InitiativeDeckDetail> = {
   isConflict: (err) => err instanceof DeckRevisionConflictError,
 };
 
-const INSTRUCT_HINTS = ['Tighten the bullets', 'Make the title shorter', 'Add speaker notes'] as const;
+const INSTRUCT_HINTS = ['Tighten the wording', 'Add a slide on risks after this one', 'Turn these bullets into a timeline', 'Switch to the editorial style'] as const;
 
 /** The shared inline agent revise on this tenant's route. The agent rewrites prose only; the server re-applies every figure. */
 function useInitiativeRevise(doc: DeckEditorDocument<InitiativeDeckDetail>): DeckEditorExtras {

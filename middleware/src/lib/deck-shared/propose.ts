@@ -25,6 +25,7 @@ import { meteredDeckInvoke } from './spend.js';
 import { deckStyleOf, resolveDeckTheme, themeChoice, type DeckHostTenant } from './themes.js';
 import { titlesWithoutGradient } from './emphasis-probe.js';
 import type { Result } from './types.js';
+import { multiClauseProposal, type PreviousProposal } from './offline-proposer.js';
 
 type Rec = Record<string, unknown>;
 const isObj = (v: unknown): v is Rec => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -36,6 +37,10 @@ export interface DeckOutline {
   style: string;
   slides: Array<{
     position: number; slideId: string; layout: string; title: string; bullets?: string[]; locked?: true;
+    /** A process or cards slide's rows, so a reword can keep their icons. */
+    items?: Array<{ title: string; text?: string; icon?: string }>;
+    /** A timeline's or agenda's rows as plain lines ("Q1: Move the session store"), so a layout change can carry them. */
+    rows?: string[];
     /** The title cannot show a gradient here (it would draw as plain bold), so none is proposed for it. */
     noGradientTitle?: true;
   }>;
@@ -43,6 +48,8 @@ export interface DeckOutline {
 
 export interface ProposeInput {
   instruction: string;
+  /** The proposal still waiting for Apply, which this instruction refines ("also …", "… instead", "drop the last one"). */
+  previous?: PreviousProposal;
   /** The slide on the stage, when the request is about one. */
   slideId?: string;
   outline: DeckOutline;
@@ -82,7 +89,7 @@ export interface ProposeOptions {
   initiativeId: string | null;
   /** The chart reports this caller may read on this deck (`GET <deck>/:id/chart-reports`). */
   reports?: Array<{ id: string; description: string }>;
-  body: { instruction?: unknown; slideId?: unknown; baseRevisionId?: unknown };
+  body: { instruction?: unknown; slideId?: unknown; baseRevisionId?: unknown; previous?: unknown };
 }
 
 /** The deck as the model reads it. Bullets are kept so an emphasis can name word numbers. */
@@ -96,6 +103,9 @@ export function deckOutline(spec: DeckSpec, tenant: DeckHostTenant, locked: read
     slides: spec.slides.map((s, i) => ({
       position: i + 1, slideId: s.id, layout: s.layout, title: plainText(s.title).slice(0, 160),
       ...(s.bullets?.length ? { bullets: s.bullets.slice(0, 8).map((b) => plainText(b).slice(0, 160)) } : {}),
+      ...(Array.isArray(s.timeline) && s.timeline.length ? { rows: s.timeline.map((t) => `${t.date}: ${t.label}${t.detail ? ` — ${t.detail}` : ''}`) }
+        : s.agenda?.items?.length ? { rows: s.agenda.items.map((a) => plainText(a as never)) } : {}),
+      ...(Array.isArray(s.items) && s.items.length ? { items: s.items.map((it) => ({ title: plainText(it.title as never), ...(it.text ? { text: plainText(it.text as never) } : {}), ...(it.icon ? { icon: String(it.icon) } : {}) })) } : {}),
       ...(locked.includes(s.id) ? { locked: true as const } : {}),
       ...(noGradient.has(s.id) ? { noGradientTitle: true as const } : {}),
     })),
@@ -146,7 +156,7 @@ function chartReport(reports: ProposeInput['schema']['reports'], said: string | 
  * mock and a refused spend answer. Anything else gets an empty list and a reply
  * saying to phrase it as one of these, or to use the editor.
  */
-export function offlineProposal(input: ProposeInput): { reply: string; operations: Rec[] } {
+function singleRequestProposal(input: ProposeInput): { reply: string; operations: Rec[] } {
   const text = input.instruction.trim().replace(/[.!]+$/, '');
   const { outline } = input;
   const ops: Rec[] = [];
@@ -226,6 +236,18 @@ export function offlineProposal(input: ProposeInput): { reply: string; operation
     : { reply: 'I could not turn that into deck changes. Try "make slide 3 a KPI slide", "switch to the editorial style" or "add a process slide after the agenda", or edit the slide directly.', operations: [] };
 }
 
+/**
+ * The deterministic proposer: several edits in one instruction, a follow-up refining the waiting proposal
+ * (offline-proposer.ts), and the single-request reader above for each clause it does not know itself.
+ */
+export function offlineProposal(input: ProposeInput): { reply: string; operations: Rec[] } {
+  const out = multiClauseProposal(input, singleRequestProposal);
+  if (out.understood) return { reply: out.reply, operations: out.operations };
+  const one = singleRequestProposal(input);
+  if (one.operations.length || !input.previous?.operations.length) return one;
+  return { reply: `${one.reply} The waiting proposal is unchanged.`, operations: out.operations };
+}
+
 // ── the agent call ───────────────────────────────────────────────────────────
 
 /** The model's answer, read leniently: a reply string and a list (anything else is dropped). */
@@ -287,8 +309,12 @@ export async function proposeDeckOperations(o: ProposeOptions): Promise<Result<P
   const slideId = body.slideId as string | undefined;
   if (slideId && !base.spec.slides.some((s) => s.id === slideId)) return { ok: false, status: 400, reason: 'slideId does not name a slide in this revision' };
 
+  const prevRaw = isObj(body.previous) ? body.previous : null;
+  const previous: PreviousProposal | null = prevRaw && Array.isArray(prevRaw['operations'])
+    ? { instruction: typeof prevRaw['instruction'] === 'string' ? prevRaw['instruction'].slice(0, MAX_INSTRUCTION_CHARS) : '', operations: (prevRaw['operations'] as unknown[]).filter(isObj).slice(0, MAX_DECK_OPERATIONS) }
+    : null;
   const input: ProposeInput = {
-    instruction: body.instruction.trim(), ...(slideId ? { slideId } : {}),
+    instruction: body.instruction.trim(), ...(slideId ? { slideId } : {}), ...(previous?.operations.length ? { previous } : {}),
     outline: deckOutline(base.spec, apply.tenant, base.lockedSlideIds),
     schema: {
       maxOperations: MAX_DECK_OPERATIONS, kinds: DECK_OPERATION_KINDS.filter((k) => k !== 'set_path'), layouts: SLIDE_LAYOUTS, styles: DECK_STYLES,

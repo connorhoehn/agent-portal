@@ -30,7 +30,7 @@ const DECK_API: DeckDocumentApi<SocialDeckDetail> = {
   isConflict: (err) => err instanceof DeckRevisionConflictError,
 };
 
-const INSTRUCT_HINTS = ['Tighten the bullets', 'Make the title shorter', 'Add speaker notes'] as const;
+const INSTRUCT_HINTS = ['Tighten the wording', 'Add a slide on risks after this one', 'Turn these bullets into a timeline', 'Switch to the editorial style'] as const;
 
 /** The shared inline agent revise on this tenant's route; only a writer (`canEdit`) is offered it. */
 function useSocialRevise(doc: DeckEditorDocument<SocialDeckDetail>): DeckEditorExtras {

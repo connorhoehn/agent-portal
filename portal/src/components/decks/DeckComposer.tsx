@@ -15,7 +15,7 @@ import type { PresentationInstructContext, PresentationInstructResult } from '@c
 import { DropdownMenu, Inline, T } from '@connorhoehn/ui-components/shared';
 import { VoiceConfirmCard } from '@connorhoehn/ui-components/voice';
 import type { ComposerStatus, RichChatDraft } from '@connorhoehn/ui-components/social/rich-composer';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { useCallBlock, useCallHost } from '../../lib/conversationCall';
 import { initiativeFromChannel } from '../../lib/conversationCallModel';
 import { ConversationComposer } from '../../lib/conversationComposer';
@@ -39,7 +39,8 @@ export interface DeckComposerProps {
   onAsk?: (question: string, ctx: PresentationInstructContext, withReference: boolean) => boolean | string;
   generatedSlideTitle?: string;
   /** Edit's operations mode: ask the agent for typed operations on the saved head (nothing is saved). */
-  propose?: (instruction: string, ctx: PresentationInstructContext) => Promise<DeckOperationsProposal>;
+  /** `previous` is the proposal still waiting for Apply: the new instruction refines it ("also …", "… instead", "drop the last one"). */
+  propose?: (instruction: string, ctx: PresentationInstructContext, previous?: { instruction: string; operations: unknown[] }) => Promise<DeckOperationsProposal>;
   /** Apply a proposal as this person, through the deck's operations route. */
   applyProposal?: (proposal: DeckOperationsProposal) => Promise<PresentationInstructResult>;
 }
@@ -66,7 +67,9 @@ export function DeckComposer({ deckId, deckTitle, selectedSlideId, slideNumber, 
   const [status, setStatus] = useState<ComposerStatus | null>(null);
   // The agent's proposed operations, waiting for Apply or Discard. Every proposal waits for the click,
   // a removal included (first version: no operation is applied without it).
-  const [proposal, setProposal] = useState<{ key: number; value: DeckOperationsProposal } | null>(null);
+  const [proposal, setProposal] = useState<{ key: number; value: DeckOperationsProposal; instruction: string } | null>(null);
+  const proposalRef = useRef(proposal);
+  proposalRef.current = proposal;
   // A danger or warning line wraps in full by the library's default (2.559.0, CO-9).
   const show = useCallback((text: string, tone: ComposerStatus['tone']) => {
     setStatus({ text, tone, onDismiss: () => setStatus(null), 'data-testid': 'deck-composer-status' });
@@ -88,9 +91,12 @@ export function DeckComposer({ deckId, deckTitle, selectedSlideId, slideNumber, 
       }
       if (!canInstruct) throw new Error('This presentation is read-only.');
       if (!propose || !applyProposal) throw new Error('The agent cannot propose edits on this deck. Edit the slide directly.');
-      const p = await propose(instruction, ctx);
+      // A proposal still waiting is refined by the next instruction, not replaced: the server reads it as the base.
+      const waiting = proposalRef.current;
+      const p = await propose(instruction, ctx, waiting ? { instruction: waiting.instruction, operations: waiting.value.operations } : undefined);
       const outcome = proposalOutcome(p);
-      setProposal(prev => (outcome.kind === 'card' ? { key: (prev?.key ?? 0) + 1, value: p } : null));
+      setProposal(prev => (outcome.kind === 'card' ? { key: (prev?.key ?? 0) + 1, value: p, instruction: waiting ? `${waiting.instruction}; ${instruction}` : instruction }
+        : waiting && outcome.kind === 'nothing' && p.operations.length === 0 ? prev : null));
       // A spend refused for budget (ledger P-12) is said in place, in full, ahead of the built-in editor's answer.
       if (outcome.budget) show(`${outcome.budget} ${outcome.status}`, outcome.kind === 'refused' ? 'danger' : 'warning');
       else show(outcome.status, outcome.kind === 'refused' ? 'danger' : 'info');

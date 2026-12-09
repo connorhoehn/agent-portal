@@ -89,13 +89,13 @@ export function useDeckAgentRun<D extends DeckDetailCore & { title: string }>(do
 
   // Edit's operations mode: a proposal on the saved head, applied only by the person's click.
   const tenant = cfg.operationsTenant;
-  const propose = useCallback(async (instruction: string, ctx: PresentationInstructContext): Promise<DeckOperationsProposal> => {
+  const propose = useCallback(async (instruction: string, ctx: PresentationInstructContext, previous?: { instruction: string; operations: unknown[] }): Promise<DeckOperationsProposal> => {
     if (!tenant) throw new Error('The agent cannot propose edits on this deck.');
     if (!cfg.canInstruct) throw new Error('This presentation is read-only. Ask a question instead.');
     if (dirtyRef.current) throw new Error('Save your edits first: the agent changes the saved version.');
     if (!revisionId) throw new Error('There is no saved version to change.');
     try {
-      return await proposeDeckOperations(tenant, deckId, { baseRevisionId: revisionId, instruction, ...(ctx.slideId ? { slideId: ctx.slideId } : {}) });
+      return await proposeDeckOperations(tenant, deckId, { baseRevisionId: revisionId, instruction, ...(ctx.slideId ? { slideId: ctx.slideId } : {}), ...(previous?.operations.length ? { previous } : {}) });
     } catch (err) {
       if (err instanceof DeckRevisionConflictError) { setConflict(true); void reload(); }
       throw err;

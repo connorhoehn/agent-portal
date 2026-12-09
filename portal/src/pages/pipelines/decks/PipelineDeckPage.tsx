@@ -24,7 +24,7 @@ import {
   getReviseRun, getRunDeck, getRunDeckSpec, previewRunDeck, runDeckPaths, saveRunDeckRevision, type RunDeckDetail,
 } from './pipelineDecksApi';
 
-const INSTRUCT_HINTS = ['Add speaker notes', 'Make the title shorter'] as const;
+const INSTRUCT_HINTS = ['Tighten the wording', 'Add a slide on risks after this one', 'Turn these bullets into a timeline', 'Switch to the editorial style'] as const;
 
 const DECK_API: DeckDocumentApi<RunDeckDetail> = {
   getDeck: (id) => getRunDeck(id),

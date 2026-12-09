@@ -390,7 +390,7 @@ export interface DeckOperationsProposal {
 }
 
 /** Asks the agent for operations on the saved head; nothing is saved. A stale base rejects with `DeckRevisionConflictError`. */
-export const proposeDeckOperations = (tenant: DeckTenantId, deckId: string, body: { baseRevisionId: string; instruction: string; slideId?: string }): Promise<DeckOperationsProposal> =>
+export const proposeDeckOperations = (tenant: DeckTenantId, deckId: string, body: { baseRevisionId: string; instruction: string; slideId?: string; previous?: { instruction: string; operations: unknown[] } }): Promise<DeckOperationsProposal> =>
   deckPost(deckOpPaths.proposal(tenant, deckId), body);
 
 /** The layout previews `PresentationEditor layoutPreviews` / `LayoutGallery previews` take: layout → SVG source. */
