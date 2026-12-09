@@ -72,7 +72,7 @@ beforeAll(async () => {
   const app = express();
   app.use(express.json({ verify: captureRawBody }));
   app.use('/api/runbooks', createRunbooksRouter({ store: () => store }));
-  app.use('/api', createSessionBriefsRouter({ store: () => store }));
+  app.use('/api', createSessionBriefsRouter({ store: () => store, runTextFor: async () => async () => true /* S-13 is not under test here; session-briefs.test.ts proves it */ }));
   app.use(errorHandler);
   server = createServer(app);
   await new Promise<void>((r) => server.listen(0, '127.0.0.1', () => r()));

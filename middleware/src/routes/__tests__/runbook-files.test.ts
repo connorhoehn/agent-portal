@@ -68,7 +68,7 @@ function appAs(user: TestUser | null) {
     next();
   });
   app.use('/api/runbooks', createRunbooksRouter({ store: () => store }));
-  app.use('/api', createSessionBriefsRouter({ store: () => store }));
+  app.use('/api', createSessionBriefsRouter({ store: () => store, runTextFor: async () => async () => true /* S-13 is not under test here; session-briefs.test.ts proves it */ }));
   app.use(errorHandler);
   return app;
 }

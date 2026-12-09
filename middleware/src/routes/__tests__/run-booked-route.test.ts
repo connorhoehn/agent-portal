@@ -47,7 +47,7 @@ const SESSIONS: Record<string, Session> = {
 const app = express();
 app.use(express.json());
 app.use((req, _res, next) => { const s = SESSIONS[String(req.headers['x-as'] ?? '')]; if (s) req.session = structuredClone(s); next(); });
-app.use('/api', createSessionBriefsRouter({ store: () => runbookStore() }));
+app.use('/api', createSessionBriefsRouter({ store: () => runbookStore(), runTextFor: async () => async () => true /* S-13 is not under test here; session-briefs.test.ts proves it */ }));
 app.use(errorHandler);
 
 beforeEach(() => {

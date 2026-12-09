@@ -38,7 +38,7 @@ function app() {
     next();
   });
   a.use('/api/bots', botsRouter);
-  a.use('/api', createSessionBriefsRouter({ store: () => runbookStore() }));
+  a.use('/api', createSessionBriefsRouter({ store: () => runbookStore(), runTextFor: async () => async () => true /* S-13 is not under test here; session-briefs.test.ts proves it */ }));
   a.use(errorHandler);
   return a;
 }

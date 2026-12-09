@@ -65,8 +65,32 @@ it('the machine\'s owner puts their cancelled job back on their machine', async 
   expect(requeueJob).toHaveBeenCalledWith('job-a', 'user-a');
 });
 
-it('a peer with no machine of their own is refused with a plain sentence', async () => {
-  const res = await requeue('user-b');
+// S-13 (ledger AU-1): a retry copies the job's payload, its prompt included, to the person retrying, so a job on a
+// paired machine is retried only by those who read its text: its requester, the machine's owner, the everyone's-runs roles.
+it('a peer who may not read the job is refused with a plain sentence, machine or not, and nothing is copied', async () => {
+  for (const nodes of [[], [machine('node-b', 'user-b', { lastClaimAt: '2026-11-29T00:00:00Z' })]]) {
+    jest.mocked(listNodesByOwner).mockResolvedValue(nodes);
+    const res = await requeue('user-b');
+    expect(res.status).toBe(403);
+    expect(res.body.code).toBe('JOB_TEXT_NOT_YOURS');
+    expect(res.body.error).toMatch(/A retry carries the job's prompt/);
+    expect(JSON.stringify(res.body)).not.toMatch(/tidy my notes/);
+  }
+  expect(requeueJob).not.toHaveBeenCalled();
+});
+
+it("the job list does not offer that peer Retry, and offers it to the job's readers", async () => {
+  const { jobVerbs } = await import('../../lib/job-authority.js');
+  const job = await getJob('job-a');
+  const ownerOf = async (id: string) => (id === 'node-a' ? 'user-a' : null);
+  const as = (sub: string, role = 'sme') => ({ sub, tenant: 'orgiq', role, epoch: 0, iat: 1, grants: { orgiq: [role] } } as Session);
+  expect((await jobVerbs(as('user-b'), job!, ownerOf)).mayRequeue).toBe(false);
+  expect((await jobVerbs(as('user-a'), job!, ownerOf)).mayRequeue).toBe(true);
+  expect((await jobVerbs(as('leader', 'org-leader'), job!, ownerOf)).mayRequeue).toBe(true);
+});
+
+it('a reader who is not the owner and has no machine of their own is refused with a plain sentence', async () => {
+  const res = await requeue('leader', 'org-leader');
   expect(res.status).toBe(409);
   expect(res.body.error).toMatch(/only its owner can put it back there/);
   expect(requeueJob).not.toHaveBeenCalled();
@@ -77,14 +101,14 @@ it('an org leader cannot put it back on the owner\'s machine either', async () =
   expect(requeueJob).not.toHaveBeenCalled();
 });
 
-it('a peer with a machine of their own that takes work gets the retry on that machine', async () => {
+it('a reader who is not the owner, with a machine of their own that takes work, gets the retry on that machine', async () => {
   jest.mocked(listNodesByOwner).mockResolvedValue([
-    machine('node-b-off', 'user-b', { acceptJobs: false, lastClaimAt: '2026-11-30T00:00:00Z' }),
-    machine('node-b-old', 'user-b', { lastClaimAt: '2026-11-01T00:00:00Z' }),
-    machine('node-b', 'user-b', { lastClaimAt: '2026-11-29T00:00:00Z' }),
+    machine('node-l-off', 'leader', { acceptJobs: false, lastClaimAt: '2026-11-30T00:00:00Z' }),
+    machine('node-l-old', 'leader', { lastClaimAt: '2026-11-01T00:00:00Z' }),
+    machine('node-l', 'leader', { lastClaimAt: '2026-11-29T00:00:00Z' }),
   ]);
-  expect((await requeue('user-b')).status).toBe(201);
-  expect(requeueJob).toHaveBeenCalledWith('job-a', 'user-b', { nodeId: 'node-b' });
+  expect((await requeue('leader', 'org-leader')).status).toBe(201);
+  expect(requeueJob).toHaveBeenCalledWith('job-a', 'leader', { nodeId: 'node-l' });
 });
 
 it('the owner of a machine that was removed does not get it back on the removed machine', async () => {

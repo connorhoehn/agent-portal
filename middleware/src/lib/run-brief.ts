@@ -34,7 +34,7 @@ import { previewBriefWithPassedOver, type PassedOverRunbook, type PreviewDecisio
 import type { RunReport } from './run-reports/types.js';
 import type { RunReportStore } from './run-reports/store.js';
 import { mintRunToken } from './run-token.js';
-import { briefAudienceReader } from './run-text.js';
+import { briefAudienceReader, kindOfReport, type RunTextReader } from './run-text.js';
 import { clock } from '../mock/core/clock.js';
 
 export interface RunTarget {
@@ -127,7 +127,7 @@ export interface PlanOptions {
    * obstacles); a previous attempt they may not is left out. The preview asks it of the viewer;
    * a freeze defaults to the new run's own readers (lib/run-text.ts briefAudienceReader).
    */
-  readsAttempt?: (runRef: string) => Promise<boolean>;
+  readsAttempt?: RunTextReader;
 }
 
 /** How many of a work item's newest reports `previousAttempts` reads looking for ones that did not finish. */
@@ -154,7 +154,7 @@ export async function previousAttempts(
   for (const r of reports) {
     if (out.length >= MAX_PREVIOUS_ATTEMPTS) break;
     if (r.runRef === excludeRunRef) continue;
-    if (opts.readsAttempt && !(await opts.readsAttempt(r.runRef))) continue;
+    if (opts.readsAttempt && !(await opts.readsAttempt(r.runRef, kindOfReport(r)))) continue;
     let requested: string | null = null;
     if (r.outcome !== 'failed' && r.outcome !== 'cancelled') {
       if (!r.changes.changeRequestId) continue;
@@ -228,7 +228,8 @@ export async function freezeBrief(target: RunTarget, opts: PlanOptions = {}): Pr
   const existing = await store.getBrief(target.run_ref);
   if (existing) return existing;
   const readsAttempt = opts.readsAttempt ?? briefAudienceReader(target.run_ref);
-  const brief = await composeRunBrief(target, { ...opts, store, readsAttempt });
+  // The box is stamped on the record so the brief itself says whether it was a paired machine's run (lib/run-text.ts).
+  const brief: SessionBrief = { ...(await composeRunBrief(target, { ...opts, store, readsAttempt })), box: target.box };
   try {
     await store.putBrief(brief);
   } catch (err) {

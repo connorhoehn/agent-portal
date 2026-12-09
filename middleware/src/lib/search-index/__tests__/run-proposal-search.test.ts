@@ -71,7 +71,7 @@ test("S-13: a machine job's run is found only by its requester, the machine's ow
   const agentJobs = await import('../../../providers/agent-jobs.js');
   const job = await enqueueJob({ kind: 'local:task', title: 'Tidy notes', createdBy: 'u-asker', payload: { nodeId: 'node-operator-thinkpad', prompt: 'p' } });
   const base = (await runReportStore().listReports({ limit: 1 })).items[0]!;
-  await runReportStore().putReport({ ...base, runRef: job!.id, summary: 'Rotated the zorblequent signing key', endedAt: '2099-01-02T00:00:00.000Z' });
+  await runReportStore().putReport({ ...base, runRef: job!.id, executor: 'local', summary: 'Rotated the zorblequent signing key', endedAt: '2099-01-02T00:00:00.000Z' });
   const { noteSearchWrite } = await import('../writes.js');
   await noteSearchWrite({ type: 'run', id: job!.id });
   const ids = async (who: { sub: string; tenant: string; role: string }) => {
@@ -86,4 +86,12 @@ test("S-13: a machine job's run is found only by its requester, the machine's ow
   jest.spyOn(agentJobs, 'getJob').mockRejectedValue(new Error('queue store down'));
   expect((await ids({ ...as('program-owner'), sub: 'u-asker' })).ids).toEqual([]);
   jest.restoreAllMocks();
+
+  // The queue is reset (the report store is separate): the report's own record says machine, so it stays hidden,
+  // from a program owner and, since the report does not record its people, from its requester as well.
+  const { agentJobs: mockAgentJobs } = await import('../../../mock/agent-jobs.js');
+  mockAgentJobs.reset();
+  expect(await agentJobs.getJob(job!.id)).toBeNull();
+  expect(await ids(as('program-owner'))).toEqual({ ids: [], count: 0 });
+  expect(await ids({ ...as('program-owner'), sub: 'u-asker' })).toEqual({ ids: [], count: 0 });
 });

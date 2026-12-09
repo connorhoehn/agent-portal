@@ -58,8 +58,9 @@ export async function jobVerbs(
   if (!session || (!CANCELLABLE.has(job.status) && !REQUEUEABLE.has(job.status))) return { mayRequeue: false, mayCancel: false };
   const verdict = await jobActionAllowed(session, job);
   if (!verdict.ok) return { mayRequeue: false, mayCancel: false };
-  if (REQUEUEABLE.has(job.status)) return { mayRequeue: true, mayCancel: false };
+  // A machine job's retry carries its prompt, and cancelling it is its readers' call: both are for those who read its text.
   const machineOk = !machineOfJob(job) || await readsJobText(session, job, ownerOf);
+  if (REQUEUEABLE.has(job.status)) return { mayRequeue: machineOk, mayCancel: false };
   return { mayRequeue: false, mayCancel: machineOk };
 }
 

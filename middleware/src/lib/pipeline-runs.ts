@@ -547,6 +547,10 @@ export function projectRuns(src: RunSources): Projection {
   // agent_jobs — the queue loop's run (research §D.4 slice).
   for (const j of src.agentJobs) {
     const id = runIdFor('agent_jobs', j.id);
+    // S-13: a job on someone's paired machine keeps its text (prompt, output, error) for the people who read it on
+    // Work (lib/machine-jobs.ts). Pipelines, its search doc and every viewer of them see that it ran, not what it said.
+    const textless = typeof j.payload?.['nodeId'] === 'string' && !!j.payload['nodeId'];   // machineOfJob's test; this module imports nothing
+    const jobError = textless ? null : j.error;
     const trig = triggerOfJob.get(j.id);
     const status = crosswalkStatus(j.status);
     // A job the pipelines tenant enqueued (the runbook dry-run, P2) names its
@@ -569,7 +573,7 @@ export function projectRuns(src: RunSources): Projection {
         sources: refs({ table: 'agent_jobs', id: j.id, status: j.status, role: 'primary' }, trig),
         title: j.botName ?? j.title, botId: j.botId, boxId: j.boxId,
         workItemId: trig?.workItemId ?? null, trigger: trig?.trigger ?? j.botTrigger ?? null,
-        error: j.error,
+        error: jobError,
       },
     });
     const claimSt: PipelineStepStatus = j.claimedAt ? 'completed' : (status === 'cancelled' ? 'skipped' : 'pending');
@@ -579,7 +583,7 @@ export function projectRuns(src: RunSources): Projection {
       step(id, 'enqueue', 'Enqueued', 'completed', j.createdAt, j.createdAt, j.createdBy ? `by ${j.createdBy}` : null),
       step(id, 'claim', 'Claimed by a box', claimSt, j.claimedAt, j.claimedAt, j.boxId ? `box ${j.boxId}` : null),
       step(id, 'execute', 'Executed', j.claimedAt || status !== 'pending' ? executeStatus(status) : 'pending',
-        j.startedAt, j.finishedAt, j.error, Math.max(j.attempts ?? 1, 1)),
+        j.startedAt, j.finishedAt, jobError, Math.max(j.attempts ?? 1, 1)),
     ];
     if (reviewWanted) {
       const rs: PipelineStepStatus = j.status === 'awaiting_review' ? 'awaiting_approval'
@@ -591,7 +595,7 @@ export function projectRuns(src: RunSources): Projection {
     if (j.result) {
       artifacts.push({
         id: `transcript:${j.id}`, runId: id, stepId: 'execute', kind: 'transcript',
-        uri: `agent_jobs/${j.id}#result`, title: String(j.result['summary'] ?? j.title),
+        uri: `agent_jobs/${j.id}#result`, title: textless ? j.title : String(j.result['summary'] ?? j.title),
         createdAt: j.finishedAt,
         meta: {
           ...(num(j.result['turns']) !== null ? { turns: j.result['turns'] } : {}),

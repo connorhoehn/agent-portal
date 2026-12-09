@@ -60,7 +60,7 @@ function buildApp(): express.Express {
     next();
   });
   app.use('/api/runbooks', createRunbooksRouter({ store: () => runbookStore() }));
-  app.use('/api', createSessionBriefsRouter({ store: () => runbookStore() }));
+  app.use('/api', createSessionBriefsRouter({ store: () => runbookStore(), runTextFor: async () => async () => true /* S-13 is not under test here; session-briefs.test.ts proves it */ }));
   app.use(errorHandler);
   return app;
 }

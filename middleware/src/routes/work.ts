@@ -405,6 +405,16 @@ export async function requeueJobAs(session: Session, res: StartResponse, id: str
   // Who may retry is lib/job-authority.ts (the list's `mayRequeue` asks the same); the money is asked here.
   const allowed = await jobActionAllowed(session, dead);
   if (!allowed.ok) { res.status(403).json({ error: allowed.error, code: allowed.code, role: session.role }); return; }
+  // A retry copies the job's whole payload, its prompt included, to the person retrying (S-13): a job on
+  // someone's paired machine is retried only by those who may read its text. The list's `mayRequeue` says the same.
+  if (machineOfJob(dead) && !(await readsJobText(session, dead, machineOwners()))) {
+    res.status(403).json({
+      error: 'A retry carries the job\'s prompt, and this job ran on a paired machine: only the person who asked for it, '
+        + 'the owner of that machine or someone who reads everyone\'s runs can retry it.',
+      code: 'JOB_TEXT_NOT_YOURS',
+    });
+    return;
+  }
   const initiativeId = allowed.initiativeId;
   if (initiativeId) {
     const verdict = await grantScopedDispatchVerdict(initiativeId, session);

@@ -330,6 +330,11 @@ export interface SessionBrief {
    */
   dispatched_by?: string | null;
   /**
+   * S-13: the kind of box the run was bound to, stamped by the freeze (`local`: a job on a
+   * person's paired machine). Absent on briefs frozen before the stamp and on previews.
+   */
+  box?: 'devbox' | 'local';
+  /**
    * R8 (assembler v2): the org-wide skill library at freeze time — its sha, where
    * the box installs it, and every skill's version. Not rendered beyond the
    * one-line pointer; `lab applied` / `lab runbook` are checked against it.

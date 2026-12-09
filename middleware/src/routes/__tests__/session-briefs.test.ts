@@ -36,7 +36,8 @@ import request from '../../test-support/http.js';
 import { SERVICE_AUTH_HEADER, signServiceRequest } from '@connorhoehn/service-runtime';
 import { LAB_CALLBACK_SERVICE_AUTH, SERVICE_NONCE_HEADER, captureRawBody, resetServiceNonceCache } from '../../lib/service-auth.js';
 import { createSessionBriefsRouter } from '../session-briefs.js';
-import { readsRunTextInProduction } from '../../lib/run-text.js';
+import { runTextForRequest } from '../../lib/run-text.js';
+import { agentJobs as mockAgentJobs } from '../../mock/agent-jobs.js';
 import * as agentJobs from '../../providers/agent-jobs.js';
 import { enqueueJob } from '../../providers/agent-jobs.js';
 import { mockGetNode } from '../../mock/local-compute.js';
@@ -69,7 +70,8 @@ function appAs(user: TestUser | null) {
     else (req as unknown as { sessionInvalid: boolean }).sessionInvalid = true;
     next();
   });
-  app.use('/api', createSessionBriefsRouter({ store: () => store, reports: () => reports }));
+  // These suites are not about S-13 (the describes below are): every run's text is readable here.
+  app.use('/api', createSessionBriefsRouter({ store: () => store, reports: () => reports, runTextFor: async () => async () => true }));
   app.use(errorHandler);
   return app;
 }
@@ -83,12 +85,14 @@ function boxHeaders(method: string, target: string, over: { secret?: string; non
   };
 }
 
-async function freeze(runRef: string) {
-  const brief = assembleBrief({
+async function freeze(runRef: string, box?: 'devbox' | 'local') {
+  const assembled = assembleBrief({
     run_ref: runRef, assembled_at: '2026-10-14T00:00:00.000Z', framing: '',
     work_item: { id: 'wi-auth-1', title: 'Cut one tenant over', description: 'x', labels: [] },
     initiative: { id: 'p-auth', name: 'Auth Migration' }, decisions: [], skill_library: briefLibraryOf(await loadSkillLibrary(store)),
   });
+  // The freeze stamps the box (lib/run-brief.ts freezeBrief); a brief stored before that stamp has none.
+  const brief = box ? { ...assembled, box } : assembled;
   await store.putBrief(brief);
   return brief;
 }
@@ -267,7 +271,7 @@ describe("S-13: a machine job's brief and report stay with the people who read i
       (req as unknown as { session: unknown }).session = { sub: user.sub, role: user.role, tenant: user.tenant, grants: { [user.tenant]: [user.role] }, iat: 0 };
       next();
     });
-    app.use('/api', createSessionBriefsRouter({ store: () => store, reports: () => reports, readsRunText: async (_req, ref) => reads(ref) }));
+    app.use('/api', createSessionBriefsRouter({ store: () => store, reports: () => reports, runTextFor: async () => async (ref) => reads(ref) }));
     app.use(errorHandler);
     return app;
   }
@@ -300,7 +304,7 @@ describe("S-13, production rule: a machine job's text leaves the server only for
       (req as unknown as { session: unknown }).session = { sub: user.sub, role: user.role, tenant: user.tenant, grants: { [user.tenant]: [user.role] }, iat: 0 };
       next();
     });
-    app.use('/api', createSessionBriefsRouter({ store: () => store, reports: () => reports, readsRunText: readsRunTextInProduction }));
+    app.use('/api', createSessionBriefsRouter({ store: () => store, reports: () => reports, runTextFor: runTextForRequest }));
     app.use(errorHandler);
     return app;
   }
@@ -310,12 +314,12 @@ describe("S-13, production rule: a machine job's text leaves the server only for
     expect(node?.ownerId).toBe(OWNER.sub);
     const job = await enqueueJob({ kind: 'local:task', title: 'Tidy notes', createdBy: USERS.smeAuth!.sub, payload: { nodeId: node!.id, prompt: 'PRIVATE PROMPT', workItemId: 'wi-auth-1' } });
     jobId = job!.id;
-    await freeze(jobId);
+    await freeze(jobId, 'local');
     // The library moves on after the freeze, so the brief's frozen library differs from today's.
     const sso = (await store.getRunbook('rb-sso-new-origin'))!;
     await store.putRunbook({ ...sso, status: 'retired', updated_at: '2026-10-15T00:00:00.000Z' }, sso.updated_at);
     await reports.putReport(report({ runRef: jobId, outcome: 'failed', endedAt: '2026-10-14T01:00:00.000Z', summary: SECRET_TEXT, obstacles: ['Private obstacle'] }));
-    await reports.putReport(report({ runRef: 'job-cloud-1', outcome: 'done', endedAt: '2026-10-13T01:00:00.000Z', summary: 'A cloud run, read by everyone on Work.' }));
+    await reports.putReport(report({ runRef: 'job-cloud-1', outcome: 'done', endedAt: '2026-10-13T01:00:00.000Z', executor: 'fleet', summary: 'A cloud run, read by everyone on Work.' }));
   });
   afterEach(() => jest.restoreAllMocks());
 
@@ -363,12 +367,66 @@ describe("S-13, production rule: a machine job's text leaves the server only for
     }
   });
 
-  it('a job store that errors refuses (fails closed), even the requester', async () => {
+  it('a job store that errors answers 503 with a retry hint (fails closed), even to the requester, on single reads and lists', async () => {
     jest.spyOn(agentJobs, 'getJob').mockRejectedValue(new Error('queue store down'));
     const app = appWithRule(USERS.smeAuth!);
-    expect((await request(app).get(`/api/runs/${jobId}/brief`)).status).toBe(404);
-    expect((await request(app).get(`/api/runs/${jobId}/report`)).status).toBe(404);
-    for (const url of lists) expect(refs(await request(app).get(url))).not.toContain(jobId);
+    for (const url of [`/api/runs/${jobId}/brief`, `/api/runs/${jobId}/report`, `/api/runs/${jobId}/runbooks/rb-sso-new-origin`, `/api/runs/${jobId}/skills`, ...lists, '/api/work-items/wi-auth-1/brief-preview']) {
+      const res = await request(app).get(url);
+      expect([url, res.status]).toEqual([url, 503]);
+      expect(res.body.code).toBe('RUN_TEXT_UNAVAILABLE');
+      expect(res.headers['retry-after']).toBe('5');
+      expect(JSON.stringify(res.body)).not.toMatch(/Private/);
+    }
+  });
+
+  // The report store and the queue are separate stores: a queue reset (a restart of the in-memory queue, a deleted
+  // row) must not turn a machine job's report into everyone's. Its own record (report executor, brief box) says machine.
+  describe('after the job row is gone', () => {
+    beforeEach(() => { mockAgentJobs.reset(); });
+
+    it('a program owner who is neither requester nor machine owner gets nothing from the single reads, the parts, the lists or the preview', async () => {
+      const app = appWithRule(USERS.programOwner!);
+      for (const part of ['brief', 'report', 'runbooks/rb-sso-new-origin']) {
+        const res = await request(app).get(`/api/runs/${jobId}/${part}`);
+        expect([part, res.status]).toEqual([part, 404]);
+        expect(JSON.stringify(res.body)).not.toMatch(/Private/);
+      }
+      const unknown = await request(app).get('/api/runs/job-never-ran/skills');
+      expect((await request(app).get(`/api/runs/${jobId}/skills`)).body.sha256).toBe(unknown.body.sha256);
+      for (const url of lists) {
+        const res = await request(app).get(url);
+        expect(refs(res)).toEqual(['job-cloud-1']);
+        expect(res.body.next).toBeNull();
+        expect(JSON.stringify(res.body)).not.toMatch(/Private/);
+      }
+      expect(JSON.stringify((await request(app).get('/api/work-items/wi-auth-1/brief-preview')).body)).not.toMatch(/Private/);
+    });
+
+    it('a brief frozen before the box stamp, whose report says machine, is withheld too', async () => {
+      const unstamped = await freeze('job-gone-unstamped');
+      expect('box' in unstamped).toBe(false);
+      await reports.putReport(report({ runRef: 'job-gone-unstamped', outcome: 'failed', endedAt: '2026-10-12T01:00:00.000Z', summary: 'Private and older' }));
+      expect((await request(appWithRule(USERS.programOwner!)).get('/api/runs/job-gone-unstamped/brief')).status).toBe(404);
+      // With no record that says what it was, nothing can say: withheld as well.
+      await freeze('job-gone-nothing-says');
+      expect((await request(appWithRule(USERS.programOwner!)).get('/api/runs/job-gone-nothing-says/brief')).status).toBe(404);
+    });
+
+    it("the requester and the machine's owner are refused as well: the report does not record them, and the rule never guesses", async () => {
+      for (const user of [USERS.smeAuth!, OWNER]) {
+        const app = appWithRule(user);
+        expect((await request(app).get(`/api/runs/${jobId}/report`)).status).toBe(404);
+        expect((await request(app).get(`/api/runs/${jobId}/brief`)).status).toBe(404);
+        for (const url of lists) expect(refs(await request(app).get(url))).toEqual(['job-cloud-1']);
+      }
+    });
+
+    it('a cloud run whose own record says so is still read under the route gate', async () => {
+      await freeze('job-cloud-1', 'devbox');
+      const app = appWithRule(USERS.programOwner!);
+      expect((await request(app).get('/api/runs/job-cloud-1/report')).body.report.summary).toMatch(/cloud run/);
+      expect((await request(app).get('/api/runs/job-cloud-1/brief')).status).toBe(200);
+    });
   });
 
   it("a frozen brief carries an earlier machine job's attempt only to a run whose people already read it", async () => {

@@ -14,7 +14,8 @@ import { ensureIndexed } from '../lib/search-index/registry.js';
 import { listMessageSearchRecords, MESSAGES_UNAVAILABLE, resolveMessageSearchRecord } from './message-search.js';
 import { BOT_ACL, KB_DOCUMENT_ACL, PEOPLE_ACL, PROPOSAL_ACL, RUN_REPORT_ACL, projectOrgiqRecord } from '../lib/search-index/orgiq.js';
 import { RUN_REPORT_READ_ACTION, RUN_REPORT_READ_ROLES } from '../lib/run-reports/types.js';
-import { runTextReader } from '../lib/run-text.js';
+import { kindOfReport, runTextReader, type RunKind } from '../lib/run-text.js';
+import type { RunExecutor } from '../lib/run-reports/types.js';
 import { parseQuestion, STOPWORDS, type ParsedQuestion } from '../lib/search-index/question.js';
 import { resolveQuestion, vocabulary, type AnswerReason, type ResolveContext } from '../lib/search-index/resolve.js';
 import type { SearchDoc } from '../lib/search-index/types.js';
@@ -253,8 +254,11 @@ export async function searchRecords(principal: PrincipalRef, opts: SearchOptions
 
   // S-13: a run that was a job on someone's paired machine keeps its report's text for the people who read
   // that job; for anyone else its doc (summary, obstacles) leaves the results and the related ring.
+  // The doc's executor facet is the report's own record of its kind (lib/run-text.ts); a rule that cannot be asked
+  // leaves the run out (search answers its other kinds rather than failing whole).
   const readsRun = runTextReader(principal);
-  const withheld = async (d: SearchDoc): Promise<boolean> => d.type === 'run' && !(await readsRun(d.id));
+  const kindOfDoc = (d: SearchDoc): RunKind => (d.facets['executor']?.[0] ? kindOfReport({ executor: d.facets['executor'][0] as RunExecutor }) : 'unknown');
+  const withheld = async (d: SearchDoc): Promise<boolean> => d.type === 'run' && !(await readsRun(d.id, kindOfDoc(d)).catch(() => false));
   for (const [key, d] of [...docs]) if (await withheld(d)) docs.delete(key);
 
   const records = new Map<string, RecordingSearchRecord>();

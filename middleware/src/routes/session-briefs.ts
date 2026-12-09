@@ -34,18 +34,23 @@ import { RUN_TOKEN_HEADER, runTokenMatches } from '../lib/run-token.js';
 import { loadSkillLibrary, skillDescription, skillLibraryForRun, type RunbookStore, type SessionBrief } from '../lib/runbooks/index.js';
 import type { RunReportStore } from '../lib/run-reports/store.js';
 import type { RunReport } from '../lib/run-reports/types.js';
-import { readableRuns, readsRunTextInProduction } from '../lib/run-text.js';
+import {
+  answerRunTextUnavailable, kindOfBrief, kindOfReport, readableReports, runTextForRequest, RunTextUnavailableError,
+  type RunKind, type RunTextReader,
+} from '../lib/run-text.js';
+import { readablePage } from '../lib/run-reports/readable-page.js';
 
 export interface SessionBriefDeps {
   store: () => RunbookStore | Promise<RunbookStore>;
   /** The run report store (lib/run-reports/store-select.ts); injected by suites. */
   reports?: () => RunReportStore | Promise<RunReportStore>;
   /**
-   * S-13: whether this person may read the run's text. A run that is a queue job on someone's paired machine keeps
-   * its brief and report for the people who read the job's prompt and output (lib/machine-jobs.ts readsJobText);
-   * anyone else gets the 404 an unknown run gets. Absent: no run is withheld (the suites' default).
+   * S-13: the rule for this request's signed-in person (lib/run-text.ts). A run that is a queue job on someone's
+   * paired machine keeps its brief and report for the people who read the job's prompt and output; anyone else
+   * gets the 404 an unknown run gets, and a rule that cannot be asked answers 503. Required: a router mounted
+   * without it does not compile; suites pass their own.
    */
-  readsRunText?: (req: Request, ref: string) => Promise<boolean>;
+  runTextFor: (req: Request) => Promise<RunTextReader>;
 }
 
 const RUNBOOK_ID = /^rb-[a-z0-9][a-z0-9-]{1,58}$/;
@@ -101,21 +106,34 @@ function refuseRunToken(res: Response): void {
 export function createSessionBriefsRouter(deps: SessionBriefDeps): Router {
   const router = Router();
   // A box holding this run's token reads it; a person reads it unless it is a machine job's text kept from them (S-13).
-  const personReads = async (req: Request, res: Response, ref: string): Promise<boolean> =>
-    !!res.locals['machine'] || !deps.readsRunText || deps.readsRunText(req, ref);
-  // A list keeps only the reports this person may read; the page keeps its cursor (it may come back shorter).
-  const readableReports = async (req: Request, items: RunReport[]): Promise<RunReport[]> =>
-    deps.readsRunText ? readableRuns(items, (ref) => deps.readsRunText!(req, ref), (r) => r.runRef) : items;
+  const personReads = async (req: Request, res: Response, ref: string, kind: () => RunKind | Promise<RunKind>): Promise<boolean> =>
+    !!res.locals['machine'] || (await deps.runTextFor(req))(ref, await kind());
+  // What a brief's run was, by its own records: the brief's box, else (a brief frozen before the box was
+  // stamped) its report's executor, else nothing, which the rule withholds unless the job row says.
+  const briefKind = async (ref: string, brief: SessionBrief): Promise<RunKind> => {
+    const said = kindOfBrief(brief);
+    if (said !== 'unknown') return said;
+    let report: RunReport | null;
+    try { report = await (await reports()).getReport(ref); } catch (err) { throw new RunTextUnavailableError(err); }
+    return report ? kindOfReport(report) : 'unknown';
+  };
+  // Every route that answers with a run's text: a rule that could not be asked is a 503 with a retry hint.
+  const textRoute = (fn: (req: Request, res: Response) => Promise<void>) => asyncHandler(async (req, res) => {
+    try { await fn(req, res); } catch (err) {
+      if (err instanceof RunTextUnavailableError) { answerRunTextUnavailable(res); return; }
+      throw err;
+    }
+  });
 
   router.get('/runs/:ref/brief', briefLimit, machineMark,
     unlessMachine(requireTenant('orgiq')), unlessMachine(requireAction('ViewSessionBrief')),
-    asyncHandler(async (req, res) => {
+    textRoute(async (req, res) => {
       const ref = String(req.params['ref']);
       // The fleet secret proves "some box"; only this run's token proves "the box running THIS run".
       if (res.locals['machine'] && !(await runTokenMatches(req, ref))) { refuseRunToken(res); return; }
       const s = await deps.store();
       const brief = await s.getBrief(ref);
-      if (!brief || !(await personReads(req, res, ref))) { res.status(404).json({ error: 'no brief was frozen for this run', code: 'NO_BRIEF' }); return; }
+      if (!brief || !(await personReads(req, res, ref, () => briefKind(ref, brief)))) { res.status(404).json({ error: 'no brief was frozen for this run', code: 'NO_BRIEF' }); return; }
       res.setHeader('ETag', `"${brief.sha256}"`);
       res.setHeader('X-Brief-Id', brief.id);
       res.setHeader('X-Brief-Sha256', brief.sha256);
@@ -133,7 +151,7 @@ export function createSessionBriefsRouter(deps: SessionBriefDeps): Router {
   // brief never mentioned is not this run's to read through this door.
   router.get('/runs/:ref/runbooks/:id', briefLimit, machineMark,
     unlessMachine(requireTenant('orgiq')), unlessMachine(requireAction('ViewSessionBrief')),
-    asyncHandler(async (req, res) => {
+    textRoute(async (req, res) => {
       const ref = String(req.params['ref']);
       const id = String(req.params['id']);
       if (!RUNBOOK_ID.test(id)) throw new ValidationError('not a runbook id');
@@ -142,7 +160,7 @@ export function createSessionBriefsRouter(deps: SessionBriefDeps): Router {
       const brief = await s.getBrief(ref);
       // R8: a v2 brief's run was given every skill in the library it recorded, at that version.
       const fromLibrary = brief?.skill_library?.skills.find((k) => k.name === id)?.version;
-      const named = brief && (await personReads(req, res, ref)) && (fromLibrary !== undefined || brief.sections.some((x) => x.kind === 'runbook' && x.ref === id) || brief.omitted.some((o) => o.runbook_id === id));
+      const named = brief && (await personReads(req, res, ref, () => briefKind(ref, brief))) && (fromLibrary !== undefined || brief.sections.some((x) => x.kind === 'runbook' && x.ref === id) || brief.omitted.some((o) => o.runbook_id === id));
       if (!brief || !named) { res.status(404).json({ error: `run ${ref} was not given ${id}`, code: 'NOT_GIVEN' }); return; }
       const rb = await s.getRunbook(id);
       const given = fromLibrary ?? brief.sections.find((x) => x.kind === 'runbook' && x.ref === id)?.version;
@@ -164,14 +182,14 @@ export function createSessionBriefsRouter(deps: SessionBriefDeps): Router {
   // boot's library check, nor change what an older run was told it has.
   router.get('/runs/:ref/skills', briefLimit, machineMark,
     unlessMachine(requireTenant('orgiq')), unlessMachine(requireAction('ViewSessionBrief')),
-    asyncHandler(async (req, res) => {
+    textRoute(async (req, res) => {
       const ref = String(req.params['ref']);
       if (res.locals['machine'] && !(await runTokenMatches(req, ref))) { refuseRunToken(res); return; }
       const s = await deps.store();
       const brief = await s.getBrief(ref);
       // The library a run's brief froze is part of that brief: whoever may not read it gets what a run
       // with no brief gets (today's library), as /brief answers them as for an unknown run (S-13).
-      const frozen = brief && (await personReads(req, res, ref)) ? brief.skill_library : undefined;
+      const frozen = brief && (await personReads(req, res, ref, () => briefKind(ref, brief))) ? brief.skill_library : undefined;
       const { lib } = await skillLibraryForRun(s, frozen);
       const etag = `"${lib.sha256}"`;
       res.setHeader('ETag', etag);
@@ -197,11 +215,11 @@ export function createSessionBriefsRouter(deps: SessionBriefDeps): Router {
 
   router.get('/runs/:ref/report', briefLimit, machineMark,
     unlessMachine(requireTenant('orgiq')), unlessMachine(requireAction('ViewSessionBrief')),
-    asyncHandler(async (req, res) => {
+    textRoute(async (req, res) => {
       const ref = String(req.params['ref']);
       if (res.locals['machine'] && !(await runTokenMatches(req, ref))) { refuseRunToken(res); return; }
       const report = await (await reports()).getReport(ref);
-      if (!report || !(await personReads(req, res, ref))) { res.status(404).json({ error: 'this run has not reported (it is still running, or it ended before reports existed)', code: 'NO_REPORT' }); return; }
+      if (!report || !(await personReads(req, res, ref, () => kindOfReport(report)))) { res.status(404).json({ error: 'this run has not reported (it is still running, or it ended before reports existed)', code: 'NO_REPORT' }); return; }
       res.setHeader('Cache-Control', 'private, max-age=31536000, immutable');
       res.json({ report });
     }));
@@ -219,15 +237,15 @@ export function createSessionBriefsRouter(deps: SessionBriefDeps): Router {
     }));
 
   router.get('/work-items/:id/run-reports', briefLimit, requireTenant('orgiq'), requireAction('ViewSessionBrief'),
-    asyncHandler(async (req, res) => {
-      const page = await (await reports()).listReports({ workItemId: String(req.params['id']), ...pageQuery(req.query) });
-      res.json({ reports: await withBooked(await readableReports(req, page.items), resolveSession(req)), next: page.next });
+    textRoute(async (req, res) => {
+      const page = await readablePage(await reports(), { workItemId: String(req.params['id']), ...pageQuery(req.query) }, await deps.runTextFor(req));
+      res.json({ reports: await withBooked(page.items, resolveSession(req)), next: page.next });
     }));
 
   router.get('/initiatives/:id/run-reports', briefLimit, requireTenant('orgiq'), requireAction('ViewSessionBrief'),
-    asyncHandler(async (req, res) => {
-      const page = await (await reports()).listReports({ initiativeId: String(req.params['id']), ...pageQuery(req.query) });
-      res.json({ reports: await withBooked(await readableReports(req, page.items), resolveSession(req)), next: page.next });
+    textRoute(async (req, res) => {
+      const page = await readablePage(await reports(), { initiativeId: String(req.params['id']), ...pageQuery(req.query) }, await deps.runTextFor(req));
+      res.json({ reports: await withBooked(page.items, resolveSession(req)), next: page.next });
     }));
 
   router.get('/skill-library', briefLimit, requireTenant('orgiq'), requireAction('ViewSessionBrief'),
@@ -244,7 +262,7 @@ export function createSessionBriefsRouter(deps: SessionBriefDeps): Router {
   // runbooks given, each with its reason, or why none), the item's pins, and the previous
   // attempts in full. Never stored.
   router.get('/work-items/:id/brief-preview', briefLimit, requireTenant('orgiq'), requireAction('ViewSessionBrief'),
-    asyncHandler(async (req, res) => {
+    textRoute(async (req, res) => {
       const id = String(req.params['id']);
       const ctx = await loadWorkContext(id);
       if (!ctx) { res.status(404).json({ error: 'work item not found' }); return; }
@@ -254,7 +272,7 @@ export function createSessionBriefsRouter(deps: SessionBriefDeps): Router {
         {
           store, ...(deps.reports ? { reports: await deps.reports() } : {}),
           // An earlier attempt's summary and obstacles are its report's text (S-13).
-          readsAttempt: deps.readsRunText ? (ref) => deps.readsRunText!(req, ref) : async () => true,
+          readsAttempt: await deps.runTextFor(req),
         },
       );
       res.json({
@@ -273,6 +291,6 @@ export function createSessionBriefsRouter(deps: SessionBriefDeps): Router {
 
 export const sessionBriefsRouter: Router = createSessionBriefsRouter({
   store: async () => (await import('../lib/runbooks/store-select.js')).runbookStore(),
-  // S-13 in production (lib/run-text.ts): fails closed, a job store that errors withholds the run.
-  readsRunText: readsRunTextInProduction,
+  // S-13 in production (lib/run-text.ts): fails closed; a store that errors answers 503.
+  runTextFor: runTextForRequest,
 });
