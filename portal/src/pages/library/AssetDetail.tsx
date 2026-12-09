@@ -20,7 +20,7 @@ import { relativeTime } from '../../lib/relativeTime';
 import { Link } from 'react-router';
 import {
   KIND_HINT, KIND_LABEL, KIND_TONE, SOURCE_HINT, SOURCE_TONE,
-  LIBRARY_SOURCE, TIER_HINT, TIER_LABEL, TIER_TONE, evalLabel, isFenced, readinessRows, usageLine,
+  LIBRARY_SOURCE, TIER_HINT, TIER_LABEL, TIER_TONE, evalLabel, isFenced, readinessHint, readinessRows, usageLine,
 } from './libraryFormat';
 import type { AssetDetail } from './types';
 
@@ -142,8 +142,13 @@ export function AssetDetail({ id, onOpenAsset, onBack, canAuthor = false, onChan
       {rows.length > 0 && (
         <DetailSection
           title="Release readiness"
-          hint={readiness.ok ? 'shippable at this tier' : readiness.reason}
+          hint={readinessHint(readiness)}
         >
+          {readiness.releaseBasis === 'simulated' && (
+            <InlineAlert tone="warning" className="mb-2">
+              Version {a.version} was released on a simulated eval, in development. No model run vouches for it.
+            </InlineAlert>
+          )}
           <Card padding="none">
             {rows.map((r) => (
               <Inline key={r.label} gap="xs" wrap={false} className="items-center gap-2 border-b border-border px-3 py-2 last:border-b-0">

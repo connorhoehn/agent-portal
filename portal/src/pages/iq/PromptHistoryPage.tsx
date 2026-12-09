@@ -37,6 +37,8 @@ interface VersionEntry {
   deployedAt: string;
   supersededAt: string;
   lifecycleStatus: string;
+  /** What this version's release stood on (ledger AU-3); 'simulated' only in development. */
+  releaseBasis?: 'model' | 'simulated' | null;
   experiments: ExperimentRef[];
 }
 
@@ -413,6 +415,7 @@ export default function PromptHistoryPage(): React.ReactElement {
                       {v.version === 'DRAFT' ? 'DRAFT' : `v${v.version}`}
                     </T>
                     <StatusChip status={v.lifecycleStatus} />
+                    {v.releaseBasis === 'simulated' && <Chip tone="warning" size="xs">released on a simulated eval</Chip>}
                   </Inline>
                   {v.description && (
                     <T size="xs" className="mt-1 block truncate pl-0.5 leading-snug text-text-secondary">
@@ -488,6 +491,7 @@ export default function PromptHistoryPage(): React.ReactElement {
                   {selectedVersion === 'DRAFT' ? 'DRAFT' : `v${selectedVersion}`}
                 </T>
                 <StatusChip status={versionDetail.lifecycleStatus} />
+                {versionDetail.releaseBasis === 'simulated' && <Chip tone="warning" size="xs">released on a simulated eval</Chip>}
               </Inline>
               {versionDetail.description && (
                 <T size="sm" className="mt-2 block leading-relaxed text-text-secondary">

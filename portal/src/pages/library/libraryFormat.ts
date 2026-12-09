@@ -127,12 +127,15 @@ export interface ReadinessRow { label: string; met: boolean; detail?: string }
  */
 export function readinessRows(r: {
   tier: AssetTier;
+  /** The server's release gate rows (ledger AU-3). When present they ARE the checklist. */
+  gate?: Array<{ label: string; met: boolean; detail?: string }>;
   checks: {
     contractComplete: boolean; undeclared: string[]; hasOwner: boolean;
     evaluated: boolean; evalPassRate: number | null; guardrailBound: boolean; signoffs: number;
     evalSource?: 'model' | 'simulated' | 'none';
   };
 }): ReadinessRow[] {
+  if (r.gate) return r.gate.map((c) => ({ label: c.label, met: c.met, ...(c.detail ? { detail: c.detail } : {}) }));
   if (r.tier === 'sandbox') return [];
   const c = r.checks;
   const rows: ReadinessRow[] = [
@@ -158,6 +161,14 @@ export function readinessRows(r: {
     );
   }
   return rows;
+}
+
+/** The readiness heading's hint: the verdict, saying so when it stands on a simulated eval. */
+export function readinessHint(r: { ok: boolean; reason?: string; basis?: 'model' | 'simulated' | null }): string | undefined {
+  if (!r.ok) return r.reason;
+  return r.basis === 'simulated'
+    ? 'releasable here in development only, on a simulated eval; a release is recorded as that'
+    : 'shippable at this tier';
 }
 
 /** Where the catalog is read from, as the clause UnavailableNotice joins to

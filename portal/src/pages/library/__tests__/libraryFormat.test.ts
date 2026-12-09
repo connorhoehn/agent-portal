@@ -100,3 +100,22 @@ test('a simulated or runner-less pass rate is shown for what it is and never mee
   const real = readinessRows({ tier: 'internal', checks: { ...checks, evalPassRate: 0.95, evalSource: 'model' } }).find((r) => r.label.startsWith('Eval'))!;
   assert.equal(real.met, true);
 });
+
+import { readinessHint } from '../libraryFormat.ts';
+
+test('the server release gate rows are the checklist, sandbox included (ledger AU-3)', () => {
+  const gate = [
+    { label: 'Published version', met: true },
+    { label: 'Eval recorded', met: false, detail: 'no eval rate is recorded for this version; run its eval set first' },
+  ];
+  assert.deepEqual(readinessRows({ tier: 'sandbox', checks, gate }), [
+    { label: 'Published version', met: true },
+    { label: 'Eval recorded', met: false, detail: 'no eval rate is recorded for this version; run its eval set first' },
+  ]);
+});
+
+test('a release that would stand on a simulated eval never reads as a plain pass', () => {
+  assert.equal(readinessHint({ ok: true, basis: 'model' }), 'shippable at this tier');
+  assert.match(readinessHint({ ok: true, basis: 'simulated' })!, /development only, on a simulated eval/);
+  assert.equal(readinessHint({ ok: false, reason: 'no owner' }), 'no owner');
+});

@@ -55,15 +55,26 @@ export interface ReadinessChecks {
   evalPassRate: number | null;
   /** Where the pass rate came from: only `model` counts toward release. */
   evalSource?: 'model' | 'simulated' | 'none';
+  /** Where THIS version's recorded rate came from (ledger AU-3). */
+  evalRateSource?: 'model' | 'simulated' | 'manual' | null;
   guardrailBound: boolean;
   signoffs: number;
 }
+
+/** One row of the release gate, as every release write checks it (ledger AU-3). */
+export interface GateCheck { id: string; label: string; met: boolean; detail?: string }
 
 export interface Readiness {
   ok: boolean;
   reason?: string;
   tier: AssetTier;
   checks: ReadinessChecks;
+  /** The release gate's own checklist: the same rows a release write refuses on. */
+  gate?: GateCheck[];
+  /** What a release of this version would stand on now; 'simulated' only in development. */
+  basis?: 'model' | 'simulated' | null;
+  /** What the last release of this version stood on. */
+  releaseBasis?: 'model' | 'simulated' | null;
 }
 
 export interface AssetDetail {
