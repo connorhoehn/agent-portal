@@ -8,6 +8,8 @@ import { Faces } from './Faces';
 import { CollectionCommandPage } from '../../components/collections/CollectionCommandPage';
 import { CollectionCommandHost } from '../../components/collections/CollectionCommandHost';
 import { collectionCommandAdapter } from '../../components/collections/collectionCommands';
+import type { CollectionCommandAdapter } from '../../components/collections/CollectionCommandHost';
+import { sendJson } from '../../lib/writeJson';
 import { useFetch } from '../../hooks/useFetch';
 import { responseFailure } from '../../lib/apiFailure';
 import { relativeTime } from '../../lib/relativeTime';
@@ -21,6 +23,8 @@ interface UpcomingRow {
   people: Array<{ name: string; avatarUrl: string | null }>; live: boolean; liveCallId: string | null; joined: { callId: string } | null; problem: string | null;
   milo: { invitedByName: string | null; paidBy: string; youInvited: boolean } | null;
 }
+interface MeetingProposal { title: string; startsAt: number; minutes: number; lobby: string; place: string | null; people: Array<{ userId: string; name: string }>; milo: boolean; paidBy: string | null }
+const whenLong = (at: number): string => new Date(at).toLocaleString(undefined, { weekday: 'long', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 interface MyAction { callId: string; meeting: string; endedAt: number; index: number; text: string; due: string | null; done: boolean; workItemHref: string | null }
 
 export default function MeetingsPage() {
@@ -119,8 +123,8 @@ export default function MeetingsPage() {
     { key: 'state', header: 'State', width: '120px', render: (r) => (r.done || r.workItemHref ? <Chip size="xs" tone="success">{r.done ? 'Done' : 'Work item'}</Chip> : <Chip size="xs" tone="warning">Open</Chip>) },
   ];
 
-  const adapter = collectionCommandAdapter(MEETINGS_GRAMMAR, {
-    placeholder: 'Search meetings, show waiting on me, open one…', setQuery, setFilter: setView, refresh: feed.refresh, id: 'meetings-commands',
+  const commands = collectionCommandAdapter(MEETINGS_GRAMMAR, {
+    placeholder: 'Schedule a meeting, search, open one…', setQuery, setFilter: setView, refresh: feed.refresh, id: 'meetings-commands',
     scopeNote: 'Commands search the loaded meetings, show the ones waiting on you and open one; they never answer a proposal or change minutes.',
     open: (target) => {
       const meeting = resolveMeeting(target, rows);
@@ -128,6 +132,36 @@ export default function MeetingsPage() {
       return `Opening ${meeting.callName}.`;
     },
   });
+
+  // Scheduling by instruction (ledger A-6): "Schedule … tomorrow at 2 with Nora and Mia, and invite Milo" comes back as a proposal card;
+  // nothing is scheduled until the person applies it, and then it is under Upcoming.
+  const adapter: CollectionCommandAdapter = {
+    ...commands, does: 'commands',
+    examples: ['Schedule a cutover review tomorrow at 2 with Nora and Mia, and invite Milo', ...commands.examples],
+    scopeNote: `${commands.scopeNote} "Schedule …" proposes a meeting you apply.`,
+    async execute(text) {
+      if (!/^\s*schedule\b/i.test(text)) return commands.execute(text);
+      const { proposal: p } = await sendJson<{ proposal: MeetingProposal }>('/api/meetings/propose', 'POST', { instruction: text });
+      const at = whenLong(p.startsAt);
+      return {
+        message: `Proposed: ${p.title}, ${at}. Apply it to schedule.`,
+        proposal: {
+          title: p.title,
+          summary: `${at} · ${p.minutes} min${p.place ? ` · ${p.place}` : ''}`,
+          operations: [
+            { id: 'meeting', label: `Schedule "${p.title}"`, detail: `${at}, ${p.minutes} minutes${p.place ? `, in ${p.place}` : ''}` },
+            ...(p.people.length ? [{ id: 'people', label: `Invite ${p.people.map((x) => x.name).join(' and ')}`, detail: 'They see it under Upcoming' }] : []),
+            ...(p.milo ? [{ id: 'milo', label: `Invite ${ASSISTANT_NAME}`, detail: `Joins on its own; paid from ${p.paidBy}` }] : []),
+          ],
+          apply: async () => {
+            await sendJson('/api/meetings/upcoming', 'POST', { title: p.title, startsAt: p.startsAt, minutes: p.minutes, lobby: p.lobby, invitees: p.people.map((x) => x.userId), milo: p.milo });
+            upcoming.refresh();
+            return `Scheduled ${p.title} for ${at}. It is under Upcoming.`;
+          },
+        },
+      };
+    },
+  };
 
   return (
     <CollectionCommandPage

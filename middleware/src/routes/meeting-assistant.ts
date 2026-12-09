@@ -51,9 +51,9 @@ import { AppError, asyncHandler, NotFoundError, ValidationError } from '../lib/a
 import { requireInitiativeScope } from '../lib/initiative-scope.js';
 import { notifyWorkGraphChanged } from '../lib/work-graph/live.js';
 import { createWorkItem, updateWorkItem } from '../providers/work-items.js';
-import { requireAction, requireTenant, resolveSession } from '../lib/authz.js';
+import { isAllowed, requireAction, requireTenant, resolveSession } from '../lib/authz.js';
 import { callChatRuntime, onCallChatFinished } from '../lib/call-chat.js';
-import type { Session } from '../lib/session.js'; import { getUser } from '../providers/identity.js';
+import type { Session } from '../lib/session.js'; import { getUser, listUsers } from '../providers/identity.js';
 import { userAvatars } from '../providers/user-avatars.js';
 import {
   assistantIntake, assistantStore, initiativeOfLobby, meetingAssistantEnabled, TranscriptSourceNotConfigured,
@@ -83,7 +83,7 @@ import { decisionRecordedAs, mayRunProposal } from '../lib/meeting-assistant/pro
 import { MAX_PER_CALL, noticeIfCapReached, periodStart } from '../lib/meeting-assistant/decision-watcher.js';
 import { updateStatement } from '../lib/meeting-assistant/named-people.js';
 import type { MinutesRecord, Proposal, TranscriptLine } from '../lib/meeting-assistant/types.js';
-import { getProject } from '../providers/projects.js';
+import { getProject, listProjects } from '../providers/projects.js';
 import { isOn, liveCallIn, peopleOf, scheduleStore, seedSchedule, startScheduleSweep, type ScheduledMeeting } from '../lib/meeting-assistant/schedule.js';
 import { addNote, correctNote, liveNotes, type NoteKind } from '../lib/meeting-assistant/live-notes.js';
 import { postMinutesToChannel } from '../lib/meeting-assistant/chat.js';
@@ -1542,6 +1542,105 @@ meetingsRouter.delete('/upcoming/:id/milo', asyncHandler(async (req, res) => {
   if (m.milo && m.milo.invitedBy !== session.sub && m.organizerId !== session.sub) throw new AppError(403, `Only the person who invited ${ASSISTANT_NAME} or the organizer can take the invitation back.`);
   await scheduleStore.patch(m.id, { milo: null });
   res.json(await scheduledView((await scheduleStore.get(m.id))!, session, Date.now()));
+}));
+
+// ── Scheduling by instruction (ledger A-6): the page's composer proposes, the person applies ──
+
+const MINUTE = 60_000;
+/** "tomorrow at 2", "Friday 10:30am", "today at 4pm", "in 2 hours": the start, in the server's local time; null when no time is said. */
+function startFrom(words: string, now: number): number | null {
+  const t = words.toLowerCase();
+  const inMatch = /\bin (\d{1,3}) (minute|minutes|hour|hours)\b/.exec(t);
+  if (inMatch) return now + Number(inMatch[1]) * (inMatch[2]!.startsWith('hour') ? 60 : 1) * MINUTE;
+  const day = new Date(now); day.setSeconds(0, 0);
+  const days = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+  if (/\btomorrow\b/.test(t)) day.setDate(day.getDate() + 1);
+  else { const d = days.findIndex((n) => new RegExp(`\\b${n}\\b`).test(t)); if (d >= 0) day.setDate(day.getDate() + (((d - day.getDay()) + 7) % 7 || 7)); }
+  const at = /\bat (\d{1,2})(?::(\d{2}))?\s*(am|pm)?\b/.exec(t) ?? /\b(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b/.exec(t);
+  if (!at) return null;
+  let hour = Number(at[1]); const min = Number(at[2] ?? 0);
+  if (at[3] === 'pm' && hour < 12) hour += 12; else if (at[3] === 'am' && hour === 12) hour = 0; else if (!at[3] && hour < 8) hour += 12;
+  day.setHours(hour, min);
+  return day.getTime();
+}
+
+interface MeetingProposal {
+  title: string; startsAt: number; minutes: number; lobby: string; initiativeId: string | null; place: string | null;
+  people: Array<{ userId: string; name: string }>; milo: boolean; paidBy: string | null;
+}
+
+async function proposeMeeting(session: Session, instruction: string, now: number): Promise<MeetingProposal> {
+  const text = instruction.replace(/\s+/g, ' ').trim();
+  const startsAt = startFrom(text, now);
+  if (startsAt === null) throw new ValidationError('Say when, for example "tomorrow at 2" or "Friday at 10:30am". Nothing was scheduled.');
+  const milo = new RegExp(`\\b(invite|with|and) ${ASSISTANT_NAME}\\b`, 'i').test(text);
+  const said = /\b(\d{2,3}) ?(?:min|minutes)\b/i.exec(text)?.[1];
+  const minutes = said ? Number(said) : /\b(an|one|1) hour\b/i.test(text) ? 60 : 30;
+  // The title: what comes after "schedule (a|an|the)" up to the time or the people.
+  const titled = /\bschedule (?:a |an |the )?(.+?)(?= (?:tomorrow|today|on |at |next |this |in \d|with |for )|,|$)/i.exec(text)?.[1]?.trim() ?? 'Meeting';
+  const title = titled.replace(/^\w/, (c) => c.toUpperCase()).slice(0, 120);
+  // The people: the names after "with", matched to people in the directory by first or full name.
+  const withPart = /\bwith (.+?)(?:,? and invite\b|,? invite\b|$)/i.exec(text)?.[1] ?? '';
+  const names = withPart.split(/,|\band\b/i).map((n) => n.trim()).filter((n) => n && n.toLowerCase() !== ASSISTANT_NAME.toLowerCase());
+  const users = await listUsers().catch(() => []);
+  const people: Array<{ userId: string; name: string }> = [];
+  const unknown: string[] = [];
+  for (const n of names) {
+    const needle = n.toLowerCase();
+    const u = users.find((x) => x.displayName.toLowerCase() === needle) ?? users.find((x) => x.displayName.toLowerCase().split(' ')[0] === needle);
+    if (u && u.id !== session.sub) people.push({ userId: u.id, name: u.displayName }); else if (!u) unknown.push(n);
+  }
+  if (unknown.length) throw new ValidationError(`I could not find ${unknown.join(' or ')}. Nothing was scheduled.`);
+  // The place: the initiative the words name, else the one whose meetings share the most words with the title.
+  const projects = await listProjects({ limit: 200 }).catch(() => []);
+  const lower = text.toLowerCase();
+  let initiativeId = projects.find((p) => lower.includes(p.name.toLowerCase()))?.id ?? null;
+  if (!initiativeId) {
+    const words = new Set(title.toLowerCase().split(/\W+/).filter((w) => w.length > 3 && !['review', 'meeting', 'sync', 'weekly', 'check'].includes(w)));
+    const known = [...await scheduleStore.list(session.tenant), ...(await assistantStore().listMinutes({ tenant: session.tenant, userId: session.sub, limit: 50 })).map((m) => ({ title: m.callName, lobby: m.lobby }))];
+    const best = known.map((k) => ({ k, score: k.title.toLowerCase().split(/\W+/).filter((w) => words.has(w)).length }))
+      .filter((x) => x.score > 0 && initiativeOfLobby(x.k.lobby)).sort((a, b) => b.score - a.score)[0];
+    initiativeId = best ? initiativeOfLobby(best.k.lobby) : null;
+  }
+  if (!initiativeId) throw new ValidationError('Say which initiative it is for, for example "for Observability Platform". Nothing was scheduled.');
+  const place = (await getProject(initiativeId).catch(() => null))?.name ?? null;
+  const me = await nameOf(session.sub, session.name);
+  return { title, startsAt, minutes, lobby: `orgiq:initiative:${initiativeId}`, initiativeId, place, people, milo, paidBy: milo ? `${me}'s budget${place ? ` on ${place}` : ''}` : null };
+}
+
+/** `POST /api/meetings/propose` { instruction }: what "Schedule a cutover review tomorrow at 2 with Nora and Mia, and invite Milo" would create. Writes nothing. */
+meetingsRouter.post('/propose', asyncHandler(async (req, res) => {
+  const session = sessionOf(req);
+  const instruction = typeof req.body?.instruction === 'string' ? req.body.instruction.slice(0, 500) : '';
+  if (!instruction.trim()) throw new ValidationError('instruction is required');
+  res.json({ proposal: await proposeMeeting(session, instruction, Date.now()) });
+}));
+
+/**
+ * `POST /api/meetings/upcoming` { title, startsAt, minutes, lobby, invitees, milo }: the person applies a proposal; the meeting is
+ * scheduled with them as organizer, Milo invited ahead by them when asked (the same gate and payer rule as Invite Milo on a row).
+ */
+meetingsRouter.post('/upcoming', asyncHandler(async (req, res) => {
+  const session = sessionOf(req); const b = (req.body ?? {}) as Record<string, unknown>;
+  const title = typeof b['title'] === 'string' ? b['title'].trim().slice(0, 120) : '';
+  const startsAt = typeof b['startsAt'] === 'number' ? b['startsAt'] : NaN;
+  const lobby = typeof b['lobby'] === 'string' ? b['lobby'] : '';
+  if (!title || !Number.isFinite(startsAt) || !/^orgiq:initiative:[A-Za-z0-9_-]{1,80}$/.test(lobby)) throw new ValidationError('title, startsAt and an initiative lobby are required');
+  if (startsAt < Date.now() - 5 * MINUTE) throw new ValidationError('That time has passed.');
+  const length = Math.min(240, Math.max(10, typeof b['minutes'] === 'number' ? b['minutes'] : 30));
+  const invitees = Array.isArray(b['invitees']) ? b['invitees'].filter((x): x is string => typeof x === 'string' && x !== session.sub).slice(0, 20) : [];
+  const initiativeId = initiativeOfLobby(lobby);
+  let milo: ScheduledMeeting['milo'] = null;
+  if (b['milo'] === true) {
+    if (!(await isAllowed(session, 'InviteMeetingAssistant'))) throw new AppError(403, `You cannot invite ${ASSISTANT_NAME}.`);
+    const call: PolicyCall = { callId: 'schedule:new', lobby, tenant: session.tenant };
+    const why = await policyForLobby(lobby).inviteRefusal({ userId: session.sub, tenant: session.tenant, role: session.role }, call);
+    if (why !== null) throw new AppError(403, why);
+    const payer = payerFields({ callId: call.callId, lobby, tenant: session.tenant, initiativeId, invitedBy: session.sub });
+    milo = { invitedBy: session.sub, invitedAt: Date.now(), confirmOverBudget: false, payer: { actorId: payer.inviterId, initiativeId: payer.initiativeId } };
+  }
+  const row = await scheduleStore.create({ tenant: session.tenant, lobby, initiativeId, title, agenda: [], startsAt, endsAt: startsAt + length * MINUTE, organizerId: session.sub, invitees, milo });
+  res.status(201).json(await scheduledView(row, session, Date.now()));
 }));
 
 /** `GET /api/meetings/my-actions`: the caller's own action items from every meeting's minutes they attended, open first, newest first. */
