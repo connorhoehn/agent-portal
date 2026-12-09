@@ -32,7 +32,7 @@ import { INTERVIEWS_API, RECOMMENDATION_LABELS, dateLabel, whenLabel, ROUND_TYPE
 import {
   DECISION_CHOICES, DECISION_DONE, confirmQuestion, debriefApi, debriefHref, decideStage, decisionTone, dueLine, missingLine, reasonProblem, recapLine,
   redFlagLines, roundEmptyLine, scorecardNotes, applicationSideBySide,
-  type DebriefApplication, type DebriefMove, type DebriefRound, type DebriefView, type Decision, type RecapBody, type SideCell, type SideRow,
+  type DebriefApplication, type CompetencyRead, type PanelRead, VERDICT_CHIP, type DebriefMove, type DebriefRound, type DebriefView, type Decision, type RecapBody, type SideCell, type SideRow,
 } from '../../lib/interviewsDebrief';
 import { plural } from '../../lib/plural';
 import { WAIVE_LIMITS, miloAdviceLines, waiveReasonProblem, waiveScorecard, waivedLine } from '../../lib/interviewsDebrief';
@@ -173,6 +173,7 @@ function ApplicationRounds({ app, several, onChanged }: { app: DebriefApplicatio
       {app.noDecision?.reason === 'no-hiring-manager' && <InlineAlert tone="warning" data-testid="interviews-debrief-no-decision">{app.noDecision.message}</InlineAlert>}
       {app.noDecision?.reason === 'not-the-hiring-manager' && <T size="sm" tone="secondary" data-testid="interviews-debrief-no-decision">{app.noDecision.message}</T>}
       {app.rounds.length === 0 && <T size="sm" tone="secondary">No round has been assigned yet.</T>}
+      {app.panelRead && columns.length > 0 && <PanelReadView read={app.panelRead} />}
       {columns.length > 0 && (
         <DataTable rowHeight="content" stickyFirstColumn columnGroups={columnGroups} data-testid="interviews-debrief-side-by-side" aria-label={`${app.opening.title}: scorecards side by side`} data={rows} columns={tableColumns}
           keyField={(r) => r.id} staticRows="Each competency as each interviewer rated it, read in place" />
@@ -183,6 +184,50 @@ function ApplicationRounds({ app, several, onChanged }: { app: DebriefApplicatio
   return several
     ? <DetailSection variant="heading" as="h2" title={app.opening.title} hint={STAGE_LABELS[app.stage]} actions={<StageChip stage={app.stage} />}>{body}</DetailSection>
     : body;
+}
+
+const READ_COLUMNS: DataTableColumn<CompetencyRead>[] = [
+  { key: 'competency', header: 'Competency', width: '176px', render: (c) => <T size="sm" weight="medium">{c.competency}</T> },
+  { key: 'verdict', header: 'The panel', width: '176px', render: (c) => <Chip size="sm" tone={VERDICT_CHIP[c.verdict].tone}>{VERDICT_CHIP[c.verdict].label}</Chip> },
+  {
+    key: 'ratings', header: 'Ratings', width: '240px',
+    render: (c) => (c.ratings.length ? (
+      <Stack gap="none">{c.ratings.map((r) => <T key={`${r.by}:${r.round}`} size="sm">{`${r.by}: ${r.rating} of 4 (${r.round})`}</T>)}</Stack>
+    ) : <Dash />),
+  },
+  {
+    key: 'evidence', header: 'What was said (Milo\'s recap)',
+    render: (c) => (c.evidence.length ? (
+      <Stack gap="xs">{c.evidence.map((e) => (
+        <Stack key={`${e.where}:${e.quote}`} gap="none">
+          <T size="sm" wrap>{`“${e.quote}”`}</T>
+          <T size="xs" tone="tertiary">{e.where}</T>
+        </Stack>
+      ))}</Stack>
+    ) : <T size="sm" tone="tertiary">No quote in a recap</T>),
+  },
+];
+
+/** The panel read (candidates lane): agreement and splits competency by competency with the quotes behind them, then what is open. */
+function PanelReadView({ read }: { read: PanelRead }) {
+  const total = read.recommendations.yes + read.recommendations.no;
+  return (
+    <Stack gap="sm" data-testid="interviews-debrief-panel-read">
+      <MetaLine size="sm" items={[
+        total ? `${read.recommendations.yes} of ${plural(total, 'scorecard')} say hire` : 'No recommendation in yet',
+        read.differ.length ? `${plural(read.differ.length, 'split')}` : 'No splits',
+        read.agree.length ? `${read.agree.length} agreed` : '',
+      ].filter(Boolean)} />
+      {read.differ.map((d) => <InlineAlert key={d} tone="warning" data-testid="interviews-debrief-split">{d}</InlineAlert>)}
+      <DataTable rowHeight="content" aria-label="Where the panel agrees and differs" data={read.competencies} columns={READ_COLUMNS}
+        keyField={(c) => c.competencyId} data-testid="interviews-debrief-agreement" staticRows="Each competency with its ratings and the quotes behind them" />
+      {read.openForNext.length > 0 && (
+        <DetailSection variant="heading" as="h3" title="Open for the next round" data-testid="interviews-debrief-open">
+          <Stack gap="xs">{read.openForNext.map((o) => <T key={o} size="sm" wrap>{o}</T>)}</Stack>
+        </DetailSection>
+      )}
+    </Stack>
+  );
 }
 
 /** What the table does not say about one round: when it was, who sat on it, who is still due, the red flags ticked, and Milo's recap under it. */

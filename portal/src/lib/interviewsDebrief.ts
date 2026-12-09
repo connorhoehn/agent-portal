@@ -82,7 +82,35 @@ export interface DebriefApplication {
   decide: DebriefDecide | null;
   /** Why there is no decision control, and who can change that (middleware debrief/view.ts); null exactly when `decide` is set. */
   noDecision?: { reason: 'no-hiring-manager' | 'not-the-hiring-manager'; message: string } | null;
+  /** Where the panel agrees and differs, with the recap's quotes, and what is open for the next round (middleware debrief/panel-read.ts). */
+  panelRead?: PanelRead;
 }
+
+export interface CompetencyRead {
+  competencyId: string;
+  competency: string;
+  ratings: Array<{ by: string; round: string; rating: 1 | 2 | 3 | 4 }>;
+  verdict: 'agree-strong' | 'agree-weak' | 'split' | 'one-voice' | 'unrated';
+  line: string;
+  evidence: Array<{ text: string; quote: string; where: string }>;
+}
+
+export interface PanelRead {
+  competencies: CompetencyRead[];
+  agree: string[];
+  differ: string[];
+  openForNext: string[];
+  recommendations: { yes: number; no: number };
+}
+
+/** The chip a competency's read wears. */
+export const VERDICT_CHIP: Readonly<Record<CompetencyRead['verdict'], { label: string; tone: 'success' | 'danger' | 'warning' | 'neutral' }>> = {
+  'agree-strong': { label: 'Agree: strong', tone: 'success' },
+  'agree-weak': { label: 'Agree: below the bar', tone: 'danger' },
+  split: { label: 'Split', tone: 'warning' },
+  'one-voice': { label: 'One rating', tone: 'neutral' },
+  unrated: { label: 'Not rated', tone: 'neutral' },
+};
 
 export interface DebriefView {
   candidate: { id: string; name: string; headline: string };

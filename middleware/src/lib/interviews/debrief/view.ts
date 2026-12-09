@@ -104,6 +104,8 @@ export interface DebriefApplication {
   decide: DebriefDecide | null;
   /** Why there is no decision control here, and who can change that; null exactly when `decide` is set. */
   noDecision: DebriefNoDecision | null;
+  /** Agreement, splits and what is open for the next round (debrief/panel-read.ts); set by the debrief read only. */
+  panelRead?: import('./panel-read.js').PanelRead;
 }
 
 /**
