@@ -1,3 +1,4 @@
+import { ASSISTANT_NAME } from '../../lib/assistantName';
 /**
  * What the initiative's Agent pane says about its current turn. A turn is `pending` from the moment
  * it is submitted until its run has ended, including the moment the question is first offered to
@@ -30,7 +31,7 @@ export function agentTurnState(input: AgentTurnInput): AgentTurnState {
     : input.actionStatus ?? (input.stopped ? 'Stopped' : input.error ? 'Failed'
       : input.asked ? input.answered ? 'Complete' : 'No result' : input.restored ? 'Earlier conversation' : 'Ready');
   const noAnswer = status === 'No result'
-    ? 'No answer came back. The connection may have closed before the agent wrote anything, so nothing was saved.'
+    ? `No answer came back. The connection may have closed before ${ASSISTANT_NAME} wrote anything, so nothing was saved.`
     : null;
   return { status, running, noAnswer };
 }

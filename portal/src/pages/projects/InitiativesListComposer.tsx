@@ -6,6 +6,7 @@ import { InitiativeAgentPanel, type InitiativeAgentHandle } from './InitiativeAg
 import type { InitiativeAgentRequest } from './initiativeAgentRequest';
 import { INITIATIVES_LIST_SUBJECT, routeListQuestion } from './initiativesListAsk';
 import type { ProjectSummary } from './types';
+import { ASSISTANT_NAME } from '../../lib/assistantName';
 
 // The Initiatives list's composer (CO-9). A question opens the shell's right
 // pane beside the table and is answered there by the same Agent pane an
@@ -28,13 +29,13 @@ export function InitiativesListComposer({ rows }: { rows: ProjectSummary[] | nul
   return (
     <>
       {asked && (
-        <SidePane title="Initiatives assistant" subtitle="All initiatives" paneId="initiatives-agent"
-          closeLabel="Collapse the assistant" data-testid="initiatives-agent-pane">
+        <SidePane title={`${ASSISTANT_NAME}, for initiatives`} subtitle="All initiatives" paneId="initiatives-agent"
+          closeLabel={`Collapse ${ASSISTANT_NAME}`} data-testid="initiatives-agent-pane">
           <InitiativeAgentPanel
             key={`${session?.tenant}:${session?.sub}:${session?.role}`}
             ref={attach}
             transcriptSubject={INITIATIVES_LIST_SUBJECT}
-            assistantTitle="Initiatives assistant"
+            assistantTitle={`${ASSISTANT_NAME}, for initiatives`}
             emptyTitle="Ask about the initiatives"
             onOpenWorkItem={() => undefined}
           />

@@ -16,6 +16,7 @@
 //    still holds the real Response, so it reads the body and calls this
 //    function BEFORE throwing — the hook's `error` then already carries the
 //    honest text, with no parsing needed downstream.
+import { ASSISTANT_NAME } from '../../lib/assistantName';
 
 /** Short, non-technical headline for a known HTTP status. Chosen from the
  *  responses this app's own routes actually send (see routes/agents.ts,
@@ -29,9 +30,9 @@ const STATUS_LABELS: Record<number, string> = {
   409: 'That conflicts with the current state',
   429: 'Too many requests — slow down and try again',
   500: 'Something went wrong on the server',
-  502: 'The agent gateway had a bad response',
-  503: 'The agent is unavailable',
-  504: 'The agent took too long to respond',
+  502: `${ASSISTANT_NAME} had a bad response from its service`,
+  503: `${ASSISTANT_NAME} is unavailable`,
+  504: `${ASSISTANT_NAME} took too long to respond`,
 };
 
 function labelFor(status: number): string {
@@ -77,7 +78,7 @@ export function extractServerDetail(body?: string | null): string | undefined {
  */
 export function describeTurnError(status: number, body?: string | null): string {
   if (!Number.isFinite(status) || status <= 0) {
-    return 'Could not reach the agent — check your connection and retry.';
+    return `Could not reach ${ASSISTANT_NAME}. Check your connection and retry.`;
   }
   const detail = extractServerDetail(body);
   const label = labelFor(status);

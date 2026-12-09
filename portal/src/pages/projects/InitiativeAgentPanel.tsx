@@ -324,7 +324,7 @@ const whenWords = (iso: string): string => {
 function ActionTurnView({ turn, onApply, onDiscard, onReason }: { turn: ActionTurn; onApply: () => void; onDiscard: () => void; onReason: (n: number, reason: string) => void }) {
   const card = proposalCard(turn.proposal, turn.reasons);
   const done = turn.applied ? appliedSummary(turn.applied) : null;
-  const summary = [card.applicable.length ? turn.proposal.reply : 'The agent proposed only changes you are not allowed to make.', ...card.leftOut].filter(Boolean).join(' ');
+  const summary = [card.applicable.length ? turn.proposal.reply : `${ASSISTANT_NAME} proposed only changes you are not allowed to make.`, ...card.leftOut].filter(Boolean).join(' ');
   return <Stack gap="sm" className="border-t border-border pt-3 first:border-t-0 first:pt-0" data-testid="agent-action-turn">
     <T size="sm" weight="semibold" wrap>{turn.question}</T>
     {turn.contextLabel && <Chip size="sm" className="max-w-full truncate self-start" title={turn.contextLabel}>{turn.contextLabel}</Chip>}

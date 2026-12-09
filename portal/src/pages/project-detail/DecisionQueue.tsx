@@ -9,6 +9,7 @@ import type { DataTableColumn } from '@connorhoehn/ui-components/shared';
 import { RecordLink } from '../decisions/RecordLink';
 import { DECISION_TONE } from './projectFormat';
 import type { ProjectDecision } from './types';
+import { ASSISTANT_NAME } from '../../lib/assistantName';
 
 /** The compact date a decision was escalated: "Nov 8", with the year only when it is not this one. */
 function shortDate(iso: string): string {
@@ -76,7 +77,7 @@ export function DecisionQueue({ decisions, onOpen, workItemKeys = NO_KEYS, onAsk
       <EmptyState
         testId="initiative-no-decisions"
         title="No decisions on this initiative yet"
-        body="Ask the agent to raise one: say what needs deciding and the options. It proposes the decision and you apply it."
+        body={`Ask ${ASSISTANT_NAME} to raise one: say what needs deciding and the options. It proposes the decision and you apply it.`}
         actions={[{ label: 'Ask: raise a decision', onClick: onAskToRaise }]}
       />
     );

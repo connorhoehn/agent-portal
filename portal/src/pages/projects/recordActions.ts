@@ -8,6 +8,7 @@
 // person clicks Apply, which runs each change through its own route as them.
 
 import type { AgentProposalOperation } from '@connorhoehn/ui-components';
+import { ASSISTANT_NAME } from '../../lib/assistantName';
 
 export type RecordType = 'work_item' | 'decision' | 'initiative';
 
@@ -47,7 +48,7 @@ const base = (projectId: string) => `/api/graph/projects/${encodeURIComponent(pr
 async function post<T>(url: string, body: unknown): Promise<T> {
   const response = await fetch(url, { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   const result = await response.json().catch(() => null);
-  if (!response.ok) throw new Error(result?.error ?? `The agent could not answer (${response.status})`);
+  if (!response.ok) throw new Error(result?.error ?? `${ASSISTANT_NAME} could not answer (${response.status})`);
   return result as T;
 }
 

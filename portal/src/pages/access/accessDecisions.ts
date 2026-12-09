@@ -5,6 +5,7 @@
 // the access routes decide again as them. Every other phrase is the table's own
 // command, as before.
 import type { CollectionCommandAdapter, CollectionCommandResult } from '../../components/collections/CollectionCommandHost';
+import { ASSISTANT_NAME } from '../../lib/assistantName';
 
 const API = '/api/access/actions';
 
@@ -20,7 +21,7 @@ export interface AccessApplied { n: number; line: string; ok: boolean; said: str
 async function post<T>(path: string, body: unknown): Promise<T> {
   const response = await fetch(`${API}${path}`, { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   const result = await response.json().catch(() => null);
-  if (!response.ok) throw new Error(result?.error ?? `The agent could not answer (${response.status})`);
+  if (!response.ok) throw new Error(result?.error ?? `${ASSISTANT_NAME} could not answer (${response.status})`);
   return result as T;
 }
 
@@ -28,10 +29,10 @@ async function post<T>(path: string, body: unknown): Promise<T> {
  *  with its refusal, a missing reason asked on its own line; Apply sends only the ones that can run. */
 export function decisionResult(proposal: AccessProposal, apply: (operations: AccessOperation[]) => Promise<string>): CollectionCommandResult {
   if (proposal.kind === 'advise') return { message: `${proposal.note} Nothing was changed.` };
-  if (!proposal.operations.length) return { message: 'The agent found nothing it could propose. Nothing was changed.' };
+  if (!proposal.operations.length) return { message: `${ASSISTANT_NAME} found nothing it could propose. Nothing was changed.` };
   const ready = proposal.operations.filter(op => !op.refusal);
   return {
-    message: ready.length ? 'The agent proposes the decision below. Nothing changes until you apply it.' : 'The agent proposed only decisions you cannot make. Nothing was changed.',
+    message: ready.length ? `${ASSISTANT_NAME} proposes the decision below. Nothing changes until you apply it.` : `${ASSISTANT_NAME} proposed only decisions you cannot make. Nothing was changed.`,
     proposal: {
       title: ready.length === 1 ? 'Apply this decision?' : ready.length ? `Apply these ${ready.length} decisions?` : 'Nothing to apply',
       operations: proposal.operations.map(op => ({
@@ -55,7 +56,7 @@ export function withAccessDecisions(adapter: CollectionCommandAdapter, refresh: 
   return {
     ...adapter,
     examples: [...adapter.examples, 'approve <person>\'s <access> request', 'reject <person>\'s <access> request because <reason>', 'ask <person> why they need <access>'],
-    scopeNote: 'Search applies to the requests waiting on you. Open shows one exact request. Approve, reject or ask about one in words: the agent proposes the decision and nothing is recorded until you apply it.',
+    scopeNote: `Search applies to the requests waiting on you. Open shows one exact request. Approve, reject or ask about one in words: ${ASSISTANT_NAME} proposes the decision and nothing is recorded until you apply it.`,
     placeholder: 'Search, open, or say approve, reject or ask about a request…',
     async execute(text) {
       if (!looksLikeAccessDecision(text)) return adapter.execute(text);

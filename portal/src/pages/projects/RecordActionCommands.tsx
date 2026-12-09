@@ -5,6 +5,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useRegisterCommands, type Command } from '@connorhoehn/ui-components/shared';
 import { listRecordActions, paletteActions, type RecordActionInfo } from './recordActions';
+import { ASSISTANT_NAME } from '../../lib/assistantName';
 
 const RECORD_WORDS: Record<string, string> = { work_item: 'work item', decision: 'decision', initiative: 'initiative' };
 
@@ -19,7 +20,7 @@ export function RecordActionCommands({ projectId, onPick, onCanChange }: { proje
   }, [projectId, onCanChange]);
   useRegisterCommands(useMemo<Command[]>(() => paletteActions(actions).map(action => ({
     id: `record-action:${action.name}`,
-    label: `Ask the agent: ${action.label}`,
+    label: `Ask ${ASSISTANT_NAME}: ${action.label}`,
     hint: `A ${RECORD_WORDS[action.record] ?? 'record'} change you Apply`,
     group: 'This initiative',
     keywords: ['agent', 'change', action.record, ...action.label.toLowerCase().split(/\W+/)],

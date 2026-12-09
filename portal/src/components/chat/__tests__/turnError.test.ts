@@ -11,7 +11,7 @@ test('a 503 with a JSON error body reads as the real status and the real detail'
   const body = JSON.stringify({ error: 'authorization unavailable', action: 'ManageIngest' });
   assert.equal(
     describeTurnError(503, body),
-    'The agent is unavailable (503) — authorization unavailable',
+    'Milo is unavailable (503) — authorization unavailable',
   );
 });
 
@@ -34,8 +34,8 @@ test('an unknown status still names itself honestly, without inventing a label',
 });
 
 test('no body means no dash and no invented detail', () => {
-  assert.equal(describeTurnError(503, undefined), 'The agent is unavailable (503)');
-  assert.equal(describeTurnError(503, ''), 'The agent is unavailable (503)');
+  assert.equal(describeTurnError(503, undefined), 'Milo is unavailable (503)');
+  assert.equal(describeTurnError(503, ''), 'Milo is unavailable (503)');
 });
 
 test('a non-JSON body is still surfaced as text, not dropped', () => {
