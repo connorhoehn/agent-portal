@@ -1,7 +1,7 @@
 {
-  "capturedAt": "2026-12-09T00:57:43.690Z",
-  "serverHandlerSha": "b7be97586add6c80b9d11aa1e91a92fa34d1b34f2dec0e93e68f562e6c8aa3db",
-  "baseUrl": "http://127.0.0.1:3986",
+  "capturedAt": "2026-12-09T02:30:10.749Z",
+  "serverHandlerSha": "193451f1a10cdfb98670b192768d017e2cf451b73b8d05ebc2db1732ae3e8346",
+  "baseUrl": "http://127.0.0.1:3982",
   "personas": [
     "orgiq/admin",
     "assessment/admin",
@@ -1121,7 +1121,7 @@
       "values": {}
     },
     "GET /api/assessment/deck-layouts": {
-      "persona": "assessment/admin",
+      "persona": "orgiq/admin",
       "status": 200,
       "shape": {
         "$": "object",
@@ -1645,6 +1645,7 @@
         "$[].latestRevision.id": "string",
         "$[].latestRevision.label": "string",
         "$[].latestRevision.producedBy": "string",
+        "$[].owner": "boolean",
         "$[].teamId": "string",
         "$[].title": "string",
         "$[].updatedAt": "string"
@@ -2756,6 +2757,9 @@
     },
     "GET /api/assessment/teams/:id/stories/:file": {
       "skipped": "no value found for :file under /api/assessment/teams/TEAM-001/stories (orgiq/admin); no value found for :file under /api/assessment/teams/TEAM-001/stories (assessment/admin); no value found for :id under /api/assessment/teams (anonymous)"
+    },
+    "GET /api/assessment/teams/:teamId/decks/previews/:previewId": {
+      "skipped": "no value found for :previewId under /api/assessment/teams/TEAM-001/decks/previews (orgiq/admin); no value found for :previewId under /api/assessment/teams/TEAM-001/decks/previews (assessment/admin); no value found for :teamId under /api/assessment/teams (anonymous)"
     },
     "GET /api/assessment/teams/archived": {
       "persona": "orgiq/admin",
@@ -6352,6 +6356,7 @@
         "$[].latestRevision.id": "string",
         "$[].latestRevision.label": "string",
         "$[].latestRevision.producedBy": "string",
+        "$[].owner": "boolean",
         "$[].projectId": "string",
         "$[].title": "string",
         "$[].updatedAt": "string"
@@ -9216,7 +9221,7 @@
         "points[].bucketStart": "string",
         "points[].count": "number",
         "points[].driftP95": "number",
-        "points[].judgeP50": "null|number",
+        "points[].judgeP50": "number",
         "windowHours": "number"
       },
       "values": {}
@@ -10247,7 +10252,7 @@
       "values": {}
     },
     "GET /api/pipelines/deck-layouts": {
-      "persona": "assessment/admin",
+      "persona": "orgiq/admin",
       "status": 200,
       "shape": {
         "$": "object",
