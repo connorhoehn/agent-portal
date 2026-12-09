@@ -68,6 +68,10 @@ jobs:
       - name: Work demo story
         if: matrix.shard == 1
         run: node ../scripts/content/check-story.mjs
+      - name: Route coverage
+        if: matrix.shard == 1
+        # Every HTTP route has a request(...) call in the tests; the budget in scripts/route-coverage-budget.txt only goes down.
+        run: bash ../scripts/validate-route-coverage.sh
       - name: Milo text judge, offline
         if: matrix.shard == 1
         # The stand-in decide rig with a scripted model (no OpenAI key): checks the corpus, the gates and the scorer,
