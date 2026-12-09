@@ -14,9 +14,9 @@
 // hold a run you review an hour later. The transcript can.
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { useNavigate } from 'react-router';
 import {
-  Button, Chip, ConfirmButton, EmptyState, ErrorState, Inline, LoadingState, PageSection,
+  Button, Chip, ConfirmButton, DataTable, EmptyState, ErrorState, Inline, KeyValue, LoadingState, MetaLine, PageSection,
   Stack, StatStrip, WorkflowStepper, type DetailPageTab,
 } from '@connorhoehn/ui-components/shared';
 import { useCapabilities } from '../../lib/capabilities';
@@ -29,7 +29,14 @@ import { sessionAnswersUrl } from '../computers/SessionAnswers';
 import { usd } from '../../lib/format';
 import { BOTS_ROLES, DEVBOX_ROLES } from './automateNav';
 import { useSession } from '../../lib/auth';
-import { KeyValue } from '../../components/KeyValue';
+import { RecordLink } from '../decisions/RecordLink';
+import { kindLabel } from '../../lib/pipelineRuns';
+
+// F-5: words for what a person reads on the run page, never the raw enum.
+const TRIGGER_WORDS: Record<string, string> = { cron: 'Its schedule', manual: 'A person', webhook: 'A webhook', event: 'An event' };
+const ACTIVITY_WORDS: Record<string, string> = { error: 'Error', tool: 'Tool', text: 'Said', thinking: 'Thought', status: 'Status' };
+const PRIORITY_WORDS = (p: number): string => (p >= 8 ? 'High' : p <= 2 ? 'Low' : 'Normal');
+const CHANGE_KIND_WORDS = (k: string): string => k.replace(/[_:-]+/g, ' ').replace(/^./, (c) => c.toUpperCase());
 import { jobTimingSteps } from './jobTiming';
 import { callScopeKey } from '../../components/shell/callShellModel';
 
@@ -345,7 +352,7 @@ export function queueJobTabs(q: QueueJobState, canOpenWorker: boolean): DetailPa
   return [
     { id: 'summary', label: 'Summary', testId: 'run-tab-summary', content: <Stack gap="lg" className="max-w-4xl">
       <PageSection size="sm" title="Outcome">
-        <T wrap className={`text-sm ${job.error ? 'text-danger' : 'text-text-primary'}`}>
+        <T size="sm" wrap tone={job.error ? 'danger' : 'primary'}>
           {job.textHidden ? MACHINE_TEXT_HIDDEN : job.error ?? job.result?.summary ?? (job.status === 'queued' ? (claimRefusalLine(job.payload) ?? 'Waiting for a worker.') : q.isLive ? 'This run is in progress.' : 'No outcome recorded.')}
         </T>
       </PageSection>
@@ -356,41 +363,45 @@ export function queueJobTabs(q: QueueJobState, canOpenWorker: boolean): DetailPa
         { label: 'Duration', value: durationLabel(job.result?.durationMs) },
         { label: 'Cost', value: job.result?.costUsd == null ? '—' : usd(job.result.costUsd, { precision: 2 }) },
         { label: 'Turns', value: job.result?.turns ?? '—' },
-        { label: 'Trigger', value: job.botTrigger === 'cron' ? 'Scheduled' : job.botTrigger ?? 'Manual' },
+        { label: 'Started by', value: TRIGGER_WORDS[job.botTrigger ?? ''] ?? 'A person' },
       ]} />
-      <PageSection size="sm" title="Task"><T size="sm" wrap className="text-text-secondary whitespace-pre-wrap">{job.textHidden ? MACHINE_TEXT_HIDDEN : prompt || 'No prompt recorded.'}</T></PageSection>
-      <PageSection size="sm" title="Technical details">
+      <PageSection size="sm" title="Task"><T size="sm" wrap tone="secondary" className="whitespace-pre-wrap">{job.textHidden ? MACHINE_TEXT_HIDDEN : prompt || 'No prompt recorded.'}</T></PageSection>
+      <PageSection size="sm" title="Details">
         <Stack gap="sm">
-          <KeyValue mono label="Run ID" value={job.id} /><KeyValue mono label="Kind" value={job.kind} />
-          <KeyValue label="Priority" value={String(job.priority)} />
-          <KeyValue mono label="Session" value={job.sessionId ?? '—'} />
-          {job.boxId && (canOpenWorker ? <Link to={`/iq/computers?computer=${encodeURIComponent(job.boxId)}`} className="text-primary text-sm hover:underline">Worker {job.boxId} ↗</Link> : <KeyValue label="Worker" value={job.boxId} />)}
-          {typeof job.payload.findingId === 'string' && <Link to="/iq/work/findings" className="text-primary text-sm hover:underline">Source finding: {job.payload.findingId}</Link>}
+          <KeyValue layout="row" items={[
+            { label: 'Kind of run', value: kindLabel(job.kind.split(':')[0] ?? job.kind) },
+            { label: 'Priority', value: PRIORITY_WORDS(job.priority) },
+            { label: 'Ran on', value: job.boxId ? (canOpenWorker ? 'One of your machines' : 'A worker machine') : 'Not claimed yet', muted: !job.boxId },
+          ]} />
+          <Inline gap="md" wrap>
+            {job.boxId && canOpenWorker && <RecordLink to={`/iq/computers?computer=${encodeURIComponent(job.boxId)}`}>Open the machine it ran on</RecordLink>}
+            {typeof job.payload.findingId === 'string' && <RecordLink to="/iq/work/findings">Open the finding it came from</RecordLink>}
+          </Inline>
         </Stack>
       </PageSection>
     </Stack> },
     { id: 'activity', label: 'Activity', testId: 'run-tab-activity', content: <Stack gap="sm">
-      {q.isLive && <T size="sm" className="text-text-secondary">{q.tailState === 'unavailable' ? 'Worker log unavailable' : q.tailState === 'retrying' ? 'Reconnecting…' : 'Live activity'}</T>}
-      {activityUnavailable && <PageSection size="sm" title="Activity unavailable">
-        <T size="sm" className="text-text-tertiary">This run predates activity recording, or its worker log has expired.</T>
-      </PageSection>}
-      <Stack ref={q.scrollRef} gap="none" className="max-h-[520px] overflow-auto">
-        {activity.map((entry, i) => <Inline key={`${entry.ts}-${i}`} align="start" gap="sm" className="border-b border-border py-3">
-          <Chip size="xs" tone={entry.t === 'error' ? 'danger' : 'neutral'}>{entry.name ?? entry.t}</Chip>
-          <T size="sm" wrap className="min-w-0 whitespace-pre-wrap break-words">{entry.detail}</T>
-        </Inline>)}
-        {!activity.length && !activityUnavailable && <T size="sm" className="text-text-tertiary">{job.status === 'queued' ? 'Waiting for an idle worker.' : 'Waiting for the first output…'}</T>}
-      </Stack>
+      {q.isLive && <MetaLine size="sm" tone="secondary" items={[q.tailState === 'unavailable' ? 'Worker log unavailable' : q.tailState === 'retrying' ? 'Reconnecting…' : 'Live activity']} />}
+      {activityUnavailable ? <EmptyState align="start" title="Activity unavailable" body="This run predates activity recording, or its worker log has expired." />
+        : <Stack ref={q.scrollRef} gap="none">
+          <DataTable narrow frameless data={activity.map((entry, i) => ({ ...entry, key: `${entry.ts}-${i}` }))} keyField={(e) => e.key}
+            columns={[
+              { key: 'what', header: 'What', width: '10rem', render: (e) => <Chip size="xs" tone={e.t === 'error' ? 'danger' : 'neutral'}>{ACTIVITY_WORDS[e.t] ?? (e.name ? 'Tool' : 'Event')}</Chip> },
+              { key: 'detail', header: 'Detail', wrap: 'prose', maxWidth: '48rem', render: (e) => (e.name ? `${e.name}: ${e.detail}` : e.detail) },
+            ]}
+            staticRows="Each line is one thing the run did, in order."
+            emptyMessage={job.status === 'queued' ? 'Waiting for an idle worker.' : 'Waiting for the first output…'} />
+        </Stack>}
     </Stack> },
     { id: 'outputs', label: 'Outputs', badge: tools.length || undefined, testId: 'run-tab-outputs', content: <Stack gap="lg">
       {job.result?.summary && <PageSection size="sm" title="Recorded result"><T size="sm" wrap className="whitespace-pre-wrap">{job.result.summary}</T></PageSection>}
       {tools.length > 0 && <PageSection size="sm" title="Recorded tool results">
-        <Stack gap="none" className="border-t border-border">
-          {tools.map((tool, i) => <Inline key={`${i}-${tool.name}`} gap="md" className="border-b border-border py-2 text-sm">
-            <T className={tool.done ? 'text-success' : 'text-text-tertiary'} aria-label={tool.done ? 'Completed' : 'Not completed'}>{tool.done ? '✓' : '○'}</T>
-            <T size="xs" className="font-mono">{tool.name}</T>
-          </Inline>)}
-        </Stack>
+        <DataTable narrow frameless data={tools.map((tool, i) => ({ ...tool, key: `${i}-${tool.name}` }))} keyField={(t) => t.key}
+          columns={[
+            { key: 'tool', header: 'Tool', render: (t) => t.name },
+            { key: 'done', header: 'Result', width: '9rem', render: (t) => <Chip size="xs" tone={t.done ? 'success' : 'neutral'}>{t.done ? 'Completed' : 'Not completed'}</Chip> },
+          ]}
+          staticRows="The tools the run called, in order." emptyMessage="No tool was called." />
       </PageSection>}
       {!job.result?.summary && !tools.length && (job.textHidden
         ? <EmptyState title="Output not shown" body={MACHINE_TEXT_HIDDEN} />
@@ -399,7 +410,12 @@ export function queueJobTabs(q: QueueJobState, canOpenWorker: boolean): DetailPa
     { id: 'changes', label: 'Changes', badge: q.changes.length || undefined, testId: 'run-tab-changes', content: <Stack gap="sm">
       {q.proposals.error ? <ErrorState title="Run changes unavailable" body={q.proposals.error} actionLabel="Retry" onAction={q.proposals.refresh} />
         : q.proposals.loading ? <LoadingState />
-          : q.changes.length ? q.changes.map((change) => <Link key={change.id} to={`/iq/work/changes?job=${encodeURIComponent(job.id)}`} className="border-b border-border py-3 text-sm text-primary hover:underline">{change.kind} · {change.status}{change.rationale ? ` — ${change.rationale}` : ''}</Link>)
+          : q.changes.length ? <><RecordLink to={`/iq/work/changes?job=${encodeURIComponent(job.id)}`}>Review these changes in Changes</RecordLink><DataTable narrow frameless data={q.changes} keyField={(c) => c.id}
+            columns={[
+              { key: 'change', header: 'Change', wrap: 'prose', maxWidth: '40rem', render: (c) => c.rationale || CHANGE_KIND_WORDS(c.kind) },
+              { key: 'kind', header: 'Kind', width: '10rem', render: (c) => CHANGE_KIND_WORDS(c.kind) },
+              { key: 'status', header: 'State', width: '8rem', render: (c) => <Chip size="xs" tone="neutral">{c.status.replace(/_/g, ' ')}</Chip> },
+            ]} emptyMessage="No graph changes recorded" /></>
             : <EmptyState title="No graph changes recorded" />}
     </Stack> },
   ];

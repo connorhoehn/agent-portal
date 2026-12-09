@@ -112,6 +112,15 @@ function RunContent({ refused }: { refused: ReactNode }) {
   const waiting = (ref !== null && reportFeed.isLoading && !reportFeed.data && !reportFeed.error) || (facade.loading && !facade.run && !facade.error) || jobWaiting;
   if (waiting) return <LoadingState label="Loading run…" />;
   // Outside the automation roles the page is the queue job's, for the people who read the job.
+  // F-4: a job read that failed (a 5xx, a dropped connection) is a failure with a retry, not a refusal;
+  // only a read the server refused or could not find is the no-access page.
+  if (!automation && !job && q.error && !isNotFoundError(q.error) && !/\b403\b|forbidden|not allowed|no access/i.test(q.error)) {
+    return (
+      <DetailPage title="Run" gutter="page" data-testid="run-page-unavailable">
+        <UnavailableNotice error={q.error} what="this run" source="Runs are read from the job queue" onRetry={() => q.refresh()} />
+      </DetailPage>
+    );
+  }
   if (!automation && !job) return <>{refused}</>;
   const nothing = !report && !facade.run && !job;
   if (nothing) {
