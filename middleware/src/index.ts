@@ -69,6 +69,7 @@ import { pipelinesRouter } from './routes/pipelines.js';
 import { accessRouter } from './routes/access.js';
 import { accessActionsRouter } from './routes/access-actions.js';
 import { accessQuickRouter } from './routes/access-requests-quick.js';
+import { accessMoreRouter } from './routes/access-more.js';
 import { settleAccessReply } from './lib/access/settle-reply.js';
 import { initAccessStore } from './lib/access/tables.js';
 import { initRunbookStores } from './lib/runbooks/store-init.js';
@@ -448,6 +449,7 @@ app.use('/api/access/search', requireTenant('access'), requireAction('ViewAccess
 // P-23: on a durable access store a write answers only once its rows are committed (lib/access/settle-reply.ts).
 app.use(['/api/access', '/api/access-requests'], settleAccessReply);
 app.use('/api/access/actions', requireTenant('access'), accessActionsRouter);
+app.use('/api/access', requireTenant('access'), accessMoreRouter);
 app.use('/api/access', requireTenant('access'), accessRouter);
 // The interviews tenant (docs/interviews-tenant-plan.md): openings, candidates, interviews, scorecards.
 // Reads only in phase 0; INTERVIEWS_ENABLED (lib/interviews/flag.ts) gates the whole mount, on in the mock world.

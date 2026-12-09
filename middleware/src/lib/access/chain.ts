@@ -99,6 +99,12 @@ export function stepCandidates(kind: StepKind, item: AccessCatalogRow, beneficia
         if (holder.length > 0) return holder;
         return dir.users.filter((u) => (u.grants[BUDGET_OWNER_ROLE.tenant] ?? []).includes(BUDGET_OWNER_ROLE.role));
       }
+      if (item.stewardRule === 'resource-owner') {
+        // A system resource's owner decides (lane access); with no owner who can decide in Access, its access admins do.
+        const ownerId = item.resource?.ownerId ?? null;
+        const owner = ownerId ? dir.users.filter((u) => u.id === ownerId && decidesInAccess(u)) : [];
+        return owner.length ? owner : accessAdmins(dir);
+      }
       if (item.stewardRule === 'initiative-owner') {
         const owner = item.projectId ? dir.initiative(item.projectId)?.ownerPersonId ?? null : null;
         return owner ? dir.users.filter((u) => u.personId === owner) : [];

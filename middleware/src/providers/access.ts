@@ -21,6 +21,7 @@ import {
 } from '../mock/access-requests.js';
 import type { AccessReviewItemRow, AccessReviewRow } from '../mock/access-reviews.js';
 import type { AccessDelegationRow } from '../mock/access-delegations.js';
+import type { AccessRuleRow } from '../mock/access-rules.js';
 import { accessStoreUnavailable, accessTables, noteAccessWrite } from '../lib/access/tables.js';
 import type { AccessTableName } from '../lib/access/store.js';
 import { delegationState } from '../lib/access/delegation.js';
@@ -534,6 +535,7 @@ export async function loadDirectory(): Promise<AccessDirectory> {
     id: u.id, displayName: u.displayName, personId: u.personId ?? null, grants: structuredClone(u.grants),
   }));
   const managers = new Map(accessPeopleFixture.rows().map((p) => [p.id, p.managerId]));
+  const teams = new Map(accessPeopleFixture.rows().map((p) => [p.id, p.team ?? null]));
   // Active = the grant's sprint is `active`, or it has no sprint (standing) — lib/bot-runner.ts isActiveGrant.
   const holders = new Map<string, string[]>();
   for (const g of grants) {
@@ -549,6 +551,7 @@ export async function loadDirectory(): Promise<AccessDirectory> {
     activeDelegations: tbl('delegations').filter((d) => delegationState(d, now) === 'active')
       .map((d) => ({ id: d.id, delegatorId: d.delegatorId, delegateId: d.delegateId })),
     managerOf: (personId) => (personId ? managers.get(personId) ?? null : null),
+    teamOf: (personId) => (personId ? teams.get(personId) ?? null : null),
     initiative: (projectId) => {
       const p = findInitiative(projectId);
       return p ? { ownerPersonId: p.owner, memberPersonIds: [p.owner, ...p.smes] } : null;
@@ -569,4 +572,53 @@ export async function withDirectoryUser(dir: AccessDirectory, userId: string): P
   const u = await getUser(userId, { authoritative: true });
   if (!u) return dir;
   return { ...dir, users: [...dir.users, { id: u.id, displayName: u.displayName, personId: u.personId ?? null, grants: structuredClone(u.grants) }] };
+}
+
+// ── decision rules (lane access, 8 December) ────────────────────────────────
+
+export function listRules(): AccessRuleRow[] { store(); return copy(tbl('rules')); }
+
+function appendRuleEvent(ruleId: string, actorId: string, kind: 'rule-added' | 'rule-updated', before: string | null, after: string | null, reason: string, at: string): void {
+  const rows = tbl('events');
+  const row: AccessEventRow = { id: nextId('evt', rows.map((r) => r.id)), requestId: null, policyId: ruleId, delegationId: null, at, actorId, kind, beforeStatus: before, afterStatus: after, reason };
+  rows.push(row);
+  wrote(sref('event', row.id));
+}
+
+/** Add a decision rule (off until turned on) and its `rule-added` event. */
+export function insertRule(row: Omit<AccessRuleRow, 'id'>, at: string): AccessRuleRow {
+  store();
+  const rows = tbl('rules');
+  const stored: AccessRuleRow = { ...structuredClone(row), id: nextId('rule', rows.map((r) => r.id)) };
+  rows.push(stored);
+  appendRuleEvent(stored.id, stored.createdBy, 'rule-added', null, stored.enabled ? 'on' : 'off',
+    `${stored.title}${stored.lastTrial ? ` — tried first: ${stored.lastTrial.summary}` : ''}`, at);
+  invalidateAll('access-rules');
+  return structuredClone(stored);
+}
+
+/** Turn a rule on or off, or record a fresh trial; `rule-updated` names what changed. */
+export function updateRule(id: string, patch: { enabled?: boolean; lastTrial?: AccessRuleRow['lastTrial'] }, actorId: string, reason: string, at: string): AccessRuleRow | null {
+  store();
+  const row = tbl('rules').find((r) => r.id === id);
+  if (!row) return null;
+  const before = row.enabled ? 'on' : 'off';
+  if (patch.enabled !== undefined) row.enabled = patch.enabled;
+  if (patch.lastTrial !== undefined) row.lastTrial = patch.lastTrial;
+  row.updatedAt = at; row.updatedBy = actorId;
+  appendRuleEvent(id, actorId, 'rule-updated', before, row.enabled ? 'on' : 'off', `${row.title}: ${reason}`, at);
+  invalidateAll('access-rules');
+  return structuredClone(row);
+}
+
+/** Patch a request row's lane-access fields (break-glass review, last use) with no status change, and append an event. */
+export function patchRequestFields(id: string, patch: Partial<Pick<AccessRequestRow, 'breakGlass' | 'lastUsedAt'>>, event: EventDraft | null, actorId: string | null, at: string): AccessRequestRow | null {
+  store();
+  const row = tbl('requests').find((r) => r.id === id);
+  if (!row) return null;
+  Object.assign(row, structuredClone(patch));
+  if (event) appendEvents(id, actorId, [event], at);
+  invalidateChannel(`${ACCESS_THREAD}${id}`, 'access-request');
+  wrote(...requestRefs(id));
+  return structuredClone(row);
 }

@@ -13,9 +13,22 @@ export type AccessTenant = typeof ACCESS_TENANTS[number];
  * row through the same path POST /api/grants writes, never a grants-table entry. One derived catalog
  * item per initiative (`envelope:<projectId>`, lib/access/items.ts); the request carries the amount.
  */
-export type AccessKind = 'tenant-role' | 'initiative-membership' | 'capability' | 'sprint-envelope';
-export const ACCESS_KINDS: readonly AccessKind[] = ['tenant-role', 'initiative-membership', 'capability', 'sprint-envelope'];
-export const DURATIONS = ['8h', '24h', '7d', '30d', 'standing'] as const;
+export type AccessKind = 'tenant-role' | 'initiative-membership' | 'capability' | 'sprint-envelope' | 'resource';
+export const ACCESS_KINDS: readonly AccessKind[] = ['tenant-role', 'initiative-membership', 'capability', 'sprint-envelope', 'resource'];
+/**
+ * Where a catalog item lives: a governed tenant, or `systems` — the company's own resources (databases,
+ * buckets, clusters, consoles) whose grants Access keeps itself (kind `resource`).
+ */
+export type CatalogScope = AccessTenant | 'systems';
+/** `1h`/`4h`: break-glass windows. `14d`/`90d`: the asks people actually make ("two weeks", "a quarter"). */
+export const DURATIONS = ['1h', '4h', '8h', '24h', '7d', '14d', '30d', '90d', 'standing'] as const;
+/** A system resource's facts: what it is, how deep the access goes, where, and whose it is. */
+export interface ResourceFacts {
+  system: string;
+  level: 'read' | 'write' | 'admin';
+  environment: 'production' | 'staging';
+  owningTeam: string;
+}
 export type AccessDuration = typeof DURATIONS[number];
 export const REQUEST_STATUSES = ['draft', 'submitted', 'pending', 'approved', 'provisioned', 'active',
   'expired', 'revoked', 'rejected', 'withdrawn',
@@ -31,7 +44,7 @@ export type StepStatus = 'waiting' | 'current' | 'approved' | 'rejected' | 'info
  * `budget-holder` (2026-10-28): the initiative's budget holder — whoever last set its allocation
  * (`initiative_budgets.updated_by`) when they can decide in Access, else the org-leaders (lib/access/chain.ts).
  */
-export type StewardRule = 'tenant-steward' | 'initiative-owner' | 'budget-owner' | 'budget-holder';
+export type StewardRule = 'tenant-steward' | 'initiative-owner' | 'budget-owner' | 'budget-holder' | 'resource-owner';
 export type AccessSeverity = 'warn' | 'block';
 export type SodVerdict = 'clear' | 'warn' | 'block';
 export type Decision = 'approve' | 'reject' | 'info';
@@ -47,7 +60,9 @@ export type AccessEventKind = 'submitted' | 'step-approved' | 'step-rejected' | 
   // Ledger AC-4: the requester answered a request for information; the step went back to its approver.
   | 'info-answered'
   // Ledger AC-2 (PA-9): an access admin added an item to the catalog, retired one or restored it.
-  | 'catalog-added' | 'catalog-retired' | 'catalog-restored';
+  | 'catalog-added' | 'catalog-retired' | 'catalog-restored'
+  // Break-glass access, decision rules and review campaigns at scale (lane access, 8 December).
+  | 'break-glass' | 'break-glass-reviewed' | 'auto-approved' | 'rule-added' | 'rule-updated' | 'review-delegated';
 /** A request asks for access (`grant`) or, from an access review, takes it away (`revocation`, lane A2). */
 export type RequestKind = 'grant' | 'revocation';
 export type ReviewStatus = 'open' | 'closed';
@@ -60,9 +75,11 @@ export interface SodConflict { policyId: string; title: string; reason: string; 
 export interface CatalogItem {
   id: string;
   kind: AccessKind;
-  tenant: AccessTenant;
+  tenant: CatalogScope;
   role?: string;
   projectId?: string;
+  /** `resource` items only: the system, level, environment and owning team, and the owner who stewards it. */
+  resource?: ResourceFacts & { owner: Person | null };
   title: string;
   description: string;
   sensitive: boolean;
@@ -155,6 +172,14 @@ export interface AccessRequest {
   entryRole?: { tenant: string; role: string; title: string } | null;
   renewal?: { opensAt: string; requestId: string | null } | null;
   sod: { verdict: SodVerdict; conflicts: SodConflict[]; overriddenBy?: Person | null; overrideReason?: string | null };
+  /** Break-glass access (lane access): granted at once for a short window, reviewed by an approver afterwards. */
+  breakGlass?: { reason: string; reviewedBy: Person | null; reviewedAt: string | null; outcome: 'upheld' | 'revoked' | null } | null;
+  /** The decision rule that approved it without a person, else null. */
+  autoApprovedBy?: { ruleId: string; title: string } | null;
+  /** When the grant was last used (the system's own access log; seeded on the mock), else null. */
+  lastUsedAt?: string | null;
+  /** Where it is, in one plain sentence: who it waits on now and since when, or how it ended. */
+  whereItIs?: string;
   can: {
     decide: boolean; withdraw: boolean; viewAudit: boolean;
     /** ProvisionAccess on an active grant request (lane A2 manual revoke). */
@@ -240,6 +265,8 @@ export interface AccessDirectory {
   users: readonly DirectoryUser[];
   /** people.manager_id of `personId`, or null. */
   managerOf(personId: string | null | undefined): string | null;
+  /** The team a person works in (Access's people rows), or null. Absent = unknown. */
+  teamOf?(personId: string | null | undefined): string | null;
   /** The initiative's owner person and every contributing person, or null when unknown. */
   initiative(projectId: string): { ownerPersonId: string | null; memberPersonIds: readonly string[] } | null;
   /** Delegations in force now (window open, not ended), resolved when the directory is built. Absent = none. */

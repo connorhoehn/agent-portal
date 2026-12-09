@@ -21,6 +21,7 @@ import { accessPoliciesFixture } from '../../mock/access-policies.js';
 import { accessEventsFixture, accessRequestsFixture, accessStepsFixture } from '../../mock/access-requests.js';
 import { accessReviewItemsFixture, accessReviewsFixture } from '../../mock/access-reviews.js';
 import { accessDelegationsFixture } from '../../mock/access-delegations.js';
+import { accessRulesFixture } from '../../mock/access-rules.js';
 import {
   ACCESS_COMMIT_MAX_ROWS, ACCESS_TABLE_NAMES, accessRowKey,
   type AccessRowStore, type AccessRowsByTable, type AccessSnapshot, type AccessTableName, type AccessWrite,
@@ -36,7 +37,7 @@ export interface AccessTables {
 
 const fixtures = {
   catalog: accessCatalogFixture, policies: accessPoliciesFixture, requests: accessRequestsFixture, steps: accessStepsFixture,
-  events: accessEventsFixture, reviews: accessReviewsFixture, reviewItems: accessReviewItemsFixture, delegations: accessDelegationsFixture,
+  events: accessEventsFixture, reviews: accessReviewsFixture, reviewItems: accessReviewItemsFixture, delegations: accessDelegationsFixture, rules: accessRulesFixture,
 } as const;
 
 const mockTables: AccessTables = {

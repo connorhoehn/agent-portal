@@ -86,7 +86,7 @@ export function expiryLabel(iso: string): string {
 const HOUR = 3_600_000;
 /** How long each duration lasts once provisioned; `standing` has no end. */
 export const DURATION_MS: Readonly<Record<AccessDuration, number | null>> = {
-  '8h': 8 * HOUR, '24h': 24 * HOUR, '7d': 7 * 24 * HOUR, '30d': 30 * 24 * HOUR, standing: null,
+  '1h': HOUR, '4h': 4 * HOUR, '8h': 8 * HOUR, '24h': 24 * HOUR, '7d': 7 * 24 * HOUR, '14d': 14 * 24 * HOUR, '30d': 30 * 24 * HOUR, '90d': 90 * 24 * HOUR, standing: null,
 };
 
 /** When access provisioned at `from` for `duration` ends, or null for standing. */
@@ -145,6 +145,9 @@ async function beneficiaryOf(request: AccessRequestRow) {
  * under those races.
  */
 async function applyGrant(request: AccessRequestRow, item: AccessCatalogRow, present: boolean): Promise<void> {
+  // A system resource (lane access): Access's own grant row is the record; the connector that sets the
+  // database role or bucket policy is not built, so there is nothing outside Access to write.
+  if (item.kind === 'resource') { await beneficiaryOf(request); return; }
   // A capability (orgiq `budgets-reader`) is a grant entry like a role: same store, same write.
   if (item.kind === 'tenant-role' || item.kind === 'capability') {
     if (!item.role) throw new ProvisionError(`${item.id} names no ${item.kind === 'capability' ? 'capability' : 'role'}`);

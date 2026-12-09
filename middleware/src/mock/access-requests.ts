@@ -48,6 +48,17 @@ export interface AccessRequestRow {
   renewsRequestId?: string | null;
   /** Ledger AC-2 (PA-23): the workspace's entry role granted with this item, because the beneficiary held none there. */
   entryRole?: string | null;
+  /**
+   * Lane access: break-glass access, granted at once for a short window with a reason and reviewed by an
+   * approver afterwards (`outcome` upheld or revoked). Absent or null on an ordinary request.
+   */
+  breakGlass?: { reason: string; reviewedBy: string | null; reviewedAt: string | null; outcome: 'upheld' | 'revoked' | null } | null;
+  /** Lane access: the decision rule that approved it with no person deciding (mock/access-rules.ts), else null. */
+  autoApprovedBy?: string | null;
+  /** Lane access: the last time the grant was used, from the system's access log (seeded on the mock), else null. */
+  lastUsedAt?: string | null;
+  /** Lane access: a min-approvers rule applies, so no one person approves two of its steps. */
+  distinctApprovers?: boolean;
 }
 
 export interface AccessStepRow {

@@ -20,6 +20,7 @@ import type { AccessPolicyRow } from '../../mock/access-policies.js';
 import type { AccessEventRow, AccessRequestRow, AccessStepRow } from '../../mock/access-requests.js';
 import type { AccessReviewItemRow, AccessReviewRow } from '../../mock/access-reviews.js';
 import type { AccessDelegationRow } from '../../mock/access-delegations.js';
+import type { AccessRuleRow } from '../../mock/access-rules.js';
 
 export interface AccessRowsByTable {
   catalog: AccessCatalogRow;
@@ -30,9 +31,10 @@ export interface AccessRowsByTable {
   reviews: AccessReviewRow;
   reviewItems: AccessReviewItemRow;
   delegations: AccessDelegationRow;
+  rules: AccessRuleRow;
 }
 export type AccessTableName = keyof AccessRowsByTable;
-export const ACCESS_TABLE_NAMES: readonly AccessTableName[] = ['catalog', 'policies', 'requests', 'steps', 'events', 'reviews', 'reviewItems', 'delegations'];
+export const ACCESS_TABLE_NAMES: readonly AccessTableName[] = ['catalog', 'policies', 'requests', 'steps', 'events', 'reviews', 'reviewItems', 'delegations', 'rules'];
 
 /** A row's key inside its table: its id, or `<requestId>#<step>` for an approval step. */
 export function accessRowKey(table: AccessTableName, row: unknown): string {
@@ -86,7 +88,7 @@ export interface AccessRowStore {
 }
 
 export function emptySnapshot(): AccessSnapshot {
-  return { catalog: [], policies: [], requests: [], steps: [], events: [], reviews: [], reviewItems: [], delegations: [] };
+  return { catalog: [], policies: [], requests: [], steps: [], events: [], reviews: [], reviewItems: [], delegations: [], rules: [] };
 }
 
 /** In-process AccessRowStore: the contract's reference, and what tests hydrate from. */

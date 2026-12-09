@@ -300,7 +300,7 @@ const FAMILY_BY_FILE = {
   'environments.ts': 'compute', 'internal-work-graph-compute.ts': 'compute',
   'work.ts': 'work', 'work-items.ts': 'work', 'work-graph.ts': 'work', 'runs.ts': 'work', 'projects.ts': 'work', 'decisions.ts': 'work', 'sprints.ts': 'work',
   'today.ts': 'work', 'agent-projects.ts': 'work', 'designs.ts': 'work', 'lab.ts': 'work', 'graph.ts': 'org', 'roster.ts': 'org', 'scores.ts': 'org',
-  'access.ts': 'access', 'access-requests-quick.ts': 'access',
+  'access.ts': 'access', 'access-requests-quick.ts': 'access', 'access-more.ts': 'access',
   'budgets.ts': 'budgets', 'user-budgets.ts': 'budgets', 'grants.ts': 'budgets', 'me-spend.ts': 'budgets', 'spend-report.ts': 'budgets', 'ops-switches.ts': 'budgets', 'cost.ts': 'budgets', 'money.ts': 'budgets',
   'identity.ts': 'identity', 'auth.ts': 'identity', 'session.ts': 'session',
   'work-documents.ts': 'documents', 'work-document-studio.ts': 'documents', 'assessment-document-workflows.ts': 'documents', 'assessment-document-source.ts': 'documents',
@@ -517,6 +517,7 @@ export const V2_RULES = [
   [/^(PUT|PATCH|POST|DELETE) \/api\/(access\/(configuration|policies)|pipelines\/configuration|assessment\/configuration|social\/plane\/bindings|social\/bindings)/, 'never', null, 'tenant configuration and policy'],
   [/^POST \/api\/access\/actions\/(proposal|apply)$/, 'never', null, 'access decisions said in words on Approvals (CO-2): the page\'s input proposes and the person applies; the voice decides a waiting request through decide, and never revokes (the row below)'],
   [/^POST \/api\/access\/requests\/:[^/]+\/(sod-override|revoke)$/, 'never', null, 'ProvisionAccess / ManageAccessPolicy overrides'],
+  [/^POST \/api\/access\/(rules(\/trial|\/:[^/]+\/turn-(on|off))?|requests\/break-glass|requests\/:[^/]+\/break-glass-review)$/, 'never', null, 'decision rules are access-policy configuration (tried before they are turned on); break-glass is an incident act with a written reason, and its review a decision on a live grant (lane access)'],
   [/^POST \/api\/access\/reviews$/, 'never', null, 'an access review campaign is a policy act'],
   [/^POST \/api\/access\/reviews\/:[^/]+\/close$/, 'never', null, 'closing an access review campaign early is a policy act (ledger AC-4)'],
   // Money administration: never (reads go to budget)

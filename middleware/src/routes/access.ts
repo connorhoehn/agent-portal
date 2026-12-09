@@ -35,6 +35,7 @@
 // revoked through lib/access-provision.ts `revokeAccess` with the reviewer as
 // the actor.
 
+import { applyRules, describeRule } from '../lib/access/decision-rules.js';
 import { Router, type Request } from 'express';
 import { AppError, asyncHandler, NotFoundError, ValidationError } from '../lib/async-handler.js';
 import { isAllowed, requireAction, resolveSession } from '../lib/authz.js';
@@ -58,7 +59,7 @@ import { expiresAtFor, expiryLabel, provisionAccess, revokeAccess, SodBlockedErr
 import { notifyAccessDelegation, notifyAccessRequest, type AccessNotifyKind } from '../lib/social-notify.js';
 import {
   accessNow, appendAuditEvent, casRequest, casReviewItem, closeReviewEarly, closeReviewIfDecided, decideCatalogChange, insertCatalogItem, proposeCatalogChange, setCatalogRetired, endDelegation, insertDelegation, insertRequest, insertReview, isDerivedCatalogItem, listCatalog, listDelegations, listEvents,
-  listPolicies, listRequests, listReviewItems, listReviews, listSteps, loadDirectory, nextRequestId, saveTransition, updateCatalogItem, updatePolicy, withDirectoryUser,
+  listPolicies, listRequests, listRules, listReviewItems, listReviews, listSteps, loadDirectory, nextRequestId, saveTransition, updateCatalogItem, updatePolicy, withDirectoryUser,
   type AccessCatalogRow, type AccessDelegationRow, type AccessPolicyRow, type AccessRequestRow, type AccessReviewItemRow, type AccessReviewRow, type AccessStepRow,
 } from '../providers/access.js';
 import { ACCESS_COMMIT_MAX_ROWS } from '../lib/access/store.js';
@@ -106,6 +107,8 @@ export async function context(req: Request): Promise<Ctx> {
 /** Does `who` hold the item now (a tenant role, a contribution on the initiative, or an active sprint envelope on it)? */
 function holdsItem(item: AccessCatalogRow, who: DirectoryUser | null, dir: AccessDirectory): boolean {
   if (!who) return false;
+  // A system resource's grant is Access's own row: held while a grant for it is active.
+  if (item.kind === 'resource') return listRequests().some((r) => r.kind === 'grant' && r.itemId === item.id && r.beneficiaryId === who.id && r.status === 'active');
   if (item.kind === 'tenant-role' || item.kind === 'capability') return !!item.role && (who.grants[item.tenant] ?? []).includes(item.role);
   if (item.kind === 'sprint-envelope') {
     // An ACTIVE budget grant on the initiative (lib/bot-runner.ts isActiveGrant): the same
@@ -133,9 +136,9 @@ function missingItem(id: string): AccessCatalogRow {
   return { id, kind: 'tenant-role', tenant: 'orgiq', role: null, projectId: null, title: id, description: 'This item is no longer in the catalog.', sensitive: false, defaultDuration: '30d', stewardRule: 'tenant-steward' };
 }
 
-interface World { catalog: Map<string, AccessCatalogRow>; policies: AccessPolicyRow[]; steps: Map<string, AccessStepRow[]>; requests: AccessRequestRow[]; now: string }
+export interface World { catalog: Map<string, AccessCatalogRow>; policies: AccessPolicyRow[]; steps: Map<string, AccessStepRow[]>; requests: AccessRequestRow[]; now: string }
 
-function world(): World {
+export function world(): World {
   const steps = new Map<string, AccessStepRow[]>();
   for (const s of listSteps()) steps.set(s.requestId, [...(steps.get(s.requestId) ?? []), s]);
   for (const list of steps.values()) list.sort((a, b) => a.step - b.step);
@@ -143,7 +146,7 @@ function world(): World {
 }
 
 /** The item a request acts on: its catalog row, or a revocation's role descriptor (lib/access/items.ts). */
-const itemOf = (r: AccessRequestRow, w: World): AccessCatalogRow | undefined => requestItem(r, [...w.catalog.values()]);
+export const itemOf = (r: AccessRequestRow, w: World): AccessCatalogRow | undefined => requestItem(r, [...w.catalog.values()]);
 
 /** The live SoD verdict for a grant request against the beneficiary's CURRENT grants (A7). */
 function liveSod(r: AccessRequestRow, item: AccessCatalogRow, ctx: Ctx, w: World) {
@@ -193,7 +196,45 @@ function renewRefusal(r: AccessRequestRow, ctx: Ctx, w: World): { status: 403 | 
   return null;
 }
 
-function present(r: AccessRequestRow, ctx: Ctx, w: World): AccessRequest {
+/** Where a request is, in one sentence: who it waits on now and since when, or how it ended. */
+export function whereItIs(r: AccessRequestRow, steps: ReadonlyArray<{ kind: string; status: string; eligible: ReadonlyArray<{ displayName: string }>; currentSince: string | null }>, now: string): string {
+  const ago = (iso: string | null): string => {
+    if (!iso) return '';
+    const h = Math.max(0, Math.round((Date.parse(now) - Date.parse(iso)) / 3_600_000));
+    return h < 1 ? ' for under an hour' : h < 48 ? ` for ${h} hour${h === 1 ? '' : 's'}` : ` for ${Math.round(h / 24)} days`;
+  };
+  const day = (iso: string | null | undefined) => (iso ? expiryLabel(iso) : '');
+  const stepWord: Record<string, string> = { manager: 'manager', steward: 'owner', 'access-admin': 'access admin' };
+  if (r.status === 'blocked') return 'Stopped by a separation-of-duties policy; waiting on an access admin to allow an exception or reject it.';
+  if (isOpen(r.status)) {
+    const s = steps.find((x) => x.status === 'current' || x.status === 'info-requested');
+    if (!s) return 'Submitted; no step is waiting on anyone yet.';
+    if (s.status === 'info-requested') return `Waiting on the requester to answer a question from the ${stepWord[s.kind] ?? s.kind}${ago(s.currentSince)}.`;
+    const names = s.eligible.map((p) => p.displayName);
+    const who = names.length === 0 ? 'nobody yet (it escalates to the access admins)' : names.length <= 3 ? names.join(', ') : `${names.slice(0, 2).join(', ')} and ${names.length - 2} others`;
+    const left = steps.filter((x) => x.status === 'waiting').length;
+    return `Waiting on ${who} (the ${stepWord[s.kind] ?? s.kind} step)${ago(s.currentSince)}${left ? `; ${left} more step${left === 1 ? '' : 's'} after this` : ''}.`;
+  }
+  if (r.status === 'active') {
+    const base = r.expiresAt ? `Active until ${day(r.expiresAt)}` : 'Active with no end date';
+    if (r.breakGlass && !r.breakGlass.outcome) return `${base}. Break-glass access: waiting on an approver to review it.`;
+    return `${base}.`;
+  }
+  if (r.status === 'approved') return 'Approved; the grant is being made.';
+  if (r.status === 'expired') return `Ended on ${day(r.expiresAt)} when its time ran out.`;
+  if (r.status === 'revoked') return `Revoked on ${day(r.revokedAt)}.`;
+  if (r.status === 'renewed') return 'Carried on by a renewal.';
+  if (r.status === 'rejected') return `Rejected on ${day(r.decidedAt)}.`;
+  if (r.status === 'withdrawn') return 'Withdrawn by the requester.';
+  return r.status;
+}
+
+export function present(r: AccessRequestRow, ctx: Ctx, w: World): AccessRequest {
+  const out = presentRow(r, ctx, w);
+  return { ...out, whereItIs: whereItIs(r, out.steps, w.now) };
+}
+
+function presentRow(r: AccessRequestRow, ctx: Ctx, w: World): AccessRequest {
   const steps = w.steps.get(r.id) ?? [];
   const row = itemOf(r, w);
   const item = row ?? missingItem(r.itemId);
@@ -245,10 +286,13 @@ function present(r: AccessRequestRow, ctx: Ctx, w: World): AccessRequest {
       renew: renewRefusal(r, ctx, w) === null,
     },
     thread: requestThread(r.id),
+    breakGlass: r.breakGlass ? { reason: r.breakGlass.reason, reviewedBy: personFor(ctx.dir, r.breakGlass.reviewedBy), reviewedAt: r.breakGlass.reviewedAt, outcome: r.breakGlass.outcome } : null,
+    autoApprovedBy: r.autoApprovedBy ? { ruleId: r.autoApprovedBy, title: listRules().find((x) => x.id === r.autoApprovedBy)?.title ?? 'a decision rule' } : null,
+    lastUsedAt: r.lastUsedAt ?? null,
   };
 }
 
-const readable = (ctx: Ctx, w: World) => (r: AccessRequestRow) => mayRead(ctx.actor, r, w.steps.get(r.id) ?? [], itemOf(r, w), ctx.dir);
+export const readable = (ctx: Ctx, w: World) => (r: AccessRequestRow) => mayRead(ctx.actor, r, w.steps.get(r.id) ?? [], itemOf(r, w), ctx.dir);
 
 /** Requests whose current step the actor may decide now (never their own). */
 function approvalsFor(ctx: Ctx, w: World, requests: readonly AccessRequestRow[]): AccessRequestRow[] {
@@ -274,7 +318,7 @@ function presentPolicy(p: AccessPolicyRow, dir: AccessDirectory): AccessPolicy {
   return { id: p.id, title: p.title, reason: p.reason, severity: p.severity, left: p.left, right: p.right, overridable: p.overridable !== false, updatedAt: p.updatedAt, updatedBy: personFor(dir, p.updatedBy) };
 }
 
-function loadRequest(id: string): AccessRequestRow {
+export function loadRequest(id: string): AccessRequestRow {
   const r = listRequests().find((x) => x.id === id);
   if (!r) throw new NotFoundError(`No request ${id}`);
   return r;
@@ -851,13 +895,27 @@ export async function fileRequest(ctx: Ctx, sub: Submission, renews: AccessReque
     return { status: 400, body: { error: `${item.title} carries no amount or forecast; only a sprint envelope does` } };
   }
   const now = accessNow();
+  // Lane access: the decision rules shape the chain, or approve it with no person deciding.
+  const effect = applyRules(listRules(), { item, beneficiary, duration: sub.duration, kinds: a.kinds }, ctx.dir);
+  const auto = verdict === 'clear' && !renews ? effect.autoApprovedBy : null;
   const t = submitRows({
     id: nextRequestId(), requesterId: ctx.actor.id, beneficiaryId, itemId: item.id, justification: sub.justification,
     duration: sub.duration, requestedUsd: sub.requestedUsd ?? null, forecast: sub.forecast ?? null,
     sodVerdict: verdict, sodOverriddenBy: null, sodOverrideReason: null, submittedAt: now,
     ...(sub.withEntry && missingEntry(item, beneficiary.grants) ? { entryRole: missingEntry(item, beneficiary.grants) } : {}),
     ...(renews ? { renewsRequestId: renews.id } : {}),
-  }, a.kinds);
+    ...(effect.tightenedBy.some((x) => x.kind === 'min-approvers') ? { distinctApprovers: true } : {}),
+  }, effect.kinds);
+  if (effect.tightenedBy.length) t.events[0] = { ...t.events[0]!, reason: [t.events[0]!.reason, ...effect.notes.filter((n) => !auto || !n.includes(auto.title))].filter(Boolean).join(' ') };
+  if (auto) {
+    // Approved by the rule: every step is skipped, the trail names the rule, and the grant is made now.
+    t.request = { ...t.request, status: 'approved', decidedAt: now, autoApprovedBy: auto.id };
+    t.steps = t.steps.map((s) => ({ ...s, status: 'skipped' as const, comment: `Approved by the rule "${auto.title}"`, currentSince: null }));
+    t.events = [...t.events, { kind: 'auto-approved', before: 'submitted', after: 'approved', reason: `${auto.title}: ${describeRule(auto)}` }];
+    insertRequest(t.request, t.steps, t.events, ctx.actor.id);
+    await provisionAfterDecision(t.request, ctx, null);
+    return { status: 201, body: present(loadRequest(t.request.id), ctx, world()) };
+  }
   if (renews) t.events[0] = { ...t.events[0]!, reason: `Renews ${renews.id}, which ends ${expiryLabel(renews.expiresAt!)}` };
   if (verdict === 'block') {
     // Ledger AC-2 (PA-22): filed, but nobody decides it until an access admin overrides or rejects it.
@@ -1020,6 +1078,9 @@ accessRouter.post('/requests/:id/steps/:step/decide', requireAction('DecideAcces
   if (!item) throw new AppError(409, `${r.itemId} is no longer in the catalog; the request cannot be decided`);
   const refusal = decideRefusal(ctx.actor, r, steps, stepNo, item, ctx.dir);
   if (refusal) { res.status(refusal.status).json({ error: refusal.error }); return; }
+  // Lane access: a min-approvers rule means different people approve each step.
+  const already = r.distinctApprovers && decision === 'approve' ? steps.find((s) => s.status === 'approved' && s.decidedBy === ctx.actor.id) : undefined;
+  if (already) { res.status(409).json({ error: `This request needs approvals from different people, and you approved step ${already.step}. Someone else decides this one.` }); return; }
   const now = accessNow();
   // A delegate decides for their delegator: the step and the event say so.
   const decidedStep = steps.find((s) => s.step === stepNo);
@@ -1087,7 +1148,7 @@ accessRouter.post('/requests/:id/steps/:step/answer', requireAction('ViewAccess'
 }));
 
 /** Provision an approved request; a failure leaves it `approved` and rings the parties (an SoD block rings itself). */
-async function provisionAfterDecision(r: AccessRequestRow, ctx: Ctx, stepNo: number | null): Promise<void> {
+export async function provisionAfterDecision(r: AccessRequestRow, ctx: Ctx, stepNo: number | null): Promise<void> {
   try {
     await provisionAccess(r);
   } catch (err) {
