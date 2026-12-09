@@ -249,3 +249,19 @@ A second pass is owed on these (ledger row AU-15):
 Ledger rows AU-1 to AU-17 (`docs/ledger.md`, "Audit of 8 December") carry every finding
 to a fix or an owner. The three rows the audit showed were deleted too early (CI-9, D-16,
 and the leftovers of S-6) are restored under those rows.
+
+## What followed, the same night
+
+The fixes for the four blockers (AU-1 to AU-4), CI (AU-5), the schema findings (AU-8) and
+the library gates (AU-9) were merged to `main` on 8 December. The first rounds were read
+by an independent reviewer, which found further defects in three of them (Milo's hold was
+counted twice; a report leaked when its job row was gone; an untrusted run could still
+execute a repository command); those were fixed too. The last pass of each fix was not
+reviewed again.
+
+The owner then changed how the work runs: large feature steps over hardening, no routine
+test-writing, review or merge-check passes, and no waiting on CI between pushes. Rules 1
+and 2 above are therefore not in force. Rules 3, 4, 6 and 7 stand: a row keeps its "left"
+list, "not walked" and "done on the mock" are written as that, and a check is not loosened
+in the commit that makes it pass. Each audit row in the ledger says what was merged and
+what is still unproven.
