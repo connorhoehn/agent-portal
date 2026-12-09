@@ -114,9 +114,10 @@ export function CollectionCommandHost({ adapter, disabled = false, disabledReaso
       onApply={reasons => {
         if (locked.current) return;
         const action = proposal; locked.current = true; setBusy(true); setApplying(true);
-        void action.apply(reasons).then(text => setNotice({ text, tone: 'info' }), error => setNotice({
-          text: error instanceof Error ? error.message : 'The operation failed.', tone: 'danger',
-        })).finally(() => { setProposal(undefined); setApplying(false); locked.current = false; setBusy(false); });
+        // F-10: only a made change clears the card; a failed Apply keeps the proposal and the reasons typed on it, beside the failure.
+        void action.apply(reasons).then(text => { setProposal(undefined); setNotice({ text, tone: 'info' }); }, error => setNotice({
+          text: `${error instanceof Error ? error.message : 'The operation failed.'} The proposal is still here to try again or discard.`, tone: 'danger',
+        })).finally(() => { setApplying(false); locked.current = false; setBusy(false); });
       }} />}
     </Stack>}
     <ConversationComposer channel={null} context={{ kind: 'document', id: adapter.id, title: `${words.chip} · ${adapter.label}` }}

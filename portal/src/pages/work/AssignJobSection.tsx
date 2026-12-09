@@ -8,9 +8,8 @@
 
 import { useState } from 'react';
 import {
-  Button, Card, Chip, DetailSection, Divider, Inline, PageSection, Stack,
+  Button, Card, Chip, DetailSection, Divider, Inline, KeyValue, PageSection, Stack,
 } from '@connorhoehn/ui-components/shared';
-import { KeyValue } from '../../components/KeyValue';
 import { sendJson } from '../../lib/writeJson';
 import { toastError, toastPending, toastSuccess } from '../../lib/toastStore';
 import { usd } from '../../lib/format';
@@ -59,22 +58,17 @@ export function AssignJobSection({ suggestion, onClose, onQueued }: {
         <Stack gap="xs">
           <Inline align="center" gap="sm" className="pb-2">
             <Chip tone={SUGGESTION_TONE[s.kind]} size="sm">{SUGGESTION_LABEL[s.kind]}</Chip>
-            <T size="sm" className="font-semibold text-text-primary">{s.title}</T>
+            <T size="sm" weight="semibold">{s.title}</T>
           </Inline>
-          <KeyValue layout="row" labelWidth="w-[110px]" label="Initiative" value={s.initiativeName} />
-          <KeyValue layout="row" labelWidth="w-[110px]" label="Why now" value={s.reason} />
-          <KeyValue layout="row" labelWidth="w-[110px]" label="Estimate">
-            <T className="tabular-nums">
+          <KeyValue layout="row" items={[
+            { label: 'Initiative', value: s.initiativeName },
+            { label: 'Why now', value: s.reason, wrap: true },
+            { label: 'Estimate', value: <T size="sm" className="tabular-nums">
               {s.storyPoints != null ? `${s.storyPoints} pts` : 'unestimated'}
               {s.estimatedCostUsd != null ? ` · ~${usd(s.estimatedCostUsd)}` : ''}
-            </T>
-          </KeyValue>
-          <KeyValue
-            layout="row"
-            labelWidth="w-[110px]"
-            label="Runs on"
-            value="the first idle computer (a microVM with workspace + git), within ~10s"
-          />
+            </T> },
+            { label: 'Runs on', value: 'the first idle computer (a microVM with workspace + git), within ~10s', wrap: true },
+          ]} />
           <Divider spacing="sm" />
           {/* The mission is what the agent actually receives — showing it here
               is the difference between confirming an action and confirming a
@@ -85,7 +79,7 @@ export function AssignJobSection({ suggestion, onClose, onQueued }: {
             </Card>
           </DetailSection>
           <Divider spacing="sm" />
-          <T size="xs" className="text-text-tertiary">
+          <T size="xs" tone="tertiary">
             Anything the agent produces still passes review before it ships.
           </T>
           <Inline gap="sm" justify="end" className="pt-2">
