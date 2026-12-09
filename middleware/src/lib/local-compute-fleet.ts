@@ -128,6 +128,12 @@ export interface NodeMetrics {
   workerVersion?: string;
   /** How many jobs this worker currently holds. */
   activeJobs?: number;
+  /**
+   * The repositories the operator trusts on this machine to run their own tests
+   * (canonical `https://host/owner/name`, tools/local-compute-policy.mjs). Absent from a
+   * worker built before repository trust, which the portal says rather than guessing.
+   */
+  trustedRepos?: string[];
 }
 
 /** A `NodeMetrics` plus the server-stamped instant it was observed. */

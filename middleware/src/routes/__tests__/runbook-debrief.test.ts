@@ -134,6 +134,16 @@ describe('lab-report learned and runbooks', () => {
 
 describe('health follows the run\'s own account (decision 22)', () => {
   const block = (o: unknown) => `\`\`\`lab-report\n${JSON.stringify({ summary: 's', verification: [], obstacles: [], ...(o as object) })}\n\`\`\``;
+  it('an untrusted repository\'s run is unverified: its claimed checks are dropped and the reason leads its obstacles', async () => {
+    const r = await recordRunEnd({
+      runRef: 'job-u', executor: 'local', outcome: 'needs-review', noDebrief: true,
+      worker: { block: block({ verification: [{ command: 'npm test', passed: true }], obstacles: ['flaky network'] }), testsNotRun: 'untrusted' },
+    }, { runbooks: store, reports, nowIso });
+    expect(r?.verification).toEqual([]);
+    expect(r?.obstacles).toEqual(['Tests were not run: the repository is not trusted on this machine.', 'flaky network']);
+    expect(r?.testsNotRun).toBe('untrusted');
+  });
+
   it('a failed run that loaded a runbook and said nothing about it writes no row', async () => {
     await freeze('job-f');
     await recordRunEnd({ runRef: 'job-f', executor: 'local', outcome: 'failed', worker: { block: block({}), skillsLoaded: ['rb-tenant-cutover'] }, noDebrief: true }, { runbooks: store, reports, nowIso });

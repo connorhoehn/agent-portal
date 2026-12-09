@@ -19,16 +19,28 @@
 //     Sonnet or Haiku id; anything else refuses to start.
 //
 //   PERMISSIONS. A run gets an explicit tool allowlist (ALLOWED_TOOLS below:
-//     read, search, edit, git status/diff/log/show/add/commit, and the repo's
-//     test commands: `npm test`, `npm run test:*`, `npx jest`, `npx vitest`,
-//     `pytest`), a deny list for anything under .git/, and --permission-mode
-//     dontAsk, so whatever is not allowed is refused, never prompted for. It is
-//     never started with --dangerously-skip-permissions. The test commands are
-//     kept only for a run whose working directory is the repo this worker
-//     cloned for it; a job that names no repo runs without them, so `npm test`
-//     is refused there (an edit to package.json plus `npm test` is a shell,
-//     and outside the clone it would be a shell in whatever directory the
-//     worker was started from). No general shell either way.
+//     read, search, edit, fixed forms of git status/diff/log/show plus git
+//     add/commit, and the repo's test commands: `npm test`, `npm run test:*`,
+//     `npx jest`, `npx vitest`, `pytest` and the like), a deny list for anything
+//     under .git/, and --permission-mode dontAsk, so whatever is not allowed is
+//     refused, never prompted for. It is never started with
+//     --dangerously-skip-permissions. The test commands run the REPOSITORY'S
+//     code as you, so they are kept only for a repository you trust on this
+//     machine and only for a run whose working directory is the repo this worker
+//     cloned for it. Any other run reads and edits only, and its report says the
+//     tests were not run (the change lands for review, unverified). No general
+//     shell either way.
+//
+//   TRUST. Which repositories may run their own tests here is yours to say, on
+//     this machine, kept in the pairing file beside the token:
+//        node local-compute-worker.mjs --trust https://github.com/org/api
+//        node local-compute-worker.mjs --untrust org/api
+//        node local-compute-worker.mjs --trusted          (list them)
+//     A running worker reads the list at every job; no restart is needed.
+//     Pairing lists the server's registered codebases and asks once which to
+//     trust. Even a trusted repository's scripts get a scrubbed environment
+//     (local-compute-policy.mjs runEnv: no cloud credentials, tokens or the
+//     path of this worker's token file) and no MCP server (--strict-mcp-config).
 //
 //   loopback — a local inference server (llama-server, Ollama, vLLM, anything
 //     speaking the Anthropic Messages API) at ANTHROPIC_BASE_URL. Claude Code
@@ -60,6 +72,8 @@
 //                          workstation's real slot count)
 //   ANTHROPIC_BASE_URL     set it to run in loopback mode (e.g. http://127.0.0.1:8080)
 //   ANTHROPIC_API_KEY      loopback only: any non-empty string (default: "local")
+//                          (passed through --settings; no ANTHROPIC_API_KEY in this
+//                          worker's environment reaches a run, see runEnv)
 //   ANTHROPIC_MODEL        the model id passed as --model. Anthropic mode:
 //                          default claude-sonnet-5, must match /sonnet|haiku/.
 //                          Loopback mode needs one Claude Code recognizes even
@@ -106,7 +120,9 @@ import { execFileSync, spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { syncSkills, describeSync, skillsNote, pluginArgs, RUN_ISOLATION_ARGS, BODY_MAX } from './local-compute-skills.mjs';
 import { buildReport, sessionIdFromStream, debriefArgs, readDebriefFolder, debriefAnswerOf, SESSION_UUID } from './local-compute-report.mjs';
-import { allowedToolsFrom, toolsForRun, allowedRepoHosts, normaliseRepoUrl, TEST_TOOLS } from './local-compute-policy.mjs';
+import { allowedToolsFrom, allowedRepoHosts, normaliseRepoUrl, canonicalRepoKey, trustedRepoKeys, isTrustedRepo, runEnv } from './local-compute-policy.mjs';
+import { createInterface } from 'node:readline/promises';
+import { buildRun } from './local-compute-run.mjs';
 import { prepareWorkspace, removeWorkspace } from './local-compute-workspace.mjs';
 import { join, dirname } from 'node:path';
 import { homedir, hostname, platform, arch, loadavg, cpus, totalmem, freemem, uptime } from 'node:os';
@@ -185,14 +201,11 @@ const LOCAL_SKILLS = (process.env.LOCAL_SKILLS ?? 'on').toLowerCase() !== 'off';
 const ALLOWED_TOOLS = allowedToolsFrom(process.env.LOCAL_ALLOWED_TOOLS);
 // Hosts a job's repo may be cloned from: github.com plus LOCAL_ALLOWED_REPO_HOSTS.
 const REPO_HOSTS = allowedRepoHosts(process.env.LOCAL_ALLOWED_REPO_HOSTS);
-// Never widened by LOCAL_ALLOWED_TOOLS, and deny wins over allow. A run that
-// could write .git/ could plant .git/hooks/pre-commit (or point core.hooksPath
-// somewhere) and then `git commit`, which runs the hook: a shell by another
-// name. Both the checkout's own .git and any nested one are covered. Only
-// Edit(path) rules are matched by Claude Code's file checks, and they cover
-// every file-editing tool (Write and NotebookEdit included); the CLI warns
-// about and ignores Write(path) / NotebookEdit(path) deny rules.
-const DISALLOWED_TOOLS = ['Edit(./.git/**)', 'Edit(**/.git/**)'];
+// The deny list (writes under .git/) and the exact command line: local-compute-run.mjs.
+
+// What an untrusted repository's run is told (appended to its system prompt), so its report
+// says plainly that nothing was tested rather than leaving a reader to guess.
+const UNTRUSTED_NOTE = 'This repository is not trusted on this machine, so its tests and scripts cannot be run here: npm test, pytest and the like will be refused. Read and edit only. In your lab-report, list no verification, and say in obstacles: "Tests were not run: the repository is not trusted on this machine."';
 
 // Bumped by hand when this file's behaviour changes in a way worth seeing on
 // the fleet view (a job kind added, a claim-loop fix). Reported in
@@ -427,9 +440,12 @@ async function describeFailure(res) {
 // writes, so the two paths cannot drift, and running it with a code already
 // on disk re-keys the machine exactly as a re-pair does.
 function parseArgs(argv) {
-  const out = { pairCode: null, baseUrl: null, replace: false };
+  const out = { pairCode: null, baseUrl: null, replace: false, trust: [], untrust: [], listTrusted: false };
   for (let i = 0; i < argv.length; i += 1) {
     if (argv[i] === '--pair') { out.pairCode = argv[i + 1] ?? null; i += 1; }
+    else if (argv[i] === '--trust') { out.trust.push(argv[i + 1] ?? ''); i += 1; }
+    else if (argv[i] === '--untrust') { out.untrust.push(argv[i + 1] ?? ''); i += 1; }
+    else if (argv[i] === '--trusted') { out.listTrusted = true; }
     else if (argv[i] === '--replace') { out.replace = true; }
     else if (argv[i] === '--profile') { i += 1; } // read before startup (profileFromArgv)
     else if (argv[i] === '--base') { out.baseUrl = (argv[i + 1] ?? '').replace(/\/$/, '') || null; i += 1; }
@@ -472,7 +488,7 @@ async function pairWithCode(code, baseUrl, replace = false) {
     }
     process.exit(1);
   }
-  const { nodeId, nodeToken } = await res.json();
+  const { nodeId, nodeToken, codebases } = await res.json();
   const rePaired = Boolean(existing.nodeToken);
   // The claim has already succeeded here and a pairing code is SINGLE-USE, so
   // anything that throws between this line and a written token burns the code
@@ -484,7 +500,12 @@ async function pairWithCode(code, baseUrl, replace = false) {
   // stack trace.
   try {
     mkdirSync(dirname(CONFIG_PATH), { recursive: true });
-    writeFileSync(CONFIG_PATH, JSON.stringify({ baseUrl: base, nodeId, nodeToken, label }, null, 2), { mode: 0o600 });
+    // The trusted list is this machine's, not the pairing's: a re-pair keeps it.
+    writeFileSync(CONFIG_PATH, JSON.stringify({
+      baseUrl: base, nodeId, nodeToken, label,
+      ...(Array.isArray(existing.trustedRepos) ? { trustedRepos: existing.trustedRepos } : {}),
+      ...(existing.trustAsked ? { trustAsked: existing.trustAsked } : {}),
+    }, null, 2), { mode: 0o600 });
   } catch (err) {
     log.err(`paired, but the token could not be written to ${CONFIG_PATH}: ${err.message}`);
     log.info('That code is now spent — mint a fresh one from Local compute › Pair a machine once the path is writable.', 1);
@@ -493,6 +514,81 @@ async function pairWithCode(code, baseUrl, replace = false) {
   log.ok(`paired as ${label} (${nodeId}) against ${base}`);
   if (rePaired) log.info(otherServer ? `this replaced the token for ${existing.baseUrl}; that pairing no longer works` : 'this replaced the previous token on this machine', 1);
   log.info(`token written to ${CONFIG_PATH} (0600) — it is shown nowhere else`, 1);
+  await askTrustOnce(Array.isArray(codebases) ? codebases : []);
+}
+
+// ─── Repository trust ────────────────────────────────────────────────────────
+//
+// A repository's tests run its own code as the operator, so only the operator decides, per
+// machine, which repositories may run them (local-compute-policy.mjs toolsForRun). The list
+// lives in the pairing file as `trustedRepos` (canonical https URLs) and is read at every job.
+
+function readConfigFile() {
+  try { return JSON.parse(readFileSync(CONFIG_PATH, 'utf8')); } catch { return {}; }
+}
+
+function writeConfigFile(next) {
+  mkdirSync(dirname(CONFIG_PATH), { recursive: true });
+  writeFileSync(CONFIG_PATH, JSON.stringify(next, null, 2), { mode: 0o600 });
+}
+
+/** The trusted list as it is on disk now. */
+function trustedRepos() {
+  return trustedRepoKeys(readConfigFile().trustedRepos, REPO_HOSTS.hosts);
+}
+
+function changeTrust({ trust = [], untrust = [] }) {
+  const cfg = readConfigFile();
+  let list = trustedRepoKeys(cfg.trustedRepos, REPO_HOSTS.hosts);
+  for (const raw of trust) {
+    const key = canonicalRepoKey(raw, REPO_HOSTS.hosts);
+    if (!key) { log.err(`not a repository on an allowed host: ${JSON.stringify(raw)} (${REPO_HOSTS.hosts.join(', ')})`); process.exit(1); }
+    if (!list.includes(key)) list.push(key);
+    log.ok(`trusted on this machine: ${key} — its runs may run its own tests, as you`);
+  }
+  for (const raw of untrust) {
+    const key = canonicalRepoKey(raw, REPO_HOSTS.hosts);
+    if (!key || !list.includes(key)) { log.warn(`not on the trusted list: ${raw}`); continue; }
+    list = list.filter((k) => k !== key);
+    log.ok(`no longer trusted: ${key} — its runs read and edit only`);
+  }
+  writeConfigFile({ ...cfg, trustedRepos: list, trustAsked: cfg.trustAsked ?? new Date().toISOString() });
+}
+
+function printTrusted() {
+  const list = trustedRepos();
+  if (!list.length) log.info('no repository is trusted on this machine: every run reads and edits only, and its tests are not run');
+  else for (const key of list) log.info(`trusted: ${key}`);
+}
+
+/**
+ * Pairing asks once which of the server's codebases to trust. The question is asked only at a
+ * terminal; anywhere else (a service manager, a pipe) the list and the command are printed, and
+ * nothing is trusted. `trustAsked` keeps a re-pair from asking again.
+ */
+async function askTrustOnce(codebases) {
+  const cfg = readConfigFile();
+  if (cfg.trustAsked) { printTrusted(); return; }
+  const offered = [];
+  for (const c of codebases.slice(0, 50)) {
+    const key = c && typeof c.repoUrl === 'string' ? canonicalRepoKey(c.repoUrl, REPO_HOSTS.hosts) : null;
+    if (key && !offered.some((o) => o.key === key)) offered.push({ key, name: typeof c.name === 'string' ? c.name : key });
+  }
+  log.step('repository trust: a run may run a repository\'s own tests (npm test, pytest…) only if you trust it here');
+  log.info('those tests run the repository\'s code as you; an untrusted repository\'s runs read and edit only, and land for review unverified', 1);
+  let chosen = [];
+  if (offered.length && process.stdin.isTTY && process.stdout.isTTY) {
+    offered.forEach((o, i) => log.info(`${i + 1}. ${o.name} — ${o.key}`, 1));
+    const rl = createInterface({ input: process.stdin, output: process.stdout });
+    const answer = await rl.question('  Trust which? (numbers separated by spaces, Enter for none): ');
+    rl.close();
+    chosen = answer.split(/[\s,]+/).map((n) => offered[Number(n) - 1]).filter(Boolean).map((o) => o.key);
+  } else if (offered.length) {
+    offered.forEach((o) => log.info(`${o.name}: node tools/local-compute-worker.mjs --trust ${o.key}`, 1));
+  }
+  writeConfigFile({ ...readConfigFile(), trustedRepos: [...new Set([...trustedRepoKeys(cfg.trustedRepos, REPO_HOSTS.hosts), ...chosen])], trustAsked: new Date().toISOString() });
+  printTrusted();
+  log.info('change it any time: --trust <repo> / --untrust <repo> / --trusted', 1);
 }
 
 function readConfig() {
@@ -687,7 +783,8 @@ function presenceSessions() {
  * announce tick slower than the network call it rides on.
  */
 function gatherMetrics() {
-  const metrics = { workerVersion: WORKER_VERSION, activeJobs: held.size };
+  // trustedRepos: the Computers page shows which repositories may run their tests here.
+  const metrics = { workerVersion: WORKER_VERSION, activeJobs: held.size, trustedRepos: trustedRepos() };
   try { metrics.loadAvg1 = loadavg()[0]; } catch { /* not available on this platform */ }
   try { metrics.cpuCount = cpus().length; } catch { /* not available on this platform */ }
   try {
@@ -820,15 +917,12 @@ async function equipRun(config, jobId, jobDir, cwd) {
   return { note: skillsNote(r, briefDir), extraArgs: pluginArgs(r) };
 }
 
-function runTask(config, jobId, cwd, prompt, systemNote = null, clonePath = null, extraArgs = []) {
+function runTask(config, jobId, cwd, prompt, systemNote = null, clonePath = null, extraArgs = [], trusted = false) {
   const started = Date.now();
-  // The repo's test commands only inside the clone this worker made for the
-  // run; anywhere else `npm test` and friends are refused like any other shell.
-  const tools = toolsForRun(ALLOWED_TOOLS, { cwd, clonePath });
-  if (tools.length < ALLOWED_TOOLS.length) log.info(`no cloned repo: test commands off for this run (${TEST_TOOLS.filter((t) => ALLOWED_TOOLS.includes(t)).length} removed)`, 1);
-  // Loopback only. In anthropic mode NO settings block is passed: `claude -p`
-  // resolves auth and model exactly as it would for the operator at a terminal,
-  // and an injected placeholder key would override that login and 401.
+  // The repo's test commands (and any other shell rule that runs its code) only for a
+  // repository the operator trusts here, inside the clone this worker made for the run;
+  // anywhere else `npm test` and friends are refused like any other shell.
+  const chosenSessionId = randomUUID();
   const settingsOverride = INFERENCE === 'loopback'
     ? JSON.stringify({
       env: {
@@ -838,6 +932,16 @@ function runTask(config, jobId, cwd, prompt, systemNote = null, clonePath = null
       },
     })
     : null;
+  const { args, tools, env: childEnv } = buildRun({
+    prompt, sessionId: chosenSessionId, model: ANTHROPIC_MODEL, allowed: ALLOWED_TOOLS, cwd, clonePath, trusted,
+    settingsOverride, systemNote, extraArgs, env: process.env,
+  });
+  if (tools.length < ALLOWED_TOOLS.length) {
+    log.info(`${clonePath ? 'repository not trusted on this machine' : 'no cloned repo'}: its tests are not run (${ALLOWED_TOOLS.length - tools.length} tool rules removed)`, 1);
+  }
+  // settingsOverride (above) is loopback only. In anthropic mode NO settings block is passed:
+  // `claude -p` resolves auth and model exactly as it would for the operator at a terminal,
+  // and an injected placeholder key would override that login and 401.
 
   // The command built here is what the devbox agent does, minus the microVM
   // glue: `claude -p` with --model (must be recognized by Claude Code even
@@ -870,24 +974,7 @@ function runTask(config, jobId, cwd, prompt, systemNote = null, clonePath = null
   // Lane C: the session id is chosen here (`--session-id`, a documented flag) so the debrief can
   // resume exactly this session even if the stream is cut short; the stream's own `session_id`
   // (every stream-json event carries it) wins when it disagrees.
-  const chosenSessionId = randomUUID();
-  const args = [
-    '-p', prompt,
-    '--session-id', chosenSessionId,
-    '--output-format', 'stream-json',
-    '--verbose',
-    ...(ANTHROPIC_MODEL ? ['--model', ANTHROPIC_MODEL] : []),
-    '--allowedTools', tools.join(','),
-    '--disallowedTools', DISALLOWED_TOOLS.join(','),
-    '--permission-mode', 'dontAsk',
-    ...(settingsOverride ? ['--settings', settingsOverride] : []),
-    // R8: only when the skills install and the frozen brief disagree (the brief's bytes stay as frozen).
-    ...(systemNote ? ['--append-system-prompt', systemNote] : []),
-    // P-30: the cloned repository's own .claude/ (settings, hooks, skills) never loads; the org's
-    // skills come in as a plugin from outside the checkout (local-compute-skills.mjs header).
-    ...RUN_ISOLATION_ARGS,
-    ...extraArgs,
-  ];
+  // args: local-compute-run.mjs buildRun (the tool list, the deny list, dontAsk, RUN_ISOLATION_ARGS).
   const inferenceLabel = INFERENCE === 'loopback' ? ANTHROPIC_BASE_URL : 'anthropic (this machine\'s Claude Code login)';
   const modelLabel = ANTHROPIC_MODEL ?? 'account default';
 
@@ -901,11 +988,10 @@ function runTask(config, jobId, cwd, prompt, systemNote = null, clonePath = null
   log.info(`transcript: ${logPath}`, 1);
 
   return new Promise((resolve) => {
-    // Claude Code refuses to start inside another Claude Code session (it
-    // reads CLAUDECODE / CLAUDE_CODE_ENTRYPOINT). A worker launched from a
-    // Claude terminal would inherit those and fail every job, so the child
-    // gets a copy of the environment with them removed.
-    const { CLAUDECODE: _cc, CLAUDE_CODE_ENTRYPOINT: _ep, ...childEnv } = process.env;
+    // The run's environment is an allowlist (local-compute-policy.mjs runEnv says what is
+    // passed and why), not this worker's: no cloud credentials, tokens or the token file's
+    // path reach the repository's scripts. It also drops CLAUDECODE / CLAUDE_CODE_ENTRYPOINT,
+    // which make Claude Code refuse to start inside another Claude Code session.
     const child = spawn('claude', args, { cwd, stdio: ['ignore', 'pipe', 'pipe'], env: childEnv });
     const h = held.get(jobId);
     if (h) h.child = child;
@@ -969,6 +1055,7 @@ function runTask(config, jobId, cwd, prompt, systemNote = null, clonePath = null
         report = buildReport({
           finalMessage: typeof result.result === 'string' ? result.result : '',
           stdout, workdir: clonePath, runRef: jobId, sessionId: held.get(jobId)?.sessionId ?? '', claudeSessionId,
+          testsNotRun: clonePath && !trusted ? 'untrusted' : null,
         });
       } catch (err) {
         logFile.write?.(`[worker] could not read the run report: ${err.message}\n`);
@@ -1123,10 +1210,10 @@ async function runDebrief(config, jobId, { request, claudeSessionId, workdir, se
     return;
   }
   const timeoutS = Math.min(Math.max(Number(request.timeoutS) || 300, 30), 1800);
-  const { CLAUDECODE: _cc, CLAUDE_CODE_ENTRYPOINT: _ep, ...childEnv } = process.env;
   const outcome = await new Promise((resolveRun) => {
     let stdout = '';
-    const child = spawn('claude', args, { cwd: workdir, stdio: ['ignore', 'pipe', 'pipe'], env: childEnv });
+    // The same scrubbed environment as the work turn (runEnv).
+    const child = spawn('claude', args, { cwd: workdir, stdio: ['ignore', 'pipe', 'pipe'], env: runEnv(process.env) });
     const timer = setTimeout(() => { try { child.kill('SIGTERM'); } catch { /* gone */ } }, timeoutS * 1000);
     child.stdout.on('data', (b) => { if (stdout.length < 1_000_000) stdout += b.toString(); });
     child.stderr.on('data', () => { /* the CLI's own warnings; the result object is what counts */ });
@@ -1181,7 +1268,12 @@ async function runJob(config, claim) {
     const { note, extraArgs } = repoUrl
       ? await equipRun(config, job.id, jobDir, cwd)
       : { note: skillsNote(null, held.get(job.id)?.skillLibrary?.dir ?? null), extraArgs: [] };
-    const outcome = await runTask(config, job.id, cwd, prompt, note, clonePath, extraArgs);
+    // Read at every job, so --trust / --untrust take effect without a restart.
+    const trusted = Boolean(clonePath) && isTrustedRepo(repoUrl, trustedRepos(), REPO_HOSTS.hosts);
+    if (clonePath) log.info(trusted ? 'repository trusted on this machine: its tests may run (scrubbed environment)' : 'repository not trusted on this machine: read and edit only, tests not run', 1);
+    const trustNote = clonePath && !trusted ? UNTRUSTED_NOTE : null;
+    const systemNote = [note, trustNote].filter(Boolean).join('\n\n') || null;
+    const outcome = await runTask(config, job.id, cwd, prompt, systemNote, clonePath, extraArgs, trusted);
 
     log[outcome.exitCode === 0 ? 'ok' : 'warn'](`finished in ${(outcome.durationMs / 1000).toFixed(1)}s · exit ${outcome.exitCode}`, 1);
     // `payload.requiresReview` is the same field the push-side dispatcher honours
@@ -1195,7 +1287,9 @@ async function runJob(config, claim) {
     const needsReview = typeof job.payload?.requiresReview === 'boolean'
       ? job.payload.requiresReview
       : Boolean(repoUrl);
-    const status = outcome.ok ? (needsReview ? 'awaiting_review' : 'done') : 'failed';
+    // An untrusted repository's change was never tested here: it is unverified, so it always
+    // lands for review, never as done (the report says why: testsNotRun).
+    const status = outcome.ok ? (needsReview || (clonePath && !trusted) ? 'awaiting_review' : 'done') : 'failed';
     const reply = await complete(config, job.id, status, outcome);
     // Lane C: a debrief runs only in a checkout this worker cloned; never in its own directory.
     if (reply && reply.debrief) {
@@ -1235,6 +1329,12 @@ async function loop(config) {
 // ─── Entry ───────────────────────────────────────────────────────────────────
 
 const args = parseArgs(process.argv.slice(2));
+if (args.trust.length || args.untrust.length || args.listTrusted) {
+  if (args.trust.length || args.untrust.length) changeTrust(args);
+  printTrusted();
+  log.info('a running worker picks this up at its next job; no restart needed', 1);
+  process.exit(0);
+}
 if (args.pairCode) {
   await pairWithCode(args.pairCode, args.baseUrl, args.replace);
 }

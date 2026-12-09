@@ -27,6 +27,10 @@ import { allowedRepoHosts, normaliseRepo } from '../../lib/local-compute-repo.js
 
 const WORKER = join(__dirname, '..', '..', '..', '..', 'tools', 'local-compute-worker.mjs');
 const source = readFileSync(WORKER, 'utf8');
+// The command line itself is built in tools/local-compute-run.mjs (buildRun), so the isolation
+// suite (lib/__tests__/local-run-isolation.test.ts) can start exactly what the worker starts.
+const RUN_MODULE = join(__dirname, '..', '..', '..', '..', 'tools', 'local-compute-run.mjs');
+const runSource = readFileSync(RUN_MODULE, 'utf8');
 
 describe('local-compute-worker.mjs — presence is independent of acceptJobs', () => {
   it('starts the presence loop BEFORE the startup wait-for-accept-jobs', () => {
@@ -88,8 +92,10 @@ describe('local-compute-worker.mjs — no shell, no blanket permissions', () => 
 
   it('never passes --dangerously-skip-permissions; it passes an explicit allowlist and denies the rest', () => {
     expect(source).not.toContain("'--dangerously-skip-permissions'");
-    expect(source).toContain("'--allowedTools', tools.join(',')");
-    expect(source).toContain("'--permission-mode', 'dontAsk'");
+    expect(runSource).not.toContain("'--dangerously-skip-permissions'");
+    expect(runSource).toContain("'--allowedTools', tools.join(',')");
+    expect(runSource).toContain("'--permission-mode', 'dontAsk'");
+    expect(source).toContain("buildRun({");
   });
 
   it('refuses a repo on a host it does not allow before it reaches git', () => {
@@ -104,13 +110,14 @@ describe('local-compute-worker.mjs — nothing writes under .git/', () => {
   it('denies writes under .git/ and passes the deny list to claude', () => {
     // Edit(path) deny rules cover every file-editing tool (Write and
     // NotebookEdit too); Claude Code ignores Write(path) deny rules.
-    expect(source).toContain("const DISALLOWED_TOOLS = ['Edit(./.git/**)', 'Edit(**/.git/**)'];");
-    expect(source).toContain("'--disallowedTools', DISALLOWED_TOOLS.join(',')");
+    expect(runSource).toContain("export const DISALLOWED_TOOLS = Object.freeze(['Edit(./.git/**)', 'Edit(**/.git/**)']);");
+    expect(runSource).toContain("'--disallowedTools', DISALLOWED_TOOLS.join(',')");
   });
 
   it('says in its header that the test commands run only inside the cloned repo', () => {
     const header = source.slice(0, source.indexOf('import '));
-    expect(header).toMatch(/test commands are\s+\/\/\s+kept only for a run whose working directory is the repo this worker\s+\/\/\s+cloned/);
+    expect(header).toMatch(/kept only for a repository you trust on this\s+\/\/\s+machine and only for a run whose working directory is the repo this worker\s+\/\/\s+cloned/);
+    expect(header).toContain('--trust');
     expect(header).toContain('LOCAL_ALLOWED_TOOLS');
     expect(header).toContain('LOCAL_ALLOWED_REPO_HOSTS');
   });
@@ -128,40 +135,74 @@ function policy<T>(expr: string, env: Record<string, string> = {}): T {
   return JSON.parse(out.stdout) as T;
 }
 const TESTS = ['Bash(npm test:*)', 'Bash(npm run test:*)', 'Bash(npx jest:*)', 'Bash(npx vitest:*)', 'Bash(pytest:*)'];
+const SAFE_GIT = /^Bash\((git (status|add|commit):\*|git (diff|log|show)( [^:]*)?|ls:\*)\)$/;
 
-describe('local-compute-worker.mjs — the repo\'s tests, inside the clone only', () => {
-  it('the default allowlist carries the five test commands and still no general shell', () => {
+describe('local-compute-worker.mjs — the repo\'s tests, for a trusted repository inside its clone only', () => {
+  it('the default allowlist carries the test commands and still no general shell', () => {
     const defaults = policy<string[]>('p.allowedToolsFrom(undefined)');
     expect(defaults).toEqual(expect.arrayContaining(TESTS));
-    expect(defaults.filter((t) => /^Bash\((?!git |ls:|npm test:|npm run test:|npx jest:|npx vitest:|pytest:)/.test(t))).toEqual([]);
+    const testRules = policy<string[]>('p.TEST_TOOLS');
+    expect(defaults.filter((t) => t.startsWith('Bash') && !testRules.includes(t) && !SAFE_GIT.test(t))).toEqual([]);
     expect(defaults).not.toContain('Bash');
   });
 
-  it('a run inside the clone keeps them; a run with no clone, or outside it, has them removed', () => {
-    const inClone = policy<string[]>(`p.toolsForRun(p.allowedToolsFrom(), { cwd: '/w/repos/api/', clonePath: '/w/repos/api' })`);
+  it('git diff, log and show are exact commands, so no --output=<path> can ride on them (audit W-2 (c))', () => {
+    const defaults = policy<string[]>('p.allowedToolsFrom(undefined)');
+    expect(defaults.filter((t) => /^Bash\(git (diff|log|show)\b.*:\*\)$/.test(t))).toEqual([]);
+    // An operator's prefix rule on them is dropped even for a trusted run.
+    expect(policy<string[]>(`p.toolsForRun(['Read', 'Bash(git diff:*)', 'Bash(git log:*)'], { cwd: '/w/a', clonePath: '/w/a', trusted: true })`)).toEqual(['Read']);
+  });
+
+  it('a repository is trusted by its canonical URL, however it is written', () => {
+    expect(policy<string>(`p.canonicalRepoKey('git@github.com:Org/Api.git')`)).toBe('https://github.com/org/api');
+    expect(policy<boolean>(`p.isTrustedRepo('https://github.com/org/api.git', ['org/API'])`)).toBe(true);
+    expect(policy<boolean>(`p.isTrustedRepo('https://github.com/org/api2', ['org/api'])`)).toBe(false);
+    expect(policy<string | null>(`p.canonicalRepoKey('https://evil.example/org/api')`)).toBeNull();
+  });
+
+  it('only a trusted repository, inside its clone, keeps them; untrusted, no clone or outside it, they are removed', () => {
+    const inClone = policy<string[]>(`p.toolsForRun(p.allowedToolsFrom(), { cwd: '/w/repos/api/', clonePath: '/w/repos/api', trusted: true })`);
     expect(inClone).toEqual(expect.arrayContaining(TESTS));
+    const untrusted = policy<string[]>(`p.toolsForRun(p.allowedToolsFrom(), { cwd: '/w/repos/api', clonePath: '/w/repos/api' })`);
+    for (const t of TESTS) expect(untrusted).not.toContain(t);
     const noClone = policy<string[]>(`p.toolsForRun(p.allowedToolsFrom(), { cwd: '/home/op', clonePath: null })`);
     for (const t of TESTS) expect(noClone).not.toContain(t);
     expect(noClone).toEqual(expect.arrayContaining(['Read', 'Edit', 'Bash(git commit:*)']));
-    const elsewhere = policy<string[]>(`p.toolsForRun(p.allowedToolsFrom(), { cwd: '/w/repos', clonePath: '/w/repos/api' })`);
+    const elsewhere = policy<string[]>(`p.toolsForRun(p.allowedToolsFrom(), { cwd: '/w/repos', clonePath: '/w/repos/api', trusted: true })`);
     for (const t of TESTS) expect(elsewhere).not.toContain(t);
-    // An operator's own list loses them too when there is no clone.
+    // An operator's own list loses them too when there is no clone, and so does any other shell
+    // rule of theirs (`make` runs the repository's Makefile just as `npm test` runs its scripts).
     const operator = policy<string[]>(`p.toolsForRun(p.allowedToolsFrom('Read, Bash(npm test:*) ,Bash(make:*)'), { cwd: '/home/op', clonePath: null })`);
-    expect(operator).toEqual(['Read', 'Bash(make:*)']);
+    expect(operator).toEqual(['Read']);
+    const trustedOperator = policy<string[]>(`p.toolsForRun(p.allowedToolsFrom('Read,Bash(make:*)'), { cwd: '/w/a', clonePath: '/w/a', trusted: true })`);
+    expect(trustedOperator).toEqual(['Read', 'Bash(make:*)']);
   });
 
   it('runTask passes the per-run list, and a job with no repo has no clone', () => {
-    expect(source).toContain('const tools = toolsForRun(ALLOWED_TOOLS, { cwd, clonePath });');
-    expect(source).toContain("'--allowedTools', tools.join(',')");
-    expect(source).not.toContain("'--allowedTools', ALLOWED_TOOLS.join(',')");
+    expect(runSource).toContain('const tools = toolsForRun(allowed, { cwd, clonePath, trusted });');
+    expect(runSource).toContain("'--allowedTools', tools.join(',')");
+    expect(source).toContain('allowed: ALLOWED_TOOLS, cwd, clonePath, trusted,');
+    expect(source).toContain('const trusted = Boolean(clonePath) && isTrustedRepo(repoUrl, trustedRepos(), REPO_HOSTS.hosts);');
     // The folders themselves: local-compute-workspace.mjs, pinned by behaviour below.
     expect(readFileSync(WORKSPACE, 'utf8')).toContain('return { jobDir, cwd, clonePath: null };');
     expect(readFileSync(WORKSPACE, 'utf8')).toContain('return { jobDir, cwd: clonePath, clonePath };');
-    expect(source).toContain('await runTask(config, job.id, cwd, prompt, note, clonePath, extraArgs)');
+    expect(source).toContain('await runTask(config, job.id, cwd, prompt, systemNote, clonePath, extraArgs, trusted)');
   });
 
   it('writes under .git/ stay denied whatever the allowlist', () => {
-    expect(source).toContain("'--disallowedTools', DISALLOWED_TOOLS.join(',')");
+    expect(runSource).toContain("'--disallowedTools', DISALLOWED_TOOLS.join(',')");
+  });
+
+  it('an untrusted repository\'s change lands for review, never as done, and its report says why', () => {
+    expect(source).toContain("needsReview || (clonePath && !trusted) ? 'awaiting_review' : 'done'");
+    expect(source).toContain("testsNotRun: clonePath && !trusted ? 'untrusted' : null,");
+  });
+
+  it('the run starts with the scrubbed environment, never the worker\'s own', () => {
+    expect(runSource).toContain('env: runEnv(env)');
+    expect(source.match(/spawn\('claude', args, \{[^}]*env: (childEnv|runEnv\(process\.env\))/g)).toHaveLength(2);
+    const env = policy<Record<string, string>>(`p.runEnv({ PATH: '/bin', HOME: '/h', LC_ALL: 'C', AWS_SECRET_ACCESS_KEY: 'x', GITHUB_TOKEN: 'x', ANTHROPIC_API_KEY: 'x', ORGIQ_PRESENCE_CONFIG: '/t', CLAUDECODE: '1' })`);
+    expect(env).toEqual({ PATH: '/bin', HOME: '/h', LC_ALL: 'C' });
   });
 });
 
@@ -263,8 +304,9 @@ describe('local-compute-worker.mjs — the repository\'s own Claude settings nev
   const debrief = source.slice(source.indexOf('async function runDebrief('), source.indexOf("spawn('claude', args, { cwd: workdir"));
 
   it('starts the work turn with the repo settings off and the library as a --plugin-dir', () => {
-    expect(runTask).toContain('...RUN_ISOLATION_ARGS,');
-    expect(runTask).toContain('...extraArgs,');
+    expect(runSource).toContain('...RUN_ISOLATION_ARGS,');
+    expect(runSource).toContain('...extraArgs,');
+    expect(runTask).toContain('buildRun({');
     expect(source).toContain('extraArgs: pluginArgs(r)');
   });
 

@@ -115,7 +115,7 @@ describe('local worker skills: a plugin beside the run\'s checkout, never inside
 
     // The run is started with the repo's settings off and the plugin loaded from outside the checkout.
     expect(r.plugin).toBe(join(realJob(j), '.claude'));
-    expect(r.args).toEqual(['--setting-sources', 'user', '--plugin-dir', r.plugin]);
+    expect(r.args).toEqual(['--setting-sources', 'user', '--strict-mcp-config', '--plugin-dir', r.plugin]);
     // Nothing was written into the repository: no .claude, no .git/info/exclude block, clean status.
     expect(existsSync(join(j.checkout, '.claude'))).toBe(false);
     expect(gitStatus(j)).toBe('');
@@ -134,7 +134,7 @@ describe('local worker skills: a plugin beside the run\'s checkout, never inside
     const r = sync(j, { status: 304 });
     expect(r.have).toBe(lib.sha256);
     expect(r.status).toBe('unchanged');
-    expect(r.args).toEqual(['--setting-sources', 'user', '--plugin-dir', r.plugin]);
+    expect(r.args).toEqual(['--setting-sources', 'user', '--strict-mcp-config', '--plugin-dir', r.plugin]);
     expect(snapshot(j)).toEqual(before);
     expect(statSync(join(skillsDir(j), JWKS_RUNBOOK_ID, 'SKILL.md')).mtimeMs).toBe(mtime);
   });
@@ -172,7 +172,7 @@ describe('local worker skills: a plugin beside the run\'s checkout, never inside
       expect([what, r.status]).toEqual([what, 'refused']);
       expect([what, snapshot(j)]).toEqual([what, before]);
       // The repo's settings stay off even when there is nothing to load.
-      expect([what, r.args]).toEqual([what, ['--setting-sources', 'user']]);
+      expect([what, r.args]).toEqual([what, ['--setting-sources', 'user', '--strict-mcp-config']]);
     }
     expect(existsSync(join(j.job, 'evil'))).toBe(false);
   });
@@ -215,7 +215,7 @@ describe('local worker skills: a plugin beside the run\'s checkout, never inside
     expect(r.status).toBe('refused');
     expect(r.why).toMatch(/symlink/);
     expect(readdirSync(personal)).toEqual([]);
-    expect(r.args).toEqual(['--setting-sources', 'user']);
+    expect(r.args).toEqual(['--setting-sources', 'user', '--strict-mcp-config']);
   });
 
   it('refuses when the plugin folder would be the checkout or hold it (a repository named .claude)', () => {
@@ -239,7 +239,7 @@ describe('local worker skills: a plugin beside the run\'s checkout, never inside
     const r = sync(j, { status: 409 });
     expect(r.status).toBe('unavailable');
     expect(snapshot(j)).toEqual({});
-    expect(r.args).toEqual(['--setting-sources', 'user']);
+    expect(r.args).toEqual(['--setting-sources', 'user', '--strict-mcp-config']);
   });
 });
 

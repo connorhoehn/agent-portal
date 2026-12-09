@@ -16,7 +16,7 @@
 //
 // and the run starts as (RUN_ISOLATION_ARGS + pluginArgs):
 //
-//   claude -p … --setting-sources user --plugin-dir <jobDir>/.claude
+//   claude -p … --setting-sources user --strict-mcp-config --plugin-dir <jobDir>/.claude
 //
 // `--setting-sources user` drops the project and local sources, which is where a repository's
 // `.claude/settings.json` hooks, `.claude/skills` and `.claude/settings.local.json` come from;
@@ -25,7 +25,11 @@
 // against claude 2.1.337 with a repo whose SessionStart and UserPromptSubmit hooks touch a file:
 // without the flags both hooks ran and the repo's skill loaded; with them neither ran, the
 // repo's skill was absent, and `orgiq-library:rb-…` was listed. The repo's `.mcp.json` server
-// (a command that touches a file) was started without the flags and not with them. The folder is called `.claude` so
+// (a command that touches a file) was started without the flags and not with them. That check
+// does not settle `.mcp.json` for every operator: user settings (the one source that still loads)
+// can approve a project's servers (`enableAllProjectMcpServers`), so `--strict-mcp-config` is
+// passed too (audit W-2 (b)): only servers named by `--mcp-config` start, and the worker names
+// none. The folder is called `.claude` so
 // a `Read` of `…/.claude/skills/<rb-id>/SKILL.md` is still recognised as loading that skill
 // (local-compute-report.mjs SKILL_FILE). It lives and dies with the job's folder, so two jobs
 // running at once never share one.
@@ -53,10 +57,13 @@ export const PLUGIN_NAME = 'orgiq-library';
 /** The plugin's folder name inside the job folder (see the header for why it is `.claude`). */
 export const PLUGIN_DIR_NAME = '.claude';
 /**
- * Every run, with or without the library: the repository's project and local settings never load.
- * The operator's own user settings still do (their login, their model defaults).
+ * Every run, with or without the library: the repository's project and local settings never load,
+ * and no MCP server starts (not the repository's `.mcp.json`, whatever the operator's user settings
+ * approve). The operator's own user settings still do (their login, their model defaults).
+ * These close what loads INTO the session; what a run may EXECUTE is the tool list
+ * (local-compute-policy.mjs toolsForRun: the repository's scripts only for a trusted repository).
  */
-export const RUN_ISOLATION_ARGS = Object.freeze(['--setting-sources', 'user']);
+export const RUN_ISOLATION_ARGS = Object.freeze(['--setting-sources', 'user', '--strict-mcp-config']);
 export const STATE_FILE = '.orgiq-library.json';
 const STAGE_PREFIX = '.orgiq-stage-';
 const NAME = /^rb-[a-z0-9][a-z0-9-]{1,60}$/;

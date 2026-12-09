@@ -108,7 +108,7 @@ import {
 } from '../providers/agent-jobs.js';
 import { getWorkItem } from '../providers/work-items.js';
 import { getBot } from '../providers/bots.js';
-import { getAgentProject } from '../providers/agent-projects.js';
+import { getAgentProject, listAgentProjects } from '../providers/agent-projects.js';
 import { grantScopedDispatchVerdict, preflightWorkItem, renderPrompt } from '../lib/bot-runner.js';
 import { isAllowed } from '../lib/authz.js';
 import {
@@ -274,7 +274,15 @@ localComputeRouter.post('/pair/claim', claimLimit, asyncHandler(async (req, res)
     res.status(404).json({ error: 'pairing code invalid or expired' });
     return;
   }
-  res.status(201).json(claimed);
+  // The registered codebases, so the worker can ask once which of them this machine trusts to
+  // run their own tests (tools/local-compute-worker.mjs askTrustOnce). Only after a code was
+  // claimed, and only the name and clone URL: every role that may mint a code
+  // (ConnectLocalCompute) may already read this list (agent-projects' read gate: org-leader,
+  // hr-admin or DispatchAgentRun). A failed read pairs the machine anyway, with no list.
+  const codebases = await listAgentProjects()
+    .then((ps) => ps.slice(0, 50).map((p) => ({ name: p.repoFullName, repoUrl: `https://github.com/${p.repoFullName}` })))
+    .catch(() => []);
+  res.status(201).json({ ...claimed, codebases });
 }));
 
 // ─── Presence writes (machine) ───────────────────────────────────────────────
@@ -332,6 +340,9 @@ const METRIC_BOUNDS: Record<string, number> = {
 };
 const INTEGER_METRICS = new Set(['cpuCount', 'activeJobs']);
 const MAX_WORKER_VERSION_LEN = 40;
+const MAX_TRUSTED_REPOS = 100;
+/** The worker's canonical key (tools/local-compute-policy.mjs canonicalRepoKey): https, lower case, owner/name. */
+const TRUSTED_REPO_RE = /^https:\/\/[a-z0-9.-]{1,253}\/[\w.-]{1,100}\/[\w.-]{1,100}$/;
 
 function parseMetrics(body: unknown): NodeMetrics | null | false {
   const raw = (body as { metrics?: unknown })?.metrics;
@@ -353,6 +364,16 @@ function parseMetrics(body: unknown): NodeMetrics | null | false {
   if (m['workerVersion'] !== undefined) {
     if (typeof m['workerVersion'] !== 'string') return false;
     out.workerVersion = m['workerVersion'].trim().slice(0, MAX_WORKER_VERSION_LEN);
+  }
+  if (m['trustedRepos'] !== undefined) {
+    const list = m['trustedRepos'];
+    if (!Array.isArray(list) || list.length > MAX_TRUSTED_REPOS) return false;
+    const repos: string[] = [];
+    for (const r of list) {
+      if (typeof r !== 'string' || !TRUSTED_REPO_RE.test(r)) return false;
+      if (!repos.includes(r)) repos.push(r);
+    }
+    out.trustedRepos = repos;
   }
   return out;
 }

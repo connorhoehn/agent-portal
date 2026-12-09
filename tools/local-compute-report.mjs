@@ -147,9 +147,12 @@ export function installedSkills(workdir) {
  * `stdout` the run's stream-json output; `workdir` the checkout (null: a job with no repo keeps nothing);
  * `claudeSessionId` the session the work turn ran in (the debrief resumes it).
  */
-export function buildReport({ finalMessage, stdout, workdir, runRef, sessionId, claudeSessionId = null }) {
+export function buildReport({ finalMessage, stdout, workdir, runRef, sessionId, claudeSessionId = null, testsNotRun = null }) {
   const msg = typeof finalMessage === 'string' ? finalMessage : '';
   return {
+    // 'untrusted': the repository is not trusted on this machine, so the run could not run its
+    // tests; the server records the change as unverified (lib/run-reports/record.ts).
+    ...(testsNotRun === 'untrusted' ? { testsNotRun } : {}),
     block: msg ? msg.slice(-BLOCK_TAIL) : null,
     skillsLoaded: skillsLoadedFromStream(stdout),
     kept: workdir ? readKeptFolders(join(workdir, '.lab', 'keep'), { runRef, sessionId, installed: installedSkills(workdir) }) : [],

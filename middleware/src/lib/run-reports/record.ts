@@ -133,6 +133,9 @@ const money = (v: unknown): number | null =>
   typeof v === 'number' && Number.isFinite(v) && v >= 0 && v < 1_000_000 ? Math.round(v * 1e6) / 1e6 : null;
 
 /** Cap and clean everything a worker sent. Pure; the parity test holds the worker's own caps to this. */
+/** The obstacle an untrusted repository's run carries (the worker tells the run to say the same). */
+export const UNTRUSTED_OBSTACLE = 'Tests were not run: the repository is not trusted on this machine.';
+
 export function normalizeWorkerPart(part: unknown): Required<WorkerReportPart> {
   const p = (part && typeof part === 'object' && !Array.isArray(part) ? part : {}) as Record<string, unknown>;
   const block = typeof p['block'] === 'string' ? (p['block'].length > 4 * L.block ? p['block'].slice(-4 * L.block) : p['block']) : null;
@@ -160,7 +163,8 @@ export function normalizeWorkerPart(part: unknown): Required<WorkerReportPart> {
   }
   const sid = p['claudeSessionId'];
   const claudeSessionId = typeof sid === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(sid) ? sid : null;
-  return { block, skillsLoaded: skills, kept, reportedCostUsd: money(p['reportedCostUsd']), claudeSessionId };
+  const testsNotRun = p['testsNotRun'] === 'untrusted' ? 'untrusted' as const : null;
+  return { block, skillsLoaded: skills, kept, reportedCostUsd: money(p['reportedCostUsd']), claudeSessionId, testsNotRun };
 }
 
 /**
@@ -291,8 +295,13 @@ export async function recordRunEnd(input: RunEndInput, deps: RecordDeps = {}): P
         : null,
       summary: self.summary,
       changes: await changesOf(input),
-      verification: self.verification,
-      obstacles: self.obstacles,
+      // A run that could not run its tests (an untrusted repository) is unverified, never passed:
+      // whatever checks it claims are dropped, and the reason leads its obstacles.
+      verification: worker.testsNotRun ? [] : self.verification,
+      obstacles: worker.testsNotRun
+        ? [UNTRUSTED_OBSTACLE, ...self.obstacles.filter((o) => o !== UNTRUSTED_OBSTACLE)].slice(0, L.obstacles)
+        : self.obstacles,
+      ...(worker.testsNotRun ? { testsNotRun: worker.testsNotRun } : {}),
       runbooksOffered: offeredFromBrief(brief),
       runbooksUsed: [...observed, ...applied].slice(0, L.runbooksUsed),
       cost: costOf(input, worker.reportedCostUsd),

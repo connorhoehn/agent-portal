@@ -270,7 +270,10 @@ describe('POST /api/local-compute/pair/claim', () => {
     const res = await request(anon()).post('/api/local-compute/pair/claim')
       .send({ code: started.body.code, node: { label: 'mia-mbp', platform: 'darwin/arm64' } });
     expect(res.status).toBe(201);
-    expect(Object.keys(res.body).sort()).toEqual(['nodeId', 'nodeToken']);
+    // codebases: the registered repositories, so the worker can ask once which this machine trusts.
+    expect(Object.keys(res.body).sort()).toEqual(['codebases', 'nodeId', 'nodeToken']);
+    expect(Array.isArray(res.body.codebases)).toBe(true);
+    for (const c of res.body.codebases) expect(Object.keys(c).sort()).toEqual(['name', 'repoUrl']);
     expect(typeof res.body.nodeId).toBe('string');
     expect(res.body.nodeToken).toMatch(/^lcn_[0-9a-f]{48}$/);
   });
@@ -597,6 +600,9 @@ describe('POST /api/local-compute/announce — metrics', () => {
       { cpuCount: 4.5 }, // must be an integer
       { memTotalMb: 1_000_000_000_000 }, // past the absurd ceiling
       { workerVersion: 12345 },
+      { trustedRepos: 'https://github.com/org/api' }, // must be a list
+      { trustedRepos: ['git@github.com:org/api.git'] }, // must be the worker's canonical https key
+      { trustedRepos: [42] },
     ]) {
       const res = await post(bad);
       expect([bad, res.status]).toEqual([bad, 400]);
@@ -605,6 +611,15 @@ describe('POST /api/local-compute/announce — metrics', () => {
     // Nothing from any rejected call was stored.
     const listed = await request(as('member', 'u-mia')).get('/api/local-compute/nodes');
     expect(listed.body.nodes[0].metrics).toBeNull();
+  });
+
+  it('records the repositories the machine trusts, so Computers can show them', async () => {
+    const node = await pair({ sub: 'u-mia' }, { label: 'mia-mbp' });
+    const res = await request(anon()).post('/api/local-compute/announce').set(bearer(node.nodeToken))
+      .send({ sessions: [], metrics: { trustedRepos: ['https://github.com/org/api', 'https://github.com/org/api'] } });
+    expect(res.status).toBe(200);
+    const listed = await request(as('member', 'u-mia')).get('/api/local-compute/nodes');
+    expect(listed.body.nodes[0].metrics.trustedRepos).toEqual(['https://github.com/org/api']);
   });
 
   it('clamps workerVersion to 40 chars', async () => {

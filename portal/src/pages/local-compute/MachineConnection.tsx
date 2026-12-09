@@ -41,7 +41,17 @@ export interface MachineMetrics {
   uptimeS?: number;
   workerVersion?: string;
   activeJobs?: number;
+  /** Repositories the operator trusts on this machine to run their own tests; absent from older workers. */
+  trustedRepos?: string[];
   at?: string;
+}
+
+/** Which repositories may run their own tests on this machine, in words (the worker's `--trust` list). */
+export function trustLabel(metrics: MachineMetrics | null): string {
+  if (!metrics) return 'not reported while the machine is offline';
+  if (!metrics.trustedRepos) return 'not reported — this worker predates repository trust; update it';
+  if (metrics.trustedRepos.length === 0) return 'none: runs read and edit only, and their tests are not run';
+  return metrics.trustedRepos.map((r) => r.replace(/^https:\/\/github\.com\//, '')).join(', ');
 }
 
 export interface ConnectionMachine {
@@ -179,6 +189,7 @@ export function MachineConnection({
                 : `${metrics.activeJobs ?? 0} in flight`}
             />
             <KeyValue layout="row" labelWidth="w-36" label="Metrics reported" value={when(metrics.at)} />
+            <KeyValue layout="row" labelWidth="w-36" label="Trusted repos" value={trustLabel(metrics)} data-testid="machine-trusted-repos" />
           </Stack>
         ) : (
           <MetaLine

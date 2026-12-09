@@ -285,6 +285,11 @@ function ReportSection({ report, changeStatus, endedWithoutReport, missing, who,
           <DataTable narrow data={report.changes.files} columns={FILE_COLUMNS} keyField={(f) => f.path} staticRows="The files this run changed." />
         </DetailSection>
       )}
+      {report.testsNotRun === 'untrusted' && (
+        <DetailSection as="h2" title="Verification" hint="none" data-testid="run-verification-untrusted">
+          <Banner variant="warning">Unverified: the repository is not trusted on the computer that ran this, so its tests were not run there. Review the change, and run its tests yourself before accepting it.</Banner>
+        </DetailSection>
+      )}
       {report.verification.length > 0 && (
         <DetailSection as="h2" title="Verification" hint={`${report.verification.length}`} data-testid="run-verification">
           <DataTable narrow data={report.verification} columns={CHECK_COLUMNS} keyField={(v) => v.command} staticRows="The checks this run said it ran." />

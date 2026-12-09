@@ -200,6 +200,7 @@ export function PairMachineSection({ open, onClose, onPaired }: { open: boolean;
           // W-13 (WB-55): what the machine needs before the command will work, and what a second pairing replaces.
           items={[
             'Run this on the machine you want in the fleet, from a checkout of this repository. It needs Node 20.19 or newer and the claude command signed in; the worker does not check either.',
+            'A run may run a repository\'s own tests (npm test, pytest) only if you trust that repository on this machine, because they run its code as you. Pairing lists this server\'s codebases and asks once which to trust; change it later with --trust <repo> or --untrust <repo>. An untrusted repository\'s runs read and edit only, and land for review unverified. Even a trusted one\'s scripts get no cloud credentials or tokens from the worker\'s environment, but they can read your files: trust only code you would run yourself.',
             'It claims the code with its own token, written to ~/.claude-mem/orgiq-presence.json and shown nowhere else. Pairing again on the same computer replaces that token, so the earlier pairing stops working; if the computer is paired with another server, the worker stops before claiming the code and asks you to add --replace. To keep both pairings, add --profile with a short name (for example --profile lab): each profile keeps its own token.',
           ]}
         />

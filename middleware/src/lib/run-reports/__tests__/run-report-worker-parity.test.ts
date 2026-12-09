@@ -8,6 +8,7 @@ import { chmodSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync }
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { skillsLoadedFrom } from '../use-detection.js';
+import { normalizeWorkerPart } from '../record.js';
 import { readKeepFolder } from '../../runbooks/keep.js';
 import { DEBRIEF_ALLOWED_TOOLS, DEBRIEF_ANSWER_SCHEMA, DEBRIEF_DISALLOWED_TOOLS, DEBRIEF_TOOLS } from '../../runbooks/debrief.js';
 
@@ -99,6 +100,13 @@ describe('kept folders: worker and lab keep agree', () => {
     expect(r.kept.map((k) => k.name)).toContain('rb-collector-rerun');
     const none = worker('buildReport', [{ finalMessage: '', stdout: '', workdir: null, runRef: 'j', sessionId: '' }]);
     expect(none).toEqual({ block: null, skillsLoaded: [], kept: [] });
+  });
+
+  it('an untrusted repository\'s run says its tests were not run, and the server reads it as unverified', () => {
+    const r = worker('buildReport', [{ finalMessage: '', stdout: '', workdir: null, runRef: 'j', sessionId: '', testsNotRun: 'untrusted' }]);
+    expect(r).toEqual({ testsNotRun: 'untrusted', block: null, skillsLoaded: [], kept: [] });
+    expect(normalizeWorkerPart(r).testsNotRun).toBe('untrusted');
+    expect(normalizeWorkerPart({ testsNotRun: 'because' }).testsNotRun).toBeNull();
   });
 });
 

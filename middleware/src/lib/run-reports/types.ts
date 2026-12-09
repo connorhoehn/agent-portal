@@ -179,6 +179,12 @@ export interface RunReport {
   runbookAccounts?: RunReportRunbookAccount[];
   /** Lane C: whether the run was debriefed and how that ended. null/absent: not decided (older reports). */
   debrief?: RunDebrief | null;
+  /**
+   * Why the run's checks were not run, when the worker says they could not be: 'untrusted' (the
+   * repository is not trusted on that machine). The change is then unverified: `verification` is
+   * empty whatever the run claimed. Absent or null on every other report.
+   */
+  testsNotRun?: 'untrusted' | null;
   /** Lane C: the Claude Code session the work turn ran in (a UUID the worker reported), which a debrief resumes. */
   claudeSessionId?: string | null;
   /** The frozen brief this run was given, or null when none froze. */
@@ -203,6 +209,11 @@ export interface WorkerReportPart {
   reportedCostUsd?: number | null;
   /** Lane C: the Claude Code session id of the work turn (validated as a UUID). */
   claudeSessionId?: string | null;
+  /**
+   * 'untrusted': the repository is not trusted on the machine that ran it, so the run could not
+   * run its tests (tools/local-compute-policy.mjs toolsForRun). Anything else is ignored.
+   */
+  testsNotRun?: 'untrusted' | null;
 }
 
 /** Caps on every free-text and list field. Applied to everything a worker sends, and to fixtures too. */

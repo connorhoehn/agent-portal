@@ -30,6 +30,8 @@ export interface RunReportRow {
   summary: string;
   changes: { files: Array<{ path: string; added: number | null; removed: number | null }>; changeRequestId: string | null };
   verification: Array<{ command: string; passed: boolean }>;
+  /** 'untrusted': the repository was not trusted on the machine that ran it, so nothing was tested. */
+  testsNotRun?: 'untrusted' | null;
   obstacles: string[];
   runbooksOffered: Array<{ id: string; version: number | null }>;
   runbooksUsed: Array<{ id: string; version: number | null; source: 'observed' | 'lab-applied' }>;
