@@ -1,7 +1,7 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as Y from 'yjs';
-import { useParams } from 'react-router';
-import { Button, EditableHeading, FullscreenToggle, Inline, InlineAlert, KeyValue, LoadingState, MarkdownView, MetaLine, PageSection, Stack, T, Textarea } from '@connorhoehn/ui-components/shared';
+import { useNavigate, useParams } from 'react-router';
+import { Button, DropdownMenu, StatusPill, EditableHeading, FullscreenToggle, Inline, InlineAlert, KeyValue, LoadingState, MarkdownView, MetaLine, PageSection, Stack, T, Textarea } from '@connorhoehn/ui-components/shared';
 import { useFullscreen } from '@connorhoehn/ui-components/hooks';
 import { DocumentSaveStatus, type DocumentSaveState } from '@connorhoehn/ui-components/doc-editor';
 import { useSession } from '../../lib/auth';
@@ -10,6 +10,8 @@ import { useCrumbTrail } from '../../lib/crumbLabels';
 import { useFetch } from '../../hooks/useFetch';
 import { absoluteTime, relativeTime } from '../../lib/relativeTime';
 import { UnavailableNotice } from '../../components/UnavailableNotice';
+import { AgentBar, InlineSuggestion, StudioPane } from './documentStudio/StudioPanels';
+import { applySuggestion, askAgent, exportMarkdownUrl, insertionPoint, locate, stageTone, studioUrl, type Studio, type Suggestion } from './documentStudio/studioApi';
 import { documentSourceHref, isWorkspaceDocument, readDocumentRecord, readWorkspaceDocument, updateWorkspaceDocument, type DocumentRecord, type WorkspaceDocument } from '../../lib/workDocuments';
 
 export default function DocumentRecordPage() {
@@ -111,25 +113,80 @@ function WorkspacePage({ page, onSaved }: { page: WorkspaceDocument; onSaved: ()
     try { await updateWorkspaceDocument(page.id, { title: next }); onSaved(); }
     catch (cause) { setProblem(cause instanceof Error ? cause.message : 'The page could not be renamed.'); }
   }
-  // No author line yet: createdBy is a user id, and an id is not a name (a directory lookup is the next slice).
-  return <Stack gap="md" data-testid="workspace-document-page">
-    <Inline justify="between" align="center" gap="md" wrap={false}>
-      <EditableHeading as="h1" size="lg" revealOnHover value={title} onCommit={next => void rename(next)} readOnly={!mayEdit} editLabel="Rename page" className="min-w-0 flex-1" data-testid="workspace-document-title" />
-      <Inline gap="sm" align="center" wrap={false}>
-        <DocumentSaveStatus state={save} />
-        {mayEdit && (writing
-          ? <Button size="sm" variant="secondary" onClick={() => { flush(); setWriting(false); }} data-testid="workspace-document-done">Done</Button>
-          : <Button size="sm" variant="secondary" onClick={() => setWriting(true)} data-testid="workspace-document-write">Write</Button>)}
+  // The studio (documentStudio/): the agent beside the page, review state in the side pane.
+  const navigate = useNavigate();
+  const studioRead = useFetch<Studio>(studioUrl(page.id));
+  const [studio, setStudio] = useState<Studio | null>(null);
+  useEffect(() => { if (studioRead.data) setStudio(studioRead.data); }, [studioRead.data]);
+  const [tab, setTab] = useState<'outline' | 'comments' | 'review' | 'history' | 'sources'>('outline');
+  const [selection, setSelection] = useState(''), [quote, setQuote] = useState<string | null>(null);
+  const [asking, setAsking] = useState(false);
+  const [suggestion, setSuggestion] = useState<{ value: Suggestion; range: { from: number; to: number } | null } | null>(null);
+  const body = useRef<HTMLElement>(null);
+  const capture = () => {
+    if (writing) return;
+    const picked = window.getSelection();
+    const text = picked && !picked.isCollapsed && body.current?.contains(picked.anchorNode) ? picked.toString().trim() : '';
+    setSelection(text);
+  };
+  const write = (next: string) => { setDraft(next); setChanges(n => n + 1); };
+  async function ask(instruction: string) {
+    setAsking(true); setProblem(null);
+    const range = selection ? locate(draft, selection) : null;
+    const source = range ? draft.slice(range.from, range.to) : '';
+    try {
+      const { suggestion: value } = await askAgent(page.id, { instruction, selection: source, markdown: draft });
+      setSuggestion({ value, range });
+    } catch (cause) { setProblem(cause instanceof Error ? cause.message : 'The agent could not answer. Try again.'); }
+    finally { setAsking(false); }
+  }
+  function accept() {
+    if (!suggestion) return;
+    write(applySuggestion(draft, suggestion.value, suggestion.range));
+    setSuggestion(null); setSelection(''); window.getSelection()?.removeAllRanges();
+    setTimeout(flush, 0);
+  }
+  // Where the suggestion is drawn: replacing its range, or after it (or before Sources when nothing was selected).
+  const split = suggestion ? (suggestion.value.mode === 'replace' && suggestion.range ? [suggestion.range.from, suggestion.range.to]
+    : (() => { const at = insertionPoint(draft, suggestion.range ? suggestion.range.to : null); return [at, at]; })()) : null;
+  const exportPdf = () => { window.print(); };
+  return <Inline gap="lg" align="start" wrap={false} className="min-w-0" data-testid="workspace-document-page">
+    <Stack gap="md" className="min-w-0 flex-1">
+      <Inline justify="between" align="center" gap="md" wrap={false}>
+        <EditableHeading as="h1" size="lg" revealOnHover value={title} onCommit={next => void rename(next)} readOnly={!mayEdit} editLabel="Rename page" className="min-w-0 flex-1" data-testid="workspace-document-title" />
+        <Inline gap="sm" align="center" wrap={false}>
+          {studio && <StatusPill tone={stageTone(studio.stage)} label={studio.stageLabel} data-testid="studio-stage" />}
+          <DocumentSaveStatus state={save} />
+          <DropdownMenu align="end" triggerLabel="Export and share" trigger={<span>Export</span>} data-testid="studio-export" sections={[{ items: [
+            { label: 'Markdown', description: 'Download the page as a .md file', onSelect: () => { window.location.href = exportMarkdownUrl(page.id); } },
+            { label: 'PDF', description: 'Print the page, then save as PDF', onSelect: exportPdf },
+            ...(studio ? [{ label: 'Make a deck from this', description: 'Open the deck builder with this page as its source', onSelect: () => navigate(studio.deckHref) }] : []),
+          ] }]} />
+          {mayEdit && (writing
+            ? <Button size="sm" variant="secondary" onClick={() => { flush(); setWriting(false); }} data-testid="workspace-document-done">Done</Button>
+            : <Button size="sm" variant="secondary" onClick={() => setWriting(true)} data-testid="workspace-document-write">Write</Button>)}
+        </Inline>
       </Inline>
-    </Inline>
-    {problem && <InlineAlert tone="error">{problem}</InlineAlert>}
-    {writing
-      ? <Textarea aria-label="Page body (Markdown)" value={draft} onChange={event => { setDraft(event.target.value); setChanges(n => n + 1); }} autoResize minRows={12} placeholder="Write the page in Markdown…" data-testid="workspace-document-body" />
-      : draft.trim()
-        ? <MarkdownView markdown={draft} data-testid="workspace-document-view" />
-        : <T size="sm" tone="secondary" data-testid="workspace-document-empty">{mayEdit ? 'Nothing written yet. Write opens the page.' : 'Nothing written yet.'}</T>}
-    <MetaLine size="sm" tone="secondary" items={['Page', `edited ${relativeTime(page.updatedAt)}`]} data-testid="workspace-document-meta" />
-  </Stack>;
+      {problem && <InlineAlert tone="error">{problem}</InlineAlert>}
+      {!writing && <AgentBar selection={selection} busy={asking} disabled={!mayEdit || !!suggestion} onAsk={instruction => void ask(instruction)}
+        onComment={() => { setQuote(selection); setTab('comments'); }} />}
+      {writing
+        ? <Textarea aria-label="Page body (Markdown)" value={draft} onChange={event => write(event.target.value)} autoResize minRows={12} placeholder="Write the page in Markdown…" data-testid="workspace-document-body" />
+        : draft.trim() || suggestion
+          ? <Stack ref={body} gap="sm" onMouseUp={capture} onKeyUp={capture} data-testid="workspace-document-view">
+            {split && suggestion ? <>
+              {draft.slice(0, split[0]).trim() && <MarkdownView markdown={draft.slice(0, split[0])} />}
+              <InlineSuggestion suggestion={suggestion.value} onAccept={accept} onReject={() => setSuggestion(null)} />
+              {draft.slice(split[1]).trim() && <MarkdownView markdown={draft.slice(split[1])} />}
+            </> : <MarkdownView markdown={draft} />}
+          </Stack>
+          : <T size="sm" tone="secondary" data-testid="workspace-document-empty">{mayEdit ? 'Nothing written yet. Write opens the page, or ask the agent to continue from here.' : 'Nothing written yet.'}</T>}
+      <MetaLine size="sm" tone="secondary" items={['Page', `edited ${relativeTime(page.updatedAt)}`, studio?.projectName ?? null]} data-testid="workspace-document-meta" />
+    </Stack>
+    {studio && <StudioPane documentId={page.id} markdown={draft} studio={studio} mayEdit={!!mayEdit} pendingQuote={quote} tab={tab} onTab={setTab}
+      onStudio={next => setStudio(current => current ? { ...current, ...next } : next)} onMarkdown={next => { write(next); setTimeout(flush, 0); }}
+      onRestored={() => { onSaved(); studioRead.refresh(); }} onClearQuote={() => setQuote(null)} />}
+  </Inline>;
 }
 
 // A whiteboard written in an initiative (the Docs tab's New › Whiteboard,

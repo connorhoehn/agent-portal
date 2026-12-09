@@ -18,6 +18,8 @@ import { createInitiativeRecordingsClient, readInitiativeRecordings, type Record
 import { RECORDING_CHANGED_EVENT } from '../../components/recordings/recordingEvents';
 import { useRecordingRead } from '../../components/recordings/useRecordingRead';
 import { recordingIsProcessing, recordingProcessingLabel } from '../../components/recordings/recordingState';
+import { StartDocument } from '../iq/documentStudio/StartDocument';
+import { projectStudioUrl, type StudioRow } from '../iq/documentStudio/studioApi';
 
 type FileRow = { id: string; title: string; kind: 'document' | 'presentation' | 'recording'; detail: string; href?: string; recordingId?: string };
 type Read = { files: FileRow[]; recordings: RecordingPage | null; pending: boolean; failures: string[]; canWritePages: boolean };
@@ -50,7 +52,8 @@ function Files({ projectId, projectName, itemIds, workspaceHref, onOpenRecording
     catch (cause) { toastError(null, kind === 'whiteboard' ? 'Could not create the whiteboard' : 'Could not create the document', cause instanceof Error ? cause.message : 'Try again.'); }
     finally { setCreating(false); }
   };
-  const [view, setView] = useState<FileView>('cards');
+  const [view, setView] = useState<FileView>('list');
+  const [starting, setStarting] = useState(false);
   const [kind, setKind] = useState('all');
   const [query, setQuery] = useState('');
   const [refresh, setRefresh] = useState(0);
@@ -62,7 +65,8 @@ function Files({ projectId, projectName, itemIds, workspaceHref, onOpenRecording
   // (once per page for the demo identity, whose every role is switchable: lib/usePageSwitchOffer.ts).
   const switchTo = usePageSwitchOffer(session, 'add files', !read.pending && !read.canWritePages && !read.failures.includes('Pages'));
   const newMenu: DropdownMenuSection[] = [{ items: [
-    ...(choices.includes('document') ? [{ label: 'Document', description: 'A page written in this initiative; opens so you can write it', onSelect: () => void newDocument('page') }] : []),
+    ...(choices.includes('document') ? [{ label: 'Document with the agent', description: 'Say what to write or pick a template; the agent drafts it from this initiative', onSelect: () => setStarting(true) },
+      { label: 'Blank document', description: 'A page written in this initiative; opens so you can write it', onSelect: () => void newDocument('page') }] : []),
     ...(choices.includes('whiteboard') ? [{ label: 'Whiteboard', description: 'A canvas drawn in this initiative; opens so you can sketch it', onSelect: () => void newDocument('whiteboard') }] : []),
     ...(mayDeck ? [{ label: 'Presentation', description: 'A status deck built from this initiative', onSelect: () => navigate(initiativeDeckPaths.newPage(projectId)) }] : []),
   ] }];
@@ -98,9 +102,13 @@ function Files({ projectId, projectName, itemIds, workspaceHref, onOpenRecording
     // Pages written here (New › Document), newest edit first; they open on their own page. The same read
     // answers whether this persona writes pages here (G56 `canWrite`).
     const pages = async (): Promise<{ rows: FileRow[]; canWrite: boolean }> => {
-      const body: unknown = await get(`/api/graph/projects/${encodeURIComponent(projectId)}/workspace-documents`);
+      const [body, studio] = await Promise.all([get(`/api/graph/projects/${encodeURIComponent(projectId)}/workspace-documents`) as Promise<unknown>,
+        (get(projectStudioUrl(projectId)) as Promise<{ studio: Record<string, StudioRow> }>).catch(() => ({ studio: {} as Record<string, StudioRow> }))]);
+      // The studio's stage, open comments and reviewers beside each page (documentStudio/).
+      const stageOf = (id: string) => { const row = studio.studio[id]; if (!row) return [];
+        return [row.stageLabel, row.openComments ? `${row.openComments} open ${row.openComments === 1 ? 'comment' : 'comments'}` : '', row.reviewers.length ? `review: ${row.reviewers.join(', ')}` : ''].filter(Boolean); };
       return { canWrite: readCanWrite(body), rows: readWorkspaceDocuments(body, projectId)
-        .map(doc => ({ id: `document:${doc.id}`, title: doc.title ?? doc.id, kind: 'document', detail: `${doc.kind === 'whiteboard' ? 'Whiteboard' : 'Page'} · edited ${relativeTime(doc.updatedAt)}`, href: doc.href })) };
+        .map(doc => ({ id: `document:${doc.id}`, title: doc.title ?? doc.id, kind: 'document', detail: [doc.kind === 'whiteboard' ? 'Whiteboard' : 'Page', ...(doc.kind === 'whiteboard' ? [] : stageOf(doc.id)), `edited ${relativeTime(doc.updatedAt)}`].join(' · '), href: doc.href })) };
     };
     const decks = async (): Promise<FileRow[]> => {
       const rows: InitiativeDeckSummary[] = await get(initiativeDeckPaths.list(projectId));
@@ -147,6 +155,7 @@ function Files({ projectId, projectName, itemIds, workspaceHref, onOpenRecording
       {switchTo && <Button size="sm" variant="secondary" data-testid="initiative-files-switch-role"
         onClick={() => { void setRole(switchTo.role).catch((err: unknown) => toastError(null, 'Could not switch role', err instanceof Error ? err.message : 'Try again.')); }}>{switchTo.label}</Button>}
     </FileToolbar>
+    {starting && <StartDocument projectId={projectId} projectName={projectName} onClose={() => setStarting(false)} />}
     {/* Why New is disabled: a line under the toolbar, not a cell squeezing the search box. */}
     {showNewFileHint({ capabilitiesReady, pending, choices }) && <T size="xs" tone="secondary" wrap data-testid="initiative-files-new-hint">{NEW_FILE_DENIED_HINT}</T>}
     {failures.length > 0 && <InlineAlert tone="warning">{failures.join(', ')} could not be read. Other available files are shown. Use Refresh to retry.</InlineAlert>}
