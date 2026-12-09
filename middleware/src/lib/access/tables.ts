@@ -209,6 +209,18 @@ export async function initAccessStore(cfg: AccessStoreConfig = accessStoreConfig
   }
 }
 
+let retrying: Promise<void> | null = null;
+/**
+ * Try the configured store again after a failed boot (D-11): the health probe calls this while Access is
+ * unavailable, so Access comes back when its table does instead of answering 503 until a restart. One attempt
+ * at a time; resolves when that attempt ends, whatever its outcome (accessStoreUnavailable() says which).
+ */
+export function retryAccessStore(cfg: AccessStoreConfig = accessStoreConfig()): Promise<void> {
+  if (!unavailable || durable) return Promise.resolve();
+  retrying ??= initAccessStore(cfg).finally(() => { retrying = null; });
+  return retrying;
+}
+
 /** A provider write happened (no-op on the mock). */
 export function noteAccessWrite(): void { durable?.noteWrite(); }
 /** The write sequence a route settles from (0 on the mock). */

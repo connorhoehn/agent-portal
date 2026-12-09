@@ -5,6 +5,13 @@
 // datastore stays healthy; a slow probe is bounded so health never hangs.
 jest.mock('../../config.js', () => ({ config: { region: 'us-east-1', auth: { sessionSigningSecretArn: '' }, cognito: {}, mock: { aurora: true } } }));
 jest.mock('../../providers/aurora.js', () => ({ exec: jest.fn() }));
+// D-11: the Access target reads the store Access actually serves from.
+const accessState: { unavailable: string | null; retry: jest.Mock } = { unavailable: null, retry: jest.fn(async () => undefined) };
+jest.mock('../access/tables.js', () => ({
+  accessStoreUnavailable: () => accessState.unavailable,
+  retryAccessStore: (...a: unknown[]) => accessState.retry(...a),
+}));
+import { DynamoDBClient, GetItemCommand } from '@aws-sdk/client-dynamodb';
 import type { Request, Response } from 'express';
 import { createHealthHandler } from '../health-handler.js';
 import { createHealthProbe } from '../health-probe.js';
@@ -88,5 +95,65 @@ describe('a slow probe is bounded', () => {
     expect(probe.snapshot()).toMatchObject({ ok: false, error: 'CheckPending' });
     expect(await probe.check()).toEqual({ ok: false, error: 'timed out after 50ms' });
     expect(probe.snapshot()).toMatchObject({ ok: false, error: 'timed out after 50ms', refreshing: false });
+  });
+});
+
+describe('the Access target reflects the store Access uses (D-11)', () => {
+  let send: jest.SpyInstance;
+  beforeEach(() => {
+    accessState.unavailable = null;
+    accessState.retry = jest.fn(async () => undefined);
+    send = jest.spyOn(DynamoDBClient.prototype, 'send').mockImplementation(async () => ({}) as never);
+  });
+  afterEach(() => send.mockRestore());
+  const accessTarget = () => configuredDatastores({ ACCESS_STORE: 'dynamo', ACCESS_TABLE: 'acc' }, true)[0]!;
+
+  it('reads the table on the data plane (GetItem), not DescribeTable', async () => {
+    await accessTarget().check();
+    expect(send).toHaveBeenCalledTimes(1);
+    const cmd = send.mock.calls[0]![0] as GetItemCommand;
+    expect(cmd).toBeInstanceOf(GetItemCommand);
+    expect(cmd.input).toEqual({ TableName: 'acc', Key: { PK: { S: 'HEALTH' }, SK: { S: 'probe' } } });
+    expect(accessState.retry).not.toHaveBeenCalled();
+  });
+
+  it('a table that answers while Access failed at boot retries the load, and stays red until it succeeds', async () => {
+    accessState.unavailable = 'boot read failed';
+    await expect(probeDatastores([accessTarget()])).resolves.toEqual({ ok: false, error: 'access table acc: Access store not loaded: boot read failed' });
+    expect(accessState.retry).toHaveBeenCalledTimes(1);
+    accessState.retry = jest.fn(async () => { accessState.unavailable = null; });
+    await expect(probeDatastores([accessTarget()])).resolves.toEqual({ ok: true });
+  });
+});
+
+describe('each answer is current, not one poll behind (D-11)', () => {
+  it('current() refreshes a stale verdict before answering; a fresh one is answered from the cache', async () => {
+    let up = true;
+    const run = jest.fn(async () => (up ? { ok: true } : { ok: false, error: 'down' }));
+    const probe = createHealthProbe(0, run, () => 'x', 50);
+    expect(await probe.current()).toMatchObject({ ok: true });
+    up = false;
+    // snapshot() would still say ok (the previous poll); current() says what is true now.
+    expect(await probe.current()).toMatchObject({ ok: false, error: 'down' });
+    const cached = createHealthProbe(60_000, run, () => 'x', 50);
+    await cached.current(); await cached.current();
+    expect(run).toHaveBeenCalledTimes(3);
+  });
+
+  it('current() is bounded by the probe timeout, so /health cannot hang', async () => {
+    const probe = createHealthProbe(10_000, () => new Promise(() => undefined), () => 'never used', 30);
+    expect(await probe.current()).toMatchObject({ ok: false, error: 'timed out after 30ms' });
+  });
+
+  it('the handler awaits an async reader before answering', async () => {
+    const handler = createHealthHandler({
+      readRealtime: () => ({ ready: true }), readAws: () => ({ ok: true, checkedAt: Date.now() }),
+      readDatastore: async () => ({ ok: false, error: 'access table acc: unreachable', checkedAt: Date.now() }),
+      mocks: { aurora: false }, region: 'us-east-1', profile: 'local-ephemeral', strict: true,
+    });
+    const out: { code?: number } = {};
+    const res = { set: () => res, status: (c: number) => { out.code = c; return res; }, json: () => res } as unknown as Response;
+    await handler({ socket: { remoteAddress: '127.0.0.1' }, headers: {} } as unknown as Request, res);
+    expect(out.code).toBe(503);
   });
 });

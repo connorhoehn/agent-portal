@@ -8,7 +8,8 @@ const MAX_AGE_MS = { awsCredentials: 180_000, datastore: 60_000, jobSchema: Numb
 export function createHealthHandler(options: {
   readRealtime: () => { ready?: boolean };
   readAws: () => HealthProbeSnapshot;
-  readDatastore: () => HealthProbeSnapshot;
+  /** Sync (the cached snapshot) or async (a bounded fresh probe, so the answer is not one poll behind). */
+  readDatastore: () => HealthProbeSnapshot | Promise<HealthProbeSnapshot>;
   /** Whether agent_jobs carries the attempt-fencing columns (C7). */
   readJobSchema?: () => HealthProbeSnapshot;
   /** Message-queue readiness; omitted when pipeline queues are in-process. */
@@ -29,7 +30,17 @@ export function createHealthHandler(options: {
   strict?: boolean;
 }) {
   const profile = options.profile ?? 'local-ephemeral';
-  return (req: Request, res: Response): void => {
+  // A sync reader answers in the same tick (the tests and /api/health's cached read); an async one (the bounded
+  // fresh probe) is awaited first. The probe never rejects.
+  return (req: Request, res: Response): void | Promise<void> => {
+    // A lost router lease answers 503 before any dependency is probed (answer() checks it first).
+    if (options.readRealtime().ready === false) { answer(req, res, { ok: false, error: 'not probed' }); return; }
+    const datastore = options.readDatastore();
+    if (datastore instanceof Promise) return datastore.then((d) => answer(req, res, d));
+    answer(req, res, datastore);
+  };
+
+  function answer(req: Request, res: Response, datastore: HealthProbeSnapshot): void {
     // /health answers before any auth (the load balancer's check). Its
     // diagnostics (profile, mocks, region, probe errors) go only to a loopback
     // caller or a signed-cookie session (never the demo fallback); anyone else gets the verdict alone, with
@@ -49,7 +60,7 @@ export function createHealthHandler(options: {
       send(503, { status: 'degraded', ...base });
       return;
     }
-    const awsCredentials = options.readAws(), datastore = options.readDatastore();
+    const awsCredentials = options.readAws();
     const durable = profile === 'durable';
     const capabilities: Record<string, DependencyVerdict> = {};
     const judge = (name: keyof typeof MAX_AGE_MS, snapshot: HealthProbeSnapshot | undefined, missing: string) => {
@@ -74,7 +85,7 @@ export function createHealthHandler(options: {
         && Object.values(capabilities).every(c => c.ok);
     send(unavailable ? 503 : 200, { status: healthy ? 'ok' : 'degraded',
       ...(failed.length ? { failed } : {}), ...base, awsCredentials, datastore, capabilities });
-  };
+  }
 }
 
 /** 127.0.0.0/8, ::1, or either written as an IPv4-mapped IPv6 address. */

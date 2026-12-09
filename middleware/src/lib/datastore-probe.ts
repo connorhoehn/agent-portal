@@ -15,11 +15,12 @@
 // Cached like the credential probe: a health poll every few seconds must not
 // turn into a Data API call every few seconds.
 
-import { DescribeTableCommand, type DynamoDBClient } from '@aws-sdk/client-dynamodb';
+import { GetItemCommand, type DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { exec } from '../providers/aurora.js';
 import { config } from '../config.js';
 import { createHealthProbe } from './health-probe.js';
 import { accessStoreConfig, createAccessDynamoClient } from './access/store-dynamo.js';
+import { accessStoreUnavailable, retryAccessStore } from './access/tables.js';
 import { createRunbookDynamoClient, runbookStoreConfig } from './runbooks/store-dynamo.js';
 import { createDesignReviewDynamoClient, designReviewStoreConfig } from './design-reviews/store-dynamo.js';
 
@@ -81,13 +82,26 @@ export interface DatastoreTarget {
 export function configuredDatastores(env: NodeJS.ProcessEnv = process.env, mockAurora: boolean = config.mock.aurora): DatastoreTarget[] {
   const targets: DatastoreTarget[] = [];
   if (!mockAurora) targets.push({ name: 'Aurora', check: async () => { await exec('SELECT 1'); }, summarize });
-  const table = (name: string, client: () => DynamoDBClient, tableName: string): DatastoreTarget => {
+  // A data-plane read (GetItem of a key no store writes), not DescribeTable: the table existing says nothing about
+  // whether this task may read it. All three tables key on PK/SK.
+  const table = (name: string, client: () => DynamoDBClient, tableName: string, before?: () => Promise<void>): DatastoreTarget => {
     let c: DynamoDBClient | undefined;
     return { name: `${name} table ${tableName}`, summarize: summarizeDynamo,
-      check: async () => { c ??= client(); await c.send(new DescribeTableCommand({ TableName: tableName })); } };
+      check: async () => {
+        c ??= client();
+        await c.send(new GetItemCommand({ TableName: tableName, Key: { PK: { S: 'HEALTH' }, SK: { S: 'probe' } } }));
+        await before?.();
+      } };
   };
   const access = accessStoreConfig(env);
-  if (access.store === 'dynamo') targets.push(table('access', () => createAccessDynamoClient(access), access.table));
+  // Access is healthy only when the tables Access serves from are loaded: a store unreadable at boot is retried here
+  // (the probe's bound keeps /health from waiting on it), and health stays red until that retry succeeds.
+  if (access.store === 'dynamo') targets.push(table('access', () => createAccessDynamoClient(access), access.table, async () => {
+    if (!accessStoreUnavailable()) return;
+    await retryAccessStore(access);
+    const still = accessStoreUnavailable();
+    if (still) throw new Error(`Access store not loaded: ${still}`);
+  }));
   const runbooks = runbookStoreConfig(env);
   if (runbooks.store === 'dynamo') targets.push(table('runbook', () => createRunbookDynamoClient(runbooks), runbooks.table));
   const reviews = designReviewStoreConfig(env);
@@ -111,6 +125,11 @@ export async function checkDatastore(): Promise<DatastoreStatus> {
 
 export function readDatastoreStatus() {
   return targets.length === 0 ? { ok: true } : probe.snapshot();
+}
+
+/** The verdict as of this request: a stale cache is refreshed first, bounded by DATASTORE_PROBE_TIMEOUT_MS (D-11). */
+export async function currentDatastoreStatus() {
+  return targets.length === 0 ? { ok: true } : probe.current();
 }
 
 /** Test hook — drop the cached verdict. */

@@ -41,13 +41,26 @@ export function createHealthProbe(
     return work;
   }
 
+  function view(): HealthProbeSnapshot {
+    if (!cached) return { ok: false, error: 'CheckPending', refreshing: true };
+    return { ...cached.status, checkedAt: cached.checkedAt,
+      refreshing: !!pending, stale: Date.now() - cached.checkedAt >= ttlMs };
+  }
+
   return {
     check,
     snapshot(): HealthProbeSnapshot {
       void check();
-      if (!cached) return { ok: false, error: 'CheckPending', refreshing: true };
-      return { ...cached.status, checkedAt: cached.checkedAt,
-        refreshing: !!pending, stale: Date.now() - cached.checkedAt >= ttlMs };
+      return view();
+    },
+    /**
+     * The verdict as of now: a fresh cached one as is, otherwise this request
+     * waits for the refresh (bounded by `timeoutMs`) instead of answering with
+     * the previous poll's. Never rejects.
+     */
+    async current(): Promise<HealthProbeSnapshot> {
+      await check();
+      return view();
     },
     reset(): void { generation++; cached = undefined; pending = undefined; },
   };

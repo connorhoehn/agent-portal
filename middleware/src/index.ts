@@ -112,7 +112,7 @@ import { startJobDispatcher } from './lib/job-dispatcher.js';
 import { startMockBotRunner } from './lib/mock-bot-runner.js';
 import { runAllSweeps } from './providers/org-sweeps.js';
 import { readAwsCredentialsStatus } from './lib/aws-creds-probe.js';
-import { readDatastoreStatus } from './lib/datastore-probe.js';
+import { currentDatastoreStatus } from './lib/datastore-probe.js';
 import { createHealthHandler, livezHandler } from './lib/health-handler.js';
 import { createHealthProbe } from './lib/health-probe.js';
 import { resolveRuntimeProfile, validateRuntimeProfile } from './lib/runtime-profile.js';
@@ -268,7 +268,7 @@ const queueProbe = inProcessQueue() ? null : createHealthProbe(15_000, async () 
 }, (error) => `message-queue not ready: ${error instanceof Error ? error.message.split('\n')[0]?.slice(0, 120) : 'unknown'}`);
 const healthOptions = { readRealtime: () => realtimeGatewayStatus(),
   readAws: () => Object.values(config.mock).every(Boolean) ? { ok: true } : readAwsCredentialsStatus(),
-  readDatastore: readDatastoreStatus, readJobSchema: jobSchemaProbe.snapshot,
+  readDatastore: currentDatastoreStatus, readJobSchema: jobSchemaProbe.snapshot,
   ...(queueProbe ? { readQueue: queueProbe.snapshot } : {}),
   profile: runtimeProfile.profile, mocks: config.mock, region: config.region, insecureDevMode: insecureDev };
 // /health is the load balancer's and the deploy's readiness check: a
