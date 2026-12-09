@@ -27,9 +27,10 @@ jest.mock('@aws-sdk/client-bedrock-agent', () => ({
 }));
 
 jest.mock('../aurora.js', () => ({ exec: jest.fn() }));
+jest.mock('../../lib/search-index/writes.js', () => ({ noteSearchWrite: jest.fn(async () => undefined) }));
 
 import { exec } from '../aurora.js';
-import { listAssets, getAsset, relatedAssets } from '../prompt-library.js';
+import { listAssets, getAsset, relatedAssets, retireStatements, restoreStatement, setAssetRetired } from '../prompt-library.js';
 
 const auroraExec = exec as unknown as jest.Mock;
 
@@ -249,5 +250,51 @@ describe('relatedAssets over live data', () => {
 
     const related = await relatedAssets('lib-eval-1');
     expect(related.some((r) => r.asset.id === 'lib-eval-2')).toBe(true);
+  });
+});
+
+// ─── D-3: retire and restore on SQL keep each version's status ─────────────
+
+describe('retire and restore statements (SQL path)', () => {
+  it('retire keeps each version\'s status before marking it, and never re-marks a retired one', () => {
+    const [mark, add] = retireStatements('lib-custom-prompt', 'evaluator');
+    expect(mark!.sql).toMatch(/SET status_before_retire = lifecycle_status, lifecycle_status = 'retired'/);
+    expect(mark!.sql).toMatch(/WHERE prompt_id = :id AND lifecycle_status <> 'retired'/);
+    expect(mark!.parameters).toEqual([{ name: 'id', value: { stringValue: 'lib-custom-prompt' } }]);
+    // A prompt with no meta row gets one DRAFT row carrying the mark; a governed one gets nothing.
+    expect(add!.sql).toMatch(/WHERE NOT EXISTS \(SELECT 1 FROM observability.prompt_version_meta WHERE prompt_id = :id\)/);
+    expect(add!.sql).toMatch(/ON CONFLICT \(prompt_id, version\) DO NOTHING/);
+    expect(add!.parameters).toEqual([
+      { name: 'id', value: { stringValue: 'lib-custom-prompt' } },
+      { name: 'kind', value: { stringValue: 'evaluator' } },
+    ]);
+  });
+
+  it('restore puts back the kept status, falling back to draft/published only when none was kept', () => {
+    const st = restoreStatement('lib-custom-prompt');
+    expect(st.sql).toMatch(/lifecycle_status = COALESCE\(status_before_retire, CASE WHEN version = 'DRAFT' THEN 'draft' ELSE 'published' END\)/);
+    expect(st.sql).toMatch(/status_before_retire = NULL/);
+    expect(st.sql).toMatch(/WHERE prompt_id = :id AND lifecycle_status = 'retired'/);
+    expect(st.parameters).toEqual([{ name: 'id', value: { stringValue: 'lib-custom-prompt' } }]);
+  });
+
+  it('every placeholder a statement names is bound, and nothing else', () => {
+    for (const st of [...retireStatements('p', 'prompt'), restoreStatement('p')]) {
+      const named = new Set([...st.sql.matchAll(/(?<!:):([a-z_]+)/g)].map((m) => m[1]));
+      expect(new Set(st.parameters.map((p) => p.name))).toEqual(named);
+    }
+  });
+
+  it('setAssetRetired sends exactly those statements in live mode', async () => {
+    bedrockSend.mockImplementation(() => onePage([promptSummary()]));
+    auroraExec.mockImplementation(async (sql: string) => (/^\s*SELECT/i.test(sql) ? [metaRow()] : []));
+    await setAssetRetired('lib-custom-prompt', true);
+    const writes = auroraExec.mock.calls.filter(([sql]) => !/^\s*SELECT/i.test(sql as string));
+    expect(writes.map(([sql, params]) => ({ sql, parameters: params })))
+      .toEqual(retireStatements('lib-custom-prompt', 'prompt').map((st, i) => (i === 1 ? { ...st, parameters: writes[1]![1] } : st)));
+    auroraExec.mockClear();
+    await setAssetRetired('lib-custom-prompt', false);
+    const restore = auroraExec.mock.calls.filter(([sql]) => !/^\s*SELECT/i.test(sql as string));
+    expect(restore).toEqual([[restoreStatement('lib-custom-prompt').sql, restoreStatement('lib-custom-prompt').parameters]]);
   });
 });

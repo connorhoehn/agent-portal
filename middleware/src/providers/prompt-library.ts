@@ -473,27 +473,53 @@ export async function renameAsset(id: string, name: string): Promise<LibraryAsse
   return asset;
 }
 
+type SqlParam = { name: string; value: { stringValue: string } };
+export interface SqlStatement { sql: string; parameters: SqlParam[] }
+
+/**
+ * Retire on SQL, as two statements: mark every version that is not already
+ * retired, keeping its status in `status_before_retire`; then, for a prompt
+ * with no meta row at all (a Studio prompt never governed), add a DRAFT row
+ * carrying the mark. Re-retiring touches nothing, so the kept status is never
+ * overwritten with 'retired'.
+ */
+export function retireStatements(id: string, kind: string): SqlStatement[] {
+  const idParam: SqlParam = { name: 'id', value: { stringValue: id } };
+  return [
+    {
+      sql: `UPDATE observability.prompt_version_meta
+               SET status_before_retire = lifecycle_status, lifecycle_status = 'retired'
+             WHERE prompt_id = :id AND lifecycle_status <> 'retired'`,
+      parameters: [idParam],
+    },
+    {
+      sql: `INSERT INTO observability.prompt_version_meta (prompt_id, version, kind, lifecycle_status)
+            SELECT :id, 'DRAFT', :kind, 'retired'
+             WHERE NOT EXISTS (SELECT 1 FROM observability.prompt_version_meta WHERE prompt_id = :id)
+            ON CONFLICT (prompt_id, version) DO NOTHING`,
+      parameters: [idParam, { name: 'kind', value: { stringValue: kind } }],
+    },
+  ];
+}
+
+/** Restore on SQL: each retired version gets back the status it had; one retired before that was kept falls back to draft/published. */
+export function restoreStatement(id: string): SqlStatement {
+  return {
+    sql: `UPDATE observability.prompt_version_meta
+             SET lifecycle_status = COALESCE(status_before_retire, CASE WHEN version = 'DRAFT' THEN 'draft' ELSE 'published' END),
+                 status_before_retire = NULL
+           WHERE prompt_id = :id AND lifecycle_status = 'retired'`,
+    parameters: [{ name: 'id', value: { stringValue: id } }],
+  };
+}
+
 export async function setAssetRetired(id: string, retired: boolean): Promise<LibraryAsset> {
   if (config.mock.aurora) {
     if (!mockSetAssetRetired(id, retired)) throw new AssetNotFound(id);
   } else {
     if (!(await getAsset(id))) throw new AssetNotFound(id);
-    const param = [{ name: 'id', value: { stringValue: id } }];
-    if (retired) {
-      const updated = await auroraExec(
-        `UPDATE observability.prompt_version_meta SET lifecycle_status = 'retired' WHERE prompt_id = :id RETURNING prompt_id`, param);
-      if (!updated.length) {
-        await auroraExec(
-          `INSERT INTO observability.prompt_version_meta (prompt_id, version, kind, lifecycle_status) VALUES (:id, 'DRAFT', :kind, 'retired')`,
-          [...param, { name: 'kind', value: { stringValue: inferredKind(id) } }]);
-      }
-    } else {
-      // The retired mark carries no memory of the status before it: a published version comes back published, the draft a draft.
-      await auroraExec(
-        `UPDATE observability.prompt_version_meta
-            SET lifecycle_status = CASE WHEN version = 'DRAFT' THEN 'draft' ELSE 'published' END
-          WHERE prompt_id = :id AND lifecycle_status = 'retired'`, param);
-    }
+    const statements = retired ? retireStatements(id, inferredKind(id)) : [restoreStatement(id)];
+    for (const st of statements) await auroraExec(st.sql, st.parameters);
   }
   // Retired leaves Search; restored comes back (lib/search-index/orgiq.ts projects only assets on the shelf).
   await noteSearchWrite({ type: 'asset', id });
