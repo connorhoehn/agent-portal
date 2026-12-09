@@ -4,7 +4,7 @@ First written 25 November 2026 after a read-only sweep of the portal and every r
 
 Keeping it: when a row is done, delete it and name the row id in the commit message. When something new turns up, add a row with its evidence. Sizes are S (an hour or two), M (a day), L (several days).
 
-## Where things stand (8 December, after the audit)
+## Where things stand (8 December, at the wrap-up)
 
 - **The whole app was audited on 30 November** ([the audit](audits/app-gap-audit-2026-11-30.md)): six tenants walked as their users, authority and money tested at the API, the code read for what cannot leave the mock, and the public repositories scanned. It found 436 gaps, 4 of them blockers and 131 majors. The audit's top document lists what has been fixed since.
 - **All four blockers are fixed,** and so are the trust and money findings: budgets and their brake read the spend ledger, a revoked grant is refused at the next request, the registry and the wide reads are scoped, local compute keeps a machine's jobs to their people, and the smaller authority gaps are tightened. One finding stays withheld until the owner supplies a CI token (P-21).
@@ -14,8 +14,16 @@ Keeping it: when a row is done, delete it and name the row id in the commit mess
 - **What is left beyond the audit is mostly large or the owner's:** Pipelines cannot author a definition (PL-2), the prompt-eval runner and the cloud tables are not built (P-23), and Milo's remaining rows wait on timing decisions and the films (M-1, M-4, M-6, M-7).
 - **Dependencies:** the portal vendors ui-components 2.562.1 and realtime-modules 0.162.0 as tarballs; 2.562.1 is the first ui-components release whose publish gate passed (AU-9).
 - **The audit's four blockers and its schema, gate and library rows were fixed and merged the same night** (AU-1 to AU-5, AU-8, AU-9), without a second review: the owner asked for big feature steps over hardening. Each row says what is left.
-- **Nine feature lanes started on the night of 8 December,** each a large step in one area: decks, Milo around a meeting, money and budgets, documents, the Agent library, Candidates, Pipelines, Social and Work.
-- **61 rows are open** (8 December, night).
+- **The night of 8 December was one large step in each area, built on the mock and typechecked only:** no tests were written, no suite or walk was run, nothing was reviewed, and no new page was loaded in a browser. What landed, each with its "left" list in its row:
+  - **Work:** the composer takes several changes in one instruction, drives the sprint board and decisions, refines a waiting proposal by follow-up, and applies all or nothing with undo (CO-2, W-13).
+  - **Pipelines:** an author writes, changes, dry-runs and promotes a workflow from the composer (PL-2). **Social:** notification links, the notice when a call recording is shared, former members named as that (S-10, AU-13).
+  - **Milo around a meeting:** scheduled meetings with Milo invited ahead of time, Milo joining on its own, a running list of decisions, actions and questions, minutes, and a Meetings page (A-6, M-6). The demo film is `docs/milo-meetings-film-report.md`.
+  - **Money:** Budgets overview with the bots' floor and the discretionary remainder, allocation in words, My spend, and a "what we can still fund" view (MO-1).
+  - **Documents:** in an initiative's Files, drafting from an instruction or a template, suggestions accepted in the text, comments, review requests, versions, export (DOC-1).
+  - **Agent library:** an asset page with authoring, a playground, evals, release and usage (W-7). **Candidates:** opening health, the debrief's agreement view, Milo's drafts (C-42 to C-44), and a panelist no longer learns whether the lead has submitted (AU-16).
+  - **Decks:** several edits in one instruction as one card, a Sources slide, and the core of a drafter that turns any source into designed slides, which nothing calls yet (K-1). ui-components 2.563.0 (pictures edited on the slide) is on the library's `main`, not tagged and not adopted here.
+  - **Server side only, no pages yet:** Access's system resources, decision rules and break-glass (AC-7); Assessment's review desk, rubric and rule previews, trends and feedback drafts (AS-1).
+- **68 rows are open** (8 December, at the wrap-up).
 
 ## Closed since the first sweep
 
@@ -43,11 +51,16 @@ The owner asked for these to be decided rather than held for review. Each is rec
 
 ## Next, in order
 
-1. **The audit's blockers and the red CI** (AU-1, AU-2, AU-4, AU-5): nothing else merges ahead of them. CI on GitHub is the judge: a push waits for the previous push's run.
-2. **The rest of the audit's fixes** (AU-3, AU-6 to AU-9), then the second audit pass over what was not reached (AU-15) and the walks owed for deleted rows (AU-12).
-3. **Ledger rows as before,** one at a time, under the merge rules in the audit's last section. Run both learning-loop walks (`journey:learning-loop`, `journey:value-sweep`) before pushing any change to runbooks, runs or the mock's run seed.
-4. **Milo (M-1, M-4, then M-6):** the owner's timing decisions, then the films.
-5. **Proof against real things:** a database for the SQL written on 8 December (AU-8), DynamoDB Local for the durable stores (AU-5), a real gateway for the panel member's admit (C-1).
+Written at the wrap-up of 8 December. The owner's direction for this stretch: large feature steps, fixed locally; tests, reviews and CI only when asked.
+
+1. **Look at it in a browser.** Nothing merged on the night of 8 December was loaded on screen. Walk each area's new pages once at 1440 and fix what is broken there: the Meetings page and the call's notes pane first (the film shows them), then Budgets and My spend (MO-1), Files and the document page (DOC-1), the Agent library asset page (W-7), the opening's Health tab and the debrief (C-42, C-43), Pipelines' workflow pages (PL-2), and Work's proposal cards (CO-2).
+2. **Put the server-side work on screen:** Assessment's review desk, trends and rubric composer (AS-1); Access's resources, rules, break-glass and answers (AC-7).
+3. **Finish the half-steps.** A deck from any source: the readers, one store and router, and the action on each source page; then adopt ui-components 2.563.0 (re-pin, pass `slideRegions` and `onPictureAdd`) (K-1). Planning by instruction in Work: creating with undo, sprint planning, scored references, bulk changes (CO-2 lists the routes it needs). Milo's leftovers (A-6). The Candidates loop walked end to end and the candidate's own pages (C-1).
+4. **Give the composers a model.** Every instruction path built on 8 December maps fixed phrasings: money, document drafts, Agent library drafting, Access rules, Assessment's rubric and rules, deck edits, Work's mapper. Each returns the same typed proposal a model would, so the step is a model drafter behind each, with a spend hold.
+5. **Stores.** Everything new lives in memory on the mock: meetings and their notes, the document studio, the Agent library workbench, authored workflows, Access rules, Assessment cycles and decisions, and the new money tables (P-23, P-32). Pick the local store first.
+6. **Tests and CI, when wanted.** About 70 commits went in with typecheck only. Known red: two reconcile, two rejoin and one request-counter test in Milo's billing; tests that count seeded budgets, library assets or deck slides are likely stale. One pass brings `main` green (AU-5, CI-13); the durable-store step has still never run.
+7. **The audit's leftovers:** AU-6, AU-7, AU-10 to AU-12, AU-15 (the second pass, if asked for), AU-16, AU-17.
+8. **Proof against real things and the live films:** a database for the SQL (AU-8, P-32), a real gateway for the panel member's admit (C-1), Milo live with real media (A-2, A-6, M-1, M-4).
 
 ### Needs the owner
 
@@ -61,6 +74,9 @@ The owner asked for these to be decided rather than held for review. Each is rec
 - **B-5** The reference sheets. **P-6** the task size decision. **D-15** whether it is still on the deploy path.
 - **K-1's "Next action" cell** still names the asset store, which is built: a builder's edit to it was refused by the permission check, so it is left for the owner.
 - **`/api/health`** still answers 200 "degraded" on the default profile while `/health` answers 503; say if the status line should follow.
+- **Local compute's trust default** (decided 8 December, the owner may overrule): a worker paired with a server on its own machine trusts every repository; `LOCAL_COMPUTE_STRICT_TRUST=1` asks for the `--trust` list even then. A worker paired with any other server always needs `--trust` (AU-4).
+- **ui-components 2.563.0** is on the library's `main` without a tag: tag it once its run has been read, or say to tag regardless.
+- **Milo's money decisions taken on 8 December:** the payer's go-ahead over budget covers people who join later, up to the hard cap; a call with no listening side still answers typed "@Milo" (AU-2).
 - **The deploy machine.** Pull `main`; write the deployed-state paragraph (P-1); follow `docs/deploy-runbook.md` (P-22); re-run the reviews loader and re-ingest the knowledge base (AU-14); build the social images from the new pins (D-4); read the CDK package diff (D-3); move the `infra/` account ids (P-25).
 
 ## Branches and unmerged work
