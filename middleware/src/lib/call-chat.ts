@@ -515,6 +515,19 @@ export class CallChatRuntime implements CallLifecycleObserver {
   async lobbyOf(callId: string): Promise<string | null> {
     return (await this.opts.calls.getCall(callId))?.lobbyName ?? null;
   }
+  /** The ids of the calls in `lobbyName` that have not ended, oldest first (scheduled meetings find their call by its place). */
+  async liveCallIds(lobbyName: string): Promise<string[]> {
+    try {
+      if (this.disposed || !this.opts.calls.getCallIdsByLobby) return [];
+      const out: string[] = [];
+      for (const callId of await this.opts.calls.getCallIdsByLobby(lobbyName)) {
+        if (this.controls.get(callId)?.ended) continue;
+        const call = await this.opts.calls.getCall(callId);
+        if (call && call.lobbyName === lobbyName) out.push(callId);
+      }
+      return out;
+    } catch { return []; }
+  }
   /**
    * Who is in `lobbyName`'s live call now: the user ids behind its connected, non-departed seats, each read from the
    * socket's verified context (never a client's claim), found through the call store's lobby index. Empty when the

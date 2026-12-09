@@ -311,6 +311,8 @@ export interface MinutesActionItem {
   done?: boolean;
   /** The work item made for it from the meeting page (the server created it and stored its id), once; absent on older records. */
   workItemId?: string;
+  /** When it is due, in the words the meeting used ("Friday", "the 14th"), or an ISO date; absent when nobody said. */
+  due?: string;
 }
 
 /** Who wrote the minutes: the scripted rules (mock world), the provider's text model, or nobody (transcript only). */
@@ -334,6 +336,10 @@ export interface MinutesRecord {
   decisions: string[];
   actionItems: MinutesActionItem[];
   topics: string[];
+  /** Questions the meeting raised and did not settle (absent on older records). */
+  openQuestions?: string[];
+  /** Someone edited the minutes in place: who and when (the last edit). */
+  editedBy?: { userId: string; at: number } | null;
   lineCount: number;
   /** The writer saw only part of the transcript (said plainly in the summary too). */
   truncated: boolean;

@@ -8,6 +8,7 @@
 // confirmed. `cannot_help` speaks the tenant's fixed line only when Milo was named or held; inside the follow-up window it is
 // silence. Act returns the line; Speak logs and says it.
 import { runServerTool, type ServerToolRun } from '../server-tools.js';
+import { isMeetingTool, runMeetingTool } from '../meeting-tools.js';
 import type { PolicyCall } from '../policy.js';
 import { trace } from '../trace.js';
 import { coreToolsFor } from './decide.js';
@@ -116,7 +117,8 @@ export async function act(input: ActInput, deps: ActDeps = {}): Promise<ActResul
     note(out?.line ? 'ran' : 'nothing', name);
     return { tool: name, line: out?.line ?? null, logged: out?.logged === true, effect: null, action: actionOf(name, decision.args, out?.line ?? null) };
   }
-  const run = deps.runServer ?? ((c, who, n, a) => runServerTool(c, who, n, a, 'model', { heardOnce: true }));
+  // The meeting's own tools (the running list, a catch-up, past minutes) run here for every family that offers them.
+  const run = isMeetingTool(name) ? runMeetingTool : deps.runServer ?? ((c, who, n, a) => runServerTool(c, who, n, a, 'model', { heardOnce: true }));
   const out = await run(call, sentence.who, name, decision.args);
   note(out ? 'ran' : 'nothing', name);
   if (!out) return { tool: name, line: null, logged: false, effect: null, action: actionOf(name, decision.args, null) };

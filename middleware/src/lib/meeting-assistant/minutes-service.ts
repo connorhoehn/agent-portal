@@ -32,6 +32,8 @@ import { minutesSourceId, minutesSpend, SCRIPTED_MINUTES_USD } from './spend.js'
 import { linesForModels, meetingPathOf, payerFields, policyCallOf, policyForLobby } from './policy.js';
 import { mockTranscriptEnabled } from './transcript-source.js';
 import { sessionOf, type AssistantRecord, type AssistantTurn, type MinutesRecord, type MinutesWriterKind, type TranscriptLine } from './types.js';
+import { liveNotes } from './live-notes.js';
+import { scheduledMeetingOfCall } from './schedule.js';
 
 export type MinutesWriterFactory = () => MinutesWriter | null;
 
@@ -263,7 +265,8 @@ async function composeMinutes(callId: string, record: AssistantRecord, attempts:
   const attendees = [...new Set([...record.attendees, ...lines.flatMap((l) => (l.userId ? [l.userId] : []))])];
   const roster: RosterEntry[] = await Promise.all(attendees.map(async (userId) => ({ userId, name: await nameOf(userId) })));
   const endedAt = record.leftAt ?? Date.now();
-  const callName = await callNameOf(record, roster, endedAt);
+  // A meeting Milo joined from its schedule is named by its schedule's title.
+  const callName = (await scheduledMeetingOfCall(callId).catch(() => null))?.title ?? await callNameOf(record, roster, endedAt);
   const initiativeName = record.initiativeId ? await getProject(record.initiativeId).then((p) => p?.name ?? null).catch(() => null) : null;
   const turns = await store.listTurns(callId, { statuses: ['done'] }).catch(() => [] as AssistantTurn[]);
   const doneActions = turns.filter((t) => t.kind === 'write').map((t) => ({ text: doneActionText(t), ownerUserId: t.askedBy }));
@@ -283,16 +286,40 @@ async function composeMinutes(callId: string, record: AssistantRecord, attempts:
       new Promise<typeof result>((resolve) => { const t = setTimeout(() => resolve({ draft: null, note: NOTES.failed, writer: 'none' }), MINUTES_TIMEOUT_MS * 2 + 5000); t.unref?.(); }),
     ]);
   }
-  const draft = result.draft ? { ...result.draft, decisions: withoutHeld(result.draft.decisions, held) } : null;
+  const drafted = result.draft ? { ...result.draft, decisions: withoutHeld(result.draft.decisions, held) } : null;
+  // The running list people kept in the call (live-notes.ts) wins over the writer: a struck item is dropped, a noted or corrected
+  // one is added in the words the person left.
+  const draft = drafted ? await withLiveNotes(callId, drafted) : null;
   const minutes: MinutesRecord = {
     callId, tenant: record.tenant, lobby: record.lobby, initiativeId: record.initiativeId, callName,
     startedAt: record.invitedAt, endedAt, invitedBy: record.invitedBy, attendees,
-    summary: draft ? draft.summary : result.note ?? NOTES.failed, decisions: draft?.decisions ?? [], actionItems: draft?.actionItems ?? [], topics: draft?.topics ?? [],
+    summary: draft ? draft.summary : result.note ?? NOTES.failed, decisions: draft?.decisions ?? [], actionItems: draft?.actionItems ?? [], topics: draft?.topics ?? [], openQuestions: draft?.openQuestions ?? [],
     lineCount: lines.length, throughSeq: lines[lines.length - 1]!.seq, truncated: draft?.truncated ?? false, writer: result.writer, createdAt,
     // Without a writer there is nothing to try again; a failure or a refused budget may be tried again, within the caps.
     attempts: writer ? attempts : 0, retryable: !draft && !!writer, notifiedAt: null,
   };
   return { minutes, draft, proposals, initiativeName };
+}
+
+/** The draft with the call's running list folded in (people's notes and corrections over the writer's guesses). */
+async function withLiveNotes(callId: string, draft: MinutesDraft): Promise<MinutesDraft> {
+  const notes = await liveNotes(callId).catch(() => []);
+  if (!notes.length) return draft;
+  const key = (t: string) => t.toLowerCase().replace(/[^a-z0-9 ]/g, '').replace(/\s+/g, ' ').trim();
+  const struck = new Set(notes.filter((n) => n.struck).map((n) => key(n.text)));
+  const standing = notes.filter((n) => !n.struck);
+  const decisions = draft.decisions.filter((d) => !struck.has(key(d)) && ![...struck].some((s) => s && key(d).includes(s)));
+  for (const n of standing.filter((x) => x.kind === 'decision')) if (!decisions.some((d) => key(d).includes(key(n.text)))) decisions.push(n.text);
+  const items = draft.actionItems.filter((i) => !struck.has(key(i.text)));
+  for (const n of standing.filter((x) => x.kind === 'action')) {
+    const same = items.find((i) => key(i.text).includes(key(n.text)) || key(n.text).includes(key(i.text)));
+    const item = { text: n.text, ...(n.ownerUserId ? { ownerUserId: n.ownerUserId, ownerName: n.ownerName } : {}), ...(n.due ? { due: n.due } : {}) };
+    if (same) Object.assign(same, n.editedBy || 'notedBy' in n.source ? item : {});
+    else items.push(item);
+  }
+  const questions = [...(draft.openQuestions ?? [])];
+  for (const n of standing.filter((x) => x.kind === 'question')) if (!questions.includes(n.text)) questions.push(n.text);
+  return { ...draft, decisions, actionItems: items, openQuestions: questions };
 }
 
 async function writeMinutesOnce(callId: string): Promise<MinutesRecord | null> {

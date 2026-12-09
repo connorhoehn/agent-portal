@@ -25,12 +25,13 @@ import type { PolicyCall } from './policy.js';
 import { assistantStore } from './store-select.js';
 import { HANDSFREE } from './turn/listening-types.js';
 import type { MiloTool, SpokenLine, TurnPerson, TurnPolicy } from './turn/types.js';
+import { MEETING_TOOLS } from './meeting-tools.js';
 
 /** The neutral line for a request Milo cannot do from this call (the asker's role, or no tool for it). */
 export const NOT_PERMITTED_PUBLIC = `${ASSISTANT_NAME} can't do that from this call.`;
 
 /** Decide's words for anyone in a Work call (under the 600 characters the turn sends). */
-export const WORK_TURN_INSTRUCTIONS = 'This is a work meeting. Use a listed tool when one does what the speaker asks: searches, records, summaries and changes all go through the tools, as the speaker. A tool that changes something is offered to the speaker to confirm first, so never say it is done. Otherwise answer in at most two short sentences. Talk between colleagues, thanks, and anything said about you is stay_silent.';
+export const WORK_TURN_INSTRUCTIONS = 'This is a work meeting. Noting a decision or action, the list so far, a late joiner\'s catch-up and past decisions are meeting_ tools. Use a listed tool when one does what the speaker asks: searches, records, summaries and changes all go through the tools, as the speaker. A tool that changes something is offered to the speaker to confirm first, so never say it is done. Otherwise answer in at most two short sentences. Talk between colleagues, thanks, and anything said about you is stay_silent.';
 
 /** The person id Milo's own lines are stored under: none (no person spoke them), with Milo as the speaker's name. */
 const MILO_PARTICIPANT = 'milo';
@@ -69,7 +70,8 @@ export function catalogueTurnPolicy(opts: CatalogueTurnOptions = {}): TurnPolicy
   return {
     roleOf: async (call, userId) => (await rolesOf(userId, call.tenant).catch(() => []))[0] ?? null,
     // The roles are read again here: the role handed over is one of several, and the tools are the union of all of them.
-    toolsFor: async (call, person: TurnPerson) => catalogueTools(catalogueOf(call), await rolesOf(person.userId, call.tenant).catch(() => [])),
+    // The meeting's own tools (meeting-tools.ts) come first: anyone with a role in the call may use them.
+    toolsFor: async (call, person: TurnPerson) => [...MEETING_TOOLS, ...catalogueTools(catalogueOf(call), await rolesOf(person.userId, call.tenant).catch(() => []))],
     answersFreely: () => true,
     followUpMs: HANDSFREE.followUpMs,
     instructions: () => words,

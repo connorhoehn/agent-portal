@@ -40,6 +40,12 @@ export const SCRIPT_RULES: readonly ScriptRule[] = [
     id: 'budget', match: /^(?:how much (?:budget|money) do i have(?: left)?|what(?:'s| is) my budget|how much (?:have i|did i) spen[dt](?: this month)?)$/i,
     run: () => ({ call: { name: 'budget', args: { scope: 'me' } } }),
   },
+  // The meeting's own tools (meeting-tools.ts), before search: "note that …", the list so far, a catch-up, past decisions.
+  { id: 'meeting-note', match: /^(?:note|record|remember|write down)(?: that| this:?)?\s+(.{3,300})$/i, run: (m) => ({ call: { name: 'meeting_note', args: { text: m[1]!.trim() } } }) },
+  { id: 'meeting-list', match: /^what(?:'s| are| is| have)(?: the| our| we)? (actions|action items|decisions|decided|notes|list)(?: so far| we have)?$/i,
+    run: (m) => ({ call: { name: 'meeting_list_so_far', args: /action/i.test(m[1]!) ? { only: 'action' } : /decid|decision/i.test(m[1]!) ? { only: 'decision' } : {} } }) },
+  { id: 'meeting-catch-up', match: /^(?:what did i miss|catch me up|can you catch me up|fill me in)$/i, run: () => ({ call: { name: 'meeting_catch_up', args: {} } }) },
+  { id: 'meeting-past', match: /^what did we (?:decide|agree)(?: on| about)? (.{3,120}?)(?: last week| yesterday| last time| before)?$/i, run: (m) => ({ call: { name: 'meeting_past_decisions', args: { topic: m[1]!.trim() } } }) },
   { id: 'search', match: /^(?:find|search for|search) (.+)$/i, run: (m) => ({ call: { name: 'search', args: { query: m[1]!.trim().slice(0, 200) } } }) },
 ];
 

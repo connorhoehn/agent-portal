@@ -48,6 +48,8 @@ export interface MinutesDraft {
   decisions: string[];
   actionItems: MinutesActionItem[];
   topics: string[];
+  /** Questions raised and not settled. */
+  openQuestions?: string[];
   /** The writer saw only the newest part of a long transcript. */
   truncated: boolean;
   /** Token counts the provider reported, for the ledger; absent for the scripted writer. */
@@ -294,6 +296,22 @@ export function scriptedSummary(input: { people: number; spanMs: number; callNam
   return { lead, points };
 }
 
+/** A due date said with an action ("by Friday", "by the 14th", "tomorrow"), in the meeting's words; null when none. */
+export const DUE = /\b(?:by|before|on|due)\s+(tomorrow|today|(?:next\s+|this\s+)?(?:monday|tuesday|wednesday|thursday|friday|week|month)|end of (?:the )?(?:day|week|month|sprint)|the\s+\d{1,2}(?:st|nd|rd|th)|\d{4}-\d{2}-\d{2})\b/i;
+export function dueOf(text: string): string | null {
+  const m = DUE.exec(text);
+  if (!m) return null;
+  const d = m[1]!.toLowerCase();
+  return d.charAt(0).toUpperCase() + d.slice(1);
+}
+/** A question someone asked the room (not Milo), as it was said. */
+export function openQuestionOf(text: string): string | null {
+  const t = text.trim();
+  if (!t.endsWith('?') || t.length < 12 || /\bmilo\b/i.test(t)) return null;
+  if (/^(can you hear|is everyone|are we|shall we start|does that make sense|right\?|ok\?)/i.test(t)) return null;
+  return clip(t, MAX_ITEM_CHARS);
+}
+
 export class ScriptedMinutesWriter implements MinutesWriter {
   readonly kind = 'scripted' as const;
 
@@ -306,8 +324,10 @@ export class ScriptedMinutesWriter implements MinutesWriter {
       const t = clip(text, MAX_ITEM_CHARS);
       if (!t || seen.has(t.toLowerCase()) || items.length >= MAX_ITEMS) return;
       seen.add(t.toLowerCase());
-      items.push({ text: t, ...(owner ? { ownerUserId: owner.userId, ownerName: owner.name } : {}), ...(done ? { done: true } : {}) });
+      const due = dueOf(text);
+      items.push({ text: t, ...(owner ? { ownerUserId: owner.userId, ownerName: owner.name } : {}), ...(done ? { done: true } : {}), ...(due ? { due } : {}) });
     };
+    const questions: string[] = [];
     const words = new Map<string, number>();
     const evidence = new Set(input.held?.evidence ?? []);
 
@@ -325,6 +345,8 @@ export class ScriptedMinutesWriter implements MinutesWriter {
       else if (named && ownerFromLeadingName(named[1]!, input.roster)) { const o = ownerFromLeadingName(named[1]!, input.roster)!; addItem(`${named[2]!}`, o); }
       else if (self) addItem(self[1]!, (line.userId ? input.roster.find((r) => r.userId === line.userId) : null) ?? null);
       for (const w of text.toLowerCase().match(/[a-z]{5,}/g) ?? []) if (!STOPWORDS.has(w)) words.set(w, (words.get(w) ?? 0) + 1);
+      const q = openQuestionOf(text);
+      if (q && questions.length < MAX_ITEMS && !questions.includes(q)) questions.push(q);
     }
     for (const done of input.doneActions ?? []) addItem(done.text, input.roster.find((r) => r.userId === done.ownerUserId) ?? null, true);
 
@@ -343,11 +365,11 @@ export class ScriptedMinutesWriter implements MinutesWriter {
         items: [...earlier.actionItems.map((i) => ({ text: i.text, ...(i.ownerName ? { ownerName: i.ownerName } : {}), ...(i.done ? { done: true } : {}) })), ...items],
         agreed: input.held?.agreed ?? [], open: input.held?.open ?? [] });
       const summary = lines.length ? composeSummary(truncated ? `${lead} Only the most recent part of the later talk was summarised.` : lead, points) : earlier.summary;
-      return { summary, decisions: kept, actionItems: items, topics: newTopics, truncated };
+      return { summary, decisions: kept, actionItems: items, topics: newTopics, openQuestions: questions, truncated };
     }
     const { lead, points } = scriptedSummary({ people, spanMs, callName: input.callName, decisions: kept, items, agreed: input.held?.agreed ?? [], open: input.held?.open ?? [] });
     const summary = lines.length ? composeSummary(truncated ? `${lead} Only the most recent part of a long call was summarised.` : lead, points) : '';
-    return { summary, decisions: kept, actionItems: items, topics, truncated };
+    return { summary, decisions: kept, actionItems: items, topics, openQuestions: questions, truncated };
   }
 }
 

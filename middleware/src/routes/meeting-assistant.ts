@@ -319,6 +319,29 @@ meetingAssistantRouter.post('/invite', leadSeat, requireAction('InviteMeetingAss
     if (completed) await postNoticeQuietly(callId, noticeText.joined(await nameOf(session.sub, session.name), config.meetingAssistant.transcriptRetentionDays, undefined, minutesWordingOf(current.lobby)) + noticeText.nameTwins(await Promise.all([...new Set([...current.presentAtInvite, session.sub])].map((u) => nameOf(u)))));
     res.json(await view((await store.get(callId)) ?? current, callId, session)); return;
   }
+  const out = await inviteFresh(session, callId, { confirmOver: confirmOverBudget(req) });
+  if (!out.ok) { sendRefusal(res, out.refusal, 'invite'); return; }
+  res.status(out.created ? 201 : 200).json(await view(out.record, callId, session));
+}));
+
+/** The intake starts hearing the call (or the deployment has no transcript source: a 503 in words). */
+function startListeningFor(callId: string): void {
+  try { assistantIntake().start(callId); } catch (e) {
+    if (e instanceof TranscriptSourceNotConfigured) { console.warn('[meeting-assistant] live transcripts are not configured'); throw new AppError(503, NOT_SET_UP); }
+    throw e;
+  }
+}
+
+export type FreshInvite = { ok: true; record: AssistantRecord; created: boolean } | { ok: false; refusal: SpendRefusal };
+
+/**
+ * Milo joins a call it has no record for, as `session` invited it: the money hold against the call's payer (the same rules for a
+ * person's click and a schedule's start), the session, the record, the audio and the joined notice. `scheduled`: the meeting it was
+ * invited to ahead of time (the notice says so). Throws AppError for a call that ended or a deployment that cannot run Milo.
+ */
+export async function inviteFresh(session: Session, callId: string, opts: { confirmOver: boolean; scheduled?: { title: string } }): Promise<FreshInvite> {
+  const store = assistantStore();
+  const startListening = () => startListeningFor(callId);
   if (!turnOwnerAvailable()) { console.warn('[meeting-assistant] no turn owner can run here (no voice provider configured)'); throw new AppError(503, NOT_SET_UP); }
 
   const runtime = callChatRuntime();
@@ -337,12 +360,11 @@ meetingAssistantRouter.post('/invite', leadSeat, requireAction('InviteMeetingAss
   // What the call can spend to its ceiling at the meters' rates: everyone seated transcribed, and every request the cap allows (spend.ts `callHoldUsd`).
   const held = await spend.reserve({
     callId, tenant: session.tenant, ...payer, seconds: ceilingSeconds, part: 0, people: new Set(present).size, requests: callLimits.maxRequests,
-    ...(confirmOverBudget(req) && payer.inviterId === session.sub ? { confirmOverUserBudget: true } : {}),
+    ...(opts.confirmOver && payer.inviterId === session.sub ? { confirmOverUserBudget: true } : {}),
   });
   if (!held.ok) {
     assistantIntake().stop(callId);
-    sendRefusal(res, held.refusal, 'invite');
-    return;
+    return { ok: false, refusal: held.refusal };
   }
   const names = await Promise.all([...new Set(present)].map((u) => nameOf(u)));
   const startCtx: StartContext = { callId, tenant: session.tenant, inviterId: session.sub, roster: names, recordName: await recordNameOf(initiativeId), lobby };
@@ -369,14 +391,14 @@ meetingAssistantRouter.post('/invite', leadSeat, requireAction('InviteMeetingAss
     // Two invites at once: the other request wrote the record first. This request's hold is a second one for the same call, so it goes back,
     // no second notice is posted, and the caller gets the record that exists (the other request arms the audio).
     await spend.release(held.holdId ? [held.holdId] : []);
-    res.json(await view(record, callId, session));
-    return;
+    return { ok: true, record, created: false };
   }
   const listening = await store.transition(callId, { from: ['invited'], to: 'listening', by: session.sub, at: Date.now() });
   await armAudio(callId, pre);
-  await postNoticeQuietly(callId, noticeText.joined(await nameOf(session.sub, session.name), config.meetingAssistant.transcriptRetentionDays, undefined, minutesWordingOf(lobby)) + noticeText.nameTwins(names));
-  res.status(201).json(await view(listening ?? record, callId, session));
-}));
+  const inviterName = await nameOf(session.sub, session.name);
+  await postNoticeQuietly(callId, (opts.scheduled ? `${ASSISTANT_NAME} joined "${opts.scheduled.title}" on its own as it started, because ${inviterName} invited it ahead of time. ` : '') + noticeText.joined(inviterName, config.meetingAssistant.transcriptRetentionDays, undefined, minutesWordingOf(lobby)) + noticeText.nameTwins(names));
+  return { ok: true, record: listening ?? record, created: true };
+}
 
 /** Why Milo cannot be invited back into a call it left, for good: the record was deleted, or the call used all the listening time it may have. */
 export const REJOIN_DELETED = `This call's record was deleted, so ${ASSISTANT_NAME} cannot join it again.`;
