@@ -52,6 +52,8 @@ import {
   cancelRun, getPipelinesConfig, setDefaultApproverRole, watchPipelineRuns, rerunRun, promoteRunbook, listDecisions,
 } from '../providers/pipeline-definitions.js';
 import { decideDryRunGate } from '../providers/promotions.js';
+import { checkWorkflowOperation, currentDryRuns, mapWorkflowInstruction, pickContextTenant, workflowLine } from '../lib/pipelines-authoring.js';
+import { createWorkflow, editWorkflow } from '../providers/pipeline-workflows.js';
 
 import { readPipelineQueues } from '../lib/pipeline-queues.js';
 import { agentJobRerunRefusal, rerunAtSource, rerunsAtSource } from '../lib/pipelines-rerun.js';
@@ -274,8 +276,10 @@ function withFacts(d: Definition, facts: ReturnType<typeof runFacts>, defaultRol
 function runbookState(d: Definition, records: readonly PipelineRunRecord[]) {
   const mine = records.filter((r) => r.definitionId === d.id).sort((a, b) => b.startedAt.localeCompare(a.startedAt));
   const lastDryRun = mine[0] ?? null;
-  const completed = mine.find((r) => r.status === 'completed') ?? null;
-  const judged = completed ?? lastDryRun;
+  // PL-2: a dry-run started before the workflow's last edit judged the old steps.
+  const current = currentDryRuns(mine, d.meta['editedAt']);
+  const completed = current.find((r) => r.status === 'completed') ?? null;
+  const judged = completed ?? current[0] ?? null;
   const candidateId = candidateIdOf(d.id) ?? d.source.id;
   const gate = decideDryRunGate({ id: candidateId }, judged ? { runId: judged.id, definitionId: judged.definitionId, status: judged.status } : null);
   return {
@@ -286,10 +290,17 @@ function runbookState(d: Definition, records: readonly PipelineRunRecord[]) {
     lastDryRun,
     dryRunCount: mine.length,
     // What rule 1 says right now about RUNBOOK → SKILL, human approval aside.
-    promotionToSkill: gate.ok ? { ok: true as const, runId: judged!.id } : { ok: false as const, reason: gate.reason },
+    promotionToSkill: gate.ok ? { ok: true as const, runId: judged!.id }
+      : { ok: false as const, reason: !judged && mine.length > 0 ? `it changed after its last dry-run, so version ${d.version} needs a dry-run of its own` : gate.reason },
     // Who promoted it in Pipelines, and when (PL-2): null for a seeded promotion or none yet.
     promotedByName: typeof d.meta['promotedBy'] === 'string' ? userNameFor(String(d.meta['promotedBy'])) ?? null : null,
     promotedAt: typeof d.meta['promotedAt'] === 'string' ? String(d.meta['promotedAt']) : null,
+    // PL-2: a workflow written in Pipelines — who wrote it, and who last changed it.
+    authored: d.meta['authored'] === true,
+    authoredByName: d.meta['authored'] === true && d.owner ? userNameFor(d.owner) ?? null : null,
+    editedByName: typeof d.meta['editedBy'] === 'string' ? userNameFor(String(d.meta['editedBy'])) ?? null : null,
+    editedAt: typeof d.meta['editedAt'] === 'string' ? String(d.meta['editedAt']) : null,
+    dryRunsBeforeEdit: mine.length - current.length,
   };
 }
 
@@ -391,6 +402,64 @@ pipelinesRouter.post('/definitions/:id/promote', requireAction('ApproveStep'), a
   if (!out.ok) { res.status(out.status).json({ error: out.error }); return; }
   res.json({ ...out, promotedByName: userNameFor(out.promotedBy) ?? null });
 }));
+
+// ─── Writing a workflow (PL-2) ───────────────────────────────────────────────
+
+// POST /workflows/proposal { instruction, definitionId? } — the Workflows
+// composer's short instruction, mapped to ONE operation said in a plain line
+// (lib/pipelines-authoring.ts). Nothing is written until the author applies it.
+// AuthorDefinition: an author writes; an operator runs, decides and promotes.
+pipelinesRouter.post('/workflows/proposal', requireAction('AuthorDefinition'), asyncHandler(async (req, res) => {
+  const body = (req.body ?? {}) as { instruction?: unknown; definitionId?: unknown };
+  const instruction = typeof body.instruction === 'string' ? body.instruction.trim() : '';
+  if (!instruction) throw new ValidationError('instruction is required');
+  const target = typeof body.definitionId === 'string' && body.definitionId ? await scopedWorkflow(req, body.definitionId) : null;
+  const mapped = mapWorkflowInstruction(instruction, target ? { title: target.title, steps: target.steps.map((s) => s.label), status: String(target.meta['candidateStatus'] ?? '') } : null);
+  if ('note' in mapped) { res.json({ operations: [], note: mapped.note }); return; }
+  if (mapped.op.action === 'workflow.create') {
+    const where = pickContextTenant((mapped.op.args['contextTenant'] as ContextTenant | undefined) ?? null, (await pipelinesScope(req)).tenants, (await pipelinesScope(req)).all);
+    if (!where.ok) { res.json({ operations: [], note: `That cannot be written: ${where.error}. Nothing was changed.` }); return; }
+    mapped.op.args['contextTenant'] = where.value;
+  } else if (target && target.meta['authored'] !== true) {
+    res.json({ operations: [], note: `${target.title} was learned in Work's Runbooks, so it is changed there, not here. Nothing was changed.` });
+    return;
+  }
+  res.json({ operations: [{ ...mapped.op, line: workflowLine(mapped.op, target ? { title: target.title, steps: target.steps.map((s) => s.label) } : null) }] });
+}));
+
+// POST /workflows/apply { operations: [one], definitionId? } — the author applies
+// what was proposed. The operation is checked again here (it may not be the one
+// proposed), and the tenant it runs in must be one the author holds.
+pipelinesRouter.post('/workflows/apply', requireAction('AuthorDefinition'), asyncHandler(async (req, res) => {
+  const body = (req.body ?? {}) as { operations?: unknown; definitionId?: unknown };
+  if (!Array.isArray(body.operations) || body.operations.length !== 1) throw new ValidationError('operations must hold exactly one action');
+  const checked = checkWorkflowOperation(body.operations[0]);
+  if (!checked.ok) throw new ValidationError(checked.error);
+  const op = checked.value;
+  const sub = req.session?.sub ?? null;
+  if (op.action === 'workflow.create') {
+    const scope = await pipelinesScope(req);
+    const where = pickContextTenant((op.args['contextTenant'] as ContextTenant | undefined) ?? null, scope.tenants, scope.all);
+    if (!where.ok) { res.status(403).json({ error: `Not written: ${where.error}.` }); return; }
+    const out = await createWorkflow({ title: String(op.args['title']), steps: op.args['steps'] as string[], contextTenant: where.value, by: sub });
+    if (!out.ok) { res.status(out.status).json({ error: out.error }); return; }
+    res.status(201).json({ applied: workflowLine({ ...op, args: { ...op.args, contextTenant: where.value } }, null), definitionId: out.definitionId });
+    return;
+  }
+  if (typeof body.definitionId !== 'string' || !body.definitionId) throw new ValidationError('definitionId names the workflow to change');
+  const target = await scopedWorkflow(req, body.definitionId);
+  const line = workflowLine(op, { title: target.title, steps: target.steps.map((s) => s.label) });
+  const out = await editWorkflow(candidateIdOf(target.id) ?? target.source.id, op, sub);
+  if (!out.ok) { res.status(out.status).json({ error: out.error }); return; }
+  res.json({ applied: line, definitionId: out.definitionId, version: out.candidate.version ?? 1 });
+}));
+
+/** A workflow (runbook definition) the viewer may see, or the 404 an unknown id gets. */
+async function scopedWorkflow(req: Request, id: string): Promise<Definition> {
+  const def = await scopedDefinition(req, id);
+  if (def.kind !== 'runbook') throw new NotFoundError('No workflow ' + id);
+  return def;
+}
 
 /** The dry-run records, or none with the reason named — never an unreadable ledger read as "no dry-run". */
 async function readRecords(unavailable: Array<{ source: string; error: string }>, definitionId?: string): Promise<PipelineRunRecord[]> {

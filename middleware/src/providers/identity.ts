@@ -149,6 +149,11 @@ const FALLBACK_USERS: UserInfo[] = [
   // gates. Not the decider any seeded question names. No linked person.
   { id: 'u-noor', displayName: 'Noor Haddad', email: 'noor.haddad@orgiq.example', personId: null,
     grants: { pipelines: ['operator'], orgiq: ['member'] }, epoch: 0 },
+  // A Pipelines author who also holds a Work role (ledger PL-2): a workflow runs
+  // in a tenant its author holds, so this is the one who writes Work's workflows
+  // in Pipelines. Noor (operator) dry-runs and promotes them. No linked person.
+  { id: 'u-amaya', displayName: 'Amaya Okafor', email: 'amaya.okafor@orgiq.example', personId: null,
+    grants: { pipelines: ['author'], orgiq: ['member'] }, epoch: 0 },
   // Access tenant cast — A grant only in
   // access; the linked people rows (and u-omar as u-rhea's manager) come from
   // schema/access_schema.sql, mirrored offline by mock/access-people.ts.

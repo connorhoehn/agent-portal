@@ -723,6 +723,8 @@ export const V2_RULES = [
   [/^POST \/api\/pipelines\/runs\/:[^/]+\/rerun$/, 'not-yet', 'queue_work', 'RunPipeline re-run of a failed or cancelled dry-run, behind its money brakes (PL-2)'],
   [/^POST \/api\/pipelines\/definitions\/:[^/]+\/promote$/, 'not-yet', 'decide', 'ApproveStep: promote a workflow on its passed dry-run (PL-2)'],
   [/^PUT \/api\/pipelines\/definitions\/:[^/]+\/approvers$/, 'never', null, 'AuthorDefinition'],
+  [/^POST \/api\/pipelines\/workflows\/proposal$/, 'never', null, 'the Workflows composer asks for a proposal from a typed instruction; nothing is written (PL-2)'],
+  [/^POST \/api\/pipelines\/workflows\/apply$/, 'not-yet', 'update', 'AuthorDefinition: write or change a workflow from an applied proposal (PL-2)'],
   // Search
   [/^(POST|PATCH|DELETE) \/api\/saved-searches/, 'not-yet', 'create', 'save, rename or drop a saved search of my own'],
   // Reads: which tool answers them

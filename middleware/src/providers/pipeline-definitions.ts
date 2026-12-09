@@ -42,6 +42,7 @@ import { pipelineConfigRows, pipelineDecisionRows, pipelineDefinitionRows, pipel
 import { randomUUID } from 'node:crypto';
 import { jobEvents, type JobChangeEvent } from './agent-jobs.js';
 import { userNameFor } from '../lib/user-names.js';
+import { currentDryRuns } from '../lib/pipelines-authoring.js';
 import { publishPipelineRunMove } from '../lib/gateway-run-feed.js';
 import { notifyPipelineRun, PIPELINE_NOTIFY_STATUSES } from '../lib/social-notify.js';
 
@@ -832,10 +833,12 @@ export async function promoteRunbook(definitionId: string, input: { sub: string 
   if (!row) return { ok: false, status: 404, error: `No definition ${definitionId}` };
   if (row.status === 'promoted') return { ok: false, status: 409, error: `${def.title} is already a skill.` };
   if (row.status === 'dismissed') return { ok: false, status: 409, error: `${def.title} was dismissed, so it cannot be promoted.` };
-  const records = (await listRunRecords({ definitionId: def.id })).slice().sort((a, b) => b.startedAt.localeCompare(a.startedAt));
+  // PL-2: a dry-run started before the workflow's last edit judged the old steps.
+  const records = currentDryRuns(await listRunRecords({ definitionId: def.id }), def.meta['editedAt']).sort((a, b) => b.startedAt.localeCompare(a.startedAt));
   const judged = records.find((r) => r.status === 'completed') ?? records[0] ?? null;
   const { decideDryRunGate } = await import('./promotions.js');
   const gate = decideDryRunGate({ id: candidateId }, judged ? { runId: judged.id, definitionId: judged.definitionId, status: judged.status } : null);
+  if (!judged && def.meta['editedAt']) return { ok: false, status: 409, error: `Not promoted: ${def.title} changed after its last dry-run, so version ${def.version} needs a dry-run of its own.` };
   if (!gate.ok || !judged) return { ok: false, status: 409, error: `Not promoted: ${gate.ok ? 'no dry-run is recorded' : gate.reason}.` };
   const promotedAt = clock.nowIso();
   row.status = 'promoted';

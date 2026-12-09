@@ -57,6 +57,15 @@ export interface RunbookCandidateSource {
   dryRunRunId?: string | null;
   promotedBy?: string | null;
   promotedAt?: string | null;
+  /** PL-2: a workflow written in Pipelines (no observations): its author, its own steps, the tenant it runs in. */
+  authoredBy?: string | null;
+  authoredAt?: string | null;
+  steps?: string[];
+  contextTenant?: ContextTenant;
+  /** One up per edit; a dry-run started before `editedAt` judged the old steps, so it no longer counts. */
+  version?: number;
+  editedBy?: string | null;
+  editedAt?: string | null;
 }
 
 export interface AgentDefinitionSource {
@@ -211,7 +220,8 @@ const OBSERVATION_ROLE: Record<string, string> = {
 };
 
 /** The runbook's ordered steps: its observations, oldest first, as the procedure was learned. */
-export function runbookSteps(c: Pick<RunbookCandidateSource, 'observations'>): DefinitionStep[] {
+export function runbookSteps(c: Pick<RunbookCandidateSource, 'observations' | 'steps'>): DefinitionStep[] {
+  if (c.steps) return c.steps.map((label, i) => ({ id: `step-${i + 1}`, label, detail: 'Written by its author' }));
   return [...c.observations]
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id))
     .map((o) => ({ id: o.id, label: o.title, detail: OBSERVATION_ROLE[o.kind] ?? o.kind }));
@@ -228,8 +238,8 @@ export function runbookInitiative(c: Pick<RunbookCandidateSource, 'observations'
 
 export function runbookDefinition(c: RunbookCandidateSource): Definition {
   return {
-    id: definitionIdFor.runbook(c.id), tenant: 'pipelines', contextTenant: 'orgiq', kind: 'runbook',
-    title: c.title, description: c.rationale, owner: null, version: 1,
+    id: definitionIdFor.runbook(c.id), tenant: 'pipelines', contextTenant: c.contextTenant ?? 'orgiq', kind: 'runbook',
+    title: c.title, description: c.rationale, owner: c.authoredBy ?? null, version: c.version ?? 1,
     source: { table: 'promotion_candidates', id: c.id },
     steps: runbookSteps(c),
     triggers: [{ type: 'manual', detail: 'a dry-run started from Workflows' }],
@@ -239,6 +249,8 @@ export function runbookDefinition(c: RunbookCandidateSource): Definition {
       initiativeId: runbookInitiative(c), driftedFrom: c.driftedFrom ?? null,
       dryRunRunId: c.dryRunRunId ?? null, observationCount: c.observations.length,
       promotedBy: c.promotedBy ?? null, promotedAt: c.promotedAt ?? null,
+      authored: !!c.steps, authoredAt: c.authoredAt ?? null,
+      editedBy: c.editedBy ?? null, editedAt: c.editedAt ?? null,
     },
   };
 }

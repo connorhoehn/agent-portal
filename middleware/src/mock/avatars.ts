@@ -44,7 +44,7 @@ export const UNLINKED_USER_IDS = [
  * face. When a portrait lands in photos/personas.json, move the id to
  * UNLINKED_USER_IDS; the test refuses an id that is in both or in neither.
  */
-export const PORTRAIT_PENDING_USER_IDS = ['u-greta', 'u-hugo', 'u-wen', 'u-amara', 'u-malik', 'u-noor'] as const;
+export const PORTRAIT_PENDING_USER_IDS = ['u-greta', 'u-hugo', 'u-wen', 'u-amara', 'u-malik', 'u-noor', 'u-amaya'] as const;
 
 // One generated index owns portrait selection for the fixture and portal.
 /** The served portrait path; generate-local.mjs preserves this selection. */

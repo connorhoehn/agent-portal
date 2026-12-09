@@ -52,6 +52,14 @@ export interface PromotionCandidate {
   /** Who promoted it to a skill in Pipelines, and when (PL-2); absent for a seeded promotion. */
   promotedBy?: string | null;
   promotedAt?: string | null;
+  /** PL-2: a workflow written in Pipelines — its author, its steps, its tenant, its edits. */
+  authoredBy?: string | null;
+  authoredAt?: string | null;
+  steps?: string[];
+  contextTenant?: 'orgiq' | 'assessment';
+  version?: number;
+  editedBy?: string | null;
+  editedAt?: string | null;
 }
 
 /** A candidate as the fixture stores it: everything except the derived fields. */
