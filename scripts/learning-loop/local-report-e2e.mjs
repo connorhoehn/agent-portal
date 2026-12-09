@@ -167,6 +167,8 @@ function writeStubClaude(dir) {
     '#!/usr/bin/env node',
     '// Stub claude for the learning-loop e2e: prints a canned stream-json session. Never the real CLI.',
     "const fs = require('node:fs');",
+    "// The worker probes `claude --help` once for restricted mode (local-compute-run.mjs RESTRICTED_FLAGS).",
+    "if (process.argv[2] === '--help') { process.stdout.write('  --restricted\\n  --safe-mode\\n  --strict-mcp-config\\n  --disable-slash-commands\\n  --tools <tools...>\\n'); process.exit(0); }",
     `const dir = ${JSON.stringify(dir)};`,
     `const sessions = ${JSON.stringify(sessions)};`,
     "const counter = dir + '/count';",

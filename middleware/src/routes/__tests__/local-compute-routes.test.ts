@@ -101,6 +101,8 @@ import { config } from '../../config.js';
 
 const execMock = exec as unknown as jest.Mock;
 
+/** The worker version these tests claim as (tools/local-compute-worker.mjs WORKER_VERSION). */
+const WORKER_VERSION = '1.4.0';
 const BASE = '/api/local-compute';
 
 /**
@@ -1180,7 +1182,7 @@ describe('GET /api/local-compute/events', () => {
       .send({ prompt: 'distill yesterday' });
     expect(handed.status).toBe(201);
 
-    const claimed = await request(anon()).post(`${BASE}/claim`).set(bearer(node.nodeToken)).send({});
+    const claimed = await request(anon()).post(`${BASE}/claim`).set(bearer(node.nodeToken)).send({ workerVersion: WORKER_VERSION });
     expect(claimed.status).toBe(200);
     const completed = await request(anon()).post(`${BASE}/jobs/${claimed.body.job.id}/complete`)
       .set(bearer(node.nodeToken)).send({ claimToken: claimed.body.claimToken, status: 'done' });
@@ -1201,7 +1203,7 @@ describe('GET /api/local-compute/events', () => {
     const node = await readyWorker({ sub: 'u-mia' });
     const handed = await request(as('member', 'u-mia')).post(`${BASE}/nodes/${node.nodeId}/work`).send({ prompt: 'distill yesterday' });
     expect(handed.status).toBe(201);
-    const claimed = await request(anon()).post(`${BASE}/claim`).set(bearer(node.nodeToken)).send({});
+    const claimed = await request(anon()).post(`${BASE}/claim`).set(bearer(node.nodeToken)).send({ workerVersion: WORKER_VERSION });
     const done = await request(anon()).post(`${BASE}/jobs/${claimed.body.job.id}/complete`)
       .set(bearer(node.nodeToken)).send({ claimToken: claimed.body.claimToken, status: 'done', costUsd: 4.2, model: 'sonnet' });
     expect(done.status).toBe(200);
@@ -1500,6 +1502,38 @@ describe('POST /api/local-compute/register', () => {
 // ─── The work loop: claim → start → heartbeat → complete ─────────────────────
 
 describe('POST /api/local-compute/claim', () => {
+  // AU-4: a repository job goes only to a worker that restricts an untrusted repository's run.
+  it('hands a repository job back, unburned and saying why, to a worker older than the minimum or not reporting one', async () => {
+    const node = await pair({ sub: 'u-mia' }, { label: 'mia-mbp' });
+    await request(as('member', 'u-mia')).patch(`${BASE}/nodes/${node.nodeId}`).send({ acceptJobs: true });
+    await request(anon()).post(`${BASE}/register`).set(bearer(node.nodeToken)).send({ jobKinds: ['local:task'] });
+    const queued = await queueLocal(node, 'repo job', { repo: 'https://github.com/x/y', prompt: 'Fix it.' });
+
+    for (const body of [{}, { workerVersion: '1.3.0' }, { workerVersion: 'banana' }]) {
+      const res = await request(anon()).post(`${BASE}/claim`).set(bearer(node.nodeToken)).send(body);
+      expect(res.status).toBe(426);
+      expect(res.body.gate).toBe('worker-version');
+      expect(res.body.error).toContain('must be updated to 1.4.0');
+      const stored = await getJob(queued.id);
+      expect(stored!.status).toBe('queued');
+      expect((stored!.payload['claimRefusal'] as { gate: string }).gate).toBe('worker-version');
+      // The refusal holds the job back for a minute; clear it so the next case is judged afresh.
+      delete stored!.payload['claimRefusal'];
+    }
+    const ok = await request(anon()).post(`${BASE}/claim`).set(bearer(node.nodeToken)).send({ workerVersion: '1.4.0' });
+    expect(ok.status).toBe(200);
+    expect(ok.body.job.id).toBe(queued.id);
+  });
+
+  it('still hands a job with no repository to an older worker', async () => {
+    const node = await pair({ sub: 'u-mia' }, { label: 'mia-mbp' });
+    await request(as('member', 'u-mia')).patch(`${BASE}/nodes/${node.nodeId}`).send({ acceptJobs: true });
+    await request(anon()).post(`${BASE}/register`).set(bearer(node.nodeToken)).send({ jobKinds: ['local:task'] });
+    await queueLocal(node, 'no repo', { prompt: 'Summarise.' });
+    const res = await request(anon()).post(`${BASE}/claim`).set(bearer(node.nodeToken)).send({ workerVersion: '1.3.0' });
+    expect(res.status).toBe(200);
+  });
+
   // The claim response frames the prompt as a non-interactive run. Without it
   // a model handed a bare task with an unresolved decision asks a clarifying
   // question, `claude -p` has no stdin to answer from, and the run ends in
@@ -1511,7 +1545,7 @@ describe('POST /api/local-compute/claim', () => {
     await request(anon()).post(`${BASE}/register`).set(bearer(node.nodeToken)).send({ jobKinds: ['local:task'] });
     const queued = await queueLocal(node, 'cutover runbook', { prompt: 'Write the tenant cutover runbook.' });
 
-    const res = await request(anon()).post(`${BASE}/claim`).set(bearer(node.nodeToken)).send({});
+    const res = await request(anon()).post(`${BASE}/claim`).set(bearer(node.nodeToken)).send({ workerVersion: WORKER_VERSION });
     expect(res.status).toBe(200);
     const prompt = res.body.job.payload.prompt as string;
     expect(prompt).toContain('non-interactively');
@@ -1530,7 +1564,7 @@ describe('POST /api/local-compute/claim', () => {
     await request(anon()).post(`${BASE}/register`).set(bearer(node.nodeToken)).send({ jobKinds: ['local:task'] });
     await queueLocal(node, 'unreviewed', { prompt: 'Do the thing.', requiresReview: false });
 
-    const res = await request(anon()).post(`${BASE}/claim`).set(bearer(node.nodeToken)).send({});
+    const res = await request(anon()).post(`${BASE}/claim`).set(bearer(node.nodeToken)).send({ workerVersion: WORKER_VERSION });
     expect(res.status).toBe(200);
     expect(res.body.job.payload.prompt).toContain('Nobody will review this before it lands');
     // requiresReview rides through untouched — the worker reads it to decide
@@ -1544,7 +1578,7 @@ describe('POST /api/local-compute/claim', () => {
     await request(anon()).post(`${BASE}/register`).set(bearer(node.nodeToken)).send({ jobKinds: ['local:task'] });
     await queueLocal(node, 'no prompt', { repo: 'https://github.com/x/y' });
 
-    const res = await request(anon()).post(`${BASE}/claim`).set(bearer(node.nodeToken)).send({});
+    const res = await request(anon()).post(`${BASE}/claim`).set(bearer(node.nodeToken)).send({ workerVersion: WORKER_VERSION });
     expect(res.status).toBe(200);
     expect(res.body.job.payload.prompt).toBeUndefined();
     expect(res.body.job.payload.repo).toBe('https://github.com/x/y');
@@ -1562,7 +1596,7 @@ describe('POST /api/local-compute/claim', () => {
     await request(anon()).post(`${BASE}/register`).set(bearer(node.nodeToken)).send({ jobKinds: ['local:task'] });
     await queueLocal(node, 'nightly distill');
 
-    const res = await request(anon()).post(`${BASE}/claim`).set(bearer(node.nodeToken)).send({});
+    const res = await request(anon()).post(`${BASE}/claim`).set(bearer(node.nodeToken)).send({ workerVersion: WORKER_VERSION });
     expect(res.status).toBe(409);
     // The gate is named because the worker has to know what to DO: this one is
     // "tell your owner to flip a switch", which is not a retry.
@@ -1575,14 +1609,14 @@ describe('POST /api/local-compute/claim', () => {
     await request(as('member', 'u-mia')).patch(`${BASE}/nodes/${node.nodeId}`).send({ acceptJobs: true });
     await queueLocal(node, 'nightly distill');
 
-    const res = await request(anon()).post(`${BASE}/claim`).set(bearer(node.nodeToken)).send({});
+    const res = await request(anon()).post(`${BASE}/claim`).set(bearer(node.nodeToken)).send({ workerVersion: WORKER_VERSION });
     expect(res.status).toBe(409);
     expect(res.body.gate).toBe('kinds');
   });
 
   it('204s a quiet queue — polling an empty queue is the common case, not an error', async () => {
     const node = await readyWorker();
-    const res = await request(anon()).post(`${BASE}/claim`).set(bearer(node.nodeToken)).send({});
+    const res = await request(anon()).post(`${BASE}/claim`).set(bearer(node.nodeToken)).send({ workerVersion: WORKER_VERSION });
     expect(res.status).toBe(204);
     expect(res.body).toEqual({});
   });
@@ -1590,7 +1624,7 @@ describe('POST /api/local-compute/claim', () => {
   it('offers nothing to a node whose only advertised kind was retired (local:distill), even with work queued', async () => {
     const node = await readyWorker({ kinds: ['local:distill'] });
     await queueLocal(node, 'a repo task');       // local:task — this node's only advertised kind is a retired one
-    expect((await request(anon()).post(`${BASE}/claim`).set(bearer(node.nodeToken)).send({})).status).toBe(409);
+    expect((await request(anon()).post(`${BASE}/claim`).set(bearer(node.nodeToken)).send({ workerVersion: WORKER_VERSION })).status).toBe(409);
   });
 
   it('never offers devbox:task — the queue is full of them and a laptop cannot run one', async () => {
@@ -1599,14 +1633,14 @@ describe('POST /api/local-compute/claim', () => {
     // kind had it dropped at registration, so there is nothing here to take.
     const node = await readyWorker({ kinds: ['local:task', 'devbox:task'] });
     await enqueueJob({ kind: 'devbox:task', title: 'interactive work', createdBy: 'u-mia' });
-    expect((await request(anon()).post(`${BASE}/claim`).set(bearer(node.nodeToken)).send({})).status).toBe(204);
+    expect((await request(anon()).post(`${BASE}/claim`).set(bearer(node.nodeToken)).send({ workerVersion: WORKER_VERSION })).status).toBe(204);
   });
 
   it('hands out the job, a fencing token and ONE session id, and marks the row claimed', async () => {
     const node = await readyWorker();
     const queued = await queueLocal(node, 'nightly distill', { repo: 'aws-agentcore', prompt: 'distil' });
 
-    const res = await request(anon()).post(`${BASE}/claim`).set(bearer(node.nodeToken)).send({});
+    const res = await request(anon()).post(`${BASE}/claim`).set(bearer(node.nodeToken)).send({ workerVersion: WORKER_VERSION });
     expect(res.status).toBe(200);
     expect(res.body.job.id).toBe(queued.id);
     // Everything in the payload rides through untouched EXCEPT the prompt,
@@ -1634,7 +1668,7 @@ describe('POST /api/local-compute/claim', () => {
   it('does not hand the fencing token back on a later read — only the holder has it', async () => {
     const node = await readyWorker();
     const queued = await queueLocal(node, 'nightly distill');
-    const claim = await request(anon()).post(`${BASE}/claim`).set(bearer(node.nodeToken)).send({});
+    const claim = await request(anon()).post(`${BASE}/claim`).set(bearer(node.nodeToken)).send({ workerVersion: WORKER_VERSION });
     expect(claim.body.claimToken).toBeTruthy();
     // The claim response is the one and only delivery. A worker that loses it
     // has lost the claim, which is the property the fence depends on.
@@ -1647,12 +1681,12 @@ describe('POST /api/local-compute/claim', () => {
     await queueLocal(node, 'two');
     await queueLocal(node, 'three');
 
-    const first = await request(anon()).post(`${BASE}/claim`).set(bearer(node.nodeToken)).send({});
-    const second = await request(anon()).post(`${BASE}/claim`).set(bearer(node.nodeToken)).send({});
+    const first = await request(anon()).post(`${BASE}/claim`).set(bearer(node.nodeToken)).send({ workerVersion: WORKER_VERSION });
+    const second = await request(anon()).post(`${BASE}/claim`).set(bearer(node.nodeToken)).send({ workerVersion: WORKER_VERSION });
     expect([first.status, second.status]).toEqual([200, 200]);
     expect(second.body.slots).toEqual({ held: 2, limit: 2 });
 
-    const third = await request(anon()).post(`${BASE}/claim`).set(bearer(node.nodeToken)).send({});
+    const third = await request(anon()).post(`${BASE}/claim`).set(bearer(node.nodeToken)).send({ workerVersion: WORKER_VERSION });
     expect(third.status).toBe(429);
     expect(third.body.gate).toBe('concurrency');
     // Told apart from the per-IP rate limiter, which answers the SAME status and
@@ -1666,7 +1700,7 @@ describe('POST /api/local-compute/claim', () => {
     // and forgot its claims still cannot exceed its cap.
     await request(anon()).post(`${BASE}/jobs/${first.body.job.id}/complete`).set(bearer(node.nodeToken))
       .send({ claimToken: first.body.claimToken, status: 'done' });
-    expect((await request(anon()).post(`${BASE}/claim`).set(bearer(node.nodeToken)).send({})).status).toBe(200);
+    expect((await request(anon()).post(`${BASE}/claim`).set(bearer(node.nodeToken)).send({ workerVersion: WORKER_VERSION })).status).toBe(200);
   });
 
   it('gives two machines different jobs — the claim is atomic, not read-then-write', async () => {
@@ -1688,7 +1722,7 @@ describe('the fenced job writes', () => {
   async function claimed(opts: { sub?: string; label?: string } = {}) {
     const node = await readyWorker(opts);
     await queueLocal(node, 'nightly distill');
-    const res = await request(anon()).post(`${BASE}/claim`).set(bearer(node.nodeToken)).send({});
+    const res = await request(anon()).post(`${BASE}/claim`).set(bearer(node.nodeToken)).send({ workerVersion: WORKER_VERSION });
     expect(res.status).toBe(200);
     return { node, jobId: res.body.job.id as string, claimToken: res.body.claimToken as string };
   }
@@ -1917,7 +1951,7 @@ describe('the fenced job writes', () => {
   it('ends the presence session the claim minted, so a finished job leaves no ghost', async () => {
     const node = await readyWorker();
     await queueLocal(node, 'nightly distill');
-    const claim = await request(anon()).post(`${BASE}/claim`).set(bearer(node.nodeToken)).send({});
+    const claim = await request(anon()).post(`${BASE}/claim`).set(bearer(node.nodeToken)).send({ workerVersion: WORKER_VERSION });
     const sessionId = claim.body.sessionId as string;
 
     // The worker announces the session the SERVER minted, which is the whole
@@ -1954,7 +1988,7 @@ describe('the fenced job writes', () => {
     // A run with a checkout (its payload names a repo): the worker can still be asked what it learned there.
     const node = await readyWorker({ sub: 'u-mia', label: 'mia-mbp' });
     await queueLocal(node, 'clear the stale cookie', { repo: 'example-org/example-service' });
-    const claim = await request(anon()).post(`${BASE}/claim`).set(bearer(node.nodeToken)).send({});
+    const claim = await request(anon()).post(`${BASE}/claim`).set(bearer(node.nodeToken)).send({ workerVersion: WORKER_VERSION });
     expect(claim.status).toBe(200);
     const held = { node, jobId: claim.body.job.id as string, claimToken: claim.body.claimToken as string };
     const other = await claimed({ sub: 'u-raj', label: 'raj-mbp' });
@@ -2259,7 +2293,7 @@ describe('handing a machine work', () => {
     it('follows the run through claim and completion, keeping the local $0', async () => {
       const node = await readyWorker();
       const handed = await hand(as('member', 'u-mia'), node.nodeId);
-      const claim = await request(anon()).post(`${BASE}/claim`).set(bearer(node.nodeToken)).send({});
+      const claim = await request(anon()).post(`${BASE}/claim`).set(bearer(node.nodeToken)).send({ workerVersion: WORKER_VERSION });
       expect(claim.body.job.id).toBe(handed.body.id);
       await request(anon()).post(`${BASE}/jobs/${handed.body.id}/complete`)
         .set(bearer(node.nodeToken)).send({
@@ -2304,7 +2338,7 @@ describe('the run logs', () => {
   async function claimed(opts: { sub?: string; label?: string } = {}) {
     const node = await readyWorker(opts);
     await queueLocal(node, 'nightly distill');
-    const res = await request(anon()).post(`${BASE}/claim`).set(bearer(node.nodeToken)).send({});
+    const res = await request(anon()).post(`${BASE}/claim`).set(bearer(node.nodeToken)).send({ workerVersion: WORKER_VERSION });
     expect(res.status).toBe(200);
     return { node, jobId: res.body.job.id as string, claimToken: res.body.claimToken as string };
   }
@@ -2628,7 +2662,7 @@ describe('skills for a local run (R8)', () => {
   it('a worker that installs the org skills, on a job with a repo, gets a brief that says so', async () => {
     const node = await readyWorker();
     await queueLocal(node, 'with repo', { prompt: 'Fix it.', repo: 'https://github.com/x/y' });
-    const res = await request(anon()).post(`${BASE}/claim`).set(bearer(node.nodeToken)).send({ projectSkills: true });
+    const res = await request(anon()).post(`${BASE}/claim`).set(bearer(node.nodeToken)).send({ workerVersion: WORKER_VERSION, projectSkills: true });
     expect(res.status).toBe(200);
     expect(res.body.skillLibrary).toMatchObject({ dir: '../.claude/skills' });
     expect(res.body.job.payload.prompt).toContain('installed in `../.claude/skills`');
@@ -2637,13 +2671,13 @@ describe('skills for a local run (R8)', () => {
   it('an older worker, or a job with no repo, is told the skills are not on this machine', async () => {
     const node = await readyWorker();
     await queueLocal(node, 'old worker', { prompt: 'Fix it.', repo: 'https://github.com/x/y' });
-    const old = await request(anon()).post(`${BASE}/claim`).set(bearer(node.nodeToken)).send({});
+    const old = await request(anon()).post(`${BASE}/claim`).set(bearer(node.nodeToken)).send({ workerVersion: WORKER_VERSION });
     expect(old.status).toBe(200);
     expect(old.body.skillLibrary?.dir ?? null).toBeNull();
     expect(old.body.job.payload.prompt).not.toContain('installed in `');
 
     await queueLocal(node, 'no repo', { prompt: 'What is 10+10?' });
-    const bare = await request(anon()).post(`${BASE}/claim`).set(bearer(node.nodeToken)).send({ projectSkills: true });
+    const bare = await request(anon()).post(`${BASE}/claim`).set(bearer(node.nodeToken)).send({ workerVersion: WORKER_VERSION, projectSkills: true });
     expect(bare.status).toBe(200);
     expect(bare.body.skillLibrary?.dir ?? null).toBeNull();
   });
@@ -2651,7 +2685,7 @@ describe('skills for a local run (R8)', () => {
   it('serves the library to the claim holder only, and 304s the sha it already has', async () => {
     const node = await readyWorker();
     await queueLocal(node, 'skills', { prompt: 'Fix it.', repo: 'https://github.com/x/y' });
-    const c = await request(anon()).post(`${BASE}/claim`).set(bearer(node.nodeToken)).send({ projectSkills: true });
+    const c = await request(anon()).post(`${BASE}/claim`).set(bearer(node.nodeToken)).send({ workerVersion: WORKER_VERSION, projectSkills: true });
     const path = `${BASE}/jobs/${c.body.job.id}/skills`;
 
     const lib = await request(anon()).post(path).set(bearer(node.nodeToken)).send({ claimToken: c.body.claimToken });

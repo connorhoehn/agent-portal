@@ -176,6 +176,8 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const WORK = ${JSON.stringify(work)};
 const argv = process.argv.slice(2);
+// The worker probes \`claude --help\` once for restricted mode (local-compute-run.mjs RESTRICTED_FLAGS).
+if (argv[0] === '--help') { process.stdout.write('  --restricted\n  --safe-mode\n  --strict-mcp-config\n  --disable-slash-commands\n  --tools <tools...>\n'); process.exit(0); }
 const at = (f) => { const i = argv.indexOf(f); return i >= 0 ? argv[i + 1] : null; };
 const resume = at('--resume');
 fs.appendFileSync(path.join(WORK, 'argv.jsonl'), JSON.stringify({ cwd: process.cwd(), argv }) + '\\n');
@@ -314,6 +316,9 @@ try {
     '--disallowedTools', 'Edit(./.git/**),Edit(**/.git/**),Bash,WebFetch,WebSearch',
     '--permission-mode', 'dontAsk',
     '--max-budget-usd', '0.5',
+    // RESTRICTED_MODE_FLAGS (tools/local-compute-run.mjs): the repository is not trusted here, so the
+    // debrief, like its work turn, has no command tool and loads nothing the repository supplies.
+    '--restricted', '--safe-mode', '--strict-mcp-config', '--disable-slash-commands',
   ];
   check(JSON.stringify(a.slice(2)) === JSON.stringify(expectedTail), 'the resume invocation has exactly the expected flags', JSON.stringify(a.slice(2)));
   let schema = null;

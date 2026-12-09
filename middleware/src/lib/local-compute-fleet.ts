@@ -139,6 +139,31 @@ export interface NodeMetrics {
 /** A `NodeMetrics` plus the server-stamped instant it was observed. */
 export interface NodeMetricsSnapshot extends NodeMetrics {
   at: string;
+  /**
+   * The worker is older than MIN_REPO_WORKER_VERSION, so the server sends it no repository
+   * job (routes/local-compute.ts claim) until its operator updates it. Derived on read.
+   */
+  workerUpdateRequired?: boolean;
+}
+
+/**
+ * The oldest worker a repository job is sent to (AU-4). From 1.4.0 a run on a repository its
+ * operator has not trusted is started in the CLI's restricted mode (no command or code tool)
+ * and the worker does its git; an older worker would give that run a shell.
+ */
+export const MIN_REPO_WORKER_VERSION = '1.4.0';
+
+/** Whether a reported worker version is at least `min` (dotted numbers; anything else is too old). */
+export function workerVersionAtLeast(version: unknown, min: string = MIN_REPO_WORKER_VERSION): boolean {
+  if (typeof version !== 'string') return false;
+  const m = /^(\d+)\.(\d+)\.(\d+)/.exec(version.trim());
+  if (!m) return false;
+  const want = min.split('.').map(Number);
+  const got = [Number(m[1]), Number(m[2]), Number(m[3])];
+  for (let i = 0; i < 3; i += 1) {
+    if (got[i]! !== want[i]!) return got[i]! > want[i]!;
+  }
+  return true;
 }
 
 const CONNECTED_HORIZON_MS = 90_000;
@@ -270,7 +295,8 @@ function copySession(s: LocalSession): LocalSession {
 export function metricsOf(nodeId: string): NodeMetricsSnapshot | null {
   const row = presenceRowFor(nodeId);
   if (!row?.metrics) return null;
-  return statusOfNode(row.lastSeenAt) === 'offline' ? null : { ...row.metrics };
+  if (statusOfNode(row.lastSeenAt) === 'offline') return null;
+  return { ...row.metrics, workerUpdateRequired: !workerVersionAtLeast(row.metrics.workerVersion) };
 }
 
 /** Presence change feed. The callback receives the nodeId that changed; the

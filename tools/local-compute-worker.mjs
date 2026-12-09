@@ -18,21 +18,28 @@
 //     of feature tickets is not what that is for. ANTHROPIC_MODEL may name a
 //     Sonnet or Haiku id; anything else refuses to start.
 //
-//   PERMISSIONS. A run gets an explicit tool allowlist (ALLOWED_TOOLS below:
-//     read, search, edit, fixed forms of git status/diff/log/show plus git
-//     add/commit, and the repo's test commands: `npm test`, `npm run test:*`,
-//     `npx jest`, `npx vitest`, `pytest` and the like), a deny list for anything
-//     under .git/, and --permission-mode dontAsk, so whatever is not allowed is
-//     refused, never prompted for. It is never started with
-//     --dangerously-skip-permissions. The test commands run the REPOSITORY'S
-//     code as you, so they are kept only for a repository you trust on this
-//     machine and only for a run whose working directory is the repo this worker
-//     cloned for it. Any other run reads and edits only, and its report says the
-//     tests were not run (the change lands for review, unverified). No general
-//     shell either way.
+//   PERMISSIONS. Two kinds of run, and neither is ever started with
+//     --dangerously-skip-permissions:
+//     - A repository you TRUST on this machine, run inside the clone this
+//       worker made for it: an explicit tool allowlist (ALLOWED_TOOLS below:
+//       read, search, edit, fixed forms of git status/diff/log/show plus git
+//       add/commit, and the repo's test commands such as `npm test` and
+//       `pytest`), a deny list for anything under .git/, and --permission-mode
+//       dontAsk. Its tests run the REPOSITORY'S code as you.
+//     - Every other run (an untrusted repository, or no repository): the CLI's
+//       restricted mode (local-compute-run.mjs). The session has file tools
+//       only (read, search, edit, write), confined to the checkout; no shell or
+//       other code-running tool exists in it, and nothing the repository, your
+//       settings or the org's skill library supplies is loaded. The worker
+//       stages and commits the run's file changes itself, with a hardened git
+//       (local-compute-git.mjs). Its report says the tests were not run, and the
+//       change lands for review. A worker whose Claude Code has no restricted
+//       mode refuses these runs (update Claude Code).
 //
-//   TRUST. Which repositories may run their own tests here is yours to say, on
-//     this machine, kept in the pairing file beside the token:
+//   TRUST. Which repositories may run their own code here is yours to say, on
+//     this machine, kept in the pairing file beside the token. Trusting one lets
+//     its code run as you on this machine, and that covers anyone who can send
+//     a job for that repository:
 //        node local-compute-worker.mjs --trust https://github.com/org/api
 //        node local-compute-worker.mjs --untrust org/api
 //        node local-compute-worker.mjs --trusted          (list them)
@@ -115,14 +122,15 @@
 // shell — a failed claim, a dead network, or a revoked token all exit non-zero,
 // and the operator decides whether to restart it.
 
-import { readFileSync, writeFileSync, appendFileSync, statSync, mkdirSync, existsSync, createWriteStream, rmSync, lstatSync } from 'node:fs';
+import { readFileSync, writeFileSync, appendFileSync, statSync, mkdirSync, existsSync, createWriteStream, rmSync, lstatSync, chmodSync } from 'node:fs';
 import { execFileSync, spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { syncSkills, describeSync, skillsNote, pluginArgs, RUN_ISOLATION_ARGS, BODY_MAX } from './local-compute-skills.mjs';
 import { buildReport, sessionIdFromStream, debriefArgs, readDebriefFolder, debriefAnswerOf, SESSION_UUID } from './local-compute-report.mjs';
-import { allowedToolsFrom, allowedRepoHosts, normaliseRepoUrl, canonicalRepoKey, trustedRepoKeys, isTrustedRepo, runEnv } from './local-compute-policy.mjs';
+import { allowedToolsFrom, allowedRepoHosts, normaliseRepoUrl, canonicalRepoKey, trustedRepoKeys, isTrustedRepo, runEnv, printable } from './local-compute-policy.mjs';
 import { createInterface } from 'node:readline/promises';
-import { buildRun } from './local-compute-run.mjs';
+import { buildRun, cliSupportsRestricted, isRestrictedRun, RESTRICTED_MODE_FLAGS } from './local-compute-run.mjs';
+import { cloneCommand, commitRunChanges, gitConfigFingerprint, operatorIdentity } from './local-compute-git.mjs';
 import { prepareWorkspace, removeWorkspace } from './local-compute-workspace.mjs';
 import { join, dirname } from 'node:path';
 import { homedir, hostname, platform, arch, loadavg, cpus, totalmem, freemem, uptime } from 'node:os';
@@ -205,13 +213,33 @@ const REPO_HOSTS = allowedRepoHosts(process.env.LOCAL_ALLOWED_REPO_HOSTS);
 
 // What an untrusted repository's run is told (appended to its system prompt), so its report
 // says plainly that nothing was tested rather than leaving a reader to guess.
-const UNTRUSTED_NOTE = 'This repository is not trusted on this machine, so its tests and scripts cannot be run here: npm test, pytest and the like will be refused. Read and edit only. In your lab-report, list no verification, and say in obstacles: "Tests were not run: the repository is not trusted on this machine."';
+const UNTRUSTED_NOTE = 'This repository is not trusted on this machine, so this run cannot run commands or code of any kind: there is no shell, and its tests and scripts cannot be run. You have file tools only (read, search, edit, write), confined to the checkout. Do not try to run git: when you finish, the worker stages and commits the files you changed, for you. The organisation\'s skills are not loaded in this run. In your lab-report, list no verification, and say in obstacles: "Tests were not run: the repository is not trusted on this machine."';
 
 // Bumped by hand when this file's behaviour changes in a way worth seeing on
 // the fleet view (a job kind added, a claim-loop fix). Reported in
-// `metrics.workerVersion` — informational only, nothing server-side gates on
-// it today.
-const WORKER_VERSION = '1.3.0';
+// `metrics.workerVersion` and on every claim. 1.4.0 (AU-4): runs on untrusted
+// repositories are restricted (no command or code tool) and the worker does their
+// git; the server sends a repository job only to a worker at this version or newer
+// (middleware lib/local-compute-fleet.ts MIN_REPO_WORKER_VERSION).
+const WORKER_VERSION = '1.4.0';
+
+// Whether the installed `claude` has restricted mode (local-compute-run.mjs RESTRICTED_FLAGS),
+// probed once from `claude --help`. Without it the worker refuses every run that is not a
+// trusted repository's, rather than start one with a shell.
+let restrictedProbe = null;
+function restrictedSupported() {
+  if (restrictedProbe === null) {
+    try {
+      const help = execFileSync('claude', ['--help'], { env: runEnv(process.env), stdio: ['ignore', 'pipe', 'pipe'], timeout: 30_000, maxBuffer: 4 * 1024 * 1024 });
+      restrictedProbe = cliSupportsRestricted(help.toString());
+    } catch {
+      restrictedProbe = false;
+    }
+  }
+  return restrictedProbe;
+}
+const NO_RESTRICTED_MODE = 'the installed Claude Code has no restricted mode (claude --help lists no --restricted, --safe-mode or --tools), so this worker will not start a run on a repository it does not trust, or a run without a repository: update Claude Code (claude update) and restart the worker';
+
 
 // ─── Logging ─────────────────────────────────────────────────────────────────
 //
@@ -506,6 +534,8 @@ async function pairWithCode(code, baseUrl, replace = false) {
       ...(Array.isArray(existing.trustedRepos) ? { trustedRepos: existing.trustedRepos } : {}),
       ...(existing.trustAsked ? { trustAsked: existing.trustAsked } : {}),
     }, null, 2), { mode: 0o600 });
+    // `mode` applies only when the file is created; an older file keeps its mode otherwise.
+    chmodSync(CONFIG_PATH, 0o600);
   } catch (err) {
     log.err(`paired, but the token could not be written to ${CONFIG_PATH}: ${err.message}`);
     log.info('That code is now spent — mint a fresh one from Local compute › Pair a machine once the path is writable.', 1);
@@ -530,6 +560,7 @@ function readConfigFile() {
 function writeConfigFile(next) {
   mkdirSync(dirname(CONFIG_PATH), { recursive: true });
   writeFileSync(CONFIG_PATH, JSON.stringify(next, null, 2), { mode: 0o600 });
+  chmodSync(CONFIG_PATH, 0o600);
 }
 
 /** The trusted list as it is on disk now. */
@@ -544,7 +575,7 @@ function changeTrust({ trust = [], untrust = [] }) {
     const key = canonicalRepoKey(raw, REPO_HOSTS.hosts);
     if (!key) { log.err(`not a repository on an allowed host: ${JSON.stringify(raw)} (${REPO_HOSTS.hosts.join(', ')})`); process.exit(1); }
     if (!list.includes(key)) list.push(key);
-    log.ok(`trusted on this machine: ${key} — its runs may run its own tests, as you`);
+    log.ok(`trusted on this machine: ${key} — its runs may run its own code (tests, scripts) as you, and that covers anyone who can send a job for it`);
   }
   for (const raw of untrust) {
     const key = canonicalRepoKey(raw, REPO_HOSTS.hosts);
@@ -557,7 +588,7 @@ function changeTrust({ trust = [], untrust = [] }) {
 
 function printTrusted() {
   const list = trustedRepos();
-  if (!list.length) log.info('no repository is trusted on this machine: every run reads and edits only, and its tests are not run');
+  if (!list.length) log.info('no repository is trusted on this machine: every run edits files only, with no commands, and its tests are not run');
   else for (const key of list) log.info(`trusted: ${key}`);
 }
 
@@ -572,10 +603,11 @@ async function askTrustOnce(codebases) {
   const offered = [];
   for (const c of codebases.slice(0, 50)) {
     const key = c && typeof c.repoUrl === 'string' ? canonicalRepoKey(c.repoUrl, REPO_HOSTS.hosts) : null;
-    if (key && !offered.some((o) => o.key === key)) offered.push({ key, name: typeof c.name === 'string' ? c.name : key });
+    if (key && !offered.some((o) => o.key === key)) offered.push({ key, name: (typeof c.name === 'string' && printable(c.name)) || key });
   }
-  log.step('repository trust: a run may run a repository\'s own tests (npm test, pytest…) only if you trust it here');
-  log.info('those tests run the repository\'s code as you; an untrusted repository\'s runs read and edit only, and land for review unverified', 1);
+  log.step('repository trust: a run may run a repository\'s own code (npm test, pytest…) only if you trust it here');
+  log.info('trusting a repository lets its code run as you on this machine, and that covers anyone who can send a job for that repository', 1);
+  log.info('an untrusted repository\'s runs have no commands at all: they edit files, the worker commits them, tests are not run, and the change lands for review', 1);
   let chosen = [];
   if (offered.length && process.stdin.isTTY && process.stdout.isTTY) {
     offered.forEach((o, i) => log.info(`${i + 1}. ${o.name} — ${o.key}`, 1));
@@ -692,7 +724,8 @@ async function claim(config) {
   // `projectSkills` (the wire name predates P-30): this worker installs the org's skill library
   // for the run, beside its checkout, so the frozen brief may say so (only for a job with a repo;
   // see local-compute-skills.mjs).
-  const res = await post(config, '/api/local-compute/claim', LOCAL_SKILLS ? { projectSkills: true } : {}, authHeaders(config));
+  // `workerVersion`: the server sends a repository job only to a worker new enough to restrict it.
+  const res = await post(config, '/api/local-compute/claim', { workerVersion: WORKER_VERSION, ...(LOCAL_SKILLS ? { projectSkills: true } : {}) }, authHeaders(config));
 
   if (res.status === 204) return null; // empty queue
   if (res.status === 429) {
@@ -882,7 +915,10 @@ function ensureRepo(rawRepo, jobId) {
     // OWN git credentials, not a borrowed token. Shipping the middleware's
     // GitHub token to a laptop would make a stolen node token a way to clone
     // every private repo the service account can reach.
-    execFileSync('git', ['clone', '--', repoUrl, name], { cwd: jobDir, stdio: 'ignore' });
+    // No hooks, fsmonitor, submodules or LFS smudge (local-compute-git.mjs cloneCommand); the
+    // operator's global config stays, for their credentials.
+    const { args, env } = cloneCommand(repoUrl, name, process.env);
+    execFileSync('git', args, { cwd: jobDir, stdio: 'ignore', env });
   } });
 }
 
@@ -919,9 +955,9 @@ async function equipRun(config, jobId, jobDir, cwd) {
 
 function runTask(config, jobId, cwd, prompt, systemNote = null, clonePath = null, extraArgs = [], trusted = false) {
   const started = Date.now();
-  // The repo's test commands (and any other shell rule that runs its code) only for a
-  // repository the operator trusts here, inside the clone this worker made for the run;
-  // anywhere else `npm test` and friends are refused like any other shell.
+  // A trusted repository's run, inside the clone this worker made for it, gets the machine's
+  // tool rules (its tests included); every other run is restricted: no command or code tool
+  // exists in it at all (local-compute-run.mjs).
   const chosenSessionId = randomUUID();
   const settingsOverride = INFERENCE === 'loopback'
     ? JSON.stringify({
@@ -932,12 +968,12 @@ function runTask(config, jobId, cwd, prompt, systemNote = null, clonePath = null
       },
     })
     : null;
-  const { args, tools, env: childEnv } = buildRun({
+  const { args, restricted, env: childEnv } = buildRun({
     prompt, sessionId: chosenSessionId, model: ANTHROPIC_MODEL, allowed: ALLOWED_TOOLS, cwd, clonePath, trusted,
     settingsOverride, systemNote, extraArgs, env: process.env,
   });
-  if (tools.length < ALLOWED_TOOLS.length) {
-    log.info(`${clonePath ? 'repository not trusted on this machine' : 'no cloned repo'}: its tests are not run (${ALLOWED_TOOLS.length - tools.length} tool rules removed)`, 1);
+  if (restricted) {
+    log.info(`${clonePath ? 'repository not trusted on this machine' : 'no cloned repo'}: restricted run (file tools in the checkout only, no commands); tests not run`, 1);
   }
   // settingsOverride (above) is loopback only. In anthropic mode NO settings block is passed:
   // `claude -p` resolves auth and model exactly as it would for the operator at a terminal,
@@ -1055,7 +1091,7 @@ function runTask(config, jobId, cwd, prompt, systemNote = null, clonePath = null
         report = buildReport({
           finalMessage: typeof result.result === 'string' ? result.result : '',
           stdout, workdir: clonePath, runRef: jobId, sessionId: held.get(jobId)?.sessionId ?? '', claudeSessionId,
-          testsNotRun: clonePath && !trusted ? 'untrusted' : null,
+          testsNotRun: clonePath && restricted ? 'untrusted' : null,
         });
       } catch (err) {
         logFile.write?.(`[worker] could not read the run report: ${err.message}\n`);
@@ -1068,6 +1104,7 @@ function runTask(config, jobId, cwd, prompt, systemNote = null, clonePath = null
         report,
         claudeSessionId,
         settingsOverride,
+        restricted,
       });
     };
 
@@ -1194,7 +1231,7 @@ async function postDebrief(config, jobId, body) {
   }
 }
 
-async function runDebrief(config, jobId, { request, claudeSessionId, workdir, settingsOverride }) {
+async function runDebrief(config, jobId, { request, claudeSessionId, workdir, settingsOverride, restricted = true }) {
   log.step(`debrief: resuming session ${claudeSessionId ? claudeSessionId.slice(0, 8) : '?'}…`, 1);
   // The folder the work turn kept was already sent with the completion; start the debrief clean
   // so the folder it names is the one it wrote. rmSync removes a link, never what it points at.
@@ -1203,8 +1240,9 @@ async function runDebrief(config, jobId, { request, claudeSessionId, workdir, se
     if (existsSync(keep) || (() => { try { lstatSync(keep); return true; } catch { return false; } })()) rmSync(keep, { recursive: true, force: true });
   } catch (err) { log.warn(`debrief: could not clear .lab/keep (${err.message})`, 1); }
   const base = debriefArgs(request, { sessionId: claudeSessionId, model: DEBRIEF_MODEL, settingsOverride });
-  // P-30: the debrief resumes in the same checkout, so it too ignores the repository's settings.
-  const args = base ? [...base, ...RUN_ISOLATION_ARGS] : null;
+  // P-30: the debrief resumes in the same checkout, so it too ignores the repository's settings;
+  // after a restricted run it is restricted too (its --tools, from the request, stay narrower).
+  const args = base ? [...base, ...(restricted ? RESTRICTED_MODE_FLAGS : RUN_ISOLATION_ARGS)] : null;
   if (!args) {
     await postDebrief(config, jobId, { token: request?.token, sessionUnavailable: true });
     return;
@@ -1263,17 +1301,33 @@ async function runJob(config, claim) {
     try {
     const { jobDir, cwd, clonePath } = ensureRepo(repoUrl, job.id);
     workspaceDir = jobDir;
-    // Skills are installed only for a job with a checkout this worker cloned, and then beside it
-    // in the job's own folder, never inside the repository or the operator's home.
-    const { note, extraArgs } = repoUrl
-      ? await equipRun(config, job.id, jobDir, cwd)
-      : { note: skillsNote(null, held.get(job.id)?.skillLibrary?.dir ?? null), extraArgs: [] };
     // Read at every job, so --trust / --untrust take effect without a restart.
     const trusted = Boolean(clonePath) && isTrustedRepo(repoUrl, trustedRepos(), REPO_HOSTS.hosts);
-    if (clonePath) log.info(trusted ? 'repository trusted on this machine: its tests may run (scrubbed environment)' : 'repository not trusted on this machine: read and edit only, tests not run', 1);
-    const trustNote = clonePath && !trusted ? UNTRUSTED_NOTE : null;
+    const restricted = isRestrictedRun({ cwd, clonePath, trusted });
+    if (restricted && !restrictedSupported()) throw new Error(NO_RESTRICTED_MODE);
+    // What the clone wrote to .git/config, so the worker's own commit can refuse a changed one.
+    const fingerprint = clonePath ? gitConfigFingerprint(clonePath) : null;
+    if (clonePath) log.info(trusted ? 'repository trusted on this machine: its code may run, as you (scrubbed environment)' : 'repository not trusted on this machine: no commands, the worker commits the file changes, tests not run', 1);
+    // Skills are installed only for a trusted repository's run, beside its checkout in the job's
+    // own folder, never inside the repository or the operator's home. A restricted run goes
+    // without them: a skill's frontmatter can declare hooks, which run commands.
+    const briefDir = held.get(job.id)?.skillLibrary?.dir ?? null;
+    const { note, extraArgs } = repoUrl && !restricted
+      ? await equipRun(config, job.id, jobDir, cwd)
+      : { note: skillsNote(repoUrl ? { status: 'refused', why: 'the repository is not trusted on this machine, and a skill can run commands' } : null, briefDir), extraArgs: [] };
+    const trustNote = clonePath && restricted ? UNTRUSTED_NOTE : null;
     const systemNote = [note, trustNote].filter(Boolean).join('\n\n') || null;
     const outcome = await runTask(config, job.id, cwd, prompt, systemNote, clonePath, extraArgs, trusted);
+    // The worker, not the model, commits an untrusted run's changes (local-compute-git.mjs).
+    if (outcome.ok && clonePath && restricted) {
+      const title = printable(held.get(job.id)?.title ?? job.id, 120);
+      const c = commitRunChanges({
+        checkout: clonePath, fingerprint, identity: operatorIdentity({ cwd: JOBS_ROOT }),
+        message: `${title}\n\nCommitted by the local compute worker for job ${job.id}: the repository is not trusted on this machine, so the run could not run commands and its tests were not run.\n`,
+      });
+      if (c.committed) log.info(`worker committed ${c.files.length} changed file${c.files.length === 1 ? '' : 's'} (${c.sha.slice(0, 12)})`, 1);
+      else log[c.why === 'the run changed no files' ? 'info' : 'warn'](`no worker commit: ${c.why}`, 1);
+    }
 
     log[outcome.exitCode === 0 ? 'ok' : 'warn'](`finished in ${(outcome.durationMs / 1000).toFixed(1)}s · exit ${outcome.exitCode}`, 1);
     // `payload.requiresReview` is the same field the push-side dispatcher honours
@@ -1294,7 +1348,7 @@ async function runJob(config, claim) {
     // Lane C: a debrief runs only in a checkout this worker cloned; never in its own directory.
     if (reply && reply.debrief) {
       if (clonePath) {
-        await runDebrief(config, job.id, { request: reply.debrief, claudeSessionId: outcome.claudeSessionId, workdir: clonePath, settingsOverride: outcome.settingsOverride });
+        await runDebrief(config, job.id, { request: reply.debrief, claudeSessionId: outcome.claudeSessionId, workdir: clonePath, settingsOverride: outcome.settingsOverride, restricted: outcome.restricted !== false });
       } else {
         await postDebrief(config, job.id, { token: reply.debrief.token, sessionUnavailable: true });
       }
@@ -1380,6 +1434,15 @@ if (reg.jobKinds.length === 0) {
 
 if (REPO_HOSTS.ignored.length) log.warn(`LOCAL_ALLOWED_REPO_HOSTS: ignored ${REPO_HOSTS.ignored.map((h) => JSON.stringify(h)).join(', ')} (bare host names only)`);
 log.info(`repo hosts: ${REPO_HOSTS.hosts.join(', ')}`);
+// Said at every start, so an operator who updated the worker learns that a repository's code
+// no longer runs here until they trust it.
+if (!restrictedSupported()) log.err(`${NO_RESTRICTED_MODE}.`);
+if (trustedRepos().length) {
+  log.info(`trusted repositories (their code runs here as you, for anyone who can send a job for them): ${trustedRepos().join(', ')}`);
+  log.info('every other repository runs with no commands: file edits only, committed by this worker, tests not run', 1);
+} else {
+  log.warn('no repository is trusted on this machine: every run has no commands (file edits only, committed by this worker, tests not run) — trust one with --trust <repo>');
+}
 log.info(`polling for work every ${POLL_INTERVAL_S}s · announcing presence every ${Math.max(5, Math.min(heartbeatIntervalS, 25))}s`);
 log.info('Ctrl-C to stop. Anything claimed is handed back to the fleet if this worker dies mid-run.');
 // (presence is already running — started above, before the pause wait)

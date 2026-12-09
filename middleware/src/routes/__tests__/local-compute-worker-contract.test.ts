@@ -83,7 +83,10 @@ describe('local-compute-worker.mjs — presence is independent of acceptJobs', (
 describe('local-compute-worker.mjs — no shell, no blanket permissions', () => {
   it('clones through execFileSync with an argument array and an option terminator', () => {
     expect(source).not.toMatch(/execSync\(\s*`git clone/);
-    expect(source).toContain("execFileSync('git', ['clone', '--', repoUrl, name]");
+    // The argument array is local-compute-git.mjs cloneCommand: `clone --no-recurse-submodules -- <url> <name>`.
+    expect(source).toContain("const { args, env } = cloneCommand(repoUrl, name, process.env);");
+    expect(source).toContain("execFileSync('git', args, { cwd: jobDir, stdio: 'ignore', env });");
+    expect(readFileSync(join(__dirname, '..', '..', '..', '..', 'tools', 'local-compute-git.mjs'), 'utf8')).toContain("'clone', '--no-recurse-submodules', '--', repoUrl, name,");
   });
 
   it('runs no git command through a shell at all', () => {
@@ -116,7 +119,8 @@ describe('local-compute-worker.mjs — nothing writes under .git/', () => {
 
   it('says in its header that the test commands run only inside the cloned repo', () => {
     const header = source.slice(0, source.indexOf('import '));
-    expect(header).toMatch(/kept only for a repository you trust on this\s+\/\/\s+machine and only for a run whose working directory is the repo this worker\s+\/\/\s+cloned/);
+    expect(header).toMatch(/A repository you TRUST on this machine, run inside the clone this\s+\/\/\s+worker made for it/);
+    expect(header).toMatch(/Every other run \(an untrusted repository, or no repository\): the CLI's\s+\/\/\s+restricted mode/);
     expect(header).toContain('--trust');
     expect(header).toContain('LOCAL_ALLOWED_TOOLS');
     expect(header).toContain('LOCAL_ALLOWED_REPO_HOSTS');
@@ -179,7 +183,7 @@ describe('local-compute-worker.mjs — the repo\'s tests, for a trusted reposito
   });
 
   it('runTask passes the per-run list, and a job with no repo has no clone', () => {
-    expect(runSource).toContain('const tools = toolsForRun(allowed, { cwd, clonePath, trusted });');
+    expect(runSource).toContain('const tools = restricted ? [...RESTRICTED_TOOLS] : toolsForRun(allowed, { cwd, clonePath, trusted });');
     expect(runSource).toContain("'--allowedTools', tools.join(',')");
     expect(source).toContain('allowed: ALLOWED_TOOLS, cwd, clonePath, trusted,');
     expect(source).toContain('const trusted = Boolean(clonePath) && isTrustedRepo(repoUrl, trustedRepos(), REPO_HOSTS.hosts);');
@@ -195,7 +199,7 @@ describe('local-compute-worker.mjs — the repo\'s tests, for a trusted reposito
 
   it('an untrusted repository\'s change lands for review, never as done, and its report says why', () => {
     expect(source).toContain("needsReview || (clonePath && !trusted) ? 'awaiting_review' : 'done'");
-    expect(source).toContain("testsNotRun: clonePath && !trusted ? 'untrusted' : null,");
+    expect(source).toContain("testsNotRun: clonePath && restricted ? 'untrusted' : null,");
   });
 
   it('the run starts with the scrubbed environment, never the worker\'s own', () => {
@@ -254,7 +258,7 @@ describe('local-compute-worker.mjs — each run in its own folder', () => {
   });
 
   it('clones into the job\'s own folder and removes that folder when the run ends', () => {
-    expect(source).toContain("execFileSync('git', ['clone', '--', repoUrl, name], { cwd: jobDir, stdio: 'ignore' })");
+    expect(source).toContain("execFileSync('git', args, { cwd: jobDir, stdio: 'ignore', env });");
     expect(source).not.toContain("['pull', '--ff-only']");
     expect(source).toMatch(/finally \{\s*if \(workspaceDir\) removeWorkspace\(JOBS_ROOT, workspaceDir\)/);
   });
@@ -304,14 +308,14 @@ describe('local-compute-worker.mjs — the repository\'s own Claude settings nev
   const debrief = source.slice(source.indexOf('async function runDebrief('), source.indexOf("spawn('claude', args, { cwd: workdir"));
 
   it('starts the work turn with the repo settings off and the library as a --plugin-dir', () => {
-    expect(runSource).toContain('...RUN_ISOLATION_ARGS,');
-    expect(runSource).toContain('...extraArgs,');
+    // A trusted run only; every other run is restricted and gets neither (local-run-isolation.test.ts).
+    expect(runSource).toContain('...(restricted ? [] : [...RUN_ISOLATION_ARGS, ...extraArgs]),');
     expect(runTask).toContain('buildRun({');
     expect(source).toContain('extraArgs: pluginArgs(r)');
   });
 
   it('starts the debrief with the repo settings off too', () => {
-    expect(debrief).toContain('[...base, ...RUN_ISOLATION_ARGS]');
+    expect(debrief).toContain('[...base, ...(restricted ? RESTRICTED_MODE_FLAGS : RUN_ISOLATION_ARGS)]');
   });
 
   it('installs the library beside the checkout, never into it', () => {

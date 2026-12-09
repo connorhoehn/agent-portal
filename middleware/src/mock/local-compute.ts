@@ -546,7 +546,7 @@ export function demoMetrics(): NodeMetricsSnapshot {
     memTotalMb: DEMO_HARDWARE.memTotalMb,
     memFreeMb: Math.round(DEMO_HARDWARE.memTotalMb * (0.3 + (1 - wave) * 0.35)),
     uptimeS: Math.round(seconds % 604_800), // within a week, still moving
-    workerVersion: '1.0.0',
+    workerVersion: '1.4.0',
     activeJobs: wave > 0.85 ? 1 : 0,
     at: clock.nowIso(),
   };

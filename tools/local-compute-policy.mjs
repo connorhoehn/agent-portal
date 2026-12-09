@@ -174,3 +174,11 @@ export function runEnv(env = process.env) {
   }
   return out;
 }
+
+// Server-supplied names printed in this terminal (the pairing question): no control or
+// direction-changing characters, and a bounded length, so a name cannot disguise which
+// repository a number selects.
+export function printable(name, max = 80) {
+  const clean = String(name ?? '').replace(/[\p{Cc}\p{Cf}\u2028\u2029]/gu, '').replace(/\s+/g, ' ').trim();
+  return clean.length > max ? `${clean.slice(0, max - 1)}…` : clean;
+}

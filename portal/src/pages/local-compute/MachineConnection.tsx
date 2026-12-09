@@ -43,6 +43,8 @@ export interface MachineMetrics {
   activeJobs?: number;
   /** Repositories the operator trusts on this machine to run their own tests; absent from older workers. */
   trustedRepos?: string[];
+  /** The worker is too old to be sent repository jobs (the server's MIN_REPO_WORKER_VERSION). */
+  workerUpdateRequired?: boolean;
   at?: string;
 }
 
@@ -50,8 +52,8 @@ export interface MachineMetrics {
 export function trustLabel(metrics: MachineMetrics | null): string {
   if (!metrics) return 'not reported while the machine is offline';
   if (!metrics.trustedRepos) return 'not reported — this worker predates repository trust; update it';
-  if (metrics.trustedRepos.length === 0) return 'none: runs read and edit only, and their tests are not run';
-  return metrics.trustedRepos.map((r) => r.replace(/^https:\/\/github\.com\//, '')).join(', ');
+  if (metrics.trustedRepos.length === 0) return 'none: every run edits files only, with no commands; the worker commits the changes and tests are not run';
+  return `${metrics.trustedRepos.map((r) => r.replace(/^https:\/\/github\.com\//, '')).join(', ')} — their code runs on this machine as its operator, for anyone who can send a job for them; every other repository runs with no commands`;
 }
 
 export interface ConnectionMachine {
@@ -169,6 +171,11 @@ export function MachineConnection({
             and it is what made the first version of this panel so tall. This
             pane is for what a ROW cannot hold: the facts you look up rather
             than scan, and the command you copy. */}
+        {metrics?.workerUpdateRequired && (
+          <Banner variant="warning" data-testid="machine-worker-update">
+            This machine's worker must be updated before it is sent repository jobs: an older worker would give a run on an untrusted repository a shell. Update this repository's checkout on that machine and restart the worker.
+          </Banner>
+        )}
         {metrics ? (
           <Stack gap="sm">
             <KeyValue layout="row" labelWidth="w-36" label="Worker version" value={metrics.workerVersion ?? 'unknown'} mono />

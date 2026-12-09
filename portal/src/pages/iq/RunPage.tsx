@@ -287,7 +287,7 @@ function ReportSection({ report, changeStatus, endedWithoutReport, missing, who,
       )}
       {report.testsNotRun === 'untrusted' && (
         <DetailSection as="h2" title="Verification" hint="none" data-testid="run-verification-untrusted">
-          <Banner variant="warning">Unverified: the repository is not trusted on the computer that ran this, so its tests were not run there. Review the change, and run its tests yourself before accepting it.</Banner>
+          <Banner variant="warning">Unverified: the repository is not trusted on the computer that ran this, so the run could not run commands. It edited files, the worker committed them, and the repository's tests were not run. Review the change, and run its tests yourself before accepting it.</Banner>
         </DetailSection>
       )}
       {report.verification.length > 0 && (

@@ -69,6 +69,8 @@ import {
   endSession,
   presenceOf,
   metricsOf,
+  MIN_REPO_WORKER_VERSION,
+  workerVersionAtLeast,
   subscribePresence,
   localBoxId,
   nodeIdFromBoxId,
@@ -617,6 +619,25 @@ localComputeRouter.post('/claim', workLoopLimit, requireNodeToken(async (req, re
   // (localRunGate). A refusal hands the job back to the queue unburned, like the
   // job dispatcher's, and answers with reserveSpend's own closed codes: 423
   // `paused`, 429 `run-limit` (with Retry-After), 503 `budget-state`/`spend-hold`.
+  // AU-4: a repository job goes only to a worker that restricts a run on a repository its
+  // operator has not trusted (no command or code tool). An older worker would give that run a
+  // shell, so the job is handed back, unburned, with the reason on it, and the worker is told
+  // to update. The version comes from the claim itself, else from the machine's last metrics.
+  const repo = claim.job.payload['repo'];
+  if (typeof repo === 'string' && repo) {
+    const claimedVersion = (req.body as { workerVersion?: unknown } | undefined)?.workerVersion;
+    const workerVersion = typeof claimedVersion === 'string' ? claimedVersion : (metricsOf(node.id)?.workerVersion ?? null);
+    if (!workerVersionAtLeast(workerVersion)) {
+      const reason = `this machine's worker (${typeof workerVersion === 'string' ? workerVersion.slice(0, MAX_WORKER_VERSION_LEN) : 'version not reported'}) must be updated to ${MIN_REPO_WORKER_VERSION} or newer before it runs repository jobs: update this repository's checkout on that machine and restart the worker`;
+      const at = clock.now().getTime();
+      await unclaimJob(claim.job.id, claim.claimToken, {
+        gate: 'worker-version', reason, at: new Date(at).toISOString(), until: new Date(at + CLAIM_REFUSAL_BACKOFF_MS).toISOString(),
+      });
+      res.status(426).json({ error: reason, gate: 'worker-version' });
+      return;
+    }
+  }
+
   const gate = await localRunGate(claim.job);
   if (gate.kind !== 'held') {
     const refusal = spendRefusalResponse(gate);
