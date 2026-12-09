@@ -617,6 +617,30 @@ async function recordDecision(out: Extract<DecideResult, { ok: true }>, note: st
   );
 }
 
+/**
+ * The SQL for the Decided list: run, tenant and scope are filtered in the database before the limit, so a run's
+ * page or a one-tenant reader gets its newest `limit` decisions however busy the table is (PL-2, audit D-4/B-6).
+ * Null when the scope holds no tenant: nothing to ask. `limit` is clamped by the caller and inlined as an integer.
+ */
+export function decisionsQuery(opts: { scope: PipelinesScope; runId?: string; limit: number }): { sql: string; parameters: SqlParameter[] } | null {
+  const where: string[] = [];
+  const parameters: SqlParameter[] = [];
+  if (!opts.scope.all) {
+    if (!opts.scope.tenants.length) return null;
+    const names = opts.scope.tenants.map((t, i) => { parameters.push(s(`t${i}`, t)); return `:t${i}`; });
+    where.push(`context_tenant IN (${names.join(', ')})`);
+  }
+  if (opts.runId) { where.push('run_id = :run_id'); parameters.push(s('run_id', opts.runId)); }
+  const limit = Math.trunc(Math.min(Math.max(opts.limit, 1), 200));
+  return {
+    sql: `SELECT id, approval_id, run_id, step_id, title, context_tenant, decision, note, decided_through, outcome, decided_by,
+                to_char(decided_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS decided_at
+           FROM pipeline_decisions${where.length ? `\n          WHERE ${where.join(' AND ')}` : ''}
+          ORDER BY decided_at DESC, id DESC LIMIT ${limit}`,
+    parameters,
+  };
+}
+
 /** The steps decided from Pipelines, newest first, for the tenants in `scope` (PL-1). */
 export async function listDecisions(opts: { scope: PipelinesScope; runId?: string; limit?: number }): Promise<{ decisions: DecidedStep[]; unavailable: Unavailable }> {
   const limit = Math.min(Math.max(opts.limit ?? 50, 1), 200);
@@ -624,12 +648,9 @@ export async function listDecisions(opts: { scope: PipelinesScope; runId?: strin
   const unavailable: Unavailable = [];
   if (config.mock.aurora) rows = pipelineDecisionRows.rows().slice();
   else {
+    const query = decisionsQuery({ scope: opts.scope, runId: opts.runId, limit });
     try {
-      const out = await exec(
-        `SELECT id, approval_id, run_id, step_id, title, context_tenant, decision, note, decided_through, outcome, decided_by,
-                to_char(decided_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS decided_at
-           FROM pipeline_decisions ORDER BY decided_at DESC LIMIT 500`,
-      );
+      const out = query ? await exec(query.sql, query.parameters) : [];
       rows = out.map((r) => ({
         id: String(r['id']), approvalId: String(r['approval_id']), runId: str(r['run_id']), stepId: String(r['step_id']),
         title: String(r['title']), contextTenant: String(r['context_tenant']), decision: r['decision'] === 'reject' ? 'reject' : 'approve',
@@ -641,9 +662,10 @@ export async function listDecisions(opts: { scope: PipelinesScope; runId?: strin
       rows = [];
     }
   }
+  // The SQL already filtered and limited; the same filter here is the mock's, and a no-op on rows the database chose.
   const decisions = rows
     .filter((d) => inPipelinesScope(opts.scope, d.contextTenant) && (!opts.runId || d.runId === opts.runId))
-    .sort((a, b) => b.decidedAt.localeCompare(a.decidedAt))
+    .sort((a, b) => b.decidedAt.localeCompare(a.decidedAt) || b.id.localeCompare(a.id))
     .slice(0, limit);
   return { decisions, unavailable };
 }

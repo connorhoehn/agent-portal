@@ -125,6 +125,8 @@ CREATE TABLE IF NOT EXISTS pipeline_decisions (
   CHECK (decision = 'approve' OR (note IS NOT NULL AND length(btrim(note)) > 0))
 );
 CREATE INDEX IF NOT EXISTS pipeline_decisions_decided_at ON pipeline_decisions (decided_at DESC);
+-- A run's page asks for its own decisions (PL-2): served without scanning every run's.
+CREATE INDEX IF NOT EXISTS pipeline_decisions_run ON pipeline_decisions (run_id, decided_at DESC);
 
 -- Design §8: a definition that names no approver is approved by an operator.
 INSERT INTO pipeline_config (key, value, updated_by) VALUES ('default_approver_role', '"operator"'::jsonb, 'u-dara')
