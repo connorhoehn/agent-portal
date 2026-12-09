@@ -99,7 +99,9 @@ export async function sessionFor(userId: string, tenant: string): Promise<Sessio
   const user = await getUser(userId).catch(() => null);
   const role = user?.grants?.[tenant]?.[0];
   if (!user || !role) return null;
-  return { sub: userId, name: user.displayName, role, tenant, grants: user.grants, iat: Math.floor(Date.now() / 1000) } as Session;
+  // The user's current session epoch: a token signed for this session (platform-api's lobby check, the media lookup) is refused
+  // as stale when it carries 0 after the user has switched persona or revoked sessions.
+  return { sub: userId, name: user.displayName, role, tenant, grants: user.grants, epoch: user.epoch, iat: Math.floor(Date.now() / 1000) } as Session;
 }
 
 /** The live call in a lobby (its newest), or null. */
