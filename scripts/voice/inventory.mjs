@@ -301,7 +301,7 @@ const FAMILY_BY_FILE = {
   'work.ts': 'work', 'work-items.ts': 'work', 'work-graph.ts': 'work', 'runs.ts': 'work', 'projects.ts': 'work', 'decisions.ts': 'work', 'sprints.ts': 'work',
   'today.ts': 'work', 'agent-projects.ts': 'work', 'designs.ts': 'work', 'lab.ts': 'work', 'graph.ts': 'org', 'roster.ts': 'org', 'scores.ts': 'org',
   'access.ts': 'access', 'access-requests-quick.ts': 'access',
-  'budgets.ts': 'budgets', 'user-budgets.ts': 'budgets', 'grants.ts': 'budgets', 'me-spend.ts': 'budgets', 'spend-report.ts': 'budgets', 'ops-switches.ts': 'budgets', 'cost.ts': 'budgets',
+  'budgets.ts': 'budgets', 'user-budgets.ts': 'budgets', 'grants.ts': 'budgets', 'me-spend.ts': 'budgets', 'spend-report.ts': 'budgets', 'ops-switches.ts': 'budgets', 'cost.ts': 'budgets', 'money.ts': 'budgets',
   'identity.ts': 'identity', 'auth.ts': 'identity', 'session.ts': 'session',
   'work-documents.ts': 'documents', 'assessment-document-workflows.ts': 'documents', 'assessment-document-source.ts': 'documents',
   'assessment-document-proposals.ts': 'documents', 'assessment-canvas.ts': 'documents', 'internal-document-grants.ts': 'documents',
@@ -521,6 +521,7 @@ export const V2_RULES = [
   [/^POST \/api\/access\/reviews\/:[^/]+\/close$/, 'never', null, 'closing an access review campaign early is a policy act (ledger AC-4)'],
   // Money administration: never (reads go to budget)
   [/^(PUT|PATCH|POST|DELETE) \/api\/(budgets|user-budgets|grants|ops|devbox\/profiles)/, 'never', null, 'allocations, caps, grants, kill switches, policy profiles'],
+  [/^POST \/api\/money\/(proposal|apply)$/, 'never', null, 'money said in words on Budgets and My spend: the composer proposes and the person applies; allocations go through their own routes'],
   [/^PATCH \/api\/graph\/projects\/:[^/]+\/devbox-profile$/, 'never', null, 'ManageBudgets'],
   [/^PUT \/api\/bots\/:[^/]+\/essential$/, 'never', null, 'ManageBudgets'],
   // Observability administration: never
@@ -730,7 +731,7 @@ export const V2_RULES = [
   [/^(POST|PATCH|DELETE) \/api\/saved-searches/, 'not-yet', 'create', 'save, rename or drop a saved search of my own'],
   // Reads: which tool answers them
   [/^GET \/api\/(search|\w+\/search|social\/plane\/search|assessment\/recordings\/search|observability\/invocations\/search)(\/answer|\/records)?$/, 'not-yet', 'search', 'the tenant index'],
-  [/^GET \/api\/(me\/spend|spend|budgets|user-budgets|grants|observability\/cost|ops|devbox\/profiles|sprints\/envelopes)/, 'not-yet', 'budget', 'the budgets read tier'],
+  [/^GET \/api\/(me\/spend|money|spend|budgets|user-budgets|grants|observability\/cost|ops|devbox\/profiles|sprints\/envelopes)/, 'not-yet', 'budget', 'the budgets read tier'],
   [/^GET \/api\/(work\/summary|work\/findings\/stats|work\/sweeps\/runs|bots\/active-runs|pipelines\/summary|pipelines\/queues|assessment\/rollup|access\/summary|social\/(plane\/)?summary|social\/plane\/active|ingest\/(stats|jobs|queue)|admin\/kb-registry\/health|devbox\/status|local-compute\/nodes|local-compute\/runs|today|work\/suggestions|work\/ask-suggestions|discussions\/unread|observability\/summary|observability\/health)/, 'not-yet', 'summary', 'an aggregate'],
   [/^GET \/api\/observability\/approvals$/, 'not-yet', 'list', 'the HITL inbox: what waits on the caller (§2.10)'],
   [/^GET \/api\/library\/evals/, 'never', null, 'eval sets are the studio\'s'],

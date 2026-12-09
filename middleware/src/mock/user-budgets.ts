@@ -30,6 +30,10 @@ function seeded(): MockUserBudget[] {
     // The Budgets page's "at cap" person (learning loop, lane B): Eli Garcia's
     // $0.53 box task this month (mock/spend-ledger.ts, minutes old, so it holds
     // all month) against a $0.50 budget. His cap is the deployment default.
+    // The money plan's story (Budgets › Overview): Caleb's agent runs are at the
+    // 80 % mark mid-month, and Layla runs the cost work under a modest budget.
+    { userId: 'u-caleb', allocatedUsd: 10, hardCapUsd: null, note: 'Engineer on the LLM platform: agent runs and machine tasks', setBy: 'u-vera' },
+    { userId: 'u-layla', allocatedUsd: 20, hardCapUsd: null, note: 'Owns Cost Optimization; covers her own reviews and drafts', setBy: 'u-vera' },
     { userId: 'u-eli', allocatedUsd: 0.5, hardCapUsd: null, note: 'SME on Observability: a trial budget, already spent', setBy: 'u-release' },
   ];
 }

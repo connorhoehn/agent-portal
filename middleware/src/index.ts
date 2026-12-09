@@ -144,6 +144,7 @@ import { budgetsRouter } from './routes/budgets.js';
 import { userBudgetsRouter } from './routes/user-budgets.js';
 import { opsSwitchesRouter } from './routes/ops-switches.js';
 import { spendReportRouter } from './routes/spend-report.js';
+import { moneyRouter } from './routes/money.js';
 import { sprintsRouter } from './routes/sprints.js';
 import { grantsRouter } from './routes/grants.js';
 import { botsRouter } from './routes/bots.js';
@@ -508,6 +509,8 @@ app.use('/api/ops', requireTenant('orgiq'), opsSwitchesRouter);
 // ?initiativeId=. Session floor only: the body is shaped by the budgets read
 // tier (dollars withheld below it, your own figures kept). routes/spend-report.ts.
 app.use('/api/spend', requireTenant('orgiq'), requireSession('ViewSpendReport'), spendReportRouter);
+// The money plan: one picture, My spend, what the remainder can fund, and money said in words (routes/money.ts).
+app.use('/api/money', requireTenant('orgiq'), requireSession('MySpend'), moneyRouter);
 // Sprints — the SME's own cadence (their work, their envelope, their dates).
 // Any signed-in orgiq session may read `scope=mine`; the org-wide `scope=all`
 // carries the same money the ledger gates and is checked inside the router.
