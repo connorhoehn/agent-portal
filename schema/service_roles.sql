@@ -124,7 +124,9 @@ DECLARE
     'person_skills', 'team_memberships', 'project_contributions',
     'decision_participants', 'collaborations', 'node_embeddings'
   ];
-  READABLE CONSTANT text[] := ARRAY['decisions', 'documents', 'mentions', 'knowledge_bases'];
+  -- review_mentions: a performance review's person signal (P-27), which the
+  -- scoring job reads and nothing else does (see the REVOKE in section 5).
+  READABLE CONSTANT text[] := ARRAY['decisions', 'documents', 'mentions', 'knowledge_bases', 'review_mentions'];
 BEGIN
   FOREACH t IN ARRAY WRITABLE LOOP
     IF to_regclass('public.' || quote_ident(t)) IS NOT NULL THEN
@@ -190,6 +192,18 @@ BEGIN
 END
 $MIDDLEWARE$;
 
+-- The one table the application may not touch: review_mentions holds people's
+-- performance-review signal, kept out of the shared corpus (P-27, the table's
+-- comment in orgiq_schema.sql). The scoring job reads it as
+-- orgiq_graph_writer; the middleware never does.
+DO $PERSONAL$
+BEGIN
+  IF to_regclass('public.review_mentions') IS NOT NULL THEN
+    REVOKE ALL PRIVILEGES ON TABLE public.review_mentions FROM orgiq_app_middleware;
+  END IF;
+END
+$PERSONAL$;
+
 -- The one DDL privilege: kb-registry creates `bedrock_kb_<tenant>_<slug>`
 -- vector tables at run time. The middleware owns those, and only those.
 GRANT CREATE ON SCHEMA public TO orgiq_app_middleware;
@@ -226,10 +240,19 @@ BEGIN
       AND (privilege_type = 'DELETE'
            OR table_name NOT IN ('people', 'skills', 'teams', 'projects', 'person_skills', 'team_memberships',
                                  'project_contributions', 'decision_participants', 'collaborations',
-                                 'node_embeddings', 'decisions', 'documents', 'mentions', 'knowledge_bases'))
+                                 'node_embeddings', 'decisions', 'documents', 'mentions', 'knowledge_bases',
+                                 'review_mentions'))
   LOOP
     RAISE EXCEPTION 'orgiq_graph_writer holds % on %', bad.privilege_type, bad.table_name;
   END LOOP;
+
+  -- Performance-review signal is the scoring job's alone.
+  IF EXISTS (
+    SELECT 1 FROM information_schema.table_privileges
+    WHERE grantee = 'orgiq_app_middleware' AND table_schema = 'public' AND table_name = 'review_mentions'
+  ) THEN
+    RAISE EXCEPTION 'orgiq_app_middleware holds a privilege on review_mentions';
+  END IF;
 
   -- The knowledge base sees its vector table only.
   IF EXISTS (

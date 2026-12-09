@@ -211,10 +211,12 @@ SERVICE_ROLE_PROBES = (
     ('orgiq_graph_writer', "has_table_privilege('orgiq_graph_writer', 'people', 'DELETE')", False),
     ('orgiq_graph_writer', "has_table_privilege('orgiq_graph_writer', 'app_users', 'SELECT')", False),
     ('orgiq_graph_writer', "has_schema_privilege('orgiq_graph_writer', 'public', 'CREATE')", False),
+    ('orgiq_graph_writer', "has_table_privilege('orgiq_graph_writer', 'review_mentions', 'SELECT')", True),
     ('orgiq_kb_service', "has_table_privilege('orgiq_kb_service', 'bedrock_kb', 'INSERT')", True),
     ('orgiq_kb_service', "has_table_privilege('orgiq_kb_service', 'people', 'SELECT')", False),
     ('orgiq_app_middleware', "has_table_privilege('orgiq_app_middleware', 'app_users', 'UPDATE')", True),
     ('orgiq_app_middleware', "has_table_privilege('orgiq_app_middleware', 'app_users', 'TRUNCATE')", False),
+    ('orgiq_app_middleware', "has_table_privilege('orgiq_app_middleware', 'review_mentions', 'SELECT')", False),
     ('orgiq_app_middleware', "(SELECT rolcreaterole OR rolsuper FROM pg_roles WHERE rolname = 'orgiq_app_middleware')", False),
 )
 
