@@ -144,6 +144,7 @@ const WorkHomePage = lazy(() => import('./pages/work/WorkHomePage'));
 const WorkQueuePage = lazy(() => import('./pages/work/QueuePage'));
 const DesignsPage = lazy(() => import('./pages/designs/DesignsPage'));
 const MyWorkPage = lazy(() => import('./pages/iq/MyWorkPage'));
+const MySpendPage = lazy(() => import('./pages/iq/MySpendPage'));
 const MeetingsPage = lazy(() => import('./pages/meetings/MeetingsPage'));
 const MeetingPage = lazy(() => import('./pages/meetings/MeetingPage'));
 const DecisionsPage = lazy(() => import('./pages/decisions/DecisionsPage'));
@@ -719,6 +720,7 @@ export function App() {
             </Gate>
           } />
           <Route path="my-work" element={<Page element={<MyWorkPage />} />} />
+          <Route path="my-spend" element={<Page element={<MySpendPage />} />} />
           {/* Meetings: what the meeting assistant left behind, readable only by the people who were in the call (the server decides). */}
           <Route path="meetings" element={<MeetingAssistantGate><Page element={<MeetingsPage />} /></MeetingAssistantGate>} />
           <Route path="meetings/:callId" element={<MeetingAssistantGate><Page element={<MeetingPage />} /></MeetingAssistantGate>} />

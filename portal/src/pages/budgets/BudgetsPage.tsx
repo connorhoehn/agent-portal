@@ -55,6 +55,8 @@ import { CollectionCommandHost } from '../../components/collections/CollectionCo
 import { useSession } from '../../lib/auth';
 import { PeopleReport, matchesPerson } from './PeopleReport';
 import { LinesReport } from './LinesReport';
+import { OverviewReport } from './OverviewReport';
+import { FundReport } from './FundReport';
 import { DEFAULT_THRESHOLDS, THRESHOLD_FILTER_OPTIONS, parseThresholdFilter, passesThresholdFilter } from './thresholdModel';
 import { initiativeBudgetsCommandAdapter, matchesBudget, matchesGrant, sprintEnvelopesCommandAdapter } from './budgetsCommands';
 import {
@@ -66,8 +68,8 @@ import {
 } from './spendReportModel';
 import type { BudgetLines, BudgetRow, BudgetSummary, GrantRow, InitiativeOption, SpendGroupBy, SpendPeriod, SpendReport, UserBudgetRow } from './types';
 
-type Report = 'initiatives' | 'sprints' | 'people' | 'lines';
-const REPORTS: readonly Report[] = ['initiatives', 'sprints', 'people', 'lines'];
+type Report = 'initiatives' | 'sprints' | 'people' | 'lines' | 'overview' | 'fund';
+const REPORTS: readonly Report[] = ['initiatives', 'sprints', 'people', 'lines', 'overview', 'fund'];
 /** The roles that act for the whole organisation: only they set the learning cap. */
 const ORG_WIDE_ROLES = ['org-leader', 'hr-admin', 'admin'];
 
@@ -172,6 +174,9 @@ export default function BudgetsPage() {
     : null;
 
   const items: SubNavItem[] = [
+    // The money plan (MO-1): the month in one picture, and what the remainder can still fund.
+    { path: '/admin/budgets?report=overview', label: 'Overview' },
+    { path: '/admin/budgets?report=fund', label: 'Fund' },
     {
       path: '/admin/budgets',
       label: 'Initiatives',
@@ -448,7 +453,15 @@ export default function BudgetsPage() {
         );
       }}
     >
-      {report === 'sprints' ? sprintsBody : report === 'people' ? peopleBody : report === 'lines' ? linesBody : initiativesBody}
+      {report === 'overview' ? (
+        <PageSection title="The month's money" description="The bots' reserved floor first, then the discretionary remainder and every budget inside it: spent, held, left and when it runs out.">
+          <OverviewReport canManage={canManage} />
+        </PageSection>
+      ) : report === 'fund' ? (
+        <PageSection title="What the remainder can fund" description="Open work across every initiative, ranked, against the discretionary money still left this month.">
+          <FundReport />
+        </PageSection>
+      ) : report === 'sprints' ? sprintsBody : report === 'people' ? peopleBody : report === 'lines' ? linesBody : initiativesBody}
     </BuildSectionLayout>
   );
 }

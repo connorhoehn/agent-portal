@@ -133,6 +133,8 @@ const NAV_ITEMS: NavItem[] = [
   // Your own open work across every initiative: a flat table, so no section rail.
   // An account linked to no person has no work to list, so the item is hidden for it (W-13, WP-17).
   { path: '/iq/my-work',    label: 'My work',     tenant: 'orgiq',     group: 'Plan', needsPersonLink: true },
+  // Your own budget this month and what drew on it, with the ask for more (MO-1).
+  { path: '/iq/my-spend',   label: 'My spend',    tenant: 'orgiq',     group: 'Plan' },
   { path: '/iq/decisions',  label: 'Decisions',   tenant: 'orgiq',     group: 'Plan' },
   // ONE Build door for the whole agentic loop. "Automate" opens on the
   // overview; its sub-rail carries Queue, Findings (DLQ), Bots and Changes —

@@ -184,6 +184,7 @@ export function resolveBreadcrumbs(pathname: string, role?: string | null): Crum
         if (!b) return [{ label: 'Plan' }, { label: 'Initiatives' }];
         return [{ label: 'Plan' }, { label: 'Initiatives', path: '/iq/projects' }, { label: initiativeName(b) }];
       case 'my-work': return [{ label: 'Plan' }, { label: 'My work' }];
+      case 'my-spend': return [{ label: 'Plan' }, { label: 'My spend' }];
       case 'meetings':
         if (!b) return [{ label: 'Engage' }, { label: 'Meetings' }];
         return [{ label: 'Engage' }, { label: 'Meetings', path: '/iq/meetings' }, { label: 'Meeting' }];
