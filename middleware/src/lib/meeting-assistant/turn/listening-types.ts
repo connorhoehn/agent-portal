@@ -299,3 +299,14 @@ export interface HandsfreeRun {
   /** Stop everything; resolves when both sides are closed. Idempotent. */
   close(): Promise<void>;
 }
+
+/**
+ * A listening side that hears nothing: for a call with no listening side available, so typed "@Milo" requests (which reach the turn
+ * owner as finished sentences) are still answered. No lanes open, no audio is streamed or transcribed, no event is ever emitted.
+ */
+export function deafListening(): ListeningSide {
+  return {
+    placed: () => {}, open: async () => {}, closeLane: () => {}, preRoll: () => [], tick: () => {},
+    on: () => () => {}, close: async () => {},
+  };
+}

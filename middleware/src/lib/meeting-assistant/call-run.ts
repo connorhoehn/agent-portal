@@ -205,6 +205,8 @@ export interface CallRun {
   budgetConfirmed: boolean;
   /** What the budget pause was refused (review 2, M2): the retry and the payer's resume try that same hold again. Null: not paused. */
   pausedFor: PauseCause | null;
+  /** No listening side was available: the owner answers typed requests only (call-lifecycle.ts `startTurnOwner`). */
+  typedOnly: boolean;
   /** When the budget was last tried while paused for it (the watch tries again every BUDGET_RETRY_MS). */
   budgetTriedAt: number;
   relay: VoiceRelay;

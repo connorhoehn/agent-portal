@@ -355,6 +355,81 @@ describe('the invite hold is the call\'s envelope: real costs draw it down, and 
   });
 });
 
+describe('review 2: brakes, released holds, failed admissions and the 60-second watch', () => {
+  const invite = async (people = 3) => realSpend.reserve({ callId: CALL, tenant: 'orgiq', inviterId: ALICE, initiativeId: 'p-auth', source: 'meeting_assistant',
+    seconds: 3600, part: 0, people, requests: 60 });
+  const joinHolds = () => mockHolds().filter((h) => h.sourceId?.startsWith(`${sourceIdFor(CALL)}:join`));
+
+  it('a spending brake set after the invite stops Milo inside the envelope: nothing is decided, and the pause says why', async () => {
+    setUserBudget(ALICE, 50);
+    expect((await invite()).ok).toBe(true);
+    await boot();
+    const { setSwitch } = await import('../../fleet-switches.js');
+    await setSwitch('fleet', true, 'incident', 'u-admin');
+    try {
+      now += 5_000; ask(BOB, 'Milo, what is on the agenda?', 's1');
+      await until(() => runtime.handsfreeRun(CALL) === null); await settle();
+      expect(decides).toBe(0);
+      expect((await store.get(CALL))!.session!.budgetPaused).toBe(true);
+      expect(mockPosts.notices).toEqual(['Milo is paused: all agent spending is paused. Nothing is being heard or stored until spending is turned back on.']);
+      expect(turnHolds()).toEqual([]);
+    } finally { await setSwitch('fleet', false, null, 'u-admin'); }
+  });
+
+  it('a release of the envelope that fails is not swallowed: the settlement is given back, and the next pass releases every hold', async () => {
+    setUserBudget(ALICE, 50);
+    expect((await invite()).ok).toBe(true);
+    expect((await realSpend.reserve({ callId: CALL, tenant: 'orgiq', inviterId: ALICE, initiativeId: 'p-auth', source: 'meeting_assistant', seconds: 600, part: 0, join: 1, people: 1, requests: 0 })).ok).toBe(true);
+    expect((await realSpend.reserve({ callId: CALL, tenant: 'orgiq', inviterId: ALICE, initiativeId: 'p-auth', source: 'meeting_assistant', seconds: 600, part: 1, people: 3, requests: 0 })).ok).toBe(true);
+    const holds = await import('../../../providers/spend-holds.js');
+    const broken = jest.spyOn(holds, 'releaseEnvelope').mockRejectedValueOnce(new Error('could not read'));
+    try { await settleFinished({ callId: CALL }); } finally { broken.mockRestore(); }
+    expect((await store.get(CALL))!.session!.settled).not.toBe(true);
+    expect(mockHolds().filter((h) => h.status === 'held').map((h) => h.sourceId).sort()).toEqual([sourceIdFor(CALL), `${sourceIdFor(CALL)}:join1`, `${sourceIdFor(CALL)}:x1`]);
+    await settleFinished({ callId: CALL });
+    expect((await store.get(CALL))!.session!.settled).toBe(true);
+    expect(mockHolds().filter((h) => h.status === 'held')).toEqual([]);
+  });
+
+  it('an admission that fails refuses the request as an error: not decided, not counted, no cap notice, logged as an error', async () => {
+    setUserBudget(ALICE, 50);
+    await boot();
+    const err = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    const broken = jest.spyOn(store, 'addRequest').mockRejectedValueOnce(new Error('store unreachable'));
+    try {
+      now += 5_000; ask(BOB, 'Milo, what is on the agenda?', 's1'); await settle();
+      expect(decides).toBe(0);
+      expect((await store.get(CALL))!.requests).toBe(0);
+      expect(mockPosts.notices).toEqual([]);
+      expect(err).toHaveBeenCalledWith('[meeting-assistant] a request could not be admitted', 'store unreachable');
+      now += 5_000; ask(BOB, 'Milo, what is on the agenda now?', 's2'); await settle();
+      expect(decides).toBe(1); // the next request is admitted as usual
+    } finally { broken.mockRestore(); err.mockRestore(); }
+  });
+
+  it('the 60-second watch holds for a late joiner on its tick; their rejoining or a second device adds nothing', async () => {
+    setUserBudget(ALICE, 50);
+    expect((await invite()).ok).toBe(true);
+    seats = [ALICE, BOB, CAROL].map((userId) => ({ userId, active: true }));
+    await boot();
+    seats.push({ userId: 'u-dave', active: true });
+    now += 1_000; await runtime.tick();
+    expect(joinHolds()).toMatchObject([{ sourceId: `${sourceIdFor(CALL)}:join1`, status: 'held', amountUsd: callHoldUsd(3599, 1, 0) }]);
+    expect((await store.get(CALL))!.session!.heldPeople).toBe(4);
+    seats.push({ userId: 'u-erin', active: true });
+    now += BUDGET_RETRY_MS / 2; await runtime.tick();
+    expect(joinHolds()).toHaveLength(1); // the watch holds once a minute, not on every tick
+    now += BUDGET_RETRY_MS / 2; await runtime.tick();
+    expect(joinHolds().map((h) => h.sourceId)).toEqual([`${sourceIdFor(CALL)}:join1`, `${sourceIdFor(CALL)}:join2`]);
+    seats = seats.filter((u) => u.userId !== 'u-dave'); now += BUDGET_RETRY_MS; await runtime.tick();       // Dave leaves
+    seats.push({ userId: 'u-dave', active: true }, { userId: 'u-dave', active: true }); // and comes back, on two devices
+    for (let i = 0; i < 3; i += 1) { now += BUDGET_RETRY_MS; await runtime.tick(); }
+    expect(joinHolds()).toHaveLength(2);
+    expect((await store.get(CALL))!.session!.heldPeople).toBe(5);
+    expect((await store.get(CALL))!.session!.budgetPaused).not.toBe(true);
+  });
+});
+
 describe('the refused-call count and the private answer (audit C-12, C-14)', () => {
   it('a tool the asker was not offered counts as refused', async () => {
     pick = { name: 'drop_database', args: {} };

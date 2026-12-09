@@ -21,7 +21,7 @@ import { notifyOpenProposals } from './proposal-notify.js';
 import { startProposal, type ProposalRunDeps } from './proposal-run.js';
 import { type LiveMeetingSession, type SayOptions } from './session.js';
 import { trace } from './trace.js';
-import { type HandsfreeClock, type HandsfreeRun, type HeardLine } from './turn/listening-types.js';
+import { deafListening, type HandsfreeClock, type HandsfreeRun, type HeardLine } from './turn/listening-types.js';
 import { type SayOutcome, type SayResult, type SayWithheldWhy } from './approved-speech.js';
 import { periodOf, sessionOf, type AssistantRecord, type AssistantTurn } from './types.js';
 import { MAX_STALL_REPLACEMENTS, REPLACEMENT_RETRY_MS, RECENT_TRANSCRIPT_MS, RECENT_TRANSCRIPT_LINES, defaultVoiceSink, type AssistantFloorFrame, defaultFloorSink, type StartContext, RunStillStopping, type RuntimeDeps, type CallRun, type PauseCause } from './call-run.js';
@@ -124,7 +124,7 @@ export abstract class CallLifecycle {
       ctx, call, policy: policyForLobby(call.lobby), period: ctx.period ?? 1, session: null, sessionStartedAt: 0, callStartedAt: this.now(), sessionNo: 0, pieceNo: 0, timeline: new VoicedTimeline(),
       typedPausedNoticed: new Set(), attendanceAt: -Infinity, heartbeatAt: -Infinity,
       heardAt: -Infinity, transcribedAt: -Infinity, watchFrom: this.now(), deaf: null, usageSeconds: 0, tokens: { input: 0, output: 0, cached: 0 },
-      totals: { seconds: 0, input: 0, output: 0, cached: 0 }, stallReplacements: 0, voice: false, voiceHeld: false, budgetPaused: false, budgetConfirmed: false, pausedFor: null, budgetTriedAt: 0,
+      totals: { seconds: 0, input: 0, output: 0, cached: 0 }, stallReplacements: 0, voice: false, voiceHeld: false, budgetPaused: false, budgetConfirmed: false, pausedFor: null, typedOnly: false, budgetTriedAt: 0,
       relay: new VoiceRelay(ctx.callId, voiceChannel(ctx.callId), () => this.deps.voiceSink ?? defaultVoiceSink), playhead: 0, speech: new AssistantSpeech(), sessionKind: 'scripted', chain: Promise.resolve(), lineChain: Promise.resolve(), providerErrorCount: 0, echoLinesDropped: 0, providerErrors: [], finished: false,
       handsfree: false, owner: null, hfTurns: 0, floorSent: '', hfSeatsAt: -Infinity, hfGone: new Set(), ownerWaits: new Map(),
     };
@@ -301,8 +301,6 @@ export abstract class CallLifecycle {
     // opens nothing with the provider (turn/owner-session.ts), so nothing is kept alive or billed.
     const turnPolicy = run.handsfree ? turnPolicyOf(run.policy) : null;
     if (!turnPolicy) throw new Error('this call has no turn owner: its policy has no turn contract or no listening side is available');
-    // No listening side: nothing could hear the call, so no session opens (a listening call that hears nothing would still run its clock).
-    if (!this.deps.handsfree) throw new Error('this call has no turn owner: no listening side is available');
     if (run.owner) await this.endHandsfree(run);
     const session: LiveMeetingSession = new OwnerSession();
     run.sessionNo += 1; run.pieceNo = 0; run.timeline = new VoicedTimeline();
@@ -479,8 +477,9 @@ export abstract class CallLifecycle {
       setTimeout: (fn, ms) => setTimeout(fn, ms),
       clearTimeout: (h) => clearTimeout(h as ReturnType<typeof setTimeout>),
     };
-    const sides = this.deps.handsfree?.(run.call, clock, () => run.ctx.roster) ?? null;
-    if (!sides) { console.warn('[meeting-assistant] the turn owner is on but no listening side is available: nothing is heard'); return null; }
+    // No listening side: nothing is heard or transcribed, but typed "@Milo" requests still reach the owner and are answered.
+    let sides = this.deps.handsfree?.(run.call, clock, () => run.ctx.roster) ?? null;
+    if (!sides) { console.warn('[meeting-assistant] no listening side is available: only typed requests are answered'); sides = { listening: deafListening() }; run.typedOnly = true; }
     const moved = async (to: 'paused' | 'left', by: string): Promise<void> => {
       if (to === 'left') await this.snapshotAttendance(callId);
       const change = to === 'paused' ? { from: ['listening'] as const, to } : { from: ['invited', 'listening', 'paused'] as const, to };
@@ -697,7 +696,8 @@ export abstract class CallLifecycle {
   /** The call's hands-free run (hold press / release / cancel, the floor for the surface), or null when the call is not hands-free now. */
   handsfreeRun(callId: string): HandsfreeRun | null {
     const run = this.runs.get(callId);
-    return run && !run.finished ? run.owner : null;
+    // A typed-only owner (no listening side) hears nothing, so it offers no hold button and no hands-free floor.
+    return run && !run.finished && !run.typedOnly ? run.owner : null;
   }
 
   /**
