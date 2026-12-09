@@ -1,7 +1,7 @@
 {
-  "capturedAt": "2026-12-09T02:30:10.749Z",
-  "serverHandlerSha": "193451f1a10cdfb98670b192768d017e2cf451b73b8d05ebc2db1732ae3e8346",
-  "baseUrl": "http://127.0.0.1:3982",
+  "capturedAt": "2026-12-09T04:42:56.758Z",
+  "serverHandlerSha": "a0e7c799e8feb40e74526dcfe671e103fda9acef9a2b35e6ac047e0c71a45760",
+  "baseUrl": "http://127.0.0.1:3988",
   "personas": [
     "orgiq/admin",
     "assessment/admin",
@@ -244,6 +244,15 @@
       },
       "values": {}
     },
+    "GET /api/access/break-glass": {
+      "persona": "orgiq/admin",
+      "status": 200,
+      "shape": {
+        "$": "object",
+        "items": "array"
+      },
+      "values": {}
+    },
     "GET /api/access/catalog": {
       "persona": "orgiq/admin",
       "status": 200,
@@ -268,6 +277,7 @@
         "items[].kind": [
           "capability",
           "initiative-membership",
+          "resource",
           "tenant-role"
         ],
         "items[].role": [
@@ -286,7 +296,8 @@
           "assessment",
           "orgiq",
           "pipelines",
-          "social"
+          "social",
+          "systems"
         ]
       }
     },
@@ -336,13 +347,15 @@
         "items[].kind": [
           "capability",
           "initiative-membership",
+          "resource",
           "tenant-role"
         ],
         "items[].tenant": [
           "assessment",
           "orgiq",
           "pipelines",
-          "social"
+          "social",
+          "systems"
         ],
         "stewards[].role": [
           "access-admin",
@@ -405,6 +418,9 @@
           "ended"
         ]
       }
+    },
+    "GET /api/access/people/:userId/access": {
+      "skipped": "no value found for :userId under /api/access/people (orgiq/admin); no value found for :userId under /api/access/people (assessment/admin); no value found for :userId under /api/access/people (anonymous)"
     },
     "GET /api/access/policies": {
       "persona": "orgiq/admin",
@@ -474,10 +490,12 @@
       "shape": {
         "$": "object",
         "asOf": "string",
+        "autoApprovedBy": "null",
         "beneficiary": "object",
         "beneficiary.displayName": "string",
         "beneficiary.id": "string",
         "beneficiary.personId": "string",
+        "breakGlass": "null",
         "can": "object",
         "can.decide": "boolean",
         "can.overrideSod": "boolean",
@@ -506,6 +524,7 @@
         "item.title": "string",
         "justification": "string",
         "kind": "string",
+        "lastUsedAt": "null",
         "provisionedAt": "null",
         "renewal": "null",
         "renewsRequestId": "null",
@@ -547,7 +566,8 @@
         "steps[].status": "string",
         "steps[].step": "number",
         "submittedAt": "string",
-        "thread": "string"
+        "thread": "string",
+        "whereItIs": "string"
       },
       "values": {
         "item.kind": [
@@ -577,6 +597,9 @@
           "waiting"
         ]
       }
+    },
+    "GET /api/access/requests/:id/impact": {
+      "skipped": "HTTP 409 (orgiq/admin); HTTP 409 (assessment/admin); no value found for :id under /api/access/requests (anonymous)"
     },
     "GET /api/access/reviews": {
       "persona": "orgiq/admin",
@@ -677,6 +700,45 @@
         ]
       }
     },
+    "GET /api/access/rules": {
+      "persona": "orgiq/admin",
+      "status": 200,
+      "shape": {
+        "$": "object",
+        "canWrite": "boolean",
+        "items": "array",
+        "items[]": "object",
+        "items[].applied": "null|number",
+        "items[].can": "object",
+        "items[].can.change": "boolean",
+        "items[].createdAt": "string",
+        "items[].createdBy": "object",
+        "items[].createdBy.displayName": "string",
+        "items[].createdBy.id": "string",
+        "items[].createdBy.personId": "string",
+        "items[].description": "string",
+        "items[].enabled": "boolean",
+        "items[].id": "string",
+        "items[].instruction": "string",
+        "items[].kind": "string",
+        "items[].lastTrial": "null|object",
+        "items[].lastTrial.at": "string",
+        "items[].lastTrial.summary": "string",
+        "items[].title": "string",
+        "items[].updatedAt": "string",
+        "items[].updatedBy": "object",
+        "items[].updatedBy.displayName": "string",
+        "items[].updatedBy.id": "string",
+        "items[].updatedBy.personId": "string"
+      },
+      "values": {
+        "items[].kind": [
+          "auto-approve",
+          "manager-not-sole",
+          "min-approvers"
+        ]
+      }
+    },
     "GET /api/access/summary": {
       "persona": "orgiq/admin",
       "status": 200,
@@ -689,6 +751,48 @@
         "reviews": "number"
       },
       "values": {}
+    },
+    "GET /api/access/systems": {
+      "persona": "orgiq/admin",
+      "status": 200,
+      "shape": {
+        "$": "object",
+        "items": "array",
+        "items[]": "object",
+        "items[].breakGlassOpen": "number",
+        "items[].firstItemId": "string",
+        "items[].holders": "number",
+        "items[].items": "array",
+        "items[].items[]": "object",
+        "items[].items[].defaultDuration": "string",
+        "items[].items[].environment": "string",
+        "items[].items[].id": "string",
+        "items[].items[].level": "string",
+        "items[].items[].sensitive": "boolean",
+        "items[].items[].title": "string",
+        "items[].openRequests": "number",
+        "items[].outsideTeam": "number",
+        "items[].owner": "object",
+        "items[].owner.displayName": "string",
+        "items[].owner.id": "string",
+        "items[].owner.personId": "string",
+        "items[].owningTeam": "string",
+        "items[].people": "number",
+        "items[].system": "string"
+      },
+      "values": {
+        "items[].items[].level": [
+          "admin",
+          "read",
+          "write"
+        ]
+      }
+    },
+    "GET /api/access/systems/:itemId/access": {
+      "skipped": "HTTP 404 (orgiq/admin); HTTP 404 (assessment/admin); no value found for :itemId under /api/access/systems (anonymous)"
+    },
+    "GET /api/access/typical-wait": {
+      "skipped": "HTTP 404 (orgiq/admin); HTTP 404 (assessment/admin); HTTP 401 (anonymous)"
     },
     "GET /api/admin/kb-registry": {
       "persona": "orgiq/admin",
@@ -1781,6 +1885,28 @@
         ]
       }
     },
+    "GET /api/assessment/flag-rules": {
+      "persona": "orgiq/admin",
+      "status": 200,
+      "shape": {
+        "$": "object",
+        "rules": "array",
+        "rules[]": "object",
+        "rules[].active": "boolean",
+        "rules[].created_at": "string",
+        "rules[].created_by": "string",
+        "rules[].id": "string",
+        "rules[].kind": "string",
+        "rules[].level": "number",
+        "rules[].text": "string"
+      },
+      "values": {
+        "rules[].kind": [
+          "attested-only",
+          "slipped"
+        ]
+      }
+    },
     "GET /api/assessment/knowledge/doc": {
       "persona": "orgiq/admin",
       "status": 200,
@@ -2106,6 +2232,92 @@
       },
       "values": {}
     },
+    "GET /api/assessment/review/disagreements": {
+      "persona": "orgiq/admin",
+      "status": 200,
+      "shape": {
+        "$": "object",
+        "confirms": "number",
+        "dimensions": "array",
+        "dimensions[]": "object",
+        "dimensions[].dimension": "string",
+        "dimensions[].dimension_id": "string",
+        "dimensions[].down": "number",
+        "dimensions[].latest_reason": "string",
+        "dimensions[].overrules": "number",
+        "dimensions[].pattern": "string",
+        "dimensions[].up": "number",
+        "overrules": "number",
+        "rows": "array",
+        "rows[]": "object",
+        "rows[].at": "string",
+        "rows[].by": "string",
+        "rows[].cycle": "string",
+        "rows[].dimension": "string",
+        "rows[].id": "string",
+        "rows[].level": "number",
+        "rows[].model_level": "number",
+        "rows[].reason": "string",
+        "rows[].team": "string"
+      },
+      "values": {}
+    },
+    "GET /api/assessment/review/items/:itemId": {
+      "skipped": "no value found for :itemId under /api/assessment/review/items (orgiq/admin); no value found for :itemId under /api/assessment/review/items (assessment/admin); no value found for :itemId under /api/assessment/review/items (anonymous)"
+    },
+    "GET /api/assessment/review/queue": {
+      "persona": "orgiq/admin",
+      "status": 200,
+      "shape": {
+        "$": "object",
+        "cycle": "string",
+        "items": "array",
+        "items[]": "object",
+        "items[].cohort_label": "string",
+        "items[].confidence": "string",
+        "items[].decision": "null",
+        "items[].dimension": "string",
+        "items[].dimension_id": "string",
+        "items[].evidence_count": "number",
+        "items[].id": "string",
+        "items[].level": "number",
+        "items[].level_name": "string",
+        "items[].previous": "object",
+        "items[].previous.cycle": "string",
+        "items[].previous.level": "number",
+        "items[].reasons": "array",
+        "items[].reasons[]": "object",
+        "items[].reasons[].kind": "string",
+        "items[].reasons[].text": "string",
+        "items[].team_id": "string",
+        "items[].team_name": "string",
+        "reviewed": "array"
+      },
+      "values": {
+        "items[].reasons[].kind": [
+          "claim-gap",
+          "low-confidence",
+          "rule",
+          "second-run"
+        ]
+      }
+    },
+    "GET /api/assessment/review/summary": {
+      "persona": "orgiq/admin",
+      "status": 200,
+      "shape": {
+        "$": "object",
+        "confirmed": "number",
+        "cycle": "string",
+        "feedback_sent": "number",
+        "overruled": "number",
+        "waiting": "number"
+      },
+      "values": {}
+    },
+    "GET /api/assessment/review/teams/:teamId/feedback": {
+      "skipped": "no value found for :teamId under /api/assessment/review/teams (orgiq/admin); no value found for :teamId under /api/assessment/review/teams (assessment/admin); no value found for :teamId under /api/assessment/review/teams (anonymous)"
+    },
     "GET /api/assessment/rollup": {
       "persona": "orgiq/admin",
       "status": 200,
@@ -2136,6 +2348,34 @@
         "teams_total": "number"
       },
       "values": {}
+    },
+    "GET /api/assessment/rubric/versions": {
+      "persona": "orgiq/admin",
+      "status": 200,
+      "shape": {
+        "$": "object",
+        "versions": "array",
+        "versions[]": "object",
+        "versions[].at": "string",
+        "versions[].by": "string",
+        "versions[].changes": "array",
+        "versions[].changes[]": "object",
+        "versions[].changes[].after": "string",
+        "versions[].changes[].before": "string",
+        "versions[].changes[].criterion": "string",
+        "versions[].changes[].dimension_id": "string",
+        "versions[].changes[].kind": "string",
+        "versions[].changes[].level": "number",
+        "versions[].impact": "string",
+        "versions[].instruction": "string",
+        "versions[].summary": "string",
+        "versions[].version": "string"
+      },
+      "values": {
+        "versions[].changes[].kind": [
+          "raise-bar"
+        ]
+      }
     },
     "GET /api/assessment/runs": {
       "persona": "orgiq/admin",
@@ -2769,6 +3009,97 @@
       },
       "values": {}
     },
+    "GET /api/assessment/trends": {
+      "persona": "orgiq/admin",
+      "status": 200,
+      "shape": {
+        "$": "object",
+        "cohorts": "array",
+        "cohorts[]": "object",
+        "cohorts[].assessed": "number",
+        "cohorts[].at_target": "number",
+        "cohorts[].by_cycle": "array",
+        "cohorts[].by_cycle[]": "number",
+        "cohorts[].cohort": "string",
+        "cohorts[].label": "string",
+        "cohorts[].teams": "array",
+        "cohorts[].teams[]": "string",
+        "cycles": "array",
+        "cycles[]": "object",
+        "cycles[].id": "string",
+        "cycles[].label": "string",
+        "cycles[].live": "boolean",
+        "dimensions": "array",
+        "dimensions[]": "object",
+        "dimensions[].average": "number",
+        "dimensions[].below_target": "number",
+        "dimensions[].by_cycle": "array",
+        "dimensions[].by_cycle[]": "number",
+        "dimensions[].cells": "array",
+        "dimensions[].cells[]": "object",
+        "dimensions[].cells[].before": "null|number",
+        "dimensions[].cells[].level": "null|number",
+        "dimensions[].cells[].team_id": "string",
+        "dimensions[].id": "string",
+        "dimensions[].scored": "number",
+        "dimensions[].shortfall": "number",
+        "dimensions[].slipped": "array",
+        "dimensions[].slipped[]": "string",
+        "dimensions[].title": "string",
+        "target": "number",
+        "teams": "array",
+        "teams[]": "object",
+        "teams[].by_cycle": "array",
+        "teams[].by_cycle[]": "object",
+        "teams[].by_cycle[].assessed": "number",
+        "teams[].by_cycle[].at_target": "null|number",
+        "teams[].by_cycle[].average": "null|number",
+        "teams[].by_cycle[].cycle": "string",
+        "teams[].cohort": "string",
+        "teams[].cohort_label": "string",
+        "teams[].dims": "object",
+        "teams[].dims.1": "array",
+        "teams[].dims.10": "array",
+        "teams[].dims.10[]": "null|number",
+        "teams[].dims.11": "array",
+        "teams[].dims.11[]": "null|number",
+        "teams[].dims.12": "array",
+        "teams[].dims.12[]": "null|number",
+        "teams[].dims.13": "array",
+        "teams[].dims.13[]": "null|number",
+        "teams[].dims.14": "array",
+        "teams[].dims.14[]": "null|number",
+        "teams[].dims.15": "array",
+        "teams[].dims.15[]": "null|number",
+        "teams[].dims.16": "array",
+        "teams[].dims.16[]": "null|number",
+        "teams[].dims.17": "array",
+        "teams[].dims.17[]": "null|number",
+        "teams[].dims.1[]": "null|number",
+        "teams[].dims.2": "array",
+        "teams[].dims.2[]": "null|number",
+        "teams[].dims.3": "array",
+        "teams[].dims.3[]": "null|number",
+        "teams[].dims.4": "array",
+        "teams[].dims.4[]": "null|number",
+        "teams[].dims.5": "array",
+        "teams[].dims.5[]": "null|number",
+        "teams[].dims.6": "array",
+        "teams[].dims.6[]": "null|number",
+        "teams[].dims.7": "array",
+        "teams[].dims.7[]": "null|number",
+        "teams[].dims.8": "array",
+        "teams[].dims.8[]": "null|number",
+        "teams[].dims.9": "array",
+        "teams[].dims.9[]": "null|number",
+        "teams[].id": "string",
+        "teams[].name": "string"
+      },
+      "values": {}
+    },
+    "GET /api/assessment/trends/teams/:teamId/plan": {
+      "skipped": "no value found for :teamId under /api/assessment/trends/teams (orgiq/admin); no value found for :teamId under /api/assessment/trends/teams (assessment/admin); no value found for :teamId under /api/assessment/trends/teams (anonymous)"
+    },
     "GET /api/assessment/work-graph/teams/:id/graph": {
       "skipped": "no value found for :id under /api/assessment/work-graph/teams (orgiq/admin); no value found for :id under /api/assessment/work-graph/teams (assessment/admin); no value found for :id under /api/assessment/work-graph/teams (anonymous)"
     },
@@ -3140,6 +3471,9 @@
     "GET /api/calls/:callId/assistant/minutes": {
       "skipped": "no value found for :callId under /api/calls (orgiq/admin); no value found for :callId under /api/calls (assessment/admin); no value found for :callId under /api/calls (anonymous)"
     },
+    "GET /api/calls/:callId/assistant/notes": {
+      "skipped": "no value found for :callId under /api/calls (orgiq/admin); no value found for :callId under /api/calls (assessment/admin); no value found for :callId under /api/calls (anonymous)"
+    },
     "GET /api/calls/:callId/assistant/proposals": {
       "skipped": "no value found for :callId under /api/calls (orgiq/admin); no value found for :callId under /api/calls (assessment/admin); no value found for :callId under /api/calls (anonymous)"
     },
@@ -3490,7 +3824,7 @@
       "skipped": "no value found for :id under /api/chat/commands/summarize/runs (orgiq/admin); no value found for :id under /api/chat/commands/summarize/runs (assessment/admin); no value found for :id under /api/chat/commands/summarize/runs (anonymous)"
     },
     "GET /api/chat/deck-layouts": {
-      "persona": "assessment/admin",
+      "persona": "orgiq/admin",
       "status": 200,
       "shape": {
         "$": "object",
@@ -4257,12 +4591,12 @@
         "boxes[].status": "string",
         "boxes[].stopsInMs": "number",
         "boxes[].taskMsLeft": "number",
-        "boxes[].taskStartedAt": "string",
         "boxes[].tokensUsed": "number"
       },
       "values": {
         "boxes[].status": [
           "idle",
+          "provisioning",
           "running",
           "waiting"
         ]
@@ -4612,7 +4946,38 @@
         ]
       }
     },
+    "GET /api/graph/document-reviews/mine": {
+      "persona": "orgiq/admin",
+      "status": 200,
+      "shape": {
+        "$": "object",
+        "reviews": "array"
+      },
+      "values": {}
+    },
+    "GET /api/graph/document-templates": {
+      "persona": "orgiq/admin",
+      "status": 200,
+      "shape": {
+        "$": "object",
+        "templates": "array",
+        "templates[]": "object",
+        "templates[].description": "string",
+        "templates[].example": "string",
+        "templates[].id": "string",
+        "templates[].name": "string",
+        "templates[].sections": "array",
+        "templates[].sections[]": "string"
+      },
+      "values": {}
+    },
     "GET /api/graph/documents/:documentId": {
+      "skipped": "no value found for :documentId under /api/graph/documents (orgiq/admin); no value found for :documentId under /api/graph/documents (assessment/admin); no value found for :documentId under /api/graph/documents (anonymous)"
+    },
+    "GET /api/graph/documents/:documentId/export.md": {
+      "skipped": "no value found for :documentId under /api/graph/documents (orgiq/admin); no value found for :documentId under /api/graph/documents (assessment/admin); no value found for :documentId under /api/graph/documents (anonymous)"
+    },
+    "GET /api/graph/documents/:documentId/studio": {
       "skipped": "no value found for :documentId under /api/graph/documents (orgiq/admin); no value found for :documentId under /api/graph/documents (assessment/admin); no value found for :documentId under /api/graph/documents (anonymous)"
     },
     "GET /api/graph/entities": {
@@ -4931,6 +5296,7 @@
         "actions[].schema.priority": "string",
         "actions[].schema.rationale": "string",
         "actions[].schema.reason": "string",
+        "actions[].schema.sprintId": "string",
         "actions[].schema.startsOn": "string",
         "actions[].schema.statement": "string",
         "actions[].schema.status": "string",
@@ -5197,9 +5563,47 @@
         "$": "object",
         "canWrite": "boolean",
         "documents": "array",
+        "documents[]": "object",
+        "documents[].createdAt": "string",
+        "documents[].createdBy": "string",
+        "documents[].href": "string",
+        "documents[].id": "string",
+        "documents[].ingestedAt": "string",
+        "documents[].kind": "string",
+        "documents[].markdown": "string",
+        "documents[].projectId": "string",
+        "documents[].scene": "string",
+        "documents[].source": "string",
+        "documents[].sourceUri": "null",
+        "documents[].title": "string",
+        "documents[].updatedAt": "string",
+        "documents[].workItemId": "null",
         "projectId": "string"
       },
-      "values": {}
+      "values": {
+        "documents[].kind": [
+          "page"
+        ]
+      }
+    },
+    "GET /api/graph/projects/:projectId/workspace-documents/studio": {
+      "persona": "orgiq/admin",
+      "status": 200,
+      "shape": {
+        "$": "object",
+        "studio": "object",
+        "studio.wdoc-5c2b8e71-0f46-4a9d-8e35-d71a6b04c2f8": "object",
+        "studio.wdoc-5c2b8e71-0f46-4a9d-8e35-d71a6b04c2f8.openComments": "number",
+        "studio.wdoc-5c2b8e71-0f46-4a9d-8e35-d71a6b04c2f8.reviewers": "array",
+        "studio.wdoc-5c2b8e71-0f46-4a9d-8e35-d71a6b04c2f8.stage": "string",
+        "studio.wdoc-5c2b8e71-0f46-4a9d-8e35-d71a6b04c2f8.stageLabel": "string",
+        "studio.wdoc-5c2b8e71-0f46-4a9d-8e35-d71a6b04c2f8.template": "string"
+      },
+      "values": {
+        "studio.wdoc-5c2b8e71-0f46-4a9d-8e35-d71a6b04c2f8.stage": [
+          "approved"
+        ]
+      }
     },
     "GET /api/graph/skills-graph": {
       "persona": "orgiq/admin",
@@ -5408,6 +5812,9 @@
         "workItemId": "string"
       },
       "values": {}
+    },
+    "GET /api/graph/workspace-documents/search": {
+      "skipped": "HTTP 400 (orgiq/admin); HTTP 403 (assessment/admin); HTTP 400 (anonymous)"
     },
     "GET /api/health": {
       "persona": "orgiq/admin",
@@ -7291,6 +7698,30 @@
         "debrief.applications[].opening.id": "string",
         "debrief.applications[].opening.team": "string",
         "debrief.applications[].opening.title": "string",
+        "debrief.applications[].panelRead": "object",
+        "debrief.applications[].panelRead.agree": "array",
+        "debrief.applications[].panelRead.agree[]": "string",
+        "debrief.applications[].panelRead.competencies": "array",
+        "debrief.applications[].panelRead.competencies[]": "object",
+        "debrief.applications[].panelRead.competencies[].competency": "string",
+        "debrief.applications[].panelRead.competencies[].competencyId": "string",
+        "debrief.applications[].panelRead.competencies[].evidence": "array",
+        "debrief.applications[].panelRead.competencies[].evidence[]": "object",
+        "debrief.applications[].panelRead.competencies[].evidence[].quote": "string",
+        "debrief.applications[].panelRead.competencies[].evidence[].text": "string",
+        "debrief.applications[].panelRead.competencies[].evidence[].where": "string",
+        "debrief.applications[].panelRead.competencies[].line": "string",
+        "debrief.applications[].panelRead.competencies[].ratings": "array",
+        "debrief.applications[].panelRead.competencies[].ratings[]": "object",
+        "debrief.applications[].panelRead.competencies[].ratings[].by": "string",
+        "debrief.applications[].panelRead.competencies[].ratings[].rating": "number",
+        "debrief.applications[].panelRead.competencies[].ratings[].round": "string",
+        "debrief.applications[].panelRead.competencies[].verdict": "string",
+        "debrief.applications[].panelRead.differ": "array",
+        "debrief.applications[].panelRead.openForNext": "array",
+        "debrief.applications[].panelRead.recommendations": "object",
+        "debrief.applications[].panelRead.recommendations.no": "number",
+        "debrief.applications[].panelRead.recommendations.yes": "number",
         "debrief.applications[].rounds": "array",
         "debrief.applications[].rounds[]": "object",
         "debrief.applications[].rounds[].competencyIds": "array",
@@ -7344,6 +7775,10 @@
           "debrief",
           "interviewing",
           "screening"
+        ],
+        "debrief.applications[].panelRead.competencies[].verdict": [
+          "agree-strong",
+          "one-voice"
         ],
         "debrief.applications[].rounds[].state": [
           "scored"
@@ -8008,6 +8443,54 @@
         ]
       }
     },
+    "GET /api/interviews/openings/:id/health": {
+      "persona": "orgiq/admin",
+      "status": 200,
+      "shape": {
+        "$": "object",
+        "health": "object",
+        "health.active": "number",
+        "health.asOf": "string",
+        "health.candidates": "number",
+        "health.cost": "object(dictionary)",
+        "health.flags": "array",
+        "health.hired": "number",
+        "health.opening": "object",
+        "health.opening.id": "string",
+        "health.opening.title": "string",
+        "health.panel": "array",
+        "health.panel[]": "object",
+        "health.panel[].led": "number",
+        "health.panel[].person": "object",
+        "health.panel[].person.id": "string",
+        "health.panel[].person.name": "string",
+        "health.panel[].satOn": "number",
+        "health.panel[].scorecardsLate": "number",
+        "health.panel[].scorecardsOwed": "number",
+        "health.panel[].upcoming": "number",
+        "health.stages": "array",
+        "health.stages[]": "object",
+        "health.stages[].droppedFrom": "number",
+        "health.stages[].longest": "null|object",
+        "health.stages[].longest.days": "number",
+        "health.stages[].longest.name": "string",
+        "health.stages[].medianDays": "null|number",
+        "health.stages[].now": "number",
+        "health.stages[].reached": "number",
+        "health.stages[].stage": "string"
+      },
+      "values": {
+        "health.stages[].stage": [
+          "applied",
+          "debrief",
+          "hired",
+          "interviewing",
+          "offer",
+          "on-hold",
+          "screening"
+        ]
+      }
+    },
     "GET /api/interviews/openings/:id/spend": {
       "persona": "orgiq/admin",
       "status": 200,
@@ -8281,21 +8764,18 @@
         "$": "object",
         "asset": "object",
         "asset.contract": "object",
-        "asset.contract.guardrailId": "string",
+        "asset.contract.guardrailId": "null",
         "asset.contract.kind": "string",
         "asset.contract.tier": "string",
         "asset.contract.variables": "array",
         "asset.contract.variables[]": "object",
-        "asset.contract.variables[].default": "string",
         "asset.contract.variables[].description": "string",
         "asset.contract.variables[].name": "string",
-        "asset.contract.variables[].options": "array",
-        "asset.contract.variables[].options[]": "string",
         "asset.contract.variables[].required": "boolean",
         "asset.contract.variables[].source": "string",
         "asset.contract.variables[].type": "string",
         "asset.description": "string",
-        "asset.designReviewId": "string",
+        "asset.designReviewId": "null",
         "asset.evalPassRate": "number",
         "asset.id": "string",
         "asset.kind": "string",
@@ -8314,34 +8794,48 @@
         "asset.usedBy[]": "string",
         "asset.version": "string",
         "readiness": "object",
+        "readiness.basis": "string",
         "readiness.checks": "object",
         "readiness.checks.contractComplete": "boolean",
         "readiness.checks.evalPassRate": "number",
+        "readiness.checks.evalRateSource": "string",
         "readiness.checks.evalSource": "string",
         "readiness.checks.evaluated": "boolean",
         "readiness.checks.guardrailBound": "boolean",
         "readiness.checks.hasOwner": "boolean",
         "readiness.checks.signoffs": "number",
         "readiness.checks.undeclared": "array",
+        "readiness.gate": "array",
+        "readiness.gate[]": "object",
+        "readiness.gate[].detail": "string",
+        "readiness.gate[].id": "string",
+        "readiness.gate[].label": "string",
+        "readiness.gate[].met": "boolean",
         "readiness.ok": "boolean",
-        "readiness.reason": "string",
+        "readiness.releaseBasis": "null",
+        "readiness.rollbackAllowed": "boolean",
         "readiness.tier": "string",
+        "readiness.version": "string",
         "related": "array",
         "related[]": "object",
         "related[].asset": "object",
         "related[].asset.contract": "object",
-        "related[].asset.contract.guardrailId": "null",
+        "related[].asset.contract.guardrailId": "null|string",
         "related[].asset.contract.kind": "string",
         "related[].asset.contract.tier": "string",
         "related[].asset.contract.variables": "array",
         "related[].asset.contract.variables[]": "object",
+        "related[].asset.contract.variables[].default": "string",
+        "related[].asset.contract.variables[].description": "string",
         "related[].asset.contract.variables[].name": "string",
+        "related[].asset.contract.variables[].options": "array",
+        "related[].asset.contract.variables[].options[]": "string",
         "related[].asset.contract.variables[].required": "boolean",
         "related[].asset.contract.variables[].source": "string",
         "related[].asset.contract.variables[].type": "string",
         "related[].asset.description": "string",
-        "related[].asset.designReviewId": "null",
-        "related[].asset.evalPassRate": "number",
+        "related[].asset.designReviewId": "null|string",
+        "related[].asset.evalPassRate": "null|number",
         "related[].asset.id": "string",
         "related[].asset.kind": "string",
         "related[].asset.lifecycleStatus": "string",
@@ -8363,30 +8857,156 @@
       },
       "values": {
         "asset.contract.kind": [
-          "evaluator"
+          "prompt"
         ],
         "asset.contract.variables[].type": [
-          "enum",
-          "longtext"
+          "longtext",
+          "text"
         ],
         "asset.kind": [
-          "evaluator"
+          "prompt"
         ],
         "asset.roles[]": [
-          "hr-admin",
+          "member",
+          "program-owner",
           "sme"
         ],
         "related[].asset.contract.kind": [
-          "evaluator"
+          "evaluator",
+          "prompt"
         ],
         "related[].asset.contract.variables[].type": [
-          "longtext"
+          "enum",
+          "longtext",
+          "text"
         ],
         "related[].asset.kind": [
-          "evaluator"
+          "evaluator",
+          "prompt"
         ],
         "related[].asset.roles[]": [
-          "hr-admin"
+          "hr-admin",
+          "org-leader",
+          "program-owner",
+          "sme"
+        ]
+      }
+    },
+    "GET /api/library/:id/workbench": {
+      "persona": "orgiq/admin",
+      "status": 200,
+      "shape": {
+        "$": "object",
+        "draft": "null",
+        "evalSet": "array",
+        "examples": "array",
+        "examples[]": "object",
+        "examples[].addedAt": "string",
+        "examples[].addedBy": "string",
+        "examples[].expected": "string",
+        "examples[].id": "string",
+        "examples[].inputs": "object",
+        "examples[].inputs.report": "string",
+        "examples[].inputs.title": "string",
+        "examples[].name": "string",
+        "examples[].source": "string",
+        "release": "object",
+        "release.canary": "null",
+        "release.candidate": "null",
+        "release.line": "string",
+        "release.live": "string",
+        "release.newest": "string",
+        "release.rollbackTo": "null",
+        "release.signedOffBy": "array",
+        "release.signoffRequestedFrom": "array",
+        "release.stage": "string",
+        "samples": "object",
+        "samples.report": "string",
+        "samples.title": "string",
+        "story": "array",
+        "story[]": "object",
+        "story[].at": "string",
+        "story[].by": "string",
+        "story[].id": "string",
+        "story[].kind": "string",
+        "story[].line": "string",
+        "story[].version": "string",
+        "usage": "object",
+        "usage.consumers": "array",
+        "usage.consumers[]": "object",
+        "usage.consumers[].id": "string",
+        "usage.consumers[].kind": "string",
+        "usage.consumers[].name": "string",
+        "usage.failuresToLearnFrom": "number",
+        "usage.recentRuns": "array",
+        "usage.recentRuns[]": "object",
+        "usage.recentRuns[].at": "string",
+        "usage.recentRuns[].consumer": "string",
+        "usage.recentRuns[].costUsd": "number",
+        "usage.recentRuns[].expected": "string",
+        "usage.recentRuns[].id": "string",
+        "usage.recentRuns[].inputs": "object",
+        "usage.recentRuns[].inputs.report": "string",
+        "usage.recentRuns[].inputs.title": "string",
+        "usage.recentRuns[].latencyMs": "number",
+        "usage.recentRuns[].ok": "boolean",
+        "usage.recentRuns[].output": "string",
+        "usage.recentRuns[].version": "string",
+        "usage.recentRuns[].why": "string",
+        "usage.week": "object",
+        "usage.week.avgLatencyMs": "number",
+        "usage.week.costUsd": "number",
+        "usage.week.failed": "number",
+        "usage.week.runs": "number",
+        "versions": "array",
+        "versions[]": "object",
+        "versions[].author": "string",
+        "versions[].createdAt": "string",
+        "versions[].diff": "null",
+        "versions[].live": "boolean",
+        "versions[].note": "string",
+        "versions[].template": "string",
+        "versions[].variables": "array",
+        "versions[].variables[]": "object",
+        "versions[].variables[].description": "string",
+        "versions[].variables[].name": "string",
+        "versions[].variables[].required": "boolean",
+        "versions[].variables[].source": "string",
+        "versions[].variables[].type": "string",
+        "versions[].version": "string",
+        "versions[].wasLive": "boolean",
+        "working": "object",
+        "working.template": "string",
+        "working.variables": "array",
+        "working.variables[]": "object",
+        "working.variables[].description": "string",
+        "working.variables[].name": "string",
+        "working.variables[].required": "boolean",
+        "working.variables[].source": "string",
+        "working.variables[].type": "string"
+      },
+      "values": {
+        "release.stage": [
+          "live"
+        ],
+        "story[].kind": [
+          "candidate",
+          "created",
+          "eval",
+          "promoted"
+        ],
+        "usage.consumers[].kind": [
+          "Bot",
+          "Pipeline",
+          "Runbook"
+        ],
+        "versions[].variables[].type": [
+          "longtext",
+          "text"
+        ],
+        "working.variables[].type": [
+          "longtext",
+          "text"
         ]
       }
     },
@@ -8409,26 +9029,9 @@
       "status": 200,
       "shape": {
         "$": "object",
-        "cases": "array",
-        "cases[]": "object",
-        "cases[].assertions": "array",
-        "cases[].assertions[]": "object",
-        "cases[].assertions[].description": "string",
-        "cases[].assertions[].kind": "string",
-        "cases[].assertions[].value": "string",
-        "cases[].assetId": "string",
-        "cases[].id": "string",
-        "cases[].name": "string",
-        "cases[].variables": "object",
-        "cases[].variables.diff": "string",
-        "cases[].variables.framework": "string"
+        "cases": "array"
       },
-      "values": {
-        "cases[].assertions[].kind": [
-          "json_has",
-          "not_contains"
-        ]
-      }
+      "values": {}
     },
     "GET /api/library/evals/:assetId/runs": {
       "persona": "orgiq/admin",
@@ -8615,6 +9218,357 @@
     },
     "GET /api/meetings": {
       "skipped": "HTTP 404 (orgiq/admin); HTTP 404 (assessment/admin); HTTP 404 (anonymous)"
+    },
+    "GET /api/meetings/my-actions": {
+      "skipped": "HTTP 404 (orgiq/admin); HTTP 404 (assessment/admin); HTTP 404 (anonymous)"
+    },
+    "GET /api/meetings/upcoming": {
+      "skipped": "HTTP 404 (orgiq/admin); HTTP 404 (assessment/admin); HTTP 404 (anonymous)"
+    },
+    "GET /api/money/fund": {
+      "persona": "orgiq/admin",
+      "status": 200,
+      "shape": {
+        "$": "object",
+        "discretionaryLeftUsd": "number",
+        "fundedCount": "number",
+        "fundedUsd": "number",
+        "initiatives": "array",
+        "initiatives[]": "object",
+        "initiatives[].affordable": "boolean|null",
+        "initiatives[].bySource": "array",
+        "initiatives[].bySource[]": "object",
+        "initiatives[].bySource[].kind": "string",
+        "initiatives[].bySource[].usd": "number",
+        "initiatives[].href": "string",
+        "initiatives[].id": "string",
+        "initiatives[].leftUsd": "null|number",
+        "initiatives[].name": "string",
+        "initiatives[].openItems": "number",
+        "initiatives[].perRunUsd": "null|number",
+        "initiatives[].remainingEstimateUsd": "number",
+        "initiatives[].runCount": "number",
+        "initiatives[].spentUsd": "number",
+        "periodLabel": "string",
+        "rows": "array",
+        "rows[]": "object",
+        "rows[].aheadUsd": "number",
+        "rows[].basis": "string",
+        "rows[].estimateUsd": "number",
+        "rows[].fits": "boolean",
+        "rows[].href": "string",
+        "rows[].initiativeId": "string",
+        "rows[].initiativeName": "string",
+        "rows[].itemId": "string",
+        "rows[].key": "string",
+        "rows[].priority": "string",
+        "rows[].rank": "number",
+        "rows[].title": "string"
+      },
+      "values": {
+        "initiatives[].bySource[].kind": [
+          "Bot run",
+          "Machine task"
+        ],
+        "rows[].key": [
+          "ORG-AUTH-8",
+          "ORG-AUTH-9",
+          "ORG-COST-7",
+          "ORG-DS-4",
+          "ORG-DSAPI-4",
+          "ORG-FS-4",
+          "ORG-INF-4",
+          "ORG-LAKE-3",
+          "ORG-LAKE-4",
+          "ORG-LLM-4",
+          "ORG-LLM-7",
+          "ORG-LLM-9",
+          "ORG-MOB-4",
+          "ORG-OBS-10",
+          "ORG-OBS-11",
+          "ORG-OBS-13",
+          "ORG-OBS-14",
+          "ORG-OBS-5",
+          "ORG-RTA-4",
+          "ORG-RTA-5",
+          "ORG-SOC2-4",
+          "ORG-ZT-3",
+          "ORG-ZT-4"
+        ]
+      }
+    },
+    "GET /api/money/mine": {
+      "persona": "orgiq/admin",
+      "status": 200,
+      "shape": {
+        "$": "object",
+        "budget": "object",
+        "budget.allocatedUsd": "null",
+        "budget.forecast": "object",
+        "budget.forecast.burnPerDay": "number",
+        "budget.forecast.projectedUsd": "number",
+        "budget.forecast.runsOutOn": "null",
+        "budget.forecast.shortfallUsd": "number",
+        "budget.forecast.state": "string",
+        "budget.heldUsd": "number",
+        "budget.href": "null",
+        "budget.id": "string",
+        "budget.kind": "string",
+        "budget.leftUsd": "null",
+        "budget.name": "string",
+        "budget.setByName": "null",
+        "budget.spentUsd": "number",
+        "budget.threshold": "object",
+        "budget.threshold.percent": "null",
+        "budget.threshold.reached": "number",
+        "budget.unknownCount": "number",
+        "budget.usedPercent": "null",
+        "bySource": "array",
+        "bySource[]": "object",
+        "bySource[].count": "number",
+        "bySource[].kind": "string",
+        "bySource[].usd": "number",
+        "daysLeft": "number",
+        "drawCount": "number",
+        "draws": "array",
+        "draws[]": "object",
+        "draws[].at": "string",
+        "draws[].costBasis": "string",
+        "draws[].costUsd": "number",
+        "draws[].href": "string",
+        "draws[].initiativeId": "string",
+        "draws[].initiativeName": "string",
+        "draws[].kind": "string",
+        "draws[].model": "string",
+        "draws[].what": "string",
+        "hasBudget": "boolean",
+        "periodEnd": "string",
+        "periodKey": "string",
+        "periodLabel": "string",
+        "requests": "array"
+      },
+      "values": {
+        "budget.forecast.state": [
+          "none"
+        ],
+        "budget.kind": [
+          "person"
+        ],
+        "bySource[].kind": [
+          "Queued job"
+        ],
+        "draws[].kind": [
+          "Queued job"
+        ]
+      }
+    },
+    "GET /api/money/picture": {
+      "persona": "orgiq/admin",
+      "status": 200,
+      "shape": {
+        "$": "object",
+        "changes": "array",
+        "changes[]": "object",
+        "changes[].actorId": "string",
+        "changes[].actorName": "string",
+        "changes[].at": "string",
+        "changes[].fromUsd": "null|number",
+        "changes[].id": "string",
+        "changes[].periodKey": "string",
+        "changes[].said": "string",
+        "changes[].subjectId": "null|string",
+        "changes[].subjectKind": "string",
+        "changes[].subjectName": "string",
+        "changes[].toUsd": "number",
+        "daysLeft": "number",
+        "discretionary": "object",
+        "discretionary.allocatedUsd": "number",
+        "discretionary.forecast": "object",
+        "discretionary.forecast.burnPerDay": "number",
+        "discretionary.forecast.projectedUsd": "number",
+        "discretionary.forecast.runsOutOn": "null",
+        "discretionary.forecast.shortfallUsd": "number",
+        "discretionary.forecast.state": "string",
+        "discretionary.heldUsd": "number",
+        "discretionary.href": "string",
+        "discretionary.id": "string",
+        "discretionary.kind": "string",
+        "discretionary.leftUsd": "number",
+        "discretionary.name": "string",
+        "discretionary.setByName": "null",
+        "discretionary.spentUsd": "number",
+        "discretionary.threshold": "object",
+        "discretionary.threshold.percent": "number",
+        "discretionary.threshold.reached": "number",
+        "discretionary.unknownCount": "number",
+        "discretionary.usedPercent": "number",
+        "floor": "object",
+        "floor.allocatedUsd": "number",
+        "floor.forecast": "object",
+        "floor.forecast.burnPerDay": "number",
+        "floor.forecast.projectedUsd": "number",
+        "floor.forecast.runsOutOn": "null",
+        "floor.forecast.shortfallUsd": "number",
+        "floor.forecast.state": "string",
+        "floor.heldUsd": "number",
+        "floor.href": "string",
+        "floor.id": "string",
+        "floor.kind": "string",
+        "floor.leftUsd": "number",
+        "floor.name": "string",
+        "floor.setByName": "string",
+        "floor.spentUsd": "number",
+        "floor.threshold": "object",
+        "floor.threshold.percent": "number",
+        "floor.threshold.reached": "number",
+        "floor.unknownCount": "number",
+        "floor.usedPercent": "number",
+        "heldUsd": "number",
+        "initiatives": "array",
+        "initiatives[]": "object",
+        "initiatives[].allocatedUsd": "null|number",
+        "initiatives[].forecast": "object",
+        "initiatives[].forecast.burnPerDay": "number",
+        "initiatives[].forecast.projectedUsd": "number",
+        "initiatives[].forecast.runsOutOn": "null|string",
+        "initiatives[].forecast.shortfallUsd": "number",
+        "initiatives[].forecast.state": "string",
+        "initiatives[].heldUsd": "number",
+        "initiatives[].href": "string",
+        "initiatives[].id": "string",
+        "initiatives[].kind": "string",
+        "initiatives[].leftUsd": "null|number",
+        "initiatives[].name": "string",
+        "initiatives[].setByName": "null|string",
+        "initiatives[].spentUsd": "number",
+        "initiatives[].threshold": "object",
+        "initiatives[].threshold.percent": "null|number",
+        "initiatives[].threshold.reached": "number",
+        "initiatives[].unknownCount": "number",
+        "initiatives[].usedPercent": "null|number",
+        "leftUsd": "number",
+        "people": "array",
+        "people[]": "object",
+        "people[].allocatedUsd": "null|number",
+        "people[].forecast": "object",
+        "people[].forecast.burnPerDay": "number",
+        "people[].forecast.projectedUsd": "number",
+        "people[].forecast.runsOutOn": "null|string",
+        "people[].forecast.shortfallUsd": "number",
+        "people[].forecast.state": "string",
+        "people[].heldUsd": "number",
+        "people[].href": "string",
+        "people[].id": "string",
+        "people[].kind": "string",
+        "people[].leftUsd": "null|number",
+        "people[].name": "string",
+        "people[].setByName": "null|string",
+        "people[].spentUsd": "number",
+        "people[].threshold": "object",
+        "people[].threshold.percent": "null|number",
+        "people[].threshold.reached": "number",
+        "people[].unknownCount": "number",
+        "people[].usedPercent": "null|number",
+        "periodEnd": "string",
+        "periodKey": "string",
+        "periodLabel": "string",
+        "periodStart": "string",
+        "plan": "object",
+        "plan.floorSource": "string",
+        "plan.floorUsd": "number",
+        "plan.periodKey": "string",
+        "plan.setBy": "string",
+        "plan.setByName": "string",
+        "plan.totalSource": "string",
+        "plan.totalUsd": "number",
+        "plan.updatedAt": "string",
+        "requests": "array",
+        "requests[]": "object",
+        "requests[].amountUsd": "number",
+        "requests[].createdAt": "string",
+        "requests[].decidedAt": "null|string",
+        "requests[].decidedBy": "null|string",
+        "requests[].decidedByName": "null|string",
+        "requests[].decisionReason": "null|string",
+        "requests[].forHref": "string",
+        "requests[].forLabel": "string",
+        "requests[].id": "string",
+        "requests[].periodKey": "string",
+        "requests[].reason": "string",
+        "requests[].requesterId": "string",
+        "requests[].requesterName": "string",
+        "requests[].status": "string",
+        "spentUsd": "number",
+        "thresholds": "array",
+        "thresholds[]": "number",
+        "totalUsd": "number",
+        "unallocatedUsd": "number",
+        "unattributedUsd": "number"
+      },
+      "values": {
+        "discretionary.forecast.state": [
+          "ok"
+        ],
+        "discretionary.kind": [
+          "discretionary"
+        ],
+        "floor.forecast.state": [
+          "ok"
+        ],
+        "floor.kind": [
+          "floor"
+        ],
+        "initiatives[].forecast.state": [
+          "none",
+          "ok",
+          "watch"
+        ],
+        "initiatives[].kind": [
+          "initiative"
+        ],
+        "people[].forecast.state": [
+          "none",
+          "ok",
+          "over",
+          "watch"
+        ],
+        "people[].kind": [
+          "person"
+        ],
+        "requests[].status": [
+          "declined",
+          "pending"
+        ]
+      }
+    },
+    "GET /api/money/requests": {
+      "persona": "orgiq/admin",
+      "status": 200,
+      "shape": {
+        "$": "object",
+        "requests": "array",
+        "requests[]": "object",
+        "requests[].amountUsd": "number",
+        "requests[].createdAt": "string",
+        "requests[].decidedAt": "null|string",
+        "requests[].decidedBy": "null|string",
+        "requests[].decidedByName": "null|string",
+        "requests[].decisionReason": "null|string",
+        "requests[].forHref": "string",
+        "requests[].forLabel": "string",
+        "requests[].id": "string",
+        "requests[].periodKey": "string",
+        "requests[].reason": "string",
+        "requests[].requesterId": "string",
+        "requests[].requesterName": "string",
+        "requests[].status": "string"
+      },
+      "values": {
+        "requests[].status": [
+          "declined",
+          "pending"
+        ]
+      }
     },
     "GET /api/notifications/unread": {
       "persona": "orgiq/admin",
@@ -10815,12 +11769,16 @@
         "definitions[].meta": "object",
         "definitions[].meta.allowedTools": "array",
         "definitions[].meta.allowedTools[]": "string",
+        "definitions[].meta.authored": "boolean",
+        "definitions[].meta.authoredAt": "null",
         "definitions[].meta.budgetPerRunUsd": "number",
         "definitions[].meta.candidateId": "string",
         "definitions[].meta.candidateStatus": "string",
         "definitions[].meta.cronExpr": "string",
         "definitions[].meta.driftedFrom": "null|string",
         "definitions[].meta.dryRunRunId": "null",
+        "definitions[].meta.editedAt": "null",
+        "definitions[].meta.editedBy": "null",
         "definitions[].meta.initiativeId": "null|string",
         "definitions[].meta.initiativeName": "string",
         "definitions[].meta.model": "string",
@@ -10906,10 +11864,14 @@
         "definition.kind": "string",
         "definition.lastRun": "null",
         "definition.meta": "object",
+        "definition.meta.authored": "boolean",
+        "definition.meta.authoredAt": "null",
         "definition.meta.candidateId": "string",
         "definition.meta.candidateStatus": "string",
         "definition.meta.driftedFrom": "string",
         "definition.meta.dryRunRunId": "null",
+        "definition.meta.editedAt": "null",
+        "definition.meta.editedBy": "null",
         "definition.meta.initiativeId": "string",
         "definition.meta.observationCount": "number",
         "definition.meta.promotedAt": "null",
@@ -10939,10 +11901,15 @@
         "definition.version": "number",
         "dryRuns": "array",
         "runbook": "object",
+        "runbook.authored": "boolean",
+        "runbook.authoredByName": "null",
         "runbook.candidateId": "string",
         "runbook.candidateStatus": "string",
         "runbook.dryRunCount": "number",
         "runbook.dryRunRunId": "null",
+        "runbook.dryRunsBeforeEdit": "number",
+        "runbook.editedAt": "null",
+        "runbook.editedByName": "null",
         "runbook.lastDryRun": "null",
         "runbook.promotedAt": "null",
         "runbook.promotedByName": "null",
@@ -11013,10 +11980,14 @@
         "runbooks[].kind": "string",
         "runbooks[].lastRun": "null",
         "runbooks[].meta": "object",
+        "runbooks[].meta.authored": "boolean",
+        "runbooks[].meta.authoredAt": "null",
         "runbooks[].meta.candidateId": "string",
         "runbooks[].meta.candidateStatus": "string",
         "runbooks[].meta.driftedFrom": "null|string",
         "runbooks[].meta.dryRunRunId": "null",
+        "runbooks[].meta.editedAt": "null",
+        "runbooks[].meta.editedBy": "null",
         "runbooks[].meta.initiativeId": "null|string",
         "runbooks[].meta.observationCount": "number",
         "runbooks[].meta.promotedAt": "null",
@@ -11030,10 +12001,15 @@
         "runbooks[].recorded": "boolean",
         "runbooks[].runCount": "number",
         "runbooks[].runbook": "object",
+        "runbooks[].runbook.authored": "boolean",
+        "runbooks[].runbook.authoredByName": "null",
         "runbooks[].runbook.candidateId": "string",
         "runbooks[].runbook.candidateStatus": "string",
         "runbooks[].runbook.dryRunCount": "number",
         "runbooks[].runbook.dryRunRunId": "null",
+        "runbooks[].runbook.dryRunsBeforeEdit": "number",
+        "runbooks[].runbook.editedAt": "null",
+        "runbooks[].runbook.editedByName": "null",
         "runbooks[].runbook.lastDryRun": "null|object",
         "runbooks[].runbook.lastDryRun.contextTenant": "string",
         "runbooks[].runbook.lastDryRun.costUsd": "number",
@@ -11199,6 +12175,7 @@
         "artifacts[].stepId": "string",
         "artifacts[].title": "string",
         "artifacts[].uri": "string",
+        "rerunRefusal": "null",
         "run": "object",
         "run.context": "object",
         "run.context.agentId": "string",
@@ -12194,6 +13171,7 @@
         "artifacts[].stepId": "string",
         "artifacts[].title": "string",
         "artifacts[].uri": "string",
+        "rerunRefusal": "null",
         "run": "object",
         "run.context": "object",
         "run.context.agentId": "string",
@@ -14086,8 +15064,10 @@
         "options.voices": "array",
         "options.voices[]": "object",
         "options.voices[].bestQuality": "boolean",
+        "options.voices[].custom": "boolean",
+        "options.voices[].id": "string",
         "options.voices[].label": "string",
-        "options.voices[].language": "string",
+        "options.voices[].language": "null|string",
         "options.voices[].name": "string",
         "options.voices[].presentation": "null|string",
         "options.voices[].region": "null|string",
@@ -14857,6 +15837,12 @@
     "kind": {
       "open": false,
       "values": [
+        "Bot",
+        "Bot run",
+        "Machine task",
+        "Pipeline",
+        "Queued job",
+        "Runbook",
         "add_collaboration",
         "add_person_skill",
         "advance",
@@ -14865,32 +15851,40 @@
         "answer",
         "artifact",
         "assessment-command",
+        "attested-only",
+        "auto-approve",
         "bar",
         "blocked",
         "bot",
         "browser_launch",
         "browser_navigate",
+        "candidate",
         "capability",
         "change",
         "chart",
+        "claim-gap",
         "clarification",
         "close_claim",
         "code_execute",
         "comment",
         "confluence",
         "convention",
+        "created",
         "decision",
         "delegated",
         "deploy",
         "devbox:task",
+        "discretionary",
         "document",
         "edit",
         "eks",
+        "eval",
         "evaluator",
         "exception_review",
         "expired",
         "failed",
         "figure",
+        "floor",
         "follow_up",
         "general",
         "github",
@@ -14904,34 +15898,42 @@
         "initiative",
         "initiative-membership",
         "jira",
-        "json_has",
         "judge-spike",
         "lambda",
         "link_document_mention",
         "llm",
         "local",
+        "low-confidence",
         "manager",
+        "manager-not-sole",
         "max_cost",
         "max_files",
+        "min-approvers",
         "ms_forms_export",
-        "not_contains",
         "option",
         "org",
+        "page",
         "person",
         "policy-updated",
         "problem",
         "project",
+        "promoted",
         "prompt",
         "protected_paths",
         "provisioned",
         "question",
+        "raise-bar",
         "repo",
         "require_review",
+        "resource",
         "retrieval",
         "retrieve",
+        "rule",
         "run",
         "runbook",
         "runs",
+        "second-run",
+        "slipped",
         "sod-blocked",
         "step-approved",
         "step-rejected",
@@ -14956,7 +15958,10 @@
       "values": [
         "Manager",
         "Mid-level",
-        "Senior"
+        "Senior",
+        "admin",
+        "read",
+        "write"
       ]
     },
     "mode": {
@@ -15074,8 +16079,13 @@
       "open": false,
       "values": [
         "applied",
+        "approved",
         "debrief",
+        "hired",
         "interviewing",
+        "live",
+        "offer",
+        "on-hold",
         "rejected",
         "screening"
       ]
@@ -15093,8 +16103,10 @@
         "none",
         "ok",
         "open",
+        "over",
         "ready",
-        "scored"
+        "scored",
+        "watch"
       ]
     },
     "status": {
@@ -15131,6 +16143,7 @@
         "completed",
         "connected",
         "current",
+        "declined",
         "degraded",
         "delivered",
         "dismissed",
@@ -15181,7 +16194,8 @@
         "interviews",
         "orgiq",
         "pipelines",
-        "social"
+        "social",
+        "systems"
       ]
     },
     "tenants": {
@@ -15234,8 +16248,10 @@
     "verdict": {
       "open": false,
       "values": [
+        "agree-strong",
         "approve",
-        "clear"
+        "clear",
+        "one-voice"
       ]
     }
   }
