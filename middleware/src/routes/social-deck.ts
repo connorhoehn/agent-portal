@@ -269,7 +269,7 @@ socialDeckRouter.post('/decks/:id/operations', h.operations);
 socialDeckRouter.post('/decks/:id/operations/proposal', h.propose); // saveGuard (the owner); checked, never saved
 socialDeckRouter.get('/decks/:id/chart-reports', h.chartReports);
 socialDeckRouter.get('/decks/:id/revisions/:rid/file', h.file);
-// Slide pictures (K-1): upload by the owner (saveGuard); read by a current member (readableDeck), bytes proxied.
+// Slide pictures (K-1): upload by whoever may save the deck (saveGuard: a member who may post); read by a current member (readableDeck), bytes proxied.
 socialDeckRouter.post('/decks/:id/images', h.uploadImage);
 socialDeckRouter.get('/decks/:id/images/:assetId', h.image);
 

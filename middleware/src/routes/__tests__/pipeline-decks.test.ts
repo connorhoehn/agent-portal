@@ -50,6 +50,8 @@ import { spendEntries } from '../../mock/spend-ledger.js';
 import { spendHolds } from '../../mock/spend-holds.js';
 import { mockHolds } from '../../providers/spend-holds.js';
 import { DECK_TEMPLATES, SLIDE_LAYOUTS } from '../../lib/deck-shared/index.js';
+import { deckAssets, memoryDeckAssetStore, setDeckAssetStoreForTests } from '../../lib/deck-shared/assets.js';
+import { png } from '../../test-support/deck-picture.js';
 
 let restoreRelease: () => void;
 beforeAll(() => { restoreRelease = hidePptxNodeDetection(); });
@@ -577,12 +579,14 @@ describe('run report deck — a dry run before Save deck', () => {
     expect(held).toMatchObject({ kind: 'pipelines.deck-preview', status: 'completed', scope: `pipelines:run:${runId}`, requestedBy: 'u-operator' });
     expect(recentRuns(flowRunsFixture.rows(), Date.parse(held.createdAt) + 1000)).toEqual([expect.objectContaining({ runId: dry.body.previewId, command: 'deck-preview' })]);
     expect(recentRuns(flowRunsFixture.rows(), Date.parse(held.createdAt) + 31 * 60_000)).toEqual([]); // expired: no card
-    const reread = await request(op).get(`${url}/previews/${dry.body.previewId}`);
+    const reread = await request(op).get(`/api/pipelines/runs/${encodeURIComponent(runId)}/decks/previews/${dry.body.previewId}`);
     expect(reread.status).toBe(200);
     expect(reread.body).toMatchObject({ previewId: dry.body.previewId, title: 'Weekly run review' });
     expect(reread.body.slides.map((x: { id: string }) => x.id)).toEqual(dry.body.slides.map((x: { id: string }) => x.id));
     expect((await request(as('author')).get(`${url}/previews/${dry.body.previewId}`)).status).toBe(404);
     expect((await request(as('pipeline-reader')).get(`${url}/previews/${dry.body.previewId}`)).status).toBe(403);
+    const orgiq = appAs({ role: 'member' as Session['role'], tenant: 'orgiq', sub: 'u-theo' });
+    expect((await request(orgiq).get(`/api/pipelines/runs/${encodeURIComponent(runId)}/decks/previews/${dry.body.previewId}`)).status).toBe(403);
 
     expect((await request(as('author')).post(url).send({ previewId: dry.body.previewId })).status).toBe(404); // another person's preview
     expect((await request(as('pipeline-reader')).post(url).send({ dryRun: true })).status).toBe(403);
@@ -598,5 +602,36 @@ describe('run report deck — a dry run before Save deck', () => {
     expect((await request(op).get('/api/pipelines/decks')).body.length).toBe(before + 1);
     const detail = (await request(op).get(`/api/pipelines/decks/${saved.body.deckId}`)).body;
     expect(detail.title).toBe('Weekly run review');
+  });
+});
+
+// K-1 pictures on a run report deck: uploaded by whoever may save it (RunPipeline), read by any pipelines reader,
+// never by another tenant.
+describe('run report deck — slide pictures', () => {
+  beforeEach(() => setDeckAssetStoreForTests(memoryDeckAssetStore()));
+  afterEach(() => setDeckAssetStoreForTests(null));
+
+  it('an operator uploads and a reader reads the bytes; a reader and another tenant are refused and store nothing', async () => {
+    const runId = await pickRun();
+    const made = (await request(as('operator')).post(`/api/pipelines/runs/${encodeURIComponent(runId)}/decks`).send({})).body as { deckId: string };
+    const images = `/api/pipelines/decks/${made.deckId}/images`;
+    const stored = () => deckAssets().count('pipelines', made.deckId);
+    const orgiq = appAs({ role: 'member' as Session['role'], tenant: 'orgiq', sub: 'u-theo' });
+
+    expect((await request(as('pipeline-reader')).post(`/api/pipelines/decks/${made.deckId}/images`).set('Content-Type', 'image/png').send(png())).status).toBe(403);
+    expect((await request(orgiq).post(`/api/pipelines/decks/${made.deckId}/images`).set('Content-Type', 'image/png').send(png())).status).toBe(403);
+    expect(await stored()).toBe(0);
+
+    const up = await request(as('operator')).post(images).set('Content-Type', 'image/png').send(png());
+    expect(up.status).toBe(201);
+    expect(up.body).toMatchObject({ assetId: expect.stringMatching(/^img-/), contentType: 'image/png' });
+    expect(await stored()).toBe(1);
+
+    const read = await request(as('pipeline-reader')).get(`/api/pipelines/decks/${made.deckId}/images/${up.body.assetId}`).buffer(true);
+    expect(read.status).toBe(200);
+    expect(read.headers['content-type']).toBe('image/png');
+    expect(read.headers['cache-control']).toBe('private, no-store');
+    expect((await request(orgiq).get(`/api/pipelines/decks/${made.deckId}/images/${up.body.assetId}`)).status).toBe(403);
+    expect((await request(as('pipeline-reader')).get(`/api/pipelines/decks/${made.deckId}/images/img-${'0'.repeat(32)}`)).status).toBe(404);
   });
 });

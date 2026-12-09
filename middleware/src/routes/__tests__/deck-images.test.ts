@@ -27,7 +27,6 @@ jest.mock('@aws-sdk/client-verifiedpermissions', () => ({
 import { mkdtempSync, rmSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { crc32, deflateSync } from 'node:zlib';
 import express from 'express';
 import JSZip from 'jszip';
 import request from '../../test-support/http.js';
@@ -42,25 +41,7 @@ import {
   checkDeckImageUpload, deckAssetStoreFromEnv, diskDeckAssetStore, memoryDeckAssetStore, removeDeckAssets, setDeckAssetStoreForTests, specAssetIds,
 } from '../../lib/deck-shared/assets.js';
 import type { DeckSpec } from '@connorhoehn/realtime-modules/deck';
-
-function chunk(type: string, data: Buffer): Buffer {
-  const len = Buffer.alloc(4); len.writeUInt32BE(data.length);
-  const body = Buffer.concat([Buffer.from(type, 'latin1'), data]);
-  const crc = Buffer.alloc(4); crc.writeUInt32BE(crc32(body));
-  return Buffer.concat([len, body, crc]);
-}
-
-/** A w x h RGB PNG of one colour, with a text chunk standing in for metadata. */
-function png(w = 4, h = 3, rgb: [number, number, number] = [200, 40, 40], text = 'Comment\0taken at home'): Buffer {
-  const ihdr = Buffer.alloc(13);
-  ihdr.writeUInt32BE(w, 0); ihdr.writeUInt32BE(h, 4); ihdr[8] = 8; ihdr[9] = 2;
-  const row = Buffer.concat([Buffer.from([0]), Buffer.from(Array.from({ length: w }, () => rgb).flat())]);
-  return Buffer.concat([
-    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
-    chunk('IHDR', ihdr), chunk('tEXt', Buffer.from(text, 'latin1')),
-    chunk('IDAT', deflateSync(Buffer.concat(Array.from({ length: h }, () => row)))), chunk('IEND', Buffer.alloc(0)),
-  ]);
-}
+import { png } from '../../test-support/deck-picture.js';
 
 /** A JPEG skeleton (SOI, APP0, an EXIF APP1, SOF0, SOS + data): enough for the header checks. */
 function jpeg(): Buffer {

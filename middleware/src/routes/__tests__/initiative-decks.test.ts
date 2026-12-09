@@ -62,6 +62,8 @@ import { spendHolds } from '../../mock/spend-holds.js';
 import { userBudgets } from '../../mock/user-budgets.js';
 import { mockHolds } from '../../providers/spend-holds.js';
 import { userSpendThisPeriod } from '../../providers/user-budgets.js';
+import { deckAssets, memoryDeckAssetStore, setDeckAssetStoreForTests } from '../../lib/deck-shared/assets.js';
+import { png } from '../../test-support/deck-picture.js';
 
 const PID = 'p-auth-migration';
 const BASE = '/api/initiative-decks';
@@ -559,5 +561,47 @@ describe('initiative status deck — a dry run before Save deck', () => {
     expect((await request(sme).post(`${BASE}/projects/${PID}`).send({ previewId: dry.body.previewId })).body).toMatchObject({ deckId: saved.body.deckId, created: false });
     expect((await request(sme).get(`${BASE}?projectId=${PID}`)).body.length).toBe(before + 1);
     expect((await request(sme).get(`${BASE}/${saved.body.deckId}`)).body.title).toBe('Auth status');
+  });
+});
+
+// K-1 pictures on an initiative deck: uploaded by whoever may save it (a steward of the initiative with DispatchAgentRun),
+// read by whoever may open the deck, never by another tenant.
+describe('initiative status deck — slide pictures', () => {
+  beforeEach(() => setDeckAssetStoreForTests(memoryDeckAssetStore()));
+  afterEach(() => setDeckAssetStoreForTests(null));
+
+  it('a steward uploads and a member reads the bytes; a member, a steward off the initiative and another tenant are refused and store nothing', async () => {
+    const made = await build(as('sme'));
+    const images = `${BASE}/${made.deckId}/images`;
+    const stored = () => deckAssets().count('orgiq', made.deckId);
+    const off = appAs({ role: 'sme' as Session['role'], tenant: 'orgiq', sub: 'u-off' });
+    const assessment = appAs({ role: 'assessor' as Session['role'], tenant: 'assessment', sub: 'u-asha' });
+
+    for (const app of [as('member'), off, assessment]) {
+      expect((await request(app).post(images).set('Content-Type', 'image/png').send(png())).status).toBe(403);
+    }
+    expect(await stored()).toBe(0);
+
+    const up = await request(as('sme')).post(images).set('Content-Type', 'image/png').send(png());
+    expect(up.status).toBe(201);
+    expect(up.body).toMatchObject({ assetId: expect.stringMatching(/^img-/), contentType: 'image/png' });
+    expect(await stored()).toBe(1);
+
+    const read = await request(as('member')).get(`${images}/${up.body.assetId}`).buffer(true);
+    expect(read.status).toBe(200);
+    expect(read.headers['content-type']).toBe('image/png');
+    expect(read.headers['cache-control']).toBe('private, no-store');
+    expect((await request(assessment).get(`${images}/${up.body.assetId}`)).status).toBe(403);
+    expect((await request(as('member')).get(`${images}/img-${'0'.repeat(32)}`)).status).toBe(404);
+  });
+
+  it('a budget deck\'s pictures stay hidden from a member who cannot see budgets, as the deck itself does', async () => {
+    const made = await build(as('program-owner'));
+    expect(made.includesBudget).toBe(true);
+    const up = await request(as('program-owner')).post(`${BASE}/${made.deckId}/images`).set('Content-Type', 'image/png').send(png());
+    expect(up.status).toBe(201);
+    expect((await request(as('member')).get(`${BASE}/${made.deckId}`)).status).toBe(404);
+    expect((await request(as('member')).get(`${BASE}/${made.deckId}/images/${up.body.assetId}`)).status).toBe(404);
+    expect((await request(as('program-owner')).get(`${BASE}/${made.deckId}/images/${up.body.assetId}`)).status).toBe(200);
   });
 });

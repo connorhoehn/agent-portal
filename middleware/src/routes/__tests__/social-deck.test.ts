@@ -34,6 +34,8 @@ import type { ChatMessage } from '@connorhoehn/realtime-modules/chat';
 import { spendEntries } from '../../mock/spend-ledger.js';
 import { spendHolds } from '../../mock/spend-holds.js';
 import { mockHolds } from '../../providers/spend-holds.js';
+import { deckAssets, memoryDeckAssetStore, setDeckAssetStoreForTests } from '../../lib/deck-shared/assets.js';
+import { png } from '../../test-support/deck-picture.js';
 
 const SECRET = 'deck-api-test-secret';
 const previousSecret = process.env['REALTIME_JWT_SECRET'];
@@ -596,7 +598,7 @@ describe('social deck — template reads, the layout gallery and a checked propo
     try {
       expect((await request(app).post(`/api/chat/decks/${made.body.deckId}/operations/proposal`).set(await auth('u-theo')).send(body)).status).toBe(403);
     } finally { readOnly.mockRestore(); }
-    expect((await request(app).post(`/api/chat/decks/${made.body.deckId}/operations/proposal`).set(await auth('u-outsider')).send(body)).status).toBeGreaterThanOrEqual(403);
+    expect((await request(app).post(`/api/chat/decks/${made.body.deckId}/operations/proposal`).set(await auth('u-outsider')).send(body)).status).toBe(403);
     const res = await request(app).post(`/api/chat/decks/${made.body.deckId}/operations/proposal`).set(await auth('u-sana')).send(body);
     expect(res.status).toBe(200);
     expect(res.body).toMatchObject({ baseRevisionId: made.body.revisionId, destructive: true, operations: [{ op: 'remove_slide' }] });
@@ -619,12 +621,50 @@ describe('social deck — the readable list and delete', () => {
     expect(Array.isArray(outsider) ? outsider.map(d => d.id) : []).not.toContain(id);
 
     expect((await request(app).delete(`/api/chat/decks/${id}`).set(await auth('u-theo'))).status).toBe(403);
-    expect((await request(app).delete(`/api/chat/decks/${id}`).set(await auth('u-outsider'))).status).toBeGreaterThanOrEqual(403);
+    expect((await request(app).delete(`/api/chat/decks/${id}`).set(await auth('u-outsider'))).status).toBe(403);
     expect((await getDeck('u-sana', id)).status).toBe(200);
     expect((await request(app).delete(`/api/chat/decks/${id}`).set(await auth('u-sana'))).status).toBe(204);
     expect((await getDeck('u-sana', id)).status).toBe(404);
     expect(socialDeckRevisionsFixture.rows().some(r => r.deckId === id)).toBe(false);
     expect(socialDecksFixture.rows().some(d => d.id === id)).toBe(false);
     expect((await request(app).delete(`/api/chat/decks/${id}`).set(await auth('u-sana'))).status).toBe(404);
+  });
+});
+
+// K-1 pictures on a conversation deck: uploaded by whoever may save it (a member who may post), read by a current member.
+describe('social deck — slide pictures', () => {
+  beforeEach(() => setDeckAssetStoreForTests(memoryDeckAssetStore()));
+  afterEach(() => setDeckAssetStoreForTests(null));
+
+  it('a member who may post uploads and a member reads the bytes; one who may not post, an outsider and nobody are refused and store nothing', async () => {
+    const made = await request(app).post('/api/chat/decks').set(await auth('u-sana')).send({ channel: CHANNEL, templateId: 'proposal', title: 'Van lease' });
+    expect(made.status).toBe(201);
+    const id = made.body.deckId as string;
+    const images = `/api/chat/decks/${id}/images`;
+    const upload = async (sub: string | null) => {
+      const r = request(app).post(`/api/chat/decks/${id}/images`).set('Content-Type', 'image/png');
+      return (sub ? r.set(await auth(sub)) : r).send(png());
+    };
+    const stored = () => deckAssets().count('social', id);
+
+    expect((await upload(null)).status).toBe(401);
+    expect((await upload('u-outsider')).status).toBe(403);
+    const readOnly = jest.spyOn(authz, 'isAllowed').mockImplementation(async (_p, action) => action !== 'PostMessage');
+    try { expect((await upload('u-theo')).status).toBe(403); } finally { readOnly.mockRestore(); }
+    expect(await stored()).toBe(0);
+
+    const up = await upload('u-theo');
+    expect(up.status).toBe(201);
+    expect(up.body).toMatchObject({ assetId: expect.stringMatching(/^img-/), contentType: 'image/png', width: 4, height: 3 });
+    expect(await stored()).toBe(1);
+
+    const read = await request(app).get(`/api/chat/decks/${id}/images/${up.body.assetId}`).set(await auth('u-sana')).buffer(true);
+    expect(read.status).toBe(200);
+    expect(read.headers['content-type']).toBe('image/png');
+    expect(read.headers['cache-control']).toBe('private, no-store');
+    expect((await deckAssets().get('social', id, up.body.assetId))!.bytes.length).toBe(Number(read.headers['content-length']));
+    expect((await request(app).get(`/api/chat/decks/${id}/images/${up.body.assetId}`).set(await auth('u-outsider'))).status).toBe(403);
+    expect((await request(app).get(`${images}/${up.body.assetId}`)).status).toBe(401);
+    expect((await request(app).get(`${images}/img-${'0'.repeat(32)}`).set(await auth('u-sana'))).status).toBe(404);
   });
 });
