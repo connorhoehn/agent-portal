@@ -37,7 +37,8 @@ import type { WriteResult } from '../../lib/interviews/store.js';
 import type { Opening } from '../../lib/interviews/types.js';
 import { mayReadOpeningMoney } from '../../lib/interviews/scope.js';
 import { listUsers } from '../../providers/identity.js';
-import { interviewsNow } from '../../lib/interviews/clock.js';
+import { interviewsNow, interviewsNowMs } from '../../lib/interviews/clock.js';
+import { openingCost, openingHealth } from '../../lib/interviews/health.js';
 import { architectureBoard, blueprintBoard, masterTemplateFor, promptBoard } from '../../lib/interviews/board/templates.js';
 
 export const openingsRouter = Router();
@@ -130,6 +131,16 @@ openingsRouter.get('/openings/:id/spend', asyncHandler(async (req, res) => {
   if (!o || !mayReadOpeningMoney(resolveSession(req)!.role)) throw new NotFoundError(NO_OPENING);
   res.setHeader('Cache-Control', 'no-store');
   res.json({ spend: await openingMoney(o) });
+}));
+
+/** The opening's health (candidates lane): time in stage, where candidates leave, panel load, and its cost so far for a money reader. */
+openingsRouter.get('/openings/:id/health', asyncHandler(async (req, res) => {
+  const ix = await indexFor(req);
+  const o = ix.openings.get(param(req, 'id'));
+  if (!o) throw new NotFoundError(NO_OPENING);
+  const cost = mayReadOpeningMoney(resolveSession(req)!.role) ? await openingCost(ix.world, o) : null;
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({ health: openingHealth({ world: ix.world, opening: o, people: ix.people, nowMs: interviewsNowMs(), cost }) });
 }));
 
 /** Replace an opening's details (everything but the kit). Body: `{ revision, title, level, team, location, hiringManagerId, state, budgetCapUsd, interviewCapUsd }`. */

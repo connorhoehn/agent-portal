@@ -30,6 +30,7 @@ import {
 import { Dash, NoHiringManagerAlert, PersonCell, ResultChip, StageChip } from './interviewsCells';
 import { KitEditor, type OpenRow } from './KitEditor';
 import { OpeningDetailsForm } from './OpeningDetailsForm';
+import { OpeningHealthView } from './OpeningHealth';
 
 const stateTone = (s: OpeningRecord['state']) => (s === 'open' ? 'success' : s === 'paused' ? 'caution' : 'neutral');
 
@@ -180,6 +181,7 @@ function OpeningView({ opening: o, money, trail }: { opening: OpeningRecord; mon
       tabs={[
         { id: 'kit', label: 'Kit', testId: 'interviews-opening-tab-kit', content: <KitView o={o} /> },
         { id: 'candidates', label: 'Candidates', badge: o.candidates || undefined, testId: 'interviews-opening-tab-candidates', content: <Pipeline o={o} /> },
+        { id: 'health', label: 'Health', testId: 'interviews-opening-tab-health', content: <OpeningHealthView openingId={o.id} /> },
       ]} />
     </OpeningFrame>
   );
