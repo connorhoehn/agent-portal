@@ -11,7 +11,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import {
-  Banner, Button, Chip, CloseIcon, CollectionToolbar, ConfirmDialog, DataTable, DetailSection,
+  Banner, Button, Chip, CloseIcon, CollectionToolbar, ConfirmButton, ConfirmDialog, DataTable, DetailSection,
   EmptyState, EntityCell, IconButton, Inline, InlineAlert, MetaLine, PauseCircleIcon, Stack, Switch, T, TrashIcon, type DataTableColumn,
 } from '@connorhoehn/ui-components/shared';
 import { InlineEditableText } from '@connorhoehn/ui-components';
@@ -83,8 +83,7 @@ export default function ComputersPage() {
   const [starting, setStarting] = useState(false);
   // W-13 (WB-56): Start asks for an initiative first; Stop and Remove are confirmed.
   const [startOpen, setStartOpen] = useState(false);
-  const [stopTarget, setStopTarget] = useState<ComputerRow | null>(null);
-  const [removeTarget, setRemoveTarget] = useState<ComputerRow | null>(null);
+  const [removingKey, setRemovingKey] = useState<string | null>(null);
   const [removeBusy, setRemoveBusy] = useState(false);
 
   const nodes = useMemo(
@@ -144,7 +143,7 @@ export default function ComputersPage() {
   const stopLab = async (row: ComputerRow) => {
     if (!compute || !row.sessionId || stopBusy) return;
     setStopBusy(row.key);
-    try { await compute.stop(row.sessionId); await compute.refresh(); setStopTarget(null); } catch (e) {
+    try { await compute.stop(row.sessionId); await compute.refresh(); } catch (e) {
       toastError(null, `Could not stop ${row.name}`, e instanceof Error ? e.message : 'request failed');
     }
     setStopBusy(null);
@@ -153,16 +152,15 @@ export default function ComputersPage() {
   // A stopped lab machine can be taken off the list; its workspace is kept server-side.
   const removeLab = async (row: ComputerRow) => {
     if (!compute || removeBusy) return;
-    setRemoveBusy(true);
+    setRemoveBusy(true); setRemovingKey(row.key);
     try {
       await compute.remove(row.key);
       await compute.refresh();
-      setRemoveTarget(null);
       if (selectedKey === row.key) setParam('computer', null);
     } catch (e) {
       toastError(null, `Could not remove ${row.name}`, e instanceof Error ? e.message : 'request failed');
     }
-    setRemoveBusy(false);
+    setRemoveBusy(false); setRemovingKey(null);
   };
 
   // W-13 (WB-57): rename in place, so two laptops with one hostname can be told apart.
@@ -247,25 +245,14 @@ export default function ComputersPage() {
         }
         if (!canDriveLab) return null;
         return (
-          <Inline gap="xs" align="center" justify="end" wrap={false}>
+          // F-2: confirmed in place in the row (no dialog), the consequence in the question.
+          <Inline gap="xs" align="center" justify="end" wrap={false} onClick={(e) => e.stopPropagation()}>
             {r.stoppable ? (
-              <IconButton
-                size="sm"
-                icon={<PauseCircleIcon />}
-                disabled={stopBusy === r.key}
-                onClick={(e) => { e.stopPropagation(); setStopTarget(r); }}
-                aria-label={`Stop ${r.name}`}
-                title={stopBusy === r.key ? 'Stopping…' : 'Stop'}
-              />
+              <ConfirmButton label="Stop" question={`Stop ${r.name}? What it runs ends now; its files are kept.`} confirmLabel="Stop"
+                tone="destructive" actionKind="cancel" busy={stopBusy === r.key} onConfirm={() => stopLab(r)} />
             ) : (
-              <IconButton
-                size="sm"
-                icon={<TrashIcon />}
-                disabled={removeBusy && removeTarget?.key === r.key}
-                onClick={(e) => { e.stopPropagation(); setRemoveTarget(r); }}
-                aria-label={`Remove ${r.name}`}
-                title="Remove"
-              />
+              <ConfirmButton label="Remove" question={`Remove ${r.name} from the list for everyone?`} confirmLabel="Remove"
+                tone="destructive" actionKind="delete" busy={removeBusy && removingKey === r.key} onConfirm={() => removeLab(r)} />
             )}
           </Inline>
         );
@@ -402,26 +389,6 @@ export default function ComputersPage() {
         confirmDisabled={unpairTarget !== null && unpairBusy === unpairTarget.id}
         onConfirm={() => void handleUnpair()}
         onCancel={() => setUnpairTarget(null)}
-      />
-      <ConfirmDialog
-        open={stopTarget !== null}
-        tone="destructive"
-        title={stopTarget ? `Stop ${stopTarget.name}?` : 'Stop this machine?'}
-        body="Whatever it is running ends now, for everyone who can see it. Its files are kept, and you can remove it from the list once it has stopped."
-        confirmLabel={stopTarget && stopBusy === stopTarget.key ? 'Stopping…' : 'Stop'}
-        confirmDisabled={stopTarget !== null && stopBusy === stopTarget.key}
-        onConfirm={() => { if (stopTarget) void stopLab(stopTarget); }}
-        onCancel={() => setStopTarget(null)}
-      />
-      <ConfirmDialog
-        open={removeTarget !== null}
-        tone="destructive"
-        title={removeTarget ? `Remove ${removeTarget.name}?` : 'Remove this machine?'}
-        body="It leaves the list for everyone who could see it. Start a new lab machine when you need one again."
-        confirmLabel={removeBusy ? 'Removing…' : 'Remove'}
-        confirmDisabled={removeBusy}
-        onConfirm={() => { if (removeTarget) void removeLab(removeTarget); }}
-        onCancel={() => setRemoveTarget(null)}
       />
     </CollectionCommandPage>
   );
