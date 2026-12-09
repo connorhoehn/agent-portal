@@ -498,6 +498,15 @@ export class SqlAssistantStore implements AssistantStore {
     return rows.length > 0;
   }
 
+  // Open questions and who edited are not columns yet (the SQL path keeps summary, decisions and action items).
+  async editMinutes(m: MinutesRecord) {
+    const rows = await this.exec(
+      `UPDATE meeting_minutes SET summary = :summary, decisions = :decisions::jsonb, action_items = :items::jsonb WHERE call_id = :call AND deleted_at IS NULL RETURNING 1`,
+      [s('call', m.callId), s('summary', m.summary), s('decisions', JSON.stringify(m.decisions)), s('items', JSON.stringify(m.actionItems))],
+    );
+    return rows.length > 0;
+  }
+
   async rewriteMinutes(m: MinutesRecord) {
     const rows = await this.exec(
       `UPDATE meeting_minutes SET call_name = :name, attendees = :attendees::jsonb, summary = :summary, decisions = :decisions::jsonb, action_items = :items::jsonb,

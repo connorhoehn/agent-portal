@@ -16,6 +16,7 @@ import {
 } from '@connorhoehn/ui-components/shared';
 import type { ComposerPrompt } from '@connorhoehn/ui-components/social/rich-composer';
 import { TranscriptPanel } from '@connorhoehn/ui-components/video';
+import { InlineEditableText } from '@connorhoehn/ui-components';
 import { useSession } from '../../lib/auth';
 import { useFetch } from '../../hooks/useFetch';
 import { sendJson } from '../../lib/writeJson';
@@ -169,6 +170,8 @@ export default function MeetingPage() {
     },
   } : null, [asked, answered, callId, minutes.data?.callName, navigate]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const [editError, setEditError] = useState<string | null>(null);
+  const [shared, setShared] = useState<{ sending: boolean; where: { label: string; href: string | null } | null; error: string | null }>({ sending: false, where: null, error: null });
   if (minutes.isLoading && !minutes.data) return <LoadingState label="Loading the meeting…" />;
   const m = minutes.data;
   // A delete the inviter just asked for is asked first; the proposal waits behind it.
@@ -239,6 +242,28 @@ export default function MeetingPage() {
 
   const retry = retryLabel(m, written);
   const later = additionNote(m);
+  // Edit in place (ledger A-6): each line saves through PATCH .../assistant/minutes, its list sent whole.
+  const saveMinutes = async (change: Record<string, unknown>) => {
+    setEditError(null);
+    try { await sendJson(minutesUrl(callId), 'PATCH', change); } catch (err) { setEditError(err instanceof Error ? err.message : 'That edit was not saved.'); }
+    minutes.refresh();
+  };
+  const itemsBody = (items: MinutesActionItem[]) => items.map((i, index) => ({ index, text: i.text, ownerUserId: i.ownerUserId ?? null, due: i.due ?? null }));
+  const editAction = (at: number, change: Partial<{ text: string; ownerUserId: string | null; due: string | null }>) =>
+    saveMinutes({ actionItems: itemsBody(m.actionItems).map((row, i) => (i === at ? { ...row, ...change } : row)) });
+  const ownerByName = (name: string): string | null | undefined => {
+    const needle = name.trim().toLowerCase();
+    if (!needle) return null;
+    return m.attendees.find((a) => a.name.toLowerCase() === needle || a.name.toLowerCase().split(' ')[0] === needle)?.userId;
+  };
+  const questions = m.openQuestions ?? [];
+  const share = async () => {
+    setShared({ sending: true, where: null, error: null });
+    try {
+      const out = await sendJson<{ where?: { label: string; href: string | null } }>(`${minutesUrl(callId)}/share`, 'POST', {});
+      setShared({ sending: false, where: out?.where ?? { label: 'the call channel', href: null }, error: null });
+    } catch (err) { setShared({ sending: false, where: null, error: err instanceof Error ? err.message : 'The minutes were not sent.' }); }
+  };
   const menu: DropdownMenuItem[] = [
     ...(retry ? [{ label: retry, onSelect: () => { void writeAgain(); }, 'data-testid': 'meeting-rewrite-button' }] : []),
     // Not while Milo is back in the call: the meeting can be deleted once it has left again.
@@ -246,14 +271,30 @@ export default function MeetingPage() {
   ];
 
   const decisionColumns: DataTableColumn<DecisionRow>[] = [
-    { key: 'text', header: 'Decision', truncate: true, wrap: 'two-lines', render: (d) => <T size="sm">{d.text}</T> },
+    { key: 'text', header: 'Decision', wrap: 'two-lines', render: (d) => (d.key.startsWith('m')
+      ? <InlineEditableText value={d.text} label={`Edit decision: ${d.text}`} size="sm" required maxLength={300}
+          onCommit={(text) => { const at = Number(d.key.slice(1)); if (text !== d.text) void saveMinutes({ decisions: m.decisions.map((x, i) => (i === at ? text : x)) }); }} />
+      : <T size="sm">{d.text}</T>) },
     { key: 'initiative', header: 'Initiative', width: '200px', priority: 2, render: (d) => <InitiativeName id={d.initiativeId} /> },
     { key: 'agreed', header: 'Agreed by', width: '120px', priority: 1, render: (d) => (d.agreedBy.length ? <Faces faces={facesFor(d.agreedBy, people)} max={3} label={`Agreed by ${d.agreedBy.join(', ')}`} /> : null) },
     { key: 'open', header: '', width: '120px', render: (d) => (d.href ? <PortalLink href={d.href} testId="meeting-decision-link">Open</PortalLink> : null) },
   ];
   const actionColumns: DataTableColumn<MinutesActionItem>[] = [
-    { key: 'text', header: 'Action', truncate: true, wrap: 'two-lines', render: (i) => <T size="sm">{actionText(i.text)}</T> },
-    { key: 'owner', header: 'Owner', width: '200px', render: (i) => (i.ownerName ? <PersonName face={facesFor([i.ownerName], people)[0]!} /> : <T size="sm" tone="secondary">Nobody named</T>) },
+    { key: 'text', header: 'Action', wrap: 'two-lines', render: (i) => (
+      <InlineEditableText value={actionText(i.text)} label={`Edit action: ${actionText(i.text)}`} size="sm" required maxLength={300}
+        onCommit={(text) => { if (text !== actionText(i.text)) void editAction(m.actionItems.indexOf(i), { text }); }} />
+    ) },
+    { key: 'owner', header: 'Owner', width: '180px', render: (i) => (
+      <Inline gap="xs" align="center" wrap={false} className="min-w-0">
+        {i.ownerName && <Faces faces={facesFor([i.ownerName], people)} max={1} label={i.ownerName} />}
+        <InlineEditableText value={i.ownerName ?? ''} placeholder="Nobody named" label={`Owner of: ${actionText(i.text)}`} size="sm" fitContent
+          onCommit={(name) => { const owner = ownerByName(name); if (owner === undefined) setEditError(`${name} was not in this meeting.`); else if (owner !== (i.ownerUserId ?? null)) void editAction(m.actionItems.indexOf(i), { ownerUserId: owner }); }} />
+      </Inline>
+    ) },
+    { key: 'due', header: 'Due', width: '128px', render: (i) => (
+      <InlineEditableText value={i.due ?? ''} placeholder="No date" label={`Due date of: ${actionText(i.text)}`} size="sm" fitContent maxLength={40}
+        onCommit={(due) => { if (due !== (i.due ?? '')) void editAction(m.actionItems.indexOf(i), { due: due || null }); }} />
+    ) },
     { key: 'status', header: 'Status', width: '168px', render: (i) => { const s = actionStatus(i); return <StatusPill tone={s.tone} label={s.label} size="sm" data-testid="meeting-action-status" />; } },
     { key: 'create', header: '', width: '160px', render: (i) => {
       const href = workItemLink(i);
@@ -277,11 +318,25 @@ export default function MeetingPage() {
               meta.invitedBy,
             ]} />
             {quiet.length > 0 && <MetaLine size="sm" tone="tertiary" data-testid="meeting-kept" items={quiet} />}
+            {m.editedBy && <T size="xs" tone="tertiary" data-testid="meeting-edited-by">{`Edited by ${m.editedBy.name}`}</T>}
+            {editError && <T size="sm" tone="danger" role="alert" data-testid="meeting-edit-error">{editError}</T>}
+            {shared.where && (
+              <Inline gap="xs" align="center" data-testid="meeting-shared">
+                <T size="sm" tone="secondary">{`Sent to ${shared.where.label}.`}</T>
+                {shared.where.href && <PortalLink href={shared.where.href} testId="meeting-shared-link">Open channel</PortalLink>}
+              </Inline>
+            )}
+            {shared.error && <T size="sm" tone="danger" role="alert">{shared.error}</T>}
           </Stack>
         )}
-        actions={menu.length ? (
-          <DropdownMenu align="end" trigger={<MoreIcon size={16} aria-hidden="true" />} triggerLabel="Meeting actions" triggerTestId="meeting-actions" sections={[{ items: menu }]} />
-        ) : undefined}
+        actions={(
+          <Inline gap="sm" align="center" wrap={false}>
+            {written && <Button size="sm" variant="secondary" disabled={shared.sending} onClick={() => { void share(); }} data-testid="meeting-share">
+              {shared.sending ? 'Sending…' : 'Send to channel'}
+            </Button>}
+            {menu.length > 0 && <DropdownMenu align="end" trigger={<MoreIcon size={16} aria-hidden="true" />} triggerLabel="Meeting actions" triggerTestId="meeting-actions" sections={[{ items: menu }]} />}
+          </Inline>
+        )}
       >
         <Stack gap="md" className="pb-6">
           {(waitingProposals.length > 0 || waitingItems.length > 0) && (
@@ -327,6 +382,16 @@ export default function MeetingPage() {
             {m.actionItems.length
               ? <DataTable data={m.actionItems} columns={actionColumns} keyField={(i) => `${i.text}|${i.ownerUserId ?? ''}`} narrow pageSize={1000} data-testid="meeting-action-items" aria-label="Action items" />
               : <EmptyLine written={written} none="No action items were recorded." testId="meeting-action-items-empty" />}
+          </DetailSection>
+          <DetailSection title="Open questions" as="h2" {...(written ? { hint: String(questions.length) } : {})}>
+            {questions.length
+              ? <Stack gap="xs" data-testid="meeting-open-questions">
+                  {questions.map((q, at) => (
+                    <InlineEditableText key={`${at}:${q}`} value={q} label={`Edit open question: ${q}`} size="sm" required maxLength={300}
+                      onCommit={(text) => { if (text !== q) void saveMinutes({ openQuestions: questions.map((x, i) => (i === at ? text : x)) }); }} />
+                  ))}
+                </Stack>
+              : <EmptyLine written={written} none="No open questions were left." testId="meeting-open-questions-empty" />}
           </DetailSection>
           {proposals.length > 0 && (
             <DetailSection title="Proposals" as="h2" hint={String(proposals.length)}>{proposalTable('meeting-proposals')}</DetailSection>

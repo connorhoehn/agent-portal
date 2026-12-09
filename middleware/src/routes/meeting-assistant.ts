@@ -1627,7 +1627,7 @@ meetingAssistantRouter.patch('/minutes', refuseMasqueradeRead, asyncHandler(asyn
       })()];
     }));
   }
-  if (!(await store.rewriteMinutes(next))) throw new AppError(409, 'The minutes changed meanwhile. Reload and edit again.');
+  if (!(await store.editMinutes(next))) throw new AppError(409, 'The minutes changed meanwhile. Reload and edit again.');
   res.json({ ok: true, editedBy: { userId: session.sub, name: await nameOf(session.sub), at: next.editedBy!.at } });
 }));
 
@@ -1646,7 +1646,12 @@ meetingAssistantRouter.post('/minutes/share', refuseMasqueradeRead, asyncHandler
   const text = `${who} shared the minutes of "${m.callName}". ${lead}`.slice(0, 600);
   const counts = { decisions: m.decisions.length, actionItems: m.actionItems.length, proposals: 0 };
   const posted = await postMinutesToChannel(m.lobby, callId, text, counts);
-  res.status(201).json({ channel: m.lobby, messageId: posted.id });
+  // Where it went, for the page's "Sent to …" line: the initiative's channel (its page holds the conversation) or the room's.
+  const initiativeId = m.initiativeId ?? initiativeOfLobby(m.lobby);
+  const name = initiativeId ? (await getProject(initiativeId).catch(() => null))?.name ?? null : null;
+  const where = initiativeId && name ? { label: `${name} channel`, href: `/iq/projects/${encodeURIComponent(initiativeId)}` }
+    : m.lobby.startsWith('social:room:') ? { label: `#${m.lobby.slice('social:room:'.length)}`, href: null } : { label: 'the call channel', href: null };
+  res.status(201).json({ channel: m.lobby, messageId: posted.id, where });
 }));
 
 // Scheduled meetings: the mock world's seed (past minutes included) at boot, and the sweep that has Milo join on time.

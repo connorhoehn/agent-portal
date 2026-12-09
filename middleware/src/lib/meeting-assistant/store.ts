@@ -161,6 +161,8 @@ export interface AssistantStore {
   claimMinutesAttempt(callId: string, expect: number, max: number): Promise<boolean>;
   /** Replace the content of minutes that have no draft (writer 'none', not deleted) with a new write; `attempts` and `notifiedAt` are kept. True when replaced. */
   rewriteMinutes(minutes: MinutesRecord): Promise<boolean>;
+  /** A person's in-place edit of written minutes (ledger A-6): summary, decisions, action items, open questions and who edited. True when saved. */
+  editMinutes(minutes: MinutesRecord): Promise<boolean>;
   /**
    * Minutes that may be written again, oldest first: without a draft with fewer than `maxAttempts` runs, or owing an addition with fewer
    * than `maxAttempts` runs of that addition.
@@ -446,6 +448,14 @@ export class MemoryAssistantStore implements AssistantStore {
     const n = m.attempts ?? 1;
     if (n !== expect || n >= max) return false;
     m.attempts = n + 1;
+    return true;
+  }
+
+  async editMinutes(next: MinutesRecord) {
+    const m = this.minutes.get(next.callId);
+    if (!m || m.deleted) return false;
+    this.minutes.set(next.callId, { ...m, summary: next.summary, decisions: [...next.decisions], actionItems: copy(next.actionItems),
+      ...(next.openQuestions ? { openQuestions: [...next.openQuestions] } : {}), ...(next.editedBy ? { editedBy: { ...next.editedBy } } : {}) });
     return true;
   }
 

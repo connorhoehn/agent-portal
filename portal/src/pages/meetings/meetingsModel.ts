@@ -32,7 +32,7 @@ export interface MeetingListRow {
  * `workItemCreated`: the server says its work item exists (done in the call, its card was carried out, or it was made from the meeting
  * page); absent from an older server. `workItemHref`: the server's link to the one made from the meeting page, else null or absent.
  */
-export interface MinutesActionItem { text: string; ownerUserId?: string; ownerName?: string; done?: boolean; workItemCreated?: boolean; workItemHref?: string | null }
+export interface MinutesActionItem { text: string; ownerUserId?: string; ownerName?: string; due?: string; done?: boolean; workItemCreated?: boolean; workItemHref?: string | null }
 
 /** The route that makes an action item's work item (the server creates it and records it once). */
 export const createWorkItemUrl = (callId: string, index: number): string =>
@@ -68,6 +68,10 @@ export interface MinutesView {
   decisions: string[];
   actionItems: MinutesActionItem[];
   topics: string[];
+  /** Open questions the minutes kept (ledger A-6). Absent from an older server. */
+  openQuestions?: string[];
+  /** The last person who edited the minutes in place. */
+  editedBy?: { userId: string; name: string; at: number } | null;
   lineCount: number;
   truncated: boolean;
   writer: 'scripted' | 'openai' | 'none';
