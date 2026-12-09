@@ -1,5 +1,5 @@
 {
- "_note": "Scenario speech for the voice harness (scripts/voice-harness/run.mts). voices = the interviews film's Qwen3-TTS presets (scripts/demo/interviews-film-lines.json).",
+ "_note": "Scenario speech for the voice harness (scripts/voice-harness/run.mts). voices = the interviews film's Qwen3-TTS presets (film-kit/films/interviews-film-lines.json).",
  "voices": {
   "hugo": {
    "speaker": "ryan",

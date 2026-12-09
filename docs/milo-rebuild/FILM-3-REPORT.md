@@ -4,7 +4,7 @@
 
 **Verdict: the turn contract holds; two of Milo's answers have the wrong words.** On the film take Milo answered every request made with his name or the hold, stayed silent on the three lines that only mentioned or quoted him, never started while a person was talking, and stopped when Hugo cut in. The words were wrong twice: the introduction is the coding round's ("I won't write your algorithm") in a board round, and the probe was the scripted stand-in's template, not a written question. The scorecard still has no recommendation from Milo. Every answer started 3.2 to 4.1 s after the speech ended.
 
-Setup: `scripts/demo/interviews-board-film.mjs --milo --handsfree --turn-owner --name-required --barge-on none`, its own stack on its own ports, Milo live on OpenAI (Decide `gpt-5.4-mini`), the human voices from earlier films plus five new lines (Qwen3-TTS, each checked with Whisper). The machine was on AC power (36%, charging). The film is take 2 (263.7 s, 0 cuts), kept as `film/FINAL-system-design.mp4` in the scratchpad; the phase-1 film is kept as `film/system-design-phase1.mp4`. Nothing is in the repository.
+Setup: `film-kit/films/interviews-board-film.mjs --milo --handsfree --turn-owner --name-required --barge-on none`, its own stack on its own ports, Milo live on OpenAI (Decide `gpt-5.4-mini`), the human voices from earlier films plus five new lines (Qwen3-TTS, each checked with Whisper). The machine was on AC power (36%, charging). The film is take 2 (263.7 s, 0 cuts), kept as `film/FINAL-system-design.mp4` in the scratchpad; the phase-1 film is kept as `film/system-design-phase1.mp4`. Nothing is in the repository.
 
 ## How each turn was scored
 
@@ -44,8 +44,8 @@ Two takes of about 260 s each with Milo listening, about $0.75 at the 19 Novembe
 
 ## What changed in this branch
 
-- `scripts/demo/interviews-board-film.mjs`: `--name-required` (with `--turn-owner`) plays the 20 November beats: the opening line, a probe by "Hey Milo" and Mateo's answer, the follow-up without the name met by silence and Hugo reading the question, a second probe that Hugo cuts into. Each silence is watched for a bounded time and recorded in the report (`silences`). Mateo's next line after the time question waits for Milo's whole answer.
-- `scripts/demo/interviews-board-film-lines.json`: five lines (`h01`, `p01`, `p02`, `f02`, `p03`).
+- `film-kit/films/interviews-board-film.mjs`: `--name-required` (with `--turn-owner`) plays the 20 November beats: the opening line, a probe by "Hey Milo" and Mateo's answer, the follow-up without the name met by silence and Hugo reading the question, a second probe that Hugo cuts into. Each silence is watched for a bounded time and recorded in the report (`silences`). Mateo's next line after the time question waits for Milo's whole answer.
+- `film-kit/films/interviews-board-film-lines.json`: five lines (`h01`, `p01`, `p02`, `f02`, `p03`).
 
 ## Open
 

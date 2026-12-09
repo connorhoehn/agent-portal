@@ -1,6 +1,6 @@
 # Deck tour film
 
-`scripts/demo/deck-tour-film.mjs` records the deck builder used the way its owner uses it: nothing is typed into a form. Every edit is made by clicking on the slide and editing it in place, or by asking the composer's agent and pressing Apply. It ends with the downloaded PowerPoint file opened and checked. No voice: the voice provider's account is out of credit, so the voice navigator is never started. Built on realtime-modules 0.156.0 and ui-components 2.551.0, where the in-place editor is set in the slide's own font, size and colour.
+`film-kit/films/deck-tour-film.mjs` records the deck builder used the way its owner uses it: nothing is typed into a form. Every edit is made by clicking on the slide and editing it in place, or by asking the composer's agent and pressing Apply. It ends with the downloaded PowerPoint file opened and checked. No voice: the voice provider's account is out of credit, so the voice navigator is never started. Built on realtime-modules 0.156.0 and ui-components 2.551.0, where the in-place editor is set in the slide's own font, size and colour.
 
 ## What the film shows
 
@@ -62,9 +62,9 @@ Vera Green (org leader) owns the Auth Migration initiative. Each feature gets a 
 ## How to run it
 
 ```
-node scripts/demo/deck-tour-film.mjs --out <dir>                 # a take, then <dir>/deck-tour.mp4
-node scripts/demo/deck-tour-film.mjs --out <dir> --compose-only  # the edit again from <dir>/timeline.json
-node scripts/demo/deck-tour-film.mjs --out <dir> --probe         # no film: each layout's form fields
+node film-kit/films/deck-tour-film.mjs --out <dir>                 # a take, then <dir>/deck-tour.mp4
+node film-kit/films/deck-tour-film.mjs --out <dir> --compose-only  # the edit again from <dir>/timeline.json
+node film-kit/films/deck-tour-film.mjs --out <dir> --probe         # no film: each layout's form fields
 ```
 
 The agent requests go to the mock's deterministic proposer (`offlineProposal` in `middleware/src/lib/deck-shared/propose.ts`), so only its phrasings work: change a slide's layout, add a slide of a layout after another, switch style or theme, remove or move a slide, emphasise quoted words in a title, and put a report's pie, bar or line chart on a slide.

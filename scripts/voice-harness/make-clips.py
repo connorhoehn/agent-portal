@@ -1,6 +1,6 @@
 """Scenario speech for the voice harness: one Qwen3-TTS CustomVoice take per line of lines.json, trimmed to the speech
 (30 ms margin) so a clip's end IS its speech end, written as 24 kHz mono PCM16 WAV plus clips.json (seconds per clip).
-Run with the mlx-audio environment's python (the same one scripts/demo/interviews-film-voices.py uses):
+Run with the mlx-audio environment's python (the same one film-kit/films/interviews-film-voices.py uses):
     <venv>/bin/python scripts/voice-harness/make-clips.py scripts/voice-harness/lines.json <out-dir> [--only id,id]
 Keep the clips outside the repo (TTS output is never committed)."""
 import sys, json, os, numpy as np, soundfile as sf, mlx.core as mx

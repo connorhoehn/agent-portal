@@ -2,8 +2,8 @@
 
 The film follows one scheduled meeting from the meetings page, through a real call, to minutes, a Work item and a deck. It was
 recorded on the local `social` stack: a real call through the local media server, each person a headless Chromium whose camera is
-a fictional portrait and whose microphone plays that person's local Qwen voice clip. Script `scripts/demo/milo-meetings-film.mjs`,
-lines `scripts/demo/milo-meetings-film-lines.json`, compose `scripts/demo/assistant-film-compose.py`. Films live in a film folder
+a fictional portrait and whose microphone plays that person's local Qwen voice clip. Script `film-kit/films/milo-meetings-film.mjs`,
+lines `film-kit/films/milo-meetings-film-lines.json`, compose `film-kit/films/assistant-film-compose.py`. Films live in a film folder
 outside the repository.
 
 ## Which film to show
@@ -80,43 +80,19 @@ each person Milo hears, Decide at about 5,600 input tokens a call, speech at a f
 
 ## How to record again
 
-Stack: the `social` profile's platform-api on 23001 with its lobby authority on the film's middleware port 3945, and the media
-server run on the host on 3901 (with the live-captions sink origin `http://127.0.0.1:3945`). Export `FILM_SOCIAL_SETTINGS` (the main
-checkout's `.scratch/social-documents/settings.json`), `FILM_MEDIA_ADMIN_TOKEN`, `FILM_SINK_SECRET`, `FILM_MEDIA_URL`,
-`FILM_SINK_BASE_URL=http://127.0.0.1:3945`, `FILM_PLATFORM_PORT=23001`, `FILM_GATEWAY_PORT=28080`,
-`FILM_VIDEO_PUBLIC_URL=http://localhost:3901`. Keep the machine quiet (1-minute load under about 12): under heavy load the media
-server answers late and people get 504s.
+The film is recorded with the film kit (see [films.md](films.md)). From the kit:
 
 ```
-node scripts/demo/milo-meetings-film.mjs --out <film folder> --voices <film folder>/voices --real-call --check
-# live (costs money; the key copied for the take only):
-cp <main checkout>/middleware/.env middleware/.env
-FILM_ENV_IS_COPY=1 node scripts/demo/milo-meetings-film.mjs --out <film folder> --voices <film folder>/voices --live --max-minutes 8 --check
-# mock rehearsal, no stack needed:
-FILM_MW_PORT=3946 FILM_PORTAL_PORT=5146 node scripts/demo/milo-meetings-film.mjs --out <film folder>/rehearsal --voices <film folder>/voices --check
+./film check-voices milo-meetings                              # read every clip back first
+./film record milo-meetings --check                            # mock rehearsal, no stack needed
+./film record milo-meetings --real-call --check                # real call, scripted Milo
+./film record milo-meetings --live --max-minutes 8 --check     # live: costs money, needs the provider key
 ```
 
-### Bringing the stack up
-
-Nothing in the film script starts the stack. On 8 December it came up like this (Docker had no images, so the gateway and platform-api were built first, from `git archive` contexts with the SSH key passed to the build):
-
-1. `docker compose --profile social up -d social-redis social-dynamodb` (redis on 6379, DynamoDB Local on 8000, its init job creates the tables).
-2. `ORGIQ_BFF_PORT=3945 SOCIAL_LVS_ADMIN_TOKEN=<admin token> node scripts/social-documents.mjs up` (gateway on 28080, platform-api on 23001, its lobby authority and document callback on the film's middleware port). The gateway reads "unhealthy" inside the VM; calls do not use it.
-3. The media server on the host, from the live-video-streaming checkout, because the audio taps must reach the middleware on 127.0.0.1 and the VM's UDP forwarding is unreliable:
-
-```
-NODE_ENV=development PORT=3901 WEB_PORT=23020 HOST=127.0.0.1 \
-ADMIN_TOKEN=<admin token> LVS_AUTH_BYPASS=true INSECURE_DEV_MODE=true \
-CLUSTER_ENABLED=false CLUSTER_LISTEN_ADDRESS=127.0.0.1 CLUSTER_ANNOUNCE_ADDRESS=127.0.0.1 NODE_ID=sfu-local \
-REDIS_URL=redis://127.0.0.1:6379 MEDIASOUP_RTC_PORT=40000 MEDIASOUP_RTC_TCP_PORT=40010 \
-MEDIASOUP_ANNOUNCED_IP=127.0.0.1 ENABLE_UDP=true RECORDING_ENABLED=false \
-LIVE_CAPTIONS_ORIGIN=http://127.0.0.1:3945 LIVE_CAPTIONS_SHARED_SECRET=<sink secret> \
-node src/server.js
-```
-
-The cluster addresses and the fixed node id matter: bound to every interface, the media server's cluster refused its own messages, and a restart left the channel owned by a dead node. `<admin token>` and `<sink secret>` are local values of your choosing: the film reads them as `FILM_MEDIA_ADMIN_TOKEN` and `FILM_SINK_SECRET`. To stop: end the media server's process, then `node scripts/social-documents.mjs down`.
-
-Voices: `<mlx-audio venv>/bin/python scripts/demo/interviews-film-voices.py scripts/demo/milo-meetings-film-lines.json <film folder>/voices [--only <ids>]`.
+Real-call and live takes need the call stack: the `social` profile's platform API with its callbacks on the film's middleware port,
+and the media server run on the host. The kit's call stack guide (`real-call-stack.md`, in its docs folder) has the commands and the settings that mattered on
+8 December (the cluster addresses, the fixed node id, the sink origin). Keep the machine quiet: under heavy load the media server
+answers late and people get 504s. To change a line: `./film voices milo-meetings --only <ids>`.
 
 ## Fixed for this film
 

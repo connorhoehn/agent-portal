@@ -34,7 +34,7 @@ This is why the film feels assembled: statements do not create obligations that 
 
 ## Assessment claims that the take does not support
 
-In `scripts/demo/interviews-call-film.mjs`, the named-round scorecard note says Mateo “explained the linear time when asked.” The saved product transcript has 19 lines and contains neither that question nor that answer. The note check passes merely because the text was typed into the form successfully.
+In `film-kit/films/interviews-call-film.mjs`, the named-round scorecard note says Mateo “explained the linear time when asked.” The saved product transcript has 19 lines and contains neither that question nor that answer. The note check passes merely because the text was typed into the form successfully.
 
 The same script selects rating 3 for every competency. These are scripted human ratings, not a result derived from the recorded exchange. A demo may script human actions, but its notes and ratings still need a plausible, visible basis. The film should never present a surviving note from an older scenario as evidence from this one.
 

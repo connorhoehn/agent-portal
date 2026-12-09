@@ -123,6 +123,7 @@ The list of open work is [docs/ledger.md](docs/ledger.md). "History" means the d
 | [docs/project-story.md](docs/project-story.md) | How the twelve repositories came to be, and how they depend on each other. | History |
 | [docs/demo-script.md](docs/demo-script.md) | A ten-minute walk through the app on the mock backend. | Current |
 | [docs/journeys.md](docs/journeys.md) | How the journey scripts that walk the demo moments are run. | Current |
+| [docs/films.md](docs/films.md) | Where demo films are recorded: the film kit repository, and what it reads from this one. | Current |
 | [docs/release-order.md](docs/release-order.md) | Which repository to release first when a shared library changes. | Current |
 | [docs/repo-consolidation.md](docs/repo-consolidation.md) | Measurements and a recommendation on merging repositories. | History |
 | [docs/spend-map.md](docs/spend-map.md) | What costs money, what reaches the spend ledger, what the backend can carry. | History |

@@ -50,7 +50,7 @@ Run the review independently with:
 
 ```sh
 uv run --offline --no-project --python 3.10 --with faster-whisper --with matplotlib python \
-  scripts/demo/interviews-film-review.py /absolute/path/to/a/fresh/take
+  film-kit/films/interviews-film-review.py /absolute/path/to/a/fresh/take
 ```
 
 The automated output explicitly requires a full transcript read and visual inspection. Word similarity does not certify conversational sense, and a green UI report is not editorial acceptance. Missing audio, stale voice text, incorrect test results, absent competency evidence, or other failed product checks cause a nonzero recording exit.

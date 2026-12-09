@@ -12,7 +12,7 @@
 | Mateo's mention | silent (Milo was gone) | **right**: silent |
 | a line nobody asked for | none | **one**, over the candidate |
 
-Setup: the film script (`scripts/demo/interviews-board-film.mjs --milo --handsfree --turn-owner`), the same lines, human voices and beats as the 19 November hands-free report, its own stack on its own ports, Milo live on OpenAI. Decide ran on `gpt-5.4-mini`, the voice on `gpt-4o-mini-tts`. The only switch the interviews call needs is `MILO_TURN_OWNER=1` (with `MEETING_ASSISTANT_HANDSFREE=1`, as before): the interviews policy already carries the whole turn contract.
+Setup: the film script (`film-kit/films/interviews-board-film.mjs --milo --handsfree --turn-owner`), the same lines, human voices and beats as the 19 November hands-free report, its own stack on its own ports, Milo live on OpenAI. Decide ran on `gpt-5.4-mini`, the voice on `gpt-4o-mini-tts`. The only switch the interviews call needs is `MILO_TURN_OWNER=1` (with `MEETING_ASSISTANT_HANDSFREE=1`, as before): the interviews policy already carries the whole turn contract.
 
 The machine was on AC power. The previous film is kept as `film/system-design-handsfree-2.mp4`; this take is `film/FINAL-system-design.mp4` (208.8 s, 0 cuts). Both are in the scratchpad, not in the repository.
 
@@ -110,7 +110,7 @@ Estimated at the 19 November rates ($0.05 a minute for the open session, $0.017 
 
 ## What changed in this branch
 
-- `scripts/demo/interviews-board-film.mjs`: `--turn-owner` sets `MILO_TURN_OWNER=1` for the film's middleware, and the take's report records which path ran.
+- `film-kit/films/interviews-board-film.mjs`: `--turn-owner` sets `MILO_TURN_OWNER=1` for the film's middleware, and the take's report records which path ran.
 - `middleware/src/lib/interviews/milo-turn.ts`: `speechHoldKey`.
 - `middleware/src/lib/meeting-assistant/orchestrator.ts`: the keepalive for the owner's unused session.
 - Tests for both in `milo-turn.test.ts` and `handsfree-orchestrator.test.ts`.
