@@ -453,77 +453,82 @@
     {
       "method": "GET",
       "path": "/api/assessment/deck-layouts",
-      "source": "src/routes/assessment-decks.ts:74"
+      "source": "src/routes/assessment-decks.ts:106"
     },
     {
       "method": "GET",
       "path": "/api/assessment/deck-templates",
-      "source": "src/routes/assessment-decks.ts:72"
+      "source": "src/routes/assessment-decks.ts:104"
     },
     {
       "method": "GET",
       "path": "/api/assessment/deck-templates/:templateId",
-      "source": "src/routes/assessment-decks.ts:73"
+      "source": "src/routes/assessment-decks.ts:105"
     },
     {
       "method": "GET",
       "path": "/api/assessment/decks",
-      "source": "src/routes/assessment-decks.ts:76"
+      "source": "src/routes/assessment-decks.ts:108"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/assessment/decks/:id",
+      "source": "src/routes/assessment-decks.ts:135"
     },
     {
       "method": "GET",
       "path": "/api/assessment/decks/:id",
-      "source": "src/routes/assessment-decks.ts:82"
+      "source": "src/routes/assessment-decks.ts:114"
     },
     {
       "method": "GET",
       "path": "/api/assessment/decks/:id/chart-reports",
-      "source": "src/routes/assessment-decks.ts:88"
+      "source": "src/routes/assessment-decks.ts:120"
     },
     {
       "method": "POST",
       "path": "/api/assessment/decks/:id/images",
-      "source": "src/routes/assessment-decks.ts:100"
+      "source": "src/routes/assessment-decks.ts:132"
     },
     {
       "method": "GET",
       "path": "/api/assessment/decks/:id/images/:assetId",
-      "source": "src/routes/assessment-decks.ts:101"
+      "source": "src/routes/assessment-decks.ts:133"
     },
     {
       "method": "POST",
       "path": "/api/assessment/decks/:id/operations",
-      "source": "src/routes/assessment-decks.ts:86"
+      "source": "src/routes/assessment-decks.ts:118"
     },
     {
       "method": "POST",
       "path": "/api/assessment/decks/:id/operations/proposal",
-      "source": "src/routes/assessment-decks.ts:87"
+      "source": "src/routes/assessment-decks.ts:119"
     },
     {
       "method": "POST",
       "path": "/api/assessment/decks/:id/preview",
-      "source": "src/routes/assessment-decks.ts:85"
+      "source": "src/routes/assessment-decks.ts:117"
     },
     {
       "method": "POST",
       "path": "/api/assessment/decks/:id/revise",
-      "source": "src/routes/assessment-decks.ts:90"
+      "source": "src/routes/assessment-decks.ts:122"
     },
     {
       "method": "POST",
       "path": "/api/assessment/decks/:id/revisions",
-      "source": "src/routes/assessment-decks.ts:84"
+      "source": "src/routes/assessment-decks.ts:116"
     },
     {
       "method": "GET",
       "path": "/api/assessment/decks/:id/revisions/:rid/file",
-      "source": "src/routes/assessment-decks.ts:98"
+      "source": "src/routes/assessment-decks.ts:130"
     },
     {
       "method": "GET",
       "path": "/api/assessment/decks/:id/revisions/:rid/spec",
-      "source": "src/routes/assessment-decks.ts:83"
+      "source": "src/routes/assessment-decks.ts:115"
     },
     {
       "method": "GET",
@@ -1088,7 +1093,12 @@
     {
       "method": "POST",
       "path": "/api/assessment/teams/:teamId/decks",
-      "source": "src/routes/assessment-decks.ts:55"
+      "source": "src/routes/assessment-decks.ts:70"
+    },
+    {
+      "method": "GET",
+      "path": "/api/assessment/teams/:teamId/decks/previews/:previewId",
+      "source": "src/routes/assessment-decks.ts:59"
     },
     {
       "method": "GET",
@@ -2614,6 +2624,11 @@
       "method": "GET",
       "path": "/api/initiative-decks",
       "source": "src/routes/initiative-decks.ts:129"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/initiative-decks/:id",
+      "source": "src/routes/initiative-decks.ts:155"
     },
     {
       "method": "GET",
@@ -4146,6 +4161,11 @@
       "source": "src/routes/pipeline-decks.ts:123"
     },
     {
+      "method": "DELETE",
+      "path": "/api/pipelines/decks/:id",
+      "source": "src/routes/pipeline-decks.ts:144"
+    },
+    {
       "method": "GET",
       "path": "/api/pipelines/decks/:id",
       "source": "src/routes/pipeline-decks.ts:132"
@@ -4183,7 +4203,7 @@
     {
       "method": "POST",
       "path": "/api/pipelines/decks/:id/revise",
-      "source": "src/routes/pipeline-decks.ts:147"
+      "source": "src/routes/pipeline-decks.ts:157"
     },
     {
       "method": "POST",
@@ -4203,7 +4223,7 @@
     {
       "method": "GET",
       "path": "/api/pipelines/decks/:id/runs/:runId",
-      "source": "src/routes/pipeline-decks.ts:155"
+      "source": "src/routes/pipeline-decks.ts:165"
     },
     {
       "method": "GET",

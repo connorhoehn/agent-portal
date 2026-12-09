@@ -155,7 +155,7 @@ initiativeDecksRouter.get('/:id/images/:assetId', readGate, h.image);
 initiativeDecksRouter.delete('/:id', asyncHandler(async (req, res) => {
   const id = String(req.params['id'] ?? '');
   const raw = await decks.initiativeDeckStore.getDeck(id);
-  // The write rule first, as writeDeck asks it: a non-writer is 403 whether or not the deck exists.
+  // The write rule first, as writeDeck asks it (deckWriteAuthority → stewardsInitiative): a non-writer is 403 whether or not the deck exists.
   await deckWriteAuthority('orgiq', { tenant: 'orgiq', projectId: raw?.projectId ?? '' }, req, 'save');
   if (!raw || !await decks.visibleDeck(id, await viewerOf(req))) throw new NotFoundError('deck not found');
   const { sub } = await deckWriteAuthority('orgiq', { tenant: 'orgiq', projectId: raw.projectId, ownerId: raw.createdBy }, req, 'delete');
