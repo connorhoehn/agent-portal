@@ -8,14 +8,15 @@
 jest.mock('../../../config.js', () => ({ config: { mock: { aurora: true } } }));
 
 import { randomBytes } from 'node:crypto';
-import { DeleteTableCommand } from '@aws-sdk/client-dynamodb';
+import { DeleteTableCommand, DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { AppError } from '../../async-handler.js';
 import { fixtureRegistry } from '../../../mock/core/index.js';
 import { designReviewDocs } from '../../../mock/design-reviews.js';
 import { answerQuestion, getDesignThread, listDesignReviews, signoffDesign } from '../../../providers/design-reviews.js';
 import { initDesignReviewStore } from '../store-init.js';
 import {
-  DESIGN_REVIEW_STORE_UNAVAILABLE, DesignReviewConflictError, FixtureDesignReviewStore, designReviewStore,
+  DESIGN_REVIEW_MAX_BYTES, DESIGN_REVIEW_STORE_UNAVAILABLE, DesignReviewConflictError, DesignReviewTooLargeError, FixtureDesignReviewStore,
+  assertDesignReviewFits, designReviewStore,
   setDesignReviewStore, type DesignReviewStore,
 } from '../store.js';
 import { DynamoDesignReviewStore, createDesignReviewDynamoClient, designReviewStoreConfig } from '../store-dynamo.js';
@@ -64,6 +65,30 @@ async function staleWriterIsRefused(store: DesignReviewStore): Promise<void> {
 describe('the fixture store', () => {
   it('refuses a stale writer instead of overwriting the first', async () => {
     await staleWriterIsRefused(new FixtureDesignReviewStore());
+  });
+});
+
+describe('a thread too long for one item (D-8)', () => {
+  const grown = () => {
+    const doc = structuredClone(designReviewDocs.rows()[0]!);
+    return { ...doc, summary: 'x'.repeat(DESIGN_REVIEW_MAX_BYTES) };
+  };
+
+  it('is refused with a 413 before any write, on the fixture store and the DynamoDB store alike', async () => {
+    const store = new FixtureDesignReviewStore();
+    const before = await store.get(designReviewDocs.rows()[0]!.id);
+    await expect(store.put(grown(), before!.rev)).rejects.toMatchObject({ status: 413 });
+    expect((await store.get(before!.doc.id))!.doc).toEqual(before!.doc);
+    // The DynamoDB store refuses before it sends anything: a client that would throw on send is never reached.
+    const client = new DynamoDBClient({ region: 'us-east-1', endpoint: 'http://127.0.0.1:1', credentials: { accessKeyId: 'x', secretAccessKey: 'x' } });
+    const send = jest.spyOn(client, 'send');
+    await expect(new DynamoDesignReviewStore(client, 'unused').put(grown(), 1)).rejects.toBeInstanceOf(DesignReviewTooLargeError);
+    expect(send).not.toHaveBeenCalled();
+    client.destroy();
+  });
+
+  it('a review under the limit is stored as before', () => {
+    expect(() => assertDesignReviewFits(designReviewDocs.rows()[0]!)).not.toThrow();
   });
 });
 

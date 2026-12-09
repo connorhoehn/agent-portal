@@ -12,7 +12,7 @@ import {
 } from '@aws-sdk/client-dynamodb';
 import { BatchWriteCommand, DynamoDBDocumentClient, GetCommand, PutCommand, ScanCommand } from '@aws-sdk/lib-dynamodb';
 import type { DesignReviewDoc } from '../../mock/design-reviews.js';
-import { DesignReviewConflictError, type DesignReviewStore, type StoredDesignReview } from './store.js';
+import { assertDesignReviewFits, DesignReviewConflictError, type DesignReviewStore, type StoredDesignReview } from './store.js';
 
 export interface DesignReviewStoreConfig {
   store: 'dynamo' | 'memory';
@@ -70,6 +70,7 @@ export class DynamoDesignReviewStore implements DesignReviewStore {
   }
 
   async put(doc: DesignReviewDoc, prevRev: number): Promise<void> {
+    assertDesignReviewFits(doc);
     try {
       await this.doc.send(new PutCommand({
         TableName: this.table,

@@ -34,6 +34,25 @@ export class DesignReviewConflictError extends AppError {
   }
 }
 
+/**
+ * One design review is one DynamoDB item (store-dynamo.ts), and an item is at most 400 KB. A review whose posts
+ * and sign-offs would pass this many bytes (as JSON, which runs a little over DynamoDB's own count) is refused
+ * before the write, the same on every store, instead of failing with a raw ValidationException (audit D-8).
+ * Splitting the thread into items is the fix; until then this is the limit.
+ */
+export const DESIGN_REVIEW_MAX_BYTES = 350_000;
+
+export class DesignReviewTooLargeError extends AppError {
+  constructor() {
+    super(413, 'This design review\'s thread is as long as one review can hold, so this change was not saved. Start a follow-up review that links to this one.');
+  }
+}
+
+/** Throws DesignReviewTooLargeError when `doc` would not fit in one stored item. */
+export function assertDesignReviewFits(doc: DesignReviewDoc): void {
+  if (Buffer.byteLength(JSON.stringify(doc), 'utf8') > DESIGN_REVIEW_MAX_BYTES) throw new DesignReviewTooLargeError();
+}
+
 export const DESIGN_REVIEW_STORE_UNAVAILABLE =
   'Design reviews have no store on this server yet, so they can\'t be read or saved. An administrator connects one by setting DESIGN_REVIEW_TABLE.';
 
@@ -63,6 +82,7 @@ export class FixtureDesignReviewStore implements DesignReviewStore {
     const i = rows.findIndex((d) => d.id === doc.id);
     const current = i < 0 ? 0 : this.rev(doc.id);
     if (current !== prevRev) throw new DesignReviewConflictError();
+    assertDesignReviewFits(doc);
     if (i < 0) rows.push(clone(doc)); else rows[i] = clone(doc);
     this.revs.set(doc.id, current + 1);
   }
