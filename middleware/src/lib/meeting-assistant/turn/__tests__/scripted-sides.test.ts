@@ -48,6 +48,19 @@ describe('scripted Decide', () => {
     expect((await picked(req('I think that is fine', { via: 'follow-up' }))).tool).toBe('stay_silent');
   });
 
+  it('the name only mentioned is not asking: the stand-in stays silent, as the instructions tell the model (E-8)', async () => {
+    for (const t of ['I asked Milo about it yesterday and the answer was a bit long.', 'Milo grain prices are up again this season.', 'We talked about Milo yesterday but nobody wrote it down.', 'Last week Milo helped Vera with the plan for the launch.']) {
+      expect((await picked(req(t))).tool).toBe('stay_silent');
+    }
+    for (const t of ['What is the capital of Portugal, Milo?', 'Hey Milo, sing me a song.']) expect(await picked(req(t))).toEqual({ say: SCRIPT_FALLBACK });
+    // The name alone waits for the request (keep_listening), as "Milo, can you" does.
+    expect((await picked(req('Milo?'))).tool).toBe('keep_listening');
+    // ...and the request that follows, merged with it, is decided as scripted for its own line.
+    scriptDecision('What is the capital of Spain?', { say: 'The capital of Spain is Madrid.' });
+    expect(await picked(req('Milo? What is the capital of Spain?'))).toEqual({ say: 'The capital of Spain is Madrid.' });
+    forgetScriptedDecisions();
+  });
+
   it('a scripted decision for the exact sentence wins over the table', async () => {
     scriptDecision('Milo, what is in my unread messages?', { call: { name: 'search', args: { query: 'unread' } } });
     expect(await picked(req('Milo, what is in my unread messages?'))).toEqual({ tool: 'search', args: { query: 'unread' } });

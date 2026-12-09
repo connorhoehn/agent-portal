@@ -7,8 +7,8 @@
 //   1. A scripted decision for this exact sentence (`scriptDecision`; the dev injector registers one when a line carries `decide`).
 //   2. A core tool the words plainly ask for: stop listening, leave, never mind, or a request that breaks off.
 //   3. A family's rules (`addScriptRules`), then the table below. A rule's tool that the asker was not offered is `cannot_help`.
-//   4. Nothing matched: named, a free role gets the fallback sentence and a forced one `cannot_help`; a follow-up or a held sentence
-//      with no rule is not for Milo (`stay_silent`).
+//   4. Nothing matched: named and addressed (name.ts findAddress), a free role gets the fallback sentence and a forced one
+//      `cannot_help`; the name only mentioned, or a follow-up or a held sentence with no rule, is not for Milo (`stay_silent`).
 import { findAddress } from '../name.js';
 import type { TextToolReply, TextToolRequest } from '../../voice/openai-text.js';
 
@@ -81,7 +81,9 @@ export function requestWords(sentence: string): string {
 
 /** The step for one sentence and the tools offered; null when nothing matched. */
 export function scriptFor(sentence: string, offered: ReadonlySet<string>): ScriptStep | null {
-  const own = scripted.get(keyOf(sentence));
+  // A request said after the name alone reaches Decide merged ("Milo? What is the capital of Spain?", after keep_listening): the
+  // decision scripted for the line that carried the request still applies to it.
+  const own = scripted.get(keyOf(sentence)) ?? scripted.get(keyOf(findAddress(sentence)?.rest ?? ''));
   if (own) return own;
   const t = requestWords(sentence);
   for (const r of CORE_RULES) if (r.match.test(t)) return { call: { name: r.tool, args: {} } };
@@ -112,5 +114,13 @@ export async function scriptedDecideRequest(req: TextToolRequest): Promise<TextT
   if (step && 'call' in step) return tool(step.call.name, step.call.args);
   if (step) return free ? { call: null, text: step.say, usage: null, ms: 0 } : tool('cannot_help');
   if (!BY_NAME.test(req.input)) return tool('stay_silent');
+  // The name said without addressing Milo ("I asked Milo about it yesterday", "Milo grain prices are up"): the instructions say
+  // mentioning the name is not asking (decide.ts stay_silent), so the stand-in answers as an instructed model does. The turn owner
+  // still hands every sentence with the name to Decide (floor.ts hasName); only a paid run shows the real model's choice (E-8).
+  const address = findAddress(sentence);
+  if (address === null) return tool('stay_silent');
+  // The name alone ("Milo?"): the request is still to come, and the instructions say to wait for it (decide.ts keep_listening).
+  const onlyTheName = address.rest === '' && sentence.replace(/[\s,.!?…:;"'-]+/g, ' ').trim().split(' ').length === 1;
+  if (onlyTheName && offered.has('keep_listening')) return tool('keep_listening');
   return free ? { call: null, text: SCRIPT_FALLBACK, usage: null, ms: 0 } : tool('cannot_help');
 }

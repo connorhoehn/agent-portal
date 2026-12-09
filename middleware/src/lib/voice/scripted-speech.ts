@@ -4,10 +4,14 @@
 import type { SpeechBackend, SpeechOpts, SpeechResult } from './speech.js';
 
 const RATE = 24_000;
-/** About how long a spoken word takes; a line is at least half a second and at most eight. */
+/**
+ * About how long a spoken word takes; a line is at least half a second and at most thirty. The ceiling was eight, which cut every
+ * long answer short in the mock world, so a dry run could not show one spoken whole (E-8); Decide's ANSWER_MAX_CHARS (400, about
+ * seventy words, about 21 s here) now always fits.
+ */
 const MS_PER_WORD = 300;
 const MIN_MS = 500;
-const MAX_MS = 8_000;
+const MAX_MS = 30_000;
 /** 100 ms of audio per chunk, as a provider streams it. */
 const CHUNK_SAMPLES = RATE / 10;
 

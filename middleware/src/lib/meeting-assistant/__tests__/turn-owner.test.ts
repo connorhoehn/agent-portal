@@ -5,7 +5,7 @@ jest.mock('../../../config.js', () => ({ config: { region: 'us-east-1', auth: {}
 jest.mock('../../../providers/identity.js', () => ({ getUser: jest.fn(async () => null) }));
 jest.mock('../../social-notify.js', () => ({ notify: jest.fn(async () => []) }));
 import { TurnOwner, KEEP_LISTENING_MS, ONSET_WAIT_MS, QUIET_AFTER_MS, type TurnRecord } from '../turn/turn-owner.js';
-import { FOLLOW_UP_MS, Floor, asksToResume, hasName } from '../turn/floor.js';
+import { FOLLOW_UP_MS, Floor, QUEUE_KEEP_MS, asksToResume, hasName } from '../turn/floor.js';
 import { creditedLane, isMiloEcho, onTwoLanes, sameSentence } from '../turn/barge.js';
 import { _resetActed } from '../turn/act.js';
 import type { TextToolReply, TextToolRequest } from '../../voice/openai-text.js';
@@ -578,6 +578,40 @@ describe('talking over Milo, the hold button, a second asker', () => {
     expect(r.requests.length).toBe(1);
     await r.by(4_000);
     expect(r.turns.map((t) => [t.sentence.who, t.result.tool])).toEqual([['cara', 'time_left'], ['pam', 'repeat_question']]);
+  });
+
+  // Pins today's rule (audit E-8; the owner decides it, ledger M-7): one floor, and a request that waits for it is kept QUEUE_KEEP_MS
+  // (8 s). A slow turn (here Decide held; a read waiting on the asker's browser holds the floor the same way, up to 20 s) that ends
+  // inside 8 s of the second request lets it be taken next; one that ends later drops it without a word. The 03-two-askers scenario
+  // reads in 5 s to stay inside the rule; change QUEUE_KEEP_MS or the floor and this test says so.
+  describe('a question asked while a slow turn holds the floor', () => {
+    // Decide's answer for Cara, held until the test lets it go at a chosen call time.
+    const holds: Array<() => void> = [];
+    const slow = () => new Promise<Partial<TextToolReply>>((resolve) => { holds.push(() => resolve(pick('time_left'))); });
+    const runFor = async (holdMs: number) => {
+      holds.length = 0;
+      const r = rig();
+      await r.to(10_000);
+      r.answers.push(slow, pick('repeat_question'));
+      await r.say('cara', 'Milo, how much time is left?');
+      await r.by(300);
+      await r.say('pam', 'Milo, repeat the question.', { start: 9_000 });
+      expect(r.requests.length).toBe(1);
+      await r.by(holdMs - 300);
+      holds.splice(0).forEach((release) => release());
+      await r.by(6_000);
+      return r;
+    };
+    it('a turn that frees the floor 4.7 s after the second question: it is taken next, Pam\'s', async () => {
+      const r = await runFor(5_000);
+      expect(r.turns.map((t) => [t.sentence.who, t.result.tool])).toEqual([['cara', 'time_left'], ['pam', 'repeat_question']]);
+    });
+    it(`a turn that frees the floor after QUEUE_KEEP_MS (${QUEUE_KEEP_MS} ms): Pam's question is dropped and never reaches Decide`, async () => {
+      expect(QUEUE_KEEP_MS).toBe(8_000);
+      const r = await runFor(QUEUE_KEEP_MS + 1_000);
+      expect(r.turns.map((t) => [t.sentence.who, t.result.tool])).toEqual([['cara', 'time_left']]);
+      expect(r.requests.map((q) => r.sentenceOf(q))).toEqual(['Milo, how much time is left?']);
+    });
   });
 
   it('the floor view is today\'s RouteState', () => {
