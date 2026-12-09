@@ -1441,8 +1441,9 @@ if (trustedRepos().length) {
   log.info(`trusted repositories (their code runs here as you, for anyone who can send a job for them): ${trustedRepos().join(', ')}`);
   log.info('every other repository runs with no commands: file edits only, committed by this worker, tests not run', 1);
 } else {
-  log.warn('no repository is trusted on this machine: every run has no commands (file edits only, committed by this worker, tests not run) — trust one with --trust <repo>');
+  log.warn('no repository is trusted on this machine: every run has no commands (file edits only, committed by this worker, tests not run)');
 }
+log.info('to let a repository\'s code (its tests) run here as you: node tools/local-compute-worker.mjs --trust <owner/name>', 1);
 log.info(`polling for work every ${POLL_INTERVAL_S}s · announcing presence every ${Math.max(5, Math.min(heartbeatIntervalS, 25))}s`);
 log.info('Ctrl-C to stop. Anything claimed is handed back to the fleet if this worker dies mid-run.');
 // (presence is already running — started above, before the pause wait)
