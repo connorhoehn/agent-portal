@@ -38,7 +38,12 @@ export type PipelinesDocType = typeof PIPELINES_DOC_TYPES[number];
 const enc = encodeURIComponent;
 const compact = (o: Record<string, unknown>) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined && v !== null && v !== ''));
 const money = (n: number | null | undefined) => (n == null ? null : `$${n.toFixed(2)}`);
-const day = (iso: string | null | undefined) => (iso ? iso.slice(0, 16).replace('T', ' ') + ' UTC' : null);
+// The index is shared by every reader, so it has no reader's time zone: a calendar day ("Nov 25, 2026"), never a machine timestamp (CM-20).
+const DAY = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+export const day = (iso: string | null | undefined): string | null => {
+  const t = iso ? Date.parse(iso) : NaN;
+  return Number.isFinite(t) ? DAY.format(t) : null;
+};
 const humanSlug = (slug: string) => { const w = slug.replace(/^promo-/, '').replace(/[-_]+/g, ' '); return w.charAt(0).toUpperCase() + w.slice(1); };
 
 function doc(tenant: string, type: PipelinesDocType, id: string, d: Partial<SearchDoc> & { title: string; record: Record<string, unknown> }): SearchDoc {

@@ -68,3 +68,11 @@ test('rows carry real portal hrefs', async () => {
   expect(out.results.find(r => r.type === 'definition')?.href).toBe('/pipelines/definitions/assessment%3Ascore-dimensions');
   expect((await ask('token verifier')).results.find(r => r.type === 'run')?.href).toMatch(/^\/pipelines\/runs\/[a-z-]+%3A/);
 });
+
+// CM-20: a run's palette line reads a calendar day, never "2026-11-25 20:41 UTC".
+it('names a run\'s day in words, and nothing for a missing or broken time', async () => {
+  const { day } = await import('../pipelines.js');
+  expect(day('2026-11-25T20:41:00Z')).toBe('Nov 25, 2026');
+  expect(day(null)).toBeNull();
+  expect(day('not a time')).toBeNull();
+});
