@@ -451,30 +451,85 @@ export async function openEnvelope(source: HoldSource, base: string, prefixes: r
 }
 
 /**
- * Draw `usd` of real, booked spend down from a call's envelope (oldest hold first, never below zero), so the payer's budget counts
- * that money once: as spent, no longer also as held. Answers how much of it the envelope covered.
+ * Holds are stored to four decimals (NUMERIC(10,4)) and meter rows to six. Every draw-down converts money here and nowhere else:
+ * booked spend is counted in micro-dollars, and only whole hold units (0.0001) are drawn; the part under one unit is carried, per
+ * envelope, to that envelope's next row. So the held amount never drifts from (reserved - spent) by more than one unit, however
+ * many rows a call books. Truncation, never rounding up: the carry is never lost, only deferred to the next row (or dropped, under
+ * one unit, when the call's envelope is released).
  */
-export async function drawDownEnvelope(source: HoldSource, base: string, prefixes: readonly string[], usd: number): Promise<number> {
-  if (!(usd > 0)) return 0;
-  const env = await openEnvelope(source, base, prefixes);
-  let left = usd; let covered = 0;
-  for (const h of env.holds) {
-    if (left <= 0) break;
-    const take = Math.min(h.amountUsd, left);
-    if (take <= 0) continue;
-    if (config.mock.aurora) {
-      const row = spendHolds.rows().find((x) => x.id === h.id);
-      if (!row || row.status !== 'held') continue;
-      row.amountUsd = Math.round((row.amountUsd - take) * 10_000) / 10_000;
-    } else {
-      await exec(
-        `UPDATE spend_holds SET amount_usd = GREATEST(0, amount_usd - :take) WHERE id = :id::uuid AND status = 'held'`,
-        [num('take', take), s('id', h.id)],
+const MICRO_PER_USD = 1_000_000;
+const MICRO_PER_HOLD_UNIT = 100;
+const toMicro = (usd: number): number => Math.round(usd * MICRO_PER_USD);
+const fromMicro = (micro: number): number => micro / MICRO_PER_USD;
+const envelopeCarry = new Map<string, number>();
+/** For tests: forget the sub-unit carries. */
+export function _resetEnvelopeCarry(): void { envelopeCarry.clear(); }
+
+/** What a draw-down did: the part of the row the envelope covered, and the part beyond it (spent with nothing held for it). */
+export interface DrawDown { coveredUsd: number; beyondUsd: number }
+
+/**
+ * Draw `usd` of real, booked spend down from a call's envelope, so the payer's budget counts that money once: as spent, no longer
+ * also as held. Atomic per envelope (the mock runs it with no await between read and write; SQL serialises it on the envelope's
+ * advisory lock and draws in one statement). Holds are taken oldest first, each floored at zero; what one hold cannot cover is
+ * carried to the next hold of the same envelope; only what the whole envelope cannot cover comes back as `beyondUsd`.
+ */
+export async function drawDownEnvelope(source: HoldSource, base: string, prefixes: readonly string[], usd: number): Promise<DrawDown> {
+  if (!(usd > 0)) return { coveredUsd: 0, beyondUsd: 0 };
+  const key = `${source}|${base}`;
+  const inEnvelope = (sid: string | null): boolean => !!sid && (sid === base || prefixes.some((p) => sid.startsWith(p)));
+  const split = (wantMicro: number, availableUnits: number): { units: number; beyondMicro: number; carry: number } => {
+    const owedUnits = Math.floor(wantMicro / MICRO_PER_HOLD_UNIT);
+    if (owedUnits <= availableUnits) return { units: owedUnits, beyondMicro: 0, carry: wantMicro - owedUnits * MICRO_PER_HOLD_UNIT };
+    // The envelope runs out: everything past it is beyond, and nothing is carried (there is nothing left to carry it to).
+    return { units: availableUnits, beyondMicro: wantMicro - availableUnits * MICRO_PER_HOLD_UNIT, carry: 0 };
+  };
+  const result = (beyondMicro: number): DrawDown => {
+    const beyondUsd = Math.min(usd, fromMicro(beyondMicro));
+    return { coveredUsd: fromMicro(toMicro(usd) - toMicro(beyondUsd)), beyondUsd };
+  };
+  if (config.mock.aurora) {
+    // No await from here to the end of the branch: no other draw-down can interleave.
+    const now = clock.nowIso();
+    const holds = openMockHolds((h) => h.source === source && inEnvelope(h.sourceId) && h.expiresAt > now)
+      .map((h, i) => ({ h, i }))
+      .sort((a, b) => a.h.createdAt.localeCompare(b.h.createdAt) || a.i - b.i)
+      .map(({ h }) => spendHolds.rows().find((x) => x.id === h.id)!);
+    const units = holds.map((h) => Math.max(0, Math.round(h.amountUsd * 10_000)));
+    const wantMicro = toMicro(usd) + (envelopeCarry.get(key) ?? 0);
+    const { units: take, beyondMicro, carry } = split(wantMicro, units.reduce((a, b) => a + b, 0));
+    let left = take;
+    holds.forEach((h, i) => {
+      const t = Math.min(units[i]!, left);
+      left -= t;
+      h.amountUsd = (units[i]! - t) / 10_000;
+    });
+    if (carry > 0) envelopeCarry.set(key, carry); else envelopeCarry.delete(key);
+    return result(beyondMicro);
+  }
+  return withTransaction(async (tx: TxExec) => {
+    await tx(`SELECT pg_advisory_xact_lock(hashtext(:k))`, [s('k', `envelope:${key}`)]);
+    const wantMicro = toMicro(usd) + (envelopeCarry.get(key) ?? 0);
+    const params = [s('source', source), s('base', base), ...prefixes.map((p, i) => s(`p${i}`, `${p.replace(/[\\%_]/g, (c) => `\\${c}`)}%`))];
+    const scope = `source = :source AND status = 'held' AND expires_at > NOW() AND (source_id = :base ${prefixes.map((_, i) => `OR source_id LIKE :p${i}`).join(' ')})`;
+    const avail = await tx(`SELECT COALESCE(SUM(amount_usd), 0)::float8 AS left_usd FROM spend_holds WHERE ${scope}`, params);
+    const { units: take, beyondMicro, carry } = split(wantMicro, Math.max(0, Math.round(toNum(avail[0]?.['left_usd']) * 10_000)));
+    if (take > 0) {
+      // Oldest first: each hold gives min(its amount, what the holds before it left owing), so none goes below zero and the rest
+      // carries to the next.
+      await tx(
+        `WITH env AS (
+           SELECT id, amount_usd, COALESCE(SUM(amount_usd) OVER (ORDER BY created_at, id ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING), 0) AS before
+             FROM spend_holds WHERE ${scope}
+         )
+         UPDATE spend_holds h SET amount_usd = h.amount_usd - LEAST(env.amount_usd, GREATEST(0, :take::numeric - env.before))
+           FROM env WHERE h.id = env.id AND :take::numeric - env.before > 0`,
+        [...params, num('take', take / 10_000)],
       );
     }
-    left = Math.round((left - take) * 10_000) / 10_000; covered = Math.round((covered + take) * 10_000) / 10_000;
-  }
-  return covered;
+    if (carry > 0) envelopeCarry.set(key, carry); else envelopeCarry.delete(key);
+    return result(beyondMicro);
+  });
 }
 
 /**
