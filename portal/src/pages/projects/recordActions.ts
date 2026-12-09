@@ -119,6 +119,8 @@ export interface RecordActionTurn {
   reasons?: Record<number, string>;
   proposalId?: string;
   sessionId?: string;
+  /** The initiative it acts on, when the pane is not one initiative's own (the Initiatives list, CO-2). */
+  projectId?: string;
   /** Who applied or discarded it, and when (a kept proposal after a reload). */
   by?: string;
   at?: string;

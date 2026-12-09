@@ -16,10 +16,13 @@ import { createTurnGate } from '../search/turnGate';
 import { initiativeAgentBody, initiativeTranscriptSubject, presentationReadReceipt, type InitiativeAgentRequest } from './initiativeAgentRequest';
 import { fetchSessionTurns, latestSessionFor, SessionHistoryError } from '../../lib/chatSessions';
 import { agentTurnState } from './agentTurnState';
+import { announceRecordsChanged } from '../../hooks/useFetch';
 import { appliedSummary, applyRecordActions, canUndo, discardRecordProposal, listKeptProposals, proposalCard, proposeRecordActions, restoredTurn, undoRecordActions, type RecordActionTurn } from './recordActions';
 
 /** A request to act, answered with a proposal card (CO-2), kept with the conversation so a reload brings it back. */
 type ActionTurn = RecordActionTurn;
+/** The reads an applied change can move: work items, decisions, the initiative, sprints and My work. */
+const WORK_READS = ['/api/graph/', '/api/sprints', '/api/work', '/api/my-work', '/api/decisions'] as const;
 
 export interface InitiativeAgentHandle {
   submit(request: InitiativeAgentRequest): boolean | string;
@@ -31,7 +34,7 @@ function stepLabel(name: string): string {
 
 // The central composer owns input; this pane owns the run and its output.
 // Mounted even while hidden and keyed by initiative + identity, never by leaf.
-export function InitiativeAgentPanel({ ref, projectId: initiativeId, transcriptSubject, onOpenWorkItem, onRecordsChanged, recordActions = false, assistantTitle = ASSISTANT_NAME, emptyTitle = 'Run an Agent task beside your work' }: {
+export function InitiativeAgentPanel({ ref, projectId: initiativeId, transcriptSubject, onOpenWorkItem, onRecordsChanged, recordActions = false, resolveInitiative, assistantTitle = ASSISTANT_NAME, emptyTitle = 'Run an Agent task beside your work' }: {
   ref?: Ref<InitiativeAgentHandle>;
   /** The initiative the pane answers about; absent on the Initiatives list (CO-9), which files its
    *  conversation under `transcriptSubject` and offers no record actions. */
@@ -42,6 +45,8 @@ export function InitiativeAgentPanel({ ref, projectId: initiativeId, transcriptS
   recordActions?: boolean;
   /** Called after an Apply changed records, so the page can reload them. */
   onRecordsChanged?: () => void;
+  /** Without one initiative (the Initiatives list): the initiative a request to act names, so it is proposed there (CO-2). */
+  resolveInitiative?: (question: string) => { id: string; name: string } | null;
   assistantTitle?: string;
   emptyTitle?: string;
 }) {
@@ -67,7 +72,7 @@ export function InitiativeAgentPanel({ ref, projectId: initiativeId, transcriptS
   const [restoreError, setRestoreError] = useState<string | null>(null);
   const projectId = initiativeId ?? '';
   const subject = transcriptSubject ?? initiativeTranscriptSubject(projectId);
-  const offersActions = recordActions && !!initiativeId; // proposals are filed against one initiative
+  const offersActions = recordActions && (!!initiativeId || !!resolveInitiative); // proposals are filed against one initiative
   // CO-2: requests to act, answered as proposal cards; and the one-line advise-only note (AG-3).
   const [actionTurns, setActionTurns] = useState<ActionTurn[]>([]);
   const [lastWasAction, setLastWasAction] = useState(false);
@@ -107,7 +112,7 @@ export function InitiativeAgentPanel({ ref, projectId: initiativeId, transcriptS
         if (live && sessionId) {
           proposalSession.current = sessionId;
           // Proposal cards come back with the conversation: pending ones as pending, the rest as a record (CO-2 slice 2).
-          const [, kept] = await Promise.all([loadHistory(sessionId), offersActions ? listKeptProposals(projectId, sessionId) : Promise.resolve([])]);
+          const [, kept] = await Promise.all([loadHistory(sessionId), offersActions && initiativeId ? listKeptProposals(projectId, sessionId) : Promise.resolve([])]);
           if (live && kept.length) {
             setActionTurns(kept.map(k => restoredTurn(k, sessionId)));
             setLastWasAction(true);
@@ -156,11 +161,11 @@ export function InitiativeAgentPanel({ ref, projectId: initiativeId, transcriptS
     updateTurn(turn.id, { state: 'applying', error: undefined });
     try {
       const kept = turn.proposalId && turn.sessionId ? { proposalId: turn.proposalId, sessionId: turn.sessionId } : undefined;
-      const answer = await applyRecordActions(projectId, applicable, kept);
+      const answer = await applyRecordActions(turn.projectId ?? projectId, applicable, kept);
       // All or nothing: when nothing was written (a refusal, or a record changed since: stale) the card gives way
       // to what stopped it and an Ask again; Apply is never offered on a proposal that cannot be made.
       updateTurn(turn.id, { state: answer.applied ? 'applied' : 'refused', applied: answer.results, at: new Date().toISOString() });
-      if (answer.results.some(r => r.ok)) onRecordsChanged?.();
+      if (answer.results.some(r => r.ok)) { onRecordsChanged?.(); announceRecordsChanged(WORK_READS); }
     } catch (err) {
       updateTurn(turn.id, { state: 'waiting', error: err instanceof Error ? err.message : 'The changes could not be applied.' });
     }
@@ -169,10 +174,10 @@ export function InitiativeAgentPanel({ ref, projectId: initiativeId, transcriptS
     if (!turn.applied || turn.state !== 'applied') return;
     updateTurn(turn.id, { state: 'undoing', error: undefined });
     try {
-      const answer = await undoRecordActions(projectId, turn.applied);
+      const answer = await undoRecordActions(turn.projectId ?? projectId, turn.applied);
       updateTurn(turn.id, { state: answer.applied ? 'undone' : 'applied', undone: answer.results,
         ...(answer.applied ? {} : { error: answer.stale ? 'Not undone: something changed again since. Nothing was put back.' : 'Not undone: the changes could not be put back.' }) });
-      if (answer.applied) onRecordsChanged?.();
+      if (answer.applied) { onRecordsChanged?.(); announceRecordsChanged(WORK_READS); }
     } catch (err) {
       updateTurn(turn.id, { state: 'applied', error: err instanceof Error ? err.message : 'The changes could not be undone.' });
     }
@@ -200,19 +205,20 @@ export function InitiativeAgentPanel({ ref, projectId: initiativeId, transcriptS
     setAdviseNote(null);
     void (async () => {
       let answer: Awaited<ReturnType<typeof proposeRecordActions>> = { kind: 'question' };
-      if (offersActions) {
+      const target = initiativeId ? { id: initiativeId, name: '' } : resolveInitiative?.(captured.question) ?? null;
+      if (offersActions && target) {
         const sessionId = streamSession ?? proposalSession.current ?? crypto.randomUUID();
         proposalSession.current = sessionId;
         // A follow-up while a proposal waits for Apply refines it; the server decides whether it reads as one.
-        const waiting = [...actionTurns].reverse().find(t => t.state === "waiting" && t.proposalId);
-        try { answer = await proposeRecordActions(projectId, captured.question, { sessionId, contextLabel: captured.contextLabel, ...(waiting?.proposalId ? { refines: waiting.proposalId } : {}) }); } catch { answer = { kind: 'question' }; }
+        const waiting = [...actionTurns].reverse().find(t => t.state === "waiting" && t.proposalId && (t.projectId ?? projectId) === target.id);
+        try { answer = await proposeRecordActions(target.id, captured.question, { sessionId, contextLabel: captured.contextLabel, ...(waiting?.proposalId ? { refines: waiting.proposalId } : {}) }); } catch { answer = { kind: 'question' }; }
       }
       if (answer.kind === 'proposal') {
         setLastWasAction(true);
         const kept = answer.proposalId && answer.sessionId ? { proposalId: answer.proposalId, sessionId: answer.sessionId } : {};
         const replaced = answer.replaces;
         setActionTurns(turns => [...turns.map(t => (replaced && t.proposalId === replaced ? { ...t, state: 'discarded' as const, by: 'your follow-up', at: new Date().toISOString() } : t)),
-          { id: answer.proposalId ?? crypto.randomUUID(), question: captured.question, contextLabel: captured.contextLabel, proposal: answer, state: 'waiting', ...kept }]);
+          { id: answer.proposalId ?? crypto.randomUUID(), question: captured.question, contextLabel: captured.contextLabel ?? (target && !initiativeId ? target.name : null), proposal: answer, state: 'waiting', ...kept, ...(initiativeId ? {} : { projectId: target!.id }) }]);
         return;
       }
       setLastWasAction(false);
@@ -316,7 +322,7 @@ export function InitiativeAgentPanel({ ref, projectId: initiativeId, transcriptS
         onAskAgain={pending || isStreaming ? undefined : () => { submit({ prompt: turn.question, question: turn.question, contextLabel: turn.contextLabel, records: [] }); }}
         onDiscard={() => {
           updateTurn(turn.id, { state: 'discarded', at: new Date().toISOString() });
-          if (turn.proposalId && turn.sessionId) void discardRecordProposal(projectId, turn.proposalId, turn.sessionId).catch(() => undefined);
+          if (turn.proposalId && turn.sessionId) void discardRecordProposal(turn.projectId ?? projectId, turn.proposalId, turn.sessionId).catch(() => undefined);
         }}
         onReason={(n, reason) => setActionTurns(turns => turns.map(t => (t.id === turn.id ? { ...t, reasons: { ...t.reasons, [n]: reason } } : t)))} />)}
       {isStreaming && <MessageBubble role="assistant" agentName={assistantTitle} streaming

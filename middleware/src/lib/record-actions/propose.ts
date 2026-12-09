@@ -129,6 +129,19 @@ async function recordsOf(initiativeId: string, session?: Session): Promise<Mappe
   };
 }
 
+/**
+ * A request made from the Initiatives list names its initiative ("On Auth Migration, move …", "close Auth Migration
+ * because …"): the scope phrase goes, and any other mention reads as "the initiative", so the same phrasings map.
+ */
+export function aboutThisInitiative(instruction: string, name: string): string {
+  if (!name.trim()) return instruction;
+  const n = name.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return instruction
+    .replace(new RegExp(`(?:^|\\s)(?:on|in|for|within|about)\\s+(?:the\\s+)?${n}(?:\\s+initiative)?\\s*[,:]?\\s*`, 'i'), ' ')
+    .replace(new RegExp(`(?:the\\s+)?${n}(?:\\s+initiative)?`, 'gi'), 'the initiative')
+    .replace(/\s+/g, ' ').trim();
+}
+
 /** Why nothing could be proposed, in plain words, when every change the request named was dropped. */
 function nothingLeft(dropped: DroppedOperation[]): string {
   const reasons = [...new Set(dropped.map((d) => d.reason))];
@@ -138,13 +151,16 @@ function nothingLeft(dropped: DroppedOperation[]): string {
 
 /** Answer one request. Nothing is written. With `prior`, the request is a follow-up that refines that proposal. */
 export async function proposeRecordActions(session: Session, initiativeId: string, instruction: string, prior?: ProposedOperation[]): Promise<ProposalAnswer | null> {
-  if (!prior?.length && !looksLikeInstruction(instruction)) return { kind: 'question' };
+  const project = await (await import('../../providers/projects.js')).getProject(initiativeId);
+  if (!project) return null;
+  const text = aboutThisInitiative(instruction, project.name);
+  if (!prior?.length && !looksLikeInstruction(text)) return { kind: 'question' };
   const records = await recordsOf(initiativeId, session);
   if (!records) return null;
-  const drafted = await draft(instruction, records, session, prior?.length ? prior : undefined);
+  const drafted = await draft(text, records, session, prior?.length ? prior : undefined);
   if (!drafted.operations.length) {
     if (prior?.length && drafted.refined) return { kind: 'advise', note: 'That leaves nothing to change; the earlier proposal is still there to apply or discard.' };
-    return prior?.length && !looksLikeInstruction(instruction) ? { kind: 'question' } : { kind: 'advise', note: ADVISE_NOTE };
+    return prior?.length && !looksLikeInstruction(text) ? { kind: 'question' } : { kind: 'advise', note: ADVISE_NOTE };
   }
   const checked = await checkOperations(drafted.operations, initiativeId);
   for (const op of checked.operations) {

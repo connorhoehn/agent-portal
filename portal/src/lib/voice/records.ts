@@ -24,6 +24,7 @@
 //
 // No React and only `.ts` imports, so `node --test` runs it.
 
+import { announceRecordsChanged } from '../../hooks/useFetch';
 import { CREATE_ACTIONS, CREATE_FIELDS, DECIDE_ACTIONS, UPDATE_ACTIONS } from './catalogue.ts';
 import { parseRef, type Rec } from './kinds.ts';
 import { DELEGATION_REASON_MIN, DELEGATION_WINDOWS, JUSTIFICATION_MIN, delegationBody } from '../accessRequests.ts';
@@ -833,6 +834,8 @@ async function act(ctx: ToolContext, plan: ActPlan, verb: string): Promise<ToolR
     // The registry applies each operation through its own route and says, per operation, whether it was made.
     const notMade = plan.registry ? (Array.isArray(body?.['results']) ? body!['results'] as Rec[] : []).find((r) => r['ok'] !== true) : undefined;
     if (plan.registry && (notMade || !Array.isArray(body?.['results']))) return refused(`Not ${verb}: ${str(notMade?.['said']) ?? 'the server made no change'}`);
+    // A change the voice made shows on the open pages at once (the board, the initiative, My work).
+    if (plan.registry) announceRecordsChanged(['/api/graph/', '/api/sprints', '/api/work', '/api/my-work', '/api/decisions']);
     const id = plan.idAt ? str(dig(body, plan.idAt)) : undefined;
     // G55: a page or a whiteboard opens in its editor once made (the route's own link, only inside the portal).
     const opened = plan.openAt ? str(dig(body, plan.openAt)) : undefined;

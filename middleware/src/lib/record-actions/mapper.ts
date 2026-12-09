@@ -324,6 +324,10 @@ function sprintNamed(phrase: string | undefined, sprints: MapperRecords['sprints
   if (/^(?:last|previous)$/.test(p)) return [...sprints].reverse().find((s) => s.status === 'done') ?? null;
   const exact = sprints.find((s) => s.name.toLowerCase() === p);
   if (exact) return exact;
+  // "sprint 9", "the 9 sprint": its number.
+  const num = /(?:^|\s)(\d+)(?:\s|$)/.exec(p)?.[1];
+  const byNumber = num ? sprints.filter((s) => new RegExp(`\\bsprint\\s+${num}\\b`, 'i').test(s.name)) : [];
+  if (byNumber.length === 1) return byNumber[0]!;
   const hit = itemNamed(p, sprints.map((s) => ({ id: s.id, title: s.name, type: 'sprint' })));
   return hit ? sprints.find((s) => s.id === hit.id) ?? null : null;
 }
@@ -368,7 +372,8 @@ function mapWork(t: string, records: MapperRecords, ctx: MapContext): { reply: s
     const sprint = out[2] ? sprintNamed(out[2], sprints) : sprints.find((s) => s.id === it?.sprintId) ?? null;
     return it && sprint ? one('Here is the change to the sprint.', 'sprint.remove_item', { workItemId: it.id, sprintId: sprint.id }) : null;
   }
-  const into = /^(?:add|put|move|pull|bring|schedule|plan|drag|push|slot)\s+(.+?)\s+(?:in|into|to|for|onto)\s+(?:the\s+)?(?:(.+?)\s+)?sprint$/i.exec(t);
+  const into = /^(?:add|put|move|pull|bring|schedule|plan|drag|push|slot)\s+(.+?)\s+(?:in|into|to|for|onto)\s+(?:the\s+)?(?:(.+?)\s+)?sprint$/i.exec(t)
+    ?? /^(?:add|put|move|pull|bring|schedule|plan|drag|push|slot)\s+(.+?)\s+(?:in|into|to|for|onto)\s+(?:the\s+)?(sprint\s+\d+)$/i.exec(t);
   if (into) {
     const sprint = sprintNamed(into[2], sprints);
     const it = item(into[1]!);

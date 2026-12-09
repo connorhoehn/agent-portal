@@ -12,6 +12,13 @@ import { ASSISTANT_NAME } from '../../lib/assistantName';
 // pane beside the table and is answered there by the same Agent pane an
 // initiative page uses; the list stays where it was. The pane mounts on the
 // first question and then stays mounted, so collapsing it never ends a run.
+/** The initiative a request names: the longest initiative name or key it contains. */
+export function initiativeNamed(question: string, rows: ProjectSummary[] | null): { id: string; name: string } | null {
+  const q = question.toLowerCase();
+  const hits = (rows ?? []).filter(r => r.name && q.includes(r.name.toLowerCase())).sort((a, b) => b.name.length - a.name.length);
+  return hits[0] ? { id: hits[0].id, name: hits[0].name } : null;
+}
+
 export function InitiativesListComposer({ rows }: { rows: ProjectSummary[] | null }) {
   const { session } = useSession();
   const sidePane = useSidePane();
@@ -38,6 +45,10 @@ export function InitiativesListComposer({ rows }: { rows: ProjectSummary[] | nul
             assistantTitle={`${ASSISTANT_NAME}, for initiatives`}
             emptyTitle="Ask about the initiatives"
             onOpenWorkItem={() => undefined}
+            // CO-2: a request to act that names an initiative ("on Auth Migration, move the logout bug to done")
+            // is proposed there as a card with Apply, as on its own page; anything else is answered.
+            recordActions
+            resolveInitiative={(question) => initiativeNamed(question, rows)}
           />
         </SidePane>
       )}

@@ -70,6 +70,18 @@ function sharedFetch(url: string): Promise<Response> {
   return promise;
 }
 
+const RECORDS_CHANGED = 'portal:records-changed';
+
+/**
+ * Say that records changed under these read prefixes (an Apply from the agent's proposal card, an Undo), so
+ * every mounted read whose URL starts with one refetches at once: the board, the facts card and My work show
+ * the change without a reload. No prefixes: every read.
+ */
+export function announceRecordsChanged(prefixes: readonly string[] = []): void {
+  if (typeof window === 'undefined') return;
+  window.dispatchEvent(new CustomEvent(RECORDS_CHANGED, { detail: { prefixes } }));
+}
+
 export function useFetch<T>(
   url: string | null,
   pollIntervalMs?: number,
@@ -181,11 +193,19 @@ export function useFetch<T>(
     if (pollsAtAll && typeof document !== 'undefined') {
       document.addEventListener('visibilitychange', onVisibilityChange);
     }
+    const onRecordsChanged = (event: Event) => {
+      const prefixes = (event as CustomEvent<{ prefixes?: string[] }>).detail?.prefixes ?? [];
+      if (prefixes.length && !prefixes.some((p) => url.startsWith(p))) return;
+      if (timeoutId) { clearTimeout(timeoutId); timeoutId = undefined; }
+      void run();
+    };
+    if (typeof window !== 'undefined') window.addEventListener(RECORDS_CHANGED, onRecordsChanged);
 
     void run();
 
     return () => {
       cancelled = true;
+      if (typeof window !== 'undefined') window.removeEventListener(RECORDS_CHANGED, onRecordsChanged);
       controller.abort();
       if (timeoutId) clearTimeout(timeoutId);
       if (pollsAtAll && typeof document !== 'undefined') {
