@@ -145,6 +145,15 @@ async function adviceOn(i: Interview, opening: Opening, required: readonly strin
   });
 }
 
+/**
+ * The cards a drafter's advice is judged against (audit B-8): someone whose own scorecard is not in yet is judged on their
+ * own ratings alone, as if theirs were the lead's, so the answer never says whether anyone else (the lead) has submitted.
+ * Once their own is in, they may read the others, and the lead's gate applies as on the page.
+ */
+function drafterView(i: Interview, hasOwn: boolean, all: readonly Scorecard[], seat: Seat | null): { cards: ReadonlyArray<Pick<Scorecard, 'interviewerId'>>; seat: Seat | null } {
+  return hasOwn ? { cards: all.filter((s) => s.interviewId === i.id), seat } : { cards: [{ interviewerId: i.leadId }], seat: 'lead' };
+}
+
 async function readPage(req: Request, id: string): Promise<ScorecardPageView | null> {
   const [ix, interviews] = await Promise.all([indexFor(req), interviewsStore().listInterviews()]);
   const view = pageView(ix, interviews, id);
@@ -190,8 +199,8 @@ scorecardsRouter.post('/interviews/:id/scorecard/advice', conduct, asyncHandler(
   const ratings = draftRatingsOf(req.body, rates.required);
   res.setHeader('Cache-Control', 'no-store');
   if (!ratings) { res.status(400).json({ error: 'Send the draft ratings as a list of competencies rated 1 to 4.' }); return; }
-  const cards = world.scorecards.filter((s) => s.interviewId === i.id);
-  res.json({ advice: await adviceOn(i, opening, rates.required, ratings, cards, seat) });
+  const judged = drafterView(i, mine.length > 0, world.scorecards, seat);
+  res.json({ advice: await adviceOn(i, opening, rates.required, ratings, judged.cards, judged.seat) });
 }));
 
 scorecardsRouter.get('/interviews/:id/scorecard', asyncHandler(async (req, res) => {
@@ -243,7 +252,7 @@ scorecardsRouter.post('/interviews/:id/scorecard', conduct, asyncHandler(async (
   // Nothing while the setting is off or before they could read the recap, as nothing was shown.
   const seen = miloRecommendationShown() && (atRecap !== null || move.version > 1)
     ? await adviceOn(i, opening, rates.required, Object.fromEntries(input.ratings.filter((r) => rates.required.includes(r.competencyId)).map((r) => [r.competencyId, [r.rating]])),
-      world.scorecards.filter((s) => s.interviewId === i.id), seatOf(i, session.sub))
+      ...((v) => [v.cards, v.seat] as const)(drafterView(i, move.version > 1, world.scorecards, seatOf(i, session.sub))))
     : null;
   const row = newScorecardVersion({
     id: `sc-${randomUUID()}`, interviewId: i.id, authorId: session.sub, version: move.version, input, reason,
