@@ -42,6 +42,7 @@ const CALL = 'call-1'; const LOBBY = 'orgiq:dm:alice:bob:carol';
 const mk = (sub: string): Session => ({ sub, name: sub, tenant: 'orgiq', role: 'member', epoch: 0, grants: { orgiq: ['member'], social: ['participant'] }, iat: 100 });
 let sessions: Map<string, Session>; let contexts: Map<string, Record<string, unknown>>;
 let calls: InMemoryCallStateStore; let rt: CallChatRuntime; let clock: number; let runtime: AssistantRuntime;
+let observed: ReturnType<typeof observeCallPageLifecycle>;
 const ENV = ['MEETING_ASSISTANT_MAX_MINUTES', 'MEETING_ASSISTANT_HARD_MAX_MINUTES', 'VOICE_USD_PER_MINUTE'];
 const saved = Object.fromEntries(ENV.map((k) => [k, process.env[k]]));
 const app = express(); app.use(express.json());
@@ -87,7 +88,7 @@ beforeEach(async () => {
   const router = { sendToClient: jest.fn(), sendToChannel: jest.fn(), isClientLive: (id: string) => contexts.has(id), getClientData: (id: string) => ({ userContext: contexts.get(id) }), unsubscribeFromChannel: jest.fn() } as unknown as RealtimeRouter;
   rt = new CallChatRuntime({ calls, state: new MemoryCallChatStateStore(), messages: new InMemoryChatStore(), router, maintenanceIntervalMs: 0, now: () => clock, lobbyAllowed: (_a, lobby) => lobby.startsWith('orgiq:') });
   setCallChatRuntime(rt);
-  const observed = observeCallPageLifecycle(calls, () => null, () => rt);
+  observed = observeCallPageLifecycle(calls, () => null, () => rt);
   for (const [cid, u] of [['a', 'alice'], ['b', 'bob'], ['c', 'carol']] as const) await observed.registerParticipant(CALL, cid, u, LOBBY, ['alice', 'bob', 'carol']);
   setAssistantStore(new MemoryAssistantStore());
   const source = new MockTranscriptSource(); setTranscriptSource(source);
@@ -261,6 +262,35 @@ describe('resuming after a budget pause (POST budget-resume)', () => {
     expect(res.status).toBe(403);
     expect(res.body).toMatchObject({ reason: 'budget' });
     expect((await get('state')).body.budgetPaused).toBe(true);
+  });
+
+  it('a late joiner the budget cannot hold pauses Milo once; the watch retries that hold, not a turn; only the payer resumes it, confirming that amount (review 2, M2)', async () => {
+    budget('alice', 4, 100);                             // $3.66 invite fits; another person's hour ($1.02) needs the payer's go-ahead
+    expect((await post('invite')).status).toBe(201);
+    contexts.set('d', ctx(mk('dave'))); sessions.set('dave', mk('dave'));
+    await observed.registerParticipant(CALL, 'd', 'dave', LOBBY, ['alice', 'bob', 'carol', 'dave']);
+    const notices = async () => (await rt.messages.listMessages(callChatChannel(CALL), 200)).map((m) => String(m.message)).filter((t) => /Milo is (paused|listening again)/.test(t));
+    const joinHolds = () => holds().filter((h) => h.sourceId?.startsWith(`ma:${CALL}:join`));
+    clock += 60_000; await runtime.tick(); await flush();
+    expect((await get('state')).body).toMatchObject({ state: 'listening', budgetPaused: true });
+    for (let i = 0; i < 6; i += 1) { clock += 60_000; await runtime.tick(); await flush(); }
+    expect((await get('state')).body.budgetPaused).toBe(true);
+    expect(await notices()).toEqual(["Milo is paused: alice's budget can't cover another answer. Nothing is being heard or stored until alice resumes Milo or the budget returns."]);
+    expect(joinHolds()).toEqual([]);
+    expect(holds().filter((h) => h.sourceId?.includes(':turn:'))).toEqual([]); // the retry never tried a turn the envelope covers
+    // Bob cannot resume it; Alice is asked about the late joiner's own hold (one person, the rest of the ceiling).
+    expect((await post('budget-resume', 'bob', { confirmOverUserBudget: true })).status).toBe(403);
+    const asked = await post('budget-resume', 'alice');
+    expect(asked.status).toBe(409);
+    expect(asked.body).toMatchObject({ reason: 'budget', confirmFlag: 'confirmOverUserBudget', listeningSeconds: 3600 - 7 * 60 });
+    expect(asked.body.estimateUsd).toBeCloseTo(Math.ceil((53 * 0.017) * 100) / 100, 2);
+    const ok = await post('budget-resume', 'alice', { confirmOverUserBudget: true });
+    expect(ok.status).toBe(200);
+    expect(ok.body).toMatchObject({ state: 'listening', budgetPaused: false });
+    expect(joinHolds()).toMatchObject([{ status: 'held', basis: 'confirmed_over' }]);
+    clock += 60_000; await runtime.tick(); await flush();
+    expect((await get('state')).body.budgetPaused).toBe(false);
+    expect(await notices()).toHaveLength(2);
   });
 
   it('a call that is not paused for budget is answered with its state, and nothing is held', async () => {
