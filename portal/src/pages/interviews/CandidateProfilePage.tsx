@@ -66,6 +66,7 @@ import { CandidateDetailsSection } from './CandidateDetailsSection';
 import { InlineEditableText } from '@connorhoehn/ui-components';
 import { notesChangedLine, saveCandidateNotes, type NotesChanged } from '../../lib/interviewsCandidates';
 import { readsConsents } from '../../lib/interviewsRecords';
+import { useMiloDrafts } from '../../lib/interviewsMiloDrafts';
 import { profileCommandPhrases, profileScopeNote, profileTabFor, type ProfileTab } from '../../lib/interviewsProfileCommands';
 
 const ROUND_COLUMNS: DataTableColumn<ProfileRound>[] = [
@@ -219,8 +220,10 @@ function CandidateProfile({ id }: { id: string }) {
   }), [readsActivity, manages]);
   // The dock floats over the foot of the column: the room under the last section lets the rows and a prompt's receipt scroll clear of it (pb-56 below).
   // The résumé's and the deletion's prompts live in the page's dock, whichever tab is open.
-  const prompts = manages ? [...resume.prompts, ...deletions.prompts] : deletions.prompts;
-  const dock = <CollectionCommandHost inPlace={framed} adapter={adapter} prompts={prompts} />;
+  // Milo's drafts by instruction (candidates lane): round questions, a summary, a decline note, each applied here.
+  const milo = useMiloDrafts(adapter, { candidateId: id, scope: 'interviews-profile' }, () => { const r = refreshers.current; r.refresh(); });
+  const prompts = [...milo.prompts, ...(manages ? [...resume.prompts, ...deletions.prompts] : deletions.prompts)];
+  const dock = <CollectionCommandHost inPlace={framed} adapter={milo.adapter} prompts={prompts} />;
 
   if (error && !profile) {
     const home = homeFor(session?.role);

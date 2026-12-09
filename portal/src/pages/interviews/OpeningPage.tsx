@@ -31,6 +31,7 @@ import { Dash, NoHiringManagerAlert, PersonCell, ResultChip, StageChip } from '.
 import { KitEditor, type OpenRow } from './KitEditor';
 import { OpeningDetailsForm } from './OpeningDetailsForm';
 import { OpeningHealthView } from './OpeningHealth';
+import { useMiloDrafts } from '../../lib/interviewsMiloDrafts';
 
 const stateTone = (s: OpeningRecord['state']) => (s === 'open' ? 'success' : s === 'paused' ? 'caution' : 'neutral');
 
@@ -144,7 +145,7 @@ function OpeningWorkspace({ id, editing }: { id: string; editing: boolean }) {
   const refreshAll = () => { refresh(); money.refresh(); };
   return editing
     ? <OpeningEditor opening={o} money={spend} trail={trail} onSaved={refreshAll} />
-    : <OpeningView opening={o} money={spend} trail={trail} />;
+    : <OpeningView opening={o} money={spend} trail={trail} onChanged={refreshAll} />;
 }
 
 function OpeningMeta({ o, money, canEdit = false, inEditor = false }: { o: OpeningRecord; money?: OpeningMoney | null; canEdit?: boolean; inEditor?: boolean }) {
@@ -164,7 +165,7 @@ function OpeningMeta({ o, money, canEdit = false, inEditor = false }: { o: Openi
 
 // ── reading ──────────────────────────────────────────────────────────────────
 
-function OpeningView({ opening: o, money, trail }: { opening: OpeningRecord; money: OpeningMoney | null; trail: BreadcrumbItem[] | undefined }) {
+function OpeningView({ opening: o, money, trail, onChanged }: { opening: OpeningRecord; money: OpeningMoney | null; trail: BreadcrumbItem[] | undefined; onChanged: () => void }) {
   const navigate = useNavigate();
   const { can } = useCapabilities();
   const editable = can('ManageCandidates');
@@ -172,8 +173,16 @@ function OpeningView({ opening: o, money, trail }: { opening: OpeningRecord; mon
   const actions = editable
     ? <Button size="sm" variant="secondary" data-testid="interviews-opening-edit" onClick={() => void navigate(`/interviews/openings/${encodeURIComponent(o.id)}/edit`)}>Edit kit</Button>
     : <T size="xs" tone="tertiary" data-testid="interviews-opening-readonly">Read only: the recruiter edits this kit.</T>;
+  // The reading page's composer (candidates lane): refresh, and Milo's kit draft, applied through the kit save.
+  const base = useMemo(() => collectionCommandAdapter({ noun: 'opening' }, {
+    id: 'interviews-opening-view-commands', label: 'Opening', placeholder: editable ? 'Ask Milo to draft the kit, or refresh…' : 'Refresh this opening…',
+    setQuery: () => { throw new Error('This page has nothing to search. No changes were made.'); },
+    refresh: onChanged,
+    scopeNote: 'Refresh reloads the opening.',
+  }), [onChanged, editable]);
+  const milo = useMiloDrafts(base, { openingId: o.id, scope: 'interviews-opening' }, onChanged);
   return (
-    <OpeningFrame id={o.id} title={o.title} head={{ badge, actions }}>
+    <OpeningFrame id={o.id} title={o.title} head={{ badge, actions }} footer={editable ? <CollectionCommandHost adapter={milo.adapter} prompts={milo.prompts} /> : undefined}>
     <OpeningHeadTabs testId="interviews-opening" title={o.title} trail={trail}
       badge={badge}
       meta={<OpeningMeta o={o} money={money} canEdit={editable} />}
