@@ -692,6 +692,7 @@ export const V2_RULES = [
   [/^POST \/api\/interviews\/interviews\/:[^/]+\/milo-intro$/, 'never', null, 'Milo introducing itself is the lead\'s button in the room (or Milo\'s own `introduce` server tool in the call), never the voice navigator\'s'],
   [/^POST \/api\/interviews\/interviews\/:[^/]+\/milo-pad-confirm$/, 'never', null, 'Confirming a candidate\'s pad request is the lead\'s Confirm / Decline in the room (or "Milo, go ahead" in the call), never the voice navigator\'s'],
   [/^PUT \/api\/interviews\/interviews\/:[^/]+\/milo-settings$/, 'never', null, 'whether the candidate may ask Milo to change the pad is the lead\'s switch in the room'],
+  [/^POST \/api\/interviews\/milo\/drafts$/, 'never', null, 'Milo\'s drafts (a kit, round questions, a summary, a decline note) are asked in the page\'s composer and write nothing; the person applies them on the page'],
   [/^POST \/api\/interviews\/candidates$/, 'never', null, 'hiring setup (ManageCandidates): adding a candidate is done on the form'],
   [/^PATCH \/api\/interviews\/candidates\/:[^/]+$/, 'never', null, 'a candidate\'s name and email are corrected on the profile\'s form by the recruiter, never by voice'],
   [/^GET \/api\/interviews\/settings$/, 'never', null, 'the deployment\'s interviews settings are a read-only page for the recruiter and the admin; they change in the environment, never by voice'],

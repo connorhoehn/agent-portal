@@ -9,6 +9,7 @@
 //
 // The writes are sub-routers under routes/interviews/ (openings: row I1.3). Assign, accept, schedule and decide are later rows.
 
+import { miloDraftsRouter } from './interviews/milo-drafts.js';
 import { Router, type NextFunction, type Request, type Response } from 'express';
 import { inviteRouter } from './interviews/invite.js';
 import { asyncHandler, NotFoundError } from '../lib/async-handler.js';
@@ -110,6 +111,7 @@ interviewsRouter.get('/candidates/:id', asyncHandler(async (req, res) => {
 }));
 
 interviewsRouter.use(inviteRouter); // lane INVITE (row I2.1): issue, read and revoke the candidate's link
+interviewsRouter.use(miloDraftsRouter); // candidates lane: Milo's drafts by instruction (kit, questions, summary, decline note)
 interviewsRouter.use(planRouter); // lane PLAN (row I3.10): Milo drafts a question plan for the lead
 
 interviewsRouter.use(coachRouter); // lane COACH (row I3.3): Milo's suggestion for the lead, and the lead's answer

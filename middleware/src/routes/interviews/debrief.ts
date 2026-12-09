@@ -29,9 +29,7 @@ import { reachOf } from '../../lib/interviews/scope.js';
 import { interviewsStore } from '../../lib/interviews/store-select.js';
 import { loadWorld } from '../../lib/interviews/store.js';
 import { interviewsNow } from '../../lib/interviews/clock.js';
-import { panelRead } from '../../lib/interviews/debrief/panel-read.js';
-import { readRecap, type RecapBody } from '../../lib/interviews/recap/index.js';
-import type { WorldIndex } from '../../lib/interviews/views.js';
+import { withPanelRead } from '../../lib/interviews/debrief/with-panel-read.js';
 
 export const debriefRouter = Router();
 
@@ -44,21 +42,6 @@ debriefRouter.get('/candidates/:id/debrief', asyncHandler(async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   res.json({ debrief: await withPanelRead(ix, view) });
 }));
-
-/** Each application's panel read: agreement, splits with the recap's quotes, and what is open for the next round. */
-async function withPanelRead(ix: WorldIndex, view: DebriefView): Promise<DebriefView> {
-  const applications = await Promise.all(view.applications.map(async (a) => {
-    const recaps = new Map<string, RecapBody>();
-    await Promise.all(a.rounds.filter((r) => r.recapPath).map(async (r) => {
-      const i = ix.world.interviews.find((x) => x.id === r.interviewId);
-      const opening = ix.openings.get(a.opening.id);
-      if (!i || !opening) return;
-      try { recaps.set(r.interviewId, await readRecap({ interview: i, opening })); } catch { /* no recap: the read goes on without its quotes */ }
-    }));
-    return { ...a, panelRead: panelRead(a, recaps) };
-  }));
-  return { ...view, applications };
-}
 
 async function debriefOf(req: Request, candidateId: string): Promise<DebriefView | null> {
   return debriefView(await indexFor(req), candidateId);
