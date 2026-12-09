@@ -46,6 +46,8 @@
 --   A tenant column that names the owning tenant:
 --     user_tenant_roles.tenant_id, saved_searches.tenant_id, flow_runs.tenant,
 --     knowledge_bases.tenant, social_channels.tenant,
+--     social_recording_shares.tenant (the guest open runs as the system: the
+--     token is its authority, providers/social-recording-shares.ts openShare),
 --     access_catalog_items.tenant, access_reviews.tenant,
 --     access_review_items.tenant, assessment_document_mappings.tenant_id,
 --     voice_sessions.tenant, voice_tool_calls.tenant,
@@ -134,6 +136,7 @@ BEGIN
       ('social_channels',              'public.app_tenant_visible(tenant)'),
       ('social_moderation_log',        'public.app_tenant_visible(tenant)'),
       ('social_settings',              'public.app_tenant_visible(tenant)'),
+      ('social_recording_shares',      'public.app_tenant_visible(tenant)'),
       ('access_catalog_items',         'public.app_tenant_visible(tenant)'),
       ('access_reviews',               'public.app_tenant_visible(tenant)'),
       ('access_review_items',          'public.app_tenant_visible(tenant)'),

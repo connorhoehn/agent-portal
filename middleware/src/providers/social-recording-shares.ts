@@ -16,6 +16,7 @@ import { clock } from '../mock/core/index.js';
 import { socialRecordingSharesFixture, type SocialRecordingShareRow } from '../mock/social-platform.js';
 import { hashInviteToken, newInviteToken, sameHash, wellFormedToken } from '../lib/interviews/invite/token.js';
 import { exec } from './aurora.js';
+import { runAsSystem } from './db-tenant.js';
 
 export type { SocialRecordingShareRow };
 
@@ -122,8 +123,10 @@ export async function openShare(token: unknown): Promise<SocialRecordingShareRow
     row.openCount += 1; row.lastOpenedAt = now.toISOString();
     return structuredClone(row);
   }
-  const rows = await exec(`UPDATE social_recording_shares SET open_count = open_count + 1, last_opened_at = CAST(:at AS TIMESTAMPTZ)
+  // The token is this read's whole authority, and a guest has no tenant: run as the system, so a viewer who is
+  // signed in elsewhere (whose scope lacks 'social') still opens the link (schema/row_level_security.sql).
+  const rows = await runAsSystem(() => exec(`UPDATE social_recording_shares SET open_count = open_count + 1, last_opened_at = CAST(:at AS TIMESTAMPTZ)
     WHERE tenant = 'social' AND token_hash = :hash AND revoked_at IS NULL AND expires_at > CAST(:at AS TIMESTAMPTZ)
-    RETURNING ${COLUMNS}`, [str('at', now.toISOString()), str('hash', hash)]);
+    RETURNING ${COLUMNS}`, [str('at', now.toISOString()), str('hash', hash)]));
   return rows[0] ? fromRow(rows[0]) : null;
 }
