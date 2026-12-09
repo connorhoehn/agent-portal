@@ -84,6 +84,10 @@ import { MAX_PER_CALL, noticeIfCapReached, periodStart } from '../lib/meeting-as
 import { updateStatement } from '../lib/meeting-assistant/named-people.js';
 import type { MinutesRecord, Proposal, TranscriptLine } from '../lib/meeting-assistant/types.js';
 import { getProject, listProjects } from '../providers/projects.js';
+import { createDeckFromSpec } from '../providers/initiative-decks.js';
+import { deckWriteAuthority } from '../lib/deck-shared/index.js';
+import { draftSourceDeck, parseDeckBrief } from '../lib/deck-shared/source-deck.js';
+import { meetingDigest } from '../lib/meeting-assistant/minutes-deck.js';
 import { isOn, liveCallIn, peopleOf, scheduleStore, seedSchedule, startScheduleSweep, type ScheduledMeeting } from '../lib/meeting-assistant/schedule.js';
 import { addNote, correctNote, liveNotes, type NoteKind } from '../lib/meeting-assistant/live-notes.js';
 import { postMinutesToChannel } from '../lib/meeting-assistant/chat.js';
@@ -1751,6 +1755,27 @@ meetingAssistantRouter.post('/minutes/share', refuseMasqueradeRead, asyncHandler
   const where = initiativeId && name ? { label: `${name} channel`, href: `/iq/projects/${encodeURIComponent(initiativeId)}` }
     : m.lobby.startsWith('social:room:') ? { label: `#${m.lobby.slice('social:room:'.length)}`, href: null } : { label: 'the call channel', href: null };
   res.status(201).json({ channel: m.lobby, messageId: posted.id, where });
+}));
+
+/**
+ * `POST /api/calls/:callId/assistant/minutes/deck` { brief? }: "Make a deck from this meeting". The minutes are read into the shared
+ * drafter's source (lib/meeting-assistant/minutes-deck.ts), drafted for the audience the words name (the team by default) and stored as
+ * a new deck on the meeting's initiative, which its people open in the Work deck editor. 201 { deckId, href }.
+ */
+meetingAssistantRouter.post('/minutes/deck', refuseMasqueradeRead, asyncHandler(async (req, res) => {
+  const session = sessionOf(req); const callId = callIdOf(req);
+  await attendeeOf(session, callId, 'minutes');
+  const m = await assistantStore().getMinutes(callId);
+  if (!m || m.deleted || m.writer === 'none') throw new NotFoundError('No minutes');
+  const projectId = m.initiativeId ?? initiativeOfLobby(m.lobby);
+  if (!projectId) throw new AppError(409, 'This meeting belongs to no initiative, so there is nowhere to keep its deck.');
+  await deckWriteAuthority('orgiq', { tenant: 'orgiq', projectId }, req, 'build');
+  const names = new Map(await Promise.all(m.attendees.map(async (id) => [id, await nameOf(id)] as const)));
+  const brief = parseDeckBrief(typeof req.body?.brief === 'string' ? req.body.brief : undefined, { audience: 'team' });
+  const { spec } = draftSourceDeck(meetingDigest(m, names), brief, 'orgiq');
+  const stored = await createDeckFromSpec(projectId, spec, `Made from the meeting "${m.callName}"`, session.sub);
+  if (!stored.ok) { res.status(stored.status).json({ error: stored.reason }); return; }
+  res.status(201).json({ deckId: stored.value.deckId, title: spec.title, slides: spec.slides.length, href: `/iq/decks/${encodeURIComponent(stored.value.deckId)}` });
 }));
 
 // Scheduled meetings: the mock world's seed (past minutes included) at boot, and the sweep that has Milo join on time.

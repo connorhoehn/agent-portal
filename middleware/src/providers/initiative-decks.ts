@@ -249,6 +249,11 @@ async function storeDeck(projectId: string, built: HeldDeckBuild & { includesBud
   } finally { finishCreation(); }
 }
 
+/** A deck drafted elsewhere (the shared source drafter, ledger A-6/K-1) stored on the initiative as its first revision. */
+export async function createDeckFromSpec(projectId: string, spec: DeckSpec, summary: string, sub: string | null): Promise<Result<{ deckId: string; revisionId: string }>> {
+  return storeDeck(projectId, { spec, summary, label: summary, outcome: { requested: false, status: 'none', templatedSlideIds: [] }, includesBudget: false }, sub);
+}
+
 export async function createDeck(
   projectId: string, body: InitiativeBuildBody, viewer: DeckViewer, sub: string | null,
 ): Promise<Result<{ deckId: string; revisionId: string; includesBudget: boolean; narrative: NarrativeOutcome; brief: DeckBrief | null }>> {

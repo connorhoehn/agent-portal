@@ -18,6 +18,7 @@ import type { ComposerPrompt } from '@connorhoehn/ui-components/social/rich-comp
 import { TranscriptPanel } from '@connorhoehn/ui-components/video';
 import { InlineEditableText } from '@connorhoehn/ui-components';
 import { useSession } from '../../lib/auth';
+import { useCapabilities } from '../../lib/capabilities';
 import { useFetch } from '../../hooks/useFetch';
 import { sendJson } from '../../lib/writeJson';
 import { CollectionCommandHost } from '../../components/collections/CollectionCommandHost';
@@ -171,6 +172,8 @@ export default function MeetingPage() {
   } : null, [asked, answered, callId, minutes.data?.callName, navigate]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const [editError, setEditError] = useState<string | null>(null);
+  const { can } = useCapabilities();
+  const [decking, setDecking] = useState(false);
   const [shared, setShared] = useState<{ sending: boolean; where: { label: string; href: string | null } | null; error: string | null }>({ sending: false, where: null, error: null });
   if (minutes.isLoading && !minutes.data) return <LoadingState label="Loading the meeting…" />;
   const m = minutes.data;
@@ -257,6 +260,14 @@ export default function MeetingPage() {
     return m.attendees.find((a) => a.name.toLowerCase() === needle || a.name.toLowerCase().split(' ')[0] === needle)?.userId;
   };
   const questions = m.openQuestions ?? [];
+  // "Make a deck from this meeting" (ledger A-6/K-1): the shared drafter lays the minutes out as a deck on the initiative; the editor opens on it.
+  const makeDeck = async () => {
+    setDecking(true); setEditError(null);
+    try {
+      const out = await sendJson<{ href: string }>(`${minutesUrl(callId)}/deck`, 'POST', {});
+      navigate(out.href);
+    } catch (err) { setEditError(err instanceof Error ? err.message : 'The deck was not made.'); setDecking(false); }
+  };
   const share = async () => {
     setShared({ sending: true, where: null, error: null });
     try {
@@ -331,6 +342,9 @@ export default function MeetingPage() {
         )}
         actions={(
           <Inline gap="sm" align="center" wrap={false}>
+            {written && m.initiativeId && can('DispatchAgentRun') && <Button size="sm" variant="secondary" disabled={decking} onClick={() => { void makeDeck(); }} data-testid="meeting-make-deck">
+              {decking ? 'Making the deck…' : 'Make a deck'}
+            </Button>}
             {written && <Button size="sm" variant="secondary" disabled={shared.sending} onClick={() => { void share(); }} data-testid="meeting-share">
               {shared.sending ? 'Sending…' : 'Send to channel'}
             </Button>}
