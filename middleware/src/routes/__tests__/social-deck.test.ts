@@ -85,6 +85,14 @@ const allSources = (spec: { slides: Array<{ sources: Array<{ documentId: string 
   spec.slides.flatMap(s => s.sources.map(x => x.documentId));
 
 let restorePptx: () => void;
+// Every test here builds and renders at least one deck through the deck engine
+// (fonts, layout, SVG and PowerPoint): measured 8 December, a median of about
+// 0.9 s a test, and 5 to 12 s for the template tests (a template deck and then
+// an edit, each rendered whole) alone and beside the walks. The waits are on the
+// real promises (pendingFlowRuns, tracked when a run is kicked), not on time, so
+// the limit is about rendering speed only: jest's 5 s default is below what the
+// template tests take on a loaded machine (ledger CI-13).
+jest.setTimeout(30_000);
 beforeAll(() => { process.env['REALTIME_JWT_SECRET'] = SECRET; restorePptx = hidePptxNodeDetection(); });
 afterAll(() => {
   restorePptx();
