@@ -39,6 +39,7 @@ import { assessmentDocumentHref, notificationSinkActive, notifyAssessmentTeamLif
 import { runReadHandlers } from './pipelines.js';
 import { assessmentDecksRouter } from './assessment-decks.js';
 import { assessmentDraftsRouter } from './assessment-drafts.js';
+import { assessmentReviewRouter } from './assessment-review.js';
 import { assessmentRecordingSearchRouter } from './assessment-recording-search.js';
 import type { Cohort, MotionConfig, ScoringLogEntry } from '../mock/assessment.js';
 
@@ -119,6 +120,7 @@ assessmentRouter.use('/work-graph', assessmentWorkGraphRouter);
 
 // Evidence summary / follow-up drafts.
 assessmentRouter.use(assessmentDraftsRouter);
+assessmentRouter.use(assessmentReviewRouter);
 
 // Same silent-clamp convention routes/work-items.ts and routes/harness.ts
 // already use: a non-numeric or missing `limit` falls back to a generous

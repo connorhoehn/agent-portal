@@ -311,7 +311,7 @@ const FAMILY_BY_FILE = {
   'runbooks.ts': 'runbooks', 'session-briefs.ts': 'runbooks',
   'bots.ts': 'bots',
   'approvals.ts': 'approvals', 'sdlc.ts': 'approvals',
-  'assessment.ts': 'assessment', 'assessment-drafts.ts': 'assessment', 'assessment-work-graph.ts': 'assessment',
+  'assessment.ts': 'assessment', 'assessment-drafts.ts': 'assessment', 'assessment-review.ts': 'assessment', 'assessment-work-graph.ts': 'assessment',
   'pipelines.ts': 'pipelines', 'pipelines-work-graph.ts': 'pipelines', 'social-work-graph.ts': 'social.chat',
   'voice.ts': 'voice', 'voice-log.ts': 'voice',
   'mock-control.ts': 'dev', 'test-fixtures.ts': 'dev',
@@ -667,6 +667,8 @@ export const V2_RULES = [
   [/^POST \/api\/access\/delegations$/, 'not-yet', 'create', 'delegate my approvals (DecideAccess)'],
   [/^POST \/api\/access\/delegations\/:[^/]+\/end$/, 'not-yet', 'update', 'end a delegation'],
   // Assessment
+  [/^POST \/api\/assessment\/(review|flag-rules|rubric|trends)\//, 'not-yet', 'decide', 'the review desk (confirm, overrule, feedback), flag rules, rubric changes and trend questions: composer proposals today'],
+  [/^POST \/api\/assessment\/(flag-rules|rubric\/versions)$/, 'not-yet', 'decide', 'apply a flag rule or a rubric change (ManageAssessmentConfig)'],
   [/^POST \/api\/assessment\/runs$/, 'not-yet', 'queue_work', 'RunAssessmentAgent'],
   [/^POST \/api\/assessment\/runs\/:[^/]+\/stop$/, 'not-yet', 'update', 'stop a run'],
   [/^POST \/api\/assessment\/runs\/:[^/]+\/complete$/, 'n/a', null, 'agent callback'],
