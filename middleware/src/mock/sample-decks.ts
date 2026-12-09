@@ -28,6 +28,7 @@ import { sprints, type MockSprint } from './sprints.js';
 import { decisionRows, type DecisionRow } from './decisions.js';
 import { initiatives } from './initiatives.js';
 import { mockPeople } from './people.js';
+import { withSourcesSlide } from '../lib/deck-shared/sources-slide.js';
 import { mockJobs } from './agent-jobs.js';
 import { mockFindings } from './org-findings.js';
 import * as A from './assessment.js';
@@ -636,6 +637,7 @@ export interface SampleDeck { key: keyof typeof BUILD; n: number; spec: DeckSpec
 /** Every sample deck, built from the rows as they are now. */
 export function buildSampleDeck(key: keyof typeof BUILD, n: number): SampleDeck {
   const createdAt = stamp(n);
-  return { key, n, spec: BUILD[key](clock.nowIso()), createdAt };
+  // Every built deck ends with its Sources slide (ledger K-1), as a drafted one does.
+  return { key, n, spec: withSourcesSlide(BUILD[key](clock.nowIso())), createdAt };
 }
 export const SAMPLE_SUMMARY = 'A sample deck built from this record\'s seed data, to show what a finished deck looks like.';

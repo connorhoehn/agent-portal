@@ -21,6 +21,7 @@
 //     bullets, fact column, excerpts) so no number can drift; locked slides
 //     and slides outside the requested slideId keep the base revision's slide.
 
+import { withSourcesSlide } from './sources-slide.js';
 import {
   MAX_BULLET_CHARS, MAX_NOTES_CHARS, MAX_TITLE_CHARS, validateDeckSpec,
   type DeckSlide, type DeckSpec,
@@ -166,7 +167,7 @@ export function mergeDraft(facts: DeckFacts, result: unknown, opts: { previous?:
   });
   const summary = typeof value['summary'] === 'string' && value['summary'].trim()
     ? clip(value['summary'], 800) : 'Review deck drafted from the assessment record.';
-  return { spec: { ...facts.spec, slides }, templated, summary, cited };
+  return { spec: withSourcesSlide({ ...facts.spec, slides }), templated, summary, cited };
 }
 
 /**

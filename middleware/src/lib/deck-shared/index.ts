@@ -12,3 +12,4 @@ export * from './propose.js';
 export * from './reports.js';
 export * from './templates.js';
 export * from './assets.js';
+export * from './sources-slide.js';
