@@ -154,7 +154,7 @@ describe('the guest door', () => {
   });
 
   it('names a direct call by who was on it, never by its lobby', async () => {
-    const { body } = await mint(lena(), 'mock-rec-dm-lena-sana');
+    const { body } = await mint(lena(), 'mock-rec-dm-lena-sana', { sharedWith: 'Sam' });
     const res = await open(tokenOf(body.link));
     expect(res.body.recording.title).toBe('Call between Lena Brandt and Sana Iqbal');
     expect(res.body.recording.allowDownload).toBe(false);

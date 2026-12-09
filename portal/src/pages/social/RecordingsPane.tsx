@@ -40,6 +40,13 @@ const MEDIA_STATE: Record<string, string> = {
 
 const whenLabel = (iso: string) => new Date(iso).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 
+const isDirect = (r: SocialRecording): boolean => r.lobbyName.startsWith('social:dm:');
+/** The other person in a direct call's conversation (from its name, so a call they never joined still names them). */
+const otherOnDirect = (r: SocialRecording, me: string, nameOf: NameOf): string | undefined => {
+  const other = r.lobbyName.slice('social:dm:'.length).split(':').find((u) => u && u !== me);
+  return other ? nameOf(other) : undefined;
+};
+
 export default function RecordingsPane({ me, nameOf, rooms, mayManage, postTargets = [], displayName }: { me: string; nameOf: NameOf; rooms: readonly SocialRoom[]; mayManage: boolean; postTargets?: readonly RoomSummaryTarget[]; displayName?: string }) {
   const { api, route } = useSocialPlane();
   const { data, isLoading, error, refresh } = useFetch<RecordingsResponse>(`${api}/recordings`, 30_000);
@@ -155,7 +162,11 @@ export default function RecordingsPane({ me, nameOf, rooms, mayManage, postTarge
                 { label: 'Started by', value: selected.startedBy ? nameOf(selected.startedBy) : '—' },
                 { label: 'Expires', value: selected.expiresAt ? new Date(selected.expiresAt).toLocaleDateString() : 'Never' },
               ]} data-testid="social-recording-facts" />
-              {mayManage && selected.stage !== 'failed' && <RecordingGuestLinks key={selected.recordingId} api={api} recordingId={selected.recordingId} />}
+              {/* B-13: on a direct call either person sees and may revoke a guest link; only a moderator makes one. */}
+              {(mayManage || isDirect(selected)) && selected.stage !== 'failed' && (
+                <RecordingGuestLinks key={selected.recordingId} api={api} recordingId={selected.recordingId}
+                  direct={isDirect(selected)} otherName={otherOnDirect(selected, me, nameOf)} />
+              )}
             </Stack>
           )}
         </Inline>

@@ -94,6 +94,7 @@ import {
   recordingPlayback, recordingTranscript, removeTeamMember, type TeamRemoval, knownTeamName, setTeamFavorite, socialPlatformBackend, roomSettings, getRoom, updateRoom, roomActivity,
 } from '../providers/social-platform.js';
 import type { Session } from '../lib/session.js';
+import type { SocialRecordingRow } from '../mock/social-platform.js';
 
 export const socialRouter = Router();
 
@@ -966,6 +967,42 @@ function shareView(row: SocialRecordingShareRow, names: Map<string, string>) {
     openCount: row.openCount, lastOpenedAt: row.lastOpenedAt };
 }
 
+/** A direct call's recording (ledger B-13): both people on it are told of a guest link, and either may see and revoke it. */
+const isDirectRecording = (row: SocialRecordingRow): boolean => row.lobbyName.startsWith(SOCIAL_DM_PREFIX);
+const mayCreateShares = async (session: Session): Promise<boolean> => (await socialActionRole(session, 'ManageRecordings')) !== null;
+/** Listing and revoking: ManageRecordings, or either person on a direct call (the one who did not share must be able to undo it). */
+const NO_SHARE_ROLE = 'Managing guest links needs a moderator or admin role in Social.';
+async function managedRecording(req: Request): Promise<{ session: Session; row: SocialRecordingRow; canCreate: boolean }> {
+  const canCreate = await mayCreateShares(req.session!);
+  let found;
+  try { found = await sharedRecording(req); } catch (error) {
+    // Without the role, a recording you were not on is the role's refusal, as before direct calls had their own rule.
+    if (!canCreate && error instanceof NotFoundError) throw new AppError(403, NO_SHARE_ROLE);
+    throw error;
+  }
+  if (!canCreate && !isDirectRecording(found.row)) throw new AppError(403, NO_SHARE_ROLE); // either person on a direct call may
+  return { ...found, canCreate };
+}
+
+/**
+ * The notice a direct call's guest link leaves in the direct message itself (ledger B-13, the owner's decision): who shared the
+ * recording, with whom, until when, and that either person can revoke it in Recordings. Posted as the sharer, so it reads as theirs
+ * and unhides a hidden conversation like any message. Nothing is shared silently: a notice that cannot be posted undoes the link.
+ */
+async function postShareNotice(session: Session, row: SocialRecordingRow, sharedWith: string, expiresAt: string, shareId: string): Promise<void> {
+  const members = dmMembers(row.lobbyName);
+  if (!members) throw new AppError(409, 'This call is not a direct message.');
+  const channel = dmChannelFor(members);
+  const at = clock.nowIso();
+  const until = new Date(expiresAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+  const callDay = new Date(row.startedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+  await postThreadMessage({
+    id: liveMessageId(at), clientId: 'rest', channel, userId: session.sub, timestamp: at,
+    message: `I shared the recording and transcript of our call on ${callDay} with ${sharedWith}, as a guest link that works until ${until}. Either of us can revoke it in Recordings.`,
+    metadata: { displayName: session.name, recordingShare: { recordingId: row.recordingId, shareId, sharedWith, expiresAt } },
+  });
+}
+
 async function sharedRecording(req: Request) {
   const session = req.session!;
   const recordingId = String(req.params['recordingId']);
@@ -974,10 +1011,10 @@ async function sharedRecording(req: Request) {
   return { session, row };
 }
 
-socialRouter.get('/recordings/:recordingId/shares', socialGate('ManageRecordings'), socialHandler('get /recordings/:recordingId/shares', asyncHandler(async (req, res) => {
-  const { row } = await sharedRecording(req);
+socialRouter.get('/recordings/:recordingId/shares', socialGate('ViewSocial'), socialHandler('get /recordings/:recordingId/shares', asyncHandler(async (req, res) => {
+  const { row, canCreate } = await managedRecording(req);
   const names = await displayNames();
-  res.json({ shares: (await sharesForRecording(row.recordingId)).filter((s) => shareLive(s)).map((s) => shareView(s, names)) });
+  res.json({ canCreate, direct: isDirectRecording(row), shares: (await sharesForRecording(row.recordingId)).filter((s) => shareLive(s)).map((s) => shareView(s, names)) });
 })));
 
 socialRouter.post('/recordings/:recordingId/shares', socialGate('ManageRecordings'), socialHandler('post /recordings/:recordingId/shares', asyncHandler(async (req, res) => {
@@ -992,22 +1029,42 @@ socialRouter.post('/recordings/:recordingId/shares', socialGate('ManageRecording
   if (recordingEnds <= now) throw new AppError(409, 'This recording has expired.');
   const live = (await sharesForRecording(row.recordingId)).filter((s) => shareLive(s));
   if (live.length >= MAX_LIVE_SHARES) throw new AppError(409, `This recording already has ${MAX_LIVE_SHARES} live links. Revoke one first.`);
+  const rawWith = (req.body as { sharedWith?: unknown } | undefined)?.sharedWith;
+  const sharedWith = typeof rawWith === 'string' ? rawWith.replace(/\s+/g, ' ').trim().slice(0, 80) : '';
+  if (isDirectRecording(row) && !sharedWith) throw new ValidationError('Say who the link is for: the other person on the call is told.');
   const expiresAt = new Date(Math.min(now + days * 86_400_000, recordingEnds)).toISOString();
   const { row: share, token } = await createShare({ recordingId: row.recordingId, createdBy: session.sub, expiresAt });
+  if (isDirectRecording(row)) {
+    try { await postShareNotice(session, row, sharedWith, expiresAt, share.id); } catch (error) {
+      await revokeShare(row.recordingId, share.id, session.sub).catch(() => null);
+      console.warn('[social] recording share notice not posted; link revoked', (error as Error).message);
+      throw new AppError(503, 'The other person on the call could not be told, so no link was made. Try again.');
+    }
+  }
   const title = await recordingTitle(session, row);
   await recordModeration({ channel: `social:recording:${row.recordingId}`, messageId: share.id, authorId: session.sub, moderatorId: session.sub,
-    reason: '', kind: 'recording-shared', detail: title });
+    reason: '', kind: 'recording-shared', detail: sharedWith ? `${title} · with ${sharedWith}` : title });
   const names = await displayNames();
   res.status(201).json({ share: shareView(share, names), link: `${RECORDING_SHARE_PATH}#${token}` });
 })));
 
-socialRouter.delete('/recordings/:recordingId/shares/:shareId', socialGate('ManageRecordings'), socialHandler('delete /recordings/:recordingId/shares/:shareId', asyncHandler(async (req, res) => {
-  const { session, row } = await sharedRecording(req);
+socialRouter.delete('/recordings/:recordingId/shares/:shareId', socialGate('ViewSocial'), socialHandler('delete /recordings/:recordingId/shares/:shareId', asyncHandler(async (req, res) => {
+  const { session, row } = await managedRecording(req);
   const before = (await sharesForRecording(row.recordingId)).find((s) => s.id === String(req.params['shareId']));
   if (!before) throw new NotFoundError('no such link');
   const share = await revokeShare(row.recordingId, before.id, session.sub);
   if (!share) throw new NotFoundError('no such link');
   if (!before.revokedAt) {
+    // B-13: on a direct call the revoke is said in the conversation too, so whoever shared it knows the link is gone.
+    if (isDirectRecording(row)) {
+      const members = dmMembers(row.lobbyName);
+      const at = clock.nowIso();
+      const whose = before.createdBy === session.sub ? 'my' : 'the';
+      if (members) await postThreadMessage({ id: liveMessageId(at), clientId: 'rest', channel: dmChannelFor(members), userId: session.sub, timestamp: at,
+        message: `I revoked ${whose} guest link to our call's recording. Nobody outside can open it with that link now.`,
+        metadata: { displayName: session.name, recordingShare: { recordingId: row.recordingId, shareId: before.id, revoked: true } } })
+        .catch((error: Error) => console.warn('[social] revoke notice not posted', error.message));
+    }
     await recordModeration({ channel: `social:recording:${row.recordingId}`, messageId: share.id, authorId: before.createdBy, moderatorId: session.sub,
       reason: '', kind: 'recording-share-revoked', detail: await recordingTitle(session, row) });
   }
