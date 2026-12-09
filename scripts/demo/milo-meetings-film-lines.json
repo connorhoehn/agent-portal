@@ -1,0 +1,102 @@
+{
+ "voices": {
+  "vera": {
+   "speaker": "serena",
+   "instruct": "A calm, warm engineering director in her forties running a weekly team meeting: friendly, unhurried, conversational, with natural intonation."
+  },
+  "nora": {
+   "speaker": "vivian",
+   "instruct": "A bright, practical site reliability engineer in her thirties talking to colleagues in a meeting: quick, relaxed and natural, a little smile in her voice."
+  },
+  "mia": {
+   "speaker": "ono_anna",
+   "instruct": "A friendly program manager in her thirties joining a meeting a few minutes late: slightly out of breath at first, apologetic, then relaxed and conversational, speaking clear English."
+  }
+ },
+ "lines": {
+  "v00": [
+   "vera",
+   "And we still need a cutover review. Let me just ask for one."
+  ],
+  "n01": [
+   "nora",
+   "Okay, today's meetings. The weekly sync already has Milo coming along."
+  ],
+  "n02": [
+   "nora",
+   "The cutover review doesn't have it yet, so let me invite Milo there too."
+  ],
+  "n03": [
+   "nora",
+   "There. It shows I'm the one paying for that one."
+  ],
+  "v01": [
+   "vera",
+   "Hi Nora. It's time for the weekly sync, let's get going."
+  ],
+  "n04": [
+   "nora",
+   "Hey Vera. Oh, it's already in the call. Nobody had to click anything."
+  ],
+  "v02": [
+   "vera",
+   "Right, it joins on its own. Quick recap on the collector from Tuesday."
+  ],
+  "v03": [
+   "vera",
+   "We decided to ship the collector to payments first."
+  ],
+  "n05": [
+   "nora",
+   "Makes sense, payments has the cleanest dashboards anyway."
+  ],
+  "n06": [
+   "nora",
+   "I will update the alert routing runbook by Friday."
+  ],
+  "v04": [
+   "vera",
+   "Thank you. And one more for the list."
+  ],
+  "v05": [
+   "vera",
+   "Milo, note that Mia owns the holiday on-call rota."
+  ],
+  "n07": [
+   "nora",
+   "Milo, what are the actions so far?"
+  ],
+  "v06": [
+   "vera",
+   "Good. Mia said she'd be a few minutes late."
+  ],
+  "m01": [
+   "mia",
+   "Hi both, sorry, my last call ran over."
+  ],
+  "m02": [
+   "mia",
+   "Milo, what did I miss?"
+  ],
+  "m03": [
+   "mia",
+   "Oh, the holiday rota is mine. Fine, that works."
+  ],
+  "v07": [
+   "vera",
+   "Great. That's it for today. Thanks, everyone."
+  ],
+  "n08": [
+   "nora",
+   "Thanks, bye!"
+  ],
+  "n09": [
+   "nora",
+   "And here are the minutes. My runbook action should be a real work item."
+  ],
+  "n10": [
+   "nora",
+   "There it is, under my action items."
+  ]
+ }
+}

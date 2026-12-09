@@ -11,6 +11,8 @@ recording (adelay), mixes them (amix, normalize=0), evens the level (loudnorm) a
 drawtext, so every caption, label and ring is a PNG drawn with Pillow and overlaid. --check also writes one frame per
 scene to <dir>/check/. --final names the film file. For the live take, the timeline may carry its own title cards
 (`cards`), and <dir>/assistant-voice.jsonl (Milo's voice frames as Vera's browser received them) is decoded and placed too.
+Also used by scripts/demo/milo-meetings-film.mjs: the `cols3` layout (three views side by side), a card's small print (`note`), a
+caption for each spoken line when the timeline sets `subtitles`, and speech entries without a file (a silent rehearsal) skipped.
 """
 import argparse
 import base64
@@ -67,7 +69,9 @@ LAYOUTS = {
     'split': [(0, 0, W // 2, AREA_H), (W // 2, 0, W // 2, AREA_H)],
     'rows2': [(0, 0, W, AREA_H // 2), (0, AREA_H // 2, W, AREA_H - AREA_H // 2)],
     'rows3': [(0, 0, W, AREA_H // 3), (0, AREA_H // 3, W, AREA_H // 3), (0, 2 * (AREA_H // 3), W, AREA_H - 2 * (AREA_H // 3))],
+    'cols3': [(0, 0, W // 3, AREA_H), (W // 3, 0, W // 3, AREA_H), (2 * (W // 3), 0, W - 2 * (W // 3), AREA_H)],
 }
+SUB_H = 64  # a spoken line's caption, laid over the bottom of the picture area (timelines with `subtitles: true`)
 
 
 def font(size, bold=False):
@@ -125,6 +129,24 @@ def label_png(path, text):
     img.save(path)
 
 
+def subtitle_png(path, who, text):
+    """One spoken line as a caption: the speaker's name in the accent colour, then the words, on a dark rounded bar."""
+    fn, ft = font(28, True), font(28)
+    tmp = ImageDraw.Draw(Image.new('RGBA', (10, 10)))
+    lines = wrap(tmp, text, ft, W - 360 - tmp.textlength(who + '  ', font=fn))
+    lead = tmp.textlength(who + '  ', font=fn)
+    tw = int(lead + max(tmp.textlength(line, font=ft) for line in lines))
+    h = 24 + 36 * len(lines)
+    img = Image.new('RGBA', (tw + 48, h), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    d.rounded_rectangle([0, 0, tw + 47, h - 1], radius=12, fill=(15, 23, 42, 225))
+    d.text((24, 12), who, font=fn, fill=ACCENT)
+    for i, line in enumerate(lines):
+        d.text((24 + lead, 12 + 36 * i), line, font=ft, fill=INK)
+    img.save(path)
+    return img.width, img.height
+
+
 def ring_png(path, w, h):
     pad = 10
     img = Image.new('RGBA', (int(w) + 2 * pad, int(h) + 2 * pad), (0, 0, 0, 0))
@@ -133,7 +155,7 @@ def ring_png(path, w, h):
     img.save(path)
 
 
-def card_png(path, big, title, caption, eyebrow=None):
+def card_png(path, big, title, caption, eyebrow=None, note=None):
     img = Image.new('RGB', (W, H), BG)
     d = ImageDraw.Draw(img)
     y = 380
@@ -151,6 +173,13 @@ def card_png(path, big, title, caption, eyebrow=None):
     for line in wrap(d, caption, fc, 1300):
         d.text((W / 2 - d.textlength(line, font=fc) / 2, y), line, font=fc, fill=MUTED)
         y += 48
+    if note:
+        fn = font(24)
+        lines = wrap(d, note, fn, 1500)
+        y = H - 70 - 32 * len(lines)
+        for line in lines:
+            d.text((W / 2 - d.textlength(line, font=fn) / 2, y), line, font=fn, fill=MUTED)
+            y += 32
     img.save(path)
 
 
@@ -238,6 +267,19 @@ def encode_shot(tl, out_dir, shot, scene, idx, tmp):
             filters.append(f"[{last}][{k}:v]overlay={rx}:{ry}:enable='between(t,{max(0, t0):.3f},{t1:.3f})'[r{k}]")
             last = f'r{k}'
             k += 1
+    # A caption for each spoken line, while it is spoken (timelines that ask for them).
+    for si, sp_ in enumerate(tl['speech'] if tl.get('subtitles') else []):
+        t0 = (sp_['atMs'] - shot['from']) / 1000 / sp
+        t1 = t0 + sp_['durMs'] / 1000 / sp + 0.3
+        if t1 < 0 or t0 > dur:
+            continue
+        sub = os.path.join(tmp, f'sub-{si}.png')
+        cast = tl['cast'].get(sp_['who'], {})
+        sw_, sh_ = subtitle_png(sub, cast.get('name', sp_['who']), sp_['text'])
+        inputs += ['-i', sub]
+        filters.append(f"[{last}][{k}:v]overlay={(W - sw_) // 2}:{AREA_H - sh_ - 18}:enable='between(t,{max(0, t0):.3f},{t1:.3f})'[s{k}]")
+        last = f's{k}'
+        k += 1
     filters.append(f'[{last}]format=yuv420p[out]')
     out = os.path.join(tmp, f'shot-{scene["n"]:02d}-{idx}.mp4')
     run(['ffmpeg', '-y', '-v', 'error', *inputs, '-filter_complex', ';'.join(filters), '-map', '[out]',
@@ -371,7 +413,7 @@ def main():
     shot_map = []  # (wall from, wall to, film start) for placing speech
     opening = os.path.join(tmp, 'card-open.png')
     c = cards.get('open', {})
-    card_png(opening, None, c.get('title', 'Milo in the meeting'), c.get('text', 'A meeting assistant that hears everyone in a call, answers when asked, acts only with consent, and leaves minutes behind.'), eyebrow=c.get('eyebrow', 'Observability Platform · a call with Vera, Nora and Eli'))
+    card_png(opening, None, c.get('title', 'Milo in the meeting'), c.get('text', 'A meeting assistant that hears everyone in a call, answers when asked, acts only with consent, and leaves minutes behind.'), eyebrow=c.get('eyebrow', 'Observability Platform · a call with Vera, Nora and Eli'), note=c.get('note'))
     n = frames(OPEN_SECS)
     encode_card(opening, n, os.path.join(tmp, 'card-open.mp4'))
     parts.append(os.path.join(tmp, 'card-open.mp4'))
@@ -410,7 +452,7 @@ def main():
         print(f'scene {scene["n"]:2d} {scene["title"]}: ends at {t:6.1f}s', flush=True)
     closing = os.path.join(tmp, 'card-close.png')
     c = cards.get('close', {})
-    card_png(closing, None, c.get('title', 'Milo'), c.get('text', 'Hears the call, answers in the chat or aloud, asks before it writes, notices what the team agrees, and leaves minutes only the people in the call can read.'), eyebrow=c.get('eyebrow', 'Recorded on the mock world: fictional people and data'))
+    card_png(closing, None, c.get('title', 'Milo'), c.get('text', 'Hears the call, answers in the chat or aloud, asks before it writes, notices what the team agrees, and leaves minutes only the people in the call can read.'), eyebrow=c.get('eyebrow', 'Recorded on the mock world: fictional people and data'), note=c.get('note'))
     n = frames(OPEN_SECS)
     encode_card(closing, n, os.path.join(tmp, 'card-close.mp4'))
     parts.append(os.path.join(tmp, 'card-close.mp4'))
@@ -427,6 +469,8 @@ def main():
     # Audio: each clip at its film time.
     placed = []
     for sp in tl['speech']:
+        if not sp.get('file'):
+            continue  # a silent rehearsal's line: timed, captioned, not heard
         hit = next((m for m in shot_map if m[0] <= sp['atMs'] < m[1]), None)
         if not hit:
             print(f'  speech not in any shot, left out: {sp["who"]}: {sp["text"][:60]}')
