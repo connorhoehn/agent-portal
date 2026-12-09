@@ -215,6 +215,8 @@ fs.mkdirSync(WORK, { recursive: true });
 start('middleware', process.execPath, [path.join(ROOT, 'middleware', 'node_modules', '.bin', 'tsx'), 'src/index.ts'], path.join(ROOT, 'middleware'), {
   ...devMockEnv(), PORT: String(MW_PORT), VOICE_LOG_DIR: path.join(WORK, 'voice-log'), MOCK_PERSIST_PAIRINGS: '0',
   MEETING_ASSISTANT_ENABLED: 'true', MEETING_ASSISTANT_MAX_MINUTES: String(MAX_MINUTES),
+  // Milo's turn trace (decide outcome, tool, model, ms per request): the only record of why an ask was refused live.
+  MEETING_ASSISTANT_TRACE_FILE: path.join(WORK, 'milo-trace.jsonl'),
   ...(REAL_CALL ? { ...socialEnv(), ...mediaEnv() } : {}),
   ...(LIVE ? liveEnv() : { MOCK_VOICE: '1' }),
 }, path.join(WORK, 'middleware.log'));
@@ -532,8 +534,12 @@ async function shotMakeDeck() {
     await hold(1000);
     await press(nora, make);
     await nora.page.waitForURL(/\/iq\/decks\//, { timeout: 60000 });
-    await sleep(2500);
-    await hold(5000);
+    // The editor first says "Reading the slides…": sped through, then the drafted deck held on screen.
+    brisk(3);
+    await nora.page.getByText(/^Slide \d+ of \d+$/).first().waitFor({ timeout: 30000 }).catch(() => undefined);
+    await sleep(1500);
+    normal();
+    await hold(6000);
     await shotPng(nora, 's07-deck');
   });
   endScene();
